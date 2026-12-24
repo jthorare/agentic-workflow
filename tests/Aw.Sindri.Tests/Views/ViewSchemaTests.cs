@@ -6,6 +6,6 @@ namespace Aw.Sindri.Tests.Views;
 public sealed class ViewSchemaTests
 {
     [Fact, Trait("Lane", "unit")]
-    public void Version_is_47() =>
-        Assert.Equal(47, ViewSchema.Version);   // the board-bindings view and BoardRow.AutoMove (views.db 0020, issue 5248); the launch row carries the last turn end its skill session needed the owner at (#4966); the board-card-history view, and the board-cards row carries its source, open link conflicts and last reopen (views.db 0019, issue 5247)
+    public void Version_is_56() =>
+        Assert.Equal(56, ViewSchema.Version);   // the needs-you row's highRisk field (issue 5561); it carries a workflow question's choices, whether it takes text and which question it shows (#5869)
 }

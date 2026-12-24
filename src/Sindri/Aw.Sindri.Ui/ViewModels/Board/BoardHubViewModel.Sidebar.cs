@@ -194,7 +194,7 @@ internal sealed partial class BoardHubViewModel
         foreach (var card in cards.Where(static c => c.SessionCount > 0 || c.CanOpenInRex))
         {
             var entry = SidebarAgents.FirstOrDefault(a => string.Equals(a.CardId, card.Id, StringComparison.Ordinal)) ?? new BoardAgentEntry(card.Id);
-            entry.Headline = card.HasIssue ? $"{card.IssueKey} {card.Title}" : card.Title;
+            entry.Headline = card.DisplayHeading;
             entry.RexBlock = card.RexBlock;
             entry.IsWaiting = card.IsWaiting;
             entry.IsFailed = card.IsFailed;
@@ -208,10 +208,12 @@ internal sealed partial class BoardHubViewModel
     }
 
     private static string SidebarStatusText(BoardCardViewModel card) =>
-        card.IsFailed ? "Failed"
+        card.IsRunChipWaiting ? card.LatestRunText
+        : card.IsRunChipRunning ? card.LatestRunText
+        : card.IsFailed ? "Failed"
         : card.IsWaiting ? "Waiting · Open Rex"
-        : card.IsSessionOnly && !card.IsActive ? (card.RexBlock is { Length: > 0 } idleBlk ? $"Idle · {idleBlk}" : "Idle")
-        : card.RexBlock is { Length: > 0 } blk ? $"Running · {blk}" : "Running";
+        : card.IsSessionOnly && !card.IsActive ? "Idle"
+        : "Running";
 
     private void SyncSidebarBoardSelection(int cardCount, int needsYouCount)
     {

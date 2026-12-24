@@ -14,6 +14,8 @@ public sealed class CommandGateBlockTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    private static readonly PairedPhone _devices = new(live: true);
+
     private static JsonObject Config(string risk, string? node = "ask") => new()
     {
         ["command"] = new JsonArray("terraform", "apply", "tfplan"),
@@ -25,7 +27,7 @@ public sealed class CommandGateBlockTests
     private static Dictionary<string, JsonNode?> Answered(string by, string answer) => new(StringComparer.Ordinal) { ["ask.answeredBy"] = by, ["ask.answer"] = answer };
 
     private static Task<Result<BlockResult>> Run(RecordingCommands port, JsonObject config, Dictionary<string, JsonNode?>? values = null) =>
-        new CommandGateBlock(port).Execute(BlockFakes.Context(config, values), Token).AsTask();
+        new CommandGateBlock(port, _devices).Execute(BlockFakes.Context(config, values), Token).AsTask();
 
     [Fact]
     public async Task A_low_risk_command_runs_once_and_leaves_by_succeeded_with_its_output()
@@ -53,20 +55,49 @@ public sealed class CommandGateBlockTests
         Assert.Equal(["failed"], timeout.Value.Taken, StringComparer.Ordinal);
     }
 
-    [Fact]
-    public async Task A_high_risk_command_runs_after_a_human_chose_approve()
+    [Theory]
+    [InlineData("human:cli")]
+    [InlineData("remote:dev_0123456789abcdef0123456789abcdef")]   // the owner on a paired device
+    public async Task A_high_risk_command_runs_after_the_owner_chose_approve(string by)
     {
         var port = new RecordingCommands(new CommandGateRun(0, string.Empty, string.Empty));
 
-        var result = await Run(port, Config("high"), Answered("human:cli", "approve"));
+        var result = await Run(port, Config("high"), Answered(by, "approve"));
 
         Assert.Equal(["succeeded"], result.Value.Taken, StringComparer.Ordinal);
         _ = Assert.Single(port.Asks);
     }
 
+    [Fact]
+    public async Task The_run_names_the_device_that_approved()
+    {
+        var ended = await Run(new RecordingCommands(new CommandGateRun(0, string.Empty, string.Empty)), Config("high"), Answered(PairedPhone.Actor, "approve"));
+        var failed = await Run(new RecordingCommands(new CommandGateRun(2, string.Empty, string.Empty)), Config("high"), Answered(PairedPhone.Actor, "approve"));
+
+        Assert.Equal("approved from kitchen phone", ended.Value.Outputs["reason"]!.GetValue<string>());
+        Assert.Equal("the command exited with code 2 (approved from kitchen phone)", failed.Value.Outputs["reason"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_yes_from_a_device_that_is_no_longer_paired_or_cant_be_checked_runs_nothing()
+    {
+        foreach (var devices in new[] { new PairedPhone(live: false), new PairedPhone(live: null) })
+        {
+            var port = new RecordingCommands(new CommandGateRun(0, string.Empty, string.Empty));
+
+            var result = await new CommandGateBlock(port, devices).Execute(BlockFakes.Context(Config("high"), Answered(PairedPhone.Actor, "approve")), Token);
+
+            Assert.Equal(["refused"], result.Value.Taken, StringComparer.Ordinal);
+            Assert.Contains("paired", result.Value.Outputs["reason"]!.GetValue<string>(), StringComparison.Ordinal);
+            Assert.Empty(port.Asks);
+        }
+    }
+
     [Theory]
-    [InlineData("session:launch:abc", "approve")]
     [InlineData("timeout", "approve")]
+    [InlineData("remote:pairing", "approve")]   // a caller with no device yet
+    [InlineData("remote:dev_", "approve")]
+    [InlineData("remote:dev_0123456789abcdef0123456789abcdef", "reject")]
     [InlineData("human:cli", "reject")]
     public async Task A_high_risk_command_is_refused_and_not_run_without_a_human_approve(string by, string answer)
     {
@@ -105,7 +136,7 @@ public sealed class CommandGateBlockTests
 
         Assert.Equal(["refused"], result.Value.Taken, StringComparer.Ordinal);
         Assert.Empty(port.Asks);
-        Assert.Contains(new CommandGateBlock(port).CheckConfig(Config("high", node: root)), static p => p.Field == "approvalNode");
+        Assert.Contains(new CommandGateBlock(port, _devices).CheckConfig(Config("high", node: root)), static p => p.Field == "approvalNode");
     }
 
     [Fact]
@@ -115,7 +146,7 @@ public sealed class CommandGateBlockTests
         var config = Config("high");
         var context = new BlockContext(WorkflowRunId.From("wf@1:1"), NodeId.From("n1"), config, (JsonObject)config.DeepClone(), reference => Answered("human:cli", "approve").GetValueOrDefault(reference)) { Item = 2 };
 
-        var result = await new CommandGateBlock(port).Execute(context, Token);
+        var result = await new CommandGateBlock(port, _devices).Execute(context, Token);
 
         Assert.Equal(["refused"], result.Value.Taken, StringComparer.Ordinal);
         Assert.Empty(port.Asks);
@@ -128,7 +159,7 @@ public sealed class CommandGateBlockTests
         var config = Config("high");
         var context = new BlockContext(WorkflowRunId.From("wf@1:1"), NodeId.From("n1"), Config("low"), config, _ => null);
 
-        var result = await new CommandGateBlock(port).Execute(context, Token);
+        var result = await new CommandGateBlock(port, _devices).Execute(context, Token);
 
         Assert.Equal(["refused"], result.Value.Taken, StringComparer.Ordinal);
     }
@@ -136,7 +167,7 @@ public sealed class CommandGateBlockTests
     [Fact]
     public void Config_check_wants_a_literal_risk_and_an_approval_node_for_high()
     {
-        var block = new CommandGateBlock(new RecordingCommands(new CommandGateRun(0, string.Empty, string.Empty)));
+        var block = new CommandGateBlock(new RecordingCommands(new CommandGateRun(0, string.Empty, string.Empty)), _devices);
 
         Assert.Contains(block.CheckConfig(Config("high", node: null)), static p => p.Field == "approvalNode");
         Assert.Contains(block.CheckConfig(Config("{{trigger.risk}}")), static p => p.Field == "risk");
@@ -151,7 +182,7 @@ public sealed class CommandGateBlockTests
         var lines = GraphTestRecorder.Begin();
         try
         {
-            var result = await new CommandGateBlock(fenced).Execute(BlockFakes.Context(Config("high"), Answered("test", "approve")), Token);
+            var result = await new CommandGateBlock(fenced, _devices).Execute(BlockFakes.Context(Config("high"), Answered("test", "approve")), Token);
 
             Assert.Equal(["succeeded"], result.Value.Taken, StringComparer.Ordinal);
             Assert.Empty(live.Asks);
@@ -175,11 +206,12 @@ public sealed class CommandGateBlockTests
     }
 
     [Fact]
-    public void Only_the_human_or_the_engine_starts_a_workflow_with_a_command_gate()
+    public void A_person_a_session_and_the_engine_start_a_workflow_with_a_command_gate()
     {
         GraphSpec spec = new(Version: 1, "Apply", Description: null, "unlimited", Resources: null, [new GraphNode(NodeId.From("go"), "command_gate", Title: null, Config("low", node: null), OnFailure: null)], []);
 
-        Assert.NotNull(RunSkillStartGuard.Refusal(spec, CallerClass.Session, draft: false, static _ => false));
+        Assert.Null(RunSkillStartGuard.Refusal(spec, CallerClass.Session, draft: false, static _ => false));
+        Assert.NotNull(RunSkillStartGuard.Refusal(spec, CallerClass.Service, draft: false, static _ => false));
         Assert.Null(RunSkillStartGuard.Refusal(spec, CallerClass.Human, draft: false, static _ => false));
         Assert.Null(RunSkillStartGuard.Refusal(spec, caller: null, draft: false, static _ => false));
     }

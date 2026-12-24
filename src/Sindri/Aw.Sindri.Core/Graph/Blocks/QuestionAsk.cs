@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Core.Graph.Blocks;
 
@@ -17,6 +18,15 @@ public sealed record QuestionAsk(WorkflowRunId Run, NodeId Node, string Question
     /// <summary>The id of the workflow that waits for the answer when it is not the run's own (the batch's child workflow of a loop item); null for the run's own.</summary>
     public string? BatchWorkflow { get; init; }
 
+    /// <summary>The agent session that asks, or null for an 'ask_owner' node.</summary>
+    public LaunchId? Launch { get; init; }
+
+    /// <summary>When the result file that asked was written, in Unix milliseconds; null with no <see cref="Launch"/>.</summary>
+    public long? ResultWritten { get; init; }
+
+    /// <summary>True when a question with choices also takes a typed answer.</summary>
+    public bool FreeText { get; init; }
+
     /// <summary>The behaviour that was seen and led to the question (issue 5251), or null.</summary>
     public string? Observed { get; init; }
 
@@ -25,6 +35,9 @@ public sealed record QuestionAsk(WorkflowRunId Run, NodeId Node, string Question
 
     /// <summary>What the recommended answer costs, or null.</summary>
     public string? Tradeoff { get; init; }
+
+    /// <summary>The verb the node takes once the question is answered ('push', 'comment'), or null when it declares none. A verb triage doesn't know as harmless makes the question high-risk.</summary>
+    public string? Action { get; init; }
 
     /// <summary>The links and references behind the question, or null when it has none.</summary>
     public IReadOnlyList<string>? Proof { get; init; }

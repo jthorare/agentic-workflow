@@ -1,14 +1,21 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Infrastructure.Setup;
+using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Tests.Worktrees;
 
@@ -29,6 +36,7 @@ internal sealed class BoardSettleRig : IDisposable
     {
         Cards = cards;
         Trees = trees;
+        Sessions = Seen();
     }
 
     internal CardGateRig Cards { get; }
@@ -40,20 +48,46 @@ internal sealed class BoardSettleRig : IDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    internal static async Task<BoardSettleRig> Start() => new(await CardGateRig.Start(), await WorktreeRig.Create());
+    /// <summary>The live sessions: the collector looked just now and found none, unless a test sets it.</summary>
+    internal InMemorySessionSnapshot Sessions { get; set; }
+
+    /// <summary>How far the views are for the card writer; null for a wait that folds the ledger into them.</summary>
+    internal IProjectorStatus? WriterProgress { get; set; }
+
+    /// <summary>A collector's look, <paramref name="age"/> ago, that found one session working in <paramref name="cwd"/>, or none.</summary>
+    internal InMemorySessionSnapshot Seen(string? cwd = null, TimeSpan age = default)
+    {
+        var sessions = new InMemorySessionSnapshot();
+        ObservedSession[] seen = cwd is null
+            ? []
+            : [new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From("s-1")), 1, 1, SessionState.Idle, StateSource.Record, KnownInstants.Epoch) { Cwd = cwd }];
+        sessions.Publish(new SessionSnapshot(seen, [], [], Cards.H.Boards.Slice.Clock.GetUtcNow() - age));
+        return sessions;
+    }
+
+    internal static async Task<BoardSettleRig> Start()
+    {
+        var rig = new BoardSettleRig(await CardGateRig.Start(), await WorktreeRig.Create());
+        _ = await rig.Trees.Repo.Git("remote", "add", "origin", "https://github.com/acme/api.git");
+        rig.Cards.H.Boards.Profile(new RepoEntry("demo", rig.Trees.Repo.Path));
+        return rig;
+    }
 
     /// <summary>The settler of one process.</summary>
     internal BoardSettler Settler()
     {
         var slice = Cards.H.Boards.Slice;
         var views = Cards.H.Boards.Views.Views;
+        var folders = new FileRepoScanTree(Trees.Repo.Path);
+        var repos = new BoardRepos(slice.Profiles, folders, slice.Clock, new DefaultBoardsSeen());
+        var runTrees = new CardRunWorktrees(views, repos, Trees.Inspector, Trees.Launch, folders);
         return new BoardSettler(
             Cards.Gate,
             new BoardSettleAuthority(Cards.Runs, Cards.Workflows, slice.Store, slice.Events),
             Pulls,
             new BoardSettleLookup(views, slice.Store, Cards.H.Progress()),
-            new BoardSettleWorktrees(views, Trees.Registry, Trees.Removal),
-            Cards.H.Cards(),
+            new BoardSettleWorktrees(views, Trees.Registry, Trees.Removal, runTrees, Trees.Inspector, new WorktreeAgents(Sessions, folders, slice.Clock)),
+            WriterProgress is { } progress ? new BoardCards(views, slice.Store, slice.Held, slice.Events, progress, new PassThroughScrubber(), Cards.Gate) : Cards.H.Cards(),
             slice.Held);
     }
 
@@ -78,6 +112,25 @@ internal sealed class BoardSettleRig : IDisposable
         return made;
     }
 
+    /// <summary>
+    /// The worktree a workflow run made for one node, as a launch leaves it (issue 5849): under the checkout's '.claude/worktrees', on the node's branch at main, and in no registry. The run is recorded and folded into the views.
+    /// </summary>
+    internal async Task<(string Path, string Branch)> RunTree(string trigger, string node = "build", bool ended = true, WorkflowRunId? madeBy = null)
+    {
+        var run = madeBy ?? CardGateRig.Run(++_runs);
+        await Cards.H.Record(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(run, CardGateRig.Workflow, 1, trigger, "human:cli", WorkflowRunMode.Live), "test.run-started:" + run.Value);
+        if (ended)
+        {
+            await Cards.H.Record(EventTypes.WorkflowRunFinished, new WorkflowRunFinishedPayload(run, "succeeded", Error: null, "human:cli", WorkflowRunMode.Live), "test.run-finished:" + run.Value);
+        }
+
+        await Cards.H.Boards.CatchUp();
+        var address = NodeRunAddress.Of(run, NodeId.From(node));
+        var path = RunAgentLaunches.WorktreeFor(address, Trees.Repo.Path);
+        _ = await Trees.Repo.Git("worktree", "add", "-q", "-b", address.WorkBranch, path, "main");
+        return (path, address.WorkBranch);
+    }
+
     /// <summary>Turns a revision of the workflow on, as the activate slice does: the store first, then the event with who asked.</summary>
     internal async Task Activate(string by = "human:cli", int revision = 1)
     {
@@ -93,10 +146,10 @@ internal sealed class BoardSettleRig : IDisposable
     }
 
     /// <summary>The trigger a poll writes for a PR event.</summary>
-    internal static string PullEvent(string pr = Pr, string kind = "github.pr.merged")
+    internal static string PullEvent(string pr = Pr, string kind = "github.pr.merged", string? headSha = null)
     {
         Assert.True(BoardPr.TryParse(pr, out var repo, out var number));
-        return new JsonObject { ["repo"] = repo, ["number"] = number, ["kind"] = "connection_event", ["connection"] = "github:work", ["event"] = kind, ["deliveryId"] = "d-1" }.ToJsonString();
+        return new JsonObject { ["repo"] = repo, ["number"] = number, ["headSha"] = headSha, ["kind"] = "connection_event", ["connection"] = "github:work", ["event"] = kind, ["deliveryId"] = "d-1" }.ToJsonString();
     }
 
     /// <summary>The trigger a hand start records.</summary>

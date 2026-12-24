@@ -47,6 +47,10 @@ public sealed class FakeRunDiff : IRunDiff
         ValueTask.FromResult<Result<bool>>(_worktrees.TryGetValue(worktree, out var found) ? !found.Dirty && string.Equals(found.Head, startHead, StringComparison.Ordinal) : Missing(worktree));
 
     /// <inheritdoc/>
+    public ValueTask<Result<bool>> IsUnpublished(string worktree, string? startHead, CancellationToken cancellationToken) =>
+        ValueTask.FromResult<Result<bool>>(_worktrees.TryGetValue(worktree, out var found) ? found.Dirty || found.Head.EndsWith('+') : Missing(worktree));
+
+    /// <inheritdoc/>
     public ValueTask<Result<IReadOnlyList<string>>> ChangedPaths(string worktree, string baseCommit, CancellationToken cancellationToken) =>
         ValueTask.FromResult(_changed.TryGetValue(worktree, out var paths) ? Results.Success<IReadOnlyList<string>>([.. paths]) : Missing(worktree));
 

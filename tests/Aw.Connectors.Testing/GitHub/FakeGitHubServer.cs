@@ -232,6 +232,8 @@ public sealed class FakeGitHubServer : HttpMessageHandler
             }
         }
 
+        json["review_comments"] = d.ReviewComments;
+
         return json;
     }
 

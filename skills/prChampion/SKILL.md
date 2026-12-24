@@ -1,8 +1,8 @@
 ---
 name: prChampion
 description: "Use when an open pull request has to reach merge-ready: get CI green on GitHub Actions or Buildkite, clear merge conflicts, wait for review bots on the latest commit, close every open thread, then report merge-ready at the head sha. Never merges. Not for opening the PR (shipRelease), only fixing saved review findings (addressReview), or deploying after the merge (landAndDeploy)."
-argument-hint: "[pr-number-or-url] [--ready] [--label <csv>] [--skip-initial-review] [--interval <sec>] [--max-hours <n>]"
-allowed-tools: Bash(git *), Bash(gh *), Bash(bash *), Bash(aw-pr-watch *), Bash(aw-run *), Bash(bk *), Bash(curl *), Bash(jq *), Bash(SHARED_DIR=*), Bash(source *), Bash(mkdir *), Bash(cat *), Bash(test *), Bash(date *), Bash(sleep *), Agent, Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion, Monitor
+argument-hint: "[pr-number-or-url] [--ready] [--label <csv>] [--skip-initial-review] [--interval <sec>] [--max-hours <n>] [--ci-wait <min>]"
+allowed-tools: Bash(git *), Bash(gh *), Bash(bash *), Bash(aw-pr-watch *), Bash(aw-meta *), Bash(aw-run *), Bash(bk *), Bash(curl *), Bash(jq *), Bash(SHARED_DIR=*), Bash(source *), Bash(mkdir *), Bash(cat *), Bash(test *), Bash(date *), Bash(sleep *), Agent, Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion, Monitor
 ---
 <!-- MEMORY: SKIP -->
 
@@ -36,6 +36,7 @@ This skill follows `thin-orchestrator.md` itself. CI logs, diffs and fixes go to
 | `--skip-initial-review` | skip Step 1 | off |
 | `--interval <sec>` | wait between passes | `AW_CHAMPION_INTERVAL`, else 300 |
 | `--max-hours <n>` | stop with a timeout report after this long | 8 |
+| `--ci-wait <min>` | how long CI may give no verdict on a head before the local gate stands in ([below](#when-ci-has-no-verdict)) | 30 |
 
 A caller that holds a PR as a draft (shipRelease's draft-only rule: evidence missing or failed) leaves out `--ready`. The PR stays a draft, and the final report says `held as draft` in place of `merge-ready`.
 
@@ -53,8 +54,9 @@ git worktree list --porcelain                          # the worktree whose bran
 ```
 
 1. The PR's `state` is `MERGED` or `CLOSED`: report that and stop.
-2. Set `WT` to the worktree that has the head branch checked out. Use the current directory when it is on that branch.
-3. No worktree holds the branch (`full` mode only): run `git fetch origin <head>`, then make the tree with the two blocks below. Under `readonly`, use the current directory and say so.
+2. **Under Sindri (`AW_SINDRI_WORKTREE` or `AW_SANDBOX=1`):** NEVER `cd` into or run `git -C` on another worktree from `git worktree list` (sibling worktrees are outside the sandbox and fail with `Operation not permitted`), and NEVER run `sindri worktree create` or `git worktree add`. Set `WT="${AW_SINDRI_WORKTREE:-$PWD}"` directly — Sindri starts this worktree at the PR's head commit on its own local branch (`$AW_SINDRI_BRANCH`) and exposes the PR's remote head branch in `$AW_SINDRI_PR_BRANCH` (when known). If `git -C "$WT" rev-parse HEAD` is behind `headRefOid`, sync in place without touching read-only `refs/remotes`: `git -C "$WT" fetch --no-tags --refmap="" origin "<headRefName>" && git -C "$WT" merge --ff-only FETCH_HEAD`. Skip item 3 below and go straight to item 4.
+3. **Outside Sindri:** Set `WT` to the worktree that has the head branch checked out. Use the current directory when it is on that branch.
+4. No worktree holds the branch (`full` mode only, outside Sindri): run `git fetch origin <head>`, then make the tree with the two blocks below. Under `readonly`, use the current directory and say so.
 
    Ask Sindri first, in a Bash call of its own:
 
@@ -77,7 +79,7 @@ WT=$("$SHARED_DIR/worktree-path.sh" pr-<n>) && git worktree add "$WT" <head> && 
 ```
 
    It prints the path, which is `WT`.
-4. Read or create the state file `$OUT/<n>.json`: `started_at`, `last_head`, `initial_review` (`done` or `skipped`), and `attempts` (a count per item, such as `check:e2e`, `conflict` or `thread:<id>`). A resumed run keeps its `started_at`, so the time cap counts from the first pass.
+5. Read or create the state file `$OUT/<n>.json`: `started_at`, `last_head`, `initial_review` (`done` or `skipped`), `flake_reruns` (item keys already rerun once), `cancel_reruns` (a count per cancelled check and SHA) and `attempts` (a count per item, such as `check:e2e`, `conflict` or `thread:<id>`). A resumed run keeps its `started_at`, so the time cap counts from the first pass.
 
 ## Repo config
 
@@ -129,13 +131,13 @@ bash "$SHARED_DIR/scripts/readiness-observe.sh" "$(jq -r .url "$OUT/$PR-view.jso
 
 First check the head. `HEAD` is `headRefOid` from the view. Every gate holds only when `LOCAL_HEAD` equals `HEAD`.
 
-- Local is behind (someone else pushed): `git -C "$WT" pull --ff-only` when the tree is clean, then run the pass again.
-- Local is ahead (a fix is not pushed yet): push it, then run the pass again.
+- Local is behind (someone else pushed): `git -C "$WT" pull --ff-only` when the tree is clean (under Sindri / `AW_SANDBOX=1`: `git -C "$WT" fetch --no-tags --refmap="" origin "<headRefName>" && git -C "$WT" merge --ff-only FETCH_HEAD`), then run the pass again.
+- Local is ahead (a fix is not pushed yet): push it (under Sindri / `AW_SANDBOX=1`: `git -C "$WT" push origin "HEAD:refs/heads/${AW_SINDRI_PR_BRANCH:-<headRefName>}"`), then run the pass again.
 - The two diverged: stop as a blocker. Never force-push.
 
 Then the four gates, all on `HEAD`:
 
-1. **Checks done and green.** Every check sits in the `pass` or `skipping` bucket; none is `pending`, `fail` or `cancel`. Every required check is in the list. Zero checks is never green when CI exists for the repo: `.github/workflows/`, `.buildkite/` or a required check, or a check seen on an earlier pass. Zero checks counts as pending. Still zero 30 minutes after the push: stop as a blocker ("CI never started on `<sha>`").
+1. **Checks done and green.** Every check sits in the `pass` or `skipping` bucket; none is `pending`, `fail` or `cancel`. Every required check is in the list. Zero checks is never green when CI exists for the repo: `.github/workflows/`, `.buildkite/` or a required check, or a check seen on an earlier pass. Zero checks counts as pending. A check whose name has `(skipped: draft)` is not green. When CI gives no verdict, the [local gate](#when-ci-has-no-verdict) can hold this gate.
 2. **Review bots fresh on HEAD.** For each bot in the list, its latest review that is not `PENDING` has `commit_id` equal to `HEAD` and a state other than `CHANGES_REQUESTED`. A bot that reviewed an older commit and is silent on `HEAD` has not passed. Silence is not clean.
 3. **No open threads.** Zero review threads with `isResolved == false` in `$OUT/$PR-threads.json`, from people and bots alike. The file holds every page, past the first 100. No file means the read failed: this gate fails the pass.
 4. **No conflict.** `mergeable` is `MERGEABLE`. `UNKNOWN` means GitHub is still computing: read it again after 10 seconds, up to 3 times. Still `UNKNOWN` fails this pass.
@@ -144,7 +146,7 @@ These `jq` lines print the check gate and the bot gate:
 
 ```bash
 [ -n "$BOTS" ] || BOTS="$(jq -c '[.[].login | select(endswith("[bot]"))] | unique' "$OUT/$PR-reviews.json")"
-jq -r '"checks: \(length) total, \(map(select(.bucket=="pass" or .bucket=="skipping"))|length) green, \(map(select(.bucket=="pending"))|length) pending (\(map(select(.bucket=="pending").name)|join(", "))), \(map(select(.bucket=="fail" or .bucket=="cancel"))|length) red (\(map(select(.bucket=="fail" or .bucket=="cancel").name)|join(", ")))"' "$OUT/$PR-checks.json"
+jq -r '"checks: \(length) total, \(map(select(.bucket=="pass" or .bucket=="skipping"))|length) green, \(map(select(.bucket=="pending"))|length) pending (\(map(select(.bucket=="pending").name)|join(", "))), \(map(select(.bucket=="fail"))|length) red (\(map(select(.bucket=="fail").name)|join(", "))), \(map(select(.bucket=="cancel"))|length) cancelled (\(map(select(.bucket=="cancel").name)|join(", ")))"' "$OUT/$PR-checks.json"
 jq -r --arg head "$HEAD" --argjson bots "$BOTS" '$bots[] as $b | ([.[] | select(.login==$b and .state!="PENDING")] | last) as $r
   | if $r == null then "bot \($b): no review yet"
     elif $r.commit_id != $head then "bot \($b): stale, last review on \($r.commit_id[0:7]), head is \($head[0:7])"
@@ -156,11 +158,42 @@ Write the five lines (head match, checks, bots, threads, mergeable) to `$OUT/<n>
 
 The readiness line is Sindri's decision (`readiness (observe): held at <sha>: <codes>`, `ready at <sha>` or `unavailable (...)`). It is observe only. It never changes a gate, Step 2's ready step or the report's verdict. Acting on it waits for the project proof reader and a pilot (issue 5222).
 
+## When CI has no verdict
+
+CI can sit queued for hours, never start, or be refused for quota. Don't report `waiting-on-ci` forever. Run the repo's own gate on the head, when nothing that ran is red and either holds:
+
+- **Waited.** Checks are pending, absent or skipped for a draft, and `--ci-wait` minutes have passed since the first pass that saw this head. Keep that time in the state file as `ci_waiting[<sha>]`.
+- **Refused.** Every red check is a job GitHub did not start. Its annotations say so: `gh api repos/{owner}/{repo}/check-runs/<id>/annotations` has "The job was not started because". No wait is needed, and no fixer starts for these checks.
+
+A check that ran and failed goes to Step 4 as before. A cancelled check is rerun first, as Step 4 says.
+
+**Run the gate on `HEAD` merged with the base**, in `WT`, with the tree clean. A head that passes alone can fail on the base it will land on. Use the first that fits:
+
+1. An `aw-meta` team owns this repo (`aw-meta status` names it) and the PR's base is `main`: `aw-meta gate-run <n>`, with `--local` when its `gate.mode` is `ci`. It merges the head onto `origin/main` itself. It needs `gate.localFallback` in `ci` mode; without it, use the next item. Never edit the team file.
+2. The commands the repo's `AGENTS.md` lists for its merge gate (else its build, lint and test commands), for the parts the diff touches. Follow that file's limits on heavy jobs. First fetch the PR's base branch, note its sha as `<base>`, and run `git merge --no-commit --no-ff <base>`. A conflict goes the way any merge conflict of this PR goes. After the run, `git merge --abort` (nothing to abort when `HEAD` already holds `<base>`). Never commit or push that merge.
+3. Neither exists: stop as a blocker ("CI gave no verdict on `<sha>` and the repo has no local gate").
+
+**Spawn a subagent** (tier: default) for the run. It writes the full output to `$AW_DIR/pr-champion/<n>-local-gate.log` and answers with each command, its exit code and its test counts.
+
+A test that fails here is checked alone on the base branch. When it fails there the same way, name it in the report and don't count it (under `aw-meta`, `gate-rerun` records this). Any other failure is a red check: Step 4 fixes it.
+
+With the local gate passing, gate 1 holds. Write `checks: local gate passed at head <sha> on base <base sha>; CI: <pending, refused or absent>` in the gates file, and say the same in the report. A push or a moved base makes the local run stale. CI that finishes before the report decides again: its red is red.
+
+Skip this in `readonly`. Under Sindri, a refused check runs the local gate at once, and a pending one stays `waiting-on-ci`, since a Step doesn't wait.
+
 ## Step 4: Fix what failed, in subagents
 
-Each failure gets its own fixer. Fixers push to the same branch, so run them one at a time: conflict first, then red checks, then threads. After a fixer pushes, go straight back to Step 3; a push restarts every check.
+Each failure gets its own fixer. Fixers push to the same branch, so run them one at a time: conflicts first, then threads, then red checks. Thread fixes land before CI is touched, so one push restarts CI once. After a fixer pushes, go straight back to Step 3; a push restarts every check.
 
 A pending check or a bot that has not reviewed yet is not a failure. Do nothing for it and go to Step 5.
+
+**A cancelled check is not a red check.** Nothing ran to the end, for example because no runner was free. Start no fixer for it. Run it again, then treat it as pending:
+
+1. GitHub Actions: `gh run rerun <run-id> --failed`. When that refuses, `gh run rerun <run-id>`. Buildkite: retry the job.
+2. Count it in `cancel_reruns` in the state file, keyed `check:<name>@<sha>`.
+3. A check cancelled a third time on the same SHA is a blocker: report "cancelled 3 times on `<sha>`" with the run link.
+
+`gh run rerun` waits for nothing: when the run has other jobs still going, it refuses, so leave the check for the next pass.
 
 Every fixer brief has these lines, and asks for the `thin-orchestrator.md` answer shape:
 
@@ -171,6 +204,15 @@ Acceptance criteria: the cause is fixed in source; the check is never skipped, l
 Proof command: <the local command that runs the failing step>
 Answer: verdict, artifact path, up to 5 lines
 ```
+
+**A red check, flake or real?** Before a red check counts as an attempt, **Spawn a subagent** (tier: fast) that classifies it from the log and the history. It calls the check a flake only when both hold:
+
+- The failing test or step is outside the code this PR changes (no changed file or its tests names it), and
+- the base branch shows it unstable: it both passed and failed in runs of the last 5 base commits, or the single rerun below passes.
+
+A check the PR could have broken is real, even if it passed on base. Never call a check a flake because it passed on base alone.
+
+The classifier does not rerun anything. For a flake, you run `gh run rerun <run-id> --failed` once per check per head SHA and count it in `flake_reruns` in the state file (the item key, such as `check:e2e@<sha>`). The rerun is the single retry: if the check is red again on the same SHA, it is real and Step 4 fixes it. A rerun that passes is recorded as `flake` with its run link in the report and adds nothing to `attempts`.
 
 **A red check.** Read the provider from the check's `link`, then **Spawn a subagent** (tier: default; `lean-coder` where installed). Its brief names the log file `$AW_DIR/pr-champion/<n>-ci-<check-slug>.log` and how to fill it:
 
@@ -186,19 +228,19 @@ The fixer writes the log to the file and reads only the failing lines. It finds 
 
 **Open threads.** **Spawn a subagent** (tier: default) that runs **Invoke skill `addressReview`** on the PR. That skill reads the GitHub threads, fixes or answers each one, replies and resolves. Never fix threads with inline GraphQL here.
 
-**A conflict.** **Spawn a subagent** (tier: default; `lean-coder` where installed). Brief: `git fetch origin <base>`, then `git merge origin/<base>` in `WT`. Resolve each conflict, run the tests the merged files touch, commit the merge and push. No rebase, no force push.
+**A conflict.** **Spawn a subagent** (tier: default; `lean-coder` where installed). Brief: `git fetch origin <base>`, then `git merge origin/<base>` in `WT` (under Sindri / `AW_SANDBOX=1`: `git -C "$WT" fetch --no-tags --refmap="" origin <base>` then `git -C "$WT" merge FETCH_HEAD`). Resolve each conflict, run the tests the merged files touch, commit the merge and push (under Sindri / `AW_SANDBOX=1`: `git -C "$WT" push origin "HEAD:refs/heads/${AW_SINDRI_PR_BRANCH:-<headRefName>}"`). No rebase, no force push.
 
 **Attempts.** Add one to the item's count in the state file before each fixer. An item that fails again after 2 fixes is a blocker. A fixer that answers `blocked`, or a finding that needs a product or scope call, is a blocker too.
 
 ## Step 5: Wait, then pass again
 
-Use the **Wait, then run again** capability (`capabilities.md`), every `--interval` seconds, until the time cap. When the wait is a shell command, use the read-only watcher. It returns early when the PR merges or closes:
+Use the **Wait, then run again** capability (`capabilities.md`), every `--interval` seconds, until the time cap. When the wait is a shell command, use the read-only watcher. It returns early when the PR merges or closes, and a watcher run in the background can wake Step 3 before the interval ends:
 
 ```bash
 aw-pr-watch --repo "$OWNER_NAME" --pr "$PR" --interval 60 --deadline "${INTERVAL}s" --json > "$OUT/$PR-watch.jsonl"
 ```
 
-Give that shell call a timeout above the interval. Exit 4 means the interval passed with the PR still open: run Step 3. Exit 0 means it merged or closed (the last line says which): report that. On exit 3 (another watcher holds the PR), 5 (reads failed) or a missing `aw-pr-watch`, run `sleep "$INTERVAL"` instead.
+Give that shell call a timeout above the interval. When the host can run the watcher in the background (a Monitor-style capability), start it that way and run Step 3 on the first `change` line that is a check reaching a final state, a new thread or review, or a new head commit. Ignore a check moving from pending to running. Without a background watcher, this call blocks until the watcher exits. Exit 4 means the interval passed with the PR still open: run Step 3. Exit 0 means it merged or closed (the last line says which): report that. On exit 3 (another watcher holds the PR), 5 (reads failed) or a missing `aw-pr-watch`, run `sleep "$INTERVAL"` instead.
 
 **Don't ask the user early.** While a check is pending, a fixer is running or a bot has not reviewed `HEAD`, say nothing and wait. The run speaks to the person only in Step 6.
 
@@ -211,13 +253,13 @@ Stop only for one of these:
 | all four gates hold on one pass | `merge-ready at <sha>` |
 | the PR is a draft without `--ready`, and gates 1, 3 and 4 hold | `held as draft at <sha>` with the reason |
 | merged or closed by someone else | the final state and who did it |
-| a blocker (Step 4, a diverged head, CI never started, an unreadable log) | what is open, what the fixers tried, the decision needed |
+| a blocker (Step 4, a diverged head, no verdict and no local gate, an unreadable log) | what is open, what the fixers tried, the decision needed |
 | the time cap | everything still open, the last head sha |
 | `readonly` or a Sindri Step | the one pass, below |
 
 Read the sha from git at report time, never from memory: `git -C "$WT" rev-parse HEAD`. It must equal `headRefOid`.
 
-The `merge-ready` report has the PR link, `merge-ready at <full sha>` and the check counts (`14 green, 0 pending, 0 red`). It also lists each bot with the sha it reviewed, the threads resolved during the run and the fixes pushed. It ends with the readiness line as it reads (observe only). Then stop for the human merge. A push after the report makes it stale: run Step 3 first.
+The `merge-ready` report has the PR link, `merge-ready at <full sha>` and the check counts (`14 green, 0 pending, 0 red`). When the local gate stood in, its first lines say **"proof is local, not CI"**, with what CI showed, each command run, its test counts and any test that also fails on base. A branch protection rule that requires checks still stops the merge: say so when `--required` lists any. It also lists each bot with the sha it reviewed, the threads resolved during the run and the fixes pushed. It ends with the readiness line as it reads (observe only). Then stop for the human merge. A push after the report makes it stale: run Step 3 first.
 
 ## Git mode
 
@@ -228,7 +270,12 @@ The `merge-ready` report has the PR link, `merge-ready at <full sha>` and the ch
 
 ## Under Sindri
 
-When the environment has `AW_RESULT_SKILL` (a Sindri Step, for this skill or for a caller), run Steps 0 to 2 and one Step 3 pass. Skip Steps 4 and 5: a Step must not wait for hours, and Sindri's workflow owns the watch. Report `merge-ready at <sha>` only when all four gates hold on that pass. Put "watch skipped: running as a Sindri Step" in the summary. A question goes in `waiting` (a non-empty string), never **Ask the user**.
+When the environment has `AW_RESULT_SKILL` (a Sindri Step, for this skill or for a caller), run Steps 0 to 2, one Step 3 pass, and **one Step 4 fix pass** for any failing gate (conflicts, open threads, already-red checks, or a rerun of cancelled checks; commit and push fixes, or edit PR metadata for PR-description checks), then one fresh Step 3 check of `HEAD`. Skip only **Step 5**: a Step must not wait for hours, and Sindri's `pr_wait` workflow block owns the durable watch. Report `merge-ready at <sha>` only when all four gates hold on that final Step 3 pass; otherwise report `waiting-on-ci` (after pushing fixes, after rerunning a cancelled check, or when checks/bots are still pending) or `blocked` (if a fixer hit a blocker or needs a human decision). Put "watch skipped: running as a Sindri Step" in the summary. A question goes in `waiting` (a non-empty string), never **Ask the user**.
+
+Under Sindri (`AW_SINDRI_WORKTREE` or `AW_SANDBOX=1`):
+- **Stay in `$AW_SINDRI_WORKTREE`.** Never `cd` into another worktree from `git worktree list` and never create a worktree; Sindri starts `$AW_SINDRI_WORKTREE` at the PR head commit on `$AW_SINDRI_BRANCH`.
+- **Fetch without touching `refs/remotes`.** Use `git -C "$WT" fetch --no-tags --refmap="" origin <branch>` whenever syncing `<headRefName>` or `<base>`, because `refs/remotes` is read-only inside the sandbox.
+- **Push to the PR's head branch explicitly.** Push every commit with `git -C "$WT" push origin "HEAD:refs/heads/${AW_SINDRI_PR_BRANCH:-<headRefName>}"` (and pass that exact command in every Step 4 fixer brief). Never run bare `git push`, which would push to the local run branch instead of the PR branch.
 
 ## Next steps
 
@@ -240,7 +287,7 @@ When the environment has `AW_RESULT_SKILL` (a Sindri Step, for this skill or for
 
 ```bash
 [ "${AW_RESULT:-0}" = 1 ] && echo "AW_RESULT=1" || echo "AW_RESULT=0"
-f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; [ -f "$f" ] && . "$f" 2>/dev/null; echo "AW_DIR=${AW_DIR:-}"
+f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; [ -f "$f" ] && . "$f" 2>/dev/null; echo "AW_DIR=${AW_DIR:-}"; echo "AW_RESULT_SKILL=${AW_RESULT_SKILL:-}"; echo "AW_RESULT_FILE=${AW_RESULT_FILE:-}"
 [ "${AW_RESULT:-0}" = 1 ] && [ -z "${AW_DIR:-}" ] && echo "AW_DIR is empty: source skills/_shared/repo-slug.sh, then write the result file; never skip it" || true
 ```
 

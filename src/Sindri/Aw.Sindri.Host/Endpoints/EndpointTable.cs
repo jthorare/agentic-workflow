@@ -16,6 +16,9 @@ internal static class EndpointTable
         _ = group.MapTerminalSocket();
         _ = MapQueries(queries);
         _ = MapCommands(commands);
+        _ = queries.MapRemoteReads();
+        _ = commands.MapRemoteWrites();
+        _ = app.MapRemoteApp();   // /app on the remote port (boards PR 13); 404 on this one
         return app;
     }
 
@@ -65,8 +68,9 @@ internal static class EndpointTable
         _ = queries.MapGetLiveLinearProject();
         _ = queries.MapGetProject();
         _ = queries.MapTodoReads();
-        _ = queries.MapBoardReads();
+        _ = queries.MapBoardReads().MapMateRead();
         _ = queries.MapHomeReads();
+        _ = queries.MapUsageReads();
         _ = queries.MapWorkflowReads();
         _ = queries.MapGetProjects();
         _ = queries.MapMessagesReads();
@@ -131,13 +135,13 @@ internal static class EndpointTable
     {
         // ---- commands: one line per slice, sorted ----
         _ = commands.MapApproveProfile();
-        _ = commands.MapCancelJob().MapRunWorkflow().MapCancelWorkflowRun().MapRerunWorkflowRun().MapMarkWorkflowRunSeen().MapWorkflowWrites().MapAgentNodeControl().MapAnswerQuestion().MapResumeWorkflow();
+        _ = commands.MapCancelJob().MapRunWorkflow().MapCancelWorkflowRun().MapArmWorkflowTimer().MapRerunWorkflowRun().MapMarkWorkflowRunSeen().MapClearNotices().MapWorkflowWrites().MapAgentNodeControl().MapAnswerQuestion().MapResumeWorkflow().MapReopenTriage();
         _ = commands.MapResumeJob();
-        _ = commands.MapCloseItem().MapProjectWrites().MapConnectionWrites().MapMemoryWrites().MapResourceWrites().MapWorktreeWrites().MapToolkitWrites().MapProposalWrites().MapChangeLinearIssue().MapLinearTriageWrites().MapTodoWrites().MapBoardWrites().MapFocusRexSession().MapBindAgent().MapHomeWrites();
+        _ = commands.MapCloseItem().MapProjectWrites().MapConnectionWrites().MapMemoryWrites().MapResourceWrites().MapWorktreeWrites().MapToolkitWrites().MapProposalWrites().MapChangeLinearIssue().MapLinearTriageWrites().MapTodoWrites().MapBoardWrites().MapFocusRexSession().MapMintGatewayToken().MapMateWrites().MapBindAgent().MapHomeWrites();
         _ = commands.MapEndLearnMode().MapAllowDenial();
         _ = commands.MapOpenItem();
         _ = commands.MapPauseService();
-        _ = commands.MapSetReviewLogin().MapSendReviewFix().MapRecordReviewReceipt().MapLinearConnectionWrites();
+        _ = commands.MapSetReviewLogin().MapSendReviewFix().MapRunReviewAction().MapRecordReviewReceipt().MapAttachArtifact().MapLinearConnectionWrites();
         _ = commands.MapResumeService();
         _ = commands.MapRunService();
         _ = commands.MapSessionStarts();
@@ -160,7 +164,7 @@ internal static class EndpointTable
         _ = commands.MapIssueChallenge();
         _ = commands.MapCompleteStep().MapLinearCommentCreate().MapLinearProjectWrites();
         _ = commands.MapSessionHeartbeat();
-        _ = commands.MapSessionExit().MapRecordLimitHit();   // the wrap's calls, proven by the launch secret
+        _ = commands.MapSessionExit().MapRecordLimitHit().MapSandboxGhRead();   // the wrap's calls and read-only sandbox gh proxy, proven by the launch secret
         return commands;
     }
 }

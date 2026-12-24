@@ -14,9 +14,9 @@ namespace Aw.UiDriver.Avalonia;
 /// The verbs, over the app's window. Each one runs on the UI thread through the dispatcher, after a layout pass, so it sees the screen as it is
 /// now; a wait polls from outside the UI thread so the app keeps running while it waits.
 /// </summary>
-/// <param name="window">The window to drive: the app's main window.</param>
+/// <param name="window">The window to drive: the app's main window, or the screen of an app that has no window.</param>
 /// <param name="clock">The clock waits run on.</param>
-internal sealed class DriverHost(Func<Window?> window, TimeProvider clock)
+internal sealed class DriverHost(Func<TopLevel?> window, TimeProvider clock)
 {
     private static readonly TimeSpan _poll = TimeSpan.FromMilliseconds(50);
 
@@ -115,10 +115,15 @@ internal sealed class DriverHost(Func<Window?> window, TimeProvider clock)
         }
 
         var root = tree.Root;
+        if (root is not Window && (request.Width is not null || request.Height is not null))
+        {
+            return UiDriverErrors.Invalid.With("this app has no window to resize: its screen has the size the device gives it");
+        }
+
         (root.Width, root.Height) = (request.Width ?? root.Width, request.Height ?? root.Height);
         root.UpdateLayout();
         // The platform window applies a new size on its own schedule; the answer is the size the window was given, else the size it has.
-        return new WindowResponse(SizeOf(request.Width, root.Bounds.Width), SizeOf(request.Height, root.Bounds.Height), root.Title ?? string.Empty);
+        return new WindowResponse(SizeOf(request.Width, root.Bounds.Width), SizeOf(request.Height, root.Bounds.Height), (root as Window)?.Title ?? string.Empty);
     });
 
     private static int SizeOf(int? given, double current) => given ?? (int)Math.Round(current, MidpointRounding.AwayFromZero);

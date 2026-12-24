@@ -31,6 +31,7 @@ internal sealed partial class WallPaneCard : UserControl
         AddHandler(KeyDownEvent, OnPaneKeyDown, RoutingStrategies.Tunnel);
         Embedded.FitChanged += (_, e) => _ = _bound?.Fit(e.Columns, e.Rows);
         Embedded.AttentionChanged += (_, e) => ForwardAttention(e.Attention);
+        Embedded.WheelScrolled += (_, e) => _ = _bound?.ScrollWheel(e.Lines, e.Column, e.Row);
     }
 
     internal event EventHandler<RoutedEventArgs>? Activated

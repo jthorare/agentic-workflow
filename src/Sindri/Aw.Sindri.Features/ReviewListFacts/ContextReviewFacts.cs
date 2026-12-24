@@ -98,15 +98,19 @@ internal sealed class ContextReviewFacts(IApprovedProfile approvals, ICallerCont
         }
 
         var (head, requested, reviews) = Reviewers(record.Pull);
+        var (mergeable, headRef, labels, comments) = Kept(record.Pull);
         return new ReviewPull(
             repo, number, record.Title, record.Author ?? string.Empty, record.State == RecordState.Draft, record.CreatedAt ?? record.SyncedAt, record.UpdatedAt ?? record.CreatedAt ?? record.SyncedAt,
-            head, requested, reviews, ReviewersRead: record.Pull is not null, Claims: [], record.Url, record.Pull?.Mergeable, record.Pull?.HeadRef)
+            head, requested, reviews, ReviewersRead: record.Pull is not null, Claims: [], record.Url, mergeable, headRef, labels, comments)
         {
             ProfileRepo = Named(record),
         };
     }
 
     private static Core.Ids.RepoName? Named(StoredRecord record) => Core.Ids.RepoName.TryFrom(record.Repo?.Value, out var name) ? name : null;
+
+    // What the stored facts keep besides the reviewers: the merge flag, the head branch, the labels and the comment count (null for a record stored before one was kept).
+    private static (bool? Mergeable, string? HeadRef, IReadOnlyList<string>? Labels, int? Comments) Kept(PullFacts? facts) => (facts?.Mergeable, facts?.HeadRef, facts?.Labels, facts?.Comments);
 
     private static (string? Head, IReadOnlyList<string> Requested, IReadOnlyList<ReviewedAt> Reviews) Reviewers(PullFacts? facts) =>
         facts is null ? (null, [], []) : (facts.HeadSha, facts.RequestedReviewers, [.. facts.Reviews.Select(static r => new ReviewedAt(r.Login, r.Commit, r.NewCommits, r.State))]);

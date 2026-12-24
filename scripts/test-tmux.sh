@@ -68,5 +68,12 @@ if [ -z "$_tt_path" ]; then
   unset _tt_real _tt_expected _tt_path
   return 2 2> /dev/null || exit 2
 fi
+# The guard was the server's only session, so the server ends too, but only after kill-session has returned. A new-session in that gap reaches
+# the dying server and makes nothing (#5600), so wait until it is gone (10 s at most).
+_tt_pid="$(ttmux display-message -p -t awtest-guard '#{pid}' 2> /dev/null)"
 ttmux kill-session -t awtest-guard 2> /dev/null
-unset _tt_expected _tt_path
+case "$_tt_pid" in
+  ''|*[!0-9]*) ;;
+  *) for _tt_i in $(seq 1 200); do kill -0 "$_tt_pid" 2> /dev/null || break; sleep 0.05; done ;;
+esac
+unset _tt_expected _tt_path _tt_pid _tt_i

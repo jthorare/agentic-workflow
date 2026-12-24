@@ -39,7 +39,7 @@ public abstract class BoardCardFoldContract
         var card = BoardCardIds.For(_board, source);
         var ledger = Replay(card, source);
         IProjection[] projections = [new BoardsProjection(_slice.Events), new BoardCardsProjection(_slice.Events)];
-        string[] views = [ViewNames.Boards, ViewNames.BoardCards, ViewNames.BoardCardHistory];
+        string[] views = [ViewNames.Boards, ViewNames.BoardCards, ViewNames.BoardCardHistory, ViewNames.BoardCardReplies];
         _ = (await store.Open(ViewSchema.Version, Token)).Value;
 
         var applied = (await store.Apply(ledger, projections, _slice.Clock.GetUtcNow(), Token)).Value;
@@ -64,6 +64,7 @@ public abstract class BoardCardFoldContract
     private LedgerEvent[] Replay(BoardCardId card, BoardCardSource source)
     {
         var events = _slice.Events;
+        var reply = BoardReplyId.From("11111111-1111-4111-8111-111111111111");
         return
         [
             Recorded.Of(events, EventTypes.BoardCreated, new BoardCreated(_board, "Work", DefaultBoard.Columns, Repo: null), sequence: 1),
@@ -76,6 +77,8 @@ public abstract class BoardCardFoldContract
             Recorded.Of(events, EventTypes.BoardCardReopened, new BoardCardReopened(card, "In Progress", "Reverted by " + Pr2, Pr2, Version: 5), sequence: 8),
             Recorded.Of(events, EventTypes.BoardCardAdded, new BoardCardAdded(_other, _board, "To Do", "Other work", IssueKey: null, PrimaryPr: null, BoardCardIds.Local("other")), sequence: 9),
             Recorded.Of(events, EventTypes.BoardCardLinked, new BoardCardLinked(_other, BoardCardLinkKind.Pr, Pr2, From: null), sequence: 10),
+            Recorded.Of(events, EventTypes.BoardCardReplyRequested, new BoardCardReplyRequested(card, reply, "human", "launch", "question", "session", "hash", 5, "opaque"), sequence: 11),
+            Recorded.Of(events, EventTypes.BoardCardReplied, new BoardCardReplied(card, reply, "human", "launch", "question", "session", 11, "hello"), sequence: 12),
         ];
     }
 
@@ -83,9 +86,11 @@ public abstract class BoardCardFoldContract
     {
         var cards = (await reader.List<BoardCardRow>(ViewNames.BoardCards, Token)).Value;
         var history = (await reader.List<BoardCardHistoryRow>(ViewNames.BoardCardHistory, Token)).Value;
+        var page = (await new BoardReplyHistory(reader).Read(card, human: true, Token)).Value;
+        Assert.Equal("hello", Assert.Single(page.Rows).Text);
         Assert.Equal(2, cards.Count);
         Assert.Contains(cards, c => c.Id == card);
-        return string.Join('\n', cards.Select(static c => Json(c)).Concat(history.Select(static l => Json(l))));
+        return string.Join('\n', cards.Select(static c => Json(c)).Concat(history.Select(static l => Json(l))).Concat(page.Rows.Select(static r => Json(r))));
     }
 
     private static string Json<T>(T value) => System.Text.Encoding.UTF8.GetString(AwJson.Serialize(value, SliceHarness.Json));

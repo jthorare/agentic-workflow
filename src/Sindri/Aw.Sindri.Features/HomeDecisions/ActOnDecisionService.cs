@@ -18,15 +18,14 @@ namespace Aw.Sindri.Features.HomeDecisions;
 /// </summary>
 /// <param name="view">The Home rows.</param>
 /// <param name="asks">Reads the decision as it is now.</param>
-/// <param name="delivery">Delivers an answer.</param>
+/// <param name="answers">Checks the caller, then delivers an answer.</param>
 /// <param name="marks">Records the act on the row.</param>
-/// <param name="scrubber">Scrubs a clarification before it is stored.</param>
+/// <param name="metaAnswers">Writes the answer to a lane's question back to aw-meta.</param>
 /// <param name="callers">Who acts.</param>
 /// <param name="clock">Bounds a snooze time.</param>
-internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks asks, QuestionDelivery delivery, DecisionMarks marks, ITextScrubber scrubber, ICallerContextAccessor callers, TimeProvider clock)
+internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks asks, CallerAnswers answers, DecisionMarks marks, MetaQuestionWriteBack metaAnswers, ICallerContextAccessor callers, TimeProvider clock)
     : IService<ActOnDecisionRequest, ActOnDecisionResponse>
 {
-    private const int ClarifyMax = 8000;
     private const int SnoozeDays = 365;
     private const string ReadAgain = "nothing was sent (fix: read the decision again)";
     private static readonly HashSet<string> _actions = new([AskEffects.Accept, AskEffects.Choose, AskEffects.Clarify, AskEffects.Defer], StringComparer.Ordinal);
@@ -35,7 +34,7 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
     public async ValueTask<Result<ActOnDecisionResponse>> Handle(ActOnDecisionRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (OwnerCaller.Refusal(callers, "settling a decision") is { } refused)
+        if (OwnerCaller.RefusalUnlessPaired(callers, "settling a decision") is { } refused)
         {
             return refused;
         }
@@ -135,18 +134,23 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
 
     private async ValueTask<Result<ActOnDecisionResponse>> Answer(ActOnDecisionRequest request, HomeRow row, DecisionSnapshot now, CancellationToken cancellationToken)
     {
+        if (now.Question is null && now.Ask.CannotAnswer is null && MetaQuestionRef.Of(row.Decision) is { } lane)
+        {
+            return await AnswerLane(request, row, now.Ask, lane, cancellationToken).ConfigureAwait(false);
+        }
+
         if (now is not { Ask.CannotAnswer: null, Question: { Payload: { } payload } question })
         {
             return SindriErrors.HomeActionRefused.With(now.Ask.CannotAnswer ?? "Sindri can't answer this decision yet (fix: answer it where it was asked).");
         }
 
-        var picked = string.Equals(request.Action, AskEffects.Accept, StringComparison.Ordinal) ? Recommended(payload.Recommended) : Chosen(request, now.Ask.Options, payload.Choices);
+        var picked = string.Equals(request.Action, AskEffects.Accept, StringComparison.Ordinal) ? Recommended(payload.Recommended) : Chosen(request, now.Ask.Options, payload);
         if (picked.IsError)
         {
             return picked.Error;
         }
 
-        var delivered = await delivery.Deliver(BuildAnswer(payload, picked.Value), question.Sequence, cancellationToken).ConfigureAwait(false);
+        var delivered = await answers.Deliver(BuildAnswer(payload, picked.Value), question.Sequence, cancellationToken).ConfigureAwait(false);
         if (delivered.IsError)
         {
             return delivered.Error;
@@ -156,9 +160,27 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
         return Did(request, now.Ask, string.Equals(request.Action, AskEffects.Choose, StringComparison.Ordinal) ? request.Choice : null, delivered.Value, until: null);
     }
 
+    // A lane's question: only the owner's own words answer it ('accept' has nothing recommended to accept), and aw-meta takes them through its own command.
+    private async ValueTask<Result<ActOnDecisionResponse>> AnswerLane(ActOnDecisionRequest request, HomeRow row, HomeAsk ask, MetaQuestionRef lane, CancellationToken cancellationToken)
+    {
+        if (string.Equals(request.Action, AskEffects.Accept, StringComparison.Ordinal))
+        {
+            return SindriErrors.HomeActionRefused.With("nothing is recommended for this decision (fix: choose it with your answer in 'text')");
+        }
+
+        var written = await metaAnswers.Answer(lane, request.Text?.Trim(), cancellationToken).ConfigureAwait(false);
+        if (written.IsError)
+        {
+            return written.Error;
+        }
+
+        await MarkAnswered(row).ConfigureAwait(false);
+        return Did(request, ask, option: null, request.Text?.Trim(), until: null);
+    }
+
     private GraphAnswer BuildAnswer(WorkflowQuestionPayload payload, string picked)
     {
-        var choices = payload.Choices.Count > 0;
+        var choices = payload.Choices.Contains(picked, StringComparer.Ordinal);
         return new GraphAnswer(payload.Run, payload.Node, choices ? null : picked, choices ? picked : null, By()) { Item = payload.Item };
     }
 
@@ -170,7 +192,7 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
             return;
         }
 
-        var surface = row.Decision?.Surfaces.FirstOrDefault(static s => string.Equals(s.Source, WorkflowQuestionSource.SourceName, StringComparison.Ordinal));
+        var surface = row.Decision?.Surfaces.FirstOrDefault(static s => string.Equals(s.Source, WorkflowQuestionSource.SourceName, StringComparison.Ordinal) || string.Equals(s.Source, MetaOwnerQueueSource.SourceName, StringComparison.Ordinal));
         if (surface is not null)
         {
             _ = await marks.Answered(row, surface, CancellationToken.None).ConfigureAwait(false);
@@ -182,23 +204,19 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
         : recommended;
 
     // The answer the person chose, as the question itself words it: the options they read are cleaned, the run wants its own.
-    private static Result<string> Chosen(ActOnDecisionRequest request, IReadOnlyList<string> shown, IReadOnlyList<string> choices)
+    private static Result<string> Chosen(ActOnDecisionRequest request, IReadOnlyList<string> shown, WorkflowQuestionPayload payload)
     {
+        var choices = payload.Choices;
         if (choices.Count == 0)
         {
-            if (request.Choice is not null)
-            {
-                return SindriErrors.HomeActionRefused.With("this question has no options (fix: send the answer as 'text')");
-            }
+            return request.Choice is null
+                ? Typed(request.Text)
+                : SindriErrors.HomeActionRefused.With("this question has no options (fix: send the answer as 'text')");
+        }
 
-            if (string.IsNullOrWhiteSpace(request.Text))
-            {
-                return SindriErrors.HomeTextLength.With("the answer is empty (fix: write it in 'text')");
-            }
-
-            return request.Text.Length > QuestionDelivery.AnswerMax
-                ? SindriErrors.HomeTextLength.With(string.Create(CultureInfo.InvariantCulture, $"an answer is at most {QuestionDelivery.AnswerMax} characters, not {request.Text.Length} (fix: shorten 'text')"))
-                : request.Text;
+        if (payload.FreeText && request.Choice is null && !string.IsNullOrWhiteSpace(request.Text))
+        {
+            return Typed(request.Text);
         }
 
         var matches = request.Choice is { } choice ? choices.Where((_, at) => string.Equals(shown[at], choice, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).Take(2).ToList() : [];
@@ -207,15 +225,27 @@ internal sealed class ActOnDecisionService(IHomeViewReader view, DecisionAsks as
             : SindriErrors.HomeActionRefused.With($"the answer must be exactly one of the options (fix: send 'choice' as one of: {string.Join(", ", shown)})");
     }
 
+    private static Result<string> Typed(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return SindriErrors.HomeTextLength.With("the answer is empty (fix: write it in 'text')");
+        }
+
+        return text.Length > QuestionDelivery.AnswerMax
+            ? SindriErrors.HomeTextLength.With(string.Create(CultureInfo.InvariantCulture, $"an answer is at most {QuestionDelivery.AnswerMax} characters, not {text.Length} (fix: shorten 'text')"))
+            : text;
+    }
+
     private async ValueTask<Result<ActOnDecisionResponse>> Clarify(ActOnDecisionRequest request, HomeRow row, HomeAsk ask, CancellationToken cancellationToken)
     {
         var text = request.Text?.Trim() ?? string.Empty;
-        if (text.Length is 0 or > ClarifyMax)
+        if (text.Length is 0 or > DecisionMarks.ClarifyMax)
         {
-            return SindriErrors.HomeTextLength.With(string.Create(CultureInfo.InvariantCulture, $"a clarification is 1 to {ClarifyMax} characters, not {text.Length} (fix: write what you want to know in 'text')"));
+            return SindriErrors.HomeTextLength.With(string.Create(CultureInfo.InvariantCulture, $"a clarification is 1 to {DecisionMarks.ClarifyMax} characters, not {text.Length} (fix: write what you want to know in 'text')"));
         }
 
-        var kept = await marks.Clarified(row, ask.Expect.Ask, SafeText.CleanBlock(scrubber, text, ClarifyMax), By(), cancellationToken).ConfigureAwait(false);
+        var kept = await marks.Clarified(row, ask.Expect.Ask, text, By(), cancellationToken).ConfigureAwait(false);
         return kept.IsError ? kept.Error : Did(request, ask, option: null, answer: null, until: null);
     }
 

@@ -24,7 +24,7 @@ public sealed class WorktreeAccess(ICallerContextAccessor callers, IApprovedProf
     /// <param name="requested">The --repo, or null.</param>
     /// <param name="caller">The caller.</param>
     /// <param name="cancellationToken">Cancels the profile read.</param>
-    /// <returns>The repo's name and main checkout; SND-INVALID-INPUT when none is named or the profile lacks it; SND-AUTH-002 when a session names a repo other than its own.</returns>
+    /// <returns>The repo's name and main checkout; SND-INVALID-INPUT when none is named or the profile lacks it.</returns>
     public async ValueTask<Result<(string Name, string Root)>> Repo(string? requested, CallerContext caller, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(caller);
@@ -32,11 +32,6 @@ public sealed class WorktreeAccess(ICallerContextAccessor callers, IApprovedProf
         if (name is null)
         {
             return SindriErrors.InvalidInput.With("name the repo with --repo (or run it inside a repo of the profile)");
-        }
-
-        if (caller.Class == CallerClass.Session && caller.Repo is { } own && !string.Equals(own.Value, name, StringComparison.Ordinal))
-        {
-            return SindriErrors.AuthRefused.With($"a session works on its own repo ({own.Value}), not {name}");
         }
 
         var entry = await Entry(name, cancellationToken).ConfigureAwait(false);
@@ -62,11 +57,6 @@ public sealed class WorktreeAccess(ICallerContextAccessor callers, IApprovedProf
             return null;
         }
 
-        if (caller.Repo is not { } own || !string.Equals(own.Value, worktree.Repo, StringComparison.Ordinal))
-        {
-            return SindriErrors.AuthRefused.With($"a session may release only worktrees of its own repo, and {worktree.Ref} is of {worktree.Repo}");
-        }
-
         return string.Equals(worktree.Owner, caller.Actor, StringComparison.Ordinal)
             ? null
             : SindriErrors.AuthRefused.With($"{worktree.Ref} was made by {worktree.Owner}; a session releases only its own");
@@ -80,6 +70,6 @@ public sealed class WorktreeAccess(ICallerContextAccessor callers, IApprovedProf
     {
         ArgumentNullException.ThrowIfNull(worktree);
         ArgumentNullException.ThrowIfNull(state);
-        return new WorktreeView(WorktreeId.From(worktree.Ref), worktree.Path, worktree.Repo, worktree.Branch, worktree.Strategy, state.Reclaimable, Tracked: true, state.Dirty, state.Merged, state.Missing, worktree.Owner, worktree.BaseCommit);
+        return new WorktreeView(WorktreeId.From(worktree.Ref), worktree.Path, worktree.Repo, worktree.Branch, worktree.Strategy, state.Reclaimable, Tracked: true, state.Dirty, state.Merged, state.Missing, worktree.Owner, worktree.BaseCommit, NotRead: state.NotRead);
     }
 }

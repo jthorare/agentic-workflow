@@ -120,8 +120,9 @@ public sealed class DecisionAsksTests
 
         Assert.Equal("Which port?", ask.Decision);
         Assert.Null(ask.Log);
-        Assert.Contains("aw-meta owner-answer q7", ask.CannotAnswer, StringComparison.Ordinal);
-        Assert.Equal(["clarify", "defer"], ask.Effects.Select(static e => e.Action), StringComparer.Ordinal);
+        Assert.Null(ask.CannotAnswer);
+        Assert.True(ask.TakesText);
+        Assert.Contains("aw-meta relays it to the lane", ask.Effects.Single(static e => e.Option is null && string.Equals(e.Action, "choose", StringComparison.Ordinal)).Effect, StringComparison.Ordinal);
     }
 
     [Fact]

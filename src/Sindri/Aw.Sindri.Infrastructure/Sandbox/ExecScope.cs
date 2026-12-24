@@ -29,8 +29,7 @@ internal static class ExecScope
     /// <param name="pgroupsDirectory">The folder of the group files.</param>
     /// <returns>The scope function.</returns>
     internal static Func<LaunchId, ScopeLimits, IReadOnlyList<string>, IReadOnlyList<string>> Mac(string pgroupsDirectory) =>
-        (launch, _, inner) =>
-        ["/usr/bin/perl", "-e", MacScript, ProcessGroupFiles.PgidPath(pgroupsDirectory, launch.Value) ?? throw new ArgumentException("the launch is not a file name", nameof(launch)), .. inner];
+        (launch, _, inner) => ProcessGroupScopeArgv.Start(pgroupsDirectory, launch.Value, inner);
 
     /// <summary>Gets what the macOS exec does after its command ends: ends the command's group if it is still alive, then removes the group file (the .oom record stays) and gives the terminal back to sindri if the command's group still holds it.</summary>
     /// <param name="pgroupsDirectory">The folder of the group files.</param>

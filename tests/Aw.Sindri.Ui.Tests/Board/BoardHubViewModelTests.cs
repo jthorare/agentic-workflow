@@ -322,13 +322,13 @@ public sealed class BoardHubViewModelTests
     }
 
     [Fact]
-    public async Task The_PR_only_cards_come_after_the_stored_ones_and_none_can_be_dragged()
+    public async Task The_PR_only_cards_come_after_the_stored_ones_and_can_be_dragged()
     {
         var hub = await Shown(BoardSamples.Board([BoardSamples.Card("crd_9", "In Review", "Stored")], [BoardSamples.PrOnly(BoardSamples.Pr(42))], leftBehind: 0, BoardSamples.Github));
 
         var review = hub.Columns.Single(c => c.IsReview).Cards;
 
-        Assert.Equal([("crd_9", true), ("acme/app#42", false)], review.Select(c => (c.Id, c.IsDraggable)));
+        Assert.Equal([("crd_9", true), ("acme/app#42", true)], review.Select(c => (c.Id, c.IsDraggable)));
     }
 
     [Fact]
@@ -356,7 +356,7 @@ public sealed class BoardHubViewModelTests
         Assert.All(inProgress, static c => Assert.True(c.IsSessionOnly && !c.IsDraggable && c.CanOpenInRex));
         Assert.Equal((1, 1, 3, true), (hub.RunningCount, hub.NeedsYouCount, hub.SidebarAgents.Count, hub.HasSidebarAgents));
         Assert.Equal(
-            [("FRN-8943 census input capped at 100", "Waiting · Open Rex"), ("fix board sidebar", $"Running · {blk2}"), ("docs cleanup", $"Idle · {blk3}")],
+            [("census input capped at 100 FRN-8943", "Waiting · Open Rex"), ("fix board sidebar", "Running"), ("docs cleanup", "Idle")],
             hub.SidebarAgents.Select(static a => (a.Headline, a.StatusText)));
 
         hub.SelectAgentEntry(hub.SidebarAgents[0]);

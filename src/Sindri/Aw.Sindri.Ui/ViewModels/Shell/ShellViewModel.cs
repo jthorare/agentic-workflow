@@ -69,6 +69,7 @@ internal sealed partial class ShellViewModel : ObservableObject
         _api = api;
         FollowViews();
         NeedsYou = new NeedsYouViewModel(preferences, motion ?? new StillMotion(), clock);
+        Notices = new NoticesViewModel(clock, ClearNotices);
         Decision = new DecisionSheetViewModel(api, () => Health.ApiUrl(), clock, decisions, clipboard);
         InitNeedsYou(clipboard);
         Inbox = InitInbox(api, clipboard, (window ?? WindowPorts.None).Launcher);
@@ -80,6 +81,7 @@ internal sealed partial class ShellViewModel : ObservableObject
         InitAgents(clipboard, window.Launcher, window);
         InitContext(api, clipboard, window.Launcher);
         InitBoard(window);
+        InitMate(window);
         Queue.PropertyChanged += OnQueueChanged;
         Create.Created += (_, created) => Queue.Reveal(created.ItemId);
         InitAnnouncements();
@@ -241,6 +243,8 @@ internal sealed partial class ShellViewModel : ObservableObject
             Setup.RevealChecklist();   // every way into Settings (the rail, ⌘,, G U, the setup link, Home's line) shows the checklist, its first section
             ReadLinearConnection();   // after the checklist's reveal, so a Connect that asked for the Linear card is the last scroll
             ReadTodoNoteCard(library);
+            _ = RemoteAccess.Refresh(CancellationToken.None);
+            _ = RemoteAccess.Watch(() => CurrentPage == PageId.Settings, CancellationToken.None);
         }
 
         if (page == PageId.Context)
@@ -265,6 +269,7 @@ internal sealed partial class ShellViewModel : ObservableObject
         else if (CurrentPage == PageId.Settings)
         {
             LinearConnection.Leave();   // the click's own "Saved." goes with the page, so the next open shows what is true then
+            RemoteAccess.Leave();
         }
         else if (CurrentPage == PageId.Reviews)
         {

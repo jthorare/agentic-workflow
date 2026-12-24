@@ -21,7 +21,6 @@ internal sealed partial class BoardCardViewModel
         nameof(QuickActionMenuItems),
     ];
 
-    private BoardCardQuickActionContext _quickActionContext = BoardCardQuickActionContext.Empty;
     private bool _runningQuickAction;
 
     /// <summary>The card's primary PR identifier ('owner/name#42'), or empty when none is bound.</summary>
@@ -112,14 +111,6 @@ internal sealed partial class BoardCardViewModel
     public string QuickActionMenuTip => Labels.BoardQuickActionMenuTip;
 #pragma warning restore CA1822, MA0041
 
-    /// <summary>Updates the board context (columns, bindings, active workflows) and refreshes resolved quick actions.</summary>
-    /// <param name="context">The board's latest quick-action context.</param>
-    internal void SetQuickActionContext(BoardCardQuickActionContext context)
-    {
-        _quickActionContext = context;
-        RefreshQuickAction();
-    }
-
     /// <summary>Re-resolves primary and menu quick actions from the card's current state and board context.</summary>
     internal void RefreshQuickAction()
     {
@@ -169,7 +160,8 @@ internal sealed partial class BoardCardViewModel
         BoardCardQuickActionKind.MoveToColumn => ExecuteMoveQuickActionAsync(action.TargetColumn, cancellationToken),
         BoardCardQuickActionKind.ToggleHandsOff => ExecuteHandsOffQuickActionAsync(action.HandsOffValue ?? !IsHandsOff, cancellationToken),
         BoardCardQuickActionKind.OpenLink => ExecuteOpenLinkQuickActionAsync(cancellationToken),
-        BoardCardQuickActionKind.OpenInRex => ExecuteOpenRexQuickActionAsync(cancellationToken),
+        BoardCardQuickActionKind.OpenInRex => OpenInRex(cancellationToken),
+        BoardCardQuickActionKind.RemoveFromBoard => ExecuteRemoveQuickActionAsync(cancellationToken),
         _ => Task.CompletedTask,
     };
 
@@ -190,6 +182,17 @@ internal sealed partial class BoardCardViewModel
         QuickActionStatusText = FormatWorkflowOutcome(slug, started.Value);
     }
 
+    private static string MovedTo(string column) => $"Moved to {column}";
+
+    // "Moved to To Do" is wrong once the card left To Do, as Auto-move does by itself (issue 5567)
+    private void ForgetMoveOf(string before, string now)
+    {
+        if (!string.Equals(before, now, StringComparison.OrdinalIgnoreCase) && string.Equals(QuickActionStatusText, MovedTo(before), StringComparison.OrdinalIgnoreCase))
+        {
+            QuickActionStatusText = string.Empty;
+        }
+    }
+
     private async Task ExecuteMoveQuickActionAsync(string? targetColumn, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(targetColumn) || string.Equals(Column, targetColumn, StringComparison.OrdinalIgnoreCase))
@@ -200,7 +203,7 @@ internal sealed partial class BoardCardViewModel
         if (_ports.MoveCard is null)
         {
             ApplyColumn(targetColumn);
-            QuickActionStatusText = $"Moved to {targetColumn}";
+            QuickActionStatusText = MovedTo(targetColumn);
             return;
         }
 
@@ -210,7 +213,15 @@ internal sealed partial class BoardCardViewModel
             return;
         }
 
-        QuickActionStatusText = $"Moved to {targetColumn}";
+        QuickActionStatusText = MovedTo(targetColumn);
+    }
+
+    private async Task ExecuteRemoveQuickActionAsync(CancellationToken cancellationToken)
+    {
+        if (_ports.RemoveCard is not null && await _ports.RemoveCard(this, cancellationToken).ConfigureAwait(true) is { } failed)
+        {
+            NoteText = Labels.BoardActionFailed("remove the card", failed);
+        }
     }
 
     private async Task ExecuteHandsOffQuickActionAsync(bool on, CancellationToken cancellationToken)
@@ -243,23 +254,9 @@ internal sealed partial class BoardCardViewModel
             return;
         }
 
-        var opened = await _ports.OpenLink(link, cancellationToken).ConfigureAwait(true);
-        if (!opened)
+        if (!await _ports.OpenLink(link, cancellationToken).ConfigureAwait(true))
         {
             NoteText = Labels.BoardLinkRefused;
-        }
-    }
-
-    private async Task ExecuteOpenRexQuickActionAsync(CancellationToken cancellationToken)
-    {
-        if (RexBlock is not { } block)
-        {
-            return;
-        }
-
-        if (await _ports.FocusRex(block, cancellationToken).ConfigureAwait(true) is { } failed)
-        {
-            NoteText = Labels.BoardRexFailed(failed);
         }
     }
 

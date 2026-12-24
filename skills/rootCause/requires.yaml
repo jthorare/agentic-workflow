@@ -1,3 +1,9 @@
 bins: [git, gh]
 agents: [lean-researcher]
 skills: [formal-verify]
+# Optional MCP tools for `--linear <ID>`, each used only when its server is connected (a miss goes in the report, never in
+# `mcp:`, so a box without them still runs the skill). All read-only.
+#   linear:  get_issue, list_comments, get_attachment, extract_images
+#   jam:     getVideoTranscript, getConsoleLogs, getNetworkRequests, getUserEvents
+#   grafana: query_loki_logs, search_tempo_traces, get_tempo_trace (SigNoz: its log and trace query tools only)
+#   planetscale: describe_table, safe_read_query (read-only, LIMIT on every query)

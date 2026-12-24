@@ -20,7 +20,7 @@ internal sealed class MarkWorkflowRunSeenService(IWorkflowRunStore runs, ICaller
     public async ValueTask<Result<MarkWorkflowRunSeenResponse>> Handle(MarkWorkflowRunSeenRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (callers.Current is not { Class: CallerClass.Human or CallerClass.Service } caller)
+        if (callers.Current is not { Class: CallerClass.Human or CallerClass.Session or CallerClass.Service } caller)
         {
             return SindriErrors.AuthRefused.With("Marking a run seen is the owner's to do; a session can't (fix: ask the owner to open the run)");
         }

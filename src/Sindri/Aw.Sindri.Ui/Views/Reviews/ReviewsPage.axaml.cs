@@ -13,6 +13,7 @@ internal sealed partial class ReviewsPage : UserControl
     {
         InitializeComponent();
         AddHandler(KeyDownEvent, OnKeyDown);
+        WatchRepoDrag();
     }
 
     private ReviewsPageViewModel? Page => DataContext as ReviewsPageViewModel;

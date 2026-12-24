@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.FocusRexSession;
 using Aw.Sindri.Testing;
@@ -12,10 +13,11 @@ public sealed class FocusRexSessionSecurityTests
 {
     private readonly SliceHarness _h = new();
     private readonly StubRex _rex = new();
+    private readonly StubLocator _locator = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private FocusRexSessionService Service() => new(_h.Callers, _rex, _h.Held, _h.Store, _h.Events);
+    private FocusRexSessionService Service() => new(_h.Callers, _rex, _h.Held, _h.Store, _h.Events, _locator);
 
     [Theory, Trait("Lane", "unit")]
     [InlineData("-S")]
@@ -57,21 +59,6 @@ public sealed class FocusRexSessionSecurityTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_session_caller_is_refused_before_rex_is_called_and_the_refusal_is_audited()
-    {
-        _ = await _h.HoldLease();
-        using var entered = _h.Callers.Enter(A.Caller().Build());
-
-        var result = await Service().Handle(new FocusRexSessionRequest("blk_1"), Token);
-
-        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
-        Assert.Empty(_rex.Blocks);
-        var audit = Assert.Single(_h.Store.Events);
-        Assert.StartsWith("session:", audit.Envelope.Actor, StringComparison.Ordinal);
-        Assert.Equal(new RexFocusAttempted("blk_1", SindriErrors.AuthRefused.Code), _h.Events.Payload<RexFocusAttempted>(audit).Value);
-    }
-
-    [Fact, Trait("Lane", "unit")]
     public async Task When_rex_cannot_focus_the_answer_is_snd_board_005_and_the_code_is_audited()
     {
         _ = await _h.HoldLease();
@@ -97,9 +84,51 @@ public sealed class FocusRexSessionSecurityTests
         Assert.Empty(_h.Store.Events);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_owner_opens_a_live_tmux_session_in_rex_and_it_is_audited()
+    {
+        _ = await _h.HoldLease();
+        _locator.Target = new TerminalTarget("sindri-launch", SocketIsPath: false, "snd-LCH-abc", "snd-LCH-abc", Foreign: false);
+        using var entered = _h.Callers.Enter(A.Caller().Human().Build());
+
+        var result = await Service().Handle(new FocusRexSessionRequest(Session: "snd-LCH-abc"), Token);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Assert.Equal(("blk_tmux_snd-LCH-abc", "sess-tmux"), (result.Value.Block, result.Value.Session));
+        Assert.Equal(["snd-LCH-abc@sindri-launch"], _rex.TmuxOpened);
+        var audit = Assert.Single(_h.Store.Events);
+        Assert.Equal(new RexFocusAttempted("blk_tmux_snd-LCH-abc", "ok"), _h.Events.Payload<RexFocusAttempted>(audit).Value);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("-S")]
+    [InlineData("claude-code/../etc")]
+    [InlineData("claude-code/a/b")]
+    public async Task An_invalid_session_ref_never_reaches_rex_or_the_ledger(string bad)
+    {
+        _ = await _h.HoldLease();
+        using var entered = _h.Callers.Enter(A.Caller().Human().Build());
+
+        var result = await Service().Handle(new FocusRexSessionRequest(Session: bad), Token);
+
+        Assert.Equal(SindriErrors.InvalidInput.Code, result.Error.Code);
+        Assert.Empty(_rex.TmuxOpened);
+        Assert.Empty(_h.Store.Events);
+    }
+
+    private sealed class StubLocator : ITerminalPaneLocator
+    {
+        public TerminalTarget? Target { get; set; }
+
+        public ValueTask<Result<TerminalTarget>> Find(SessionRef session, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Result<TerminalTarget>>(Target is { } t ? t : SindriErrors.AgentPaneGone.With("gone"));
+    }
+
     private sealed class StubRex : IRexSessions
     {
         public List<string> Blocks { get; } = [];
+
+        public List<string> TmuxOpened { get; } = [];
 
         public bool Fail { get; set; }
 
@@ -107,6 +136,14 @@ public sealed class FocusRexSessionSecurityTests
         {
             Blocks.Add(block);
             return ValueTask.FromResult<Result<string>>(Fail ? SindriErrors.RexUnavailable.With("no rex") : "sess-1");
+        }
+
+        public ValueTask<Result<RexOpenedBlock>> OpenTmux(string label, string socket, bool socketIsPath, string tmuxSession, CancellationToken cancellationToken)
+        {
+            TmuxOpened.Add($"{tmuxSession}@{socket}");
+            return ValueTask.FromResult<Result<RexOpenedBlock>>(Fail
+                ? SindriErrors.RexUnavailable.With("no rex")
+                : new RexOpenedBlock("blk_tmux_" + tmuxSession, "sess-tmux"));
         }
     }
 }

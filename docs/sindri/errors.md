@@ -42,11 +42,16 @@ Generated from `sindri/src/errors.ts` by `cd sindri && npm run gen`. Do not edit
 | `SND-INDEX-404` | No index has been built for this repo. | sindri index build --repo &lt;name&gt; |
 | `SND-BOARD-003` | The card is hands-off, so Sindri does not start a run on it or move it on its own. | Work on the card yourself, or turn automation back on with `sindri board card hands-off <card> --off`. |
 | `SND-BOARD-005` | Rex can't focus the session: `rex` isn't on the PATH, the Rex server doesn't answer `rex version`, the block is unknown, or Rex gave no session id. | Open the Rex app, or use the card's `>_ Peek` terminal. |
+| `SND-BOARD-008` | The column's workflow binding closes a circle: the board's "on enter" and "on exit" bindings would move a card round on their own. The message names the columns. Saving, previewing and switching the binding back on are refused. | Change the outcome column of one binding in the circle, or switch that binding off. |
 | `SND-BOARD-404` | No board has that id. | Run `sindri board list` to list the boards. |
 | `SND-BOARD-409` | A board with that name already reads that repo. | Pick another name, or run `sindri board list` to find the board that has it. |
 | `SND-CARD-001` | The PR, run, session, branch or evidence is linked to another card that is other work. Nothing was merged: the conflict shows on the card that asked. | Run `sindri board card show <card>` on both cards, then link it to the right one. |
 | `SND-CARD-404` | No card has that id. | Run `sindri board show <board> --json` to list a board's cards. |
 | `SND-CARD-409` | The card changed since you read it (the `--version` you sent is old, or other writes kept winning). | Run `sindri board card show <card>`, then retry with its version. |
+| `SND-GATEWAY-001` | The gateway endpoint is off: `harness.gateway.enabled` isn't `true` in the profile. | Set `harness.gateway.enabled: true` in the profile (edits apply on save), then ask again. |
+| `SND-GATEWAY-002` | The directory isn't inside a profiled repo, so no gateway token can be scoped to it. | Run it from a checkout or worktree of a repo in the profile (`sindri repo status`). |
+| `SND-GATEWAY-003` | `/sindri/gateway/mcp` got no bearer token, an unknown one or an expired one (HTTP 401). | Mint a new token with `sindri gateway token` and send it as `Authorization: Bearer <token>`. |
+| `SND-GATEWAY-004` | A tool call through `/sindri/gateway/mcp` named a `repo` other than the one its token is scoped to. | Drop the `repo` argument (the token's repo is the default), or mint a token from the other repo's checkout. |
 | `SND-ITEM-404` | No such item in the ledger. | Run `sindri observe` to list items. |
 | `SND-LEDGER-001` | The ledger was written by a newer sindri. | Upgrade sindri (`git pull` then `scripts/install-cs.sh`), then rerun. |
 | `SND-LOCK-001` | Another sindri run holds the lock. | wait a moment and rerun; `sindri doctor` shows the holder |
@@ -152,6 +157,27 @@ Generated from `sindri/src/errors.ts` by `cd sindri && npm run gen`. Do not edit
 | `SND-TRACKER-404` | The tracker has no such item. | Check the id with `sindri observe`. |
 | `SND-TRACKER-405` | This tracker can't write. | The plan-file tracker is read-only; edit the plan file. |
 
+## SND-REMOTE-010 to 023 (`sindri remote connect`)
+
+The client side of a tunnel: the machine that runs `sindri remote connect <ssh host>`. Codes 001 to 009 are the host's.
+The message of each code carries ssh's own last line when ssh said something.
+
+| Code | Meaning | Fix |
+|---|---|---|
+| `SND-REMOTE-010` | No `ssh` program is on PATH. | Install OpenSSH's client. |
+| `SND-REMOTE-011` | ssh doesn't trust the host's key: the host is new, or its key changed. Sindri never answers that prompt for you. Or ssh trusts the key, but it is another one than when this computer paired. | For ssh: run `ssh <host>` once in a terminal and answer it. For the pairing: `sindri remote disconnect <host> --forget`, then connect again. |
+| `SND-REMOTE-012` | ssh can't log in without asking: no key or agent has access, or the login needs a password or a second factor. | Make `ssh <host>` log in with a key and no prompt. |
+| `SND-REMOTE-013` | ssh can't reach the host, or the host didn't answer in time. | Check the name with `ssh <host>`. After a first connect Sindri keeps trying. |
+| `SND-REMOTE-014` | The host has no `sindri` command. | Install Sindri there. `remote connect` never installs it. |
+| `SND-REMOTE-015` | Sindri isn't running on the host, or its remote port isn't listening. | Start it there: `sindri --headless`. `remote connect` never starts it. |
+| `SND-REMOTE-016` | Remote access is off on the host. | Run `sindri remote on` there. |
+| `SND-REMOTE-017` | The tunnel is down: ssh exited, the forward didn't open, nothing answered through it, or the host's Sindri gave an answer this build can't read. | After a first connect Sindri reconnects. Before it, the message says what went wrong. |
+| `SND-REMOTE-018` | This computer's access ended on the host: revoked there, or unused for 30 days. Or it isn't paired and the run had `--no-pair`. Sindri stops and doesn't reconnect. | Run `sindri remote connect <host>` yourself: it pairs again. |
+| `SND-REMOTE-019` | Another `sindri remote connect` already keeps this host's tunnel, or a disconnect waited 10 seconds for it. | `sindri remote list`, then `sindri remote disconnect <host>`. |
+| `SND-REMOTE-020` | No host by that name was added on this machine. | `sindri remote list` shows the names. |
+| `SND-REMOTE-021` | The host's folder under `$AW_SINDRI_HOME/remote/hosts/` can't be read or written. | Check the folder's owner and mode (700). |
+| `SND-REMOTE-023` | The name now reaches another Sindri than the one this computer paired with, or the tunnel's far end isn't that host's Sindri. | `sindri remote disconnect <host> --forget`, then `sindri remote connect <host>`. |
+
 ## Retired (reserved, never reused)
 
 These codes went with Onyx (#1598). They are never given to a new error, so an old log line can't be read as something else.
@@ -233,3 +259,19 @@ Words from the first-run spec (`docs/superpowers/specs/2026-11-12-sindri-first-r
 | `SND-GRAPH-133` | A prompt step's answer said `couldNotAnswer: true`; the message carries the model's `couldNotAnswerWhy` |
 | `SND-GRAPH-134` | A runs read's filter can't be read: a status that is not running, ended, succeeded, failed, cancelled, queued or waiting; a `since` or `until` that is not an ISO-8601 instant; `since` after `until`; or a `before` run of another workflow (#4334) |
 | `SND-GRAPH-135` | A `prompt`, `run_agent` or `run_skill` node did not start: the run used its whole token budget (`budget.tokens`, else `workflow.budget.tokens`); the message names the tokens used and the budget |
+
+## SND-REMOTE (remote access)
+
+The remote port and its paired devices (`docs/sindri/remote.md`). The port answers on `127.0.0.1` only. Another machine reaches it through an ssh tunnel.
+
+| Code | Meaning | Fix |
+|---|---|---|
+| `SND-REMOTE-001` | The device isn't paired, its pairing was revoked, or it made no request for 30 days. The remote port answers 401. | On the host run `sindri remote pair`, then pair the device again. |
+| `SND-REMOTE-002` | The pair code doesn't pair: it is wrong, older than 5 minutes, used already or replaced by a newer code. | On the host run `sindri remote pair` for a new code. |
+| `SND-REMOTE-003` | The request's `Host`, `Origin`, `Sec-Fetch-Site` or `X-Sindri-Remote` header doesn't match a page the remote port served. | Open the page at `http://127.0.0.1:<port>/app` through the tunnel. |
+| `SND-REMOTE-004` | Remote access is off, or its port can't be opened. | On the host run `sindri remote status`: it says why the port is closed. After `sindri remote off`, run `sindri remote on`. |
+| `SND-REMOTE-005` | More than 10 wrong pair codes reached the port in one minute. A right code still pairs. | Wait for the seconds in `Retry-After`, then try the code again. |
+| `SND-REMOTE-006` | `sindri serve install-daemon` can't install the launchd job: the system isn't macOS, or `launchctl` refused. | On Linux start serve yourself with `sindri --headless`. On macOS read the `launchctl` text in the message. |
+| `SND-REMOTE-007` | No paired device has that id. | `sindri remote status` lists the ids. |
+| `SND-REMOTE-008` | The remote page has no file by that name, or the request for `/app` came through Sindri's own port. | Open `/app` on the remote port. |
+| `SND-REMOTE-009` | Sindri can't read its data, so the remote port can't check the device. It answers 503. The device keeps its pairing. | Try again. If it stays, run `sindri doctor` on the host. |

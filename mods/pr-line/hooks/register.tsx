@@ -2,12 +2,12 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Person, PrRow, Snapshot } from '../types'
-import { QUERY, readConfig, toRows } from './rows'
+import { QUERY, THREADS_QUERY, readAllThreads, readConfig, toRows } from './rows'
 import type { ModConfig, ThreadMemory } from './rows'
 
 const POLL_MS = 60_000
 const EMPTY: Snapshot = { rows: [], updatedAt: null, error: null }
-const snapshot = atom({ plugin: 'pr-line', key: 'snapshot' } as const, EMPTY, { shape: 'snapshot-2' })
+const snapshot = atom({ plugin: 'pr-line', key: 'snapshot' } as const, EMPTY, { shape: 'snapshot-3' })
 // The git branch the session's directory is on; the line shows the open PR for it.
 const sessionBranch = atom({ plugin: 'pr-line', key: 'branch' } as const, null)
 // The GitHub repo (owner/name) of the session directory's origin remote. A PR matches only on repo AND branch,
@@ -106,6 +106,19 @@ function poll($: EngineInterface, cfg: ModConfig): Promise<void> {
   return inFlight
 }
 
+// One later page of a PR's review threads; null when gh fails, and the row then shows its count with a "+".
+async function threadPage($: EngineInterface, id: string, after: string): Promise<unknown> {
+  try {
+    const res = await $.process.run(
+      ['gh', 'api', 'graphql', '-f', `query=${THREADS_QUERY}`, '-f', `id=${id}`, '-f', `after=${after}`],
+      { timeoutMs: 30_000 },
+    )
+    return res.exitCode === 0 ? (JSON.parse(res.stdout) as unknown) : null
+  } catch {
+    return null
+  }
+}
+
 async function fetchRows($: EngineInterface, cfg: ModConfig): Promise<void> {
   lastPollAt = await $.clock.now()
   try {
@@ -116,6 +129,7 @@ async function fetchRows($: EngineInterface, cfg: ModConfig): Promise<void> {
       return
     }
     const json: unknown = JSON.parse(res.stdout)
+    await readAllThreads(json, (id, after) => threadPage($, id, after))
     const repos = new Set(
       ((json as { data?: { search?: { nodes?: { repository?: { nameWithOwner: string } }[] } } }).data?.search
         ?.nodes ?? [])
@@ -175,7 +189,7 @@ export const register: Register = (on, options) => {
             {ciText(row.ci)}
           </Text>
           {row.bots !== null && `   bots ${row.bots.map(b => (b.isOnHead ? '✓' : '✗')).join('')}`}
-          {`   threads ${row.threads}`}
+          {`   threads ${row.threads}${row.hasMoreThreads ? '+' : ''}`}
           {row.isNewThread && <Text color="warning"> •</Text>}
           {row.people.length > 0 && `   ${peopleText(row.people)}`}
           <Text color={row.nextTone}>

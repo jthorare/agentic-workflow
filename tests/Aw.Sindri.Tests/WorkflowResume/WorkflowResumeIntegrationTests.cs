@@ -55,6 +55,8 @@ public sealed class WorkflowResumeIntegrationTests
             await _release.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
             return Unit.Value;
         }
+
+        public ValueTask<Result<GraphAnswer?>> Taken(GraphAnswer answer, CancellationToken cancellationToken) => ValueTask.FromResult<Result<GraphAnswer?>>((GraphAnswer?)null);
     }
 
     [Fact]

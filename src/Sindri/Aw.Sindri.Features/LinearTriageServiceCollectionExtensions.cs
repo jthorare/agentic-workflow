@@ -21,6 +21,7 @@ internal static class LinearTriageServiceCollectionExtensions
             .AddCommand<SetLinearTriageOnCallRequest, SetLinearTriageOnCallResponse, SetLinearTriageOnCallService>()
             .AddScoped<LinearTriageWriter>()
             .AddScoped<LinearTriageWorkflowStarter>()
+            .AddScoped<LinearTriageDispatcher>()
             .AddScoped<OnCallEscalator>()
             .AddScoped<OnCallIntakeRuntime>()
             .AddScoped<OnCallTriageIntake>();

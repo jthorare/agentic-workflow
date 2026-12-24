@@ -16,6 +16,6 @@ internal sealed record SeatbeltOptions(string SandboxExec, string Git, TimeSpan 
     {
         ArgumentNullException.ThrowIfNull(environment);
         var exec = environment(SandboxEnvironment.SeatbeltExec) is { Length: > 0 } value ? value : "/usr/bin/sandbox-exec";
-        return new SeatbeltOptions(exec, "git", TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(4));
+        return new SeatbeltOptions(exec, "git", TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(20));
     }
 }

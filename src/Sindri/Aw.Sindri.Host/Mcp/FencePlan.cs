@@ -5,6 +5,9 @@ namespace Aw.Sindri.Host.Mcp;
 /// <param name="Fields">The fields to fence.</param>
 internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields)
 {
+    /// <summary>pr_wait: the names of the failing checks (forge text).</summary>
+    internal static FencePlan PrWait { get; } = new("sindri:pr", [new("failing[]")]);
+
     /// <summary>sindri_queue: the item titles.</summary>
     internal static FencePlan Queue { get; } = new("sindri:item", [new("groups[].items[].title")]);
 
@@ -19,6 +22,7 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     [
         new("decisions[].question", "filedBy"), new("decisions[].note", "decidedBy"),
         new("decisions[].notice"), new("decisions[].cleared"),
+        new("questions[].question"), new("questions[].details"),
     ]);
 
     /// <summary>sindri_job: the summary, each progress line and every string inside the result (a service's result can carry text an agent wrote).</summary>
@@ -48,7 +52,7 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     internal static FencePlan WorkflowRun { get; } = new("sindri:workflow-run",
     [
         new("error"), new("trigger.payload", EveryString: true), new("outputs", EveryString: true),
-        new("nodes[].input", EveryString: true), new("nodes[].output", EveryString: true), new("nodes[].error"), new("nodes[].failure", EveryString: true),
+        new("nodes[].input", EveryString: true), new("nodes[].output", EveryString: true), new("nodes[].error"), new("nodes[].failure", EveryString: true), new("nodes[].question.question"), new("nodes[].question.observed"), new("nodes[].question.choices[]"), new("nodes[].question.recommended"),
     ]);
 
     /// <summary>sindri_projects: the Linear-sourced text of every card (name, description, lead's name) in the three lists, and the viewer's name; the owner's notes (free text a session reads) and each open PR's title (forge text); the owner's links stay plain.</summary>
@@ -159,12 +163,19 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     internal static FencePlan Boards { get; } = new("sindri:board",
     [
         new("boards[].name"), new("board.board.name"), new("board.cards[].card.title"), new("board.cards[].card.issueKey"), new("board.cards[].card.primaryPr"),
-        new("board.cards[].card.source.workspace"), new("board.cards[].card.reopened.reason"), new("board.cards[].card.reopened.revertPr"),
+        new("board.cards[].card.source.workspace"), new("board.cards[].card.notes"), new("board.cards[].card.priority"), new("board.cards[].card.due"), new("board.cards[].card.labels"), new("board.cards[].card.reopened.reason"), new("board.cards[].card.reopened.revertPr"),
         new("board.cards[].card.conflicts[].target"), new("board.cards[].card.conflicts[].from"), new("board.cards[].pr.title"), new("board.cards[].pr.author"),
+        new("board.removed[].title"), new("board.removed[].issueKey"), new("board.removed[].primaryPr"), new("board.removed[].source.workspace"),
+        new("board.removed[].reopened.reason"), new("board.removed[].reopened.revertPr"), new("board.removed[].conflicts[].target"), new("board.removed[].conflicts[].from"),
+        new("board.saved[].title"), new("board.saved[].issueKey"), new("board.saved[].primaryPr"), new("board.saved[].source.workspace"),
+        new("board.saved[].reopened.reason"), new("board.saved[].reopened.revertPr"), new("board.saved[].conflicts[].target"), new("board.saved[].conflicts[].from"),
         new("board.prOnly[].pr.title"), new("board.prOnly[].pr.author"),
         new("board.sessionOnly[].title"), new("board.sessionOnly[].issueKey"), new("board.sessionOnly[].worktree"),
         new("sessions[].issueKey"), new("sessions[].primaryPr"),
     ]);
+
+    /// <summary>board_pr_radar for a fenced caller (Boards PR 8, D14): the forge text of each PR the radar flags (title, author, the PR reference and the board's name). The Mate reads this to answer "which open PRs are getting left behind?", so none of it may act as an instruction. Raw PR bodies and comments are never in the answer.</summary>
+    internal static FencePlan BoardPrRadar { get; } = new("sindri:board", [new("prs[].title"), new("prs[].author"), new("prs[].pr"), new("prs[].board")]);
 
     /// <summary>board_create and board_settings_update for a fenced caller: the board's name.</summary>
     internal static FencePlan BoardCreated { get; } = new("sindri:board", [new("board.name")]);
@@ -184,6 +195,13 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     [
         new("binding.actionName"), new("binding.filter.issueKeyPrefix"), new("binding.filter.sourceKind"),
         new("binding.filter.titleContains"), new("binding.inputMap", EveryString: true),
+    ]);
+
+    /// <summary>GET /sindri/home for a fenced caller: each row's title and fact texts. A lane's question or an alert's words came from another program, and an agent session reads them (issue 4918, aw-meta owner queue bridge).</summary>
+    internal static FencePlan HomeRows { get; } = new("sindri:decision",
+    [
+        new("needsYou[].title"), new("needsYou[].facts[].text"), new("needsYou[].decision.nextAction"), new("needsYou[].decision.project"),
+        new("moving[].title"), new("moving[].facts[].text"), new("moving[].decision.nextAction"), new("moving[].decision.project"),
     ]);
 
     /// <summary>GET /sindri/home/rows/{id} of a decision for a fenced caller: the title and every text the asker or a person wrote (issue 5251).</summary>
@@ -206,8 +224,9 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     internal static FencePlan BoardCard { get; } = new("sindri:board",
     [
         new("card.title"), new("card.issueKey"), new("card.primaryPr"), new("card.source.workspace"), new("card.reopened.reason"), new("card.reopened.revertPr"),
+        new("card.notes"), new("card.priority"), new("card.due"), new("card.labels"),
         new("card.conflicts[].target"), new("card.conflicts[].from"), new("links[].reference"), new("links[].from"),
-        new("history[].title"), new("history[].issueKey"), new("history[].reason"), new("history[].from"), new("history[].target"), new("history[].replaced"),
+        new("replies[].text"), new("replies[].caller"), new("reply.question"), new("reply.observed"), new("reply.choices[]"), new("reply.recommended"), new("reply.lastMessage"), new("history[].title"), new("history[].issueKey"), new("history[].reason"), new("history[].from"), new("history[].target"), new("history[].replaced"),
     ]);
 
     /// <summary>GET /sindri/todos for a fenced caller: each todo's text (by its last writer) and the two texts of an open conflict.</summary>

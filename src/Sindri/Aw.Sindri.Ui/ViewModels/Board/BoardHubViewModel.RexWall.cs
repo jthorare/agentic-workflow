@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
@@ -17,7 +18,7 @@ internal sealed partial class BoardHubViewModel
             }
 
             Set(ref field, value);
-            Changed(nameof(MakeRexWallText), nameof(CanMakeRexWall));
+            Changed(nameof(MakeRexWallText), nameof(CanMakeRexWall), nameof(CanRestoreRexWall));
         }
     }
 
@@ -26,6 +27,68 @@ internal sealed partial class BoardHubViewModel
 
     /// <summary>True when this board has an active id and no wall sync is already in flight.</summary>
     public bool CanMakeRexWall => !IsMakingRexWall && _board is { Length: > 0 };
+
+    /// <summary>True while a "Restore" request is in flight.</summary>
+    public bool IsRestoringRexWall
+    {
+        get;
+        private set
+        {
+            if (field == value)
+            {
+                return;
+            }
+
+            Set(ref field, value);
+            Changed(nameof(RestoreRexWallText), nameof(CanRestoreRexWall));
+        }
+    }
+
+    /// <summary>Label for the Restore button next to Make Rex Wall.</summary>
+    public string RestoreRexWallText => IsRestoringRexWall ? "Restoring…" : "Restore Rex windows";
+
+    /// <summary>True when this board has an active id and no wall request is in flight.</summary>
+    public bool CanRestoreRexWall => !IsRestoringRexWall && !IsMakingRexWall && _board is { Length: > 0 };
+
+    /// <summary>Puts the windows this board's Rex Wall moved back into the Rex sessions they came from, and says which ones could not go back.</summary>
+    internal async Task<bool> RestoreRexWallAsync(CancellationToken cancellationToken)
+    {
+        if (!CanRestoreRexWall || _url is not { } url || _board is not { Length: > 0 } board)
+        {
+            return false;
+        }
+
+        IsRestoringRexWall = true;
+        try
+        {
+            var result = await _api.RestoreRexWall(url, board, cancellationToken).ConfigureAwait(true);
+            if (result.IsError)
+            {
+                SyncStatusText = $"Restore failed ({result.Error.Code}): {result.Error.Message}";
+                return false;
+            }
+
+            SyncStatusText = RestoreSummary(result.Value);
+            return result.Value.Failed is not { Count: > 0 };
+        }
+        finally
+        {
+            IsRestoringRexWall = false;
+        }
+    }
+
+    private static string RestoreSummary(RestoreRexWallResult result)
+    {
+        var back = result.Restored?.Count ?? 0;
+        if (result.Failed is { Count: > 0 } stayed)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"Restored {back}; {stayed.Count} stayed in the wall: {string.Join("; ", stayed)}");
+        }
+
+        return back == 0
+            ? "Nothing to restore: the wall moved no Rex windows."
+            : string.Create(CultureInfo.InvariantCulture, $"Restored {back} Rex {(back == 1 ? "window" : "windows")} to the sessions they came from.");
+    }
 
     /// <summary>Tiles this board's live Rex sessions into a dedicated Rex Wall session in Rex.app.</summary>
     internal async Task<bool> MakeRexWallAsync(CancellationToken cancellationToken)

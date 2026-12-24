@@ -65,7 +65,7 @@ internal sealed class BubblewrapSandbox(BubblewrapOptions options, ISandboxProce
     }
 
     /// <inheritdoc />
-    public Result<SandboxPlan> Plan(SandboxRequest request) => SandboxPlanner.Build(SandboxMechanism.Bubblewrap, request);
+    public Result<SandboxPlan> Plan(SandboxRequest request) => SandboxPlanner.Build(SandboxMechanism.Bubblewrap, request with { Host = Resolving(request.Host) });
 
     /// <inheritdoc />
     public Result<IReadOnlyList<string>> Wrap(SandboxPlan plan, IReadOnlyList<string> argv)
@@ -96,7 +96,7 @@ internal sealed class BubblewrapSandbox(BubblewrapOptions options, ISandboxProce
     }
 
     /// <inheritdoc />
-    public Result<SandboxPlan> PlanProcess(ProcessSandboxRequest request) => ProcessSandboxPlanner.Build(SandboxMechanism.Bubblewrap, request);
+    public Result<SandboxPlan> PlanProcess(ProcessSandboxRequest request) => ProcessSandboxPlanner.Build(SandboxMechanism.Bubblewrap, request with { Host = Resolving(request.Host) });
 
     /// <inheritdoc />
     public Result<IReadOnlyList<string>> WrapProcess(SandboxPlan plan, IReadOnlyList<string> argv)
@@ -286,6 +286,9 @@ internal sealed class BubblewrapSandbox(BubblewrapOptions options, ISandboxProce
             _ = processes.Run(options.Git, ["-C", plan.Worktree, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=", "update-ref", "-d", reference], _probeTimeout);
         }
     }
+
+    // Every plan this adapter makes closes the real paths as well: the caller can't forget to give the builder a resolver.
+    private SandboxHostFacts Resolving(SandboxHostFacts facts) => facts with { RealPath = host.Real };
 
     private string? MissingController()
     {

@@ -22,6 +22,7 @@ public sealed partial class GraphValidator(GraphValidationContext context)
         Duplicates(spec, found);
         ResourceDeclarations(spec, found);
         Budget(spec, found);
+        MaxRuns(spec, found);
         Edges(spec, structure, found);
         foreach (var node in spec.Nodes)
         {
@@ -33,6 +34,7 @@ public sealed partial class GraphValidator(GraphValidationContext context)
         Cycles(structure, found);
         Loops(spec, found);
         PromptReads(spec, structure, found);
+        NoChangeExits(spec, found);
         var loops = spec.Nodes
             .Where(static n => string.Equals(n.Type, LoopBody.ForEachType, StringComparison.Ordinal))
             .Select(n => LoopBody.Find(spec, n.Id))

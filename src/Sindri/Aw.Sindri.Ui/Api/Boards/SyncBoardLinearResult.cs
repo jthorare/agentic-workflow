@@ -8,4 +8,4 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="Skipped">Issues unchanged, canceled off-board, or hands-off.</param>
 /// <param name="Total">Total Linear issues read for the project.</param>
 /// <param name="Sequence">Highest ledger sequence written, or null when nothing changed.</param>
-internal sealed record SyncBoardLinearResult(string BoardId, string ProjectKey, int Added, int Updated, int Skipped, int Total, long? Sequence = null);
+internal sealed record SyncBoardLinearResult(string BoardId, string? ProjectKey, int Added, int Updated, int Skipped, int Total, long? Sequence = null);

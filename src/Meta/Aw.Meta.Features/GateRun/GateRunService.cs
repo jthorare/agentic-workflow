@@ -5,7 +5,6 @@ using Aw.Meta.Core;
 using Aw.Meta.Core.Config;
 using Aw.Meta.Core.Coordination;
 using Aw.Meta.Core.Gate;
-using Aw.Meta.Core.Github;
 using Aw.Meta.Core.Health;
 using Aw.Meta.Core.Ports;
 
@@ -34,51 +33,50 @@ internal sealed class GateRunService(IMetaConfig config, GateWorkspace workspace
             return team.Error;
         }
 
-        if (team.Value.Gate.IsCi)
+        if (team.Value.Gate.IsCi && CiRequestProblem(team.Value.Gate, request) is { } refused)
         {
-            return request.Scopes.Count > 0
-                ? MetaErrors.Invalid.With($"gate.mode is ci: scopes don't apply; run aw-meta gate-run {request.Pr.ToString(CultureInfo.InvariantCulture)}")
-                : await RunCi(team.Value, request.Pr, cancellationToken).ConfigureAwait(false);
+            return MetaErrors.Invalid.With(refused);
         }
 
-        if (request.Scopes.FirstOrDefault(scope => !team.Value.Gate.Scopes.ContainsKey(scope)) is { } unknown)
+        if (team.Value.Gate.IsCi && !request.Local)
         {
-            return MetaErrors.Invalid.With($"no gate scope '{unknown}' in the team config (scopes: {string.Join(", ", team.Value.Gate.Scopes.Keys)})");
+            return await RunCi(team.Value, request.Pr, cancellationToken).ConfigureAwait(false);
+        }
+
+        return await RunLocal(team.Value, request, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<GateRunResponse>> RunLocal(TeamConfig team, GateRunRequest request, CancellationToken cancellationToken)
+    {
+        if (request.Scopes.FirstOrDefault(scope => !team.Gate.Scopes.ContainsKey(scope)) is { } unknown)
+        {
+            return MetaErrors.Invalid.With($"no gate scope '{unknown}' in the team config (scopes: {string.Join(", ", team.Gate.Scopes.Keys)})");
         }
 
         // Advisory: a reservation that can't be kept (unwritable state directory) must not stop the gate.
-        var reserved = await reservation.Apply(team.Value, cancellationToken).ConfigureAwait(false);
+        var reserved = await reservation.Apply(team, cancellationToken).ConfigureAwait(false);
 
-        var plan = await Plan(team.Value, request, cancellationToken).ConfigureAwait(false);
+        var plan = await Plan(team, request, cancellationToken).ConfigureAwait(false);
         if (plan.IsError)
         {
             return plan.Error;
         }
 
-        var ran = plan.Value.Prepared.Merged ? await RunSteps(plan.Value, team.Value.Gate, team.Value.Heavy.Cap, cancellationToken).ConfigureAwait(false) : Results.Success<IReadOnlyList<GateStep>>([]);
+        var ran = plan.Value.Prepared.Merged ? await RunSteps(plan.Value, team.Gate, team.Heavy.Cap, cancellationToken).ConfigureAwait(false) : Results.Success<IReadOnlyList<GateStep>>([]);
         return ran.IsError ? ran.Error : await Record(plan.Value, ran.Value, reserved.IsSuccess ? reserved.Value : null, cancellationToken).ConfigureAwait(false);
     }
 
-    // gate.mode ci: no gate tree, no git fetch and no main (the record's Main is empty: GitHub judged the checks, not a merge onto main), no step, no heavy slot. The record is GitHub's answer for this head: every required check green, the review approved, the merge state clean.
+    // In ci mode --local needs the opt-in, and scopes belong to a local run.
+    private static string? CiRequestProblem(GateConfig gate, GateRunRequest request) =>
+        request.Local
+            ? gate.LocalFallback ? null : "gate.mode is ci: --local needs gate.localFallback: true in the team config"
+            : request.Scopes.Count > 0 ? $"gate.mode is ci: scopes don't apply; run aw-meta gate-run {request.Pr.ToString(CultureInfo.InvariantCulture)}" : null;
+
+    // gate.mode ci: no gate tree, no git fetch, no step, no heavy slot; the read is shared with merge-run.
     private async ValueTask<Result<GateRunResponse>> RunCi(TeamConfig team, int pr, CancellationToken cancellationToken)
     {
-        var github = repo.Cancelling(cancellationToken);
-        var view = await github.CiView(team.Repo, pr).ConfigureAwait(false);
-        var required = view.IsError ? Results.Failure<IReadOnlyList<RequiredCheck>>(view.Error) : await github.RequiredChecks(team.Repo, pr).ConfigureAwait(false);
-        if (required.IsError)
-        {
-            return required.Error;
-        }
-
-        if (required.Value.Count == 0)
-        {
-            return MetaErrors.NoRequiredChecks.With($"no required checks on {(view.Value.Base.Length == 0 ? "the base branch" : view.Value.Base)}; a repo with no branch protection must not merge on a CI gate, so nothing was recorded");
-        }
-
-        var read = CiGate.Steps(view.Value, required.Value);
-        var record = new GateRecord(pr, view.Value.Head, string.Empty, [GateConfig.CiScope], read, CiGate.Overall(read), clock.GetUtcNow()) { Stack = [] };
-        var saved = await gates.Save(record, cancellationToken).ConfigureAwait(false);
-        return saved.IsError ? saved.Error : new GateRunResponse(saved.Value);
+        var read = await new CiGateReader(config, repo, gates, clock).Read(team, pr, cancellationToken).ConfigureAwait(false);
+        return read.IsError ? read.Error : new GateRunResponse(read.Value);
     }
 
     private async ValueTask<Result<GatePlan>> Plan(TeamConfig team, GateRunRequest request, CancellationToken cancellationToken)

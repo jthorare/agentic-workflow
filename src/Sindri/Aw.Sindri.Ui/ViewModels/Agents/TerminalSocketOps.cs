@@ -36,9 +36,9 @@ internal static class TerminalSocketOps
         {
             await session.Run(open, token).ConfigureAwait(true);
         }
-        catch (Exception e) when (e is IOException or InvalidOperationException or System.Net.WebSockets.WebSocketException or HttpRequestException)
+        catch (Exception e) when (e is IOException or InvalidOperationException or System.Net.WebSockets.WebSocketException or HttpRequestException or OperationCanceledException)
         {
-            // socket drop is already surfaced via TerminalViewViewModel state
+            // socket drop (or a cancel by the owner that left) is already surfaced via TerminalViewViewModel state
         }
         finally
         {

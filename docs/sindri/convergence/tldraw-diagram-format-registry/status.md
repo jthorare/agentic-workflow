@@ -46,3 +46,8 @@ Verified directly against `/Users/joi/personal/agentic-workflow` (read-only):
 
 ## Tracker
 Not created yet (waiting on owner approval per `skills/system-design/SKILL.md:119`).
+
+## Decisions taken while building (Track C)
+- **Q1 answered:** `er-schema` is JSON-only in v1. A DBML-lite parser is a second input format with its own grammar to test, and nothing reads DBML today. The `dbml` key stays in the schema as reserved and ignored.
+- **Q2 answered:** a canvas lint or growY triggers one retry with text estimates 20% wider, then exit 1 with nothing exported (`draw_diagrams.mjs`, PR 2).
+- **Q3 answered:** `build_share.py` keeps the table cards when `model.diagram` is absent and says nothing about it; PR 4 tells new `/system-design` runs to emit `er-schema` SVGs.

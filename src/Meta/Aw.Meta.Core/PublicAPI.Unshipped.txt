@@ -2307,7 +2307,6 @@ Aw.Meta.Core.Config.TeamConfig.Routing.get -> Aw.Meta.Core.Config.RoutingConfig!
 Aw.Meta.Core.Config.TeamConfig.Routing.init -> void
 Aw.Meta.Core.Ports.ICodexRollouts
 Aw.Meta.Core.Ports.ICodexRollouts.Tail(Aw.Meta.Core.Ids.SessionId session, int maxBytes, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Ports.TranscriptTail?>!>
-Aw.Meta.Core.Routing.CodexRateLimits
 Aw.Meta.Core.Routing.LaneStanding
 Aw.Meta.Core.Routing.LaneStanding.Agent.get -> string!
 Aw.Meta.Core.Routing.LaneStanding.Agent.init -> void
@@ -2328,31 +2327,10 @@ Aw.Meta.Core.Routing.LaneStanding.ResetsAt.get -> System.DateTimeOffset?
 Aw.Meta.Core.Routing.LaneStanding.ResetsAt.init -> void
 Aw.Meta.Core.Routing.LaneStanding.RunningAgent.get -> string!
 Aw.Meta.Core.Routing.LaneStanding.RunningAgent.init -> void
-Aw.Meta.Core.Routing.LaneStanding.Signal.get -> Aw.Meta.Core.Routing.ProviderSignal?
+Aw.Meta.Core.Routing.LaneStanding.Signal.get -> Aw.Kernel.Providers.ProviderSignal?
 Aw.Meta.Core.Routing.LaneStanding.Signal.init -> void
 Aw.Meta.Core.Routing.LaneStanding.State.get -> Aw.Meta.Core.Usage.UsageState
 Aw.Meta.Core.Routing.LaneStanding.State.init -> void
-Aw.Meta.Core.Routing.ProviderSignal
-Aw.Meta.Core.Routing.ProviderSignal.<Clone>$() -> Aw.Meta.Core.Routing.ProviderSignal!
-Aw.Meta.Core.Routing.ProviderSignal.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.ProviderWindow!>! Windows, out bool LimitReached) -> void
-Aw.Meta.Core.Routing.ProviderSignal.Equals(Aw.Meta.Core.Routing.ProviderSignal? other) -> bool
-Aw.Meta.Core.Routing.ProviderSignal.LimitReached.get -> bool
-Aw.Meta.Core.Routing.ProviderSignal.LimitReached.init -> void
-Aw.Meta.Core.Routing.ProviderSignal.ProviderSignal(System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.ProviderWindow!>! Windows, bool LimitReached) -> void
-Aw.Meta.Core.Routing.ProviderSignal.RemainingPct.get -> double?
-Aw.Meta.Core.Routing.ProviderSignal.Windows.get -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.ProviderWindow!>!
-Aw.Meta.Core.Routing.ProviderSignal.Windows.init -> void
-Aw.Meta.Core.Routing.ProviderWindow
-Aw.Meta.Core.Routing.ProviderWindow.<Clone>$() -> Aw.Meta.Core.Routing.ProviderWindow!
-Aw.Meta.Core.Routing.ProviderWindow.Deconstruct(out string! Name, out double UsedPct, out System.DateTimeOffset? ResetsAt) -> void
-Aw.Meta.Core.Routing.ProviderWindow.Equals(Aw.Meta.Core.Routing.ProviderWindow? other) -> bool
-Aw.Meta.Core.Routing.ProviderWindow.Name.get -> string!
-Aw.Meta.Core.Routing.ProviderWindow.Name.init -> void
-Aw.Meta.Core.Routing.ProviderWindow.ProviderWindow(string! Name, double UsedPct, System.DateTimeOffset? ResetsAt) -> void
-Aw.Meta.Core.Routing.ProviderWindow.ResetsAt.get -> System.DateTimeOffset?
-Aw.Meta.Core.Routing.ProviderWindow.ResetsAt.init -> void
-Aw.Meta.Core.Routing.ProviderWindow.UsedPct.get -> double
-Aw.Meta.Core.Routing.ProviderWindow.UsedPct.init -> void
 Aw.Meta.Core.Routing.RoutePlan
 Aw.Meta.Core.Routing.RoutePlan.<Clone>$() -> Aw.Meta.Core.Routing.RoutePlan!
 Aw.Meta.Core.Routing.RoutePlan.Equals(Aw.Meta.Core.Routing.RoutePlan? other) -> bool
@@ -2398,12 +2376,6 @@ override Aw.Meta.Core.Config.RoutingConfig.ToString() -> string!
 override Aw.Meta.Core.Routing.LaneStanding.Equals(object? obj) -> bool
 override Aw.Meta.Core.Routing.LaneStanding.GetHashCode() -> int
 override Aw.Meta.Core.Routing.LaneStanding.ToString() -> string!
-override Aw.Meta.Core.Routing.ProviderSignal.Equals(object? obj) -> bool
-override Aw.Meta.Core.Routing.ProviderSignal.GetHashCode() -> int
-override Aw.Meta.Core.Routing.ProviderSignal.ToString() -> string!
-override Aw.Meta.Core.Routing.ProviderWindow.Equals(object? obj) -> bool
-override Aw.Meta.Core.Routing.ProviderWindow.GetHashCode() -> int
-override Aw.Meta.Core.Routing.ProviderWindow.ToString() -> string!
 override Aw.Meta.Core.Routing.RoutePlan.Equals(object? obj) -> bool
 override Aw.Meta.Core.Routing.RoutePlan.GetHashCode() -> int
 override Aw.Meta.Core.Routing.RoutePlan.ToString() -> string!
@@ -2417,13 +2389,8 @@ static Aw.Meta.Core.Config.LaneRoute.operator !=(Aw.Meta.Core.Config.LaneRoute? 
 static Aw.Meta.Core.Config.LaneRoute.operator ==(Aw.Meta.Core.Config.LaneRoute? left, Aw.Meta.Core.Config.LaneRoute? right) -> bool
 static Aw.Meta.Core.Config.RoutingConfig.operator !=(Aw.Meta.Core.Config.RoutingConfig? left, Aw.Meta.Core.Config.RoutingConfig? right) -> bool
 static Aw.Meta.Core.Config.RoutingConfig.operator ==(Aw.Meta.Core.Config.RoutingConfig? left, Aw.Meta.Core.Config.RoutingConfig? right) -> bool
-static Aw.Meta.Core.Routing.CodexRateLimits.Read(System.Collections.Generic.IReadOnlyList<string!>! lines, System.DateTimeOffset now) -> Aw.Meta.Core.Routing.ProviderSignal?
 static Aw.Meta.Core.Routing.LaneStanding.operator !=(Aw.Meta.Core.Routing.LaneStanding? left, Aw.Meta.Core.Routing.LaneStanding? right) -> bool
 static Aw.Meta.Core.Routing.LaneStanding.operator ==(Aw.Meta.Core.Routing.LaneStanding? left, Aw.Meta.Core.Routing.LaneStanding? right) -> bool
-static Aw.Meta.Core.Routing.ProviderSignal.operator !=(Aw.Meta.Core.Routing.ProviderSignal? left, Aw.Meta.Core.Routing.ProviderSignal? right) -> bool
-static Aw.Meta.Core.Routing.ProviderSignal.operator ==(Aw.Meta.Core.Routing.ProviderSignal? left, Aw.Meta.Core.Routing.ProviderSignal? right) -> bool
-static Aw.Meta.Core.Routing.ProviderWindow.operator !=(Aw.Meta.Core.Routing.ProviderWindow? left, Aw.Meta.Core.Routing.ProviderWindow? right) -> bool
-static Aw.Meta.Core.Routing.ProviderWindow.operator ==(Aw.Meta.Core.Routing.ProviderWindow? left, Aw.Meta.Core.Routing.ProviderWindow? right) -> bool
 static Aw.Meta.Core.Routing.RoutePlanner.Plan(Aw.Meta.Core.Config.RoutingConfig! routing, System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.LaneStanding!>! lanes) -> Aw.Meta.Core.Routing.RoutePlan!
 static Aw.Meta.Core.Routing.RoutePlan.operator !=(Aw.Meta.Core.Routing.RoutePlan? left, Aw.Meta.Core.Routing.RoutePlan? right) -> bool
 static Aw.Meta.Core.Routing.RoutePlan.operator ==(Aw.Meta.Core.Routing.RoutePlan? left, Aw.Meta.Core.Routing.RoutePlan? right) -> bool
@@ -2431,10 +2398,10 @@ static Aw.Meta.Core.Routing.RouteSkip.operator !=(Aw.Meta.Core.Routing.RouteSkip
 static Aw.Meta.Core.Routing.RouteSkip.operator ==(Aw.Meta.Core.Routing.RouteSkip? left, Aw.Meta.Core.Routing.RouteSkip? right) -> bool
 static Aw.Meta.Core.Routing.RouteSuggestion.operator !=(Aw.Meta.Core.Routing.RouteSuggestion? left, Aw.Meta.Core.Routing.RouteSuggestion? right) -> bool
 static Aw.Meta.Core.Routing.RouteSuggestion.operator ==(Aw.Meta.Core.Routing.RouteSuggestion? left, Aw.Meta.Core.Routing.RouteSuggestion? right) -> bool
-Aw.Meta.Core.Routing.LaneStanding.Deconstruct(out string! Lane, out string! Agent, out string! RunningAgent, out string? Model, out Aw.Meta.Core.Usage.UsageState State, out Aw.Meta.Core.Usage.UsageKind? Kind, out System.DateTimeOffset? ResetsAt, out Aw.Meta.Core.Routing.ProviderSignal? Signal, out string? Note, out bool IsMeta) -> void
+Aw.Meta.Core.Routing.LaneStanding.Deconstruct(out string! Lane, out string! Agent, out string! RunningAgent, out string? Model, out Aw.Meta.Core.Usage.UsageState State, out Aw.Meta.Core.Usage.UsageKind? Kind, out System.DateTimeOffset? ResetsAt, out Aw.Kernel.Providers.ProviderSignal? Signal, out string? Note, out bool IsMeta) -> void
 Aw.Meta.Core.Routing.LaneStanding.IsMeta.get -> bool
 Aw.Meta.Core.Routing.LaneStanding.IsMeta.init -> void
-Aw.Meta.Core.Routing.LaneStanding.LaneStanding(string! Lane, string! Agent, string! RunningAgent, string? Model, Aw.Meta.Core.Usage.UsageState State, Aw.Meta.Core.Usage.UsageKind? Kind, System.DateTimeOffset? ResetsAt, Aw.Meta.Core.Routing.ProviderSignal? Signal, string? Note, bool IsMeta = false) -> void
+Aw.Meta.Core.Routing.LaneStanding.LaneStanding(string! Lane, string! Agent, string! RunningAgent, string? Model, Aw.Meta.Core.Usage.UsageState State, Aw.Meta.Core.Usage.UsageKind? Kind, System.DateTimeOffset? ResetsAt, Aw.Kernel.Providers.ProviderSignal? Signal, string? Note, bool IsMeta = false) -> void
 Aw.Meta.Core.Routing.LaneStandingReader
 Aw.Meta.Core.Routing.LaneStandingReader.LaneStandingReader(Aw.Meta.Core.Ports.ILaneFiles! files, Aw.Meta.Core.Ports.ICodexRollouts! rollouts, System.TimeProvider! clock) -> void
 Aw.Meta.Core.Routing.LaneStandingReader.Read(Aw.Meta.Core.Config.TeamConfig! team, System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Usage.UsageReading!>! readings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Routing.LaneStanding!>!>
@@ -2591,7 +2558,14 @@ static Aw.Meta.Core.Merge.ReviewProof.Collect(System.Collections.Generic.IReadOn
 static Aw.Meta.Core.Merge.ReviewProof.Counts(string! body) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Merge.CountLine!>!
 static Aw.Meta.Core.Merge.ReviewProof.IsHead(string? sha, string! head) -> bool
 static Aw.Meta.Core.Merge.ReviewProof.ReadySha(string! body) -> string?
-Aw.Meta.Core.Config.GateConfig.GateConfig(System.Collections.Generic.IReadOnlyList<string!>? always = null, System.Collections.Generic.IReadOnlyList<string!>? docsOnly = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Meta.Core.Config.ScopeConfig!>? scopes = null, int? parallelSteps = null, string! mode = "local") -> void
+Aw.Meta.Core.Config.GateConfig.GateConfig(System.Collections.Generic.IReadOnlyList<string!>? always = null, System.Collections.Generic.IReadOnlyList<string!>? docsOnly = null, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Meta.Core.Config.ScopeConfig!>? scopes = null, int? parallelSteps = null, string! mode = "local", string! checks = "required", bool requireApproval = true, bool localFallback = false) -> void
+Aw.Meta.Core.Config.GateConfig.Checks.get -> string!
+Aw.Meta.Core.Config.GateConfig.Checks.init -> void
+Aw.Meta.Core.Config.GateConfig.RequireApproval.get -> bool
+Aw.Meta.Core.Config.GateConfig.RequireApproval.init -> void
+Aw.Meta.Core.Config.GateConfig.UsesAllChecks.get -> bool
+const Aw.Meta.Core.Config.GateConfig.AllHeadChecks = "all" -> string!
+const Aw.Meta.Core.Config.GateConfig.RequiredChecksOnly = "required" -> string!
 Aw.Meta.Core.Config.GateConfig.IsCi.get -> bool
 Aw.Meta.Core.Config.GateConfig.Mode.get -> string!
 Aw.Meta.Core.Config.GateConfig.Mode.init -> void
@@ -2606,7 +2580,7 @@ Aw.Meta.Core.Merge.MergeFacts.LiveReviewDecision.init -> void
 const Aw.Meta.Core.Config.GateConfig.CiMode = "ci" -> string!
 const Aw.Meta.Core.Config.GateConfig.CiScope = "ci" -> string!
 const Aw.Meta.Core.Config.GateConfig.LocalMode = "local" -> string!
-Aw.Meta.Core.Coordination.RepoCommands.CiView(string! repo, int pr) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Github.PrCiState!>!>
+Aw.Meta.Core.Coordination.RepoCommands.CiView(string! repo, int pr, bool reviews = false) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Github.PrCiState!>!>
 Aw.Meta.Core.Coordination.RepoCommands.RequiredChecks(string! repo, int pr) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>!>!>
 Aw.Meta.Core.Gate.CiGate
 Aw.Meta.Core.Github.PrCiState
@@ -2643,7 +2617,7 @@ override Aw.Meta.Core.Github.RequiredCheck.GetHashCode() -> int
 override Aw.Meta.Core.Github.RequiredCheck.ToString() -> string!
 static Aw.Meta.Core.Gate.CiGate.IsCiRecord(Aw.Meta.Core.Gate.GateRecord! gate) -> bool
 static Aw.Meta.Core.Gate.CiGate.Overall(System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Gate.GateStep!>! steps) -> Aw.Meta.Core.Gate.GateVerdict
-static Aw.Meta.Core.Gate.CiGate.Steps(Aw.Meta.Core.Github.PrCiState! pull, System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>! checks) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Gate.GateStep!>!
+static Aw.Meta.Core.Gate.CiGate.Steps(Aw.Meta.Core.Github.PrCiState! pull, System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>! checks, Aw.Meta.Core.Config.GateConfig? rules = null) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Gate.GateStep!>!
 static Aw.Meta.Core.Github.GhJson.Checks(string! json) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>?
 static Aw.Meta.Core.Github.GhJson.ChecksFromText(string! text) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>?
 static Aw.Meta.Core.Github.GhJson.CiView(string! json) -> Aw.Meta.Core.Github.PrCiState?
@@ -3555,3 +3529,37 @@ override Aw.Meta.Core.Watch.PrComments.GetHashCode() -> int
 override Aw.Meta.Core.Watch.PrComments.ToString() -> string!
 static Aw.Meta.Core.Watch.PrComments.operator !=(Aw.Meta.Core.Watch.PrComments? left, Aw.Meta.Core.Watch.PrComments? right) -> bool
 static Aw.Meta.Core.Watch.PrComments.operator ==(Aw.Meta.Core.Watch.PrComments? left, Aw.Meta.Core.Watch.PrComments? right) -> bool
+Aw.Meta.Core.Coordination.PaneSubmitter.BackgroundWait(string! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int?>
+Aw.Meta.Core.Coordination.PaneSubmitter.BackgroundWait(string! session, string! typed, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int?>
+Aw.Meta.Core.Coordination.RepoCommands.AllChecks(string! repo, int pr, string! head) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>!>!>
+const Aw.Meta.Core.Gate.CiGate.ChecksStep = "checks" -> string!
+static Aw.Meta.Core.Gate.CiGate.CheckSteps(System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>! checks, bool all) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Gate.GateStep!>!
+static Aw.Meta.Core.Gate.CiGate.Review(string! decision, System.Collections.Generic.IReadOnlyList<string!>? changesRequestedBy, bool requireApproval) -> (bool Ok, string! Detail)
+static Aw.Meta.Core.Github.GhJson.OpenWorkflowRuns(string! json) -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>?
+Aw.Meta.Core.Github.PrCiState.ChangesRequestedBy.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Meta.Core.Github.PrCiState.ChangesRequestedBy.init -> void
+Aw.Meta.Core.Merge.MergeFacts.RequireApproval.get -> bool
+Aw.Meta.Core.Merge.MergeFacts.RequireApproval.init -> void
+Aw.Meta.Core.Merge.MergeFacts.LiveChangesRequested.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Meta.Core.Merge.MergeFacts.LiveChangesRequested.init -> void
+Aw.Meta.Core.Merge.MergeFacts.LiveChecks.get -> System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Gate.GateStep!>?
+Aw.Meta.Core.Merge.MergeFacts.LiveChecks.init -> void
+Aw.Meta.Core.Coordination.CiGateReader
+Aw.Meta.Core.Coordination.CiGateReader.CiGateReader(Aw.Meta.Core.Ports.IMetaConfig! config, Aw.Meta.Core.Coordination.RepoCommands! repo, Aw.Meta.Core.Ports.IGateStore! gates, System.TimeProvider! clock) -> void
+Aw.Meta.Core.Coordination.CiGateReader.Read(Aw.Meta.Core.Config.TeamConfig! team, int pr, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Meta.Core.Gate.GateRecord!>!>
+Aw.Meta.Core.Coordination.CiGateReader.ReadIfStale(int pr, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Meta.Core.Config.GateConfig.LocalFallback.get -> bool
+Aw.Meta.Core.Config.GateConfig.LocalFallback.init -> void
+Aw.Meta.Core.Coordination.RepoCommands.NotStarted(string! repo, string! head) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlySet<long>!>!>
+Aw.Meta.Core.Gate.CiStanding
+const Aw.Meta.Core.Gate.CiStanding.DraftMarker = "(skipped: draft)" -> string!
+static Aw.Meta.Core.Gate.CiStanding.NoVerdict(System.Collections.Generic.IReadOnlyList<Aw.Meta.Core.Github.RequiredCheck!>! checks, System.Collections.Generic.IReadOnlySet<long>! notStarted) -> string?
+static Aw.Meta.Core.Github.GhJson.FailedCheckRuns(string! json) -> System.Collections.Generic.IReadOnlyList<(long Id, string! Name)>?
+static Aw.Meta.Core.Github.GhJson.SaysNotStarted(string! json) -> bool
+Aw.Meta.Core.Merge.MergeFacts.LocalReason.get -> string?
+Aw.Meta.Core.Merge.MergeFacts.LocalReason.init -> void
+static Aw.Meta.Core.Gate.CiStanding.SkippedForDraft(Aw.Meta.Core.Github.RequiredCheck! check) -> bool
+Aw.Meta.Core.Github.RequiredCheck.Link.get -> string!
+Aw.Meta.Core.Github.RequiredCheck.Link.init -> void
+Aw.Meta.Core.Merge.MergeFacts.LiveBase.get -> string?
+Aw.Meta.Core.Merge.MergeFacts.LiveBase.init -> void

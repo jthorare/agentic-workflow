@@ -28,6 +28,9 @@ internal static class RexWallArgv
     internal static string[] MoveWindowToSession(string sourceSession, string windowId, string targetSession) =>
         [.. _common, "window", "move", "-s", sourceSession, windowId, "--to", targetSession];
 
+    /// <summary>`rex window new -s &lt;session&gt; --focus=false --json`: makes a window with one shell block, the anchor a restore pulls a block out of a shared window onto, without taking focus.</summary>
+    internal static string[] NewWindow(string session) => [.. _common, "window", "new", "-s", session, "--focus=false", "--json"];
+
     /// <summary>`rex block move -s &lt;session&gt; &lt;block&gt; &lt;dir&gt; &lt;anchor&gt; --ratio &lt;pct&gt;`: tiles a live block next to an anchor block.</summary>
     internal static string[] MoveBlock(string session, string blockId, string direction, string anchorBlockId, int ratioPercent) =>
         [.. _common, "block", "move", "-s", session, blockId, direction, anchorBlockId, "--ratio", ratioPercent.ToString(CultureInfo.InvariantCulture)];

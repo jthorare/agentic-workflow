@@ -13,12 +13,22 @@ internal sealed partial class BoardHubViewModel
     private readonly HashSet<string> _activeWorkflowSlugs = new(StringComparer.OrdinalIgnoreCase);
     private bool _workflowsLoaded;
 
-    private BoardCardQuickActionContext BuildQuickActionContext() =>
-        new([.. AvailableColumns], _rawBindings, _activeWorkflowSlugs);
+    private BoardCardQuickActionContext? _quickActionContext;
+
+    // The same context until the columns, the bindings or the workflows change, so a card that has it works out nothing again.
+    private BoardCardQuickActionContext QuickActionContext()
+    {
+        if (_quickActionContext is not { } context || !ReferenceEquals(context.Bindings, _rawBindings) || !context.Columns.SequenceEqual(AvailableColumns, StringComparer.Ordinal))
+        {
+            _quickActionContext = context = new BoardCardQuickActionContext([.. AvailableColumns], _rawBindings, _activeWorkflowSlugs);
+        }
+
+        return context;
+    }
 
     private void RefreshCardQuickActions()
     {
-        var context = BuildQuickActionContext();
+        var context = QuickActionContext();
         foreach (var card in _cards.Values)
         {
             card.SetQuickActionContext(context);
@@ -36,16 +46,10 @@ internal sealed partial class BoardHubViewModel
             }
         }
 
-        _workflowsLoaded = true;
+        (_workflowsLoaded, _quickActionContext) = (true, null);
     }
 
-    private void ClearQuickActionWorkflows()
-    {
-        _activeWorkflowSlugs.Clear();
-        _workflowsLoaded = false;
-    }
-
-    private async Task LoadAvailableWorkflowsForQuickActionsAsync(Uri url, string boardId, int read, CancellationToken cancellationToken)
+    private async Task LoadAvailableWorkflowsForQuickActionsAsync(Uri url, CancellationToken cancellationToken)
     {
         if (_workflowsLoaded)
         {
@@ -53,7 +57,7 @@ internal sealed partial class BoardHubViewModel
         }
 
         var listed = await _api.Workflows(url, cancellationToken).ConfigureAwait(true);
-        if (read != _reads || !string.Equals(_board, boardId, StringComparison.Ordinal) || listed.IsError)
+        if (_workflowsLoaded || listed.IsError)
         {
             return;
         }
@@ -82,8 +86,15 @@ internal sealed partial class BoardHubViewModel
             return new Error("SND-UI-002", ErrorKind.Unavailable, "Sindri is not connected");
         }
 
+        var resolved = await ResolveStoredCardAsync(url, card, excludeColumn: null, cancellationToken).ConfigureAwait(true);
+        if (resolved.IsError)
+        {
+            return resolved.Error;
+        }
+
+        var target = resolved.Value;
         var payload = new BoardCardWorkflowPayload(
-            card.Id,
+            target.CardId,
             card.Title,
             card.HasIssue ? card.IssueKey : null,
             card.PrimaryPr.Length > 0 ? card.PrimaryPr : null);
@@ -91,7 +102,14 @@ internal sealed partial class BoardHubViewModel
         var started = await _api.StartWorkflowRun(url, workflowSlug, payloadJson, cancellationToken).ConfigureAwait(true);
         if (started.IsSuccess)
         {
-            ScheduleFollowUpRefresh(url);
+            if (target.Promoted)
+            {
+                await RefreshAfterCardWriteAsync(url, target, followUp: true, cancellationToken).ConfigureAwait(true);
+            }
+            else
+            {
+                ScheduleFollowUpRefresh(url);
+            }
         }
 
         return started;

@@ -4,15 +4,18 @@ using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Board;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Board;
 
-/// <summary>A board card (boards spec D14): a PR-only card is pinned, its title is cleaned, its link opens only when https, and its actions are Open in Rex and the Open PR popover.</summary>
+/// <summary>A board card (boards spec D14): a PR-only card is draggable and auto-promotes on move, live-session cards stay pinned, titles are cleaned, links open only when https, and actions are Open in Rex and the Open PR popover.</summary>
 [Lane(TestLane.Unit)]
 public sealed class BoardCardViewModelTests
 {
     private readonly FakeLauncher _launcher = new();
+    private readonly FakeTimeProvider _clock = new(BoardSamples.Noon);
     private readonly List<string> _focused = [];
+    private readonly List<string> _focusedSessions = [];
     private Error? _rexError;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -23,16 +26,22 @@ public sealed class BoardCardViewModelTests
             _focused.Add(block);
             return Task.FromResult(_rexError);
         },
-        _launcher.OpenUri);
+        _launcher.OpenUri,
+        FocusRexSession: (session, _) =>
+        {
+            _focusedSessions.Add(session);
+            return Task.FromResult(_rexError);
+        },
+        Clock: _clock);
 
     [Fact]
-    public void A_PR_only_card_is_not_draggable_and_says_so()
+    public void A_PR_only_card_is_draggable_and_keeps_its_PR_only_chip()
     {
         var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(42)), Ports);
 
-        Assert.Equal((true, false, "acme/app#42", "In Review"), (card.IsPrOnly, card.IsDraggable, card.Id, card.Column));
+        Assert.Equal((true, false, true, true, "acme/app#42", "In Review"), (card.IsPrOnly, card.IsPinned, card.IsDraggable, card.ShowMoveMenu, card.Id, card.Column));
         Assert.Equal(Labels.BoardPrOnly, card.Chips[0].Text);
-        Assert.Equal("GitHub's PR state pins this card to its column. It can't be moved.", card.PinnedTip);
+        Assert.Equal(string.Empty, card.PinnedTip);
     }
 
     [Fact]
@@ -132,9 +141,21 @@ public sealed class BoardCardViewModelTests
     }
 
     [Fact]
-    public void A_stored_card_with_no_Rex_block_keeps_Open_in_Rex_off()
+    public async Task A_stored_card_with_a_live_session_and_no_Rex_block_opens_the_session_in_Rex()
     {
         var card = new BoardCardViewModel(BoardSamples.Card("crd_1", "In Progress", "Rate limit the export", sessions: 1), Ports);
+
+        await card.OpenInRex(Token);
+
+        Assert.Equal((true, null), (card.CanOpenInRex, card.RexTip));
+        Assert.Empty(_focused);
+        Assert.Equal(["ses_0"], _focusedSessions);
+    }
+
+    [Fact]
+    public void A_stored_card_with_no_Rex_block_and_no_session_keeps_Open_in_Rex_off()
+    {
+        var card = new BoardCardViewModel(BoardSamples.Card("crd_1", "In Progress", "Rate limit the export"), Ports);
 
         Assert.Equal((false, Labels.BoardRexOff), (card.CanOpenInRex, card.RexTip));
     }
@@ -184,6 +205,29 @@ public sealed class BoardCardViewModelTests
         await card.OpenInRex(Token);
 
         Assert.Equal((1, 2), (doubled, calls));   // once answered, it can be pressed again
+    }
+
+    [Fact]
+    public async Task The_Open_in_Rex_quick_action_and_the_button_ask_once_between_them()
+    {
+        var answer = new TaskCompletionSource<Error?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        var card = new BoardCardViewModel(BoardSamples.PrOnly(BoardSamples.Pr(42), "blk_42"), Ports with
+        {
+            FocusRex = (_, _) =>
+            {
+                calls++;
+                return answer.Task;
+            },
+        });
+
+        var quick = card.ExecuteQuickActionAsync(new BoardCardQuickAction(BoardCardQuickActionKind.OpenInRex, "Open in Rex", "tip"), Token);
+        Assert.Equal("Opening Rex...", card.NoteText);
+        var button = card.OpenInRex(Token);
+        answer.SetResult(null);
+        await Task.WhenAll(quick, button);
+
+        Assert.Equal((1, string.Empty), (calls, card.NoteText));
     }
 
     [Fact]
@@ -264,6 +308,16 @@ public sealed class BoardCardViewModelTests
     }
 
     [Theory]
+    [InlineData(1, "Agent working \u00b7 1 session", true)]
+    [InlineData(0, "1 session", false)]     // linked, but idle or gone
+    public void A_card_says_working_only_while_a_linked_session_runs(int working, string line, bool active)
+    {
+        var card = new BoardCardViewModel(BoardSamples.Card("crd_1", "In Progress", "Work", sessions: 1, working: working), Ports);
+
+        Assert.Equal((line, active), (card.StatusLine, card.IsActive));
+    }
+
+    [Theory]
     [InlineData("fail", false, "none", 0, true, false, false)]      // a failing check
     [InlineData("pass", true, "none", 0, true, false, false)]       // a conflict
     [InlineData("pass", false, "waiting", 1, false, true, false)]   // a review asked for, even with a session
@@ -325,10 +379,92 @@ public sealed class BoardCardViewModelTests
 
         await card.OpenInRex(Token);
 
-        Assert.Equal((true, true, false, label, active, waiting, tmux), (card.IsSessionOnly, card.IsPinned, card.IsDraggable, card.ProviderLabel, card.IsActive, card.IsWaiting, card.CanPeek));
+        Assert.Equal((true, true, false, label, active, waiting, tmux, Labels.BoardSessionPinnedTip), (card.IsSessionOnly, card.IsPinned, card.IsDraggable, card.ProviderLabel, card.IsActive, card.IsWaiting, card.CanPeek, card.PinnedTip));
         Assert.Equal(("FRN-8943", "frn-8943-cap", true, realBlock), (card.IssueKey, card.BranchText, card.CanOpenInRex, card.RexBlock));
         Assert.Equal([badge, label], card.Chips.Select(static c => c.Text), StringComparer.Ordinal);
         Assert.Equal([realBlock], _focused);
+    }
+
+    [Fact]
+    public void A_done_card_never_draws_as_failed()
+    {
+        var card = new BoardCardViewModel(
+            BoardSamples.Card("crd_1", "Done", "Build", BoardSamples.Pr(40, ci: "fail", conflict: true)) with
+            {
+                LatestRun = new BoardCardRunSummaryView("stage-in-progress-build@1:2", "stage-in-progress-build", "failed", "SND-LAUNCH-016: fs-deny", BoardSamples.Noon, BoardSamples.Noon),
+            },
+            Ports);
+
+        Assert.Equal((false, false, false, false), (card.IsFailed, card.IsRunChipFailed, card.IsStatusFailed, card.IsWaiting));
+        Assert.Equal("Merged", card.DetailAgentStatus);
+        Assert.DoesNotContain(card.Chips, static c => c.Tone is BoardTone.Error or BoardTone.Waiting);
+        Assert.Equal(card.RunChipLabel, card.LatestRunText);
+        Assert.Equal((true, false), (card.HasStopReason, card.HasCardStopReason));
+    }
+
+    [Fact]
+    public void A_done_card_says_stopped_for_a_run_from_before_and_failed_for_one_done_started()
+    {
+        var served = BoardSamples.Card("crd_1", "Done", "Build", BoardSamples.Pr(40, ci: "fail", radar: "ci_failing_idle"));
+        var card = new BoardCardViewModel(
+            served with
+            {
+                Card = served.Card with { Priority = "Urgent" },
+                LatestRun = new BoardCardRunSummaryView(
+                    "stage-build@1:2", "stage-build", "failed", "SND-LAUNCH-016: fs-deny", BoardSamples.Noon, BoardSamples.Noon,
+                    Steps: [new BoardCardRunStepView("build", "Build", "failed", BoardSamples.Noon, BoardSamples.Noon.AddMinutes(2), 120)],
+                    BeforeDone: true),
+            },
+            Ports);
+
+        Assert.Equal(("\u25cb Stopped stage-build", "CI failing", false, true), (card.RunChipLabel, card.PrCiLabel, card.IsPrCiOk, card.IsLeftBehind));   // the PR is still open
+        Assert.DoesNotContain("fail", card.Name, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(card.Chips, static c => c.Tone is BoardTone.Error or BoardTone.Waiting);
+        Assert.Contains(card.Chips, static c => string.Equals(c.Text, "urgent", StringComparison.Ordinal));
+        Assert.False(Assert.Single(card.RunSteps).IsFailed);
+
+        card.Update(served with { LatestRun = new BoardCardRunSummaryView("stage-done-gate@1:1", "stage-done-gate", "failed", "boom", BoardSamples.Noon, BoardSamples.Noon) });
+
+        Assert.Equal(("\u2715 Failed stage-done-gate", false, false), (card.RunChipLabel, card.IsRunChipFailed, card.IsFailed));   // the word, without the red
+        Assert.Contains("Failed stage-done-gate", card.Name, StringComparison.Ordinal);
+
+        card.ApplyColumn("In Progress");   // back in work, the same facts are failures again
+
+        Assert.Equal((true, true), (card.IsRunChipFailed, card.IsFailed));
+    }
+
+    [Fact]
+    public void A_done_card_still_shows_a_question_its_live_session_asks()
+    {
+        var card = new BoardCardViewModel(
+            BoardSamples.Card("crd_1", "Done", "Build") with
+            {
+                LatestRun = new BoardCardRunSummaryView("stage-in-progress-build@1:2", "stage-in-progress-build", "waiting", Error: null, BoardSamples.Noon)
+                {
+                    LaunchSession = "claude-code/sess-1",
+                    WaitingQuestion = "Ship it?",
+                },
+            },
+            Ports);
+
+        Assert.Equal((true, true, false), (card.IsWaiting, card.IsRunChipWaiting, card.HasCardStopReason));
+        Assert.Equal("Waiting for you: Ship it?", card.StatusLine);
+    }
+
+    [Theory]
+    [InlineData("waiting", "succeeded")]
+    [InlineData("changes_requested", "succeeded")]
+    [InlineData("approved", "waiting")]
+    public void A_done_card_is_never_amber_for_its_PR_or_run(string review, string runStatus)
+    {
+        var card = new BoardCardViewModel(
+            BoardSamples.Card("crd_1", "Done", "Build", BoardSamples.Pr(40, review: review)) with
+            {
+                LatestRun = new BoardCardRunSummaryView("stage-in-progress-build@1:2", "stage-in-progress-build", runStatus, Error: null, BoardSamples.Noon),
+            },
+            Ports);
+
+        Assert.Equal((false, false, false, false), (card.IsWaiting, card.IsStatusWaiting, card.IsRunChipWaiting, card.HasCardStopReason));
     }
 
     [Fact]
@@ -359,7 +495,7 @@ public sealed class BoardCardViewModelTests
             Ports);
         Assert.Equal((true, true, true, "✕ Failed stage-in-progress-build: SND-LAUNCH-016: fs-deny: getcwd failed"), (failed.HasLatestRun, failed.IsRunChipFailed, failed.IsFailed, failed.LatestRunText));
         Assert.Contains("SND-LAUNCH-016: fs-deny: getcwd failed", failed.LatestRunTooltip, StringComparison.Ordinal);
-        Assert.True(failed.HasLatestRunError);
+        Assert.True(failed.HasStopReason);
 
         var succeeded = new BoardCardViewModel(
             BoardSamples.Card("crd_1", "In Progress", "Build") with
@@ -372,5 +508,24 @@ public sealed class BoardCardViewModelTests
         var baseBoard = BoardSamples.Board([BoardSamples.Card("crd_1", "To Do", "Spec")], [], leftBehind: 0, BoardSamples.Github);
         var withRun = BoardSamples.Board([BoardSamples.Card("crd_1", "To Do", "Spec") with { LatestRun = new BoardCardRunSummaryView("stage-todo-design@1:1", "stage-todo-design", "running") }], [], leftBehind: 0, BoardSamples.Github);
         Assert.NotEqual(BoardSignature.Of(baseBoard), BoardSignature.Of(withRun), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Why_auto_move_left_the_card_shows_on_it_and_goes_with_the_next_answer_without_it()
+    {
+        const string Why = "Auto-move stopped: this card already went through To Do on its own since a person last moved it. Move it by hand to start again.";
+        var plain = BoardSamples.Card("crd_1", "To Do", "Spec");
+        var stopped = plain with { Card = plain.Card with { AutoMove = new BoardCardAutoMoveView("chain-stopped", Why) } };
+
+        var card = new BoardCardViewModel(stopped, Ports);
+        Assert.Equal((true, Why), (card.HasAutoMoveNote, card.AutoMoveNote));
+        Assert.Contains(Why, card.Name, StringComparison.Ordinal);
+
+        card.Update(plain);
+        Assert.Equal((false, string.Empty), (card.HasAutoMoveNote, card.AutoMoveNote));
+        Assert.NotEqual(
+            BoardSignature.Of(BoardSamples.Board([plain], [], leftBehind: 0, BoardSamples.Github)),
+            BoardSignature.Of(BoardSamples.Board([stopped], [], leftBehind: 0, BoardSamples.Github)),
+            StringComparer.Ordinal);
     }
 }

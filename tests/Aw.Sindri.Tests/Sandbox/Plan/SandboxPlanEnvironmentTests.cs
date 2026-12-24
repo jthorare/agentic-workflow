@@ -73,6 +73,7 @@ public sealed class SandboxPlanEnvironmentTests
         Assert.Equal("1", env["MSBUILDDISABLENODEREUSE"]);
         Assert.Equal("0", env["DOTNET_CLI_USE_MSBUILD_SERVER"]);
         Assert.Equal("/tmp", env["TMPDIR"]);
+        Assert.Equal("/tmp/zsh", env["TMPPREFIX"]);
         Assert.Equal("/tmp/dotnet-home", env["DOTNET_CLI_HOME"]);
         Assert.Equal(Req.Home + "/.claude-run", env["CLAUDE_CONFIG_DIR"]);
         Assert.Equal(Req.Worktree, env["AW_SINDRI_WORKTREE"]);

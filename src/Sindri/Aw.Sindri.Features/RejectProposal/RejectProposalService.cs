@@ -14,7 +14,7 @@ internal sealed class RejectProposalService(IProposalStore store, ICallerContext
     public async ValueTask<Result<RejectProposalResponse>> Handle(RejectProposalRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (callers.Current?.Class is not (CallerClass.Human or CallerClass.Service))
+        if (callers.Current?.Class is not (CallerClass.Human or CallerClass.Session or CallerClass.Service))
         {
             return SindriErrors.AuthRefused.With("Rejecting a proposal is the owner's to do; a session can't (fix: ask the owner to run 'sindri proposal reject')");
         }

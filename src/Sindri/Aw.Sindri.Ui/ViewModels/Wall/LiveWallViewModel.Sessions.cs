@@ -71,7 +71,7 @@ internal sealed partial class LiveWallViewModel
             }
             else
             {
-                var added = new WallPaneCardViewModel(row, nextSlot++, _clock, _isMac, _connector, FocusRexBlock);
+                var added = new WallPaneCardViewModel(row, nextSlot++, _clock, _isMac, _connector, FocusRexBlock, FocusRexSession);
                 Panes.Add(added);
             }
         }
@@ -84,6 +84,8 @@ internal sealed partial class LiveWallViewModel
         {
             VisiblePanes.Add(pane);
         }
+
+        RefillRows();
 
         if (ActivePane is null || !VisiblePanes.Contains(ActivePane))
         {
@@ -167,14 +169,26 @@ internal sealed partial class LiveWallViewModel
         }
     }
 
-    private async Task<bool> FocusRexBlock(string block, CancellationToken cancellationToken)
+    // Null when Rex showed it, else what to tell the owner.
+    private async Task<string?> FocusRexBlock(string block, CancellationToken cancellationToken)
     {
         if (_apiUrl is not { } url)
         {
-            return false;
+            return Labels.SindriNotRunningForRex;
         }
 
         var result = await _api.FocusRex(url, block, cancellationToken).ConfigureAwait(true);
-        return !result.IsError;
+        return result.IsError ? Labels.BoardRexFailed(result.Error) : null;
+    }
+
+    private async Task<string?> FocusRexSession(string session, CancellationToken cancellationToken)
+    {
+        if (_apiUrl is not { } url)
+        {
+            return Labels.SindriNotRunningForRex;
+        }
+
+        var result = await _api.FocusRexSession(url, session, cancellationToken).ConfigureAwait(true);
+        return result.IsError ? Labels.BoardRexFailed(result.Error) : null;
     }
 }

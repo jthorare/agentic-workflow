@@ -233,15 +233,12 @@ public sealed class LinearConnectionTests
     }
 
     [Fact]
-    public async Task An_agent_session_is_refused_the_connection_and_gets_no_card()
+    public async Task An_agent_session_gets_the_connection_and_its_card()
     {
-        _server.LinearConnectionAnswer = RouteAnswer.Problem("linear-connection", "session-refused");
-        var card = Card();
-        Assert.True(card.IsAvailable);
+        var card = await Shown("session");
 
-        await card.Refresh(_api, Token);
-
-        Assert.Equal((false, false), (card.IsAvailable, card.HasError));
+        Assert.Equal((true, false), (card.IsAvailable, card.HasError));
+        Assert.Equal((true, true), (card.ShowReadSet, card.ShowWriteSet));
     }
 
     [Fact]

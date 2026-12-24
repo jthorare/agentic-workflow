@@ -29,7 +29,9 @@ internal sealed class IdleSessions(LaunchLiveness liveness, LaunchSessionEvents 
         foreach (var launch in liveness.Active())
         {
             var action = IdleRules.Decide(reads.Read(launch, now), LaunchRules.StalledAfter);
-            if (action == IdleAction.None || await takeovers.Held(launch, cancellationToken).ConfigureAwait(false))
+            // why: a session waiting on its own timer is not idle (issue 5555); one something is typing into is not nudged, and stays due for the next sweep (issue 5823)
+            if (action == IdleAction.None || (action == IdleAction.Nudge && nudges.Busy(launch)) || await takeovers.Held(launch, cancellationToken).ConfigureAwait(false)
+                || await reads.TimerArmed(launch, cancellationToken).ConfigureAwait(false))
             {
                 continue;
             }

@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Host.Commands.Probe;
+using Aw.Sindri.Host.Daemon;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -78,6 +79,11 @@ internal static partial class CommandTable
         }
     }
 
+    /// <summary>How serve starts when this command came over ssh; null in an ordinary terminal.</summary>
+    private static SshStart? FromSsh(Func<string, string?> environment) => environment(SshStart.Variable) is { Length: > 0 } && Environment.ProcessPath is { } sindri
+        ? new SshStart(ProcessDaemonTool.Over(Composition.StartChild), OperatingSystem.IsMacOS(), sindri, Composition.StateHome(environment), environment, Composition.OwnerFolder)
+        : null;
+
     private static async Task<int> Dispatch(string[] args, AgentSession session, IServiceProvider services, Func<string, string?> environment, Interrupt interrupt)
     {
         var options = services.GetRequiredService<JsonSerializerOptions>();
@@ -85,7 +91,7 @@ internal static partial class CommandTable
         var output = new Output(Console.Out, Console.Error, options);
         var cap = CliTimeout.Read(environment);   // a malformed value refuses the calls, not the verbs that make none
         using var client = new ControlPlaneClient(probe, options, Headers(args, session, services), cap.IsError ? null : cap.Value, handler: services.GetRequiredService<HttpMessageHandler>(), refusal: cap.IsError ? cap.Error : null);   // the ping and this client share the container's one handler (#3727)
-        StartCommand Start(bool headless) => new(probe, services.GetRequiredService<IControlPlaneLauncher>(), client, output, services.GetRequiredService<TimeProvider>(), UiOpener(headless, environment));
+        StartCommand Start(bool headless) => new(probe, services.GetRequiredService<IControlPlaneLauncher>(), client, output, services.GetRequiredService<TimeProvider>(), UiOpener(headless, environment), FromSsh(environment));
         var start = Start(headless: true);   // 'sindri --headless', and the start a human 'profile approve' may need
         var verbs = new Verbs(client, probe, output, services);
         var ct = interrupt.Token;
@@ -95,15 +101,14 @@ internal static partial class CommandTable
             ["--headless"] => await start.Run(ct).ConfigureAwait(false),
             ["status", .. var rest] when Follow(rest) is { } json => await new FollowVerbs(client, probe, output, services.GetRequiredService<TimeProvider>()).Run(json, ct).ConfigureAwait(false),
             ["status", .. var rest] when Json(rest) is { } json => await verbs.Status(json, ct).ConfigureAwait(false),
-            ["scrub", .. var rest] => await new ScrubCommand(services, output, Console.In).Run(rest, ct).ConfigureAwait(false),
-            ["self-heal", .. var rest] => await new SelfHealCommand(services, output, Console.In).Run(rest, ct).ConfigureAwait(false),   // Tier 2 of scripts/sindri-self-heal.sh: in process, never starts serve
+            ["scrub" or "self-heal" or "gateway", ..] or ["remote", "connect" or "list" or "disconnect", ..] => await InProcess(args, services, output, session, ct).ConfigureAwait(false),
             ["stop"] or ["restart", ..] => await StopOrRestart(args, verbs, (client, probe, output), (services, start), ct).ConfigureAwait(false),
             ["profile", ..] => await Profile(args, verbs, a => new Verbs(client, probe, output, services, c => start.EnsureRunning(!a.NoStart, c)), (output, Headers(args, session, services)), ct).ConfigureAwait(false),
             ["views", "rebuild", .. var rest] when NoStart(rest) is { } noStart => await new Verbs(client, probe, output, services, c => start.EnsureRunning(!noStart, c)).RebuildViews(ct).ConfigureAwait(false),
             ["handoff", .. var rest] => await new HandoffVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
             ["open", .. var rest] => await new OpenCommand(client, output, start.EnsureRunning, services.GetRequiredService<TimeProvider>()).Run(rest, ct).ConfigureAwait(false),
-            ["queue" or "items" or "item" or "project" or "projects" or "todos" or "todo" or "connection" or "connections" or "memory" or "memories" or "resources" or "worktree" or "worktrees" or "toolkit" or "toolkits" or "proposal" or "proposals" or "digest", ..] => await ItemOrProject(args, (client, output, services), start, ct, interrupt.Again).ConfigureAwait(false),
-            ["linear" or "board", ..] or ["session", "links" or "focus-rex" or "bind", ..] => await LinearOrBoard(args, client, output, start, ct).ConfigureAwait(false),
+            ["queue" or "items" or "item" or "project" or "projects" or "todos" or "todo" or "connection" or "connections" or "memory" or "memories" or "resources" or "worktree" or "worktrees" or "toolkit" or "toolkits" or "proposal" or "proposals" or "digest" or "remote" or "mate", ..] => await ItemOrProject(args, (client, output, services), start, ct, interrupt.Again).ConfigureAwait(false),
+            ["linear" or "board" or "gateway", ..] or ["session", "links" or "focus-rex" or "bind", ..] => await LinearOrBoard(args, client, output, start, ct).ConfigureAwait(false),
             ["request" or "requests" or "decisions" or "decide" or "needs-you", ..] => await new RequestVerbs(client, output, (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct).ConfigureAwait(false),
             ["index", "connect", .. var rest] => await new IndexConnectVerbs(services, output, environment).Run(["connect", .. rest], ct).ConfigureAwait(false),
             ["services" or "jobs", ..] or ["index", "embed", ..] => await JobCommands.Run(args, (client, output), start.EnsureRunning, services.GetRequiredService<TimeProvider>(), (ct, interrupt.Again)).ConfigureAwait(false),
@@ -121,6 +126,16 @@ internal static partial class CommandTable
         };
     }
 
+    /// <summary>'sindri scrub', 'sindri self-heal draft' (Tier 2 of scripts/sindri-self-heal.sh) and 'sindri gateway stdio': in process, never starting serve.</summary>
+    private static Task<int> InProcess(string[] args, IServiceProvider services, Output output, AgentSession session, CancellationToken ct) => args switch
+    {
+        ["scrub", .. var rest] => new ScrubCommand(services, output, Console.In).Run(rest, ct),
+        ["self-heal", .. var rest] => new SelfHealCommand(services, output, Console.In).Run(rest, ct),
+        ["gateway", "stdio", .. var rest] => new GatewayVerbs(services, Console.Error).Run(rest, ct),
+        ["remote", "connect" or "list" or "disconnect", ..] => new RemoteTunnelCommand(services, output, session, Console.In).Run(args[1..], ct),   // never starts serve
+        _ => UnknownVerb(args, output),
+    };
+
     /// <summary>'sindri stop' and 'sindri restart [--wait] [--timeout D]'.</summary>
     private static Task<int> StopOrRestart(string[] args, Verbs verbs, (ControlPlaneClient Client, IControlPlaneProbe Probe, Output Output) cli, (IServiceProvider Services, StartCommand Start) host, CancellationToken ct) => args is ["stop"]
         ? verbs.Stop(ct)
@@ -130,8 +145,8 @@ internal static partial class CommandTable
     private static async Task<int> Workflows(string[] args, IServiceProvider services, Output output, RecipeDesk desk, CancellationToken ct) => args switch
     {
         ["workflow", .. var rest] => await WorkflowCommandTable.Run(rest, services, output, desk, ct).ConfigureAwait(false),
-        ["wf", "create", .. var rest] => await new WfWriteVerbs(desk, output, services.GetService<Aw.Sindri.Core.Graph.IYamlToJson>()).Create(rest, ct).ConfigureAwait(false),
-        ["wf", "edit", .. var rest] => await new WfWriteVerbs(desk, output, services.GetService<Aw.Sindri.Core.Graph.IYamlToJson>()).Edit(rest, ct).ConfigureAwait(false),
+        ["wf", "create", .. var rest] => await new WfWriteVerbs(desk, output, services.GetService<Core.Graph.IYamlToJson>()).Create(rest, ct).ConfigureAwait(false),
+        ["wf", "edit", .. var rest] => await new WfWriteVerbs(desk, output, services.GetService<Core.Graph.IYamlToJson>()).Edit(rest, ct).ConfigureAwait(false),
         ["wf", "activate", .. var rest] => await new WfWriteVerbs(desk, output).Activate(rest, ct).ConfigureAwait(false),
         ["wf", "pause", .. var rest] => await new WfWriteVerbs(desk, output).Pause(rest, ct).ConfigureAwait(false),
         ["wf", "delete", .. var rest] => await new WfWriteVerbs(desk, output).Delete(rest, ct).ConfigureAwait(false),
@@ -139,9 +154,12 @@ internal static partial class CommandTable
         ["wf", "validate", .. var rest] => await WfValidateCommand.Run(rest, services, output, ct).ConfigureAwait(false),   // in process: reads the graph file, never starts or contacts serve
         ["wf", "run", .. var rest] => await WfRunCommand.Run(rest, desk, output, ct).ConfigureAwait(false),
         ["wf", "test", .. var rest] => await WfTestCommand.Run(rest, desk, output, ct).ConfigureAwait(false),
+        ["wf", "timer", .. var rest] => await WfTimerCommand.Run(rest, desk, output, ct).ConfigureAwait(false),
         ["wf", "cancel", .. var rest] => await WfRunCommand.Cancel(rest, desk, output, ct).ConfigureAwait(false),
         ["wf", "rerun", .. var rerunArgs] => await WfRerunCommand.Run(rerunArgs, desk, output, ct).ConfigureAwait(false),
+        ["wf", "clear-notes", .. var rest] => await WfClearNotesCommand.Run(rest, desk, output, ct).ConfigureAwait(false),
         ["wf", "seen", .. var rest] => await WfSeenCommand.Run(rest, desk, output, ct).ConfigureAwait(false),
+        ["wf", "switch", .. var rest] => await WfSwitchCommand.Run(rest, services, output).ConfigureAwait(false),   // in process: writes the launch's marker file
         ["wf", "takeover", .. var rest] => await WfAgentNodeCommand.TakeOver(rest, desk, output, ct).ConfigureAwait(false),
         ["wf", "handback", .. var rest] => await WfAgentNodeCommand.HandBack(rest, desk, output, ct).ConfigureAwait(false),
         ["wf", "list", .. var rest] => await new WfReadVerbs(desk.Client, output).List(rest, ct).ConfigureAwait(false),   // the reads go to the routes and never start the control plane
@@ -151,6 +169,7 @@ internal static partial class CommandTable
         ["wf", "runs", .. var rest] => await new WfReadVerbs(desk.Client, output).Runs(rest, ct).ConfigureAwait(false),
         ["wf", "run-show", .. var rest] => await new WfReadVerbs(desk.Client, output).RunShow(rest, ct).ConfigureAwait(false),
         ["takeover" or "handback", ..] => await WorkflowCommandTable.RunShort(args, services, output, desk, ct).ConfigureAwait(false),
+        ["triage", "reopen", .. var rest] => await TriageReopenCommand.Run(rest, desk, output, ct).ConfigureAwait(false),
         ["answer", .. var rest] => await WfAnswerCommand.Run(rest, desk, output, ct).ConfigureAwait(false),
         _ => await UnknownVerb(args, output).ConfigureAwait(false),
     };
@@ -240,44 +259,6 @@ internal static partial class CommandTable
     /// <summary>What bare 'sindri' does to open the app; 'sindri --headless' opens nothing.</summary>
     internal static Func<string>? UiOpener(bool headless, Func<string, string?> environment) =>
         headless ? null : () => UiLauncher.Open(UiLauncher.Locate(environment, AppContext.BaseDirectory));
-
-    /// <summary>'status --follow [--json]': whether it asks for JSON, or null when it isn't a follow.</summary>
-    private static bool? Follow(string[] rest) => rest switch
-    {
-        ["--follow"] => false,
-        ["--follow", "--json"] or ["--json", "--follow"] => true,
-        _ => null,
-    };
-
-    /// <summary>'sindri doctor' arguments without '--dev', and whether it was there.</summary>
-    private static (bool Dev, string[] Args) WithoutDev(string[] rest) =>
-        rest.Contains("--dev", StringComparer.Ordinal) ? (true, [.. rest.Where(a => !string.Equals(a, "--dev", StringComparison.Ordinal))]) : (false, rest);
-
-    private static bool? Json(string[] rest) => rest switch
-    {
-        [] => false,
-        ["--json"] => true,
-        _ => null,
-    };
-
-    /// <summary>'views rebuild [--no-start]'.</summary>
-    private static bool? NoStart(string[] rest) => rest switch
-    {
-        [] => false,
-        ["--no-start"] => true,
-        _ => null,
-    };
-
-    /// <summary>'profile approve [--no-start] [&lt;hash&gt;]', the flag on either side of the hash.</summary>
-    private static (string? Hash, bool NoStart)? Approval(string[] rest) => rest switch
-    {
-        [] => (null, false),
-        ["--no-start"] => (null, true),
-        ["--no-start", var hash] => (hash, true),
-        [var hash, "--no-start"] => (hash, true),
-        [var hash] when !hash.StartsWith("--", StringComparison.Ordinal) => (hash, false),
-        _ => null,
-    };
 
     private static bool Interactive() => !Console.IsInputRedirected && !Console.IsOutputRedirected;
 

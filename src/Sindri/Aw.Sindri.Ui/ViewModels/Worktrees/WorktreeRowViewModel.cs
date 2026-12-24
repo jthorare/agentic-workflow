@@ -34,14 +34,17 @@ internal sealed class WorktreeRowViewModel : ObservableObject
     /// <summary>"Tracked · git", "Tracked · clove", "Untracked · .claude/worktrees" or "Untracked · git".</summary>
     public string KindText => Labels.WorktreeKind(View.Tracked, Source);
 
-    /// <summary>True when it has uncommitted or untracked files: the dirty badge shows.</summary>
-    public bool IsDirty => View.Dirty;
+    /// <summary>True while a remove of it runs. Git deletes '.git' first, so what the server reads then says nothing about changes.</summary>
+    internal bool IsRemoving => View.RemovingSince is not null;
+
+    /// <summary>True when the state badge shows: it has uncommitted or untracked files, or it is being removed.</summary>
+    public bool IsDirty => View.Dirty || IsRemoving;
 
     /// <summary>True when only the record is left.</summary>
-    public bool IsMissing => View.Missing;
+    public bool IsMissing => View.Missing && !IsRemoving;
 
     /// <summary>True when a sweep would remove it.</summary>
-    public bool IsReclaimable => View.Reclaimable;
+    public bool IsReclaimable => View.Reclaimable && !IsRemoving;
 
     /// <summary>True when a pull request state was served.</summary>
     public bool HasPr => View.PrState is { Length: > 0 };
@@ -56,7 +59,7 @@ internal sealed class WorktreeRowViewModel : ObservableObject
     public string SizeText => View.DiskBytes is { } bytes ? ByteSize.Format(bytes) : string.Empty;
 
     /// <summary>True when the row can be removed: the manager tracks it, so it has an id.</summary>
-    public bool CanRemove => View is { Tracked: true, WorktreeId.Length: > 0 };
+    public bool CanRemove => View is { Tracked: true, WorktreeId.Length: > 0 } && !IsRemoving;
 
     /// <summary>True when a session is bound to it, so Open in Rex is on.</summary>
     public bool CanOpenInRex => View.Session is { Length: > 0 };
@@ -78,14 +81,17 @@ internal sealed class WorktreeRowViewModel : ObservableObject
     /// <summary>The summary assistive tech reads for the row: name, repo, kind, each state that holds, the PR, the size and the path.</summary>
     public string AccessibleName => string.Join(", ", ((string[])
     [
-        TitleText, RepoText, KindText, IsDirty ? Labels.WorktreeDirty : string.Empty, IsMissing ? Labels.WorktreeMissing : string.Empty,
+        TitleText, RepoText, KindText, IsDirty ? DirtyText : string.Empty, IsMissing ? Labels.WorktreeMissing : string.Empty,
         IsReclaimable ? Labels.WorktreeReclaimable : string.Empty, PrText, SizeText, PathText,
     ]).Where(static part => part.Length > 0));
 
-#pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
-    /// <summary>The dirty badge's words.</summary>
-    public string DirtyText => Labels.WorktreeDirty;
+    /// <summary>The state badge's words: "Being removed", or "Not read in time" for a worktree the server could not read, which counts as having changes.</summary>
+    public string DirtyText => IsRemoving ? Labels.WorktreeRemoving : View.NotRead ? Labels.WorktreeNotRead : Labels.WorktreeDirty;
 
+    /// <summary>What "Not read in time" means: the badge's tip and the row's help text; null for a worktree that was read.</summary>
+    public string? DirtyTip => View.NotRead && !IsRemoving ? Labels.WorktreeNotReadTip : null;
+
+#pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
     /// <summary>The missing badge's words.</summary>
     public string MissingText => Labels.WorktreeMissing;
 

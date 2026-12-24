@@ -9,10 +9,9 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Lists a board's column-to-workflow bindings and its auto-move setting (issue 5524).</summary>
-/// <param name="bindings">The board bindings service.</param>
-/// <param name="progress">How far the views have caught up.</param>
+/// <param name="views">The views, read as they stand (a query takes no ledger port; read-your-writes holds the response until the views catch up).</param>
 /// <param name="callers">The caller; a read needs one.</param>
-internal sealed class ListBoardBindingsService(BoardBindings bindings, IProjectorStatus progress, ICallerContextAccessor callers)
+internal sealed class ListBoardBindingsService(IViewReader views, ICallerContextAccessor callers)
     : IService<ListBoardBindingsRequest, ListBoardBindingsResponse>
 {
     public async ValueTask<Result<ListBoardBindingsResponse>> Handle(ListBoardBindingsRequest request, CancellationToken cancellationToken)
@@ -28,20 +27,14 @@ internal sealed class ListBoardBindingsService(BoardBindings bindings, IProjecto
             return SindriErrors.InvalidInput.With($"'{request.Board}' is not a valid board id");
         }
 
-        var ready = await ViewsReady.Wait(progress, bindings.Ledger, "board bindings weren't read", cancellationToken).ConfigureAwait(false);
-        if (ready.IsError)
-        {
-            return ready.Error;
-        }
-
-        var board = await bindings.Views.Get<BoardRow>(ViewNames.Boards, boardId.Value, cancellationToken).ConfigureAwait(false);
-        if (board.IsError || board.Value is not { } row)
+        var board = await views.Get<BoardRow>(ViewNames.Boards, boardId.Value, cancellationToken).ConfigureAwait(false);
+        if (board.IsError || board.Value is not { Archived: false } row)
         {
             return board.IsError ? board.Error : SindriErrors.BoardNotFound.With($"No board {boardId.Value}");
         }
 
-        var listed = await bindings.List(boardId, cancellationToken).ConfigureAwait(false);
-        return listed.IsError ? listed.Error : new ListBoardBindingsResponse(row.Id, row.AutoMove, Ordered(listed.Value));
+        var listed = await views.Where<BoardBindingRow>(ViewNames.BoardBindings, ViewColumn.Board, boardId.Value, cancellationToken).ConfigureAwait(false);
+        return listed.IsError ? listed.Error : new ListBoardBindingsResponse(row.Id, row.AutoMove, Ordered(listed.Value), BoardBindingCircles.Sentences(listed.Value));
     }
 
     private static List<BoardBindingRow> Ordered(IReadOnlyList<BoardBindingRow> rows) =>

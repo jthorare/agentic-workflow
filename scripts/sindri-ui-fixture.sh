@@ -178,6 +178,15 @@
 #                                  sindri-prove.sh's guard). 'projects' deletes every github:pr/acme/ row: run reviews up after it. down
 #                                  removes the PR record, the forge world and the profile's review and forge entries, then restarts the
 #                                  control plane when it is running. Needs jq and sqlite3 or python3.
+#   sindri-ui-fixture.sh reviews merged <N>  (run after 'reviews up')
+#                                  the stored record of acme/api#<N> says merged, and the board code trusts the GitHub records: what a
+#                                  board_settle run and the PR sweep need (they read Context's stored records, never the forge). The record
+#                                  github:pr/acme/api/<N> gets state merged and a closed_at. The GitHub records feed exists only with a token
+#                                  that resolves, so every later start exports FIXTURE_GITHUB_TOKEN (a word, not a token), and the profile's
+#                                  github source gets host "127.0.0.1:9" with allowPrivateHost, so a tick of that feed can reach nothing, least of
+#                                  all github.com. A failed tick would mark the source as failing, which the board code refuses to read: the
+#                                  profile names index-sync (every 24h) and the verb pauses it right after the restart (its first run is due 210 s
+#                                  after a start). Restarts the control plane. 'reviews down' takes the two profile changes back.
 #
 #   sindri-ui-fixture.sh boards up|down  (run after 'up'; needs jq and sqlite3 or python3)
 #                                  the board hub's data (Work -> Board, or G B; boards packet PR 4): one board.created (fx-board "Fixture
@@ -1377,13 +1386,46 @@ reviews_down() {
   if [ -f "$profile" ] && reviews_marked ghtoken; then
     sed 's|, token: "env:FIXTURE_GITHUB_TOKEN" }| }|' "$profile" > "$profile.new" && mv "$profile.new" "$profile" || die "reviews: can't remove the github token pointer from $profile"
   fi
+  if [ -f "$profile" ] && reviews_marked trust; then
+    sed "s|, $REVIEWS_GUARD_HOST }| }|" "$profile" | grep -v '^  index-sync: { every: 24h }$' > "$profile.new" && mv "$profile.new" "$profile" || die "reviews: can't remove the guard host and index-sync from $profile"
+  fi
   rm -f -- "$(reviews_marker)"
   # The dir is gone, so the restart no longer points AW_STATE_DIR at it.
   if [ -f "$AW_SINDRI_HOME/control.json" ]; then sessions_restart >&2 || return; fi
 }
 
+# The stored record of acme/api#N says merged and the board code trusts the GitHub records (ContextOpenPrIndex): see the usage text.
+REVIEWS_TOKEN_WORD="fixture-not-a-token"
+REVIEWS_GUARD_HOST='host: "127.0.0.1:9", allowPrivateHost: true'
+reviews_merged() {
+  need jq
+  need_sql
+  local number="$1" db profile key
+  db="$(context_db)"
+  profile="$(profile_path)"
+  key="github:pr/$REVIEWS_SLUG/$number"
+  [ -f "$db" ] && [ -d "$(reviews_state)" ] || die "reviews merged: run 'reviews up' first"
+  [ -n "$(sql_on "$db" "SELECT 1 FROM source_record WHERE key = '$key' AND source = 'github' AND kind = 'pr'")" ] || die "reviews merged: no stored record $key ('reviews up' stores #1 to #4)"
+  grep -q 'token: "env:FIXTURE_GITHUB_TOKEN"' "$profile" || die "reviews merged: the profile's github source has no token pointer env:FIXTURE_GITHUB_TOKEN: run 'reviews up' first"
+  if ! grep -qF "$REVIEWS_GUARD_HOST" "$profile"; then
+    sed "s|token: \"env:FIXTURE_GITHUB_TOKEN\" }|token: \"env:FIXTURE_GITHUB_TOKEN\", $REVIEWS_GUARD_HOST }|" "$profile" > "$profile.new" && mv "$profile.new" "$profile" || die "reviews merged: can't edit $profile"
+    grep -qF "$REVIEWS_GUARD_HOST" "$profile" || die "reviews merged: the profile's github line did not take the guard host"
+  fi
+  if ! grep -q '^  index-sync:' "$profile"; then
+    awk '{print} /^  heartbeat:/ {print "  index-sync: { every: 24h }"}' "$profile" > "$profile.new" && mv "$profile.new" "$profile" || die "reviews merged: can't edit $profile"
+    grep -q '^  index-sync:' "$profile" || die "reviews merged: the profile has no 'heartbeat' service line to add index-sync after"
+  fi
+  reviews_mark trust
+  approve >&2 || return
+  sql_on "$db" "UPDATE source_record SET state = 'merged', state_raw = 'merged', closed_at = $(projects_ts '+0 seconds'), updated_at = $(projects_ts '+0 seconds') WHERE key = '$key';
+UPDATE store_epoch SET record_stamp = record_stamp + 1 WHERE id = 1;" >/dev/null || die "reviews merged: can't write $key to $db"
+  sessions_restart >&2 || return
+  "$PROVE" human services pause index-sync >&2 || die "reviews merged: can't pause index-sync"
+  printf '%s#%s merged\n' "$REVIEWS_SLUG" "$number"
+}
+
 reviews() {
-  case "$1" in up) reviews_up ;; down) reviews_down ;; esac
+  case "$1" in up) reviews_up ;; down) reviews_down ;; merged) reviews_merged "$2" ;; esac
 }
 
 # --- context sources: the node panel's source links (#1702) ---
@@ -1447,6 +1489,8 @@ sessions_export() {
   if [ -s "$(sandbox_dir)/bwrap" ]; then export AW_SANDBOX_BWRAP="$(cat "$(sandbox_dir)/bwrap")"; else unset AW_SANDBOX_BWRAP; fi
   # 'reviews up' keeps serve on its forge world (acting as the viewer, as the world's PR was opened) while <home>/ui-fixture-forge exists.
   if [ -d "$(reviews_state)" ]; then export AW_STATE_DIR="$(reviews_state)" AW_FORGE_LOGIN="$PROJECTS_VIEWER"; fi
+  # 'reviews merged' keeps the GitHub records feed registered (a token that resolves) and unable to reach a host (the profile's 127.0.0.1:9).
+  if reviews_marked trust; then export FIXTURE_GITHUB_TOKEN="$REVIEWS_TOKEN_WORD"; else unset FIXTURE_GITHUB_TOKEN; fi
 }
 
 sessions_restart() {
@@ -1843,7 +1887,7 @@ case "$verb" in
   home) [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && [ "$2" = clear ]; } || die "usage: home [clear]" ;;
   resources) [ "$#" -eq 1 ] || die "'resources' takes no arguments" ;;
   connections) { [ "$#" -eq 2 ] && case "$2" in empty | typical | error | down) true ;; *) false ;; esac; } || die "usage: connections empty|typical|error|down" ;;
-  reviews) { [ "$#" -eq 2 ] && { [ "$2" = up ] || [ "$2" = down ]; }; } || die "usage: reviews up|down" ;;
+  reviews) { [ "$#" -eq 2 ] && { [ "$2" = up ] || [ "$2" = down ]; }; } || { [ "$#" -eq 3 ] && [ "$2" = merged ] && [[ "$3" =~ ^[1-9][0-9]*$ ]]; } || die "usage: reviews up|down|merged <N>" ;;
   request) [ "$#" -ge 2 ] || die "usage: request [--item ID] [--repo R] <text>" ;;
   context)
     case "${2:-}" in

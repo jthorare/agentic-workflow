@@ -1,5 +1,6 @@
 using System.Reflection;
 using Aw.Context.Core.Facade;
+using Aw.Context.Core.Linear;
 using Aw.Context.Core.Models;
 
 namespace Aw.Sindri.Tests.ContextCalls;
@@ -12,7 +13,7 @@ public sealed class ContextFacadeBoundaryTests
         typeof(Core.SindriErrors).Assembly,
         typeof(Features.ContextCalls.ImportContextMapRequest).Assembly,
         typeof(Infrastructure.Registration.SindriInfrastructureServiceCollectionExtensions).Assembly,
-        typeof(Host.SindriHeaders).Assembly,
+        typeof(SindriHeaders).Assembly,
     ];
 
     [Fact, Trait("Lane", "unit")]
@@ -23,7 +24,7 @@ public sealed class ContextFacadeBoundaryTests
             .SelectMany(a => a.GetTypes())
             .SelectMany(t => t.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
                 .SelectMany(c => c.GetParameters())
-                .Where(p => Types(p.ParameterType).Any(t => t.IsInterface && t.Assembly == contextCore && t != typeof(IContextEngine) && t != typeof(IScopeProposals) && t != typeof(IContextLinearWrites) && t != typeof(IContextLinearProjectWrites) && t != typeof(IModelPort)))
+                .Where(p => Types(p.ParameterType).Any(t => t.IsInterface && t.Assembly == contextCore && t != typeof(IContextEngine) && t != typeof(IScopeProposals) && t != typeof(IContextLinearWrites) && t != typeof(ILinearAssignments) && t != typeof(IContextLinearProjectWrites) && t != typeof(IModelPort)))
                 .Select(p => $"{t.FullName}({p.ParameterType.Name} {p.Name})"))
             .ToList();
 

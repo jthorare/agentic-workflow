@@ -24,8 +24,20 @@ public sealed record MergeFacts
     /// <summary>In ci mode: GitHub's review decision of the pull request now, read at merge time (null when the read failed).</summary>
     public string? LiveReviewDecision { get; init; }
 
+    /// <summary>In ci mode: whether the review decision must be APPROVED; false: only requested changes refuse.</summary>
+    public bool RequireApproval { get; init; } = true;
+
+    /// <summary>In ci mode without a required approval: the reviewers asking for changes now; null when not read.</summary>
+    public IReadOnlyList<string>? LiveChangesRequested { get; init; }
+
+    /// <summary>In ci mode with gate.checks "all": the steps of every check read at merge time; null in the other modes.</summary>
+    public IReadOnlyList<GateStep>? LiveChecks { get; init; }
+
     /// <summary>In ci mode: why the live read of the merge state and review decision failed; null when it worked.</summary>
     public string? LiveError { get; init; }
+
+    /// <summary>In ci mode: the branch the pull request targets now; null when not read.</summary>
+    public string? LiveBase { get; init; }
 
     /// <summary>The pull request's head now.</summary>
     public required string CurrentHead { get; init; }
@@ -71,4 +83,7 @@ public sealed record MergeFacts
 
     /// <summary>For each red step whose log has a summary: the failures the summary counts and the failed lines that name a test. A difference is a failure with no name (a crash, a timeout).</summary>
     public IReadOnlyDictionary<string, (int Summarized, int Named)> FailureCounts { get; init; } = new Dictionary<string, (int Summarized, int Named)>(StringComparer.Ordinal);
+
+    /// <summary>Under gate.localFallback, why CI has no finished verdict; null when CI decides.</summary>
+    public string? LocalReason { get; init; }
 }

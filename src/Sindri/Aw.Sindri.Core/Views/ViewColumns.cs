@@ -59,6 +59,8 @@ public static class ViewColumns
         (ViewNames.SessionLinks, ViewColumn.ProjectId) => ["projectId"],
         (ViewNames.Worktrees, ViewColumn.Repo) => ["repo"],
         (ViewNames.Worktrees, ViewColumn.Reclaimable) => ["reclaimable"],
+        (ViewNames.InboxTriage, ViewColumn.State) => ["state"],
+        (ViewNames.BoardCardReplies, ViewColumn.Card) => ["card"],
         (ViewNames.BoardCardHistory, ViewColumn.Card) => ["card"],
         (ViewNames.BoardCardHistory, ViewColumn.Target) => ["target"],
         _ => null,

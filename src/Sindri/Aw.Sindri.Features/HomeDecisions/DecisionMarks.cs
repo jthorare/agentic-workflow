@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Scheduling;
+using Aw.Sindri.Core.Text;
 
 namespace Aw.Sindri.Features.HomeDecisions;
 
@@ -16,9 +17,13 @@ namespace Aw.Sindri.Features.HomeDecisions;
 /// <param name="held">The lease this process holds.</param>
 /// <param name="events">Builds the entries.</param>
 /// <param name="writer">Writes the same events the collector writes for an answered decision.</param>
+/// <param name="scrubber">Scrubs a clarification before it is stored.</param>
 /// <param name="clock">When it was done.</param>
-internal sealed class DecisionMarks(ILedgerStore ledger, HeldLease held, EventFactory events, HomeRowWriter writer, TimeProvider clock)
+internal sealed class DecisionMarks(ILedgerStore ledger, HeldLease held, EventFactory events, HomeRowWriter writer, ITextScrubber scrubber, TimeProvider clock)
 {
+    /// <summary>The longest a clarification may be.</summary>
+    internal const int ClarifyMax = 8000;
+
     /// <summary>The start of every key of a row's clarifications; the rest is the fixed-width time, so the greatest key is the newest.</summary>
     /// <param name="id">The row.</param>
     /// <returns>The prefix.</returns>
@@ -61,12 +66,12 @@ internal sealed class DecisionMarks(ILedgerStore ledger, HeldLease held, EventFa
     /// <summary>Keeps a clarification with the decision.</summary>
     /// <param name="row">The decision's row.</param>
     /// <param name="ask">The version of the question it is about.</param>
-    /// <param name="text">What the person wants to know, scrubbed.</param>
+    /// <param name="text">What the person wants to know; scrubbed and cut to <see cref="ClarifyMax"/> here.</param>
     /// <param name="by">Who asks.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>Nothing, or the failed append's error.</returns>
     internal ValueTask<Result<Unit>> Clarified(HomeRow row, string ask, string text, string by, CancellationToken cancellationToken) =>
-        Append(events.Entry(EventTypes.HomeDecisionClarified, new HomeDecisionClarified(row.Id, ask, text, by, clock.GetUtcNow()), ClarifiedKey(row.Id) + Slot()), cancellationToken);
+        Append(events.Entry(EventTypes.HomeDecisionClarified, new HomeDecisionClarified(row.Id, ask, SafeText.CleanBlock(scrubber, text, ClarifyMax), by, clock.GetUtcNow()), ClarifiedKey(row.Id) + Slot()), cancellationToken);
 
     private string Slot() => clock.GetUtcNow().UtcTicks.ToString("D19", CultureInfo.InvariantCulture);
 

@@ -1,5 +1,4 @@
 using Aw.Sindri.Core.Launch;
-using Aw.Sindri.Host;
 using Aw.Sindri.Testing;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
 

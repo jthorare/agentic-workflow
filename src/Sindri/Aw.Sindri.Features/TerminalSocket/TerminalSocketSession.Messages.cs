@@ -40,14 +40,14 @@ internal sealed partial class TerminalSocketSession
     {
         switch (kind)
         {
-            case "key" when root.TryGetProperty("key", out var key) && key.GetString() is { } name:
-                _ = await pane.SendKey(name, cancellationToken).ConfigureAwait(false);   // a name outside the list is dropped: no echo
-                break;
-            case "key" when root.TryGetProperty("text", out var text) && text.GetString() is { } literal:
-                _ = await pane.SendText(literal, cancellationToken).ConfigureAwait(false);
+            case "key":
+                await SendKeyOrText(pane, root, cancellationToken).ConfigureAwait(false);
                 break;
             case "scroll" when ScrollBack(root) is { } rows:
                 _ = await pane.Scroll(rows, cancellationToken).ConfigureAwait(false);   // the source clamps it to the history; a missing or fractional number is dropped
+                break;
+            case "wheel" when WheelDelta(root) is { } delta:
+                _ = await pane.Wheel(delta, Dimension(root, "col", 0), Dimension(root, "row", 0), cancellationToken).ConfigureAwait(false);
                 break;
             case "size":
                 _ = await pane.Resize(new HostSize(Dimension(root, "cols", 0), Dimension(root, "rows", 0)), cancellationToken).ConfigureAwait(false);
@@ -60,6 +60,18 @@ internal sealed partial class TerminalSocketSession
                 break;
             default:
                 break;
+        }
+    }
+
+    private static async ValueTask SendKeyOrText(IOpenTerminalPane pane, JsonElement root, CancellationToken cancellationToken)
+    {
+        if (root.TryGetProperty("key", out var key) && key.GetString() is { } name)
+        {
+            _ = await pane.SendKey(name, cancellationToken).ConfigureAwait(false);   // a name outside the list is dropped: no echo
+        }
+        else if (root.TryGetProperty("text", out var text) && text.GetString() is { } literal)
+        {
+            _ = await pane.SendText(literal, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -76,6 +88,12 @@ internal sealed partial class TerminalSocketSession
     /// <summary>The rows a scroll message asks for, or null when 'back' is missing or not a whole number.</summary>
     private static int? ScrollBack(JsonElement root) =>
         root.TryGetProperty("back", out var back) && back.ValueKind == JsonValueKind.Number && back.TryGetInt64(out var rows) ? (int)Math.Clamp(rows, 0, int.MaxValue) : null;
+
+    /// <summary>The signed row delta a wheel message asks for, or null when 'delta' is missing, zero, or not a whole number.</summary>
+    private static int? WheelDelta(JsonElement root) =>
+        root.TryGetProperty("delta", out var delta) && delta.ValueKind == JsonValueKind.Number && delta.TryGetInt64(out var rows) && rows != 0
+            ? (int)Math.Clamp(rows, -200, 200)
+            : null;
 
     private static async ValueTask<bool> Paste(IOpenTerminalPane pane, ITerminalChannel channel, string pasted, CancellationToken cancellationToken)
     {

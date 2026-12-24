@@ -27,6 +27,7 @@ internal sealed partial class LiveWallView : UserControl
         DetachedFromVisualTree += (_, _) => _tick.Stop();
         DataContextChanged += (_, _) => Bind();
         SizeChanged += (_, e) => _vm?.UpdateViewportWidth(e.NewSize.Width);
+        WallGridScroll.SizeChanged += (_, e) => _vm?.UpdateViewportHeight(e.NewSize.Height);
         AddHandler(KeyDownEvent, OnWallKeyDown, RoutingStrategies.Tunnel);
         AddHandler(WallPaneCard.ActivatedEvent, OnCardActivated);
         AddHandler(WallPaneCard.ZoomRequestedEvent, OnCardZoomRequested);
@@ -80,6 +81,11 @@ internal sealed partial class LiveWallView : UserControl
             if (Bounds.Width > 0)
             {
                 _vm.UpdateViewportWidth(Bounds.Width);
+            }
+
+            if (WallGridScroll.Bounds.Height > 0)
+            {
+                _vm.UpdateViewportHeight(WallGridScroll.Bounds.Height);
             }
         }
     }

@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>Appends <see cref="EventTypes.RexWallSynced"/> audit events with `(actor, target, code)` (boards spec PR 12).</summary>
 internal sealed class BoardWallAudit(ICallerContextAccessor callers, HeldLease held, ILedgerStore ledger, EventFactory events)
 {
-    internal async ValueTask<Result<Unit>> Record(string target, string code, int tiledCount, int externalCount, CancellationToken cancellationToken)
+    internal async ValueTask<Result<Unit>> Record(WallAuditEntry audited, CancellationToken cancellationToken)
     {
         if (held.Current is not { } grant)
         {
@@ -18,7 +18,7 @@ internal sealed class BoardWallAudit(ICallerContextAccessor callers, HeldLease h
         }
 
         var command = callers.Current is { } caller ? $"{caller.CommandId.Value}" : "none";
-        var entry = events.Entry(EventTypes.RexWallSynced, new RexWallSynced(target, code, tiledCount, externalCount), $"{EventTypes.RexWallSynced}:{command}");
+        var entry = events.Entry(EventTypes.RexWallSynced, new RexWallSynced(audited.Target, audited.Code, audited.TiledCount, audited.ExternalCount) { Moved = audited.Moved is { Count: > 0 } ? audited.Moved : null }, $"{EventTypes.RexWallSynced}:{command}:{audited.Code}");
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error : Unit.Value;
     }

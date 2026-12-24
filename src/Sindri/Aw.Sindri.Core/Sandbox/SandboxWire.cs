@@ -7,6 +7,8 @@ internal static class SandboxWire
 
     internal static string Name(NetworkMode value) => value == NetworkMode.Enforce ? "enforce" : "learn";
 
+    internal static string Name(SandboxMode value) => value == SandboxMode.Off ? "off" : "enforce";
+
     internal static string Name(InnerSandbox value) => value == InnerSandbox.Auto ? "auto" : value == InnerSandbox.On ? "on" : "off";
 
     internal static string Name(GithubCredentials value) => value switch

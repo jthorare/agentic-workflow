@@ -106,6 +106,78 @@ test_node_cap() {
   echo "PASS: test_node_cap"
 }
 
+test_er_wires() {
+  # the er-schema layout without tldraw: every wire is orthogonal, starts and ends on the middle of its two rows' edges, and
+  # crosses no table rectangle, so no wire runs over text
+  node --input-type=module - "$DIR/../../tests/fixtures/diagram-specs/valid/er-schema.diagram.json" "$DIR/../../skills/system-design/scripts/renderers" <<'JS' || fail "er-schema wires broke an invariant"
+import fs from "node:fs";
+const { Scene } = await import(`${process.argv[3]}/layout.mjs`);
+const { renderEr } = await import(`${process.argv[3]}/er.mjs`);
+const spec = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const out = renderEr(spec, new Scene(1));
+const bad = [];
+const inside = (x, y, r) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h;
+if (out.wires.length !== spec.refs.length) bad.push(`${out.wires.length} wires for ${spec.refs.length} refs`);
+for (const { ref, pts } of out.wires) {
+  const a = out.rows[ref.from], b = out.rows[ref.to], name = `${ref.from}->${ref.to}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
+    if (x0 !== x1 && y0 !== y1) bad.push(`${name}: segment ${i} is diagonal`);
+    for (let t = 0; t <= 1; t += 0.02) for (const [tn, r] of Object.entries(out.rects))
+      if (inside(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, r)) { bad.push(`${name}: crosses table ${tn}`); t = 2; break; }
+  }
+  const [sx, sy] = pts[0], [ex, ey] = pts[pts.length - 1];
+  if (sy !== a.y + a.h / 2 || (sx !== a.x && sx !== a.x + a.w)) bad.push(`${name}: does not start on the middle of ${ref.from}'s row edge`);
+  if (ey !== b.y + b.h / 2 || (ex !== b.x && ex !== b.x + b.w)) bad.push(`${name}: does not end on the middle of ${ref.to}'s row edge`);
+}
+// each connector binds FK row -> PK row with exactly one marker at each end, of the kind its cardinality names
+const KINDS = { "1:1": ["one", "one"], "1:N": ["many", "one"], "0..1:N": ["many", "zero-one"], "M:N": ["many", "many"] };
+const onRow = (pt, r, side) => pt[1] === r.y + r.h / 2 && pt[0] === (side < 0 ? r.x : r.x + r.w);
+const rowsAt = (pt) => Object.entries(out.rows).filter(([, r]) => pt[1] === r.y + r.h / 2 && (pt[0] === r.x || pt[0] === r.x + r.w)).map(([k]) => k);
+for (const { ref, pts } of out.wires) {
+  const name = `${ref.from}->${ref.to}`, mk = out.markers.filter((m) => m.ref === ref);
+  if (mk.length !== 2) { bad.push(`${name}: ${mk.length} markers, want exactly 2`); continue; }
+  const [f, t] = [mk.find((m) => m.end === "from"), mk.find((m) => m.end === "to")];
+  if (!f || !t) { bad.push(`${name}: needs one marker per end`); continue; }
+  if (f.pt !== pts[0] && (f.pt[0] !== pts[0][0] || f.pt[1] !== pts[0][1])) bad.push(`${name}: the FK marker is not at the wire's start`);
+  const last = pts[pts.length - 1];
+  if (t.pt[0] !== last[0] || t.pt[1] !== last[1]) bad.push(`${name}: the PK marker is not at the wire's end`);
+  const want = KINDS[ref.cardinality ?? "1:N"];
+  if (f.kind !== want[0] || t.kind !== want[1]) bad.push(`${name}: markers ${f.kind}/${t.kind}, want ${want.join("/")}`);
+  if (!rowsAt(pts[0]).includes(ref.from)) bad.push(`${name}: the start is not on ${ref.from}`);
+  if (!rowsAt(last).includes(ref.to)) bad.push(`${name}: the end is not on ${ref.to}`);
+}
+// wires neither share a segment nor cross within 110 px of a card
+const segs = out.wires.flatMap(({ ref, pts }, w) => pts.slice(0, -1).map((p, i) => ({ w, name: `${ref.from}->${ref.to}`, a: p, b: pts[i + 1] })));
+const near = (x, y) => Object.values(out.rects).some((r) => x > r.x - 70 && x < r.x + r.w + 70 && y > r.y - 70 && y < r.y + r.h + 70);
+for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++) {
+  const p = segs[i], q = segs[j]; if (p.w === q.w) continue;
+  const ph = p.a[1] === p.b[1], qh = q.a[1] === q.b[1], pair = `${p.name} and ${q.name}`;
+  const lo = (a, b) => [Math.min(a, b), Math.max(a, b)];
+  if (ph === qh) {
+    const k = ph ? 1 : 0, m = ph ? 0 : 1;
+    if (p.a[k] === q.a[k]) { const [a0, a1] = lo(p.a[m], p.b[m]), [b0, b1] = lo(q.a[m], q.b[m]); if (Math.min(a1, b1) > Math.max(a0, b0)) bad.push(`${pair}: share a segment`); }
+  } else {
+    const h = ph ? p : q, v = ph ? q : p, [h0, h1] = lo(h.a[0], h.b[0]), [v0, v1] = lo(v.a[1], v.b[1]), x = v.a[0], y = h.a[1];
+    if (x > h0 && x < h1 && y > v0 && y < v1 && near(x, y)) bad.push(`${pair}: cross beside a card at ${x},${y}`);
+  }
+}
+// M:N puts a crow's foot at both ends
+{ const sp = structuredClone(spec); sp.refs.push({ from: "payments.invoice_id", to: "invoices.id", cardinality: "M:N" });
+  const o2 = renderEr(sp, new Scene(1)); const m = o2.markers.filter((x) => x.ref === sp.refs[sp.refs.length - 1]);
+  if (m.length !== 2 || m.some((x) => x.kind !== "many")) bad.push("M:N should put a many marker at both ends"); }
+// groups: a table's own `group` works without `groups`, and a table listed in two groups is drawn once
+const grouped = (g) => { const sp = structuredClone(spec); if (g) sp.groups = g; else delete sp.groups; const S = new Scene(1); const o = renderEr(sp, S); return { o, frames: S.items.filter((i) => i.k === "box" && i.dash === "dashed").length }; };
+if (grouped(null).frames !== 2) bad.push("tables[].group should give one frame per group");
+const dup = grouped([{ name: "g", tables: ["customers"] }, { name: "h", tables: ["customers", "orders"] }]);
+if (Object.keys(dup.o.rects).length !== spec.tables.length) bad.push("a table in two groups should still be one card");
+const dangling = structuredClone(spec); dangling.refs[0].to = "zz.id";
+try { renderEr(dangling, new Scene(1)); bad.push("a ref to a missing table should throw"); } catch (e) { if (!/zz\.id/.test(e.message)) bad.push(`the error should name the ref: ${e.message}`); }
+if (bad.length) { console.error([...new Set(bad)].join("\n")); process.exit(1); }
+JS
+  echo "PASS: test_er_wires"
+}
+
 test_format_specs() {
   local fx="$DIR/../../tests/fixtures/diagram-specs" spec="$TMP/fmt" rc out
   mkdir -p "$spec"
@@ -164,6 +236,7 @@ test_format_render_dark_retry_and_refusal() {
   echo "PASS: test_format_render_dark_retry_and_refusal"
 }
 
+test_er_wires
 test_dark_is_the_default_and_swaps_the_palette
 test_format_specs
 test_format_render_dark_retry_and_refusal

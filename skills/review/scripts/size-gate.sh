@@ -10,7 +10,8 @@
 #
 # Prints key=value lines:
 #   tier=tiny|normal        tiny: every changed file is a test, or <= 150 changed lines in <= 6 files
-#   lenses=a,b,...          tiny: `reviewer` (one reviewer with the merged checklist); normal: lens names from lenses/*.md
+#   lenses=a,b,...          tiny: `reviewer` (one reviewer with the merged checklist); normal: lens names from lenses/*.md.
+#                           Both add `duplication-and-simplification` whenever a non-test code file changes (#5545)
 #   risky=true|false        the non-test diff touches a risky surface, or > 800 non-test source lines
 #   risky_reasons=a,b,...   which surfaces: migration, auth, money, time, concurrency, deletion, size
 #   changed_lines, files, source_lines, test_only
@@ -38,7 +39,7 @@ BACKEND_RE='\.(sh|bash|py|go|rb|cs|java|kt|rs|php|ex|exs|scala|sql)$|(^|/)(api|s
 # A data file holds no function and no module, so an added lock file, workflow yml or rules yaml can't repeat one (#5180).
 # Any other added file can, so the list names the data files and not the code files: a .razor, a .tf or a script with no
 # extension counts (#5302).
-DATA_RE='\.(json|jsonc|json5|jsonl|ya?ml|toml|lock|sum|xml|csv|tsv|ini|cfg|conf|properties)$|(^|/)\.(gitignore|gitattributes|editorconfig)$'
+DATA_RE='\.(json|jsonc|json5|jsonl|ya?ml|toml|lock|sum|xml|csv|tsv|ini|cfg|conf|properties|props|targets|csproj|slnx)$|(^|/)\.(gitignore|gitattributes|editorconfig)$'
 MANIFEST_RE='(^|/)(package\.json|[^/]*\.csproj|go\.mod|Cargo\.toml|pyproject\.toml|setup\.py|__init__\.py|[^/]*\.gemspec|build\.gradle(\.kts)?|pom\.xml)$|\.(proto|graphql|gql)$|(^|/)(openapi|swagger)[^/]*\.(ya?ml|json)$|(^|/)migrations?/'
 
 # Risk tags as a space-padded word list (bash 3.2 has no associative arrays): " auth money ".
@@ -146,9 +147,17 @@ test_only=false
 tier=normal
 if [ "$test_only" = true ] || { [ "$total" -le 150 ] && [ "$files" -le 6 ]; }; then tier=tiny; fi
 
+# Sprawl and duplication (#5545): the lens runs on every diff that changes a non-test, non-doc, non-data file, tiny or not,
+# however few lines it adds. A data-only diff (lock file, workflow yml, rules yaml) holds nothing to repeat (#5180).
+codesrc=0
+for p in ${SOURCE_PATHS[@]+"${SOURCE_PATHS[@]}"}; do [[ "$p" =~ $DATA_RE ]] || codesrc=1; done
+dup=0
+{ [ "$newsrc" = 1 ] || [ "$codesrc" = 1 ]; } && dup=1
+
 LENSES=()
 if [ "$tier" = tiny ]; then
   LENSES=(reviewer)
+  [ "$dup" = 1 ] && LENSES+=(duplication-and-simplification)
 else
   if [ "${#SOURCE_PATHS[@]}" -gt 0 ]; then LENSES+=(logic-and-invariants); fi
   if [ "$backend" = 1 ] || has '\b(try|catch|except|rescue|finally|defer|await|trap|subprocess|open\(|fetch\()'; then
@@ -156,10 +165,7 @@ else
   fi
   if [ "${#SOURCE_PATHS[@]}" -gt 0 ] || { [ -n "$RULES" ] && [ -s "$RULES" ]; }; then LENSES+=(repo-standards); fi
   if [ "${#SOURCE_PATHS[@]}" -gt 0 ]; then LENSES+=(proof-and-performance); fi
-  added_src="$(printf '%s\n' "$ADDED" | grep -c . || true)"
-  if [ "$newsrc" = 1 ] || { [ "$added_src" -ge 40 ] && has '^\s*(export\s+)?((async\s+)?def|func|function|fn|class|interface|(public|private|internal|protected|static)\b)|^\s*[A-Za-z_][A-Za-z0-9_]*\s*\(\)\s*\{|=>\s*\{'; }; then
-    LENSES+=(duplication-and-simplification)
-  fi
+  [ "$dup" = 1 ] && LENSES+=(duplication-and-simplification)
   [ "$ui" = 1 ] && LENSES+=(product-experience)
   [ "$arch" = 1 ] && LENSES+=(architecture)
   [ "${#LENSES[@]}" -gt 0 ] || LENSES=(reviewer)

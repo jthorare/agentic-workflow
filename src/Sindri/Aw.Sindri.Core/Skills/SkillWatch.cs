@@ -12,4 +12,11 @@ namespace Aw.Sindri.Core.Skills;
 /// <param name="Instance">The workflow instance, or null.</param>
 /// <param name="State">The Step's state id, or null.</param>
 /// <param name="Attempt">The Step run's number, or null.</param>
-public sealed record SkillWatch(string Launch, ItemId Item, string Skill, SkillBlockManifest Block, string RunDirectory, DateTimeOffset Started, string? Instance = null, string? State = null, int? Attempt = null);
+public sealed record SkillWatch(string Launch, ItemId Item, string Skill, SkillBlockManifest Block, string RunDirectory, DateTimeOffset Started, string? Instance = null, string? State = null, int? Attempt = null)
+{
+    /// <summary>The node's 'reportVersion', or null.</summary>
+    public int? ReportVersion { get; init; }
+
+    /// <summary>The run and step a question of this session is asked for; null for a session outside a workflow graph.</summary>
+    public SkillQuestionTarget? Asks { get; init; }
+}

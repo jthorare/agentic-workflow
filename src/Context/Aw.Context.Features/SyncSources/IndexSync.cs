@@ -178,20 +178,20 @@ internal sealed class IndexSync(RecordFeedSync feeds, IRecordStore store, IScrub
 
     private async ValueTask<Result<SourceProgress>> ProgressRow(SourceId source, SyncPhase? phase, CancellationToken cancellationToken)
     {
-        var counted = await store.Count(source, cancellationToken).ConfigureAwait(false);
+        var counted = await store.RecordCount(source, cancellationToken).ConfigureAwait(false);
         if (counted.IsError)
         {
             return counted.Error;
         }
 
         // why: only the Linear issue feed is reset to Recent with rows already stored (migration 0020), so only it is checked for a re-read; any other source in Recent is on its first read
-        int? stored = source == LinearSourceIds.Issues && phase is SyncPhase.Recent ? counted.Value.Records : null;
+        int? stored = source == LinearSourceIds.Issues && phase is SyncPhase.Recent ? counted.Value : null;
         var last = await feeds.LastOutcome(source, cancellationToken).ConfigureAwait(false);
         var backoff = await feeds.Backoff(source, cancellationToken).ConfigureAwait(false);
         return SourceProgress.From(source, phase, last?.At, last?.Code, stored) with
         {
             Pull = SourceBackoff.Pull(backoff, feeds.IsRunning(source), feeds.Now()),
-            Records = counted.Value.Records,
+            Records = counted.Value,
             LastCommit = backoff.LastCommit,
             LastError = last?.Code is { } code && code != ContextErrors.SyncCapped.Code ? code : null,
             LastErrorText = backoff.LastErrorText,

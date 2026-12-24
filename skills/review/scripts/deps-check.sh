@@ -120,6 +120,12 @@ log="$(mktemp "${TMPDIR:-/tmp}/aw-deps-check.XXXXXX")"
 trap 'rm -r -f -- "$tree"; rm -f -- "$log"' EXIT
 git -C "$repo" archive --format=tar "$base" 2>/dev/null | tar -x -C "$tree" 2>/dev/null ||
   answer error bad-ref "can't export the base $base" "$argv" null ""
+# A checker that is not there is not-runnable, whatever `timeout` does with it: a timeout shim on macOS answers 1 for a
+# missing command, which would read as "the rules failed".
+case "${cmd[0]}" in
+  */*) [ -x "$tree/${cmd[0]}" ] || [ -x "${cmd[0]}" ] || answer error not-runnable "the checker could not start: ${cmd[0]} is not executable" "$argv" 127 "" ;;
+  *) command -v "${cmd[0]}" >/dev/null 2>&1 || answer error not-runnable "the checker could not start: ${cmd[0]} is not on PATH" "$argv" 127 "" ;;
+esac
 command -v timeout >/dev/null 2>&1 && cmd=(timeout 300 "${cmd[@]}")
 rc=0
 (cd "$tree" && "${cmd[@]}") > "$log" 2>&1 </dev/null || rc=$?

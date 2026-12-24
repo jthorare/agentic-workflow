@@ -21,9 +21,14 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
         ["title"] = "string",
         ["version"] = "number",
         ["handsOff"] = "boolean",
+        ["notes"] = "string?",
+        ["priority"] = "string?",
+        ["due"] = "string?",
+        ["labels"] = "string?",
         ["issueKey"] = "string?",
         ["primaryPr"] = "string?",
         ["column"] = "string",
+        ["links"] = "array",
         ["snapshot"] = "object",
     });
 
@@ -124,14 +129,13 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
         }
 
         var state = await views.State(cancellationToken).ConfigureAwait(false);
-        if (state.IsError || state.Value is not { Rebuilding: false, StalledAt: null })
+        return state.IsError ? state.Error : state.Value switch
         {
-            return state.IsError ? state.Error : SindriErrors.GraphBlockFailed.With("Board views are missing, rebuilding or stalled");
-        }
-
-        return state.Value.Cursor < head.Value
-            ? SindriErrors.ViewsBehind.With("Board views fell behind the sampled ledger head")
-            : Unit.Value;
+            { StalledAt: not null } => SindriErrors.ViewsStalled.With("Board views are stalled"),
+            null or { Rebuilding: true } => SindriErrors.ViewsRebuilding.With("Board views are missing or rebuilding"),
+            { } now when now.Cursor < head.Value => SindriErrors.ViewsBehind.With("Board views fell behind the sampled ledger head"),
+            _ => Unit.Value,
+        };
     }
 
     private async ValueTask<Result<BlockResult>> Read((BoardCardId? Id, string? Pr) lookup, CancellationToken cancellationToken)
@@ -149,6 +153,12 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
             return board.IsError ? board.Error : SindriErrors.GraphBlockFailed.With($"No board for card '{card.Id.Value}'");
         }
 
+        var lines = await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, cancellationToken).ConfigureAwait(false);
+        if (lines.IsError)
+        {
+            return lines.Error;
+        }
+
         var outputs = new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
         {
             ["cardId"] = card.Id.Value,
@@ -157,13 +167,29 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
             ["title"] = card.Title,
             ["version"] = card.Version,
             ["handsOff"] = card.HandsOff,
+            ["notes"] = card.Notes,
+            ["priority"] = card.Priority,
+            ["due"] = card.Due,
+            ["labels"] = card.Labels,
             ["issueKey"] = card.IssueKey,
             ["primaryPr"] = card.PrimaryPr,
             ["column"] = card.Column,
+            ["links"] = LinksJson(card, lines.Value),
         };
         outputs["snapshot"] = new JsonObject(outputs.Select(static pair => KeyValuePair.Create(pair.Key, pair.Value?.DeepClone())));
         return new BlockResult(outputs);
     }
+
+    private static JsonArray LinksJson(BoardCardRow card, IReadOnlyList<BoardCardHistoryRow> lines) =>
+        [
+            .. BoardCardDetail.Of(card, lines).Links.Select(static l => (JsonNode)new JsonObject
+            {
+                ["kind"] = l.Kind,
+                ["reference"] = l.Reference,
+                ["primary"] = l.Primary,
+                ["from"] = l.From,
+            }),
+        ];
 
     private async ValueTask<Result<BoardCardRow>> FindCard((BoardCardId? Id, string? Pr) lookup, CancellationToken cancellationToken)
     {
@@ -179,8 +205,10 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
             return byPr.Error;
         }
 
-        return byPr.Value.Count == 1
-            ? byPr.Value[0]
-            : SindriErrors.GraphBlockFailed.With(byPr.Value.Count == 0 ? $"No stored card bound to pull request '{lookup.Pr}'" : $"Multiple cards bound to pull request '{lookup.Pr}'");
+        // why: a removed card is off its board, so it is neither the PR's card nor a second one
+        BoardCardRow[] bound = [.. byPr.Value.Where(static c => !c.Removed)];
+        return bound.Length == 1
+            ? bound[0]
+            : SindriErrors.GraphBlockFailed.With(bound.Length == 0 ? $"No stored card bound to pull request '{lookup.Pr}'" : $"Multiple cards bound to pull request '{lookup.Pr}'");
     }
 }

@@ -7,7 +7,7 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 /// column and the rest beside it, so a line that wraps at a large text scale hangs past the label instead of reading as a new row (#4269).
 /// </summary>
 /// <param name="Text">"linear: idle · 0 records · nothing committed yet".</param>
-internal sealed partial record ContextIndexLine(string Text)
+internal sealed record ContextIndexLine(string Text)
 {
     private const string LabelEnd = ": ";
     private const char NoBreakSpace = ' ';
@@ -46,10 +46,8 @@ internal sealed partial record ContextIndexLine(string Text)
     }
 
     // "SND-CONTEXT-030", "AW-DATA-005": capitals, then one or more hyphenated parts.
-    [GeneratedRegex(@"\b[A-Z]+(?:-[A-Z0-9]+)+\b", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Code { get; }
+    private static Regex Code { get; } = new(@"\b[A-Z]+(?:-[A-Z0-9]+)+\b", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 
     // The card's ages ("3 min ago", "2 h ago", "4 d ago", "under a minute ago") and "nothing committed yet".
-    [GeneratedRegex(@"\b(?:\d+ (?:min|h|d)|under a minute) ago\b|\bnothing committed yet\b", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Phrase { get; }
+    private static Regex Phrase { get; } = new(@"\b(?:\d+ (?:min|h|d)|under a minute) ago\b|\bnothing committed yet\b", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 }

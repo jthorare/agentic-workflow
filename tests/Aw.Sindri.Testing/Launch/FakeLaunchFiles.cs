@@ -16,12 +16,22 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     private readonly Dictionary<LaunchId, DateTimeOffset> _failed = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _nudged = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _prompts = [];
+    private readonly Dictionary<LaunchId, DateTimeOffset> _ownerPrompts = [];
     private readonly HashSet<LaunchId> _tools = [];
     private readonly HashSet<LaunchId> _held = [];
     private readonly HashSet<LaunchId> _waiting = [];
+    private readonly Dictionary<LaunchId, LaunchLockWait> _lockWaits = [];
     private readonly List<LaunchId> _forgotten = [];
     private readonly List<LaunchId> _swept = [];
     private readonly HashSet<LaunchId> _homes = [];
+    private readonly HashSet<LaunchId> _limited = [];
+    private readonly HashSet<LaunchId> _switches = [];
+
+    /// <summary>The lock waits, by launch.</summary>
+    public IDictionary<LaunchId, LaunchLockWait> LockWaits => _lockWaits;
+
+    /// <inheritdoc/>
+    public LaunchLockWait? LockWait(LaunchId launch) => _lockWaits.GetValueOrDefault(launch);
 
     /// <summary>The launches whose files were deleted, in order.</summary>
     public IReadOnlyList<LaunchId> Forgotten => _forgotten;
@@ -48,6 +58,19 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     /// <param name="at">When.</param>
     public void FailTurn(LaunchId launch, DateTimeOffset at) => _failed[launch] = at;
 
+    /// <summary>Says <paramref name="launch"/>'s turn stopped on a usage limit.</summary>
+    /// <param name="launch">The launch.</param>
+    public void HitLimit(LaunchId launch) => _limited.Add(launch);
+
+    /// <inheritdoc/>
+    public DateTimeOffset? TurnLimitAt(LaunchId launch) => _limited.Contains(launch) ? DateTimeOffset.UnixEpoch : null;
+
+    /// <inheritdoc/>
+    public bool RequestSwitch(LaunchId launch) => _switches.Add(launch);
+
+    /// <inheritdoc/>
+    public bool SwitchRequested(LaunchId launch) => _switches.Contains(launch);
+
     /// <summary>Says a tool call started (<paramref name="running"/> true) or returned (false) on <paramref name="launch"/>.</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="running">Whether a tool call is in flight.</param>
@@ -64,7 +87,18 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     /// <summary>Says <paramref name="launch"/>'s session started a turn from a prompt at <paramref name="at"/> (a skill launch's UserPromptSubmit hook touched its file).</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="at">When.</param>
-    public void Prompt(LaunchId launch, DateTimeOffset at) => _prompts[launch] = at;
+    /// <param name="owner">True for the owner's own prompt, false for a background task's notice.</param>
+    public void Prompt(LaunchId launch, DateTimeOffset at, bool owner = true)
+    {
+        _prompts[launch] = at;
+        if (owner)
+        {
+            _ownerPrompts[launch] = at;
+        }
+    }
+
+    /// <inheritdoc/>
+    public DateTimeOffset? OwnerPromptedAt(LaunchId launch) => _ownerPrompts.TryGetValue(launch, out var at) ? at : PromptedAt(launch);
 
     /// <inheritdoc/>
     public DateTimeOffset? PromptedAt(LaunchId launch) => _prompts.TryGetValue(launch, out var at) ? at : null;

@@ -14,7 +14,6 @@ using Aw.Sindri.Features.FileRequest;
 using Aw.Sindri.Features.GetNeedsYou;
 using Aw.Sindri.Features.ListDecisions;
 using Aw.Sindri.Features.ListRequests;
-using Aw.Sindri.Host;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 

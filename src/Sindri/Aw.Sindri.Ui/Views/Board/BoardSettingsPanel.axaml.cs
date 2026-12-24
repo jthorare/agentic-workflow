@@ -22,6 +22,8 @@ internal sealed partial class BoardSettingsPanel : UserControl
 
     private void OnClose(object? sender, RoutedEventArgs e) => Hub?.CloseSettings();
 
+    private void OnFollowAssignments(object? sender, RoutedEventArgs e) => _ = Hub?.FollowAssignments(CancellationToken.None);
+
 #pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
     private async void OnAutoMoveChanged(object? sender, RoutedEventArgs e)
     {
@@ -66,6 +68,18 @@ internal sealed partial class BoardSettingsPanel : UserControl
         if (BindingItem(sender) is { } item && Hub is { } hub)
         {
             await hub.RemoveBindingAsync(item, CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    private void OnRequestArchiveBoard(object? sender, RoutedEventArgs e) => Hub?.RequestArchiveBoard();
+
+    private void OnCancelArchiveBoard(object? sender, RoutedEventArgs e) => Hub?.CancelArchiveBoard();
+
+    private async void OnConfirmArchiveBoard(object? sender, RoutedEventArgs e)
+    {
+        if (Hub is { } hub)
+        {
+            await hub.ConfirmArchiveBoardAsync(CancellationToken.None).ConfigureAwait(true);
         }
     }
 #pragma warning restore MA0155

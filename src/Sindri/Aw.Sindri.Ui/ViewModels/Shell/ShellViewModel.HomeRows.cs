@@ -65,8 +65,30 @@ internal sealed partial class ShellViewModel
         }
         while (after is not null && pages.Count < MaxHomePages);
 
-        HomeRows.Show(pages, _clock.GetLocalNow(), _clock.LocalTimeZone);
+        var minion = await ReadMinionPages(url, cancellationToken).ConfigureAwait(true);
+        HomeRows.Show(pages, _clock.GetLocalNow(), _clock.LocalTimeZone, minion);
         ShowHomeCounts();
+    }
+
+    // The minion queue's pages, read after the owner's. A failed read leaves the queue out of this pass: the owner's rows must show whole, and the next event reads again.
+    private async Task<IReadOnlyList<HomeView>> ReadMinionPages(Uri url, CancellationToken cancellationToken)
+    {
+        var pages = new List<HomeView>();
+        string? after = null;
+        do
+        {
+            var page = await _api.HomeMinion(url, after, cancellationToken).ConfigureAwait(true);
+            if (page.IsError)
+            {
+                return [];
+            }
+
+            pages.Add(page.Value);
+            after = page.Value.Cursor;
+        }
+        while (after is not null && pages.Count < MaxHomePages);
+
+        return pages;
     }
 
     // While Home shows as rows its keys are the page's own: / focuses the filters and J or K enters the list. A, X, Y and Enter outside the list do

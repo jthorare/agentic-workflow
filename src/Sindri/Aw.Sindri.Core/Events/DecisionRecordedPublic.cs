@@ -8,4 +8,4 @@ namespace Aw.Sindri.Core.Events;
 /// <param name="Choice">The option chosen.</param>
 /// <param name="By">Who decided, as the envelope's actor reads.</param>
 /// <param name="Repo">The decision's repo, or null.</param>
-public sealed record DecisionRecordedPublic(CommandId CommandId, DecisionId Decision, DecisionOption Choice, string By, RepoName? Repo);
+public sealed record DecisionRecordedPublic(CommandId CommandId, DecisionId Decision, DecisionOption Choice, string By, RepoName? Repo = null);

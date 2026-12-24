@@ -89,7 +89,8 @@ public sealed class HomeFilterTests
 
         var served = HomeServedRow.Of(row);
 
-        Assert.Equal([.. typeof(HomeRow).GetProperties().Select(static p => p.Name), nameof(HomeServedRow.Urgency)], typeof(HomeServedRow).GetProperties().Select(static p => p.Name), StringComparer.Ordinal);
+        // why: Channel has a default, so it stays the last parameter of the served row and Urgency sits before it
+        Assert.Equal([.. typeof(HomeRow).GetProperties().Select(static p => p.Name).Where(static n => n != nameof(HomeRow.Channel)), nameof(HomeServedRow.Urgency), nameof(HomeServedRow.Channel)], typeof(HomeServedRow).GetProperties().Select(static p => p.Name), StringComparer.Ordinal);
         Assert.All(typeof(HomeRow).GetProperties(), p => Assert.Equal(p.GetValue(row), typeof(HomeServedRow).GetProperty(p.Name)!.GetValue(served)));
         Assert.Equal(HomeUrgency.Later, served.Urgency);
         Assert.Equal(HomeUrgency.Blocking, HomeServedRow.Of(row with { Decision = null }).Urgency);

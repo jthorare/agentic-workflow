@@ -31,6 +31,8 @@ opens a port or writes a file. When asked, after Avalonia is set up:
 4. `aw-ui-driver: listening, dir <dir>` goes to standard error. Both files are removed when the process ends.
 
 The window driven is the classic desktop lifetime's main window (else its first window), asked for at each call, so the app may open it after the driver starts.
+An app with one view and no window, such as a phone app, is driven through the screen that view is on. `window` tells that screen's size, and refuses to change it. Such an app
+refers to the driver in Debug builds only, so a released phone app never contains it.
 
 ## Security
 
@@ -115,6 +117,9 @@ clean; `aw-ui-driver` is a NativeAOT entry point.
 Desktop UI evidence (`desktop-run`, docs/csharp/evidence.md "Desktop evidence") starts an app with `AW_UI_DRIVER=1`, a fresh `AW_UI_DRIVER_DIR` and a display
 (the user's, else `xvfb-run -a`), runs `aw-ui-driver ready`, `window` and then each step of a screen's script (`click`, `type`, `key`, `wait-for`, `screenshot`)
 through this command line, and stops the app. Sindri's `sindri-ui` opts in with `UseAwUiDriver(args)`.
+
+The boards' end-to-end check (`tests/ui-checks/run-e2e.sh`, `docs/testing/board-e2e.md`) drives `sindri-ui` through the same command line: a card
+through the six columns, Auto-move, Hands-off, `board_settle`, the Live Wall and Reviews, against a real `sindri serve`.
 
 ## Not in this version
 

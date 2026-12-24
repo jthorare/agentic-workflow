@@ -17,7 +17,7 @@ Nothing. Later nodes cannot read from a notify node.
 
 - The row stays on the Needs-you page after its run finishes, until you open the run or press **Dismiss** on the row (`sindri wf seen <run>`). Both clear every note of that run.
 - A run that ends while its page is open keeps its notes until the Sindri window is in front. A note is not cleared while the app sits in the tray.
-- Only you can clear a note: an agent session gets `SND-AUTH-002`.
+- You or an agent session can clear a note.
 - A cancelled run takes its notes with it.
 - A workflow that runs every day adds one row a day, so rows you never open pile up.
 - After a views rebuild (`sindri views rebuild`, or an update that changes the views), notes of older finished runs that were never cleared show up once. **Dismiss** or `sindri wf seen <run>` clears them.

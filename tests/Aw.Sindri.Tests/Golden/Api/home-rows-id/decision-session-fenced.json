@@ -85,7 +85,7 @@
     "decision": "<untrusted source=\"sindri:decision\">Which port should the second instance use?</untrusted>",
     "observed": null,
     "options": [],
-    "takesText": false,
+    "takesText": true,
     "recommended": null,
     "tradeoff": null,
     "proof": [],
@@ -106,6 +106,12 @@
     },
     "effects": [
       {
+        "action": "choose",
+        "option": null,
+        "effect": "<untrusted source=\"sindri:decision\">Sends your text as the answer to question q7 of aw-meta-owner. aw-meta relays it to the lane.</untrusted>",
+        "trust": "untrusted"
+      },
+      {
         "action": "clarify",
         "option": null,
         "effect": "<untrusted source=\"sindri:decision\">Keeps what you ask with this decision. Nothing is sent to question q7 of aw-meta-owner, and the question stays open.</untrusted>",
@@ -123,7 +129,7 @@
       "evidence": "3814d210398f08f3",
       "card": null
     },
-    "cannotAnswer": "Sindri can't answer an aw-meta question yet (fix: aw-meta owner-answer q7 --answer \"<text>\").",
+    "cannotAnswer": null,
     "trust": "untrusted"
   }
 }

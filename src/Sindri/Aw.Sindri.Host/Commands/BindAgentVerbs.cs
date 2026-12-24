@@ -13,9 +13,9 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
 internal sealed class BindAgentVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null)
 {
-    private const string Usage = "session bind [--issue <key>] [--pr <pr>] [--card <id>] [--rex-block <id>] [--json] [--no-start]";
+    private const string Usage = "session bind [--issue <key>] [--title <text>] [--pr <pr>] [--card <id>] [--rex-block <id>] [--json] [--no-start]";
 
-    private static readonly HashSet<string> _valued = new(["--issue", "--pr", "--card", "--rex-block"], StringComparer.Ordinal);
+    private static readonly HashSet<string> _valued = new(["--issue", "--title", "--pr", "--card", "--rex-block"], StringComparer.Ordinal);
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
@@ -33,7 +33,12 @@ internal sealed class BindAgentVerbs(ControlPlaneClient client, Output output, F
             return await output.Error(down).ConfigureAwait(false);
         }
 
-        var request = new BindAgentRequest(values.GetValueOrDefault("--issue"), values.GetValueOrDefault("--pr"), values.GetValueOrDefault("--card"), values.GetValueOrDefault("--rex-block"));
+        var request = new BindAgentRequest(
+            values.GetValueOrDefault("--issue"),
+            values.GetValueOrDefault("--pr"),
+            values.GetValueOrDefault("--card"),
+            values.GetValueOrDefault("--rex-block"),
+            values.GetValueOrDefault("--title"));
         var sent = await client.Post<BindAgentRequest, BindAgentResponse>("/sindri/agents/bind", request, ct).ConfigureAwait(false);
         if (sent.IsError)
         {

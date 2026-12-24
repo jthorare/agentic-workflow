@@ -10,6 +10,11 @@ public static partial class GraphFence
     /// <returns>The fenced port.</returns>
     public static IBoardWritePort BoardWrites(IBoardWritePort live) => new FencedBoardWrites(live);
 
+    /// <summary>Wraps the board wake port: a test run tells no agent and starts none.</summary>
+    /// <param name="live">The live port.</param>
+    /// <returns>The fenced port.</returns>
+    public static IBoardWakePort BoardWake(IBoardWakePort live) => new FencedBoardWake(live);
+
     private sealed class FencedBoardWrites(IBoardWritePort live) : IBoardWritePort
     {
         public ValueTask<Result<BoardMade>> CreateBoard(BoardToCreate board, CancellationToken cancellationToken)
@@ -34,6 +39,17 @@ public static partial class GraphFence
             GraphTestRecorder.Record($"would have: upsert board card '{card.Title}' on '{card.Board.Value}'");
             var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(card.Board.Value + "\n" + card.Title + "\n" + card.LinearIssue + "\n" + card.LocalKey));
             return Done(new BoardCardMade(BoardCardId.From("crd_" + Convert.ToHexStringLower(hash)[..16]), card.Board, card.Column ?? Boards.DefaultBoard.Columns[0], Version: 1, Changed: true));
+        }
+
+        public ValueTask<Result<BoardCardLinkedResult>> LinkCard(BoardCardToLink link, CancellationToken cancellationToken)
+        {
+            if (!GraphTestRecorder.Active)
+            {
+                return live.LinkCard(link, cancellationToken);
+            }
+
+            GraphTestRecorder.Record($"would have: link {link.Kind.ToString().ToLowerInvariant()} '{link.Reference}' onto '{link.Card.Value}'");
+            return Done(new BoardCardLinkedResult(link.Card, Version: 1, link.Primary && link.Kind == Events.BoardCardLinkKind.Pr ? link.Reference : null, Changed: true));
         }
     }
 }

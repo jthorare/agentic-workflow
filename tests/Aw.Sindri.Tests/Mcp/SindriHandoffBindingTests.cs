@@ -17,7 +17,19 @@ public sealed class SindriHandoffBindingTests
         Assert.Equal(["bug"], bound.Value.Labels);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public void The_brief_object_binds_to_the_five_lines()
+    {
+        var bound = SindriBindings.Handoff(Args("""{"title":"Fix it","brief":{"goal":"g","currentState":"c","openFiles":"o","nextAction":"n","blockers":"none"}}"""));
+
+        Assert.True(bound.IsSuccess, bound.IsError ? bound.Error.ToString() : null);
+        Assert.Equal(("g", "c", "o", "n", "none"), (bound.Value.Brief!.Goal, bound.Value.Brief.CurrentState, bound.Value.Brief.OpenFiles, bound.Value.Brief.NextAction, bound.Value.Brief.Blockers));
+    }
+
     [Theory, Trait("Lane", "unit")]
+    [InlineData("""{"title":"Fix it","brief":"goal: x"}""")]
+    [InlineData("""{"title":"Fix it","brief":{"goal":1}}""")]
+    [InlineData("""{"title":"Fix it","brief":{"goal":"g","extra":"x"}}""")]
     [InlineData("""{"source":"ci-bot"}""")]
     [InlineData("""{"title":"Fix it","links":["https://example.test"]}""")]
     [InlineData("""{"title":"Fix it","links":[{"label":"Ticket","url":"https://example.test","extra":1}]}""")]

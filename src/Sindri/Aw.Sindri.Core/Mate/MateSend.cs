@@ -1,0 +1,20 @@
+namespace Aw.Sindri.Core.Mate;
+
+/// <summary>What became of one message typed into the Mate's terminal.</summary>
+public enum MateSend
+{
+    /// <summary>Nothing was typed: the terminal takes no input.</summary>
+    Refused = 1,
+
+    /// <summary>Nothing was typed: the Mate shows a list of options, and Enter would pick one.</summary>
+    Asking,
+
+    /// <summary>The message left the Mate's input box.</summary>
+    Delivered,
+
+    /// <summary>The message and Enter were typed, and the input box could not be read back.</summary>
+    Sent,
+
+    /// <summary>Some of it may have arrived.</summary>
+    Uncertain,
+}

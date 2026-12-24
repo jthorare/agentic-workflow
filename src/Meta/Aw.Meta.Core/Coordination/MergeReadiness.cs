@@ -80,7 +80,7 @@ public sealed partial class MergeReadiness(IMetaConfig config, IGateStore gates,
         var (view, main) = current;
         if (team.Gate.IsCi)
         {
-            return await CiGated(team, pr, history[0], review, current).ConfigureAwait(false);
+            return await CiGated(team, pr, history, review, current).ConfigureAwait(false);
         }
 
         var (gate, repoPassed, scopeRuns) = Choose(history, view.Head, team.Gate);
@@ -133,29 +133,6 @@ public sealed partial class MergeReadiness(IMetaConfig config, IGateStore gates,
 
         var conflicts = await repo.Conflicts(repoDirectory, main, gate.Head).ConfigureAwait(false);
         return conflicts.IsError ? conflicts.Error : Results.Success((Queue: true, Conflicts: conflicts.Value));
-    }
-
-    // gate.mode ci: the newest record is the read of the required checks; the merge state and review decision are read live. The scopes, main, merged-tree and test-log facts are not gathered.
-    private async ValueTask<MergeAssessment> CiGated(TeamConfig team, int pr, GateRecord gate, ReviewFacts? review, (PrDetails View, string Main) current)
-    {
-        var (view, main) = current;
-        var live = await repo.CiView(team.Repo, pr).ConfigureAwait(false);   // the gate-time record is not trusted for the merge state or the review
-        var facts = new MergeFacts
-        {
-            Pr = pr,
-            Review = review,
-            Gate = gate,
-            CurrentHead = view.Head,
-            CurrentMain = main,
-            IsDraft = view.IsDraft,
-            OpenPrs = await OpenBefore(team, pr).ConfigureAwait(false),
-            MergeOrder = team.MergeOrder,
-            CiGate = true,
-            LiveMergeState = live.IsSuccess ? live.Value.MergeState : null,
-            LiveReviewDecision = live.IsSuccess ? live.Value.ReviewDecision : null,
-            LiveError = live.IsError ? live.Error.Message : null,
-        };
-        return new MergeAssessment(team, [.. MergeGate.Evaluate(facts), State(view)], view);
     }
 
     // Null when the team has no reviewer lane. The review mode rides along, so the merge gate knows whether an OK is needed.

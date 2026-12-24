@@ -136,6 +136,11 @@ internal sealed partial class BoardCards
         }
 
         var card = read.Value;
+        if (card.Removed)
+        {
+            return OffBoard(card.Id);
+        }
+
         // why: a revert PR reopens its card once, whatever reopened the card after it; the history says so, the card's last reopen may name another PR or none
         if (reopen.RevertPr is { } revert)
         {

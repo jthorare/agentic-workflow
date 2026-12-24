@@ -4,6 +4,7 @@ namespace Aw.Sindri.Ui.ViewModels.Wall;
 /// Collision-free keyboard chord router for Work -&gt; Wall (boards spec PR 12):
 /// - Cmd+1..9 (macOS) / Ctrl+1..9 (Linux/Win): jump to pinned slot 1..9
 /// - Cmd+Shift+[ / Cmd+Shift+] (macOS) / Ctrl+Alt+PageUp / Ctrl+Alt+PageDown (Linux/Win): step prev/next pane (never collides with Cmd+Alt+Left/Right RegionStep)
+/// - Cmd+` / Cmd+Shift+` (macOS) / Ctrl+` / Ctrl+Shift+` (Linux/Win): step next/prev pane (Avalonia names the key OemTilde)
 /// - Cmd+Shift+Enter (macOS) / Ctrl+Shift+Enter (Linux/Win): zoom/unzoom active pane (never collides with Cmd+Shift+Z Redo)
 /// - Cmd+Shift+L (macOS) / Ctrl+Shift+L (Linux/Win) and F6 / Shift+F6: escape terminal PTY focus (WCAG 2.1.2)
 /// </summary>
@@ -29,6 +30,8 @@ internal static class WallKeyRouter
     {
         "Cmd+Shift+OemOpenBrackets" or "Cmd+Shift+[" => new(WallKeyKind.StepPrev),
         "Cmd+Shift+OemCloseBrackets" or "Cmd+Shift+]" => new(WallKeyKind.StepNext),
+        "Cmd+OemTilde" => new(WallKeyKind.StepNext),
+        "Cmd+Shift+OemTilde" => new(WallKeyKind.StepPrev),
         "Cmd+Shift+Enter" => new(WallKeyKind.ToggleZoom),
         "Cmd+Shift+L" or "F6" or "Shift+F6" => new(WallKeyKind.EscapePaneFocus),
         _ => WallKeyAction.None,
@@ -38,6 +41,8 @@ internal static class WallKeyRouter
     {
         "Ctrl+Alt+PageUp" => new(WallKeyKind.StepPrev),
         "Ctrl+Alt+PageDown" => new(WallKeyKind.StepNext),
+        "Ctrl+OemTilde" => new(WallKeyKind.StepNext),
+        "Ctrl+Shift+OemTilde" => new(WallKeyKind.StepPrev),
         "Ctrl+Shift+Enter" => new(WallKeyKind.ToggleZoom),
         "Ctrl+Shift+L" or "F6" or "Shift+F6" => new(WallKeyKind.EscapePaneFocus),
         _ => WallKeyAction.None,

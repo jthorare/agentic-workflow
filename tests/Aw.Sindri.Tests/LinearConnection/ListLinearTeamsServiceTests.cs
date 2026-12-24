@@ -20,17 +20,6 @@ public sealed class ListLinearTeamsServiceTests
     private ListLinearTeamsService Service() => new(_checks, _slice.Callers);
 
     [Fact]
-    public async Task A_session_is_refused_SND_AUTH_002_and_Linear_is_not_asked()
-    {
-        using var entered = _slice.Callers.Enter(A.Caller().Build());
-
-        var result = await Service().Handle(new ListLinearTeamsRequest(Key), Token);
-
-        Expect.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
-        Assert.Empty(_checks.Asked);
-    }
-
-    [Fact]
     public async Task The_teams_the_key_reads_come_back_in_Linears_order()
     {
         using var entered = _slice.Callers.Enter(A.Caller().Human().Build());

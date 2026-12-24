@@ -8,6 +8,7 @@ using Aw.Sindri.Features.CodeIndexReads;
 using Aw.Sindri.Features.ContextCalls;
 using Aw.Sindri.Host;
 using Aw.Sindri.Host.Registration;
+using Aw.Sindri.Host.Remote;
 using Aw.Sindri.Host.Server;
 using Aw.Sindri.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -56,8 +57,10 @@ public sealed class HostTests : IDisposable
 
         var hosted = provider.GetServices<IHostedService>().ToList();
 
-        Assert.Equal(21, hosted.Count);
+        Assert.Equal(29, hosted.Count);   // the Mate forwarder (Boards PR 8) is the 23rd, BoardRunOutcomesHost (#5567) the 24th, ExecutorService (#5510) the 25th, RemoteStart (issue 5561) the 26th, StayAwakeHost the 27th, ReviewHeadHost (#5996) the 28th, MateHost (issue 5966) the 29th
         _ = Assert.Single(hosted.OfType<ServeListenerCheck>());
+        _ = Assert.Single(hosted.OfType<StayAwakeHost>());
+        _ = Assert.Single(hosted.OfType<MateHost>());
         _ = Assert.Single(hosted.OfType<QueuedClockStart>());
         _ = Assert.Single(hosted.OfType<SourceSyncClockStart>());
         _ = Assert.Single(hosted.OfType<SchedulerHost>());
@@ -65,6 +68,7 @@ public sealed class HostTests : IDisposable
         _ = Assert.Single(hosted.OfType<LostSessionsHost>());
         _ = Assert.Single(hosted.OfType<SessionUsageHost>());
         _ = Assert.Single(hosted.OfType<WorktreeSizeHost>());
+        _ = Assert.Single(hosted.OfType<ReviewHeadHost>());
         _ = Assert.Single(hosted.OfType<ProfileWatch>());
         _ = Assert.Single(hosted.OfType<TodoNoteWatch>());
         _ = Assert.Single(hosted.OfType<SessionCollectorHost>());
@@ -73,11 +77,14 @@ public sealed class HostTests : IDisposable
         _ = Assert.Single(hosted.OfType<JobRecoveryHost>());
         _ = Assert.Single(hosted.OfType<ToolkitRecoveryHost>());
         _ = Assert.Single(hosted.OfType<ToolkitAdoptionHost>());
+        _ = Assert.Single(hosted.OfType<InboxTriageDispatchHost>());
         _ = Assert.Single(hosted.OfType<GraphRunRecoveryHost>());
         _ = Assert.Single(hosted.OfType<WorkflowResumeRecoveryHost>());
         _ = Assert.Single(hosted.OfType<ContextWarmHost>());
         _ = Assert.Single(hosted.OfType<SpendWarmHost>());
         _ = Assert.Single(hosted.OfType<RunItemRepairHost>());
+        _ = Assert.Single(hosted.OfType<RemoteStart>());
+        _ = Assert.Single(hosted.OfType<BoardRunOutcomesHost>());
     }
 
     [Fact, Trait("Lane", "unit")]

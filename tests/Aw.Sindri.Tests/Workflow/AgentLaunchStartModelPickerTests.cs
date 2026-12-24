@@ -40,10 +40,10 @@ public sealed class AgentLaunchStartModelPickerTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private static LaunchRequest AgentNodeRequest(string? model = null)
+    private static LaunchRequest AgentNodeRequest(string? model = null, string brief = "Fix the flaky test")
     {
-        var config = new RunAgentConfig("web", [], "antigravity", "Fix the flaky test", new Dictionary<string, string>(StringComparer.Ordinal) { ["ok"] = "boolean" }, TimeSpan.FromMinutes(30), [], Wall: null);
-        var request = RunAgentLaunches.RequestFor(_address, _target, config, "Fix the flaky test", ["github"]);
+        var config = new RunAgentConfig("web", [], "antigravity", brief, new Dictionary<string, string>(StringComparer.Ordinal) { ["ok"] = "boolean" }, TimeSpan.FromMinutes(30), [], Wall: null);
+        var request = RunAgentLaunches.RequestFor(_address, _target, config, brief, ["github"]);
         return model is null ? request : request with { Step = request.Step! with { Model = model } };   // why: RequestFor always sets Step
     }
 
@@ -130,6 +130,48 @@ public sealed class AgentLaunchStartModelPickerTests
         Assert.Equal("gemini-4-neon-high", explicitResult.Model);
         Assert.Equal("gemini-4-neon-high", _launcher.Requests[1].Step!.Model);
         Assert.Empty(_judge.Asks);
+    }
+
+    [Fact]
+    public async Task A_risky_brief_runs_on_the_strong_band_even_with_the_pick_off()
+    {
+        _settings.Settings = ModelPickSettings.Off;
+        _ = _catalog.With(AgentId.From("antigravity"), _agyModels);
+        var (starting, _) = await Create();
+
+        var launched = await starting.Start(AgentNodeRequest(brief: "Run terraform apply on the prod stack"), Token);
+
+        Assert.Null(launched.Failure);
+        Assert.Equal("gemini-4-neon-high", launched.Model);
+        Assert.Equal("gemini-4-neon-high", Assert.Single(_launcher.Requests).Step!.Model);
+        Assert.Empty(_judge.Asks);
+    }
+
+    [Fact]
+    public async Task A_risky_brief_leaves_jev_only_the_strong_band_when_the_pick_is_on()
+    {
+        _settings.Settings = new ModelPickSettings(PickOn: true);
+        _ = _catalog.With(AgentId.From("antigravity"), _agyModels);
+        _ = _judge.Chooses("m1");
+        var (starting, _) = await Create();
+
+        var launched = await starting.Start(AgentNodeRequest(brief: "Rotate the JWT signing secret"), Token);
+
+        Assert.Equal("gemini-4-neon-high", launched.Model);
+        Assert.Empty(_judge.Asks);   // one candidate left: nothing to choose
+    }
+
+    [Fact]
+    public async Task A_cap_below_the_risk_floor_refuses_the_launch()
+    {
+        _settings.Settings = new ModelPickSettings(PickOn: true, Cap: "gemini-4-carbon-medium");
+        _ = _catalog.With(AgentId.From("antigravity"), _agyModels);
+        var (starting, _) = await Create();
+
+        var launched = await starting.Start(AgentNodeRequest(brief: "Drop table users in prod"), Token);
+
+        Assert.Equal("SND-MODEL-003", launched.Failure?.Code);
+        Assert.Empty(_launcher.Requests);
     }
 
     [Fact]

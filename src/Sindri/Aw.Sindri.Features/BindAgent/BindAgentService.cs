@@ -16,18 +16,17 @@ namespace Aw.Sindri.Features.BindAgent;
 /// Ties the calling session to an issue, a PR or a card (boards spec D6): self-only. The session is never taken from the request. For a session Sindri launched it is the launch's own (the X-Sindri-Launch the caller middleware checked);
 /// for any other caller it is the one live session whose fleet state file records the REX_BLOCK the request carries (zero or several: SND-AUTH-002 with the fix). <see cref="RexBlockSessions"/> decides which session is live:
 /// the agent process the file names is in the process table with the same start ticks. A field the request leaves out keeps the link the session already has.
+/// When binding by issue key with no explicit card, reuses an existing matching board card or auto-creates one in In Progress from the real tracker title.
 /// Appends 'session.linked' as the caller's actor.
 /// </summary>
-/// <param name="callers">The caller.</param>
-/// <param name="launches">Finds a launched session's id.</param>
-/// <param name="blocks">Finds the session of a REX_BLOCK, for a session Sindri did not launch.</param>
-/// <param name="views">The session links the new one merges into.</param>
-/// <param name="held">The lease this process holds.</param>
-/// <param name="ledger">Appends 'session.linked'.</param>
-/// <param name="events">Builds the entry.</param>
-internal sealed class BindAgentService(ICallerContextAccessor callers, ILaunchViews launches, RexBlockSessions blocks, IViewReader views, HeldLease held, ILedgerStore ledger, EventFactory events)
+internal sealed class BindAgentService(ICallerContextAccessor callers, BindAgentPeers peers, IViewReader views, HeldLease held, ILedgerStore ledger, EventFactory events)
     : IService<BindAgentRequest, BindAgentResponse>
 {
+    internal BindAgentService(ICallerContextAccessor callers, ILaunchViews launches, RexBlockSessions blocks, IViewReader views, HeldLease held, ILedgerStore ledger, EventFactory events)
+        : this(callers, new BindAgentPeers(launches, blocks), views, held, ledger, events)
+    {
+    }
+
     public async ValueTask<Result<BindAgentResponse>> Handle(BindAgentRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -53,14 +52,28 @@ internal sealed class BindAgentService(ICallerContextAccessor callers, ILaunchVi
             return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
         }
 
-        var session = own.Value;
-        var before = links.Value.FirstOrDefault(l => l.Session == session);
-        var linked = Linked(request, session, before);
-        var entry = events.Entry(EventTypes.SessionLinked, linked, $"{EventTypes.SessionLinked}:{session.Value}:{caller.CommandId.Value}");
+        var linked = await ResolveLinkAsync(request, caller, own.Value, links.Value, cancellationToken).ConfigureAwait(false);
+        var entry = events.Entry(EventTypes.SessionLinked, linked, $"{EventTypes.SessionLinked}:{own.Value.Value}:{caller.CommandId.Value}");
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError
             ? appended.Error
-            : new BindAgentResponse(new CommandAccepted(caller.CommandId, appended.Value.Sequence), session.Value, linked.IssueKey, linked.PrimaryPr, linked.Card?.Value);
+            : new BindAgentResponse(new CommandAccepted(caller.CommandId, appended.Value.Sequence), own.Value.Value, linked.IssueKey, linked.PrimaryPr, linked.Card?.Value);
+    }
+
+    private async ValueTask<SessionLinked> ResolveLinkAsync(BindAgentRequest request, CallerContext caller, SessionId session, IReadOnlyList<SessionLinkRow> links, CancellationToken cancellationToken)
+    {
+        var before = links.FirstOrDefault(l => l.Session == session);
+        var linked = Linked(request, session, before);
+        if (linked.Card is null && linked.IssueKey is { Length: > 0 } issueKey && peers.Cards is { } resolver)
+        {
+            var resolved = await resolver.ResolveOrCreateAsync(new BindCardLookup(caller, session, issueKey, linked.PrimaryPr, request.Title), cancellationToken).ConfigureAwait(false);
+            if (resolved is { } cardId)
+            {
+                linked = linked with { Card = cardId };
+            }
+        }
+
+        return linked;
     }
 
     /// <summary>The link after the bind: what the request names, else what the session already had.</summary>
@@ -72,7 +85,7 @@ internal sealed class BindAgentService(ICallerContextAccessor callers, ILaunchVi
     {
         if (caller.Launch is { } launch)
         {
-            var row = await launches.Get(launch, cancellationToken).ConfigureAwait(false);
+            var row = await peers.Launches.Get(launch, cancellationToken).ConfigureAwait(false);
             if (row.IsError)
             {
                 return row.Error;
@@ -82,7 +95,7 @@ internal sealed class BindAgentService(ICallerContextAccessor callers, ILaunchVi
         }
 
         return request.RexBlock is { } block
-            ? blocks.Find(block, cancellationToken)
+            ? peers.Blocks.Find(block, cancellationToken)
             : Refused("a session Sindri did not start names itself with the REX_BLOCK of its own environment (fix: sindri session bind --rex-block \"$REX_BLOCK\" ...)");
     }
 

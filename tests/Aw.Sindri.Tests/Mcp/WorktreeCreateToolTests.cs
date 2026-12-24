@@ -25,6 +25,11 @@ public sealed class WorktreeCreateToolTests
         Assert.Equal("SND-WT-001", Code(option));
         Assert.Equal("SND-WT-001", Code(range));
         Assert.Equal("SND-WT-001", Code(head));
+        var reuseWrongType = await mcp.Call("worktree_create", """{"branch":"feat/x","reuseClean":"yes"}""", ct);
+
+        Assert.Equal("boolean", tool.JsonSchema.GetProperty("properties").GetProperty("reuseClean").GetProperty("type").GetString());
+        Assert.DoesNotContain("reuseClean", tool.JsonSchema.GetProperty("required").EnumerateArray().Select(static r => r.GetString()), StringComparer.Ordinal);
+        Assert.Equal("SND-CONTEXT-022", Code(reuseWrongType));
         Assert.Equal("SND-CONTEXT-022", Code(wrongType));
         Assert.Equal("SND-CONTEXT-022", Code(misspelt));
     }

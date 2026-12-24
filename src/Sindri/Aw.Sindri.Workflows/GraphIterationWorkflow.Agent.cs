@@ -16,6 +16,15 @@ internal sealed partial class GraphIterationWorkflow
     [WorkflowQuery("agent-node")]
     public AgentNodeView? AgentNode() => _agents?.View();
 
+    /// <summary>A timer of this batch's node was armed or fired (issue 5555).</summary>
+    /// <param name="signal">The timer.</param>
+    [WorkflowSignal("agent-timer")]
+    public Task AgentTimerAsync(AgentTimerSignal signal)
+    {
+        Agents.Timer(signal);
+        return Task.CompletedTask;
+    }
+
     /// <summary>A person takes the node over: its timeout pauses and only the human reports it.</summary>
     /// <param name="call">The node.</param>
     /// <returns>True when this call took it over, false when it already was.</returns>

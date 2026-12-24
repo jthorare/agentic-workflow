@@ -14,8 +14,9 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="settings">The namespace and the task queue.</param>
 /// <param name="activities">The activity classes the worker serves.</param>
 /// <param name="logger">The log.</param>
+/// <param name="receipts">The command receipts: the ones still 'started' when the worker starts are marked interrupted; null marks none.</param>
 internal sealed partial class SindriWorkerHost(
-    TemporalSettings settings, WorkerActivities activities, ILogger<SindriWorkerHost> logger) : ITemporalWorker
+    TemporalSettings settings, WorkerActivities activities, ILogger<SindriWorkerHost> logger, Core.Graph.Timers.ICommandReceipts? receipts = null) : ITemporalWorker
 {
     public async Task Run(TemporalEndpoint endpoint, CancellationToken cancellationToken)
     {
@@ -30,6 +31,12 @@ internal sealed partial class SindriWorkerHost(
         {
             NoWorker(logger, target, e.Message);
             return;
+        }
+
+        // why: before this process polls, no command of an earlier one still runs under a receipt, so a 'started' one is lost (issue 5555)
+        if (receipts is not null && await receipts.InterruptAll(cancellationToken).ConfigureAwait(false) is { IsError: true } lost)
+        {
+            ReceiptsKept(logger, lost.Error.Code);
         }
 
         try
@@ -47,6 +54,9 @@ internal sealed partial class SindriWorkerHost(
             Stopped(logger, target, e.Message);
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "started command receipts were not marked unknown_interrupted ({Code})")]
+    private static partial void ReceiptsKept(ILogger logger, string code);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "worker polls task queue {Queue} on {Target}")]
     private static partial void Polling(ILogger logger, string target, string queue);

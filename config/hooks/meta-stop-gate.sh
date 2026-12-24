@@ -72,14 +72,17 @@ bounded_sync() {
   child=$!
   # The watchdog leaves <outfile>.fired before it kills: aw-meta dies before its children, so the hook must not end it in between.
   [ "$out" = /dev/null ] || fired="$out.fired"
-  ( sleep "$secs" 2> /dev/null && { [ -z "$fired" ] || : > "$fired"; _aw_kill_tree "$child"; } ) > /dev/null 2>&1 < /dev/null &
+  # From there it ignores TERM: the host's TERM goes to the whole group, and a watchdog that dies between its STOP and its KILL
+  # leaves aw-meta stopped for good (#5432). Not before the sleep, which would then ignore TERM too.
+  ( sleep "$secs" 2> /dev/null && { trap '' TERM; [ -z "$fired" ] || : > "$fired"; _aw_kill_tree "$child"; } ) > /dev/null 2>&1 < /dev/null &
   wd=$!
   { wait "$child"; } 2> /dev/null || rc=$?
   # Reaped here with stderr closed: the hook goes on after this, and bash 3.2 (macOS) prints the ended job's notice
   # ("Terminated: 15 ( sleep ... )") on the hook's stderr wherever it reaps it later (#5193). The kill is a KILL, for the subshell
   # and its sleep: when the host starts the hook with TERM ignored, both ignore TERM too, and `wait` would last the whole budget.
-  # A watchdog that fired is waited for instead: it ends once the tree under aw-meta is killed (#5356).
-  if [ -n "$fired" ] && [ -e "$fired" ]; then { wait "$wd"; } 2> /dev/null; rm -f "$fired" 2> /dev/null
+  # A watchdog that fired is waited for instead: it ends once the tree under aw-meta is killed (#5356). With no output file there is
+  # no mark: an aw-meta that died of a KILL (137) then counts as killed by the watchdog (#5432).
+  if { [ -n "$fired" ] && [ -e "$fired" ]; } || { [ -z "$fired" ] && [ "$rc" -eq 137 ]; }; then { wait "$wd"; } 2> /dev/null; [ -z "$fired" ] || rm -f "$fired" 2> /dev/null
   else { _aw_kill_tree "$wd"; wait "$wd"; } 2> /dev/null; fi
   return "$rc"
 }

@@ -7,7 +7,7 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 
 /// <summary>
 /// The Work page's board in the shell (<see cref="ShellViewModel"/>, continued; boards spec PR 4): Work hosts a Board | List switcher, G B opens Work on the board and V flips it.
-/// The board reads only while Work shows it, and while it shows, the pages' scroller stands still so each column scrolls its own cards (ShellWindow fixed-page).
+/// The board reads only while Work shows it, and while it shows, the pages' scroller stands still so each column scrolls its own cards (ShellView fixed-page).
 /// </summary>
 internal sealed partial class ShellViewModel
 {
@@ -16,6 +16,9 @@ internal sealed partial class ShellViewModel
 
     /// <summary>True while Work shows the board.</summary>
     public bool IsBoardShown => IsWork && Board.IsBoard;
+
+    /// <summary>True while the board hub reads: Work shows the board or the Wall (the Wall shows the picked board's sessions, so it needs the pick, issue 5537).</summary>
+    private bool IsBoardHubActive => IsWork && (Board.IsBoard || Board.IsWall);
 
     /// <summary>True while Work's Create button targets Linear (Work -> List -> Linear); on Board, Wall, or Sindri queue it always creates a Sindri item.</summary>
     private bool UsesLinearCreate => Board.IsList && Linear.IsLinear;
@@ -32,7 +35,7 @@ internal sealed partial class ShellViewModel
     [MemberNotNull(nameof(Board), nameof(Wall))]
     private void InitBoard(WindowPorts ports)
     {
-        Board = new BoardHubViewModel(_api, _store, ports.Launcher, ports.Terminal);
+        Board = new BoardHubViewModel(_api, _store, ports.Launcher, ports.Terminal, _clock);
         InitWall(ports);
         Health.Follow(Board.Connected);
         Board.PropertyChanged += (_, e) =>
@@ -46,10 +49,11 @@ internal sealed partial class ShellViewModel
         {
             if (string.Equals(e.PropertyName, nameof(IsWork), StringComparison.Ordinal))
             {
-                Board.SetShown(IsBoardShown);
+                Board.SetShown(IsBoardHubActive);
             }
         };
         Board.ConnectRequested += (_, _) => GoTo(PageId.Connections);   // Connect GitHub for PR Radar opens the Connections page
+        Board.WorkflowRunRequested += (_, e) => Navigate(new DeepLink(DeepLinkKind.WorkflowRun, e.RunId));   // Card detail "Open run" jumps to workflow-run/<runId>
     }
 
     /// <summary>G B: Work, on the board. Nothing with the board hub's flag off.</summary>
@@ -93,7 +97,7 @@ internal sealed partial class ShellViewModel
     private void BoardShownChanged()
     {
         Changed(nameof(IsBoardShown), nameof(IsFixedPage), nameof(WorkCreateText), nameof(CanWorkCreate), nameof(WorkCreateTip));
-        Board.SetShown(IsBoardShown);
+        Board.SetShown(IsBoardHubActive);
         Linear.SetShown(IsWork && Board.IsList);
     }
 }

@@ -105,11 +105,13 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
         return result.Passed ? revision : SindriErrors.GraphFindings.With(string.Join("; ", result.Blocking.Select(static f => f.ToString())));
     }
 
-    // why: D7, only the human starts a draft with sensitive steps or a workflow with a pushing run_skill / run_agent(allowPush)
+    // why: D7, only the human (or the verified Centralized Mate) starts a draft with sensitive steps or a workflow with a pushing run_skill / run_agent(allowPush)
     private Error? StartGuardRefusal(GraphSpec spec, int? asked, int active) =>
-        RunSkillStartGuard.Refusal(spec, callers.Current?.Class, draft: asked is not null && asked != active, checker.SkillPushes) is { } reason
-            ? SindriErrors.AuthRefused.With(reason)
-            : null;
+        callers.Current is { IsMate: true }
+            ? null
+            : RunSkillStartGuard.Refusal(spec, callers.Current?.Class, draft: asked is not null && asked != active, checker.SkillPushes) is { } reason
+                ? SindriErrors.AuthRefused.With(reason)
+                : null;
 
     private async ValueTask<Result<WorkflowRecord>> Find(WorkflowSlug slug, CancellationToken cancellationToken)
     {
@@ -174,10 +176,10 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
         }
     }
 
-    // The run whose agent session asks, or null when no graph run launched the caller (the owner, a service, a click launch); a run of this same workflow is refused.
+    // The run whose agent session asks, or null when no graph run launched the caller (the owner, the Mate, a service, a click launch); a run of this same workflow is refused.
     private async ValueTask<Result<WorkflowRunId?>> Launching(WorkflowSlug slug, CancellationToken cancellationToken)
     {
-        if (callers.Current?.Launch is not { } launch)
+        if (callers.Current is { IsMate: true } || callers.Current?.Launch is not { } launch)
         {
             return (WorkflowRunId?)null;
         }

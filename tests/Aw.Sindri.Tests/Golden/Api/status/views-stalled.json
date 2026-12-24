@@ -129,6 +129,11 @@
       "lastRun": null
     },
     {
+      "name": "worktree-collision-radar",
+      "every": "30s",
+      "lastRun": null
+    },
+    {
       "name": "board-pr-sweep",
       "every": "5m",
       "lastRun": null

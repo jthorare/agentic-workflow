@@ -1,6 +1,7 @@
 using Aw.CodeIndex.Core;
 using Aw.CodeIndex.Core.Model;
 using Aw.CodeIndex.Core.Ports;
+using Aw.CodeIndex.Core.Values;
 using Aw.Kernel;
 
 namespace Aw.CodeIndex.Testing;
@@ -8,9 +9,24 @@ namespace Aw.CodeIndex.Testing;
 /// <summary>A build over a private copy of the fake index; <see cref="Publish"/> swaps it in, disposing without it discards it.</summary>
 internal sealed class FakeIndexBuild(FakeIndexData data, IndexHeader? previous, bool incremental, Action<FakeIndexData> publish) : IIndexBuild
 {
+    private bool _published;
+
     public bool Incremental { get; } = incremental;
 
     public IndexHeader? Previous { get; } = previous;
+
+    public bool Resumed { get; init; }
+
+    /// <summary>Puts the build back where the next <see cref="FakeIndexStore.ResumeOrBegin"/> finds it; null for a build that can't be resumed.</summary>
+    public Action? OnKeep { get; init; }
+
+    public void Keep()
+    {
+        if (!_published)
+        {
+            OnKeep?.Invoke();
+        }
+    }
 
     public ValueTask<Result<IReadOnlyList<StoredFile>>> StoredFiles(CancellationToken cancellationToken)
         => Ok<IReadOnlyList<StoredFile>>([.. data.Files.Values.OrderBy(f => f.Path, StringComparer.Ordinal).Select(f => new StoredFile(f.Path, f.Blob, f.Parsed))]);
@@ -83,6 +99,22 @@ internal sealed class FakeIndexBuild(FakeIndexData data, IndexHeader? previous, 
         return Done();
     }
 
+    public async ValueTask<Result<EdgeSync>> SyncEdges(EdgeBasis basis, IReadOnlyList<EdgeRecord> edges, CancellationToken cancellationToken)
+    {
+        var before = Sites(basis);
+        _ = data.Edges.RemoveAll(e => e.Basis == basis);
+        _ = await AddEdges(edges, cancellationToken).ConfigureAwait(false);
+        var after = Sites(basis);
+        return new EdgeSync(Changed(before, after), Changed(after, before));
+    }
+
+    private Dictionary<(SymbolRef, int, string, EdgeKind), List<EdgeRecord>> Sites(EdgeBasis basis)
+        => data.Edges.Where(e => e.Basis == basis).GroupBy(static e => (e.Source, e.Line, e.TargetName, e.Kind)).ToDictionary(static g => g.Key, static g => g.ToList());
+
+    // the rows of the sites in one side that the other side doesn't hold row for row
+    private static int Changed(Dictionary<(SymbolRef, int, string, EdgeKind), List<EdgeRecord>> mine, Dictionary<(SymbolRef, int, string, EdgeKind), List<EdgeRecord>> theirs)
+        => mine.Where(site => !theirs.TryGetValue(site.Key, out var other) || !other.SequenceEqual(site.Value)).Sum(static site => site.Value.Count);
+
     public ValueTask<Result<Unit>> ReplaceGraph(GraphSnapshot graph, CancellationToken cancellationToken)
     {
         data.Graph = graph;
@@ -134,6 +166,7 @@ internal sealed class FakeIndexBuild(FakeIndexData data, IndexHeader? previous, 
         var counts = new IndexCounts(data.Files.Count, data.Symbols.Count(), data.Edges.Count);
         data.Header = new IndexHeader(meta with { Counts = counts, Schema = CodeIndexRules.SchemaVersion }, [.. data.Layers.Values.OrderBy(l => l.Layer)]);
         publish(data);
+        _published = true;
         return Ok(data.Header);
     }
 

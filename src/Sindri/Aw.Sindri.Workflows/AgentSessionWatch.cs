@@ -12,9 +12,10 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="sessions">The session's state.</param>
 /// <param name="options">The poll interval.</param>
 /// <param name="refusals">Why a session was ended for a refused report.</param>
-internal sealed class AgentSessionWatch(IAgentSessions sessions, AgentRuntimeOptions options, ReportRefusals refusals)
+/// <param name="signals">A session out of usage, or asked to switch, stays open, so only this says so. Null skips the check.</param>
+internal sealed class AgentSessionWatch(IAgentSessions sessions, AgentRuntimeOptions options, ReportRefusals refusals, AgentSwitchSignals? signals = null)
 {
-    /// <summary>Waits for the launch's session to end (an exit, or no heartbeat for 120 s).</summary>
+    /// <summary>Waits for the launch's session to end (an exit, or no heartbeat for 120 s) or to stop on a usage limit.</summary>
     /// <param name="id">The launch.</param>
     /// <param name="heartbeat">Tells Temporal the wait is alive.</param>
     /// <param name="cancellationToken">Cancels the wait.</param>
@@ -37,6 +38,11 @@ internal sealed class AgentSessionWatch(IAgentSessions sessions, AgentRuntimeOpt
             {
                 var found = first ? state.Value with { FoundEnded = true } : state.Value;
                 return refusals.Take(id) is { } refusal ? found with { Detail = Redactor.Default.Scrub(refusal).Text, Refused = true } : found;   // a blocked scrub yields its placeholder, never the input
+            }
+
+            if (signals is not null && await signals.Check(id, cancellationToken).ConfigureAwait(false) is { } why)
+            {
+                return new AgentSessionState(why);
             }
 
             first = false;

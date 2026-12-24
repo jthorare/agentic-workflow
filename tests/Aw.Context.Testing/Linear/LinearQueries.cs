@@ -11,7 +11,7 @@ internal sealed class LinearQueries(LinearStore store)
     public (JsonNode? Value, string? Error) Resolve(GraphQlField field) => field.Name switch
     {
         "__type" or "__schema" => (Introspect(field), null),
-        "viewer" => (LinearShape.Select(LinearRender.Member(store.Viewer), field, field.Name), null),
+        "viewer" => (Viewer(field), null),
         "organization" => (LinearShape.Select(LinearRender.Organization(store), field, field.Name), null),
         "issue" => Issue(field),
         "comment" => Comment(field),
@@ -21,6 +21,22 @@ internal sealed class LinearQueries(LinearStore store)
         "comments" => (Select(field, store.Comments.Select(c => (JsonNode)LinearRender.Comment(store, c)), newestFirst: true), null),
         _ => (Select(field, Rows(field.Name), newestFirst: false), null),
     };
+
+    // the viewer's own connection: the issues whose assignee is the viewer, paged and filtered like 'issues'
+    private JsonNode? Viewer(GraphQlField field)
+    {
+        var assigned = field.Selections?.Where(static f => f.Name == "assignedIssues").ToList() ?? [];
+        // why: the connection has its own arguments and is already cut to its selection, so the member's shaping must not read it again
+        var member = field with { Selections = field.Selections is null ? null : [.. field.Selections.Except(assigned)] };
+        var shaped = LinearShape.Select(LinearRender.Member(store.Viewer), member, field.Name);
+        foreach (var connection in assigned)
+        {
+            var mine = Issues(connection).Where(n => (string?)n["assignee"]?["id"] == store.Viewer.Id).ToList();
+            shaped![connection.ResponseKey] = Select(connection, mine, newestFirst: true);
+        }
+
+        return shaped;
+    }
 
     private static JsonNode? Introspect(GraphQlField field)
     {

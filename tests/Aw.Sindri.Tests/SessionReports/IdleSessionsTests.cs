@@ -59,6 +59,25 @@ public sealed class IdleSessionsTests
         return await Sweeper().Sweep(Token);
     }
 
+    // why: the session's turn failed, so it gets the re-prompt, but not on top of a card reply that is being typed (issue 5823)
+    [Fact]
+    public async Task A_session_something_is_typing_into_is_nudged_on_a_later_sweep()
+    {
+        await _s.Started(instance: _step);
+        _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
+        _s.Files.FailTurn(A.FirstLaunchId, _s.Now);
+        _s.Views.Slice.Clock.Advance(TimeSpan.FromSeconds(121));
+        _nudges.Typing = true;
+
+        _ = await Sweeper().Sweep(Token);
+        Assert.Empty(_nudges.Sent);
+        Assert.Null(_s.Files.NudgedAt(A.FirstLaunchId));
+
+        _nudges.Typing = false;
+        _ = await Sweeper().Sweep(Token);
+        _ = Assert.Single(_nudges.Sent);
+    }
+
     [Fact]
     public async Task A_Step_not_taken_over_ends_as_idle_when_its_instance_is_read() => Expect.Equal(1, await SweepAfterTurnEnded());
 

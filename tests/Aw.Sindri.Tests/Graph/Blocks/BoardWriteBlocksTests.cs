@@ -30,7 +30,8 @@ public sealed class BoardWriteBlocksTests
         var cardGate = gate ?? new CardAutomationGate(h.Boards.Views.Views, h.Boards.Slice.Store, h.Boards.Views.Progress);
         var creator = new WorkflowBoardCreator(h.Boards.Create(), h.Boards.Slice.Callers, new CommandGateAccess(commandGate ?? new CommandGateLock(), h.Boards.Slice.Clock), h.Boards.Slice.Store, h.Boards.Views.Progress);
         var upserter = new WorkflowBoardCardUpserter(new UpsertBoardCardService(h.Cards(cardGate), h.Boards.Slice.Callers), h.Boards.Slice.Callers, cardGate, h.Boards.Views.Views, h.Boards.Slice.Store, h.Boards.Views.Progress);
-        return new WorkflowBoardWriter(creator, upserter);
+        var linker = new WorkflowBoardCardLinker(h.Cards(cardGate), h.Boards.Slice.Callers, cardGate);
+        return new WorkflowBoardWriter(creator, upserter, linker);
     }
 
     [Fact]
@@ -264,5 +265,47 @@ public sealed class BoardWriteBlocksTests
         var rebuildBlocked = await cardBlock.Execute(BlockFakes.Context(new JsonObject { ["board"] = boardId, ["title"] = "Rebuild Refuse", ["localKey"] = "guard-1" }), Token);
         Assert.Equal(SindriErrors.ViewsRebuilding.Code, rebuildBlocked.Error.Code);
         Assert.DoesNotContain(h.Boards.Slice.Store.Events, static e => e.Envelope.Type == EventTypes.BoardCardUpdated);
+    }
+
+    [Fact]
+    public async Task Board_card_link_normalizes_github_pr_url_links_evidence_and_fences_in_test_mode()
+    {
+        var port = new FakeBoardWritePort();
+        var board = (await port.CreateBoard(new BoardToCreate("Work"), Token)).Value.BoardId;
+        var card = (await port.UpsertCard(new BoardCardToUpsert(board, "Task", LocalKey: "k1"), Token)).Value.CardId;
+        var block = new BoardCardLinkBlock(port);
+
+        var prLinked = await block.Execute(BlockFakes.Context(new JsonObject
+        {
+            ["cardId"] = card.Value,
+            ["kind"] = "pr",
+            ["reference"] = "https://github.com/jthorare/agentic-workflow/pull/5714",
+            ["primary"] = true,
+            ["from"] = "build",
+        }), Token);
+
+        Assert.True(prLinked.IsSuccess, prLinked.IsError ? prLinked.Error.ToString() : null);
+        Assert.Equal("jthorare/agentic-workflow#5714", prLinked.Value.Outputs["primaryPr"]!.GetValue<string>());
+        Assert.Equal("jthorare/agentic-workflow#5714", Assert.Single(port.Links).Reference);
+
+        var fenced = GraphFence.BoardWrites(port);
+        var sink = GraphTestRecorder.Begin();
+        try
+        {
+            var dry = await new BoardCardLinkBlock(fenced).Execute(BlockFakes.Context(new JsonObject
+            {
+                ["cardId"] = card.Value,
+                ["kind"] = "evidence",
+                ["reference"] = "/tmp/tdd.html",
+            }), Token);
+            Assert.True(dry.IsSuccess, dry.IsError ? dry.Error.ToString() : null);
+        }
+        finally
+        {
+            GraphTestRecorder.End();
+        }
+
+        _ = Assert.Single(port.Links);
+        Assert.Contains("would have: link evidence '/tmp/tdd.html'", Assert.Single(sink), StringComparison.Ordinal);
     }
 }

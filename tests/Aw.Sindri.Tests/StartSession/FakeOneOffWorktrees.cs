@@ -11,6 +11,9 @@ internal sealed class FakeOneOffWorktrees : IOneOffWorktrees
 
     public string? Status { get; set; }
 
+    /// <summary>Runs where git would delete the tree, with the token git would run under.</summary>
+    public Func<CancellationToken, Task>? BeforeRemove { get; set; }
+
     public List<string> Names { get; } = [];
 
     public List<string> Removed { get; } = [];
@@ -31,16 +34,21 @@ internal sealed class FakeOneOffWorktrees : IOneOffWorktrees
         return ValueTask.FromResult<Result<OneOffWorktree>>(new OneOffWorktree(path, name));
     }
 
-    public ValueTask<Result<Unit>> Remove(string path, CancellationToken cancellationToken)
+    public async ValueTask<Result<Unit>> Remove(string path, CancellationToken cancellationToken)
     {
         if (Status is not null)
         {
-            return ValueTask.FromResult<Result<Unit>>(Core.SindriErrors.WorktreeDirty.With("uncommitted changes"));
+            return Core.SindriErrors.WorktreeDirty.With("uncommitted changes");
+        }
+
+        if (BeforeRemove is { } before)
+        {
+            await before(cancellationToken).ConfigureAwait(false);
         }
 
         Removed.Add(path);
         _ = _live.Remove(path);
-        return ValueTask.FromResult<Result<Unit>>(Unit.Value);
+        return Unit.Value;
     }
 
     public ValueTask<string> StatusSummary(string path, CancellationToken cancellationToken) => ValueTask.FromResult(Status ?? string.Empty);

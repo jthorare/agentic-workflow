@@ -1,5 +1,6 @@
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Features.InboxTriage;
 using Aw.Sindri.Features.RejectProposal;
 using Aw.Sindri.Features.ReleaseProposal;
 
@@ -19,5 +20,8 @@ internal static class ProposalRows
         new(ActionId.From("ReleaseProposal"), typeof(ReleaseProposalRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/proposals/{id}/release", ShellRows.Form("sindri proposal release <id>"), "ready", SessionOk: false),
+        new(ActionId.From("ReopenTriage"), typeof(ReopenTriageRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
+            "POST", "/sindri/triage/{key}/reopen", ShellRows.Form("sindri triage reopen <key>"), "ready", SessionOk: false),   // the owner's (OwnerCaller): an agent session gets SND-AUTH-002
     ];
 }

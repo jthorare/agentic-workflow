@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
@@ -20,7 +21,8 @@ namespace Aw.Sindri.Features.ActivateWorkflow;
 /// <param name="log">Writes the lifecycle event.</param>
 /// <param name="callers">The current caller.</param>
 /// <param name="provisioner">Makes the revision's declared resources exist (agent-first PR 14); null on a build with no resources.</param>
-internal sealed class ActivateWorkflowService(IWorkflowStore workflows, IWorkflowChecker checker, WorkflowChangeLog log, ICallerContextAccessor callers, IResourceProvisioner? provisioner = null) : IService<ActivateWorkflowRequest, ActivateWorkflowResponse>
+/// <param name="boardBindings">Refreshes non-disabled board bindings pinned to this workflow; null when boards are not wired.</param>
+internal sealed class ActivateWorkflowService(IWorkflowStore workflows, IWorkflowChecker checker, WorkflowChangeLog log, ICallerContextAccessor callers, IResourceProvisioner? provisioner = null, IBoardBindingSync? boardBindings = null) : IService<ActivateWorkflowRequest, ActivateWorkflowResponse>
 {
     public async ValueTask<Result<ActivateWorkflowResponse>> Handle(ActivateWorkflowRequest request, CancellationToken cancellationToken)
     {
@@ -96,7 +98,21 @@ internal sealed class ActivateWorkflowService(IWorkflowStore workflows, IWorkflo
         }
 
         var recorded = await log.Record(EventTypes.WorkflowActivated, new WorkflowChangedPayload(record.Id, record.Slug, revision.Revision, revision.SpecHash, by), cancellationToken).ConfigureAwait(false);
-        return recorded.IsError ? recorded.Error : new ActivateWorkflowResponse(record.Slug, revision.Revision, revision.SpecHash);
+        if (recorded.IsError)
+        {
+            return recorded.Error;
+        }
+
+        if (boardBindings is not null)
+        {
+            var refreshed = await boardBindings.RefreshForWorkflow(record.Slug, revision.Revision, GraphJson.Hash(revision.Spec), cancellationToken).ConfigureAwait(false);
+            if (refreshed.IsError)
+            {
+                return refreshed.Error;
+            }
+        }
+
+        return new ActivateWorkflowResponse(record.Slug, revision.Revision, revision.SpecHash);
     }
 
     // why: the same files a run gets (GraphResourceEnsurer before each node), made here so a bad declaration or a full disk shows at activate, not at the first run

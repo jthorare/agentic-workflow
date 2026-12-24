@@ -58,6 +58,17 @@ public sealed class PullFactsStoreTests : IDisposable
     }
 
     [Fact, Trait("Lane", "integration")]
+    public async Task The_labels_and_the_comment_count_round_trip_through_the_store()
+    {
+        var pr = Pr(new PullFacts(["bob"], "headC", [], Labels: ["bug", "api"], Comments: 4));
+        _ = await _world.Store.Commit(RecordSamples.Batch(RecordSamples.Github, 1, RecordSamples.Write(pr, "words")), Ct);
+
+        var read = (await _world.Store.Get(pr.Key, Ct)).Value!.Pull!;
+
+        Assert.Equal(("bug,api", 4), (string.Join(',', read.Labels ?? []), read.Comments));
+    }
+
+    [Fact, Trait("Lane", "integration")]
     public async Task A_row_stored_before_4333_has_no_mergeable_and_no_state_and_reads_both_as_unknown()
     {
         var pr = Pr(_facts);

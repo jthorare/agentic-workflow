@@ -44,8 +44,10 @@ internal sealed class BoardLiveSessions
 
         var rexBySession = ResolveRexBlocks(relevant, fleet, cancellationToken);
         var extraCardSessions = new Dictionary<BoardCardId, List<string>>();
-        var sessionOnly = ClassifyUnlinked(inputs, relevant, linkedHere, rexBySession, extraCardSessions);
-        return new BoardLiveSessions(rexBySession, extraCardSessions, sessionOnly);
+        // Strict board rule: only sessions registered against a tracked issue/card/PR appear on the board;
+        // unregistered harness sessions stay on Work -> Wall and Agents instead of spawning sessionOnly cards.
+        AttachMatchedByIssueKey(inputs, relevant, linkedHere, extraCardSessions);
+        return new BoardLiveSessions(rexBySession, extraCardSessions, []);
     }
 
     /// <summary>Merges a stored card's explicit <see cref="LocalWork"/> sessions with any live sessions matched by issue key, without duplicates.</summary>
@@ -81,15 +83,12 @@ internal sealed class BoardLiveSessions
     public IReadOnlyList<string> BlocksOf(IReadOnlyList<string> sessions) =>
         [.. sessions.Select(s => _rexBySession.GetValueOrDefault(s)).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
-    private static List<BoardSessionOnlyCard> ClassifyUnlinked(
+    private static void AttachMatchedByIssueKey(
         BoardLiveSessionInputs inputs,
         List<ObservedSession> relevant,
         HashSet<string> linkedHere,
-        Dictionary<string, string> rexBySession,
         Dictionary<BoardCardId, List<string>> extraCardSessions)
     {
-        var sessionOnly = new List<BoardSessionOnlyCard>();
-        var targetColumn = BoardLiveSessionMetadata.ResolveColumn(inputs.Board.Columns);
         foreach (var session in relevant)
         {
             if (linkedHere.Contains(session.Ref.Id.Value))
@@ -102,40 +101,8 @@ internal sealed class BoardLiveSessions
             if (BoardLiveSessionMetadata.MatchCardByIssueKey(inputs.BoardCards, issueKey, session, worktree) is { } matched)
             {
                 AddExtraSession(extraCardSessions, matched.Id, session.Ref.ToString());
-                continue;
             }
-
-            sessionOnly.Add(Synthesize(session, targetColumn, worktree, issueKey, rexBySession));
         }
-
-        sessionOnly.Sort(static (a, b) =>
-        {
-            var rank = StateRank(a.State).CompareTo(StateRank(b.State));
-            return rank != 0 ? rank : StringComparer.Ordinal.Compare(a.Key, b.Key);
-        });
-        return sessionOnly;
-    }
-
-    private static BoardSessionOnlyCard Synthesize(
-        ObservedSession session,
-        string targetColumn,
-        string? worktree,
-        string? issueKey,
-        Dictionary<string, string> rexBySession)
-    {
-        var refText = session.Ref.ToString();
-        IReadOnlyList<string> rexBlocks = rexBySession.TryGetValue(refText, out var block) ? [block] : [];
-        return new BoardSessionOnlyCard(
-            BoardSessionOnlyCard.KeyPrefix + refText,
-            targetColumn,
-            BoardLiveSessionMetadata.CleanTitle(session, worktree, issueKey),
-            issueKey,
-            session.Ref.Provider.Value,
-            session.State,
-            [refText],
-            rexBlocks,
-            TmuxBacked: session.Host.Tmux is not null,
-            Worktree: worktree);
     }
 
     private static (HashSet<string> LinkedHere, HashSet<string> LinkedElsewhere) PartitionLinks(
@@ -144,14 +111,15 @@ internal sealed class BoardLiveSessions
         LocalWork local)
     {
         var boardCardIds = boardCards.Select(static c => c.Id).ToHashSet();
-        var boardPrs = boardCards.Select(static c => c.PrimaryPr).OfType<string>().Select(NormalPr)
+        var boardIssues = boardCards.Select(static c => c.IssueKey).OfType<string>().Select(static k => k.Trim()).Where(static k => k.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var boardPrs = boardCards.Select(static c => c.PrimaryPr).OfType<string>().Select(BoardSessionScope.NormalPr)
             .Concat(unboundPrs.Select(static u => u.Key)).ToHashSet(StringComparer.Ordinal);
         var linkedHere = new HashSet<string>(StringComparer.Ordinal);
         var linkedElsewhere = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var link in local.Links)
         {
-            if (IsOnThisBoard(link, boardCardIds, boardPrs))
+            if (IsOnThisBoard(link, boardCardIds, boardPrs, boardIssues))
             {
                 _ = linkedHere.Add(link.Session.Value);
             }
@@ -164,12 +132,13 @@ internal sealed class BoardLiveSessions
         return (linkedHere, linkedElsewhere);
     }
 
-    private static bool IsOnThisBoard(SessionLinkRow link, HashSet<BoardCardId> boardCardIds, HashSet<string> boardPrs) =>
+    private static bool IsOnThisBoard(SessionLinkRow link, HashSet<BoardCardId> boardCardIds, HashSet<string> boardPrs, HashSet<string> boardIssues) =>
         (link.Card is { } cid && boardCardIds.Contains(cid))
-        || (link.PrimaryPr is { } pr && boardPrs.Contains(NormalPr(pr)));
+        || (link.PrimaryPr is { } pr && boardPrs.Contains(BoardSessionScope.NormalPr(pr)))
+        || (!string.IsNullOrWhiteSpace(link.IssueKey) && boardIssues.Contains(link.IssueKey.Trim()));
 
     private static bool IsBoundElsewhere(SessionLinkRow link, IReadOnlySet<string> boundByCard) =>
-        link.Card is not null || (link.PrimaryPr is { } pr && boundByCard.Contains(NormalPr(pr)));
+        link.Card is not null || (link.PrimaryPr is { } pr && boundByCard.Contains(BoardSessionScope.NormalPr(pr)));
 
     private static List<ObservedSession> CollectRelevant(
         IReadOnlyList<ObservedSession> sessions,
@@ -249,14 +218,4 @@ internal sealed class BoardLiveSessions
         }
     }
 
-    private static int StateRank(SessionState state) => state switch
-    {
-        SessionState.Asking => 0,
-        SessionState.Running => 1,
-        SessionState.Idle => 2,
-        SessionState.Unknown => 3,
-        _ => 3,
-    };
-
-    private static string NormalPr(string pr) => BoardPr.TryParse(pr, out var repo, out var number) ? BoardPr.Format(repo, number) : pr;
 }

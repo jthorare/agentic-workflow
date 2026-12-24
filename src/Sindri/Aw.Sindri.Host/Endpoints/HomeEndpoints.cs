@@ -14,18 +14,23 @@ using Aw.Sindri.Features.ListHomeDone;
 namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>
-/// The Home reads (home spec §8): GET /sindri/home?split=&amp;after=&amp;limit=&amp;snoozed=&amp;project=&amp;repo=&amp;urgency= (the last three narrow the page, issue 5250), GET /sindri/home/rows/{id} and GET /sindri/home/rank/{id} (the ids percent-encoded), and GET /sindri/home/done. Each binds, calls one service and maps the result.
+/// The Home reads (home spec §8): GET /sindri/home?split=&amp;after=&amp;limit=&amp;snoozed=&amp;project=&amp;repo=&amp;urgency=&amp;channel= (project, repo and urgency narrow the page, issue 5250; channel is owner (the default), minion or all), GET /sindri/home/rows/{id} and GET /sindri/home/rank/{id} (the ids percent-encoded), and GET /sindri/home/done. Each binds, calls one service and maps the result.
 /// The one write is the act on a decision (issue 5251); snooze, done, undo and mute of any row are later phases.
 /// </summary>
 internal static class HomeEndpoints
 {
     internal static RouteGroupBuilder MapHomeReads(this RouteGroupBuilder group)
     {
-        _ = group.MapGet("/home", static async Task<IResult> (string? split, string? after, int? limit, string? snoozed, string? project, string? repo, string? urgency, IService<ListHomeRequest, ListHomeResponse> service, CancellationToken ct) =>
+        _ = group.MapGet("/home", static async Task<IResult> (string? split, string? after, int? limit, string? snoozed, string? project, string? repo, string? urgency, string? channel, string? fence, IService<ListHomeRequest, ListHomeResponse> service, ICallerContextAccessor callers, IHomeFencing fencing, CancellationToken ct) =>
         {
-            var which = Split(split);
-            var request = which.IsError ? which.Error : ListRequest(which.Value, after, limit, snoozed, Filter(project, repo, urgency));
-            return request.IsError ? request.ToHttpResult() : (await service.Handle(request.Value, ct).ConfigureAwait(false)).ToHttpResult();
+            var request = ListRequest(new HomeListQuery(split, after, limit, snoozed, new HomeFilterQuery(project, repo, urgency), channel));
+            if (request.IsError)
+            {
+                return request.ToHttpResult();
+            }
+
+            var page = await service.Handle(request.Value, ct).ConfigureAwait(false);
+            return FencePage(page, fence, callers) ? fencing.Rows(page.Value) : page.ToHttpResult();
         });
         _ = group.MapGet("/home/rows/{id}", static async Task<IResult> (string id, string? fence, IService<GetHomeRowRequest, GetHomeRowResponse> service, ICallerContextAccessor callers, IHomeFencing fencing, CancellationToken ct) =>
         {
@@ -61,10 +66,28 @@ internal static class HomeEndpoints
         return group;
     }
 
-    private static Result<ListHomeRequest> ListRequest(HomeGroup? which, string? after, int? limit, string? snoozed, Result<HomeFilter?> filter) =>
-        filter.IsError
-            ? filter.Error
-            : new ListHomeRequest(which, string.Equals(snoozed, "1", StringComparison.Ordinal) || string.Equals(snoozed, "true", StringComparison.Ordinal), string.IsNullOrEmpty(after) ? null : after, limit ?? 0, filter.Value);
+    // The page, fenced for a session and for any caller that asks (fence=1): a lane's question and an alert's words came from another program.
+    // why: the ToHttpResult call stays in the endpoint lambda: a named method here would make Endpoints depend on the Host root (ARCH-CYCLE-001)
+    private static bool FencePage(Result<ListHomeResponse> page, string? fence, ICallerContextAccessor callers) =>
+        !page.IsError && TodoEndpoints.Fenced(callers, fence);
+
+    private static Result<ListHomeRequest> ListRequest(HomeListQuery query)
+    {
+        var which = Split(query.Split);
+        var queue = Channel(query.Channel);
+        var filter = Filter(query.Filter.Project, query.Filter.Repo, query.Filter.Urgency);
+        if (which.IsError || queue.IsError || filter.IsError)
+        {
+            return which.IsError ? which.Error : queue.IsError ? queue.Error : filter.Error;
+        }
+
+        var snoozed = string.Equals(query.Snoozed, "1", StringComparison.Ordinal) || string.Equals(query.Snoozed, "true", StringComparison.Ordinal);
+        return new ListHomeRequest(which.Value, snoozed, string.IsNullOrEmpty(query.After) ? null : query.After, query.Limit ?? 0, filter.Value, queue.Value);
+    }
+
+    private sealed record HomeFilterQuery(string? Project, string? Repo, string? Urgency);
+
+    private sealed record HomeListQuery(string? Split, string? After, int? Limit, string? Snoozed, HomeFilterQuery Filter, string? Channel);
 
     private static bool ShouldFence(Result<GetHomeRowResponse> read, ICallerContextAccessor callers, string? fence) =>
         !read.IsError && read.Value.Ask is not null && (callers.Current?.Class == CallerClass.Session || TodoWire.Piped(fence));
@@ -105,6 +128,15 @@ internal static class HomeEndpoints
         "waiting" => (HomeUrgency?)HomeUrgency.Waiting,
         "later" => (HomeUrgency?)HomeUrgency.Later,
         _ => SindriErrors.InvalidInput.With($"urgency is blocking, waiting or later, not '{SafeText.Line(SafeText.Escape(urgency), 40)}' (fix: ?urgency=blocking)"),
+    };
+
+    // The queue to read: the owner's when none is named, so routine agent coordination never shows in a read that does not ask for it.
+    private static Result<HomeChannel?> Channel(string? channel) => channel switch
+    {
+        null or "" or "owner" => (HomeChannel?)HomeChannel.Owner,
+        "minion" => (HomeChannel?)HomeChannel.Minion,
+        "all" => (HomeChannel?)null,
+        _ => SindriErrors.InvalidInput.With($"channel is owner, minion or all, not '{SafeText.Line(SafeText.Escape(channel), 40)}' (fix: ?channel=minion)"),
     };
 
     private static Result<HomeGroup?> Split(string? split) => split switch

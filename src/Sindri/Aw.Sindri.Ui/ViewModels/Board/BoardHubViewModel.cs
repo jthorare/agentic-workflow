@@ -17,14 +17,16 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     private readonly ISindriApi _api;
     private readonly Preferences _preferences;
     private readonly ITerminalConnector? _connector;
+    private readonly TimeProvider _clock;
     private readonly BoardCardPorts _ports;
     private readonly Dictionary<(int Kind, string Id), BoardCardViewModel> _cards = [];
+    private IReadOnlyList<string> _boardColumns = [];
     private Uri? _url;
     private string? _board;   // the board picked, or the first one
     private string? _drawn;   // the board whose cards are drawn
     private string? _shown;   // the signature of the board last drawn: an event that changed nothing on it redraws nothing, so an open popover and the focus stay
     private string _layout = UiPreferences.ListLayout;
-    private int _reads;   // counts the reads asked for, so a slow older answer is dropped
+    private int _reads;   // counts the reads asked for
     private CancellationTokenSource? _shownCts;
     private CancellationTokenSource? _followUpCts;
 
@@ -33,9 +35,10 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     /// <param name="preferences">The app's local preferences: the rollback flag and the switcher's pick.</param>
     /// <param name="launcher">Opens a PR's link; none opens nothing.</param>
     /// <param name="connector">Opens a live terminal stream for inline Peek; none shows an honest unavailable status.</param>
-    internal BoardHubViewModel(ISindriApi api, Preferences preferences, ILauncher? launcher = null, ITerminalConnector? connector = null)
+    /// <param name="clock">Clock for live workflow run elapsed times and heartbeat staleness; defaults to <see cref="TimeProvider.System"/>.</param>
+    internal BoardHubViewModel(ISindriApi api, Preferences preferences, ILauncher? launcher = null, ITerminalConnector? connector = null, TimeProvider? clock = null)
     {
-        (_api, _preferences, _connector) = (api, preferences, connector);
+        (_api, _preferences, _connector, _clock) = (api, preferences, connector, clock ?? TimeProvider.System);
         LinkLaunch = new LinkLaunch(launcher ?? NullLauncher.Instance);
         _ports = new BoardCardPorts(
             FocusRex,
@@ -45,8 +48,14 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
             SetCardHandsOffAsync,
             SelectCard,
             OpenPeek,
-            RunCardWorkflowAsync);
+            RunCardWorkflowAsync,
+            FocusRexSession,
+            RequestOpenWorkflowRun,
+            _clock,
+            RemoveCardAsync,
+            RerunFailedStepAsync);
         WirePeekTerminal();
+        WireDetailTerminal();
     }
 
     /// <summary>Opens a card's PR link and keeps the system's answer; <see cref="LinkLaunch.FailedText"/> is the line the board shows after a refusal.</summary>
@@ -218,7 +227,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     internal Task Connected(Uri url, CancellationToken cancellationToken)
     {
         _url = url;
-        return IsActive ? Refresh(url, cancellationToken) : Task.CompletedTask;
+        return IsActive ? Read(url, cancellationToken) : Task.CompletedTask;
     }
 
     /// <summary>The board was shown or hidden. Becoming shown reads at once; leaving cancels any in-flight read.</summary>
@@ -227,6 +236,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     {
         var was = IsActive;
         IsActive = shown;
+        WatchSessions(shown && !was);
         if (shown && !was && _url is { } url)
         {
             CancelShown();
@@ -235,9 +245,10 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
         }
         else if (!shown)
         {
-            _reads++;
+            DropOlderAnswers();
             CancelShown();
             CancelFollowUpRefresh();
+            StopWatchingSessions();
         }
     }
 
@@ -246,9 +257,11 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     {
         CancelShown();
         CancelFollowUpRefresh();
+        StopWatchingSessions();
         _peekSessionEnds?.Cancel();
         _peekSessionEnds?.Dispose();
         _peekSessionEnds = null;
+        StopDetailSession();
     }
 
     private void CancelShown()

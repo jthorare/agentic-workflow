@@ -43,6 +43,10 @@ node "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/scripts/check-diagram-specs
 
 Exit 0 means every spec is valid. Exit 2 means a spec has a fault: the line names the file and the JSON path, or the dangling reference.
 
+`er-schema` reads JSON only in v1. Agents leave the `dbml` key out. A wire leaves the foreign-key row and enters the primary-key row it points at. A `1:1` wire has a bar at both ends. A `1:N` wire has a bar at the parent and a crow's foot at the child. A `0..1:N` wire has a circle and a bar at the parent. An `M:N` wire has a crow's foot at both ends.
+
+A `/system-design` share story shows the SVG with `model.diagram` (`skills/system-design/templates/share-story.md`).
+
 ## Lint invariants
 
 Every rendered diagram holds these. A diagram that breaks one is not exported.

@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { resolveWebAppRoot } from "./web-app-root.mjs";
 import { assertBothSidesRan, composeState, figmaPanels, pixelDiff } from "./compose-state.mjs";
 
-const sharp = createRequire(join(process.env.WEB_APP_ROOT ?? join(homedir(), "work/web-app"), "package.json"))("sharp");
+const sharp = createRequire(join(resolveWebAppRoot(), "package.json"))("sharp");
 
 const pixelAt = async (path, x, y) => {
   const { data, info } = await sharp(path).raw().toBuffer({ resolveWithObject: true });

@@ -239,6 +239,7 @@ internal static partial class Labels
     internal const string ProjectsTriageTurnOff = "Turn off";
 
     /// <summary>Triage row action button labels.</summary>
+    internal const string ProjectsTriageSendToBoard = "→ Triage board";
     internal const string ProjectsTriageStartBugToPr = "Start bug-to-pr";
     internal const string ProjectsTriageAccept = "Accept";
     internal const string ProjectsTriageSnooze = "Snooze";

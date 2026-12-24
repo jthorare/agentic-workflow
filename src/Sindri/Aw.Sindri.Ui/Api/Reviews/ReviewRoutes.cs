@@ -31,4 +31,6 @@ internal static class ReviewRoutes
 
     /// <summary>POST: send a finding of one PR as a fix task.</summary>
     internal static string Fix(string repo, int number) => Page(repo, number) + "/fix";
+
+    internal static string Action(string repo, int number) => Page(repo, number) + "/action";
 }

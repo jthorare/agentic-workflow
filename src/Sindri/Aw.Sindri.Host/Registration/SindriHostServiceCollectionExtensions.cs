@@ -1,5 +1,7 @@
+using Aw.Kernel.Services;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Control;
+using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Host.Catalog;
 using Aw.Sindri.Host.ContextVectors;
 using Aw.Sindri.Host.Memory;
@@ -15,9 +17,13 @@ internal static class SindriHostServiceCollectionExtensions
     /// <returns>The same collection.</returns>
     internal static IServiceCollection AddSindriHost(this IServiceCollection services) => services
         .AddSingleton<ProcessShutdown>()
+        .AddSingleton<RemoteLink.TunnelWatcherSwitch>().AddSingleton<Core.Tunnel.ITunnelWatcher>(static sp => sp.GetRequiredService<RemoteLink.TunnelWatcherSwitch>())   // 'sindri remote connect' prints the tunnel's changes (Ph11)
+        .AddScoped(static sp => new RemoteLink.LinkPieces(sp.GetRequiredService<Aw.RemoteLink.Core.ISshTransport>(), sp.GetRequiredService<Aw.RemoteLink.Core.ILinkHttp>(), sp.GetRequiredService<Aw.RemoteLink.Core.ILinkKeys>(), sp.GetRequiredService<Aw.RemoteLink.Core.ISindriAnswers>()))
+        .AddScoped<Core.Tunnel.IHostTunnel, RemoteLink.LinkTunnel>()
         .AddSingleton<IShutdown>(static sp => sp.GetRequiredService<ProcessShutdown>())
         .AddSingleton<IExitCode, ProcessExitCode>()
         .AddSingleton<ICommandCatalog, CommandCatalog>()
+        .AddSingleton<Core.Missions.IMissionPlanReader, Missions.MissionPlanReader>()   // the packet rules live in Aw.Packets.Core; Features is at its project limit
         .AddSingleton<Projector>()
         .AddSingleton<Endpoints.IProjectFencing, Mcp.ProjectFencing>()   // a session's Projects answer is fenced like sindri_projects' (the fence is in Mcp; Endpoints cannot name it)
         .AddSingleton<Endpoints.IMemoryFencing, Mcp.MemoryFencing>()   // a session memory read is fenced like the memory tools answers
@@ -34,7 +40,37 @@ internal static class SindriHostServiceCollectionExtensions
         .AddContextVectors()   // Context's query embedder and vector scan over Aw.Embeddings (owned-index spec §9.2)
         .AddScoped<CodeIndexHost.ICodeIndexScopeSource, CodeIndexHost.ProfileCodeIndexScopeSource>()
         .AddScoped<Context.Core.Symbols.ICodeSymbolSource, CodeIndexHost.CodeIndexSymbolSource>()   // Context reads the index through the CodeIndex facade (S-9); replaces the no-index default (TryAdd in AddContextFeatures)
-        .AddScoped<Context.Core.Glossary.ISymbolVectors, CodeIndexHost.CodeIndexSymbolVectors>();   // Context reads the stored symbol embeddings through the CodeIndex facade (the concept glossary); replaces the no-vectors default (TryAdd in AddContextFeatures)
+        .AddScoped<Context.Core.Glossary.ISymbolVectors, CodeIndexHost.CodeIndexSymbolVectors>()   // Context reads the stored symbol embeddings through the CodeIndex facade (the concept glossary); replaces the no-vectors default (TryAdd in AddContextFeatures)
+        .AddScoped<IValidator<Sandbox.SandboxGhReadRequest>, AcceptAllValidator<Sandbox.SandboxGhReadRequest>>()
+        .AddCommand<Sandbox.SandboxGhReadRequest, Sandbox.SandboxGhReadResponse, Sandbox.SandboxGhReadRunner>();
+
+    /// <summary>
+    /// Adds the remote port (boards PR 13): the endpoint Kestrel watches, the listener over it, the pairing cap, the last-seen throttle and the page's files.
+    /// The port is AW_SINDRI_REMOTE_PORT; with none named it is 7411, or a free port when that one is taken. Serve opens it (RemoteStart).
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <param name="environment">Reads AW_SINDRI_REMOTE_PORT and AW_SINDRI_REMOTE_HOST.</param>
+    /// <param name="home">The state directory, where the port it opened is recorded.</param>
+    /// <param name="startChild">Makes the start info of a child process; passed in so this namespace doesn't depend back on the composition.</param>
+    /// <returns>The same collection.</returns>
+    internal static IServiceCollection AddSindriRemote(this IServiceCollection services, Func<string, string?> environment, string home, Func<string, IEnumerable<string>?, System.Diagnostics.ProcessStartInfo> startChild)
+    {
+        var port = Core.Remote.RemotePorts.From(environment);
+        var portFile = Path.Combine(home, Remote.RemoteListenerOptions.PortFileName);
+        var options = new Remote.RemoteListenerOptions(port, Core.Remote.RemotePorts.Named(environment), environment(Remote.RemoteListener.TargetVariable), portFile);
+        return services
+            .AddSingleton<Remote.RemoteEndpointSource>()
+            .AddSingleton<Core.Remote.IRemoteListener>(sp => new Remote.RemoteListener(sp.GetRequiredService<Remote.RemoteEndpointSource>(), sp, sp.GetRequiredService<TimeProvider>(), options))
+            .AddSingleton<Remote.RemotePairLimiter>().AddSingleton<Remote.RemotePairAttempts>()
+            .AddSingleton<Remote.RemoteRoutes>()
+            .AddSingleton<Remote.RemoteLastSeen>()
+            .AddSingleton<Core.Remote.IRemoteAppAssets, Remote.BuiltInRemoteApp>()
+            .AddSingleton<Remote.ISleepGuard>(_ => new Remote.SystemSleepGuard(Daemon.ProcessDaemonTool.Over(startChild), startChild, OperatingSystem.IsMacOS()))
+            .AddSingleton<Remote.SleepHoldState>()
+            .AddSingleton<Core.Remote.ISleepPlanner, Remote.SleepPlanner>()
+            .AddScoped<Core.Doctor.IDoctorChecks>(sp => new Remote.RemoteDoctorChecks(sp.GetRequiredService<Core.Remote.IPairedDeviceStore>(), Remote.RemoteListenerOptions.Recorded(portFile, port), Remote.LoopbackPortProbe.Answers,
+                OperatingSystem.IsMacOS() ? Daemon.LaunchdPlist.PathUnder(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) : null, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<Core.Remote.ISleepPlanner>()));   // the 'remote' rows
+    }
 
     /// <summary>
     /// Adds what only 'sindri serve' runs: the port it chooses before it binds (and the check that refuses to start without
@@ -45,6 +81,8 @@ internal static class SindriHostServiceCollectionExtensions
     internal static IServiceCollection AddSindriServe(this IServiceCollection services) => services
         .AddSingleton<ServePort>()
         .AddHostedService<ServeListenerCheck>()
+        .AddHostedService<Remote.RemoteStart>()   // the remote port opens whenever serve runs, unless a person turned it off (issue 5561)
+        .AddHostedService<Remote.StayAwakeHost>()   // no idle sleep while the remote port is open and the computer is on power
         .AddHostedService<QueuedClockStart>()   // the queued count starts at serve start (#3480)
         .AddHostedService<SourceSyncClockStart>()   // the source look's first-pass limit counts from serve start (#3832)
         .AddHostedService<SchedulerHost>()
@@ -54,10 +92,13 @@ internal static class SindriHostServiceCollectionExtensions
         .AddHostedService<ToolkitAdoptionHost>()
         .AddHostedService<GraphRunRecoveryHost>()
         .AddHostedService<WorkflowResumeRecoveryHost>()
+        .AddHostedService<InboxTriageDispatchHost>()   // the queued triage dispatches and their waits run here, off the request that posted the question (Boards PR 7)
         .AddHostedService<RunItemRepairHost>()
+        .AddHostedService<BoardRunOutcomesHost>()   // Auto-move of runs that ended while nothing could move their card (issue 5567)
         .AddHostedService<LostSessionsHost>()
         .AddHostedService<SessionUsageHost>()
         .AddHostedService<WorktreeSizeHost>()   // the worktree list's folder sizes (issue 5042)
+        .AddHostedService<ReviewHeadHost>()   // the Reviews list's CI, read from the forge behind the list (#5996)
         .AddHostedService<ProfileWatch>()
         .AddSingleton<IFolderWatch, FileFolderWatch>().AddSingleton<NoteFolder>().AddSingleton<NotePasses>().AddSingleton<TodoEventTail>()
         .AddHostedService<TodoNoteWatch>()
@@ -65,5 +106,6 @@ internal static class SindriHostServiceCollectionExtensions
         .AddHostedService<ContextWarmHost>()
         .AddHostedService<SpendWarmHost>()
         .AddHostedService<LauncherHost>()
+        .AddHostedService<MateHost>()   // the Mate comes back after a control plane restart (issue 5966)
         .AddHostedService<LeaseRenewer>();
 }

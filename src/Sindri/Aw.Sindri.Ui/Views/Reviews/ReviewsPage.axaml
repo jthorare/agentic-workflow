@@ -13,6 +13,16 @@
     <Style Selector="Border.review-row Button.row-title:pointerover /template/ ContentPresenter#PART_ContentPresenter, Border.review-row Button.row-title:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
     </Style>
+    <Style Selector="Button.review-board">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Padding" Value="12,8" />
+    </Style>
+    <Style Selector="Button.review-board.selected"><Setter Property="Background" Value="{DynamicResource Brush.Status.Neutral.Bg}" /><Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" /></Style>
+    <Style Selector="Border.repo-heading"><Setter Property="BorderThickness" Value="0,2,0,0" /><Setter Property="BorderBrush" Value="Transparent" /></Style>
+    <Style Selector="Border.repo-heading.drop-target"><Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" /></Style>
+    <Style Selector="Button.repo-fold"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="Padding" Value="4,4" /></Style>
   </UserControl.Styles>
   <StackPanel x:Name="ReviewsRoot" Spacing="{StaticResource Size.PanelGap}">
     <Grid ColumnDefinitions="*,Auto">
@@ -83,76 +93,135 @@
       </ItemsControl>
     </Border>
 
-    <ItemsControl x:Name="ReviewsGroups" ItemsSource="{Binding Groups}">
-      <ItemsControl.ItemTemplate>
-        <DataTemplate x:DataType="rvm:ReviewGroupViewModel">
-          <StackPanel Spacing="{StaticResource Space.XS}" Margin="0,0,0,16">
-            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}">
-              <TextBlock x:Name="ReviewsGroupHeading" Classes="eyebrow subtle" Classes.waiting="{Binding IsWaiting}" Text="{Binding Title}" />
-              <TextBlock Classes="eyebrow" Foreground="{DynamicResource Brush.InkSubtle}" Text="{Binding Count}" />
-            </StackPanel>
-            <Border Classes="panel">
-              <StackPanel>
-                <Grid ColumnDefinitions="*,140,70,120,160,140" Margin="16,8">
-                  <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((rvm:ReviewsPageViewModel)DataContext).Columns[0]}" AutomationProperties.AccessibilityView="Raw" />
-                  <TextBlock Grid.Column="1" Classes="caption subtle" Text="{Binding $parent[UserControl].((rvm:ReviewsPageViewModel)DataContext).Columns[1]}" AutomationProperties.AccessibilityView="Raw" />
-                  <TextBlock Grid.Column="2" Classes="caption subtle" Text="{Binding $parent[UserControl].((rvm:ReviewsPageViewModel)DataContext).Columns[2]}" AutomationProperties.AccessibilityView="Raw" />
-                  <TextBlock Grid.Column="3" Classes="caption subtle" Text="{Binding $parent[UserControl].((rvm:ReviewsPageViewModel)DataContext).Columns[3]}" AutomationProperties.AccessibilityView="Raw" />
-                  <TextBlock Grid.Column="4" Classes="caption subtle" Text="{Binding $parent[UserControl].((rvm:ReviewsPageViewModel)DataContext).Columns[4]}" AutomationProperties.AccessibilityView="Raw" />
-                  <TextBlock Grid.Column="5" Classes="caption subtle" Text="{Binding $parent[UserControl].((rvm:ReviewsPageViewModel)DataContext).Columns[5]}" AutomationProperties.AccessibilityView="Raw" />
+    <Grid x:Name="ReviewsQueueArea" ColumnDefinitions="200,*" ColumnSpacing="{StaticResource Space.LG}" IsVisible="{Binding ShowQueue}">
+      <StackPanel x:Name="ReviewsSidebar" Spacing="{StaticResource Space.XS}" AutomationProperties.Name="{x:Static rvm:ReviewsPageViewModel.SidebarName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+        <TextBlock Classes="eyebrow subtle" Text="{x:Static rvm:ReviewsPageViewModel.SidebarHeading}" Margin="12,0,0,4" AutomationProperties.AccessibilityView="Raw" />
+        <ItemsControl x:Name="ReviewsBoards" ItemsSource="{Binding Boards}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="rvm:ReviewBoardEntryViewModel">
+              <Button x:Name="ReviewsBoardEntry" Classes="review-board" Classes.selected="{Binding IsSelected}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                      Click="OnBoardClick" AutomationProperties.Name="{Binding AutomationName}">
+                <Grid ColumnDefinitions="*,Auto" AutomationProperties.AccessibilityView="Raw">
+                  <TextBlock Classes="body-strong" Text="{Binding Title}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Classes="caption subtle" Text="{Binding Count}" VerticalAlignment="Center" />
                 </Grid>
-                <ItemsControl ItemsSource="{Binding Sections}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="rvm:ReviewSectionViewModel">
-                      <StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}" Margin="16,8,16,4">
-                          <TextBlock Classes="body-strong" Classes.mono="{Binding !IsProject}" Text="{Binding Name}" />
-                          <TextBlock Classes="caption subtle" Text="{Binding Kind}" IsVisible="{Binding IsProject}" VerticalAlignment="Center" />
-                        </StackPanel>
-                        <ItemsControl ItemsSource="{Binding Rows}">
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="rvm:ReviewRowViewModel">
-                              <Border x:Name="ReviewRowFrame" Classes="review-row clickable" Focusable="True" BorderThickness="1" Padding="16,8" PointerReleased="OnRowReleased"
-                                      AutomationProperties.Name="{Binding AutomationName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
-                                <Button x:Name="ReviewRowOpen" Classes="row-title" Focusable="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                        Click="OnRowClick" AutomationProperties.Name="{Binding AutomationName}">
-                                  <Grid ColumnDefinitions="*,140,70,120,160,140" AutomationProperties.AccessibilityView="Raw">
-                                    <StackPanel>
-                                      <WrapPanel Orientation="Horizontal" ItemSpacing="{StaticResource Space.SM}" LineSpacing="{StaticResource Space.XS}" Margin="0,0,8,0">
-                                        <TextBlock Classes="body-strong" Text="{Binding Title}" TextWrapping="Wrap" />
-                                        <Border Classes="status-chip waiting" IsVisible="{Binding HasWaitingChip}">
-                                          <TextBlock Text="{Binding WaitingChip}" />
-                                        </Border>
-                                        <Border Classes="status-chip draft" IsVisible="{Binding IsDraft}">
-                                          <TextBlock Text="{Binding DraftText}" />
-                                        </Border>
-                                      </WrapPanel>
-                                      <TextBlock Classes="caption mono subtle" Text="{Binding Ref}" />
-                                    </StackPanel>
-                                    <TextBlock Grid.Column="1" Classes="body" VerticalAlignment="Center" Text="{Binding Author}" />
-                                    <TextBlock Grid.Column="2" Classes="body muted" VerticalAlignment="Center" Text="{Binding Age}" />
-                                    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{StaticResource Space.XS}" VerticalAlignment="Center">
-                                      <icons:StateIcon Glyph="{Binding CiGlyph}" VerticalAlignment="Center" IsVisible="{Binding HasCiGlyph}" />
-                                      <TextBlock Classes="body" Text="{Binding Ci}" />
-                                    </StackPanel>
-                                    <TextBlock Grid.Column="4" Classes="body" VerticalAlignment="Center" Text="{Binding Required}" />
-                                    <TextBlock Grid.Column="5" Classes="body muted" VerticalAlignment="Center" Text="{Binding Doc}" />
-                                  </Grid>
-                                </Button>
-                              </Border>
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
+      <StackPanel Grid.Column="1" Spacing="{StaticResource Space.SM}">
+        <Border x:Name="ReviewsBoardEmpty" Classes="panel" IsVisible="{Binding ShowBoardEmpty}">
+          <TextBlock Margin="32" Classes="body muted" Text="{Binding BoardEmptyText}" TextAlignment="Center" TextWrapping="Wrap" AutomationProperties.Name="{Binding BoardEmptyText}" />
+        </Border>
+        <ItemsControl x:Name="ReviewsRepos" ItemsSource="{Binding Repos}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="rvm:ReviewRepoViewModel">
+              <StackPanel Spacing="{StaticResource Space.XS}" Margin="0,0,0,16">
+                <Border x:Name="ReviewsRepoHeading" Classes="repo-heading" DragDrop.AllowDrop="True" Background="Transparent"
+                        DragDrop.DragOver="OnRepoDragOver" DragDrop.DragLeave="OnRepoDragLeave" DragDrop.Drop="OnRepoDrop">
+                  <Border.ContextMenu>
+                    <ContextMenu>
+                      <MenuItem x:Name="ReviewsRepoMenuTop" Header="{x:Static rvm:ReviewsPageViewModel.MenuTopText}" Click="OnRepoMenuTop" />
+                      <MenuItem x:Name="ReviewsRepoMenuUp" Header="{x:Static rvm:ReviewsPageViewModel.MenuUpText}" Click="OnRepoMenuUp" />
+                      <MenuItem x:Name="ReviewsRepoMenuDown" Header="{x:Static rvm:ReviewsPageViewModel.MenuDownText}" Click="OnRepoMenuDown" />
+                      <MenuItem x:Name="ReviewsRepoMenuReset" Header="{x:Static rvm:ReviewsPageViewModel.MenuResetText}" Click="OnRepoMenuReset" />
+                      <Separator />
+                      <MenuItem x:Name="ReviewsRepoMenuHide" Header="{x:Static rvm:ReviewsPageViewModel.MenuHideText}" Click="OnRepoMenuHide" />
+                    </ContextMenu>
+                  </Border.ContextMenu>
+                  <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.XS}">
+                    <Button x:Name="ReviewsRepoFold" Classes="repo-fold" Grid.ColumnSpan="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="OnRepoFold"
+                            AutomationProperties.Name="{Binding AutomationName}">
+                      <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.SM}" AutomationProperties.AccessibilityView="Raw">
+                        <TextBlock Classes="caption subtle" Text="{Binding FoldGlyph}" VerticalAlignment="Center" />
+                        <TextBlock Classes="body-strong mono" Text="{Binding Repo}" VerticalAlignment="Center" />
+                        <TextBlock Classes="eyebrow" Foreground="{DynamicResource Brush.InkSubtle}" Text="{Binding Count}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="ReviewsRepoUpdated" Classes="caption" Foreground="{DynamicResource Brush.Primary}" Text="{Binding UpdatedText}" IsVisible="{Binding HasUpdated}" VerticalAlignment="Center" />
                       </StackPanel>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                    </Button>
+                  </Grid>
+                </Border>
+                <Border Classes="panel" IsVisible="{Binding IsOpen}">
+                  <StackPanel>
+                    <Grid ColumnDefinitions="*,120,60,110,130,90" Margin="16,8">
+                      <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((rvm:ReviewsPageViewModel)DataContext).Columns[0]}" AutomationProperties.AccessibilityView="Raw" />
+                      <TextBlock Grid.Column="1" Classes="caption subtle" Text="{Binding $parent[UserControl].((rvm:ReviewsPageViewModel)DataContext).Columns[1]}" AutomationProperties.AccessibilityView="Raw" />
+                      <TextBlock Grid.Column="2" Classes="caption subtle" Text="{Binding $parent[UserControl].((rvm:ReviewsPageViewModel)DataContext).Columns[2]}" AutomationProperties.AccessibilityView="Raw" />
+                      <TextBlock Grid.Column="3" Classes="caption subtle" Text="{Binding $parent[UserControl].((rvm:ReviewsPageViewModel)DataContext).Columns[3]}" AutomationProperties.AccessibilityView="Raw" />
+                      <TextBlock Grid.Column="4" Classes="caption subtle" Text="{Binding $parent[UserControl].((rvm:ReviewsPageViewModel)DataContext).Columns[4]}" AutomationProperties.AccessibilityView="Raw" />
+                      <TextBlock Grid.Column="5" Classes="caption subtle" Text="{Binding $parent[UserControl].((rvm:ReviewsPageViewModel)DataContext).Columns[5]}" AutomationProperties.AccessibilityView="Raw" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Rows}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="rvm:ReviewRowViewModel">
+                          <Border x:Name="ReviewRowFrame" Classes="review-row clickable" Focusable="True" BorderThickness="1" Padding="16,8" PointerReleased="OnRowReleased"
+                                  ToolTip.Tip="{Binding DetailTip}" AutomationProperties.Name="{Binding AutomationName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
+                            <Button x:Name="ReviewRowOpen" Classes="row-title" Focusable="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                    Click="OnRowClick" AutomationProperties.Name="{Binding AutomationName}">
+                              <Grid ColumnDefinitions="*,120,60,110,130,90" AutomationProperties.AccessibilityView="Raw">
+                                <StackPanel Spacing="{StaticResource Space.XS}">
+                                  <WrapPanel Orientation="Horizontal" ItemSpacing="{StaticResource Space.SM}" LineSpacing="{StaticResource Space.XS}" Margin="0,0,8,0">
+                                    <Ellipse x:Name="ReviewRowUpdatedDot" Width="8" Height="8" Fill="{DynamicResource Brush.Primary}" IsVisible="{Binding IsUpdated}" VerticalAlignment="Center" ToolTip.Tip="{Binding UpdatedName}" />
+                                    <TextBlock Classes="body-strong" Text="{Binding Title}" TextWrapping="Wrap" />
+                                    <Border Classes="status-chip waiting" IsVisible="{Binding HasWaitingChip}">
+                                      <TextBlock Text="{Binding WaitingChip}" />
+                                    </Border>
+                                    <Border Classes="status-chip draft" IsVisible="{Binding IsDraft}">
+                                      <TextBlock Text="{Binding DraftText}" />
+                                    </Border>
+                                  </WrapPanel>
+                                  <ItemsControl x:Name="ReviewRowLabels" ItemsSource="{Binding LabelNames}" IsVisible="{Binding HasLabels}" Margin="0,0,8,0">
+                                    <ItemsControl.ItemsPanel>
+                                      <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="{StaticResource Space.XS}" LineSpacing="{StaticResource Space.XS}" /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                      <DataTemplate x:DataType="x:String">
+                                        <Border Classes="status-chip neutral"><TextBlock Text="{Binding}" /></Border>
+                                      </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                  </ItemsControl>
+                                  <TextBlock Classes="caption mono subtle" Text="{Binding Ref}" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="1" Classes="body" VerticalAlignment="Center" Text="{Binding Author}" />
+                                <TextBlock Grid.Column="2" Classes="body muted" VerticalAlignment="Center" Text="{Binding Age}" />
+                                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{StaticResource Space.XS}" VerticalAlignment="Center">
+                                  <icons:StateIcon Glyph="{Binding CiGlyph}" VerticalAlignment="Center" IsVisible="{Binding HasCiGlyph}" />
+                                  <TextBlock Classes="body" Text="{Binding Ci}" />
+                                </StackPanel>
+                                <Border Grid.Column="4" Classes="status-chip ok" Classes.error="{Binding IsChangesRequested}" IsVisible="{Binding HasDecision}">
+                                  <TextBlock Text="{Binding DecisionText}" />
+                                </Border>
+                                <TextBlock Grid.Column="5" Classes="body muted" VerticalAlignment="Center" Text="{Binding Comments}" IsVisible="{Binding HasComments}" />
+                              </Grid>
+                            </Button>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
               </StackPanel>
-            </Border>
-          </StackPanel>
-        </DataTemplate>
-      </ItemsControl.ItemTemplate>
-    </ItemsControl>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <StackPanel x:Name="ReviewsHiddenRepos" Spacing="{StaticResource Space.XS}" IsVisible="{Binding HasHiddenRepos}">
+          <TextBlock x:Name="ReviewsHiddenText" Classes="caption subtle" Text="{Binding HiddenText}" />
+          <ItemsControl ItemsSource="{Binding HiddenRepos}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="{StaticResource Space.SM}" LineSpacing="{StaticResource Space.XS}" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <Button x:Name="ReviewsUnhide" Classes="mono" Click="OnUnhideRepo" Content="{Binding}" ToolTip.Tip="{x:Static rvm:ReviewsPageViewModel.ShowRepoTip}" AutomationProperties.Name="{Binding StringFormat='Show {0}'}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </StackPanel>
+    </Grid>
 
     <TextBlock x:Name="ReviewsHint" Classes="caption subtle" Text="{Binding HintText}" IsVisible="{Binding ShowHints}" />
   </StackPanel>

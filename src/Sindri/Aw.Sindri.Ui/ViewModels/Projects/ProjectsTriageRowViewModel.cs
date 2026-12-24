@@ -62,7 +62,9 @@ internal sealed class ProjectsTriageRowViewModel : ObservableObject
     public string RowName => $"{Key} {Title}";
 
 #pragma warning disable CA1822, MA0041 // fixed button labels bound by the view
-    /// <summary>Accessible names for the five triage actions.</summary>
+    /// <summary>Button labels for the triage actions.</summary>
+    public string SendToBoardText => Labels.ProjectsTriageSendToBoard;
+
     public string StartText => Labels.ProjectsTriageStartBugToPr;
 
     public string AcceptText => Labels.ProjectsTriageAccept;
@@ -73,6 +75,8 @@ internal sealed class ProjectsTriageRowViewModel : ObservableObject
 
     public string DeclineText => Labels.ProjectsTriageDecline;
 #pragma warning restore CA1822, MA0041
+
+    public string SendToBoardName => $"Send {Key} to Triage board";
 
     public string StartName => $"{Labels.ProjectsTriageStartBugToPr} for {Key}";
 

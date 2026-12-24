@@ -27,6 +27,38 @@ internal sealed class BoardWriter(ILedgerStore ledger, HeldLease held, EventFact
 
         var entry = events.Entry(EventTypes.BoardCreated, created, $"{EventTypes.BoardCreated}:{created.Board.Value}");
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
-        return appended.IsError ? appended.Error : (appended.Value.Sequence, new BoardRow(created.Board, created.Name, created.Columns, created.Repo, entry.Envelope.OccurredAt, AutoMove: false, ProjectKey: created.ProjectKey));
+        return appended.IsError ? appended.Error : (appended.Value.Sequence, new BoardRow(created.Board, created.Name, created.Columns, created.Repo, entry.Envelope.OccurredAt, AutoMove: false, ProjectKey: created.ProjectKey, Assignee: created.Assignee));
+    }
+
+    /// <summary>Records that a manual board follows a Linear user from now on.</summary>
+    /// <param name="set">The board and the user.</param>
+    /// <param name="cancellationToken">Cancels the append.</param>
+    /// <returns>The event's sequence, SND-API-001 without the lease, or the append's error.</returns>
+    public ValueTask<Result<long>> Record(BoardAssigneeSet set, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(set);
+        return Append(EventTypes.BoardAssigneeSet, set, $"{EventTypes.BoardAssigneeSet}:{set.Board.Value}", cancellationToken);
+    }
+
+    /// <summary>Records the members of a completed assignee sync.</summary>
+    /// <param name="synced">The board and its cards.</param>
+    /// <param name="cancellationToken">Cancels the append.</param>
+    /// <returns>The event's sequence, SND-API-001 without the lease, or the append's error.</returns>
+    public ValueTask<Result<long>> Record(BoardAssigneeSynced synced, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(synced);
+        return Append(EventTypes.BoardAssigneeSynced, synced, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{EventTypes.BoardAssigneeSynced}:{synced.Board.Value}:{synced.Snapshot}"), cancellationToken);
+    }
+
+    private async ValueTask<Result<long>> Append<T>(string type, T payload, string key, CancellationToken cancellationToken)
+        where T : class
+    {
+        if (held.Current is not { } grant)
+        {
+            return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
+        }
+
+        var appended = await ledger.Append(events.Entry(type, payload, key), grant, cancellationToken).ConfigureAwait(false);
+        return appended.IsError ? appended.Error : appended.Value.Sequence;
     }
 }

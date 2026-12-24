@@ -1,0 +1,19 @@
+{
+  "id": "need:meta:default/q7",
+  "action": "clarify",
+  "effect": "Keeps what you ask with this decision. Nothing is sent to question q7 of aw-meta-owner, and the question stays open.",
+  "target": {
+    "source": "aw-meta-owner",
+    "ref": "q7",
+    "run": null,
+    "workflow": null,
+    "node": null,
+    "loopItem": null,
+    "workItem": null,
+    "branch": null,
+    "card": null,
+    "cardTitle": null
+  },
+  "answer": null,
+  "until": null
+}

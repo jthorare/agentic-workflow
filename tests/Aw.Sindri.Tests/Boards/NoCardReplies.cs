@@ -1,0 +1,24 @@
+using Aw.Kernel;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
+
+namespace Aw.Sindri.Tests.Boards;
+
+/// <summary>A board nobody has replied on: no stored reply, and no agent terminal to send one to.</summary>
+internal sealed class NoCardReplies : ICardReplyStore, ICardReplyTerminal
+{
+    public ValueTask<Result<SavedCardReply?>> Find(BoardCardId card, BoardReplyId reply, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(Results.Success<SavedCardReply?>(value: null));
+
+    public ValueTask<Result<BoardCardReplyRequested?>> Pending(BoardCardId card, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(Results.Success<BoardCardReplyRequested?>(value: null));
+
+    public Result<ICardReplyAttempt> Open(BoardCardReplyRequested request) => SindriErrors.InvalidInput.With("this board takes no replies");
+
+    public ValueTask<bool> Ready(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(false);
+
+    public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken) => ValueTask.FromResult(CardReplySend.Refused);
+}

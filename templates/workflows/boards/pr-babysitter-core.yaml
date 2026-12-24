@@ -93,6 +93,9 @@ edges:
     output: no_team
   - from: address_r1
     to: gate_r2
+  - from: address_r1
+    to: gate_r2
+    output: noChange
   - from: gate_r2
     to: notify_green
     output: passed
@@ -104,6 +107,9 @@ edges:
     output: failed
   - from: address_r2
     to: gate_r3
+  - from: address_r2
+    to: gate_r3
+    output: noChange
   - from: gate_r3
     to: notify_green
     output: passed

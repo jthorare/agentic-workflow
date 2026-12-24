@@ -53,6 +53,7 @@ nodes:
     title: Ship proven PR with specToProvenPR
     config:
       skill: spec-to-proven-pr
+      reportVersion: 1
       repo: "{{read_card.boardRepo}}"
       agent: claude-code
       timeout: "24h"

@@ -51,6 +51,7 @@ public sealed class TmuxAllowlistTests
         Args("kill-window", "-t", "%3"),
         Args("new-session", "-d", "-s", Session),
         Args("set-option", "-t", "main", "remain-on-exit", "on"),
+        Args("set-option", "-w", "-t", Session, "window-size", "latest"),
         Args("resize-window", "-t", "main", "-x", "100", "-y", "30"),
         Args("select-window", "-t", "main:1"),
         Args("send-keys", "-t", "%3", "F13"),
@@ -79,6 +80,41 @@ public sealed class TmuxAllowlistTests
         Args(),
     ];
 
+    public static TheoryData<string[]> LiveScreenAccepts =>
+    [
+        Args("copy-mode", "-q", "-t", "%3"),
+        Args("if-shell", "-F", "-t", "%3", "#{pane_in_mode}", "", "send-keys -t %3 Up"),
+        Args("if-shell", "-F", "-t", "%3", "#{pane_in_mode}", "", "send-keys -t %3 -H 1b 5b 41"),
+    ];
+
+    public static TheoryData<string[]> LiveScreenRefuses =>
+    [
+        Args("copy-mode", "-u", "-t", "%3"),
+        Args("if-shell", "-t", "%3", "true", "kill-server"),
+        Args("if-shell", "-F", "-t", "%3", "#{pane_in_mode}", "", "kill-server"),
+        Args("if-shell", "-F", "-t", "%3", "#{pane_in_mode}", "kill-server", "send-keys -t %3 Up"),
+        Args("if-shell", "-F", "-t", "%3", "#{pane_in_mode}", "", "send-keys -t %4 Up"),
+        Args("if-shell", "-F", "-t", "%3", "#{pane_in_mode}", "", "send-keys -t %3 -l -- x"),
+        Args("if-shell", "-F", "-t", "%3", "#{pane_in_mode}", "", "send-keys -t %3 Up ; kill-server"),
+        Args("if-shell", "-F", "-t", "%3", "#(id)", "", "send-keys -t %3 Up"),
+    ];
+
+    [Theory, Trait("Lane", "unit")]
+    [MemberData(nameof(LiveScreenAccepts))]
+    public void Both_lists_take_the_calls_about_a_scrolled_up_pane(string[] args)
+    {
+        Assert.True(TmuxAllowlist.Check(TmuxList.Foreign, args).IsSuccess);
+        Assert.True(TmuxAllowlist.Check(TmuxList.Launch, args).IsSuccess);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [MemberData(nameof(LiveScreenRefuses))]
+    public void Neither_list_takes_any_other_form_of_them(string[] args)
+    {
+        Assert.True(TmuxAllowlist.Check(TmuxList.Foreign, args).IsError);
+        Assert.True(TmuxAllowlist.Check(TmuxList.Launch, args).IsError);
+    }
+
     public static TheoryData<string[]> LaunchAccepts =>
     [
         Args("capture-pane", "-e", "-p", "-t", "%3"),
@@ -86,6 +122,7 @@ public sealed class TmuxAllowlistTests
         Args("new-session", "-d", "-s", Session, "-x", "120", "-y", "40", "-c", "/work/demo", "--", "claude", "--model", "x"),
         Args("new-session", "-d", "-s", Session, "-c", "/work/demo", "sh", "/tmp/launch/run.sh"),
         Args("set-option", "-t", Session, "remain-on-exit", "on"),
+        Args("set-option", "-w", "-t", Session, "window-size", "latest"),
         Args("resize-window", "-t", Session, "-x", "100", "-y", "30"),
         Args("has-session", "-t", "=" + Session),
         Args("list-sessions", "-F", "#{session_name}"),
@@ -113,6 +150,8 @@ public sealed class TmuxAllowlistTests
         Args("kill-window", "-t", Session),
         Args("set-option", "-g", "status", "off"),
         Args("set-option", "-t", Session, "mouse", "on"),
+        Args("set-option", "-w", "-t", "main", "window-size", "latest"),
+        Args("set-option", "-w", "-t", Session, "window-size", "manual"),
         Args("select-window", "-t", Session),
         Args("send-keys", "-t", "%3", "F13"),
         Args("resize-window", "-t", "main", "-x", "100", "-y", "30"),

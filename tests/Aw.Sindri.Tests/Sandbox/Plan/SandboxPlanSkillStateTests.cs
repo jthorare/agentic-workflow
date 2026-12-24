@@ -70,6 +70,66 @@ public sealed class SandboxPlanSkillStateTests
         Assert.DoesNotContain(plan.Policy.Rules, r => r.Effect == InnerRuleEffect.Allow && r.Tool == "Write" && r.Pattern == Req.StateDir + "/**");
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public void The_toolkit_subfolders_are_bound_read_only_and_AW_TOOLKIT_is_exported()
+    {
+        const string toolkit = Req.Home + "/personal/agentic-workflow";
+        var plan = SandboxPlannerTests.Build(Skill(Req.WriteScope) with { Host = Req.Host with { ToolkitDir = toolkit } });
+
+        Assert.Equal(toolkit, plan.Environment.SingleOrDefault(e => e.Name == "AW_TOOLKIT")?.Value);
+        foreach (var sub in new[] { "skills", "config", "schemas", "scripts", "docs" })
+        {
+            var mount = Assert.Single(plan.Mounts, m => string.Equals(m.Path, $"{toolkit}/{sub}", StringComparison.Ordinal));
+            Assert.Equal(PlanMountKind.ReadOnly, mount.Kind);
+            Assert.True(mount.Optional);
+            Assert.True(mount.ResolveRealPath);
+            Assert.Equal(PlanMountKind.ReadOnly, KindAt(plan, $"{toolkit}/{sub}/file"));
+        }
+
+        // The toolkit root itself and unrelated siblings (.git, .env) stay hidden under the home tmpfs/deny.
+        Assert.Equal(PlanMountKind.Tmpfs, KindAt(plan, toolkit + "/.env"));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Seatbelt_allows_reading_toolkit_subfolders_and_keeps_unrelated_files_denied()
+    {
+        const string toolkit = Req.Home + "/personal/agentic-workflow";
+        var built = SandboxPlanner.Build(Core.Sandbox.SandboxMechanism.Seatbelt, Skill(Req.WriteScope) with { Host = Req.Host with { IsMacOs = true, ToolkitDir = toolkit } });
+        Assert.True(built.IsSuccess, built.IsError ? built.Error.Message : string.Empty);
+
+        var profile = SeatbeltProfile.Render(built.Value, Req.RunArea);
+
+        Assert.Contains($"(allow file-read* (subpath \"{toolkit}/skills\"))", profile, StringComparison.Ordinal);
+        Assert.Contains($"(allow file-read-metadata (literal \"{toolkit}\"))", profile, StringComparison.Ordinal);
+        Assert.DoesNotContain($"(allow file-read* (subpath \"{toolkit}\"))", profile, StringComparison.Ordinal);
+        Assert.Equal(toolkit, built.Value.Environment.SingleOrDefault(e => e.Name == "AW_TOOLKIT")?.Value);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(Req.Home)]
+    [InlineData(Req.StateDir)]
+    [InlineData(Req.SindriHome)]
+    [InlineData("/")]
+    [InlineData("/home")]
+    [InlineData("relative/toolkit")]
+    [InlineData("/opt/../etc")]
+    public void An_unsafe_toolkit_dir_gets_no_mounts_and_no_variable(string bad)
+    {
+        var plan = SandboxPlannerTests.Build(Skill(Req.WriteScope) with { Host = Req.Host with { ToolkitDir = bad } });
+
+        Assert.Null(plan.Environment.SingleOrDefault(e => e.Name == "AW_TOOLKIT"));
+        Assert.DoesNotContain(plan.Mounts, m => m.Reason.Contains("$AW_TOOLKIT", StringComparison.Ordinal));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void No_toolkit_dir_means_no_toolkit_mounts_and_no_variable()
+    {
+        var plan = SandboxPlannerTests.Build(Skill(Req.WriteScope));
+
+        Assert.Null(plan.Environment.SingleOrDefault(e => e.Name == "AW_TOOLKIT"));
+        Assert.DoesNotContain(plan.Mounts, m => m.Reason.Contains("$AW_TOOLKIT", StringComparison.Ordinal));
+    }
+
     private static SandboxRequest Listed(SandboxRequest request)
     {
         Dictionary<string, string[]> tree = new(StringComparer.Ordinal) { [Req.StateDir] = ["web", "other-repo", "locks", "sindri-app"] };

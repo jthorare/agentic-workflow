@@ -15,7 +15,14 @@ internal sealed class MemoryFactMapper : IRowMapper<MemoryFact>
         new MemoryName { Value = reader.GetString(1) },
         reader.GetString(2),
         Tags(reader.GetString(4)),
-        new MemoryProvenance(Text(reader, 5), Text(reader, 6), Text(reader, 7), Text(reader, 8)),
+        new MemoryProvenance(Text(reader, 5), Text(reader, 6), Text(reader, 7), Text(reader, 8))
+        {
+            Scope = Text(reader, 16),
+            TrustLevel = Trust(Text(reader, 17)),
+            Provider = Text(reader, 18),
+            SourcePath = Text(reader, 19),
+            ContentHash = Text(reader, 20),
+        },
         reader.IsDBNull(9) ? null : SqliteRead.GetTimestamp(reader, 9),
         SqliteRead.GetTimestamp(reader, 10),
         SqliteRead.GetTimestamp(reader, 11),
@@ -54,6 +61,8 @@ internal sealed class MemoryFactMapper : IRowMapper<MemoryFact>
     }
 
     private static string? Text(SqliteDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
+
+    private static MemoryTrustLevel? Trust(string? text) => Enum.TryParse<MemoryTrustLevel>(text, ignoreCase: false, out var level) ? level : null;
 
     private static string[] Tags(string json) => TagJson.Read(json);
 }

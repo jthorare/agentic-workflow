@@ -13,14 +13,18 @@ internal sealed partial class ReviewsPageViewModel : ObservableObject, IDisposab
 {
     private readonly ISindriApi _api;
     private readonly TimeProvider _clock;
+    private readonly Preferences? _preferences;
     private int _reads;
     private CancellationTokenSource? _shown;
     private Func<Task>? _cancelInFlight;
     private Uri? _url;
 
-    internal ReviewsPageViewModel(ISindriApi api, TimeProvider clock)
+    /// <param name="api">Sindri's API.</param>
+    /// <param name="clock">The clock.</param>
+    /// <param name="preferences">The local preferences that keep the viewer's board pick, repo order, folds and hidden repos; null keeps them for this run only.</param>
+    internal ReviewsPageViewModel(ISindriApi api, TimeProvider clock, Preferences? preferences = null)
     {
-        (_api, _clock) = (api, clock);
+        (_api, _clock, _preferences) = (api, clock, preferences);
         Library = new LibrarySheetViewModel(api);
     }
 
@@ -119,7 +123,7 @@ internal sealed partial class ReviewsPageViewModel : ObservableObject, IDisposab
     public bool CanSaveLogin => !string.IsNullOrWhiteSpace(LoginField);
 
     /// <summary>The column headings, in order.</summary>
-    public IReadOnlyList<string> Columns { get; } = [Labels.ReviewsColPr, Labels.ReviewsColAuthor, Labels.ReviewsColAge, Labels.ReviewsColCi, Labels.ReviewsColRequired, Labels.ReviewsColDoc];
+    public IReadOnlyList<string> Columns { get; } = [Labels.ReviewsColPr, Labels.ReviewsColAuthor, Labels.ReviewsColAge, Labels.ReviewsColCi, Labels.ReviewsColReview, Labels.ReviewsColComments];
 
     /// <summary>True when the header's library button can be pressed.</summary>
     public bool CanOpenLibrary => LibraryText.Length > 0;
@@ -260,6 +264,7 @@ internal sealed partial class ReviewsPageViewModel : ObservableObject, IDisposab
         ShowConnect(list.Connect);
         ShowLoginReason(list.LoginPrompt);
         Patch.To(Groups, shown);
+        RebuildQueue();
         OnChanged(nameof(ShowHints));
     }
 

@@ -11,6 +11,9 @@ internal static partial class BoardLiveSessionMetadata
     [GeneratedRegex(@"\b[A-Z]{2,8}-\d+\b", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex IssueKeyPattern { get; }
 
+    [GeneratedRegex(@"(?<![A-Za-z0-9])#(\d+)\b", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex GithubIssuePattern { get; }
+
     internal static string ResolveColumn(IReadOnlyList<string> columns) =>
         columns.FirstOrDefault(static c => string.Equals(c, BoardSessionOnlyCard.InProgress, StringComparison.OrdinalIgnoreCase))
         ?? (columns.Count > 0 ? columns[0] : BoardSessionOnlyCard.InProgress);
@@ -63,7 +66,7 @@ internal static partial class BoardLiveSessionMetadata
         var raw = !string.IsNullOrWhiteSpace(session.Title) ? session.Title.Trim()
             : !string.IsNullOrWhiteSpace(worktree) ? worktree.Trim()
             : !string.IsNullOrWhiteSpace(session.Lane) ? FormatLane(session.Team, session.Lane)
-            : session.Ref.ToString();
+            : FallbackTitle(session);
 
         if (issueKey is not null && raw.StartsWith(issueKey, StringComparison.OrdinalIgnoreCase) && raw.Length > issueKey.Length)
         {
@@ -87,8 +90,33 @@ internal static partial class BoardLiveSessionMetadata
         return slash >= 0 && slash < sessionRef.Length - 1 ? sessionRef[(slash + 1)..] : sessionRef;
     }
 
-    private static string? MatchKey(string? text) =>
-        !string.IsNullOrWhiteSpace(text) && IssueKeyPattern.Match(text) is { Success: true } match ? match.Value : null;
+    private static string? MatchKey(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        if (IssueKeyPattern.Match(text) is { Success: true } linear)
+        {
+            return linear.Value;
+        }
+
+        return GithubIssuePattern.Match(text) is { Success: true } gh ? "GH-" + gh.Groups[1].Value : null;
+    }
+
+    private static string FallbackTitle(ObservedSession session)
+    {
+        var provider = session.Ref.Provider.Value switch
+        {
+            "claude-code" => "Claude Code",
+            "antigravity" => "Antigravity",
+            "codex" => "Codex",
+            "cursor" => "Cursor",
+            var other => other,
+        };
+        return session.Repo is { Value.Length: > 0 } repo ? $"{provider} · {repo.Value}" : provider;
+    }
 
     private static bool ContainsTokenIgnoreCase(string? text, string token)
     {

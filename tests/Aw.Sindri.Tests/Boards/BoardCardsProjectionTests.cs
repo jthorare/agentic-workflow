@@ -22,6 +22,36 @@ public sealed class BoardCardsProjectionTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Only_confirmed_replies_page_and_removal_discards_even_late_confirmations()
+    {
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, "Todo", "First", IssueKey: null, PrimaryPr: null));
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(_other, _board, "Todo", "Second", IssueKey: null, PrimaryPr: null));
+        var replies = new BoardReplyHistory(_h.Views);
+        var ids = Enumerable.Range(0, 26).Select(static i => BoardReplyId.From(new Guid(i + 1, 0, 0, new byte[8]).ToString("D"))).ToArray();
+        var reply = new BoardCardReplied(_card, ids[0], "human", "launch", "question", "session", 1, "hello");
+        await _h.Fold(EventTypes.BoardCardReplied, reply with { Card = _other });
+        for (var i = 0; i < 26; i++)
+        {
+            await _h.Fold(EventTypes.BoardCardReplied, reply with { ReplyId = ids[i] });
+        }
+
+        var first = (await replies.Read(_card, human: true, Token)).Value;
+        Assert.Equal(25, first.Rows.Count);
+        Assert.Equal(ids[25], first.Rows[0].ReplyId);
+        Assert.Equal(first.Rows[^1].Sequence, first.Next);
+        var last = (await replies.Read(_card, human: true, Token, first.Next)).Value;
+        Assert.Equal(ids[0], Assert.Single(last.Rows).ReplyId);
+        Assert.Null(last.Next);
+        var hidden = (await replies.Read(_card, human: false, Token, first.Next)).Value;
+        Assert.Empty(hidden.Rows);
+        Assert.Null(hidden.Next);
+        await _h.Fold(EventTypes.BoardCardRemoved, new BoardCardRemoved(_card));
+        await _h.Fold(EventTypes.BoardCardReplied, reply);
+        Assert.Empty((await replies.Read(_card, human: true, Token)).Value.Rows);
+        _ = Assert.Single((await replies.Read(_other, human: true, Token)).Value.Rows);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Events_recorded_before_sources_and_history_still_fold()
     {
         var events = _h.Slice.Events;

@@ -1,28 +1,162 @@
+using System.Buffers;
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Aw.Sindri.Infrastructure.Workflows;
 
 /// <summary>
-/// The OS side of the dev server: finding 'temporal server start-dev' processes by their database (ps), reading their
+/// The OS side of the dev server: finding 'temporal server start-dev' processes by their database (proc_listallpids + sysctl KERN_PROCARGS2 on macOS where setuid /bin/ps is blocked inside Seatbelt; ps elsewhere), reading their
 /// ports from the command line, signalling them and running the CLI for its version. One home has one database, so the
 /// database path is what identifies "our" server, whoever started it.
 /// </summary>
 internal static partial class DevServerProcesses
 {
     private const string StartDev = " server start-dev ";
+    private const string LibSystem = "/usr/lib/libSystem.dylib";
+    private const int KernelControl = 1;     // CTL_KERN
+    private const int ArgumentMax = 8;       // KERN_ARGMAX
+    private const int ProcessArguments = 49; // KERN_PROCARGS2
 
-    /// <summary>The dev servers running on <paramref name="database"/>, read from 'ps'.</summary>
+    /// <summary>The dev servers running on <paramref name="database"/>, read from the OS process table.</summary>
     /// <param name="start">Makes the start info (the child-environment factory).</param>
     /// <param name="database">The absolute path of the SQLite file.</param>
     /// <returns>The servers, oldest pid first.</returns>
-    public static IReadOnlyList<RunningTemporalServer> On(Func<string, IEnumerable<string>?, IReadOnlyDictionary<string, string?>?, ProcessStartInfo> start, string database) =>
-        [.. Capture(start, "/bin/ps", "-axww", "-o", "pid=,command=").Split('\n')
+    public static IReadOnlyList<RunningTemporalServer> On(Func<string, IEnumerable<string>?, IReadOnlyDictionary<string, string?>?, ProcessStartInfo> start, string database)
+    {
+        IEnumerable<string> lines = OperatingSystem.IsMacOS()
+            ? ReadMacProcessLines()
+            : Capture(start, "/bin/ps", "-axww", "-o", "pid=,command=").Split('\n');
+        return [.. lines
             .Select(line => Parse(line.Trim(), database))
             .OfType<RunningTemporalServer>()
             .OrderBy(s => s.ProcessId)];
+    }
+
+    /// <summary>Reconstructs a <c lang="text">&lt;pid&gt; &lt;argv...&gt;</c> line from a macOS <c lang="text">KERN_PROCARGS2</c> buffer, or null when the block is malformed or empty.</summary>
+    /// <param name="pid">The process id.</param>
+    /// <param name="block">The raw <c lang="text">KERN_PROCARGS2</c> bytes.</param>
+    /// <returns>The formatted line for <see cref="Parse"/>, or null.</returns>
+    internal static string? ParseMacArgumentsLine(int pid, ReadOnlySpan<byte> block)
+    {
+        if (pid <= 0 || block.Length < sizeof(int) || BinaryPrimitives.ReadInt32LittleEndian(block) is not (var argc and > 0))
+        {
+            return null;
+        }
+
+        var rest = SkipExecutablePath(block[sizeof(int)..]);
+        if (rest.IsEmpty)
+        {
+            return null;
+        }
+
+        var line = new StringBuilder().Append(pid.ToString(CultureInfo.InvariantCulture));
+        return AppendArguments(line, rest, argc) > 0 ? line.ToString() : null;
+    }
+
+    private static ReadOnlySpan<byte> SkipExecutablePath(ReadOnlySpan<byte> block)
+    {
+        var pathEnd = block.IndexOf((byte)0);
+        return pathEnd < 0 ? [] : block[pathEnd..].TrimStart((byte)0);
+    }
+
+    private static int AppendArguments(StringBuilder line, ReadOnlySpan<byte> rest, int argc)
+    {
+        var count = 0;
+        for (var i = 0; i < argc && !rest.IsEmpty; i++)
+        {
+            var end = rest.IndexOf((byte)0);
+            var argument = end < 0 ? rest : rest[..end];
+            if (!argument.IsEmpty)
+            {
+                _ = line.Append(' ').Append(Encoding.UTF8.GetString(argument));
+                count++;
+            }
+
+            rest = end < 0 ? [] : rest[(end + 1)..];
+        }
+
+        return count;
+    }
+
+    // why: macOS /bin/ps is setuid root, so sandbox-exec denies execvp('/bin/ps') with EPERM even under (allow default);
+    // reading proc_listallpids + sysctl(KERN_PROCARGS2) in-process works identically inside and outside Seatbelt.
+    private static List<string> ReadMacProcessLines()
+    {
+        List<string> lines = [];
+        if (MacArgumentLimit() is not { } limit)
+        {
+            return lines;
+        }
+
+        var pids = MacProcessIds();
+        if (pids.Length == 0)
+        {
+            return lines;
+        }
+
+        var buffer = ArrayPool<byte>.Shared.Rent(limit);
+        try
+        {
+            foreach (var pid in pids)
+            {
+                if (pid <= 0)
+                {
+                    continue;
+                }
+
+                int[] request = [KernelControl, ProcessArguments, pid];
+                var length = (nuint)limit;
+                if (Sysctl(ref request[0], 3, ref buffer[0], ref length, IntPtr.Zero, 0) == 0
+                    && length > 0
+                    && ParseMacArgumentsLine(pid, buffer.AsSpan(0, (int)length)) is { } line)
+                {
+                    lines.Add(line);
+                }
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
+        }
+
+        return lines;
+    }
+
+    private static int[] MacProcessIds()
+    {
+        var count = ProcListAllPids(IntPtr.Zero, 0);
+        if (count <= 0)
+        {
+            return [];
+        }
+
+        var pids = new int[(count * 2) + 16];
+        var filled = ProcListAllPids(pids, pids.Length * sizeof(int));
+        return filled > 0 ? pids[..Math.Min(filled, pids.Length)] : [];
+    }
+
+    private static int? MacArgumentLimit()
+    {
+        int[] request = [KernelControl, ArgumentMax];
+        var size = new byte[sizeof(int)];
+        var length = (nuint)sizeof(int);
+        var limit = Sysctl(ref request[0], 2, ref size[0], ref length, IntPtr.Zero, 0) == 0 ? BinaryPrimitives.ReadInt32LittleEndian(size) : 0;
+        return limit > sizeof(int) ? limit : null;
+    }
+
+    [LibraryImport(LibSystem, EntryPoint = "proc_listallpids")]
+    private static partial int ProcListAllPids(IntPtr buffer, int bufferSize);
+
+    [LibraryImport(LibSystem, EntryPoint = "proc_listallpids")]
+    private static partial int ProcListAllPids([Out] int[] buffer, int bufferSize);
+
+    [LibraryImport(LibSystem, EntryPoint = "sysctl")]
+    private static partial int Sysctl(ref int name, uint nameLength, ref byte value, ref nuint valueLength, IntPtr newValue, nuint newLength);
 
     /// <summary>Reads one 'ps' line: a dev server on <paramref name="database"/> with a loopback frontend, or null.</summary>
     /// <param name="line">'&lt;pid&gt; &lt;command line&gt;'.</param>

@@ -76,6 +76,8 @@ internal sealed partial class ProjectsTriagePanel : UserControl
 
     private void OnBack(object? sender, RoutedEventArgs e) => (DataContext as ProjectsTriageViewModel)?.RequestBack();
 
+    private void OnSendToBoard(object? sender, RoutedEventArgs e) => RunAction(sender, "send_to_board");
+
     private void OnStartBugToPr(object? sender, RoutedEventArgs e) => RunAction(sender, "accept_and_start");
 
     private void OnAccept(object? sender, RoutedEventArgs e) => RunAction(sender, "accept");

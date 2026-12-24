@@ -15,7 +15,7 @@ internal sealed class RecordRunService(IStateStore store, IRunLedger ledger, Che
 
     private Result<RecordRunResponse> Record(RecordRunRequest request, BugFixState state)
     {
-        var candidate = state.Require(Phase.Fix, Phase.Evaluate).Bind(_ => state.Find(request.Candidate)).Bind(Unrun);
+        var candidate = ledger.NotRecovered(request.StateDirectory).Bind(_ => state.Require(Phase.Fix, Phase.Evaluate)).Bind(_ => state.Find(request.Candidate)).Bind(Unrun);
         if (candidate.IsError)
         {
             return candidate.Error;

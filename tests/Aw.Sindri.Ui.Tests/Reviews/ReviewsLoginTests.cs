@@ -140,7 +140,7 @@ public sealed class ReviewsLoginTests
         var page = await _f.Shown(Token);
 
         Assert.Equal(
-            [Labels.ReviewsColPr, Labels.ReviewsColAuthor, Labels.ReviewsColAge, Labels.ReviewsColCi, Labels.ReviewsColRequired, Labels.ReviewsColDoc],
+            [Labels.ReviewsColPr, Labels.ReviewsColAuthor, Labels.ReviewsColAge, Labels.ReviewsColCi, Labels.ReviewsColReview, Labels.ReviewsColComments],
             page.Columns,
             StringComparer.Ordinal);
     }

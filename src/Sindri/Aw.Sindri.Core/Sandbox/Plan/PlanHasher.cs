@@ -45,6 +45,11 @@ public static class PlanHasher
         lines.Add("policy " + plan.Policy.Mode);
         lines.AddRange(plan.Policy.Rules.Select(r => $"rule {r.Effect} {r.Tool} {norm(r.Pattern)}"));
         lines.Add("hooks " + string.Join(',', plan.Hooks.Kept) + " | " + string.Join(',', plan.Hooks.Omitted));
+        if (plan.AllowedPushBranch is { Length: > 0 } pushBranch)
+        {
+            lines.Add("push-branch " + pushBranch);
+        }
+
         return string.Join('\n', lines);
     }
 }

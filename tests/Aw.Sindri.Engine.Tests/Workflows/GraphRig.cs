@@ -69,7 +69,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
         var options = new TemporalWorkerOptions(_taskQueue) { LoggerFactory = _log }
             .AddWorkflow<GraphWorkflow>()
             .AddWorkflow<GraphIterationWorkflow>()
-            .AddAllActivities(new GraphRunActivities(RunFaults, Workflows, starter, mirror, new GraphRunItemRepair(ItemRepair, NullLogger<GraphRunItemRepair>.Instance), Budgets, FrozenBudgets))
+            .AddAllActivities(new GraphRunActivities(RunFaults, Workflows, starter, mirror, new GraphRunAftermath(new GraphRunItemRepair(ItemRepair, NullLogger<GraphRunItemRepair>.Instance), new GraphRunBoardOutcome(BoardOutcomes, NullLogger<GraphRunBoardOutcome>.Instance)), new GraphRunBudget(Budgets, FrozenBudgets)))
             .AddAllActivities(new GraphBlockActivities(registry, Runs, Workflows));
         if (agents is not null)
         {
@@ -92,6 +92,9 @@ internal sealed partial class GraphRig : IAsyncDisposable
 
     /// <summary>The run-item repair the activities call when a run ends; it records the runs it was asked about (issue 2588).</summary>
     public SpyRunItemRepair ItemRepair { get; } = new();
+
+    /// <summary>Auto-move's settle step the activities call when a run succeeds; it records the runs it was asked about (issue 5567).</summary>
+    public SpyBoardRunOutcomes BoardOutcomes { get; } = new();
 
     public InMemoryWorkflowStore Workflows { get; }
 

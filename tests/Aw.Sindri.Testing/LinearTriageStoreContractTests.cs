@@ -74,7 +74,7 @@ public abstract class LinearTriageStoreContractTests
         Expect.True((await store.MarkOnCallBaseline(_at.AddHours(3), Token)).IsSuccess);
 
         var snapshot = (await store.Read(Token)).Value;
-        Expect.Equal<DateTimeOffset?>(_at, snapshot.OnCallBaselineAt);
+        Expect.Equal(_at, snapshot.OnCallBaselineAt);
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public abstract class LinearTriageStoreContractTests
         Expect.True((await store.RecordOnCallDelivery("del-1", Token)).IsSuccess);
 
         var snapshot = (await store.Read(Token)).Value;
-        Expect.Equal<DateTimeOffset?>(_at, snapshot.OnCallBaselineAt);
+        Expect.Equal(_at, snapshot.OnCallBaselineAt);
         Expect.Equal(2, snapshot.SeenDeliveries.Count);
         Expect.True(snapshot.SeenDeliveries.Contains("del-1"));
         Expect.True(snapshot.SeenDeliveries.Contains("del-2"));

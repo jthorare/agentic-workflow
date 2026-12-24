@@ -26,6 +26,25 @@
 AW_STATE_ROOT="${AW_STATE_DIR:-${AW_STATE_ROOT:-$HOME/.agentic-workflow}}"
 export AW_STATE_DIR="$AW_STATE_ROOT"   # so the install scripts setup.sh runs see the same root
 
+# Replace a user's JSON config with a candidate, only when the candidate parses as one object. The candidate is copied next
+# to the real file (a symlink is followed, so a dotfiles link stays one) and moved over it, so a failure leaves the old file.
+# Usage: aw_replace_json <config> <candidate>. Returns 1 and leaves the config alone otherwise.
+aw_replace_json() {
+  local file="$1" next="$2" link staged hops=0
+  jq -es 'length == 1 and (.[0] | type == "object")' "$next" >/dev/null 2>&1 || return 1
+  while [ -L "$file" ]; do
+    hops=$((hops + 1))
+    [ "$hops" -le 40 ] || return 1   # a circular link never ends
+    link="$(readlink "$file")" || return 1
+    case "$link" in /*) file="$link" ;; *) file="$(dirname "$file")/$link" ;; esac
+  done
+  staged="$file.aw-tmp.$$"
+  if [ -e "$file" ]; then cp -p "$file" "$staged" || return 1; fi
+  if cat "$next" > "$staged" && mv "$staged" "$file"; then return 0; fi
+  rm -f "$staged"
+  return 1
+}
+
 aw_dry() { [ "${AW_DRY_RUN:-0}" = "1" ]; }
 
 # Run a command, or print it in dry-run mode.
@@ -181,6 +200,7 @@ aw_unlink_disabled_skills() {
     aw_is_ours "$link_target" || continue
     aw_run rm -f "$link"
     echo "  $s: unlinked (its pack is off)"
+    case " ${AW_UNLINKED_SKILLS:-} " in *" $s "*) ;; *) AW_UNLINKED_SKILLS="${AW_UNLINKED_SKILLS:-} $s" ;; esac
   done
   [ "${AW_UNLINK_EXTERNAL:-0}" = "1" ] || return 0
   for link in "$dir"/*; do
@@ -192,6 +212,24 @@ aw_unlink_disabled_skills() {
         echo "  $(basename "$link"): unlinked (the external pack is off)" ;;
     esac
   done
+}
+
+# Print every skill aw_unlink_disabled_skills unlinked in this shell (AW_UNLINKED_SKILLS), grouped by pack with the flag
+# that links it again; nothing when none was. setup.sh calls it last, so an upgrade that drops skills says so.
+aw_print_unlinked_skills() {
+  local s p line="" u="${AW_UNLINKED_SKILLS:-}" verb="unlinked by this run"
+  [ -n "${u# }" ] || return 0
+  aw_dry && verb="this run would unlink"
+  echo ""
+  echo "Skills $verb (their pack is off; your own skill dirs and links are left alone):"
+  for p in $AW_NATIVE_PACKS; do
+    line=""
+    for s in $u; do
+      [ "$(aw_skill_pack "$s" 2>/dev/null)" = "$p" ] && line="$line, $s"
+    done
+    [ -n "$line" ] && printf '  %-10s %s  (./setup.sh --with-%s)\n' "$p:" "${line#, }" "$p"
+  done
+  echo "  Re-run ./setup.sh with those flags, or --with-all, to keep them."
 }
 
 # Offer to remove symlinks into this toolkit that are no longer managed.
@@ -574,6 +612,13 @@ aw_set_mcp_catalog() {
   export AW_MCP_SERVERS AW_MCP_RETIRED
 }
 
+# Candidate for each provider's existing stdio installer. The broker identifies
+# the process from its socket peer. Neither provider nor checkout comes from argv.
+aw_executor_catalog() {
+  jq -cn --arg command "$1" --arg socket "$2" \
+    '[{name:"executor", command:$command, args:[$socket]}]'
+}
+
 # Remove one plugin directory when it exists (a real directory or a link; a link's target is never followed).
 # Dry-run prints instead. Prints nothing when the path is missing, so a second run is silent.
 # Usage: aw_prune_plugin_dir <dir> <label>
@@ -676,12 +721,16 @@ aw_remove_retired_dir() {
 # Cheap-agent-harness lever hooks for one provider. Each scripts/install-*.sh
 # takes --provider (default claude) and no-ops with a note where a lever is
 # unsupported on that provider.
-AW_LEVER_INSTALLERS="install-wake-gating install-context-guard install-scope-gate install-done-gate install-external-write-guard"
+# install-scope-gate is opt-in (./setup.sh --with-scope-gate, AW_WITH_SCOPE_GATE=1): brief-scope rubber-stamped 97.6% of 1,611 dispatches and
+# added a model call to every one. A box that already has it keeps it; run scripts/install-scope-gate.sh --uninstall to remove it.
+AW_LEVER_INSTALLERS="install-wake-gating install-context-guard install-done-gate install-external-write-guard"
 aw_install_levers() {
   local provider="$1" inst
   echo ""
   echo "=== Installing lever hooks for $provider (wake gating 1A, context-guard 2B, evaluator gates 3) ==="
-  for inst in $AW_LEVER_INSTALLERS; do
+  local installers="$AW_LEVER_INSTALLERS"
+  [ "${AW_WITH_SCOPE_GATE:-0}" != "1" ] || installers="install-wake-gating install-context-guard install-scope-gate install-done-gate install-external-write-guard"
+  for inst in $installers; do
     if aw_dry; then
       echo "  [dry-run] would run scripts/$inst.sh --provider $provider"
     else

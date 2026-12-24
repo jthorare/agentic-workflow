@@ -72,8 +72,14 @@ public static class ViewNames
     /// <summary>Each card's history (views.db 0019, issue 5247), keyed '&lt;card&gt;/&lt;sequence:D19&gt;', folded from the 'board.card.*' events: its links and every change.</summary>
     public const string BoardCardHistory = "board-card-history";
 
+    /// <summary>Confirmed replies by card and ledger sequence.</summary>
+    public const string BoardCardReplies = "board-card-replies";
+
     /// <summary>Column-to-workflow bindings on boards (views.db 0020, issue 5248), keyed by binding id, folded from 'board.binding.*'.</summary>
     public const string BoardBindings = "board-bindings";
+
+    /// <summary>Where each question stands with the inbox triage (views.db 0021, Boards PR 7), keyed by the question's needs-you row id, folded from 'workflow.question', 'workflow.answered' and 'triage.reopened'.</summary>
+    public const string InboxTriage = "inbox-triage";
 
     /// <summary>What each agent session works on (views.db 0018), keyed by session id, folded from 'session.linked' and 'session.unlinked'.</summary>
     public const string SessionLinks = "session-links";
@@ -82,5 +88,5 @@ public static class ViewNames
     public const string Worktrees = "worktrees";
 
     /// <summary>Every view that has a table.</summary>
-    public static IReadOnlyList<string> All { get; } = [CodeIndex, Services, Profile, Items, ItemAliases, ItemTimeline, Requests, Decisions, NeedsYou, Jobs, Launches, ModelHistory, ModelRuns, ProjectAttached, ProjectHidden, WorkflowRuns, ItemLinks, Todo, HomeRows, HomeLinks, Boards, BoardCards, SessionLinks, Worktrees, BoardCardHistory, BoardBindings];
+    public static IReadOnlyList<string> All { get; } = [CodeIndex, Services, Profile, Items, ItemAliases, ItemTimeline, Requests, Decisions, NeedsYou, Jobs, Launches, ModelHistory, ModelRuns, ProjectAttached, ProjectHidden, WorkflowRuns, ItemLinks, Todo, HomeRows, HomeLinks, Boards, BoardCards, SessionLinks, Worktrees, BoardCardHistory, BoardCardReplies, BoardBindings, InboxTriage];
 }

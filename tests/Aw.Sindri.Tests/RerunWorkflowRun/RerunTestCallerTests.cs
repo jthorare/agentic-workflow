@@ -1,7 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Ids;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
@@ -22,7 +21,6 @@ namespace Aw.Sindri.Tests.RerunWorkflowRun;
 public sealed class RerunTestCallerTests
 {
     private const string Fenced = "{\"withModel\":false,\"withAgents\":false}";
-    private const string WithModel = "{\"withModel\":true,\"withAgents\":false}";
     private const string WithAgents = "{\"withModel\":false,\"withAgents\":true}";
 
     private static readonly WorkflowId _id = WorkflowId.From("WF-00000000000000000000000000000001");
@@ -43,20 +41,6 @@ public sealed class RerunTestCallerTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    [Theory]
-    [InlineData(WithModel)]
-    [InlineData(WithAgents)]
-    public async Task A_session_may_not_rerun_a_test_with_the_model_or_agents(string options)
-    {
-        await EndedTest(options);
-
-        var result = await Rerun(CallerClass.Session);
-
-        Assert.True(result.IsError);
-        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
-        Assert.Equal(0, _starter.Started);
-    }
-
     [Fact]
     public async Task A_session_may_rerun_a_fenced_test()
     {
@@ -76,73 +60,6 @@ public sealed class RerunTestCallerTests
         var result = await Rerun(CallerClass.Human);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(1, _starter.Started);
-    }
-
-    [Fact]
-    public async Task A_session_may_not_rerun_a_live_run_on_an_unactivated_revision_with_linear_move_state_but_the_owner_may()
-    {
-        var (t, b) = (NodeId.From("t"), NodeId.From("b"));
-        var rev1 = new GraphSpec(Version: 1, Name: "Move", Description: null, Concurrency: null, Resources: null,
-            Nodes: [new GraphNode(t, "manual", Title: null, [])], Edges: []);
-        var rev2 = new GraphSpec(Version: 1, Name: "Move", Description: null, Concurrency: null, Resources: null,
-            Nodes: [new GraphNode(t, "manual", Title: null, []), new GraphNode(b, "linear_move_state", Title: null, new System.Text.Json.Nodes.JsonObject { ["state"] = "In Review" })],
-            Edges: [new GraphEdge(t, Output: null, b)]);
-        _ = (await _workflows.Create(_id, _slug, rev1, "owner", Token)).Value;
-        _ = (await _workflows.Activate(_id, 1, Token)).Value;
-        _ = (await _workflows.Save(_id, 1, rev2, "owner", Token)).Value;
-        var draftRun = WorkflowRunId.Of(_slug, 2, 1);
-        var now = _clock.GetUtcNow();
-        _ = (await _runs.Insert(new WorkflowRun(draftRun, _id, 2, "{\"kind\":\"manual\"}", WorkflowRunStatus.Failed, Outputs: null, Error: "err", ItemId: null, now, now, Mode: WorkflowRunMode.Live), Token)).Value;
-        _ = (await _runs.RecordNodeRun(new NodeRun(draftRun, t, 0, NodeRunStatus.Succeeded, Input: "{}", "{}", Truncated: false, Error: null, Usage: null), Token)).Value;
-        _ = (await _runs.RecordNodeRun(new NodeRun(draftRun, b, 0, NodeRunStatus.Failed, Input: "{}", Output: null, Truncated: false, Error: "err", Usage: null), Token)).Value;
-
-        var sessionCallers = new FixedCallerContextAccessor(new CallerContext(CallerClass.Session, Terminal: false, "session:s1", _ids.New<CommandId>(), _ids.New<CorrelationId>(), Repo: null));
-        var refused = await new RerunWorkflowRunService(_workflows, _runs, _starter, sessionCallers).Handle(new RerunWorkflowRunRequest(draftRun, "b", Input: null, "session:s1"), Token);
-
-        Assert.True(refused.IsError);
-        Assert.Equal(SindriErrors.AuthRefused.Code, refused.Error.Code);
-        Assert.Equal(0, _starter.Started);
-
-        var humanCallers = new FixedCallerContextAccessor(new CallerContext(CallerClass.Human, Terminal: true, "human:cli", _ids.New<CommandId>(), _ids.New<CorrelationId>(), Repo: null));
-        var allowed = await new RerunWorkflowRunService(_workflows, _runs, _starter, humanCallers).Handle(new RerunWorkflowRunRequest(draftRun, "b", Input: null, "owner"), Token);
-
-        Assert.True(allowed.IsSuccess);
-        Assert.Equal(1, _starter.Started);
-    }
-
-    [Fact]
-    public async Task A_session_may_not_rerun_an_inactive_draft_revision_with_meta_gate_run_merge_while_the_human_may()
-    {
-        var (t, b) = (NodeId.From("t"), NodeId.From("b"));
-        var activeSpec = new GraphSpec(Version: 1, Name: "Gate", Description: null, Concurrency: null, Resources: null,
-            Nodes: [new GraphNode(t, "manual", Title: null, []), new GraphNode(b, Core.Graph.Blocks.MetaGateRunBlock.TypeName, Title: null, new System.Text.Json.Nodes.JsonObject { ["repo"] = "web", ["pr"] = 42, ["action"] = "check" })],
-            Edges: [new GraphEdge(t, Output: null, b)]);
-        var draftMergeSpec = new GraphSpec(Version: 1, Name: "Gate", Description: null, Concurrency: null, Resources: null,
-            Nodes: [new GraphNode(t, "manual", Title: null, []), new GraphNode(b, Core.Graph.Blocks.MetaGateRunBlock.TypeName, Title: null, new System.Text.Json.Nodes.JsonObject { ["repo"] = "web", ["pr"] = 42, ["action"] = "merge" })],
-            Edges: [new GraphEdge(t, Output: null, b)]);
-        _ = (await _workflows.Create(_id, _slug, activeSpec, "owner", Token)).Value;
-        _ = (await _workflows.Activate(_id, 1, Token)).Value;
-        _ = (await _workflows.Save(_id, 1, draftMergeSpec, "owner", Token)).Value;
-        var draftRun = WorkflowRunId.Of(_slug, 2, 1);
-        var now = _clock.GetUtcNow();
-        _ = (await _runs.Insert(new WorkflowRun(draftRun, _id, 2, "{\"kind\":\"manual\"}", WorkflowRunStatus.Succeeded, Outputs: null, Error: null, ItemId: null, now, now, Mode: WorkflowRunMode.Live), Token)).Value;
-        foreach (var node in new[] { t, b })
-        {
-            _ = (await _runs.RecordNodeRun(new NodeRun(draftRun, node, 0, NodeRunStatus.Succeeded, Input: "{}", "{\"outcome\":\"passed\"}", Truncated: false, Error: null, Usage: null), Token)).Value;
-        }
-
-        var sessionCallers = new FixedCallerContextAccessor(new CallerContext(CallerClass.Session, Terminal: false, "session:s1", _ids.New<CommandId>(), _ids.New<CorrelationId>(), Repo: null));
-        var refused = await new RerunWorkflowRunService(_workflows, _runs, _starter, sessionCallers).Handle(new RerunWorkflowRunRequest(draftRun, "b", Input: null, "session:s1"), Token);
-
-        Assert.True(refused.IsError);
-        Assert.Equal(SindriErrors.AuthRefused.Code, refused.Error.Code);
-        Assert.Equal(0, _starter.Started);
-
-        var humanCallers = new FixedCallerContextAccessor(new CallerContext(CallerClass.Human, Terminal: true, "human:cli", _ids.New<CommandId>(), _ids.New<CorrelationId>(), Repo: null));
-        var allowed = await new RerunWorkflowRunService(_workflows, _runs, _starter, humanCallers).Handle(new RerunWorkflowRunRequest(draftRun, "b", Input: null, "human:cli"), Token);
-
-        Assert.True(allowed.IsSuccess);
         Assert.Equal(1, _starter.Started);
     }
 

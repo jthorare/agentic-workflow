@@ -60,9 +60,9 @@ internal sealed class PassHostSources(SourcePass pass, IProcessTable processes, 
         return files.Select(Inode).OfType<long>().Select(i => _sockets.GetValueOrDefault(i)).FirstOrDefault(static p => p is not null);
     }
 
-    /// <summary>'socket:[12345]' is the link a socket file descriptor has; its number is the inode /proc/net/unix lists.</summary>
+    /// <summary>'socket:[12345]' is the link a socket file descriptor has; its number is the inode /proc/net/unix lists or the signed 64-bit kernel socket key macOS lsof gives.</summary>
     private static long? Inode(string link) =>
-        link.StartsWith("socket:[", StringComparison.Ordinal) && link.EndsWith(']') && long.TryParse(link.AsSpan("socket:[".Length, link.Length - "socket:[".Length - 1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var inode) ? inode : null;
+        link.StartsWith("socket:[", StringComparison.Ordinal) && link.EndsWith(']') && long.TryParse(link.AsSpan("socket:[".Length, link.Length - "socket:[".Length - 1), System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out var inode) ? inode : null;
 
     private TmuxServerView? Ask(string socket)
     {

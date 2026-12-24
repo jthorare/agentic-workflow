@@ -3,6 +3,7 @@ using System.Text.Json;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Worktrees;
+using Aw.Sindri.Features.ListWorktrees;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.ContextCalls;
@@ -20,6 +21,15 @@ public sealed class WorktreeVerbsTests : IDisposable
 
     /// <summary>The answer of a control plane that predates --base: the tree is made, and no baseCommit says where.</summary>
     private const string OldBuildCreated = """{"worktreeId":"wt_0123456789ab","path":"/wt/demo/bugfix-eng-1-a1","repo":"demo","branch":"bugfix/eng-1-a1","strategy":"git_worktree","reclaimable":false,"tracked":true,"dirty":false,"merged":false,"missing":false,"owner":"human:cli"}""";
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_tree_git_is_deleting_is_printed_as_being_removed_with_the_time_its_remove_began()
+    {
+        var removing = new WorktreeView(WorktreeId.From("wt_0123456789ab"), "/wt/demo/big", "demo", "feat/big", "git_worktree", Reclaimable: false, Tracked: true, Dirty: false, Merged: false, Missing: false, "human:cli",
+            RemovingSince: new DateTimeOffset(2026, 12, 18, 21, 4, 5, TimeSpan.Zero));
+
+        Assert.Equal("wt_0123456789ab  demo  feat/big  /wt/demo/big  being removed since 21:04:05 UTC", WorktreeVerbs.One(removing));
+    }
 
     private readonly StringWriter _out = new();
     private readonly StringWriter _error = new();
@@ -42,6 +52,20 @@ public sealed class WorktreeVerbsTests : IDisposable
 
     private static string? Text(JsonElement body, string name) => body.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
+    [Fact, Trait("Lane", "unit")]
+    public void A_timed_out_repo_is_reported_even_when_there_are_no_rows() =>
+        Assert.Equal("Git timed out listing untracked worktrees in demo, other.\n", WorktreeVerbs.Lines(new ListWorktreesResponse([], UnreadRepos: ["demo", "other"])));
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_tree_the_list_could_not_read_is_printed_as_not_read_in_time_and_never_as_reclaimable()
+    {
+        var unread = new WorktreeView(WorktreeId.From("wt_0123456789ab"), "/wt/demo/slow", "demo", "feat/slow", "git_worktree", Reclaimable: false, Tracked: true, Dirty: true, Merged: false, Missing: false, "human:cli", NotRead: true);
+
+        Assert.Equal("wt_0123456789ab  demo  feat/slow  /wt/demo/slow  not read in time", WorktreeVerbs.One(unread));
+        Assert.Equal(WorktreeVerbs.One(unread) + "\n1 worktree was not read in time: git did not answer, so nobody knows if it can go\n", WorktreeVerbs.Lines(new ListWorktreesResponse([unread])));
+        Assert.DoesNotContain("git did not answer", WorktreeVerbs.Lines(new ListWorktreesResponse([unread with { NotRead = false }])), StringComparison.Ordinal);
+    }
+
     [Theory, Trait("Lane", "unit")]
     [InlineData("0123456789abcdef0123456789abcdef01234567")]
     [InlineData("origin/feat/pr")]
@@ -57,6 +81,34 @@ public sealed class WorktreeVerbsTests : IDisposable
         Assert.Equal(("POST", "/sindri/worktrees"), (method, route));
         Assert.Equal(("bugfix/eng-1-a1", reference), (Text(Body(api), "branch"), Text(Body(api), "base")));
         Assert.Equal("created wt_0123456789ab  demo  bugfix/eng-1-a1  /wt/demo/bugfix-eng-1-a1\n", _out.ToString().ReplaceLineEndings("\n"));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Create_with_reuse_clean_posts_the_flag_and_without_it_posts_false()
+    {
+        var with = new ScriptedApi((HttpStatusCode.OK, _created));
+        var without = new ScriptedApi((HttpStatusCode.OK, _created));
+
+        var exit = await Run(with, "create", "feat/x", "--reuse-clean");
+        _ = await Run(without, "create", "feat/x");
+
+        Assert.True(exit == 0, _error.ToString());
+        Assert.True(Body(with).GetProperty("reuseClean").GetBoolean());
+        Assert.False(Body(without).GetProperty("reuseClean").GetBoolean());
+        Assert.Contains("[--reuse-clean]", WorktreeVerbs.Usage, StringComparison.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("list")]
+    [InlineData("remove", "wt_0123456789ab")]
+    public async Task Reuse_clean_on_another_verb_is_the_usage_error(params string[] args)
+    {
+        var api = new ScriptedApi((HttpStatusCode.OK, _created));
+
+        var exit = await Run(api, [.. args, "--reuse-clean"]);
+
+        Assert.Equal(2, exit);
+        Assert.Empty(api.Calls);
     }
 
     [Fact, Trait("Lane", "unit")]

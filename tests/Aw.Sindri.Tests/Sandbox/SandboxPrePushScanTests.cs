@@ -119,13 +119,31 @@ public sealed class SandboxPrePushScanTests : IDisposable
         Assert.False(File.Exists(Arguments), "the scan ran for a push the branch rule refuses");
     }
 
+    [Fact]
+    public async Task An_allowed_PR_head_branch_still_runs_the_secret_scan_before_pushing()
+    {
+        using var repo = await Prepared(allowedBranch: "wf/build/2-1/work");
+        FakeSindri("echo 'SND-SCRUB-007 refused: secret' >&2", exit: 1);
+        var head = await repo.Git("rev-parse", "HEAD");
+
+        var (blockedExit, _, blockedError) = await Push(repo, "refs/heads/wf/build/2-1/work");
+        Assert.True(blockedExit != 0, "an unscanned PR branch push went through");
+        Assert.Contains("SND-SCRUB-007 refused: secret", blockedError, StringComparison.Ordinal);
+        Assert.Equal(["scrub", "--pushed", $"{head}:{Zeros}"], await File.ReadAllLinesAsync(Arguments, TestContext.Current.CancellationToken));
+
+        FakeSindri(":", exit: 0);
+        var (okExit, _, okError) = await Push(repo, "refs/heads/wf/build/2-1/work");
+        Assert.True(okExit == 0, okError);
+        Assert.Equal(head, await repo.Git("--git-dir", Remote, "rev-parse", "refs/heads/wf/build/2-1/work"));
+    }
+
     // A repo with one commit, an empty bare remote, and the run area the agent-app plan prepares; no sindri yet.
-    private async Task<TempGitRepo> Prepared(bool noMount = false)
+    private async Task<TempGitRepo> Prepared(bool noMount = false, string? allowedBranch = null)
     {
         var repo = await TempGitRepo.Create();
         _ = await repo.Git([.. IsolatedGit.Init("--bare"), Remote]);
         var mounts = noMount ? _area.Plan.Mounts : [.. _area.Plan.Mounts, new PlanMount(Stamp, PlanMountKind.ReadOnly, Reason: "test")];
-        Assert.Null(RunAreaPreparer.Prepare(_area.Plan with { Github = GithubCredentials.AgentApp, RunNamespace = Namespace, Mounts = mounts }));
+        Assert.Null(RunAreaPreparer.Prepare(_area.Plan with { Github = GithubCredentials.AgentApp, RunNamespace = Namespace, AllowedPushBranch = allowedBranch, Mounts = mounts }));
         WarmUpHook();
         return repo;
     }

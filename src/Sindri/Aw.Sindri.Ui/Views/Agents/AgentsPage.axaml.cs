@@ -9,7 +9,7 @@ using Aw.Sindri.Ui.ViewModels.Agents;
 
 namespace Aw.Sindri.Ui.Views.Agents;
 
-#pragma warning disable MA0182 // why: ShellWindow.axaml places it in a Deferred template, which the analyzer cannot see
+#pragma warning disable MA0182 // why: ShellView.axaml places it in a Deferred template, which the analyzer cannot see
 /// <summary>The Agents page: a title click opens the sheet, focus arriving selects the row, the filters narrow the list, and a key or a re-read can ask for focus.</summary>
 internal sealed partial class AgentsPage : UserControl
 {
@@ -27,6 +27,7 @@ internal sealed partial class AgentsPage : UserControl
         TerminalPanel.PaneKeyPressed += (_, e) => _ = Page?.SendPaneKey(e.Name, e.Text);
         TerminalPanel.PanePasted += (_, e) => _ = Page?.SendPanePaste(e.Text, e.TargetKey);
         TerminalPanel.PaneScrollRequested += (_, e) => _ = Page?.ScrollPane(e.Pages);
+        TerminalPanel.PaneWheelScrolled += (_, e) => _ = Page?.ScrollPaneWheel(e.Lines, e.Column, e.Row);
         TerminalPanel.PaneFitChanged += OnPaneFit;
         TerminalPanel.PaneAttentionChanged += (_, e) => _ = Page?.AttendPane(e.Attention);
         _fitDebounce.Tick += OnFitDebounced;

@@ -11,6 +11,21 @@ namespace Aw.Sindri.Host.Mcp;
 
 internal static partial class BoardTools
 {
+    /// <summary>board_bindings_list's name.</summary>
+    internal const string BindingsList = "board_bindings_list";
+
+    /// <summary>board_binding_save's name.</summary>
+    internal const string BindingSave = "board_binding_save";
+
+    /// <summary>board_binding_set_state's name.</summary>
+    internal const string BindingSetState = "board_binding_set_state";
+
+    /// <summary>board_settings_update's name.</summary>
+    internal const string SettingsUpdate = "board_settings_update";
+
+    /// <summary>board_archive's name.</summary>
+    internal const string Archive = "board_archive";
+
     private static async ValueTask<CallToolResult> CallBindingsList(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
         if (McpArguments.Only(BindingsList, arguments, ["board", .. McpArguments.PageNames]) is { } refused)
@@ -129,5 +144,26 @@ internal static partial class BoardTools
         }
 
         return McpResults.From(services, updated, static r => string.Create(CultureInfo.InvariantCulture, $"board {r.Board.Id.Value} autoMove={(r.Board.AutoMove ? "on" : "off")} (seq {r.Sequence})"), FencePlan.BoardCreated);
+    }
+
+    private static async ValueTask<CallToolResult> CallArchive(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
+    {
+        var refused = McpArguments.Only(Archive, arguments, "board", "archived");
+        var board = McpArguments.RequiredString(Archive, arguments, "board", "brd_0123456789abcdef");
+        var archived = McpArguments.OptionalBool(Archive, arguments, "archived");
+        if (McpArguments.FirstError(refused, McpArguments.Failed(board), McpArguments.Failed(archived)) is { } error)
+        {
+            return McpResults.Failure(services, error);
+        }
+
+        var flag = archived.Value ?? true;
+        var updated = await services.GetRequiredService<IService<ArchiveBoardRequest, ArchiveBoardResponse>>()
+            .Handle(new ArchiveBoardRequest(board.Value, flag), ct).ConfigureAwait(false);
+        if (updated.IsSuccess)
+        {
+            _ = await CatchUp(services, updated.Value.Sequence, ct).ConfigureAwait(false);
+        }
+
+        return McpResults.From(services, updated, static r => string.Create(CultureInfo.InvariantCulture, $"board {r.Board.Id.Value} {(r.Board.Archived ? "archived" : "restored")} (seq {r.Sequence})"), FencePlan.BoardCreated);
     }
 }

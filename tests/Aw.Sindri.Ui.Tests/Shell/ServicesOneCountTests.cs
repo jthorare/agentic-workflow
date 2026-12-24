@@ -19,8 +19,8 @@ public sealed class ServicesOneCountTests
 
         await system.Show(A.Status(profile: Invalid));
 
-        Assert.Equal(("22 scheduled", 22, true), (system.Vm.ServicesScheduled, system.Vm.ServiceCard.Count, system.Vm.HasServices));
-        Assert.Equal(Labels.ServicesProfileWontLoadKeepsLast, system.Vm.ServicesNote);   // the fixture's 22 rows hold profile services
+        Assert.Equal(("25 scheduled", 25, true), (system.Vm.ServicesScheduled, system.Vm.ServiceCard.Count, system.Vm.HasServices));
+        Assert.Equal(Labels.ServicesProfileWontLoadKeepsLast, system.Vm.ServicesNote);   // the fixture's 25 rows hold profile services
     }
 
     [Fact]
@@ -28,7 +28,7 @@ public sealed class ServicesOneCountTests
     {
         var system = new SystemTestHarness();
 
-        await system.Show(A.Status() with { Services = [] });   // the status counts none, the services read lists 22
+        await system.Show(A.Status() with { Services = [] });   // the status counts none, the services read lists 24
 
         Assert.True(system.Vm.HasServices);
         Assert.Equal(string.Empty, system.Vm.ServicesNote);

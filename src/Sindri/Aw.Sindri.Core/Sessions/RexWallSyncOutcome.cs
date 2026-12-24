@@ -13,4 +13,8 @@ public sealed record RexWallSyncOutcome(
     IReadOnlyList<string> ExternalRexBlocks,
     IReadOnlyList<int> SplitRatios,
     string? WarningCode = null,
-    string? WarningDetail = null);
+    string? WarningDetail = null)
+{
+    /// <summary>Gets the windows this sync moved out of other Rex sessions, with where each came from (issue 5537); null or empty when none moved.</summary>
+    public IReadOnlyList<RexWallMove>? Moved { get; init; }
+}

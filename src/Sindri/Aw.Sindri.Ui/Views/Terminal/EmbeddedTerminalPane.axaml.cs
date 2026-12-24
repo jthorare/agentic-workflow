@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Agents;
+using Aw.Sindri.Ui.Views.Layout;
 
 namespace Aw.Sindri.Ui.Views.Terminal;
 
@@ -19,18 +20,22 @@ namespace Aw.Sindri.Ui.Views.Terminal;
 /// </summary>
 internal sealed partial class EmbeddedTerminalPane : UserControl
 {
+    private const double LinesPerWheelNotch = 3.0;
+
     private TerminalViewViewModel? _followed;
     private bool _attached;
     private Rect? _viewport;   // none until the first layout says where the scrollers around the pane have put it
     private Window? _window;
     private bool _windowActive = true;   // until the window says otherwise: a pane in a host with no window (a test, a popup) keeps its keys
     private bool _minimized;
+    private double _wheelRemainder;
 
     public EmbeddedTerminalPane()
     {
         InitializeComponent();
         Pane.FitChanged += (_, e) => FitChanged?.Invoke(this, e);
         PaneFrame.AddHandler(PointerPressedEvent, OnPanePressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        PaneFrame.AddHandler(PointerWheelChangedEvent, OnPaneWheelChanged, RoutingStrategies.Tunnel);
         DataContextChanged += (_, _) => Follow();
         EffectiveViewportChanged += OnViewportChanged;
         LayoutUpdated += (_, _) => Attend();   // an ancestor that hides or shows the pane makes a layout pass: that is when IsEffectivelyVisible is read again
@@ -42,6 +47,9 @@ internal sealed partial class EmbeddedTerminalPane : UserControl
 
     /// <summary>Raised when the pane gets or loses the keys, shows, hides or scrolls off screen: the host sends it to the socket as an `attention` message.</summary>
     internal event EventHandler<TerminalAttentionEventArgs>? AttentionChanged;
+
+    /// <summary>Raised on mouse wheel or trackpad vertical scroll over the live pane: the host forwards it to the socket.</summary>
+    internal event EventHandler<TerminalWheelEventArgs>? WheelScrolled;
 
     /// <summary>The pane the socket's frames are drawn into.</summary>
     internal ITerminalPane PaneDrawing => Pane;
@@ -74,6 +82,11 @@ internal sealed partial class EmbeddedTerminalPane : UserControl
             _windowActive = window.IsActive;
             _minimized = window.WindowState == WindowState.Minimized;
         }
+        else
+        {
+            var away = GetValue(AppFront.AwayProperty);
+            (_windowActive, _minimized) = (!away, away);
+        }
 
         Attend();
     }
@@ -92,6 +105,19 @@ internal sealed partial class EmbeddedTerminalPane : UserControl
         }
 
         Attend();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        // A phone's app in the background: the pane is off screen, as in a minimised window.
+        if (change.Property == AppFront.AwayProperty && _window is null)
+        {
+            var away = change.GetNewValue<bool>();
+            WindowChanged(active: !away, minimized: away);
+        }
     }
 
     /// <summary>
@@ -121,6 +147,56 @@ internal sealed partial class EmbeddedTerminalPane : UserControl
     // A press in the pane (or on its card) gives it the keys; the host then moves keyboard focus here.
     private void OnPanePressed(object? sender, PointerPressedEventArgs e) => (DataContext as TerminalViewViewModel)?.ClickPane();
 
+    private void OnPaneWheelChanged(object? sender, PointerWheelEventArgs e)
+    {
+        if (WheelScrolled is not { } handler || _followed is { HasCard: true })
+        {
+            return;
+        }
+
+        var deltaY = e.Delta.Y;
+        if (deltaY == 0)
+        {
+            return;   // leave pure horizontal swipes to outer scrollers (board / wall columns)
+        }
+
+        e.Handled = true;
+        var lines = AccumulateWheelLines(deltaY);
+        if (lines == 0)
+        {
+            return;
+        }
+
+        var (col, row) = CellAt(e.GetPosition(Pane));
+        handler.Invoke(this, new TerminalWheelEventArgs(lines, col, row));
+    }
+
+    private int AccumulateWheelLines(double deltaY)
+    {
+        if ((_wheelRemainder > 0 && deltaY < 0) || (_wheelRemainder < 0 && deltaY > 0))
+        {
+            _wheelRemainder = 0;   // direction reversed: drop leftover sub-line fraction immediately
+        }
+
+        _wheelRemainder += deltaY * LinesPerWheelNotch;
+        var lines = (int)Math.Truncate(_wheelRemainder);
+        _wheelRemainder -= lines;
+        return lines;
+    }
+
+    private (int Col, int Row) CellAt(Point position)
+    {
+        var cell = Pane.CellSize;
+        if (cell.Width <= 0 || cell.Height <= 0)
+        {
+            return (0, 0);
+        }
+
+        var col = Math.Max(1, (int)(position.X / cell.Width) + 1);
+        var row = Math.Max(1, (int)(position.Y / cell.Height) + 1);
+        return (col, row);
+    }
+
     private void OnCardButton(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: TerminalCardButtonItem item } && DataContext is TerminalViewViewModel vm)
@@ -142,6 +218,7 @@ internal sealed partial class EmbeddedTerminalPane : UserControl
 
     private void Follow()
     {
+        _wheelRemainder = 0;
         _followed?.PropertyChanged -= OnViewModelChanged;
         _followed = DataContext as TerminalViewViewModel;
         _followed?.PropertyChanged += OnViewModelChanged;

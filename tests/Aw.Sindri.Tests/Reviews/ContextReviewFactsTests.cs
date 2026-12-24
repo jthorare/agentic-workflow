@@ -94,7 +94,7 @@ public sealed class ContextReviewFactsTests
         await Approve();
         using var caller = _h.Callers.EnterService("reviews-test");
         var server = new FakeGitHubServer()
-            .Add("acme/api", A.GitHubIssue(1007).UpdatedAt(_at.AddHours(-1)).AsPullRequest())
+            .Add("acme/api", A.GitHubIssue(1007).UpdatedAt(_at.AddHours(-1)).AsPullRequest().WithComments(2))
             .AddPull("acme/api", 1007, new GitHubPullDetail(Merged: false, Draft: false, MergedAt: null, [], HeadSha: "abc123", Mergeable: false, HeadRef: "feat/x", HeadRepo: "someone/api"));
         var reader = new GitHubClient(new HttpClient(server), new GitHubClientSettings(), new PublicHost(), TimeProvider.System);
         var provider = new ServiceCollection().AddSingleton<TimeProvider>(new FakeNow(_at)).AddSingleton<IGitHubReader>(reader).AddConnectorsFeatures().BuildServiceProvider();
@@ -109,6 +109,7 @@ public sealed class ContextReviewFactsTests
 
         var pull = Assert.Single(snapshot.Pulls);
         Assert.Equal(("feat/x", false), (pull.HeadRef, pull.Mergeable));
+        Assert.Equal(("bug", 2), (string.Join(',', pull.Labels ?? []), pull.CommentCount));   // the queue row's labels and comment count travel the same chain
     }
 
     /// <summary>

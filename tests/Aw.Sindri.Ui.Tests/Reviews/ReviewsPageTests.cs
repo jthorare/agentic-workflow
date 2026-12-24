@@ -53,7 +53,7 @@ public sealed class ReviewsPageTests
         Assert.Equal(
             ("Add retry budget to the sync worker", "acme/api#2071", "sam-dev", "2 d", "failing", StateGlyph.Down, "2 open", "claims a doc", "review requested", false),
             (row.Title, row.Ref, row.Author, row.Age, row.Ci, row.CiGlyph, row.Required, row.Doc, row.WaitingChip, row.IsDraft));
-        Assert.Equal("Add retry budget to the sync worker, acme/api#2071, review requested, by sam-dev, 2 d, CI failing, required checks 2 open, claims a doc", row.AutomationName);
+        Assert.Equal("Add retry budget to the sync worker, acme/api#2071, review requested, labels bug, api, by sam-dev, 2 d, CI failing, changes requested, 3 comments, required checks 2 open, claims a doc", row.AutomationName);
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public sealed class ReviewsPageTests
         var yours = page.Groups[1].Sections;
         Assert.Equal(("you", "running", StateGlyph.Stale, "1 open", null), (yours[0].Rows[0].Author, yours[0].Rows[0].Ci, yours[0].Rows[0].CiGlyph, yours[0].Rows[0].Required, yours[0].Rows[0].WaitingChip));
         var draft = yours[1].Rows[0];
-        Assert.Equal((true, "no CI", "—", "no doc named"), (draft.IsDraft, draft.Ci, draft.Required, draft.Doc));
+        Assert.Equal((true, "not read", "—", "no doc named"), (draft.IsDraft, draft.Ci, draft.Required, draft.Doc));
     }
 
     [Fact]

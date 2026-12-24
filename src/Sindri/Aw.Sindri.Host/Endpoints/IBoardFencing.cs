@@ -49,4 +49,9 @@ internal interface IBoardFencing
     /// <param name="settings">The board settings write answer.</param>
     /// <returns>The JSON answer with the board's name fenced.</returns>
     public IResult BoardSettings(BoardSettingsResponse settings);
+
+    /// <summary>A board archive/restore write answer as a fenced caller reads it.</summary>
+    /// <param name="archived">The board archive write answer.</param>
+    /// <returns>The JSON answer with the board's name fenced.</returns>
+    public IResult BoardArchived(ArchiveBoardResponse archived);
 }

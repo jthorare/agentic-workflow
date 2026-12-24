@@ -15,7 +15,8 @@
       "baseCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "diskBytes": 4294967296,
       "prState": "open",
-      "session": "claude-code/s-1"
+      "session": "claude-code/s-1",
+      "removingSince": null
     },
     {
       "worktreeId": "wt_00000000000b",
@@ -32,7 +33,8 @@
       "baseCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "diskBytes": null,
       "prState": null,
-      "session": null
+      "session": null,
+      "removingSince": null
     },
     {
       "worktreeId": null,
@@ -49,7 +51,8 @@
       "baseCommit": null,
       "diskBytes": null,
       "prState": null,
-      "session": null
+      "session": null,
+      "removingSince": null
     }
   ],
   "cap": 64
