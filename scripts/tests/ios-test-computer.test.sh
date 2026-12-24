@@ -1,0 +1,167 @@
+#!/usr/bin/env bash
+# scripts/ios-test-computer.sh with a stub sindri, sshd and ssh in a temp HOME: the owner's home is refused, stop ends only its
+# own processes, two starts make one computer, ssh is loopback only, and no model program or owner token reaches it.
+# No real Sindri, sshd or ~/.ssh is touched. Needs python3, perl and jq. Run: bash scripts/tests/ios-test-computer.test.sh
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+SCRIPT="$ROOT/scripts/ios-test-computer.sh"
+PASS=0; FAIL=0
+ok() { if [ "$2" = "$3" ]; then PASS=$((PASS + 1)); echo "  ok   $1"; else FAIL=$((FAIL + 1)); echo "  FAIL $1: expected $2, got $3"; fi; }
+has() { case "$3" in *"$2"*) ok "$1" yes yes ;; *) ok "$1" "text with '$2'" "$3" ;; esac; }
+
+# Short, because the tmux socket path below it has to stay under 104 characters.
+TMP="$(cd "$(mktemp -d /tmp/aw-itc.XXXXXX)" && pwd -P)" || exit 2
+BYSTANDERS=""
+cleanup() {
+  [ ! -d "$TMP/c" ] || run stop > /dev/null 2>&1
+  # shellcheck disable=SC2086 # one pid a word
+  [ -z "$BYSTANDERS" ] || { kill $BYSTANDERS; wait $BYSTANDERS; } 2> /dev/null
+  rm -rf "$TMP"
+}
+trap cleanup EXIT
+
+mkdir -p "$TMP/home/.agentic-workflow/sindri-app" "$TMP/home/.ssh" "$TMP/stubs" "$TMP/owner-bin"
+echo "the owner's" > "$TMP/home/.agentic-workflow/sindri-app/keep"
+# Model programs of the owner, on the caller's PATH.
+for p in claude codex ollama gemini; do printf '#!/bin/sh\necho OWNER\n' > "$TMP/owner-bin/$p"; chmod +x "$TMP/owner-bin/$p"; done
+
+cat > "$TMP/stubs/sindri" <<'STUB'
+#!/bin/bash
+here="$(dirname "$0")"
+case "$1 ${2:-}" in
+  "serve "*)
+    echo started >> "$here/serves"
+    env > "$AW_SINDRI_HOME/env.txt"
+    for sh in /bin/bash /bin/zsh; do
+      [ -x "$sh" ] || continue
+      for p in claude codex cursor-agent agy gemini ollama; do "$sh" -lc "command -v $p" 2> /dev/null; done
+    done > "$AW_SINDRI_HOME/programs.txt"
+    printf '{"pid":%s,"token":"t"}\n' "$$" > "$AW_SINDRI_HOME/control.json"
+    exec sleep 300 ;;
+  "stop "*) pid="$(jq -r .pid "$AW_SINDRI_HOME/control.json" 2> /dev/null)"; [ -z "$pid" ] || kill "$pid" 2> /dev/null; rm -f "$AW_SINDRI_HOME/control.json" ;;
+  "remote status")
+    pid="$(jq -r .pid "$AW_SINDRI_HOME/control.json" 2> /dev/null)"
+    [ -n "$pid" ] && kill -0 "$pid" 2> /dev/null && { echo '{"listening":true}'; exit 0; }
+    echo '{"listening":false}'; exit 1 ;;
+  *) : ;;
+esac
+STUB
+cat > "$TMP/stubs/sshd" <<'STUB'
+#!/bin/bash
+# Listens where the config says; the file `listen` next to it names another address, the file `refuse` makes it fail.
+here="$(dirname "$0")"
+[ ! -e "$here/refuse" ] || { echo "stub: refused" >&2; exit 255; }
+while [ $# -gt 0 ]; do [ "$1" = -f ] && config="$2"; shift; done
+port="$(awk '$1 == "Port" { print $2 }' "$config")"
+addr="$(awk '$1 == "ListenAddress" { print $2 }' "$config")"
+[ ! -e "$here/listen" ] || addr="$(cat "$here/listen")"
+exec python3 -c 'import socket,sys,time
+s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind((sys.argv[1], int(sys.argv[2]))); s.listen(64); time.sleep(300)' "$addr" "$port"
+STUB
+# The "connection": run the config's ForceCommand the way sshd does.
+cat > "$TMP/stubs/ssh" <<'STUB'
+#!/bin/bash
+here="$(dirname "$0")"
+while [ $# -gt 1 ]; do [ "$1" = -i ] && key="$2"; shift; done
+SSH_ORIGINAL_COMMAND="$1" SSH_CONNECTION="127.0.0.1 1 127.0.0.1 2" exec "$(dirname "$key")/command"
+STUB
+chmod +x "$TMP/stubs/"*
+
+free_port() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])'; }
+PORT="$(free_port)"; REMOTE="$(free_port)"; SSHPORT="$(free_port)"
+# Every run is the owner's shell with secrets in it.
+run() {
+  (cd "$TMP" && env HOME="$TMP/home" PATH="$TMP/owner-bin:$PATH" GH_TOKEN=s1 ANTHROPIC_API_KEY=s2 OPENAI_API_KEY=s3 SSH_AUTH_SOCK=/s4 \
+    AW_FLEET_DIR=/s5 CLAUDECODE=1 LINEAR_API_KEY=s6 AW_TEST_SECRET=s7 \
+    IOS_TEST_DIR="${DIR:-$TMP/c}" IOS_TEST_SINDRI="$TMP/stubs/sindri" IOS_TEST_SSHD="$TMP/stubs/sshd" IOS_TEST_SSH="$TMP/stubs/ssh" \
+    IOS_TEST_PORT="${P:-$PORT}" IOS_TEST_REMOTE_PORT="$REMOTE" IOS_TEST_SSH_PORT="$SSHPORT" bash "$SCRIPT" "$@") 2>&1
+}
+alive() { kill -0 "$1" 2> /dev/null && echo yes || echo no; }
+owner_files() { find "$TMP/home/.agentic-workflow/sindri-app" "$TMP/home/.ssh" | sort | tr '\n' ' '; }
+BEFORE="$(owner_files)"
+
+echo "Start_refuses_the_owners_home"
+H="$TMP/home/.agentic-workflow/sindri-app"
+ln -s "$H" "$TMP/link"
+ln -s "$TMP/home/.agentic-workflow" "$TMP/parent-link"
+for d in "$H" "$H/inside" "$TMP/home/.agentic-workflow" "$TMP/link" "$TMP/link/x" "$TMP/parent-link/sindri-app" \
+  "home/.agentic-workflow/sindri-app" "c/../home/.agentic-workflow/sindri-app"; do
+  out="$(DIR="$d" run start)"; rc=$?
+  ok "refused: ${d/#$TMP/T}" 2 "$rc"
+done
+has "it says why" "owner's" "$(DIR="$TMP/link" run start)"
+mkdir -p "$TMP/custom"
+out="$(cd "$TMP" && env HOME="$TMP/home" AW_SINDRI_HOME="$TMP/custom" IOS_TEST_DIR="$TMP/custom" bash "$SCRIPT" start 2>&1)"; ok "the caller's AW_SINDRI_HOME is refused too" 2 $?
+out="$(DIR="$TMP/stubs" run start)"; ok "a folder it did not make is refused" 2 $?
+out="$(DIR="$TMP/stubs" run stop)"; ok "and stop does not remove it" 2 $?
+ok "which is still there" yes "$([ -x "$TMP/stubs/sindri" ] && echo yes)"
+out="$(P=7410 run start)"; ok "the owner's port is refused" 2 $?
+ok "the owner's home and ~/.ssh are unchanged" "$BEFORE" "$(owner_files)"
+
+echo "Two_starts_make_one_computer"
+out="$(run start)"; rc=$?
+ok "start" 0 "$rc"; [ "$rc" = 0 ] || echo "$out"
+pids="$(cut -d'|' -f1 "$TMP/c/pids" 2> /dev/null | tr '\n' ' ')"
+out="$(run start)"; ok "a second start exits 0" 0 $?
+has "and says so" "already running" "$out"
+ok "one serve was started" 1 "$(wc -l < "$TMP/stubs/serves" 2> /dev/null | tr -d ' ')"
+ok "the same processes" "$pids" "$(cut -d'|' -f1 "$TMP/c/pids" 2> /dev/null | tr '\n' ' ')"
+run status > /dev/null; ok "status is 0 while it runs" 0 $?
+
+echo "Ssh_server_listens_on_loopback_only"
+CONF="$TMP/c/ssh/sshd_config"
+ok "one ListenAddress, loopback" "127.0.0.1" "$(awk '$1 == "ListenAddress" { print $2 }' "$CONF" 2> /dev/null)"
+ok "keys only" "no" "$(awk '$1 == "PasswordAuthentication" { print $2 }' "$CONF" 2> /dev/null)"
+ok "a tunnel reaches the test remote port only" "127.0.0.1:$REMOTE" "$(awk '$1 == "PermitOpen" { print $2 }' "$CONF" 2> /dev/null)"
+ok "the authorized_keys file is the test computer's own" "$TMP/c/home/.ssh/authorized_keys" "$(awk '$1 == "AuthorizedKeysFile" { print $2 }' "$CONF" 2> /dev/null)"
+ok "the check key is not left authorized" 0 "$(wc -c < "$TMP/c/home/.ssh/authorized_keys" 2> /dev/null | tr -d ' ')"
+
+echo "Only_stand_in_agents_can_start"
+ENVF="$TMP/c/s/env.txt"
+ok "no program outside the test folder" "" "$(grep -v "^$TMP/c/bin/" "$TMP/c/s/programs.txt" 2> /dev/null)"
+ok "claude and codex are the stand-ins, also in a login shell" yes "$(grep -qx "$TMP/c/bin/claude" "$TMP/c/s/programs.txt" && grep -qx "$TMP/c/bin/codex" "$TMP/c/s/programs.txt" && echo yes)"
+ok "PATH is the test bin and the system's" "$TMP/c/bin:/usr/bin:/bin:/usr/sbin:/sbin" "$(sed -n 's/^PATH=//p' "$ENVF" 2> /dev/null)"
+
+echo "No_owner_token_is_in_its_environment"
+ALLOWED='^(HOME|PATH|SHELL|TERM|LANG|TMPDIR|USER|LOGNAME|DOTNET_ROOT|DOTNET_CLI_TELEMETRY_OPTOUT|AW_SINDRI_HOME|AW_SINDRI_PORT|AW_SINDRI_REMOTE_PORT|AW_STATE_DIR|AW_SINDRI_APP_NO_MCP|AW_TOOLKIT|TMUX_TMPDIR|GIT_CONFIG_GLOBAL|GIT_CONFIG_NOSYSTEM|GIT_SSH_COMMAND|GIT_TERMINAL_PROMPT|PWD|SHLVL|_|OLDPWD|__CF_USER_TEXT_ENCODING|SSH_CONNECTION)='
+ok "serve sees allowed names only" "" "$(grep -vE "$ALLOWED" "$ENVF" 2> /dev/null | cut -d= -f1 | tr '\n' ' ')"
+ok "none of the owner's values" 0 "$(grep -cE '=(s[1-7]|/s[45])$' "$ENVF" 2> /dev/null)"
+ok "its home is the test computer's" "$TMP/c/s" "$(sed -n 's/^AW_SINDRI_HOME=//p' "$ENVF" 2> /dev/null)"
+ssh_env="$("$TMP/stubs/ssh" -i "$TMP/c/ssh/check_key" 'env')"
+ok "an ssh command sees allowed names only" "" "$(grep -vE "$ALLOWED" <<< "$ssh_env" | cut -d= -f1 | tr '\n' ' ')"
+ok "and the test sindri" "$TMP/c/bin/sindri" "$("$TMP/stubs/ssh" -i "$TMP/c/ssh/check_key" 'command -v sindri')"
+
+echo "Stop_ends_only_its_own_processes"
+sleep 300 & BYSTANDERS="$!"; other="$!"
+# A pid that the records name, but with another start time: a reused pid.
+sleep 300 & BYSTANDERS="$BYSTANDERS $!"; reused="$!"
+echo "$reused|Thu Jan  1 00:00:00 1970|sshd" >> "$TMP/c/pids"
+serve="$(awk -F'|' '$3 == "serve" { print $1 }' "$TMP/c/pids")"
+sshd="$(awk -F'|' '$3 == "sshd" { print $1; exit }' "$TMP/c/pids")"
+out="$(run stop)"; rc=$?
+ok "stop" 0 "$rc"; [ "$rc" = 0 ] || echo "$out"
+ok "serve ended" no "$(alive "${serve:-0.0}")"
+ok "sshd ended" no "$(alive "${sshd:-0.0}")"
+ok "another process lives" yes "$(alive "$other")"
+ok "a reused pid lives" yes "$(alive "$reused")"
+ok "the folder is gone" no "$([ -e "$TMP/c" ] && echo yes || echo no)"
+ok "no process still names the folder" "" "$(pgrep -f "$TMP/c/" | tr '\n' ' ')"
+out="$(run stop)"; ok "a second stop has nothing to do" 0 $?
+run status > /dev/null; ok "status is 1 when nothing runs" 1 $?
+
+echo "macOS refuses a user's sshd"
+: > "$TMP/stubs/refuse"
+out="$(run start)"; ok "start fails" 1 $?
+has "and says so" "refused the ssh server" "$out"
+ok "no serve is left" 1 "$(run status > /dev/null; echo $?)"
+rm "$TMP/stubs/refuse"; run stop > /dev/null
+if command -v lsof > /dev/null || [ -x /usr/sbin/lsof ]; then
+  echo "0.0.0.0" > "$TMP/stubs/listen"
+  out="$(run start)"; ok "an sshd that listens wider is stopped" 1 $?
+  has "and named" "loopback" "$out"
+  rm "$TMP/stubs/listen"; run stop > /dev/null
+fi
+ok "the owner's home and ~/.ssh are still unchanged" "$BEFORE" "$(owner_files)"
+
+echo "ios-test-computer.test.sh: $PASS passed, $FAIL failed"
+[ "$FAIL" = 0 ]
