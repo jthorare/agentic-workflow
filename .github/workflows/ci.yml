@@ -11,11 +11,13 @@
 # - a draft PR runs only the quick jobs (changes, gate, PR description): the long ones are skipped and come with
 #   ready_for_review. Its result check is named `CI result (skipped: draft)`, so it never reads as a full pass
 #   (aw-meta's ci gate refuses that name; #5936)
+# - merging or closing a PR starts a run that only cancels the PR's run in progress (#6218): every job of it is
+#   skipped, `CI result` too. A job that needs `changes` is skipped with it; any other job carries the condition
 name: CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, closed]
   push:
     branches: [main]
   merge_group:
@@ -37,6 +39,7 @@ env:
 jobs:
   changes:
     name: Detect changed areas
+    if: ${{ github.event.action != 'closed' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -101,6 +104,7 @@ jobs:
 
   gate:
     name: Merge gate checks
+    if: ${{ github.event.action != 'closed' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -510,6 +514,7 @@ jobs:
 
   pr-description:
     name: PR description
+    if: ${{ github.event.action != 'closed' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -536,8 +541,8 @@ jobs:
     name: "${{ github.event.pull_request.draft && 'CI result (skipped: draft)' || 'CI result' }}"
     needs: [changes, bash-tests, gate, dotnet, dotnet-format, dotnet-budgets, scaffold, tla, pr-description]
     # It must run (and fail) even when a need
-    # failed or was skipped, since GitHub counts a skipped required check as passing.
-    if: always()
+    # failed or was skipped, since GitHub counts a skipped required check as passing. Only a closed PR's run skips it.
+    if: ${{ always() && github.event.action != 'closed' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
