@@ -105,7 +105,7 @@ internal sealed class RunWorkflowService(IWorkflowStore workflows, IWorkflowRunS
         return result.Passed ? revision : SindriErrors.GraphFindings.With(string.Join("; ", result.Blocking.Select(static f => f.ToString())));
     }
 
-    // why: D7, only the human (or the verified Centralized Mate) starts a draft with sensitive steps or a workflow with a pushing run_skill / run_agent(allowPush)
+    // why: D7, only a person, an agent session or the verified Centralized Mate (never a service) starts a draft with sensitive steps or a workflow with a pushing run_skill / run_agent(allowPush)
     private Error? StartGuardRefusal(GraphSpec spec, int? asked, int active) =>
         callers.Current is { IsMate: true }
             ? null

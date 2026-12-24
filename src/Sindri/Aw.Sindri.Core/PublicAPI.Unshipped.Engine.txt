@@ -6,3 +6,6 @@ const Aw.Sindri.Core.Launch.LaunchFiles.RemindedSuffix = ".reminded" -> string!
 static Aw.Sindri.Core.Launch.LaunchFiles.RemindedName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
 Aw.Sindri.Core.Launches.ILaunchFiles.RemindedAt(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
 Aw.Sindri.Core.Launches.ILaunchFiles.MarkReminded(Aw.Sindri.Core.Launch.LaunchId launch, System.DateTimeOffset at) -> void
+Aw.Sindri.Core.Launch.IOpenTerminalPane.StartedBySindri.get -> bool
+Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.get -> bool
+Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.init -> void

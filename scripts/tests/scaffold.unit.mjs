@@ -10,6 +10,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { unshippedFile } from "../scaffold/lib/checks.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "..", "..");
@@ -79,6 +80,13 @@ const untouched = (fn) => {
 };
 
 // ---- /new-package refusals: rule id, a fix, nothing written ----
+t("new public API lines of Sindri's Core and Features go into the Engine file, others into the one file", () => {
+  const file = (dir, name) => path.basename(unshippedFile(`src/${dir}/${name}/${name}.csproj`));
+  assert.equal(file("Sindri", "Aw.Sindri.Core"), "PublicAPI.Unshipped.Engine.txt");
+  assert.equal(file("Sindri", "Aw.Sindri.Features"), "PublicAPI.Unshipped.Engine.txt");
+  assert.equal(file("Sindri", "Aw.Sindri.Infrastructure"), "PublicAPI.Unshipped.txt");
+  assert.equal(file("Readiness", "Aw.Readiness.Core"), "PublicAPI.Unshipped.txt");
+});
 t("NP-INPUT: a missing input", () => untouched((d) => refused(pkg(d, { tier: undefined }), "NP-INPUT")));
 t("NP-NAME: a reserved name", () => untouched((d) => refused(pkg(d, { name: "Utils" }), "NP-NAME")));
 t("NP-NAME: not PascalCase", () => untouched((d) => refused(pkg(d, { name: "readiness" }), "NP-NAME")));
