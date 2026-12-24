@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Aw.Context.Core.Trust;
+using Aw.Kernel;
 using Aw.Kernel.Json;
+using Aw.Sindri.Core;
 using Aw.Sindri.Features.LinearIssues;
 using Aw.Sindri.Host.Endpoints;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -18,9 +20,14 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
 
     public IResult One(GetLinearIssueResponse issue) => Fenced(issue, FencePlan.LinearIssue);
 
-    public ChangeLinearIssueBody Opened(ChangeLinearIssueBody body)
+    public Result<ChangeLinearIssueBody> Sent(ChangeLinearIssueBody body)
     {
         ArgumentNullException.ThrowIfNull(body);
+        if (body.Set?.FirstOrDefault(static f => _text.Contains(f.Key, StringComparer.Ordinal) && HoldsFence(f.Value)).Key is { } field)
+        {
+            return SindriErrors.InvalidInput.With($"set.{field} holds the <untrusted> fence that reads put around Linear's text, so nothing was sent (fix: send the plain text, without the fence and its &lt; entities)");
+        }
+
         return body.Opened is { } opened ? body with { Opened = opened.ToDictionary(static f => f.Key, static f => Unfenced(f.Value), StringComparer.Ordinal) } : body;
     }
 
@@ -59,6 +66,11 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
         ArgumentNullException.ThrowIfNull(created);
         return new CreatedJson(location, Fenced(created, FencePlan.LinearIssueCreated, StatusCodes.Status201Created));
     }
+
+    // why: a new value is never unwrapped, so a fence sent back would reach Linear as text (#5340). The opening tag finds a whole or edited fence, the closing one at the end a fence whose head was cut off.
+    private static bool HoldsFence(JsonElement value) =>
+        value.ValueKind == JsonValueKind.String && value.GetString() is { } text
+        && (text.Contains($"<untrusted source=\"{FencePlan.LinearIssue.Source}\"", StringComparison.Ordinal) || text.TrimEnd().EndsWith("</untrusted>", StringComparison.Ordinal));
 
     private static JsonElement Unfenced(JsonElement value) =>
         value.ValueKind == JsonValueKind.String && UntrustedFence.Unwrap(FencePlan.LinearIssue.Source, value.GetString() ?? string.Empty) is { } text ? LinearChangeFields.Text(text) : value;
