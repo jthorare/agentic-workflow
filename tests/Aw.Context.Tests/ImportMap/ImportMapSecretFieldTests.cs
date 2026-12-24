@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text.Json;
 using Aw.Context.Core;
 using Aw.Context.Core.Graph;
-using Aw.Context.Core.Map;
 using Aw.Context.Core.Overrides;
 using Aw.Context.Core.Sources;
 using Aw.Context.Testing.Engine;
@@ -79,9 +78,10 @@ public sealed class ImportMapSecretFieldTests : IDisposable
             _ => (map with { Overrides = [.. map.Overrides ?? [], Override(field)] }, map.Overrides?.Count ?? 0),
         };
         _world.Reader.Put(BadPath, changed, $"planted {place}");
-        var named = field.StartsWith("attributes", StringComparison.Ordinal) ? "attributes" : field;
-        return string.Create(CultureInfo.InvariantCulture, $"{list}[{index}].{named}");
+        return string.Create(CultureInfo.InvariantCulture, $"{list}[{index}].{Named(field)}");
     }
+
+    private static string Named(string field) => field.StartsWith("attributes", StringComparison.Ordinal) ? "attributes" : field;
 
     private static GraphNode Node(string field) => new(
         Maps.Key(field == "key" ? $"code:src/{FakeScrubber.Secret}.ts" : "code:src/planted.ts"),

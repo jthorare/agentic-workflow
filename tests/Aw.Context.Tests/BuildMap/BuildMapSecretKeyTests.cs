@@ -99,19 +99,10 @@ public sealed class BuildMapSecretKeyTests : IDisposable
     {
         var world = World(MapWorld.BuildFiles);
         var current = Maps.Checked(Maps.Fixture());
-        var secret = Maps.Key($"code:src/{FakeScrubber.Secret}.ts");
         var planted = Maps.Key("code:src/planted.ts");
-        var other = current.Graph.Nodes[0].Key;
-        IReadOnlyList<EvidenceRef>? Evidence(string of) =>
-            place == of + ".record" ? [new EvidenceRef(RecordKey.From($"repo:aw-split-panes/src/{FakeScrubber.Secret}.ts"))]
-            : place == of + ".span" ? [new EvidenceRef(RecordKey.From("linear:issue/PLANTED-1"), FakeScrubber.Secret)]
-            : null;
-        var node = new GraphNode(
-            place == "node.key" ? secret : planted,
-            place == "node.label" ? FakeScrubber.Secret : "Planted",
-            Evidence: Evidence("node.evidence"),
-            Attributes: place == "node.attributes" ? JsonSerializer.SerializeToElement(new[] { FakeScrubber.Secret }) : null);
-        var edge = new GraphEdge(place == "edge.from" ? secret : planted, place == "edge.to" ? secret : other, EdgeType.Reads, Evidence: Evidence("edge.evidence"));
+        var secret = Maps.Key($"code:src/{FakeScrubber.Secret}.ts");
+        var node = Node(place, place == "node.key" ? secret : planted);
+        var edge = Edge(place, planted, current.Graph.Nodes[0].Key, secret);
         IReadOnlyList<GraphNode> added = place is "edge.from" or "edge.to" ? [node, new GraphNode(secret, "Planted")] : [node];
         var graph = current.Graph with { Nodes = [.. current.Graph.Nodes, .. added], Edges = [.. current.Graph.Edges, edge] };
         _ = (await world.Store.SaveCurrent(current with { Graph = graph }, DateTimeOffset.UnixEpoch, MapWorld.None)).Value;
@@ -122,6 +113,20 @@ public sealed class BuildMapSecretKeyTests : IDisposable
         Assert.DoesNotContain(FakeScrubber.Secret, Text(draft), StringComparison.Ordinal);
         Assert.True(!nodeStays || draft.Graph.Nodes.Any(n => n.Key.Value == planted.Value), "the node with a clean key was dropped with its evidence");
     }
+
+    private static GraphNode Node(string place, NodeKey key) => new(
+        key,
+        place == "node.label" ? FakeScrubber.Secret : "Planted",
+        Evidence: Evidence(place, "node.evidence"),
+        Attributes: place == "node.attributes" ? JsonSerializer.SerializeToElement(new[] { FakeScrubber.Secret }) : null);
+
+    private static GraphEdge Edge(string place, NodeKey from, NodeKey to, NodeKey secret) =>
+        new(place == "edge.from" ? secret : from, place == "edge.to" ? secret : to, EdgeType.Reads, Evidence: Evidence(place, "edge.evidence"));
+
+    private static IReadOnlyList<EvidenceRef>? Evidence(string place, string of) =>
+        place == of + ".record" ? [new EvidenceRef(RecordKey.From($"repo:aw-split-panes/src/{FakeScrubber.Secret}.ts"))]
+        : place == of + ".span" ? [new EvidenceRef(RecordKey.From("linear:issue/PLANTED-1"), FakeScrubber.Secret)]
+        : null;
 
     private static string Text(MapSnapshot draft) => JsonSerializer.Serialize(draft.Graph) + JsonSerializer.Serialize(draft.Overrides);
 
