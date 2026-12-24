@@ -71,5 +71,5 @@ A card needs no line of its own. A file in `prs/` is a planned card, an issue th
 | work `pr-00` | open drafts |
 | work `pr-02` | planned card, and the owner reads the texts before the first push |
 | mac `pr-01`, `pr-08` | planned card. The tests hold the merge, because it publishes. Only the owner starts a release |
-| linux `pr-27`, `pr-29`, `pr-30`, `pr-33`, `pr-35`, `pr-38`, `pr-39`, `pr-41`, `pr-43` | planned card. The part "Delivery" in the card says what differs |
+| linux `pr-27`, `pr-29`, `pr-30`, `pr-33`, `pr-34`, `pr-35`, `pr-36` | planned card. The part "Delivery" in the card says what differs |
 | linux `pr-17`, `pr-18`; work `pr-11` | planned card. The tests hold the merge: secrets, deleting, merging |

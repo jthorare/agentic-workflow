@@ -13,7 +13,7 @@ We bring the real board here as one shared board with settings per repo. Each ca
 
 **Open decisions**
 
-One, see [the questions](#questions-that-wait-for-the-owner). The owner still reads the first cleaned board before it is pushed.
+None. The owner still reads the first cleaned board before it is pushed.
 
 ## We build this repo with our own board, and that is the return
 
@@ -429,15 +429,9 @@ The slow server reads belong to linux. We must not make them worse, and we revie
 | The Mate takes a sentence for an answer | the choice must exist, approvals need the button, and the card keeps the sentence |
 | A merge alone breaks main | the exact version is built with the newest main; after a break the board asks again |
 
-## Questions that wait for the owner
+## No open question for the owner
 
-None of these is decided. A card builds only what the last column allows.
-
-| Question | Our pick, waits for the owner's yes | Card | Until then |
-|---|---|---|---|
-| May a board that merges alone take a pull request out of draft (#5222)? | yes, but only on a board or a card that the owner set to "Merge alone" | W11 | a person takes it out of draft |
-
-The older questions were answered on 2026-12-23. One step still needs the owner: reading the first cleaned board before it is pushed. A new question goes here with a suggested answer.
+The owner answered all questions on 2026-12-23, also the one of #5222: a board that is set to merge alone may take its pull requests out of draft itself (W11). One step still needs the owner: reading the first cleaned board before it is pushed. A new question goes here with a suggested answer.
 
 ## Decisions of the owner that we build on
 
@@ -464,6 +458,8 @@ Answer 10 A drag to Done merges the pull request without another question. The u
 Answer 11 A card's Mate may answer review comments on its own pull request, about any change in it.
 
 No keys A good version is a plain git tag of linux. Nobody signs anything.
+
+Merge alone A board or card set to merge alone takes its pull request out of draft itself, after all checks passed (#5222).
 
 Pictures 01 to 08 and [the review without GitHub](mockups/review-pull-request.png)  are approved and may be built as drawn.
 

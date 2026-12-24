@@ -5,7 +5,7 @@ Today each install ends every agent, and the owner continues the cards by hand. 
 Agents outlive a restart, lost ones are continued, and nothing is done twice. The Linux box tests main and tags what passes. Then Sindri can update itself.
 
 - **54** issues of waves 1 and 2 are ours
-- **44** new PRs, after the open ones
+- **38** new PRs, after the open ones
 - **6.9 GB** held by Sindri after some hours
 - **0** cards red because of a restart
 
@@ -13,7 +13,7 @@ Agents outlive a restart, lost ones are continued, and nothing is done twice. Th
 
 **Open decisions**
 
-Five questions about L23 to L43 wait for the owner: see [the questions](#questions-that-wait-for-the-owner). The four older ones are answered: see [D10 to D13](#decisions).
+None. The owner answered everything on 23 December: see [the answers about L21 to L37](#questions-about-l21-to-l37-all-answered) and [D10 to D13](#decisions).
 
 ## We use Sindri every day, and that is the return
 
@@ -295,7 +295,7 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 | [#3055](https://github.com/jthorare/agentic-workflow/issues/3055) | Start button exists; Unreadable and Not responding still lack one |  | L9 |
 | [#3052](https://github.com/jthorare/agentic-workflow/issues/3052) | running build older than installed: one-click restart |  | L9 |
 | [#3051](https://github.com/jthorare/agentic-workflow/issues/3051) | first-run time measured; the record is left |  | L11 |
-| [#5696](https://github.com/jthorare/agentic-workflow/issues/5696) | any step on any subscription (L21 to L26, L40) |  |  |
+| [#5696](https://github.com/jthorare/agentic-workflow/issues/5696) | any step on any subscription (L21 to L26, L35) |  |  |
 | [#4840](https://github.com/jthorare/agentic-workflow/issues/4840) | a map import can store a secret |  | L17 |
 | [#4842](https://github.com/jthorare/agentic-workflow/issues/4842) | a map build can store a secret |  | L17 |
 | [#5283](https://github.com/jthorare/agentic-workflow/issues/5283) | a normal private key passes the check before a commit |  | L17 |
@@ -310,13 +310,13 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 | [#6071](https://github.com/jthorare/agentic-workflow/issues/6071) | slow reads that #6000 left; measure first (L13) |
 | [#5666](https://github.com/jthorare/agentic-workflow/issues/5666) | map build holds every file's text in memory (L12) |
 | [#5511](https://github.com/jthorare/agentic-workflow/issues/5511) | control plane hardening: no limit on agents (L31, at once), pictures in questions (L32) |
-| [#5510](https://github.com/jthorare/agentic-workflow/issues/5510) | one gateway for all subscriptions (L33 to L43). The cards beside #5696 come in wave 2 |
+| [#5510](https://github.com/jthorare/agentic-workflow/issues/5510) | one gateway for all agents, the product from executor.sh (L34 to L37, wave 2), and a shorter notes index (L33) |
 | [#5266](https://github.com/jthorare/agentic-workflow/issues/5266) | instruction sources and retirement: context and memory |
 | [#5265](https://github.com/jthorare/agentic-workflow/issues/5265) | plans to graphs and preview: engine; card view: needs work |
-| [#5263](https://github.com/jthorare/agentic-workflow/issues/5263) | verification engine; can start, #5247 is closed |
+| [#5263](https://github.com/jthorare/agentic-workflow/issues/5263) | verification engine; turn 2 of the roadmap, after the counting contract of #5262 |
 | [#5262](https://github.com/jthorare/agentic-workflow/issues/5262) | counting in the engine; card view: needs work |
 | [#5261](https://github.com/jthorare/agentic-workflow/issues/5261) | roadmap umbrella; projects split between linux and work |
-| [#5222](https://github.com/jthorare/agentic-workflow/issues/5222) | PR readiness and self-evolution; owner questions open |
+| [#5222](https://github.com/jthorare/agentic-workflow/issues/5222) | is a PR ready. A board that merges alone may end the draft itself (W11); other owner questions are open |
 | [#4920](https://github.com/jthorare/agentic-workflow/issues/4920) | usage limits, extra usage, shared memory (L26 to L30) |
 | [#5104](https://github.com/jthorare/agentic-workflow/issues/5104) | a review fix can commit a person's own edits (L18) |
 | [#4895](https://github.com/jthorare/agentic-workflow/issues/4895) | the worktree clean-up fails on a Mac (L18) |
@@ -331,9 +331,9 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 
 Wave 4: 168 issues with the label `team:linux` and no wave label. We take one only when it is hit in daily use, or when a PR touches its file anyway.
 
-## What is left of the open work, then 44 new PRs
+## What is left of the open work, then 38 new PRs
 
-Read at main `fef41f835f`, 23 December, and brought up to `aaf11dccb1`. Every other open PR of the first list is merged. These are left. They waited while main moved a lot, so compare each with main before you build it.
+Read at main `fef41f835f`, 23 December, and brought up to `28c8e1a168`. Every other open PR of the first list is merged. These are left. They waited while main moved a lot, so compare each with main before you build it.
 
 | Group | PRs and branches | Closes | Watch out |
 |---|---|---|---|
@@ -346,7 +346,7 @@ Read at main `fef41f835f`, 23 December, and brought up to `aaf11dccb1`. Every ot
 
 ![Order of the pull requests from the open ones to automatic updates](diagrams/pr-dag.svg)
 
-*L0, L5, L11, L12, L13, L15 and L16 wait for nothing on this picture. L15 and L16 go early, because daily work needs them. L4 waits for nothing either and goes before L6, because work's W8 needs it. Until L6 the full run works by hand. L17 to L43 came later and are not on it.*
+*L0, L5, L11, L12, L13, L15 and L16 wait for nothing on this picture. L15 and L16 go early, because daily work needs them. L4 waits for nothing either and goes before L6, because work's W8 needs it. Until L6 the full run works by hand. L17 to L37 came later and are not on it.*
 
 ### A · Use it daily
 
@@ -403,7 +403,7 @@ L17 first; waves 2 and 3
 
 #4920; L26 and L27 right after L25, the rest in wave 3
 
-- [L26 · Out of usage is a question with three answers](prs/pr-26.md): When no agent has room left, Sindri asks: another model, wait for the reset, or pause. Rollback: revert the PR; a step at its limit ends with the reason, as today
+- [L26 · Every agent out of usage is one question](prs/pr-26.md): When every agent is out of usage, Sindri asks once: wait for the reset, or pause. With automatic switching off it also offers another agent. Rollback: revert the PR; a step at its limit ends with the reason, as today
 - [L27 · Extra usage is a one-hour timer](prs/pr-27.md): A person at the computer says yes to work that costs extra. The yes holds one hour, then Sindri asks again. Rollback: revert the PR; Sindri starts no turn on extra usage
 - [L28 · Say "stronger model" in the chat](prs/pr-28.md): Type `::up` in an agent's chat for a stronger model, or `::wrong` when it chose badly. Rollback: revert the PR; the words are plain text again
 - [L29 · The same permissions in every agent](prs/pr-29.md): One command shows where the agents' permissions differ from Sindri's rules, and fixes them if you say so. Rollback: put back the backup the command made
@@ -422,31 +422,23 @@ L17 first; waves 2 and 3
 
 - [L33 · Agents start with less to read](prs/pr-33.md): The notes index an agent reads at every start shrinks to 2 KB, with nothing lost. Rollback: copy the backup back
 
-### I · One gateway for all subscriptions
+### I · One gateway for all agents: executor
 
-#5510, with #5696; L35 at once, L34 beside L21, the rest after L25
+#5510, with #5696; L34 at once, L35 beside L21 to L25, then L36 and L37
 
-- [L34 · The gateway lives through a restart](prs/pr-34.md): An agent keeps its tools when Sindri restarts. Rollback: revert the PR; restart the agent session after a restart of Sindri, as today
-- [L35 · The gateway knows who asks and what writes](prs/pr-35.md): The guards against writing by accident keep working when all tools hide behind one `call`. Rollback: revert the PR together with L36 and L39; without them nothing else is behind the gateway
-- [L36 · Tools of other servers, to read](prs/pr-36.md): One list of servers in Sindri. Every agent can search and read with all of them. Rollback: set `harness.gateway.servers` to an empty list; Sindri's own tools stay
-- [L37 · Tools of servers on this computer](prs/pr-37.md): Servers that are a program, such as a code browser or a test browser, work through the gateway too. Rollback: remove the server from the list; its program stops
-- [L38 · Sign in once](prs/pr-38.md): You sign in to a server once, in Sindri, and every agent uses it. Rollback: revert the PR; a server whose sign-in is over is left out with a reason
-- [L39 · Tools that write](prs/pr-39.md): You allow writing per server and repo. The guards stay. Rollback: set the server back to `read`
-- [L40 · A turn that moves keeps its tools](prs/pr-40.md): A step, a card's agent and the Mate find the same tools on every subscription. Rollback: revert the PR; agents that Sindri starts have only Sindri's own tools, as today
-- [L41 · Bring over what each agent has](prs/pr-41.md): One command shows which servers your agents have, and moves them to Sindri when you say yes. Rollback: `sindri gateway import --undo` puts the old entries back
-- [L42 · See and switch the servers in Settings](prs/pr-42.md): A page shows each server, whether it works, who may use it, and whether agents may write. Rollback: revert the PR; the profile and the commands stay
-- [L43 · The gateway is on for everybody](prs/pr-43.md): A fresh setup registers the gateway with all four agents. Rollback: `./setup.sh --no-executor`
+- [L34 · Sindri installs executor and keeps it running](prs/pr-34.md): The product from executor.sh runs beside Sindri. You connect a service there once, and every agent can use it. Rollback: `./setup.sh --no-executor`; your sign-ins stay in executor's own folder
+- [L35 · Every agent has the same tools](prs/pr-35.md): All four agents get executor, also those that Sindri starts. After a switch the new agent finds the same tools. Rollback: `./setup.sh --no-executor` for your own sessions; `harness.executor: off` in the profile for those that Sindri starts
+- [L36 · The guards you have today still work](prs/pr-36.md): The hook against writing without you sees through executor, and a run started from outside can only read. Then executor is on for everybody. Rollback: revert the PR; that also turns the default off again
+- [L37 · Move the servers your agents have now](prs/pr-37.md): One list shows the servers of all four agents. You add each to executor with one press or command, and the old entry goes when it works. Rollback: `sindri executor import --undo` puts the old entries back
 
-### L21 to L43: subscriptions, usage and one gateway
+### L21 to L37: subscriptions, usage and one gateway
 
 These cards come from [#5696](https://github.com/jthorare/agentic-workflow/issues/5696), [#5510](https://github.com/jthorare/agentic-workflow/issues/5510), [#5511](https://github.com/jthorare/agentic-workflow/issues/5511) and [#4920](https://github.com/jthorare/agentic-workflow/issues/4920). They were read in the code of main `aaf11dccb1`. Nothing was built or run.
 
-1. **At once, beside the restart cards:** L22, L31 and L35. They wait for nothing.
-2. **Wave 2, after L1 to L5:** L21, L23, L24, L25. L34 beside them, as the base of the gateway.
-3. **Right after L25, side by side:** the gateway (L36, L38, L40, then L39, L37, L41, L42, L43), and L26 with L27. A switched agent without its tools is half a switch. The phone's M14 waits for L26.
+1. **At once, beside the restart cards:** L22, L31 and L34. They wait for nothing.
+2. **Wave 2, after L1 to L5:** L21, L23, L24 and L25. L35 beside them, then L36, which turns the gateway on for everybody, and L37. A switched agent without its tools is half a switch.
+3. **Right after L25:** L26 with L27. The phone's M14 waits for L26.
 4. **Wave 3, whenever somebody is free:** L33, L32, L29. L30 after L33. L28 if it is still wanted.
-
-L36 and L38 may start before L25 when somebody is free. L36 waits only for L34 and L35, and L38 for L36 and L20.
 
 ### One owner per piece
 
@@ -457,14 +449,14 @@ Several issues name the same piece. It is built once, in the card of this table.
 | Which agent has room | #5696, #4920 | L21 |
 | Models and usage in one route | #5696, #4920, #5953 | L22 |
 | Don't throw away a warm cache | #5511, #5696 | L21 |
-| Out of usage: switch, wait, pause | #5696, #4920, mac's M14 | L26 (linux asks, mac shows it on the phone) |
+| Out of usage: wait, pause, or switch | #5696, #4920, mac's M14 | L26 (linux asks, mac shows it on the phone) |
 | Extra money | #5696, #4920 | L27 |
 | How many agents run: no limit, only memory | #5511 | L31 |
 | Short notes index | #4920, #5510 | L33 |
 | The same facts in all agents | #4920 | L30 |
-| Other servers for all agents | #4920 (boards PR 11), #5510 | L36, L37 |
-| The same tools after a switch | #5696, #5510 | L40 |
-| The same permissions | #4920 | L29. Which server may be used is the gateway's (L36, L39), not L29's |
+| Other servers for all agents | #4920 (boards PR 11), #5510 | the executor.sh product, installed by L34 |
+| The same tools after a switch | #5696, #5510 | L35 |
+| The same permissions | #4920 | L29. The tools of other servers are all allowed (L35), so L29 has nothing to do with them |
 
 ### Then the roadmap, one line per project
 
@@ -520,19 +512,20 @@ Each number is an agent default.
 | Two teams change one file | the table in seams.md; the second to merge does the work |
 | A schema change can't go back | an update keeps a copy of the ledger before a new migration; going back uses the copy only if nothing was written since |
 
-## Questions that wait for the owner
+## Questions about L21 to L37, all answered
 
-None of these is decided. A card builds only what the last column allows.
+The owner answered on 23 December. No card waits for a yes.
 
-| Question | Our pick, waits for the owner's yes | Card | Until then |
-|---|---|---|---|
-| At a limit, may Sindri switch the agent by itself in the Mate and on a card, as it does in a step? | yes, with a line that says who answers now. The other way is a button that waits for your press | L23, L24 | both ways are built behind one setting, and the button is the default |
-| What pays during the hour of extra usage? | the extra usage of the subscription. Sindri counts the hour and then gives that agent no new turn. It can't count those dollars or stop the provider. The other way is a key with its own budget that Sindri holds | L27 | L27 waits |
-| When is the gateway on by default? | after a week of real use in one repo | L43 | stays off |
-| Which server may agents write to first? | Linear only, in one repo. Slack stays read-only | L39 | every server stays read-only |
-| Picture: the servers in Settings | not drawn yet | L42 | the screen waits |
+| Question | The answer | Card |
+|---|---|---|
+| What does "extra usage" mean, and how long does a yes last? | What the subscription itself charges past its limit. One hour, as a countdown. Then Sindri asks again. Only at the computer | L26, L27 |
+| Does an agent switch by itself at a limit? | Yes, without asking, also the Mate and a card's agent. Who wants to be asked sets `workflow.agent.switchOnLimit` to `ask` | L21, L23, L24 |
+| Which gateway, and what may it do? | The product from executor.sh, reading and writing. On by default as soon as it is built and its faults are fixed | L34 to L37 |
+| How many agents may run? | No limit, on either computer. Only low memory makes a new start by a workflow wait: under 2 GB available. It is a setting, and 0 turns it off | L31 |
 
-Decided on 23 December: a yes to extra usage lasts one hour, as a countdown (L27). The gateway is the way to all servers (L34 to L43). No limit on how many agents run. Four pictures are approved: [the model picker](mockups/model-picker.png) (L25), [the hour of extra usage](mockups/extra-usage.png) (L27), [a question with its picture](mockups/question-preview.png) (L32) and [a step you run again](mockups/run-step-again.png) (L19).
+Four pictures are approved: [the model picker](mockups/model-picker.png) (L25), [the hour of extra usage](mockups/extra-usage.png) (L27), [a question with its picture](mockups/question-preview.png) (L32) and [a step you run again](mockups/run-step-again.png) (L19). The one of extra usage was corrected the same day to match the automatic switch.
+
+The team decides the small things itself: a step goes to each agent once, then L26 asks. One account per provider. The notes index of L33 is made by a command that shows the difference first. L28 waits until the picker was used for a week.
 
 ## Decisions
 
@@ -567,7 +560,7 @@ All thirteen are the owner's, shortened. D1 to D9 come from the confirmed plan, 
 ## How this packet grows
 
 1. **A new issue** gets one team label. If it stops daily use it goes in wave 1 and to the top. Otherwise it waits in wave 4.
-2. **A new PR** takes the next free key, L44 on. Add `prs/pr-NN.md` with the same rows as the others, then build the pages again.
+2. **A new PR** takes the next free key, L38 on. Add `prs/pr-NN.md` with the same rows as the others, then build the pages again.
 3. **A seam** changes only in `seams.md`, in a PR that the teams named there have answered.
 4. **A done card** keeps its file. The line "Used for real" gets a link to the comment that shows it.
 5. **Each Monday** the team reads its five numbers and moves what hurts most to the top.

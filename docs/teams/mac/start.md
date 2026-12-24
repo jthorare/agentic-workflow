@@ -2,7 +2,7 @@
 
 You lead the **mac** team on the owner's Mac. You build the iPhone app, its TestFlight release and everything a phone shows. Two other teams, linux and work, build the rest. You own your list until it is done.
 
-The lists here and in the design match main `aaf11dccb1787886c3c74dc02e38b16edb066fb2` (23 December 2026): what is merged there is no longer in them. The line numbers in the `prs/` pages are older, so read a file before you trust one.
+The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8eef667` (23 December 2026): what is merged there is no longer in them. The line numbers in the `prs/` pages are older, so read a file before you trust one.
 
 ## The first hour
 
@@ -14,7 +14,7 @@ The lists here and in the design match main `aaf11dccb1787886c3c74dc02e38b16edb0
 
 ## What to build, in this order
 
-1. The check #6073: build main at 3b62b73528 and look at the Mate chat, with sample data only. The chat is on main (#6053, #6072), so merge no old branch of it. Then #6075, which repairs two small flaws of the chat: open draft or merged, see GitHub. Look at it on the Duo. Your design names the three things to check. Linux handed all phone files over to you.
+1. The check #6073: build main at 3b62b73528 and look at the Mate chat, with sample data only. The chat is on main (#6053, #6072), so merge no old branch of it. Then build 28c8e1a168, where #6075 repaired two small flaws of the chat, and look at it on the Duo. Your design names the three things to check. Linux handed all phone files over to you.
 2. The dry run of the release: `ios-release.sh --dry-run`. It uploads nothing. #5993 and #6006, which it needs, are on main.
 3. `prs/pr-01.md`: the release publishes the newest main that builds on the Mac and passes the phone tests. It waits for no other team.
 4. The other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one, and a yes, before you build it.

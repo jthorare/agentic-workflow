@@ -88,13 +88,13 @@ Nine are daily annoyances (wave 1), and two are wave 2: the release itself, and 
 | #5866 | Flaky phone test on macOS | M12 |
 | #5879 (wave 4) | Green check requests have no taker | M3 |
 | #5944 (wave 4) | The phone reads refusal words | M6, with the code from work W6 |
-| #5953 (wave 4) | Usage misses Sindri's own sessions | M14, this part after a linux route |
+| #5953 (wave 4) | Usage misses Sindri's own sessions | M14, this part after linux L22 |
 
 ## First what stops daily use, then the rest
 
 ### First job: the check [#6073](https://github.com/jthorare/agentic-workflow/issues/6073)
 
-The Mate chat is on main, the server's part (#6053) and the phone's part (#6072). Nobody has seen it on a Mac yet. The check asks for a build of 3b62b73528 and a look at the Mate screens, with sample data only. A fault it finds becomes an issue. Then comes [#6075](https://github.com/jthorare/agentic-workflow/issues/6075), which repairs two small flaws of the chat. It is an open draft or merged, see GitHub. Look on the Duo at three things: the Return key of the iPhone's own keyboard in the chat box, "Show all" at the end of the chat (the page must not jump), and how the longer sentence about a Mate from before a restart wraps.
+The Mate chat is on main, the server's part (#6053) and the phone's part (#6072). Nobody has seen it on a Mac yet. The check asks for a build of 3b62b73528 and a look at the Mate screens, with sample data only. A fault it finds becomes an issue. Then comes [#6075](https://github.com/jthorare/agentic-workflow/issues/6075), which repairs two small flaws of the chat. It is on main at `28c8e1a168`. Look on the Duo at three things: the Return key of the iPhone's own keyboard in the chat box, "Show all" at the end of the chat (the page must not jump), and how the longer sentence about a Mate from before a restart wraps.
 
 ### When the phone code changes hands
 
@@ -102,7 +102,7 @@ That moment has come: linux's phone PRs are on main. Every phone file is ours no
 
 ![Order of the PRs: M1, then M8 to M10; the check #6073 first, then M6, M7 and M13; M6 also waits for linux's routes](diagrams/pr-dag.svg)
 
-*M2, M3, M5, M12 and M14 wait for nobody. M11 waits for linux L10.*
+*M2, M3, M5 and M12 wait for nobody. M11 waits for linux L10, and M14 for linux L26.*
 
 ### Thirteen new PRs
 
@@ -134,7 +134,7 @@ wave 3
 - [M11 An update of the computer doesn't end the phone's work](prs/pr-11.md): While Sindri updates itself, the phone waits and says why Rollback: revert the PR; the phone shows 'Sindri isn't running' after about 30 seconds, as today
 - [M12 Phone tests that tell the truth](prs/pr-12.md): A change that breaks the phone turns red on Linux, and a shaky test holds Rollback: revert the PR; the extra build step in CI comes back with it
 - [M13 The browser page looks right in Safari on the Duo](prs/pr-13.md): The page at /app uses the Duo's two screens and stays clear of the clock column and the keyboard Rollback: revert the PR; the page keeps its plain layout
-- [M14 Out of usage: decide from the phone](prs/pr-14.md): Switch the model, wait or pause from the phone when an agent runs out of usage Rollback: revert the PR; the phone shows usage and offers no action
+- [M14 Out of usage: decide from the phone](prs/pr-14.md): Wait or pause from the phone when every agent is out of usage, or switch when one has room Rollback: revert the PR; the phone shows usage and offers no action
 
 ### Roadmap (#5261)
 
@@ -309,7 +309,7 @@ The original is `linux/seams.md`, section 8. This copy must stay the same.
 | Goldens (`commands/catalog.json`, `workflows-blocks/listed.json`, `tools-list/default.json`, `allowed-routes.txt`) | the merger | Never merge by hand. Take main's file, run with `AW_GOLDEN_UPDATE=1`, read the diff. |
 | `src/Sindri/aot-smoke/expected.txt` | linux | Others change only the line their PR causes, and say so in the PR. |
 | `docs/csharp/sindri.md`, `sindri-graph.md`, `sindri-launcher.md` | linux | Others put new text in their own page and add one link. |
-| `docs/workflows/**`, `templates/workflows/**`, `Host/Catalog/BoardRows.cs`, `Features/Boards/**`, `Ui/**/Board/**` | work | Linux touches them only for seam 1 to 5, in a PR that work has seen. |
+| `docs/workflows/**`, `templates/workflows/**`, `Host/Catalog/BoardRows.cs`, `Features/Boards/**`, `Ui/**/Board/**` | work | Linux touches them only for seam 1 to 5 and for `stock/main-red.yaml`, in a PR that work has seen. |
 | `Aw.Sindri.Host/Remote/**`, `Core/Remote/RemoteScope.cs` | linux | `mac` may add the rows `PUT` and `DELETE /app/push`; a device changes only its own row. Linux reads that PR. |
 | `Features/PhonePush/**`, `Infrastructure/PhonePush/**` (new) | mac | Two nullable columns on `paired_devices` are fine. The migration follows the first row of this table. |
 | `BoardSignature.cs` | work | A new card field must be added here, with a test. A field that is missing here stays old on the screen. |

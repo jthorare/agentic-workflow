@@ -1,6 +1,6 @@
 # Who owns which issue
 
-Every open issue has one row in `ownership.tsv`: 398 issues, read on 2026-12-23 at main `fef41f835f` and brought up to `aaf11dccb1`. `python3 -I check-ownership.py` compares it with the open issues on GitHub. Whoever opens an issue adds its row, or the check fails. `[validate]` issues need none.
+Every open issue has one row in `ownership.tsv`: 398 issues, read on 2026-12-23 at main `fef41f835f` and brought up to `28c8e1a168`. `python3 -I check-ownership.py` compares it with the open issues on GitHub. Whoever opens an issue adds its row, or the check fails. `[validate]` issues need none.
 
 ## Counts
 
@@ -52,15 +52,18 @@ The biggest blocker is #6025: workflow steps don't continue by themselves after 
 
 ## Later decisions of the owner, 23 December
 
-- **No limit on agents.** In the owner's words: "do not provide agent limits for how many can be on either machine". Only low memory makes a new workflow start wait: under 8 GB available.
+- **No limit on agents.** In the owner's words: "do not provide agent limits for how many can be on either machine". Only low memory makes a new workflow start wait: under 2 GB available. That number is a setting, and 0 turns it off.
 - **Parity with Clawban, at all times.** The rule is in [protocol.md](protocol.md), section 3. work looks once a day, and the team that owns the area builds what is missing.
-- **Extra usage** is a timer of one hour (linux L27).
-- **Five pictures are approved:** the model picker, the hour of extra usage, a question with its picture, a review without GitHub, and a step you run again. Only the servers in Settings (linux L42) still need one.
+- **Extra usage** is what the subscription itself charges past its limit. A yes lasts one hour, as a countdown (linux L27).
+- **At a limit** the Mate and a card's agent go on with another subscription without asking (linux L23, L24). That is the default; a setting can turn it off.
+- **The gateway** is the product from executor.sh, with full write access. It is on by default as soon as it is built and its faults are fixed (#5510, linux L34 to L37).
+- **A board set to merge alone** may take its pull requests out of draft itself (#5222, work W11).
+- **Five pictures are approved:** the model picker, the hour of extra usage, a question with its picture, a review without GitHub, and a step you run again. The one of extra usage was corrected the same day to match the automatic switch.
 
 ## Folders with two builders
 
 - `templates/workflows/`: work owns the board definitions. linux owns `stock/main-red.yaml`, and work reads it.
-- `.github/`: linux. mac owns `ios-*.yml`. Creating the label `main:red` waits for the owner.
+- `.github/`: linux. mac owns `ios-*.yml`. The label `main:red` exists.
 
 ## The order of the roadmap
 

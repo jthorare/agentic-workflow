@@ -25,13 +25,14 @@ Request:
 
 | Field | Type | Rule |
 |---|---|---|
-| `requestId` | lower-case UUID | Required. The same id with the same text gives the first answer again and sends nothing. |
+| `requestId` | lower-case UUID | Required. The same request again gives the first answer again and sends nothing. "The same" means the same `text`, `provider`, `model` and `expectSeat`. This is looked at before `expectSeat`. A field that is left out and a field that is null count as the same value. |
 | `card` | card id | Exactly one of `card` and `pull` |
 | `pull` | `owner/name#N` | The server finds the card. No card, or more than one, is a refusal, never a guess. |
-| `text` | 1 to 4,000 characters | Required. What the agent is told. Stored redacted. Text from a PR or an issue is fenced as untrusted by the server. |
+| `text` | 1 to 4,000 characters | Required. May be empty when `provider` or `model` is sent (L24). What the agent is told. Stored redacted. Text from a PR or an issue is fenced as untrusted by the server. |
 | `source` | `owner`, `phone`, `pr-event`, `mate`, `workflow` | Required. Decides the fence and the wording. It grants nothing: rights come from the caller. |
 | `eventKey` | text, 200 characters at most | Required for `pr-event`: for example `ci_failed:<head sha>` or `conflict:<head sha>:<base sha>`. One wake per card and key, whoever asks. |
-| `expectSeat` | integer | Optional. The `generation` the caller saw. If it differs, nothing is sent. |
+| `expectSeat` | integer | Optional. The `generation` the caller saw. If it differs, nothing is sent. Required with `provider` or `model`. |
+| `provider`, `model` | as in seam 2 | Optional, from L24 on. Left out, everything stays as it is. New values switch the agent on the seat; the same values are a normal wake. Only `owner` and `phone` may send them. |
 
 Answer `200` (repeated requests too) or `202` while the agent starts:
 
@@ -43,6 +44,7 @@ Answer `200` (repeated requests too) or `202` while the agent starts:
 | `launch`, `run`, `node` | the launch; run and node only for a step |
 | `conversation` | `same` or `new` |
 | `note` | why the conversation is new, else null |
+| `warning` | text or null, from L31 on: a start by the owner or the phone goes on with low memory and says so here |
 | `generation` | the seat's number after this call; it grows with each new session |
 
 What the server does, in this order, under the card's lock (`CardAutomationGate`):
@@ -55,6 +57,8 @@ What the server does, in this order, under the card's lock (`CardAutomationGate`
 6. The run waits with no agent (an `ask_owner` question, a PR wait): the card's Mate gets it. The question stays open. For `pr-event`, a PR wait that waits on this same event keeps it, and the answer is `queued` with the run's id.
 7. Nothing runs: the card's Mate takes it. It resumes the Mate's own conversation (`resumed`); without one, the last step agent's conversation on the card's saved branch (`resumed`); without that, it starts new with the branch, the PR and the last step's end (`started`).
 
+**A switch of the agent (L24).** When a step holds the seat, its own switch (L21) does it and the text waits for it. An open question stays open. The switch at a limit happens inside Sindri and does not use this call. L24 adds two refusals, `SND-WAKE-009` and `SND-WAKE-010`. Nothing is closed then. An agent whose usage Sindri cannot read is not refused. linux, work and mac agreed on 23 December.
+
 Refusals. Each is a problem body with `code`, `detail` and a `fix` line:
 
 | Code | HTTP | When |
@@ -63,12 +67,14 @@ Refusals. Each is a problem body with `code`, `detail` and a `fix` line:
 | `SND-WAKE-002` | 404 | No card holds that pull request. |
 | `SND-WAKE-003` | 409 | More than one card holds it. Holds `cards`. |
 | `SND-WAKE-004` | 409 | `expectSeat` is old. Holds the new `generation`. |
-| `SND-WAKE-005` | 409 | The request id was used for another text. |
+| `SND-WAKE-005` | 409 | The request id was used for another request. |
 | `SND-WAKE-006` | 409 | The queue of the card is full: 32 messages or 1 MiB (the limits of `card_stage_turn`). |
 | `SND-WAKE-007` | 403 | An agent session asks for a card that is not its own. |
 | `SND-WAKE-008` | 409 | An earlier message to this card is `uncertain`. Look at the terminal, then release it. |
+| `SND-WAKE-009` | 409 | From L24 on: the agent is not installed or not signed in. |
+| `SND-WAKE-010` | 409 | From L24 on: the agent is out of usage. Holds the reset time when Sindri knows it. |
 | `SND-BOARD-003` | 409 | Hands-off or removed (exists today). |
-| `SND-LAUNCH-020` | 503 | No free session slot. The message is kept and the agent starts when a slot is free. The answer has `Retry-After`. |
+| `SND-LAUNCH-020` | 503 | Not enough memory (L31). The message is kept and the agent starts by itself when there is enough memory. The answer has `Retry-After`. |
 | `SND-API-010`, `SND-API-011` | 503 | The views rebuild or lag (exist today). Try again. |
 
 ### The block `board_card_wake`
@@ -84,7 +90,7 @@ L4 then adds to it. A graph written for the first form keeps its meaning:
 | config `whenNone` | `leave` (default): leave by `start`, and the workflow starts the agent, as today. `wake`: the server resumes or starts the card's Mate itself and the block leaves by `told`. |
 | output `launch`, `conversation` | as in the answer above |
 
-The block turns three refusals into the branch `skip` with a reason: no card, more than one card, hands-off. The HTTP route refuses instead, because a person asked. While a step is being continued (seam 4), the block leaves by `told`, because the text is queued.
+The block turns three refusals into the branch `skip` with a reason: no card, more than one card, hands-off. The HTTP route refuses instead, because a person asked. While a step is being continued (seam 4), the block leaves by `told`, because the text is queued. The same holds for `SND-LAUNCH-020`: the workflow neither fails nor asks again, and one event key still means one wake.
 `linux` changes the block, `work` changes the workflows that use it.
 
 Promises:
@@ -102,10 +108,11 @@ Promises:
 |---|---|
 | `generation` | integer, 0 when the card never had an agent |
 | `occupant` | `step`, `mate` or `none` |
-| `state` | `none`, `starting`, `working`, `asking`, `idle`, `reconnecting`, `continuing`, `paused` (needs a person), `ended` |
+| `state` | `none`, `starting`, `working`, `asking`, `idle`, `reconnecting`, `continuing`, `paused` (needs a person), `ended`. During a switch: `starting` |
 | `route` | `reply`, `wake` or `none`: where typed text goes now |
 | `refusal` | `{code, detail, fix}` when `route` is `none` |
 | `provider` | `claude-code`, `codex`, `cursor`, `antigravity` or null |
+| `model` | the model, from L24 on; null when nobody sits there or Sindri does not know |
 | `launch`, `run`, `node` | as in seam 1 |
 | `terminal` | the path of the live terminal route, or null |
 | `lastTerminal` | the last output of an ended session, or null |
