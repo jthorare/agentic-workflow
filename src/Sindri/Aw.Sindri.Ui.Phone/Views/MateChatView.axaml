@@ -30,14 +30,32 @@
     <Style Selector="StackPanel.message.yours">
       <Setter Property="HorizontalAlignment" Value="Right" />
     </Style>
-    <Style Selector="ScrollViewer.off">
+    <Style Selector="StackPanel.message.yours > TextBlock">
+      <Setter Property="TextAlignment" Value="Right" />
+    </Style>
+    <Style Selector="StackPanel.message > TextBlock.phone-caption.doubt">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" />
+    </Style>
+    <Style Selector="TextBlock.phone-caption.refused, TextBlock.phone-text.refused">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Error}" />
+    </Style>
+    <!-- It waits for you, so it looks like the warning chip. -->
+    <Style Selector="Border.phone-card.asking">
+      <Setter Property="Background" Value="{DynamicResource Brush.AttentionSoft}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Attention}" />
+    </Style>
+    <Style Selector="Border.asking TextBlock.phone-strong">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" />
+    </Style>
+    <!-- The old words are dimmed; their links still open, so they keep their full strength. -->
+    <Style Selector="ScrollViewer.off SelectableTextBlock, ScrollViewer.off TextBlock.phone-caption">
       <Setter Property="Opacity" Value="0.5" />
     </Style>
   </UserControl.Styles>
   <DockPanel Margin="16,0,16,8">
     <!-- First in line for the room that a keyboard leaves. Send stands beside the box, so the keyboard never covers it while the box shows. -->
-    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,8,0,0">
-      <!-- ReturnKeyType: with any other key iOS closes the keyboard after it, the box keeps its focus and no tap opens it again. -->
+    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,8,0,0" IsVisible="{Binding !HasNoChat}">
+      <!-- ReturnKeyType: Avalonia closes the keyboard after Done, Go, Send and Search. The box then keeps its focus, and no tap opens it again. -->
       <TextBox x:Name="Message" Classes="phone" Padding="12,10" MaxHeight="160" MaxLength="4000" AcceptsReturn="True" TextWrapping="Wrap" TextInputOptions.ReturnKeyType="Return"
                Text="{Binding Draft}" PlaceholderText="Message Mate" AutomationProperties.Name="Message Mate" />
       <Button Grid.Column="1" Classes="phone small primary" VerticalAlignment="Bottom" MinHeight="48" Content="Send" Command="{Binding Send}" IsEnabled="{Binding CanSend}" Click="OnSend" />
@@ -45,13 +63,13 @@
     <ScrollViewer DockPanel.Dock="Bottom" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Spacing="6">
         <TextBlock Classes="phone-caption" Text="Working…" IsVisible="{Binding IsWorking}" AutomationProperties.LiveSetting="Polite" />
-        <Border Classes="phone-card" Padding="12" IsVisible="{Binding IsAsking}">
+        <Border Classes="phone-card asking" Padding="12" IsVisible="{Binding IsAsking}">
           <StackPanel Spacing="8">
             <TextBlock Classes="phone-strong" Text="The Mate is asking you something" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-            <Button Classes="phone small" HorizontalAlignment="Left" Content="Open terminal" Command="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).OpenTerminal}" IsVisible="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).OffersTerminal, FallbackValue=False}" />
+            <Button Classes="phone small" Classes.primary="{Binding !$parent[v:PhoneMateView].((m:MateTab)DataContext).Mate.IsAsking, FallbackValue=True}" HorizontalAlignment="Left" Content="Open terminal" Command="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).OpenTerminal}" IsVisible="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).OffersTerminal, FallbackValue=False}" />
           </StackPanel>
         </Border>
-        <TextBlock Classes="phone-text" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
+        <TextBlock Classes="phone-text" Classes.refused="{Binding IsRefused}" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
         <Panel IsVisible="{Binding NeedsTerminal}">
           <Button Classes="phone small" HorizontalAlignment="Left" Content="Open terminal" Command="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).OpenTerminal}" IsVisible="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).OffersTerminal, FallbackValue=False}" />
         </Panel>
@@ -77,7 +95,7 @@
                       <ItemsControl ItemsSource="{Binding Links}" IsVisible="{Binding HasLinks}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:CardLink">
-                            <Button Classes="phone small" Margin="0,4,0,0" HorizontalAlignment="Left" Click="OnLink" AutomationProperties.Name="{Binding Label}">
+                            <Button Classes="phone small" Margin="0,4,0,0" HorizontalAlignment="Left" Click="OnLink" AutomationProperties.Name="{Binding Spoken}">
                               <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
                             </Button>
                           </DataTemplate>
@@ -85,7 +103,7 @@
                       </ItemsControl>
                     </StackPanel>
                   </Border>
-                  <TextBlock Classes="phone-caption" Text="{Binding Caption}" TextWrapping="Wrap" />
+                  <TextBlock Classes="phone-caption" Classes.doubt="{Binding IsDoubtful}" Classes.refused="{Binding IsRefused}" Text="{Binding Caption}" TextWrapping="Wrap" />
                   <Button Classes="phone small" Content="Try again" Command="{Binding Retry}" IsVisible="{Binding CanRetry}"
                           IsEnabled="{Binding $parent[v:MateChatView].((m:MateChat)DataContext).CanRetry}" />
                 </StackPanel>
@@ -94,7 +112,8 @@
           </ItemsControl>
         </StackPanel>
       </ScrollViewer>
-      <Button Classes="phone small primary" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,8" Content="New messages" Click="OnNew" IsVisible="{Binding HasNew}" />
+      <!-- Not filled: Send below may be. -->
+      <Button Classes="phone small" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,8" Content="New messages" Click="OnNew" IsVisible="{Binding HasNew}" />
     </Panel>
   </DockPanel>
 </UserControl>
