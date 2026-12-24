@@ -35,6 +35,8 @@ internal sealed class TerminalInput
         TextInputOptions.SetIsSensitive(Box, value: true);
         TextInputOptions.SetShowSuggestions(Box, value: false);
         TextInputOptions.SetAutoCapitalization(Box, value: false);
+        // why: after Done iOS closes the keyboard, the box keeps its focus and no tap opens it again
+        TextInputOptions.SetReturnKeyType(Box, TextInputReturnKeyType.Return);
         Box.AddHandler(InputElement.TextInputEvent, (_, e) => Typed(e), RoutingStrategies.Tunnel);
         Box.AddHandler(InputElement.KeyDownEvent, (_, e) => Pressed(e, paste), RoutingStrategies.Tunnel);
         // why: star columns, not a UniformGrid: that rounds each column up, and the last key then hangs off the closed phone

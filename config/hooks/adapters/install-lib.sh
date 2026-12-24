@@ -190,8 +190,8 @@ aw_hook_set() {
 aw_hook_named_set() {
   local config="$1" event="$2" id="$3" cmd="$4" matcher="${5:-}" timeout="${6:-}" tmp
   mkdir -p "$(dirname "$config")"
-  [ -s "$config" ] || echo '{}' > "$config"
-  jq -e 'type == "object"' "$config" > /dev/null 2>&1 || { echo "  WARN: $config is not a JSON object; left it alone" >&2; return 1; }
+  if [ ! -f "$config" ] || aw_json_blank "$config"; then echo '{}' > "$config"; fi
+  aw_json_object "$config" || { echo "  WARN: $config is not a JSON object; left it alone" >&2; return 1; }
   tmp="$(mktemp "${config}.XXXXXX")"
   jq --arg ev "$event" --arg id "$id" --arg c "$cmd" --arg m "$matcher" --arg t "$timeout" '
     ({type: "command", command: $c} + (if $t == "" then {} else {timeout: ($t | tonumber)} end)) as $h
@@ -203,7 +203,8 @@ aw_hook_named_set() {
 # aw_hook_named_unset <config> <event> <id> — drop our event from the named hook, and the hook once no event is left.
 aw_hook_named_unset() {
   local config="$1" tmp
-  [ -s "$config" ] || return 0
+  [ -s "$config" ] && ! aw_json_blank "$config" || return 0
+  aw_json_object "$config" || { echo "  WARN: $config is not a JSON object; left it alone" >&2; return 1; }
   tmp="$(mktemp "${config}.XXXXXX")"
   jq --arg ev "$2" --arg id "$3" '
     if has($id) then (.[$id] |= del(.[$ev])) | (if (.[$id] | keys - ["enabled"] | length) == 0 then del(.[$id]) else . end)
@@ -238,7 +239,8 @@ aw_retire_prism_hooks() {
     echo "  [dry-run] would remove Prism hooks from $config"
     return 0
   fi
-  if [ -f "$config" ]; then
+  if [ -f "$config" ] && ! aw_json_blank "$config"; then
+    aw_json_object "$config" || { echo "Cannot remove Prism hooks from $config: it is not a JSON object" >&2; return 1; }
     tmp="$(mktemp "${config}.XXXXXX")"
     if jq '
       def prism:

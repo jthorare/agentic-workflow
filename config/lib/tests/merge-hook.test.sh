@@ -106,4 +106,24 @@ for i in a b c; do merge_hook_flat "$h" stop "aw:$i" "{\"command\":\"/$i.sh # aw
 merge_hook_flat "$h" stop aw:a '{"command":"/a2.sh # aw:a"}'
 check "flat: re-merging the first entry keeps its position" "$(jq -r '[.hooks.stop[].command] | join(",")' "$h")" "/a2.sh # aw:a,/b.sh # aw:b,/c.sh # aw:c"
 
+# #6120: an empty or whitespace-only file is a missing one; a file that isn't one JSON object is refused, byte for byte.
+for blank in '' $' \n\n'; do
+  i=$(mktemp); printf '%s' "$blank" > "$i"
+  merge_hook "$i" Stop aw:a "$(mk /a.sh a)"
+  check "an empty file (${#blank} bytes) gets the entry" "$(jq -r '.hooks.Stop[0].hooks[0].command' "$i")" "/a.sh # aw:a"
+  printf '%s' "$blank" > "$i"
+  merge_hook "$i" Stop aw:a null
+  check "removal leaves an empty file (${#blank} bytes) alone" "$(wc -c < "$i" | tr -d ' ')" "${#blank}"
+done
+i=$(mktemp -d)/missing.json
+merge_hook "$i" Stop aw:a null
+check "removal creates no file" "$([ -e "$i" ] && echo yes || echo no)" "no"
+for broken in '{"hooks": ' '{} {}' '[]' 'null'; do
+  i=$(mktemp); printf '%s' "$broken" > "$i"
+  rc=0; out="$(merge_hook "$i" Stop aw:a "$(mk /a.sh a)" 2>&1)" || rc=$?
+  check "$broken: refused" "$rc" "1"
+  check "$broken: named" "$(printf '%s' "$out" | grep -cF "$i")" "1"
+  check "$broken: unchanged" "$(cat "$i")" "$broken"
+done
+
 exit $fail

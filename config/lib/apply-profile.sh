@@ -9,9 +9,12 @@
 # stays correct either way.
 set -euo pipefail
 
+# shellcheck source=merge-hook.sh
+source "$(dirname "${BASH_SOURCE[0]}")/merge-hook.sh"
+
 apply_profile() {
   local settings_file="$1" profile_file="$2" manifest_file="$3"
-  [ -f "$settings_file" ] || echo '{}' > "$settings_file"
+  if [ ! -f "$settings_file" ] || aw_json_blank "$settings_file"; then echo '{}' > "$settings_file"; fi
   [ -f "$manifest_file" ] || echo '{}' > "$manifest_file"
 
   local keys

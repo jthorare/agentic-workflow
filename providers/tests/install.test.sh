@@ -825,7 +825,92 @@ SH
   echo "PASS: test_setup_strips_executor_token_before_first_child"
 }
 
+# #6120: a hook config that exists but is empty (or only whitespace) gets the hook, and one that isn't a JSON object fails
+# by name and keeps its bytes. hook_install <provider> [args...] runs that installer in the sandbox HOME.
+hook_config() {
+  case "$1" in
+    claude | claude-settings) echo "$HOME/.claude/settings.json" ;;
+    codex) echo "$HOME/.codex/hooks.json" ;;
+    cursor) echo "$HOME/.cursor/hooks.json" ;;
+    antigravity) echo "$HOME/.gemini/config/hooks.json" ;;
+  esac
+}
+hook_install() {
+  local p="$1"; shift
+  if [ "$p" = claude-settings ]; then
+    CLAUDE_DIR="$HOME/.claude" bash -c 'set -euo pipefail; source "$1/providers/lib.sh"; source "$1/providers/claude/install.sh"; claude_install_settings' _ "$ROOT"
+  else
+    env -u CLAUDE_DIR -u SETTINGS_FILE -u CODEX_HOOKS_FILE -u CURSOR_HOOKS_FILE -u ANTIGRAVITY_HOOKS_FILE -u AW_HOOKS_DIR \
+      bash "$ROOT/providers/$p/install-hooks.sh" "$@"
+  fi
+}
+
+test_hook_installers_write_into_an_empty_config() {
+  local p blank f out entry
+  for p in claude claude-settings codex cursor antigravity; do
+    entry=block-destructive; [ "$p" != claude-settings ] || entry='# aw:winch'
+    for blank in '' $' \n\t\n'; do
+      setup_env
+      f="$(hook_config "$p")"; mkdir -p "$(dirname "$f")"; printf '%s' "$blank" > "$f"
+      out="$(hook_install "$p" 2>&1)" || fail "$p: install into an empty config failed: $out"
+      grep -qF "$entry" "$f" || fail "$p: empty config (${#blank} bytes) has no hook after install: $out"
+      jq -e 'type == "object"' "$f" >/dev/null || fail "$p: config is not a JSON object"
+      teardown_env
+    done
+  done
+  echo "PASS: test_hook_installers_write_into_an_empty_config"
+}
+
+test_hook_installers_refuse_a_broken_config() {
+  local p broken f out
+  for p in claude claude-settings codex cursor antigravity; do
+    for broken in '{"hooks": ' '{} {}' '[]'; do
+      setup_env
+      f="$(hook_config "$p")"; mkdir -p "$(dirname "$f")"; printf '%s' "$broken" > "$f"
+      if out="$(hook_install "$p" 2>&1)"; then fail "$p: install over $broken succeeded: $out"; fi
+      printf '%s' "$out" | grep -qF "$f" || fail "$p: $broken: the message does not name $f: $out"
+      [ "$(cat "$f")" = "$broken" ] || fail "$p: $broken was changed to $(cat "$f")"
+      teardown_env
+    done
+  done
+  echo "PASS: test_hook_installers_refuse_a_broken_config"
+}
+
+test_hook_uninstall_keeps_an_empty_or_broken_config() {
+  local p f out
+  for p in claude codex cursor antigravity; do
+    setup_env
+    f="$(hook_config "$p")"; mkdir -p "$(dirname "$f")"; printf ' \n' > "$f"
+    out="$(hook_install "$p" --uninstall 2>&1)" || fail "$p: uninstall with an empty config failed: $out"
+    [ "$(wc -c < "$f")" -eq 2 ] || fail "$p: uninstall rewrote an empty config"
+    printf '{"hooks": ' > "$f"
+    if out="$(hook_install "$p" --uninstall 2>&1)"; then fail "$p: uninstall of a broken config succeeded: $out"; fi
+    printf '%s' "$out" | grep -qF "$f" || fail "$p: uninstall does not name the broken config: $out"
+    [ "$(cat "$f")" = '{"hooks": ' ] || fail "$p: uninstall changed the broken config"
+    [ "$(ls -A "$(dirname "$f")" | grep -c "^$(basename "$f")\.")" = 0 ] || fail "$p: uninstall left a temp file"
+    teardown_env
+  done
+  echo "PASS: test_hook_uninstall_keeps_an_empty_or_broken_config"
+}
+
+test_permission_mode_and_profile_fill_an_empty_settings_file() {
+  setup_env
+  local f="$HOME/settings.json"
+  : > "$f"
+  (source "$ROOT/config/lib/claude-bypass.sh"; aw_claude_bypass "$f") >/dev/null || fail "bypass failed"
+  [ "$(jq -r '.permissions.defaultMode' "$f")" = bypassPermissions ] || fail "permission mode not set in an empty file"
+  : > "$f"; printf '{"skillOverrides":{"x":"off"}}' > "$HOME/profile.json"
+  (source "$ROOT/config/lib/apply-profile.sh"; apply_profile "$f" "$HOME/profile.json" "$HOME/manifest.json") >/dev/null || fail "apply_profile failed"
+  [ "$(jq -r '.skillOverrides.x' "$f")" = off ] || fail "profile not applied to an empty file"
+  teardown_env
+  echo "PASS: test_permission_mode_and_profile_fill_an_empty_settings_file"
+}
+
 test_setup_strips_executor_token_before_first_child
+test_hook_installers_write_into_an_empty_config
+test_hook_installers_refuse_a_broken_config
+test_hook_uninstall_keeps_an_empty_or_broken_config
+test_permission_mode_and_profile_fill_an_empty_settings_file
 test_links_managed_and_bootstrap_then_is_idempotent
 test_antigravity_shell_alias
 test_darwin_only_mcp_json_copy
