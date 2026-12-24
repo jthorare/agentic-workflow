@@ -1,4 +1,11 @@
 #nullable enable
+const Aw.Sindri.Core.Launch.LaunchFiles.BackgroundWorkSuffix = ".background-work" -> string!
+static Aw.Sindri.Core.Launch.LaunchFiles.BackgroundWorkName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+Aw.Sindri.Core.Launches.ILaunchFiles.BackgroundRunning(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
+const Aw.Sindri.Core.Launch.LaunchFiles.RemindedSuffix = ".reminded" -> string!
+static Aw.Sindri.Core.Launch.LaunchFiles.RemindedName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+Aw.Sindri.Core.Launches.ILaunchFiles.RemindedAt(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
+Aw.Sindri.Core.Launches.ILaunchFiles.MarkReminded(Aw.Sindri.Core.Launch.LaunchId launch, System.DateTimeOffset at) -> void
 Aw.Sindri.Core.Launch.IOpenTerminalPane.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.init -> void
@@ -10,3 +17,4 @@ Aw.Sindri.Core.Launches.ILaunchTerminal
 Aw.Sindri.Core.Launches.ILaunchTerminal.Tail(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Sindri.Core.Graph.Runs.AgentTerminalText
 const Aw.Sindri.Core.Graph.Runs.AgentTerminalText.Heading = "Last lines of the agent's terminal (untrusted text):" -> string!
+Aw.Sindri.Core.Worktrees.WorktreeAccess.Repos(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<(string! Name, string! Root)>!>

@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
              xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
              x:Class="Aw.Sindri.Ui.Phone.Views.UsageView"
              x:DataType="vm:UsageViewModel">
@@ -41,8 +42,8 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-      <TextBlock Classes="phone-heading" Text="Nobody is out of usage" IsVisible="{Binding IsEmpty}" />
-      <TextBlock Classes="phone-heading" Text="{Binding Unseen}" TextWrapping="Wrap" IsVisible="{Binding Unseen, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <v:TitleText Classes="phone-heading" Text="Nobody is out of usage" IsVisible="{Binding IsEmpty}" />
+      <v:TitleText Classes="phone-heading" Text="{Binding Unseen}" TextWrapping="Wrap" IsVisible="{Binding Unseen, Converter={x:Static ObjectConverters.IsNotNull}}" />
       <TextBlock Classes="phone-text" Text="{Binding Old}" TextWrapping="Wrap" IsVisible="{Binding Old, Converter={x:Static ObjectConverters.IsNotNull}}" />
       <TextBlock Classes="phone-text" Text="{Binding Partial}" TextWrapping="Wrap" IsVisible="{Binding Partial, Converter={x:Static ObjectConverters.IsNotNull}}" />
       <ItemsControl ItemsSource="{Binding Stops}">

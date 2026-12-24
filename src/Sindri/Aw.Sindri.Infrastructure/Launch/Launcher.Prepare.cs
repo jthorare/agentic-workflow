@@ -174,7 +174,8 @@ internal sealed partial class Launcher
         return (argv, session, seed);
     }
 
-    // #2151: a sandboxed agent is given the config's final place, in its read-only session home (the sandbox moves the staged file there once it has made the home, as it does a policy file);
+    // #2151: a sandboxed agent is given a place in its read-only session home; the sandbox moves the staged file there once it has made the home, as it does a policy file
+    // (on Seatbelt both go to the run area's agent-files folder instead, and the sandbox points the argv there, #6167);
     // the Sindri-home mask hides launch/, where the file is staged.
     private (string? Path, IReadOnlyList<string> Arguments) InSessionHome(string? staged, IReadOnlyList<string> arguments, LaunchId launch, bool sandboxEnabled)
     {

@@ -4,7 +4,7 @@ namespace Aw.Architecture.Tests;
 internal static class CoreJsonContextRule
 {
     // The reviewed list: Core's contexts, each named in csharp.md's second exception. A new one is an edit here and there.
-    private static readonly string[] _allowed = ["GraphJsonContext", "GraphOpJsonContext"];
+    private static readonly string[] _allowed = ["BoardDefinitionJsonContext", "GraphJsonContext", "GraphOpJsonContext"];
 
     /// <summary>
     /// The context names that break the rule, given Core's contexts and the rule's text; empty when the rule holds. At any count: a listed one Core no longer
