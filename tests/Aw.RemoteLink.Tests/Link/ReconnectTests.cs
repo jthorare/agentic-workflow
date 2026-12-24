@@ -293,6 +293,32 @@ public sealed class ReconnectTests
         _ = await f.Link.Disconnect();
     }
 
+    // And as Reconnecting is shown, before the wait for the first try has begun.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_resume_as_reconnecting_is_shown_makes_the_first_try_at_once()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        var opens = f.Transport.Opens;
+        f.Rig.Observer.OnChanged = state =>
+        {
+            if (state.Phase == LinkPhase.Reconnecting)
+            {
+                f.Rig.Observer.OnChanged = null;
+                _ = f.Link.Resume();
+            }
+        };
+        f.Rig.Gate.PauseAt(FakeStep.Open);
+
+        f.Transport.Drop();
+
+        await f.Rig.Gate.Reached(FakeStep.Open);   // the clock was not stepped
+        f.Rig.Gate.Release(FakeStep.Open);
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
+        Assert.Equal(opens + 1, f.Transport.Opens);
+        _ = await f.Link.Disconnect();
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task Resume_when_idle_does_nothing()
     {
