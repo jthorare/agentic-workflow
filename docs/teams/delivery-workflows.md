@@ -65,7 +65,7 @@ L1 alone is not enough here. It keeps agents without a sandbox, and the agent of
 | W2 is on main; for linux W3 too | `fix-bug` for small fixes and bugs. A cut run is started again by hand | ten real fixes, none of the last five rescued by hand |
 | L6 is on main | `main-red` on the linux computer | it brings one repair of a real red main to the point where the lead merges it |
 | L2 and L3 are on main, and the ten fixes are done | `deliver-card` for planned cards | ten real cards, none of the last five rescued by hand |
-| W11 is on main, and #1099 (L17) is closed by code | merging alone, on the three teams' own boards for this repo. Every other board keeps asking | the owner switched it on, once per computer |
+| W11 is on main, and a test shows that an agent session never has the owner's rights (#1099, L17) | merging alone, on the three teams' own boards for this repo. Every other board keeps asking | the owner switched it on, once per computer |
 
 **`deliver-card` and `fix-bug` are not switched on before the first part of work W11 is on main:** for their merge only the owner's own yes counts, in the app or on the paired phone. `main-red` merges nothing, so it waits only for L6.
 

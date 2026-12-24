@@ -61,4 +61,4 @@ The team runs its own Sindri here, with its own home and port. Yours, with your 
 - On linux and mac, after L21 is on main: `sindri profile set workflow.agent.use claude-code`.
 - For notifications (M10): make the key at Apple and put it on each computer that should send.
 - For each computer whose Sindri takes over cards: allow its agents to push (`sandbox.repos.<repo>.allowPush` in the profile).
-- On each computer, once, when work's W11 is on main and #1099 (in linux's L17) is closed by code: set the team's own board for this repo to merge alone, in the board's settings. You decided that on 2026-12-23. Until then the board asks you for each merge, and the lead merges by hand what was built outside the board. Every other board keeps asking.
+- On each computer, once, when work's W11 is on main and a test shows that an agent session never has the owner's rights (#1099, linux's L17): set the team's own board for this repo to merge alone, in the board's settings. You decided that on 2026-12-23. Until then the board asks you for each merge, and the lead may merge the team's own pull requests for this repo by hand. Every other board keeps asking.

@@ -30,7 +30,8 @@ Also after a compacted session and after your usage came back. You are one long 
 Stop the team's Sindri first. Then, in your checkout:
 
 ```bash
-AW_STATE_DIR=~/.agentic-workflow/sindri-team-build scripts/install-cs.sh --publish
+~/.agentic-workflow/bin-r1b/heavy --expensive \
+  env AW_STATE_DIR=~/.agentic-workflow/sindri-team-build scripts/install-cs.sh --publish
 ```
 
 Its last lines name the build, a folder under `~/.agentic-workflow/sindri-team-build/bin/cs/`. Start Sindri and its app from there:
@@ -41,7 +42,7 @@ export DOTNET_ROOT=<the folder of dotnet, often ~/.dotnet>
 AW_SINDRI_JUDGE=$B/judge AW_PACKETS_BIN=$B/aw-packets AW_UI_EVIDENCE_BIN=$B/ui-evidence $B/sindri
 ```
 
-`$B/sindri status` and `$B/sindri stop` work the same way. **Always set `AW_STATE_DIR` for the first command, and only for that one.** The script deletes old builds. It keeps the two newest, the one that is switched on, and the one that the Sindri of your session runs. It doesn't see what the owner's Sindri runs. With its own folder it can't reach the owner's builds.
+`$B/sindri status` and `$B/sindri stop` work the same way. `heavy` waits until no other big build runs on this computer. The script can't find it by itself, because it looks in its own folder. **Always set `AW_STATE_DIR` behind `env` in that command, and nowhere else.** The script deletes old builds. It keeps the two newest, the one that is switched on, and the one that the Sindri of your session runs. It doesn't see what the owner's Sindri runs. With its own folder it can't reach the owner's builds.
 
 For a quick look, `dotnet run --project src/Sindri/Aw.Sindri.Host -- --headless` starts Sindri from your checkout, and `dotnet run --project src/Sindri/Aw.Sindri.Ui.Desktop` opens the app. Steps with C# code don't run that way.
 
