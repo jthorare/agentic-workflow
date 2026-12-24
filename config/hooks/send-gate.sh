@@ -41,6 +41,11 @@ elif [ -f "$HOOK_DIR/../lib/locks.sh" ]; then
 else
   LOCKS_LIB=""
 fi
+# The queue repair (config/lib/outbox.sh, installed beside locks.sh). Without it a broken line stays where it is.
+for _aw_f in "$HOOK_DIR/lib/outbox.sh" "$HOOK_DIR/../lib/outbox.sh"; do
+  if [ -f "$_aw_f" ]; then . "$_aw_f" 2> /dev/null && break; fi
+done
+type aw_queue_repair > /dev/null 2>&1 || aw_queue_repair() { AW_QUEUE_BROKEN=""; }
 # shellcheck source=../lib/locks.sh — owned by Plan 6, Task 1; sourced only.
 [ -n "$LOCKS_LIB" ] && source "$LOCKS_LIB" 2>/dev/null
 
@@ -128,6 +133,15 @@ if [ -n "${AW_META_LANE:-}" ] && [ -n "$TO" ]; then
   case "$TO" in main|team-lead|"$META_LANE") allow ;; esac
 fi
 
+if [ -s "$OUTBOX_FILE" ] && acquire_lock "$LOCK_DIR" 5; then
+  REPAIRED=0
+  aw_queue_repair "$OUTBOX_FILE" || REPAIRED=1
+  release_lock "$LOCK_DIR"
+  # A queue that stays broken would refuse the resend too, so the message goes out.
+  [ "$REPAIRED" = 0 ] || { failopen outbox-unwritable; allow; }
+  [ -z "$AW_QUEUE_BROKEN" ] || failopen outbox-broken-line
+fi
+
 # What is queued stays its sender's (#6139): the main session has a null agentType. An unnamed subagent is told apart by
 # its agent_id too, because several share one type. A teammate's name is unique, so its id doesn't matter.
 SENDER_ID=""
@@ -136,12 +150,13 @@ SENDER_ID=""
 MINE='(.agentType == (if $me == "" then null else $me end)) and (.to == null or .to == $to) and ($id == "" or .agentId == null or .agentId == $id)'
 
 # Two kinds of message are never judged (#6139), so they are never queued:
-# - one that asks for something: ACTION, a verdict, a blocking finding, a question, or "stop" / "do not" / "don't" at the
-#   start of a sentence. The judge and the debounce below held such messages back.
+# - one that asks for something: ACTION, a verdict ("review: OK at <sha>" too), a blocking finding, a question, or "stop" /
+#   "do not" / "don't" at
+#   the start of a sentence. The judge and the debounce below held such messages back.
 # - one the sender insists on: the same text is already queued, or outbox-flush.sh has asked for this queue (`held`).
 FORCE=""
 if grep -qE '(^|[^A-Za-z])(ACTION|BLOCKING|BLOCKER|VERDICT)([^A-Za-z]|$)|\?["'"'"')]?([[:space:]]|$)' <<< "$MESSAGE" \
-  || grep -qiE '(^|[^A-Za-z])(verdict|blocking|changes requested|request changes)([^A-Za-z]|$)|(^[[:space:]]*|[.!:][[:space:]]+)(stop|do not|don'"'"'t)[[:space:]]' <<< "$MESSAGE"; then
+  || grep -qiE '(^|[^A-Za-z])(verdict|blocking|changes requested|request changes)([^A-Za-z]|$)|(^|[^A-Za-z])review:?[[:space:]]+OK at [0-9a-f]{7}|(^[[:space:]]*|[.!:][[:space:]]+)(stop|do not|don'"'"'t)[[:space:]]' <<< "$MESSAGE"; then
   FORCE=1
 elif [ -s "$OUTBOX_FILE" ] && [ -n "$(jq -r --arg to "$TO" --arg me "$AGENT_TYPE" --arg id "$SENDER_ID" --rawfile m <(printf '%s' "$MESSAGE") \
     "select($MINE and (.held == true or .text == \$m)) | \"y\"" "$OUTBOX_FILE" 2>/dev/null)" ]; then
@@ -222,9 +237,16 @@ $DIGEST"
     ;;
   batch|*)
     if acquire_lock "$LOCK_DIR" 5; then
-      jq -nc --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg agent "$AGENT_TYPE" --arg id "$SENDER_ID" --arg to "$TO" --rawfile text <(printf '%s' "$MESSAGE") \
+      if ! {
+        jq -nc --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg agent "$AGENT_TYPE" --arg id "$SENDER_ID" --arg to "$TO" --rawfile text <(printf '%s' "$MESSAGE") \
         '{ts: $ts, agentType: (if $agent == "" then null else $agent end), to: (if $to == "" then null else $to end), text: $text}
-         + (if $id == "" then {} else {agentId: $id} end)' >> "$OUTBOX_FILE"
+         + (if $id == "" then {} else {agentId: $id} end)' >> "$OUTBOX_FILE";
+      } 2> /dev/null; then
+        # Nothing was queued (a full disk, a read-only file), so "Queued" would lose the text.
+        release_lock "$LOCK_DIR"
+        failopen outbox-unwritable
+        allow
+      fi
       release_lock "$LOCK_DIR"
     else
       # Could not take the lock, so the item was not queued: deny-as-queued would lose it. Send it instead.
