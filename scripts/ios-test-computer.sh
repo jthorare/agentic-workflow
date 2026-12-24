@@ -183,7 +183,8 @@ GIT_SSH_COMMAND=/usr/bin/false
 GIT_TERMINAL_PROMPT=0
 ENV
 }
-quoted() { local v; while IFS= read -r v; do printf " '%s'" "${v//\'/\'\\\'\'}"; done; }
+# The replacement comes from a variable: written in place, bash 3.2 keeps its backslashes and the quoting breaks.
+quoted() { local v q="'\\''"; while IFS= read -r v; do printf " '%s'" "${v//\'/$q}"; done; }
 # script <file> <what follows the environment>
 script() { { echo '#!/bin/sh'; printf 'exec /usr/bin/env -i%s %s\n' "$(environment | quoted)" "$2"; } > "$1" && chmod 700 "$1"; }
 
@@ -216,7 +217,7 @@ if [ -t 0 ]; then
   : > "\$TMPDIR/stand-in-\$\$.jsonl"
   for event in SessionStart UserPromptSubmit; do
     printf '{"session_id":"stand-in-%s","hook_event_name":"%s","cwd":"%s","transcript_path":"%s"}' "\$\$" "\$event" "\$PWD" "\$TMPDIR/stand-in-\$\$.jsonl" |
-      AW_HOOK_PROVIDER=$(hook_provider "$p") bash '$ROOT/config/hooks/fleet-state.sh' > /dev/null 2>&1
+      AW_HOOK_PROVIDER=$(hook_provider "$p") bash $(quoted <<< "$ROOT/config/hooks/fleet-state.sh") > /dev/null 2>&1
   done
 fi
 echo "stand-in $p: type a line"
@@ -229,7 +230,7 @@ STUB
     printf '#!/bin/sh\nexec%s "$@"\n' "$(quoted <<< "$f")" > "$DIR/bin/$p"
   done
   find "$DIR/bin" -type f -exec chmod 700 {} +
-  script "$DIR/bin/sindri" "'$SINDRI' \"\$@\""
+  script "$DIR/bin/sindri" "$(quoted <<< "$SINDRI") \"\$@\""
   # What sshd runs for every command of a connection. $SSH_ORIGINAL_COMMAND is what the client asked for.
   script "$DIR/ssh/command" 'SSH_CONNECTION="$SSH_CONNECTION" /bin/sh -c "$SSH_ORIGINAL_COMMAND"'
   [ -f "$DIR/ssh/host_key" ] || ssh-keygen -q -t ed25519 -N '' -C test-computer -f "$DIR/ssh/host_key" || return 1
@@ -319,10 +320,12 @@ start() {
     ! answers "$p" || refuse "port $p is in use"
   done
   [ -x "$SINDRI" ] || refuse "no build at $SINDRI: run  heavy --light dotnet build src/Sindri/Aw.Sindri.Host  in $ROOT"
-  drop_links
-  # One start at a time.
+  # One start at a time. Until the lock is held only the folder and its mark are written, and the mark not through a link.
+  local mark="$DIR/$MARK"
+  [ ! -L "$mark" ] || rm -f "${mark:?}"
   mkdir -p "$DIR" && chmod 700 "$DIR" && echo "$DIR" > "$DIR/$MARK" && mkdir "$DIR/starting" 2> /dev/null || refuse "another start runs (or remove $DIR/starting)"
   trap 'rmdir "$DIR/starting" 2> /dev/null' EXIT
+  drop_links
   prepare || { say "could not make $DIR" >&2; return 1; }
   : > "$DIR/pids"
   [ -f "$DIR/s/profile/profile.yaml" ] || "$DIR/bin/sindri" profile init > "$DIR/log/profile.log" 2>&1 || fail "profile init failed"
