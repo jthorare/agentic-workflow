@@ -41,11 +41,12 @@ internal sealed record ContinuedStep(NodeRunAddress Origin, string Previous)
     public LaunchRequest Apply(LaunchRequest request)
     {
         var worktree = RunAgentLaunches.WorktreeFor(Origin, request.RepoPath);
+        var earlier = Previous.StartsWith("idle:", StringComparison.Ordinal) ? "a step whose agent ended idle, at its prompt and without reporting" : "an interrupted step";
         var note = string.Join(
             '\n',
             string.Empty,
             string.Empty,
-            $"This continues an interrupted step. Its commits and files are already in this worktree, on the branch {Origin.WorkBranch}.",
+            $"This continues {earlier}. Its commits and files are already in this worktree, on the branch {Origin.WorkBranch}.",
             "Read 'git log' and 'git status' first. Do not redo the diagnosis and do not repeat edits that are finished.",
             $"Before you push or open a pull request, look for the pushed branch and an existing pull request ('gh pr list --head {Origin.WorkBranch}') and use them.",
             "Then finish what is missing.",

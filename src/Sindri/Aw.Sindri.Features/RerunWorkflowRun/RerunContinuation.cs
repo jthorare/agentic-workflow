@@ -9,13 +9,15 @@ using Aw.Sindri.Core.Launches;
 
 namespace Aw.Sindri.Features.RerunWorkflowRun;
 
-/// <summary>Says whether an interrupted or lost agent step may continue in its earlier worktree, and what the new run is told about it.</summary>
+/// <summary>Says whether an interrupted, lost or idle agent step may continue in its earlier worktree, and what the new run is told about it.</summary>
 /// <param name="runs">The source run's node runs and the runs in flight.</param>
 /// <param name="guard">Says whether a step's earlier session and worktree are free; without it a continue is refused.</param>
 /// <param name="sessions">The launches view, to see that the earlier launch ended.</param>
 internal sealed class RerunContinuation(IWorkflowRunStore runs, IContinuationGuard? guard = null, ILaunchViews? sessions = null)
 {
-    // why: the continuation puts a new agent in the old worktree, so it starts only when the step stopped from outside, its session is provably gone and no other continuation of it runs
+    private static readonly string[] _continuable = ["interrupted:", "lost:", "idle:"];
+
+    // why: the continuation puts a new agent in the old worktree, so it starts only when the step stopped without finishing, its session is provably gone and no other continuation of it runs
     internal async ValueTask<Result<JsonObject>> Check(WorkflowRun source, GraphSpec spec, string fromNode, CancellationToken cancellationToken)
     {
         var from = NodeId.From(fromNode);
@@ -61,7 +63,7 @@ internal sealed class RerunContinuation(IWorkflowRunStore runs, IContinuationGua
         return busy is null ? null : SindriErrors.GraphContinueRefused.With(busy);
     }
 
-    // the step's error, when the step was stopped from outside
+    // the step's error, when Sindri or the computer stopped it, or its agent sat idle and never reported
     private async ValueTask<Result<string>> Stopped(WorkflowRun source, NodeId from, string fromNode, CancellationToken cancellationToken)
     {
         var rows = await runs.NodeRuns(source.Id, cancellationToken).ConfigureAwait(false);
@@ -71,8 +73,8 @@ internal sealed class RerunContinuation(IWorkflowRunStore runs, IContinuationGua
         }
 
         var row = rows.Value.FirstOrDefault(r => r.NodeId == from && r.ItemIndex == 0);
-        return row is { Status: NodeRunStatus.Failed, Error: { } error } && (error.StartsWith("interrupted:", StringComparison.Ordinal) || error.StartsWith("lost:", StringComparison.Ordinal))
+        return row is { Status: NodeRunStatus.Failed, Error: { } error } && Array.Exists(_continuable, prefix => error.StartsWith(prefix, StringComparison.Ordinal))
             ? error
-            : SindriErrors.GraphContinueRefused.With($"'{fromNode}' was not interrupted or lost in '{source.Id.Value}'");
+            : SindriErrors.GraphContinueRefused.With($"'{fromNode}' was not interrupted, lost or idle in '{source.Id.Value}'");
     }
 }

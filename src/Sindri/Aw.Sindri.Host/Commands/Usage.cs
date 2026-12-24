@@ -204,7 +204,7 @@ internal static class Usage
         "       sindri wf pause <slug> [--json]   turn the workflow's triggers off; revisions stay and runs in flight keep going",
         "       sindri wf delete <slug> [--json]   delete a workflow that is off with no run going: it leaves the list for good, revisions and runs stay readable, its resources are deleted",
         "       sindri wf cancel <run> [--json]   ask a run in flight to stop (exit 0 ok, 1 not running, 2 refused)",
-        "       sindri wf rerun <run> --from <node> [--input <json>] [--continue] [--json]   start a new run of that run's revision: steps before <node> keep their stored output, <node> and the steps after it run again; --continue finishes an interrupted or lost <node> on its saved worktree and branch (exit 0 ok, 1 not running, 2 refused)",
+        "       sindri wf rerun <run> --from <node> [--input <json>] [--continue] [--json]   start a new run of that run's revision: steps before <node> keep their stored output, <node> and the steps after it run again; --continue finishes an interrupted, lost or idle <node> on its saved worktree and branch (exit 0 ok, 1 not running, 2 refused)",
         "       sindri wf switch <run> <node> [--item <index>]   close the node's session and continue its work on another agent in the same worktree; a node continues once (exit 0 asked, 2 refused)",
         "       sindri wf takeover <run> <node> [--item <index>] [--json]   take the run_agent node the run waits on over: its timeout pauses and only you report it (exit 0 ok, 1 not running, 2 refused)",
         "       sindri wf handback <run> <node> [--item <index>] [--json]   hand a taken-over run_agent node back: its timeout resumes with what was left (exit 0 ok, 1 not running, 2 refused)",
