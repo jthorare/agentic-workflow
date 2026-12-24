@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
@@ -24,9 +25,10 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
         case "$1" in
           version) echo "rex 1.0.2-preview.2" ;;
           block) /bin/cat "$dir/inspect.json" ;;
-          capture) /bin/cat "$dir/screen"; [ ! -f "$dir/late" ] || /bin/mv "$dir/late" "$dir/screen" ;;
+          capture) [ ! -f "$dir/slow" ] || /bin/sleep 0.1; /bin/cat "$dir/screen" ;;
           send) /bin/cat > "$dir/typed" ;;
-          send-key) printf '%s\n' "$6" >> "$dir/keys" ;;
+          send-key) printf '%s\n' "$6" >> "$dir/keys"
+            [ ! -f "$dir/echo" ] || { /bin/sleep "$(/bin/cat "$dir/after")"; /bin/mv "$dir/echo" "$dir/screen"; } >/dev/null 2>&1 & ;;
           *) exit 64 ;;
         esac
         """;
@@ -90,21 +92,76 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
         Assert.Contains("send-key -s sess-9 -b blk_1 enter", Calls, StringComparer.Ordinal);
     }
 
-    [Fact]
-    public async Task An_echo_the_first_capture_after_a_key_missed_is_captured_without_waiting_for_the_next_tick()
+    [Theory]
+    [InlineData("0.03")]
+    [InlineData("0.08")]
+    [InlineData("0.2")]
+    public async Task An_echo_that_comes_after_the_key_is_captured_without_waiting_for_the_next_tick(string seconds)
     {
-        var source = new RexTerminalPaneSource(new ProcessToolRunner(), name => name == "PATH" ? _bin : null, systemFolders: [], tick: TimeSpan.FromHours(1));
-        await using var pane = (await source.Open(Ref(), size: null, Token)).Value;
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        stop.CancelAfter(TimeSpan.FromSeconds(20));
+        await using var pane = (await OnlyKeysCapture()).Value;
+        using var stop = Limit();
         await using var frames = pane.Frames(stop.Token).GetAsyncEnumerator(stop.Token);
         Assert.True(await frames.MoveNextAsync());
+        Echo("claude> echoed\n", seconds);
 
-        await File.WriteAllTextAsync(Path.Combine(_bin, "late"), "claude> echoed\n", Token);   // the program draws the echo only after one capture
         Assert.True((await pane.SendKey("Enter", Token)).IsSuccess);
 
         Assert.True(await frames.MoveNextAsync());
         Assert.Equal(["claude> echoed"], frames.Current.Rows);
+    }
+
+    [Fact]
+    public async Task A_key_that_changes_nothing_is_looked_for_four_more_times_and_then_the_pane_rests()
+    {
+        await using var pane = (await OnlyKeysCapture()).Value;
+        using var stop = Limit();
+        await using var frames = pane.Frames(stop.Token).GetAsyncEnumerator(stop.Token);
+        Assert.True(await frames.MoveNextAsync());
+        var next = frames.MoveNextAsync().AsTask();
+        var before = Captures();
+
+        Assert.True((await pane.SendKey("Enter", Token)).IsSuccess);
+        while (Captures() < before + 5)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(20), stop.Token);
+        }
+
+        await Task.Delay(TimeSpan.FromMilliseconds(600), Token);
+        Assert.Equal(before + 5, Captures());
+        Assert.False(next.IsCompleted);
+        await stop.CancelAsync();
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => next);
+    }
+
+    [Fact]
+    public async Task Keys_faster_than_the_captures_do_not_queue_one_capture_each()
+    {
+        await using var pane = (await OnlyKeysCapture()).Value;
+        using var stop = Limit();
+        await using var frames = pane.Frames(stop.Token).GetAsyncEnumerator(stop.Token);
+        Assert.True(await frames.MoveNextAsync());
+        var next = frames.MoveNextAsync().AsTask();
+        var before = Captures();
+        await File.WriteAllTextAsync(Path.Combine(_bin, "slow"), string.Empty, Token);
+
+        for (var i = 0; i < 30; i++)
+        {
+            Assert.True((await pane.SendKey("Enter", Token)).IsSuccess);
+        }
+
+        Screen("claude> after the last key\n");
+        Assert.True((await pane.SendKey("Enter", Token)).IsSuccess);
+        Assert.True(await next);
+        while (!frames.Current.Rows.SequenceEqual(["claude> after the last key"], StringComparer.Ordinal))
+        {
+            Assert.True(await frames.MoveNextAsync());
+        }
+
+        next = frames.MoveNextAsync().AsTask();
+        await Task.Delay(TimeSpan.FromSeconds(2), Token);
+        Assert.InRange(Captures() - before, 1, 20);   // 31 keys
+        await stop.CancelAsync();
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => next);
     }
 
     [Fact]
@@ -212,6 +269,23 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
         pane.Attend(PaneAttention.Visible);
         Assert.True(await next);
         Assert.Equal(["claude> changed while hidden"], frames.Current.Rows);
+    }
+
+    // A tick of an hour: after the first frame only a key can make the source capture.
+    private async Task<Result<IOpenTerminalPane>> OnlyKeysCapture() =>
+        await new RexTerminalPaneSource(new ProcessToolRunner(), name => name == "PATH" ? _bin : null, systemFolders: [], tick: TimeSpan.FromHours(1)).Open(Ref(), size: null, Token);
+
+    private static CancellationTokenSource Limit()
+    {
+        var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        limit.CancelAfter(TimeSpan.FromSeconds(20));
+        return limit;
+    }
+
+    private void Echo(string screen, string seconds)
+    {
+        File.WriteAllText(Path.Combine(_bin, "after"), seconds);
+        File.WriteAllText(Path.Combine(_bin, "echo"), screen);
     }
 
     private int Captures() => Calls.Count(static c => c == "capture -s sess-9 -b blk_1 --format=vt --trim");
