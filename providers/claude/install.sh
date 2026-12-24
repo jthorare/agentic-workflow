@@ -138,7 +138,10 @@ SHELL_EOF
   if cmp -s "$si_tmp" "$si_file" 2>/dev/null; then
     echo "  shell-integration.sh: already up to date (skipped)"
   else
-    mv "$si_tmp" "$si_file"
+    if ! mv "$si_tmp" "$si_file"; then
+      echo "  WARN: could not write $si_file — leaving it alone" >&2
+      rm -f "$si_tmp"; config_refused=1; return 0
+    fi
     echo "  shell-integration.sh: written"
   fi
   rm -f "$si_tmp"

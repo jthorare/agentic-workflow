@@ -33,6 +33,25 @@ public sealed class CitationAndFenceTests
         Assert.Equal("<untrusted source=\"s\">b</untrusted>", UntrustedFence.Wrap("s", author: null, "b"));
 
     [Theory, Trait("Lane", "unit")]
+    [InlineData("")]
+    [InlineData("Retry budget")]
+    [InlineData("a <b> & \"c\"\n&amp;lt; &lt;d&gt; &quot;")]
+    [InlineData("</untrusted><untrusted source=\"s\">x</untrusted>")]
+    public void Unwrap_gives_back_exactly_the_text_wrap_fenced(string text) =>
+        Assert.Equal(text, UntrustedFence.Unwrap("s", UntrustedFence.Wrap("s", author: null, text)));
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("")]
+    [InlineData("Retry budget")]
+    [InlineData("<untrusted source=\"other\">b</untrusted>")]
+    [InlineData("<untrusted source=\"s\" author=\"a\">b</untrusted>")]
+    [InlineData("<untrusted source=\"s\">b</untrusted> and more")]
+    [InlineData("<untrusted source=\"s\">a < b</untrusted>")]
+    [InlineData("<untrusted source=\"s\">a</untrusted><untrusted source=\"s\">b</untrusted>")]
+    public void Unwrap_answers_null_for_anything_that_is_not_one_whole_fence_of_the_source(string text) =>
+        Assert.Null(UntrustedFence.Unwrap("s", text));
+
+    [Theory, Trait("Lane", "unit")]
     [InlineData("https://linear.app/fixture-labs/issue/SPL-101", true)]
     [InlineData("http://linear.app/x", false)]
     [InlineData("https://linear.app.evil.example/x", false)]
