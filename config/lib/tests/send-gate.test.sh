@@ -471,6 +471,17 @@ test_a_broken_queue_line_does_not_block_the_resend() {
   echo "PASS: test_a_broken_queue_line_does_not_block_the_resend"
 }
 
+test_a_blocked_review_at_a_head_is_never_queued() {
+  local bin_dir out outbox word
+  for word in blocked BLOCKED; do
+    bin_dir="$(setup_counting_judge)"; outbox="$(mktemp -d)"
+    out="$(run_hook "$(send_input review-6121 a1 main "PR 6164 review: $word at c14251524a364f5a6f599735ccfb5d8e925cc25c")" "$bin_dir" "$outbox")"
+    [ "$(decision "$out")" = allow ] || { echo "FAIL: a '$word' result must go out, got $out"; exit 1; }
+    [ "$(calls "$bin_dir")" -eq 0 ] || { echo "FAIL: a review result needs no judge"; exit 1; }
+  done
+  echo "PASS: test_a_blocked_review_at_a_head_is_never_queued"
+}
+
 test_a_review_ok_at_a_head_is_never_queued() {
   local bin_dir out outbox; bin_dir="$(setup_counting_judge)"; outbox="$(mktemp -d)"
   out="$(run_hook "$(send_input review-6121 a1 main "PR 6142 review: OK at f9dbb383e283c117a2971fb6bbae0be30ca12e15")" "$bin_dir" "$outbox")"
@@ -504,4 +515,5 @@ test_the_queued_answer_tells_each_sender_the_truth
 test_a_queue_that_cannot_be_written_lets_the_message_through
 test_a_broken_queue_line_does_not_block_the_resend
 test_a_review_ok_at_a_head_is_never_queued
+test_a_blocked_review_at_a_head_is_never_queued
 echo "All send-gate tests passed."
