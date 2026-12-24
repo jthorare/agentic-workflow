@@ -212,7 +212,7 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
         IsStarting = true;
         Detach();
         (_failed, _cantTell) = (null, false);
-        Message = "Starting the Mate…";
+        Message = MateWords.Starting;
         try
         {
             // why: what the screen shows may be old; only the Restart question may stop a Mate

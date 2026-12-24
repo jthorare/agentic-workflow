@@ -7,6 +7,9 @@ namespace Aw.Sindri.Ui.Phone.Mate;
 internal static class MateWords
 {
     internal const string Stopped = "The Mate isn't running.";
+    internal const string Starting = "Starting the Mate…";
+    internal const string StoppedTitle = "The Mate isn't running";
+    internal const string NoChatTitle = "No chat with this Mate";
     internal const string StartToChat = "Start it to chat with it here.";
     internal const string Stale = "The Mate is left from before Sindri restarted and can't reach its tools yet. Sindri brings it back by itself; Restart does it now.";
     private const string NoAnswer = "No answer from your computer. This is what runs now.";

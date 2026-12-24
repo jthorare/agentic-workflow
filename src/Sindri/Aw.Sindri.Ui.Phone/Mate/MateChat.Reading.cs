@@ -29,13 +29,14 @@ internal sealed partial class MateChat
         IsAsking = Is(view.State, "asking");
         if (view.Conversation is { } conversation)
         {
-            _missingSince = null;
+            (_missingSince, HasNoChat) = (null, false);
             Take(view, conversation);
             return;
         }
 
         _missingSince ??= _clock.GetUtcNow();
-        Status = _clock.GetUtcNow() - _missingSince < _patience ? MateChatWords.Waiting : MateChatWords.NoChat;
+        HasNoChat = _clock.GetUtcNow() - _missingSince >= _patience;
+        Status = HasNoChat ? MateChatWords.NoChat : MateChatWords.Waiting;
     }
 
     private void Take(MateMessagesView view, string conversation)

@@ -72,25 +72,21 @@ internal sealed partial class MateChat : ObservableObject
         {
             Set(ref field, value);
             OnChanged(nameof(NeedsTerminal));
+            OnChanged(nameof(IsRefused));
         }
     }
+
+    /// <summary>Gets a value indicating whether the note says that Sindri refused the text.</summary>
+    public bool IsRefused => Note?.StartsWith(MateChatWords.NotSent, StringComparison.Ordinal) == true;
 
     /// <summary>Gets a value indicating whether the last text is one that only the terminal takes.</summary>
     public bool NeedsTerminal => Is(Note, MateChatWords.OnlyThere) || Is(Note, MateChatWords.HelpOnlyThere);
 
     /// <summary>Gets why no message shows or the read failed, or null.</summary>
-    public string? Status
-    {
-        get;
-        private set
-        {
-            Set(ref field, value);
-            OnChanged(nameof(HasNoChat));
-        }
-    } = MateChatWords.Waiting;
+    public string? Status { get; private set => Set(ref field, value); } = MateChatWords.Waiting;
 
-    /// <summary>Gets a value indicating whether this Mate turned out to have no chat. Nothing can be typed to it here.</summary>
-    public bool HasNoChat => Is(Status, MateChatWords.NoChat);
+    /// <summary>Gets a value indicating whether this Mate turned out to have no chat. A failed read says nothing about that.</summary>
+    public bool HasNoChat { get; private set => Set(ref field, value); }
 
     /// <summary>Gets a value indicating whether the Mate has a chat.</summary>
     public bool HasChat { get; private set => Tell(ref field, value); }
@@ -114,7 +110,7 @@ internal sealed partial class MateChat : ObservableObject
 
             Tell(ref field, value);
             _missingSince = null;
-            (IsWorking, IsAsking) = (false, false);
+            (IsWorking, IsAsking, HasNoChat) = (false, false, false);
             // why: the tab says that the Mate doesn't run, so "waiting" would contradict it
             Status = Lines.Count > 0 || value ? null : MateChatWords.Waiting;
         }

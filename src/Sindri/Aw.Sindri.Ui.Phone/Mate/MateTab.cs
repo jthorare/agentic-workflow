@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.ComponentModel;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.ViewModels;
@@ -10,6 +11,9 @@ namespace Aw.Sindri.Ui.Phone.Mate;
 /// </summary>
 internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
 {
+    // what of the chat decides how the page looks
+    private static readonly string[] _retold = [nameof(MateChat.HasNoChat), nameof(MateChat.Draft), nameof(MateChat.Note)];
+
     private bool _on;
     private bool _opened;
 
@@ -24,6 +28,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
         Back = new PhoneCommand(() => Open(on: false));
         Mate.PropertyChanged += OnMate;
         Chat.PropertyChanged += OnChat;
+        Chat.Lines.CollectionChanged += OnLines;
         Follow();
     }
 
@@ -59,11 +64,46 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
     /// <summary>Gets a value indicating whether the chat shows.</summary>
     public bool ShowsChat => IsWide || !ShowsTerminal;
 
-    /// <summary>Gets a value indicating whether the Mate is stopped and nothing was said, so the page is only about starting it.</summary>
-    public bool IsEmpty => Mate.IsKnownStopped && Chat.Lines.Count == 0;
+    /// <summary>Gets a value indicating whether there is nothing to read or lose here: the Mate is stopped or has no chat, and no text waits.</summary>
+    public bool IsEmpty => (Mate.IsKnownStopped || Chat.HasNoChat) && !ShowsTerminal && Chat.Lines.Count == 0 && Chat.Draft.Length == 0 && Chat.Note is null;
 
-    /// <summary>Gets the line about the Mate.</summary>
-    public string Line => IsEmpty && string.Equals(Mate.Message, MateWords.Stopped, StringComparison.Ordinal) ? MateWords.StartToChat : Mate.Message;
+    /// <summary>Gets the title of the empty page.</summary>
+    public string Title
+    {
+        get
+        {
+            if (Mate.IsStarting)
+            {
+                return MateWords.Starting;
+            }
+
+            return Mate.IsKnownStopped ? MateWords.StoppedTitle : MateWords.NoChatTitle;
+        }
+    }
+
+    /// <summary>Gets the line about the Mate. On the empty page it is the sentence under the title, and a question or a start takes its place.</summary>
+    public string Line
+    {
+        get
+        {
+            if (!IsEmpty)
+            {
+                return Mate.Message;
+            }
+
+            if (Mate.IsAsking || Mate.IsStarting)
+            {
+                return string.Empty;
+            }
+
+            if (Mate.Message.Length > 0 && !string.Equals(Mate.Message, MateWords.Stopped, StringComparison.Ordinal))
+            {
+                return Mate.Message;
+            }
+
+            return Mate.IsKnownStopped ? MateWords.StartToChat : MateChatWords.NoChat;
+        }
+    }
 
     /// <summary>Gets a value indicating whether the terminal's button is the one to tap: there is no chat, and no question is up.</summary>
     public bool TerminalIsMain => Chat.HasNoChat && !Mate.IsAsking;
@@ -105,6 +145,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
         Shown(on: false);
         Mate.PropertyChanged -= OnMate;
         Chat.PropertyChanged -= OnChat;
+        Chat.Lines.CollectionChanged -= OnLines;
         Mate.Dispose();
     }
 
@@ -118,11 +159,15 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
     {
         if (string.Equals(e.PropertyName, nameof(PhoneMateViewModel.IsRunning), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(PhoneMateViewModel.IsKnownStopped), StringComparison.Ordinal))
         {
-            Follow();
+            Follow();   // why: it tells too
         }
-
-        Retell();
+        else
+        {
+            Retell();
+        }
     }
+
+    private void OnLines(object? sender, NotifyCollectionChangedEventArgs e) => Retell();
 
     // why: a chat that went away may mean that the Mate stopped
     private void OnChat(object? sender, PropertyChangedEventArgs e)
@@ -132,7 +177,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
             Mate.Reload.Execute(parameter: null);
         }
 
-        if (string.Equals(e.PropertyName, nameof(MateChat.HasNoChat), StringComparison.Ordinal))
+        if (e.PropertyName is { } name && _retold.Contains(name))
         {
             Retell();
         }
@@ -148,7 +193,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
 
     private void Retell()
     {
-        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(ShowsChat), nameof(OffersTerminal), nameof(IsEmpty), nameof(Line), nameof(TerminalIsMain)])
+        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(ShowsChat), nameof(OffersTerminal), nameof(IsEmpty), nameof(Title), nameof(Line), nameof(TerminalIsMain)])
         {
             OnChanged(name);
         }

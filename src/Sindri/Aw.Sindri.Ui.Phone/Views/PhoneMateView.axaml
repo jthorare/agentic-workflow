@@ -9,7 +9,7 @@
     <Style Selector="StackPanel.head > WrapPanel">
       <Setter Property="HorizontalAlignment" Value="Right" />
     </Style>
-    <!-- Stopped, with nothing said: the head is the whole page, in the middle of it. -->
+    <!-- Stopped or without a chat, with nothing to read: the head is the whole page, in the middle of it. -->
     <Style Selector="StackPanel.head.empty">
       <Setter Property="Grid.RowSpan" Value="2" />
       <Setter Property="VerticalAlignment" Value="Center" />
@@ -23,7 +23,7 @@
   </UserControl.Styles>
   <Grid RowDefinitions="Auto,*">
     <StackPanel Classes="head" Classes.empty="{Binding IsEmpty}" Margin="16,0,16,8" Spacing="8">
-      <TextBlock Classes="phone-large" Text="The Mate isn't running" TextWrapping="Wrap" IsVisible="{Binding IsEmpty}" />
+      <TextBlock Classes="phone-large" Text="{Binding Title}" TextWrapping="Wrap" IsVisible="{Binding IsEmpty}" AutomationProperties.LiveSetting="Polite" />
       <TextBlock Classes="phone-caption" Text="{Binding Line}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                  IsVisible="{Binding Line, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <WrapPanel ItemSpacing="8" LineSpacing="8">

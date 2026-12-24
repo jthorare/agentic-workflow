@@ -20,7 +20,7 @@ The number above a screen in the mockups leads to the name that `bash scripts/io
 | 5.11, 5.12 | `5.11-another-install`, `5.12-no-tunnels` |
 | 5.13, 5.14 | `5.13-local-network`, `5.14-remote-off` |
 | 6, 7, 8 | `6-home`, `7-needs-you`, `8-live-wall` |
-| 9 | `9-mate` to `9m-mate-start` |
+| 9 | `9-mate` to `9o-mate-starting` |
 | 10, 11 | `10-usage`, `11-remove` |
 | E1, E2 | `E1-boards-empty`, `E2-needs-you-empty` |
 | L1 | `L1-locked` |

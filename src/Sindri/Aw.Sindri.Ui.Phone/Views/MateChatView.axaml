@@ -36,6 +36,9 @@
     <Style Selector="StackPanel.message > TextBlock.phone-caption.doubt">
       <Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" />
     </Style>
+    <Style Selector="TextBlock.phone-caption.refused, TextBlock.phone-text.refused">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Error}" />
+    </Style>
     <!-- It waits for you, so it looks like the warning chip. -->
     <Style Selector="Border.phone-card.asking">
       <Setter Property="Background" Value="{DynamicResource Brush.AttentionSoft}" />
@@ -65,7 +68,7 @@
             <Button Classes="phone small" Classes.primary="{Binding !$parent[v:PhoneMateView].((m:MateTab)DataContext).Mate.IsAsking, FallbackValue=True}" HorizontalAlignment="Left" Content="Open terminal" Command="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).OpenTerminal}" IsVisible="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).OffersTerminal, FallbackValue=False}" />
           </StackPanel>
         </Border>
-        <TextBlock Classes="phone-text" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
+        <TextBlock Classes="phone-text" Classes.refused="{Binding IsRefused}" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
         <Panel IsVisible="{Binding NeedsTerminal}">
           <Button Classes="phone small" HorizontalAlignment="Left" Content="Open terminal" Command="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).OpenTerminal}" IsVisible="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).OffersTerminal, FallbackValue=False}" />
         </Panel>
@@ -91,7 +94,7 @@
                       <ItemsControl ItemsSource="{Binding Links}" IsVisible="{Binding HasLinks}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:CardLink">
-                            <Button Classes="phone small" Margin="0,4,0,0" HorizontalAlignment="Left" Click="OnLink" AutomationProperties.Name="{Binding Address.AbsoluteUri}">
+                            <Button Classes="phone small" Margin="0,4,0,0" HorizontalAlignment="Left" Click="OnLink" AutomationProperties.Name="{Binding Spoken}">
                               <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
                             </Button>
                           </DataTemplate>
@@ -99,7 +102,7 @@
                       </ItemsControl>
                     </StackPanel>
                   </Border>
-                  <TextBlock Classes="phone-caption" Classes.doubt="{Binding IsDoubtful}" Text="{Binding Caption}" TextWrapping="Wrap" />
+                  <TextBlock Classes="phone-caption" Classes.doubt="{Binding IsDoubtful}" Classes.refused="{Binding IsRefused}" Text="{Binding Caption}" TextWrapping="Wrap" />
                   <Button Classes="phone small" Content="Try again" Command="{Binding Retry}" IsVisible="{Binding CanRetry}"
                           IsEnabled="{Binding $parent[v:MateChatView].((m:MateChat)DataContext).CanRetry}" />
                 </StackPanel>

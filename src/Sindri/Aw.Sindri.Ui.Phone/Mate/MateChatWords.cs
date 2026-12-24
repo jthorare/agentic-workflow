@@ -18,6 +18,7 @@ internal static partial class MateChatWords
     internal const string Older = "Older messages are in the terminal";
     internal const string LeftOut = "Some messages are left out";
     internal const string TapAgain = "The Mate has a new conversation. Tap Send again to send this to it.";
+    internal const string NotSent = "Not sent: ";
     internal const string Waiting = "Waiting for the Mate's chat…";
     internal const string NoChat = "Chat isn't available for this Mate. Use its terminal.";
     internal const string Nothing = "Nothing said yet.";
@@ -51,7 +52,7 @@ internal static partial class MateChatWords
     /// <param name="text">The text.</param>
     /// <returns>The line for the box.</returns>
     internal static string WhyNot(Error refused, string text) =>
-        text.StartsWith('?') && string.Equals(refused.Code, InvalidInput, StringComparison.Ordinal) ? HelpOnlyThere : "Not sent: " + UntrustedText.Line(refused.Message);
+        text.StartsWith('?') && string.Equals(refused.Code, InvalidInput, StringComparison.Ordinal) ? HelpOnlyThere : NotSent + UntrustedText.Line(refused.Message);
 
     /// <summary>
     /// The web pages a message names, https only. Each says what it opens, a pull request by its number and any other page by its host; where two would read the same,
@@ -70,12 +71,14 @@ internal static partial class MateChatWords
                 .Take(MostLinks),
         ];
         var words = Array.ConvertAll(pages, Opens);
-        return [.. pages.Select((page, i) => new CardLink(words.Where(w => string.Equals(w, words[i], StringComparison.Ordinal)).Skip(1).Any() ? page.AbsoluteUri : words[i], page))];
+        return [.. pages.Select((page, i) => new CardLink(words.Where(w => string.Equals(w, words[i], StringComparison.Ordinal)).Skip(1).Any() ? CardLink.Plain(page) : words[i], page))];
     }
 
-    // why: the host in its ASCII form, so that a look-alike letter shows
+    // why: only github.com's own pull request pages are named by their number; anywhere else a path can say anything
     private static string Opens(Uri page) =>
-        PullRequest.Match(page.AbsolutePath) is { Success: true } pull ? "Open pull request " + pull.Groups["number"].Value : "Open " + page.IdnHost;
+        string.Equals(page.IdnHost, "github.com", StringComparison.Ordinal) && page.IsDefaultPort && PullRequest.Match(page.AbsolutePath) is { Success: true } pull
+            ? "Open pull request " + pull.Groups["number"].Value
+            : "Open " + CardLink.Host(page);
 
     [GeneratedRegex(@"[\p{Cc}\u2028\u2029]+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Breaks { get; }
@@ -83,6 +86,6 @@ internal static partial class MateChatWords
     [GeneratedRegex("""https://[^\s<>"'`()\[\]{}|\\]+""", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Links { get; }
 
-    [GeneratedRegex("/pull/(?<number>[0-9]+)(?:/|$)", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("^/[^/]+/[^/]+/pull/(?<number>[0-9]+)(?:/|$)", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex PullRequest { get; }
 }
