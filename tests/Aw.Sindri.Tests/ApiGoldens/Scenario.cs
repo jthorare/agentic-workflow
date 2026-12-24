@@ -180,7 +180,7 @@ internal sealed class Scenario(GoldenHost host)
         return await Fetch(route, ct);
     }
 
-    /// <summary>POST map/import as an agent session: still refused before it runs (import keeps the typed confirmation, owner q93, 2026-10-23).</summary>
+    /// <summary>POST map/import as an agent session: still refused before it runs (a session can't import a map).</summary>
     public async Task<string> SessionReview(CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
