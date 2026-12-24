@@ -15,10 +15,14 @@ internal sealed class IndexFiles(string directory)
     private static readonly TimeSpan _leftoverAge = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan _interruptedAge = TimeSpan.FromDays(7);
     private const string InterruptedSuffix = ".interrupted";
+    private const int LeaseAttempts = 3;
     private const UnixFileMode PrivateFile = UnixFileMode.UserRead | UnixFileMode.UserWrite;
     private const UnixFileMode PrivateDirectory = PrivateFile | UnixFileMode.UserExecute;
 
     internal string Root { get; } = directory;
+
+    /// <summary>For tests: runs between reading the pointer and taking the lease, where a publish and a sweep can fall.</summary>
+    internal Func<ValueTask> PointerRead { get; set; } = static () => ValueTask.CompletedTask;
 
     internal string DbPath(RepoName repo, string ulid) => Path.Combine(Root, $"{repo.Value}.{ulid}.db");
 
@@ -94,6 +98,7 @@ internal sealed class IndexFiles(string directory)
     {
         DeleteSidecars(path);
         File.Delete(path);
+        File.Delete(LeasePath(path));
     }
 
     internal static void DeleteSidecars(string path)
@@ -102,7 +107,11 @@ internal sealed class IndexFiles(string directory)
         File.Delete(path + "-shm");
     }
 
-    /// <summary>Deletes index files of the repo (exactly the index file pattern) that no pointer names, that are not the running or the interrupted build's file and that are older than 10 minutes. An interrupted build of any repo goes after 7 days: its repo may have left the profile.</summary>
+    /// <summary>
+    /// Deletes the index files of the repo (exactly the index file pattern) that no pointer names, that are not the interrupted build's file and that no reader or build holds a lease on.
+    /// A file older than the live one is superseded and goes at once. A newer one may be a build that has not taken its lease yet, so it stays for 10 minutes.
+    /// An interrupted build of any repo goes after 7 days: its repo may have left the profile.
+    /// </summary>
     internal void Sweep(RepoName repo, DateTimeOffset now)
     {
         if (!Directory.Exists(Root))
@@ -112,29 +121,94 @@ internal sealed class IndexFiles(string directory)
 
         DropExpired(now);
         var pattern = IndexFilePattern(repo);
-        var keep = new HashSet<string>(StringComparer.Ordinal);
-        if (LiveUlid(repo) is { } live)
+        var live = LiveUlid(repo);
+        var interrupted = InterruptedBuild(repo);
+        var files = new DirectoryInfo(Root).GetFiles($"{repo.Value}.*")
+            .Select(f => (Match: pattern.Match(f.Name), f.LastWriteTimeUtc))
+            .Where(static f => f.Match.Success)
+            .GroupBy(static f => f.Match.Groups["ulid"].Value, static f => f.LastWriteTimeUtc, StringComparer.Ordinal);
+        foreach (var file in files)
         {
-            _ = keep.Add(live);
-        }
-
-        if (RecordedBuild(repo) is { } building)
-        {
-            _ = keep.Add(building);
-        }
-
-        if (InterruptedBuild(repo) is { } interrupted)
-        {
-            _ = keep.Add(interrupted);
-        }
-
-        foreach (var file in new DirectoryInfo(Root).EnumerateFiles($"{repo.Value}.*"))
-        {
-            var match = pattern.Match(file.Name);
-            if (match.Success && !keep.Contains(match.Groups["ulid"].Value) && now - new DateTimeOffset(file.LastWriteTimeUtc) > _leftoverAge)
+            var ulid = file.Key;
+            var superseded = live is not null && string.CompareOrdinal(ulid, live) < 0;
+            if (string.Equals(ulid, live, StringComparison.Ordinal) || string.Equals(ulid, interrupted, StringComparison.Ordinal)
+                || (!superseded && now - new DateTimeOffset(file.Max()) <= _leftoverAge))
             {
-                file.Delete();
+                continue;
             }
+
+            DeleteUnleased(DbPath(repo, ulid));
+        }
+    }
+
+    /// <summary>
+    /// A shared lease on an index file: while it is held, no sweep of any process deletes the file. It is a lock on a file beside the index,
+    /// never on the index itself, which SQLite locks its own way. Null when a sweep holds the file right now.
+    /// </summary>
+    internal static IAsyncDisposable? TryLease(string path) => TryLock(path, FileAccess.Read, FileShare.Read);
+
+    /// <summary>The lease of a build on its own file.</summary>
+    /// <exception cref="IOException">Another process holds the file alone.</exception>
+    internal static IAsyncDisposable Lease(string path) => TryLease(path) ?? throw new IOException("The build file is locked by another process.");
+
+    /// <summary>The live index file, with a lease on it so that it stays while it is read. The caller owns the lease.</summary>
+    /// <returns>Null when there is no pointer, or SND-CODEIDX-010 as <see cref="LivePath"/>.</returns>
+    internal async ValueTask<Result<(string Path, IAsyncDisposable Lease)?>> LeaseLive(RepoName repo)
+    {
+        // A publish and a sweep can fall between reading the pointer and taking the lease: the pointer names another file then.
+        for (var attempt = 1; ; attempt++)
+        {
+            var live = LivePath(repo);
+            await PointerRead().ConfigureAwait(false);
+            if (live.IsSuccess && live.Value is null)
+            {
+                return ((string, IAsyncDisposable)?)null;
+            }
+
+            if (live is { IsSuccess: true, Value: { } path } && TryLease(path) is { } lease)
+            {
+                if (File.Exists(path))
+                {
+                    return ((string, IAsyncDisposable)?)(path, lease);
+                }
+
+                await lease.DisposeAsync().ConfigureAwait(false);
+            }
+
+            if (attempt == LeaseAttempts)
+            {
+                return live.IsError ? live.Error : Damaged("the live file could not be held for reading");
+            }
+        }
+    }
+
+    private static void DeleteUnleased(string path)
+    {
+        // On Windows the lease file can only be deleted by a handle that shares deletion.
+        using var alone = TryLock(path, FileAccess.ReadWrite, OperatingSystem.IsWindows() ? FileShare.Delete : FileShare.None);
+        if (alone is not null)
+        {
+            DeleteWithSidecars(path);
+        }
+    }
+
+    private static string LeasePath(string path) => path + ".lock";
+
+    private static FileStream? TryLock(string path, FileAccess access, FileShare share)
+    {
+        var options = new FileStreamOptions { Mode = FileMode.OpenOrCreate, Access = access, Share = share };
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = PrivateFile;
+        }
+
+        try
+        {
+            return new FileStream(LeasePath(path), options);
+        }
+        catch (IOException exception) when (exception is not (DirectoryNotFoundException or PathTooLongException))
+        {
+            return null;
         }
     }
 
@@ -177,8 +251,6 @@ internal sealed class IndexFiles(string directory)
     /// <summary>The live ULID, or null when there is none or the pointer is unusable.</summary>
     internal string? LiveUlid(RepoName repo) => ReadPointer(repo) is { IsSuccess: true } pointer ? pointer.Value : null;
 
-    private string? RecordedBuild(RepoName repo) => Recorded(BuildingPath(repo));
-
     private static void Clear(string record, string ulid)
     {
         if (string.Equals(Recorded(record), ulid, StringComparison.Ordinal))
@@ -191,7 +263,7 @@ internal sealed class IndexFiles(string directory)
         => File.Exists(record) && File.ReadAllText(record).Trim() is { } text && Ulid.IsValid(text) ? text : null;
 
     private static Regex IndexFilePattern(RepoName repo)
-        => new($"^{Regex.Escape(repo.Value)}\\.(?<ulid>[0-9A-HJKMNP-TV-Z]{{26}})\\.db(-wal|-shm)?$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+        => new($"^{Regex.Escape(repo.Value)}\\.(?<ulid>[0-9A-HJKMNP-TV-Z]{{26}})\\.db(-wal|-shm|\\.lock)?$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     private static Error Damaged(string why) => CodeIndexErrors.IndexDamaged.With($"The index pointer is unusable: {why}.");
 }

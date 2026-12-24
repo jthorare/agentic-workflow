@@ -17,6 +17,9 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
 {
     private readonly IndexFiles _files = new(directory);
 
+    /// <summary>For tests: see <see cref="IndexFiles.PointerRead"/>.</summary>
+    internal Func<ValueTask> PointerRead { set => _files.PointerRead = value; }
+
     public async ValueTask<Result<IndexHeader?>> ReadHeader(RepoName repo, CancellationToken cancellationToken)
     {
         var opened = await Open(repo, "Reading the index header", cancellationToken).ConfigureAwait(false);
@@ -91,18 +94,18 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
 
     private async ValueTask<Result<SqliteIndexReader?>> Open(RepoName repo, string what, CancellationToken cancellationToken)
     {
-        var path = _files.LivePath(repo);
-        if (path.IsError)
+        var live = await _files.LeaseLive(repo).ConfigureAwait(false);
+        if (live.IsError)
         {
-            return path.Error;
+            return live.Error;
         }
 
-        if (path.Value is not { } file)
+        if (live.Value is not { } file)
         {
             return (SqliteIndexReader?)null;
         }
 
-        var reader = await SqliteFailure.Guard(what, async () => await SqliteIndexReader.Open(file, cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
+        var reader = await SqliteFailure.Guard(what, async () => await SqliteIndexReader.Open(file.Path, file.Lease, cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
         return reader.IsError ? reader.Error : reader.Value;
     }
 
@@ -129,7 +132,7 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
             }
 
             started = true;
-            return new SqliteIndexBuild(new BuildTarget(_files, repo, ulid, hold), connection.Value, previous?.Header);
+            return new SqliteIndexBuild(new BuildTarget(_files, repo, ulid, hold, IndexFiles.Lease(path)), connection.Value, previous?.Header);
         }
         finally
         {
@@ -152,7 +155,7 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
 
         try
         {
-            var opened = await SqliteIndexReader.Open(path, cancellationToken).ConfigureAwait(false);
+            var opened = await SqliteIndexReader.Open(path, lease: null, cancellationToken).ConfigureAwait(false);
             if (opened.IsError)
             {
                 return null;

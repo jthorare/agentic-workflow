@@ -28,7 +28,7 @@ internal sealed partial class SqliteIndexStore
         if (opened.Value is { } connection)
         {
             _files.RecordBuild(repo, ulid);
-            return new SqliteIndexBuild(new BuildTarget(_files, repo, ulid, hold), connection, previous: null, resumed: true);
+            return new SqliteIndexBuild(new BuildTarget(_files, repo, ulid, hold, IndexFiles.Lease(_files.DbPath(repo, ulid))), connection, previous: null, resumed: true);
         }
 
         _files.DropInterrupted(repo, ulid);

@@ -49,7 +49,7 @@ public sealed partial class SqliteIndexStoreFilesTests : IDisposable
         var ulid = (await File.ReadAllTextAsync(Pointer, _none)).Trim();
 
         Assert.Matches("^[0-9A-HJKMNP-TV-Z]{26}$", ulid);
-        Assert.Equal([$"fixture.{ulid}.db", "fixture.current"], names);
+        Assert.Equal([$"fixture.{ulid}.db", $"fixture.{ulid}.db.lock", "fixture.current"], names);
         if (!OperatingSystem.IsWindows())
         {
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Path.Combine(Indexes, $"fixture.{ulid}.db")));

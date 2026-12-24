@@ -87,6 +87,27 @@ public sealed partial class SqliteIndexStoreFilesTests
     }
 
     [Fact]
+    public async Task A_reader_that_read_the_pointer_just_before_a_switch_and_a_sweep_still_opens_gh6149()
+    {
+        var store = Store();
+        await Publish(store);
+        var named = LiveFile;
+        store.PointerRead = async () =>
+        {
+            store.PointerRead = static () => ValueTask.CompletedTask;
+            var other = Store();
+            await Publish(other);
+            Assert.True((await other.Sweep(_repo, _none)).IsSuccess);
+            Assert.False(File.Exists(named));
+        };
+
+        var opened = await store.OpenRead(_repo, _none);
+
+        Assert.True(opened.IsSuccess);
+        await opened.Value.DisposeAsync();
+    }
+
+    [Fact]
     public async Task Sweep_removes_the_file_of_a_build_that_died_gh6149()
     {
         var store = Store();
