@@ -236,6 +236,22 @@ public sealed class IdleSessionsTests
     }
 
     [Fact]
+    public async Task The_background_reminder_does_not_use_up_the_re_prompt_an_API_error_gets()   // issue 6198
+    {
+        await _s.Started(instance: _step);
+        _s.Files.SetBackgroundRunning(A.FirstLaunchId, running: true);
+        _s.Files.EndTurn(A.FirstLaunchId, _s.Now);
+        _ = await SweepAfter(TimeSpan.FromMinutes(11));
+
+        _s.Files.SetBackgroundRunning(A.FirstLaunchId, running: false);
+        _s.Files.StartTurn(A.FirstLaunchId);
+        _s.Files.FailTurn(A.FirstLaunchId, _s.Now);
+
+        Expect.Equal(0, await SweepAfter(TimeSpan.FromSeconds(121)));
+        Expect.Equal(2, _nudges.Sent.Count);
+    }
+
+    [Fact]
     public async Task A_session_with_a_tool_call_in_flight_is_never_nudged_or_ended()
     {
         await Started_and_stopped_on_an_API_error();
