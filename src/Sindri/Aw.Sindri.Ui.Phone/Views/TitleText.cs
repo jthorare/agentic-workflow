@@ -9,7 +9,7 @@ namespace Aw.Sindri.Ui.Phone.Views;
 #pragma warning disable MA0182 // why: the screens' axaml places it, which the analyzer cannot see
 /// <summary>
 /// A title. It is as large as its style says, unless its longest word is then wider than the room: it shrinks until that word fits, but not
-/// below the body text's size, where a word that still does not fit breaks.
+/// below the screen's smaller text, where a word that still does not fit breaks.
 /// </summary>
 internal sealed partial class TitleText : TextBlock
 #pragma warning restore MA0182
@@ -17,7 +17,7 @@ internal sealed partial class TitleText : TextBlock
     /// <summary>The size the style asks for.</summary>
     public static readonly AttachedProperty<double> WantedSizeProperty = AvaloniaProperty.RegisterAttached<TitleText, TextBlock, double>("WantedSize");
 
-    /// <summary>The size the title does not shrink below: the body text's.</summary>
+    /// <summary>The size the title does not shrink below: the screen's smaller text's.</summary>
     public static readonly AttachedProperty<double> LeastSizeProperty = AvaloniaProperty.RegisterAttached<TitleText, TextBlock, double>("LeastSize");
 
     static TitleText()

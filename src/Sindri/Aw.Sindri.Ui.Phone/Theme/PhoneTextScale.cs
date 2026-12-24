@@ -10,7 +10,7 @@ internal static class PhoneTextScale
     // why: five tabs share the closed phone's width, and past this "Needs You" takes two lines; iOS's own tab bar doesn't grow at all
     private const double TabMost = 1.3;
 
-    // why: a large title has no use for more of the closed phone; TitleText fits a long word to the room, down to the body text's size
+    // why: a large title has no use for more of the closed phone; TitleText fits a long word to the room, down to the smaller text's size
     private const double LargeMost = 2.4;
 
     private static readonly Dictionary<string, double> _sizes =
