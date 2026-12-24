@@ -150,13 +150,13 @@ SENDER_ID=""
 MINE='(.agentType == (if $me == "" then null else $me end)) and (.to == null or .to == $to) and ($id == "" or .agentId == null or .agentId == $id)'
 
 # Two kinds of message are never judged (#6139), so they are never queued:
-# - one that asks for something: ACTION, a verdict ("review: OK at <sha>" too), a blocking finding, a question, or "stop" /
+# - one that asks for something: ACTION, a verdict ("review: OK at <sha>" or "blocked at <sha>" too), a blocking finding, a question, or "stop" /
 #   "do not" / "don't" at
 #   the start of a sentence. The judge and the debounce below held such messages back.
 # - one the sender insists on: the same text is already queued, or outbox-flush.sh has asked for this queue (`held`).
 FORCE=""
 if grep -qE '(^|[^A-Za-z])(ACTION|BLOCKING|BLOCKER|VERDICT)([^A-Za-z]|$)|\?["'"'"')]?([[:space:]]|$)' <<< "$MESSAGE" \
-  || grep -qiE '(^|[^A-Za-z])(verdict|blocking|changes requested|request changes)([^A-Za-z]|$)|(^|[^A-Za-z])review:?[[:space:]]+OK at [0-9a-f]{7}|(^[[:space:]]*|[.!:][[:space:]]+)(stop|do not|don'"'"'t)[[:space:]]' <<< "$MESSAGE"; then
+  || grep -qiE '(^|[^A-Za-z])(verdict|blocking|changes requested|request changes)([^A-Za-z]|$)|(^|[^A-Za-z])review:?[[:space:]]+(OK|blocked) at [0-9a-f]{7}|(^[[:space:]]*|[.!:][[:space:]]+)(stop|do not|don'"'"'t)[[:space:]]' <<< "$MESSAGE"; then
   FORCE=1
 elif [ -s "$OUTBOX_FILE" ] && [ -n "$(jq -r --arg to "$TO" --arg me "$AGENT_TYPE" --arg id "$SENDER_ID" --rawfile m <(printf '%s' "$MESSAGE") \
     "select($MINE and (.held == true or .text == \$m)) | \"y\"" "$OUTBOX_FILE" 2>/dev/null)" ]; then
