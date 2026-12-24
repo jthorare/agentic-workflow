@@ -65,6 +65,9 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
     /// <summary>Gets the words of the button that puts the terminal away: what one tap on it does in this layout.</summary>
     public string BackLabel => IsWide ? "Hide terminal" : "Chat";
 
+    /// <summary>Gets what a screen reader calls that button: the closed phone's short word says too little by itself.</summary>
+    public string BackName => IsWide ? BackLabel : "Back to the chat";
+
     /// <summary>Gets a value indicating whether the message box shows. Without a chat it stays for text that was typed, and while somebody is in it.</summary>
     public bool ShowsBox => !Chat.HasNoChat || Chat.Draft.Length > 0 || IsTyping;
 
@@ -89,7 +92,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
     public bool IsEmpty => (Mate.IsKnownStopped || Mate.IsUnsure || Chat.HasNoChat) && !ShowsTerminal && Chat.Lines.Count == 0 && Chat.Draft.Length == 0 && Chat.Note is null && !IsTyping;
 
     /// <summary>Gets a value indicating whether the button that starts the Mate, or reads it again, is the one to tap.</summary>
-    public bool ActionIsMain => Mate.IsKnownStopped || Mate.IsUnsure || Mate.IsSlow;
+    public bool ActionIsMain => Mate.IsKnownStopped || Mate.IsUnsure || Mate.IsSlow || Mate.IsStillOpen;
 
     /// <summary>Gets the title of the empty page.</summary>
     public string Title
@@ -229,7 +232,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
 
     private void Retell()
     {
-        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(ShowsChat), nameof(BackLabel), nameof(ShowsBox), nameof(OffersTerminal), nameof(IsEmpty), nameof(Title), nameof(Line), nameof(TerminalIsMain), nameof(ActionIsMain)])
+        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(ShowsChat), nameof(BackLabel), nameof(BackName), nameof(ShowsBox), nameof(OffersTerminal), nameof(IsEmpty), nameof(Title), nameof(Line), nameof(TerminalIsMain), nameof(ActionIsMain)])
         {
             OnChanged(name);
         }

@@ -167,6 +167,18 @@ public sealed class KeyboardAwayTests
         var window = new Window { Width = width, Height = height, Content = view };
         window.Show();
         Dispatcher.UIThread.RunJobs();
+        // why: the open phone shows one card beside the list, and the one with a box may be another
+        foreach (var row in window.GetVisualDescendants().OfType<PickList>().SelectMany(static l => l.GetVisualDescendants().OfType<Button>()).ToList())
+        {
+            if (window.GetVisualDescendants().OfType<TextBox>().Any(static b => b.IsEffectivelyVisible))
+            {
+                break;
+            }
+
+            row.Command!.Execute(row.CommandParameter);
+            Dispatcher.UIThread.RunJobs();
+        }
+
         var box = window.GetVisualDescendants().OfType<TextBox>().First(static b => b.IsEffectivelyVisible);
         Assert.True(box.Focus());
         box.Text = Typed;

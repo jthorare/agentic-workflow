@@ -1,7 +1,9 @@
+using Avalonia.Controls;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Microsoft.Extensions.Time.Testing;
 
@@ -144,9 +146,9 @@ public sealed class PhoneMateSlowStartTests
         }
     }
 
-    private sealed class NoTerminal : Aw.Sindri.Ui.Phone.Terminal.IWallTerminal
+    private sealed class NoTerminal : IWallTerminal
     {
-        public Avalonia.Controls.Control View => null!;   // why: nothing is drawn here
+        public Control View => null!;   // why: nothing is drawn here
 
         public void Dispose()
         {

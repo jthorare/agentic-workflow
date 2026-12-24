@@ -9,7 +9,19 @@ internal sealed partial class PhoneMateViewModel
     // how long a start may take before the page offers to stop waiting for it
     private static readonly TimeSpan _patience = TimeSpan.FromSeconds(30);
 
-    private int _attempt;
+    private CancellationTokenSource? _waiting;
+
+    /// <summary>Gets a value indicating whether the person stopped waiting for a start that has not answered yet. No other one is sent meanwhile.</summary>
+    public bool IsStillOpen
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(ActionLabel));
+            OnChanged(nameof(ShowsAction));
+        }
+    }
 
     /// <summary>Gets a value indicating whether a start has had no answer for a while.</summary>
     public bool IsSlow
@@ -33,29 +45,29 @@ internal sealed partial class PhoneMateViewModel
         Detach();
         (_failed, _cantTell) = (null, false);
         Message = MateWords.Starting;
-        var attempt = ++_attempt;
         try
         {
             // why: what the screen shows may be old; only the Restart question may stop a Mate
             var sent = (IsStopped ? _start : _restart)(CancellationToken.None);
-            _ = WarnWhenSlow(attempt);
+            _waiting = new CancellationTokenSource();
+            var slow = WarnWhenSlow(_waiting.Token);
             var answer = await sent.ConfigureAwait(true);
+            EndWait();
+            await slow.ConfigureAwait(true);
             _answers++;
-            // why: the person stopped waiting for this one, so only a read says what it did
-            if (attempt != _attempt)
+            if (IsStillOpen)
             {
-                await Refresh(CancellationToken.None).ConfigureAwait(true);
-                return;
+                // why: it was given up on; its answer takes the place of the sentence that said so
+                _failed = null;
+                IsStillOpen = false;
             }
 
             Heard(answer);
         }
         finally
         {
-            if (attempt == _attempt)
-            {
-                (IsStarting, IsSlow) = (false, false);
-            }
+            EndWait();
+            (IsStarting, IsSlow) = (false, false);
         }
 
         if (_failed is null)
@@ -81,22 +93,31 @@ internal sealed partial class PhoneMateViewModel
         }
     }
 
-    private async Task WarnWhenSlow(int attempt)
+    private async Task WarnWhenSlow(CancellationToken ended)
     {
-        await Task.Delay(_patience, Clock, CancellationToken.None).ConfigureAwait(true);
-        if (attempt == _attempt && IsStarting)
+        await Task.Delay(_patience, Clock, ended).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        if (!ended.IsCancellationRequested)
         {
             Message = MateWords.Slow;
             IsSlow = true;
         }
     }
 
-    // It reads what runs, and sends nothing again.
+    // why: its timer must not outlive the start, the tab or the person's wait
+    private void EndWait()
+    {
+        _waiting?.Cancel();
+        _waiting?.Dispose();
+        _waiting = null;
+    }
+
+    // It reads what runs, and sends nothing again: the start it stops waiting for is still on its way.
     private Task GiveUp()
     {
-        _attempt++;
+        EndWait();
         _answers++;
-        _failed = Message = MateWords.NoAnswer;
+        _failed = Message = MateWords.StillOpen;
+        IsStillOpen = true;
         (IsStarting, IsSlow) = (false, false);
         return Refresh(CancellationToken.None);
     }

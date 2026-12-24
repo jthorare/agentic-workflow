@@ -14,7 +14,8 @@ internal static class MateWords
     internal const string StartToChat = "Start it to chat with it here.";
     internal const string Stale = "The Mate is left from before Sindri restarted and can't reach its tools yet. Sindri brings it back by itself; Restart does it now.";
     internal const string Slow = "This takes longer than usual.";
-    internal const string NoAnswer = "No answer from your computer. This is what runs now.";
+    internal const string StillOpen = "The first start is still open on your computer.";
+    private const string NoAnswer = "No answer from your computer. This is what runs now.";
 
     /// <summary>Why a start failed.</summary>
     /// <param name="error">The error.</param>

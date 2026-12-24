@@ -109,12 +109,13 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
         get
         {
             var words = _status is null || IsStopped ? "Start the Mate" : "Restart";
-            return _unread || _cantTell || IsSlow ? "Try again" : words;
+            return _unread || _cantTell || IsSlow || IsStillOpen ? "Try again" : words;
         }
     }
 
     /// <summary>Gets a value indicating whether the button shows: the Mate's state was read or failed to read, and no question or fresh start is up.</summary>
-    public bool ShowsAction => (_status is not null || _unread) && (!IsStarting || IsSlow) && !IsAsking;
+    // A Mate that the open start made gets no button: there is nothing to read again, and a restart would replace it.
+    public bool ShowsAction => (_status is not null || _unread) && (!IsStarting || IsSlow) && !IsAsking && !(IsStillOpen && _failed is null);
 
     /// <summary>Gets a value indicating whether "are you sure" shows.</summary>
     public bool IsAsking
@@ -197,7 +198,12 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
         Take(answer.Value);
     }
 
-    public void Dispose() => Shown(on: false);
+    public void Dispose()
+    {
+        EndWait();
+        _waiting?.Dispose();
+        Shown(on: false);
+    }
 
     private static bool Is(MateStatusView status, string state) => string.Equals(status.State, state, StringComparison.Ordinal);
 
@@ -208,7 +214,8 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
             return GiveUp();
         }
 
-        if (_unread)
+        // why: while the first start is open a second one could replace the Mate it makes, so this only reads
+        if (_unread || IsStillOpen)
         {
             return Refresh(CancellationToken.None);
         }

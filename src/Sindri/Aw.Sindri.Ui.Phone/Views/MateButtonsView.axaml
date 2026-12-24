@@ -7,7 +7,7 @@
   <!-- The Mate's buttons: in the computer's row, or in the middle of a page that has nothing else. -->
   <WrapPanel ItemSpacing="8" LineSpacing="8">
     <Button Classes="phone small" Classes.primary="{Binding TerminalIsMain}" Content="Terminal" Command="{Binding OpenTerminal}" IsVisible="{Binding OffersTerminal}" />
-    <Button Classes="phone small" Content="{Binding BackLabel}" Command="{Binding Back}" IsVisible="{Binding ShowsTerminal}" />
+    <Button Classes="phone small" Content="{Binding BackLabel}" AutomationProperties.Name="{Binding BackName}" Command="{Binding Back}" IsVisible="{Binding ShowsTerminal}" />
     <Button Classes="phone small" Classes.primary="{Binding ActionIsMain}" Content="{Binding Mate.ActionLabel}" Command="{Binding Mate.Act}" IsVisible="{Binding Mate.ShowsAction}" />
   </WrapPanel>
 </UserControl>

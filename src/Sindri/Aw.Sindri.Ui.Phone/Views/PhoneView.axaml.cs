@@ -17,6 +17,7 @@ internal sealed partial class PhoneView : UserControl
     {
         InitializeComponent();
         AddHandler(KeyDownEvent, OnReturn);
+        AddHandler(TappedEvent, OnTapped, handledEventsToo: true);
         // why: a box grows with its text, which pushes the button under it down behind the keyboard
         AddHandler(TextBox.TextChangedEvent, (_, _) => KeepInView());
     }
@@ -53,6 +54,16 @@ internal sealed partial class PhoneView : UserControl
     private void OnReturn(object? sender, KeyEventArgs e)
     {
         if (e is { Key: Key.Enter, KeyModifiers: KeyModifiers.None, Source: TextBox { AcceptsReturn: false } })
+        {
+            _ = TopLevel.GetTopLevel(this)?.FocusManager?.Focus(element: null);
+        }
+    }
+
+    // why: an iPhone keyboard has no key that hides it, and the tab bar is away while it is up. As in iPhone apps, a tap beside the controls puts
+    // it away. A drag that scrolls raises no tap. The controls are looked for under the finger, so that a disabled one counts too.
+    private void OnTapped(object? sender, TappedEventArgs e)
+    {
+        if (Classes.Contains("typing") && !this.GetVisualsAt(e.GetPosition(this)).Any(static hit => hit.GetSelfAndVisualAncestors().Any(static v => v is Button or TextBox)))
         {
             _ = TopLevel.GetTopLevel(this)?.FocusManager?.Focus(element: null);
         }

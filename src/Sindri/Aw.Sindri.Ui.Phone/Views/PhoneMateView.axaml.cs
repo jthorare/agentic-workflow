@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Mate;
 
 namespace Aw.Sindri.Ui.Phone.Views;
@@ -58,7 +59,8 @@ internal sealed partial class PhoneMateView : UserControl
     {
         if (DataContext is MateTab tab)
         {
-            var typing = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox;
+            // why: the whole window is listened to, so a box of another page reaches this too
+            var typing = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox box && this.IsVisualAncestorOf(box);
             tab.IsTyping = typing || (tab.IsTyping && _held);
         }
     }
