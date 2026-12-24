@@ -37,13 +37,14 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
         }, cancellationToken);
     }
 
-    public ValueTask<Result<CardWake?>> Take(BoardCardId card, CancellationToken cancellationToken) =>
+    public ValueTask<Result<CardWake?>> Take(BoardCardId card, bool ownerOnly, CancellationToken cancellationToken) =>
         RecipeSessions.Write(database, async ValueTask<Result<CardWake?>> (session, ct) =>
         {
             var next = await RecipeSessions.First(session, new SqlStatement(
                 Columns + "WHERE card_id=$card AND state='waiting' " +
+                "AND ($owner=0 OR source IN ('owner','phone')) " +
                 "AND NOT EXISTS (SELECT 1 FROM card_wake WHERE card_id=$card AND state IN ('dispatched','uncertain')) ORDER BY seq LIMIT 1",
-                c => c.Bind("$card", card.Value)), Mapper.Instance, ct).ConfigureAwait(false);
+                c => c.Bind("$card", card.Value).Bind("$owner", ownerOnly ? 1L : 0L)), Mapper.Instance, ct).ConfigureAwait(false);
             if (next.IsError || next.Value is null)
             {
                 return next;
@@ -60,6 +61,15 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
                 "UPDATE card_wake SET state=$state WHERE request_id=$request AND state='dispatched'",
                 c => c.Bind("$state", proven ? "delivered" : "uncertain").Bind("$request", request)), ct).ConfigureAwait(false);
             return ended.IsError ? ended.Error : Unit.Value;
+        }, cancellationToken);
+
+    public ValueTask<Result<Unit>> Requeue(string request, CancellationToken cancellationToken) =>
+        RecipeSessions.Write(database, async ValueTask<Result<Unit>> (session, ct) =>
+        {
+            var back = await RecipeSessions.Execute(session, new SqlStatement(
+                "UPDATE card_wake SET state='waiting' WHERE request_id=$request AND state='dispatched'",
+                c => c.Bind("$request", request)), ct).ConfigureAwait(false);
+            return back.IsError ? back.Error : Unit.Value;
         }, cancellationToken);
 
     public ValueTask<Result<CardWake>> Cancel(string request, CancellationToken cancellationToken) =>
@@ -121,8 +131,9 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
         }
 
         var kept = await RecipeSessions.Execute(session, new SqlStatement(
-            "INSERT INTO card_wake(card_id,request_id,event_key,request_hash,payload) VALUES ($card,$request,$key,$hash,$payload)",
-            c => c.Bind("$card", wake.Card.Value).Bind("$request", wake.Request).Bind("$key", wake.EventKey).Bind("$hash", wake.Hash).Bind("$payload", wake.Payload)), ct)
+            "INSERT INTO card_wake(card_id,request_id,event_key,request_hash,payload,source) VALUES ($card,$request,$key,$hash,$payload,$source)",
+            c => c.Bind("$card", wake.Card.Value).Bind("$request", wake.Request).Bind("$key", wake.EventKey).Bind("$hash", wake.Hash).Bind("$payload", wake.Payload)
+                .Bind("$source", wake.Source)), ct)
             .ConfigureAwait(false);
         return kept.IsError ? kept.Error : new CardWakeAdded(new CardWake(wake.Card, wake.Request, wake.Hash, wake.Payload, CardWakeState.Waiting), Known: false);
     }
@@ -137,7 +148,7 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
         }
 
         var full = await RecipeSessions.Exists(session, new SqlStatement(
-            "SELECT EXISTS (SELECT 1 FROM card_wake WHERE card_id=$card AND state IN ('waiting','dispatched') " +
+            "SELECT EXISTS (SELECT count(*) FROM card_wake WHERE card_id=$card AND state IN ('waiting','dispatched') " +
             "HAVING count(*) >= $messages OR coalesce(sum(length(CAST(payload AS BLOB))),0) + length(CAST($payload AS BLOB)) > $bytes)",
             c => c.Bind("$card", wake.Card.Value).Bind("$payload", wake.Payload).Bind("$messages", MaxMessages).Bind("$bytes", MaxBytes)), ct).ConfigureAwait(false);
         if (full.IsError || full.Value)

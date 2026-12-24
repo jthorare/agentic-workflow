@@ -17,9 +17,10 @@ public interface ICardWakes
 
     /// <summary>Marks the card's oldest waiting message as being sent. Nothing while one is being sent or is uncertain.</summary>
     /// <param name="card">The card.</param>
+    /// <param name="ownerOnly">Only a message of the owner or the phone: the agent waits on a question, and nothing else may answer it.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>The message to send, or null.</returns>
-    public ValueTask<Result<CardWake?>> Take(BoardCardId card, CancellationToken cancellationToken);
+    public ValueTask<Result<CardWake?>> Take(BoardCardId card, bool ownerOnly, CancellationToken cancellationToken);
 
     /// <summary>Ends the send of a message: delivered, or uncertain when the arrival is not proven.</summary>
     /// <param name="request">The message's request id.</param>
@@ -27,6 +28,12 @@ public interface ICardWakes
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>Success.</returns>
     public ValueTask<Result<Unit>> Settle(string request, bool proven, CancellationToken cancellationToken);
+
+    /// <summary>Puts a message back to waiting: the host refused it before anything was typed.</summary>
+    /// <param name="request">The message's request id.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>Success.</returns>
+    public ValueTask<Result<Unit>> Requeue(string request, CancellationToken cancellationToken);
 
     /// <summary>Takes a waiting message back. A message taken back already answers the same. Else SND-WAKE-013 or SND-WAKE-014.</summary>
     /// <param name="request">The message's request id.</param>

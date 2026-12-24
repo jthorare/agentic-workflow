@@ -54,7 +54,7 @@ public sealed class CardWakeTests : IDisposable
 
         Assert.True(again.Known);
         Assert.Equal("r1", again.Wake.Request);
-        Assert.False((await _queue.Add(new NewCardWake(BoardCardId.From("crd-2"), "r3", "h", "{}", "ci_failed:abc"), Token)).Value.Known);
+        Assert.False((await _queue.Add(new NewCardWake(BoardCardId.From("crd-2"), "r3", "h", "{}", "pr-event", "ci_failed:abc"), Token)).Value.Known);
     }
 
     [Fact]
@@ -86,6 +86,17 @@ public sealed class CardWakeTests : IDisposable
     }
 
     [Fact]
+    public async Task While_a_question_is_open_only_the_owners_message_goes_and_a_refused_one_waits_again()
+    {
+        _ = await Add("r1", source: "pr-event");
+        _ = await Add("r2", source: "phone");
+
+        Assert.Equal("r2", (await Take(ownerOnly: true))!.Request);
+        _ = await _queue.Requeue("r2", Token);
+        Assert.Equal("r1", (await Take())!.Request);
+    }
+
+    [Fact]
     public async Task A_waiting_message_can_be_taken_back_and_a_sent_one_cannot()
     {
         _ = await Add("r1");
@@ -111,8 +122,8 @@ public sealed class CardWakeTests : IDisposable
         Assert.Equal("SND-WAKE-006", (await Add("one-more", payload: "xx")).Error.Code);
     }
 
-    private ValueTask<Result<CardWakeAdded>> Add(string request, string hash = "h", string payload = "{}", string? key = null) =>
-        _queue.Add(new NewCardWake(_card, request, hash, payload, key), Token);
+    private ValueTask<Result<CardWakeAdded>> Add(string request, string hash = "h", string payload = "{}", string? key = null, string source = "owner") =>
+        _queue.Add(new NewCardWake(_card, request, hash, payload, source, key), Token);
 
-    private async Task<CardWake?> Take() => (await _queue.Take(_card, Token)).Value;
+    private async Task<CardWake?> Take(bool ownerOnly = false) => (await _queue.Take(_card, ownerOnly, Token)).Value;
 }

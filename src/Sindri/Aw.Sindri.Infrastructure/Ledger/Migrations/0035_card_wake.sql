@@ -8,6 +8,7 @@ CREATE TABLE card_wake (
     event_key TEXT,
     request_hash TEXT NOT NULL,
     payload TEXT NOT NULL,
+    source TEXT NOT NULL,
     state TEXT NOT NULL DEFAULT 'waiting'
         CHECK (state IN ('waiting','dispatched','uncertain','delivered','cancelled','released')),
     UNIQUE (card_id, event_key)
