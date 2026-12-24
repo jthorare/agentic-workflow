@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Aw.Context.Core;
+using Aw.Context.Core.Engine;
 using Aw.Context.Core.Graph;
 using Aw.Context.Core.Overrides;
 using Aw.Context.Core.Sources;
@@ -19,8 +20,12 @@ public sealed class ImportMapSecretFieldTests : IDisposable
     [
         "nodes.key", "nodes.label", "nodes.attributes.value", "nodes.attributes.name", "nodes.evidence[0].record", "nodes.evidence[0].span",
         "edges.from", "edges.to", "edges.evidence[0].record", "edges.evidence[0].span",
-        "decisions.quote", "decisions.wording",
-        "overrides.label", "overrides.proposal.parent", "overrides.proposal.evidence[0].record", "overrides.proposal.evidence[0].span",
+        "aliases.alias", "aliases.target",
+        "decisions.record", "decisions.quote", "decisions.wording",
+        "overrides.target", "overrides.other", "overrides.label", "overrides.rejection", "overrides.who",
+        "overrides.proposal.run", "overrides.proposal.repo", "overrides.proposal.parent", "overrides.proposal.quote",
+        "overrides.proposal.evidence[0].record", "overrides.proposal.evidence[0].span",
+        "orphaned.key",
     ];
 
     public void Dispose() => _world.Dispose();
@@ -54,17 +59,22 @@ public sealed class ImportMapSecretFieldTests : IDisposable
         Assert.DoesNotContain(FakeScrubber.Secret, preview.Error.Message, StringComparison.Ordinal);
     }
 
-    // why: a new property on one of these three fails here until it has a place above (and a rule in the screen) or is listed as holding no text
+    // why: a new property on one of these fails here until it has a place above (and a rule in the screen) or is listed as holding no text
     [Theory, Trait("Lane", "unit")]
     [InlineData(typeof(GraphNode), "Key Label Provenance Confidence Evidence Attributes At EvidenceOrEmpty")]
     [InlineData(typeof(GraphEdge), "From To Type Provenance Confidence Evidence Order At Count EvidenceOrEmpty")]
     [InlineData(typeof(EvidenceRef), "Key Span")]
-    public void Every_property_of_a_node_an_edge_and_evidence_is_accounted_for(Type type, string known) =>
+    [InlineData(typeof(MapDocument), "SchemaVersion Kind Repo Nodes Edges Aliases Decisions Overrides KeyVersion Commit MapVersion ExportedAt Orphaned")]
+    [InlineData(typeof(NodeAlias), "Alias Target")]
+    [InlineData(typeof(DecisionRow), "Record Quote Wording Provenance At")]
+    [InlineData(typeof(MapOverride), "Action Target Who At Label Other Rejection Link Undoes Proposal AllowedRejection")]
+    [InlineData(typeof(ProposalPayload), "Run Repo Kind Parent Evidence Quote Generation")]
+    public void Every_property_of_a_map_file_entry_is_accounted_for(Type type, string known) =>
         Assert.Equal(
             known.Split(' ').Order(StringComparer.Ordinal),
             type.GetProperties().Select(static p => p.Name).Order(StringComparer.Ordinal));
 
-    /// <summary>Adds one node, edge, decision or override that holds the scrubbed string in <paramref name="place"/> only; returns the field the refusal must name.</summary>
+    /// <summary>Adds one entry that holds the scrubbed string in <paramref name="place"/> only; returns the field the refusal must name.</summary>
     private string Plant(string place)
     {
         var map = Maps.Fixture();
@@ -74,7 +84,9 @@ public sealed class ImportMapSecretFieldTests : IDisposable
         {
             "nodes" => (map with { Nodes = [.. map.Nodes, Node(field)] }, map.Nodes.Count),
             "edges" => (map with { Edges = [.. map.Edges ?? [], Edge(field)] }, map.Edges?.Count ?? 0),
+            "aliases" => (map with { Aliases = [.. map.Aliases ?? [], Alias(field)] }, map.Aliases?.Count ?? 0),
             "decisions" => (map with { Decisions = [.. map.Decisions ?? [], Decision(field)] }, map.Decisions?.Count ?? 0),
+            "orphaned" => (map with { Orphaned = [.. map.Orphaned ?? [], Maps.Key($"code:src/{FakeScrubber.Secret}.ts")] }, map.Orphaned?.Count ?? 0),
             _ => (map with { Overrides = [.. map.Overrides ?? [], Override(field)] }, map.Overrides?.Count ?? 0),
         };
         _world.Reader.Put(BadPath, changed, $"planted {place}");
@@ -101,22 +113,42 @@ public sealed class ImportMapSecretFieldTests : IDisposable
         return new GraphEdge(field == "from" ? secret : clean, field == "to" ? secret : clean, EdgeType.Reads, Evidence: Evidence(field));
     }
 
+    private static NodeAlias Alias(string field)
+    {
+        var secret = Maps.Key($"code:src/{FakeScrubber.Secret}.ts");
+        var clean = Maps.Key("code:src/layout/PaneResize.ts");
+        return new NodeAlias(field == "alias" ? secret : clean, field == "target" ? secret : clean);
+    }
+
     private static DecisionRow Decision(string field) => new(
-        RecordKey.From("linear:issue/PLANTED-1"),
+        RecordKey.From(field == "record" ? $"linear:issue/{FakeScrubber.Secret}" : "linear:issue/PLANTED-1"),
         field == "quote" ? FakeScrubber.Secret : "a quote",
         field == "wording" ? FakeScrubber.Secret : "A wording");
 
     private static MapOverride Override(string field)
     {
         var clean = Maps.Key("code:src/layout/PaneResize.ts");
-        var proposal = new ProposalPayload(
-            "run-1",
-            Maps.Fixture().Repo,
-            NodeKind.Feature,
-            field == "proposal.parent" ? Maps.Key($"code:src/{FakeScrubber.Secret}.ts") : null,
-            Evidence(field.Replace("proposal.", string.Empty, StringComparison.Ordinal)));
-        return new MapOverride(OverrideAction.Move, clean, "person", DateTimeOffset.UnixEpoch, Label: field == "label" ? FakeScrubber.Secret : null, Other: clean, Proposal: proposal);
+        var secret = Maps.Key($"code:src/{FakeScrubber.Secret}.ts");
+        return new MapOverride(
+            OverrideAction.Move,
+            field == "target" ? secret : clean,
+            Text(field, "who") ?? "person",
+            DateTimeOffset.UnixEpoch,
+            Label: Text(field, "label"),
+            Other: field == "other" ? secret : clean,
+            Rejection: Text(field, "rejection"),
+            Proposal: Proposal(field));
     }
+
+    private static ProposalPayload Proposal(string field) => new(
+        Text(field, "proposal.run") ?? "run-1",
+        field == "proposal.repo" ? ContextRepoName.From(FakeScrubber.Secret) : Maps.Fixture().Repo,
+        NodeKind.Feature,
+        field == "proposal.parent" ? Maps.Key($"code:src/{FakeScrubber.Secret}.ts") : null,
+        Evidence(field.Replace("proposal.", string.Empty, StringComparison.Ordinal)),
+        Text(field, "proposal.quote"));
+
+    private static string? Text(string field, string planted) => field == planted ? FakeScrubber.Secret : null;
 
     private static IReadOnlyList<EvidenceRef>? Evidence(string field) => field switch
     {

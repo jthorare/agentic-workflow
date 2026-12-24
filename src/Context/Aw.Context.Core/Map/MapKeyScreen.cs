@@ -105,7 +105,7 @@ internal static class MapKeyScreen
         hits.Screen(at, [("target", row.Target.Value), ("other", row.Other?.Value), ("label", row.Label), ("rejection", row.Rejection), ("who", row.Who)]);
         if (row.Proposal is { } proposal)
         {
-            hits.Screen($"{at}.proposal", [("run", proposal.Run), ("parent", proposal.Parent?.Value), ("quote", proposal.Quote)]);
+            hits.Screen($"{at}.proposal", [("run", proposal.Run), ("repo", proposal.Repo.Value), ("parent", proposal.Parent?.Value), ("quote", proposal.Quote)]);
             hits.Screen($"{at}.proposal", proposal.Evidence);
         }
     }
