@@ -92,7 +92,7 @@ internal sealed partial class OwnerCopyCredentialSource
         return removed;
     }
 
-    // The session can write here, so a link it put in place of a folder is never followed: that would delete somebody else's files.
+    // A link standing where a folder should be is not a real folder.
     private static bool IsRealDirectory(string directory) => new DirectoryInfo(directory) is { Exists: true, LinkTarget: null };
 
     // 'launches/<launch id>/login', each folder below 'launches' a real one.
