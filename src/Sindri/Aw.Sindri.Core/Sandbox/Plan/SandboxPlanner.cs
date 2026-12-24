@@ -17,7 +17,7 @@ public static class SandboxPlanner
     public static Result<SandboxPlan> Build(SandboxMechanism mechanism, SandboxRequest request, Func<string, string?> realPlace)
     {
         ArgumentNullException.ThrowIfNull(realPlace);
-        return Build(mechanism, request);
+        return Planned(mechanism, request, realPlace);
     }
 
     /// <summary>Builds the plan for one launch.</summary>
@@ -25,7 +25,9 @@ public static class SandboxPlanner
     /// <param name="request">The launch.</param>
     /// <returns>The plan, or SND-LAUNCH-015 (can't be confined to this policy), -016 (the plan itself is unsafe) or -017 (the login is not from the chosen source).</returns>
     /// <exception cref="ArgumentException">A Step request carries no StepPolicy, or an attended one carries one: a programming error.</exception>
-    public static Result<SandboxPlan> Build(SandboxMechanism mechanism, SandboxRequest request)
+    public static Result<SandboxPlan> Build(SandboxMechanism mechanism, SandboxRequest request) => Planned(mechanism, request, static path => path);
+
+    private static Result<SandboxPlan> Planned(SandboxMechanism mechanism, SandboxRequest request, Func<string, string?> realPlace)
     {
         ArgumentNullException.ThrowIfNull(request);
         RequireConsistentKind(request);
@@ -65,14 +67,14 @@ public static class SandboxPlanner
         {
             AllowedPushBranch = c.Github.EnablesPush() && Launch.PrReference.IsAllowedPushTarget(request.AllowedPushBranch) ? request.AllowedPushBranch : null,
         };
-        return ForMechanism(linux, c);
+        return ForMechanism(linux, c, realPlace);
     }
 
-    private static Result<SandboxPlan> ForMechanism(SandboxPlan linux, PlanContext c)
+    private static Result<SandboxPlan> ForMechanism(SandboxPlan linux, PlanContext c, Func<string, string?> realPlace)
     {
         var mechanism = linux.Mechanism;
         var plan = mechanism == SandboxMechanism.Seatbelt ? SeatbeltPlan.Rewrite(linux, c) : linux;
-        if (mechanism == SandboxMechanism.Seatbelt && (SeatbeltPlan.Places(linux, c) ?? SeatbeltPlan.Check(plan, c.RunArea, c.SessionHome, StagedLoginDirectory(c))) is { } unsafePlan)
+        if (mechanism == SandboxMechanism.Seatbelt && (SeatbeltPlan.Places(linux, plan, c, realPlace) ?? SeatbeltPlan.Check(plan, c.RunArea, c.SessionHome, StagedLoginDirectory(c))) is { } unsafePlan)
         {
             return unsafePlan;
         }

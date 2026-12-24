@@ -52,20 +52,24 @@ public static class SeatbeltProfile
         return sb.ToString();
     }
 
+    // why: one definition of the shared temp names, for the profile and for the check of Sindri's places
+    internal const string XcrunDatabase = "^/private/var/folders/[^/]+/[^/]+/T/xcrun_db[^/]*";
+    internal const string SharedTemp = "^/private/tmp/(MSBuild[^/]*|[0-9a-f]+)";
+
     private static void AppendMacOsToolchainRules(StringBuilder sb)
     {
         // why: Apple CLT shims (/usr/bin/git, xcrun) atomically write xcrun_db in DARWIN_USER_TEMP_DIR regardless of TMPDIR;
         // SBPL is last-match-wins, so this narrow rule must come AFTER the per-user TMPDIR deny mount above.
         _ = sb.AppendLine("; Apple Command Line Tools shims (/usr/bin/git, xcrun) write xcrun_db in DARWIN_USER_TEMP_DIR")
-            .AppendLine("(allow file-read* file-write* (regex #\"^/private/var/folders/[^/]+/[^/]+/T/xcrun_db[^/]*$\"))");
+            .AppendLine($"(allow file-read* file-write* (regex #\"{XcrunDatabase}$\"))");
 
         // why: MSBuild on macOS hardcodes /tmp/MSBuild<pid> and Microsoft.Testing.Platform (dotnet test) hardcodes /tmp/<32-hex-guid> (resolved to /private/tmp/...) for named pipes regardless of TMPDIR;
         // allowing only those patterns lets multi-node dotnet restore/build and dotnet test communicate without opening /private/tmp broadly (note: Apple SBPL regex has no {N} brace quantifier).
         _ = sb.AppendLine("; MSBuild worker nodes (/tmp/MSBuild*) and dotnet test MTP IPC (/tmp/<hex>) hardcode named pipes in /tmp on macOS regardless of TMPDIR")
-            .AppendLine("(allow file-read* file-write* (regex #\"^/private/tmp/(MSBuild[^/]*|[0-9a-f]+)$\"))")
-            .AppendLine("(allow network-bind (local unix-socket (regex #\"^/private/tmp/(MSBuild[^/]*|[0-9a-f]+)$\")))")
-            .AppendLine("(allow network-inbound (local unix-socket (regex #\"^/private/tmp/(MSBuild[^/]*|[0-9a-f]+)$\")))")
-            .AppendLine("(allow network-outbound (remote unix-socket (regex #\"^/private/tmp/(MSBuild[^/]*|[0-9a-f]+)$\")))");
+            .AppendLine($"(allow file-read* file-write* (regex #\"{SharedTemp}$\"))")
+            .AppendLine($"(allow network-bind (local unix-socket (regex #\"{SharedTemp}$\")))")
+            .AppendLine($"(allow network-inbound (local unix-socket (regex #\"{SharedTemp}$\")))")
+            .AppendLine($"(allow network-outbound (remote unix-socket (regex #\"{SharedTemp}$\")))");
     }
 
     /// <summary>Renders the profile of a plain process's plan (a toolkit; built by <see cref="ProcessSandboxPlanner"/> for <see cref="SandboxMechanism.Seatbelt"/>): the plan is rewritten for Seatbelt first.</summary>

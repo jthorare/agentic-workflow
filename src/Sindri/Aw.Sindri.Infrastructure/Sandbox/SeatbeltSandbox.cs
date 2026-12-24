@@ -39,7 +39,7 @@ internal sealed class SeatbeltSandbox(SeatbeltOptions options, ISandboxProcesses
     }
 
     /// <inheritdoc />
-    public Result<SandboxPlan> Plan(SandboxRequest request) => SandboxPlanner.Build(SandboxMechanism.Seatbelt, request);   // the planner also runs SeatbeltPlan.Check
+    public Result<SandboxPlan> Plan(SandboxRequest request) => SandboxPlanner.Build(SandboxMechanism.Seatbelt, request, RealPath.Of);   // the planner also runs SeatbeltPlan.Check
 
     /// <inheritdoc />
     public Result<IReadOnlyList<string>> Wrap(SandboxPlan plan, IReadOnlyList<string> argv)

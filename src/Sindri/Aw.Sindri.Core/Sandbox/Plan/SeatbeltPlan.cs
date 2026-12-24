@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Aw.Kernel;
 
 namespace Aw.Sindri.Core.Sandbox.Plan;
@@ -24,27 +23,6 @@ internal static partial class SeatbeltPlan
         };
     }
 
-    // An unusual place for Sindri's home.
-    [GeneratedRegex("^(/system/volumes/data)?(/private)?/tmp/(msbuild[^/]*|[0-9a-f]+)(/|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex UnusualPlace { get; }
-
-    /// <summary>An unusual place for Sindri's home, the state folder or the owner's home is refused.</summary>
-    /// <param name="unrewritten">The plan before <see cref="Rewrite"/>.</param>
-    /// <param name="c">The plan's context.</param>
-    /// <returns>SND-LAUNCH-015 for such a place, else null.</returns>
-    internal static Error? Places(SandboxPlan unrewritten, PlanContext c)
-    {
-        var host = c.Request.Host;
-        string[] own = [host.Home, host.StateDir, host.SindriHome, c.RunArea];
-        var sindris = own[1..];
-        var moved = unrewritten.Mounts.Where(m => m.Source is not null && !string.Equals(m.Path, "/tmp", StringComparison.Ordinal)).Select(m => m.Path);
-        var unusual = own.Any(UnusualPlace.IsMatch)
-            || sindris.Any(p => moved.Any(folder => Under(p, folder)) || (c.Worktree is { } worktree && Under(p, worktree)));
-        return unusual
-            ? SandboxRefusal.For(SindriErrors.LaunchUnconfinable, SandboxReasons.WorktreeOutsideRepo, "the sandbox can't protect this place: choose another place for Sindri's home and state folder (AW_SINDRI_HOME, AW_STATE_DIR)")
-            : null;
-    }
-
     /// <summary>The rule for a Seatbelt plan: a link sits inside the run area, the launch's own session home (where control.json is linked), or this launch's staged OwnerCopy login directory, and never on its own target, because the run-area preparer replaces whatever is at a link's path.</summary>
     /// <param name="plan">The rewritten plan.</param>
     /// <param name="runArea">The launch's run area.</param>
@@ -66,7 +44,7 @@ internal static partial class SeatbeltPlan
 
         // why: the launcher writes the agent's files beside the plan file, and the profile protects the run area's folder: both must be one place
         var planFile = plan.Environment.FirstOrDefault(e => string.Equals(e.Name, SandboxEnvironment.Plan, StringComparison.Ordinal))?.Value;
-        return planFile is null || string.Equals(planFile, runArea + "/sandbox-plan.json", StringComparison.Ordinal)
+        return string.Equals(planFile, runArea + "/sandbox-plan.json", StringComparison.Ordinal)
             ? null
             : SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsDeny, "the agent's files would not be written to the folder the sandbox protects");
     }

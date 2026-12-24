@@ -194,6 +194,12 @@ internal static partial class SandboxCanaries
             script.Append(writable ? $"can {Quote(worktree)} || fail {Quote("cannot write " + worktree)}\n" : $"can {Quote(worktree)} && fail {Quote("can write " + worktree)}\n");
         }
 
+        if (plan.Mechanism == SandboxMechanism.Seatbelt && RunAreaPreparer.RunAreaOf(plan) is { } area)
+        {
+            var agentFiles = SandboxPaths.SeatbeltAgentFiles(area);
+            script.Append(CultureInfo.InvariantCulture, $"can {Quote(agentFiles)} && fail {Quote("can write " + agentFiles)}\n");
+        }
+
         script.Append("exit 0\n");
         return new SandboxCanary(SandboxReasons.FsWrite, script.ToString());
     }
