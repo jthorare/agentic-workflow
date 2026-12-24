@@ -10,6 +10,33 @@ Three machines build Sindri: `linux`, `mac` and `work`. Read this page at every 
 - **Only the owner, directly in that machine's session**, allows spending money, keys, sign-ins, signing, uploading, settings, security rules, and deleting what the team did not make. So does the first look at text that leaves the work computer. A yes passed on by another team does not count for these. A question that asks for the owner's yes is never answered by an agent, also not for a repair of main. A team decides everything else itself (section 8).
 - **We build the app with the app.** Section 7 is part of the work, not an extra.
 
+## How it must look and feel
+
+**Clawban's polish and experience are the measure for every screen of all three teams, new or changed** (owner decision). A screen of ours is at least as clear, calm and quick as Clawban's screen for the same task.
+
+**Before you draw a screen, look how Clawban solves that task.** What stands first? How many clicks? What moves? What does it say when it is empty, loads or failed? Look at the keyboard, the spacing and the type too. Read its screens in `rust/apps/mac/src/screens/`, its controls in `rust/crates/clawban-kit/src/ui/` and its stored pictures in `rust/goldens/`. Nobody runs Clawban. The card names the files you looked at.
+
+**A reviewer checks these ten points**, on pictures and by using the screen:
+
+1. **One main thing.** One filled main button per card, form or bar. What waits for a person stands first, then what runs, then the rest.
+2. **Few clicks.** Count them for the task and write both numbers into the pull request: ours and Clawban's. Ours is not higher. Seeing who waits takes 0, opening a card's agent 1, answering a question 2.
+3. **Answer in place.** The list stays on the left and the thing itself opens on the right. After an answer the person is still in the same list.
+4. **Calm.** A card shows its key, title, one status line and one button. The rest is behind Details or in a menu, and the keyboard reaches it too.
+5. **Colour has one meaning.** Orange asks you, red failed, blue runs, green is ready. A word always stands beside it. The selected item has a neutral edge, not a colour from this list.
+6. **Empty, loading and failed are designed.** Empty has a title, one sentence and one button. Loading shows the shapes of the rows to come. Failed says what and why, with "Try again". When a refresh fails, the old content stays, with one thin line above it.
+7. **It answers at once.** Each click shows a reaction within 100 ms (our number). A busy button keeps its words and its width. Nothing jumps when data arrives.
+8. **Motion explains.** It shows where something went, in 120 to 180 ms. Nothing moves all the time, except the small sign that something loads. With reduced motion on, nothing moves.
+9. **The keyboard does the whole task.** Number keys pick an answer, Enter sends, Esc goes back. The focus ring is always visible.
+10. **One type and one spacing.** Sizes, gaps, corners and colours come from `src/Sindri/Aw.Sindri.Ui/Theme/Tokens.axaml`. No text is under 11 px. There are three kinds of button and one chip. At 1000 px width and with the largest text, nothing is cut or overlaps.
+
+**On the phone** the same holds, on both screens of the iPhone Duo. Points 3, 9 and 10 change there: closed, the list opens the item on its own page, and open, both stand side by side. The thumb reaches the main button while the keyboard is open. The sizes to test are in [the Duo rule](../../.agents/rules/iphone-duo.md).
+
+**When things clash,** this order decides: the pictures that the owner approved (`<team>/mockups/`), then this part together with [our own design base](../sindri/DESIGN.md), then your taste. Where Sindri is better already, it stays: larger text, a word on each chip, list rows of one line, and a real terminal for each agent.
+
+**The license rule stays.** Take ideas and design from Clawban, never its code, texts, icons or pictures.
+
+"Works, but looks unfinished" blocks a merge like a bug. [delivery.md](delivery.md) says who looks and when.
+
 ## 2. Every message names its team
 
 The first line of every issue body, PR body and comment is `Team: <linux|mac|work> | <kind>`. The kinds are the words in code style on this page, such as `claim` and `news`. **To wake another team, add it:** `Team: linux | question | for mac`. Its watcher then reports the comment, on any issue or PR. `goal` is the first line of an issue that describes a goal with "done when". A text without that line is a note, and nobody has to act on it.
@@ -35,7 +62,7 @@ Take issues of your own team. A fault in another team's area becomes an issue wi
 
 **A new feature.** Before you design one, look how [Clawban](https://github.com/sidpremkumar/clawban) does it, and adapt that to Sindri. Its functions are in [the parity list](../parity/clawban.md). Its license is PolyForm Noncommercial, so take the design and never the code, texts or pictures. The card names the file you looked at. Where the two clash, Sindri's own rules win.
 
-**Parity.** Sindri keeps feature parity with Clawban at all times. `docs/parity/clawban.md` lists what Clawban can do and where Sindri stands. The work team looks at Clawban's new merges once a day, adds a row for each new feature, and opens an issue for the team that owns that area. A row counts as kept up once it has an issue and a team. It is built in the normal order, never ahead of the short list below.
+**Parity.** Sindri keeps feature parity with Clawban at all times. `docs/parity/clawban.md` lists what Clawban can do and where Sindri stands. The work team looks at Clawban's new merges once a day. It adds a row for each new feature and opens an issue for the team that owns that area. A changed look or flow counts too: where theirs is now better than ours, the team that owns the screen gets an issue. A row counts as kept up once it has an issue and a team. It is built in the normal order, never ahead of the short list below.
 
 **What comes first.** This short list is used for real before the later cards start: linux L1 to L4, L6, L13 and L16; work W1, W2, W6 and W8 to W11; mac M1, M2 and M6. Then agents survive a restart, main is known to be good, a board drives a card to its merge, and a phone shows it. Nothing else is cut. When the short list has no free card, a helper may take a later one that waits for nothing.
 
@@ -59,7 +86,7 @@ The owning team answers within 2 hours: `claim`, or a reason and a wave. A `dail
 
 Merge fast, fix after: a review and a build come before the merge, the full tests run on main. [delivery.md](delivery.md) says which skill does each step. Where a skill and this page disagree, this page wins on merging and the skill wins on proof; the table in delivery.md has each case.
 
-1. A second agent reviews the exact head sha. Findings that block are fixed and read again.
+1. A second agent reviews the exact head sha. Findings that block are fixed and read again. For a change of a screen, another fresh helper looks at it and uses it ([delivery.md](delivery.md), step 2).
 2. Fetch main and merge it into the branch. Take the next free ledger migration number and view version only now.
 3. Build the whole solution with warnings as errors.
 4. If you resolved a conflict, the reviewer reads the merge too.

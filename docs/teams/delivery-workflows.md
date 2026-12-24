@@ -43,6 +43,8 @@ The spend is a suggestion and not a measurement. Correct it after the first ten 
 
 **The board and these files.** The shared board has one workflow for each column. So W2 cuts `deliver-card` and `fix-bug` along the columns and keeps the steps: build, then review, then merge. It compares them with the owner's real board first. Where the real board does it better, the real board wins. No second set of workflows stays beside it.
 
+**The look at a screen is not in the drafts yet.** `deliver-card` and `fix-bug` review the code only. For a card with a screen, the lead has step 2 of [delivery.md](delivery.md) done before anybody says yes to the merge. W2 adds the step.
+
 **What the drafts leave out, on purpose.** A pull request stays a draft until your yes; the step `end_draft` ends that, right before the merge. They post no review, and they don't look again whether main moved while the question was open. W11 repairs the second one. Until then: answer `hold`, and run the step `prepare` again.
 
 **Two steps after one yes.** `end_draft` and `merge` use the same answer. If the merge fails after `end_draft`, the pull request stays open and is no longer a draft. The note at the end says so. Main allows one answer for two steps today, but the page of `command_gate` announces that an answer will count only once. Then the merge would be refused. W11's one server step replaces both. Nobody has tried `gh pr ready` on a pull request that a person already took out of draft; the first real run has to show it.

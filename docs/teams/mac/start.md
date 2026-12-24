@@ -10,7 +10,8 @@ The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8e
 - A helper is a named subagent in the background, with its own worktree. In the team's tree (step 0 below): `git worktree add "$(bash skills/_shared/worktree-path.sh <name>)" --no-track -b <branch> <remote>/main`. Start as many as memory allows. There is no other limit.
 - Its brief holds the card file, the branch, the worktree, what it may push and post, and "run to the end, ask nobody". Builds and tests go through the lock `heavy` ([AGENTS.md](../../../AGENTS.md), "Builds and tests go through the heavy lock").
 - [delivery.md](../delivery.md) names the skill for each kind of work. A builder pushes after every built piece.
-- A new helper that wrote none of the code reviews the exact head. The builder repairs what blocks, merges the newest main in and builds.
+- **Clawban's polish and experience are the measure for each screen.** Read "How it must look and feel" in [the protocol](../protocol.md#how-it-must-look-and-feel) before you draw or review one, and put it into the brief. Adapt it to the phone, on both screens of the Duo: closed and open.
+- A new helper that wrote none of the code reviews the exact head. For a screen, another one looks at the real app and uses it. The builder repairs what blocks, merges the newest main in and builds.
 - Only you merge, and only that exact head ([the protocol](../protocol.md), section 5). Then comment `done` on the issue and take the next card.
 - After each of these steps, update your note ([handoff.md](../handoff.md)).
 - Never end a turn waiting for the owner. Ask in your session, and go on with other work.
