@@ -521,3 +521,24 @@ issue	team	wave	size	in_flight	why	blocks_use
 6323	linux	1	S	-	a step's time limit counts the build queue	-
 6324	linux	2	S	-	the board-plan-build starter omits the repo's build rules	-
 6325	linux	3	S	-	new-slice.md names the closed JSON file for Sindri	-
+6308	work	2	S	-	"Show more" in Linear work does nothing after a re-read	-
+6309	mac	3	S	-	phone at largest text cuts the Mate's message box	-
+6310	mac	2	S	-	phone stays on "refused the connection" after the computer returns	-
+6315	linux	2	S	-	whole-map scale test fails on a busy computer	-
+6316	work	2	S	-	the app can't link a pull request to a card	-
+6326	linux	3	M	-	scaffold e2e.sh takes over 2 hours under load	-
+6327	work	2	S	-	board card details refuses notes, priority, due and labels	-
+6332	linux	2	S	-	slow MCP server refused with a protocol version error	-
+6334	linux	2	S	-	review step passed a change that could hide a red CI	-
+6335	work	2	M	-	each embedding batch copies the whole index file	-
+6339	mac	2	S	-	the app switcher shows the phone page despite the lock	-
+6340	work	2	S	-	Advance to Done draws an unmerged card as Merged	-
+6341	linux	2	S	-	connection test fails on a slow MCP server's probe	-
+6342	linux	2	M	-	a new agent starts even when memory is low	-
+6343	linux	2	S	-	item with sandbox off works in the main checkout	-
+6344	linux	3	S	-	missing bubblewrap gets the wrong advice	-
+6345	linux	3	S	-	doctor misses a pre-push hook without Sindri's check	-
+6346	linux	2	S	-	a run on a card with a PR silently does nothing	-
+6350	linux	3	S	-	no test catches a lower free-disk limit in main-watch	-
+6351	work	2	S	-	a card with a question offers Advance as main button	-
+6354	linux	2	S	-	worktree create can take over a running step's worktree	-
