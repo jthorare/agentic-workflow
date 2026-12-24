@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Views;
 
@@ -18,4 +19,8 @@ public sealed record GetBoardCardResponse(AsOf AsOf, BoardCardRow Card, IReadOnl
 
     /// <summary>Where a new reply would go.</summary>
     public CardReplyState? Reply { get; init; }
+
+    /// <summary>The card's own merge permission (seam B); null, and left out, until W11 stores it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardMergeRule? Merge { get; init; }
 }

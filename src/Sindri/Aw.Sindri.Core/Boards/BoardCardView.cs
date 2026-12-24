@@ -24,4 +24,8 @@ public sealed record BoardCardView(BoardCardRow Card, BoardPrStatus? Pr, IReadOn
     /// <summary>The latest live workflow run bound to this card, joined read-side from the workflow-runs view; left out when there is none.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public BoardCardRunSummary? LatestRun { get; init; }
+
+    /// <summary>The card's own merge permission (seam B); null, and left out, until W11 stores it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardMergeRule? Merge { get; init; }
 }
