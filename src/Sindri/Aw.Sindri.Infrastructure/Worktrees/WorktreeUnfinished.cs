@@ -189,7 +189,7 @@ internal static class WorktreeUnfinished
 
         foreach (var file in files)
         {
-            var runs = (File.GetUnixFileMode(Path.Combine(path, file.Name)) & UnixFileMode.UserExecute) != 0;
+            var runs = File.GetUnixFileMode(Path.Combine(path, file.Name)).HasFlag(UnixFileMode.UserExecute);
             if (runs != string.Equals(file.Mode, "100755", StringComparison.Ordinal) && !changed.Contains(file.Name, StringComparer.Ordinal))
             {
                 changed.Add(file.Name);
