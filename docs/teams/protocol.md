@@ -16,20 +16,22 @@ Three machines build Sindri: `linux`, `mac` and `work`. Read this page at every 
 
 **Before you draw a screen, look how Clawban solves that task.** What stands first? How many clicks? What moves? What does it say when it is empty, loads or failed? Look at the keyboard, the spacing and the type too. Read its screens in `rust/apps/mac/src/screens/`, its controls in `rust/crates/clawban-kit/src/ui/` and its stored pictures in `rust/goldens/`. Nobody runs Clawban. The card names the files you looked at.
 
-**A reviewer checks these ten points**, on pictures and by using the screen:
+**A reviewer checks these ten points**, on pictures and by using the screen. The answer to each is yes, no or "doesn't apply":
 
 1. **One main thing.** One filled main button per card, form or bar. What waits for a person stands first, then what runs, then the rest.
-2. **Few clicks.** Count them for the task and write both numbers into the pull request: ours and Clawban's. Ours is not higher. Seeing who waits takes 0, opening a card's agent 1, answering a question 2.
+2. **Few clicks.** Count them for the task and write both numbers into the pull request: ours and Clawban's. Ours is not higher. Count Clawban's from its source, because nobody runs it. Seeing who waits takes 0, opening a card's agent 1, answering a question 2.
 3. **Answer in place.** The list stays on the left and the thing itself opens on the right. After an answer the person is still in the same list.
 4. **Calm.** A card shows its key, title, one status line and one button. The rest is behind Details or in a menu, and the keyboard reaches it too.
 5. **Colour has one meaning.** Orange asks you, red failed, blue runs, green is ready. A word always stands beside it. The selected item has a neutral edge, not a colour from this list.
 6. **Empty, loading and failed are designed.** Empty has a title, one sentence and one button. Loading shows the shapes of the rows to come. Failed says what and why, with "Try again". When a refresh fails, the old content stays, with one thin line above it.
-7. **It answers at once.** Each click shows a reaction within 100 ms (our number). A busy button keeps its words and its width. Nothing jumps when data arrives.
-8. **Motion explains.** It shows where something went, in 120 to 180 ms. Nothing moves all the time, except the small sign that something loads. With reduced motion on, nothing moves.
+7. **It answers at once.** Each click shows a reaction within 100 ms (our number). Measure it on a screen recording. A busy button keeps its words and its width. Nothing jumps when data arrives.
+8. **Motion explains.** It shows where something went, in 120 to 180 ms. Nobody sees that by eye, so check that the code uses `Motion.Fast`, `Motion.Hover` or `Motion.Base` from `Tokens.axaml`. Nothing moves all the time, except the small sign that something loads. With reduced motion on, nothing moves.
 9. **The keyboard does the whole task.** Number keys pick an answer, Enter sends, Esc goes back. The focus ring is always visible.
 10. **One type and one spacing.** Sizes, gaps, corners and colours come from `src/Sindri/Aw.Sindri.Ui/Theme/Tokens.axaml`. No text is under 11 px. There are three kinds of button and one chip. At 1000 px width and with the largest text, nothing is cut or overlaps.
 
 **On the phone** the same holds, on both screens of the iPhone Duo. Points 3, 9 and 10 change there: closed, the list opens the item on its own page, and open, both stand side by side. The thumb reaches the main button while the keyboard is open. The sizes to test are in [the Duo rule](../../.agents/rules/iphone-duo.md).
+
+**The phone keeps the colours of its approved pictures** for now: a running agent is green, red checks are orange, and the selected card has a violet edge. Point 5 doesn't fail there for that.
 
 **When things clash,** this order decides: the pictures that the owner approved (`<team>/mockups/`), then this part together with [our own design base](../sindri/DESIGN.md), then your taste. Where Sindri is better already, it stays: larger text, a word on each chip, list rows of one line, and a real terminal for each agent.
 
