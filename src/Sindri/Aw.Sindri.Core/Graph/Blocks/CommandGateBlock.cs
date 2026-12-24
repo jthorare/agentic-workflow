@@ -7,8 +7,8 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 
 /// <summary>
 /// The 'command_gate' block: runs one command, with no shell, at most once. The workflow runs the block with a single activity attempt, so a worker crash never repeats a mutating command.
-/// 'risk' is a literal word: 'low' runs straight away, anything else is 'high' and needs a person's yes first. A high-risk command runs only when 'approvalNode' names an upstream 'ask_owner' node
-/// whose 'answeredBy' is the owner (<see cref="OwnerApproval"/>: at the keyboard, or on a paired device) and whose 'answer' is 'approveChoice' (default 'approve'); an agent session's answer never counts.
+/// 'risk' is a literal word: 'low' runs straight away, anything else is 'high' and needs a yes first. A high-risk command runs only when 'approvalNode' names an upstream 'ask_owner' node
+/// whose 'answeredBy' is a person (<see cref="OwnerApproval"/>: at the keyboard, or on a paired device) or an agent session, and whose 'answer' is 'approveChoice' (default 'approve').
 /// A device is looked up again right before the command, so the yes of a device revoked since then doesn't count. Without a yes the node leaves by 'refused' and runs nothing.
 /// It leaves by 'succeeded' on exit code 0 and 'failed' on any other end, a timeout included. A test run records "would have run" and starts no process (<see cref="GraphFence.CommandGate"/>).
 /// </summary>

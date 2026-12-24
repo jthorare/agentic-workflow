@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Globalization;
 using System.Text.Json;
 using YamlDotNet.Core;
+using YamlDotNet.Core.Events;
 using YamlDotNet.RepresentationModel;
 
 namespace Aw.Context.Infrastructure.Map;
@@ -15,6 +16,9 @@ namespace Aw.Context.Infrastructure.Map;
 /// </summary>
 internal static class YamlToJson
 {
+    private const int MaxDepth = 32;
+    private const string NotPlain = "anchors, aliases and tags aren't allowed in a map file";
+
     /// <summary>The JSON for <paramref name="yaml"/>, or a message naming the line and column of the problem.</summary>
     /// <param name="yaml">The YAML text.</param>
     /// <param name="json">The UTF-8 JSON, when it converts.</param>
@@ -25,9 +29,9 @@ internal static class YamlToJson
         var stream = new YamlStream();
         try
         {
-            if (TooDeep(yaml) is { } deep)
+            if (Refused(yaml) is { } refused)
             {
-                return deep;
+                return refused;
             }
 
             stream.Load(new StringReader(yaml));
@@ -56,36 +60,42 @@ internal static class YamlToJson
         return null;
     }
 
-    /// <summary>Walks the parser's events first, so nesting past 32 is refused before the (recursive) representation model is built.</summary>
-    private static string? TooDeep(string yaml)
+    // why: read as a flat run of events first. Building the tree recurses once per level and hashes each key with all its aliases expanded, so a few hundred bytes of aliases took 16 s before they were refused (issue 6262).
+    private static string? Refused(string yaml)
     {
         var parser = new Parser(new StringReader(yaml));
-        var depth = 0;
+        var open = 0;
         while (parser.MoveNext())
         {
-            depth += parser.Current switch
+            var read = parser.Current;
+            if (read is AnchorAlias or NodeEvent { Anchor.IsEmpty: false } or NodeEvent { Tag.IsEmpty: false })
             {
-                YamlDotNet.Core.Events.MappingStart or YamlDotNet.Core.Events.SequenceStart => 1,
-                YamlDotNet.Core.Events.MappingEnd or YamlDotNet.Core.Events.SequenceEnd => -1,
-                _ => 0,
-            };
-            if (depth > 32)
+                return At(read.Start, NotPlain);
+            }
+
+            if (read is MappingStart or SequenceStart && ++open > MaxDepth)
             {
-                return string.Create(CultureInfo.InvariantCulture, $"line {parser.Current!.Start.Line}: nesting is too deep");   // why: MoveNext returned true, so there is a current event
+                return At(read.Start, "nesting is too deep");
+            }
+
+            if (read is MappingEnd or SequenceEnd)
+            {
+                open--;
             }
         }
 
         return null;
     }
 
+    private static string At(Mark mark, string problem) => string.Create(CultureInfo.InvariantCulture, $"line {mark.Line}, column {mark.Column}: {problem}");
+
     private static Exception Inner(Exception e) => e.InnerException is { } inner ? Inner(inner) : e;
 
     private static string? Write(Utf8JsonWriter writer, YamlNode node, int depth)
     {
-        if (!node.Anchor.IsEmpty || !node.Tag.IsEmpty || depth > 32)
+        if (depth > MaxDepth)   // a scalar one level below the deepest container Refused lets through
         {
-            return string.Create(CultureInfo.InvariantCulture,
-                $"line {node.Start.Line}, column {node.Start.Column}: {(depth > 32 ? "nesting is too deep" : "anchors, aliases and tags aren't allowed in a map file")}");
+            return At(node.Start, "nesting is too deep");
         }
 
         return node switch
@@ -102,9 +112,9 @@ internal static class YamlToJson
         writer.WriteStartObject();
         foreach (var (key, value) in map.Children)
         {
-            if (key is not YamlScalarNode { Value: { } name } || !key.Anchor.IsEmpty || !key.Tag.IsEmpty)
+            if (key is not YamlScalarNode { Value: { } name })
             {
-                return string.Create(CultureInfo.InvariantCulture, $"line {key.Start.Line}, column {key.Start.Column}: a key must be plain text");
+                return At(key.Start, "a key must be plain text");
             }
 
             writer.WritePropertyName(name);
