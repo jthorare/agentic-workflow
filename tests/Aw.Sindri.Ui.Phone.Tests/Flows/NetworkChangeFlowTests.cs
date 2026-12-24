@@ -96,4 +96,25 @@ public sealed class NetworkChangeFlowTests
 
         _ = await _rig.Until<HomeViewModel>(clock: true);
     });
+
+    [Fact]
+    public void A_first_connect_that_failed_is_not_dialled_under_the_lock() => _rig.Run(async () =>
+    {
+        await _rig.Paired(PhoneRig.Studio);
+        _rig.Machine.Reachable = false;
+        await _rig.Tap();
+        _ = await _rig.Until<FailureViewModel>();
+        await _rig.App.Leave();
+        _rig.Clock.Advance(TimeSpan.FromMinutes(6));
+        await _rig.App.Return();
+        _ = _rig.On<LockViewModel>();
+        var opens = _rig.Transport.Opens;
+        _rig.Machine.Reachable = true;
+
+        _rig.System.ChangeNetwork();
+        _rig.Clock.Advance(TimeSpan.FromSeconds(20));
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+
+        Assert.Equal(opens, _rig.Transport.Opens);
+    });
 }

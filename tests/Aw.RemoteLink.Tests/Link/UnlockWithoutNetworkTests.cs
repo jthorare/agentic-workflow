@@ -225,6 +225,26 @@ public sealed class UnlockWithoutNetworkTests
         Assert.Equal(opens, f.Transport.Opens);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task Nothing_dials_under_the_lock_whatever_the_network_does()
+    {
+        var f = await UnlockedWithoutNetwork();
+        await using var link = f.Link;
+        _ = f.Link.NetworkChanged();
+        await f.Clock.Armed();
+        _ = f.Link.Suspend();
+        _ = await f.Link.Disconnect();
+        var opens = f.Transport.Opens;
+        f.Machine.Reachable = true;
+
+        _ = f.Link.NetworkChanged();
+        f.Clock.Advance(TimeSpan.FromMinutes(2));
+        await Settle();
+
+        Assert.Equal(opens, f.Transport.Opens);
+        Assert.Equal(LinkPhase.Idle, f.Link.State.Phase);
+    }
+
     // Connected, locked (the app left and disconnected), then unlocked while the computer can't be reached.
     private static async Task<LinkFixture> UnlockedWithoutNetwork()
     {
