@@ -63,6 +63,7 @@ public sealed class WriteAttributionTests
         ["POST /sindri/boards/{board}/merge-permission"] = "a contract stub (work seam B): refuses SND-BOARD-012 and writes no event until W11 builds it",
         ["POST /sindri/board-cards/merge-permission"] = "a contract stub (work seam B): refuses SND-BOARD-012 and writes no event until W11 builds it",
         ["POST /sindri/board-cards/merge"] = "a contract stub (work seam B): refuses SND-BOARD-012 and merges nothing until W11 builds it",
+        ["POST /sindri/boards/{board}/definition"] = "a contract stub (work seam C): refuses SND-BOARD-012 and writes no event until W3 builds it",
         ["POST /sindri/workflows/validate"] = "checks a stored spec and returns its findings (ValidateWorkflowService): stores nothing and writes no event",
         ["POST /sindri/setup/skip"] = "edits the live profile file (setup.skipAccounts, setup.skipFirstWorkflow) through the profile key writer, like todos/note/set: writes no ledger event",
         ["POST /sindri/restart"] = "a stub until the restart commit (first-run spec decision 11): it stops the host, so the ledger can't be read after it, and refuses a caller without the human token",
