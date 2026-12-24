@@ -35,7 +35,7 @@ Aw.Sindri.Core.Graph.Ops.SetEffectOp.Deconstruct(out Aw.Sindri.Core.Graph.Ids.No
 Aw.Sindri.Core.Graph.Ops.SetEffectOp.Equals(Aw.Sindri.Core.Graph.Ops.SetEffectOp? other) -> bool
 Aw.Sindri.Core.Graph.Ops.SetEffectOp.Node.get -> Aw.Sindri.Core.Graph.Ids.NodeId
 Aw.Sindri.Core.Graph.Ops.SetEffectOp.Node.init -> void
-Aw.Sindri.Core.Graph.Ops.SetEffectOp.SetEffectOp(Aw.Sindri.Core.Graph.Ids.NodeId Node, string? Effect = null) -> void
+Aw.Sindri.Core.Graph.Ops.SetEffectOp.SetEffectOp(Aw.Sindri.Core.Graph.Ids.NodeId Node, string? Effect) -> void
 override Aw.Sindri.Core.Graph.Ops.SetEffectOp.<Clone>$() -> Aw.Sindri.Core.Graph.Ops.SetEffectOp!
 override Aw.Sindri.Core.Graph.Ops.SetEffectOp.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Graph.Ops.SetEffectOp.GetHashCode() -> int

@@ -59,6 +59,17 @@ public sealed class GraphValidatorEffectTests
         Assert.Equal(refused, result.Findings.Any(static f => f.Code == "GRAPH-NODE-007"));
     }
 
+    [Fact]
+    public void The_validator_asks_the_block_which_words_a_step_may_say()
+    {
+        var step = new GraphNode(NodeId.From("act"), "act", Title: null, [], Effect: "read");
+        var blocks = new Dictionary<string, IGraphBlockType>(Blocks, StringComparer.Ordinal) { ["act"] = new ActBlock("act", "once", AlsoAllows: "read") };
+
+        var result = Validator(blocks: blocks).Validate(Spec([Trigger("daily"), step], [Edge("daily", "act")]), GraphMode.Draft);
+
+        Assert.DoesNotContain(result.Findings, static f => f.Code == "GRAPH-NODE-007");
+    }
+
     [Theory]
     [InlineData(typeof(PromptBlock), "read", "read", true)]
     [InlineData(typeof(NotifyBlock), "keyed", "read", false)]
@@ -92,8 +103,10 @@ public sealed class GraphValidatorEffectTests
         Assert.Equal(GraphEffect.Read, GraphJson.Parse(GraphJson.Write(spec)).Value.Nodes[0].Effect);
     }
 
-    private sealed record ActBlock(string Type, string Effect) : IGraphBlockType
+    private sealed record ActBlock(string Type, string Effect, string? AlsoAllows = null) : IGraphBlockType
     {
+        public bool AllowsEffect(string effect) => string.Equals(effect, AlsoAllows, StringComparison.Ordinal) || GraphEffect.IsAtLeast(effect, Effect);
+
         public string Title => Type;
 
         public BlockGroup Group => BlockGroup.Logic;

@@ -23,13 +23,18 @@ internal sealed partial class GraphEditSession(GraphSpec spec, Func<string, bool
     // why: returns the reason an op can't apply, or null once it is applied; the caller adds the op's number.
     public string? Apply(GraphOp op) => op switch
     {
+        ConnectOp connect => Connect(connect),
+        DisconnectOp disconnect => Disconnect(disconnect),
+        SetMetaOp meta => Meta(meta),
+        _ => ApplyToNode(op),
+    };
+
+    private string? ApplyToNode(GraphOp op) => op switch
+    {
         AddNodeOp add => Add(add),
         SetConfigOp set => SetConfig(set),
         RemoveNodeOp remove => Remove(remove.Node.Value),
-        ConnectOp connect => Connect(connect),
-        DisconnectOp disconnect => Disconnect(disconnect),
         RenameOp rename => Rename(rename),
-        SetMetaOp meta => Meta(meta),
         ReplaceNodeOp replace => Replace(replace),
         SetEffectOp effect => SetEffect(effect),
         _ => "that is not a known op",

@@ -49,7 +49,7 @@ public sealed class ApplyOpsTests
     [Fact]
     public void Replacing_a_trigger_that_has_an_effect_must_name_one()
     {
-        var spec = Apply(Base(), new SetEffectOp(Id("daily"), "once")).Value;
+        var spec = Apply(Base(), new SetEffectOp(Id("daily"), "checked")).Value;
         var replace = new ReplaceNodeOp(Id("daily"), "schedule", Title: null, new JsonObject { ["cron"] = "0 8 * * *" });
 
         var silently = Apply(spec, replace);
@@ -58,6 +58,27 @@ public sealed class ApplyOpsTests
         Assert.True(silently.IsError);
         Assert.Contains("replace_node must say 'effect'", silently.Error.Message, StringComparison.Ordinal);
         Assert.Equal("once", said.Value.Nodes.Single(n => n.Id == Id("daily")).Effect);
+    }
+
+    [Fact]
+    public void Set_effect_reads_by_its_name_and_must_say_the_effect()
+    {
+        var set = GraphOpJson.Parse("""[{"op":"set_effect","node":"tell","effect":"once"}]""");
+        var reset = GraphOpJson.Parse("""[{"op":"set_effect","node":"tell","effect":null}]""");
+        var silent = GraphOpJson.Parse("""[{"op":"set_effect","node":"tell"}]""");
+
+        Assert.Equal(new SetEffectOp(Id("tell"), "once"), Assert.Single(set.Value));
+        Assert.Null(Assert.IsType<SetEffectOp>(Assert.Single(reset.Value)).Effect);
+        Assert.Contains("\"effect\":null", GraphOpJson.Write(reset.Value), StringComparison.Ordinal);
+        Assert.Equal("SND-GRAPH-012", silent.Error.Code);
+    }
+
+    [Fact]
+    public void A_failed_set_effect_is_named_in_the_refusal()
+    {
+        var result = Apply(Base(), new SetEffectOp(Id("ghost"), "once"));
+
+        Assert.Contains("op 1 (set_effect)", result.Error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
