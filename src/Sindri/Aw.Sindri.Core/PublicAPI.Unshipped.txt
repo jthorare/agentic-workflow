@@ -12026,6 +12026,7 @@ Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.Repo.get -> string!
 Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.Repo.init -> void
 Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.RunArea.get -> string!
 Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.RunArea.init -> void
+static Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.SeatbeltAgentFiles(string! runArea) -> string!
 static Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.SeatbeltTemp(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
 Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.RunDirectory.get -> string!
 Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.RunDirectory.init -> void

@@ -66,6 +66,7 @@ internal static class SeatbeltPlan
                 Add(body[i], i);
             }
 
+            _out.Add(new PlanMount(SandboxPaths.SeatbeltAgentFiles(c.RunArea), PlanMountKind.ReadOnly, Reason: "the Step's settings file and MCP config; the agent can't change them", Optional: true) { ResolveRealPath = true });
             _out.AddRange(all.Skip(all.Count - ownerCount));   // the owner's denies stay the last word
             return _out;
         }

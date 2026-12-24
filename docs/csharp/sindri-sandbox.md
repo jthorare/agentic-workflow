@@ -418,6 +418,8 @@ A Step with `sandbox.credentials.github: agent-app` or `profile-token` (or an ow
 
 ## macOS (SB-9)
 
+On a Mac the Step's settings file and MCP config sit in `<run area>/agent-files/`, read-only, not in the session home: Claude Code examines every folder above its `--settings` file, and the profile does not open the one above the session homes (#6167). Sindri removes the folder when the launch ends; on Linux the files stay in the session home.
+
 A Step on a Mac runs under Seatbelt (`sandbox-exec` with a profile Sindri renders from the plan). What it gets:
 
 - Its own per-launch HOME, and `TMPDIR` set to `/private/tmp/aw-<8hex>`, outside the run area and short enough for a unix socket. Narrow regex allowances also open `/private/tmp/MSBuild*` (MSBuild out-of-proc worker named pipes) and `/private/tmp/<hex>` (Microsoft.Testing.Platform `dotnet test` IPC pipes), both of which .NET hardcodes in `/tmp` on macOS regardless of `TMPDIR`.

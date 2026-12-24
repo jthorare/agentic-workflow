@@ -93,7 +93,7 @@ internal sealed class SandboxLaunch(ISandbox sandbox, ISessionCap cap, ISandboxL
             return checkedPlan.Error;
         }
 
-        var wrapped = Wrap(plan, staged.Value.Policy.Apply(argv));   // the policy file now sits in the session home; a Codex Step's -c overrides go after the launcher's own
+        var wrapped = Wrap(plan, staged.Value.Policy.Apply(staged.Value.Argv));   // the policy file now sits where the sandbox shows it; a Codex Step's -c overrides go after the launcher's own
         if (wrapped.IsError)
         {
             return wrapped.Error;
@@ -158,10 +158,10 @@ internal sealed class SandboxLaunch(ISandbox sandbox, ISessionCap cap, ISandboxL
         }
 
         var egress = await stages.StartEgress(plan, cancellationToken).ConfigureAwait(false);
-        return egress.IsError ? egress.Error : new Staged(home.Value, policy.Value);
+        return egress.IsError ? egress.Error : new Staged(home.Value, mcp.Value, policy.Value);
     }
 
-    private sealed record Staged(string Home, PolicyFiles Policy);
+    private sealed record Staged(string Home, IReadOnlyList<string> Argv, PolicyFiles Policy);
 
     /// <summary>Makes the session home with the launch's one-read secret moved in (the launcher's own file is deleted: the wrap reads the home's) and control.json as a file, which a sandbox needs.</summary>
     private Result<string> MakeHome(SandboxPlan plan, string agent)
@@ -195,27 +195,31 @@ internal sealed class SandboxLaunch(ISandbox sandbox, ISessionCap cap, ISandboxL
     }
 
     // #2151: the launcher staged the MCP config under launch/ (hidden by the Sindri-home mask) and gave the agent its place in the session home; a launch without one has no staged file.
-    private Result<Unit> MoveMcpConfig(SandboxPlan plan, string sessionHome, IReadOnlyList<string> argv)
+    // On Seatbelt it goes beside the settings file instead (#6167), so the argv is pointed there.
+    private Result<IReadOnlyList<string>> MoveMcpConfig(SandboxPlan plan, string sessionHome, IReadOnlyList<string> argv)
     {
         var from = McpLaunchConfig.PathFor(options.LaunchDirectory, plan.Launch);
-        var to = McpLaunchConfig.PathFor(sessionHome, plan.Launch);
+        var named = McpLaunchConfig.PathFor(sessionHome, plan.Launch);
+        var folder = PolicyFiles.FolderFor(plan, sessionHome);
+        var to = McpLaunchConfig.PathFor(folder, plan.Launch);
         try
         {
             if (File.Exists(from))
             {
+                OwnerOnly.EnsureDirectory(folder);
                 File.Move(from, to, overwrite: true);
             }
-            else if (argv.Contains(to, StringComparer.Ordinal))
+            else if (argv.Contains(named, StringComparer.Ordinal))
             {
                 // #2162: the argv already names the file; without it claude exits 1 on --mcp-config with no message.
                 return SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsWrite, "the MCP config the agent is told to read was not staged: " + from);
             }
 
-            return Unit.Value;
+            return Results.Success<IReadOnlyList<string>>([.. argv.Select(a => a.Replace(named, to, StringComparison.Ordinal))]);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsWrite, "the MCP config could not be moved into the session home: " + e.Message);
+            return SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsWrite, "the MCP config could not be moved to where the agent reads it: " + e.Message);
         }
     }
 
@@ -228,6 +232,8 @@ internal sealed class SandboxLaunch(ISandbox sandbox, ISessionCap cap, ISandboxL
         }
 
         SessionHome.Remove(SessionHomePaths.For(options.SindriHome, launch));   // a token renewal racing this writes nothing: TokenFile.Replace(create: false) never makes a folder
+        var area = (plan is null ? null : RunAreaPreparer.RunAreaOf(plan)) ?? LaunchPaths.RunArea(options.LaunchDirectory, launch);
+        PolicyFiles.Remove(SandboxPaths.SeatbeltAgentFiles(area));
 
         await stages.Release(launch, cancellationToken).ConfigureAwait(false);
     }

@@ -1,6 +1,7 @@
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Infrastructure.Sandbox;
+using Aw.Sindri.Infrastructure.Sandbox.Launch;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
@@ -38,11 +39,26 @@ internal sealed partial class LaunchFileStore
     }
 
     /// <summary>Removes the session homes (sandbox spec §3.1) of launches that are not live and older than the limit: a launch just prepared has no live view row yet.</summary>
-    private int SweepSessionHomes(DateTimeOffset now, TimeSpan olderThan, Func<LaunchId, bool> live) =>
-        options.SindriHome is { } home
-            ? SessionHome.Sweep(home, id => (LaunchId.TryParse(id, provider: null, out var launch) && live(launch))
-                || now - new DateTimeOffset(Directory.GetLastWriteTimeUtc(Path.Combine(SessionHomePaths.Sessions(home), id))) <= olderThan).Count
-            : 0;
+    private int SweepSessionHomes(DateTimeOffset now, TimeSpan olderThan, Func<LaunchId, bool> live)
+    {
+        if (options.SindriHome is not { } home)
+        {
+            return 0;
+        }
+
+        var removed = SessionHome.Sweep(home, id => (LaunchId.TryParse(id, provider: null, out var launch) && live(launch))
+            || now - new DateTimeOffset(Directory.GetLastWriteTimeUtc(Path.Combine(SessionHomePaths.Sessions(home), id))) <= olderThan);
+        foreach (var id in removed)
+        {
+            // #6167: on Seatbelt the launch's settings file and MCP config are in its run area, which stays
+            if (LaunchId.TryParse(id, provider: null, out var launch))
+            {
+                PolicyFiles.Remove(SandboxPaths.SeatbeltAgentFiles(LaunchPaths.RunArea(options.LaunchDirectory, launch)));
+            }
+        }
+
+        return removed.Count;
+    }
 
     /// <summary>Deletes secret files that no wrap read (it never ran): older than the limit and not of a live launch.</summary>
     private int SweepSecrets(DateTimeOffset now, TimeSpan olderThan, Func<LaunchId, bool> live)
