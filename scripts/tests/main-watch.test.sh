@@ -53,7 +53,7 @@ jq -n --arg f "$failed" --arg p "$passed" '($f | split("\n") | map(select(. != "
   ($p | split("\n") | map(select(. != "" and ([.] - $f != [])))) as $p |
   {results: {summary: {tests: (($f | length) + 1), passed: 1, failed: ($f | length)},
     tests: (($p | map({name: ., status: "passed"})) + ($f | map({name: ., status: "failed"})))}}' \
-  > "$out/r.json"
+  > "$out/r.ctrf"
 [ -z "$failed" ]
 STUB
 cat > "$WORK/bin/gh" <<'STUB'

@@ -45,12 +45,12 @@ elif [ -f "$GH/flaked" ]; then
 fi
 # a project with no result file, or half of one
 [ ! -f "$dir/silent" ] || exit 0
-[ ! -f "$dir/truncated" ] || { printf '{"results": {"summ' > "$out/r.json"; exit 0; }
+[ ! -f "$dir/truncated" ] || { printf '{"results": {"summ' > "$out/r.ctrf"; exit 0; }
 ran=2; [ ! -f "$dir/zero" ] || ran=0
 jq -n --arg f "$failed" --arg p "$passed" --argjson ran "$ran" '($f | split("\n") | map(select(. != ""))) as $f |
   ($p | split("\n") | map(select(. != ""))) as $p |
   {results: {summary: {tests: ($ran + 1), passed: (if $ran == 0 then 0 else $ran - ($f | length) end), failed: ($f | length), skipped: 1},
-    tests: (($f | map({name: ., status: "failed"})) + ($p | map({name: ., status: "passed"})))}}' > "$out/r.json"
+    tests: (($f | map({name: ., status: "failed"})) + ($p | map({name: ., status: "passed"})))}}' > "$out/r.ctrf"
 [ -z "$failed" ] || { [ ! -f "$dir/crashes" ] || exit 134; exit 1; }
 STUB
 cat > "$WORK/bin/gh" <<'STUB'

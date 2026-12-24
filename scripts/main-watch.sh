@@ -330,11 +330,11 @@ test_project() {
   rc=$?
   echo "$rc" > "$out/rc"
   local names
-  names=$(jq -r '.results.tests[] | select(.status == "failed") | .name' "$out"/ctrf/*.json 2> /dev/null)
+  names=$(jq -r '.results.tests[] | select(.status == "failed") | .name' "$out"/ctrf/*.ctrf 2> /dev/null)
   if [ -z "$names" ] && [ "$rc" != 0 ]; then
     ! machine_fault "$rc" "$out/test.log" || fault "the tests of $dir ended with $rc"
   fi
-  [ $# = 0 ] || [ "$(jq -s 'map(.results.summary.tests) | add // 0' "$out"/ctrf/*.json 2> /dev/null)" != 0 ] \
+  [ $# = 0 ] || [ "$(jq -s 'map(.results.summary.tests) | add // 0' "$out"/ctrf/*.ctrf 2> /dev/null)" != 0 ] \
     || { find "$out/ctrf" -delete; test_project "$dir" "$out"; return; } # the filter matched nothing: run the whole project
   # 1 and 2 are failed tests; anything else with a failed test may have left tests unrun
   [ -z "$names" ] || case "$rc" in 0 | 1 | 2) ;; *) names="$names"$'\n'"(the run ended with $rc)" ;; esac
@@ -511,7 +511,7 @@ start_run() {
 }
 
 ran_tests() { # dir of a test run: how many tests passed or failed in it, or "unknown"
-  local files=("$1"/ctrf/*.json)
+  local files=("$1"/ctrf/*.ctrf)
   [ -f "${files[0]}" ] || { echo 0; return; }
   jq -es 'map(.results.summary | .passed + .failed) | add' "${files[@]}" 2> /dev/null || echo unknown
 }
@@ -523,7 +523,7 @@ proven() {
   [[ $1 == tests/* ]] || return 0
   if [ "${2:0:1}" = "(" ]; then [[ $(ran_tests "$3") =~ ^[1-9][0-9]*$ ]]; return; fi
   jq -es --arg n "$2" '[.[].results.tests[] | select(.name == $n) | .status] | length > 0 and all(. == "passed")' \
-    "$3"/ctrf/*.json > /dev/null 2>&1
+    "$3"/ctrf/*.ctrf > /dev/null 2>&1
 }
 
 # confirm <lines of part and name>: run them once more at the newest commit. What passes now is flaky and leaves failed.now.
@@ -690,7 +690,7 @@ pass() {
 }
 
 # --- the full run ---
-total() { jq -s "map(.results.summary | $1) | add // 0" "$LOGS"/tests.*/ctrf/*.json 2> /dev/null || echo 0; }
+total() { jq -s "map(.results.summary | $1) | add // 0" "$LOGS"/tests.*/ctrf/*.ctrf 2> /dev/null || echo 0; }
 
 good() { # one tag on HEAD_SHA, then `good` on State of main
   local tag counts flaky
