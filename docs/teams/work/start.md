@@ -30,6 +30,7 @@ The lists here and in the design match main `fef41f835f99f785896a47ad431bfb6b14b
 
 ## How you work
 
+- **Look at `in_flight` in `../ownership.tsv` before you build a card:** the code may exist on a branch. `clean` merges into main without a conflict, `rebase` does not. Nothing there was built, tested or reviewed on today's main, so it needs all three.
 - **Use the app first.** Start each day with real work on your own board, on the newest main. What gets in the way becomes an issue and goes to the top. Small fixes run through the board from day one. Bigger work follows once cards survive a restart.
 - Work in worktrees, never in the main checkout. Give parts that don't depend on each other to teammates.
 - Before a merge: a second agent reviews the exact head, newest main is merged in, and the solution builds. Full tests run on main afterwards. The exceptions are in section 5 of the protocol.

@@ -62,15 +62,15 @@ The app has five tabs on main: Boards, Needs You, Wall, Mate and Usage. It conne
 | Gap | Today | Closed by |
 |---|---|---|
 | Card's own Mate | Replies only while an agent waits | M6 |
-| Mate chat | The tab with the Mate's terminal is on main. The chat is in an open draft (#6053) and on a branch | PR 0 |
+| Mate chat | The tab with the Mate's terminal is on main. The server's part of the chat is on main too (#6053), and the phone's part is on a branch | PR 0 |
 | Usage | On main, with what is left of Codex. What is left of Claude (linux, #6056) and Sindri's own sessions are missing | M14 |
 | Notifications when closed | Nothing exists | M8, M9, M10 |
 | Reconnect after a lock | Works. Up to 11 s before it even dials | M5 |
 | Update of the computer | Gives up after about 30 s | M11 |
 
-## Sixteen issues, each with a PR
+## Eighteen issues, sixteen of them with a PR
 
-Eleven are daily annoyances (wave 1), and two are wave 2: the release itself, and the port that is still opening. We own no roadmap epic of wave 3. Three are later (wave 4). One more needs a run on the Mac and no PR: #5342 (the review script suite, once, then close). Check requests come on top, and a Mac session answers them. For linux we also run the Mac proof of #5193 and #5620. #5972 is work's, and M6 repairs its phone half.
+Ten are daily annoyances (wave 1), and two are wave 2: the release itself, and the port that is still opening. We own nothing in wave 3. Six are later (wave 4), and two of those have no PR here yet: [#6039](https://github.com/jthorare/agentic-workflow/issues/6039) and [#6068](https://github.com/jthorare/agentic-workflow/issues/6068). Check requests come on top, and a Mac session answers them. For linux we also run the Mac proof of #5620. #5972 is work's, and M6 repairs its phone half.
 
 | Issue | What | Where it goes |
 |---|---|---|
@@ -85,7 +85,7 @@ Eleven are daily annoyances (wave 1), and two are wave 2: the release itself, an
 | #6035 | Design findings of the check at 4e27e631 | M7 (the keys), M6 (the rest) |
 | #6008 | Fit to phone looks on and does nothing | M7, with the flag from linux L16 |
 | #5883 | Design findings, first check | #6043 is on main; what is left goes to M7 |
-| #5959 | The solution build leaves out the phone's Linux stand-in. CI builds it in a step of its own since #6046 | M12 |
+| #5959 (wave 4) | The solution build leaves out the phone's Linux stand-in. CI builds it in a step of its own since #6046 | M12 |
 | #5866 | Flaky phone test on macOS | M12 |
 | #5879 (wave 4) | Green check requests have no taker | M3 |
 | #5944 (wave 4) | The phone reads refusal words | M6, with the code from work W6 |
@@ -95,12 +95,11 @@ Eleven are daily annoyances (wave 1), and two are wave 2: the release itself, an
 
 ### PR 0: finish the Mate chat first
 
-Two pieces of work exist and are not merged. They are the first jobs of this team. All other phone PRs are on main.
+One piece of work exists and is not merged. It is the first job of this team. The server's part (#6053) and all other phone PRs are on main.
 
 | PR | What | Finished by | Order |
 |---|---|---|---|
-| #6053 (draft) | The server's part: read the Mate's chat and send it a message | mac; linux reads it before the merge | First. Compare it with main, which now has #6001. |
-| branch `team5/phone-mate-chat-next` | The phone's part: the chat itself. A second agent read it at 86a00969ff and found nothing that blocks; its last fix is not tested yet | mac | After #6053. Merge main into it: `MateFixtures.cs`, `PhoneFixtures.cs` and `PhoneTabs.cs` meet. Then #6039 can start. |
+| branch `team5/phone-mate-chat-next` | The phone's part: the chat itself. A second agent read it at 86a00969ff and found nothing that blocks; its last fix is not tested yet | mac | Now. Merge main into it first: `MateFixtures.cs`, `PhoneFixtures.cs` and `PhoneTabs.cs` meet. Then #6039 can start. |
 
 ### When the phone code changes hands
 
@@ -142,9 +141,9 @@ wave 3
 - [M13 The browser page looks right in Safari on the Duo](prs/pr-13.md): The page at /app uses the Duo's two screens and stays clear of the clock column and the keyboard Rollback: revert the PR; the page keeps its plain layout
 - [M14 Out of usage: decide from the phone](prs/pr-14.md): Switch the model, wait or pause from the phone when an agent runs out of usage Rollback: revert the PR; the phone shows usage and offers no action
 
-### Roadmap (#5261)
+### Projects of the other teams
 
-We own no PR of the roadmap. When linux or work ships one with a screen, we add one M PR for the phone, after the owner's yes to its picture.
+When linux or work ships something with a new screen, we add one M PR for the phone, after the owner's yes to its picture.
 
 ## The app is on the owner's phone; the next build should come by itself
 
@@ -323,8 +322,6 @@ The original is `linux/seams.md`, section 8. This copy must stay the same.
 | `global.json`, `Directory.Packages.props`, `.editorconfig` | linux | Ask first. |
 | `scripts/install-cs.sh`, `setup.sh`, `.github/workflows/**` | linux | Ask first. `ios-*.yml` is mac's. |
 
-[#6053](https://github.com/jthorare/agentic-workflow/issues/6053) is the exception: `mac` finishes it, also where it changes `RemoteScope.cs`, `Features/Mate`, `Infrastructure/Launch` and `BoardRows.cs`. `linux` reads the server part before the merge.
-
 ## Six failures, and what then happens
 
 | Failure | What happens | Who notices, or the way around |
@@ -382,7 +379,7 @@ D11 All 13 pictures are approved. The owner's words: 'yes that looks good to me'
 2. It joins an existing PR when it changes the same file and the same screen. Otherwise it gets the next key, M15 and up, as a new file in `prs/`.
 3. Faults from daily use go before everything that isn't built yet.
 4. A seam changes only in its own file: `linux/seams.md` or `work/seams.md`. We ask with an issue titled `[seam] <name>`.
-5. The 4 issues of wave 4 that this design covers are placed above. #6039 came later: the Mate chat lays out messages that are off the screen. It has no PR here yet and starts after the Mate chat is merged.
+5. The 4 issues of wave 4 that this design covers are placed above. #6039 came later: the Mate chat lays out messages that are off the screen. It has no PR here yet and starts after the Mate chat is merged. #6068 holds small design findings of the last check on the phone; none of them blocks.
 
 ### The two sweeps at the end
 

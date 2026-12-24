@@ -14,11 +14,11 @@ The lists here and in the design match main `fef41f835f99f785896a47ad431bfb6b14b
 
 ## What to build, in this order
 
-1. What is left of the open work: the table of that name in your design (section "What is left of the open work"). Compare #5569 with main first, much of it is probably fixed. #5770 and #6047 lose data, so repair them early.
+1. What is left of the open work: the table of that name in your design (section "What is left of the open work"). First the draft #5655, then #5806. #5770 and #6047 lose data, so repair them early. Then `prs/pr-17.md`: a secret can reach the context map or a commit, and most of its code is on branches already.
 2. `prs/pr-00.md` (two shared files), then `prs/pr-01.md` and the next cards: agents and steps go on after a restart. This is the owner's biggest complaint.
 3. The full test run of main, a few times a day, and a plain git tag on each version that passes. Automatic updates use it.
 4. The call that reaches a card's agent. work waits for it.
-5. The other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one, and a yes, before you build it.
+5. `prs/pr-18.md` early, because #5121 can delete files. Then the other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one, and a yes, before you build it.
 
 ## Main is yours
 
@@ -28,6 +28,7 @@ The lists here and in the design match main `fef41f835f99f785896a47ad431bfb6b14b
 
 ## How you work
 
+- **Look at `in_flight` in `../ownership.tsv` before you build a card:** the code may exist on a branch. `clean` merges into main without a conflict, `rebase` does not. Nothing there was built, tested or reviewed on today's main, so it needs all three.
 - **Use the app first.** Start each day with real work on your own board, on the newest main. What gets in the way becomes an issue and goes to the top.
 - Work in worktrees, never in the main checkout. Give parts that don't depend on each other to teammates.
 - Before a merge: a second agent reviews the exact head, newest main is merged in, and the solution builds. Full tests run on main afterwards. The exceptions are in section 5 of the protocol.

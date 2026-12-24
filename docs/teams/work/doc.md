@@ -4,8 +4,8 @@ The board that works lives on one computer, and this repo holds 14 older templat
 
 We bring the real board here as one shared board with settings per repo. Each card gets one agent, one status and its own Mate, and the owner says yes twice: to the design and to the merge.
 
-- **35** issues of waves 1 and 2 are ours
-- **16** new PRs, after 5 open drafts
+- **30** issues of waves 1 and 2 are ours
+- **18** new PRs, after 5 open drafts
 - **14** older templates: 8 go into the shared board, 6 stay as extras
 - **0** cards rescued by hand
 
@@ -21,11 +21,11 @@ The bet: when a card goes from idea to shipped by itself, the work team does its
 
 | Our real work | Screen | From | What stops it today |
 |---|---|---|---|
-| Take an issue of this repo to a merged PR | our live board for this repo | small fixes from day 1; all work once linux L2 is in | events start a second agent ([#5979](https://github.com/jthorare/agentic-workflow/issues/5979), [#6003](https://github.com/jthorare/agentic-workflow/issues/6003)), the Merge step always fails ([#5849](https://github.com/jthorare/agentic-workflow/issues/5849)) |
+| Take an issue of this repo to a merged PR | our live board for this repo | small fixes from day 1; all work once linux L2 is in | events start a second agent ([#6003](https://github.com/jthorare/agentic-workflow/issues/6003)), the Merge step always fails ([#5849](https://github.com/jthorare/agentic-workflow/issues/5849)) |
 | Add the day's issues | the add box of the board | day 1 | nothing known: it takes a key or a link since 23 December |
 | Answer an agent, repair a stuck card | the card's panel | day 1; fully after W10 | a reply can reach the wrong agent ([#5942](https://github.com/jthorare/agentic-workflow/issues/5942)) |
 | See what needs us | Home and the board | day 1 | no place in the workflow ([#5741](https://github.com/jthorare/agentic-workflow/issues/5741)) |
-| Second review before a merge | Reviews | day 1 | "Offline" when only comments fail ([#5605](https://github.com/jthorare/agentic-workflow/issues/5605)) |
+| Second review before a merge | Reviews | day 1 | the wrong time on the page ([#5670](https://github.com/jthorare/agentic-workflow/issues/5670)) |
 | Bring back a better prompt | board settings | after W4 | the real board is only on one computer |
 
 The board runs a build of the newest main made that morning. After linux L6 it runs the newest good version. (agent default)
@@ -58,7 +58,7 @@ Example. A card of the work repo says Running for two hours with no agent. We ma
 |---|---|---|
 | 1 | W1, W2 | the real board can be used and repaired here: [#5974](https://github.com/jthorare/agentic-workflow/issues/5974), [#5849](https://github.com/jthorare/agentic-workflow/issues/5849) |
 | beside it | W0 | none: five open drafts for the Linear page. The rest of W0 is on main |
-| 2 | W6, then W8 to W11 | place in the workflow ([#5741](https://github.com/jthorare/agentic-workflow/issues/5741)), events ([#6003](https://github.com/jthorare/agentic-workflow/issues/6003), [#5379](https://github.com/jthorare/agentic-workflow/issues/5379)), wrong agent ([#5942](https://github.com/jthorare/agentic-workflow/issues/5942)), the card's Mate ([#6029](https://github.com/jthorare/agentic-workflow/issues/6029)) |
+| 2 | W6, then W8 to W11 | place in the workflow ([#5741](https://github.com/jthorare/agentic-workflow/issues/5741)), events ([#6003](https://github.com/jthorare/agentic-workflow/issues/6003)), wrong agent ([#5942](https://github.com/jthorare/agentic-workflow/issues/5942)), the card's Mate ([#6029](https://github.com/jthorare/agentic-workflow/issues/6029)) |
 | 3 | W3, W4, W5, W7, W12 | settings per repo ([#6028](https://github.com/jthorare/agentic-workflow/issues/6028)), one card per issue, Shipped |
 | 4 | W13 to W16 | small faults, numbers, setup |
 
@@ -234,20 +234,18 @@ A board has one definition and one permission, and a card has one permission and
 
 The status of a card is worked out at each read and not saved. All contracts other teams read are in [seams.md](seams.md).
 
-## Issues we own: 206
+## Issues we own: 132
 
-From the shared list, where each open issue has one team. Wave 1 is what annoys every day (29). Wave 2 is setup and one clean-up fault (6), wave 3 the roadmap (7), wave 4 later (164). The first eight stop our daily use.
+From the shared list, where each open issue has one team. Wave 1 is what annoys every day (22). Wave 2 is setup, one clean-up fault and one fault on Home (8), wave 3 the projects and the next repairs (9), wave 4 later (93). The first six stop our daily use.
 
 | Issue | What | Where it is done |
 |---|---|---|
 | [#6029](https://github.com/jthorare/agentic-workflow/issues/6029) | every card has its own Mate | W8 to W11 |
-| [#5979](https://github.com/jthorare/agentic-workflow/issues/5979) | events start a second agent; red checks are done | W8 (conflicts) |
 | [#6003](https://github.com/jthorare/agentic-workflow/issues/6003) | the same for conflicts and comments | W8 |
 | [#5974](https://github.com/jthorare/agentic-workflow/issues/5974) | the filter of the real board asks for the wrong word; the repo has the right one | W2 |
 | [#5849](https://github.com/jthorare/agentic-workflow/issues/5849) | the clean-up after a merge fails | W2 (the workflow half; clean trees go since #5990) |
 | [#5741](https://github.com/jthorare/agentic-workflow/issues/5741) | the place in the workflow | W6, W10 |
 | [#5942](https://github.com/jthorare/agentic-workflow/issues/5942) | a reply reaches the wrong agent | W10 |
-| [#5379](https://github.com/jthorare/agentic-workflow/issues/5379) | an event is not tied to its card | W8 |
 | [#6028](https://github.com/jthorare/agentic-workflow/issues/6028) | the real board in this repo | W1 to W5 |
 | [#6050](https://github.com/jthorare/agentic-workflow/issues/6050) | many conflict agents start at once, and the computer runs out of memory | the limit is on main (#6052) and waits for the owner; W8 ends it |
 | [#5982](https://github.com/jthorare/agentic-workflow/issues/5982) | the sidebar says Running for idle agents | W6 |
@@ -255,18 +253,13 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 | [#5983](https://github.com/jthorare/agentic-workflow/issues/5983) | a second card for one issue | W7 |
 | [#5999](https://github.com/jthorare/agentic-workflow/issues/5999) | a finished card can't be found | W7 |
 | [#5251](https://github.com/jthorare/agentic-workflow/issues/5251) | answer a decision on the card | W10 |
-| [#5046](https://github.com/jthorare/agentic-workflow/issues/5046) | Start babysitter does nothing | W8 |
 | [#3086](https://github.com/jthorare/agentic-workflow/issues/3086) | the agent sheet stays on other pages | W13 |
 | [#2792](https://github.com/jthorare/agentic-workflow/issues/2792) | the item sheet stays on other pages | W13 |
-| [#4019](https://github.com/jthorare/agentic-workflow/issues/4019) | a failed run on Home does not open | W14 |
 | [#5453](https://github.com/jthorare/agentic-workflow/issues/5453) | a note does not name its workflow | W14 |
 | [#5670](https://github.com/jthorare/agentic-workflow/issues/5670) | wrong time on the review page | W14 |
-| [#5605](https://github.com/jthorare/agentic-workflow/issues/5605) | Offline when only comments fail | W14 |
 | [#3094](https://github.com/jthorare/agentic-workflow/issues/3094) | Linear lists issues twice | W14 |
-| [#5256](https://github.com/jthorare/agentic-workflow/issues/5256) | the Initiative filter | W14 |
 | [#5259](https://github.com/jthorare/agentic-workflow/issues/5259) | why the Linear page is empty | W0 [#5319](https://github.com/jthorare/agentic-workflow/issues/5319) |
 | [#5257](https://github.com/jthorare/agentic-workflow/issues/5257) | filter choices | W0 [#5323](https://github.com/jthorare/agentic-workflow/issues/5323) |
-| [#5317](https://github.com/jthorare/agentic-workflow/issues/5317) | names drawn raw | W0 [#5469](https://github.com/jthorare/agentic-workflow/issues/5469) |
 | [#5340](https://github.com/jthorare/agentic-workflow/issues/5340) | agent edits are refused | W0 [#5470](https://github.com/jthorare/agentic-workflow/issues/5470) |
 | [#5489](https://github.com/jthorare/agentic-workflow/issues/5489) | an edit compares with an old copy | W0 [#5596](https://github.com/jthorare/agentic-workflow/issues/5596) |
 
@@ -274,6 +267,8 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 
 | Issue | What | Where it is done |
 |---|---|---|
+| [#4019](https://github.com/jthorare/agentic-workflow/issues/4019) | a failed run on Home does not open | W14 |
+| [#6070](https://github.com/jthorare/agentic-workflow/issues/6070) | Linear text reaches an agent unmarked; typed notes can be lost | first: small fixes |
 | [#6021](https://github.com/jthorare/agentic-workflow/issues/6021) | the clean-up can take a worktree in use | W7 |
 | [#3019](https://github.com/jthorare/agentic-workflow/issues/3019) | setup without reading a page | W16 |
 | [#3049](https://github.com/jthorare/agentic-workflow/issues/3049) | setup finds the repos | W16 |
@@ -283,20 +278,22 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 
 ### Wave 3, one line per PR
 
-| Epic | PRs in order | Waits for |
+| Issue | PRs in order | Waits for |
 |---|---|---|
 | [#4912](https://github.com/jthorare/agentic-workflow/issues/4912) boards | W1 to W12 finish the shared board. The epic closes when both live boards run it. | W12 |
 | [#5254](https://github.com/jthorare/agentic-workflow/issues/5254) small decisions | One queue of open questions of the same kind, answered in a row, each with its proof. | W10 |
 | [#5253](https://github.com/jthorare/agentic-workflow/issues/5253) project groups | Cards stand under their Linear project, with done and open counts. | W7 |
 | [#5690](https://github.com/jthorare/agentic-workflow/issues/5690) Linear inside Sindri | 1: every edit Linear has for an issue. 2: my issues and my projects ([#5258](https://github.com/jthorare/agentic-workflow/issues/5258)). 3: search and keys. Each PR names what still needs Linear. | fast reads from linux |
-| [#5264](https://github.com/jthorare/agentic-workflow/issues/5264) work across projects | 1: a plan names the parts it changes. 2: two plans on one part are shown on both cards. 3: one answer settles it. | index facts from linux |
-| [#5267](https://github.com/jthorare/agentic-workflow/issues/5267) learn from production | 1: record each release. 2: check it after some hours. 3: trace a fault back to its card. | linux L6, W12 |
+| [#3099](https://github.com/jthorare/agentic-workflow/issues/3099) reviews in Sindri | W17: approve, ask for changes and comment without GitHub. | the owner's yes to a picture |
+| [#5157](https://github.com/jthorare/agentic-workflow/issues/5157) project updates | W18: a failed read is no longer silent. | nothing |
+| [#5027](https://github.com/jthorare/agentic-workflow/issues/5027) worktree clean-up | W18: commits on no branch and ignored files stay. | nothing |
+| [#4162](https://github.com/jthorare/agentic-workflow/issues/4162) narrow Agents list | W18: rows can be told apart with the pane open. | nothing |
 
-Wave 4 is 164 issues in the shared list: [all open issues of the work team](https://github.com/jthorare/agentic-workflow/issues?q=is%3Aopen+label%3Ateam%3Awork). One moves up when it stops daily use, or when a PR touches the same files.
+Wave 4 is 93 issues in the shared list: [all open issues of the work team](https://github.com/jthorare/agentic-workflow/issues?q=is%3Aopen+label%3Ateam%3Awork). One moves up when it stops daily use, or when a PR touches the same files.
 
-## Seventeen cards; the real board comes first, then what stops daily use
+## Nineteen cards; the real board comes first, then what stops daily use
 
-The order to take them in is under [Every day](#we-build-this-repo-with-our-own-board-and-that-is-the-return). W1 is the owner's first step, and W0 (open work: review, build, merge) runs beside it. W1 to W4, W6, W7 and W13 to W15 wait for no other team, so there is always something to take. Keys: card 1 is W1, and so on.
+The order to take them in is under [Every day](#we-build-this-repo-with-our-own-board-and-that-is-the-return). W1 is the owner's first step, and W0 (open work: review, build, merge) runs beside it. W1 to W4, W6, W7 and W13 to W15 wait for no other team, so there is always something to take. W17 and W18 are not in the picture below. Keys: card 1 is W1, and so on.
 
 ![The order of the PRs and what waits for the linux team](diagrams/pr-dag.svg)
 
@@ -344,7 +341,7 @@ after linux L4
 ### Daily · Small things that get in the way
 
 - [A sheet belongs to its page](prs/pr-13.md): Leaving a page takes its sheet with it, and Escape closes the open one Rollback: revert
-- [Home, Reviews and Linear say what is true](prs/pr-14.md): Six small repairs of texts and rows, each its own commit Rollback: revert the one commit
+- [Home, Reviews and Linear say what is true](prs/pr-14.md): Four small repairs of texts and rows, each its own commit Rollback: revert the one commit
 - [The week's numbers of a board](prs/pr-15.md): One command counts finished cards, rescues, waiting time and repeated steps Rollback: revert; nothing else reads it
 
 ### Next · Setup without reading a page
@@ -352,6 +349,13 @@ after linux L4
 wave 2; the picture is approved
 
 - [Setup finds the repos and has a button for each open step](prs/pr-16.md): The app lists the repos on the computer, has one sign-in button per account, and no step that only shows a command Rollback: revert the one commit; setup by command stays
+
+### Next · Reviews, and small faults
+
+wave 3
+
+- [Approve and comment in Sindri](prs/pr-17.md): A person approves, asks for changes and comments on lines without leaving the Reviews page Rollback: revert; the buttons open GitHub again
+- [Small faults in Linear and Agents](prs/pr-18.md): Three small repairs, each its own commit Rollback: revert the one commit
 
 ### Two sweeps at the end
 
@@ -427,7 +431,7 @@ D5 Merge fast, repair after. Plan as if GitHub's checks don't exist.
 
 D6 The real board workflows come into this repo, cleaned. This is our first step.
 
-D7 Order: daily annoyances, automatic updates, roadmap.
+D7 Order: daily annoyances, automatic updates, then the projects.
 
 D8 Linux and work each keep a live board for this repo.
 
@@ -454,7 +458,7 @@ D1 to D9 are shortened from the confirmed plan, the answers from the owner's two
 ## How this packet grows
 
 1. **A new issue** gets one team label. If it stops daily use, it goes to the top of wave 1. Otherwise it waits in wave 4.
-2. **A new PR** takes the next free key, W17 on. Add `prs/pr-NN.md` with the same rows, then build the pages again.
+2. **A new PR** takes the next free key, W19 on. Add `prs/pr-NN.md` with the same rows, then build the pages again.
 3. **A seam** changes only in `seams.md`, in a PR that the teams named there have answered.
 4. **A shared board** gets version plus 1 at the merge, with one line in its `CHANGES.md`.
 5. **A done card** keeps its file. The row "Used for real" gets a link to its proof.

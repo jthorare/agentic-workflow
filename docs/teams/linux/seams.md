@@ -207,9 +207,9 @@ How often: up to 4 times a day. After 24 hours without a new tag, `linux` opens 
 
 ## 7. The Mate drawer's server routes, and the terminal's first message
 
-Routes: `GET /sindri/mate`, `POST /sindri/mate/restart?onlyIfStopped=&fresh=`, and the terminal route. All of it is on main: #5873, #5874 and #6001.
+Routes: `GET /sindri/mate`, `POST /sindri/mate/restart?onlyIfStopped=&fresh=`, and the terminal route. `GET` and `POST /sindri/mate/messages` read the chat and send a message (#6053). All of it is on main: #5873, #5874, #6001 and #6053.
 
-The Mate's chat is still open, and `mac` finishes it: first the draft #6053 (branch `team5/mate-chat-routes`), then the phone's side on `team5/phone-mate-chat-next`. `linux` reads the server part of #6053 before the merge. All other phone files are `mac`'s now.
+The phone's side of the chat is still open, and `mac` finishes it on `team5/phone-mate-chat-next`. All phone files are `mac`'s now.
 
 These rules hold for every change of the Mate's routes:
 
@@ -219,8 +219,6 @@ These rules hold for every change of the Mate's routes:
 4. A restart runs to its end when the phone hangs up.
 5. A paired phone gets `state` and `session` only. `note` never reaches it.
 6. The Rex session is looked up with the label of its own home, or the build breaks.
-
-#6053 adds `GET` and `POST /sindri/mate/messages`.
 
 New later, additive: `POST /sindri/mate/stop` (L5). A stopped Mate stays stopped.
 The first message of every terminal stream gets `startedBySindri` (boolean), in the first commit of L16. `mac` needs it for #6008. A client that does not find the field treats it as unknown.
@@ -253,7 +251,6 @@ The same table is in all three packets. This is the original.
 | `scripts/install-cs.sh`, `setup.sh`, `.github/workflows/**` | linux | Ask first. `ios-*.yml` is mac's. |
 
 When two PRs meet in a file of this table, the one that is merged second does the work.
-#6053 is the exception: `mac` finishes it, also where it changes `RemoteScope.cs`, `Features/Mate`, `Infrastructure/Launch` and `BoardRows.cs`. `linux` reads the server part before the merge.
 
 `sindri remote status --json` gets `updating` (yes or no) and `since` from L10. The command reads `<home>/update.json` itself, so it answers while Sindri is down. An entry older than 15 minutes reads as not updating. Until L10 the fields are missing, and a client treats that as unknown.
 

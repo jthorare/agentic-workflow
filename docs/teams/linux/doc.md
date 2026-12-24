@@ -1,11 +1,11 @@
 # Sindri keeps working through every restart, and main always has a good version
 
-Today each install ends every agent, and the owner continues the cards by hand. Main has no version anyone knows is good: 33 of 43,270 tests fail behind a format error.
+Today each install ends every agent, and the owner continues the cards by hand. Main has no version anyone knows is good.
 
 Agents outlive a restart, lost ones are continued, and nothing is done twice. The Linux box tests main and tags what passes. Then Sindri can update itself.
 
-- **54** issues of waves 1 and 2 are ours
-- **17** new PRs, after the open ones
+- **53** issues of waves 1 and 2 are ours
+- **21** new PRs, after the open ones
 - **6.9 GB** held by Sindri after some hours
 - **0** cards red because of a restart
 
@@ -21,7 +21,7 @@ The bet: when a restart stops nothing, the linux team does its own work through 
 
 | Our real work | Screen | From | What stops it today |
 |---|---|---|---|
-| Take the next issue, build it, open the PR | our live board for this repo, on the Linux box | day 1 for small fixes; all work after L2 | steps die at a restart (L1, L2); [#5403](https://github.com/jthorare/agentic-workflow/issues/5403) |
+| Take the next issue, build it, open the PR | our live board for this repo, on the Linux box | day 1 for small fixes; all work after L2 | steps die at a restart (L1, L2) |
 | Ask what waits, start work, answer agents | the Mate drawer | day 1 | typing lag [#5742](https://github.com/jthorare/agentic-workflow/issues/5742); a live Mate is still replaced at each start (L5) |
 | Second review before a merge | Reviews | day 1 | a PR opens in up to 43 s [#6004](https://github.com/jthorare/agentic-workflow/issues/6004) |
 | State of main, memory, last update | System, Health | after L6 | no version is tagged as good (L6) |
@@ -152,7 +152,7 @@ L7 records real histories and plays them in a test. At a start it plays the open
 
 ![Text for a card goes to the live agent, waits for a continued one, or wakes the card's Mate](diagrams/wake.svg)
 
-A red check, a comment, the phone and the card's panel all want the same: tell the agent of this card. Today a red PR starts a new agent beside the card's own, and two agents push to one branch ([#5979](https://github.com/jthorare/agentic-workflow/issues/5979), [#6003](https://github.com/jthorare/agentic-workflow/issues/6003), both owned by work).
+A red check, a comment, the phone and the card's panel all want the same: tell the agent of this card. Today a red PR starts a new agent beside the card's own, and two agents push to one branch ([#6003](https://github.com/jthorare/agentic-workflow/issues/6003), owned by work).
 
 The exact contract is in [seams.md](seams.md): fields, answers and refusals with codes. One card has one seat, and the database refuses a second agent on it. The same request twice gives the same answer. The same event wakes once, also after a restart.
 
@@ -233,54 +233,49 @@ The typing lag has a likely cause. Keys already go to the terminal program over 
 
 The index is a special case. The owner decided that graphify, the tool that draws the code graph, keeps reading every file. **Do not merge the last two commits of `perf/5981-graph-scope`** (8092baa4be, d8134ed452): they do the opposite. The build must get faster in another way: a build that changes no code file skips it, and copying files out of git gets cheaper.
 
-## Issues we own: 399
+## Issues we own: 238
 
-From the shared list, where each open issue has one team. Wave 1 is what annoys every day (32), wave 2 is updates and their base (22), wave 3 the roadmap (10), wave 4 later (335).
+From the shared list, where each open issue has one team. Wave 1 is what annoys every day (23), wave 2 is updates, their base and safety (30), wave 3 the projects and the next repairs (17), wave 4 later (168).
 
-11 of them stop or badly slow daily use, by the list's judgment. Those come first.
+9 of them stop or badly slow daily use, by the list's judgment. Those come first.
 
 ### Wave 1
 
 | Issue | What | Stops daily use | Where it is done |
 |---|---|---|---|
-| [#6030](https://github.com/jthorare/agentic-workflow/issues/6030) | one call that reaches a card's agent; #5979, #6003 wait | yes | L4 |
+| [#6030](https://github.com/jthorare/agentic-workflow/issues/6030) | one call that reaches a card's agent; #6003 waits | yes | L4 |
 | [#6025](https://github.com/jthorare/agentic-workflow/issues/6025) | steps continue by themselves after a restart | yes | L1 |
 | [#6005](https://github.com/jthorare/agentic-workflow/issues/6005) | Worktrees list takes 27 s | yes | L13 |
 | [#6004](https://github.com/jthorare/agentic-workflow/issues/6004) | opening a PR in Reviews takes up to 43 s | yes | L13 |
-| [#6000](https://github.com/jthorare/agentic-workflow/issues/6000) | board read takes 1.2 s; work reviews (board files) | yes | #6019 is on main: measure, then close or L13 |
 | [#5994](https://github.com/jthorare/agentic-workflow/issues/5994) | a Rex Mate reads running after its agent ended | yes | L5 |
 | [#5981](https://github.com/jthorare/agentic-workflow/issues/5981) | graphify reads the whole repo each build | yes | #5988 is on main; then a second look |
 | [#5960](https://github.com/jthorare/agentic-workflow/issues/5960) | bug-fix engine drops a working fix when judge says partial | yes | #5992 is on main: check one real case, then close |
-| [#5896](https://github.com/jthorare/agentic-workflow/issues/5896) | index build runs 16 to 130 minutes per merge | yes | #5988 is on main: measure, then close |
 | [#5852](https://github.com/jthorare/agentic-workflow/issues/5852) | serve grows to 6.9 GB; memory | yes | L12 |
 | [#5742](https://github.com/jthorare/agentic-workflow/issues/5742) | typing lag in terminals (Wall, Mate) | yes | L16 |
 | [#6026](https://github.com/jthorare/agentic-workflow/issues/6026) | all tests on main; versions that pass get a git tag |  | L6 |
 | [#6009](https://github.com/jthorare/agentic-workflow/issues/6009) | plain rerun starts two agents; do it with "no step runs twice" |  | L3 |
-| [#5991](https://github.com/jthorare/agentic-workflow/issues/5991) | map step reads failed after a restart |  | L11 |
 | [#5929](https://github.com/jthorare/agentic-workflow/issues/5929) | 879 MB per view rebuild; part of #5852 |  | L12 |
 | [#5843](https://github.com/jthorare/agentic-workflow/issues/5843) | editor can't connect named exits; work's board definitions need it |  | L15 |
 | [#5770](https://github.com/jthorare/agentic-workflow/issues/5770) | cleanup deletes untracked files; data loss, small fix |  | first: small fix |
-| [#5666](https://github.com/jthorare/agentic-workflow/issues/5666) | map build holds every file's text in memory |  | L12 |
 | [#5664](https://github.com/jthorare/agentic-workflow/issues/5664) | full JSON context file blocks every team's new route |  | L0 |
-| [#5615](https://github.com/jthorare/agentic-workflow/issues/5615) | flaky board test, fixed in the same PR |  | first: #5569 |
 | [#5593](https://github.com/jthorare/agentic-workflow/issues/5593) | validate passes graphs that fail when run |  | L15 |
-| [#5576](https://github.com/jthorare/agentic-workflow/issues/5576) | 33 tests fail on main; needed for tagged versions |  | first: #5569 |
-| [#5561](https://github.com/jthorare/agentic-workflow/issues/5561) | team 5 handoff; the Mate chat (#6053) passes to mac |  | its PRs are on main; read what is left, then close |
-| [#5403](https://github.com/jthorare/agentic-workflow/issues/5403) | skill step may be refused its own commands |  | first: small fix |
+| [#5561](https://github.com/jthorare/agentic-workflow/issues/5561) | team 5 handoff; the Mate chat passes to mac |  | its PRs are on main; read what is left, then close |
 | [#4363](https://github.com/jthorare/agentic-workflow/issues/4363) | fix merged (#4433); needs the big-map check on work's Mac |  | first: check only |
 | [#4050](https://github.com/jthorare/agentic-workflow/issues/4050) | shared PublicAPI files make every team's PRs conflict |  | L0 |
 | [#3802](https://github.com/jthorare/agentic-workflow/issues/3802) | Reviews page parses every patch on the UI thread |  | L13 |
 | [#3080](https://github.com/jthorare/agentic-workflow/issues/3080) | ended run still shows Running |  | L15 |
 | [#3075](https://github.com/jthorare/agentic-workflow/issues/3075) | editor can't change a trigger |  | L15 |
 | [#2862](https://github.com/jthorare/agentic-workflow/issues/2862) | queue is downloaded whole at every refresh |  | L13 |
-| [#2776](https://github.com/jthorare/agentic-workflow/issues/2776) | long lists build every row; partly done (#3929) |  | L13 |
-| [#2775](https://github.com/jthorare/agentic-workflow/issues/2775) | each event re-reads about 10 views; parent of #5996 |  | L13 |
 
 ### Wave 2
 
 | Issue | What | Stops daily use | Where it is done |
 |---|---|---|---|
+| [#5991](https://github.com/jthorare/agentic-workflow/issues/5991) | map step reads failed after a restart |  | L11 |
+| [#2776](https://github.com/jthorare/agentic-workflow/issues/2776) | long lists build every row; partly done (#3929) |  | L13 |
+| [#2775](https://github.com/jthorare/agentic-workflow/issues/2775) | each event re-reads about 10 views; parent of #5996 |  | L13 |
 | [#6016](https://github.com/jthorare/agentic-workflow/issues/6016) | a stop kills git mid-create; a broken tree is handed out |  | L1 |
+| [#6069](https://github.com/jthorare/agentic-workflow/issues/6069) | rare ways to lose work or money; docs; one test |  | first: small fixes |
 | [#6047](https://github.com/jthorare/agentic-workflow/issues/6047) | a merged card's clean-up deletes ignored files in a tracked worktree |  | first: small fix |
 | [#6012](https://github.com/jthorare/agentic-workflow/issues/6012) | three installs in one index build raise an alarm; follow-up to 5995 |  | L11 |
 | [#5702](https://github.com/jthorare/agentic-workflow/issues/5702) | Linux parity tracker; install and smoke test first |  | L14 |
@@ -290,7 +285,6 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 | [#5662](https://github.com/jthorare/agentic-workflow/issues/5662) | stale UI check, part of #5677; test repair |  | L14 |
 | [#5650](https://github.com/jthorare/agentic-workflow/issues/5650) | UI checks can spend real model calls |  | first: #5655 |
 | [#5640](https://github.com/jthorare/agentic-workflow/issues/5640) | 18 sandbox tests never run in the full test run |  | L14 |
-| [#5193](https://github.com/jthorare/agentic-workflow/issues/5193) | Mac bash suites red; mac runs the proof |  | L14 |
 | [#5130](https://github.com/jthorare/agentic-workflow/issues/5130) | the automatic updates themselves; needs resume first |  | L10 |
 | [#3703](https://github.com/jthorare/agentic-workflow/issues/3703) | System card says Not running while starting |  | L9 |
 | [#3688](https://github.com/jthorare/agentic-workflow/issues/3688) | Home tab loses its selected look after an outage |  | L9 |
@@ -298,45 +292,56 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 | [#3663](https://github.com/jthorare/agentic-workflow/issues/3663) | show the wait while Sindri starts; same card as #3672 |  | L9 |
 | [#3645](https://github.com/jthorare/agentic-workflow/issues/3645) | no test runs the real process starter; with #3644 |  | L9 |
 | [#3644](https://github.com/jthorare/agentic-workflow/issues/3644) | serve started by the app can die without perl |  | L9 |
-| [#3183](https://github.com/jthorare/agentic-workflow/issues/3183) | fresh install shows a warning for normal first work |  | L11 |
 | [#3055](https://github.com/jthorare/agentic-workflow/issues/3055) | Start button exists; Unreadable and Not responding still lack one |  | L9 |
 | [#3052](https://github.com/jthorare/agentic-workflow/issues/3052) | running build older than installed: one-click restart |  | L9 |
 | [#3051](https://github.com/jthorare/agentic-workflow/issues/3051) | first-run time measured; the record is left |  | L11 |
+| [#4840](https://github.com/jthorare/agentic-workflow/issues/4840) | a map import can store a secret |  | L17 |
+| [#4842](https://github.com/jthorare/agentic-workflow/issues/4842) | a map build can store a secret |  | L17 |
+| [#5283](https://github.com/jthorare/agentic-workflow/issues/5283) | a normal private key passes the check before a commit |  | L17 |
+| [#4219](https://github.com/jthorare/agentic-workflow/issues/4219) | text of a model reaches an agent unmarked |  | L17 |
+| [#1099](https://github.com/jthorare/agentic-workflow/issues/1099) | without the sandbox an agent can read the owner's token |  | L17 |
+| [#5121](https://github.com/jthorare/agentic-workflow/issues/5121) | setup can delete files behind a linked folder |  | L18 |
 
-### Wave 3, by epic
+### Wave 3, projects and next repairs
 
-| Epic | What |
+| Issue | What |
 |---|---|
+| [#6071](https://github.com/jthorare/agentic-workflow/issues/6071) | slow reads that #6000 left; measure first (L13) |
+| [#5666](https://github.com/jthorare/agentic-workflow/issues/5666) | map build holds every file's text in memory (L12) |
 | [#5696](https://github.com/jthorare/agentic-workflow/issues/5696) | any step on any subscription; phase 2 branch open |
 | [#5511](https://github.com/jthorare/agentic-workflow/issues/5511) | control plane hardening; rest of the packet |
 | [#5510](https://github.com/jthorare/agentic-workflow/issues/5510) | executor tool layer; merged but off by default |
-| [#5266](https://github.com/jthorare/agentic-workflow/issues/5266) | instruction sources and retirement: context and memory |
-| [#5265](https://github.com/jthorare/agentic-workflow/issues/5265) | plans to graphs and preview: engine; card view: needs work |
-| [#5263](https://github.com/jthorare/agentic-workflow/issues/5263) | verification engine; can start, #5247 is closed |
-| [#5262](https://github.com/jthorare/agentic-workflow/issues/5262) | counting in the engine; card view: needs work |
-| [#5261](https://github.com/jthorare/agentic-workflow/issues/5261) | roadmap umbrella; projects split between linux and work |
 | [#5222](https://github.com/jthorare/agentic-workflow/issues/5222) | PR readiness and self-evolution; owner questions open |
 | [#4920](https://github.com/jthorare/agentic-workflow/issues/4920) | usage limits, proxy, shared memory; live wall |
+| [#5104](https://github.com/jthorare/agentic-workflow/issues/5104) | a review fix can commit a person's own edits (L18) |
+| [#4895](https://github.com/jthorare/agentic-workflow/issues/4895) | the worktree clean-up fails on a Mac (L18) |
+| [#5078](https://github.com/jthorare/agentic-workflow/issues/5078) | a withdrawn OK still lets a merge pass (L18) |
+| [#5178](https://github.com/jthorare/agentic-workflow/issues/5178) | a step that died can wait up to 48 hours (L19) |
+| [#4967](https://github.com/jthorare/agentic-workflow/issues/4967) | a skill can name any file as its result (L19) |
+| [#4778](https://github.com/jthorare/agentic-workflow/issues/4778) | a re-run posts the same comment twice (L19) |
+| [#4838](https://github.com/jthorare/agentic-workflow/issues/4838) | the switches of a test run do nothing (L19) |
+| [#2945](https://github.com/jthorare/agentic-workflow/issues/2945) | status says healthy while the index is being built (L20) |
+| [#2830](https://github.com/jthorare/agentic-workflow/issues/2830) | five calls of the app have no route (L20) |
+| [#2375](https://github.com/jthorare/agentic-workflow/issues/2375) | a refreshed sign-in can be lost (L20) |
 
-Wave 4: 335 issues with the label `team:linux` and no wave label. We take one only when it is hit in daily use, or when a PR touches its file anyway.
+Wave 4: 168 issues with the label `team:linux` and no wave label. We take one only when it is hit in daily use, or when a PR touches its file anyway.
 
-## What is left of the open work, then 17 new PRs
+## What is left of the open work, then 21 new PRs
 
-Read at main `fef41f835f`, 23 December. Every other open PR of the first list is merged. These four are left. They waited while main moved a lot, so compare each with main before you build it.
+Read at main `fef41f835f`, 23 December. Every other open PR of the first list is merged. These are left. They waited while main moved a lot, so compare each with main before you build it.
 
 | Group | PRs and branches | Closes | Watch out |
 |---|---|---|---|
-| Open PRs, so that main can be green | #5569 (format and 33 tests), then the drafts #5888, #5655, #5806 | [#5576](https://github.com/jthorare/agentic-workflow/issues/5576), [#5615](https://github.com/jthorare/agentic-workflow/issues/5615), [#5650](https://github.com/jthorare/agentic-workflow/issues/5650) | Compare #5569 with main first: much of it is probably fixed. Take only what the full run still shows. No version can be tagged before all tests pass |
-| On main, not proved yet | #5988, #5992, #6019 | [#5896](https://github.com/jthorare/agentic-workflow/issues/5896), [#5960](https://github.com/jthorare/agentic-workflow/issues/5960), [#6000](https://github.com/jthorare/agentic-workflow/issues/6000) | Measure or try each once in the app. Then close the issue, or write on it what is left. For [#5981](https://github.com/jthorare/agentic-workflow/issues/5981) see the warning under Speed |
-| Small fixes without a card | [#5770](https://github.com/jthorare/agentic-workflow/issues/5770) (cleanup deletes untracked files), [#6047](https://github.com/jthorare/agentic-workflow/issues/6047) (a merged card's clean-up deletes ignored files), [#5403](https://github.com/jthorare/agentic-workflow/issues/5403) (a skill step is refused its own commands) | themselves | #5770 and #6047 lose data, so they go first. The check for ignored files that #6047 needs is on main (`IgnoredFiles.Worth`) |
-| Leftovers of the merges, wave 4 | [#6057](https://github.com/jthorare/agentic-workflow/issues/6057) (a PR can stay red after a green rerun; three old texts), [#6058](https://github.com/jthorare/agentic-workflow/issues/6058) (three Mate texts), [#6062](https://github.com/jthorare/agentic-workflow/issues/6062) (no test calls the usage route), [#6056](https://github.com/jthorare/agentic-workflow/issues/6056) (how much Claude usage is left), [#6066](https://github.com/jthorare/agentic-workflow/issues/6066) (a folder stays after a squash merge) | themselves | Take one when you touch its file. #6058 fits L5 |
-| Fixed, only to close | [#5387](https://github.com/jthorare/agentic-workflow/issues/5387) | itself | fixed on main; merge no branch |
+| Open drafts | #5655, then #5806 | [#5650](https://github.com/jthorare/agentic-workflow/issues/5650), part of [#5677](https://github.com/jthorare/agentic-workflow/issues/5677) | #5806 waits for #5655. Do not merge #5888: the cause of the flaky test (#5660) is not proven. #5569 was compared with main: nothing of it is needed except one test, which has an issue now |
+| On main, not tried yet | #5992 | [#5960](https://github.com/jthorare/agentic-workflow/issues/5960) | Try it once in the app. Then close the issue, or write on it what is left. The speed of #6019 is measured in L13, and the speed of #5988 with [#5981](https://github.com/jthorare/agentic-workflow/issues/5981), see Speed. For [#5981](https://github.com/jthorare/agentic-workflow/issues/5981) see the warning under Speed |
+| Small fixes without a card | [#5770](https://github.com/jthorare/agentic-workflow/issues/5770) (cleanup deletes untracked files), [#6069](https://github.com/jthorare/agentic-workflow/issues/6069) (rare ways to lose work or money) and [#6047](https://github.com/jthorare/agentic-workflow/issues/6047) (a merged card's clean-up deletes ignored files) | themselves | #5770 and #6047 lose data, so they go first. The check for ignored files that #6047 needs is on main (`IgnoredFiles.Worth`) |
+| Leftovers of the merges, wave 4 | [#6057](https://github.com/jthorare/agentic-workflow/issues/6057) (a PR can stay red after a green rerun; three old texts), [#6058](https://github.com/jthorare/agentic-workflow/issues/6058) (three Mate texts), [#6062](https://github.com/jthorare/agentic-workflow/issues/6062) (no test calls the usage route), [#6056](https://github.com/jthorare/agentic-workflow/issues/6056) (how much Claude usage is left) | themselves | Take one when you touch its file. #6058 fits L5 |
 
 ### Order of the new ones
 
 ![Order of the pull requests from the open ones to automatic updates](diagrams/pr-dag.svg)
 
-*L0, L5, L11, L12, L13, L15 and L16 wait for nothing on this picture. L15 and L16 go early, because daily work needs them.*
+*L0, L5, L11, L12, L13, L15 and L16 wait for nothing on this picture. L15 and L16 go early, because daily work needs them. L17, L18, L19, L20 came later and are not on it.*
 
 ### A · Use it daily
 
@@ -370,18 +375,18 @@ L9
 - [L10 · Sindri updates itself](prs/pr-10.md): Each Sindri looks for a newer good version every 30 minutes, builds it in the background and switches when no step is in its last seconds. Rollback: the switch in Settings; the build before stays on disk
 - [L11 · The first start tells the truth](prs/pr-11.md): A first index build that a restart cut reads as 'going on', not as 'failed'. Rollback: each issue is its own commit
 
-### Then the roadmap, one line per PR
+### D · Safe and honest
 
-From [#5261](https://github.com/jthorare/agentic-workflow/issues/5261). The design of each is in `docs/sindri/outcomes`. #5264 and #5267 are owned by work.
+L17 first; waves 2 and 3
 
-| Epic | PRs in order | What another team does |
-|---|---|---|
-| [#5262](https://github.com/jthorare/agentic-workflow/issues/5262) Observability | count eligible outcomes (PR 2); trace decisions and retries to the first case (PR 3) | the card view: work |
-| [#5263](https://github.com/jthorare/agentic-workflow/issues/5263) Verification | bind a result to one requirement; verify it against the tested change; show which input changed it | the card view: work |
-| [#5265](https://github.com/jthorare/agentic-workflow/issues/5265) Composition | typed plans to graphs; check contracts between workflows; preview before activation | the preview's place on the board: work |
-| [#5266](https://github.com/jthorare/agentic-workflow/issues/5266) Knowledge | track the source of guidance; when to retire it; review a deletion | nothing |
+- [L17 · Secrets stay inside](prs/pr-17.md): No secret gets into the context map, a commit or an answer to an agent. Rollback: one commit per issue
+- [L18 · Our own tools leave a person's work alone](prs/pr-18.md): Setup, the review skills and the team tool never delete, commit or merge what they should not touch. Rollback: one commit per issue
+- [L19 · A step doesn't hang, point anywhere or act twice](prs/pr-19.md): A step that died is noticed, its result files are its own, and a re-run doesn't post the same comment again. Rollback: one commit per issue
+- [L20 · Status, settings and sign-ins tell the truth](prs/pr-20.md): A running index build shows as running, no setting leads to an error page, and a new sign-in is never lost. Rollback: one commit per issue
 
-Several of these need 20 to 30 real cases before they count as done. Our own board gives them, so counting starts with the first card.
+### Then the projects
+
+The roadmap ([#5261](https://github.com/jthorare/agentic-workflow/issues/5261) and its six projects) is parked: no team builds it. [#5222](https://github.com/jthorare/agentic-workflow/issues/5222), [#5510](https://github.com/jthorare/agentic-workflow/issues/5510), [#5511](https://github.com/jthorare/agentic-workflow/issues/5511), [#5696](https://github.com/jthorare/agentic-workflow/issues/5696), [#4920](https://github.com/jthorare/agentic-workflow/issues/4920) are in the table of wave 3. Each gets its cards here when we start it.
 
 ### Two sweeps close the work
 
@@ -438,7 +443,7 @@ D5 Merge fast, repair after. The linux team tests main, repairs it and tags good
 
 D6 The board workflows come into this repo, cleaned. (work)
 
-D7 Order: daily annoyances, automatic updates, roadmap.
+D7 Order: daily annoyances, automatic updates, then the projects.
 
 D8 Linux and work each keep a live board for this repo.
 
@@ -457,7 +462,7 @@ All thirteen are the owner's, shortened. D1 to D9 come from the confirmed plan, 
 ## How this packet grows
 
 1. **A new issue** gets one team label. If it stops daily use it goes in wave 1 and to the top. Otherwise it waits in wave 4.
-2. **A new PR** takes the next free key, L17 on. Add `prs/pr-NN.md` with the same rows as the others, then build the pages again.
+2. **A new PR** takes the next free key, L21 on. Add `prs/pr-NN.md` with the same rows as the others, then build the pages again.
 3. **A seam** changes only in `seams.md`, in a PR that the teams named there have answered.
 4. **A done card** keeps its file. The line "Used for real" gets a link to the comment that shows it.
 5. **Each Monday** the team reads its five numbers and moves what hurts most to the top.

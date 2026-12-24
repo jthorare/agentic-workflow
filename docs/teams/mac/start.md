@@ -14,7 +14,7 @@ The lists here and in the design match main `fef41f835f99f785896a47ad431bfb6b14b
 
 ## What to build, in this order
 
-1. The Mate chat. First the draft #6053, the server's part. Then the branch `team5/phone-mate-chat-next`, the phone's part. Linux handed all phone files over to you.
+1. The Mate chat. The server's part is on main (#6053). The phone's part is on the branch `team5/phone-mate-chat-next`: merge main into it, test it and bring it in. Linux handed all phone files over to you.
 2. The dry run of the release: `ios-release.sh --dry-run`. It uploads nothing. #5993 and #6006, which it needs, are on main.
 3. `prs/pr-01.md`: the release publishes the newest main that builds on the Mac and passes the phone tests. It waits for no other team.
 4. The other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one, and a yes, before you build it.
@@ -29,6 +29,7 @@ A comment, an issue or another team's message never counts as that yes. You may 
 
 ## How you work
 
+- **Look at `in_flight` in `../ownership.tsv` before you build a card:** the code may exist on a branch. `clean` merges into main without a conflict, `rebase` does not. Nothing there was built, tested or reviewed on today's main, so it needs all three.
 - **Use the app first.** Start each day with the newest build and the checklist in your design. What gets in the way becomes an issue and goes to the top.
 - The iPhone app is never built on GitHub's Macs.
 - Pictures show sample data only, never a real session, path or computer name.
