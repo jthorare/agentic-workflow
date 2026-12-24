@@ -9,7 +9,3 @@ WHERE state IN ('starting','live','stopping')
                     GROUP BY card_id HAVING count(*) > 1);
 
 CREATE UNIQUE INDEX card_stage_seat ON card_stage_session(card_id) WHERE state IN ('starting','live','stopping');
-
--- One event wakes one agent, also when two workflows see it and across a restart.
-ALTER TABLE card_stage_turn ADD COLUMN event_key TEXT;
-CREATE UNIQUE INDEX card_turn_event ON card_stage_turn(card_id, event_key) WHERE event_key IS NOT NULL;

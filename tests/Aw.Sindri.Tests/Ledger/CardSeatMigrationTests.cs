@@ -7,7 +7,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Ledger;
 
-/// <summary>Migration 'card_seat' (issue 6030): one card has one seat, also on a file that already holds two agents for one card, and one event key wakes it once.</summary>
+/// <summary>Migration 'card_seat' (issue 6030): one card has one seat, also on a file that already holds two agents for one card.</summary>
 [Lane(TestLane.Integration)]
 public sealed class CardSeatMigrationTests : IDisposable
 {
@@ -42,19 +42,6 @@ public sealed class CardSeatMigrationTests : IDisposable
         var refused = Assert.Throws<SqliteException>(() => Execute(file, $"INSERT INTO card_stage_session(card_id,stage_id,state) VALUES ('c','Review','{second}')"));
 
         Assert.Contains("UNIQUE constraint failed: card_stage_session.card_id", refused.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task One_event_key_is_kept_once_per_card()
-    {
-        var file = await Upgraded(
-            "INSERT INTO card_stage_session(card_id,stage_id,state) VALUES ('c','Build','ended'), ('c','Review','ended'), ('d','Build','ended')");
-        const string turn = "INSERT INTO card_stage_turn(card_id,stage_id,message_id,move_seq,payload,event_key) VALUES ";
-        Execute(file, turn + "('c','Build','m1',1,'{}','ci_failed:abc'), ('d','Build','m2',1,'{}','ci_failed:abc'), ('c','Build','m3',1,'{}',NULL), ('c','Build','m4',1,'{}',NULL)");
-
-        var refused = Assert.Throws<SqliteException>(() => Execute(file, turn + "('c','Review','m5',1,'{}','ci_failed:abc')"));
-
-        Assert.Contains("UNIQUE constraint failed: card_stage_turn.card_id, card_stage_turn.event_key", refused.Message, StringComparison.Ordinal);
     }
 
     // A file from before the migration that holds 'rows', then opened by this build.
