@@ -114,6 +114,11 @@ internal sealed class WorktreeRig : IDisposable
     /// <summary>The collector's snapshot the list reads; nothing is published until a test does.</summary>
     internal InMemorySessionSnapshot Sessions { get; } = new();
 
+    private WorktreeStateCache? _states;
+
+    /// <summary>The cached states a cached list reads, over the list's inspector as it is at the first use.</summary>
+    internal WorktreeStateCache States => _states ??= new(ListInspector ?? Inspector, Clock);
+
     internal static async Task<WorktreeRig> Create() => new(await TempGitRepo.Create(), await TempGitRepo.Create());
 
     internal static CallerContext Human() => new CallerContextBuilder().Human().InRepo("demo").Build();
@@ -166,8 +171,8 @@ internal sealed class WorktreeRig : IDisposable
         return await Repo.Git("rev-parse", "HEAD");
     }
 
-    internal ValueTask<Result<ListWorktreesResponse>> List(CallerContext caller, bool stale = false, string? repo = null) =>
-        new ListWorktreesService(Access(caller), _registry, new WorktreeReads(ListInspector ?? Inspector, Limits, Clock, NullLogger<WorktreeReads>.Instance), SizeSource, PullSource ?? new SetPulls(PrStates, MergedHeads), new WorktreeFolders(Sessions, new FileRepoScanTree(_home.Path), Removals), NullLogger<ListWorktreesService>.Instance).Handle(new ListWorktreesRequest(repo, stale), TestContext.Current.CancellationToken);
+    internal ValueTask<Result<ListWorktreesResponse>> List(CallerContext caller, bool stale = false, string? repo = null, bool cached = false) =>
+        new ListWorktreesService(Access(caller), _registry, new WorktreeReads(ListInspector ?? Inspector, Limits, Clock, NullLogger<WorktreeReads>.Instance), SizeSource, PullSource ?? new SetPulls(PrStates, MergedHeads), new WorktreeFolders(Sessions, new FileRepoScanTree(_home.Path), Removals), NullLogger<ListWorktreesService>.Instance).Handle(new ListWorktreesRequest(repo, stale, cached), TestContext.Current.CancellationToken);
 
     internal ValueTask<Result<RemovedManagedWorktree>> Remove(CallerContext caller, string id) =>
         new RemoveWorktreeService(Access(caller), _registry, Removal).Handle(new RemoveWorktreeRequest(id), TestContext.Current.CancellationToken);

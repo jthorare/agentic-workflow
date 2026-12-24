@@ -10,3 +10,16 @@ Aw.Sindri.Core.Launch.IOpenTerminalPane.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.init -> void
 Aw.Sindri.Core.Worktrees.WorktreeAccess.Repos(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<(string! Name, string! Root)>!>
+Aw.Sindri.Core.Worktrees.IWorktreeStates
+Aw.Sindri.Core.Worktrees.IWorktreeStates.Read(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, string? mergedHead) -> Aw.Sindri.Core.Worktrees.WorktreeStateRead?
+Aw.Sindri.Core.Worktrees.IWorktreeStates.ReadNext(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Core.Worktrees.IWorktreeStates.Untracked(string! repoRoot, System.Collections.Generic.IReadOnlySet<string!>! tracked) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Worktrees.UntrackedWorktree!>?
+Aw.Sindri.Core.Worktrees.WorktreeStateRead
+Aw.Sindri.Core.Worktrees.WorktreeStateRead.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.Worktrees.WorktreeStateRead.At.init -> void
+Aw.Sindri.Core.Worktrees.WorktreeStateRead.Deconstruct(out Aw.Sindri.Core.Worktrees.WorktreeState! State, out System.DateTimeOffset At) -> void
+Aw.Sindri.Core.Worktrees.WorktreeStateRead.State.get -> Aw.Sindri.Core.Worktrees.WorktreeState!
+Aw.Sindri.Core.Worktrees.WorktreeStateRead.State.init -> void
+Aw.Sindri.Core.Worktrees.WorktreeStateRead.WorktreeStateRead(Aw.Sindri.Core.Worktrees.WorktreeState! State, System.DateTimeOffset At) -> void
+Aw.Sindri.Core.Worktrees.WorktreeView.ReadAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Worktrees.WorktreeView.ReadAt.init -> void
