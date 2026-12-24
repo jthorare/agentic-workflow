@@ -23,8 +23,7 @@ public static class IdleRules
 
         if (inputs.BackgroundRunning)
         {
-            // why: it waits for its own work (issue 6198), so it is never ended here; a forgotten server would keep it waiting, so it is reminded once
-            return inputs.Nudged is null && inputs.TurnEnded is { } waiting && inputs.Now - waiting >= stalledAfter ? IdleAction.Nudge : IdleAction.None;
+            return Waiting(inputs, stalledAfter);
         }
 
         if (inputs.TurnFailed is null && inputs.TurnEnded is { } ended)
@@ -36,6 +35,10 @@ public static class IdleRules
             ? Stalled(inputs, failed, LaunchRules.IdleAfter, stalledAfter)
             : inputs.SnapshotIdleSince is { } idle ? Stalled(inputs, idle, stalledAfter, stalledAfter) : IdleAction.None;
     }
+
+    // why: it waits for its own work (issue 6198), so it is never ended here; a forgotten server would keep it waiting, so it is reminded once
+    private static IdleAction Waiting(IdleInputs inputs, TimeSpan stalledAfter) =>
+        inputs.Nudged is null && inputs.TurnEnded is { } ended && inputs.Now - ended >= stalledAfter ? IdleAction.Nudge : IdleAction.None;
 
     // A session idle since idle: nudged once when firstAfter has passed, then ended when stalledAfter has passed since the later of the nudge and its latest idle.
     private static IdleAction Stalled(IdleInputs inputs, DateTimeOffset idle, TimeSpan firstAfter, TimeSpan stalledAfter)

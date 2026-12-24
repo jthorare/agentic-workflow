@@ -136,6 +136,12 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         return Decide(Input(watch, file, lastHandled: null, prompt), ownerPrompt);
     }
 
+    // why: an agent that waits for its own background work has not stopped without a result, so the owner isn't asked; its next turn end is read as any other (issue 6198)
+    private SkillResultDecision Own(LaunchId launch, SkillResultDecision decision) =>
+        files.BackgroundRunning(launch) && (decision.Kind == SkillResultKind.Working || decision.Reason == SkillWaitReason.NoResult)
+            ? decision with { Kind = SkillResultKind.StillWaiting, Reason = null }
+            : decision;
+
     // One settled turn end: a finished result or a block-author bug ends the watch; a question or no result records 'launch.owner-waiting' once (redacted) and marks the launch waiting.
     private async Task<SkillResultDecision?> TurnEnded(Seen seen, DateTimeOffset turn, CancellationToken cancellationToken)
     {
@@ -144,17 +150,11 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         // why: with no turn end handled yet, the seed's own prompt is no news. After one, the owner's prompt says the file may be stale; a notice's does not, or a turn it started would hide a new file (issue 5956)
         var prompt = handled is null ? null : seen.OwnerPrompted;
         var file = SkillResultFiles.Read(resultFile);
-        var decision = Decide(Input(watch, file, handled, prompt), seen.OwnerPrompted);
+        var decision = Own(id, Decide(Input(watch, file, handled, prompt), seen.OwnerPrompted));
         if (decision.Kind is SkillResultKind.Complete or SkillResultKind.StepFailed)
         {
             files.MarkOwnerWaiting(id, waiting: false);
             return decision;
-        }
-
-        // why: an agent that waits for its own background work has not stopped without a result, so the owner isn't asked; its next turn end is read as any other (issue 6198)
-        if (files.BackgroundRunning(id) && (decision.Kind == SkillResultKind.Working || decision.Reason == SkillWaitReason.NoResult))
-        {
-            return null;
         }
 
         // why: StillWaiting and Working leave the marker as it is: no finished result yet, and a session that asked still waits on its owner (#5028)
