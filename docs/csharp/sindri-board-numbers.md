@@ -6,7 +6,7 @@ The route is `GET /sindri/boards/{board}/numbers?since=&public=1`. It reads only
 
 | Number | Rule |
 |---|---|
-| Cards | Cards of the board that something happened to in the period: added, moved, a step ran, or a rescue. With none, the command prints `no cards` |
+| Cards | Cards of the board that something happened to in the period: added, moved, a step ran, a wait reached into the period, or a rescue. With none, the command prints `no cards` |
 | Finished | A card that entered the finished column (`Done`, else the last one) in the period, with a merged pull request |
 | Rescued by hand | A card with one of the actions below by a person. Each card counts once |
 | Continued by itself | Runs that Sindri continued (`workflow.run.continued`, `by: sindri`). `not measured` until that event exists |
