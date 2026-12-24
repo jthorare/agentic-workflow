@@ -36,14 +36,14 @@ internal sealed partial class CreateWorktreeService(WorktreeAccess access, ILaun
             return caller.Error;
         }
 
-        using var running = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, claims.Stopping);   // a stop ends the git work, as it did when the gate held the command
+        using var running = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, claims.Stopping);   // a stop ends the waits and the reads; a git that writes a checkout goes on (LetFinish)
         try
         {
             return await Run(request, caller.Value, running.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (claims.Stopping.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
-            return SindriErrors.CommandBusy.With("the process is stopping, so the create was cancelled; run it again after the next start");
+            return SindriErrors.CommandBusy.With("the process is stopping, so the create was not finished (a running git goes on by itself); run it again after the next start");
         }
     }
 
@@ -202,9 +202,8 @@ internal sealed partial class CreateWorktreeService(WorktreeAccess access, ILaun
         // A record whose folder is gone is made again where it started, unless the request names its own base.
         var start = request.Base is null ? who.Held?.BaseCommit ?? baseCommit.Value : baseCommit.Value;
         var gone = !inspector.FolderExists(spot.Path);
-        // why: a git that is killed in its checkout leaves a locked tree with an empty index, on the right branch and commit, and the next create would hand it out as good.
-        // So a caller that leaves does not end git (only a stop of the process does), and nothing after git ends with the caller: the tree is there and gets its record.
-        var made = await worktrees.Ensure(new WorktreeRequest(spot.RepoRoot, start, request.Branch, spot.Path), claims.Stopping).ConfigureAwait(false);
+        // why: nothing after git ends with the caller either: the tree is there and gets its record
+        var made = await claims.LetFinish(git => worktrees.Ensure(new WorktreeRequest(spot.RepoRoot, start, request.Branch, spot.Path), git)).ConfigureAwait(false);
         if (made.IsError)
         {
             return made.Error;
