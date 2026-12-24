@@ -30,7 +30,7 @@ if [ "$cmd" = status ]; then
   if loaded; then echo "agent: loaded"; else echo "agent: not loaded"; fi
   echo "last outcome: $(cat "$HOME_DIR/state/outcome" 2>/dev/null || echo none)"
   echo "last build: $(cat "$HOME_DIR/state/last-build-number" 2>/dev/null || echo none) from $(cat "$HOME_DIR/state/last-published-sha" 2>/dev/null || echo "no commit")"
-  [ ! -f "$HOME_DIR/state/failures" ] || echo "failures in a row: $(cut -d' ' -f2 "$HOME_DIR/state/failures")"
+  [ ! -f "$HOME_DIR/state/failed-runs" ] || echo "failures in a row: $(cat "$HOME_DIR/state/failed-runs")"
   echo "log: $HOME_DIR/logs/agent.log"
   exit 0
 fi

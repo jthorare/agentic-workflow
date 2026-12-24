@@ -12,7 +12,7 @@
 #   3. stop when nothing the phone app ships changed, or when this commit failed MAX_FAILURES times
 #   4. the build number: App Store Connect's highest plus 1, and always above the last one used here
 #   5. build unsigned from a fresh copy of the commit, with an environment that holds no id and no key; then run the phone tests
-#      of that copy the same way. A failed build, a failed test or no test at all: nothing is uploaded.
+#      of that copy the same way. A failed build, a failed test, no test at all or a full disk: nothing is uploaded.
 #   6. put the app in an .xcarchive; xcodebuild signs and uploads it. This is the only command that gets the key
 #   7. write down the commit. The build number was written down before the upload, so a number is never used twice
 # Reads $AW_IOS_RELEASE_HOME (default ~/.aw-ios-release, mode 700): release.conf and AuthKey.p8, mode 600 each. Setup:
@@ -42,17 +42,27 @@ get() { cat "$STATE/$1" 2>/dev/null; }
 # say TEXT: the outcome, for status
 say() { echo "$1"; [ -n "$dry" ] || put outcome "$(date '+%Y-%m-%d %H:%M') $1"; }
 sha=""
-# failed TEXT: count it against the commit (or, before one is chosen, against the setup) and notify once, at MAX_FAILURES
+# failed TEXT: count the run, and the commit (before one is chosen, the setup). failed-runs counts failed runs in a row, whatever
+# the commit, and notifies once, at MAX_FAILURES: a main that moves every hour and stays broken is noticed too. The count per
+# commit is what gives a commit up. nocount: the fault is this Mac's, so the commit is not blamed.
+nocount=""
 failed() {
-  local key=${sha:-setup} n=0 k c
+  local key=${sha:-setup} n=0 k c runs
   echo "error: $1"; [ -z "$dry" ] || exit 1
   if [ -d "$STATE" ]; then
-    read -r k c <<<"$(get failures)"; [ "${k:-}" != "$key" ] || n=$c
-    n=$((n + 1)); put failures "$key $n"; put reason "$1"; put outcome "$(date '+%Y-%m-%d %H:%M') failed: $1"
-    if [ "$n" = "${max:-3}" ]; then aw_notify "Phone app release" "Failed $n times: $1"; echo "That is $n times${sha:+ for $sha; it waits for a new commit, or --force}."; fi
+    runs=$(get failed-runs); runs=$((${runs:-0} + 1)); put failed-runs "$runs"
+    put reason "$1"; put outcome "$(date '+%Y-%m-%d %H:%M') failed: $1"
+    [ "$runs" != "${max:-3}" ] || aw_notify "Phone app release" "Failed $runs times in a row: $1"
+    if [ -z "$nocount" ]; then
+      read -r k c <<<"$(get failures)"; [ "${k:-}" != "$key" ] || n=$c
+      n=$((n + 1)); put failures "$key $n"
+      if [ "$n" = "${max:-3}" ]; then echo "That is $n times${sha:+ for $sha; it waits for a new commit, or --force}."; fi
+    fi
   fi
   exit 1
 }
+# quiet: a real run that found nothing to do ends a row of failures
+quiet() { [ -n "$dry" ] || rm -f "$STATE/failed-runs"; }
 
 # ---- settings ----
 umask 077; mkdir -p "$HOME_DIR"; [ -n "$dry" ] || mkdir -p "$STATE"
@@ -86,6 +96,7 @@ bundle=$(setting BUNDLE_ID '[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*' "" com.example.phon
 repo=$(setting REPO '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+' jthorare/agentic-workflow "") || failed "$repo"
 max=$(setting MAX_FAILURES '[1-9][0-9]?' 3 "") || failed "$max"
 internal=$(setting INTERNAL_ONLY '[01]' 1 "") || failed "$internal"
+min_free=$(setting MIN_FREE_GB '[1-9][0-9]{0,3}' 8 "") || failed "$min_free"
 project=$(aw_conf "$CONF" IOS_PROJECT "$IOS_PROJECT_DEFAULT")
 PHONE_TESTS=tests/Aw.Sindri.Ui.Phone.Tests/Aw.Sindri.Ui.Phone.Tests.csproj
 dev=$(aw_conf "$CONF" DEVELOPER_DIR); [ -z "$dev" ] || export DEVELOPER_DIR="$dev"
@@ -93,7 +104,10 @@ dev=$(aw_conf "$CONF" DEVELOPER_DIR); [ -z "$dev" ] || export DEVELOPER_DIR="$de
 # shellcheck disable=SC2154  # aw_lock sets it
 aw_lock "$LOCK" || { echo "another release is running (pid $aw_lock_pid): nothing to do"; exit 0; }
 raw=""
-tidy() { [ -z "$raw" ] || rm -f "$raw"; rm -f "${options:-}"; rm -rf "$LOCK"; }
+# drop_src: remove the copy of the code and what was built from it, gigabytes of it; the logs stay. Only ever the folder
+# src inside the signing folder: the build could have put a link there.
+drop_src() { [ -L "$SRC" ] || [ "$(aw_real "$SRC")" != "$HOME_DIR/src" ] || { cd / && rm -rf "$HOME_DIR/src"; }; }
+tidy() { [ -z "$raw" ] || rm -f "$raw"; rm -f "${options:-}"; drop_src; rm -rf "$LOCK"; }
 trap tidy EXIT; trap 'aw_end_child; exit 143' TERM INT
 
 # ---- 1. main ----
@@ -110,7 +124,12 @@ fi
 sha=$(git_ -C "$CLONE" rev-parse refs/heads/main 2>/dev/null) || failed "$repo has no main"
 short=${sha:0:7}
 if [ "$sha" = "$last" ]; then
-  say "$last is already build $last_build: nothing to do"; [ -n "$dry$force" ] || exit 0
+  say "$last is already build $last_build: nothing to do"; [ -n "$dry$force" ] || { quiet; exit 0; }
+fi
+
+# an upload of this commit left and its end was never written down: a second one could put the same app up twice
+if [ -z "$dry$force" ] && [ "$(get uploading-sha)" = "$sha" ] && [ "$sha" != "$last" ]; then
+  failed "$sha may already be in TestFlight: its upload started and did not finish. Look in App Store Connect; --force uploads it again"
 fi
 
 # ---- 3. worth a build? ----
@@ -125,7 +144,7 @@ if [ -n "$last" ] && [ "$last" != "$sha" ] && [ -z "$force" ]; then
   if [ -n "$paths" ]; then
     specs=(); while IFS= read -r p; do [ -z "$p" ] || specs+=(":(top,literal)$p"); done <<<"$paths"
     if git_ -C "$CLONE" diff --quiet "$last" "$sha" -- "${specs[@]}"; then
-      say "nothing the phone app ships changed between ${last:0:7} and $short: no new build"; [ -n "$dry" ] || exit 0
+      say "nothing the phone app ships changed between ${last:0:7} and $short: no new build"; [ -n "$dry" ] || { quiet; exit 0; }
     fi
   fi
 fi
@@ -145,7 +164,11 @@ fi
 echo "publishing $sha as build $build. Logs: $logs"
 
 # ---- 5. build, unsigned ----
-rm -rf "$SRC"; mkdir -p "$SRC"
+rm -rf "$SRC"
+# the app and the phone tests are several GB. Checked after the old copy went
+read -r free disk <<<"$(df -Pk "$HOME_DIR" | awk 'NR == 2 { free = int($4 / 1048576); $1 = $2 = $3 = $4 = $5 = ""; sub(/^ +/, ""); print free, $0 }')"
+[ "${free:-0}" -ge "$min_free" ] || { nocount=1; failed "only ${free:-0} GB free on ${disk:-the disk of $HOME_DIR}, and a release needs $min_free (MIN_FREE_GB): nothing is built or uploaded"; }
+mkdir -p "$SRC"
 m=$(aw_unpack "$CLONE" "$sha" "$SRC") || failed "could not write the files of $sha to $SRC: $m"
 # The build runs main's code and its packages, third parties' included. It gets no key: a profile denies it the signing folder
 # but for the copy of the code and a package cache of its own, and what the Mac box's jobs are kept from too (aw_sb_common): the
@@ -190,7 +213,10 @@ print(count("passed"), count("skipped"), count("failed"), ", ".join(names[:3]) +
 PY
 }
 mkdir -p "$NUGET"; write_build_profile "$PROFILE"; write_build_profile "$RESTORE_PROFILE" restore; echo "the build must not read this" >"$HOME_DIR/probe"
-for p in "$PROFILE" "$RESTORE_PROFILE"; do
+# the phone tests' profile: the build's, and no writing where the built app is, so no test can change what gets signed
+TEST_PROFILE=$HOME_DIR/test.sb
+{ cat "$PROFILE"; for d in "$SRC/artifacts/bin/$(basename "$project" .csproj)" "$SRC/$(dirname "$project")/bin"; do echo "(deny file-write* (subpath \"$d\"))"; done; } >"$TEST_PROFILE"
+for p in "$PROFILE" "$RESTORE_PROFILE" "$TEST_PROFILE"; do
   under "$p" /bin/cat "$SRC/global.json" >/dev/null 2>&1 || failed "Seatbelt (sandbox-exec) does not run here: nothing is built"
   ! under "$p" /bin/cat "$HOME_DIR/probe" >/dev/null 2>&1 || failed "Seatbelt does not keep the build from the signing folder: nothing is built"
   aw_sb_keychains_closed under "$p" || failed "Seatbelt does not keep the build from the keychains: nothing is built"
@@ -213,14 +239,14 @@ masked "$logs/restore.log" under "$RESTORE_PROFILE" dotnet restore "$project" -p
   || failed "the packages did not restore: $(aw_build_errors "$logs/restore.log" 3 | tr '\n' ' ')($logs/restore.log)"
 masked "$logs/build.log" clean dotnet build "$project" --no-restore -c Release -p:RuntimeIdentifier=ios-arm64 -p:EnableCodeSigning=false "-p:ApplicationId=$bundle" "-p:ApplicationVersion=$build" \
   || failed "the build failed: $(aw_build_errors "$logs/build.log" 3 | tr '\n' ' ')($logs/build.log)"
-# The phone tests, from the same copy of the commit and under the same two profiles, so they get no key either. They run before
-# the checks of the app, because they are the commit's code too and could change it.
+# The phone tests, from the same copy of the commit: restored under the restore's profile and run under one that is the build's
+# and more, so they get no key either. They run before the checks of the app, because they are the commit's code too.
 echo "running the phone tests"
 [ -f "$SRC/$PHONE_TESTS" ] || failed "$sha has no phone tests ($PHONE_TESTS): not uploaded"
 masked "$logs/test-restore.log" under "$RESTORE_PROFILE" dotnet restore "$PHONE_TESTS" \
   || failed "the packages of the phone tests did not restore: $(aw_build_errors "$logs/test-restore.log" 3 | tr '\n' ' ')($logs/test-restore.log)"
 results=$SRC/test-results; rm -rf "$results"   # the build could have left a report there
-masked "$logs/test.log" clean dotnet test --project "$PHONE_TESTS" --no-restore --report-xunit-ctrf --results-directory "$results" \
+masked "$logs/test.log" under "$TEST_PROFILE" dotnet test --project "$PHONE_TESTS" --no-restore --report-xunit-ctrf --results-directory "$results" \
   --filter-not-trait Lane=heavy --ignore-exit-code 8
 rc=$?
 read -r passed skipped red names <<<"$(test_outcome "$results")"
@@ -291,14 +317,20 @@ cat >"$options" <<XML
 </dict></plist>
 XML
 echo "signing and uploading"
-put last-build-number "$build"
+# both must be on disk before anything leaves: the number is then never used twice, and the commit never goes up twice unasked
+{ put last-build-number "$build" && put uploading-sha "$sha"; } || failed "could not write the state: nothing is uploaded"
 masked "$logs/upload.log" xcodebuild -exportArchive -archivePath "$archive" -exportPath "$SRC/export" -exportOptionsPlist "$options" \
-  -allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$key_id" -authenticationKeyIssuerID "$issuer" \
-  || failed "the upload failed ($logs/upload.log): $(grep -m 1 -i 'error' "$logs/upload.log")"
+  -allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$key_id" -authenticationKeyIssuerID "$issuer"
+rc=$?
+if [ "$rc" != 0 ]; then
+  # xcodebuild itself said no, so nothing is up and the next run tries again. Stopped by the time limit or a signal: unknown
+  [ "$rc" = 124 ] || [ "$rc" -ge 128 ] || rm -f "$STATE/uploading-sha"
+  failed "the upload failed ($logs/upload.log): $(grep -m 1 -i 'error' "$logs/upload.log")"
+fi
 grep "Upload succeeded" "$logs/upload.log" >/dev/null || failed "xcodebuild ended well but its log has no \"Upload succeeded\" ($logs/upload.log)"
 
 # ---- 7. the record ----
-put last-published-sha "$sha"; rm -f "$STATE/failures" "$STATE/reason"
-cd / && rm -rf "$SRC"
+put last-published-sha "$sha" || failed "uploaded $sha as build $build, but could not write that down: --force would upload it again"
+rm -f "$STATE/failures" "$STATE/reason" "$STATE/failed-runs" "$STATE/uploading-sha"
 say "uploaded $sha as build $build. TestFlight shows it once Apple has processed it."
 [ "$encryption" != ask ] || echo "Now answer Apple's encryption questions about build $build: App Store Connect > the app > TestFlight. Testers get it after that."

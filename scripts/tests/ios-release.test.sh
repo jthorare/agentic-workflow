@@ -54,13 +54,17 @@ echo "3 41 2.0" >"$F/asc.builds"; node "$T/asc.mjs" "$R/AuthKey.p8" "$F" & ASC=$
 for _ in $(seq 50); do [ -s "$F/asc.port" ] && break; sleep 0.1; done
 AW_ASC_API_BASE="http://127.0.0.1:$(cat "$F/asc.port")"; export AW_ASC_API_BASE
 conf() { sed -i.bak "/^$1=/d" "$R/release.conf"; echo "$1=$2" >>"$R/release.conf"; rm -f "$R/release.conf.bak"; chmod 600 "$R/release.conf"; }
+mac_stub df <<'S'
+echo "Filesystem 1024-blocks Used Available Capacity Mounted"
+echo "/dev/fixture 999999999 1 $(cat "$F/free.kb" 2>/dev/null || echo 104857600) 1% /Volumes/Fixture"
+S
 full_conf() { printf 'REPO=acme/app\nAPPLE_TEAM_ID=fixtureteam\nASC_KEY_ID=fixturekey\nASC_ISSUER_ID=fixture-issuer\nBUNDLE_ID=com.example.fixture\nITSAppUsesNonExemptEncryption=false\n' >"$R/release.conf"; chmod 600 "$R/release.conf"; }
 full_conf; echo "** EXPORT SUCCEEDED ** Upload succeeded, team fixtureteam key fixturekey fixture-issuer" >"$F/export.out"
 rel() { mac_run "$MAC_BASH" "$ROOT/scripts/ios-release.sh" "$@"; }
 state() { cat "$R/state/$1" 2>/dev/null; }
 uploads() { grep -c -- -exportArchive "$MAC/calls/xcodebuild" 2>/dev/null || true; }
 none() { check "$1: nothing uploaded" test "$(uploads)" -eq 0 2>/dev/null; }
-fresh() { rm -rf "$R/state" "$R/lock" "$F/asc.calls" "$F/asc.500"; rm -f "$F"/gh/repos*; calls_reset; full_conf; echo 0 >"$F/build.exit"; echo 0 >"$F/export.exit"; echo 0 >"$F/test.exit"; rm -f "$F/test.out" "$F/test-restore.out"; phone 3 1; touch "$MAC/calls/xcodebuild"; }
+fresh() { rm -rf "$R/state" "$R/lock" "$F/asc.calls" "$F/asc.500"; rm -f "$F"/gh/repos*; calls_reset; full_conf; echo 0 >"$F/build.exit"; echo 0 >"$F/export.exit"; echo 0 >"$F/test.exit"; rm -f "$F/test.out" "$F/test-restore.out" "$F/free.kb" "$F/cut"; phone 3 1; touch "$MAC/calls/xcodebuild"; }
 
 A=$(commit "$U/a.cs")
 echo "== dry run"
@@ -99,8 +103,8 @@ check "and denies the keychain" grep -qF '(deny mach-lookup (global-name "com.ap
 check "the packages restore on their own, under Seatbelt" called sandbox-exec "dotnet restore"
 check "and the build restores nothing" called dotnet "--no-restore -c Release"
 check "the restore may ask the one service .NET needs for TLS, and no other" grep -qxF '(deny mach-lookup (global-name "com.apple.securityd") (global-name "com.apple.securityd.xpc") (global-name "com.apple.secd"))' "$F/restore-profile"
-check "that is all the restore has more than the build" test "$(diff "$F/last-profile" "$F/restore-profile" | grep -c '^[<>]')" -eq 2
-for p in last-profile restore-profile; do for d in "$H/Library/Keychains" /Library/Keychains; do check "$p denies the files of ${d#"$H"}" grep -qF "(deny file-read* file-write* (subpath \"$d\"))" "$F/$p"; done; done
+check "that is all the restore has more than the build" test "$(diff "$R/build.sb" "$R/restore.sb" | grep -c '^[<>]')" -eq 2
+for p in build.sb restore.sb; do for d in "$H/Library/Keychains" /Library/Keychains; do check "$p denies the files of ${d#"$H"}" grep -qF "(deny file-read* file-write* (subpath \"$d\"))" "$R/$p"; done; done
 check "a package cache of its own" grep -qx "NUGET_PACKAGES=$R/nuget" "$MAC/env/dotnet"
 fresh; touch "$F/sandbox-open"; rel; expect "Seatbelt that stops nothing: nothing is built" 1 "Seatbelt"; none "open sandbox"; check_not "no build" grep -q "^build " "$MAC/calls/dotnet"; rm "$F/sandbox-open"
 for p in build.sb restore.sb; do
@@ -138,7 +142,9 @@ fresh; mkdir -p "$R/state"; echo 0123456789012345678901234567890123456789 >"$R/s
 echo "== the phone tests"
 fresh; rel; expect "published after the tests passed" 0 "3 phone tests passed, 1 skipped" "uploaded $D2"
 check "the tests' packages restore under the restore profile" grep -qE "restore\.sb dotnet restore $PT" "$MAC/calls/sandbox-exec"
-check "Tests_run_without_the_key: they run under the build's profile" grep -qE "build\.sb dotnet test --project $PT --no-restore" "$MAC/calls/sandbox-exec"
+check "Tests_run_without_the_key: they run under the tests' profile" grep -qE "test\.sb dotnet test --project $PT --no-restore" "$MAC/calls/sandbox-exec"
+check "which is the build's profile and more" test -z "$(diff "$R/build.sb" "$R/test.sb" | grep '^<')"
+for d in "$R/src/artifacts/bin/$(basename "$P" .csproj)" "$R/src/$(dirname "$P")/bin"; do check "the tests can't write the built app under ${d#"$R/src/"}" grep -qxF "(deny file-write* (subpath \"$d\"))" "$R/test.sb"; done
 check "which denies the signing folder" grep -qF "(deny file-read* file-write* (subpath \"$R\"))" "$F/last-profile"
 check_not "and their environment has no id and no key" grep -qiE "fixtureteam|fixturekey|fixture-issuer|aw-ios-release/Auth|ASC_" "$MAC/env/dotnet"
 fresh; echo 1 >"$F/build.exit"; echo "/x/A.cs(1,1): error CS1002: x" >"$F/build.out"; rel; expect "Failed_iPhone_build_uploads_nothing" 1 "error CS1002"; none "failed build"
@@ -167,7 +173,7 @@ rel; rel; expect "the third" 1 "3 times"; check "one notification" test "$(wc -l
 calls_reset; rel; expect "then it waits for a new commit" 0 "gave up on"; check_not "without building" grep -q "^build " "$MAC/calls/dotnet"; check_not "or notifying" test -e "$MAC/calls/osascript"
 echo 0 >"$F/build.exit"; echo ok >"$F/build.out"; rel --force; expect "--force tries again" 0 "uploaded $D2 as build 42"; check "and clears the count" test ! -e "$R/state/failures"
 fresh; echo "** EXPORT SUCCEEDED **" >"$F/export.out"; rel; expect "exit 0 without Upload succeeded is a failure" 1 "no \"Upload succeeded\""; check_not "not published" test -e "$R/state/last-published-sha"
-check "its number is spent" test "$(state last-build-number)" = 42; echo "Upload succeeded" >"$F/export.out"; rel; expect "the retry takes the next" 0 "as build 43"
+check "its number is spent" test "$(state last-build-number)" = 42; echo "Upload succeeded" >"$F/export.out"; rel; expect "no retry by itself: it may be up" 1 "--force"; rel --force; expect "--force takes the next" 0 "as build 43"
 fresh; echo 70 >"$F/export.exit"; rel; expect "a refused upload" 1 "upload"; echo 0 >"$F/export.exit"
 fresh; touch "$F/asc.500"; rel; expect "App Store Connect is down" 1 "500"; none "ASC down"; rm "$F/asc.500"
 fresh; touch "$F/asc.elsewhere"; rel; expect "a next page on another host is not followed" 1 "another host"; rm "$F/asc.elsewhere"
@@ -183,6 +189,35 @@ fresh; mkdir -p "$R/state"; echo 41 >"$R/state/last-build-number"; rel --build 4
 fresh; mkdir -p "$R/state"; echo broken >"$R/state/last-build-number"; rel; expect "a broken last number stops it" 1 "last-build-number"; none "broken number"
 rel --nope; expect "usage" 2 "usage"
 
+echo "== a main that stays broken"
+fresh; echo 1 >"$F/build.exit"; rel; D2=$(commit "$U/h1.cs"); rel; check_not "quiet for two commits" test -e "$MAC/calls/osascript"
+D2=$(commit "$U/h2.cs"); rel; check "three different failing commits give one notification" test "$(cat "$MAC/calls/osascript" 2>/dev/null | wc -l)" -eq 1
+D2=$(commit "$U/h3.cs"); rel; check "and the fourth none" test "$(cat "$MAC/calls/osascript" 2>/dev/null | wc -l)" -eq 1
+mac_run "$MAC_BASH" "$ROOT/scripts/ios-release-agent.sh" status; expect "status counts the runs, not the commit's" 0 "failures in a row: 4"
+echo 0 >"$F/build.exit"; rel; check "a publish clears the count" test ! -e "$R/state/failed-runs"
+echo 2 >"$R/state/failed-runs"; rel; expect "nothing to do" 0 "already build"; check "clears it too" test ! -e "$R/state/failed-runs"
+echo 2 >"$R/state/failed-runs"; D2=$(commit docs/z.md); rel; expect "nothing the app ships" 0 "nothing the phone app ships changed"; check "clears it as well" test ! -e "$R/state/failed-runs"
+
+echo "== never twice"
+fresh; mkdir -p "$R/state"; chmod 500 "$R/state"; rel; expect "a state folder that takes no writes" 1 "could not write the state: nothing is uploaded"; none "unwritable state"; chmod 700 "$R/state"
+fresh; touch "$F/cut"; rel; rm "$F/cut"; check "cut off after the upload left" test "$(uploads)" -eq 1; check_not "nothing recorded as published" test -e "$R/state/last-published-sha"
+rel; expect "a run cut off after the upload does not upload again" 1 "may already be" "--force"; check "still one upload" test "$(uploads)" -eq 1
+rel --force; expect "--force goes on, with the next number" 0 "as build 43"
+fresh; echo 70 >"$F/export.exit"; rel; echo 0 >"$F/export.exit"; rel; expect "a failed upload is still retried" 0 "as build 43"
+
+echo "== a full disk"
+fresh; echo 2097152 >"$F/free.kb"; rel; expect "too little room: names the disk" 1 "2 GB free on /Volumes/Fixture"; none "full disk"
+check_not "no build" grep -q "^build " "$MAC/calls/dotnet"; check "not counted against the commit" test ! -e "$R/state/failures"; check "but it is a failed run" test "$(state failed-runs)" = 1
+rel; rel; check "and three of them notify" test "$(cat "$MAC/calls/osascript" 2>/dev/null | wc -l)" -eq 1; rm "$F/free.kb"; rel; expect "room again: published, no --force" 0 "uploaded $D2"
+fresh; conf MIN_FREE_GB 200; rel; expect "MIN_FREE_GB sets the floor" 1 "needs 200"; none "own floor"
+
+echo "== the copy of the code goes"
+fresh; rel; check_not "after a publish" test -e "$R/src"
+fresh; rel --dry-run; check_not "after a dry run" test -e "$R/src"; check "the logs stay" test -n "$(find "$R/logs" -name build.log)"
+fresh; phone 2 0 "N.Red.x"; rel; check_not "after a failure" test -e "$R/src"
+fresh; echo TERM >"$F/cut"; rel; rm "$F/cut"; check_not "after a kill" test -e "$R/src"
+fresh; mkdir -p "$T/elsewhere"; touch "$T/elsewhere/keep"; echo "$T/elsewhere" >"$F/swap-src"; phone 2 0 "N.Red.x"; rel; rm "$F/swap-src"; check "a link in its place is not followed" test -e "$T/elsewhere/keep"
+
 echo "== the lock"
 fresh; mkdir -p "$R/lock"; sleep 60 & HOLD=$!; { echo $HOLD; LC_ALL=C ps -o lstart= -p $HOLD | tr -s ' ' | sed 's/^ //;s/ $//'; } >"$R/lock/owner"
 rel; expect "another release runs" 0 "another release is running"; none locked
@@ -196,7 +231,8 @@ fresh; ag install --interval 60; expect "not more than every 5 minutes" 2 "300";
 MB=$H/Library/LaunchAgents/dev.agentic-workflow.macbox.plist
 mkdir -p "$H/Library/LaunchAgents"; : >"$MB"; ag install; expect "Install_still_refuses_beside_the_Mac_box" 1 "Mac box" "LET_PR_APPS_READ_MY_RELEASE_KEY=1"; check_not "no plist" test -e "$PL"
 conf LET_PR_APPS_READ_MY_RELEASE_KEY 1; ag install; expect "the owner may allow it" 0 "every 3600 s" "WARNING"; conf LET_PR_APPS_READ_MY_RELEASE_KEY 0; rm "$MB"; ag uninstall
-rm "$MAC/bin/gh"; ag install; expect "install needs no gh" 0 "every 3600 s"
+mkdir -p "$T/ghonly"; mv "$MAC/bin/gh" "$T/ghonly/gh"; mac_run /usr/bin/env PATH="$T/ghonly:$MAC/bin:$PATH" "$MAC_BASH" "$ROOT/scripts/ios-release-agent.sh" install; expect "install" 0 "every 3600 s"
+check_not "the agent takes no gh into its PATH, also where gh is installed" grep -qF "$T/ghonly" "$PL"
 check "an hourly agent that does not run at load, with no id in it" python3 -I -c 'import plistlib,sys; b=open(sys.argv[1],"rb").read(); d=plistlib.loads(b); assert d["StartInterval"]==3600 and not d.get("RunAtLoad") and b"fixture" not in b and sys.argv[2] in d["EnvironmentVariables"]["PATH"]' "$PL" "$MAC/bin"
 stub() { mac_run /usr/bin/env AW_IOS_RELEASE_HOME="$R" "$MAC_BASH" "$R/bin/ios-release.sh"; }
 stub; expect "the agent's stub runs main's own copy" 0 "as build 42"

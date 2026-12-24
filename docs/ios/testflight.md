@@ -53,7 +53,7 @@ The signing happens with a certificate Apple keeps for the team ("cloud signing"
 4. It stops if nothing the phone app ships changed since the last build. The list is the phone project, every project it refers to and the shared build files.
 5. It takes the next build number from App Store Connect. The number is always above the last one used here.
 6. It builds the app without signing it, under a Seatbelt profile. See "What can reach the key".
-7. It runs the phone tests (`tests/Aw.Sindri.Ui.Phone.Tests`) from the same copy of the commit, under the same profiles and without the key. A failed test, or a run in which no test passed, uploads nothing.
+7. It runs the phone tests (`tests/Aw.Sindri.Ui.Phone.Tests`) from the same copy of the commit and without the key. Their profile is the build's, and it also keeps them from writing where the built app is. A failed test, or a run in which no test passed, uploads nothing.
 8. It signs and uploads the app. Only this command gets the key. It counts as done only when Xcode's log says `Upload succeeded`.
 9. It writes down the commit. One commit is one build.
 
@@ -67,11 +67,15 @@ By default a build goes to testers of your own team only. `INTERNAL_ONLY=0` in `
 | `ios-release-agent.sh status` | The last outcome, the last build, failures in a row |
 | `ios-release-agent.sh uninstall` | Stops it and removes the agent; your key and state stay |
 
-The agent always runs main's copy of the release script, so a change to it needs no reinstall. That also means it trusts main: whoever can merge to main can change the script that uses your signing key. Install again only when a tool moved, such as `dotnet` or `gh`. It does not run while you are logged out. A run the Mac slept through starts when it wakes.
+The agent always runs main's copy of the release script, so a change to it needs no reinstall. That also means it trusts main: whoever can merge to main can change the script that uses your signing key. Install again only when a tool moved, such as `dotnet` or `node`. It does not run while you are logged out. A run the Mac slept through starts when it wakes.
 
 ## When it does not publish
 
-- **A failure**, such as a build or a phone test that fails: nothing is uploaded, and `status` says why. The next hour takes whatever is newest then. After 3 failures of one commit it sends one notification and waits for a newer commit. `ios-release.sh --force` tries the same one again. No flag skips the phone tests.
+- **A failure**, such as a build or a phone test that fails: nothing is uploaded, and `status` says why. The next hour takes whatever is newest then. After 3 failures of one commit it waits for a newer commit. `ios-release.sh --force` tries the same one again. No flag skips the phone tests.
+- **A notification** comes once, after 3 failed runs in a row, whatever the commit. A publish, or a run with nothing to do, starts the count again. `status` shows it.
+- **A full disk:** with less than `MIN_FREE_GB` (8) free it names the disk and builds nothing. This does not count against the commit.
+- **An upload that was cut off:** the next run does not upload that commit again. Look in App Store Connect, then run `ios-release.sh --force` if the build is not there. An upload that Xcode reports as failed is tried again by itself.
+- **Disk use:** the copy of the code and the built app go away after every run, also a dry run. The logs and packages stay.
 - **Logs:** `~/.aw-ios-release/logs/`, the last 10 runs. The team id, key id and issuer id are masked.
 - **The app has the UI driver in it**: the release stops and says so. The driver is a debug tool that presses buttons in the app, so the project may refer to it in Debug builds only.
 - **The app gets entitlements** (push messages, for example): the release stops and says so. Signing an unsigned app at the upload would drop them.
