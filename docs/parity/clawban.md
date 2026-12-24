@@ -2,7 +2,7 @@
 
 What this is: everything a person or an agent can do in [Clawban](https://github.com/sidpremkumar/clawban), scored against Sindri. The owner wants Sindri to keep up with Clawban at all times.
 
-**Last Clawban commit looked at: `aba9edb838f670951cb1764eaf36235741938a06`** (main, 2026-12-23). Sindri was read at main `aaf11dccb1`. Both were read as code, and nothing was run.
+**Last Clawban commit looked at: `d9da3b56ed600c23738befb55c4566a6f357884b`** (main, 2026-12-24). Sindri was read at main `aaf11dccb1`, and row 106 again at `3d8d4fb906`. Both were read as code, and nothing was run.
 
 - Only what is on Clawban's main counts. Its Rust version was read, never the older Swift one. Work on its branch `feat/blood-port` becomes a row when it reaches main.
 - "Reference" files are Clawban's. A team ports from them by [the porting rule](../teams/protocol.md#porting-from-clawban).
@@ -128,7 +128,7 @@ A tool's name is written without the `clawban_` in front.
 | 103 | Paste a link and its card opens | Clawban: `rust/apps/mac/src/shell/paste.rs` at `aba9edb` | planned W22 |  |
 | 104 | Banners, and a number on the app's icon | The number is there. Banners are W21. Clawban: `rust/crates/clawban-engine/src/notify/badge.rs` at `aba9edb` | partial, planned W21 | `src/Sindri/Aw.Sindri.Ui.Desktop/MacDockBadge.cs:13` |
 | 105 | Menu bar: what runs, and add a card | The menu shows what runs. It adds no card. Clawban: `rust/apps/mac/src/platform/menu.rs` at `aba9edb` | partial, missing #6105 | `src/Sindri/Aw.Sindri.Ui.Desktop/AvaloniaTray.cs:59` |
-| 106 | Worktrees: list and safe clean-up | Stashes and ignored files are W7. Clawban: `rust/crates/clawban-integrations/src/worktree/safety.rs` at `aba9edb` | partial, planned W7 | `src/Sindri/Aw.Sindri.Features/SweepWorktrees/SweepWorktreesService.cs:22` |
+| 106 | Worktrees: list and safe clean-up | Stashes are W7, and ignored files are W18. A rebase or bisect under way and files hidden from `git status` are not checked. Clawban: `rust/crates/clawban-integrations/src/worktree/content.rs` at `d9da3b5` | partial, planned W7, missing #6131 | `src/Sindri/Aw.Sindri.Features/SweepWorktrees/SweepWorktreesService.cs:22` |
 | 107 | Agents in Rex | The Mate can sit in a Rex pane, and a Rex session can be tied to a card. Steps run in tmux. Clawban: `docs/rex-runtime.md` at `aba9edb` | partial | `src/Sindri/Aw.Sindri.Core/Mate/IMateRexHost.cs:10` |
 | 108 | The app updates itself, beta or stable | Clawban: `rust/apps/mac/src/screens/settings/system.rs` at `aba9edb` | planned L10 |  |
 | 109 | A first tour of the app | Setup steps exist, a tour doesn't. Clawban: `rust/apps/mac/src/screens/tour/mod.rs` at `aba9edb` | missing #6111 |  |

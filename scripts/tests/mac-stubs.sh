@@ -51,7 +51,8 @@ S
 case " $* " in
   *" -version "*) echo "Xcode $(cat "$F/xcode")"; echo "Build version 27A1" ;;
   *" -checkFirstLaunchStatus "*) [ ! -f "$F/first-launch" ] ;;
-  *" -exportArchive "*) p=; for a; do [ "$p" = -archivePath ] && plutil -p "$a/Info.plist" >"$F/last-archive.txt" && ls -R "$a/Products/Applications" >>"$F/last-archive.txt" && cat "$a"/Products/Applications/*/Info.plist >"$F/last-app.plist"; p=$a; done; cat "$F/export.out" 2>/dev/null; exit "$(cat "$F/export.exit" 2>/dev/null || echo 0)" ;;
+  *" -exportArchive "*) if [ -f "$F/cut" ]; then sig=$(cat "$F/cut"); kill -"${sig:-KILL}" "$(sed -n 1p "$HOME/.aw-ios-release/lock/owner")"; [ -z "$sig" ] || sleep 5; echo "Upload succeeded"; exit 0; fi
+    p=; for a; do [ "$p" = -archivePath ] && plutil -p "$a/Info.plist" >"$F/last-archive.txt" && ls -R "$a/Products/Applications" >>"$F/last-archive.txt" && cat "$a"/Products/Applications/*/Info.plist >"$F/last-app.plist"; p=$a; done; cat "$F/export.out" 2>/dev/null; exit "$(cat "$F/export.exit" 2>/dev/null || echo 0)" ;;
 esac
 S
   mac_stub xcrun <<'S'
@@ -131,7 +132,8 @@ case "$1" in
   --version) [ -s "$F/dotnet-version" ] || { echo "A compatible .NET SDK was not found." >&2; exit 155; }; cat "$F/dotnet-version" ;;
   workload) echo "Installed Workload Id"; cat "$F/workloads" ;;
   msbuild) for a; do case "$a" in -getProperty:*) cat "$F/prop-${a#-getProperty:}" 2>/dev/null ;; esac; done; exit 0 ;;
-  restore) [ ! -f "$F/restore.out" ] || { cat "$F/restore.out"; exit 1; } ;;
+  restore) case "$2" in *Tests.csproj) [ ! -f "$F/test-restore.out" ] || { cat "$F/test-restore.out"; exit 1; } ;; esac
+    [ ! -f "$F/restore.out" ] || { cat "$F/restore.out"; exit 1; } ;;
   build)
     cat "$F/build.out"; code=$(cat "$F/build.exit"); [ "$code" = 0 ] || exit "$code"
     cfg=Debug; rid=; ver=1; id=$(cat "$F/bundle"); prev=
@@ -154,8 +156,9 @@ case "$1" in
     while [ "$1" != -- ]; do shift; done; shift; echo "$*" >>"$F/driver.calls"
     if [ -f "$F/driver-miss" ]; then case "$*" in *"$(cat "$F/driver-miss")"*) echo "aw-ui-driver: AW-UIDRIVER-002 no element matches $(cat "$F/driver-says" 2>/dev/null)" >&2; exit 2 ;; esac; fi ;;
   test)
+    [ ! -f "$F/swap-src" ] || { s=$(pwd); cd /; mv "$s" "$s.moved"; ln -s "$(cat "$F/swap-src")" "$s"; }
     prev=; for a; do [ "$prev" = --results-directory ] && out=$a; prev=$a; done
-    mkdir -p "$out"; cp "$F/ctrf.json" "$out/run.ctrf" 2>/dev/null; exit "$(cat "$F/test.exit" 2>/dev/null || echo 0)" ;;
+    cat "$F/test.out" 2>/dev/null; mkdir -p "$out"; cp "$F/ctrf.json" "$out/run.ctrf" 2>/dev/null; exit "$(cat "$F/test.exit" 2>/dev/null || echo 0)" ;;
 esac
 S
 }

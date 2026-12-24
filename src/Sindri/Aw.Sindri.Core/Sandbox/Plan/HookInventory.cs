@@ -57,7 +57,7 @@ public static class HookInventory
         Keep("meta-lane-gate", "UserPromptSubmit, SessionStart, PostToolUse, Stop (Codex and Cursor lanes)", "acts only in a Meta lane (does nothing in a Sindri launch); blocks a stop, answers no permission"),
         Keep("meta-outbox", "PostToolUse SendMessage", "records sent messages for the meta; answers nothing"),
         Keep("meta-stop-gate", "Stop", "blocks only the registered meta's stop; answers no permission"),
-        Keep("outbox-flush", "TeammateIdle", "keeps a teammate working (exit 2); answers no permission"),
+        Keep("outbox-flush", "Stop, TeammateIdle", "holds a sender with unsent messages for one round (exit 2); answers no permission"),
         Keep("probe-log", "every event, while the probe is on", "logs the hook input; prints nothing"),
         Keep("prompt-sort", "UserPromptSubmit", "may print a scaffold note; answers nothing"),
         new("record-teammate-name", Hook("record-teammate-name"), "PreToolUse Agent", AnswersPermissions: true, RewritesInput: false, HookTreatment.Drop,

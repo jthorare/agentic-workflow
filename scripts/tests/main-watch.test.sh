@@ -438,9 +438,9 @@ check "a push that would overwrite is refused: never forced" "$rc $(remote main-
 # --- what the tests run with, and the worktree ---
 new quiet
 : > "$GH/env"; commit "x (#86)" src/Lib/a.cs
-TMUX=owner AW_SINDRI_HOME=/owner AW_SINDRI_PORT=7410 pass > /dev/null
+TMUX=owner AW_SINDRI_HOME=/owner AW_SINDRI_PORT=7410 pass > /dev/null # test-ports: ok: a value the script clears, nothing binds it
 check "tests see no terminal and no Sindri of the owner, and a claude that is off" \
-  "$(sort -u "$GH/env" | sed "s#$AW_STATE_DIR#S#g")" "tmux= home=S/main-watch/sindri-home port=7499 claude=S/main-watch/stubs/claude"
+  "$(sort -u "$GH/env" | sed "s#$AW_STATE_DIR#S#g")" "tmux= home=S/main-watch/sindri-home port=7499 claude=S/main-watch/stubs/claude" # test-ports: ok: the expected text, nothing binds it
 check "heavy tests are left out" "$(grep -c 'test --project .* --filter-not-trait Lane=heavy' "$CALLS")" "1"
 rm -r "$AW_STATE_DIR/main-watch/loop"; commit "y (#87)" src/Lib/a.cs; pass > /dev/null; rc=$?
 check "a deleted worktree folder doesn't stop the next passes" "$rc" "0"
