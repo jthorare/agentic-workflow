@@ -41,6 +41,41 @@ public sealed class BoardSettlerTests
     }
 
     [Theory]
+    [InlineData(".env", ".env")]
+    [InlineData("out/report.md", "out/")]   // git names the ignored folder, not the file in it
+    public async Task A_tracked_tree_with_an_ignored_file_stays_and_the_card_names_the_tree_and_the_file(string file, string named)
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree();
+        await rig.Ignore(".env", "out/");
+        await BoardSettleRig.Write(tree.Path, file);
+
+        var settled = await rig.Settle(run, card);
+
+        await SettledButKept(rig, card, settled, tree.Path);
+        var note = Assert.Single((await rig.Cards.H.Detail(card)).History, l => string.Equals(l.Target, "evidence:" + tree.Path, StringComparison.Ordinal));
+        Assert.Contains(named, note.From, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_tracked_tree_whose_only_ignored_files_are_build_output_is_removed()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree();
+        await rig.Ignore("bin/", "node_modules/");
+        await BoardSettleRig.Write(tree.Path, "src/bin/app.dll");
+        await BoardSettleRig.Write(tree.Path, "node_modules/left-pad/index.js");
+
+        var settled = (await rig.Settle(run, card)).Value;
+
+        Assert.Empty(settled.Kept);
+        _ = Assert.Single(settled.Removed);
+        Assert.False(Directory.Exists(tree.Path));
+    }
+
+    [Theory]
     [InlineData("open")]
     [InlineData("closed")]
     [InlineData("source down")]
