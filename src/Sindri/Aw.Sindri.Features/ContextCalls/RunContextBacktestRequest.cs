@@ -5,7 +5,7 @@ namespace Aw.Sindri.Features.ContextCalls;
 /// <summary>
 /// Runs the map backtest now (context spec §9.1, API spec §4.1): a job-class command that starts a job and answers its links. It replays the merged work
 /// of the last months against maps rebuilt as of each cut, scores the arms and writes the full report under the eval file store. It takes a heavy-job
-/// slot and runs for minutes. A terminal, the app and the engine's own services may start it; a session may not (the gate refuses it before the job exists).
+/// slot and runs for minutes. A terminal, the app, an agent session and the engine's own services may start it.
 /// </summary>
 /// <param name="Arms">The arms, comma-separated ('brief,graph'), or 'all'/null for every available arm; an unknown arm is refused at the start (SND-CONTEXT-082).</param>
 /// <param name="Since">Only issues created at or after this, or null.</param>

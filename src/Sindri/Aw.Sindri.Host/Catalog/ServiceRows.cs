@@ -10,7 +10,7 @@ using Aw.Sindri.Features.StartSession;
 
 namespace Aw.Sindri.Host.Catalog;
 
-/// <summary>API P6's rows (API spec §3.2, §4.1, UI spec §7): running a service now and cancelling a job (job class), resuming a job parked for a model harness (desk class), pausing and resuming a service (desk class, a human only).</summary>
+/// <summary>API P6's rows (API spec §3.2, §4.1, UI spec §7): running a service now and cancelling a job (job class), resuming a job parked for a model harness (desk class), pausing and resuming a service (desk class, a person or an agent session).</summary>
 internal static class ServiceRows
 {
     internal static IReadOnlyList<CommandRow> All { get; } =
@@ -27,7 +27,7 @@ internal static class ServiceRows
             "POST", "/sindri/jobs/{jobId}/cancel", ShellRows.Form("sindri jobs cancel <jobId>"), "ready"),
         new(ActionId.From("StartSession"), typeof(StartSessionRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
-            "POST", "/sindri/sessions", ShellRows.Form("sindri agents start --repo <r> --agent <a> [--prompt <text>] [--worktree] [--act-id <id>]"), "ready"),   // agents spec §15.8: human only, no SessionOk
+            "POST", "/sindri/sessions", ShellRows.Form("sindri agents start --repo <r> --agent <a> [--prompt <text>] [--worktree] [--act-id <id>]"), "ready"),   // agents spec §15.8: a person or an agent session
         new(ActionId.From("RemoveSessionWorktree"), typeof(RemoveSessionWorktreeRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: true, ReadsViews: false, Shortcut: null,
             "DELETE", "/sindri/sessions/{actId}/worktree", ShellRows.Form("sindri agents worktree remove <actId>"), "ready"),

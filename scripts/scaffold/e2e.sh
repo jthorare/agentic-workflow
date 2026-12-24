@@ -38,6 +38,7 @@ if [ "${AW_HEAVY_LOCK_HELD:-}" != "1" ]; then
   echo "$$ $(date -u +%FT%TZ) scripts/scaffold/e2e.sh" > "$LOCK/owner"
 fi
 export AW_HEAVY_LOCK_HELD=1
+export UseSharedCompilation="${UseSharedCompilation:-false}"   # as heavy does: a shared compiler server outlives the run and keeps GBs
 cleanup() {
   local dir
   step_end
