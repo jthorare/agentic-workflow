@@ -33,7 +33,7 @@ public sealed class GraphValidatorEffectTests
 
         var finding = Assert.Single(result.Findings, f => f.Code == "GRAPH-NODE-006");
         Assert.Equal("effect", finding.Field);
-        Assert.Contains("'safe' is not an 'effect' value", finding.ToString(), StringComparison.Ordinal);
+        Assert.Contains("'safe' is not an 'effect' value: use read, keyed, checked or once", finding.ToString(), StringComparison.Ordinal);
         Assert.False(result.Passed);
     }
 

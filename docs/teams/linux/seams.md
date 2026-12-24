@@ -207,9 +207,11 @@ A block declares its `effect` in its manifest:
 
 Default for a block without the field: `once`. A shell command (`command_gate`) is `once`, unless the node sets `effect: read`. Merge, push, open a PR, comment and Linear writes are `checked`. A model call is `read` with a cost: it counts against the run's budget again.
 
-Every block in the code and every step that needs it in a shipped template gets its `effect` in L3, the same PR that adds the field. A check fails when a shipped template has a `command_gate` step without `effect`. The work team does the same for each board workflow it brings into the repo, and never works around it with a retry node.
+The field comes first, on a node only. The words per block and the `effect` of each step in a shipped template come with L3's engine PR. Until that PR nothing acts on `effect`. The default `once` for every block is not yet a statement about that block: no page may say that a block asks the owner after a cut.
 
-A node may set `effect` too, beside `type` and `config`, not inside `config`. Before L3 no workflow file may hold the field: a node with an unknown field is refused today (`GraphNode.cs`, `JsonUnmappedMemberHandling.Disallow`). So `work` may merge its W2 before L3 and names each effect in the PR text. A small second PR adds the field right after L3. A build from before L3 can't read such a workflow, so going back past L3 needs the field taken out first.
+L3's engine PR gives every block in the code and every step that needs it in a shipped template its `effect`. A check fails when a shipped template has a `command_gate` step without `effect`. The work team does the same for each board workflow it brings into the repo, and never works around it with a retry node.
+
+A node may set `effect` too, beside `type` and `config`, not inside `config`. A workflow file may hold the field once the PR that adds it is on main. A build from before that PR refuses a node with an unknown field (`GraphNode.cs`, `JsonUnmappedMemberHandling.Disallow`). So going back past it needs the field taken out first. A `work` board workflow that merged before it names each effect in its PR text.
 
 How many steps would still ask, if they are cut in the middle? Counted by reading the 14 templates on main, 107 steps:
 

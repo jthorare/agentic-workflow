@@ -52,7 +52,7 @@ public sealed partial class GraphValidator
     {
         if (node.Effect is { } effect && !GraphEffect.IsKnown(effect))
         {
-            found.Add(Found.At("GRAPH-NODE-006", node.Id.Value, "effect", $"'{effect}' is not an 'effect' value", "write 'read' (changes nothing outside), 'keyed' (a second call does nothing), 'checked' (the block can look first) or 'once' (ask the owner), or remove 'effect'"));
+            found.Add(Found.At("GRAPH-NODE-006", node.Id.Value, "effect", $"'{effect}' is not an 'effect' value: use read, keyed, checked or once", "write 'read' (changes nothing outside), 'keyed' (a second call does nothing), 'checked' (the block can look first) or 'once' (ask the owner), or remove 'effect'"));
         }
     }
 
