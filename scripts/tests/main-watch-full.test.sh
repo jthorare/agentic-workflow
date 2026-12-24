@@ -488,6 +488,28 @@ cp "$R/json" "$R/clone/scripts/ci/full-run.json"; commit "stubborn part (#14)" x
 watch --full > /dev/null; rc=$?
 check "a part that had to be killed at its limit counts like one that stopped at it" "$rc $(tags) $(asked_issue)" "75 0 0"
 
+new heavy-ends
+# heavy ends a job as here: TERM to the job's process group, a short grace, then KILL to it
+jq '(.parts[] | select(.name == "format")) += {run: "bash -c '"'"'trap \"\" TERM; exec sleep 60'"'"' & echo $! > \"$GH/child\"; wait # stubborn"}' \
+  "$R/clone/scripts/ci/full-run.json" > "$R/json"
+cp "$R/json" "$R/clone/scripts/ci/full-run.json"; commit "heavy ends the job (#16)" x
+cat > "$AW_STATE_DIR/bin-r1b/heavy" <<'STUB'
+#!/usr/bin/env bash
+shift
+case "$*" in *"# stubborn"*) ;; *) exec "$@" ;; esac
+setsid "$@" & job=$!
+for _ in $(seq 1 200); do [ ! -s "$GH/child" ] || break; sleep 0.1; done
+kill -TERM -- "-$job" 2> /dev/null
+for _ in $(seq 1 50); do kill -0 -- "-$job" 2> /dev/null || break; sleep 0.1; done
+kill -KILL -- "-$job" 2> /dev/null
+exit 124
+STUB
+watch --full > /dev/null; rc=$?
+child=$(cat "$GH/child" 2> /dev/null)
+check "when heavy ends the job, nothing of the step stays running" \
+  "$rc ${child:+started} $(kill -0 "$child" 2> /dev/null && echo running || echo gone)" "75 started gone"
+[ -z "$child" ] || kill -KILL "$child" 2> /dev/null
+
 new interrupt
 jq '(.parts[] | select(.name == "format")) += {run: "trap \"exit 0\" INT; kill -INT $$; sleep 1; echo \"  failed: deaf to INT\"; exit 1"}' \
   "$R/clone/scripts/ci/full-run.json" > "$R/json"
