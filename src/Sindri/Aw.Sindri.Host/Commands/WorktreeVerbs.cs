@@ -58,7 +58,7 @@ internal sealed class WorktreeVerbs(ControlPlaneClient client, Output output, Fu
     }
 
     private static Error BaseDropped(WorktreeView made, string named) => SindriErrors.WorktreeConflict.With(
-        $"the running Sindri is an older build that ignores --base, so {made.Path} is not known to start at {named}; don't work in it (fix: 1. sindri restart, which only a person may run; 2. sindri worktree remove {made.WorktreeId?.Value}, and git branch -d {made.Branch} when this create made the branch; then run the create again)");
+        $"the running Sindri is an older build that ignores --base, so {made.Path} is not known to start at {named}; don't work in it (fix: 1. sindri restart; 2. sindri worktree remove {made.WorktreeId?.Value}, and git branch -d {made.Branch} when this create made the branch; then run the create again)");
 
     private async Task<int> Show<T>(Result<ApiAnswer<T>> answer, bool json, Func<T, string> render)
     {
