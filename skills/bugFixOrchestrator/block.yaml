@@ -2,8 +2,8 @@ schema: 1
 blocks:
   - id: bug-fix-orchestrator
     sentence: Reproduces a bug with a failing check, fixes it until that check passes, and opens a draft PR. A fix judged partial gets a draft PR too, with what is not proven.
-    inputs:  { bug: { type: text, label: "The bug (a Linear id, a link or the report)", required: true } }
-    args: ["{bug}"]
+    inputs:  { bug: { type: text, label: "The bug (a Linear id, a link or the report)", required: true }, handoff: { type: text, label: "A diagnosed rootCause handoff file (path)", required: false } }
+    args: ["{bug}", { flag: --handoff, input: handoff }]
     outputs:
       pr:         { type: text, from: pr }
       branch:     { type: text, from: branch }

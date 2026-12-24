@@ -3,6 +3,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Skills;
 using Aw.Sindri.Core.Worktrees;
+using Aw.Sindri.Infrastructure.Worktrees;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
@@ -152,7 +153,13 @@ internal static class LaunchWorktree
             return;
         }
 
-        var removed = await ViewerProcess.Output("git", ["-C", repoPath, "-c", "status.showUntrackedFiles=all", "worktree", "remove", worktree], _gitBudget, CancellationToken.None).ConfigureAwait(false);
+        if (Directory.Exists(worktree) && await WorktreeUnfinished.Why(worktree, CancellationToken.None).ConfigureAwait(false) is { } unfinished)
+        {
+            warn($"warn: the skill trial's worktree was kept: {unfinished.Message}; remove it by hand with git worktree remove --force when you have looked");
+            return;
+        }
+
+        var removed = await ViewerProcess.Output("git", ["-C", repoPath, "-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null", "-c", "status.showUntrackedFiles=all", "worktree", "remove", worktree], _gitBudget, CancellationToken.None).ConfigureAwait(false);
         if (removed is null && Directory.Exists(worktree))
         {
             warn($"warn: the skill trial's worktree {worktree} was kept: git would not remove it (changes in it?); remove it by hand with git worktree remove --force when you have looked");

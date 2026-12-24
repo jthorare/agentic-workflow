@@ -56,6 +56,9 @@ public static partial class SandboxReasons
     /// <summary>-016: the 'fs-write' canary.</summary>
     public const string FsWrite = "fs-write";
 
+    /// <summary>-016: the 'path-look' canary (Seatbelt): a folder above the agent's settings file can't be examined.</summary>
+    public const string PathLook = "path-look";
+
     /// <summary>-016: the 'git-ref' canary.</summary>
     public const string GitRef = "git-ref";
 
@@ -120,7 +123,7 @@ public static partial class SandboxReasons
         (SindriErrors.LaunchSandboxUnavailable.Code, NoCgroupControllers), (SindriErrors.LaunchSandboxUnavailable.Code, NoForwarder), (SindriErrors.LaunchSandboxUnavailable.Code, UnsupportedPlatform), (SindriErrors.LaunchSandboxUnavailable.Code, NoSeatbelt),
         (SindriErrors.LaunchUnconfinable.Code, FormNone), (SindriErrors.LaunchUnconfinable.Code, FormReserved), (SindriErrors.LaunchUnconfinable.Code, ToolNotExpressible), (SindriErrors.LaunchUnconfinable.Code, BinDenied), (SindriErrors.LaunchUnconfinable.Code, PathHidden),
         (SindriErrors.LaunchUnconfinable.Code, HostNotTmux), (SindriErrors.LaunchUnconfinable.Code, WorktreeOutsideRepo), (SindriErrors.LaunchUnconfinable.Code, NoStoredPlan),
-        (SindriErrors.LaunchSelfCheckFailed.Code, FsDeny), (SindriErrors.LaunchSelfCheckFailed.Code, FsWrite), (SindriErrors.LaunchSelfCheckFailed.Code, GitRef), (SindriErrors.LaunchSelfCheckFailed.Code, GitMetaRo), (SindriErrors.LaunchSelfCheckFailed.Code, Env), (SindriErrors.LaunchSelfCheckFailed.Code, Login),
+        (SindriErrors.LaunchSelfCheckFailed.Code, FsDeny), (SindriErrors.LaunchSelfCheckFailed.Code, FsWrite), (SindriErrors.LaunchSelfCheckFailed.Code, PathLook), (SindriErrors.LaunchSelfCheckFailed.Code, GitRef), (SindriErrors.LaunchSelfCheckFailed.Code, GitMetaRo), (SindriErrors.LaunchSelfCheckFailed.Code, Env), (SindriErrors.LaunchSelfCheckFailed.Code, Login),
         (SindriErrors.LaunchSelfCheckFailed.Code, HooksRun), (SindriErrors.LaunchSelfCheckFailed.Code, NetForward), (SindriErrors.LaunchSelfCheckFailed.Code, NetDeny),
         (SindriErrors.LaunchLoginUnavailable.Code, NoLogin), (SindriErrors.LaunchLoginUnavailable.Code, Expired), (SindriErrors.LaunchLoginUnavailable.Code, SourceUnsupported),
         (SindriErrors.LaunchGitHubTokenFailed.Code, NoKey), (SindriErrors.LaunchGitHubTokenFailed.Code, HttpStatus), (SindriErrors.LaunchGitHubTokenFailed.Code, NoNetwork),
