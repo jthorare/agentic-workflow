@@ -45,6 +45,23 @@ public sealed class WorktreeSweepKeepsTests
     }
 
     [Fact]
+    public async Task A_file_that_appears_after_the_sweep_looked_still_keeps_the_tree()
+    {
+        using var rig = await WorktreeRig.Create();
+        var tree = await Merged(rig, WorktreeRig.Human(), "feat/late");
+        await Ignore(rig, ".env");
+        rig.LateFile = ".env";
+
+        var sweep = (await rig.Sweep(WorktreeRig.Human(), apply: true)).Value;
+
+        Assert.Empty(sweep.Reclaimed);
+        var skip = Assert.Single(sweep.Skipped);
+        Assert.Equal(SindriErrors.WorktreeDirty.Code, skip.Code);
+        Assert.Contains(".env", skip.Reason, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(tree, ".env")));
+    }
+
+    [Fact]
     public async Task A_session_sweeps_only_the_trees_it_made()
     {
         using var rig = await WorktreeRig.Create();
