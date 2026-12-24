@@ -44,8 +44,8 @@ public static class GatePriority
         "AW_HOOK_ADAPTER_FLAGS", "AW_HOOK_CAPTURE_DIR", "AW_META_CONFIG", "AW_SINDRI_HOME", "CLAUDE_LOCAL_BIN",
     ];
 
-    /// <summary>Everything an isolated suite run strips, as scripts/ci/bash-tests.sh --run-one does: <see cref="HookOverrides"/> and <see cref="Scrubbed"/>.</summary>
-    public static IReadOnlyList<string> SuiteUnset { get; } = [.. HookOverrides.Concat(Scrubbed).Distinct(StringComparer.Ordinal)];
+    /// <summary>Everything an isolated suite run strips, as scripts/ci/bash-tests.sh --run-one does: <see cref="HookOverrides"/>, <see cref="Scrubbed"/> and the file where the runner writes its suite times for tmp-leak-check.sh.</summary>
+    public static IReadOnlyList<string> SuiteUnset { get; } = [.. HookOverrides.Concat(Scrubbed).Append("AW_TMP_LEAK_SUITES").Distinct(StringComparer.Ordinal)];
 
     /// <summary>The environment to add to a gate command.</summary>
     public static IReadOnlyDictionary<string, string> Environment { get; } = new Dictionary<string, string>(StringComparer.Ordinal) { [Variable] = Meta };

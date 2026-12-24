@@ -83,7 +83,18 @@ Keep each batch's JSON under 60,000 bytes, counted as the engine writes it: a no
 
 ## What you get
 
-`rank` hands on `findings`, `count`, `summary`, `turns`, `labeled` and `corrections`. A finding has `label`, `mistake`, `count` (different turns), `sessions` (different sessions) and `refs`. Findings rank by `count`, then `sessions`, then label (table order), then phrase.
+`rank` hands on `findings`, `count`, `summary`, `turns`, `labeled`, `corrections` and `coverage`. A finding has `label`, `mistake`, `count` (different turns), `sessions` (different sessions) and `refs`. Findings rank by `count`, then `sessions`, then label (table order), then phrase.
+
+`coverage` says how much the run read. It has five fields:
+
+- `truncated`: the turn cap cut older turns.
+- `cut`: turns that `shape` dropped, past 20 per batch or as bad rows.
+- `cutUnknown`: batches whose cut count was missing or unreadable. Any of them makes `complete` false: nobody knows those batches were read whole.
+- `dropped`: label rows that `keep` dropped.
+- `missing`: agents that gave no turn.
+- `complete`: true only when the cap, `shape` and the agents left nothing out.
+
+The transcript graph asks for all four agents. A box with one agent reports the other three as missing, so the run never claims more than it read. The summary's last line names them too, as "No turns from codex, cursor, antigravity."
 
 Read them with `sindri wf run-show <run>`, on the `rank` step. The run's own outputs stay empty: the steps of a full run hold more than 64 KB together.
 

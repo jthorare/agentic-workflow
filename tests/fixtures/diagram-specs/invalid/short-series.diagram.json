@@ -1,0 +1,18 @@
+{
+  "format": "line-chart",
+  "title": "x",
+  "x": [
+    "a",
+    "b",
+    "c"
+  ],
+  "series": [
+    {
+      "name": "s",
+      "values": [
+        1,
+        2
+      ]
+    }
+  ]
+}

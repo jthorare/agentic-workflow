@@ -156,6 +156,30 @@ public sealed class ThreadedCommentPanelTests
     }
 
     [Fact]
+    public async Task The_panel_says_when_it_gets_its_first_thread_and_when_it_loses_the_last()
+    {
+        var comments = _f.Issue["comments"]!.DeepClone();
+        _f.Issue["comments"]!.AsArray().Clear();
+        _f.Serve();
+        var panel = await _f.Opened(Token);
+        var said = new List<bool>();
+        panel.PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(panel.HasThreads), StringComparison.Ordinal) && (said.Count == 0 || said[^1] != panel.HasThreads))
+            {
+                said.Add(panel.HasThreads);
+            }
+        };
+
+        _f.Issue["comments"] = comments;
+        _f.Serve();
+        await _f.Edit.Sheet.Refresh(LinearIssueEditFixture.Url, Token);
+        _f.Edit.Sheet.Show("ENG-31");
+
+        Assert.Equal([true, false], said);
+    }
+
+    [Fact]
     public async Task A_typed_reply_counts_as_unsaved_and_discard_drops_it()
     {
         _ = await _f.Opened(Token);

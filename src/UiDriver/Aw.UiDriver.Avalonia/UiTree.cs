@@ -24,7 +24,7 @@ internal sealed class UiTree
     private readonly List<(NodeFacts Facts, Visual Visual)> _nodes = [];
     private readonly IReadOnlyList<(string Id, Visual Visual)> _popups;
 
-    internal UiTree(Window root)
+    internal UiTree(TopLevel root)
     {
         Root = root;
         _popups = [.. OpenPopups.Current(root).Select(static o => (PopupId(o.Sequence), o.Content))];
@@ -34,7 +34,7 @@ internal sealed class UiTree
     /// <summary>Every element in tree order, window first.</summary>
     internal IReadOnlyList<(NodeFacts Facts, Visual Visual)> Nodes => _nodes;
 
-    internal Window Root { get; }
+    internal TopLevel Root { get; }
 
     /// <summary>The element a selector means: the match at its index.</summary>
     /// <param name="selector">The selector; it must name something.</param>

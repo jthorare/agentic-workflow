@@ -77,7 +77,8 @@ internal sealed class RecycleWaiter(IWaiterLauncher launcher, ILaneFiles files, 
         {
             var kept = await files.Waiter(plan.Lane, cancellationToken).ConfigureAwait(false);
             var since = kept.IsSuccess && kept.Value is { } mine ? mine.StartedAt : clock.GetUtcNow();
-            var idle = await WaitForStop(plan.Lane, since, cancellationToken).ConfigureAwait(false);
+            // An already cleared lane sits at an empty prompt: no turn ends there, so no stop beat comes (#5400).
+            var idle = plan.AlreadyCleared ? Results.Success(value: true) : await WaitForStop(plan.Lane, since, cancellationToken).ConfigureAwait(false);
             if (idle.IsError)
             {
                 return await Failed(plan.Lane, idle.Error, cancellationToken).ConfigureAwait(false);
@@ -114,7 +115,7 @@ internal sealed class RecycleWaiter(IWaiterLauncher launcher, ILaneFiles files, 
     }
 
     // The waiter's output goes to /dev/null, so every failed exit is a NOTE in the running log; a failing append never hides the original error.
-    // The error's message already carries the manual tmux line when RecycleRunner has one (AW-META-022).
+    // The error's message already names the command to run again when RecycleRunner has one (AW-META-022).
     private async ValueTask<Result<LaneRecycleResponse>> Failed(string lane, Error error, CancellationToken cancellationToken)
     {
         var note = LogLine.Event(LogKind.Note, clock.GetUtcNow(), $"RECYCLE FAILED {lane}: the recycle waiter failed: {error.Code}: {error.Message}");

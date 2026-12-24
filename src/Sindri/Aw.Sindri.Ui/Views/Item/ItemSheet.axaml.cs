@@ -8,10 +8,11 @@ using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Controls;
 using Aw.Sindri.Ui.ViewModels.Item;
 using Aw.Sindri.Ui.Views.Controls;
+using Aw.Sindri.Ui.Views.Layout;
 
 namespace Aw.Sindri.Ui.Views.Item;
 
-#pragma warning disable MA0182 // why: ShellWindow.axaml places it in a Deferred template, which the analyzer cannot see
+#pragma warning disable MA0182 // why: ShellView.axaml places it in a Deferred template, which the analyzer cannot see
 /// <summary>The item detail inside the shell's sheet; Load more asks for the timeline's next page.</summary>
 internal sealed partial class ItemSheet : UserControl
 {
@@ -36,10 +37,10 @@ internal sealed partial class ItemSheet : UserControl
     private void OnSheetChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (string.Equals(e.PropertyName, nameof(ItemSheetViewModel.IsNotFound), StringComparison.Ordinal) && _sheet is { IsNotFound: true }
-            && TopLevel.GetTopLevel(this) is Window window && window.FocusManager?.GetFocusedElement() is Visual focused
+            && TopLevel.GetTopLevel(this) is { } top && top.FocusManager?.GetFocusedElement() is Visual focused
             && this.FindControl<Control>("ItemBody") is { } body && body.IsVisualAncestorOf(focused))
         {
-            _ = window.FindControl<Control>("SheetTitle")?.Focus(NavigationMethod.Tab);
+            _ = SheetTitle()?.Focus(NavigationMethod.Tab);
         }
     }
 
@@ -48,26 +49,25 @@ internal sealed partial class ItemSheet : UserControl
     // out and the run button could not take focus back): that goes to the title too.
     private void OnControlsLeaving(object? sender, ControlsLeavingEventArgs leaving)
     {
-        if (TopLevel.GetTopLevel(this) is not Window window)
+        if (TopLevel.GetTopLevel(this) is not { } top)
         {
             return;
         }
 
-        if (window.FocusManager?.GetFocusedElement() is not Visual { IsEffectivelyVisible: true } focused)
+        if (top.FocusManager?.GetFocusedElement() is not Visual { IsEffectivelyVisible: true } focused)
         {
-            _ = window.FindControl<Control>("SheetTitle")?.Focus(NavigationMethod.Tab);
+            _ = SheetTitle()?.Focus(NavigationMethod.Tab);
             return;
         }
 
         if (focused.FindAncestorOfType<CommandControl>(includeSelf: true)?.DataContext is ControlViewModel owner && leaving.Controls.Contains(owner))
         {
-            _ = window.FindControl<Control>("SheetTitle")?.Focus(NavigationMethod.Tab);
+            _ = SheetTitle()?.Focus(NavigationMethod.Tab);
         }
     }
 
     // The decision is answered in Needs you (F3 spec work §1 Q8): the link goes to that page.
-    private void OnOpenNeedsYou(object? sender, RoutedEventArgs e) =>
-        (TopLevel.GetTopLevel(this)?.DataContext as ViewModels.Shell.ShellViewModel)?.Navigate(Navigation.DeepLink.HomeNeedsYou);
+    private void OnOpenNeedsYou(object? sender, RoutedEventArgs e) => SheetHost.Shell(this)?.Navigate(Navigation.DeepLink.HomeNeedsYou);
 
     // Allow is sent once per press; the button keeps the focus through Sending and "Needs your approval" (the row object survives every re-read).
     private void OnAllow(object? sender, RoutedEventArgs e)
@@ -109,14 +109,16 @@ internal sealed partial class ItemSheet : UserControl
         }
 
         await sheet.Needs.Choose(row.Id, option.Id).ConfigureAwait(true);
-        if (TopLevel.GetTopLevel(this) is Window window && window.FocusManager?.GetFocusedElement() is not { IsEffectivelyEnabled: true })
+        if (TopLevel.GetTopLevel(this) is { } top && top.FocusManager?.GetFocusedElement() is not { IsEffectivelyEnabled: true })
         {
-            _ = window.FindControl<Control>("SheetTitle")?.Focus(NavigationMethod.Tab);
+            _ = SheetTitle()?.Focus(NavigationMethod.Tab);
         }
     }
 
+    private Control? SheetTitle() => SheetHost.Title(this);
+
     // Back (the 404 state) is Esc on the sheet: the shell closes it and moves focus to the opener or the page.
-    private void OnBack(object? sender, RoutedEventArgs e) => (TopLevel.GetTopLevel(this)?.DataContext as ViewModels.Shell.ShellViewModel)?.CloseSheet();
+    private void OnBack(object? sender, RoutedEventArgs e) => SheetHost.Shell(this)?.CloseSheet();
 
     private void OnLoadMore(object? sender, RoutedEventArgs e)
     {

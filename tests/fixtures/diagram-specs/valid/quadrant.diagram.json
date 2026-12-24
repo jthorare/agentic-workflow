@@ -1,0 +1,46 @@
+{
+  "format": "quadrant",
+  "title": "Effort against impact",
+  "xAxis": {
+    "label": "Effort",
+    "low": "low",
+    "high": "high"
+  },
+  "yAxis": {
+    "label": "Impact",
+    "low": "low",
+    "high": "high"
+  },
+  "quadrants": [
+    "Quick wins",
+    "Big bets",
+    "Fill-ins",
+    "Avoid"
+  ],
+  "items": [
+    {
+      "label": "Cache keys",
+      "x": 0.2,
+      "y": 0.8,
+      "role": "green"
+    },
+    {
+      "label": "New index",
+      "x": 0.7,
+      "y": 0.85,
+      "role": "blue"
+    },
+    {
+      "label": "Rename",
+      "x": 0.15,
+      "y": 0.2,
+      "role": "grey"
+    },
+    {
+      "label": "Rewrite UI",
+      "x": 0.85,
+      "y": 0.25,
+      "role": "red"
+    }
+  ]
+}

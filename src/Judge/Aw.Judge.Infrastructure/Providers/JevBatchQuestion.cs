@@ -8,4 +8,5 @@ namespace Aw.Judge.Infrastructure.Providers;
 [JsonDerivedType(typeof(JevBatchChoice), "choice")]
 [JsonDerivedType(typeof(JevBatchNoul), "noul")]
 [JsonDerivedType(typeof(JevBatchScore), "score")]
+[JsonDerivedType(typeof(JevBatchBox), "box")]
 internal abstract record JevBatchQuestion(string Instructions);

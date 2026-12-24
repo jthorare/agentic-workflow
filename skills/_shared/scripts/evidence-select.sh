@@ -29,17 +29,56 @@
 #       The first line of a repeated field wins. A file with no front matter, or front matter that never closes,
 #       belongs to no PR.
 #
+#   evidence-select.sh check --dir <run dir> --head <head sha> [--base <base sha>] [--require-suite <name>]...
+#                            [--require-kind <kind>]...
+#       Say whether the pack.json in <run dir> (what pick printed) proves this exact head (issue 5222). pick matches by
+#       PR or branch and only warns on another head; check holds. Prints key=value lines: state (ok | hold), reasons
+#       (the codes below, sorted, comma-joined; empty when ok), dir. A pack holds on:
+#         no-record          no pack.json, or one that is not a JSON object
+#         no-head, short-head, stale-head   its "head" is missing, a prefix of --head, or another commit (full sha,
+#                            any case)
+#         no-base, stale-base               with --base: its "base" is missing or another commit
+#         verdict-fail       "verdict" is FAIL
+#         no-preconditions   no "preconditions" object. Inside it:
+#         no-services, dead-service         "services" is empty, or one has a "status" other than "up"
+#         unknown-role, wrong-role          "actor.role" is missing, or differs from "actor.expected_role"
+#         unknown-seed       "actor.seed" is missing or empty
+#         no-fixtures        "fixtures" is empty
+#         fixture-unknown    a fixture has no "expected": ">0" or a whole number (0 is a deliberate empty state)
+#         fixture-empty      "expected" is ">0" and "observed" is not above 0
+#         fixture-mismatch   "expected" is a number and "observed" differs
+#         inaccessible       "access.identity" is missing, or "access.status" is not "ok"
+#         missing-attachment an "artifacts" entry is not a non-empty file inside <run dir>
+#         suite-missing, suite-failed, suite-no-head, suite-stale   a --require-suite name has no "regression" row,
+#                            a row whose "status" is not PASS, a row with no "head", or a row whose "head" is not --head
+#         no-artifacts       no evidence file at all: "artifacts" and every cross_checks[].raw_output_file are empty
+#         kind-missing-<k>, kind-failed-<k>, kind-stale-<k>, kind-helper-only-<k>   a --require-kind <k> has no
+#                            "regression" row whose "kinds" holds it; only rows that didn't PASS, or any row at this head
+#                            that didn't PASS; only rows from another head; or only rows whose "entry" isn't "route" (a
+#                            test through a helper, not the shipped path)
+#         query-count-grows  with --require-kind query-count: its row's "counts" at "1" and "100" aren't both numbers,
+#                            or differ
+#       The kinds are the application's regression tests (issue 5222, card 06): persisted-save (two clients, both save
+#       orders, read back through the API), partial-write (the second of three writes fails), flag-off,
+#       compat-new-client-old-server, compat-old-client-new-server, cancel (mid-flight), query-count (1 and 100 rows),
+#       guard-removed (a mutation run removes the guard and the public-entry test fails).
+#       Exit 0 ok, 1 hold (or jq is missing), 2 usage.
+#
 #   evidence-select.sh stamp [--cwd <dir>]
-#       Print the three fields for a record written from this checkout, one JSON object on one line:
-#       {"pr":12,"branch":"feat/x","head":"<full sha>"}. "pr" is the open PR of the current branch as `gh` reports it,
+#       Print the fields for a record written from this checkout, one JSON object on one line:
+#       {"pr":12,"branch":"feat/x","head":"<full sha>","base":"<full sha>"}. "base" is the merge base with the PR's
+#       base branch (gh's baseRefName), the base /review checks a pack against; with no open PR, with origin/HEAD,
+#       then main or master; null outside a repository. "pr" is the open PR of the current branch as `gh` reports it,
 #       else null; "branch" is null on a detached HEAD; "head" is null outside a repository.
 #
-# Exit 0 ok (pick: also when nothing matched), 1 jq is missing (pick only; stamp needs none), 2 usage.
+# Exit 0 ok (pick: also when nothing matched), 1 jq is missing (pick and check; stamp needs none) or check holds, 2 usage.
 set -uo pipefail
 
 usage() {
   echo "usage: evidence-select.sh pick --root <dir> [--pr <number>] [--branch <name>] [--head <sha>] [--cwd <dir>]" >&2
   echo "                                [--record evidence.md]" >&2
+  echo "       evidence-select.sh check --dir <run dir> --head <sha> [--base <sha>] [--require-suite <name>]..." >&2
+  echo "                                 [--require-kind <kind>]..." >&2
   echo "       evidence-select.sh stamp [--cwd <dir>]" >&2
   exit 2
 }
@@ -178,6 +217,105 @@ case "$cmd" in
     done <<< "$found"
     ;;
 
+  check)
+    dir="" head="" base="" suites="" kinds=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --dir) dir="${2:-}" ;;
+        --head) head="${2:-}" ;;
+        --base) base="${2:-}" ;;
+        --require-suite) [ -n "${2:-}" ] || usage; suites="$suites${2}
+" ;;
+        --require-kind) [ -n "${2:-}" ] || usage; kinds="$kinds${2}
+" ;;
+        *) usage ;;
+      esac
+      shift
+      [ $# -eq 0 ] || shift
+    done
+    [ -n "$dir" ] && [ -d "$dir" ] && [ -n "$head" ] || usage
+    need_jq
+    dir="${dir%/}"
+    # Each artifact is checked here, not in jq: jq can't see the disk. A name with a slash at the start or a ".." part
+    # leaves the folder and counts as missing.
+    rec="$(cat "$dir/pack.json" 2> /dev/null)" || rec=""
+    present=""
+    while IFS= read -r a; do
+      [ -n "$a" ] || continue
+      case "/$a/" in */../* | //*) continue ;; esac
+      [ -f "$dir/$a" ] && [ -s "$dir/$a" ] && present="$present$a
+"
+    done < <(printf '%s' "$rec" | jq -r 'if type == "object" then ((.artifacts // [])[], (.cross_checks // [])[]?.raw_output_file?)
+      | select(type == "string") else empty end' 2> /dev/null)
+    reasons="$(printf '%s' "$rec" | jq -r --arg head "$head" --arg base "$base" --arg suites "$suites" --arg kinds "$kinds" --arg present "$present" '
+      def lc: if type == "string" then ascii_downcase else "" end;
+      def lines: split("\n") | map(select(. != ""));
+      ($head | lc) as $h | ($base | lc) as $b
+      | [ (.head | lc) as $rh
+          | if $rh == "" then "no-head"
+            elif $rh == $h then empty
+            elif ($h | startswith($rh)) then "short-head"
+            else "stale-head" end,
+          (if $b == "" then empty
+           else (.base | lc) as $rb | if $rb == "" then "no-base" elif $rb == $b then empty else "stale-base" end end),
+          (if .verdict == "FAIL" then "verdict-fail" else empty end),
+          (.preconditions as $p
+           | if ($p | type) != "object" then "no-preconditions"
+             else
+               (($p.services // []) as $s
+                | if ($s | length) == 0 then "no-services"
+                  elif any($s[]; .status != "up") then "dead-service" else empty end),
+               (($p.actor // {}) as $a
+                | (if ($a.role // "") == "" then "unknown-role"
+                   elif ($a.expected_role // "") != "" and $a.expected_role != $a.role then "wrong-role" else empty end),
+                  (if ($a.seed // "") == "" then "unknown-seed" else empty end)),
+               (($p.fixtures // []) as $f
+                | if ($f | length) == 0 then "no-fixtures"
+                  else $f[]
+                    | if .expected == ">0" then (if ((.observed | type) == "number" and .observed > 0) then empty else "fixture-empty" end)
+                      elif (.expected | type) == "number" and .expected >= 0 and .expected == (.expected | floor) then
+                        (if .observed == .expected then empty else "fixture-mismatch" end)
+                      else "fixture-unknown" end
+                  end),
+               (($p.access // {}) as $x
+                | if ($x.identity // "") == "" or $x.status != "ok" then "inaccessible" else empty end)
+             end),
+          # why: one object of the present names, looked up per file; "$ok | index(.)" searched the list for itself
+          (($present | lines | map({(.): true}) | add // {}) as $ok
+           | [(.artifacts // [])[], ((.cross_checks // [])[]? | .raw_output_file? | select(. != null))] as $files
+           | if ($files | length) == 0 then "no-artifacts"
+             else $files[] | if type == "string" and $ok[.] == true then empty else "missing-attachment" end end),
+          (($suites | lines)[] as $n
+           | [(.regression // [])[] | select(type == "object" and .suite == $n)] as $rows
+           | if ($rows | length) == 0 then "suite-missing"
+             elif any($rows[]; .status != "PASS") then "suite-failed"
+             elif any($rows[]; (.head | lc) == "") then "suite-no-head"
+             elif any($rows[]; (.head | lc) != $h) then "suite-stale" else empty end),
+          (($kinds | lines)[] as $k
+           | [(.regression // [])[] | select(type == "object" and ((.kinds // []) | index($k)) != null)] as $rows
+           | [$rows[] | select(.status == "PASS")] as $passed
+           | [$rows[] | select((.head | lc) == $h)] as $at_head
+           | [$at_head[] | select(.status == "PASS")] as $current
+           | if ($rows | length) == 0 then "kind-missing-\($k)"
+             elif ($passed | length) == 0 or any($at_head[]; .status != "PASS") then "kind-failed-\($k)"
+             elif ($current | length) == 0 then "kind-stale-\($k)"
+             elif ([$current[] | select(.entry == "route")] | length) == 0 then "kind-helper-only-\($k)"
+             elif $k == "query-count"
+               and ([$current[] | select(.entry == "route") | .counts? // {} | select((.["1"] | type) == "number" and (.["100"] | type) == "number" and .["1"] == .["100"])] | length) == 0
+               then "query-count-grows"
+             else empty end)
+        ]
+      | if type == "array" then unique | join(",") else "no-record" end' 2> /dev/null)" || reasons="no-record"
+    # A record that is not a JSON object fails the filters above: it proves nothing.
+    printf '%s' "$rec" | jq -e 'type == "object"' > /dev/null 2>&1 || reasons="no-record"
+    if [ -z "$reasons" ]; then
+      printf 'state=ok\nreasons=\ndir=%s\n' "$dir"
+      exit 0
+    fi
+    printf 'state=hold\nreasons=%s\ndir=%s\n' "$reasons" "$dir"
+    exit 1
+    ;;
+
   stamp)
     dir="."
     while [ $# -gt 0 ]; do
@@ -190,9 +328,22 @@ case "$cmd" in
     done
     [ -n "$dir" ] && [ -d "$dir" ] || usage
     checkout "$dir"
+    # The base: the merge base with the PR's own base branch, the one /review computes (prepare-diff.sh), so a pack made
+    # on a branch stacked on another branch checks against the same commit. No open PR: origin/HEAD, then main, master.
+    co_base="" base_name=""
+    if [ -n "$co_head" ]; then
+      if [ -n "$co_pr" ]; then
+        base_name="$(cd "$dir" && gh pr view --json baseRefName --jq .baseRefName 2> /dev/null)" || base_name=""
+      fi
+      for r in ${base_name:+"origin/$base_name" "$base_name"} origin/HEAD main master; do
+        git -C "$dir" rev-parse --verify -q "$r^{commit}" > /dev/null 2>&1 || continue
+        co_base="$(git -C "$dir" merge-base "$r" HEAD 2> /dev/null)" || co_base=""
+        break
+      done
+    fi
     # No jq here, so a producer needs none: a ref name can hold a double quote but no backslash or control character.
     q() { if [ -n "$1" ]; then printf '"%s"' "$(printf '%s' "$1" | sed 's/"/\\"/g')"; else printf 'null'; fi; }
-    printf '{"pr":%s,"branch":%s,"head":%s}\n' "${co_pr:-null}" "$(q "$co_branch")" "$(q "$co_head")"
+    printf '{"pr":%s,"branch":%s,"head":%s,"base":%s}\n' "${co_pr:-null}" "$(q "$co_branch")" "$(q "$co_head")" "$(q "$co_base")"
     ;;
 
   *) usage ;;

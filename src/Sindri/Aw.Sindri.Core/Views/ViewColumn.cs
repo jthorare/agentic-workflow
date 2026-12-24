@@ -41,4 +41,10 @@ public enum ViewColumn
 
     /// <summary>Whether a worktree's PR closed, as 1 or 0; the worktrees view only (views.db 0018).</summary>
     Reclaimable,
+
+    /// <summary>The card a history line belongs to; the board-card-history view only (views.db 0019).</summary>
+    Card,
+
+    /// <summary>What a history line's link names ('pr:owner/name#42'); the board-card-history view only (views.db 0019).</summary>
+    Target,
 }

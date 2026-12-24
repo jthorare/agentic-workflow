@@ -142,7 +142,7 @@ public sealed partial class SteeringMinerRunTests
             var rows = new JsonArray();
             foreach (var reference in RefPattern.Matches(prompt).Select(static m => m.Value).Distinct(StringComparer.Ordinal))
             {
-                var (label, mistake) = _labels[reference];
+                var (label, mistake) = _labels.TryGetValue(reference, out var known) ? known : ("none", string.Empty);   // why: filler turns of the coverage cases are no correction
                 rows.Add((JsonNode)new JsonObject { ["ref"] = reference, ["label"] = label, ["mistake"] = mistake });
             }
 

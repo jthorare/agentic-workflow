@@ -11,7 +11,7 @@ public sealed class SessionChipsTests
     [InlineData("running", "●", "Working")]
     [InlineData("asking", "●", "Waiting on you")]
     [InlineData("idle", "●", "Idle")]
-    [InlineData("unknown", "●", "Unknown")]
+    [InlineData("unknown", "●", "No status")]
     public void Each_state_maps_to_its_glyph_and_word(string state, string glyph, string word)
     {
         var chip = SessionChips.For(state);

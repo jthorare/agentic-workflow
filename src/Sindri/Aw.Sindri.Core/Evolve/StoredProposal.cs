@@ -12,6 +12,8 @@ namespace Aw.Sindri.Core.Evolve;
 /// <param name="CreatedAt">When it was first saved.</param>
 /// <param name="UpdatedAt">When it last changed.</param>
 /// <param name="Draft">Where its real edit lives, or null when there is none.</param>
+/// <param name="ReleasedBy">Who last released it from a parked hold (the caller's actor), or null when nobody did.</param>
+/// <param name="ReleasedAt">When it was last released, or null when nobody did.</param>
 public sealed record StoredProposal(
     ProposalId Id,
     Proposal Original,
@@ -23,7 +25,9 @@ public sealed record StoredProposal(
     string Origin,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    ProposalDraft? Draft = null)
+    ProposalDraft? Draft = null,
+    string? ReleasedBy = null,
+    DateTimeOffset? ReleasedAt = null)
 {
     /// <summary>Gets a value indicating whether the owner may still reject it: proposed, staged or held.</summary>
     public bool Rejectable => State is ProposalState.Proposed or ProposalState.Staged or ProposalState.Held;

@@ -5,7 +5,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <summary>
 /// The shell commands a Step session's hooks run to tell Sindri when its turn ends (the Stop hook touches launches/&lt;launch&gt;.turn-ended; StopFailure touches .turn-failed) and starts (a prompt or a tool call deletes those
 /// files), so a session that ends its turn with no report can be ended as idle and one an API error stopped can be nudged first. A tool call in flight is marked (.tool-running, from PreToolUse until PostToolUse, PostToolUseFailure
-/// or the turn's end), so a long build is never taken for an idle session. A skill block's session also marks each prompt (.prompted). The commands never print, never fail the hook, and do nothing outside a launch (no
+/// or the turn's end), so a long build is never taken for an idle session. A skill block's session also marks each prompt (.prompted) and the owner's own ones (.owner-prompted). The commands never fail the hook, print nothing but the prompt hook's reminder of a standing question, and do nothing outside a launch (no
 /// AW_SINDRI_LAUNCH or AW_SINDRI_HOME). Claude Code reads them from its settings file; Codex from the worktree's '.codex/hooks.json' (<see cref="CodexTurnHooks"/>).
 /// </summary>
 internal static class TurnHookCommands
@@ -15,25 +15,89 @@ internal static class TurnHookCommands
     private const string Failed = Prefix + LaunchFiles.TurnFailedSuffix + "\"";
     private const string Tool = Prefix + LaunchFiles.ToolRunningSuffix + "\"";
     private const string Prompted = Prefix + LaunchFiles.PromptedSuffix + "\"";
-    private const string Guard = "if [ -n \"$AW_SINDRI_LAUNCH\" -a -n \"$AW_SINDRI_HOME\" ]; then ";
-    private const string MakeDirectory = "mkdir -p \"$AW_SINDRI_HOME/" + LaunchFiles.Directory + "\"; ";
+    private const string OwnerPrompted = Prefix + LaunchFiles.OwnerPromptedSuffix + "\"";
+
+    /// <summary>What every command starts with, so <see cref="CodexTurnHooks"/> knows a file an older Sindri wrote.</summary>
+    internal const string Guard = "if [ -n \"$AW_SINDRI_LAUNCH\" -a -n \"$AW_SINDRI_HOME\" ]; then ";
+    // why: inside macOS Seatbelt $AW_SINDRI_HOME/launches already exists as a symlink under a denied parent, so checking -d first avoids mkdir -p failing EPERM on the parent.
+    private const string MakeDirectory = "[ -d \"$AW_SINDRI_HOME/" + LaunchFiles.Directory + "\" ] || mkdir -p \"$AW_SINDRI_HOME/" + LaunchFiles.Directory + "\"; ";
 
     /// <summary>The turn ended: mark it, and no tool is running.</summary>
     internal static string Stop => Run(MakeDirectory + "touch " + Ended + "; rm -f " + Tool);
 
-    /// <summary>An API error ended the turn.</summary>
-    internal static string StopFailure => Run(MakeDirectory + "touch " + Failed + "; rm -f " + Tool);
+    /// <summary>
+    /// Antigravity's Stop hook fires both when a turn truly finishes (fullyIdle=true) and when the parent pauses
+    /// after spawning background subagents/tasks (terminationReason=NO_TOOL_CALL with fullyIdle false or omitted).
+    /// Only mark .turn-ended when fullyIdle is true, on non-NO_TOOL_CALL terminations (e.g. ERROR), or on empty stdin,
+    /// so pausing for subagents never triggers a false Needs-you alert.
+    /// </summary>
+    internal static string StopWhenFullyIdle =>
+        Run(MakeDirectory
+            + "body=$(cat 2>/dev/null || true); "
+            + "case \"$body\" in "
+            + "*'\"terminationReason\":\"NO_TOOL_CALL\"'*|*'\"terminationReason\": \"NO_TOOL_CALL\"'*) "
+            + "case \"$body\" in *'\"fullyIdle\":true'*|*'\"fullyIdle\": true'*) touch " + Ended + " ;; esac ;; "
+            + "*) touch " + Ended + " ;; "
+            + "esac; rm -f " + Tool);
 
-    /// <summary>A prompt started a turn: the end markers go; a skill block's session also marks the prompt.</summary>
+    /// <summary>
+    /// An API error ended the turn. The hook's stdin names it: a usage or billing limit is written into the file, so the engine can continue the work on another agent. The pattern is the bare
+    /// JSON field; the same text quoted inside a message is escaped and never matches. Codex has no such hook.
+    /// </summary>
+    internal static string StopFailure =>
+        Run(MakeDirectory
+            + "case \"$(cat 2>/dev/null)\" in "
+            + "*'\"error\":\"rate_limit\"'*|*'\"error\": \"rate_limit\"'*|*'\"error\":\"billing_error\"'*|*'\"error\": \"billing_error\"'*) printf " + LaunchFiles.TurnLimitMark + " > " + Failed + " ;; "
+            + "*) : > " + Failed + "; touch " + Failed + " ;; "
+            + "esac; rm -f " + Tool);
+
+    // why: Claude Code also runs the prompt hook for a background task's notice, another session's message and a notice about one, and neither answers the owner's question (issue 5956). The text is matched where the
+    // hook's JSON starts it, so a prompt that quotes such a tag is still the owner's.
+    private const string Automatic = "printf '%s' \"$body\" | grep -E '\"prompt\": ?\"(<(task-notification|cross-session-message|agent-message|teammate-message|system-reminder)|Another Claude session sent a message|\\[Cross-session (idle|delivery) notice\\])' >/dev/null 2>&1";
+
+    // The result file still asks the owner: a 'waiting' text, or a report that is not done.
+    private const string Asks = "grep -qE '\"waiting\"[[:space:]]*:[[:space:]]*\"[^\"]|\"kind\"[[:space:]]*:[[:space:]]*\"(waiting|blocked|ready_local)\"' \"$AW_RESULT_FILE\" 2>/dev/null";
+
+    // why: an owner who types the answer into the terminal sends no other words, so the prompt hook says where the result goes (issue 5956). Claude Code and Codex
+    // add a prompt hook's plain output to the agent's context.
+    private const string Remind = "if " + Asks + "; then case \"$body\" in *\"$AW_RESULT_FILE\"*) ;; *) echo \"Your result file still asks the owner. If this message answers it, "
+        + "overwrite $AW_RESULT_FILE with your final result JSON, without a waiting key, before you end the turn.\" ;; esac; fi";
+
+    // why: the text names the variable, not its value, so no path can break the JSON
+    private const string AntigravityReminder = """{"injectSteps":[{"systemMessage":{"systemMessage":"The result file that $AW_RESULT_FILE names still asks the owner. If the last message answers it, overwrite that file with your final result JSON, without a waiting key, before you end the turn."}}]}""";
+
+    /// <summary>A prompt started a turn: the end markers go; a skill block's session also marks the prompt, and one the owner sent is marked as theirs and reminded of a question the result file still asks.</summary>
     /// <param name="markers">True for a skill block's session.</param>
     /// <returns>The command.</returns>
-    internal static string Prompt(bool markers) => Run(markers ? MakeDirectory + "rm -f " + Ended + "; rm -f " + Failed + "; touch " + Prompted : "rm -f " + Ended + "; rm -f " + Failed);
+    internal static string Prompt(bool markers) =>
+        Run(markers
+            ? MakeDirectory + "rm -f " + Ended + "; rm -f " + Failed + "; touch " + Prompted + "; body=$(cat 2>/dev/null || true); if ! " + Automatic + "; then touch " + OwnerPrompted + "; " + Remind + "; fi"
+            : "rm -f " + Ended + "; rm -f " + Failed);
+
+    /// <summary>
+    /// Antigravity's PreInvocation fires before every model call in a turn, not only on user prompt submission.
+    /// Touch .prompted only when a previous turn ended (.turn-ended or .turn-failed exists) so mid-turn LLM calls
+    /// after writing result.json never push .prompted past result.json's mtime and strand SkillNodeWatching in Working.
+    /// That first call is the owner's prompt too: a turn counts as ended only once no background task runs. It prints the reminder of a standing question, and '{}' otherwise.
+    /// </summary>
+    internal static string PromptAfterTurnEnd =>
+        "said='{}'; " + Guard + MakeDirectory + "if [ -e " + Ended + " -o -e " + Failed + " ]; then touch " + Prompted + " " + OwnerPrompted + "; rm -f " + Ended + " " + Failed
+        + "; if " + Asks + "; then said='" + AntigravityReminder + "'; fi; fi; fi; printf '%s\\n' \"$said\"; exit 0";
 
     /// <summary>A tool call starts: the turn is running again, and a tool is in flight.</summary>
     internal static string PreTool => Run(MakeDirectory + "rm -f " + Ended + "; rm -f " + Failed + "; touch " + Tool);
 
     /// <summary>A tool call returned or failed.</summary>
     internal static string PostTool => Run("rm -f " + Tool);
+
+    /// <summary>The same command printing <paramref name="json"/> on stdout before exiting 0 (Antigravity's PreToolUse denies any tool call when a hook prints nothing or '{}').</summary>
+    /// <param name="command">A command built by this class.</param>
+    /// <param name="json">The single-line JSON document to print (must contain no single quotes).</param>
+    /// <returns>The command with the stdout print before exit 0.</returns>
+    internal static string Printing(string command, string json) =>
+        command.EndsWith("; exit 0", StringComparison.Ordinal)
+            ? $"{command[..^"; exit 0".Length]}; printf '%s\\n' '{json}'; exit 0"
+            : $"{command}; printf '%s\\n' '{json}'; exit 0";
 
     private static string Run(string commands) => Guard + commands + "; fi; exit 0";
 }

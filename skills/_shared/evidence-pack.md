@@ -38,9 +38,50 @@ A match by `pr` or `branch` does not look at `head`, so the pack picked can be o
 
 No output means no evidence. From a checkout (`--cwd`), `gh` down or logged out gives the same result for a pack that names its PR: the caller has no number to ask with. The consumer says so in plain words ("no verification pack for this PR") and goes on without an evidence section.
 
-A producer gets the three fields from `bash "$SHARED_DIR/scripts/evidence-select.sh" stamp`, run in the checkout it verifies. It prints `{"pr":12,"branch":"feat/x","head":"<full sha>"}`: `pr` is the branch's open PR or `null`, `branch` is `null` on a detached HEAD. The producer copies the three into `pack.json` unchanged.
+A producer gets the three fields from `bash "$SHARED_DIR/scripts/evidence-select.sh" stamp`, run in the checkout it verifies. It prints `{"pr":12,"branch":"feat/x","head":"<full sha>","base":"<full sha>"}`: `pr` is the branch's open PR or `null`, `branch` is `null` on a detached HEAD. `base` is the merge base with the PR's own base branch, the one `/review` checks the pack against. A branch stacked on another branch gets that branch's merge base, not the default branch's. With no open PR it falls back to `origin/HEAD`, then `main` or `master`. The producer copies all four into `pack.json` unchanged.
 
 A run on a detached HEAD records `{"pr":null,"branch":null,"head":"<sha>"}`. That pack matches a PR only while the PR head is that exact commit: after one more commit `pick` prints nothing for it. Verify from the branch's checkout when the pack must outlive the next commit.
+
+## Does the pack prove this head
+
+`pick` finds the pack a PR owns; `check` says whether it proves the exact commit under review (issue 5222):
+
+```bash
+bash "$SHARED_DIR/scripts/evidence-select.sh" check --dir <folder pick printed> --head <head sha> --base <base sha> [--require-suite <name>]...
+```
+
+It prints `state=ok`, or `state=hold` with `reasons`: sorted, comma-joined codes, each named in the script's header.
+Exit 0 ok, 1 hold, 2 usage. A pack holds when:
+
+1. Its `head` is not the full head sha (`short-head`, `stale-head`, `no-head`), or with `--base` its `base` differs.
+2. Its `verdict` is FAIL.
+3. Its `preconditions` are missing or one fails. A service isn't `up`, or the role differs from `expected_role`. The
+   actor names no seed, or the pack lists no fixtures. A fixture has no expectation, or it expects `">0"` rows and
+   shows none.
+   The scoped reviewer identity can't open the run.
+4. An `artifacts` entry is not a non-empty file inside the folder.
+5. A required suite has no `regression` row, a row that didn't PASS, a row with no `head`, or a row from another head.
+6. It lists no evidence file: `artifacts` is empty and no cross-check has a `raw_output_file`.
+7. A required kind (`--require-kind`) has no PASS row at this head through the shipped entry point.
+
+The kinds are regression tests the application writes and the pack records (card 06 of issue 5222):
+
+| Kind | The application's test |
+|---|---|
+| `persisted-save` | Two clients save through the production API in both orders, and the test reads the row back. An unrelated edit survives or shows a conflict |
+| `partial-write` | The second of three writes fails, and recovery follows the approved rule |
+| `flag-off` | The feature runs with its flag off |
+| `compat-new-client-old-server` | The new client runs against the prior server |
+| `compat-old-client-new-server` | The old client's requests replay against the new server |
+| `cancel` | A request cancelled mid-flight leaves no partial state |
+| `query-count` | The query count at 1 row equals the count at 100 rows: `counts: {"1": n, "100": n}` |
+| `guard-removed` | A mutation run removes the new guard, and the test through the public entry point fails. PASS means it failed as it should |
+
+A row's `entry` is `route` when the test goes through the shipped entry point (route, command or exported function).
+A row with `entry: "helper"`, or no `entry`, holds as `kind-helper-only-<kind>`: it proves the helper, not the path.
+
+A deliberate empty state passes: a fixture with `"expected": 0` and `"observed": 0`. A producer that can't fill
+`preconditions` leaves it out, and the pack holds as `no-preconditions`. That's the honest answer: nobody checked.
 
 `pick --root "$AW_DIR/design/verify"` does the same for design runs. There the record is `comparison-report.json`, with the same three fields (`design-artifact-paths.md`).
 
@@ -56,6 +97,15 @@ A run on a detached HEAD records `{"pr":null,"branch":null,"head":"<sha>"}`. Tha
   "pr": 12,
   "branch": "feat/login-flow",
   "head": "<full sha of the commit verified>",
+  "base": "<full sha of the base the head was verified on>",
+  "preconditions": {
+    "services": [ { "name": "api", "status": "up | down" } ],
+    "actor": { "role": "admin", "expected_role": "admin", "seed": "<seed or fixture-set id>" },
+    "fixtures": [ { "name": "orders", "expected": "\">0\" or a whole number (0: a deliberate empty state)", "observed": 3 } ],
+    "access": { "identity": "<the scoped reviewer identity that opened the run>", "status": "ok | denied" }
+  },
+  "regression": [ { "suite": "<commands.json id>", "kinds": [ "persisted-save" ], "entry": "route | helper",
+                    "head": "<full sha it ran at>", "status": "PASS | FAIL", "counts": { "1": 4, "100": 4 } } ],
   "base_url": "http://localhost:3000",
   "plan": "<path to verification-plan.md or null>",
   "lenses": [ { "name": "functional", "status": "PASS|WARN|FAIL|SKIPPED",

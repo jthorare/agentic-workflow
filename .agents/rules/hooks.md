@@ -40,7 +40,7 @@ Put provider-specific parsing in the adapter, not the canonical hook. The one ex
 |------|--------|------------|
 | `block-destructive.sh` | `rm -rf`, `git reset --hard`, `git push --force` (not `--force-with-lease`), `git checkout .`, `git clean -f` | Use safer alternatives (trash, stash, etc.) |
 | `block-push-main.sh` | `git push` to main/master (explicit ref, or implicit via the branch of the repo the push runs in: `git -C <dir>`, a `cd <dir>` before it, the payload's `.cwd`, then the hook's directory) | Create a feature branch and open a PR |
-| `block-worktree-add.sh` | `git worktree add` inside a repo `clove repos` lists (when `clove` is on PATH) | The one worktree rule (`config/worktree-rule.md`, the `aw:worktree` block): `sindri worktree create <branch> --json` (MCP `worktree_create`) in a Sindri-profiled repo; `clove new <branch> --json` in a clove repo that isn't profiled, or in any clove repo with `AW_SINDRI_DISABLE=1` |
+| `block-worktree-add.sh` | `git worktree add` inside a repo `clove repos` lists (when `clove` is on PATH) | The one worktree rule (`config/worktree-rule.md`, the `aw:worktree` block): `sindri worktree create <branch> --json` (MCP `worktree_create`; `--base <ref>` for a tree at a commit, a branch or a PR head) in a Sindri-profiled repo, where every `git worktree add` is denied, with or without a start point; `clove new <branch> --json` in a clove repo that isn't profiled, or in any clove repo with `AW_SINDRI_DISABLE=1` |
 | `detect-secrets.sh` | AWS keys (`AKIA...`), GitHub tokens (`ghp_/gho_/ghs_`), Bearer tokens in curl, secret env var assignments (>20 chars) | Use `.env` files, secrets manager, or `gh auth login` |
 | `rtk-rewrite.sh` | Rewrites eligible commands (`git`, `vitest`, `npm test`, `tsc`, `eslint`, `cargo`, `next build`) to `rtk <command>` for token compression | — |
 
@@ -131,7 +131,7 @@ Contract, fields and the list of wrapped Claude hooks: `docs/hooks/hook-costs.md
 
 Four hooks attach images to their judge input: `done-gate.sh` (`ask-check`: the PNG/JPEG files the last assistant turn opened with `Read`, from the transcript tail it already reads; none under Codex/Cursor, which send no `transcript_path`), `scope-gate.sh` (`brief-scope`: absolute image paths named in the goal or the dispatch prompt), `send-gate.sh` (`wake-gate`: named in the message) and `prompt-sort.sh` (named in the prompt; a pasted `[Image #1]` has no path). `trait-check.sh` adds nothing: the judge reads an edited PNG/JPEG `--file` as an image itself. The text sources share `config/lib/image-paths.sh` (`aw_image_paths <text> <hook>`: existing absolute `.png`/`.jpg`/`.jpeg` files under the checkout of the hook's cwd, deduped, last named first, at most 4 files and 4 MiB by `wc -c`); done-gate feeds its list through `aw_image_files` with the same limits and the checkout of its cwd as the root. Every path is resolved through its symlinks (no `readlink -f`/`realpath`, for macOS) and must really be under the checkout's real path; a file outside it is never sent and is counted as dropped. A hook adds `images` and `imagesBestEffort: true` to its `jq` input (`aw_images_attach`) only when it found an image, so a call without images is today's input byte for byte, and no hook gets a new argument, exit code, stderr line or stdout field. When more than 4 were found, the newest 4 go and one line `{"event":"image-paths","input":{"hook","sent","dropped"}}` goes to `probe/image-paths.jsonl` (only if the probe directory exists). The hooks source `lib/image-paths.sh` from `<hooks>/lib` or `<hooks>/../lib` like `failopen.sh` (every installer copies both: `aw_install_failopen_lib`, `providers/claude/install-hooks.sh`, `scripts/install-judge-hooks.sh`) and, if it is missing, send no images. Tests: `config/lib/tests/{image-paths,done-gate,scope-gate,send-gate,prompt-sort}.test.sh`, `judge-cs-hook-surface.test.sh` (a stub Jev through `AW_JUDGE_JEV_URL`).
 
-The three watchdog hooks (`done-gate.sh`, `prompt-sort.sh`, `sindri-tasks.sh`; #3778) kill a timed-out script and everything under it with `_aw_kill_tree <pid>` from `config/lib/kill-tree.sh`. It kills by pid only (`pgrep -P`, never a name match) and freezes each process before it lists the children. They source it from `<hooks>/lib` or `<hooks>/../lib`, and every installer copies it beside `failopen.sh` and `image-paths.sh`. When the file is missing, each hook defines the lib's one-line definition itself, word for word, so a timeout still leaves no judge running. A fix goes in the lib and in that fallback line of all three hooks; `config/lib/tests/kill-tree.test.sh` fails when a copy differs. A hook that ends itself on a budget logs the cause `timeout` through `aw_failopen`: with the cost wrapper's `AW_HOOK_CALL` set, that call also marks the call, and its cost record gets `"wd":1` (`docs/hooks/hook-costs.md` "Watchdog kills"). `aw-meta` budgets those calls apart from the time p95, so a new watchdog hook must log `timeout` at its kill.
+The three watchdog hooks (`done-gate.sh`, `prompt-sort.sh`, `sindri-tasks.sh`; #3778) kill a timed-out script and everything under it with `_aw_kill_tree <pid>` from `config/lib/kill-tree.sh`. It kills by pid only (`pgrep -P`, never a name match) and freezes each process before it lists the children. They source it from `<hooks>/lib` or `<hooks>/../lib`, and every installer copies it beside `failopen.sh` and `image-paths.sh`. When the file is missing, each hook defines the lib's one-line definition itself, word for word, so a timeout still leaves no judge running. A fix goes in the lib and in that fallback line of all three hooks; `config/lib/tests/kill-tree.test.sh` fails when a copy differs. A hook that ends itself on a budget logs the cause `timeout` through `aw_failopen`: with the cost wrapper's `AW_HOOK_CALL` set, that call also marks the call, and its cost record gets `"wd":1` (`docs/hooks/hook-costs.md` "Watchdog kills"). `aw-meta` budgets those calls apart from the time p95, so a new watchdog hook must log `timeout` at its kill. A hook that returns in time ends its watchdog with `KILL`, never `TERM`: a host can start the hook with `TERM` ignored, and the watchdog inherits that (#5356). Its own `TERM` and `INT` traps use `KILL` too: they can run while the watchdog is stopped, and a stopped process never acts on `TERM`. A watchdog that fired is never ended by the hook, because it still has to kill the children. That holds for the `TERM` and `INT` traps too: a watchdog ended between its `STOP` and its `KILL` leaves that process stopped for good (#5432). The trap sends the watchdog `STOP`, then reads `.wd-fired` (written before the kill starts): there it sends `CONT` and leaves the watchdog, absent it ends the watchdog right there, before it kills the script's tree. A wrapper with no temp dir (`mkdir` failed) has no `.wd-fired`. Its trap leaves the watchdog always, and its normal end leaves it when the script died of a `KILL` (exit 137); a watchdog that wakes at its budget and finds the script gone ends without a `timeout` row. `meta-stop-gate.sh` does the same when it has no output file for the watchdog's `.fired` mark: an `aw-meta` that died of a `KILL` counts as killed by the watchdog, and the hook waits for the watchdog. For the same reason a watchdog ignores `TERM` from the moment its budget is spent, because the host's `TERM` reaches the whole process group; that covers `meta-stop-gate.sh`'s watchdog, which runs where there is no `timeout`.
 
 ## Trait check (opt-in)
 
@@ -172,7 +172,7 @@ A hook **fails open** when its own error turns into an allow or a let-through: j
 
 - The logger is `config/lib/failopen.sh` (`aw_failopen <hook> <cause>`). `aw_failopen <hook> input "$INPUT" '<jq predicate>'` classifies a payload the hook couldn't use: `empty-input`, `jq-missing`, `input-unparsable`, or `field-missing` when the predicate holds (the payload names the hook's own tool but lacks the field it checks). It logs nothing for any other readable payload. Installers copy it to `<hooks-dir>/lib/failopen.sh`; a hook looks there first, then at `../lib/` (a repo checkout).
 - **Logging only.** Each hook's `failopen()` wrapper (and the adapters' `aw_adapter_failopen`) runs the logger in a subshell with `set +eu`, its output discarded and `|| true`. Nothing the logger hits (HOME unset, `date` missing, an unwritable dir) can change the hook's exit code, stdout or stderr. With neither `AW_STATE_DIR` nor `HOME` set, it logs nothing. Payload content never reaches the log. The logger writes only to a regular file, or creates one, with mode `0600`. A symlink, FIFO or device at the log path is never opened, because opening a FIFO would block the hook into its host timeout. The log rotates to `failopen.log.1` past `AW_FAILOPEN_MAX_BYTES` (default 1 MiB). Only one writer rotates at a time (an mkdir lock, re-checking the size under it), and a non-regular `.1` is never replaced. An adapter that already logged the host payload exports `AW_FAILOPEN_INPUT_LOGGED=1`, so the hook behind it doesn't count the same payload again as `field-missing`.
-- `config/hooks/tests/failopen.test.sh` runs every documented cause against the current hook and against the baseline copy in `config/hooks/tests/fixtures/failopen-baseline/` (the hooks before logging was added). It requires identical stdout, stderr and exit code under a 10 s watchdog. It also runs every fail-open hook and both adapters with HOME unset, with `date` missing and with a FIFO log. If you change a hook's decision on purpose, refresh its baseline copy in the same PR.
+- `config/hooks/tests/failopen.test.sh` runs every documented cause against the current hook and against the baseline copy in `config/hooks/tests/fixtures/failopen-baseline/` (the hooks before logging was added). It requires identical stdout, stderr and exit code under a 10 s watchdog. The `jq-missing` rows have no baseline run, because the old copies print `jq: command not found`: the hook must allow, keep stderr empty and log one row (`done-gate-annotate` and `subagent-start-map` have no logger and log none). It also runs every fail-open hook and both adapters with HOME unset, with `date` missing and with a FIFO log. If you change a hook's decision on purpose, refresh its baseline copy in the same PR.
 - Fail-open hooks and their causes:
   - `send-gate`: `locks-lib-missing`, `judge-exit-<N>`, `judge-output-unparsable`, `judge-decision-missing`, `host-term`
   - `scope-gate`: the judge causes plus `judge-decision-unknown` and `host-term`
@@ -251,6 +251,65 @@ The non-Claude lane hooks are installed user-wide by `scripts/install-meta.sh --
 - `session-id-report.sh` (`# aw:session-id-report`) writes the `session_id` atomically (0600) to `lane-sessions/<lane>` for a lane, and to `$AW_SINDRI_HOME/launches/<launchId>.session-id` when `AW_SINDRI_LAUNCH` is set; otherwise exit 0 at once. Causes: `field-missing`, `id-invalid`, `lane-name-invalid`, `launch-id-invalid`, `write-failed`, plus the input causes.
 
 Contract: `docs/csharp/meta.md`. Tests: `config/hooks/tests/meta-hooks.test.sh` (a stub aw-meta, directly and through both adapters) and `failopen.test.sh`.
+
+## A repo's exception to the external-write guard (`.agentic-workflow/hooks.json`)
+
+`external-write-guard.sh` refuses `gh pr merge`, `gh pr comment` and `gh pr review` once a session continued without its user.
+A repo can keep some of the three open for itself, with a file it checks in (schema: `schemas/repo-config/hooks.schema.json`):
+
+```json
+{
+  "$schema": "../schemas/repo-config/hooks.schema.json",
+  "version": 1,
+  "externalWriteGuard": { "repo": "owner/name", "allowUnattended": ["gh pr merge", "gh pr comment", "gh pr review"] }
+}
+```
+
+The hook stays on. Linear and Slack writes, pushes to main and the destructive-command hooks don't read this file.
+
+- **Which version counts:** the one on the repo's default branch, as the checkout last fetched it (`refs/remotes/<remote>/HEAD`,
+  else `main`, else `master`). An edit in the working copy or on an unmerged branch changes nothing.
+  When several remotes point at the repo, each one that was ever fetched must allow the command.
+- **Which repo:** the gh command must target `repo`, and a remote of the session's checkout must point at it on github.com. The
+  copy of the file in a fork opens nothing there, because `repo` names the original.
+- **How to write the command:** `gh pr merge 123 --squash -R owner/name`, or with the link of the pull request. A command that
+  names no repo is always refused: the hook doesn't guess it from the folder or the remotes.
+- **What it refuses:** a variable, `$(...)`, a backtick or a glob in the gh command, a flag it doesn't know, and a gh command in a
+  loop, an `if`, `timeout`, `bash -c`, `eval` or `xargs`. Some things refuse anywhere in the call, because they can hide a second
+  command: a heredoc, a backtick, `${...}`, `$(...)` in double quotes, a `#` comment after a command, and a redirect to anything
+  but a plain file name. Write a long comment to a
+  file in an earlier call and pass `--body-file`. With several gh commands in one call, each must pass, all for one repo.
+- **Never open:** `--admin`, `--auto` and `--disable-auto`.
+- **A bad file** (missing, broken JSON, another version, no `repo`) keeps the block. So does a payload without the session's
+  folder. An unknown entry is ignored.
+
+The refusal names the cause and the right form.
+
+The guard stops mistakes. It doesn't stop an agent that wants to get around it: that agent can use `gh api`, a script file, or
+write the session's mark (`auto_continued_at` under `$AW_STATE_DIR/judge/sessions/`) or the local git refs. The file also
+works in every repo you clone, so a session there may merge and comment in that repo when its base branch says so.
+
+**Cost:** the check runs only for a gh command that is about to be refused. It adds about 15 ms there, and nothing measurable to
+other calls.
+
+**Install:** the installed hook is a copy. On each computer the owner runs `bash scripts/install-external-write-guard.sh --provider all`
+from a checkout on current `main`. That covers each of Claude Code, Codex, Cursor and Antigravity whose CLI is on PATH. Codex runs a
+new or changed hook only after you trust it with `/hooks`.
+
+**Fetch:** the hook never fetches. After every change to the file, fetch the remote that has the repo's address, in each repo the
+sessions use. A plain `git fetch` may fetch another remote, and then an entry that was taken out still counts. Worktrees of one
+repo share the fetch. In this repo the remote is the one for `jthorare/agentic-workflow`. A clone from before the move has only
+the old address, which doesn't count. There, run this once:
+
+```bash
+git remote add jthorare https://github.com/jthorare/agentic-workflow.git
+git fetch jthorare
+```
+
+An address with an SSH host alias (`git@github-work:owner/name`) doesn't count either. Add the https one beside it.
+
+The adapters pass the folder and the command on, so the same file counts for all four. That is tested with payloads in each tool's
+format, not in a live Codex, Cursor or Antigravity session.
 
 ## Limits removed in q93 (lane and meta hooks)
 

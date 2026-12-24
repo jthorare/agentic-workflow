@@ -1,2 +1,2 @@
-bins: [git, judge]
+bins: [curl, git, judge]
 mcp: [design-comparison, playwright]

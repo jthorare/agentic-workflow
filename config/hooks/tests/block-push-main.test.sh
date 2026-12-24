@@ -424,6 +424,9 @@ allowed_in "--tags --ipv6 on main" "$MAIN_TREE" "git push --tags --ipv6"
 allowed_in "--tags -4 on main" "$MAIN_TREE" "git push --tags -4"
 allowed_in "--tags -6 on main" "$MAIN_TREE" "git push --tags -6"
 allowed_in "-4 --tags origin on main" "$MAIN_TREE" "git push -4 --tags origin"
+# Only whole flags are listed, so a bundle of them loses the allow (#5285).
+blocked_in "--tags -q4 on main (a bundle loses the tags-only allow)" "$MAIN_TREE" "git push --tags -q4"
+blocked_in "--tags -46 on main (a bundle loses the tags-only allow)" "$MAIN_TREE" "git push --tags -46"
 # A flag with a value, or one that pushes branches, still takes the allow back.
 blocked_in "--tags --force-with-lease=main on main" "$MAIN_TREE" "git push --tags --force-with-lease=main"
 blocked_in "--tags --prune on main" "$MAIN_TREE" "git push --tags --prune"

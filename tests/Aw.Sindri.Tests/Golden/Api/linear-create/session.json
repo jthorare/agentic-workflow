@@ -5,14 +5,14 @@
     "key": "ENG-58",
     "record": "linear:issue/00000000-0000-4000-8000-00000000013a",
     "url": "https://linear.app/acme/issue/ENG-58",
-    "title": "Document the retry budget",
+    "title": "<untrusted source=\"sindri:linear\">Document the retry budget</untrusted>",
     "team": {
       "id": "00000000-0000-4000-8000-0000000000e1",
       "key": "ENG"
     },
     "state": {
       "id": "00000000-0000-4000-8000-000000000051",
-      "name": "Todo",
+      "name": "<untrusted source=\"sindri:linear\">Todo</untrusted>",
       "type": "unstarted"
     },
     "priority": 0,
@@ -22,6 +22,7 @@
     "labels": [],
     "updatedAt": "2026-01-01T10:05:00.0000000Z",
     "link": null,
-    "pr": null
+    "pr": null,
+    "trust": "untrusted"
   }
 }

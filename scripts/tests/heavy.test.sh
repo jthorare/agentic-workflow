@@ -321,16 +321,22 @@ if [ "$have_meminfo" = 1 ]; then
   echo 1 > "$STATE/heavy-meta-reserve"; hold "$LOCKS/heavy-job.lock.2"
   AW_HEAVY_MIN_FREE_MB=0 bash "$ONE" --expensive echo ran > "$WORK/res.out" 2> "$WORK/res.err" &
   rp=$!; bgpids+=("$rp")
-  sleep 2.3
-  check "reserved: a lane job is still waiting after 2 s although TIMEOUT is 1 s" "$(kill -0 "$rp" 2> /dev/null && echo waiting || echo exited)" "waiting"
+  # Polled, not slept from the launch (#5343): heavy forks for its config, its session lock and its first pass before it can say
+  # anything. On a loaded box that can pass 2.3 s, and these rows then read an empty file. The 2.3 s start at the first note.
+  notes() { local n; n="$(grep -c 'meta reserves' "$1" 2> /dev/null)"; echo "${n:-0}"; }   # notes <file>: the reserve notes in it
+  notes_reach() { local end=$((SECONDS + 60)); until [ "$(notes "$1")" -ge "$2" ] || [ "$SECONDS" -ge "$end" ]; do sleep 0.1; done; }   # notes_reach <file> <n>: up to 60 s
+  notes_reach "$WORK/res.err" 1; sleep 2.3
+  check "reserved: a lane job is still waiting 2 s after its note although TIMEOUT is 1 s" "$(kill -0 "$rp" 2> /dev/null && echo waiting || echo exited)" "waiting"
   has "reserved: it announced the wait" "$(cat "$WORK/res.err")" "heavy: waiting for the box-wide lock"
   lacks "reserved: no timeout sentence" "$(cat "$WORK/res.err")" "timeout"
   # #3907: a wait beside a free reserved slot says why, once at its start; the next note is 300 s away
   has "reserved: the note names the reserve and the slot count (#3907)" "$(cat "$WORK/res.err")" "heavy: waiting although a box-wide slot is free: meta reserves 1 of 2 slot(s) (heavy-meta-reserve)"
   check "reserved: the note names the MB available (#3907)" "$(grep -cE 'held or under its memory floor; [0-9]+ MB available$' "$WORK/res.err")" "1"
-  check "reserved: one note in the first 2 s, the next is due at 300 s (#3907)" "$(grep -c 'meta reserves' "$WORK/res.err")" "1"
+  check "reserved: one note in 2 s, the next is due at 300 s (#3907)" "$(notes "$WORK/res.err")" "1"
   echo 0 > "$STATE/heavy-meta-reserve"
-  wait "$rp"; rc=$?
+  # 60 s at most: a heavy that doesn't read the reserve file again would wait here for ever
+  end=$((SECONDS + 60)); while kill -0 "$rp" 2> /dev/null && [ "$SECONDS" -lt "$end" ]; do sleep 0.1; done
+  kill "$rp" 2> /dev/null; wait "$rp"; rc=$?
   check "reserve drained: the waiting job runs on slot 1 and exits 0" "$rc" "0"
   check "...and printed its output" "$(cat "$WORK/res.out")" "ran"
   # #3907: the reserve-wait note repeats on its interval (a copy with HOLD_NOTE_EVERY=1), comes back at once when a wait that
@@ -339,18 +345,16 @@ if [ "$have_meminfo" = 1 ]; then
   echo 1 > "$STATE/heavy-meta-reserve"
   AW_HEAVY_MIN_FREE_MB=0 bash "$NOTE" --expensive echo ran > "$WORK/rn.out" 2> "$WORK/rn.err" &
   rp=$!; bgpids+=("$rp")
-  sleep 3.5
-  check "reserved, a note every 1 s: printed again after 3.5 s (#3907)" "$([ "$(grep -c 'meta reserves' "$WORK/rn.err")" -ge 2 ] && echo again || echo once)" "again"
+  notes_reach "$WORK/rn.err" 2
+  check "reserved, a note every 1 s: printed again (#3907)" "$([ "$(notes "$WORK/rn.err")" -ge 2 ] && echo again || echo once)" "again"
   kill "$rp" 2> /dev/null; wait "$rp" 2> /dev/null
   AW_HEAVY_MIN_FREE_MB=0 bash "$HEAVY" --expensive echo ran > "$WORK/rs.out" 2> "$WORK/rs.err" &
   rp=$!; bgpids+=("$rp")
   # polled, not slept (#4054): on a loaded box, or on heavy's path without setsid and timeout, a pass takes longer than 1 s.
   # The slot is held for 5 s so several passes see it; the next note of an unbroken wait is 300 s away, so 2 means "at once"
-  notes() { grep -c 'meta reserves' "$WORK/rs.err" 2> /dev/null || true; }
-  notes_reach() { local n=$1 i; for ((i = 0; i < 300; i++)); do [ "$(notes)" -ge "$n" ] && return 0; sleep 0.1; done; return 0; }
-  notes_reach 1; hold "$LOCKS/heavy-job.lock"; sleep 5; unhold "$LOCKS/heavy-job.lock"
-  notes_reach 2
-  check "reserved, then every slot held, then reserved again: a second note at once (#3907)" "$(notes)" "2"
+  notes_reach "$WORK/rs.err" 1; hold "$LOCKS/heavy-job.lock"; sleep 5; unhold "$LOCKS/heavy-job.lock"
+  notes_reach "$WORK/rs.err" 2
+  check "reserved, then every slot held, then reserved again: a second note at once (#3907)" "$(notes "$WORK/rs.err")" "2"
   kill "$rp" 2> /dev/null; wait "$rp" 2> /dev/null
   hold "$LOCKS/heavy-job.lock"
   out="$(AW_HEAVY_MIN_FREE_MB=0 bash "$ONE" --expensive echo ran 2>&1)"; rc=$?

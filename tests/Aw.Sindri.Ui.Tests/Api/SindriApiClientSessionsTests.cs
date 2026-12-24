@@ -40,11 +40,11 @@ public sealed class SindriApiClientSessionsTests
         var client = Client(canned);
 
         _ = await client.Sessions(_api, new SessionQuery(), Token);
-        _ = await client.Sessions(_api, new SessionQuery(Provider: "claude-code", State: "asking", Repo: "a&b", InWorkflow: false), Token);
+        _ = await client.Sessions(_api, new SessionQuery(Provider: "claude-code", State: "asking", Repo: "a&b", InWorkflow: false, Board: "brd_1&x"), Token);
 
         Assert.Equal(string.Empty, canned.Seen[0].Query);
         var query = HttpUtility.ParseQueryString(canned.Seen[1].Query);
-        Assert.Equal(["claude-code", "asking", "a&b", "false"], [query["provider"], query["state"], query["repo"], query["inWorkflow"]]);
+        Assert.Equal(["claude-code", "asking", "a&b", "false", "brd_1&x"], [query["provider"], query["state"], query["repo"], query["inWorkflow"], query["board"]]);
         Assert.All(canned.Seen, u => Assert.Equal("/sindri/sessions", u.AbsolutePath));
     }
 

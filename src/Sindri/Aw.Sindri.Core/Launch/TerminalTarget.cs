@@ -22,4 +22,7 @@ public sealed class TerminalTarget(string Socket, bool SocketIsPath, string Sess
 
     /// <summary>Whether the server is foreign.</summary>
     public bool Foreign { get; } = Foreign;
+
+    /// <summary>True when this target addresses a live Rex block rather than a tmux pane.</summary>
+    public bool IsRex { get; init; }
 }

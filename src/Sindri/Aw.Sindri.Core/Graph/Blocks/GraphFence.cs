@@ -9,7 +9,7 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// The test versions of the write ports (spec 2026-11-12 §5.1). Each wrapper passes every call to the live port, unless a test run's recorder is open
 /// (<see cref="GraphTestRecorder.Active"/>): then a write is recorded as a "would have" row and nothing is sent. Reads still run for real.
 /// </summary>
-public static class GraphFence
+public static partial class GraphFence
 {
     /// <summary>Wraps the notify port.</summary>
     /// <param name="live">The live port.</param>
@@ -60,6 +60,26 @@ public static class GraphFence
     /// <param name="live">The live runtime.</param>
     /// <returns>The fenced runtime.</returns>
     public static IRunningToolkits Toolkits(IRunningToolkits live) => new FencedToolkits(live);
+
+    /// <summary>Wraps the settle port: a test run removes no worktree and moves no card.</summary>
+    /// <param name="live">The live port.</param>
+    /// <returns>The fenced port.</returns>
+    public static IBoardSettlePort BoardSettle(IBoardSettlePort live) => new FencedBoardSettle(live);
+
+    /// <summary>Wraps the triage port: a test run answers no question.</summary>
+    /// <param name="live">The live port.</param>
+    /// <returns>The fenced port.</returns>
+    public static ITriageAnswerPort TriageAnswer(ITriageAnswerPort live) => new FencedTriageAnswer(live);
+
+    /// <summary>Wraps the Linear state port: a move is recorded, and no card or issue is read.</summary>
+    /// <param name="live">The live port.</param>
+    /// <returns>The fenced port.</returns>
+    public static ILinearStatePort LinearState(ILinearStatePort live) => new FencedLinearState(live);
+
+    /// <summary>Wraps the aw-meta gate port: a merge-check runs for real (it only reads), a gate-run and a merge-run are recorded and answer a pass.</summary>
+    /// <param name="live">The live port.</param>
+    /// <returns>The fenced port.</returns>
+    public static IMetaGatePort MetaGate(IMetaGatePort live) => new FencedMetaGate(live);
 
     private static ValueTask<Result<T>> Done<T>(T value) => ValueTask.FromResult<Result<T>>(value);
 
@@ -254,5 +274,21 @@ public static class GraphFence
 
         private bool ReadOnly(string toolkit, string tool) =>
             live.Toolkits().Any(k => string.Equals(k.Name, toolkit, StringComparison.Ordinal) && k.Manifest is { } m && m.Tools.Any(t => string.Equals(t.Name, tool, StringComparison.Ordinal) && t.ReadOnly));
+    }
+
+    private sealed class FencedMetaGate(IMetaGatePort live) : IMetaGatePort
+    {
+        public ValueTask<Result<MetaGateVerdict>> Run(MetaGateAsk ask, CancellationToken cancellationToken)
+        {
+            if (!GraphTestRecorder.Active || ask.Action == MetaGateAction.Check)
+            {
+                return live.Run(ask, cancellationToken);
+            }
+
+            var verb = ask.Action == MetaGateAction.Gate ? "gate-run" : "merge-run";
+            var line = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"would have: aw-meta {verb} {ask.Pr} for '{ask.Repo}'");
+            GraphTestRecorder.Record(line);
+            return Done(new MetaGateVerdict(MetaGateOutcome.Passed, Team: null, line, []));
+        }
     }
 }

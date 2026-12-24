@@ -55,7 +55,7 @@ public sealed class ProjectFirstReadTests
 
     private async Task<ProjectFactsAnswer> Read()
     {
-        var answer = await new GetProjectFactsService(_store, _identities, _sync).Handle(
+        var answer = await new GetProjectFactsService(_store, _identities, _sync, new FakeLinearProjectUpdateStore()).Handle(
             new GetProjectFactsRequest(new ProjectFactsRequest([]), MapWorld.HumanWith(Teams)), TestContext.Current.CancellationToken);
         Assert.False(answer.IsError);
         return answer.Value;

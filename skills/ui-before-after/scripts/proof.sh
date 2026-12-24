@@ -3,7 +3,7 @@
 # both builds in parallel, composes the labelled pairs, and prints one line per output file.
 #
 #   proof.sh <pr-number-or-name> <pr-worktree> <scenario.mjs> [--down] [--storybook] [--axe] [--pixel] [--record]
-#     The PR need not exist yet; the label is the worktree's HEAD. Outputs go to ~/.agentic-workflow/vitalizecare-web-app/ui-before-after/pr-<n>/. Stacks stay up for the next iteration unless --down.
+#     The PR need not exist yet; the label is the worktree's HEAD. Outputs go to <AW_DIR>/ui-before-after/pr-<n>/ (AW_DIR is the web-app repo's folder from skills/_shared/repo-slug.sh). Stacks stay up for the next iteration unless --down.
 #     --storybook runs the scenario on each worktree's Storybook instead of the app. --axe saves
 #     each state's axe violations. --pixel writes pixel-diff.txt: which pairs are pixel-identical.
 #     --record saves a video of each side.
@@ -14,9 +14,11 @@
 set -u
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-WEB_APP_ROOT="${WEB_APP_ROOT:-$HOME/work/web-app}"
-STATE_DIR="${UI_BEFORE_AFTER_STATE_DIR:-$HOME/.agentic-workflow/vitalizecare-web-app/ui-before-after/.stacks}"
-OUT_ROOT="${UI_BEFORE_AFTER_OUT_ROOT:-$HOME/.agentic-workflow/vitalizecare-web-app/ui-before-after}"
+. "$HERE/lib/paths.sh"
+WEB_APP_ROOT="$(ui_ba_web_app_root)"
+export WEB_APP_ROOT
+STATE_DIR="$(ui_ba_state_dir)"
+OUT_ROOT="$(ui_ba_out_root)"
 STACK="${UI_BEFORE_AFTER_STACK:-bash $HERE/stack.sh}"
 MAIN_WORKTREE="${UI_BEFORE_AFTER_MAIN_WORKTREE:-bash $HERE/main-worktree.sh}"
 LEASE="${UI_BEFORE_AFTER_LEASE:-bash $HERE/lease.sh}"

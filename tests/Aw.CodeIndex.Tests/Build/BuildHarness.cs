@@ -45,7 +45,7 @@ internal sealed class BuildHarness
 
     public BuildCodeIndexService Service => new(Heads, Snapshot, new StructureWriter(Snapshot, [Parser], Quarantine, Scrubber), new BuildLayers(new EmbeddingsLayer(Embedder, Clock), new GraphLayer(Snapshot, Clock, Scrubber, Graph)), Store, Clock);
 
-    public CodeIndexFacade Facade => new(Service, Store, Embedder, Graph);
+    public CodeIndexFacade Facade => new(Service, Store, Embedder, Graph, parsers: [Parser]);
 
     public EmbedCodeIndexService Embed => new(Store, new EmbeddingsLayer(Embedder, Clock), Clock);
 

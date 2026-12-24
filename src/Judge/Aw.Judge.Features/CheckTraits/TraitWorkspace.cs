@@ -176,7 +176,20 @@ internal sealed class TraitWorkspace(TraitGit git, ITraitStore traits, ITraitFil
         }
 
         var only = request.Traits ?? [];
-        return [.. loaded.Traits.Where(trait => only.Count == 0 || only.Contains(trait.Name, StringComparer.Ordinal))];
+        var linters = new LinterCoverage(files, root);
+        List<Trait> active = [];
+        foreach (var trait in loaded.Traits.Where(trait => only.Count == 0 || only.Contains(trait.Name, StringComparer.Ordinal)))
+        {
+            if (trait.CoveredByLinter is { } linter && linters.Runs(linter))
+            {
+                log.Append(new System.Text.Json.Nodes.JsonObject { ["event"] = "skipped", ["mode"] = request.Mode.ToString().ToLowerInvariant(), ["trait"] = trait.Name, ["repo"] = root, ["reason"] = "covered-by-linter", ["linter"] = linter });
+                continue;
+            }
+
+            active.Add(trait);
+        }
+
+        return active;
     }
 
     // Per file, the excerpts (a file's hunks sized for a request), each against the traits that apply to the file and

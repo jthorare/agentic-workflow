@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Data;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Infrastructure.Views;
 
@@ -16,16 +17,22 @@ internal sealed class PageRows(SqliteStatementCache session)
     private readonly Dictionary<(string View, string Key), string?> _stored = [];
     private readonly Dictionary<(string View, string Key), Staged> _folded = [];
     private readonly Dictionary<(string View, string Key), Staged> _event = [];
+    private readonly List<ViewSkip> _skipped = [];
+    private readonly List<ViewSkip> _eventSkipped = [];
     private EventSavepoint? _savepoint;
 
     /// <summary>The page transaction.</summary>
     internal SqliteStatementCache Session { get; } = session;
+
+    /// <summary>The events the folds passed over on purpose, oldest first; an event that failed is not among them.</summary>
+    internal IReadOnlyList<ViewSkip> Skipped => _skipped;
 
     /// <summary>Starts an event: its writes are staged apart until <see cref="Keep"/> or <see cref="Drop"/>.</summary>
     /// <param name="savepoint">The event's savepoint, opened only if the event's own rows must reach views.db before the page ends.</param>
     internal void Begin(EventSavepoint savepoint)
     {
         _event.Clear();
+        _eventSkipped.Clear();
         _savepoint = savepoint;
     }
 
@@ -47,7 +54,10 @@ internal sealed class PageRows(SqliteStatementCache session)
     /// <summary>Stages the event's write of a row; a null <paramref name="text"/> deletes it.</summary>
     internal void Stage(string view, string key, string? text, long sequence) => _event[(view, key)] = new Staged(text, sequence);
 
-    /// <summary>The event folded cleanly: its rows join the page's.</summary>
+    /// <summary>Notes that a projection passed over the event.</summary>
+    internal void PassOver(ViewSkip skip) => _eventSkipped.Add(skip);
+
+    /// <summary>The event folded cleanly: its rows and what its projections passed over join the page's.</summary>
     internal void Keep()
     {
         foreach (var (id, staged) in _event)
@@ -55,6 +65,8 @@ internal sealed class PageRows(SqliteStatementCache session)
             _folded[id] = staged;
         }
 
+        _skipped.AddRange(_eventSkipped);
+        _eventSkipped.Clear();
         _event.Clear();
         _savepoint = null;
     }
@@ -63,6 +75,7 @@ internal sealed class PageRows(SqliteStatementCache session)
     internal void Drop()
     {
         _event.Clear();
+        _eventSkipped.Clear();
         _savepoint = null;
     }
 

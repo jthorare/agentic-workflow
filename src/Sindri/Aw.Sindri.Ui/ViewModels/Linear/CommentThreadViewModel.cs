@@ -4,8 +4,8 @@ namespace Aw.Sindri.Ui.ViewModels.Linear;
 
 /// <summary>
 /// One thread on the comment panel (<see cref="ThreadedCommentPanelViewModel"/>): its first comment, the replies under it and its own reply box. The box has its
-/// own client id, made at its first character and sent again by Retry, so a reply is never posted twice; a refused reply keeps its text. The panel keeps the
-/// same thread object across re-reads of the issue, so a reply being typed survives them.
+/// own client id, made at its first character and sent again by Retry, so a reply is never posted twice; a refused reply keeps its text. Once a send has no answer the
+/// box stays locked with Retry until the reply is posted or discarded. The panel keeps the same thread object across re-reads of the issue, so a reply being typed survives them.
 /// </summary>
 internal sealed partial class CommentThreadViewModel : ObservableObject
 {
@@ -68,6 +68,12 @@ internal sealed partial class CommentThreadViewModel : ObservableObject
 
     /// <summary>The Retry button's text.</summary>
     public string RetryText => Labels.LinearRetry;
+
+    /// <summary>The Discard button's text, beside Retry.</summary>
+    public string DiscardText => Labels.LinearDiscardReply;
+
+    /// <summary>The line beside Discard: the reply may have landed.</summary>
+    public string DiscardNote => Labels.LinearReplyDiscardNote;
 
     /// <summary>The reply box's placeholder.</summary>
     public string ReplyPlaceholder => Labels.LinearReplyPlaceholder;
@@ -181,8 +187,8 @@ internal sealed partial class CommentThreadViewModel : ObservableObject
     /// <summary>True when the Reply button shows: the owner may reply and the box is closed.</summary>
     public bool ShowsReplyButton => Allowed && !IsReplying;
 
-    /// <summary>True when the reply box shows.</summary>
-    public bool ShowsReplyBox => Allowed && IsReplying;
+    /// <summary>True when the reply box shows. An unconfirmed reply stays on screen also when the issue stops taking writes: only the owner drops it.</summary>
+    public bool ShowsReplyBox => IsReplying && (Allowed || IsUnknown);
 
     /// <summary>True when the box takes typing: no reply is out or unknown.</summary>
     public bool CanType => Allowed && !IsLocked;
@@ -190,19 +196,23 @@ internal sealed partial class CommentThreadViewModel : ObservableObject
     /// <summary>True when Post works: something other than spaces is typed, within the cap, and the box takes typing.</summary>
     public bool CanPost => CanType && IsReplying && HasDraft && ReplyText.Length <= ReplyCap;
 
-    /// <summary>True after a reply with no answer: Retry sends the same client id and text.</summary>
-    public bool CanRetry => Unknown && Allowed && !IsPosting;
+    /// <summary>True after a reply with no answer, until it is posted or discarded: Retry sends the same client id and text, and Discard sits beside it.</summary>
+    public bool CanRetry => IsUnknown && !IsPosting;
 
-    /// <summary>True when Cancel works: no reply is out or unknown (an unknown one is retried, or dropped with the sheet's Discard).</summary>
+    /// <summary>True when Cancel works: no reply is out or unknown.</summary>
     public bool CanCancel => !IsLocked;
+
+    /// <summary>True when Cancel shows: an unconfirmed reply has Discard instead, which says what it can't undo.</summary>
+    public bool ShowsCancel => !IsUnknown;
 
     /// <summary>True when a reply is typed and not posted.</summary>
     internal bool HasDraft => !string.IsNullOrWhiteSpace(ReplyText);
 
     /// <summary>True while a reply is out or its outcome is unknown.</summary>
-    internal bool IsLocked => IsPosting || Unknown;
+    internal bool IsLocked => IsPosting || IsUnknown;
 
-    private bool Unknown { get; set; }
+    /// <summary>True once a send had no answer, so the reply may be in Linear: a refused Retry says nothing about that first send and changes nothing here.</summary>
+    internal bool IsUnknown { get; private set; }
 
     /// <summary>Opens the reply box and asks for focus in it.</summary>
     internal void StartReply()
@@ -220,14 +230,19 @@ internal sealed partial class CommentThreadViewModel : ObservableObject
     /// <summary>Closes the reply box and drops what was typed. Nothing happens while a reply is out or unknown.</summary>
     internal void CancelReply()
     {
-        if (!IsReplying || IsLocked)
+        if (IsReplying && !IsLocked)
         {
-            return;
+            Close();
         }
+    }
 
-        Reset();
-        _panel.DraftChanged();
-        _panel.Focus(this, CommentThreadFocus.ReplyButton);
+    /// <summary>Drops an unconfirmed reply and closes the box. Nothing is sent: the reply may already be in Linear, and the line beside the button says so.</summary>
+    internal void DiscardReply()
+    {
+        if (CanRetry)
+        {
+            Close();
+        }
     }
 
     /// <summary>Posts the reply with the thread's first comment as its parent. Nothing happens when Post is off.</summary>
@@ -252,7 +267,7 @@ internal sealed partial class CommentThreadViewModel : ObservableObject
     /// <summary>Drops the reply box's state: the typed text, the client id, the lines under it.</summary>
     internal void Reset()
     {
-        (_clientId, Unknown) = (null, false);
+        (_clientId, IsUnknown) = (null, false);
         IsPosting = false;
         (ReplyStatus, ReplyError) = (string.Empty, string.Empty);
         ReplyText = string.Empty;
@@ -262,6 +277,13 @@ internal sealed partial class CommentThreadViewModel : ObservableObject
     /// <summary>The panel moved to another issue: an answer still on its way is ignored.</summary>
     internal void Drop() => _dropped = true;
 
+    private void Close()
+    {
+        Reset();
+        _panel.DraftChanged();
+        _panel.Focus(this, CommentThreadFocus.ReplyButton);
+    }
+
     private void NotifyReply()
     {
         OnChanged(nameof(ShowsReplyButton));
@@ -270,6 +292,7 @@ internal sealed partial class CommentThreadViewModel : ObservableObject
         OnChanged(nameof(CanPost));
         OnChanged(nameof(CanRetry));
         OnChanged(nameof(CanCancel));
+        OnChanged(nameof(ShowsCancel));
         OnChanged(nameof(ReplyNote));
         OnChanged(nameof(HasReplyNote));
     }

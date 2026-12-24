@@ -16,6 +16,8 @@ Lists the newest human turns of your local agent sessions (Claude Code, Codex an
 | `sessions` | number | How many sessions the turns come from. |
 | `turns` | number | How many turns the batches hold. |
 | `truncated` | boolean | True when `maxTurns` cut older turns off. |
+| `providers` | object | Turns per agent before the cut, such as `{"claude-code": 12}`. A turn whose agent the reader doesn't know counts as `unknown`. |
+| `missing` | array | The agents named in `providers` config that gave no turn at all. Empty when the config names none. |
 
 - Only prompts a person typed count. Assistant turns and subagent sessions are left out.
 - The step reads files only and writes nothing. A test run reads them for real.

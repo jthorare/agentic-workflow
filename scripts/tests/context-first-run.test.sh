@@ -324,7 +324,7 @@ STUB
   expect "--time prints the six steps and the total (exit 0)" 0 "first-run home " "first-run profile " "first-run serve " "first-run workflow " "first-run app " "first-run rows " "first-run total "
   order="$(printf '%s\n' "$OUT" | grep -E '^first-run ' | awk '{print $2}' | tr '\n' ' ')"
   if [ "$order" = "home profile serve workflow app rows total " ]; then ok "the lines come in order: home profile serve workflow app rows total"; else fail "the lines come in order (got: $order)"; fi
-  if printf '%s\n' "$OUT" | grep -qE '^first-run (home|profile|serve|workflow|app|rows|total) [0-9]+\.[0-9]$'; then ok "each number has one decimal"; else fail "each number has one decimal"; fi
+  if grep -qE '^first-run (home|profile|serve|workflow|app|rows|total) [0-9]+\.[0-9]$' <<< "$OUT"; then ok "each number has one decimal"; else fail "each number has one decimal"; fi
   J="$HOME_T/first-run.json"
   if jq -e '(.ok == true) and ((.steps | keys | sort) == ["app","home","profile","rows","serve","workflow"]) and (.total | type == "number") and ([.steps[]] | all(type == "number"))' "$J" >/dev/null 2>&1; then ok "first-run.json holds ok, the six steps and the total"; else fail "first-run.json holds ok, the six steps and the total"; cat "$J" 2>/dev/null | sed 's/^/       | /'; fi
   if logged 'wf show hello-sindri' && logged 'wf create hello-sindri --template hello-sindri' && logged 'wf activate hello-sindri' && logged 'wf run hello-sindri' \

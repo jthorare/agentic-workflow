@@ -3,20 +3,20 @@ using Aw.Sindri.Core.Events;
 
 namespace Aw.Sindri.Tests.Catalog;
 
-/// <summary>The fourteen 'home.*' event types (home spec §3.1, §8) in the event catalog.</summary>
+/// <summary>The fifteen 'home.*' event types (home spec §3.1, §8) in the event catalog.</summary>
 public sealed class HomeEventCatalogTests
 {
     private static readonly string[] _types =
     [
-        "home.row.raised", "home.row.changed", "home.row.cleared", "home.row.seen", "home.row.snoozed", "home.row.woke", "home.row.done", "home.row.revived", "home.row.muted",
+        "home.row.raised", "home.row.changed", "home.row.cleared", "home.row.seen", "home.row.snoozed", "home.row.woke", "home.row.done", "home.row.revived", "home.row.muted", "home.decision.clarified",
         "home.act.sent", "home.act.landed", "home.act.failed", "home.brief.written", "home.cursor.moved",
     ];
 
-    /// <summary>The fourteen type names.</summary>
+    /// <summary>The fifteen type names.</summary>
     public static TheoryData<string> Types => [.. _types];
 
     [Fact, Trait("Lane", "unit")]
-    public void All_fourteen_home_events_are_registered_once()
+    public void All_fifteen_home_events_are_registered_once()
     {
         var home = EventCatalog.All.Where(static e => e.Type.StartsWith("home.", StringComparison.Ordinal)).Select(static e => e.Type).ToList();
         var constants = typeof(EventTypes).GetFields(BindingFlags.Public | BindingFlags.Static)

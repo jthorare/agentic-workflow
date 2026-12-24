@@ -1,5 +1,6 @@
 using Aw.Context.Core.Models;
 using Aw.Sindri.Core.Doctor;
+using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Features.GetStatus;
 
 namespace Aw.Sindri.Host.Models;
@@ -17,6 +18,11 @@ internal static class ChoicePortRegistration
             var judge = sp.GetRequiredService<JudgeCatalog>();
             return new JevChoicePort(judge.Classifier, judge.Providers, new JevAvailability(sp.GetRequiredService<IApprovedModels>(), sp.GetRequiredService<IJevKeyProbe>()), sp.GetRequiredService<Core.Jobs.IJobContextAccessor>(),
                 sp.GetRequiredService<IModelCallLog>(), sp.GetRequiredService<Kernel.Ids.IIdGenerator>(), sp.GetRequiredService<TimeProvider>());
+        })
+        .AddSingleton<IReviewGuideClassifier>(sp =>
+        {
+            var judge = sp.GetRequiredService<JudgeCatalog>();
+            return new JevReviewGuideClassifier(judge.Classifier, judge.Providers, judge.Redactor);
         })
         .AddSingleton(sp => sp.GetRequiredService<IModelPort>() as IModelPromptBudget ?? new WidePromptBudget())
         .AddSingleton<IJevKeyProbe>(sp => new JevKey(environment, sp.GetRequiredService<JudgeCatalog>().ProcessRunner, OperatingSystem.IsMacOS()))

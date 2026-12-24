@@ -124,16 +124,20 @@ public sealed class ReplaceTokenTests
         Assert.False(tile.ReplaceToken.HasValue);   // a refused token is forgotten: paste another
     }
 
-    [Fact]
-    public async Task A_check_that_never_judged_the_token_shows_amber_and_keeps_it_in_the_box_for_another_try()
+    [Theory]
+    [InlineData("SND-CONN-019", "Couldn't reach GitHub to check the new token")]
+    [InlineData("SND-CONN-021", "GitHub needs the new token authorized for your organization's SSO")]
+    public async Task A_check_that_never_judged_the_token_shows_amber_and_keeps_it_in_the_box_for_another_try(string code, string words)
     {
         var tile = await Tile();
-        _f.Server.NextReplaceKeyError = new Error("SND-CONN-019", ErrorKind.Unavailable, "no answer");
+        _f.Server.NextReplaceKeyError = new Error(code, ErrorKind.Unavailable, "no answer");
         tile.StartReplace();
         tile.ReplaceToken.Text = Fresh;
 
         await tile.Replace(Token);
 
+        Assert.StartsWith(words, tile.ReplaceError, StringComparison.Ordinal);
+        Assert.DoesNotContain("SND-", tile.ReplaceError, StringComparison.Ordinal);
         Assert.True(tile.ReplaceErrorIsCaution);
         Assert.True(tile.ReplaceToken.HasValue);
         Assert.True(tile.CanSendReplace);

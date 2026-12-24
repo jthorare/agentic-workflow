@@ -23,6 +23,9 @@ public sealed record RepoHealth(string Repo, string State, int? EmbeddingsPercen
     /// <summary>How long this serve has read the repo as queued, or null when it isn't queued; set by RepoHealths from its <see cref="QueuedClock"/>. Internal, so it isn't in the API answer (#3440).</summary>
     internal TimeSpan? QueuedFor { get; init; }
 
+    /// <summary>True when the repo's checkout is off its default branch and no default-branch commit exists to build from, so no tick can rebuild it and the status says so instead of promising one (#5614). Set by <see cref="Of(RepoStatus, IndexRepoHead?, IReadOnlyList{JobRow}, IReadOnlyList{JobRow}, DateTimeOffset)"/>; internal, so it isn't in the API answer.</summary>
+    internal bool OffDefaultNoTip { get; init; }
+
     /// <summary>True when code-index-main-move is paused and this repo has no build coming (no index, behind main or in backoff): the card says so and names the resume, as doctor does (#3561). Set by <see cref="Unqueued"/>.</summary>
     public bool Paused { get; init; }
 
@@ -64,7 +67,7 @@ public sealed record RepoHealth(string Repo, string State, int? EmbeddingsPercen
         ArgumentNullException.ThrowIfNull(ended);
         var percent = Percent(status.Layers.FirstOrDefault(static l => l.Layer == LayerName.Embeddings)?.Detail);
         var (state, waiting) = Overlay(status, live, running, ended, now);
-        return new RepoHealth(status.Repo.Value, state, percent, waiting) { _beneathWaiting = waiting is null ? null : BeneathWaiting(status, live) };
+        return new RepoHealth(status.Repo.Value, state, percent, waiting) { _beneathWaiting = waiting is null ? null : BeneathWaiting(status, live), OffDefaultNoTip = live is { Head: not null, OnDefaultBranch: false, DefaultTip: null } };
     }
 
     /// <summary>The health read again against code-index-main-move: a paused service starts no build and no retry, so 'queued' is missing, 'waiting' is what the repo is beneath it, and <see cref="Paused"/> is set for a repo that waits on a build (#3399, #3561).</summary>
@@ -122,7 +125,9 @@ public sealed record RepoHealth(string Repo, string State, int? EmbeddingsPercen
         return Word(waiting: null, missing, behind: missing || Moved(status, live), live);
     }
 
-    private static bool Moved(RepoStatus status, IndexRepoHead? live) => live?.Head is { } head && head != status.Commit;
+    // The index answers for the default branch: "behind" is the default tip against the index, on or off the default branch, as the build service decides (#5614); with no tip to compare, the head decides.
+    private static bool Moved(RepoStatus status, IndexRepoHead? live) =>
+        live is { DefaultTip: { } tip } ? tip != status.Commit : live?.Head is { } head && head != status.Commit;
 
     private static string Word(string? waiting, bool missing, bool behind, IndexRepoHead? live) =>
         waiting is not null ? "waiting" : missing ? MissingWord(live) : behind ? "stale" : "ok";

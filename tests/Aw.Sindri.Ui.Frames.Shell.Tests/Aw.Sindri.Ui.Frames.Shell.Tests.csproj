@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The shell window, top bar and tab navigation. -->
+  <Import Project="../Aw.Sindri.Ui.Frames.props" />
+</Project>

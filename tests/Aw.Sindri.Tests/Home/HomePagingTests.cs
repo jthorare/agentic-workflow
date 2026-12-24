@@ -49,4 +49,25 @@ public sealed class HomePagingTests
         Expect.Sequence(["gh:pr:b#2"], page.Rows.Select(static r => r.Id.Value));
         Assert.Equal(new HomeCounts(NeedsYou: 1, Moving: 1, Snoozed: 1, Done: 1), page.Counts);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public void The_minion_queue_never_counts_in_needs_you_and_reads_apart()
+    {
+        HomeRow[] rows =
+        [
+            HomeRowSamples.Row("gh:pr:a#1"),
+            HomeRowSamples.Row("lane:recycle:api") with { Channel = HomeChannel.Minion },
+            HomeRowSamples.Row("lane:recycle:web") with { Channel = HomeChannel.Minion },
+        ];
+
+        var owner = HomePaging.Page(rows, new HomeQuery(Group: null, _open, After: null, Limit: 10, Channel: HomeChannel.Owner));
+        var minion = HomePaging.Page(rows, new HomeQuery(Group: null, _open, After: null, Limit: 10, Channel: HomeChannel.Minion));
+        var both = HomePaging.Page(rows, new HomeQuery(Group: null, _open, After: null, Limit: 10));
+
+        Expect.Sequence(["gh:pr:a#1"], owner.Rows.Select(static r => r.Id.Value));
+        Expect.Sequence(["lane:recycle:api", "lane:recycle:web"], minion.Rows.Select(static r => r.Id.Value));
+        Assert.Equal(3, both.Rows.Count);
+        Assert.Equal((1, 2), (owner.Counts.NeedsYou, owner.Counts.Minion));
+        Assert.Equal(owner.Counts, minion.Counts);
+    }
 }

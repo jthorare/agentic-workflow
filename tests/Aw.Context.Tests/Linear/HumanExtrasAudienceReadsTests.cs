@@ -97,7 +97,7 @@ public sealed class HumanExtrasAudienceReadsTests : IAsyncLifetime
         var store = new FakeRecordStore();
         var projects = new[] { Project(_teamProject, "linear:SPL"), Project(_humanOnlyProject, ProfileAudiencePolicy.OwnerLibrary) }.Select(r => RecordSamples.Write(r, r.Title)).ToArray();
         _ = await store.Commit(RecordSamples.Batch(LinearSourceIds.Projects, 1, projects), Ct);
-        var answer = await new GetProjectFactsService(store, new FakeSourceIdentityStore(), new FakeIndexSync()).Handle(new GetProjectFactsRequest(new ProjectFactsRequest([]), scope), Ct);
+        var answer = await new GetProjectFactsService(store, new FakeSourceIdentityStore(), new FakeIndexSync(), new FakeLinearProjectUpdateStore()).Handle(new GetProjectFactsRequest(new ProjectFactsRequest([]), scope), Ct);
         Assert.False(answer.IsError);
         return answer.Value;
     }

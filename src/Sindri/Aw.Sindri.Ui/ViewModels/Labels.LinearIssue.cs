@@ -73,4 +73,10 @@ internal static partial class Labels
     /// <param name="count">How many changes the strip holds.</param>
     /// <returns>"3 new on your Linear issues".</returns>
     internal static string LinearNewLine(int count) => string.Create(CultureInfo.InvariantCulture, $"{count} new on your Linear issues");
+
+    /// <summary>Home distinguishes stored changes from the live assignment read beside them.</summary>
+    /// <param name="count">Distinct issues with activity since the last seen marker.</param>
+    /// <returns>The cached activity count.</returns>
+    internal static string LinearCachedChanges(int count) =>
+        string.Create(CultureInfo.InvariantCulture, $"{count} Linear {(count == 1 ? "issue" : "issues")} changed since you looked (cached)");
 }

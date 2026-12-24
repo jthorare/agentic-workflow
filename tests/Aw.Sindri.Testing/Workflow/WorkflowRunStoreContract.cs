@@ -89,6 +89,30 @@ public abstract partial class WorkflowRunStoreContract
         Expect.Sequence([Run(2).Id, Run(3).Id], inFlight.Select(static r => r.Id));
     }
 
+    /// <summary>Queued, running and waiting runs across every workflow are in flight, ordered by start time then id; ended runs are not.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task InFlight_over_all_workflows_lists_only_queued_running_and_waiting_runs_oldest_first()
+    {
+        var store = Create(new FakeTimeProvider(KnownInstants.Epoch));
+        var other = WorkflowId.From("WF-00000000000000000000000000000002");
+        var t1 = KnownInstants.Epoch + TimeSpan.FromMinutes(1);
+        var t2 = KnownInstants.Epoch + TimeSpan.FromMinutes(2);
+        var waiting = Run(4, WorkflowRunStatus.Waiting) with { StartedAt = t2 };
+        var queued = Run(5, WorkflowRunStatus.Queued) with { StartedAt = t1 };
+        var runningOther = Run(6, WorkflowRunStatus.Running) with { WorkflowId = other, Id = WorkflowRunId.Of(WorkflowSlug.From("another"), 1, 1), StartedAt = t1 };
+        _ = (await store.Insert(Run(1, WorkflowRunStatus.Succeeded), Token)).Value;
+        _ = (await store.Insert(Run(2, WorkflowRunStatus.Failed), Token)).Value;
+        _ = (await store.Insert(Run(3, WorkflowRunStatus.Cancelled), Token)).Value;
+        _ = (await store.Insert(waiting, Token)).Value;
+        _ = (await store.Insert(queued, Token)).Value;
+        _ = (await store.Insert(runningOther, Token)).Value;
+
+        var inFlight = (await store.InFlight(Token)).Value;
+
+        Expect.Sequence([runningOther.Id, queued.Id, waiting.Id], inFlight.Select(static r => r.Id));
+    }
+
     /// <summary>The recent list holds runs of every status, newest first, cut at the limit, and none of another workflow's.</summary>
     /// <returns>The test.</returns>
     [Fact]

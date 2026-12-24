@@ -7,12 +7,13 @@ using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.GetProposal;
 using Aw.Sindri.Features.ListProposals;
 using Aw.Sindri.Features.RejectProposal;
+using Aw.Sindri.Features.ReleaseProposal;
 
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
-/// 'sindri proposals [--state S]', 'sindri proposal show &lt;id&gt;' and 'sindri proposal reject &lt;id&gt;' (issue 3787, piece 3), each with --json: clients of the proposal routes.
-/// The reads never start the control plane; reject is the owner's and may start it. A proposal's text is model output over transcript text, so it is fenced as untrusted
+/// 'sindri proposals [--state S]', 'sindri proposal show &lt;id&gt;', 'sindri proposal reject &lt;id&gt;' and 'sindri proposal release &lt;id&gt;' (issue 3787, piece 3), each with --json: clients of the proposal routes.
+/// The reads never start the control plane; reject and release are the owner's and may start it. A proposal's text is model output over transcript text, so it is fenced as untrusted
 /// when stdout isn't a terminal (an agent reading it) or with --fence.
 /// </summary>
 /// <param name="client">The API client.</param>
@@ -21,7 +22,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="stdoutIsTerminal">Whether stdout is a terminal; the default asks the console.</param>
 internal sealed class ProposalVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, Func<bool>? stdoutIsTerminal = null)
 {
-    internal const string Usage = "usage: sindri proposals [--state proposed|staged|held|published|merged|rejected] [--json] [--fence|--no-fence] | proposal show <id> [--json] [--fence|--no-fence] | proposal reject <id> [--json]";
+    internal const string Usage = "usage: sindri proposals [--state proposed|staged|held|published|merged|rejected] [--json] [--fence|--no-fence] | proposal show <id> [--json] [--fence|--no-fence] | proposal reject <id> [--json] | proposal release <id> [--json]";
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
@@ -31,7 +32,7 @@ internal sealed class ProposalVerbs(ControlPlaneClient client, Output output, Fu
             return await output.Error(SindriErrors.InvalidInput.With(Usage)).ConfigureAwait(false);
         }
 
-        var down = ensureRunning is null ? null : await ensureRunning(line.Verb == "reject", ct).ConfigureAwait(false);
+        var down = ensureRunning is null ? null : await ensureRunning(line.OwnerWrite, ct).ConfigureAwait(false);
         if (down is not null)
         {
             return await output.Error(down).ConfigureAwait(false);
@@ -43,6 +44,7 @@ internal sealed class ProposalVerbs(ControlPlaneClient client, Output output, Fu
         {
             "list" => await Show(await client.Get<ListProposalsResponse>("/sindri/proposals" + UrlQuery.Of([("state", line.State)]), ct).ConfigureAwait(false), line.Json, l => ListText(l, fence)).ConfigureAwait(false),
             "show" => await Show(await client.Get<GetProposalResponse>($"/sindri/proposals/{path}", ct).ConfigureAwait(false), line.Json, p => ShowText(p, fence)).ConfigureAwait(false),
+            "release" => await Show(await client.Post<object?, ReleaseProposalResponse>($"/sindri/proposals/{path}/release", body: null, ct).ConfigureAwait(false), line.Json, static r => $"{r.Proposal.Id.Value} released\n").ConfigureAwait(false),
             _ => await Show(await client.Post<object?, RejectProposalResponse>($"/sindri/proposals/{path}/reject", body: null, ct).ConfigureAwait(false), line.Json, static r => $"{r.Proposal.Id.Value} rejected\n").ConfigureAwait(false),
         };
     }

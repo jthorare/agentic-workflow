@@ -7,7 +7,7 @@ using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Core.Graph.Blocks;
 
-/// <summary>Reads a stored card and its board at execution time, without handing free-form titles to later steps.</summary>
+/// <summary>Reads a stored card and its board at execution time by card ID or primary PR.</summary>
 /// <param name="views">The board and card projections.</param>
 /// <param name="ledger">The durable head, including changes the projector has not seen.</param>
 /// <param name="progress">Waits for the projector to reach that head.</param>
@@ -18,11 +18,17 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
         ["cardId"] = "string",
         ["boardId"] = "string",
         ["boardRepo"] = "string?",
+        ["title"] = "string",
         ["version"] = "number",
         ["handsOff"] = "boolean",
+        ["notes"] = "string?",
+        ["priority"] = "string?",
+        ["due"] = "string?",
+        ["labels"] = "string?",
         ["issueKey"] = "string?",
         ["primaryPr"] = "string?",
         ["column"] = "string",
+        ["links"] = "array",
         ["snapshot"] = "object",
     });
 
@@ -39,10 +45,13 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
     public bool IsTrigger => false;
 
     /// <inheritdoc />
-    public BlockSchema Config { get; } = new([new("cardId", BlockFieldType.Text, Caption: "Card ID")]);
+    public BlockSchema Config { get; } = new([
+        new("cardId", BlockFieldType.Text, Required: false, Caption: "Card ID"),
+        new("pr", BlockFieldType.Text, Required: false, Caption: "Pull request"),
+    ]);
 
     /// <inheritdoc />
-    public string Example => """{"cardId":"{{start.payload.cardId}}"}""";
+    public string Example => """{"cardId":"{{trigger.payload.cardId}}"}""";
 
     /// <inheritdoc />
     public BlockOutputs OutputsFor(JsonObject config) => _outputs;
@@ -51,23 +60,57 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
     public IReadOnlyList<(string Field, string Problem)> CheckConfig(JsonObject config)
     {
         ArgumentNullException.ThrowIfNull(config);
-        var id = config["cardId"];
-        return id is JsonValue value && value.TryGetValue<string>(out var text) && (ConfigValues.IsReference(text) || BoardCardId.TryFrom(text, out _))
-            ? []
-            : [("cardId", "Use a board card ID or a reference to one")];
+        var cid = TextOf(config, "cardId");
+        var pr = TextOf(config, "pr");
+        if (cid is null && pr is null)
+        {
+            return [("cardId", "Use a board card ID, a pull request ('owner/repo#number'), or a reference to one")];
+        }
+
+        if (cid is not null && !ConfigValues.IsReference(cid) && !BoardCardId.TryFrom(cid, out _))
+        {
+            return [("cardId", "Use a board card ID or a reference to one")];
+        }
+
+        return pr is not null && !ConfigValues.IsReference(pr) && !BoardPr.TryParse(pr, out _, out _)
+            ? [("pr", "Use a pull request as 'owner/repo#number' or a reference to one")]
+            : [];
     }
+
+    private static string? TextOf(JsonObject config, string field) =>
+        config[field] is JsonValue v && v.TryGetValue<string>(out var s) && !string.IsNullOrWhiteSpace(s) ? s : null;
 
     /// <inheritdoc />
     public async ValueTask<Result<BlockResult>> Execute(BlockContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (context.Config["cardId"] is not JsonValue value || !value.TryGetValue<string>(out var text) || !BoardCardId.TryFrom(text, out var id))
+        var lookup = ParseLookup(context.Config);
+        if (lookup.IsError)
         {
-            return SindriErrors.GraphBlockFailed.With("board_card needs a valid cardId");
+            return lookup.Error;
         }
 
         var ready = await Ready(cancellationToken).ConfigureAwait(false);
-        return ready.IsError ? ready.Error : await Read(id, cancellationToken).ConfigureAwait(false);
+        return ready.IsError ? ready.Error : await Read(lookup.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static Result<(BoardCardId? Id, string? Pr)> ParseLookup(JsonObject config)
+    {
+        if (config["cardId"] is JsonValue idVal && idVal.TryGetValue<string>(out var idText) && !string.IsNullOrWhiteSpace(idText))
+        {
+            return BoardCardId.TryFrom(idText, out var id)
+                ? (id, null)
+                : SindriErrors.GraphBlockFailed.With("board_card needs a valid cardId");
+        }
+
+        if (config["pr"] is JsonValue prVal && prVal.TryGetValue<string>(out var prText) && !string.IsNullOrWhiteSpace(prText))
+        {
+            return BoardPr.TryParse(prText, out var repo, out var number)
+                ? (null, BoardPr.Format(repo, number))
+                : SindriErrors.GraphBlockFailed.With($"board_card needs a valid pull request ('owner/repo#number'), got '{prText}'");
+        }
+
+        return SindriErrors.GraphBlockFailed.With("board_card needs a valid cardId or pr");
     }
 
     // Sample once. Waiting for a moving head can starve a busy workflow, but the projector's cached head can miss a pause.
@@ -86,28 +129,34 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
         }
 
         var state = await views.State(cancellationToken).ConfigureAwait(false);
-        if (state.IsError || state.Value is not { Rebuilding: false, StalledAt: null })
+        return state.IsError ? state.Error : state.Value switch
         {
-            return state.IsError ? state.Error : SindriErrors.GraphBlockFailed.With("Board views are missing, rebuilding or stalled");
-        }
-
-        return state.Value.Cursor < head.Value
-            ? SindriErrors.ViewsBehind.With("Board views fell behind the sampled ledger head")
-            : Unit.Value;
+            { StalledAt: not null } => SindriErrors.ViewsStalled.With("Board views are stalled"),
+            null or { Rebuilding: true } => SindriErrors.ViewsRebuilding.With("Board views are missing or rebuilding"),
+            { } now when now.Cursor < head.Value => SindriErrors.ViewsBehind.With("Board views fell behind the sampled ledger head"),
+            _ => Unit.Value,
+        };
     }
 
-    private async ValueTask<Result<BlockResult>> Read(BoardCardId id, CancellationToken cancellationToken)
+    private async ValueTask<Result<BlockResult>> Read((BoardCardId? Id, string? Pr) lookup, CancellationToken cancellationToken)
     {
-        var found = await views.Get<BoardCardRow>(ViewNames.BoardCards, id.Value, cancellationToken).ConfigureAwait(false);
-        if (found.IsError || found.Value is not { } card)
+        var found = await FindCard(lookup, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
         {
-            return found.IsError ? found.Error : SindriErrors.GraphBlockFailed.With($"No stored card '{id.Value}'");
+            return found.Error;
         }
 
+        var card = found.Value;
         var board = await views.Get<BoardRow>(ViewNames.Boards, card.Board.Value, cancellationToken).ConfigureAwait(false);
         if (board.IsError || board.Value is null)
         {
-            return board.IsError ? board.Error : SindriErrors.GraphBlockFailed.With($"No board for card '{id.Value}'");
+            return board.IsError ? board.Error : SindriErrors.GraphBlockFailed.With($"No board for card '{card.Id.Value}'");
+        }
+
+        var lines = await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, cancellationToken).ConfigureAwait(false);
+        if (lines.IsError)
+        {
+            return lines.Error;
         }
 
         var outputs = new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
@@ -115,13 +164,51 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
             ["cardId"] = card.Id.Value,
             ["boardId"] = card.Board.Value,
             ["boardRepo"] = board.Value.Repo,
+            ["title"] = card.Title,
             ["version"] = card.Version,
             ["handsOff"] = card.HandsOff,
+            ["notes"] = card.Notes,
+            ["priority"] = card.Priority,
+            ["due"] = card.Due,
+            ["labels"] = card.Labels,
             ["issueKey"] = card.IssueKey,
             ["primaryPr"] = card.PrimaryPr,
             ["column"] = card.Column,
+            ["links"] = LinksJson(card, lines.Value),
         };
         outputs["snapshot"] = new JsonObject(outputs.Select(static pair => KeyValuePair.Create(pair.Key, pair.Value?.DeepClone())));
         return new BlockResult(outputs);
+    }
+
+    private static JsonArray LinksJson(BoardCardRow card, IReadOnlyList<BoardCardHistoryRow> lines) =>
+        [
+            .. BoardCardDetail.Of(card, lines).Links.Select(static l => (JsonNode)new JsonObject
+            {
+                ["kind"] = l.Kind,
+                ["reference"] = l.Reference,
+                ["primary"] = l.Primary,
+                ["from"] = l.From,
+            }),
+        ];
+
+    private async ValueTask<Result<BoardCardRow>> FindCard((BoardCardId? Id, string? Pr) lookup, CancellationToken cancellationToken)
+    {
+        if (lookup.Id is { } id)
+        {
+            var byId = await views.Get<BoardCardRow>(ViewNames.BoardCards, id.Value, cancellationToken).ConfigureAwait(false);
+            return byId.IsError ? byId.Error : byId.Value ?? (Result<BoardCardRow>)SindriErrors.GraphBlockFailed.With($"No stored card '{id.Value}'");
+        }
+
+        var byPr = await views.Where<BoardCardRow>(ViewNames.BoardCards, ViewColumn.PrimaryPr, lookup.Pr ?? string.Empty, cancellationToken).ConfigureAwait(false);
+        if (byPr.IsError)
+        {
+            return byPr.Error;
+        }
+
+        // why: a removed card is off its board, so it is neither the PR's card nor a second one
+        BoardCardRow[] bound = [.. byPr.Value.Where(static c => !c.Removed)];
+        return bound.Length == 1
+            ? bound[0]
+            : SindriErrors.GraphBlockFailed.With(bound.Length == 0 ? $"No stored card bound to pull request '{lookup.Pr}'" : $"Multiple cards bound to pull request '{lookup.Pr}'");
     }
 }

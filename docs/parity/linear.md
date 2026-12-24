@@ -148,7 +148,8 @@ Evidence paths are relative to the repo root.
 |---|---|---|---|---|
 | Projects list | Projects page | Projects page: led, attached and hand-made cards from the store | done | `docs/superpowers/specs/2026-10-29-sindri-projects-page-design.md`; `Api/Projects/ProjectCardView.cs` |
 | Project health (read) | on track / at risk / off track (confirmed) | Card shows Linear's newest update health | done | projects spec, health row |
-| Post a project update | update with health | Read only; Linear projects are read-only here (state is Linear's) | missing #3006 | #2962 note |
+| Post a project update | update with health | CLI and API: `sindri linear project update <project> <text> --health <health>` (the owner's only); no form in the app yet | partial | `Features/LinearIssues/PostLinearProjectUpdateService.cs`; #4980 |
+| Create / edit a project | name, summary, lead, teams, start and target date | CLI and API: `sindri linear project create` and `edit` (the owner's only; an edit doesn't change the teams or the status); no form in the app yet | partial | `Features/LinearIssues/CreateLinearProjectService.cs`, `ChangeLinearProjectService.cs`; #4980 |
 | Project state / hide / notes | n/a | Hand-made: S picker; hide / unhide, notes; Linear-fed shows "state is Linear's" | done | `Api/Projects/ProjectHide.cs`; #2961 comment |
 | Card opens something | click through | "A card opens nothing; counts link nowhere" | missing #2971 | #2971 |
 | Project keys (`S`, `H`, `E`, `O`, `Delete`) | n/a | Missing | missing #2962 | #2962 |
@@ -194,4 +195,4 @@ Run `grep -c` on the Status column to refresh; the totals at the time of writing
 9. Relations (blocks / blocked by / duplicate) and parent / sub-issue create. Used daily in planning.
 10. Saved views and group / order options. The "my open, no cycle" view. (#2961 postpones this on purpose; the four fixed views must cover it first.)
 
-Close behind: due date and estimate fields, project update with health, optimistic write under 2 s, MCP / CLI read and write of Linear issues for agents.
+Close behind: due date and estimate fields, a form for the project update with health, optimistic write under 2 s, MCP / CLI read and write of Linear issues for agents.

@@ -23,6 +23,7 @@ public sealed class PreviewTmuxIntegrationTests : IDisposable
     [Fact, Trait("Lane", "integration")]
     public async Task Preview_reads_the_stub_pane_through_tmux()
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "the preview reads the process table from /proc (SND-SESSION-002 elsewhere)");
         var server = Server();
         var script = Path.Combine(_directory, "pane.sh");
         await File.WriteAllTextAsync(script, string.Join('\n',

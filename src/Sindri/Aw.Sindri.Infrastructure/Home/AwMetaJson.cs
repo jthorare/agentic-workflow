@@ -29,7 +29,44 @@ internal static class AwMetaJson
         return new MetaTeamRead(Number(context.RootElement, "recycleAt") ?? 0, lanes, queue, usages, repo, Unavailable: null);
     }
 
-    /// <summary>The open questions from 'owner --json': {questions[]} with number, askedBy, text, askedAt, answer and answeredAt.</summary>
+    /// <summary>Whether 'team-list --json' says that this box has no aw-meta team: a 'teams' list with nothing in it. Anything else, JSON this build can't read included, is not that.</summary>
+    /// <param name="teamList">The answer.</param>
+    /// <returns>True for an empty list.</returns>
+    public static bool HasNoTeam(string teamList)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(teamList);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("teams", out var teams) && teams.ValueKind == JsonValueKind.Array && teams.GetArrayLength() == 0;
+        }
+        catch (JsonException)   // boundary: aw-meta's JSON is outside text
+        {
+            return false;
+        }
+    }
+
+    /// <summary>The name of the team 'team-list --json' marks as selected, which is the team every command without '--team' acts on.</summary>
+    /// <param name="teamList">The answer.</param>
+    /// <returns>The name; null when no team is marked, its name is not a valid one, or this build can't read the JSON.</returns>
+    public static string? SelectedName(string teamList)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(teamList);
+            var name = Items(document.RootElement, "teams")
+                .Where(static t => t.TryGetProperty("selected", out var selected) && selected.ValueKind == JsonValueKind.True)
+                .Select(static t => Text(t, "name"))
+                .FirstOrDefault();
+            return MetaQueryRules.TeamProblem(name) is null ? name : null;
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException)   // boundary: aw-meta's JSON is outside text
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The questions from 'owner --json --all': {questions[]} with number, askedBy, text, askedAt, answer and answeredAt.</summary>
     /// <param name="owner">The answer.</param>
     /// <returns>The questions, in the order aw-meta printed them.</returns>
     public static IReadOnlyList<MetaOwnerQuestion> OwnerQuestions(string owner)

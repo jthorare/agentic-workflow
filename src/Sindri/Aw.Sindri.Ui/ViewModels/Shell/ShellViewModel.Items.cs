@@ -24,6 +24,7 @@ internal sealed partial class ShellViewModel
     /// <param name="filter">The filter.</param>
     internal void GoToQueue(QueueFilter filter)
     {
+        Board.Choose(board: false);
         Queue.Filter(filter);
         ShowPage(PageId.Work, HomeFilter.All);
     }

@@ -50,17 +50,19 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
             return since.Error;
         }
 
-        var treeSince = scope.Path is { } treePath ? await values.Get(KvKeys.WorktreesPathSweepStart(WorktreeRoots.Normalize(treePath)), cancellationToken).ConfigureAwait(false) : Results.Success<string?>(value: null);
-        if (treeSince.IsError)
+        var (entries, pulls, scan) = world.Value;
+        var target = await Named(entries, scope, cancellationToken).ConfigureAwait(false);
+        if (target.IsError)
         {
-            return treeSince.Error;
+            return target.Error;
         }
 
-        var (entries, pulls, scan) = world.Value;
         var repoRoot = await RepoWorktreeRoot.ResolveOrNull(files, team.Repo, paths.Home, cancellationToken).ConfigureAwait(false);
-        var inspection = new Inspection(team, paths, repoRoot, pulls, scan, Later(Parse(since.Value), Parse(treeSince.Value)), cancellationToken)
+        var inspection = new Inspection(team, paths, repoRoot, pulls, scan, Later(Parse(since.Value), target.Value.SweptAt), cancellationToken)
         {
             Scope = scope,
+            Named = target.Value.Tree,
+            SharedCheckout = [WorktreeRoots.Normalize(team.Repo), PhysicalPath.Of(files, team.Repo)],
         };
         var reports = new List<WorktreeReport>();
         foreach (var entry in entries)
@@ -93,9 +95,9 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
 
     private async ValueTask<bool> InScope(Inspection inspection, WorktreeEntry entry, WorktreeScope scope)
     {
-        if (scope.Path is { } path)
+        if (scope.Path is not null)
         {
-            return Same(entry.Path, path);
+            return ReferenceEquals(entry, inspection.Named);
         }
 
         if (scope.Prs is not { } prs)
@@ -244,7 +246,7 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
             Path = entry.Path,
             Branch = entry.Branch,
             IsMainWorktree = entry.IsMain,
-            IsSharedCheckout = places.Contains(WorktreeRoots.Normalize(inspection.Team.Repo), StringComparer.Ordinal),
+            IsSharedCheckout = places.Exists(p => inspection.SharedCheckout.Contains(p, StringComparer.Ordinal)),
             Locked = entry.Locked,
             LockReason = entry.LockReason,
             DirectoryMissing = entry.Prunable,

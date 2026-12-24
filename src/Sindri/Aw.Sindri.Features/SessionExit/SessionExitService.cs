@@ -1,7 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Events;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 
 namespace Aw.Sindri.Features.SessionExit;
@@ -17,40 +16,10 @@ internal sealed class SessionExitService(LaunchSessionEvents session, ISessionUs
     public async ValueTask<Result<SessionExitResponse>> Handle(SessionExitRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var proven = session.Verify(request.LaunchId, request.Secret);
-        if (proven.IsError)
-        {
-            return proven.Error;
-        }
-
-        var reported = await session.Report(request.LaunchId, request.SessionId, cancellationToken).ConfigureAwait(false);
-        if (reported.IsError && !LaunchSessionEvents.IsPatternTimeout(reported.Error))
-        {
-            return reported.Error;
-        }
-
-        await FinalSample(request.LaunchId, cancellationToken).ConfigureAwait(false);
         var ended = request.Limit is { } limit
-            ? await session.EndByLimit(request.LaunchId, limit, cancellationToken).ConfigureAwait(false)
-            : await session.End(request.LaunchId, SessionEndReason.Exit, request.ExitCode, cancellationToken).ConfigureAwait(false);
-        if (ended.IsError)
-        {
-            return ended.Error;
-        }
-
-        return reported.IsError ? reported.Error : new SessionExitResponse(request.LaunchId);   // a pattern timeout still ends the session, then says why no id was recorded
-    }
-
-    /// <summary>One last usage sample for every exit, a kill included, so the heaviest minute is not lost; a sample that fails never stops the end from being recorded.</summary>
-    private async ValueTask FinalSample(LaunchId launch, CancellationToken cancellationToken)
-    {
-        try
-        {
-            _ = await sampler.Flush(launch, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception e) when (e is not OperationCanceledException)
-        {
-            // why: the usage is a measurement, the end is a fact; the next ledger read shows the last tick's sample instead
-        }
+            ? SessionEnded.Limited(request.LaunchId, limit)
+            : new SessionEnded(request.LaunchId, SessionEndReason.Exit, request.ExitCode);
+        var result = await session.Exit(ended, request.Secret, request.SessionId, sampler, cancellationToken).ConfigureAwait(false);
+        return result.IsError ? result.Error : new SessionExitResponse(request.LaunchId);
     }
 }

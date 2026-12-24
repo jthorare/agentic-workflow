@@ -21,4 +21,8 @@ public enum SessionEndReason
     /// <summary>A sandbox limit killed the session (memory or wall); 'session.ended' names the kind, the limit and the peak. The engine maps it to step.failed(limit).</summary>
     [JsonStringEnumMemberName("limit")]
     Limit,
+
+    /// <summary>Sindri ended the session because it was stopping. The session didn't fail; its branch and result file are kept.</summary>
+    [JsonStringEnumMemberName("interrupted")]
+    Interrupted,
 }

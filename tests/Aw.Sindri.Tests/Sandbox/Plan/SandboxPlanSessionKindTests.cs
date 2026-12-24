@@ -1,6 +1,7 @@
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sandbox;
+using Aw.Sindri.Core.Sandbox.Credentials;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Req = Aw.Sindri.Testing.Sandbox.SandboxRequests;
 
@@ -40,6 +41,8 @@ public sealed class SandboxPlanSessionKindTests
     [InlineData(false, GithubCredentials.None, true)]
     [InlineData(false, GithubCredentials.AgentApp, true)]
     [InlineData(true, GithubCredentials.AgentApp, true)]
+    [InlineData(false, GithubCredentials.ProfileToken, true)]
+    [InlineData(true, GithubCredentials.ProfileToken, true)]
     [InlineData(false, GithubCredentials.None, false)]
     public void A_repo_declaration_cannot_add_github_or_packages_beyond_the_session_kind(bool attended, GithubCredentials github, bool writeScope)
     {
@@ -47,7 +50,7 @@ public sealed class SandboxPlanSessionKindTests
 
         var groups = HostGroups.Resolve(new GroupsInput(Settings: null, Repo: repo, Target: AgentId.From("claude-code"), WriteScope: writeScope, Attended: attended, Github: github, Omit: null)).Select(g => g.Name).ToList();
 
-        Assert.Equal(github == GithubCredentials.AgentApp && !attended, groups.Contains("github"));
+        Assert.Equal(github.EnablesPush() && !attended, groups.Contains("github"));
         Assert.Equal(writeScope, groups.Contains("packages"));
     }
 

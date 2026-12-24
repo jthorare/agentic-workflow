@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Sandbox.Credentials;
 
 namespace Aw.Sindri.Core.Sandbox.Plan;
 
@@ -26,7 +27,14 @@ internal static class PlanPolicy
             rules.Add(new InnerRule(InnerRuleEffect.Deny, "Bash", $"cat {path}*"));
         }
 
-        foreach (var pattern in new[] { "env", "printenv*", "git push:*", "gh:*", "rm -rf /*", $"rm * {state}/locks*", $"mv * {state}/locks*", $"rm * {state}/judge*", $"mv * {state}/judge*" })
+        List<string> bashDenies = ["env", "printenv*", "rm -rf /*", $"rm * {state}/locks*", $"mv * {state}/locks*", $"rm * {state}/judge*", $"mv * {state}/judge*"];
+        if (!c.Github.EnablesPush())
+        {
+            // why: deny rules override allow rules in Claude settings; omit git push / gh denies only when the Step holds approved push credentials (enforced by branch-only pre-push + scrub + allowlist)
+            bashDenies.InsertRange(2, ["git push:*", "gh:*"]);
+        }
+
+        foreach (var pattern in bashDenies)
         {
             rules.Add(new InnerRule(InnerRuleEffect.Deny, "Bash", pattern));
         }

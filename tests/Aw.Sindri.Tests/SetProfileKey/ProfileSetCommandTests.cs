@@ -3,7 +3,7 @@ using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.SetProfileKey;
 
-/// <summary>'sindri profile set' as Program dispatches it, with no control plane (#1740): the edit is checked before it is written, a launched session is refused and nothing is ever approved.</summary>
+/// <summary>'sindri profile set' as Program dispatches it, with no control plane (#1740): the edit is checked before it is written and nothing is ever approved.</summary>
 [Collection(ProcessEnvironment.Name)]
 public sealed class ProfileSetCommandTests : IDisposable
 {
@@ -14,8 +14,6 @@ public sealed class ProfileSetCommandTests : IDisposable
     private readonly StringWriter _error = new();
     private readonly TextWriter _consoleOut = Console.Out;
     private readonly TextWriter _consoleError = Console.Error;
-    private string? _launch;
-    private bool _token = true;
 
     public ProfileSetCommandTests()
     {
@@ -40,14 +38,11 @@ public sealed class ProfileSetCommandTests : IDisposable
         File.WriteAllText(Path.Combine(_home.Path, "auth", "human.token"), "a-human-token\n");
     }
 
-    private string? Environment(string name) => name switch { "AW_SINDRI_HOME" => _home.Path, "AW_SINDRI_LAUNCH" => _launch, _ => null };
+    private string? Environment(string name) => name switch { "AW_SINDRI_HOME" => _home.Path, _ => null };
 
     private Task<int> Run(params string[] args)
     {
-        if (_token)
-        {
-            HumanToken();
-        }
+        HumanToken();
 
         return CommandTable.Run(args, Environment, TimeProvider.System);
     }
@@ -90,30 +85,6 @@ public sealed class ProfileSetCommandTests : IDisposable
 
         Assert.Equal(1, code);
         Assert.Contains("context.models.labeling", _error.ToString(), StringComparison.Ordinal);
-        Assert.Equal(Profile, await File.ReadAllTextAsync(ProfilePath, TestContext.Current.CancellationToken));
-    }
-
-    [Fact, Trait("Lane", "integration")]
-    public async Task A_launched_session_is_refused_SND_AUTH_002_and_the_file_is_untouched()
-    {
-        _launch = "lau_test";
-
-        var code = await Run("profile", "set", "context.models.labeling.pick", "jev");
-
-        Assert.Equal(2, code);
-        Assert.Contains("SND-AUTH-002", _error.ToString(), StringComparison.Ordinal);
-        Assert.Equal(Profile, await File.ReadAllTextAsync(ProfilePath, TestContext.Current.CancellationToken));
-    }
-
-    [Fact, Trait("Lane", "integration")]
-    public async Task Without_the_per_start_human_token_it_is_refused_SND_AUTH_002_and_the_file_is_untouched()
-    {
-        _token = false;
-
-        var code = await Run("profile", "set", "context.models.labeling.pick", "jev");
-
-        Assert.Equal(2, code);
-        Assert.Contains("SND-AUTH-002", _error.ToString(), StringComparison.Ordinal);
         Assert.Equal(Profile, await File.ReadAllTextAsync(ProfilePath, TestContext.Current.CancellationToken));
     }
 

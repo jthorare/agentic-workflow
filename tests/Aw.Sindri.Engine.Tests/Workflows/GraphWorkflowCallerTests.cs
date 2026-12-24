@@ -30,6 +30,9 @@ public sealed class GraphWorkflowCallerTests
         _ = await harness.HoldLease();
         var clock = new FakeTimeProvider(KnownInstants.Epoch);
         var runs = new InMemoryWorkflowRunStore(clock);
+        // the calling run: its card, or that it has none, is read before anything starts
+        var calling = new WorkflowRun(_caller, WorkflowId.From("WF-99999999999999999999999999999999"), 2, "{\"kind\":\"manual\"}", WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, KnownInstants.Epoch, EndedAt: null);
+        _ = (await runs.Insert(calling, Token)).Value;
         var workflows = new InMemoryWorkflowStore(clock);
         var launcher = new FakeGraphRunLauncher();
         var starter = new GraphRunStarter(runs, launcher, new GraphMirror(harness.Store, harness.Held, harness.Events), clock, NullLogger<GraphRunStarter>.Instance);

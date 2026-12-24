@@ -1,0 +1,108 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.CardView"
+             x:DataType="vm:PhoneBoardCard">
+  <!-- One card of a board, with everything a person can do with it. Every text here is somebody else's data and is drawn as plain text. -->
+  <UserControl.Resources>
+    <!-- "Move to" has the frame of the small buttons, so it reads as something to tap. -->
+    <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="{StaticResource Color.Surface2}" />
+    <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="{StaticResource Color.HairlineStrong}" />
+    <Thickness x:Key="ExpanderHeaderPadding">12,0,8,0</Thickness>
+    <Thickness x:Key="ExpanderChevronMargin">12,0,0,0</Thickness>
+    <x:Double x:Key="ExpanderMinHeight">44</x:Double>
+  </UserControl.Resources>
+  <StackPanel Spacing="12">
+    <Border Classes="phone-card" Padding="12">
+      <StackPanel Spacing="6">
+        <TextBlock Classes="phone-strong" Text="{Binding Title}" />
+        <!-- Right under the title, so a move needs no scrolling on the closed phone. -->
+        <Expander Header="Move to" CornerRadius="{DynamicResource Radius.MD}" FontSize="{DynamicResource Phone.Size.Caption}" HorizontalAlignment="Left" IsVisible="{Binding CanMove}">
+          <ItemsControl ItemsSource="{Binding Moves}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PhoneChoice">
+                <Button Classes="phone small" Margin="0,0,0,6" Content="{Binding Label}" Command="{Binding Open}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Expander>
+        <ItemsControl ItemsSource="{Binding Chips}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PhoneChip">
+              <Border Classes="chip" Margin="0,0,6,4" Classes.ok="{Binding IsOk}" Classes.primary="{Binding IsPrimary}" Classes.warning="{Binding IsWarning}" Classes.error="{Binding IsError}">
+                <TextBlock Text="{Binding Text}" />
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="phone-caption" Text="{Binding Line}" IsVisible="{Binding Line, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="phone-card" Padding="12" IsVisible="{Binding Question, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="phone-caption" Text="The agent asks" />
+        <TextBlock Classes="phone-text" Text="{Binding Question}" />
+      </StackPanel>
+    </Border>
+    <Button Classes="phone small primary" Content="Answer in Needs You" Command="{Binding AnswerThere}" IsVisible="{Binding IsInNeedsYou}" />
+
+    <Border Classes="phone-card" Padding="12" IsVisible="{Binding HasTalk}">
+      <StackPanel Spacing="8">
+        <StackPanel Spacing="4" IsVisible="{Binding Talk.LastMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Classes="phone-caption" Text="The agent said" />
+          <TextBlock Classes="phone-text" Text="{Binding Talk.LastMessage}" />
+          <Button Classes="phone nav" Margin="-8,0,0,0" Content="Show all" Command="{Binding Talk.ShowAll}" IsVisible="{Binding Talk.HasMore, FallbackValue=False}" />
+        </StackPanel>
+        <!-- Send stands beside the box, so the keyboard never covers it while the box shows. -->
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding Talk.ShowsBox, FallbackValue=False}">
+          <TextBox x:Name="Reply" Classes="phone" Padding="12,10" MaxHeight="160" MaxLength="4000" Text="{Binding Talk.Draft}" PlaceholderText="Reply to the agent" TextWrapping="Wrap" AutomationProperties.Name="Reply to the agent" />
+          <Button Grid.Column="1" Classes="phone small primary" VerticalAlignment="Bottom" MinHeight="48" Content="Send" Command="{Binding Talk.Send}" IsEnabled="{Binding Talk.CanSend, FallbackValue=False}" />
+        </Grid>
+        <TextBlock Classes="phone-text" Text="{Binding Talk.Note}" IsVisible="{Binding Talk.Note, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
+        <TextBlock Classes="phone-caption" Text="{Binding Talk.Status}" IsVisible="{Binding Talk.Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.LiveSetting="Polite" />
+        <Panel IsVisible="{Binding Talk.CanRelease, FallbackValue=False}">
+          <Button Classes="phone small" Content="Release" Command="{Binding Talk.AskRelease}" IsVisible="{Binding !Talk.AsksRelease}" />
+          <StackPanel Spacing="8" IsVisible="{Binding Talk.AsksRelease, FallbackValue=False}">
+            <TextBlock Classes="phone-text" Text="Are you sure? Release only after you looked at the agent's terminal. Then this card takes replies again. Nothing is sent, and if your last reply did arrive, sending it again gives it to the agent twice." />
+            <Button Classes="phone small" Content="Not yet" Command="{Binding Talk.KeepWaiting}" />
+            <Button Classes="phone small danger" Content="Yes, release" Command="{Binding Talk.Release}" />
+          </StackPanel>
+        </Panel>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="phone-card" Padding="12" IsVisible="{Binding HasActions}">
+      <StackPanel Spacing="8">
+        <Button Classes="phone small" Content="Open terminal" Command="{Binding OpenTerminal}" IsVisible="{Binding HasTerminal}" />
+        <ItemsControl ItemsSource="{Binding Links}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><v:AnswerRow /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CardLink">
+              <Button Classes="phone small" Content="{Binding Label}" Click="OnLink" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock x:Name="LinkFailed" Classes="phone-problem" IsVisible="False" AutomationProperties.LiveSetting="Assertive" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="phone-card" Padding="12" IsVisible="{Binding Talk.HasHistory, FallbackValue=False}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="phone-caption" Text="Earlier replies" />
+        <ItemsControl ItemsSource="{Binding Talk.History}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CardReplyLine">
+              <StackPanel Margin="0,0,0,10" Spacing="2">
+                <TextBlock Classes="phone-caption" Text="{Binding Head}" />
+                <TextBlock Classes="phone-text" Text="{Binding Text}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

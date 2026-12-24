@@ -131,7 +131,7 @@ public sealed class FromElsewhereTests
 
         var line = await Ready();
 
-        Assert.Equal("2 PRs waiting on your review · Linear didn't load", line.Text);
+        Assert.Equal("2 PRs waiting on your review · Your assigned Linear issues didn't load", line.Text);
         Assert.Equal((ElsewherePart.Linear, true, "Retry Linear"), (line.Parts[1].Part, line.Parts[1].CanRetry, line.Parts[1].RetryName));
     }
 

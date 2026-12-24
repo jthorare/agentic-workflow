@@ -30,7 +30,7 @@ public sealed class CreateBoardTests
         Assert.Equal((EventTypes.BoardCreated, "board.created:" + payload.Board.Value), (recorded.Envelope.Type, recorded.IdempotencyKey));
         Assert.StartsWith("brd_", payload.Board.Value, StringComparison.Ordinal);
         Assert.Equal(("Sprint 12", "JThorare/Agentic-Workflow"), (payload.Name, payload.Repo));   // the repo as the origin spells it
-        Assert.Equal(["To Do", "In Progress", "Drafts", "In Review", "Done"], payload.Columns);
+        Assert.Equal(["Backlog", "To Do", "In Progress", "Drafts", "In Review", "Done"], payload.Columns);
         Assert.Equal((recorded.Sequence, payload.Board, "Sprint 12", payload.Repo), (made.Value.Accepted.Sequence, made.Value.Board.Id, made.Value.Board.Name, made.Value.Board.Repo));
         Assert.Equal(payload.Columns, made.Value.Board.Columns);
     }
@@ -142,10 +142,10 @@ public sealed class CreateBoardTests
     [Fact, Trait("Lane", "unit")]
     public void The_catalog_row_is_a_desk_post_a_session_may_run_and_it_waits_for_the_views()
     {
-        var row = Assert.Single(BoardRows.All);
+        var row = Assert.Single(BoardRows.All, static r => r.Action == ActionId.From("CreateBoard"));
 
         Assert.Equal(
-            (ActionId.From("CreateBoard"), typeof(CreateBoardRequest), ActionClass.Desk, "POST", "/sindri/boards", "sindri board create <name> [--repo <repo>]", "ready"),
+            (ActionId.From("CreateBoard"), typeof(CreateBoardRequest), ActionClass.Desk, "POST", "/sindri/boards", "sindri board create <name> [--repo <repo>] [--project <key>] [--assigned-to-me]", "ready"),
             (row.Action, row.CommandType, row.Class, row.Method, row.Route, row.Cli.Text, row.Ui));
         Assert.True(row is { SessionOk: true, ReadsViews: true, Destructive: false, NeedsTerminal: false });
     }

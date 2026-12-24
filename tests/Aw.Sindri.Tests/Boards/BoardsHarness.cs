@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Projects.Facts;
@@ -66,7 +67,7 @@ internal sealed class BoardsHarness
         [.. Slice.Store.Events.Where(static e => string.Equals(e.Envelope.Type, EventTypes.BoardCreated, StringComparison.Ordinal)).Select(e => Slice.Events.Payload<BoardCreated>(e).Value)];
 
     internal GetBoardsService Reads() => new(
-        Views.Views, new OpenPrBoardComposer(Views.Views, _facts, new NoSummaries(), Slice.Profiles, Slice.Clock),
+        Views.Views, new OpenPrBoardComposer(Views.Views, _facts, new NoSummaries(), Slice.Profiles, Slice.Clock, new FakeFleetStates(), new InMemorySessionSnapshot()),
         new DefaultBoards(Repos(), Writer(), Views.Progress, Seen), Views.Progress,
         new FixedCallerContextAccessor(A.Caller().Human().Build()));
 
@@ -76,7 +77,14 @@ internal sealed class BoardsHarness
 
     private BoardWriter Writer() => new(Slice.Store, Slice.Held, Slice.Events);
 
+    /// <summary>The board as a read composes it.</summary>
+    internal async Task<ComposedBoard> Compose(BoardRow board) =>
+        (await new OpenPrBoardComposer(Views.Views, _facts, new NoSummaries(), Slice.Profiles, Slice.Clock, new FakeFleetStates(), new InMemorySessionSnapshot())
+            .Compose(board, TestContext.Current.CancellationToken)).Value!;
+
     internal IDisposable Human() => Slice.Callers.Enter(A.Caller().Human().Build());
+
+    internal IDisposable Mate() => Slice.Callers.Enter(A.Caller().Mate().Build());
 
     internal IDisposable Session() => Slice.Callers.Enter(A.Caller().Session().Build());
 

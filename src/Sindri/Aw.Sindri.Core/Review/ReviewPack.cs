@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Aw.Sindri.Core.Json;
 
 namespace Aw.Sindri.Core.Review;
 
@@ -20,7 +21,7 @@ public static class ReviewPack
     public static string? Verdict(JsonNode review)
     {
         ArgumentNullException.ThrowIfNull(review);
-        return Text(review, "verdict") is { } verdict && _recordable.Contains(verdict, StringComparer.Ordinal) ? verdict : null;
+        return JsonObjects.Text(review, "verdict") is { } verdict && _recordable.Contains(verdict, StringComparer.Ordinal) ? verdict : null;
     }
 
     /// <summary>Why the review cannot be recorded: a verdict nothing can be recorded under, or a clean verdict with blocking or issue findings left.</summary>
@@ -31,7 +32,7 @@ public static class ReviewPack
         ArgumentNullException.ThrowIfNull(facts);
         if (Verdict(facts.Review) is not { } verdict)
         {
-            return [$"the review's verdict is '{Text(facts.Review, "verdict") ?? "none"}', and only a clean or behaviourWrong review is recorded"];
+            return [$"the review's verdict is '{JsonObjects.Text(facts.Review, "verdict") ?? "none"}', and only a clean or behaviourWrong review is recorded"];
         }
 
         var blocking = Count(facts.Review, "blocking");
@@ -101,8 +102,8 @@ public static class ReviewPack
 
     private static JsonObject Lens(JsonObject entry)
     {
-        var lens = new JsonObject { ["lens"] = Text(entry, "lens") };
-        if (Text(entry, "notApplicable") is { } reason)
+        var lens = new JsonObject { ["lens"] = JsonObjects.Text(entry, "lens") };
+        if (JsonObjects.Text(entry, "notApplicable") is { } reason)
         {
             lens["notApplicable"] = reason;
         }
@@ -117,8 +118,6 @@ public static class ReviewPack
         copy["resolution"] = f["resolution"]?.DeepClone();
         return (JsonNode)copy;
     })]);
-
-    private static string? Text(JsonNode node, string key) => node[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
     private static int Count(JsonNode node, string key) => node[key] is JsonValue value && value.TryGetValue<int>(out var count) ? count : 0;
 }

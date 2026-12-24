@@ -1,0 +1,26 @@
+version: 1
+name: PR Babysitter - Merge Conflicts
+description: Single-trigger graph on github.pr.conflict that delegates conflict resolution to pr-babysitter-core via workflow_call.
+concurrency: queue
+nodes:
+  - id: merge_conflict
+    type: connection_event
+    title: PR merge conflict detected
+    config:
+      connection: "github:work"
+      event: "github.pr.conflict"
+  - id: call_core
+    type: run_workflow
+    title: Run pr-babysitter-core
+    config:
+      workflow: pr-babysitter-core
+      wait: true
+      payload:
+        repo: "{{merge_conflict.repo}}"
+        prNumber: "{{merge_conflict.number}}"
+        eventKind: merge_conflict
+        author: "{{merge_conflict.author}}"
+        headSha: "{{merge_conflict.headSha}}"
+edges:
+  - from: merge_conflict
+    to: call_core

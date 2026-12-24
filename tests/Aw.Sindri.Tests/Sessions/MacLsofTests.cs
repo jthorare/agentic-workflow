@@ -1,4 +1,10 @@
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Features.Sessions;
 using Aw.Sindri.Infrastructure.Sessions;
+using Aw.Sindri.Testing;
+using Microsoft.Extensions.Time.Testing;
+using static Aw.Sindri.Tests.Sessions.SessionData;
 
 namespace Aw.Sindri.Tests.Sessions;
 
@@ -53,5 +59,30 @@ public sealed class MacLsofTests
     {
         Assert.Equal(valid, MacLsof.SocketKey(device) is not null);
         Assert.Equal(MacLsof.SocketKey(device), MacLsof.SocketKey(device));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void PassHostSources_finds_a_macos_tmux_socket_whose_key_has_the_high_bit_set()
+    {
+        var key = MacLsof.SocketKey("0x826cb2cf7ecb93da")!.Value;
+        Assert.True(key < 0);   // kernel addresses with bit 63 set become negative long keys
+        const string socket = "/private/tmp/tmux-501/sindri-launch";
+        var server = Proc(400, 1, "tmux", argv0: "tmux", tty: 0);
+        var pane = Proc(410, 400, "zsh");
+        var agent = Proc(411, 410, "claude");
+        var table = new FakeProcessTable()
+            .With(server, files: [MacLsof.SocketLink(key)])
+            .With(pane)
+            .With(agent);
+        var sockets = new FakeUnixSockets(new Dictionary<long, string> { [key] = socket });
+        var tmux = new FakeTmuxServers().With(socket, new TmuxServerView([new TmuxPane(410, "snd-LCH-1", 0, 0, "%0")], []));
+        var pass = new SourcePass([], [], TimeSpan.FromSeconds(10), [], new FakeTimeProvider(KnownInstants.Epoch), TestContext.Current.CancellationToken);
+        var sources = new PassHostSources(pass, table, sockets, tmux, new FakeTeamNames(), new FakeTerminalNames());
+        var byPid = new Dictionary<int, ProcessEntry> { [400] = server, [410] = pane, [411] = agent };
+
+        var host = HostRules.Detect(new HostQuery(byPid, agent, new Dictionary<string, string>(StringComparer.Ordinal)), sources);
+
+        Assert.Equal("tmux", host.Kind);
+        Assert.Equal(new TmuxFacts(socket, "sindri", "snd-LCH-1", "%0") { AttachedClients = 0 }, host.Tmux);
     }
 }

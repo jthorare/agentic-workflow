@@ -641,3 +641,314 @@ Aw.Forge.Core.Pulls.PullSnapshot.Body.get -> string?
 Aw.Forge.Core.Pulls.PullSnapshot.Body.init -> void
 Aw.Forge.Core.Pulls.PullSnapshot.Deconstruct(out Aw.Forge.Core.Refs.ForgeRef! Ref, out string! Url, out string! Title, out string! Author, out Aw.Forge.Core.Pulls.PullStatus Status, out bool Draft, out Aw.Forge.Core.Pulls.BaseBranch! Base, out Aw.Forge.Core.Pulls.HeadBranch! Head, out bool? Mergeable, out string? ReviewDecision, out Aw.Forge.Core.Pulls.ChecksSummary! Checks, out System.Collections.Generic.IReadOnlyList<string!>! Labels, out string? Body) -> void
 Aw.Forge.Core.Pulls.PullSnapshot.PullSnapshot(Aw.Forge.Core.Refs.ForgeRef! Ref, string! Url, string! Title, string! Author, Aw.Forge.Core.Pulls.PullStatus Status, bool Draft, Aw.Forge.Core.Pulls.BaseBranch! Base, Aw.Forge.Core.Pulls.HeadBranch! Head, bool? Mergeable, string? ReviewDecision, Aw.Forge.Core.Pulls.ChecksSummary! Checks, System.Collections.Generic.IReadOnlyList<string!>! Labels, string? Body = null) -> void
+Aw.Forge.Core.Ports.IForge.Observe(Aw.Forge.Core.Refs.ForgeRef! pull, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Forge.Core.Pulls.PullObservation!>!>
+Aw.Forge.Core.Pulls.ActorKind
+Aw.Forge.Core.Pulls.ActorKind.Bot = 2 -> Aw.Forge.Core.Pulls.ActorKind
+Aw.Forge.Core.Pulls.ActorKind.Missing = 3 -> Aw.Forge.Core.Pulls.ActorKind
+Aw.Forge.Core.Pulls.ActorKind.User = 1 -> Aw.Forge.Core.Pulls.ActorKind
+Aw.Forge.Core.Pulls.ObservationCounts
+Aw.Forge.Core.Pulls.ObservationCounts.<Clone>$() -> Aw.Forge.Core.Pulls.ObservationCounts!
+Aw.Forge.Core.Pulls.ObservationCounts.Checks.get -> int
+Aw.Forge.Core.Pulls.ObservationCounts.Checks.init -> void
+Aw.Forge.Core.Pulls.ObservationCounts.Comments.get -> int
+Aw.Forge.Core.Pulls.ObservationCounts.Comments.init -> void
+Aw.Forge.Core.Pulls.ObservationCounts.Deconstruct(out int Requests, out int Threads, out int? ThreadTotal, out int InlineComments, out int Reviews, out int Comments, out int Checks) -> void
+Aw.Forge.Core.Pulls.ObservationCounts.Equals(Aw.Forge.Core.Pulls.ObservationCounts? other) -> bool
+Aw.Forge.Core.Pulls.ObservationCounts.InlineComments.get -> int
+Aw.Forge.Core.Pulls.ObservationCounts.InlineComments.init -> void
+Aw.Forge.Core.Pulls.ObservationCounts.ObservationCounts(int Requests, int Threads, int? ThreadTotal, int InlineComments, int Reviews, int Comments, int Checks) -> void
+Aw.Forge.Core.Pulls.ObservationCounts.Requests.get -> int
+Aw.Forge.Core.Pulls.ObservationCounts.Requests.init -> void
+Aw.Forge.Core.Pulls.ObservationCounts.Reviews.get -> int
+Aw.Forge.Core.Pulls.ObservationCounts.Reviews.init -> void
+Aw.Forge.Core.Pulls.ObservationCounts.ThreadTotal.get -> int?
+Aw.Forge.Core.Pulls.ObservationCounts.ThreadTotal.init -> void
+Aw.Forge.Core.Pulls.ObservationCounts.Threads.get -> int
+Aw.Forge.Core.Pulls.ObservationCounts.Threads.init -> void
+Aw.Forge.Core.Pulls.ObservationGap
+Aw.Forge.Core.Pulls.ObservationGap.<Clone>$() -> Aw.Forge.Core.Pulls.ObservationGap!
+Aw.Forge.Core.Pulls.ObservationGap.Deconstruct(out Aw.Forge.Core.Pulls.ObservationGapKind Kind, out string! Source, out string! Detail) -> void
+Aw.Forge.Core.Pulls.ObservationGap.Detail.get -> string!
+Aw.Forge.Core.Pulls.ObservationGap.Detail.init -> void
+Aw.Forge.Core.Pulls.ObservationGap.Equals(Aw.Forge.Core.Pulls.ObservationGap? other) -> bool
+Aw.Forge.Core.Pulls.ObservationGap.Kind.get -> Aw.Forge.Core.Pulls.ObservationGapKind
+Aw.Forge.Core.Pulls.ObservationGap.Kind.init -> void
+Aw.Forge.Core.Pulls.ObservationGap.ObservationGap(Aw.Forge.Core.Pulls.ObservationGapKind Kind, string! Source, string! Detail) -> void
+Aw.Forge.Core.Pulls.ObservationGap.Source.get -> string!
+Aw.Forge.Core.Pulls.ObservationGap.Source.init -> void
+Aw.Forge.Core.Pulls.ObservationGapKind
+Aw.Forge.Core.Pulls.ObservationGapKind.ConflictingDuplicate = 9 -> Aw.Forge.Core.Pulls.ObservationGapKind
+Aw.Forge.Core.Pulls.ObservationGapKind.CountMismatch = 10 -> Aw.Forge.Core.Pulls.ObservationGapKind
+Aw.Forge.Core.Pulls.ObservationGapKind.ForeignContinuation = 6 -> Aw.Forge.Core.Pulls.ObservationGapKind
+Aw.Forge.Core.Pulls.ObservationGapKind.HeadProvenanceMissing = 13 -> Aw.Forge.Core.Pulls.ObservationGapKind
+Aw.Forge.Core.Pulls.ObservationGapKind.MalformedList = 5 -> Aw.Forge.Core.Pulls.ObservationGapKind
+Aw.Forge.Core.Pulls.ObservationGapKind.MissingFlag = 8 -> Aw.Forge.Core.Pulls.ObservationGapKind
+Aw.Forge.Core.Pulls.ObservationGapKind.PageLimit = 3 -> Aw.Forge.Core.Pulls.ObservationGapKind
+Aw.Forge.Core.Pulls.ObservationGapKind.PartialGraphQl = 7 -> Aw.Forge.Core.Pulls.ObservationGapKind
+Aw.Forge.Core.Pulls.ObservationGapKind.PolicyUnknown = 12 -> Aw.Forge.Core.Pulls.ObservationGapKind
+Aw.Forge.Core.Pulls.ObservationGapKind.RateLimited = 2 -> Aw.Forge.Core.Pulls.ObservationGapKind
+Aw.Forge.Core.Pulls.ObservationGapKind.Refused = 15 -> Aw.Forge.Core.Pulls.ObservationGapKind
+Aw.Forge.Core.Pulls.ObservationGapKind.RepeatedCursor = 4 -> Aw.Forge.Core.Pulls.ObservationGapKind
+Aw.Forge.Core.Pulls.ObservationGapKind.TargetMoved = 11 -> Aw.Forge.Core.Pulls.ObservationGapKind
+Aw.Forge.Core.Pulls.ObservationGapKind.Unavailable = 1 -> Aw.Forge.Core.Pulls.ObservationGapKind
+Aw.Forge.Core.Pulls.ObservationGapKind.Unsupported = 14 -> Aw.Forge.Core.Pulls.ObservationGapKind
+Aw.Forge.Core.Pulls.ObservedActor
+Aw.Forge.Core.Pulls.ObservedActor.<Clone>$() -> Aw.Forge.Core.Pulls.ObservedActor!
+Aw.Forge.Core.Pulls.ObservedActor.AppId.get -> long?
+Aw.Forge.Core.Pulls.ObservedActor.AppId.init -> void
+Aw.Forge.Core.Pulls.ObservedActor.AppSlug.get -> string?
+Aw.Forge.Core.Pulls.ObservedActor.AppSlug.init -> void
+Aw.Forge.Core.Pulls.ObservedActor.Deconstruct(out long Id, out string! Login, out Aw.Forge.Core.Pulls.ActorKind Kind, out long? AppId, out string? AppSlug) -> void
+Aw.Forge.Core.Pulls.ObservedActor.Equals(Aw.Forge.Core.Pulls.ObservedActor? other) -> bool
+Aw.Forge.Core.Pulls.ObservedActor.Id.get -> long
+Aw.Forge.Core.Pulls.ObservedActor.Id.init -> void
+Aw.Forge.Core.Pulls.ObservedActor.Kind.get -> Aw.Forge.Core.Pulls.ActorKind
+Aw.Forge.Core.Pulls.ObservedActor.Kind.init -> void
+Aw.Forge.Core.Pulls.ObservedActor.Login.get -> string!
+Aw.Forge.Core.Pulls.ObservedActor.Login.init -> void
+Aw.Forge.Core.Pulls.ObservedActor.ObservedActor(long Id, string! Login, Aw.Forge.Core.Pulls.ActorKind Kind, long? AppId, string? AppSlug) -> void
+Aw.Forge.Core.Pulls.ObservedCheck
+Aw.Forge.Core.Pulls.ObservedCheck.<Clone>$() -> Aw.Forge.Core.Pulls.ObservedCheck!
+Aw.Forge.Core.Pulls.ObservedCheck.AppId.get -> long?
+Aw.Forge.Core.Pulls.ObservedCheck.AppId.init -> void
+Aw.Forge.Core.Pulls.ObservedCheck.AppSlug.get -> string?
+Aw.Forge.Core.Pulls.ObservedCheck.AppSlug.init -> void
+Aw.Forge.Core.Pulls.ObservedCheck.CompletedAt.get -> System.DateTimeOffset?
+Aw.Forge.Core.Pulls.ObservedCheck.CompletedAt.init -> void
+Aw.Forge.Core.Pulls.ObservedCheck.Conclusion.get -> string!
+Aw.Forge.Core.Pulls.ObservedCheck.Conclusion.init -> void
+Aw.Forge.Core.Pulls.ObservedCheck.Deconstruct(out string! Name, out bool IsStatus, out long? AppId, out string? AppSlug, out string! Conclusion, out string! Sha, out System.DateTimeOffset? CompletedAt) -> void
+Aw.Forge.Core.Pulls.ObservedCheck.Equals(Aw.Forge.Core.Pulls.ObservedCheck? other) -> bool
+Aw.Forge.Core.Pulls.ObservedCheck.IsStatus.get -> bool
+Aw.Forge.Core.Pulls.ObservedCheck.IsStatus.init -> void
+Aw.Forge.Core.Pulls.ObservedCheck.Name.get -> string!
+Aw.Forge.Core.Pulls.ObservedCheck.Name.init -> void
+Aw.Forge.Core.Pulls.ObservedCheck.ObservedCheck(string! Name, bool IsStatus, long? AppId, string? AppSlug, string! Conclusion, string! Sha, System.DateTimeOffset? CompletedAt) -> void
+Aw.Forge.Core.Pulls.ObservedCheck.Sha.get -> string!
+Aw.Forge.Core.Pulls.ObservedCheck.Sha.init -> void
+Aw.Forge.Core.Pulls.ObservedComment
+Aw.Forge.Core.Pulls.ObservedComment.<Clone>$() -> Aw.Forge.Core.Pulls.ObservedComment!
+Aw.Forge.Core.Pulls.ObservedComment.Author.get -> Aw.Forge.Core.Pulls.ObservedActor!
+Aw.Forge.Core.Pulls.ObservedComment.Author.init -> void
+Aw.Forge.Core.Pulls.ObservedComment.Body.get -> string!
+Aw.Forge.Core.Pulls.ObservedComment.Body.init -> void
+Aw.Forge.Core.Pulls.ObservedComment.BodyDigest.get -> string!
+Aw.Forge.Core.Pulls.ObservedComment.BodyDigest.init -> void
+Aw.Forge.Core.Pulls.ObservedComment.CreatedAt.get -> System.DateTimeOffset
+Aw.Forge.Core.Pulls.ObservedComment.CreatedAt.init -> void
+Aw.Forge.Core.Pulls.ObservedComment.Deconstruct(out long Id, out Aw.Forge.Core.Pulls.ObservedActor! Author, out System.DateTimeOffset CreatedAt, out System.DateTimeOffset? EditedAt, out string! Body, out string! BodyDigest, out string? Url) -> void
+Aw.Forge.Core.Pulls.ObservedComment.EditedAt.get -> System.DateTimeOffset?
+Aw.Forge.Core.Pulls.ObservedComment.EditedAt.init -> void
+Aw.Forge.Core.Pulls.ObservedComment.Equals(Aw.Forge.Core.Pulls.ObservedComment? other) -> bool
+Aw.Forge.Core.Pulls.ObservedComment.Id.get -> long
+Aw.Forge.Core.Pulls.ObservedComment.Id.init -> void
+Aw.Forge.Core.Pulls.ObservedComment.ObservedComment(long Id, Aw.Forge.Core.Pulls.ObservedActor! Author, System.DateTimeOffset CreatedAt, System.DateTimeOffset? EditedAt, string! Body, string! BodyDigest, string? Url) -> void
+Aw.Forge.Core.Pulls.ObservedComment.Url.get -> string?
+Aw.Forge.Core.Pulls.ObservedComment.Url.init -> void
+Aw.Forge.Core.Pulls.ObservedReview
+Aw.Forge.Core.Pulls.ObservedReview.<Clone>$() -> Aw.Forge.Core.Pulls.ObservedReview!
+Aw.Forge.Core.Pulls.ObservedReview.Author.get -> Aw.Forge.Core.Pulls.ObservedActor!
+Aw.Forge.Core.Pulls.ObservedReview.Author.init -> void
+Aw.Forge.Core.Pulls.ObservedReview.Body.get -> string!
+Aw.Forge.Core.Pulls.ObservedReview.Body.init -> void
+Aw.Forge.Core.Pulls.ObservedReview.BodyDigest.get -> string!
+Aw.Forge.Core.Pulls.ObservedReview.BodyDigest.init -> void
+Aw.Forge.Core.Pulls.ObservedReview.Commit.get -> string?
+Aw.Forge.Core.Pulls.ObservedReview.Commit.init -> void
+Aw.Forge.Core.Pulls.ObservedReview.Deconstruct(out long Id, out string! State, out string? Commit, out Aw.Forge.Core.Pulls.ObservedActor! Author, out System.DateTimeOffset? SubmittedAt, out string! Body, out string! BodyDigest, out string? Url) -> void
+Aw.Forge.Core.Pulls.ObservedReview.Equals(Aw.Forge.Core.Pulls.ObservedReview? other) -> bool
+Aw.Forge.Core.Pulls.ObservedReview.Id.get -> long
+Aw.Forge.Core.Pulls.ObservedReview.Id.init -> void
+Aw.Forge.Core.Pulls.ObservedReview.ObservedReview(long Id, string! State, string? Commit, Aw.Forge.Core.Pulls.ObservedActor! Author, System.DateTimeOffset? SubmittedAt, string! Body, string! BodyDigest, string? Url) -> void
+Aw.Forge.Core.Pulls.ObservedReview.State.get -> string!
+Aw.Forge.Core.Pulls.ObservedReview.State.init -> void
+Aw.Forge.Core.Pulls.ObservedReview.SubmittedAt.get -> System.DateTimeOffset?
+Aw.Forge.Core.Pulls.ObservedReview.SubmittedAt.init -> void
+Aw.Forge.Core.Pulls.ObservedReview.Url.get -> string?
+Aw.Forge.Core.Pulls.ObservedReview.Url.init -> void
+Aw.Forge.Core.Pulls.ObservedTarget
+Aw.Forge.Core.Pulls.ObservedTarget.<Clone>$() -> Aw.Forge.Core.Pulls.ObservedTarget!
+Aw.Forge.Core.Pulls.ObservedTarget.BaseRef.get -> string!
+Aw.Forge.Core.Pulls.ObservedTarget.BaseRef.init -> void
+Aw.Forge.Core.Pulls.ObservedTarget.BaseTip.get -> string!
+Aw.Forge.Core.Pulls.ObservedTarget.BaseTip.init -> void
+Aw.Forge.Core.Pulls.ObservedTarget.Deconstruct(out long RepoId, out string! Host, out string! Owner, out string! Repo, out int Number, out string! BaseRef, out string! BaseTip, out string? MergeBase, out string! Head, out Aw.Forge.Core.Pulls.PullStatus Status, out bool Draft, out bool? Mergeable) -> void
+Aw.Forge.Core.Pulls.ObservedTarget.Draft.get -> bool
+Aw.Forge.Core.Pulls.ObservedTarget.Draft.init -> void
+Aw.Forge.Core.Pulls.ObservedTarget.Equals(Aw.Forge.Core.Pulls.ObservedTarget? other) -> bool
+Aw.Forge.Core.Pulls.ObservedTarget.Head.get -> string!
+Aw.Forge.Core.Pulls.ObservedTarget.Head.init -> void
+Aw.Forge.Core.Pulls.ObservedTarget.Host.get -> string!
+Aw.Forge.Core.Pulls.ObservedTarget.Host.init -> void
+Aw.Forge.Core.Pulls.ObservedTarget.MergeBase.get -> string?
+Aw.Forge.Core.Pulls.ObservedTarget.MergeBase.init -> void
+Aw.Forge.Core.Pulls.ObservedTarget.Mergeable.get -> bool?
+Aw.Forge.Core.Pulls.ObservedTarget.Mergeable.init -> void
+Aw.Forge.Core.Pulls.ObservedTarget.Number.get -> int
+Aw.Forge.Core.Pulls.ObservedTarget.Number.init -> void
+Aw.Forge.Core.Pulls.ObservedTarget.ObservedTarget(long RepoId, string! Host, string! Owner, string! Repo, int Number, string! BaseRef, string! BaseTip, string? MergeBase, string! Head, Aw.Forge.Core.Pulls.PullStatus Status, bool Draft, bool? Mergeable) -> void
+Aw.Forge.Core.Pulls.ObservedTarget.Owner.get -> string!
+Aw.Forge.Core.Pulls.ObservedTarget.Owner.init -> void
+Aw.Forge.Core.Pulls.ObservedTarget.Repo.get -> string!
+Aw.Forge.Core.Pulls.ObservedTarget.Repo.init -> void
+Aw.Forge.Core.Pulls.ObservedTarget.RepoId.get -> long
+Aw.Forge.Core.Pulls.ObservedTarget.RepoId.init -> void
+Aw.Forge.Core.Pulls.ObservedTarget.Status.get -> Aw.Forge.Core.Pulls.PullStatus
+Aw.Forge.Core.Pulls.ObservedTarget.Status.init -> void
+Aw.Forge.Core.Pulls.ObservedThread
+Aw.Forge.Core.Pulls.ObservedThread.<Clone>$() -> Aw.Forge.Core.Pulls.ObservedThread!
+Aw.Forge.Core.Pulls.ObservedThread.Author.get -> Aw.Forge.Core.Pulls.ObservedActor!
+Aw.Forge.Core.Pulls.ObservedThread.Author.init -> void
+Aw.Forge.Core.Pulls.ObservedThread.Body.get -> string!
+Aw.Forge.Core.Pulls.ObservedThread.Body.init -> void
+Aw.Forge.Core.Pulls.ObservedThread.BodyDigest.get -> string!
+Aw.Forge.Core.Pulls.ObservedThread.BodyDigest.init -> void
+Aw.Forge.Core.Pulls.ObservedThread.CreatedAt.get -> System.DateTimeOffset
+Aw.Forge.Core.Pulls.ObservedThread.CreatedAt.init -> void
+Aw.Forge.Core.Pulls.ObservedThread.Deconstruct(out long RootId, out bool Resolved, out bool Outdated, out string? Path, out int? Line, out string? OriginalCommit, out Aw.Forge.Core.Pulls.ObservedActor! Author, out System.DateTimeOffset CreatedAt, out System.DateTimeOffset? EditedAt, out System.Collections.Generic.IReadOnlyList<long>! ReplyIds, out string! Body, out string! BodyDigest, out string? Url) -> void
+Aw.Forge.Core.Pulls.ObservedThread.EditedAt.get -> System.DateTimeOffset?
+Aw.Forge.Core.Pulls.ObservedThread.EditedAt.init -> void
+Aw.Forge.Core.Pulls.ObservedThread.Equals(Aw.Forge.Core.Pulls.ObservedThread? other) -> bool
+Aw.Forge.Core.Pulls.ObservedThread.Line.get -> int?
+Aw.Forge.Core.Pulls.ObservedThread.Line.init -> void
+Aw.Forge.Core.Pulls.ObservedThread.ObservedThread(long RootId, bool Resolved, bool Outdated, string? Path, int? Line, string? OriginalCommit, Aw.Forge.Core.Pulls.ObservedActor! Author, System.DateTimeOffset CreatedAt, System.DateTimeOffset? EditedAt, System.Collections.Generic.IReadOnlyList<long>! ReplyIds, string! Body, string! BodyDigest, string? Url) -> void
+Aw.Forge.Core.Pulls.ObservedThread.OriginalCommit.get -> string?
+Aw.Forge.Core.Pulls.ObservedThread.OriginalCommit.init -> void
+Aw.Forge.Core.Pulls.ObservedThread.Outdated.get -> bool
+Aw.Forge.Core.Pulls.ObservedThread.Outdated.init -> void
+Aw.Forge.Core.Pulls.ObservedThread.Path.get -> string?
+Aw.Forge.Core.Pulls.ObservedThread.Path.init -> void
+Aw.Forge.Core.Pulls.ObservedThread.ReplyIds.get -> System.Collections.Generic.IReadOnlyList<long>!
+Aw.Forge.Core.Pulls.ObservedThread.ReplyIds.init -> void
+Aw.Forge.Core.Pulls.ObservedThread.Resolved.get -> bool
+Aw.Forge.Core.Pulls.ObservedThread.Resolved.init -> void
+Aw.Forge.Core.Pulls.ObservedThread.RootId.get -> long
+Aw.Forge.Core.Pulls.ObservedThread.RootId.init -> void
+Aw.Forge.Core.Pulls.ObservedThread.Url.get -> string?
+Aw.Forge.Core.Pulls.ObservedThread.Url.init -> void
+Aw.Forge.Core.Pulls.PullObservation
+Aw.Forge.Core.Pulls.PullObservation.<Clone>$() -> Aw.Forge.Core.Pulls.PullObservation!
+Aw.Forge.Core.Pulls.PullObservation.Checks.get -> System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.ObservedCheck!>!
+Aw.Forge.Core.Pulls.PullObservation.Checks.init -> void
+Aw.Forge.Core.Pulls.PullObservation.Comments.get -> System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.ObservedComment!>!
+Aw.Forge.Core.Pulls.PullObservation.Comments.init -> void
+Aw.Forge.Core.Pulls.PullObservation.Complete.get -> bool
+Aw.Forge.Core.Pulls.PullObservation.Counts.get -> Aw.Forge.Core.Pulls.ObservationCounts!
+Aw.Forge.Core.Pulls.PullObservation.Counts.init -> void
+Aw.Forge.Core.Pulls.PullObservation.Deconstruct(out Aw.Forge.Core.Pulls.ObservedTarget! Target, out System.DateTimeOffset ObservedAt, out System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.ObservationGap!>! Gaps, out System.TimeSpan? RetryAfter, out Aw.Forge.Core.Pulls.ObservationCounts! Counts, out System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.ObservedThread!>! Threads, out System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.ObservedReview!>! Reviews, out System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.ObservedComment!>! Comments, out System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.ObservedCheck!>! Checks, out Aw.Forge.Core.Pulls.RequiredChecks! Required, out string! Digest) -> void
+Aw.Forge.Core.Pulls.PullObservation.Digest.get -> string!
+Aw.Forge.Core.Pulls.PullObservation.Digest.init -> void
+Aw.Forge.Core.Pulls.PullObservation.Equals(Aw.Forge.Core.Pulls.PullObservation? other) -> bool
+Aw.Forge.Core.Pulls.PullObservation.Gaps.get -> System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.ObservationGap!>!
+Aw.Forge.Core.Pulls.PullObservation.Gaps.init -> void
+Aw.Forge.Core.Pulls.PullObservation.ObservedAt.get -> System.DateTimeOffset
+Aw.Forge.Core.Pulls.PullObservation.ObservedAt.init -> void
+Aw.Forge.Core.Pulls.PullObservation.PullObservation(Aw.Forge.Core.Pulls.ObservedTarget! Target, System.DateTimeOffset ObservedAt, System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.ObservationGap!>! Gaps, System.TimeSpan? RetryAfter, Aw.Forge.Core.Pulls.ObservationCounts! Counts, System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.ObservedThread!>! Threads, System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.ObservedReview!>! Reviews, System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.ObservedComment!>! Comments, System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.ObservedCheck!>! Checks, Aw.Forge.Core.Pulls.RequiredChecks! Required, string! Digest) -> void
+Aw.Forge.Core.Pulls.PullObservation.Required.get -> Aw.Forge.Core.Pulls.RequiredChecks!
+Aw.Forge.Core.Pulls.PullObservation.Required.init -> void
+Aw.Forge.Core.Pulls.PullObservation.RetryAfter.get -> System.TimeSpan?
+Aw.Forge.Core.Pulls.PullObservation.RetryAfter.init -> void
+Aw.Forge.Core.Pulls.PullObservation.Reviews.get -> System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.ObservedReview!>!
+Aw.Forge.Core.Pulls.PullObservation.Reviews.init -> void
+Aw.Forge.Core.Pulls.PullObservation.Target.get -> Aw.Forge.Core.Pulls.ObservedTarget!
+Aw.Forge.Core.Pulls.PullObservation.Target.init -> void
+Aw.Forge.Core.Pulls.PullObservation.Threads.get -> System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.ObservedThread!>!
+Aw.Forge.Core.Pulls.PullObservation.Threads.init -> void
+Aw.Forge.Core.Pulls.RequiredChecks
+Aw.Forge.Core.Pulls.RequiredChecks.<Clone>$() -> Aw.Forge.Core.Pulls.RequiredChecks!
+Aw.Forge.Core.Pulls.RequiredChecks.Contexts.get -> System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.RequiredContext!>!
+Aw.Forge.Core.Pulls.RequiredChecks.Contexts.init -> void
+Aw.Forge.Core.Pulls.RequiredChecks.Deconstruct(out bool Known, out System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.RequiredContext!>! Contexts) -> void
+Aw.Forge.Core.Pulls.RequiredChecks.Equals(Aw.Forge.Core.Pulls.RequiredChecks? other) -> bool
+Aw.Forge.Core.Pulls.RequiredChecks.Known.get -> bool
+Aw.Forge.Core.Pulls.RequiredChecks.Known.init -> void
+Aw.Forge.Core.Pulls.RequiredChecks.RequiredChecks(bool Known, System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.RequiredContext!>! Contexts) -> void
+Aw.Forge.Core.Pulls.RequiredContext
+Aw.Forge.Core.Pulls.RequiredContext.<Clone>$() -> Aw.Forge.Core.Pulls.RequiredContext!
+Aw.Forge.Core.Pulls.RequiredContext.AppId.get -> long?
+Aw.Forge.Core.Pulls.RequiredContext.AppId.init -> void
+Aw.Forge.Core.Pulls.RequiredContext.Context.get -> string!
+Aw.Forge.Core.Pulls.RequiredContext.Context.init -> void
+Aw.Forge.Core.Pulls.RequiredContext.Deconstruct(out string! Context, out long? AppId, out string! Source) -> void
+Aw.Forge.Core.Pulls.RequiredContext.Equals(Aw.Forge.Core.Pulls.RequiredContext? other) -> bool
+Aw.Forge.Core.Pulls.RequiredContext.RequiredContext(string! Context, long? AppId, string! Source) -> void
+Aw.Forge.Core.Pulls.RequiredContext.Source.get -> string!
+Aw.Forge.Core.Pulls.RequiredContext.Source.init -> void
+override Aw.Forge.Core.Pulls.ObservationCounts.Equals(object? obj) -> bool
+override Aw.Forge.Core.Pulls.ObservationCounts.GetHashCode() -> int
+override Aw.Forge.Core.Pulls.ObservationCounts.ToString() -> string!
+override Aw.Forge.Core.Pulls.ObservationGap.Equals(object? obj) -> bool
+override Aw.Forge.Core.Pulls.ObservationGap.GetHashCode() -> int
+override Aw.Forge.Core.Pulls.ObservationGap.ToString() -> string!
+override Aw.Forge.Core.Pulls.ObservedActor.Equals(object? obj) -> bool
+override Aw.Forge.Core.Pulls.ObservedActor.GetHashCode() -> int
+override Aw.Forge.Core.Pulls.ObservedActor.ToString() -> string!
+override Aw.Forge.Core.Pulls.ObservedCheck.Equals(object? obj) -> bool
+override Aw.Forge.Core.Pulls.ObservedCheck.GetHashCode() -> int
+override Aw.Forge.Core.Pulls.ObservedCheck.ToString() -> string!
+override Aw.Forge.Core.Pulls.ObservedComment.Equals(object? obj) -> bool
+override Aw.Forge.Core.Pulls.ObservedComment.GetHashCode() -> int
+override Aw.Forge.Core.Pulls.ObservedComment.ToString() -> string!
+override Aw.Forge.Core.Pulls.ObservedReview.Equals(object? obj) -> bool
+override Aw.Forge.Core.Pulls.ObservedReview.GetHashCode() -> int
+override Aw.Forge.Core.Pulls.ObservedReview.ToString() -> string!
+override Aw.Forge.Core.Pulls.ObservedTarget.Equals(object? obj) -> bool
+override Aw.Forge.Core.Pulls.ObservedTarget.GetHashCode() -> int
+override Aw.Forge.Core.Pulls.ObservedTarget.ToString() -> string!
+override Aw.Forge.Core.Pulls.ObservedThread.Equals(object? obj) -> bool
+override Aw.Forge.Core.Pulls.ObservedThread.GetHashCode() -> int
+override Aw.Forge.Core.Pulls.ObservedThread.ToString() -> string!
+override Aw.Forge.Core.Pulls.PullObservation.Equals(object? obj) -> bool
+override Aw.Forge.Core.Pulls.PullObservation.GetHashCode() -> int
+override Aw.Forge.Core.Pulls.PullObservation.ToString() -> string!
+override Aw.Forge.Core.Pulls.RequiredChecks.Equals(object? obj) -> bool
+override Aw.Forge.Core.Pulls.RequiredChecks.GetHashCode() -> int
+override Aw.Forge.Core.Pulls.RequiredChecks.ToString() -> string!
+override Aw.Forge.Core.Pulls.RequiredContext.Equals(object? obj) -> bool
+override Aw.Forge.Core.Pulls.RequiredContext.GetHashCode() -> int
+override Aw.Forge.Core.Pulls.RequiredContext.ToString() -> string!
+static Aw.Forge.Core.Pulls.ObservationCounts.operator !=(Aw.Forge.Core.Pulls.ObservationCounts? left, Aw.Forge.Core.Pulls.ObservationCounts? right) -> bool
+static Aw.Forge.Core.Pulls.ObservationCounts.operator ==(Aw.Forge.Core.Pulls.ObservationCounts? left, Aw.Forge.Core.Pulls.ObservationCounts? right) -> bool
+static Aw.Forge.Core.Pulls.ObservationGap.operator !=(Aw.Forge.Core.Pulls.ObservationGap? left, Aw.Forge.Core.Pulls.ObservationGap? right) -> bool
+static Aw.Forge.Core.Pulls.ObservationGap.operator ==(Aw.Forge.Core.Pulls.ObservationGap? left, Aw.Forge.Core.Pulls.ObservationGap? right) -> bool
+static Aw.Forge.Core.Pulls.ObservedActor.operator !=(Aw.Forge.Core.Pulls.ObservedActor? left, Aw.Forge.Core.Pulls.ObservedActor? right) -> bool
+static Aw.Forge.Core.Pulls.ObservedActor.operator ==(Aw.Forge.Core.Pulls.ObservedActor? left, Aw.Forge.Core.Pulls.ObservedActor? right) -> bool
+static Aw.Forge.Core.Pulls.ObservedCheck.operator !=(Aw.Forge.Core.Pulls.ObservedCheck? left, Aw.Forge.Core.Pulls.ObservedCheck? right) -> bool
+static Aw.Forge.Core.Pulls.ObservedCheck.operator ==(Aw.Forge.Core.Pulls.ObservedCheck? left, Aw.Forge.Core.Pulls.ObservedCheck? right) -> bool
+static Aw.Forge.Core.Pulls.ObservedComment.operator !=(Aw.Forge.Core.Pulls.ObservedComment? left, Aw.Forge.Core.Pulls.ObservedComment? right) -> bool
+static Aw.Forge.Core.Pulls.ObservedComment.operator ==(Aw.Forge.Core.Pulls.ObservedComment? left, Aw.Forge.Core.Pulls.ObservedComment? right) -> bool
+static Aw.Forge.Core.Pulls.ObservedReview.operator !=(Aw.Forge.Core.Pulls.ObservedReview? left, Aw.Forge.Core.Pulls.ObservedReview? right) -> bool
+static Aw.Forge.Core.Pulls.ObservedReview.operator ==(Aw.Forge.Core.Pulls.ObservedReview? left, Aw.Forge.Core.Pulls.ObservedReview? right) -> bool
+static Aw.Forge.Core.Pulls.ObservedTarget.operator !=(Aw.Forge.Core.Pulls.ObservedTarget? left, Aw.Forge.Core.Pulls.ObservedTarget? right) -> bool
+static Aw.Forge.Core.Pulls.ObservedTarget.operator ==(Aw.Forge.Core.Pulls.ObservedTarget? left, Aw.Forge.Core.Pulls.ObservedTarget? right) -> bool
+static Aw.Forge.Core.Pulls.ObservedThread.operator !=(Aw.Forge.Core.Pulls.ObservedThread? left, Aw.Forge.Core.Pulls.ObservedThread? right) -> bool
+static Aw.Forge.Core.Pulls.ObservedThread.operator ==(Aw.Forge.Core.Pulls.ObservedThread? left, Aw.Forge.Core.Pulls.ObservedThread? right) -> bool
+static Aw.Forge.Core.Pulls.PullObservation.operator !=(Aw.Forge.Core.Pulls.PullObservation? left, Aw.Forge.Core.Pulls.PullObservation? right) -> bool
+static Aw.Forge.Core.Pulls.PullObservation.operator ==(Aw.Forge.Core.Pulls.PullObservation? left, Aw.Forge.Core.Pulls.PullObservation? right) -> bool
+static Aw.Forge.Core.Pulls.RequiredChecks.operator !=(Aw.Forge.Core.Pulls.RequiredChecks? left, Aw.Forge.Core.Pulls.RequiredChecks? right) -> bool
+static Aw.Forge.Core.Pulls.RequiredChecks.operator ==(Aw.Forge.Core.Pulls.RequiredChecks? left, Aw.Forge.Core.Pulls.RequiredChecks? right) -> bool
+static Aw.Forge.Core.Pulls.RequiredContext.operator !=(Aw.Forge.Core.Pulls.RequiredContext? left, Aw.Forge.Core.Pulls.RequiredContext? right) -> bool
+static Aw.Forge.Core.Pulls.RequiredContext.operator ==(Aw.Forge.Core.Pulls.RequiredContext? left, Aw.Forge.Core.Pulls.RequiredContext? right) -> bool
+Aw.Forge.Core.Ports.IForgeSeed.SeedObservation(Aw.Forge.Core.Pulls.SeedObservationRequest! request) -> Aw.Kernel.Result<Aw.Kernel.Unit>!
+Aw.Forge.Core.Pulls.SeedObservationRequest
+Aw.Forge.Core.Pulls.SeedObservationRequest.<Clone>$() -> Aw.Forge.Core.Pulls.SeedObservationRequest!
+Aw.Forge.Core.Pulls.SeedObservationRequest.Deconstruct(out Aw.Forge.Core.Refs.ForgeRef! Pull, out long RepoId, out string! MergeBase, out System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.RequiredContext!>? Required, out string? MoveHeadTo, out string? MoveBaseTo) -> void
+Aw.Forge.Core.Pulls.SeedObservationRequest.Equals(Aw.Forge.Core.Pulls.SeedObservationRequest? other) -> bool
+Aw.Forge.Core.Pulls.SeedObservationRequest.MergeBase.get -> string!
+Aw.Forge.Core.Pulls.SeedObservationRequest.MergeBase.init -> void
+Aw.Forge.Core.Pulls.SeedObservationRequest.MoveBaseTo.get -> string?
+Aw.Forge.Core.Pulls.SeedObservationRequest.MoveBaseTo.init -> void
+Aw.Forge.Core.Pulls.SeedObservationRequest.MoveHeadTo.get -> string?
+Aw.Forge.Core.Pulls.SeedObservationRequest.MoveHeadTo.init -> void
+Aw.Forge.Core.Pulls.SeedObservationRequest.Pull.get -> Aw.Forge.Core.Refs.ForgeRef!
+Aw.Forge.Core.Pulls.SeedObservationRequest.Pull.init -> void
+Aw.Forge.Core.Pulls.SeedObservationRequest.RepoId.get -> long
+Aw.Forge.Core.Pulls.SeedObservationRequest.RepoId.init -> void
+Aw.Forge.Core.Pulls.SeedObservationRequest.Required.get -> System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.RequiredContext!>?
+Aw.Forge.Core.Pulls.SeedObservationRequest.Required.init -> void
+Aw.Forge.Core.Pulls.SeedObservationRequest.SeedObservationRequest(Aw.Forge.Core.Refs.ForgeRef! Pull, long RepoId, string! MergeBase, System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.RequiredContext!>? Required, string? MoveHeadTo = null, string? MoveBaseTo = null) -> void
+override Aw.Forge.Core.Pulls.SeedObservationRequest.Equals(object? obj) -> bool
+override Aw.Forge.Core.Pulls.SeedObservationRequest.GetHashCode() -> int
+override Aw.Forge.Core.Pulls.SeedObservationRequest.ToString() -> string!
+static Aw.Forge.Core.Pulls.SeedObservationRequest.operator !=(Aw.Forge.Core.Pulls.SeedObservationRequest? left, Aw.Forge.Core.Pulls.SeedObservationRequest? right) -> bool
+static Aw.Forge.Core.Pulls.SeedObservationRequest.operator ==(Aw.Forge.Core.Pulls.SeedObservationRequest? left, Aw.Forge.Core.Pulls.SeedObservationRequest? right) -> bool

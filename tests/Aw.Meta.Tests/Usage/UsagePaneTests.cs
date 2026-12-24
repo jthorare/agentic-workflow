@@ -1,3 +1,4 @@
+using Aw.Meta.Core.Lanes;
 using Aw.Meta.Core.Usage;
 
 namespace Aw.Meta.Tests.Usage;
@@ -8,7 +9,7 @@ public sealed class UsagePaneTests
     private static readonly string _rule = new('─', 40);
     private static readonly DateTimeOffset _reference = new(2026, 10, 18, 20, 0, 0, TimeSpan.Zero);
 
-    private static PaneUsage Read(string capture) => UsagePane.Read(capture, _reference, TimeZoneInfo.Utc);
+    private static PaneUsage Read(string capture) => UsagePane.Read(capture, _reference, TimeZoneInfo.Utc, LaneTurnState.Unsaid);
 
     private static string Screen(string before, string prompt = "❯ ", string between = "") =>
         $"{before}\n{between}\n{_rule}\n{prompt}\n{_rule}\n  ⏵⏵ bypass permissions on (shift+tab to cycle)\n";

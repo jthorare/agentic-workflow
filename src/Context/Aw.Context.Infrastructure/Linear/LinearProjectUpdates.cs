@@ -25,12 +25,6 @@ internal sealed class LinearProjectUpdates(LinearSources linear) : ILinearProjec
         var started = Stopwatch.GetTimestamp();
         var list = new LinearList<LinearUpdatesData, LinearProjectUpdate>("ProjectUpdates", filter, MaxUpdates, static d => d.ProjectUpdates);
         var nodes = await client.Pages(list, () => deadline - Stopwatch.GetElapsedTime(started), cancellationToken).ConfigureAwait(false);
-        return nodes.IsError ? nodes.Error : Results.Success<IReadOnlyList<LinearProjectUpdateRow>>([.. nodes.Value.Select(Row).OfType<LinearProjectUpdateRow>()]);
+        return nodes.IsError ? nodes.Error : Results.Success<IReadOnlyList<LinearProjectUpdateRow>>([.. nodes.Value.Select(LinearProjectViews.Row).OfType<LinearProjectUpdateRow>()]);
     }
-
-    // why: the table needs every field; an update without a usable id, project, author or health is left out (Linear sends all four, so this happens only with a deleted author)
-    private static LinearProjectUpdateRow? Row(LinearProjectUpdate update) =>
-        LinearExternalIds.Of(update.Id) is { } id && LinearExternalIds.Of(update.Project) is { } project && LinearExternalIds.Of(update.User) is { } author && update.Health is { Length: > 0 } health
-            ? new LinearProjectUpdateRow(id, project, health, update.Body, author, update.CreatedAt)
-            : null;
 }

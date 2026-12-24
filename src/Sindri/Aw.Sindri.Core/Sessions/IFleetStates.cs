@@ -10,6 +10,12 @@ public interface IFleetStates
     /// <returns>The files that validate; an absent directory is empty.</returns>
     public Result<IReadOnlyList<FleetStateFile>> Read(CancellationToken cancellationToken);
 
+    /// <summary>Reads only the state files for the named sessions (O(K) direct lookup instead of scanning every provider directory).</summary>
+    /// <param name="sessions">The live sessions to inspect.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The matching files that validate.</returns>
+    public Result<IReadOnlyList<FleetStateFile>> Read(IReadOnlyCollection<SessionRef> sessions, CancellationToken cancellationToken) => Read(cancellationToken);
+
     /// <summary>
     /// Deletes dead sessions' files older than 24 hours, only in a marked provider directory and only files that validate; caps each directory at
     /// 512 files (collector spec §5.4). Never prunes under a test override.

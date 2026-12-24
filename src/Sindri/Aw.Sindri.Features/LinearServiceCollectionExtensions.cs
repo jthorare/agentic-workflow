@@ -1,4 +1,5 @@
 using Aw.Kernel.Services;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Features.LinearIssues;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +21,7 @@ internal static class LinearServiceCollectionExtensions
             .AddScoped<LinearScopes>()
             .AddScoped<ILinearWriteGate, ContextLinearWriteGate>()
             .AddScoped<ILinearIssueFacts, ContextLinearIssueFacts>()
+            .AddScoped<IIssueTitleLookup, LinearIssueTitleLookup>()
             .AddScoped<ILinearItemLinks, ViewLinearItemLinks>();
     }
 

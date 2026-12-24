@@ -12,6 +12,7 @@ internal static class TerminalSocketServiceCollectionExtensions
     /// <param name="services">The service collection.</param>
     /// <returns>The same collection.</returns>
     internal static IServiceCollection AddTerminalSocket(this IServiceCollection services) => services
+        .AddSingleton<TerminalSocketLimiter>()
         .AddScoped<IValidator<FindTerminalPaneRequest>, AcceptAllValidator<FindTerminalPaneRequest>>()
         .AddQuery<FindTerminalPaneRequest, FindTerminalPaneResponse, FindTerminalPaneService>();
 }

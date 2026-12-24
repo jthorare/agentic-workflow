@@ -61,7 +61,7 @@ internal sealed class GitHubFeed(EventKind kind, DateTimeOffset? floor)
         }
 
         Newest = Newest.Later(text);
-        if (floor is { } cut && at > cut && GitHubEventMapper.KindOf(item) == kind && GitHubEventMapper.Map(item, kind) is { } polled)
+        if (floor is { } cut && at > cut && GitHubEventMapper.KindOf(item) == kind && GitHubEventMapper.Map(item, kind) is { } polled && !PrWatchEventFilter.IsNoise(polled))   // why: a bot's ack or a noisy bot's comment wakes nothing, but still moves the cursor (Newest is set above)
         {
             _events.Add(polled);
         }

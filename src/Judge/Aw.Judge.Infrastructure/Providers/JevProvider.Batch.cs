@@ -130,6 +130,11 @@ internal sealed partial class JevProvider
             request.Headers.Add(ImagesHeader, "true");
         }
 
+        if (json.Length > ProvidersConfig.LongContextThresholdChars)
+        {
+            request.Headers.Add(LongContextHeader, "true");
+        }
+
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
         return request;
     }
@@ -141,6 +146,7 @@ internal sealed partial class JevProvider
             CappedInstructions(choice.Prompt, cap),
             choice.Criteria.ToDictionary(pair => pair.Key, pair => CappedInstructions(pair.Value, cap), StringComparer.Ordinal)),
         ScoreBatchQuestion score => new JevBatchScore(CappedInstructions(score.Prompt, cap), [.. score.Levels.Select(level => CappedInstructions(level, cap))]),
+        BoxBatchQuestion => new JevBatchBox(CappedInstructions(question.Prompt, cap)),
         _ => new JevBatchNoul(CappedInstructions(question.Prompt, cap)),
     };
 
@@ -177,9 +183,13 @@ internal sealed partial class JevProvider
                 => new ChoiceBatchAnswer(picked, confidence, probabilities),
             (NoulBatchQuestion, { Type: "noul", Noul: { } noul }) when double.IsFinite(noul) => new NoulBatchAnswer(noul),
             (ScoreBatchQuestion, { Type: "score", Score: { } score }) when double.IsFinite(score) => new ScoreBatchAnswer(score, confidence, probabilities),
+            (BoxBatchQuestion, { Type: "box", Box: { } box }) when IsFiniteBox(box) => new BoxBatchAnswer(box.Top, box.Left, box.Bottom, box.Right, confidence),
             _ => null,
         };
     }
+
+    private static bool IsFiniteBox(JevBatchBoxCoordinates box) =>
+        double.IsFinite(box.Top) && double.IsFinite(box.Left) && double.IsFinite(box.Bottom) && double.IsFinite(box.Right);
 
     private static long Tokens(double? count) => count is { } n && double.IsFinite(n) && n >= 0 ? (long)n : 0;
 }

@@ -4,4 +4,5 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <param name="Ref">The turn's opaque ref, such as 'transcript:00000a1b2c3d#42'.</param>
 /// <param name="Session">The session's opaque ref, such as 'transcript:00000a1b2c3d'.</param>
 /// <param name="At">When the turn started.</param>
-public sealed record HumanTurnRef(string Ref, string Session, DateTimeOffset At);
+/// <param name="Provider">The agent that wrote the session ('claude-code', 'codex', 'cursor' or 'antigravity'), or null when the reader doesn't know.</param>
+public sealed record HumanTurnRef(string Ref, string Session, DateTimeOffset At, string? Provider = null);

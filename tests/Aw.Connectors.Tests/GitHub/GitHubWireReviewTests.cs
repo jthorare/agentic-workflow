@@ -30,6 +30,22 @@ public sealed class GitHubWireReviewTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void A_pull_requests_comment_count_adds_its_review_comments_to_its_conversation_comments()
+    {
+        var detail = GitHubWire.ReadPull(Json("""{"id":9,"number":4,"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-02T00:00:00Z","comments":2,"review_comments":3,"labels":[{"name":"bug"},{"name":"api"}]}"""), []);
+
+        Assert.Equal((2, 3, "bug,api"), (detail.Entry!.Comments, detail.ReviewComments, string.Join(',', detail.Entry.Labels)));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_pull_request_reply_without_review_comments_keeps_the_conversation_count()
+    {
+        var detail = GitHubWire.ReadPull(Json("""{"id":9,"number":4,"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-02T00:00:00Z","comments":2}"""), []);
+
+        Assert.Equal((2, 0), (detail.Entry!.Comments, detail.ReviewComments));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void A_request_to_a_team_alone_gives_no_reviewer_logins()
     {
         var detail = GitHubWire.ReadPull(Json("""{"requested_reviewers":[],"requested_teams":[{"slug":"core","name":"Core"}],"head":{"sha":"abc123"}}"""), []);

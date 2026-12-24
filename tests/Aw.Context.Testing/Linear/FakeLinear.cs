@@ -55,6 +55,12 @@ public sealed class FakeLinear : IAsyncDisposable
     /// <summary>The attachments now.</summary>
     public IReadOnlyList<FakeLinearAttachment> Attachments => Locked<IReadOnlyList<FakeLinearAttachment>>(() => [.. _store.Attachments]);
 
+    /// <summary>The projects a mutation wrote, as they are now; a seeded project nobody wrote is not here.</summary>
+    public IReadOnlyList<FakeLinearProject> WrittenProjects => Locked<IReadOnlyList<FakeLinearProject>>(() => [.. _store.WrittenProjects.Values]);
+
+    /// <summary>The project status updates now.</summary>
+    public IReadOnlyList<FakeLinearProjectUpdate> ProjectUpdates => Locked<IReadOnlyList<FakeLinearProjectUpdate>>(() => [.. _store.ProjectUpdates]);
+
     /// <summary>The request bodies received, in order. Headers, and so the token, are never recorded.</summary>
     public IReadOnlyList<string> RequestBodies => Locked<IReadOnlyList<string>>(() => [.. _bodies]);
 

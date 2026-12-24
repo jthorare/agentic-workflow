@@ -8,6 +8,7 @@ using Aw.Sindri.Core.NeedsYou;
 using Aw.Sindri.Core.Projects;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Core.Todos;
+using Aw.Sindri.Core.Triage;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Testing;
 
@@ -44,6 +45,8 @@ internal sealed class ViewsHarness
             new TodosProjection(Slice.Events),
             new HomeProjection(Slice.Events),
             new BoardsProjection(Slice.Events),
+            new BoardCardsProjection(Slice.Events),
+            new InboxTriageProjection(Slice.Events),
         ];
     }
 

@@ -25,7 +25,7 @@ public sealed class EnvironmentAllowlistTests
     public void The_allowlist_is_exactly_the_spec_names() =>
         Assert.Equal(
             ["AW_JUDGE_CHILD", "AW_META_LANE", "AW_META_TEAM", "AW_SINDRI_CHILD", "AW_SINDRI_LAUNCH", "DBUS_SESSION_BUS_ADDRESS", "DISPLAY", "KITTY_LISTEN_ON", "KITTY_WINDOW_ID",
-                "TERM_PROGRAM", "TMUX", "TMUX_PANE", "WARP_FOCUS_URL", "WAYLAND_DISPLAY", "WEZTERM_PANE", "WINDOWID", "XDG_SESSION_TYPE"],
+                "REX_BLOCK", "TERM_PROGRAM", "TMUX", "TMUX_PANE", "WARP_FOCUS_URL", "WAYLAND_DISPLAY", "WEZTERM_PANE", "WINDOWID", "XDG_SESSION_TYPE"],
             EnvironmentAllowlist.Names.Order(StringComparer.Ordinal),
             StringComparer.Ordinal);
 }

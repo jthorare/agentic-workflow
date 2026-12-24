@@ -4,7 +4,9 @@ using System.Text.Json;
 using Aw.Kernel.Json;
 using Aw.Kernel.Telemetry;
 using Aw.Sindri.Host.Mcp;
+using Aw.Sindri.Host.Remote;
 using Aw.Sindri.Host.Server;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 
 namespace Aw.Sindri.Host;
 
@@ -30,6 +32,37 @@ internal static class LoopbackBinding
             throw new ArgumentException("This host takes no command-line arguments: its address is fixed to loopback.", nameof(args));
         }
 
+        var builder = CreateBuilder();
+        _ = builder.WebHost.UseKestrel(kestrel => Listen(kestrel, environment));
+        _ = builder.Logging.ClearProviders();   // Kernel telemetry (AddKernelTelemetry in Compose) is the only logger: scrubbed JSON lines
+        _ = Composition.Compose(builder.Services, environment, clock);
+        configure?.Invoke(builder.Services);
+        _ = builder.Services.ConfigureHttpJsonOptions(o => CopyProfile(o.SerializerOptions));
+        _ = builder.Services.AddSindriMcp();   // /sindri/mcp needs the web host's services, so only the web app registers it
+        _ = builder.Services.AddProblemDetails();   // its post-configure step adds ProblemDetails' JSON context to the chain
+        var app = builder.Build();
+        _ = app.Services.GetRequiredService<TelemetryRuntime>();   // resolved here, so the container disposes it with the app (Program.cs and every test)
+        return app;
+    }
+
+    private static void Listen(KestrelServerOptions kestrel, Func<string, string?> environment)
+    {
+        if (kestrel.ApplicationServices.GetService<ServePort>() is null)   // serve adds its loopback listener once it chose the port
+        {
+            kestrel.Listen(IPAddress.Loopback, PortFrom(environment));
+        }
+
+        // The remote port (boards PR 13): one loopback endpoint Kestrel binds and unbinds while it runs, as serve's start, 'sindri remote on' and 'off' set and clear it.
+        // The source is in memory, so no file is read and nothing is watched on disk; the listeners above are code, and this never changes them.
+        if (kestrel.ApplicationServices.GetService<RemoteEndpointSource>() is { } remote)
+        {
+            _ = kestrel.Configure(new ConfigurationBuilder().Add(remote).Build(), reloadOnChange: true)
+                .Endpoint(RemoteEndpointSource.Name, endpoint => endpoint.ListenOptions.Use(next => connection => remote.Track(connection, next)));   // so 'off' can cut what is left
+        }
+    }
+
+    internal static WebApplicationBuilder CreateBuilder()
+    {
         // The environment is pinned too: an inherited ASPNETCORE_ENVIRONMENT/DOTNET_ENVIRONMENT=Development would make
         // the request binding throw instead of answering 400, turning bad input into a 500. The content root is the build
         // folder, never the working directory: the builder's appsettings reload watcher walks and watches every folder
@@ -45,22 +78,7 @@ internal static class LoopbackBinding
         builder.Configuration.Sources.Clear();   // drops the ASPNETCORE_/DOTNET_ environment and command-line sources
         _ = builder.Configuration.AddInMemoryCollection();   // the host still writes its own settings somewhere
         _ = builder.WebHost.PreferHostingUrls(preferHostingUrls: false);
-        _ = builder.WebHost.UseKestrel(kestrel =>
-        {
-            if (kestrel.ApplicationServices.GetService<ServePort>() is null)   // serve adds its loopback listener once it chose the port
-            {
-                kestrel.Listen(IPAddress.Loopback, PortFrom(environment));
-            }
-        });
-        _ = builder.Logging.ClearProviders();   // Kernel telemetry (AddKernelTelemetry in Compose) is the only logger: scrubbed JSON lines
-        _ = Composition.Compose(builder.Services, environment, clock);
-        configure?.Invoke(builder.Services);
-        _ = builder.Services.ConfigureHttpJsonOptions(o => CopyProfile(o.SerializerOptions));
-        _ = builder.Services.AddSindriMcp();   // /sindri/mcp needs the web host's services, so only the web app registers it
-        _ = builder.Services.AddProblemDetails();   // its post-configure step adds ProblemDetails' JSON context to the chain
-        var app = builder.Build();
-        _ = app.Services.GetRequiredService<TelemetryRuntime>();   // resolved here, so the container disposes it with the app (Program.cs and every test)
-        return app;
+        return builder;
     }
 
     private static int PortFrom(Func<string, string?> environment)

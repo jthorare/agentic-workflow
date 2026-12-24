@@ -24,6 +24,19 @@ public sealed class RunSkillBlockValidationTests
     {
         Assert.Empty(Problems(_block.Example));
         Assert.Empty(Problems("""{"skill":"bug-fix-orchestrator","repo":"api","inputs":{"bug":"{{trigger.issue}}"},"timeout":"48h","agent":"codex","connections":["linear"]}"""));
+        Assert.Empty(Problems("""{"skill":"review","repo":"web","inputs":{"pr":"42"},"timeout":"2h","agent":"antigravity"}"""));
+        Assert.Empty(Problems("""{"skill":"review","repo":"web","inputs":{"pr":"42"},"timeout":"2h","agent":"agy"}"""));
+    }
+
+    [Theory]
+    [InlineData("1", true)]
+    [InlineData("2", false)]
+    [InlineData("\"1\"", false)]
+    public void Report_version_one_is_the_only_one_a_node_may_name(string version, bool allowed)
+    {
+        var problems = Problems($$"""{"skill":"review","repo":"web","inputs":{"pr":"1"},"timeout":"2h","reportVersion":{{version}}}""");
+
+        Assert.Equal(allowed, problems.Count == 0);
     }
 
     [Fact]
@@ -142,6 +155,17 @@ public sealed class RunSkillBlockValidationTests
         Assert.Equal(["linear"], config.Value.Connections);
         Assert.True(RunSkillConfig.Parse(Config("""{"skill":"review","repo":"web","timeout":"49h"}""")).IsError);
         Assert.Equal("bug-fix-orchestrator", RunSkillConfig.Kebab("bugFixOrchestrator"));
+    }
+
+    [Theory]
+    [InlineData("antigravity", "antigravity")]
+    [InlineData("agy", "antigravity")]
+    public void Antigravity_and_agy_parse_and_normalize_to_antigravity(string written, string expected)
+    {
+        var config = RunSkillConfig.Parse(Config($$"""{"skill":"review","repo":"web","inputs":{"pr":"42"},"agent":"{{written}}","timeout":"2h"}"""));
+
+        Assert.True(config.IsSuccess, config.IsError ? config.Error.Message : null);
+        Assert.Equal(expected, config.Value.Agent);
     }
 
     [Fact]

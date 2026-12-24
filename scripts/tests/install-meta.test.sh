@@ -328,6 +328,24 @@ check "setup step: two failures return the first one's code" "$(per_provider 4 5
 check "setup step: a failure says setup fails at the end and the installed binary may be stale" "$( ( source "$DIR/../config/lib/setup-meta-step.sh"; step 1 > /dev/null; aw_setup_meta_step "$WORK/fake" claude ) 2>&1 | grep -c 'install-meta.sh failed for claude (exit 1); setup goes on and fails at the end')" "1"
 check "setup step: an installer success returns 0, no warning" "$(step 0)" "0:0:2"
 
+# Interrupt (130/143) stops aw_setup_meta_step immediately: no failure line, no remaining providers, note file cleaned up.
+interrupt_step() { # interrupt_step <claude rc> <codex rc> -> "<rc>:<providers>:<fail_lines>:<leftover_notes>:<env_set>"
+  local tmp_notes="$WORK/meta-int-tmp" out rc=0 env_set=no
+  rm -rf "$tmp_notes"; mkdir -p "$tmp_notes"
+  printf '#!/usr/bin/env bash\necho "$2" >> "%s/calls"\ncase "$2" in claude) exit %s ;; *) exit %s ;; esac\n' "$WORK" "$1" "$2" > "$WORK/fake/scripts/install-meta.sh"
+  : > "$WORK/calls"
+  out="$( ( TMPDIR="$tmp_notes"; export TMPDIR; source "$DIR/../config/lib/setup-meta-step.sh"
+    aw_setup_meta_step "$WORK/fake" claude codex || rc=$?
+    [ -n "${AW_META_NOTE_FILE+set}" ] && echo "ENV_STILL_SET"
+    exit "${rc:-0}" ) 2>&1 )" || rc=$?
+  case "$out" in *ENV_STILL_SET*) env_set=yes ;; esac
+  echo "$rc:$(tr '\n' ',' < "$WORK/calls"):$(printf '%s' "$out" | grep -c 'install-meta.sh failed'):$(find "$tmp_notes" -name 'aw-meta-note.*' | wc -l | tr -d ' '):$env_set"
+  rm -rf "$tmp_notes"
+}
+check "setup step: exit 130 stops before remaining providers, prints no failure, cleans note file" "$(interrupt_step 130 0)" "130:claude,:0:0:no"
+check "setup step: exit 143 stops before remaining providers, prints no failure, cleans note file" "$(interrupt_step 143 0)" "143:claude,:0:0:no"
+check "setup step: exit 130 on second provider overrides earlier failure and cleans note file" "$(interrupt_step 1 130)" "130:claude,codex,:1:0:no"
+
 # A failed meta step does not abort the rest of setup (set -e): setup.sh records the rc, writes the registry, then exits with it and says why last
 finish() { # finish <installer exit code> -> "<exit>:<registry written>:<last line says what failed>"
   printf '#!/usr/bin/env bash\nexit %s\n' "$1" > "$WORK/fake/scripts/install-meta.sh"

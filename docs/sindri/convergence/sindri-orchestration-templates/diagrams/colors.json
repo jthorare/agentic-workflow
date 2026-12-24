@@ -1,0 +1,47 @@
+{
+  "overview": [
+    ["invariant_gate", "blue"],
+    ["command_gate", "red"],
+    ["schedule_once", "violet"],
+    ["SQLite Ledger", "green"],
+    ["Batch 1", "green"],
+    ["Campaign Coordinator", "green"],
+    ["Batch 2", "green"],
+    ["Weekly Prompt", "green"],
+    ["GraphWorkflow", "grey"],
+    ["Triggers", "grey"]
+  ],
+  "gate-state": [
+    ["InvariantCheck", "blue"],
+    ["AwaitOwner", "violet"],
+    ["TokenIssued", "violet"],
+    ["CommandExec", "red"],
+    ["ReceiptLogged", "green"],
+    ["TimerArmed", "blue"],
+    ["Halted", "red"],
+    ["Escalated", "red"],
+    ["PlanReady", "grey"]
+  ],
+  "template-catalog": [
+    ["linear-triage-to-spec", "blue"],
+    ["pr-babysitter-filtered", "blue"],
+    ["campaign-coordinator", "blue"],
+    ["infra-gated-apply", "red"],
+    ["post-deploy-verify", "violet"],
+    ["weekly-prompt-convergence", "blue"],
+    ["Owner Decision", "violet"],
+    ["Owner Digest", "green"],
+    ["Linear & GitHub", "grey"],
+    ["Manual & Dispatch", "grey"],
+    ["Weekly Schedule", "grey"]
+  ],
+  "pr-dag": [
+    ["PR 1", "red"],
+    ["PR 2", "blue"],
+    ["PR 3", "blue"],
+    ["PR 4", "violet"],
+    ["PR 5", "green"],
+    ["Ph6", "grey"],
+    ["Ph7", "grey"]
+  ]
+}

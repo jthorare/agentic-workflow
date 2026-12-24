@@ -25,13 +25,13 @@ internal sealed partial class ShellViewModel : ObservableObject
     private static readonly string[] _stateProperties =
     [
         nameof(State), nameof(IsVersionMismatch), nameof(IsChromeVisible), nameof(IsNotRunning), nameof(IsNotRunningPanel), nameof(IsConnecting),
-        nameof(IsUnreadable), nameof(IsNotRespondingBanner), nameof(IsPageVisible), nameof(IsInboxShown), nameof(IsPagesShown), nameof(IsHomeRowsShown), nameof(IsSheetShown), nameof(IsEdgeTabShown), nameof(IsNavigationEnabled),
+        nameof(IsUnreadable), nameof(IsNotRespondingBanner), nameof(IsPageVisible), nameof(IsInboxShown), nameof(IsPagesShown), nameof(IsReviewPageShown), nameof(IsHomeRowsShown), nameof(IsSheetShown), nameof(IsEdgeTabShown), nameof(IsNavigationEnabled),
     ];
 
     private static readonly string[] _pageProperties =
     [
         nameof(CurrentPage), nameof(PageName), nameof(SelectedNav), nameof(IsHome), nameof(IsProjects), nameof(IsWork), nameof(IsContext),
-        nameof(IsAgents), nameof(IsSystem), nameof(IsReviews), nameof(IsConnections), nameof(IsJobs), nameof(IsMemory), nameof(IsResources), nameof(IsWorktrees), nameof(IsWorkflows), nameof(IsSettings), nameof(IsNotRunningPanel), nameof(IsPageVisible), nameof(IsHomeShown), nameof(IsInboxShown), nameof(IsPagesShown), nameof(IsHomeRowsShown),
+        nameof(IsAgents), nameof(IsSystem), nameof(IsReviews), nameof(IsConnections), nameof(IsJobs), nameof(IsMemory), nameof(IsResources), nameof(IsWorktrees), nameof(IsWorkflows), nameof(IsSettings), nameof(IsNotRunningPanel), nameof(IsPageVisible), nameof(IsHomeShown), nameof(IsInboxShown), nameof(IsPagesShown), nameof(IsReviewPageShown), nameof(IsHomeRowsShown), nameof(IsBoardShown), nameof(IsWallShown), nameof(IsFixedPage),
     ];
 
     private readonly Preferences _store;
@@ -69,6 +69,7 @@ internal sealed partial class ShellViewModel : ObservableObject
         _api = api;
         FollowViews();
         NeedsYou = new NeedsYouViewModel(preferences, motion ?? new StillMotion(), clock);
+        Notices = new NoticesViewModel(clock, ClearNotices);
         Decision = new DecisionSheetViewModel(api, () => Health.ApiUrl(), clock, decisions, clipboard);
         InitNeedsYou(clipboard);
         Inbox = InitInbox(api, clipboard, (window ?? WindowPorts.None).Launcher);
@@ -79,6 +80,8 @@ internal sealed partial class ShellViewModel : ObservableObject
         InitSheetNames();
         InitAgents(clipboard, window.Launcher, window);
         InitContext(api, clipboard, window.Launcher);
+        InitBoard(window);
+        InitMate(window);
         Queue.PropertyChanged += OnQueueChanged;
         Create.Created += (_, created) => Queue.Reveal(created.ItemId);
         InitAnnouncements();
@@ -240,6 +243,8 @@ internal sealed partial class ShellViewModel : ObservableObject
             Setup.RevealChecklist();   // every way into Settings (the rail, ⌘,, G U, the setup link, Home's line) shows the checklist, its first section
             ReadLinearConnection();   // after the checklist's reveal, so a Connect that asked for the Linear card is the last scroll
             ReadTodoNoteCard(library);
+            _ = RemoteAccess.Refresh(CancellationToken.None);
+            _ = RemoteAccess.Watch(() => CurrentPage == PageId.Settings, CancellationToken.None);
         }
 
         if (page == PageId.Context)
@@ -264,6 +269,11 @@ internal sealed partial class ShellViewModel : ObservableObject
         else if (CurrentPage == PageId.Settings)
         {
             LinearConnection.Leave();   // the click's own "Saved." goes with the page, so the next open shows what is true then
+            RemoteAccess.Leave();
+        }
+        else if (CurrentPage == PageId.Reviews)
+        {
+            ReviewPage.Cancel();   // leaving Reviews aborts any slow in-flight PR fetch instead of holding navigation or mutating later
         }
 
         CurrentPage = page;

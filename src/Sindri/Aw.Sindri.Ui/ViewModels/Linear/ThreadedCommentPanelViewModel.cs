@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Linear;
 
@@ -25,16 +26,8 @@ internal sealed class ThreadedCommentPanelViewModel(ISindriApi api, TimeProvider
     /// <summary>A thread asked for focus on its reply box or its Reply button: the view moves it.</summary>
     internal event EventHandler<CommentThreadFocusEventArgs>? FocusRequested;
 
-    /// <summary>The threads, newest first.</summary>
-    public IReadOnlyList<CommentThreadViewModel> Threads
-    {
-        get;
-        private set
-        {
-            Set(ref field, value);
-            OnChanged(nameof(HasThreads));
-        }
-    } = [];
+    /// <summary>The threads, newest first: one list for the panel's life, so a re-read builds only the cards that are new and a box being typed in keeps its focus.</summary>
+    public ObservableCollection<CommentThreadViewModel> Threads { get; } = [];
 
     /// <summary>True when there are comments.</summary>
     public bool HasThreads => Threads.Count > 0;
@@ -59,11 +52,20 @@ internal sealed class ThreadedCommentPanelViewModel(ISindriApi api, TimeProvider
     /// <summary>True when a typed reply is not posted.</summary>
     internal bool HasDraft => _byRoot.Values.Any(static t => t.HasDraft);
 
+    /// <summary>True when a typed reply was never sent, or was refused: it is not in Linear.</summary>
+    internal bool HasUnposted => _byRoot.Values.Any(static t => t.HasDraft && !t.IsUnknown);
+
+    /// <summary>True when a reply had no answer: it may be in Linear.</summary>
+    internal bool HasUnknown => _byRoot.Values.Any(static t => t.IsUnknown);
+
     /// <summary>True while a reply is out.</summary>
     internal bool IsPosting => _byRoot.Values.Any(static t => t.IsPosting);
 
     /// <summary>True while a reply is out or its outcome is unknown.</summary>
     internal bool IsLocked => _byRoot.Values.Any(static t => t.IsLocked);
+
+    /// <summary>The thread that last had keyboard focus, named by the view: a re-read moves the other threads around it, because a moved card is built again and loses focus.</summary>
+    internal CommentThreadViewModel? Focused { get; set; }
 
     /// <summary>Where a reply goes: the API and the issue; null before the first load.</summary>
     internal (Uri Url, string Key)? Target { get; private set; }
@@ -106,8 +108,9 @@ internal sealed class ThreadedCommentPanelViewModel(ISindriApi api, TimeProvider
         }
 
         _byRoot.Clear();
-        (Target, Team, _comments) = (null, string.Empty, []);
-        Threads = [];
+        (Target, Team, _comments, Focused) = (null, string.Empty, [], null);
+        Threads.Clear();
+        OnChanged(nameof(HasThreads));
         Heading = Labels.LinearIssueComments(0);
     }
 
@@ -161,12 +164,8 @@ internal sealed class ThreadedCommentPanelViewModel(ISindriApi api, TimeProvider
             }
         }
 
-        // The same threads in the same order keep the list the view holds, so a re-read doesn't rebuild the boxes under the owner's caret.
-        if (!threads.SequenceEqual(Threads))
-        {
-            Threads = threads;
-        }
-
+        Patch.To(Threads, threads, stays: Focused);
+        OnChanged(nameof(HasThreads));
         Heading = Labels.LinearIssueComments(_comments.Select(c => c.Id).Distinct(StringComparer.Ordinal).Count());
     }
 

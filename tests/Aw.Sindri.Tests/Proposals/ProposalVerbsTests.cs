@@ -18,6 +18,7 @@ public sealed class ProposalVerbsTests
     [InlineData("proposals --state held --json", "list", null, "held")]
     [InlineData("proposal show prp_x --fence", "show", "prp_x", null)]
     [InlineData("proposal reject prp_x", "reject", "prp_x", null)]
+    [InlineData("proposal release prp_x --json", "release", "prp_x", null)]
     public void A_valid_line_parses(string words, string verb, string? id, string? state)
     {
         var line = ProposalVerbLine.Parse(words.Split(' '));
@@ -30,6 +31,7 @@ public sealed class ProposalVerbsTests
     [InlineData("proposal")]
     [InlineData("proposal show")]
     [InlineData("proposal reject prp_x --fence")]
+    [InlineData("proposal release prp_x --fence")]
     [InlineData("proposal show prp_x --state held")]
     [InlineData("proposals --state")]
     [InlineData("proposals extra")]

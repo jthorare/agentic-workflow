@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sindri End-to-End Orchestration Primitives &amp; 6 Stock Workflow Templates — TDD</title>
+<!-- DOC-STYLE:START -->
+<style>
+/* generated from sindri-tokens.json by tokens_to_css.py */
+/* Base layout for /system-design pages. Colors, fonts and radius come from the :root block tokens_to_css.py puts above this;
+   the fallbacks here are the Sindri tokens (assets/sindri-tokens.json) and apply to any token the project does not define. Dark. */
+:root {
+  --bg: #010102; --surface: #0f1011; --ink: #f7f8f8; --muted: #8a8f98; --line: #34343a;
+  --accent: #5e6ad2; --secondary: #a78bfa; --good: #27a644; --warn: #f2994a; --bad: #eb5757;
+  --f-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 12px;
+  --accent-ink: color-mix(in srgb, var(--accent) 55%, #ffffff);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--f-body); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 40px max(16px, env(safe-area-inset-left, 0px)) 72px; display: grid; gap: 48px; }
+h1, h2, h3 { margin: 0; color: var(--ink); text-wrap: balance; }
+h1 { font-size: 2rem; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; }
+h2 { font-size: 1.375rem; line-height: 1.25; font-weight: 600; }
+h3 { font-size: 1.0625rem; line-height: 1.3; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+b, strong { font-weight: 600; }
+a { color: var(--accent-ink); }
+.eyebrow { font: 500 0.75rem/1.2 var(--f-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.muted { color: var(--muted); }
+.mono { font-family: var(--f-mono); font-size: 0.85em; }
+section { display: grid; gap: 16px; min-width: 0; }
+.plate { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; min-width: 0; overflow-wrap: anywhere; }
+.plate table { border-collapse: collapse; width: 100%; overflow-wrap: normal; }
+.plate th, .plate td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.scroll { overflow-x: auto; }
+figure { margin: 0; }
+.shot { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.shot img { width: 100%; display: block; }
+.shot figcaption { padding: 8px 16px; font-size: 0.8125rem; color: var(--muted); border-top: 1px solid var(--line); }
+.shot.diagram img { width: auto; max-width: 100%; max-height: 1400px; margin: 0 auto; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.q { background: color-mix(in srgb, var(--warn) 8%, var(--surface)); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--surface)); border-radius: var(--radius); padding: 16px; display: grid; gap: 8px; }
+.q .id { font-size: 0.75rem; color: var(--warn); }
+.q .ex { font-size: 0.8125rem; color: var(--muted); }
+.q ol { margin: 0; padding-left: 1.25rem; }
+.dd { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; display: grid; gap: 2px; }
+.dd .id { font-size: 0.75rem; color: var(--muted); }
+.tag { display: inline-block; font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+code { font-family: var(--f-mono); font-size: 0.85em; }
+/* Sticky section nav: a sidebar beside the page on desktop, a jump bar on top under 960px. Wrap the page in .doc:
+   <div class="doc"><nav class="toc" aria-label="Sections">...</nav><main class="wrap">...</main></div> */
+.doc { display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 40px; max-width: 1320px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-left, 0px)); }
+.doc > .wrap { margin: 0; padding-left: 0; padding-right: 0; }
+.toc { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 40px 0 24px; display: grid; gap: 2px; font-size: 0.8125rem; }
+.toc .eyebrow { padding: 0 10px 8px; }
+.toc a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 8px; }
+.toc a:hover, .toc a:focus-visible { color: var(--ink); background: var(--surface); }
+section[id], header[id] { scroll-margin-top: 64px; }
+
+/* Executive summary: the first screen of tdd.html. Problem in 2 sentences, the thesis, 3-4 stats, one overview diagram,
+   the open decisions. */
+.exec { display: grid; gap: 20px; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.exec .problem { color: var(--muted); }
+.exec .thesis { font-size: 1.125rem; line-height: 1.45; font-weight: 500; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; display: grid; gap: 2px; }
+.stat b { font-size: 1.5rem; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 0.8125rem; color: var(--muted); }
+.stat.goal b { color: var(--good); }
+.open-decisions { border-left: 3px solid var(--warn); padding: 12px 16px; background: color-mix(in srgb, var(--warn) 8%, var(--surface)); border-radius: 0 var(--radius) var(--radius) 0; display: grid; gap: 6px; }
+.open-decisions ul { margin: 0; padding-left: 1.25rem; }
+
+/* Review banner: what changed since the last review, at most 10 bullets (Revision mode). */
+.review-banner { border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--surface)); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); border-radius: var(--radius); }
+.review-banner > summary { cursor: pointer; padding: 12px 16px; font-weight: 600; }
+.review-banner > ul { margin: 0; padding: 0 16px 16px 2.25rem; display: grid; gap: 4px; }
+
+/* Deep reference: dense code-level spec (path:line lists, full DDL, raw queries, invariant tables), closed by default. */
+details.deep-ref { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+details.deep-ref > summary { cursor: pointer; list-style: none; display: flex; gap: 8px; align-items: baseline; padding: 12px 16px; font-weight: 500; color: var(--muted); }
+details.deep-ref > summary::-webkit-details-marker { display: none; }
+details.deep-ref > summary::before { content: "\25B8"; display: inline-block; transition: transform 0.15s ease-out; }
+details.deep-ref > summary:hover, details.deep-ref[open] > summary { color: var(--ink); }
+details.deep-ref[open] > summary { border-bottom: 1px solid var(--line); }
+details.deep-ref[open] > summary::before { transform: rotate(90deg); }
+details.deep-ref > summary .hint { font-weight: 400; font-size: 0.8125rem; color: var(--muted); }
+details.deep-ref > .body { padding: 16px; display: grid; gap: 12px; overflow-x: auto; }
+details.deep-ref pre { margin: 0; font: 0.8125rem/1.5 var(--f-mono); white-space: pre; }
+@media (prefers-reduced-motion: reduce) { details.deep-ref > summary::before { transition: none; } }
+
+@media (max-width: 960px) {
+  .doc { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
+  .doc > .wrap { padding: 24px max(16px, env(safe-area-inset-left, 0px)) 72px; }
+  .toc { z-index: 5; max-height: none; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 8px 16px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .toc .eyebrow { display: none; }
+  .toc a { white-space: nowrap; }
+}
+@media (max-width: 640px) { .wrap { gap: 32px; padding-top: 24px; } h1 { font-size: 1.6rem; } .plate { padding: 16px; } }
+
+/* tokens */
+:root {
+  --bg: #010102;
+  --surface: #0f1011;
+  --ink: #f7f8f8;
+  --muted: #8a8f98;
+  --line: #34343a;
+  --accent: #5e6ad2;
+  --secondary: #a78bfa;
+  --good: #27a644;
+  --warn: #f2994a;
+  --bad: #eb5757;
+  --f-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 12px;
+  --color-background: #010102;
+  --color-surface: #0f1011;
+  --color-surface-raised: #141516;
+  --color-surface-overlay: #18191a;
+  --color-text: #f7f8f8;
+  --color-text-muted: #8a8f98;
+  --color-text-soft: #d0d6e0;
+  --color-border: #34343a;
+  --color-border-soft: #23252a;
+  --color-accent: #5e6ad2;
+  --color-accent-text: #828fff;
+  --color-secondary: #a78bfa;
+  --color-success: #27a644;
+  --color-warning: #f2994a;
+  --color-danger: #eb5757;
+}
+</style>
+<!-- DOC-STYLE:END -->
+</head>
+<body>
+<div class="doc">
+<nav class="toc" aria-label="Sections">
+  <span class="eyebrow">On this page</span>
+  <a href="#summary">Summary</a>
+  <a href="#roi">ROI &amp; Baseline</a>
+  <a href="#architecture">Deterministic Primitives</a>
+  <a href="#design">6 Stock Templates</a>
+  <a href="#requirements">Requirements</a>
+  <a href="#prs">PR Order &amp; Sweeps</a>
+  <a href="#questions">Questions</a>
+  <a href="#decisions">Decisions</a>
+</nav>
+<main class="wrap">
+  <header id="summary" class="exec">
+    <span class="eyebrow">TDD · Sindri Workflow Engine · #5263 · #5265 · #5267 · #5222</span>
+    <h1>Sindri End-to-End Orchestration Primitives &amp; 6 Stock Workflow Templates</h1>
+    <p class="problem">Joi, Sid, and Tanner proved six high-leverage engineering loops across thousands of manual agent sessions, including a 669-PR campaign driven with just 106 human messages. Today none of these loops ship as ready-to-activate Sindri workflow templates, and the engine lacks deterministic gates and durable timers to run them safely without human babysitting.</p>
+    <p class="thesis">We add three zero-LLM workflow primitives to the Sindri graph engine—invariant checks, single-attempt approved command gates, and durable follow-up timers—then ship all six proven workflows as zero-config GraphSpec v1 stock templates across the CLI, HTTP API, MCP tools, and desktop UI.</p>
+    <div class="stats" role="list">
+      <div class="stat" role="listitem"><b>3</b><span>new deterministic blocks (invariant, command, timer)</span></div>
+      <div class="stat" role="listitem"><b>6</b><span>stock GraphSpec v1 orchestration templates</span></div>
+      <div class="stat" role="listitem"><b>669 / 106</b><span>proven campaign PR-to-human-message ratio</span></div>
+      <div class="stat goal" role="listitem"><b>1</b><span>max attempt on mutating command gates</span></div>
+    </div>
+    <figure class="shot diagram"><img src="diagrams/overview.svg" alt="Triggers feed GraphWorkflow in Temporal, which runs invariant_gate, command_gate, and schedule_once backed by the SQLite ledger to power six stock orchestration templates"></figure>
+    <div class="open-decisions"><b>Open decisions</b>
+      <ul>
+        <li><a href="#questions">Default approval token expiry window for high-risk applies (1h vs 15m)</a></li>
+        <li><a href="#questions">Whether campaign-coordinator-v1 enforces WIP caps globally or per repository</a></li>
+        <li><a href="#questions">Default soak intervals for post-deploy verification (+10m/+3h vs configurable per service)</a></li>
+      </ul>
+    </div>
+  </header>
+
+  <section id="roi">
+    <h2>Productizing proven manual loops cuts human interruptions by 6x</h2>
+    <p>Engineering already runs these six workflows by hand through ad-hoc prompts, terminal timers, and manual copy-paste checks. Each manual loop works, but every step relies on a person remembering the exact prompt sequence, checking command output by eye, and setting calendar reminders after a deploy.</p>
+    <p>Shipping them as stock templates turns tacit personal habits into auditable, replayable Temporal workflows. Every gate, approval token, and post-deploy check writes an immutable row to the local SQLite ledger so teams can measure pass rates, token spend, and human touchpoints per merged pull request.</p>
+    <div class="plate scroll">
+<table>
+      <thead>
+        <tr>
+          <th>Workflow Loop</th>
+          <th>Current Manual Cost</th>
+          <th>Target With Stock Template</th>
+          <th>Measured Signal</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Issue triage to spec</td>
+          <td>15–30 min manual evidence gathering + back-and-forth</td>
+          <td>1 automated root-cause pass + 1 owner question</td>
+          <td>Time from label to published Spec doc</td>
+        </tr>
+        <tr>
+          <td>Filtered PR babysitting</td>
+          <td>Repeated manual polling of conflicts, threads, and flakes</td>
+          <td>Zero owner pings until all 3 merge rules hold</td>
+          <td>False-positive ready alerts (target: 0)</td>
+        </tr>
+        <tr>
+          <td>Multi-PR campaigns</td>
+          <td>Custom driver scripts per engineer</td>
+          <td>Repeatable 6+ PRs per human message with WIP caps</td>
+          <td>Merged PRs per human message &amp; collision rate</td>
+        </tr>
+        <tr>
+          <td>Infra apply &amp; soak verify</td>
+          <td>Manual plan inspection + ad-hoc post-merge checks</td>
+          <td>Deterministic plan gate + single-use token + +10m/+3h soak</td>
+          <td>Zero unintended applies; 100% post-merge coverage</td>
+        </tr>
+      </tbody>
+    </table>
+</div>
+  </section>
+
+  <section id="architecture">
+    <h2>Three deterministic primitives close the safety gap in Temporal</h2>
+    <p>Language models are strong at diagnosis and drafting, but unsafe as the final parser for infrastructure diffs or the retry controller for mutating commands. Sindri already isolates every block execution inside a single-attempt Temporal activity, yet it lacks first-class blocks for structured output assertions, human-signed mutating commands, and durable run-bound timers.</p>
+    <p>We add three blocks to the core block registry, backed by one additive SQLite ledger migration. Every mutating command requires an unconsumed human approval token before spawning a child process, and every timer parks cleanly on Temporal without polling.</p>
+    <figure class="shot diagram">
+      <img src="diagrams/gate-state.svg" alt="State machine from PlanReady through invariant_gate, ask_owner human approval minting apr_token, single-attempt command_gate execution, immutable receipt logging, and schedule_once soak timers">
+      <figcaption class="muted">Lifecycle of a high-risk mutating command: deterministic invariant check, human-only token mint, single-attempt execution, and durable post-deploy timers.</figcaption>
+    </figure>
+    <p>Consider a Terraform infrastructure apply run. First, the invariant gate checks plan output with a bounded regex and fails closed if any destroy count is non-zero or stdout is truncated. Next, the owner approval node mints a single-use token only when answered by a human actor, never an agent session.</p>
+    <p>Finally, the command gate atomically marks that token consumed in SQLite before running the apply command with a strict single-attempt Temporal retry policy. If the worker crashes mid-apply, Temporal never retries the mutation; the run halts with an immutable ledger receipt for owner inspection.</p>
+    <details class="deep-ref">
+      <summary>Code-level spec <span class="hint">C# block types, SQLite migration 0026, Temporal options, MCP verb</span></summary>
+      <div class="body">
+        <p>Existing extension points verified in the codebase:</p>
+        <ul>
+          <li><code>src/Sindri/Aw.Sindri.Core/Graph/Blocks/GraphBlockRegistry.cs:33-92</code> — add <code>GateBlocks(ICommandGatePort, IApprovalTokenStore, TimeProvider)</code>.</li>
+          <li><code>src/Sindri/Aw.Sindri.Core/Graph/Blocks/AskOwnerBlock.cs:14-152</code> — extend config with <code>mintApprovalToken</code>; mint <code>apr_&lt;ulid&gt;</code> in <code>Resolve</code> (L114-120) strictly when <code>answeredBy.StartsWith("human:", StringComparison.Ordinal)</code>.</li>
+          <li><code>src/Sindri/Aw.Sindri.Core/Graph/Blocks/GraphFence.cs:12-63</code> — add <code>GraphFence.CommandGate</code> so <code>sindri wf test</code> records command intent without executing child processes.</li>
+          <li><code>src/Sindri/Aw.Sindri.Workflows/GraphActivityOptions.cs:36-37</code> — add <code>CommandGate</code> options pinning <code>RetryPolicy = new RetryPolicy { MaximumAttempts = 1 }</code>.</li>
+          <li><code>src/Sindri/Aw.Sindri.Workflows/GraphWorkflow.Wait.cs:82-138</code> — route <code>"schedule_once"</code> in <code>Park</code> (L89-94) through <code>Sleep</code> (L100-109) behind <code>Workflow.Patched("graph-schedule-once-1")</code>.</li>
+          <li><code>src/Sindri/Aw.Sindri.Workflows/SindriWorkflowsServiceCollectionExtensions.cs:82-93</code> — wire <code>GateBlocks</code> into <code>FencedRegistry</code>.</li>
+          <li><code>src/Sindri/Aw.Sindri.Host/Mcp/WorkflowTools.cs:10-120</code> — add <code>workflow_schedule_once</code> MCP tool calling <code>POST /sindri/workflow-runs/{run}/timers</code>.</li>
+        </ul>
+        <pre>-- src/Sindri/Aw.Sindri.Infrastructure/Ledger/Migrations/0026_gate_approvals_and_timers.sql
+CREATE TABLE IF NOT EXISTS gate_approvals (
+    token_id         TEXT PRIMARY KEY,          -- apr_&lt;26-char Crockford ULID&gt;
+    run_id           TEXT NOT NULL,
+    node_id          TEXT NOT NULL,
+    scope_hash       TEXT NOT NULL,             -- SHA-256 of command + cwd + plan digest
+    issued_by        TEXT NOT NULL,             -- must match human:*
+    issued_at        TEXT NOT NULL,
+    expires_at       TEXT NOT NULL,
+    consumed_at      TEXT NULL,
+    consumed_by_node TEXT NULL
+);
+
+CREATE TABLE IF NOT EXISTS command_gate_receipts (
+    receipt_id       TEXT PRIMARY KEY,
+    run_id           TEXT NOT NULL,
+    node_id          TEXT NOT NULL,
+    token_id         TEXT NULL,
+    command_hash     TEXT NOT NULL,
+    exit_code        INTEGER NULL,              -- NULL when interrupted before exit
+    stdout_sha256    TEXT NOT NULL,
+    executed_at      TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS scheduled_timers (
+    timer_id         TEXT PRIMARY KEY,
+    run_id           TEXT NOT NULL,
+    item_id          TEXT NULL,
+    label            TEXT NOT NULL,
+    fire_at          TEXT NOT NULL,
+    fired_at         TEXT NULL,
+    cancelled_at     TEXT NULL
+);</pre>
+      </div>
+    </details>
+  </section>
+
+  <section id="design">
+    <h2>Six stock templates cover the full engineering lifecycle</h2>
+    <p>Each template compiles to a standard GraphSpec v1 document registered in the core template catalog. Templates leave repository and connection bindings explicit so a fresh install can discover, validate, and activate any workflow from the CLI or desktop UI with zero manual JSON editing.</p>
+    <figure class="shot diagram">
+      <img src="diagrams/template-catalog.svg" alt="Event, manual, and weekly schedule triggers map cleanly into six stock orchestration templates and two owner touchpoint channels">
+      <figcaption class="muted">Trigger-to-template-to-owner map: three trigger groups feed six stock workflows with bounded human touchpoints.</figcaption>
+    </figure>
+    <div class="plate scroll">
+<table>
+      <thead>
+        <tr>
+          <th>Template</th>
+          <th>Trigger</th>
+          <th>Key Primitives</th>
+          <th>Owner Touchpoint</th>
+          <th>PR</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>linear-triage-to-spec-v1</code></td>
+          <td><code>linear.issue.labeled</code></td>
+          <td><code>run_skill</code>, <code>ask_owner</code></td>
+          <td>1-question grill before Spec publish</td>
+          <td>PR 2</td>
+        </tr>
+        <tr>
+          <td><code>pr-babysitter-filtered-v1</code></td>
+          <td><code>github.pr.opened</code> (filtered)</td>
+          <td><code>run_agent</code>, <code>invariant_gate</code></td>
+          <td>Notify only when all 3 rules hold</td>
+          <td>PR 2</td>
+        </tr>
+        <tr>
+          <td><code>campaign-coordinator-v1</code></td>
+          <td><code>manual</code> manifest + <code>schedule_once</code></td>
+          <td><code>for_each</code>, <code>invariant_gate</code>, <code>schedule_once</code></td>
+          <td>50-PR digest roll-up</td>
+          <td>PR 3</td>
+        </tr>
+        <tr>
+          <td><code>infra-gated-apply-v1</code></td>
+          <td><code>github.pr.labeled</code> / dispatch</td>
+          <td><code>invariant_gate</code>, <code>ask_owner</code>, <code>command_gate</code></td>
+          <td>Human <code>apr_</code> approval token</td>
+          <td>PR 4</td>
+        </tr>
+        <tr>
+          <td><code>post-deploy-verify-v1</code></td>
+          <td><code>github.pr.merged</code></td>
+          <td><code>schedule_once</code> (+10m, +3h), <code>invariant_gate</code></td>
+          <td>Green receipt or rollback ask</td>
+          <td>PR 4</td>
+        </tr>
+        <tr>
+          <td><code>weekly-prompt-convergence-v1</code></td>
+          <td><code>schedule</code> (weekly cron)</td>
+          <td><code>transcript_turns</code>, <code>run_workflow</code>, <code>invariant_gate</code></td>
+          <td>Weekly hygiene digest &amp; draft PRs</td>
+          <td>PR 5</td>
+        </tr>
+      </tbody>
+    </table>
+</div>
+    <p>All six templates follow existing repository conventions: untrusted external text from Linear or GitHub stays fenced as data, schedule triggers inherit the machine's local IANA timezone, and test runs record every side effect without mutating external services.</p>
+    <details class="deep-ref">
+      <summary>GraphSpec v1 JSON definitions <span class="hint">Exact node and edge structures for all 6 stock templates</span></summary>
+      <div class="body">
+        <pre>// 1. linear-triage-to-spec-v1 (Aw.Sindri.Core/Graph/Templates/LinearTriageToSpec.cs)
+{
+  "version": 1,
+  "name": "Linear triage to spec",
+  "nodes": [
+    { "id": "trig", "type": "connection_event", "title": "Issue labeled triage-spec",
+      "config": { "connection": "linear:default", "event": "linear.issue.labeled", "filter": "trigger.label == \"triage-spec\"" } },
+    { "id": "rc", "type": "run_skill", "title": "Run rootCause with Jam/Grafana/PlanetScale",
+      "config": { "skill": "rootCause", "args": "--linear {{trig.identifier}}", "outputs": { "summary": "string", "topQuestion": "string" } } },
+    { "id": "grill", "type": "ask_owner", "title": "1-question spec grill",
+      "config": { "question": "{{rc.topQuestion}}", "timeout": "24h" } },
+    { "id": "spec", "type": "run_agent", "title": "Write ASD-STE100 Spec doc",
+      "config": { "prompt": "Draft ASD-STE100 Linear Spec from {{rc.summary}} and owner answer {{grill.answer}}.", "outputs": { "docBody": "string", "nextState": "string" } } },
+    { "id": "pub", "type": "call_tool", "title": "Publish Linear Spec and transition state",
+      "config": { "connection": "linear:default", "tool": "save_document", "arguments": { "issue": "{{trig.identifier}}", "content": "{{spec.docBody}}", "state": "{{spec.nextState}}" } } },
+    { "id": "tell", "type": "notify", "title": "Spec published or timed out",
+      "config": { "title": "Triage spec {{trig.identifier}}", "body": "{{spec.nextState}}" } }
+  ],
+  "edges": [
+    { "from": "trig", "to": "rc" }, { "from": "rc", "to": "grill" },
+    { "from": "grill", "output": "answered", "to": "spec" }, { "from": "spec", "to": "pub" },
+    { "from": "pub", "to": "tell" }, { "from": "grill", "output": "timeout", "to": "tell" }
+  ]
+}
+
+// 2. pr-babysitter-filtered-v1 (Aw.Sindri.Core/Graph/Templates/PrBabysitterFiltered.cs)
+{
+  "version": 1,
+  "name": "Filtered PR babysitter",
+  "nodes": [
+    { "id": "pr", "type": "connection_event", "title": "Filtered PR opened",
+      "config": { "connection": "github:default", "event": "github.pr.opened", "filter": "trigger.label != \"wip\"" } },
+    { "id": "fix", "type": "run_agent", "title": "Conflicts -> threads -> CI + flake subagent",
+      "config": { "prompt": "Resolve conflicts, threads, and CI on PR {{pr.number}} in {{pr.repo}}. Delegate suspected flakes to a subagent.", "outputs": { "statusJson": "string" } } },
+    { "id": "gate1", "type": "invariant_gate", "title": "Verify conflicts, threads, CI green",
+      "config": { "format": "json", "input": "{{fix.statusJson}}",
+                  "assertions": ["$.conflicts == 0", "$.unresolvedThreads == 0", "$.checksGreen == true"] } },
+    { "id": "simp", "type": "run_agent", "title": "Simplify diff pass",
+      "config": { "prompt": "Run simplify pass on PR {{pr.number}} without altering behavior.", "outputs": { "statusJson": "string" } } },
+    { "id": "gate2", "type": "invariant_gate", "title": "Verify post-simplify 3-rule gate",
+      "config": { "format": "json", "input": "{{simp.statusJson}}",
+                  "assertions": ["$.conflicts == 0", "$.unresolvedThreads == 0", "$.checksGreen == true"] } },
+    { "id": "ready", "type": "notify", "title": "PR ready to merge",
+      "config": { "title": "Merge-ready PR #{{pr.number}}", "body": "3-rule gate passed: clean rebase, 0 open threads, CI green." } }
+  ],
+  "edges": [
+    { "from": "pr", "to": "fix" }, { "from": "fix", "to": "gate1" },
+    { "from": "gate1", "output": "pass", "to": "simp" }, { "from": "simp", "to": "gate2" },
+    { "from": "gate2", "output": "pass", "to": "ready" }
+  ]
+}
+
+// 3. campaign-coordinator-v1 (Aw.Sindri.Core/Graph/Templates/CampaignCoordinator.cs)
+{
+  "version": 1,
+  "name": "Campaign coordinator",
+  "concurrency": "one-per-workflow",
+  "nodes": [
+    { "id": "start", "type": "manual", "title": "Start wave from campaign manifest", "config": {} },
+    { "id": "plan", "type": "code", "title": "WIP cap (5 agents / 7 PRs) + Layer-0 collision radar",
+      "config": { "input": "{{trigger.payload}}", "code": "/* deterministic slot & overlap check */", "timeout": "10s" } },
+    { "id": "wip", "type": "invariant_gate", "title": "Assert WIP caps and zero Layer-0 overlap",
+      "config": { "format": "json", "input": "{{plan.result}}",
+                  "assertions": ["$.openPrs < $.maxOpenPrs", "$.activeAgents < $.maxActiveAgents", "$.collisions == 0"] } },
+    { "id": "each", "type": "for_each", "title": "Dispatch non-overlapping slices",
+      "config": { "items": "{{plan.result.batch}}", "maxItems": 5, "batchSize": 5 } },
+    { "id": "work", "type": "run_agent", "title": "origin/main worktree -> draft PR -> gh stack rebase",
+      "config": { "prompt": "Create origin/main worktree, implement {{item.title}}, open early draft PR, bottom-only gh stack rebase.", "outputs": { "prNumber": "number" } } },
+    { "id": "done", "type": "collect", "title": "Collect wave PRs", "config": { "value": "{{work.prNumber}}" } },
+    { "id": "roll", "type": "code", "title": "Check 50-PR digest threshold", "config": { "input": "{{done.items}}", "code": "/* digest rollup */", "timeout": "10s" } },
+    { "id": "is50", "type": "condition", "title": "50 PRs merged or campaign finished?", "config": { "when": "roll.result.sendDigest" } },
+    { "id": "dig", "type": "notify", "title": "50-PR campaign digest", "config": { "title": "Campaign digest", "body": "{{roll.result.summary}}" } },
+    { "id": "next", "type": "schedule_once", "title": "Arm next wave check (+15m)", "config": { "delay": "15m", "label": "campaign-next-wave" } }
+  ],
+  "edges": [
+    { "from": "start", "to": "plan" }, { "from": "plan", "to": "wip" },
+    { "from": "wip", "output": "pass", "to": "each" }, { "from": "each", "to": "work" },
+    { "from": "work", "to": "done" }, { "from": "done", "to": "roll" },
+    { "from": "roll", "to": "is50" }, { "from": "is50", "output": "true", "to": "dig" },
+    { "from": "wip", "output": "fail", "to": "next" }
+  ]
+}
+
+// 4. infra-gated-apply-v1 (Aw.Sindri.Core/Graph/Templates/InfraGatedApply.cs)
+{
+  "version": 1,
+  "name": "Infra gated apply",
+  "nodes": [
+    { "id": "trig", "type": "connection_event", "title": "PR labeled apply-manually",
+      "config": { "connection": "github:default", "event": "github.pr.labeled", "filter": "trigger.label == \"apply-manually\"" } },
+    { "id": "plan", "type": "command_gate", "title": "Run fresh Terraform plan",
+      "config": { "command": "terraform plan -no-color -out=tfplan.bin", "risk": "low" } },
+    { "id": "inv", "type": "invariant_gate", "title": "Assert 0 destroy and bounded diff",
+      "config": { "format": "regex", "input": "{{plan.stdout}}",
+                  "pattern": "Plan:\\s+(?&lt;add&gt;\\d+)\\s+to add,\\s+(?&lt;change&gt;\\d+)\\s+to change,\\s+(?&lt;destroy&gt;\\d+)\\s+to destroy",
+                  "assertions": ["add == 0", "change == 0", "destroy == 0"] } },
+    { "id": "appr", "type": "ask_owner", "title": "Human approval issuing apr_<ulid>",
+      "config": { "question": "Approve terraform apply for PR #{{trig.number}} ({{plan.stdoutSha256}})?",
+                  "choices": ["approve-apply", "abort"], "timeout": "1h", "default": "abort", "mintApprovalToken": true } },
+    { "id": "ok", "type": "condition", "title": "Approved?", "config": { "when": "appr.answer == \"approve-apply\"" } },
+    { "id": "apply", "type": "command_gate", "title": "Execute terraform apply (MaxAttempts=1)",
+      "config": { "command": "terraform apply -auto-approve tfplan.bin", "risk": "high", "approvalToken": "{{appr.approvalToken}}" } },
+    { "id": "strip", "type": "call_tool", "title": "Remove apply-manually label",
+      "config": { "connection": "github:default", "tool": "remove_label", "arguments": { "repo": "{{trig.repo}}", "issue": "{{trig.number}}", "label": "apply-manually" } } }
+  ],
+  "edges": [
+    { "from": "trig", "to": "plan" }, { "from": "plan", "output": "succeeded", "to": "inv" },
+    { "from": "inv", "output": "pass", "to": "appr" }, { "from": "appr", "output": "answered", "to": "ok" },
+    { "from": "ok", "output": "true", "to": "apply" }, { "from": "apply", "output": "succeeded", "to": "strip" }
+  ]
+}
+
+// 5. post-deploy-verify-v1 (Aw.Sindri.Core/Graph/Templates/PostDeployVerify.cs)
+{
+  "version": 1,
+  "name": "Post-deploy verification",
+  "nodes": [
+    { "id": "merged", "type": "connection_event", "title": "PR merged to main",
+      "config": { "connection": "github:default", "event": "github.pr.merged" } },
+    { "id": "t10", "type": "schedule_once", "title": "Wait +10m initial soak", "config": { "delay": "10m", "label": "soak-10m" } },
+    { "id": "p10", "type": "run_agent", "title": "Probe Buildkite, K8s, Grafana, Postgres, synthetics",
+      "config": { "prompt": "Collect read-only deploy health JSON for {{merged.ref}}.", "outputs": { "metricsJson": "string" } } },
+    { "id": "g10", "type": "invariant_gate", "title": "Verify +10m health invariants",
+      "config": { "format": "json", "input": "{{p10.metricsJson}}",
+                  "assertions": ["$.deployGreen == true", "$.podRestarts == 0", "$.errorRateDelta <= 0.005", "$.syntheticsGreen == true"] } },
+    { "id": "t3h", "type": "schedule_once", "title": "Wait +3h steady soak", "config": { "delay": "3h", "label": "soak-3h" } },
+    { "id": "p3h", "type": "run_agent", "title": "Re-probe steady-state health",
+      "config": { "prompt": "Collect read-only +3h steady-state health JSON for {{merged.ref}}.", "outputs": { "metricsJson": "string" } } },
+    { "id": "g3h", "type": "invariant_gate", "title": "Verify +3h health invariants",
+      "config": { "format": "json", "input": "{{p3h.metricsJson}}",
+                  "assertions": ["$.deployGreen == true", "$.podRestarts == 0", "$.errorRateDelta <= 0.005", "$.syntheticsGreen == true"] } },
+    { "id": "ok", "type": "notify", "title": "Emit green verification receipt",
+      "config": { "title": "Deploy verified green: #{{merged.number}}", "body": "+10m and +3h probes passed." } },
+    { "id": "rb", "type": "ask_owner", "title": "Escalate rollback decision",
+      "config": { "question": "Post-deploy regression on #{{merged.number}}. Initiate rollback?", "choices": ["rollback", "acknowledge"] } }
+  ],
+  "edges": [
+    { "from": "merged", "to": "t10" }, { "from": "t10", "to": "p10" }, { "from": "p10", "to": "g10" },
+    { "from": "g10", "output": "pass", "to": "t3h" }, { "from": "g10", "output": "fail", "to": "rb" },
+    { "from": "t3h", "to": "p3h" }, { "from": "p3h", "to": "g3h" },
+    { "from": "g3h", "output": "pass", "to": "ok" }, { "from": "g3h", "output": "fail", "to": "rb" }
+  ]
+}
+
+// 6. weekly-prompt-convergence-v1 (Aw.Sindri.Core/Graph/Templates/WeeklyPromptConvergence.cs)
+{
+  "version": 1,
+  "name": "Weekly prompt convergence",
+  "nodes": [
+    { "id": "cron", "type": "schedule", "title": "Mondays at 08:00 local",
+      "config": { "cron": "0 8 * * 1", "timezone": "@machine-timezone@" } },
+    { "id": "mine", "type": "run_workflow", "title": "Run steering-miner (#3787)",
+      "config": { "workflow": "steering-miner" } },
+    { "id": "skills", "type": "skill_catalog", "title": "Read skill inventory", "config": {} },
+    { "id": "audit", "type": "code", "title": "Detect dead skills (>30d 0 calls) & oxlint-duplicated Judge traits",
+      "config": { "input": "{\"skills\":{{skills.skills}}}", "code": "/* deterministic usage + lint overlap check */", "timeout": "10s" } },
+    { "id": "gate", "type": "invariant_gate", "title": "Require known zero usage before deletion proposals",
+      "config": { "format": "json", "input": "{{audit.result}}", "assertions": ["$.unknownUsageCount == 0"] } },
+    { "id": "prop", "type": "run_workflow", "title": "Run skill-proposer & toolkit-maintenance (#5398/#5411)",
+      "config": { "workflow": "skill-proposer" } },
+    { "id": "dig", "type": "notify", "title": "Weekly convergence digest",
+      "config": { "title": "Weekly prompt convergence", "body": "{{audit.result.summary}}" } }
+  ],
+  "edges": [
+    { "from": "cron", "to": "mine" }, { "from": "mine", "to": "skills" },
+    { "from": "skills", "to": "audit" }, { "from": "audit", "to": "gate" },
+    { "from": "gate", "output": "pass", "to": "prop" }, { "from": "prop", "to": "dig" }
+  ]
+}</pre>
+      </div>
+    </details>
+  </section>
+
+  <section id="requirements">
+    <h2>Deterministic safety and catalog requirements</h2>
+    <p>Every requirement below maps directly to an automated test row in the five PR cards and is checked before the packet closes.</p>
+    <ul>
+      <li>When an <code>invariant_gate</code> receives malformed JSON, truncated command stdout, or an unmatched regex pattern, the engine shall route the run to the <code>fail</code> branch without invoking an LLM.</li>
+      <li>When a <code>command_gate</code> node executes with <code>risk: "high"</code>, the engine shall require an unconsumed, non-expired <code>apr_&lt;ulid&gt;</code> approval token bound to the exact run, node, and command scope hash.</li>
+      <li>While a high-risk <code>command_gate</code> activity executes in Temporal, the worker shall enforce <code>MaximumAttempts = 1</code> so no mutating command is ever automatically retried.</li>
+      <li>When an <code>ask_owner</code> node resolves with <code>mintApprovalToken: true</code>, the engine shall mint an approval token only if <code>answeredBy</code> starts with <code>human:</code> and shall refuse agent-session callers with <code>SND-AUTH-002</code>.</li>
+      <li>When a <code>command_gate</code> node runs in workflow test mode, <code>GraphFence</code> shall record a would-have-run receipt and shall execute zero child processes.</li>
+      <li>When a workflow or MCP caller invokes <code>schedule_once</code>, Temporal shall park on a durable timer, persist a row in <code>scheduled_timers</code>, and cancel cleanly if the parent run is cancelled.</li>
+      <li>When <code>campaign-coordinator-v1</code> prepares a dispatch wave, the template shall cap active agents at 5, open pull requests at 7, and defer slices whose declared paths overlap active Layer-0 files.</li>
+      <li>When <code>post-deploy-verify-v1</code> detects a failed metric assertion at either the +10m or +3h checkpoint, the workflow shall halt further soak timers and open a rollback <code>ask_owner</code> prompt.</li>
+      <li>The Sindri template catalog shall expose all six orchestration templates across <code>GraphTemplates.All</code>, <code>StockTemplates.All</code>, <code>sindri wf create --template</code>, MCP <code>workflow_create</code>, and the Avalonia UI picker with zero blocking validation findings.</li>
+    </ul>
+  </section>
+
+  <section id="prs">
+    <h2>PR order: primitives first, three template streams in parallel, catalog last</h2>
+    <p>PR 1 lands the three deterministic primitives and SQLite ledger migration first. Once PR 1 merges, PRs 2, 3, and 4 ship the six templates in parallel with zero file contention outside template registration, followed by PR 5 wiring the weekly convergence loop and unified CLI/UI catalog smoke checks.</p>
+    <figure class="shot diagram">
+      <img src="diagrams/pr-dag.svg" alt="PR 1 unlocks PR 2, PR 3, and PR 4 in parallel, which converge into PR 5 and then the Performance and Bug closing sweeps">
+      <figcaption class="muted">Dependency DAG across five PRs and the two mandatory closing sweeps.</figcaption>
+    </figure>
+    <!-- PR-CARDS:START -->
+<div class="milestones">
+<div class="ms"><div class="ms-head"><h3>M1 · Deterministic Primitives</h3><span class="tag">no default template changes</span></div><div class="prs">
+<div class="pr" data-pr="1" tabindex="0" role="button" aria-label="Open PR 1 deep dive"><span class="k">1</span><div class="t"><b>Deterministic gate &amp; timer blocks (invariant_gate, command_gate, schedule_once)</b><span>Adds invariant_gate, command_gate (MaximumAttempts=1 + apr_&lt;ulid&gt; token) and schedule_once block + MCP verb with SQLite ledger migration 0026.</span></div><div class="rb"><b>Rollback</b>Revert block registrations in GraphBlockRegistry and FencedRegistry; ledger migration 0026 tables are additive and unused by older runs.</div></div>
+</div></div>
+<div class="ms"><div class="ms-head"><h3>M2 · Stock Templates</h3><span class="tag">issue &amp; PR automation</span></div><div class="prs">
+<div class="pr" data-pr="2" tabindex="0" role="button" aria-label="Open PR 2 deep dive"><span class="k">2</span><div class="t"><b>Stock Templates Batch 1: linear-triage-to-spec-v1 &amp; pr-babysitter-filtered-v1</b><span>Adds LinearTriageToSpec and PrBabysitterFiltered GraphSpec v1 templates under Aw.Sindri.Core/Graph/Templates/ with draft and activation validation tests.</span></div><div class="rb"><b>Rollback</b>Remove the two template entries from GraphTemplates._sources and delete their builder files; existing workflows already created from them keep their stored revisions.</div></div>
+<div class="pr" data-pr="3" tabindex="0" role="button" aria-label="Open PR 3 deep dive"><span class="k">3</span><div class="t"><b>Stock Template: campaign-coordinator-v1 (WIP-capped multi-PR loop)</b><span>Adds CampaignCoordinator GraphSpec v1 template with deterministic WIP-cap scheduler, Layer-0 file-overlap collision radar, and 50-PR owner digest roll-up.</span></div><div class="rb"><b>Rollback</b>Remove CampaignCoordinator from GraphTemplates._sources and delete CampaignCoordinator.cs; no runtime or schema migration is touched.</div></div>
+<div class="pr" data-pr="4" tabindex="0" role="button" aria-label="Open PR 4 deep dive"><span class="k">4</span><div class="t"><b>Stock Templates Batch 2: infra-gated-apply-v1 &amp; post-deploy-verify-v1</b><span>Adds InfraGatedApply and PostDeployVerify GraphSpec v1 templates leveraging invariant_gate, command_gate, and schedule_once.</span></div><div class="rb"><b>Rollback</b>Remove both entries from GraphTemplates._sources and delete InfraGatedApply.cs and PostDeployVerify.cs.</div></div>
+</div></div>
+<div class="ms"><div class="ms-head"><h3>M3 · Convergence &amp; Catalog</h3><span class="tag">zero-config CLI &amp; UI discovery</span></div><div class="prs">
+<div class="pr" data-pr="5" tabindex="0" role="button" aria-label="Open PR 5 deep dive"><span class="k">5</span><div class="t"><b>weekly-prompt-convergence-v1 + StockTemplates/CLI/UI catalog smoke checks</b><span>Adds WeeklyPromptConvergence template, exposes all 6 templates in StockTemplates.cs and ListWorkflowTemplatesService, and adds full catalog CLI/UI smoke tests.</span></div><div class="rb"><b>Rollback</b>Revert StockTemplates.cs, ListWorkflowTemplatesService.cs, and WeeklyPromptConvergence.cs; existing A/B/C stock templates and earlier workflows remain unaffected.</div></div>
+</div></div>
+</div>
+<!-- PR-CARDS:END -->
+    <h3>Closing sweeps</h3>
+    <p>After PR 5 merges, two mandatory closing phases gate completion of the packet:</p>
+    <ol>
+      <li><b>Performance sweep:</b> Exit check: every data or interactive surface (template catalog list, graph validation, and Avalonia picker load) has a measured time in the real app at or under its budget. A miss passes only when the owner accepts it in writing (a D-number).</li>
+      <li><b>Bug sweep:</b> Exit check: every finding is an issue in the repo's tracker, and a merged fix or a written reason closes each one. A second walk of every surface finds nothing new.</li>
+    </ol>
+  </section>
+
+  <section id="questions">
+    <h2>Open questions for owner sign-off</h2>
+    <div class="q">
+      <span class="id">Question 1 · owner: Sid / Joi</span>
+      <b class="title">Should high-risk approval tokens default to a 1-hour expiry or a stricter 15-minute window?</b>
+      <p>An approval token binds to the exact plan digest and PR head SHA, so a force-push already invalidates it. A shorter TTL further limits drift against external cloud state changes, while a longer TTL avoids re-approvals during busy reviews.</p>
+      <p class="ex">Example: A Terraform plan finishes at 14:00, owner approves at 14:22, and the worker starts apply at 14:23. A 15-minute TTL requires re-running the plan; a 1-hour TTL accepts it if the plan digest matches.</p>
+      <ol>
+        <li>Default to 1 hour with per-node override down to 5 minutes (recommended)</li>
+        <li>Default to 15 minutes globally for all high-risk command gates</li>
+      </ol>
+    </div>
+    <div class="q">
+      <span class="id">Question 2 · owner: Tanner / Joi</span>
+      <b class="title">Should campaign-coordinator-v1 enforce the 5-agent / 7-PR WIP cap per repository or globally across all repos?</b>
+      <p>The proven 669-PR run operated on a single repository where reviewer throughput capped open PRs at 7. Running two campaigns on separate repositories could either share one global 5-agent machine cap or maintain independent 7-PR queues per repo.</p>
+      <p class="ex">Example: Repo A has 6 open campaign PRs and 3 active agents; Repo B starts a second campaign. A shared agent cap leaves 2 slots for Repo B while keeping each repo's open-PR cap at 7.</p>
+      <ol>
+        <li>Global active-agent cap (5) across the box, per-repository open-PR cap (7) (recommended)</li>
+        <li>Strictly per-repository caps for both active agents and open PRs</li>
+      </ol>
+    </div>
+    <div class="q">
+      <span class="id">Question 3 · owner: Sid</span>
+      <b class="title">Should post-deploy-verify-v1 hardcode +10m and +3h soak checkpoints or read overrides from trigger payload?</b>
+      <p>Most production services settle within 10 minutes of deploy and surface slow memory or connection leaks within 3 hours. Slow batch workers may need a longer second checkpoint without editing the workflow graph.</p>
+      <p class="ex">Example: A web API uses default +10m and +3h timers, while a nightly billing job overrides the second checkpoint to +6h via trigger metadata.</p>
+      <ol>
+        <li>Default +10m and +3h with optional override fields in node config (recommended)</li>
+        <li>Fixed +10m and +3h timers to keep every service's verification SLA identical</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="decisions">
+    <h2>Locked decisions</h2>
+    <div class="dd"><span class="id">D1</span>Reconciles #5263, #5265, #5267, and #5222 (Ph16–17): deterministic gates and timers ship as first-class Sindri GraphSpec v1 blocks rather than ad-hoc bash wrappers inside prompts.</div>
+    <div class="dd"><span class="id">D2</span>High-risk command gates execute with Temporal MaximumAttempts = 1 and require a single-use apr_&lt;ulid&gt; token minted exclusively by a human: actor on ask_owner; agent sessions receive SND-AUTH-002.</div>
+    <div class="dd"><span class="id">D3</span>All six templates live in Aw.Sindri.Core/Graph/Templates/ as compiled GraphSpec v1 builders and remain compatible with GraphFence test runs (zero external writes or process spawns during sindri wf test).</div>
+    <div class="dd"><span class="id">D4</span>weekly-prompt-convergence-v1 composes existing local session miners (#3787 steering-miner, #5398 skill-proposer, #5411 toolkit-maintenance-v1, #5266 lint/eval hygiene) and preserves the invariant that unknown usage never triggers a deletion proposal.</div>
+    <div class="dd"><span class="id">D5</span>StockTemplates.All preserves existing A, B, and C starter templates in positions 1–3 and appends the six orchestration templates so existing onboarding flows stay unbroken (#5249 / #5506).</div>
+  </section>
+</main>
+</div>
+<!-- PR-DETAIL:START -->
+<style>
+/* PR cards + deep-dive dialog. build_prs.py inlines this between the PR-DETAIL markers; it uses the semantic variables from doc-base.css. */
+.ms { display: grid; grid-template-columns: 180px 1fr; gap: 16px; }
+.ms > * { min-width: 0; }
+.ms-head { display: grid; gap: 6px; align-content: start; }
+.ms-head .tag { justify-self: start; }
+.prs { display: grid; gap: 8px; }
+.milestones { display: grid; gap: 24px; }
+.pr { display: grid; grid-template-columns: 32px 1fr minmax(0, 220px); gap: 12px; align-items: start; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; background: var(--surface); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.pr > * { min-width: 0; }
+.pr:hover, .pr:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); outline: none; }
+.pr .k { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--bg); border: 1px solid var(--line); font: 600 0.8125rem/1 var(--f-body); font-variant-numeric: tabular-nums; }
+.pr .t b { display: block; }
+.pr .t span { font-size: 0.8125rem; color: var(--muted); }
+.pr .t::after { content: "Open the deep dive \2192"; display: block; font: 500 0.75rem var(--f-body); color: var(--accent-ink); margin-top: 4px; }
+.pr .rb { font-size: 0.8125rem; background: var(--bg); border-radius: 6px; padding: 8px 10px; }
+.pr .rb b { display: block; font: 500 0.6875rem/1.5 var(--f-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+dialog.prd { width: min(1100px, 100vw - 32px); max-height: calc(100vh - 32px); border: 1px solid var(--line); border-radius: 12px; padding: 0; background: var(--surface); color: var(--ink); }
+dialog.prd::backdrop { background: rgba(0, 0, 0, .45); }
+.prd-head { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--line); z-index: 1; }
+.prd-head button { font: 500 0.875rem var(--f-body); height: 34px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 6px; padding: 0 14px; cursor: pointer; }
+.prd-body { padding: 20px 24px 32px; font-size: 0.9375rem; }
+.prd-body h1 { font-size: 1.375rem; margin: 0 0 10px; }
+.prd-body h2 { font-size: 1.0625rem; margin: 28px 0 8px; padding-top: 20px; border-top: 1px solid var(--line); }
+.prd-body h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.prd-body h3 { font-size: 0.9375rem; margin: 18px 0 6px; }
+.prd-body p, .prd-body li { max-width: 80ch; } .prd-body p { margin: 0 0 10px; }
+.prd-body ul, .prd-body ol { padding-left: 22px; }
+.prd-body table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.8125rem; margin: 8px 0 16px; display: block; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.prd-body th, .prd-body td { border-bottom: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: top; }
+.prd-body th { background: var(--bg); font-weight: 500; font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+.prd-body tr:last-child td { border-bottom: 0; }
+.prd-body code { font-family: var(--f-mono); font-size: 0.85em; background: var(--bg); border-radius: 4px; padding: 1px 4px; overflow-wrap: anywhere; }
+.prd-body pre { background: var(--bg); border-radius: var(--radius); padding: 12px 14px; overflow-x: auto; }
+.prd-body pre code { background: none; padding: 0; }
+@media (max-width: 760px) {
+  .ms { grid-template-columns: 1fr; }
+  .pr { grid-template-columns: 32px 1fr; }
+  .pr .rb { grid-column: 2; }
+  .prd-body { padding: 16px; }
+}
+
+</style>
+<template id="pr-1" data-title="PR 1 · Deterministic gate &amp; timer blocks (invariant_gate, command_gate, schedule_once)"><p class="muted">Screenshots: none for this PR.</p><h2>Goal</h2>
+<p>Give Sindri workflows three deterministic, zero-LLM execution primitives required to automate high-leverage engineering loops safely (reconciling <code>#5263</code>, <code>#5265</code>, <code>#5267</code>, and <code>#5222</code> Ph16–17):</p>
+<ol><li><code>invariant_gate</code>: parses structured command output (JSONPath or named-group regex) and evaluates exact numeric/string assertions deterministically, failing closed on any parse error or unmatched assertion.</li><li><code>command_gate</code>: executes a mutating command at most once (<code>MaximumAttempts = 1</code>), enforces a single-use <code>apr_&lt;ulid&gt;</code> approval token minted only by a <code>human:&lt;client&gt;</code> <code>ask_owner</code> resolution for high-risk actions, and writes an immutable receipt to the SQLite ledger.</li><li><code>schedule_once</code>: arms a durable Temporal timer (<code>+10m</code>, <code>+3h</code>, or ISO-8601 UTC timestamp) tied to a workflow run or item, exposed both as a <code>GraphSpec</code> v1 block and as the <code>workflow_schedule_once</code> MCP verb.</li></ol>
+<h2>Changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>src/Sindri/Aw.Sindri.Core/Graph/Ids/ApprovalTokenId.cs</code> (new)</td><td>Typed Vogen value object <code>apr_&lt;ulid&gt;</code> matching <code>WorkflowRunId.cs:11-48</code> pattern; validates prefix and 26-char Crockford ULID.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Graph/Blocks/InvariantGateBlock.cs</code> (new)</td><td>Implements <code>IGraphBlock</code> (<code>type: "invariant_gate"</code>, <code>BlockGroup.Logic</code>, branches <code>["pass", "fail"]</code>). Evaluates <code>format</code> (<code>json</code> or <code>regex</code>), <code>input</code>, and <code>assertions[]</code> deterministically with 1000ms regex timeout; any parse error routes to <code>fail</code> and sets <code>reason</code>.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Graph/Blocks/CommandGateBlock.cs</code> (new)</td><td>Implements <code>IGraphBlock</code> (<code>type: "command_gate"</code>, <code>BlockGroup.Outputs</code>, branches <code>["succeeded", "failed", "refused"]</code>). Requires <code>command</code>, <code>cwd</code>, <code>risk</code> (<code>low</code> or <code>high</code>), and <code>approvalToken</code> when <code>risk == "high"</code>; delegates to <code>ICommandGatePort</code>.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Graph/Blocks/ScheduleOnceBlock.cs</code> (new)</td><td>Implements <code>IGraphBlock</code> (<code>type: "schedule_once"</code>, <code>BlockGroup.Logic</code>). Accepts <code>delay</code> (<code>+10m</code>, <code>+3h</code>, parsed via <code>BlockDuration</code>) or <code>at</code> (ISO-8601 UTC) plus <code>label</code>; outputs <code>timerId</code>, <code>fireAt</code>, and <code>waitedSeconds</code> mirroring <code>WaitBlock.cs:45-61</code>.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Graph/Blocks/AskOwnerBlock.cs:14-152</code></td><td>Add optional <code>mintApprovalToken: boolean</code> config field (default <code>false</code>); when <code>true</code> and <code>answeredBy</code> starts with <code>human:</code>, <code>Resolve</code> (<code>AskOwnerBlock.cs:114-120</code>) mints a single-use <code>apr_&lt;ulid&gt;</code> token bound to <code>(runId, nodeId, approvalScope)</code> via <code>IApprovalTokenStore</code>.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Graph/Blocks/GraphBlockRegistry.cs:33-92</code></td><td>Add <code>GateBlocks(ICommandGatePort, IApprovalTokenStore, TimeProvider)</code> factory returning <code>invariant_gate</code>, <code>command_gate</code>, and <code>schedule_once</code>.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Graph/Blocks/GraphFence.cs:12-63</code></td><td>Add <code>GraphFence.CommandGate(ICommandGatePort)</code> so <code>test</code> mode records "would have run" command receipts without executing mutating processes.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Events/EventTypes.GraphWorkflows.cs:4-20</code></td><td>Add <code>GateApprovalIssued</code> (<code>gate.approval.issued</code>), <code>GateCommandExecuted</code> (<code>gate.command.executed</code>), and <code>TimerScheduled</code> (<code>workflow.timer.scheduled</code>) constants.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Infrastructure/Ledger/Migrations/0026_gate_approvals_and_timers.sql</code> (new)</td><td>Creates <code>gate_approvals</code> (<code>token_id PRIMARY KEY</code>, <code>run_id</code>, <code>node_id</code>, <code>scope_hash</code>, <code>issued_by</code>, <code>issued_at</code>, <code>expires_at</code>, <code>consumed_at</code>, <code>consumed_by_node</code>), <code>command_gate_receipts</code> (<code>receipt_id PRIMARY KEY</code>, <code>run_id</code>, <code>node_id</code>, <code>command_hash</code>, <code>exit_code</code>, <code>stdout_sha256</code>, <code>executed_at</code>), and <code>scheduled_timers</code> (<code>timer_id PRIMARY KEY</code>, <code>run_id</code>, <code>item_id</code>, <code>fire_at</code>, <code>fired_at</code>, <code>cancelled_at</code>).</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Workflows/GraphActivityOptions.cs:36-37</code></td><td>Add explicit <code>CommandGate</code> activity options locking <code>RetryPolicy = new RetryPolicy { MaximumAttempts = 1 }</code> and configurable <code>StartToCloseTimeout</code> cap (default 30m) so a mutating command is never retried by Temporal on worker crash.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Workflows/GraphWorkflow.Wait.cs:82-138</code></td><td>Extend <code>Park</code> (<code>GraphWorkflow.Wait.cs:89-94</code>) to route <code>"schedule_once"</code> through <code>Sleep</code> (<code>GraphWorkflow.Wait.cs:100-109</code>) using <code>Workflow.DelayAsync</code>, guarded by <code>Workflow.Patched("graph-schedule-once-1")</code>.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Workflows/GraphBlockActivities.cs:69-90</code></td><td>Dispatch <code>command_gate</code> with <code>GraphActivityOptions.CommandGate</code>; enforce atomic SQLite <code>UPDATE gate_approvals SET consumed_at = ... WHERE token_id = ? AND consumed_at IS NULL AND expires_at &gt; ?</code> before spawning the process.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Workflows/SindriWorkflowsServiceCollectionExtensions.cs:82-93</code></td><td>Wire <code>GraphBlockRegistry.GateBlocks(...)</code> with fenced <code>ICommandGatePort</code> into <code>FencedRegistry</code>.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Host/Mcp/WorkflowTools.cs:10-120</code></td><td>Expose <code>workflow_schedule_once</code> MCP verb (backed by <code>POST /sindri/workflow-runs/{run}/timers</code> and <code>ScheduleOnceService</code>) so agents inside a session can schedule durable follow-up timers bound to their run/item.</td></tr></tbody></table>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Risk: Worker crash mid-<code>command_gate</code> execution.</b> Because <code>MaximumAttempts = 1</code> prevents automatic retry, a crashed worker leaves the command receipt as <code>unknown_interrupted</code> and fails the node closed. Mitigation: write the <code>consumed_at</code> timestamp atomically before process spawn and record a terminal receipt on exit or cancellation; owner inspects and starts a fresh run with a new approval token.</li><li><b>Risk: Non-human session attempting to mint an approval token.</b> <code>AskOwnerBlock.Resolve</code> checks <code>answeredBy.StartsWith("human:", StringComparison.Ordinal)</code> before issuing <code>apr_&lt;ulid&gt;</code>; agent-session answers (<code>session:...</code>) cannot mint tokens and fail with <code>SND-AUTH-002</code>.</li><li><b>Risk: Temporal replay determinism.</b> New <code>schedule_once</code> parking path in <code>GraphWorkflow.Wait.cs:89-94</code> is wrapped in <code>Workflow.Patched("graph-schedule-once-1")</code> so in-flight workflows started on older builds replay identically.</li><li><b>Rollback:</b> Revert the PR. Migration <code>0026_gate_approvals_and_timers.sql</code> only adds three new tables and touches no existing ledger tables or projections.</li></ul>
+<h2>Test plan</h2>
+<ul><li><code>InvariantGate_parses_terraform_plan_zero_diff_and_fails_closed_on_malformed_input</code>: asserts regex extraction of <code>0 to add, 0 to change, 0 to destroy</code> takes <code>pass</code>, any non-zero count takes <code>fail</code>, and truncated stdout fails closed without throwing.</li><li><code>CommandGate_executes_at_most_once_and_rejects_reused_or_expired_approval_token</code>: proves a valid <code>apr_&lt;ulid&gt;</code> runs the command once, writes an immutable receipt to <code>command_gate_receipts</code>, and a second call with the same token returns <code>refused</code>.</li><li><code>AskOwner_mints_approval_token_only_for_human_actor</code>: proves <code>human:cli</code> mints <code>apr_&lt;ulid&gt;</code> while <code>session:launch:abc</code> is refused with <code>SND-AUTH-002</code>.</li><li><code>CommandGate_activity_options_enforce_MaximumAttempts_1</code>: asserts Temporal <code>GraphActivityOptions.CommandGate.RetryPolicy.MaximumAttempts == 1</code> and fails closed on non-zero exit with zero retries.</li><li><code>GraphFence_records_command_gate_without_executing_process_in_test_mode</code>: proves <code>sindri wf test</code> records a "would have run" command receipt and executes no child process.</li><li><code>ScheduleOnce_parks_on_Temporal_timer_and_survives_cancellation</code>: integration test verifying <code>+10m</code> and ISO-8601 <code>at</code> schedules park via <code>Workflow.DelayAsync</code>, record <code>scheduled_timers</code>, and mark <code>cancelled_at</code> on run cancel.</li><li><code>Mcp_workflow_schedule_once_binds_timer_to_calling_run_and_rejects_past_timestamp</code>: verifies MCP tool schema validation, happy path, and <code>SND-GRAPH-*</code> error on negative duration or past timestamp.</li></ul></template>
+<template id="pr-2" data-title="PR 2 · Stock Templates Batch 1: linear-triage-to-spec-v1 &amp; pr-babysitter-filtered-v1"><p class="muted">Screenshots: none for this PR.</p><h2>Goal</h2>
+<p>Turn the two highest-frequency daily engineering loops into ready-to-activate <code>GraphSpec</code> v1 templates in <code>Aw.Sindri.Core/Graph/Templates/</code>:</p>
+<ol><li><code>linear-triage-to-spec-v1</code>: reacts to <code>linear.issue.labeled</code> (default filter <code>trigger.label == "triage-spec"</code>), runs <code>rootCause --linear</code> pulling Jam, Grafana, and PlanetScale evidence, grills the owner with a single sharp <code>ask_owner</code> question on the decisive ambiguity, then publishes an ASD-STE100-formatted Linear <code>Spec</code> document and transitions the issue state.</li><li><code>pr-babysitter-filtered-v1</code>: reacts to <code>github.pr.opened</code> with an author/label filter, runs a bounded deterministic loop (<code>conflicts -&gt; review threads -&gt; CI checks</code> with a dedicated flake-isolation subagent), runs a <code>simplify</code> pass on the final diff, and emits a 3-rule ready-to-merge notification to the owner only when all three gates hold (green CI, zero unresolved threads, clean rebase on <code>origin/main</code>).</li></ol>
+<h2>Changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>src/Sindri/Aw.Sindri.Core/Graph/Templates/LinearTriageToSpec.cs</code> (new)</td><td>Builds <code>linear-triage-to-spec-v1</code> (<code>GraphSpec</code> v1): <code>connection_event</code> (<code>linear:default</code>, <code>linear.issue.labeled</code>, filterable) -&gt; <code>run_skill</code> (<code>rootCause</code> with <code>--linear</code>, evidence inputs fenced) -&gt; <code>code</code> (extract top unresolved ambiguity) -&gt; <code>ask_owner</code> (single-question grill, <code>timeout: "24h"</code>) -&gt; <code>run_agent</code> (write ASD-STE100 Linear <code>Spec</code> doc) -&gt; <code>call_tool</code> (<code>linear:default</code> publish doc + update state) -&gt; <code>notify</code>.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Graph/Templates/PrBabysitterFiltered.cs</code> (new)</td><td>Builds <code>pr-babysitter-filtered-v1</code> (<code>GraphSpec</code> v1): <code>connection_event</code> (<code>github:default</code>, <code>github.pr.opened</code>, filter <code>trigger.author == "@owner@"</code> and non-draft) -&gt; <code>run_agent</code> (rebase conflicts -&gt; resolve threads -&gt; inspect CI, delegating red-check flakes to a subagent) -&gt; <code>invariant_gate</code> (verifies JSON status <code>{conflicts:0, unresolvedThreads:0, checksGreen:true}</code>) -&gt; <code>run_agent</code> (<code>simplify</code> diff pass on clean branch) -&gt; <code>invariant_gate</code> (post-simplify green check) -&gt; <code>notify</code> (3-rule merge-ready summary).</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Graph/Templates/GraphTemplates.cs:6-48</code></td><td>Register <code>LinearTriageToSpec.Name</code> (<code>linear-triage-to-spec-v1</code>) and <code>PrBabysitterFiltered.Name</code> (<code>pr-babysitter-filtered-v1</code>) in <code>_sources</code>, following <code>BoardPipeline</code> (<code>GraphTemplates.cs:44-46</code>) and <code>ToolkitMaintenance</code> (<code>GraphTemplates.cs:41-43</code>).</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Graph/Blocks/ConnectionEventBlock.cs:35-64</code></td><td>Confirm filter validation handles <code>linear.issue.labeled</code> (<code>PollableEvents.cs:16</code>) and <code>github.pr.opened</code> compound boolean filters with <code>trigger.label</code> and <code>trigger.author</code>.</td></tr><tr><td><code>tests/Aw.Sindri.Tests/Graph/Ops/OrchestrationTemplatesBatch1Tests.cs</code> (new)</td><td>Unit tests validating both templates pass <code>GraphValidator</code> in <code>Draft</code> and <code>Activate</code> modes (mirroring <code>TemplatesTests.cs:20-31</code>), verifying fencing of external Linear/GitHub text, and verifying the 3-rule <code>invariant_gate</code> blocks merge-ready notification when any rule fails.</td></tr></tbody></table>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Risk: Prompt injection via untrusted Linear issue bodies or PR review comments.</b> Both templates keep untrusted trigger payloads inside fenced data variables (same pattern as <code>BoardPipeline.cs:12-16</code> and <code>SteeringMiner.cs:25-26</code>) and enforce merge-readiness through <code>invariant_gate</code> rather than trusting agent prose.</li><li><b>Risk: Infinite CI-fix loops on persistent test failures.</b> <code>pr-babysitter-filtered-v1</code> caps fix attempts inside the agent brief (max 2 flake retries) and sets <code>GraphSpec.Budget</code> token ceiling (<code>GraphSpec.cs:25-26</code>) so stuck PRs escalate to <code>notify</code> instead of burning quota.</li><li><b>Rollback:</b> Remove the two registrations from <code>GraphTemplates.cs</code> and delete <code>LinearTriageToSpec.cs</code> and <code>PrBabysitterFiltered.cs</code>. Existing saved workflows remain intact in SQLite.</li></ul>
+<h2>Test plan</h2>
+<ul><li><code>LinearTriageToSpec_validates_clean_in_draft_and_activate_modes</code>: validates <code>GraphSpec</code> v1 schema, single <code>connection_event</code> trigger, and all edge bindings via <code>GraphValidator</code>.</li><li><code>LinearTriageToSpec_timeout_branch_notifies_without_publishing_spec</code>: proves an unanswered <code>ask_owner</code> timeout routes to <code>notify</code> and skips the Linear write <code>call_tool</code> node.</li><li><code>PrBabysitterFiltered_invariant_gate_blocks_ready_notify_when_threads_or_ci_red</code>: asserts <code>invariant_gate</code> routes <code>{conflicts:0, unresolvedThreads:1, checksGreen:true}</code> to <code>fail</code>, preventing false merge-ready notifications.</li><li><code>PrBabysitterFiltered_filter_expression_parses_with_ConditionExpression</code>: verifies the default author/draft filter parses cleanly through <code>ConnectionEventBlock.CheckConfig</code>.</li></ul></template>
+<template id="pr-3" data-title="PR 3 · Stock Template: campaign-coordinator-v1 (WIP-capped multi-PR loop)"><p class="muted">Screenshots: none for this PR.</p><h2>Goal</h2>
+<p>Encode Tanner's proven multi-PR campaign pattern (669 merged PRs across 106 human messages, ~6.3 PRs per human touch) as a repeatable <code>GraphSpec</code> v1 stock template (<code>campaign-coordinator-v1</code>). The template drains a structured backlog manifest safely by enforcing strict WIP caps (default 5 concurrent active agents, 7 open PRs), spawning one-off <code>origin/main</code> worktrees via <code>sindri worktree create</code>, opening early draft PRs with bottom-only <code>gh stack</code> rebases, running a deterministic Layer-0 file-collision radar before dispatch, and rolling up progress in 50-PR owner digests instead of per-PR pings.</p>
+<h2>Changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>src/Sindri/Aw.Sindri.Core/Graph/Templates/CampaignCoordinator.cs</code> (new)</td><td>Builds <code>campaign-coordinator-v1</code> (<code>GraphSpec</code> v1): <code>manual</code> trigger (takes <code>manifest</code>, <code>repo</code>, <code>maxActiveAgents</code> default 5, <code>maxOpenPrs</code> default 7, <code>digestEvery</code> default 50) -&gt; <code>code</code> (deterministic slot calculator + Layer-0 file-collision radar) -&gt; <code>invariant_gate</code> (asserts <code>openPrs &lt; maxOpenPrs &amp;&amp; activeAgents &lt; maxActiveAgents &amp;&amp; zeroCollisions</code>) -&gt; <code>for_each</code> (<code>batchSize: 5</code>, capped by <code>ForEachBlock.cs:47-64</code>) -&gt; <code>run_agent</code> (one-off <code>origin/main</code> worktree, early draft PR, bottom-only <code>gh stack</code> rebase) -&gt; <code>collect</code> -&gt; <code>code</code> (merge-counter + 50-PR digest formatter) -&gt; <code>condition</code> (<code>mergedSinceDigest &gt;= digestEvery</code> or campaign complete) -&gt; <code>notify</code> (50-PR digest) + <code>schedule_once</code> (<code>+15m</code> next wave trigger when backlog remains).</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Graph/Templates/CampaignCoordinator.Code.cs</code> (new)</td><td>Deterministic C# <code>code</code> block bodies (following <code>ToolkitMaintenance.cs:33-100</code> and <code>BoardPipeline.Code.cs</code>): validates manifest schema, detects overlapping target paths across queued/active slices (Layer-0 collision radar), computes available WIP slots (<code>min(maxActiveAgents - active, maxOpenPrs - openPrs)</code>), and formats the compact 50-PR owner digest.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Graph/Templates/GraphTemplates.cs:6-48</code></td><td>Register <code>CampaignCoordinator.Name</code> (<code>campaign-coordinator-v1</code>) in <code>_sources</code>.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Graph/Blocks/ForEachBlock.cs:47-74</code></td><td>Verify <code>batchSize</code> defaults and profile ceiling (<code>ForEachLimits.BatchSizeCeiling</code>) allow explicit <code>batchSize: 5</code> without exceeding profile caps.</td></tr><tr><td><code>tests/Aw.Sindri.Tests/Graph/Ops/CampaignCoordinatorTemplateTests.cs</code> (new)</td><td>Unit tests verifying <code>GraphValidator</code> acceptance, WIP-cap slot arithmetic, Layer-0 collision holding (overlapping slices deferred rather than dispatched concurrently), and digest threshold suppression below 50 PRs.</td></tr></tbody></table>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Risk: Two parallel agents editing the same core file cause cascading rebase conflicts.</b> Mitigated by the deterministic Layer-0 collision radar in <code>CampaignCoordinator.Code.cs</code>, which compares declared <code>touches</code> globs against active worktree manifests and holds conflicting slices until the earlier PR merges.</li><li><b>Risk: Open PR queue balloons past reviewer bandwidth.</b> <code>invariant_gate</code> checks live open-PR count before entering <code>for_each</code>; if <code>openPrs &gt;= 7</code>, the wave pauses cleanly and re-checks via <code>schedule_once</code> (<code>+15m</code>) instead of spawning more worktrees.</li><li><b>Risk: Runaway token spend across a large manifest.</b> Template sets <code>Concurrency = "one-per-workflow"</code> (<code>GraphSpec.cs:19</code>) and per-wave <code>GraphBudget</code> (<code>GraphSpec.cs:25-26</code>) so two waves never overlap and each wave is budget-bounded.</li><li><b>Rollback:</b> Remove <code>CampaignCoordinator</code> from <code>GraphTemplates.cs</code> and delete <code>CampaignCoordinator.cs</code> and <code>CampaignCoordinator.Code.cs</code>.</li></ul>
+<h2>Test plan</h2>
+<ul><li><code>CampaignCoordinator_validates_clean_in_draft_and_activate_modes</code>: validates <code>GraphSpec</code> v1 structure, <code>for_each</code> / <code>collect</code> pairing, and <code>schedule_once</code> node config through <code>GraphValidator</code>.</li><li><code>CampaignCoordinator_slot_calculator_enforces_5_agent_and_7_pr_wip_caps</code>: asserts 6 open PRs + 3 active agents dispatches exactly 1 slice, and 7 open PRs dispatches 0 slices.</li><li><code>CampaignCoordinator_collision_radar_holds_overlapping_layer0_paths</code>: feeds two queued items touching the same path and verifies only the first enters the dispatch batch while the second stays queued with reason <code>layer0_collision</code>.</li><li><code>CampaignCoordinator_suppresses_notify_until_50_pr_digest_or_completion</code>: verifies <code>condition</code> stays false at 49 merged PRs with remaining backlog and fires at 50 merged PRs or when backlog hits 0.</li></ul></template>
+<template id="pr-4" data-title="PR 4 · Stock Templates Batch 2: infra-gated-apply-v1 &amp; post-deploy-verify-v1"><p class="muted">Screenshots: none for this PR.</p><h2>Goal</h2>
+<p>Productize Sid's two infrastructure and production-safety workflows as <code>GraphSpec</code> v1 stock templates powered directly by the PR 1 primitives:</p>
+<ol><li><code>infra-gated-apply-v1</code>: triggered on a labeled IaC PR or manual dispatch, generates a fresh Terraform plan, runs <code>invariant_gate</code> to verify exact plan counts (<code>0 to add, 0 to change, 0 to destroy</code> or an explicit pre-declared diff count), asks the human owner via <code>ask_owner</code> (<code>mintApprovalToken: true</code>) for a single-use <code>apr_&lt;ulid&gt;</code> token, executes <code>terraform apply</code> inside <code>command_gate</code> (<code>MaximumAttempts = 1</code>, <code>risk: "high"</code>), and strips the <code>apply-manually</code> label on exit 0.</li><li><code>post-deploy-verify-v1</code>: triggered on <code>github.pr.merged</code>, arms two durable <code>schedule_once</code> checkpoints (<code>+10m</code> immediate soak and <code>+3h</code> steady-state soak), checks Buildkite deploy status, Kubernetes pod restarts, Grafana error/latency rates, Postgres health, and synthetics via read-only tools, and either records a green verification receipt or raises a rollback <code>ask_owner</code> escalation.</li></ol>
+<h2>Changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>src/Sindri/Aw.Sindri.Core/Graph/Templates/InfraGatedApply.cs</code> (new)</td><td>Builds <code>infra-gated-apply-v1</code> (<code>GraphSpec</code> v1): <code>connection_event</code> (<code>github:default</code>, <code>github.pr.labeled</code>, filter <code>trigger.label == "apply-manually"</code>) -&gt; <code>command_gate</code> (<code>risk: "low"</code>, read-only <code>terraform plan -no-color -out=tfplan.bin</code>) -&gt; <code>invariant_gate</code> (regex <code>Plan:\s+(?&lt;add&gt;\d+)\s+to add,\s+(?&lt;change&gt;\d+)\s+to change,\s+(?&lt;destroy&gt;\d+)\s+to destroy</code> asserting <code>destroy == 0</code> and configured <code>add</code>/<code>change</code> bounds) -&gt; <code>ask_owner</code> (<code>mintApprovalToken: true</code>, <code>choices: ["approve-apply", "abort"]</code>, <code>timeout: "1h"</code>, <code>default: "abort"</code>) -&gt; <code>condition</code> (<code>approve.answer == "approve-apply"</code>) -&gt; <code>command_gate</code> (<code>risk: "high"</code>, <code>approvalToken: "{{approve.approvalToken}}"</code>, <code>terraform apply -auto-approve tfplan.bin</code>) -&gt; <code>call_tool</code> (strip <code>apply-manually</code> label on <code>succeeded</code>) -&gt; <code>notify</code> (ledger receipt id).</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Graph/Templates/PostDeployVerify.cs</code> (new)</td><td>Builds <code>post-deploy-verify-v1</code> (<code>GraphSpec</code> v1): <code>connection_event</code> (<code>github:default</code>, <code>github.pr.merged</code>) -&gt; <code>schedule_once</code> (<code>delay: "10m"</code>, <code>label: "soak-10m"</code>) -&gt; <code>run_agent</code> (read-only probe: Buildkite deploy, K8s restarts, Grafana error/p95 latency, Postgres health, synthetics -&gt; structured JSON) -&gt; <code>invariant_gate</code> (<code>deploysGreen == true &amp;&amp; podRestarts == 0 &amp;&amp; errorRateDelta &lt;= 0.005 &amp;&amp; syntheticsGreen == true</code>) -&gt; on <code>pass</code>: <code>schedule_once</code> (<code>delay: "3h"</code>, <code>label: "soak-3h"</code>) -&gt; second <code>run_agent</code> probe -&gt; second <code>invariant_gate</code> -&gt; <code>notify</code> (green verification receipt); on either <code>fail</code>: <code>ask_owner</code> (rollback escalation with offending metrics and commit SHA).</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Graph/Templates/GraphTemplates.cs:6-48</code></td><td>Register <code>InfraGatedApply.Name</code> (<code>infra-gated-apply-v1</code>) and <code>PostDeployVerify.Name</code> (<code>post-deploy-verify-v1</code>) in <code>_sources</code>.</td></tr><tr><td><code>tests/Aw.Sindri.Tests/Graph/Ops/OrchestrationTemplatesBatch2Tests.cs</code> (new)</td><td>Unit tests validating both specs pass <code>GraphValidator</code>, proving <code>infra-gated-apply-v1</code> refuses apply on any non-zero destroy or missing <code>apr_&lt;ulid&gt;</code>, and proving <code>post-deploy-verify-v1</code> escalates rollback if either <code>+10m</code> or <code>+3h</code> <code>invariant_gate</code> fails.</td></tr></tbody></table>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Risk: Stale Terraform plan applied after a force-push.</b> <code>infra-gated-apply-v1</code> binds the <code>approvalScope</code> hash of <code>apr_&lt;ulid&gt;</code> to the exact <code>tfplan.bin</code> SHA-256 and PR head SHA; if the plan digest changes or expires after 1h, <code>command_gate</code> refuses execution.</li><li><b>Risk: Double apply on Temporal worker restart.</b> Prevented structurally by PR 1's <code>GraphActivityOptions.CommandGate</code> (<code>MaximumAttempts = 1</code>) and single-use <code>gate_approvals.consumed_at</code> SQLite guard.</li><li><b>Risk: Post-deploy verification fires while deploy pipeline is still building.</b> The <code>+10m</code> <code>schedule_once</code> probe explicitly checks Buildkite deploy state first; if the deploy is still in progress, the probe reports <code>deployState: "in_progress"</code> and fails the gate into a clean owner notice rather than falsely marking green.</li><li><b>Rollback:</b> Remove both entries from <code>GraphTemplates.cs</code> and delete <code>InfraGatedApply.cs</code> and <code>PostDeployVerify.cs</code>.</li></ul>
+<h2>Test plan</h2>
+<ul><li><code>InfraGatedApply_validates_and_requires_approval_token_on_high_risk_command_gate</code>: verifies <code>GraphValidator</code> rejects a mutated copy that omits <code>approvalToken</code> on the <code>risk: "high"</code> apply node.</li><li><code>InfraGatedApply_invariant_gate_halts_on_nonzero_destroy_or_unparseable_plan</code>: proves <code>1 to destroy</code> or truncated plan stdout routes to <code>fail</code> and never reaches <code>ask_owner</code> or <code>command_gate</code>.</li><li><code>InfraGatedApply_timeout_defaults_to_abort_and_preserves_label</code>: proves <code>ask_owner</code> timeout defaults to <code>abort</code>, skips apply, and leaves <code>apply-manually</code> intact.</li><li><code>PostDeployVerify_runs_10m_then_3h_schedule_once_and_escalates_on_regression</code>: proves both durable timers exist in topological order, a <code>+10m</code> failure skips <code>+3h</code> and opens rollback <code>ask_owner</code>, and two <code>pass</code> gates emit the green receipt notification.</li></ul></template>
+<template id="pr-5" data-title="PR 5 · weekly-prompt-convergence-v1 + StockTemplates/CLI/UI catalog smoke checks"><p class="muted">Screenshots: none for this PR.</p><h2>Goal</h2>
+<p>Close the self-improving workflow loop and make all 6 orchestration templates zero-config discoverable in the Sindri CLI, HTTP API, MCP tools, and Avalonia desktop UI:</p>
+<ol><li><code>weekly-prompt-convergence-v1</code>: runs on a weekly cron in the machine's local IANA timezone (matching <code>GraphTemplates.cs:69</code>), orchestrates the local session miners (<code>#3787</code> <code>steering-miner</code>, <code>#5398</code> <code>skill-proposer</code>, <code>#5411</code> <code>toolkit-maintenance-v1</code>, and <code>#5266</code> review/lint checks) to surface Turn-0 steering drift, dead skills (0 calls in &gt;30 days), and Judge traits already enforced by deterministic linters (oxlint/Roslyn analyzers), drafts scoped toolkit PRs on local branches, and posts one concise weekly digest.</li><li>Catalog integration &amp; smoke tests: registers all 6 orchestration templates alongside <code>A</code>, <code>B</code>, <code>C</code> in <code>StockTemplates.cs</code> / <code>GraphTemplates.cs</code>, updates <code>ListWorkflowTemplatesService</code>, <code>sindri wf create --template</code>, MCP <code>workflow_create</code>, and the Avalonia UI template picker (<code>WorkflowsPageViewModel.Create.cs:25-90</code>) with full <code>GraphSpec</code> schema validation coverage.</li></ol>
+<h2>Changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>src/Sindri/Aw.Sindri.Core/Graph/Templates/WeeklyPromptConvergence.cs</code> (new)</td><td>Builds <code>weekly-prompt-convergence-v1</code> (<code>GraphSpec</code> v1): <code>schedule</code> (<code>cron: "0 8 * * 1"</code>, <code>timezone: "@machine-timezone@"</code>) -&gt; <code>transcript_turns</code> (<code>since: "30d"</code>) -&gt; <code>run_workflow</code> (<code>steering-miner</code> for Turn-0 drift, reusing <code>SteeringMiner.cs:10-80</code>) + <code>skill_catalog</code> + <code>code</code> (detect dead skills with 0 calls in &gt;30d and Judge traits duplicated by deterministic oxlint/analyzer rules) -&gt; <code>invariant_gate</code> (verifies non-empty evidence and zero unknown usage counts before proposing deletions, matching <code>ToolkitMaintenance.cs:27-31</code>) -&gt; <code>run_workflow</code> (<code>skill-proposer</code> / <code>toolkit-maintenance-v1</code> for scoped local draft branches) -&gt; <code>notify</code> (weekly convergence digest with branch names and diff counts).</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Graph/Templates/GraphTemplates.cs:6-50</code></td><td>Register <code>WeeklyPromptConvergence.Name</code> (<code>weekly-prompt-convergence-v1</code>) so all 6 orchestration templates live in <code>GraphTemplates.All</code> and resolve via <code>GraphTemplates.Find</code> (<code>CreateWorkflowService.cs:91</code>).</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Core/Graph/Templates/StockTemplates.cs:7-52</code></td><td>Expose the 6 orchestration templates in <code>StockTemplates.All</code> with explicit <code>Needs</code> declarations (e.g., <code>["connection:linear"]</code>, <code>["connection:github"]</code>, <code>[]</code> for local-only weekly convergence) and keep <code>A</code>, <code>B</code>, <code>C</code> keys intact for backwards compatibility.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Features/ListWorkflowTemplates/ListWorkflowTemplatesService.cs:8-18</code></td><td>Include template category (<code>starter</code> vs <code>orchestration</code>) and required primitive/connection badges in <code>WorkflowTemplateView</code> served by <code>GET /sindri/workflows/templates</code> (<code>WorkflowReadEndpoints.cs:35-36</code>).</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Host/Commands/WfWriteVerbs.cs:26-54</code></td><td>Ensure <code>sindri wf create &lt;slug&gt; --template &lt;name&gt;</code> and <code>sindri wf templates</code> list and instantiate all 6 templates with clear error hints listing available names (<code>CreateWorkflowService.cs:93</code>).</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Host/Mcp/WorkflowTools.cs:56-67</code></td><td>Update <code>workflow_create</code> description to reference dynamic template discovery and all 6 stock orchestration templates.</td></tr><tr><td><code>src/Sindri/Aw.Sindri.Ui/ViewModels/Workflows/WorkflowsPageViewModel.Create.cs:25-90</code></td><td>Surface all 6 templates in <code>Templates</code> (<code>ObservableCollection&lt;TemplateChoice&gt;</code>) with trigger badge, step count, and missing-connection hint so owners can instantiate in one click.</td></tr><tr><td><code>tests/Aw.Sindri.Tests/WorkflowsPageP1e/StockTemplatesTests.cs:19-85</code></td><td>Expand theory <code>[InlineData]</code> cases to cover all 9 stock templates (<code>A</code>, <code>B</code>, <code>C</code>, plus all 6 orchestration templates), verifying single trigger, known block types, and clean <code>GraphMode.Draft</code> validation.</td></tr><tr><td><code>tests/Aw.Sindri.Tests/Graph/Ops/TemplatesTests.cs:13-85</code></td><td>Extend <code>RealValidator()</code> (<code>TemplatesTests.cs:15-18</code>) with <code>invariant_gate</code>, <code>command_gate</code>, and <code>schedule_once</code> so <code>Every_template_validates</code> (<code>TemplatesTests.cs:21-31</code>) proves every registered template passes <code>GraphMode.Activate</code>.</td></tr></tbody></table>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Risk: Existing UI tests assert exact 3-item list <code>["A", "B", "C"]</code>.</b> <code>StockTemplatesTests.cs:34</code> currently asserts <code>["A", "B", "C"]</code>. Update the test and any golden API snapshot (<code>WorkflowTemplatesRouteTests.cs</code>) in the same PR while keeping <code>A</code>, <code>B</code>, <code>C</code> first in order so start-screen ordering stays stable.</li><li><b>Risk: Weekly convergence proposes deleting an actively used skill because transcript logs were pruned.</b> Reuses <code>ToolkitMaintenance.cs:27-31</code> invariant: unknown usage count never equals zero and always holds the candidate out of deletion proposals.</li><li><b>Rollback:</b> Revert PR 5; the 5 templates from PRs 2–4 remain registered in <code>GraphTemplates.cs</code>, and <code>StockTemplates.cs</code> reverts cleanly to <code>A</code>, <code>B</code>, <code>C</code>.</li></ul>
+<h2>Test plan</h2>
+<ul><li><code>WeeklyPromptConvergence_validates_with_local_iana_timezone_and_zero_external_connections</code>: asserts <code>schedule</code> uses <code>MachineTimezone()</code>, no GitHub/Linear connection is required to run local miners, and <code>GraphValidator</code> passes in <code>Activate</code> mode.</li><li><code>WeeklyPromptConvergence_holds_skills_with_unknown_usage_or_recent_calls</code>: proves only skills with confirmed 0 calls over &gt;30d and deterministic check coverage pass <code>invariant_gate</code>.</li><li><code>StockTemplates_catalog_lists_all_nine_templates_and_passes_draft_validation</code>: verifies <code>ListWorkflowTemplatesService</code> returns <code>A</code>, <code>B</code>, <code>C</code> plus all 6 orchestration templates with accurate step counts and <code>Needs</code>.</li><li><code>Cli_and_Mcp_workflow_create_instantiate_every_orchestration_template_zero_config</code>: integration test running <code>CreateWorkflowService</code> for all 6 template slugs and asserting <code>GET /sindri/workflows/{slug}</code> returns revision 1 with zero unexpected blocking findings.</li><li><code>Ui_WorkflowsPageViewModel_loads_and_selects_every_orchestration_template</code>: unit test on <code>WorkflowsPageViewModel.Create</code> proving every template populates <code>SelectedChoice</code>, <code>SelectedDescription</code>, and auto-derives a valid <code>NewSlug</code>.</li></ul></template>
+<dialog class="prd" id="prd"><div class="prd-head"><b id="prd-title">PR</b><button type="button" id="prd-close">Close</button></div><div class="prd-body" id="prd-body"></div></dialog>
+<script>
+(function () {
+  const dlg = document.getElementById("prd"), body = document.getElementById("prd-body"), title = document.getElementById("prd-title");
+  function open(n) {
+    const t = document.getElementById("pr-" + n);
+    if (!t) return;
+    body.innerHTML = t.innerHTML; title.textContent = t.dataset.title;
+    dlg.showModal(); body.scrollTop = 0; history.replaceState(null, "", "#pr-" + n);
+  }
+  document.querySelectorAll(".pr").forEach(card => {
+    const n = card.dataset.pr;
+    card.addEventListener("click", () => open(n));
+    card.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(n); } });
+  });
+  document.getElementById("prd-close").addEventListener("click", () => dlg.close());
+  dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener("close", () => history.replaceState(null, "", location.pathname));
+  const m = location.hash.match(/^#pr-(\d+)$/); if (m) open(m[1]);
+})();
+</script>
+<!-- PR-DETAIL:END -->
+</body>
+</html>

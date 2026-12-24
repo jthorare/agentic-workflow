@@ -69,7 +69,7 @@ internal sealed class ProcessToolRunner : IToolRunner
     {
         var standardErrorLine = options?.StandardErrorLine;
         Feed(process, options?.StandardInput);
-        var output = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
+        var output = options?.StandardOutputTail is { } tail ? ReadTail(process.StandardOutput, tail) : process.StandardOutput.ReadToEndAsync(CancellationToken.None);
         var error = DrainLines(process.StandardError, standardErrorLine);
         var killedByCancel = false;
         using var registration = cancellationToken.Register(() =>
@@ -95,6 +95,32 @@ internal sealed class ProcessToolRunner : IToolRunner
         var text = output.GetAwaiter().GetResult();
 #pragma warning restore RS0030
         return Volatile.Read(ref killedByCancel) ? ToolRun.Cancelled : new ToolRun(ToolOutcome.Exited, process.ExitCode, text, errorText);
+    }
+
+    // why: a command that prints without end must not grow this process without end; only the last 'keep' characters are held (a cut one starts with a '(cut) ' marker)
+    private static async Task<string> ReadTail(StreamReader reader, int keep)
+    {
+        var kept = new StringBuilder();
+        var cut = false;
+        var chunk = new char[8192];
+        int read;
+        while ((read = await reader.ReadAsync(chunk.AsMemory(), CancellationToken.None).ConfigureAwait(false)) > 0)
+        {
+            _ = kept.Append(chunk, 0, read);
+            if (kept.Length > keep * 2)
+            {
+                _ = kept.Remove(0, kept.Length - keep);
+                cut = true;
+            }
+        }
+
+        if (kept.Length > keep)
+        {
+            _ = kept.Remove(0, kept.Length - keep);
+            cut = true;
+        }
+
+        return cut ? "(cut) " + kept : kept.ToString();
     }
 
     private static async Task<string> DrainLines(StreamReader reader, Action<string>? onLine)

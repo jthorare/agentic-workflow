@@ -80,12 +80,18 @@ public static class BugFixErrors
     /// <summary>AW-BUGFIX-024: a resolved report has no usable sweep (the "Where else we checked" table is empty or malformed and the Prevention decision is not an existing guard or deferred).</summary>
     public static readonly ErrorDefinition SweepRefused = new("AW-BUGFIX-024", ErrorKind.Conflict, "Sweep refused");
 
+    /// <summary>AW-BUGFIX-025: --red-base names no commit, the baseline itself, or a commit the baseline doesn't hold.</summary>
+    public static readonly ErrorDefinition RedBaseRefused = new("AW-BUGFIX-025", ErrorKind.Conflict, "Red base refused");
+
+    /// <summary>AW-BUGFIX-026: recover can't prove the candidate again (wrong checkout, nothing changed, another failure, no pass, already recorded or recovered).</summary>
+    public static readonly ErrorDefinition RecoveryRefused = new("AW-BUGFIX-026", ErrorKind.Conflict, "Recovery refused");
+
     /// <summary>Every BugFix error, for ErrorCatalogue.Validate.</summary>
     public static IReadOnlyList<ErrorDefinition> All { get; } =
     [
         Invalid, StateMissing, StateCorrupt, FileUnreadable, WrongPhase, HandoffRefused, NotReproduced, CheckNotFrozen,
         EvidenceRefused, AttemptRefused, CandidateRefused, CommandRefused, UnknownCandidate, RunRefused, JudgeRefused,
         JudgeUnavailable, UiEvidenceUnavailable, GitFailed, ReportRefused, DirtyTree, StateBusy, StorageFailed,
-        DigestKeyMissing, SweepRefused,
+        DigestKeyMissing, SweepRefused, RedBaseRefused, RecoveryRefused,
     ];
 }

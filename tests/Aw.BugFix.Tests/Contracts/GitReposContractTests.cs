@@ -41,7 +41,7 @@ public sealed class GitReposContractTests : ReposContract, IDisposable
         return TempDirectory.Git(root, "rev-parse", "HEAD");
     }
 
-    /// <summary>The branch change is what the baseline holds past main; a baseline on main holds nothing.</summary>
+    /// <summary>With no red base named, the branch change is what the baseline holds past main; a baseline on main holds nothing.</summary>
     [Fact]
     public void Branch_change_is_what_the_baseline_holds_past_main()
     {
@@ -50,10 +50,10 @@ public sealed class GitReposContractTests : ReposContract, IDisposable
         Write(root, "src/wiring.txt", "wired\n");
         var red = Commit(root);
 
-        var change = Git.BranchChange(root, red);
+        var change = Git.BranchChange(root, red, redBase: null);
         Assert.True(change.IsSuccess);
         Assert.Contains("src/wiring.txt", change.Value.Stat, StringComparison.Ordinal);
-        var none = Git.BranchChange(root, onMain);
+        var none = Git.BranchChange(root, onMain, redBase: null);
         Assert.True(none.IsSuccess);
         Assert.True(string.IsNullOrEmpty(none.Value.Stat));
     }

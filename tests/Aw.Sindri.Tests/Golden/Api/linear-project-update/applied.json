@@ -1,0 +1,13 @@
+{
+  "outcome": "applied",
+  "clientId": "5d0a4f6e-3b1c-4c0e-9a57-2f1d8c9b7e02",
+  "project": "linear:project/00000000-0000-4000-8000-0000000000b1",
+  "update": {
+    "id": "5d0a4f6e-3b1c-4c0e-9a57-2f1d8c9b7e02",
+    "health": "atRisk",
+    "body": "The worker slipped a week.",
+    "authorId": "fake-user-owner",
+    "createdAt": "2026-01-01T00:00:00.0000000Z"
+  },
+  "slow": false
+}

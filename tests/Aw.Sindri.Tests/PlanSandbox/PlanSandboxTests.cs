@@ -35,9 +35,29 @@ public sealed class PlanSandboxTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task PlanSandbox_in_the_product_host_off_Linux_is_refused_with_014()
+    public async Task PlanSandbox_in_the_product_host_on_macOS_returns_a_seatbelt_plan()
     {
-        Assert.SkipWhen(OperatingSystem.IsLinux(), "Linux registers bubblewrap; ProductHostSandboxTests covers which sandbox each platform gets");
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "macOS registers Seatbelt; ProductHostSandboxTests covers which sandbox each platform gets");
+        var result = await Service().Handle(new PlanSandboxRequest(Req.WriteScope), TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : null);
+        Assert.Equal(SandboxMechanism.Seatbelt, result.Value.Plan.Mechanism);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task PlanSandbox_with_UnavailableSandbox_is_refused_with_014()
+    {
+        var result = await Service(new UnavailableSandbox()).Handle(new PlanSandboxRequest(Req.WriteScope), TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsError);
+        Assert.Equal(SindriErrors.LaunchSandboxUnavailable.Code, result.Error.Code);
+        Assert.Equal("unsupported-platform", SandboxRefusal.ReasonOf(result.Error));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task PlanSandbox_in_the_product_host_on_an_unsupported_platform_is_refused_with_014()
+    {
+        Assert.SkipWhen(OperatingSystem.IsLinux() || OperatingSystem.IsMacOS(), "Linux registers bubblewrap and macOS registers Seatbelt; ProductHostSandboxTests covers which sandbox each platform gets");
         var result = await Service().Handle(new PlanSandboxRequest(Req.WriteScope), TestContext.Current.CancellationToken);
 
         Assert.True(result.IsError);

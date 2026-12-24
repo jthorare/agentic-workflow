@@ -124,7 +124,7 @@ public sealed class HostGitCommitTests : IAsyncLifetime
     [Fact]
     public void Only_a_filter_attribute_that_names_a_driver_counts_as_filtered()
     {
-        var filtered = HostGitCommit.FilteredPaths("a b.bin\0filter\0lfs\0readme.md\0filter\0unspecified\0plain.bin\0filter\0unset\0c.key\0filter\0set\0d.dat\0filter\0\0e.key\0filter\0git-crypt\0").ToList();
+        var filtered = HostGitFilters.FilteredPaths("a b.bin\0filter\0lfs\0readme.md\0filter\0unspecified\0plain.bin\0filter\0unset\0c.key\0filter\0set\0d.dat\0filter\0\0e.key\0filter\0git-crypt\0").ToList();
 
         Assert.Equal(new[] { ("a b.bin", "lfs"), ("d.dat", string.Empty), ("e.key", "git-crypt") }, filtered);
     }
@@ -132,7 +132,7 @@ public sealed class HostGitCommitTests : IAsyncLifetime
     [Fact]
     public void Every_filter_the_repo_names_is_emptied()
     {
-        var guard = HostGitCommit.FilterGuard("filter.evil.clean\nfilter.evil.required\nfilter.lfs.process\n").ToList();
+        var guard = HostGitFilters.FilterGuard("filter.evil.clean\nfilter.evil.required\nfilter.lfs.process\n").ToList();
 
         Assert.Contains("filter.evil.clean=", guard, StringComparer.Ordinal);
         Assert.Contains("filter.evil.smudge=", guard, StringComparer.Ordinal);
@@ -145,7 +145,7 @@ public sealed class HostGitCommitTests : IAsyncLifetime
     public void A_driver_with_the_empty_name_is_emptied_too()
     {
         // '[filter ""]' lists as 'filter..clean'; a two-part key such as 'filter.clean' names no driver.
-        var guard = HostGitCommit.FilterGuard("filter..clean\nfilter.clean\n").ToList();
+        var guard = HostGitFilters.FilterGuard("filter..clean\nfilter.clean\n").ToList();
 
         Assert.Contains("filter..clean=", guard, StringComparer.Ordinal);
         Assert.Contains("filter..required=false", guard, StringComparer.Ordinal);

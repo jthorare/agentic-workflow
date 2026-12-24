@@ -1,0 +1,17 @@
+{
+  "query": "mutation ProjectCreate($input: ProjectCreateInput!) {\n  projectCreate(input: $input) {\n    success\n    project {\n      id name description url updatedAt startDate targetDate\n      status { name type }\n      lead { id name }\n      teams { nodes { key } }\n    }\n  }\n}\n",
+  "variables": {
+    "input": {
+      "id": "0e5a1b00-0000-4000-8000-000000000004",
+      "name": "Q3 billing",
+      "teamIds": [
+        "team-1",
+        "team-2"
+      ],
+      "description": "Usage based billing",
+      "leadId": "user-1",
+      "startDate": "2026-07-01",
+      "targetDate": "2026-09-30"
+    }
+  }
+}

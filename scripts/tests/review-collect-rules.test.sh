@@ -90,9 +90,10 @@ has "merge gate included, numbered as in the file" "$B" "$gate_line| Run every b
 has "commit conventions included" "$B" "| Format is type: short description."
 has_not "the section over the cap is cut" "$B" "scripts/tool-000.sh"
 has "cut sections are announced" "$B" "## Not included"
-if sed -n '/^## Not included/,$p' "$B" | grep -q 'AGENTS\.md.*## Commands'; then ok; else bad "the cut section is not listed by heading under Not included"; fi
-if sed -n '/^## Not included/,$p' "$B" | grep -q 'Not a heading'; then bad "a comment inside a code fence was read as a heading"; else ok; fi
-if sed -n '/^## Not included/,$p' "$B" | grep -q 'Merge Gate'; then bad "an included section is listed as cut"; else ok; fi
+not_included="$(sed -n '/^## Not included/,$p' "$B")"
+if grep -q 'AGENTS\.md.*## Commands' <<< "$not_included"; then ok; else bad "the cut section is not listed by heading under Not included"; fi
+if grep -q 'Not a heading' <<< "$not_included"; then bad "a comment inside a code fence was read as a heading"; else ok; fi
+if grep -q 'Merge Gate' <<< "$not_included"; then bad "an included section is listed as cut"; else ok; fi
 # The root file has 6 sections (top, 4 small ones, Commands). The count alone does not prove the fence rule: the
 # nested-fence rows below do.
 has "the root file's section count" "$B" "5 of its 6 sections"
@@ -142,7 +143,8 @@ if out3="$(bash "$SCRIPT" --base "$(git merge-base main feat3)" --diffstat "$T/s
 if [ "$(val "$out3" rule_files)" = 5 ]; then ok; else bad "big rule: want rule_files=5 (root, big, shell, 2 always rules): $out3"; fi
 has "the rule listed after the big one is in the bundle" "$G" "## .agents/rules/shell.md"
 has "the always-apply rules are in the bundle" "$G" "## .agents/rules/b-servers.md"
-if sed -n '/^## Not included/,$p' "$G" | grep -qF -- '- .agents/rules/big.md'; then ok; else bad "the big rule is not listed under Not included"; fi
+not_included="$(sed -n '/^## Not included/,$p' "$G")"
+if grep -qF -- '- .agents/rules/big.md' <<< "$not_included"; then ok; else bad "the big rule is not listed under Not included"; fi
 if [ "$(val "$out3" overflow)" = 1 ] && [ "$(val "$out3" included)" = 4 ]; then ok; else bad "big rule: want included=4 overflow=1: $out3"; fi
 
 # A rule file that can't be read at the base stops the script: no bundle that silently misses a rule.
@@ -196,7 +198,8 @@ git diff --numstat main feat4 > "$T/stat4"
 M="$T/mid.md"
 out4="$(bash "$SCRIPT" --base "$(git merge-base main feat4)" --diffstat "$T/stat4" --out "$M")"
 has "the rule over the root file's hold is printed once the hold is free" "$M" "## .agents/rules/mid.md (covers 2 changed lines)"
-if sed -n '/^## Not included/,$p' "$M" | grep -qF -- 'mid.md'; then bad "the mid rule is listed as cut"; else ok; fi
+not_included="$(sed -n '/^## Not included/,$p' "$M")"
+if grep -qF -- 'mid.md' <<< "$not_included"; then bad "the mid rule is listed as cut"; else ok; fi
 before "the mid rule above the root file" "$M" "## .agents/rules/mid.md" "## AGENTS.md ("
 has "the root file's sections are still there" "$M" "| Run every bash suite before merging."
 if [ "$(val "$out4" overflow)" = 0 ]; then ok; else bad "hold release: $out4"; fi
@@ -252,7 +255,8 @@ has "the section after the fences is included" "$F" "| End section text."
 } > AGENTS.md
 git add -A && git commit -q -m "CRLF root"
 git show HEAD:AGENTS.md > "$T/crlf.raw"   # to a file first: a reader that stops early gives git a SIGPIPE
-if head -1 "$T/crlf.raw" | grep -q "$(printf '\r')\$"; then ok; else bad "fixture: the root file was not committed with CRLF"; fi
+first_line="$(head -1 "$T/crlf.raw")"
+if grep -q "$(printf '\r')\$" <<< "$first_line"; then ok; else bad "fixture: the root file was not committed with CRLF"; fi
 R="$T/crlf.md"
 bash "$SCRIPT" --base "$(git rev-parse HEAD)" --diffstat "$T/stat6" --out "$R" --max-bytes 8000 > /dev/null
 cut_list "$R" > "$T/crlf.cut"

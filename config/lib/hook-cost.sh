@@ -175,7 +175,9 @@ aw_hook_cost_record() {
         [ "$us" -ge 0 ] || us=null
       fi
     else
-      printf -v ts '%(%s)T' -1 2> /dev/null || ts=null
+      printf -v ts '%(%s)T' -1 2> /dev/null || ts=""
+      # bash 3.2 (macOS /bin/bash) has neither EPOCHREALTIME nor %(%s)T: one `date +%s`, or the day's sweep never runs.
+      [[ $ts =~ ^[0-9]+$ ]] || ts="$(date +%s 2> /dev/null)"
       [[ $ts =~ ^[0-9]+$ ]] || ts=null
     fi
 

@@ -6,11 +6,12 @@ using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.GetProposal;
 using Aw.Sindri.Features.ListProposals;
 using Aw.Sindri.Features.RejectProposal;
+using Aw.Sindri.Features.ReleaseProposal;
 
 namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>
-/// The proposal routes (issue 3787, piece 3): GET /sindri/proposals[?state=] lists them, GET /sindri/proposals/{id} reads one, and POST /sindri/proposals/{id}/reject is the owner's
+/// The proposal routes (issue 3787, piece 3): GET /sindri/proposals[?state=] lists them, GET /sindri/proposals/{id} reads one, and POST /sindri/proposals/{id}/reject and /release are the owner's
 /// (a session gets SND-AUTH-002). A bad id or state is a 400 SND-CLI-003.
 /// </summary>
 internal static class ProposalEndpoints
@@ -42,6 +43,13 @@ internal static class ProposalEndpoints
             return parsed.IsError
                 ? ((Result<RejectProposalResponse>)parsed.Error).ToHttpResult()
                 : (await service.Handle(new RejectProposalRequest(parsed.Value), ct).ConfigureAwait(false)).ToHttpResult();
+        });
+        _ = group.MapPost("/proposals/{id}/release", static async (string id, IService<ReleaseProposalRequest, ReleaseProposalResponse> service, CancellationToken ct) =>
+        {
+            var parsed = Id(id);
+            return parsed.IsError
+                ? ((Result<ReleaseProposalResponse>)parsed.Error).ToHttpResult()
+                : (await service.Handle(new ReleaseProposalRequest(parsed.Value), ct).ConfigureAwait(false)).ToHttpResult();
         });
         return group;
     }

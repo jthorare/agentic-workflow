@@ -436,6 +436,19 @@ public sealed class GraphValidatorTests
     }
 
     [Fact]
+    public void A_nested_field_of_an_object_payload_fits_a_number_field_while_the_whole_object_does_not()
+    {
+        var blocks = new Dictionary<string, Core.Graph.Blocks.IGraphBlockType>(GraphFixtures.Blocks, StringComparer.Ordinal) { ["manual"] = new Core.Graph.Blocks.ManualBlock() };
+        var validator = Validator(blocks: blocks);
+        var manual = new GraphNode(NodeId.From("start"), "manual", Title: null, [], OnFailure: null);
+        var nested = Spec([manual, Limit("cap", new JsonObject { ["count"] = "{{trigger.payload.pr}}" })], [Edge("start", "cap")]);
+        var whole = Spec([manual, Limit("cap", new JsonObject { ["count"] = "{{trigger.payload}}" })], [Edge("start", "cap")]);
+
+        Assert.DoesNotContain(validator.Validate(nested, GraphMode.Activate).Findings, static f => f.Code == "GRAPH-REF-005");
+        Assert.Contains(validator.Validate(whole, GraphMode.Activate).Findings, static f => f.Code == "GRAPH-REF-005");
+    }
+
+    [Fact]
     public void A_trigger_reference_is_checked_against_the_trigger_blocks_outputs()
     {
         var spec = Spec(
@@ -474,6 +487,31 @@ public sealed class GraphValidatorTests
 
         var finding = Assert.Single(result.Findings, f => f.Code == "GRAPH-REF-003");
         Assert.Contains("'ghost'", finding.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("{{trigger.payload.action}}")]
+    [InlineData("Merge")]
+    public void Meta_gate_run_non_literal_or_unknown_action_is_refused_through_GraphValidator_without_doubling_the_field_name(string action)
+    {
+        var blocks = new Dictionary<string, Core.Graph.Blocks.IGraphBlockType>(GraphFixtures.Blocks, StringComparer.Ordinal)
+        {
+            [Core.Graph.Blocks.MetaGateRunBlock.TypeName] = new Core.Graph.Blocks.MetaGateRunBlock(Testing.Workflow.FakeMetaGatePort.NoTeam()),
+        };
+        var spec = Spec(
+            [
+                Trigger("start"),
+                new GraphNode(NodeId.From("gate"), Core.Graph.Blocks.MetaGateRunBlock.TypeName, Title: null, new JsonObject { ["repo"] = "web", ["pr"] = 42, ["action"] = action }),
+            ],
+            [Edge("start", "gate")]);
+
+        var result = Validator(blocks: blocks).Validate(spec, GraphMode.Activate);
+
+        var finding = Assert.Single(result.Findings, f => f.Code == "GRAPH-CONFIG-001");
+        Assert.False(result.Passed);
+        Assert.Equal("config.action", finding.Field);
+        Assert.StartsWith("'action' is '", finding.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("'action' 'action'", finding.Message, StringComparison.Ordinal);
     }
 
     private static ConditionParse ParseCondition(string text) =>

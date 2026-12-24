@@ -1,0 +1,19 @@
+{
+  "format": "er-schema",
+  "title": "x",
+  "tables": [
+    {
+      "name": "a",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int"
+        },
+        {
+          "name": "id",
+          "type": "int"
+        }
+      ]
+    }
+  ]
+}

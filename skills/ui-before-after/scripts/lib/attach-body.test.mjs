@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { attachPlan, placeVideos } from "./attach-body.mjs";
+import { attachPlan, mergeProofSection, placeVideos } from "./attach-body.mjs";
 
 const URL_A = "https://github.com/user-attachments/assets/aaaa";
 const URL_B = "https://github.com/user-attachments/assets/bbbb";
@@ -65,4 +65,37 @@ test("placeVideos throws when fewer urls were appended than videos attached", ()
 
 test("placeVideos throws when a video reference is missing from the body", () => {
   assert.throws(() => placeVideos(`text\n${URL_A}\n`, ["./a.webm"]), /\.\/a\.webm/);
+});
+
+const START = "<!-- ui-before-after:start -->";
+const END = "<!-- ui-before-after:end -->";
+
+test("mergeProofSection appends the block after the existing text on a first run", () => {
+  const existing = "## Summary\n\nChanges the field.\n\n- [ ] checklist\n";
+  const merged = mergeProofSection(existing, "![field](./field.png)\n");
+  assert.equal(merged, `${existing.trimEnd()}\n\n${START}\n![field](./field.png)\n${END}\n`);
+});
+
+test("mergeProofSection uses only the block for an empty description", () => {
+  assert.equal(mergeProofSection("", "proof\n"), `${START}\nproof\n${END}\n`);
+  assert.equal(mergeProofSection(null, "proof\n"), `${START}\nproof\n${END}\n`);
+});
+
+test("mergeProofSection replaces only what sits between the markers on a re-run", () => {
+  const before = "intro text\n\n";
+  const after = "\n\nfooter notes\n- [x] done\n";
+  const existing = `${before}${START}\nOLD PROOF\n${END}${after}`;
+  const merged = mergeProofSection(existing, "NEW PROOF\n");
+  assert.equal(merged, `${before}${START}\nNEW PROOF\n${END}${after}`);
+  assert.equal(mergeProofSection(merged, "NEW PROOF\n"), merged);
+});
+
+test("mergeProofSection refuses an unpaired marker instead of guessing", () => {
+  assert.throws(() => mergeProofSection(`text\n${START}\nhalf`, "p"), /unpaired/);
+  assert.throws(() => mergeProofSection(`${END}\ntext\n${START}`, "p"), /unpaired/);
+});
+
+test("mergeProofSection refuses two marker blocks", () => {
+  const block = `${START}\nx\n${END}`;
+  assert.throws(() => mergeProofSection(`${block}\n${block}`, "p"), /more than one/);
 });

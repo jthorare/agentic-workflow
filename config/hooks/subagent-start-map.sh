@@ -8,6 +8,7 @@ set -uo pipefail
 [ -n "${AW_JUDGE_CHILD:-}" ] && exit 0
 INPUT="$(cat 2>/dev/null || true)"
 [ -n "$INPUT" ] || exit 0
+command -v jq > /dev/null 2>&1 || exit 0
 
 AGENT_ID="$(printf '%s' "$INPUT" | jq -r '.agent_id // empty')"
 AGENT_TYPE="$(printf '%s' "$INPUT" | jq -r '.agent_type // empty')"

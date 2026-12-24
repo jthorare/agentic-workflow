@@ -1,0 +1,187 @@
+{
+  "title": "Sindri Orchestration Primitives & 6 Stock Templates",
+  "eyebrow": "TDD · Sindri Workflow Engine · #5263 · #5265 · #5267 · #5222",
+  "headline": "Six proven engineering loops,",
+  "headline_em": "gated deterministically in Temporal.",
+  "lede": "We add three zero-LLM blocks to Sindri—invariant_gate, single-attempt command_gate with human approval tokens, and schedule_once durable timers—and ship six ready-to-activate GraphSpec v1 orchestration templates.",
+  "user_facing": false,
+  "notes": "Two chapters: first the three deterministic workflow primitives and ledger receipts that make automation safe; second the six stock templates covering triage, PR babysitting, WIP-capped campaigns, infra apply, post-deploy verification, and weekly prompt convergence. Close on the three open parameter choices.",
+  "chips": [
+    { "text": "Sindri Workflow Engine" },
+    { "text": "5 PRs + 2 Sweeps" },
+    { "text": "GraphSpec v1" }
+  ],
+  "stats": [
+    { "value": "3", "label": "new deterministic blocks (invariant, command, timer)" },
+    { "value": "6", "label": "zero-config GraphSpec v1 stock templates" },
+    { "value": "669 / 106", "label": "proven campaign PRs per human message" },
+    { "value": "1", "label": "max attempt on mutating command gates", "goal": true }
+  ],
+  "chapters": [
+    {
+      "id": "primitives",
+      "title": "Three deterministic primitives",
+      "summary": "Replace ad-hoc LLM diff checks, unsafe retries, and manual wait reminders with Temporal-native blocks and SQLite ledger receipts.",
+      "sections": [
+        {
+          "type": "problem",
+          "title": "Proven loops still rely on manual babysitting",
+          "lede": "Joi, Sid, and Tanner already run six high-leverage agent workflows by hand, but Sindri cannot execute them end-to-end safely yet.",
+          "pains": [
+            { "title": "No deterministic diff parser", "text": "Asking a model whether a Terraform plan has zero destroys can hallucinate or misread truncated stdout." },
+            { "title": "Mutating commands lack human token guards", "text": "High-risk applies need single-attempt execution plus a single-use human token that agent sessions cannot forge." },
+            { "title": "No durable run-bound timers", "text": "Post-deploy +10m and +3h checks rely on humans setting reminders instead of Temporal timers tied to the merged PR." }
+          ],
+          "image": {
+            "src": "diagrams/overview.svg",
+            "alt": "Triggers feed GraphWorkflow in Temporal, which runs invariant_gate, command_gate, and schedule_once backed by the SQLite ledger to power six stock orchestration templates",
+            "caption": "Three deterministic blocks unlock all six stock templates on Temporal and SQLite."
+          }
+        },
+        {
+          "type": "whys",
+          "title": "Why high-leverage agent workflows stay trapped in personal scripts",
+          "rows": [
+            { "text": "Engineers copy-paste long prompts and babysit terminal panes across triage, PRs, campaigns, and deploys.", "evidence": "Observed across 669 campaign PRs and daily Linear/infra runs" },
+            { "text": "Existing GraphSpec templates stop at basic PR review, issue planning, and nightly main checks.", "evidence": "`StockTemplates.cs` ships only starters A, B, and C" },
+            { "text": "Safety-critical steps cannot trust LLM prose to gate infrastructure applies or poll production health hours later.", "evidence": "`GraphBlockRegistry.cs` has no invariant parser, human-signed command gate, or MCP timer verb" },
+            { "text": "**Sindri needs three deterministic execution primitives before it can ship end-to-end orchestration templates safely.**" }
+          ]
+        },
+        {
+          "type": "fix",
+          "title": "Add three zero-LLM blocks backed by ledger migration 0026",
+          "thesis": "Keep judgment in agents and ==move every gate, mutation, and timer into deterministic C# blocks==.",
+          "pieces": [
+            { "label": "1 · invariant_gate", "title": "Fail-closed structured checks", "text": "Parses JSONPath or bounded regex output (such as Terraform 0 add / 0 change / 0 destroy) and routes any error to fail.", "where": "`InvariantGateBlock.cs`" },
+            { "label": "2 · command_gate", "title": "Single-attempt approved exec", "text": "Runs with Temporal `MaximumAttempts=1`, consumes a human-only `apr_<ulid>` token atomically, and writes a ledger receipt.", "where": "`CommandGateBlock.cs` · `0026`" },
+            { "label": "3 · schedule_once", "title": "Durable Temporal follow-up", "text": "Parks on `Workflow.DelayAsync` for `+10m`, `+3h`, or UTC timestamps, exposed as a graph block and `workflow_schedule_once` MCP verb.", "where": "`ScheduleOnceBlock.cs` · `WorkflowTools.cs`" }
+          ],
+          "not_building": [
+            "Automatic retries on failed mutating commands",
+            "Agent-minted approval tokens for high-risk applies"
+          ],
+          "building": [
+            "Three deterministic blocks in `GraphBlockRegistry` with `GraphFence` test support",
+            "Additive SQLite tables for approvals, command receipts, and scheduled timers"
+          ],
+          "building_note": "Every test run records intent and spawns zero child processes."
+        },
+        {
+          "type": "lifecycle",
+          "title": "Gated apply lifecycle, from plan to soak verification",
+          "lede": "High-risk commands only run once after an invariant check passes and a human mints a single-use token. Try the transitions.",
+          "states": [
+            { "name": "PlanReady", "desc": "fresh plan captured", "tone": "mute" },
+            { "name": "InvariantOk", "desc": "0 destroy verified", "tone": "accent" },
+            { "name": "TokenIssued", "desc": "human apr_ minted", "tone": "warn" },
+            { "name": "Applied", "desc": "receipt logged", "tone": "good" },
+            { "name": "TimerArmed", "desc": "+10m / +3h soak", "tone": "accent" },
+            { "name": "Halted", "desc": "fail-closed stop", "tone": "bad" }
+          ],
+          "start": "PlanReady",
+          "actions": [
+            { "actor": "invariant_gate", "label": "Pass check", "from": ["PlanReady"], "to": "InvariantOk" },
+            { "actor": "invariant_gate", "label": "Fail closed", "from": ["PlanReady"], "to": "Halted" },
+            { "actor": "Human owner", "label": "Mint apr_token", "from": ["InvariantOk"], "to": "TokenIssued" },
+            { "actor": "Human owner", "label": "Abort / timeout", "from": ["InvariantOk"], "to": "Halted" },
+            { "actor": "command_gate", "label": "Apply once", "from": ["TokenIssued"], "to": "Applied" },
+            { "actor": "command_gate", "label": "Non-zero exit", "from": ["TokenIssued"], "to": "Halted" },
+            { "actor": "schedule_once", "label": "Arm +10m/+3h", "from": ["Applied"], "to": "TimerArmed" }
+          ],
+          "rule": "apply allowed iff\n  invariant == pass\n  && token.issued_by startsWith 'human:'\n  && token.consumed_at IS NULL\n  && MaximumAttempts == 1"
+        },
+        {
+          "type": "diagram",
+          "title": "Fail-closed gate and timer state machine",
+          "src": "diagrams/gate-state.svg",
+          "alt": "State machine from PlanReady through invariant_gate, ask_owner human approval minting apr_token, single-attempt command_gate execution, immutable receipt logging, and schedule_once soak timers",
+          "caption": "No path retries a mutating command; regressions escalate directly to a rollback ask_owner prompt."
+        }
+      ]
+    },
+    {
+      "id": "catalog",
+      "title": "Six stock orchestration templates",
+      "summary": "Zero-config GraphSpec v1 templates covering triage, PR babysitting, campaigns, infra apply, post-deploy soak, and weekly hygiene.",
+      "sections": [
+        {
+          "type": "diagram",
+          "title": "Triggers, six templates, and bounded owner touchpoints",
+          "src": "diagrams/template-catalog.svg",
+          "alt": "Event, manual, and weekly schedule triggers map cleanly into six stock orchestration templates and two owner touchpoint channels",
+          "caption": "Every template caps human interruptions to one crisp decision or a batched digest."
+        },
+        {
+          "type": "compare",
+          "title": "How teams run these workflows before and after",
+          "before_label": "Today (manual)",
+          "after_label": "With Stock Templates",
+          "before": [
+            { "name": "Ad-hoc Linear triage", "sub": "manual Jam, Grafana, and SQL lookups" },
+            { "name": "Polling PR comments & flakes", "sub": "frequent false-ready pings" },
+            { "name": "Bespoke campaign scripts", "sub": "manual rebase conflict cleanup" },
+            { "name": "Eyeballed Terraform plans", "sub": "no durable +10m / +3h soak checks" }
+          ],
+          "after": [
+            { "name": "linear-triage-to-spec-v1", "sub": "rootCause -> 1-Q grill -> ASD-STE100 Spec", "hi": true },
+            { "name": "pr-babysitter-filtered-v1", "sub": "3-rule invariant_gate before owner notify", "hi": true },
+            { "name": "campaign-coordinator-v1", "sub": "5-agent / 7-PR cap + Layer-0 radar + 50-PR digest", "hi": true },
+            { "name": "infra-gated-apply & post-deploy-verify", "sub": "apr_token apply + durable +10m/+3h probes", "hi": true }
+          ],
+          "side": [
+            { "title": "Zero-config catalog", "sub": "Visible in `sindri wf create`, MCP, and Avalonia UI" },
+            { "title": "Self-converging weekly", "sub": "`weekly-prompt-convergence-v1` prunes drift & dead skills" }
+          ]
+        },
+        {
+          "type": "decisions",
+          "title": "Locked design decisions",
+          "items": [
+            { "q": "Mutating command retries", "a": "MaximumAttempts = 1", "text": "Temporal never retries `command_gate`; worker crashes fail closed with an audit receipt." },
+            { "q": "Approval token issuer", "a": "Human actors only", "text": "Only verified human answers mint single-use approval tokens; agent sessions get auth refusal." },
+            { "q": "Safe deletion rule", "a": "Known zero usage only", "text": "`weekly-prompt-convergence-v1` holds any skill with unknown usage count." },
+            { "q": "Catalog compatibility", "a": "Keep A, B, C first", "text": "The six orchestration templates append cleanly to `StockTemplates.All`." }
+          ]
+        },
+        {
+          "type": "slices",
+          "title": "Five PRs, ordered for parallel template delivery",
+          "items": [
+            { "title": "PR 1 · Deterministic primitives", "text": "Add invariant gate, single-attempt command gate with approval tokens, schedule timer block and MCP verb, plus migration 0026.", "tags": ["core", "temporal", "sqlite"] },
+            { "title": "PR 2 · Templates Batch 1", "text": "`linear-triage-to-spec-v1` and `pr-babysitter-filtered-v1` with draft/activate validation tests.", "tags": ["templates"] },
+            { "title": "PR 3 · Campaign Coordinator", "text": "`campaign-coordinator-v1` with 5-agent/7-PR WIP caps, Layer-0 collision radar, and 50-PR digests.", "tags": ["templates", "loops"] },
+            { "title": "PR 4 · Templates Batch 2", "text": "`infra-gated-apply-v1` and `post-deploy-verify-v1` using all three PR 1 primitives.", "tags": ["templates", "infra"] },
+            { "title": "PR 5 · Prompt Convergence & Catalog", "text": "`weekly-prompt-convergence-v1` plus `StockTemplates`, CLI, MCP, and Avalonia UI smoke checks.", "tags": ["templates", "cli", "ui"] }
+          ],
+          "done": [
+            "Unit and integration tests prove fail-closed invariant parsing, single-use `apr_<ulid>` consumption, `MaximumAttempts=1`, and durable Temporal timers.",
+            "Every one of the 6 stock templates passes `GraphValidator` in `Draft` and `Activate` modes and instantiates zero-config via CLI, MCP, and Avalonia UI."
+          ],
+          "questions": [
+            "Default high-risk approval token TTL: 1h vs 15m?",
+            "Campaign WIP caps: global 5-agent cap + per-repo 7-PR cap?",
+            "Post-deploy soak timers: default +10m/+3h with config overrides?"
+          ]
+        }
+      ]
+    }
+  ],
+  "asks": [
+    {
+      "q": "Default approval token expiry for high-risk command gates?",
+      "options": ["1 hour with per-node override (recommended)", "15 minutes globally"],
+      "notes": "Tokens already bind to the exact plan digest and PR head SHA, so 1 hour avoids unnecessary re-plans while still blocking stale applies."
+    },
+    {
+      "q": "Scope of campaign-coordinator-v1 WIP caps?",
+      "options": ["Global 5 agents, per-repo 7 open PRs (recommended)", "Per-repo caps for both"],
+      "notes": "Local machine memory bounds concurrent agents globally, while review queues are per repository."
+    },
+    {
+      "q": "Allow per-service overrides on +10m / +3h post-deploy soak timers?",
+      "options": ["Default +10m/+3h with optional override (recommended)", "Fixed +10m/+3h everywhere"],
+      "notes": "Batch workers need longer steady-state windows without duplicating the template."
+    }
+  ]
+}

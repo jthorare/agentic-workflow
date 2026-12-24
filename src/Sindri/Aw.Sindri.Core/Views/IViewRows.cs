@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core.Ledger;
 
 namespace Aw.Sindri.Core.Views;
 
@@ -46,4 +47,12 @@ public interface IViewRows
     /// <param name="cancellationToken">Cancels the operation.</param>
     /// <returns>Success.</returns>
     public ValueTask<Result<Unit>> Clear(string view, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Says the projection folds nothing for <paramref name="recorded"/> on purpose and the page goes on; it comes back in <see cref="PageApplied.Skipped"/> and the projector logs it.
+    /// Only for an event that carries no state of its own: a missing row behind any other event is a fault, and the projection returns its error.
+    /// </summary>
+    /// <param name="recorded">The event being folded.</param>
+    /// <param name="detail">Why, naming the row that is missing.</param>
+    public void PassOver(LedgerEvent recorded, string detail);
 }

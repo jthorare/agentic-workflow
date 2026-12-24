@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Resources;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 
@@ -11,7 +12,9 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="recorder">Records 'launch.started' and 'launch.failed'.</param>
 /// <param name="diff">Reads the start commit.</param>
 /// <param name="ended">Answers for a launch whose session already ended, so a retry starts no second agent.</param>
-internal sealed class AgentLaunchStart(AgentLaunchWaiting launcher, AgentLaunchRecorder recorder, IRunDiff diff, AgentLaunchEnded ended)
+/// <param name="files">Notes a node launch's agent and worktree for the watches.</param>
+/// <param name="picker">Picks the model for graph node launches when 'workflow.agent.pick' is on; null skips model picking.</param>
+internal sealed class AgentLaunchStart(AgentLaunchWaiting launcher, AgentLaunchRecorder recorder, IRunDiff diff, AgentLaunchEnded ended, ModelPicker? picker = null, ILaunchFiles? files = null)
 {
     /// <summary>Launches the session.</summary>
     /// <param name="request">The launch.</param>
@@ -48,6 +51,13 @@ internal sealed class AgentLaunchStart(AgentLaunchWaiting launcher, AgentLaunchR
 
     private async Task<AgentLaunched> Launch(LaunchRequest request, CancellationToken cancellationToken)
     {
+        var (resolved, failure) = await PickModel(request, cancellationToken).ConfigureAwait(false);
+        if (failure is not null)
+        {
+            return failure;
+        }
+
+        request = resolved;
         var result = await launcher.Launch(request, cancellationToken).ConfigureAwait(false);
         if (result is null)
         {
@@ -58,8 +68,14 @@ internal sealed class AgentLaunchStart(AgentLaunchWaiting launcher, AgentLaunchR
         {
             case StartedLaunch started:
                 await recorder.Started(request, started, cancellationToken).ConfigureAwait(false);
+                if (request.Node is not null)
+                {
+                    // why: RequestFor always names the worktree
+                    files?.NoteSession(request.Launch, request.Agent.Value, request.Worktree!);
+                }
+
                 var head = await diff.Head(request.Worktree!, cancellationToken).ConfigureAwait(false);   // why: RequestFor always names the worktree
-                return new AgentLaunched(request.Worktree, head.IsError ? null : head.Value, Failure: null, Agent: request.Agent.Value, RunDirectory: started.RunDirectory);   // a worktree with no HEAD leaves the diff signal unmeasured
+                return new AgentLaunched(request.Worktree, head.IsError ? null : head.Value, Failure: null, Model: request.Step?.Model, Agent: request.Agent.Value, RunDirectory: started.RunDirectory);   // a worktree with no HEAD leaves the diff signal unmeasured
             case FailedLaunch failed:
                 await recorder.Failed(request, failed, cancellationToken).ConfigureAwait(false);
                 return new AgentLaunched(Worktree: null, StartHead: null, AgentLaunchFailures.Of(failed));
@@ -67,4 +83,30 @@ internal sealed class AgentLaunchStart(AgentLaunchWaiting launcher, AgentLaunchR
                 throw new InvalidOperationException($"the launcher answered {result.GetType().Name}");
         }
     }
+
+    private async Task<(LaunchRequest Request, AgentLaunched? Failure)> PickModel(LaunchRequest request, CancellationToken cancellationToken)
+    {
+        if (picker is null || request.Node is null || request.Step is not { Model: null } step)
+        {
+            return (request, null);
+        }
+
+        var chosen = await picker.PickForNode(request, cancellationToken).ConfigureAwait(false);
+        if (chosen.Refusal is { } refusal)
+        {
+            await recorder.Failed(request, new FailedLaunch(refusal, LaunchStage.Host), cancellationToken).ConfigureAwait(false);
+            return (request, new AgentLaunched(Worktree: null, StartHead: null, new AgentLaunchFailure(AgentLaunchFailureKind.Park, refusal.Code, refusal.Message)));
+        }
+
+        return chosen.Model is { } model
+            ? (WithModel(request, step, model), null)
+            : (request, null);
+    }
+
+    private static LaunchRequest WithModel(LaunchRequest request, StepArgs step, string model) =>
+        request with
+        {
+            Step = step with { Model = model },
+            Task = request.Task is { } task ? task with { Model = model } : null,
+        };
 }

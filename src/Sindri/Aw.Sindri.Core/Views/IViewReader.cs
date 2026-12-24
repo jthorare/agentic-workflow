@@ -14,6 +14,15 @@ public interface IViewReader
     public ValueTask<Result<TRow?>> Get<TRow>(string view, string key, CancellationToken cancellationToken)
         where TRow : class;
 
+    /// <summary>The row under <paramref name="key"/> in <paramref name="view"/> together with <see cref="State"/> from the same read snapshot.</summary>
+    /// <typeparam name="TRow">The row record.</typeparam>
+    /// <param name="view">A <see cref="ViewNames"/> name.</param>
+    /// <param name="key">The row's key.</param>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    /// <returns>The row (if any) and the projector state from one consistent read transaction.</returns>
+    public ValueTask<Result<ViewRowSnapshot<TRow>>> GetSnapshot<TRow>(string view, string key, CancellationToken cancellationToken)
+        where TRow : class;
+
     /// <summary>Every row in <paramref name="view"/>, ordered by key.</summary>
     /// <typeparam name="TRow">The row record.</typeparam>
     /// <param name="view">A <see cref="ViewNames"/> name.</param>
@@ -31,6 +40,17 @@ public interface IViewReader
     /// <param name="cancellationToken">Cancels the operation.</param>
     /// <returns>The rows.</returns>
     public ValueTask<Result<IReadOnlyList<TRow>>> Range<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
+        where TRow : class;
+
+    /// <summary>The rows of <paramref name="view"/> whose keys sort after <paramref name="afterKey"/> and before <paramref name="beforeKey"/> (both exclusive), in descending key order, at most <paramref name="max"/>.</summary>
+    /// <typeparam name="TRow">The row record.</typeparam>
+    /// <param name="view">A <see cref="ViewNames"/> name.</param>
+    /// <param name="afterKey">The lower bound (exclusive).</param>
+    /// <param name="beforeKey">The upper bound (exclusive), or null for none.</param>
+    /// <param name="max">The most rows to return.</param>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    /// <returns>The rows.</returns>
+    public ValueTask<Result<IReadOnlyList<TRow>>> RangeDescending<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
         where TRow : class;
 
     /// <summary>The rows of <paramref name="view"/> whose <paramref name="column"/> equals <paramref name="value"/>, ordered by key.</summary>

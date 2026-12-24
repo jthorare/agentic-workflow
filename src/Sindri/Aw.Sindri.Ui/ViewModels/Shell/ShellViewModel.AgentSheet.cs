@@ -9,7 +9,7 @@ internal sealed partial class ShellViewModel
     /// <summary>The session whose Agents row opened the sheet (its ref), where Esc returns focus; null when it was opened some other way.</summary>
     internal string? OpenerSession { get; private set; }
 
-    // A sheet names its subject as it reads once drawn ("Session <provider> <title or id8>", the item's or run's title), not by the ref.
+    // A sheet names its subject as it reads once drawn ("Session <title>", the item's or run's title), not by the ref.
     private string NamedSubject => SheetHeading() is { Length: > 0 } heading ? heading : SheetSubject;
 
 #pragma warning disable IDE0072 // the other kinds have no heading of their own
@@ -37,7 +37,7 @@ internal sealed partial class ShellViewModel
         {
             if (string.Equals(e.PropertyName, nameof(SessionSheetViewModel.Heading), StringComparison.Ordinal))
             {
-                Changed(nameof(SheetTitle), nameof(SheetName), nameof(EdgeTabName));
+                Changed(nameof(SheetTitle), nameof(SheetTitleIsMono), nameof(SheetName), nameof(EdgeTabName));
             }
         };
         AgentSheet.Wire(Health.Catalog, _clock);

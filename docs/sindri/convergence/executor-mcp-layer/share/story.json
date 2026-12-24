@@ -1,0 +1,183 @@
+{
+  "title": "Executor MCP Layer",
+  "eyebrow": "TDD · Agent Platform · #4920 & #4239",
+  "headline": "Cut Turn-0 bloat by 80%",
+  "headline_em": "with zero session restarts.",
+  "lede": "Route upstream MCPs through Executor on loopback, shrink Sindri to eight core direct tools, reconnect stdio gateways live across restarts, and trim MEMORY.md to a 2 KB pointer.",
+  "user_facing": false,
+  "notes": "Four incremental PRs that eliminate the 58k-token boot tax and fix the three friction points that kept Sindri MCP at zero teammate calls. Three quick decisions at the end.",
+  "chips": [
+    { "text": "4 PRs · M1-M3" },
+    { "text": "Aligns #4920 PR 11 & D11" },
+    { "text": "Aligns #4239" }
+  ],
+  "stats": [
+    { "value": "58k -> <12k", "label": "Turn-0 prompt tokens per session", "goal": true },
+    { "value": "20 KB -> <2 KB", "label": "MEMORY.md pointer budget", "goal": true },
+    { "value": "47 -> 8", "label": "eager Sindri direct MCP tools", "goal": true },
+    { "value": "0", "label": "session restarts on toolkit reload", "goal": true }
+  ],
+  "chapters": [
+    {
+      "id": "design",
+      "title": "Lazy MCP, Compact Sindri & Boot Diet",
+      "summary": "One loopback discovery gateway, eight core Sindri tools, live reconnect, and a 2 KB memory pointer.",
+      "sections": [
+        {
+          "type": "problem",
+          "title": "Agents burn 58k tokens before reading a single file",
+          "lede": "Eager MCP schemas and 20 KB memory files bloat Turn-0 while Sindri MCP sits unused.",
+          "pains": [
+            { "title": "58k-token boot tax", "text": "Linear, Slack, Grafana, PostHog, PlanetScale, Jam, and Buildkite inject full schemas into every turn." },
+            { "title": "0 teammate Sindri calls", "text": "47 eager Sindri tools clutter context, linked worktrees fail repo lookup, and toolkit edits require restarts." },
+            { "title": "Memory & shell drag", "text": "20 KB MEMORY.md files load on boot, while bash wrappers and Cursor sandbox retries waste turns." }
+          ],
+          "image": {
+            "src": "diagrams/overview.svg",
+            "alt": "Four agent providers connect to Executor on port 4312 for lazy upstream tools and to the Sindri stdio gateway for eight compact tools",
+            "caption": "Target architecture across Claude Code, Codex, Cursor, and Antigravity."
+          }
+        },
+        {
+          "type": "whys",
+          "title": "Why Turn-0 stayed bloated and Sindri stayed unused",
+          "rows": [
+            { "text": "Every session starts with ~58,000 prompt tokens and teammates make 0 Sindri MCP calls.", "evidence": "Observed across Tanner, Sid, and Joi session mining" },
+            { "text": "Every provider loads all upstream MCP schemas and 47+ Sindri tools eagerly at Turn 0.", "evidence": "`McpToolTable.List` returns all static + toolkit tools unconditionally" },
+            { "text": "Worktrees from T3 and clove fail lookup, and adding toolkits breaks live MCP sessions.", "evidence": "`GitRepoLocator.Place` misses bare/CoW trees; HTTP clients never refresh tools" },
+            { "text": "**No single lazy discovery layer or persistent reconnecting gateway sits between providers and tools.**" }
+          ]
+        },
+        {
+          "type": "fix",
+          "title": "Four pieces that cut context and kill restarts",
+          "thesis": "Load upstream tools on demand through ==Executor on loopback==, keep ==eight core Sindri tools== direct, and reconnect live.",
+          "pieces": [
+            { "label": "1 · Executor", "title": "Loopback lazy MCP gateway", "text": "Six lazy tools (search, describe, call, execute, resume, skills) on port 4312 with bearer auth.", "where": "`setup.sh` + 4 providers" },
+            { "label": "2 · Compact Sindri", "title": "8 direct tools + worktree fix", "text": "Trim eager list from 47 to 8 via `mcp.surface: compact` and harden `GitRepoLocator`.", "where": "`McpToolTable` + `GitRepoLocator`" },
+            { "label": "3 · Live Gateway", "title": "Zero-restart stdio reconnect", "text": "Bounded backoff across Sindri restarts plus `notifications/tools/list_changed`.", "where": "`sindri gateway stdio`" },
+            { "label": "4 · Boot Diet", "title": "2 KB pointer + shell hygiene", "text": "Compact `MEMORY.md` with backup/diff, add `aw:shell-hygiene` and Cursor `aw-gh-elevated.mdc`.", "where": "`sync-memories.sh` + rules" }
+          ],
+          "not_building": [
+            "A cloud proxy or hosted credential vault (everything stays on loopback)",
+            "Breaking removals of Sindri tools (all 47+ remain callable via Executor or `mcp.surface: full`)"
+          ],
+          "building": [
+            "One loopback Executor gateway with env/keychain bearer auth and `--no-executor` opt-out",
+            "Compact 8-tool Sindri facade, hardened worktree locator, reconnecting stdio gateway, and 2 KB memory diet"
+          ],
+          "building_note": "Zero plaintext secrets in provider configs; every step is reversible."
+        },
+        {
+          "type": "diagram",
+          "title": "Turn-0 lazy discovery and live tool refresh",
+          "src": "diagrams/boot-flow.svg",
+          "alt": "Flow showing Turn-0 dropping from 58k to under 12k tokens via lazy Executor discovery and zero-restart gateway reconnect",
+          "caption": "Schemas load on demand; toolkit reloads notify active sessions without restart."
+        },
+        {
+          "type": "diagram",
+          "title": "Worktree resolution chain in GitRepoLocator",
+          "src": "diagrams/worktree-resolve.svg",
+          "alt": "GitRepoLocator resolves worktrees via git-common-dir, MainCheckout, RepoScope longest match, and unique origin remote URL fallback",
+          "caption": "Handles linked worktrees, bare repos, symlinks, and unique-origin CoW clones."
+        },
+        {
+          "type": "lifecycle",
+          "title": "Zero-restart stdio gateway connection lifecycle",
+          "lede": "How `sindri gateway stdio` survives restarts and toolkit reloads without hanging.",
+          "states": [
+            { "name": "Connected", "desc": "proxying calls + SSE", "tone": "good" },
+            { "name": "Backoff", "desc": "100ms..5s retry loop", "tone": "warn" },
+            { "name": "Refreshed", "desc": "list_changed emitted", "tone": "accent" },
+            { "name": "TimedOut", "desc": "returns SND-GW-002", "tone": "bad" }
+          ],
+          "start": "Connected",
+          "actions": [
+            { "actor": "Sindri", "label": "Restart serve", "from": ["Connected", "Refreshed"], "to": "Backoff" },
+            { "actor": "Toolkit", "label": "Start or stop", "from": ["Connected", "Refreshed"], "to": "Refreshed" },
+            { "actor": "Gateway", "label": "Reconnect OK", "from": ["Backoff"], "to": "Refreshed" },
+            { "actor": "Gateway", "label": "30s deadline hit", "from": ["Backoff"], "to": "TimedOut" },
+            { "actor": "Client", "label": "Next call succeeds", "from": ["Refreshed", "TimedOut"], "to": "Connected" }
+          ],
+          "rule": "backoff = min(5s, 100ms * 2^attempt)\ncall_deadline = 30s -> JSON-RPC -32001 (SND-GW-002)\non_reconnect || on_toolkit_change -> notifications/tools/list_changed"
+        },
+        {
+          "type": "compare",
+          "title": "Session boot and tool ergonomics, before and after",
+          "before_label": "Today",
+          "after_label": "After 4 PRs",
+          "before": [
+            { "name": "~58,000 Turn-0 tokens", "sub": "eager upstream MCPs + 47 Sindri tools" },
+            { "name": "Up to 20 KB MEMORY.md", "sub": "full prose injected every turn" },
+            { "name": "Worktree lookup fails", "sub": "T3 & clove trees return not in profile" },
+            { "name": "Restart on toolkit edit", "sub": "running sessions miss new tools" }
+          ],
+          "after": [
+            { "name": "< 12,000 Turn-0 tokens", "sub": "6 Executor + 8 Sindri core tools", "hi": true },
+            { "name": "<= 2 KB pointer MEMORY.md", "sub": "topic index with backup + dry-run diff", "hi": true },
+            { "name": "Every worktree resolves", "sub": "git-common-dir + unique origin fallback", "hi": true },
+            { "name": "0 restarts on reload", "sub": "stdio reconnect + tools/list_changed", "hi": true }
+          ],
+          "side": [
+            { "title": "Zero secret leakage", "sub": "env/keychain refs only; Aw.Redaction on logs" },
+            { "title": "Instant rollback", "sub": "--no-executor or mcp.surface: full" }
+          ]
+        },
+        {
+          "type": "decisions",
+          "title": "Locked alignment with #4920 and #4239",
+          "items": [
+            { "q": "Boards M6 PR 11 (#4920)", "a": "sindri gateway stdio", "text": "One persistent stdio proxy handles reconnect and `list_changed` for all four providers." },
+            { "q": "Boards M6 D11 & #4239", "a": "<= 2 KB MEMORY.md", "text": "Compaction preserves inline prose in topic files and saves a timestamped backup first." },
+            { "q": "Backward compatibility", "a": "mcp.surface: compact|full", "text": "Omitting `mcp:` keeps the profile hash identical; long-tail tools stay callable." },
+            { "q": "Credential boundary", "a": "No plaintext config tokens", "text": "Providers reference env vars or use `aw-executor-stdio` keychain lookup." }
+          ]
+        },
+        {
+          "type": "slices",
+          "title": "Four PRs plus two mandatory closing sweeps",
+          "dag": {
+            "src": "diagrams/pr-dag.svg",
+            "alt": "PR 1 unlocks PR 2 and PR 4 in parallel, PR 2 unlocks PR 3, converging on Performance and Bug sweeps",
+            "caption": "PR 2 and PR 4 run in parallel after PR 1 lands."
+          },
+          "items": [
+            { "title": "PR 1 · Executor Gateway", "text": "Wire loopback port 4312 and bearer auth in setup, all four providers, stdio shim, and doctor.", "tags": ["setup", "mcp"] },
+            { "title": "PR 2 · Compact Facade & Locator", "text": "Cut Sindri eager list to 8 core tools (`mcp.surface`) and fix `GitRepoLocator` worktree resolution.", "tags": ["sindri", "git"] },
+            { "title": "PR 3 · Zero-Restart Stdio Gateway", "text": "Add `sindri gateway stdio` bounded backoff reconnect and `notifications/tools/list_changed`.", "tags": ["sindri", "#4920"] },
+            { "title": "PR 4 · Boot Diet & Shell Hygiene", "text": "Enforce a 2 KB pointer memory index with backups, shell hygiene rule, and Cursor elevation rule.", "tags": ["rules", "#4239"] }
+          ],
+          "done": [
+            "Performance sweep: Turn-0 < 12k tokens, gateway boot < 50 ms, list_changed < 500 ms.",
+            "Bug sweep: clean walkthrough across Claude Code, Codex, Cursor, and Antigravity."
+          ],
+          "questions": [
+            "Executor default-on with --no-executor, or opt-in for one sprint?",
+            "Enable unique-origin URL fallback for standalone CoW clones?"
+          ]
+        }
+      ]
+    }
+  ],
+  "asks": [
+    {
+      "q": "Ship Executor default-on with --no-executor opt-out?",
+      "options": ["Yes, default-on with --no-executor", "Opt-in for one sprint first"],
+      "notes": "Default-on matches clove and fleet hooks and captures the 58k -> <12k win immediately."
+    },
+    {
+      "q": "Allow unique origin-remote fallback in GitRepoLocator for standalone CoW clones?",
+      "options": ["Yes, unique match only (refuse ambiguous)", "No, git-common-dir and worktree list only"],
+      "notes": "Unique-origin matching fixes clove clones while refusing if two profiled repos share a remote."
+    },
+    {
+      "q": "Keep MEMORY.md compaction explicit via flag, or run automatically under --with-memory-sync?",
+      "options": ["Explicit flag + setup warning over 2 KB", "Automatic under --with-memory-sync"],
+      "notes": "Explicit flag with dry-run diff avoids surprising edits to a teammate's Claude memory directory."
+    }
+  ],
+  "links": [
+    { "text": "Working TDD", "href": "tdd.html" }
+  ]
+}

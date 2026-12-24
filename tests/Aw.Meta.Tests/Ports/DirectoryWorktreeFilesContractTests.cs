@@ -60,6 +60,52 @@ public sealed class DirectoryWorktreeFilesContractTests : WorktreeFilesContract,
         Assert.True(result.IsSuccess && result.Value is null, text);
     }
 
+    protected override (string ThroughLink, string Direct) ArrangeLinkedParent()
+    {
+        var root = TempRoot();
+        _ = Directory.CreateDirectory(Path.Combine(root, "trees", "lane"));
+        _ = Directory.CreateSymbolicLink(Path.Combine(root, "short"), Path.Combine(root, "trees"));
+        return (Path.Combine(root, "short", "lane"), Path.Combine(root, "trees", "lane"));
+    }
+
+    private string TempRoot()
+    {
+        var root = Directory.CreateTempSubdirectory("aw-meta-links-").FullName;
+        _directories.Add(root);
+        return root;
+    }
+
+    // What only a real file system shows: links to links, relative targets, a link as the last segment, "..", and a circle.
+    [Theory]
+    [InlineData("chain/lane")]
+    [InlineData("relative/lane")]
+    [InlineData("last")]
+    [InlineData("chain/../trees/./lane/")]
+    public void Every_kind_of_link_resolves_to_the_directory_it_leads_to(string spelling)
+    {
+        var root = TempRoot();
+        var lane = Directory.CreateDirectory(Path.Combine(root, "trees", "lane")).FullName;
+        _ = Directory.CreateSymbolicLink(Path.Combine(root, "short"), Path.Combine(root, "trees"));
+        _ = Directory.CreateSymbolicLink(Path.Combine(root, "chain"), Path.Combine(root, "short"));
+        _ = Directory.CreateSymbolicLink(Path.Combine(root, "relative"), Path.Combine("..", Path.GetFileName(root), "trees"));
+        _ = Directory.CreateSymbolicLink(Path.Combine(root, "last"), Path.Combine("short", "lane"));
+        var files = Create();
+
+        Assert.Equal(files.Resolve(lane), files.Resolve(root + "/" + spelling));
+    }
+
+    [Fact]
+    public void Links_in_a_circle_and_a_relative_path_come_back_as_given()
+    {
+        var root = TempRoot();
+        _ = Directory.CreateSymbolicLink(Path.Combine(root, "a"), Path.Combine(root, "b"));
+        _ = Directory.CreateSymbolicLink(Path.Combine(root, "b"), Path.Combine(root, "a"));
+        var circle = Path.Combine(root, "a", "lane");
+
+        Assert.Equal(circle, Create().Resolve(circle));
+        Assert.Equal("trees/lane", Create().Resolve("trees/lane"));
+    }
+
     protected override string Arrange(IReadOnlyDictionary<string, DateTimeOffset> entries)
     {
         var root = Directory.CreateTempSubdirectory("aw-meta-files-").FullName;

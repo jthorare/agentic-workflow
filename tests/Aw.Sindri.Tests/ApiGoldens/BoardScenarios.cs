@@ -12,7 +12,7 @@ internal static class BoardScenarios
     private const string Body = """{"name":"Sprint 12"}""";
 
     /// <summary>The (slug, scenario) pairs of this class.</summary>
-    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [("boards", "created"), ("boards", "name-taken")];
+    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [("boards", "created"), ("boards", "name-taken"), .. BoardWriteScenarios.All];
 
     /// <summary>Whether this class owns the scenario.</summary>
     /// <param name="slug">The route.</param>
@@ -20,14 +20,27 @@ internal static class BoardScenarios
     /// <returns>True when it does.</returns>
     public static bool Handles(string slug, string scenario) => All.Contains((slug, scenario));
 
+    /// <summary>The host the scenario runs on.</summary>
+    /// <param name="slug">The route.</param>
+    /// <param name="ct">Cancels the start.</param>
+    /// <returns>A started host.</returns>
+    public static Task<GoldenHost> Start(string slug, CancellationToken ct) =>
+        slug == "boards" ? GoldenHost.Start(temporary: true, ct) : BoardWriteScenarios.Start(slug, ct);
+
     /// <summary>Runs the scenario against <paramref name="host"/> and returns the answer's body.</summary>
     /// <param name="host">The golden host.</param>
+    /// <param name="slug">The route.</param>
     /// <param name="scenario">The scenario.</param>
     /// <param name="ct">Cancels the run.</param>
     /// <returns>The body.</returns>
-    public static async Task<string> Answer(GoldenHost host, string scenario, CancellationToken ct)
+    public static async Task<string> Answer(GoldenHost host, string slug, string scenario, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(host);
+        if (slug != "boards")
+        {
+            return await BoardWriteScenarios.Answer(host, slug, ct);
+        }
+
         await ViewScenarios.Approve(host, ct);
         await ViewScenarios.CatchUp(host, ct);   // why: the write reads the views (the name check), so they must be live first
         var owner = Human(host.Token.Value);

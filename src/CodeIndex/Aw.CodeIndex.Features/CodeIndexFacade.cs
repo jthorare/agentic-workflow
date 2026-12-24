@@ -20,7 +20,8 @@ namespace Aw.CodeIndex.Features;
 /// <param name="embedder">Embeds a Neighbors query with the model the index was embedded with.</param>
 /// <param name="graph">The graph layer's tool, or null where none is registered.</param>
 /// <param name="embed">The embed slice, or null where none is registered (Embed then answers not built).</param>
-public sealed partial class CodeIndexFacade(IService<BuildCodeIndexRequest, BuildReport> build, IIndexStore store, IEmbedder embedder, IGraphRunner? graph = null, IService<EmbedCodeIndexRequest, EmbedCodeIndexResponse>? embed = null) : ICodeIndex
+/// <param name="parsers">The index's parsers, for the stamp a build would write now (<see cref="StructureStamps"/>); null where none are registered.</param>
+public sealed partial class CodeIndexFacade(IService<BuildCodeIndexRequest, BuildReport> build, IIndexStore store, IEmbedder embedder, IGraphRunner? graph = null, IService<EmbedCodeIndexRequest, EmbedCodeIndexResponse>? embed = null, IEnumerable<ISymbolParser>? parsers = null) : ICodeIndex
 {
     /// <inheritdoc />
     public async ValueTask<Result<BuildReport>> Build(CodeIndexScope scope, RepoName repo, CommitSha commit, IProgress<string> progress, CancellationToken cancellationToken)

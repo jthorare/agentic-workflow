@@ -94,6 +94,19 @@ public sealed class ThreadedCommentErrorTests
         Assert.Equal(("Replied", false, 2), (thread.ReplyStatus, thread.CanRetry, thread.Replies.Count));
     }
 
+    // why: the reply is in Linear, so a second Reply would put it there twice (#5485)
+    [Fact]
+    public async Task A_record_warning_on_a_reply_closes_the_box_and_says_not_to_post_it_again()
+    {
+        var thread = await Typed();
+        var served = RouteAnswer.Api("linear-comment", "applied");
+        _f.Edit.Server.QueueLinearComment(served with { Body = served.Body.TrimEnd()[..^1].TrimEnd() + ",\n  \"warning\": \"SND-LEDGER-002\"\n}" });
+
+        await thread.Post(Token);
+
+        Assert.Equal(("Posted in Linear, but Sindri couldn't record it. Don't post it again.", string.Empty, false), (thread.ReplyStatus, thread.ReplyText, thread.ShowsReplyBox));
+    }
+
     [Fact]
     public async Task While_a_reply_is_out_the_box_is_locked_post_says_sending_and_cancel_is_off()
     {

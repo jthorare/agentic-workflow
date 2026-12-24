@@ -32,6 +32,12 @@ internal static partial class Labels
     /// <summary>The card's reason when the server says the session has no pane (SND-AGENT-015) and the row gave none.</summary>
     internal const string TerminalNoPane = "Sindri can't show or type into this terminal.";
 
+    /// <summary>The strip over a pane Sindri shows but may not type into: a Rex block that is not a live agent block (boards spec PR 4).</summary>
+    internal const string TerminalReadOnly = "Read-only preview. Sindri can't type into this Rex block.";
+
+    /// <summary>The read-only strip's button.</summary>
+    internal const string TerminalOpenInRex = "Open in Rex";
+
     /// <summary>Shown beside "Can't reach Sindri".</summary>
     internal const string TerminalEscCloses = "Esc closes the view";
 

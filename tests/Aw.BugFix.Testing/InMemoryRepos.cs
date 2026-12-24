@@ -170,8 +170,30 @@ public sealed class InMemoryRepos : IGit, IFiles
     public CommitDiff? BranchChangeOverride { get; set; }
 
     /// <inheritdoc/>
-    public Result<CommitDiff> BranchChange(string directory, string baseline) =>
+    public Result<CommitDiff> BranchChange(string directory, string baseline, string? redBase) =>
         Results.Success(BranchChangeOverride ?? new CommitDiff("", ""));
+
+    /// <inheritdoc/>
+    /// <remarks>A revision is a commit or the branch of a work tree.</remarks>
+    public Result<string> CommitOf(string directory, string revision)
+    {
+        var commit = _commits.ContainsKey(revision) ? revision : _worktrees.Values.FirstOrDefault(t => t.Branch == revision)?.Head;
+        return commit is not null ? commit : BugFixErrors.GitFailed.With($"fatal: not a commit: {revision}");
+    }
+
+    /// <inheritdoc/>
+    public Result<string> MergeBase(string directory, string first, string second)
+    {
+        for (var at = first; at.Length > 0; at = _commits[at].Parent)
+        {
+            if (IsAncestor(directory, at, second).Value)
+            {
+                return at;
+            }
+        }
+
+        return BugFixErrors.GitFailed.With($"{first} and {second} share no commit");
+    }
 
     /// <inheritdoc/>
     public Result<IReadOnlyList<string>> ChangedFiles(string directory, string from, string to)

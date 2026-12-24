@@ -72,6 +72,26 @@ public sealed class RunNumberTests
         Assert.Equal(WorkflowRunId.Of(_slug, 1, 51), result.Value.Run);
     }
 
+    // The live count can't see test runs: numbered there, both re-runs would read the same number and the next live run would be refused with it (#5218).
+    [Fact]
+    public async Task Re_runs_of_a_test_run_take_the_next_test_numbers_and_leave_the_live_count_alone()
+    {
+        await Create();
+        var live = await Manual();
+        var source = WorkflowRunId.Of(_slug, 1, WorkflowRunNumbers.TestFirst);
+        _ = (await _runs.Insert(new WorkflowRun(source, _id, 1, "{\"kind\":\"manual\"}", WorkflowRunStatus.Succeeded, Outputs: null, Error: null, ItemId: null, _clock.GetUtcNow(), _clock.GetUtcNow(),
+            Mode: WorkflowRunMode.Test), Token)).Value;
+
+        var one = await Rerun(source);
+        var two = await Rerun(one);
+        var next = await Manual();
+
+        Assert.Equal(WorkflowRunId.Of(_slug, 1, WorkflowRunNumbers.TestFirst + 1), one);
+        Assert.Equal(WorkflowRunId.Of(_slug, 1, WorkflowRunNumbers.TestFirst + 2), two);
+        Assert.Equal(WorkflowRunId.Of(_slug, 1, 1), live);
+        Assert.Equal(WorkflowRunId.Of(_slug, 1, 2), next);
+    }
+
     private async Task Create()
     {
         var spec = new GraphSpec(Version: 1, Name: "Number check", Description: null, Concurrency: "unlimited", Resources: null,
@@ -106,7 +126,8 @@ public sealed class RunNumberTests
         public async ValueTask<Result<GraphStart>> Start(GraphStartRequest request, CancellationToken cancellationToken)
         {
             var id = WorkflowRunId.Of(request.Slug, request.Revision, request.Occurrence);
-            var run = new WorkflowRun(id, request.Workflow, request.Revision, request.Trigger, WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, clock.GetUtcNow(), EndedAt: null);
+            var run = new WorkflowRun(id, request.Workflow, request.Revision, request.Trigger, WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, clock.GetUtcNow(), EndedAt: null,
+                request.Mode, request.TestOptions);
             var admitted = await runs.Admit(run, request.Concurrency, cancellationToken);
             return admitted.IsError ? admitted.Error : new GraphStart(admitted.Value, id);
         }

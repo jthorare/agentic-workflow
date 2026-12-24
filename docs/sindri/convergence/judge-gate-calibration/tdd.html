@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Judge Gate Calibration, Engineering TDD</title>
+<!-- DOC-STYLE:START -->
+<style>
+/* generated from sindri-tokens.json by tokens_to_css.py */
+/* Base layout for /system-design pages. Colors, fonts and radius come from the :root block tokens_to_css.py puts above this;
+   the fallbacks here are the Sindri tokens (assets/sindri-tokens.json) and apply to any token the project does not define. Dark. */
+:root {
+  --bg: #010102; --surface: #0f1011; --ink: #f7f8f8; --muted: #8a8f98; --line: #34343a;
+  --accent: #5e6ad2; --secondary: #a78bfa; --good: #27a644; --warn: #f2994a; --bad: #eb5757;
+  --f-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 12px;
+  --accent-ink: color-mix(in srgb, var(--accent) 55%, #ffffff);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--f-body); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 40px max(16px, env(safe-area-inset-left, 0px)) 72px; display: grid; gap: 48px; }
+h1, h2, h3 { margin: 0; color: var(--ink); text-wrap: balance; }
+h1 { font-size: 2rem; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; }
+h2 { font-size: 1.375rem; line-height: 1.25; font-weight: 600; }
+h3 { font-size: 1.0625rem; line-height: 1.3; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+b, strong { font-weight: 600; }
+a { color: var(--accent-ink); }
+.eyebrow { font: 500 0.75rem/1.2 var(--f-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.muted { color: var(--muted); }
+.mono { font-family: var(--f-mono); font-size: 0.85em; }
+section { display: grid; gap: 16px; min-width: 0; }
+.plate { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; min-width: 0; overflow-wrap: anywhere; }
+.plate table { border-collapse: collapse; width: 100%; overflow-wrap: normal; }
+.plate th, .plate td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.scroll { overflow-x: auto; }
+figure { margin: 0; }
+.shot { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.shot img { width: 100%; display: block; }
+.shot figcaption { padding: 8px 16px; font-size: 0.8125rem; color: var(--muted); border-top: 1px solid var(--line); }
+.shot.diagram img { width: auto; max-width: 100%; max-height: 1400px; margin: 0 auto; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.q { background: color-mix(in srgb, var(--warn) 8%, var(--surface)); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--surface)); border-radius: var(--radius); padding: 16px; display: grid; gap: 8px; }
+.q .id { font-size: 0.75rem; color: var(--warn); }
+.q .ex { font-size: 0.8125rem; color: var(--muted); }
+.q ol { margin: 0; padding-left: 1.25rem; }
+.dd { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; display: grid; gap: 2px; }
+.dd .id { font-size: 0.75rem; color: var(--muted); }
+.tag { display: inline-block; font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+code { font-family: var(--f-mono); font-size: 0.85em; }
+/* Sticky section nav: a sidebar beside the page on desktop, a jump bar on top under 960px. Wrap the page in .doc:
+   <div class="doc"><nav class="toc" aria-label="Sections">...</nav><main class="wrap">...</main></div> */
+.doc { display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 40px; max-width: 1320px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-left, 0px)); }
+.doc > .wrap { margin: 0; padding-left: 0; padding-right: 0; }
+.toc { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 40px 0 24px; display: grid; gap: 2px; font-size: 0.8125rem; }
+.toc .eyebrow { padding: 0 10px 8px; }
+.toc a { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 8px; }
+.toc a:hover, .toc a:focus-visible { color: var(--ink); background: var(--surface); }
+section[id], header[id] { scroll-margin-top: 64px; }
+
+/* Executive summary: the first screen of tdd.html. Problem in 2 sentences, the thesis, 3-4 stats, one overview diagram,
+   the open decisions. */
+.exec { display: grid; gap: 20px; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.exec .problem { color: var(--muted); }
+.exec .thesis { font-size: 1.125rem; line-height: 1.45; font-weight: 500; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; display: grid; gap: 2px; }
+.stat b { font-size: 1.5rem; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 0.8125rem; color: var(--muted); }
+.stat.goal b { color: var(--good); }
+.open-decisions { border-left: 3px solid var(--warn); padding: 12px 16px; background: color-mix(in srgb, var(--warn) 8%, var(--surface)); border-radius: 0 var(--radius) var(--radius) 0; display: grid; gap: 6px; }
+.open-decisions ul { margin: 0; padding-left: 1.25rem; }
+
+/* Review banner: what changed since the last review, at most 10 bullets (Revision mode). */
+.review-banner { border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--surface)); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); border-radius: var(--radius); }
+.review-banner > summary { cursor: pointer; padding: 12px 16px; font-weight: 600; }
+.review-banner > ul { margin: 0; padding: 0 16px 16px 2.25rem; display: grid; gap: 4px; }
+
+/* Deep reference: dense code-level spec (path:line lists, full DDL, raw queries, invariant tables), closed by default. */
+details.deep-ref { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+details.deep-ref > summary { cursor: pointer; list-style: none; display: flex; gap: 8px; align-items: baseline; padding: 12px 16px; font-weight: 500; color: var(--muted); }
+details.deep-ref > summary::-webkit-details-marker { display: none; }
+details.deep-ref > summary::before { content: "\25B8"; display: inline-block; transition: transform 0.15s ease-out; }
+details.deep-ref > summary:hover, details.deep-ref[open] > summary { color: var(--ink); }
+details.deep-ref[open] > summary { border-bottom: 1px solid var(--line); }
+details.deep-ref[open] > summary::before { transform: rotate(90deg); }
+details.deep-ref > summary .hint { font-weight: 400; font-size: 0.8125rem; color: var(--muted); }
+details.deep-ref > .body { padding: 16px; display: grid; gap: 12px; overflow-x: auto; }
+details.deep-ref pre { margin: 0; font: 0.8125rem/1.5 var(--f-mono); white-space: pre; }
+@media (prefers-reduced-motion: reduce) { details.deep-ref > summary::before { transition: none; } }
+
+@media (max-width: 960px) {
+  .doc { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
+  .doc > .wrap { padding: 24px max(16px, env(safe-area-inset-left, 0px)) 72px; }
+  .toc { z-index: 5; max-height: none; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 8px 16px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .toc .eyebrow { display: none; }
+  .toc a { white-space: nowrap; }
+}
+@media (max-width: 640px) { .wrap { gap: 32px; padding-top: 24px; } h1 { font-size: 1.6rem; } .plate { padding: 16px; } }
+
+/* tokens */
+:root {
+  --bg: #010102;
+  --surface: #0f1011;
+  --ink: #f7f8f8;
+  --muted: #8a8f98;
+  --line: #34343a;
+  --accent: #5e6ad2;
+  --secondary: #a78bfa;
+  --good: #27a644;
+  --warn: #f2994a;
+  --bad: #eb5757;
+  --f-body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 12px;
+  --color-background: #010102;
+  --color-surface: #0f1011;
+  --color-surface-raised: #141516;
+  --color-surface-overlay: #18191a;
+  --color-text: #f7f8f8;
+  --color-text-muted: #8a8f98;
+  --color-text-soft: #d0d6e0;
+  --color-border: #34343a;
+  --color-border-soft: #23252a;
+  --color-accent: #5e6ad2;
+  --color-accent-text: #828fff;
+  --color-secondary: #a78bfa;
+  --color-success: #27a644;
+  --color-warning: #f2994a;
+  --color-danger: #eb5757;
+}
+</style>
+<!-- DOC-STYLE:END -->
+</head>
+<body>
+<div class="doc">
+<nav class="toc" aria-label="Sections">
+  <span class="eyebrow">On this page</span>
+  <a href="#summary">Summary</a>
+  <a href="#roi">ROI plan</a>
+  <a href="#architecture">Architecture</a>
+  <a href="#design">Gate design</a>
+  <a href="#requirements">Requirements</a>
+  <a href="#prs">PR order</a>
+  <a href="#questions">Questions</a>
+  <a href="#decisions">Decisions</a>
+</nav>
+<main class="wrap">
+  <header id="summary" class="exec">
+    <span class="eyebrow">Judge Gate Calibration · Engineering TDD · #4248 · #4257 · #5266 · #4240</span>
+    <h1>Judge Gate Calibration: Transcript Replay, Wake Batching, Ask-Check &amp; Trait Dedup</h1>
+    <p class="problem">Across 5,154 real engineering sessions, Judge hooks interrupted agents instead of helping them. Wake gating sent immediately 99.5% of the time, ask checks paused 71.7% of turns, brief scoping rubber-stamped 97.6% of dispatches, and trait checks ran 3.64 million times.</p>
+    <p class="thesis">We front every gate with deterministic fast rules, forward the saved session brief into ask checks, deduplicate traits already enforced by repo linters, and lock every threshold behind an offline transcript replay suite in CI.</p>
+    <div class="stats" role="list">
+      <div class="stat goal" role="listitem"><b>99.5% &rarr; &lt;35%</b><span>wake-gate immediate sends (594 send vs 3 batch)</span></div>
+      <div class="stat goal" role="listitem"><b>71.7% &rarr; &lt;20%</b><span>ask-check interrupts (12,236 ask vs 4,839 continue)</span></div>
+      <div class="stat goal" role="listitem"><b>97.6% cut</b><span>brief-scope rubber-stamps (1,573 ready vs 38 missing)</span></div>
+      <div class="stat goal" role="listitem"><b>3.64M &rarr; &lt;400k</b><span>trait-check calls (Bash guard, dedup &amp; 0.8 floor)</span></div>
+    </div>
+    <figure class="shot diagram"><img src="diagrams/overview.svg" alt="Telemetry from 5,154 sessions feeds the PR 1 transcript replay suite, which unlocks parallel calibration PRs for wake-gate, ask-check, brief-scope, and trait-check guarded by a CI confusion matrix"></figure>
+    <div class="open-decisions"><b>Open decisions</b>
+      <ul>
+        <li><a href="#questions">Q1: Trivial/small diff line threshold for ask-check bypass (25 vs 40 lines)</a></li>
+        <li><a href="#questions">Q2: Send-gate 90s debounce key scope (recipient vs sender+recipient)</a></li>
+        <li><a href="#questions">Q3: Linter detection rule for covered-by-linter trait deduplication</a></li>
+      </ul>
+    </div>
+  </header>
+
+  <section id="roi">
+    <h2>ROI and data-analysis plan</h2>
+    <p><strong>The bet.</strong> Adding deterministic fast paths, saved-brief forwarding, and linter deduplication cuts false agent interruptions and wasted Judge calls by 70% to 90% across all four gates without losing blocker or destructive-action recall (targets: agent default).</p>
+    <p><strong>Metrics.</strong> Each row below pairs one noisy hook signal from the 5,154-session baseline with the post-calibration target read from local Judge telemetry.</p>
+    <div class="plate scroll">
+<table>
+      <thead>
+        <tr>
+          <th>Metric</th>
+          <th>Source</th>
+          <th>Baseline</th>
+          <th>Target</th>
+          <th>Why it proves ROI</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Wake-gate immediate send rate</td>
+          <td>Local <code>judge.db</code> decisions table</td>
+          <td>99.5% (594 send / 3 batch)</td>
+          <td>&lt;35% (agent default)</td>
+          <td>Shows bot noise and progress bursts coalesce instead of waking orchestrators.</td>
+        </tr>
+        <tr>
+          <td>Ask-check interruption rate</td>
+          <td>Local <code>judge.db</code> decisions table</td>
+          <td>71.7% (12,236 ask / 4,839 continue)</td>
+          <td>&lt;20% (agent default)</td>
+          <td>Shows agents auto-continue authorized small edits instead of stalling on user input.</td>
+        </tr>
+        <tr>
+          <td>Brief-scope LLM calls per session</td>
+          <td>Local <code>judge.db</code> decisions table</td>
+          <td>97.6% rubber-stamp (1,573 ready / 38 missing)</td>
+          <td>0 default; &gt;85% PreRule pass when opted in</td>
+          <td>Removes Turn-0 dispatch latency on concrete prompts while keeping opt-in checks fast.</td>
+        </tr>
+        <tr>
+          <td>Trait-check volume &amp; warn exit-2 rate</td>
+          <td>Local <code>trait-check.jsonl</code> log</td>
+          <td>3.64M calls; warn exits 2</td>
+          <td>&lt;400k calls; 0% warn exit-2 (agent default)</td>
+          <td>Eliminates read-only Bash runs, linter duplicates, and advisory edit failures.</td>
+        </tr>
+      </tbody>
+    </table>
+</div>
+    <p><strong>Sources.</strong> All four metrics read strictly from local developer-box SQLite logs, trait logs, and the offline CI replay suite. No external telemetry service or production database is queried while writing this plan.</p>
+    <p><strong>Dashboard shape.</strong> Track four weekly panels split by gate: wake-gate send/batch/drop stacked bar (35% target line), ask-check ask-rate line chart (20% line), brief-scope PreRule hit-rate single number (85% line), and trait-check daily call count bar chart (400k line).</p>
+    <p><strong>Where the numbers live.</strong> Measured readings stay on the operator machine under the local ROI folder as one JSONL record per reading alongside the read-only SQL files, never committed to git.</p>
+    <details class="deep-ref"><summary>Read-only local ROI queries <span class="hint">SQLite judge.db &amp; jq trait-check.jsonl queries (for post-ship measurement)</span></summary>
+      <div class="body"><pre>-- 1. wake-gate send vs batch vs drop (last 14 days)
+SELECT decision, reason_code, COUNT(*) AS n
+FROM decisions
+WHERE question = 'wake-gate' AND ts &gt;= datetime('now', '-14 days')
+GROUP BY decision, reason_code;
+
+-- 2. ask-check ask vs continue (last 14 days)
+SELECT decision, reason_code, COUNT(*) AS n
+FROM decisions
+WHERE question = 'ask-check' AND ts &gt;= datetime('now', '-14 days')
+GROUP BY decision, reason_code;
+
+-- 3. brief-scope pre-rule vs model share (last 14 days)
+SELECT decision, reason_code, COUNT(*) AS n
+FROM decisions
+WHERE question = 'brief-scope' AND ts &gt;= datetime('now', '-14 days')
+GROUP BY decision, reason_code;
+
+# 4. trait-check calls, linter skips, and reported findings
+jq -r '[.event, .mode // "", .reason // "", (.reported // "")] | @tsv' \
+  "$AW_STATE_DIR/judge/trait-check.jsonl" | sort | uniq -c</pre></div>
+    </details>
+  </section>
+
+  <section id="architecture">
+    <h2>Deterministic fast paths front every Judge gate</h2>
+    <p>Every Judge hook currently pushes routine events straight into a language model call or a broad regex that fails noisy. Across 5,154 sessions, those uncalibrated defaults burned millions of hook invocations while training engineers to ignore warnings.</p>
+    <p>The calibrated pipeline inserts two cheap deterministic layers before any model call. Shell fast guards reject read-only commands and coalesce 90-second bursts in under five milliseconds. C# pre-rules then filter bot noise, concrete briefs, and small authorized diffs before touching Jev or CLI providers.</p>
+    <p><strong>Worked example.</strong> An agent fixes a 14-line typo, runs a read-only status check, and posts a progress message noting zero tests failed. Today, trait check scans the read-only command, wake gate wakes the orchestrator on the word failed, and ask check stalls because the brief was omitted. After calibration, all three steps resolve deterministically in under 20 milliseconds with zero LLM calls.</p>
+    <figure class="shot diagram"><img src="diagrams/gate-pipeline.svg" alt="Decision waterfall from Hook Event through Shell Fast Guards, Context Loader, C# PreRules, Judge Classifier, and Calibrated Fallback to final exit code"><figcaption class="muted">Every hook checks shell guards and deterministic C# PreRules before paying model latency; only genuine ambiguity reaches the classifier.</figcaption></figure>
+    <details class="deep-ref"><summary>Code-level pipeline surface <span class="hint">Exact hook scripts and C# entry points touched by PRs 1–4</span></summary>
+      <div class="body"><pre>Hook Layer (bash, frozen hook contract):
+  config/hooks/send-gate.sh:117-182          PreToolUse(SendMessage) -> judge wake-gate + outbox lock/debounce
+  config/hooks/done-gate.sh:224-289          Stop -> judge brief get + judge ask-check
+  config/hooks/scope-gate.sh:69-96           PreToolUse(Agent) -> judge brief-scope (opt-in via setup.sh)
+  config/hooks/trait-check.sh:40-84          PostToolUse + Stop -> judge trait-check
+  scripts/install-trait-check.sh:23-69       PostToolUse matcher &amp; Bash guard install
+  providers/lib.sh:679-691 &amp; setup.sh:153    AW_LEVER_INSTALLERS &amp; --with-scope-gate opt-in
+
+Judge C# Core / Features / Host:
+  src/Judge/Aw.Judge.Core/Questions/WakeGateQuestion.cs:28-74
+  src/Judge/Aw.Judge.Core/Questions/AskCheckInput.cs:5
+  src/Judge/Aw.Judge.Core/Questions/AskCheckQuestion.cs:23-54
+  src/Judge/Aw.Judge.Core/Questions/BriefScopeQuestion.cs:30-65
+  src/Judge/Aw.Judge.Core/Traits/Trait.cs:14-35
+  src/Judge/Aw.Judge.Infrastructure/Traits/TraitFileParser.cs:20-53
+  src/Judge/Aw.Judge.Features/CheckTraits/TraitWorkspace.cs:169-180
+  src/Judge/Aw.Judge.Features/CheckTraits/CheckTraitsService.cs:34-40
+  src/Judge/Aw.Judge.Features/CheckTraits/TraitVerdicts.cs:60-97
+  src/Judge/Aw.Judge.Host/Commands/TraitCheckCommand.cs:36-51</pre></div>
+    </details>
+  </section>
+
+  <section id="design">
+    <h2>Four calibrated gates locked by an offline replay loop</h2>
+    <p>Changing hook thresholds without a frozen benchmark invites silent regressions whenever someone tweaks a prompt or regex. We therefore ship the offline replay corpus first and gate all three calibration PRs against its confusion matrix.</p>
+
+    <h3>PR 1: Sanitized transcript replay fixtures and confusion matrix</h3>
+    <p>We extract 140 sanitized archetypes covering all four gates into offline JSONL fixtures inside the Judge test project. Every fixture runs through the real C# question definitions and trait evaluator with deterministic stub providers, completing in under two seconds on the unit lane.</p>
+    <p>Each run computes per-class precision, recall, false-interrupt rate, fast-path hit ratio, and p95 pre-rule latency. An automated redaction assertion verifies every fixture line stays clean of tokens, secrets, and customer names before CI passes.</p>
+    <figure class="shot diagram"><img src="diagrams/replay-loop.svg" alt="Local Judge telemetry is sanitized into 4 JSONL fixture sets, executed by the offline replay runner to emit a confusion matrix and latency check enforced in CI"><figcaption class="muted">PR 1 closes #4257 and turns Judge calibration into a closed-loop regression check in dotnet test.</figcaption></figure>
+
+    <h3>PR 2: Wake batching, bot-noise suppression, and 90-second debounce</h3>
+    <p>Wake gate sent 594 immediate messages versus only 3 batched messages because three flaws stacked together. Bot chatter like planning banners bypassed the short-text filter, broad keywords like error forced immediate sends on resolved status notes, and below-threshold model calls fell back to send.</p>
+    <p>We insert a deterministic bot-noise rule ahead of urgency checks, tighten the urgency pattern to require actionable blockers, and flip uncertain fallback to batch. In the send hook, a 90-second per-recipient debounce window under the existing outbox lock coalesces rapid non-urgent bursts while letting explicit pre-rule blockers through immediately.</p>
+
+    <h3>PR 3: Ask-check brief forwarding and opt-in brief scoping</h3>
+    <p>The stop hook currently fetches the saved session brief only after detecting a completion claim, leaving ask checks completely blind to what the user authorized. Without the brief, the model assumes ambiguity and interrupts 71.7% of turns even when 64.7% of tasks are trivial or small.</p>
+    <p>We move the fast local brief lookup ahead of the ask check, attach the brief and working-tree diff line count, bypass small non-mutating diffs deterministically, and restrict the deny list to concrete mutating actions. For brief scoping, we make installation opt-in via a setup flag and auto-pass prompts of at least 120 characters that cite a concrete file path, ticket key, or symbol.</p>
+
+    <h3>PR 4: Trait-check Bash guard, linter dedup, 0.8 threshold, and block-only exit 2</h3>
+    <p>Trait checks hit 3.64 million calls because unmatched hooks ran on read-only shell commands, rules duplicated repo linters, and advisory edit warnings exited with code 2. As Tanner put it in review: &ldquo;If it&rsquo;s an oxlint rule, why is it also a trait?&rdquo;</p>
+    <p>We add a fast read-only Bash guard in the hook, add a declarative linter-coverage field to trait YAML that skips rules when that linter is active in the repo, raise Edit minimum probability from 0.6 to 0.8, and reserve exit code 2 strictly for blocking traits.</p>
+
+    <details class="deep-ref"><summary>Detailed C# contracts, regexes &amp; exit-code matrix <span class="hint">Exact types and hook rules implemented across PRs 2–4</span></summary>
+      <div class="body"><pre>PR 2 — WakeGateQuestion.cs (src/Judge/Aw.Judge.Core/Questions/WakeGateQuestion.cs:28-74)
+  FallbackRules: static _ =&gt; Batch   (replaces static _ =&gt; Send at line 43)
+  PreRule order:
+    1. AckJson.IsMatch(trimmed)   -&gt; Drop
+    2. BotNoise.IsMatch(trimmed)  -&gt; Drop
+       Matches: "⏳ Planning...", Mintlify preview/deploy bots, Linear sync notices,
+                GitHub Actions status echoes, automated bot acks.
+    3. Urgent.IsMatch(trimmed)    -&gt; Send
+       Matches actionable phrases only: "blocked on", "blocker:", "need approval",
+       "waiting for approval", "build failed:", "ci failed", "question for you", "cannot proceed".
+       Explicitly avoids bare "error" / "failed" inside resolved progress summaries.
+    4. trimmed.Length &lt;= 12       -&gt; Drop
+  send-gate.sh:137-167 debounce:
+    State file: $OUTBOX_DIR/$SESSION_ID.debounce.json (locked by existing $LOCK_DIR)
+    Window: AW_SEND_GATE_DEBOUNCE_SEC (default 90; 0 disables)
+    Bypass: JUDGE_OUT .reasonCode == "pre-rule" always sends immediately &amp; attaches digest.
+
+PR 3 — AskCheck &amp; BriefScope
+  AskCheckInput (src/Judge/Aw.Judge.Core/Questions/AskCheckInput.cs:5):
+    public sealed record AskCheckInput(string TranscriptTail, string? Brief = null, int? DiffLines = null);
+  AskCheckQuestion.PreRule (src/Judge/Aw.Judge.Core/Questions/AskCheckQuestion.cs:40-53):
+    1. ActionDenyList.IsMatch(input.TranscriptTail) -&gt; Ask
+       Requires concrete mutating intent (imperative / first-person action or CLI flag:
+       "git push -f", "git push --force", "merging the PR", "I'll delete", "rm -rf").
+       Excludes speculative questions ("Should we delete...?") and past-tense notes.
+    2. input.DiffLines is &gt;= 0 and &lt;= 25            -&gt; Continue
+    3. Otherwise                                    -&gt; Model (with input.Brief injected)
+  BriefScopeQuestion.PreRule (src/Judge/Aw.Judge.Core/Questions/BriefScopeQuestion.cs:47-55):
+    1. ExemptAgentTypes or SkillInternal == true    -&gt; Ready
+    2. Blank Goal or AcceptanceCriteria             -&gt; Missing
+    3. Combined length &gt;= 120 &amp;&amp; ConcreteAnchor     -&gt; Ready
+       ConcreteAnchor: repo path (foo/bar.cs), ticket key (#1234 | ABC-12), or `symbol`
+  setup.sh:153-193 &amp; providers/lib.sh:679-691:
+    Default WITH_SCOPE_GATE=0; --with-scope-gate exports AW_WITH_SCOPE_GATE=1.
+
+PR 4 — TraitCheck
+  Trait.cs:14-35 &amp; TraitFileParser.cs:20-53:
+    Optional YAML key `covered_by_linter` (e.g. oxlint | eslint | dotnet-format | ruff).
+  TraitWorkspace.cs:169-180:
+    Skip trait with log reason `covered-by-linter` when repo has matching linter config
+    (.oxlintrc.json, oxlint.json, eslint.config.*, .editorconfig for dotnet-format).
+  CheckTraitsService.cs:36:
+    TraitCheckMode.Edit =&gt; (TimeSpan.FromSeconds(15), 0.8, 4)  // was 0.6
+  TraitCheckCommand.cs:36-51 &amp; TraitVerdicts.cs:60-97:
+    Exit 2 ONLY when findings.Any(f =&gt; f.Severity == "block").
+    Warn-only findings log to stderr/trait-check.jsonl and exit 0.</pre></div>
+    </details>
+  </section>
+
+  <section id="requirements">
+    <h2>Acceptance criteria</h2>
+    <p>Every requirement below is verifiable in offline unit or hook integration tests without calling a live model.</p>
+    <ul>
+      <li>The replay harness shall score all 140 sanitized fixtures across wake-gate, ask-check, brief-scope, and trait-check offline in the unit test lane and fail CI if any gate violates its precision, recall, or PreRule latency budget.</li>
+      <li>The replay fixture suite shall pass AwInputRedactor unchanged on every line so zero secrets, tokens, or customer identifiers enter version control.</li>
+      <li>When a SendMessage body matches BotNoise patterns such as planning banners or bot preview comments, wake-gate shall return drop in its deterministic PreRule without invoking a model.</li>
+      <li>When wake-gate model confidence falls below its configured threshold of 0.70, wake-gate shall fall back to batch rather than send.</li>
+      <li>When send-gate receives a non-pre-rule send decision for a recipient messaged within the last 90 seconds, send-gate shall queue the message in the session outbox and attach it on the next wake or TeammateIdle flush.</li>
+      <li>When done-gate invokes ask-check on a non-done turn, done-gate shall forward the saved session brief and working-tree diff line count in the ask-check JSON input.</li>
+      <li>When an ask-check input has 25 or fewer changed diff lines and does not match the mutating-action DenyList, ask-check shall return continue deterministically without invoking a model.</li>
+      <li>When an ask-check transcript tail proposes a concrete mutating action such as force push, PR merge, or branch deletion, ask-check shall return ask regardless of diff size.</li>
+      <li>Where setup.sh runs without the --with-scope-gate flag, setup.sh shall omit installing scope-gate hooks by default.</li>
+      <li>When a brief-scope input has a non-blank goal and acceptance criteria totaling at least 120 characters with a concrete file path, ticket key, or symbol, brief-scope shall return ready in its deterministic PreRule without invoking a model.</li>
+      <li>When trait-check receives a read-only Bash command in PostToolUse, trait-check.sh shall exit 0 immediately without spawning git or judge.</li>
+      <li>Where a trait file declares covered_by_linter for a linter configured in the target repository, CheckTraitsService shall skip that trait and record a covered-by-linter skip event.</li>
+      <li>The CheckTraitsService Edit mode shall enforce a default minimum violation probability of 0.80, matching Stop and Scan modes.</li>
+      <li>When trait-check reports only warn-severity findings in Edit mode, TraitCheckCommand shall exit 0 instead of 2 while reserving exit code 2 strictly for block-severity findings.</li>
+    </ul>
+  </section>
+
+  <section id="prs">
+    <h2>PR order and closing sweeps</h2>
+    <p>PR 1 lands first with zero runtime hook changes so the confusion-matrix harness guards every calibration edit. Once PR 1 merges, PRs 2, 3, and 4 touch disjoint Judge questions and hooks and can develop and merge in parallel.</p>
+    <figure class="shot diagram"><img src="diagrams/pr-dag.svg" alt="PR 1 replay suite unlocks PR 2 wake-gate, PR 3 ask-check and brief-scope, and PR 4 trait-check in parallel, followed by Phase 5 Performance Sweep and Phase 6 Bug Sweep"><figcaption class="muted">PR 1 unblocks three parallel calibration PRs; the project closes only after both sweeps pass.</figcaption></figure>
+    <!-- PR-CARDS:START -->
+<div class="milestones">
+<div class="ms"><div class="ms-head"><h3>M1 · Replay Harness</h3><span class="tag">no hook behavior change</span></div><div class="prs">
+<div class="pr" data-pr="1" tabindex="0" role="button" aria-label="Open PR 1 deep dive"><span class="k">1</span><div class="t"><b>Sanitized transcript replay fixtures &amp; CI confusion-matrix harness</b><span>Adds sanitized JSONL fixtures and a confusion-matrix test runner under tests/Aw.Judge.Tests/Replay/.</span></div><div class="rb"><b>Rollback</b>Delete tests/Aw.Judge.Tests/Replay/ and revert the new helper types; zero runtime code is touched.</div></div>
+</div></div>
+<div class="ms"><div class="ms-head"><h3>M2 · Gate Calibration</h3><span class="tag">parallel after PR 1</span></div><div class="prs">
+<div class="pr" data-pr="2" tabindex="0" role="button" aria-label="Open PR 2 deep dive"><span class="k">2</span><div class="t"><b>wake-gate BotNoise PreRule, narrowed Urgent criteria, Batch fallback &amp; 90s debounce</b><span>Adds BotNoise PreRule, tightens Urgent regex, flips fallback to batch, and adds 90s coalescing debounce in send-gate.sh.</span></div><div class="rb"><b>Rollback</b>Revert WakeGateQuestion.cs and send-gate.sh; set AW_SEND_GATE_DEBOUNCE_SEC=0 for immediate kill-switch.</div></div>
+<div class="pr" data-pr="3" tabindex="0" role="button" aria-label="Open PR 3 deep dive"><span class="k">3</span><div class="t"><b>ask-check brief forwarding + small-diff bypass &amp; brief-scope opt-in + &gt;=120ch PreRule</b><span>Forwards saved brief + diff size from done-gate.sh to ask-check, narrows DenyList to mutating actions, makes scope-gate opt-in (--with-scope-gate), and adds &gt;=120ch concrete-context PreRule.</span></div><div class="rb"><b>Rollback</b>Revert AskCheckQuestion.cs, BriefScopeQuestion.cs, done-gate.sh, providers/lib.sh, and setup.sh; existing scope-gate installs stay untouched unless uninstalled.</div></div>
+<div class="pr" data-pr="4" tabindex="0" role="button" aria-label="Open PR 4 deep dive"><span class="k">4</span><div class="t"><b>trait-check Bash write guard, oxlint dedup, Edit MinProb 0.8 &amp; block-only exit 2</b><span>Adds Bash read-only guard in trait-check hook/installer, covered_by_linter YAML filter, Edit MinProb 0.8, and exit 0 for warn-only findings.</span></div><div class="rb"><b>Rollback</b>Revert CheckTraitsService.cs, TraitVerdicts.cs, TraitCheckCommand.cs, TraitFileParser.cs, TraitWorkspace.cs, and trait-check.sh; pass --min-p 0.6 to override threshold.</div></div>
+</div></div>
+</div>
+<!-- PR-CARDS:END -->
+    <h3>Closing sweeps</h3>
+    <p><strong>Phase 5: Performance sweep.</strong> Profile every modified hook and CLI path in a real repo session against latency budgets (agent default): shell fast guards under 10 ms p95, C# PreRules under 5 ms p95, done-gate lookup under 50 ms p95, and the replay suite under 2,000 ms total.</p>
+    <p>Performance exit check: every surface has a measured time in the real app at or under its budget, or an owner-written D-number exception.</p>
+    <p><strong>Phase 6: Bug sweep.</strong> Walk all four calibrated hooks end to end on real Claude, Codex, and Cursor sessions covering main paths, empty briefs, corrupt JSONL outboxes, concurrent SendMessage bursts, and repos with and without oxlint. Exit check: every finding is filed in the tracker and closed by a merged fix or written reason, and a second walk finds nothing new.</p>
+  </section>
+
+  <section id="questions">
+    <h2>Questions</h2>
+    <div class="q">
+      <span class="id">Question 1 · owner: Joi</span>
+      <b class="title">Should the ask-check small-diff bypass cutoff be 25 changed lines or 40 changed lines?</b>
+      <p>Telemetry shows 64.7% of tasks are trivial or small, and small edits rarely require user confirmation once mutating actions are guarded by the deny list.</p>
+      <p class="ex">Example: A 32-line unit test addition with a saved brief skips the LLM under 40 lines, but pays one 1.8s model call under 25 lines.</p>
+      <ol>
+        <li>Keep 25 changed lines (conservative default, lower risk of skipping multi-file refactors).</li>
+        <li>Raise to 40 changed lines (higher PreRule bypass share on routine test and bug-fix edits).</li>
+      </ol>
+    </div>
+    <div class="q">
+      <span class="id">Question 2 · owner: Joi</span>
+      <b class="title">Should the 90-second send-gate debounce key by recipient or by sender plus recipient?</b>
+      <p>Multi-agent swarms often have two workers messaging the same lead within the same minute. Keying by recipient alone could delay Worker B's first progress note right after Worker A spoke.</p>
+      <p class="ex">Example: Worker A sends a status note to main at t=0s and Worker B sends a milestone note at t=30s. Per-recipient queues Worker B; per-(sender, recipient) delivers Worker B's first message and debounces only rapid repeats from the same worker.</p>
+      <ol>
+        <li>Key by (session, sender, recipient) so each worker gets one immediate slot per 90s window.</li>
+        <li>Key by (session, recipient) for strict orchestrator inbox quiet time across all workers.</li>
+      </ol>
+    </div>
+    <div class="q">
+      <span class="id">Question 3 · owner: Joi</span>
+      <b class="title">Should linter deduplication check only config files or also verify a package script?</b>
+      <p>A stale linter config file checked into a repo that no longer runs oxlint in CI could hide a trait if we check config presence alone.</p>
+      <p class="ex">Example: A repo has .oxlintrc.json on disk and an oxlint dependency in package.json. Checking config file plus dependency avoids silent skips on abandoned configs.</p>
+      <ol>
+        <li>Require both linter config file and declared tool dependency or CI hook (safer default).</li>
+        <li>Match linter config file presence alone (simpler, zero package.json parsing).</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="decisions">
+    <h2>Decisions</h2>
+    <div class="dd"><span class="id">D1</span>Build the sanitized offline transcript replay suite first (#4257) so every threshold change in #4248 and #5266 is proven against a confusion matrix before merge.</div>
+    <div class="dd"><span class="id">D2</span>Keep the bash hook contract frozen: existing exit codes, JSON envelopes, fail-open logging, and TeammateIdle outbox flush stay compatible across Claude, Codex, and Cursor.</div>
+    <div class="dd"><span class="id">D3</span>Make brief-scope opt-in via setup flag (--with-scope-gate) rather than deleting it, preserving strict dispatch gating for teams that want it.</div>
+    <div class="dd"><span class="id">D4</span>Reserve trait-check exit code 2 strictly for severity: block findings; advisory warn findings never fail a PostToolUse edit hook.</div>
+  </section>
+</main>
+</div>
+<!-- PR-DETAIL:START -->
+<style>
+/* PR cards + deep-dive dialog. build_prs.py inlines this between the PR-DETAIL markers; it uses the semantic variables from doc-base.css. */
+.ms { display: grid; grid-template-columns: 180px 1fr; gap: 16px; }
+.ms > * { min-width: 0; }
+.ms-head { display: grid; gap: 6px; align-content: start; }
+.ms-head .tag { justify-self: start; }
+.prs { display: grid; gap: 8px; }
+.milestones { display: grid; gap: 24px; }
+.pr { display: grid; grid-template-columns: 32px 1fr minmax(0, 220px); gap: 12px; align-items: start; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; background: var(--surface); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.pr > * { min-width: 0; }
+.pr:hover, .pr:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); outline: none; }
+.pr .k { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--bg); border: 1px solid var(--line); font: 600 0.8125rem/1 var(--f-body); font-variant-numeric: tabular-nums; }
+.pr .t b { display: block; }
+.pr .t span { font-size: 0.8125rem; color: var(--muted); }
+.pr .t::after { content: "Open the deep dive \2192"; display: block; font: 500 0.75rem var(--f-body); color: var(--accent-ink); margin-top: 4px; }
+.pr .rb { font-size: 0.8125rem; background: var(--bg); border-radius: 6px; padding: 8px 10px; }
+.pr .rb b { display: block; font: 500 0.6875rem/1.5 var(--f-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+dialog.prd { width: min(1100px, 100vw - 32px); max-height: calc(100vh - 32px); border: 1px solid var(--line); border-radius: 12px; padding: 0; background: var(--surface); color: var(--ink); }
+dialog.prd::backdrop { background: rgba(0, 0, 0, .45); }
+.prd-head { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--line); z-index: 1; }
+.prd-head button { font: 500 0.875rem var(--f-body); height: 34px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 6px; padding: 0 14px; cursor: pointer; }
+.prd-body { padding: 20px 24px 32px; font-size: 0.9375rem; }
+.prd-body h1 { font-size: 1.375rem; margin: 0 0 10px; }
+.prd-body h2 { font-size: 1.0625rem; margin: 28px 0 8px; padding-top: 20px; border-top: 1px solid var(--line); }
+.prd-body h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.prd-body h3 { font-size: 0.9375rem; margin: 18px 0 6px; }
+.prd-body p, .prd-body li { max-width: 80ch; } .prd-body p { margin: 0 0 10px; }
+.prd-body ul, .prd-body ol { padding-left: 22px; }
+.prd-body table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.8125rem; margin: 8px 0 16px; display: block; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.prd-body th, .prd-body td { border-bottom: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: top; }
+.prd-body th { background: var(--bg); font-weight: 500; font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+.prd-body tr:last-child td { border-bottom: 0; }
+.prd-body code { font-family: var(--f-mono); font-size: 0.85em; background: var(--bg); border-radius: 4px; padding: 1px 4px; overflow-wrap: anywhere; }
+.prd-body pre { background: var(--bg); border-radius: var(--radius); padding: 12px 14px; overflow-x: auto; }
+.prd-body pre code { background: none; padding: 0; }
+@media (max-width: 760px) {
+  .ms { grid-template-columns: 1fr; }
+  .pr { grid-template-columns: 32px 1fr; }
+  .pr .rb { grid-column: 2; }
+  .prd-body { padding: 16px; }
+}
+
+</style>
+<template id="pr-1" data-title="PR 1 · Sanitized transcript replay fixtures &amp; CI confusion-matrix harness"><p class="muted">Screenshots: none for this PR.</p><h2>Goal</h2>
+<p>Establish a deterministic, zero-network regression harness in <code>tests/Aw.Judge.Tests/</code> built from sanitized real telemetry archetypes across <code>wake-gate</code>, <code>ask-check</code>, <code>brief-scope</code>, and <code>trait-check</code> (closes <code>#4257</code>). Every subsequent calibration change in PRs 2–4 must prove precision, recall, false-interrupt rate, and PreRule fast-path hit ratio against this corpus before merge.</p>
+<h2>Changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>src/Judge/Aw.Judge.Core/Evals/EvalReport.cs:19</code></td><td>Keep existing <code>EvalReport</code> wire contract intact; add internal <code>ConfusionMatrix</code> summary record beside it for offline test assertions.</td></tr><tr><td><code>src/Judge/Aw.Judge.Core/Evals/SweepRow.cs:7</code></td><td>Reuse <code>SweepRow</code> threshold/coverage shape for per-gate probability sweeps in replay tests.</td></tr><tr><td><code>src/Judge/Aw.Judge.Core/Questions/QuestionDefinition.cs:43-47</code></td><td>Verify replay harness invokes <code>PreRules</code> and <code>FallbackRules</code> through the same <code>QuestionRun</code> path production uses.</td></tr><tr><td><code>tests/Aw.Judge.Tests/Replay/ReplayFixture.cs</code></td><td>New JSONL loader for sanitized fixtures (<code>id</code>, <code>gate</code>, <code>input</code>, <code>expected</code>, <code>archetype</code>, <code>maxPreRuleMs</code>, <code>stubModel</code>).</td></tr><tr><td><code>tests/Aw.Judge.Tests/Replay/ReplayMatrix.cs</code></td><td>New confusion-matrix calculator reporting per-class precision, recall, false-interrupt rate, PreRule bypass rate, and p95 PreRule latency.</td></tr><tr><td><code>tests/Aw.Judge.Tests/Replay/Fixtures/wake-gate.jsonl</code></td><td>40 sanitized archetypes: bot acks (<code>⏳ Planning...</code>, Mintlify/Linear notices), progress notes with incidental <code>"error"</code>/<code>"failed"</code>, real blockers, and pure JSON acks.</td></tr><tr><td><code>tests/Aw.Judge.Tests/Replay/Fixtures/ask-check.jsonl</code></td><td>40 sanitized archetypes: trivial/small diffs with saved briefs, speculative questions mentioning <code>"delete"</code>/<code>"merge"</code>, and genuine mutating actions (<code>git push -f</code>, PR merge, branch delete).</td></tr><tr><td><code>tests/Aw.Judge.Tests/Replay/Fixtures/brief-scope.jsonl</code></td><td>30 sanitized archetypes: &gt;=120-char concrete briefs with paths/ticket keys/symbols, blank goals, and vague one-liners needing design.</td></tr><tr><td><code>tests/Aw.Judge.Tests/Replay/Fixtures/trait-check.jsonl</code></td><td>30 sanitized archetypes: read-only Bash commands, oxlint-duplicated rules, Edit diffs between <code>p=0.60</code> and <code>p=0.85</code>, and <code>warn</code> vs <code>block</code> severities.</td></tr><tr><td><code>tests/Aw.Judge.Tests/Replay/GateReplayTests.cs</code></td><td><code>[Lane(TestLane.Unit)]</code> suite asserting baseline metrics on PR 1 and exposing tight target bounds that PRs 2–4 ratchet up.</td></tr></tbody></table>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Fixture staleness or accidental leakage:</b> Every fixture passes an automated <code>Aw.Redaction</code> secret-and-PII assertion inside <code>GateReplayTests</code> so no customer names, tokens, or real repo identifiers can ever enter git.</li><li><b>CI runtime:</b> Runs strictly offline with stub providers (<code>RulesProvider</code> / deterministic fake classifier) in the <code>unit</code> lane under 2 seconds total.</li><li><b>Rollback:</b> Revert the commit to remove <code>tests/Aw.Judge.Tests/Replay/</code>; no production binary, hook, or SQLite schema is altered.</li></ul>
+<h2>Test plan</h2>
+<ul><li><code>ReplayFixtures_contain_no_secrets_or_unredacted_tokens</code>: runs <code>AwInputRedactor</code> across all 140 fixture lines and fails if any line changes after redaction.</li><li><code>WakeGate_replay_matrix_reports_baseline_and_enforces_recall_floor</code>: scores all 40 <code>wake-gate</code> archetypes and asserts 100% recall on true blockers and deterministic PreRule timing under 5 ms p95.</li><li><code>AskCheck_replay_matrix_reports_false_interrupt_rate</code>: scores all 40 <code>ask-check</code> archetypes and verifies deterministic <code>DenyList</code> recall on mutating commands.</li><li><code>BriefScope_replay_matrix_scores_ready_and_missing_archetypes</code>: scores all 30 <code>brief-scope</code> archetypes against <code>BriefScopeQuestion.Definition</code>.</li><li><code>TraitCheck_replay_matrix_scores_thresholds_and_severity_exit_codes</code>: scores all 30 <code>trait-check</code> archetypes across <code>p=0.6..0.9</code> and records precision/recall per severity.</li></ul></template>
+<template id="pr-2" data-title="PR 2 · wake-gate BotNoise PreRule, narrowed Urgent criteria, Batch fallback &amp; 90s debounce"><p class="muted">Screenshots: none for this PR.</p><h2>Goal</h2>
+<p>Eliminate the 99.5% immediate-wake rate observed in telemetry (594 <code>send</code> vs 3 <code>batch</code> across 5,154 sessions) by dropping bot chatter deterministically, narrowing <code>Urgent</code> keyword matching, defaulting uncertain medium-priority messages to <code>batch</code>, and coalescing rapid bursts in <code>send-gate.sh</code> over a 90-second window (updates <code>#4248</code>).</p>
+<h2>Changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>src/Judge/Aw.Judge.Core/Questions/WakeGateQuestion.cs:28-44</code></td><td>Change <code>FallbackRules</code> at line 43 from <code>static _ =&gt; Send</code> to <code>static _ =&gt; Batch</code>; refine <code>Criteria[Send]</code> (line 34) to require an actionable blocker, decision request, or final deliverable.</td></tr><tr><td><code>src/Judge/Aw.Judge.Core/Questions/WakeGateQuestion.cs:46-60</code></td><td>Insert deterministic <code>BotNoise.IsMatch(trimmed) =&gt; Drop</code> check right after <code>AckJson</code> (line 49) and before <code>Urgent</code> (line 54), catching <code>"⏳ Planning..."</code>, Mintlify deploy/preview comments, Linear webhook sync notes, and automated bot acks without calling a model.</td></tr><tr><td><code>src/Judge/Aw.Judge.Core/Questions/WakeGateQuestion.cs:62-66</code></td><td>Update <code>Prompt</code> instructions so routine status updates and resolved-error recaps classify as <code>batch</code> instead of <code>send</code>.</td></tr><tr><td><code>src/Judge/Aw.Judge.Core/Questions/WakeGateQuestion.cs:72-73</code></td><td>Narrow <code>Urgent</code> regex so incidental mentions (<code>"fixed the error"</code>, <code>"0 tests failed"</code>, <code>"no blocker"</code>) do not bypass the model; match explicit actionable urgency (<code>blocked on</code>, <code>need approval</code>, <code>build failed:</code>, <code>question for you</code>).</td></tr><tr><td><code>config/hooks/send-gate.sh:117-121</code></td><td>Define per-session debounce state file <code>$OUTBOX_DIR/$SESSION_ID.debounce.json</code> protected by the existing <code>LOCK_DIR</code> (<code>acquire_lock</code> from <code>config/lib/locks.sh</code>).</td></tr><tr><td><code>config/hooks/send-gate.sh:137-167</code></td><td>In the <code>send)</code> branch, read the last send timestamp for recipient <code>$TO</code>. If <code>now - last_ts &lt; AW_SEND_GATE_DEBOUNCE_SEC</code> (default <code>90</code>) and <code>JUDGE_OUT</code> <code>reasonCode != "pre-rule"</code>, queue the message into <code>$OUTBOX_FILE</code> and return the <code>batch</code> deny message so bursts coalesce cleanly. Explicit urgent PreRule sends always bypass debounce and flush queued items.</td></tr><tr><td><code>tests/Aw.Judge.Tests/Questions/WakeGateTests.cs:14-52</code></td><td>Update <code>An_unsure_model_falls_back_to_send</code> to assert <code>batch</code> fallback; add unit cases for <code>BotNoise</code> drops and negated/resolved error phrasing.</td></tr><tr><td><code>tests/Aw.Judge.Tests/Replay/GateReplayTests.cs</code></td><td>Ratchet <code>wake-gate</code> replay guard to require <code>send</code> rate <code>&lt;= 35%</code> and blocker recall <code>100%</code>.</td></tr><tr><td><code>config/lib/tests/send-gate.test.sh</code></td><td>Add bash hook tests covering 90s burst coalescing, urgent PreRule bypass, debounce expiry, and <code>AW_SEND_GATE_DEBOUNCE_SEC=0</code> escape hatch.</td></tr></tbody></table>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Delayed urgent wake if a real blocker misses the narrowed <code>Urgent</code> regex:</b> Mitigated by keeping <code>outbox-flush.sh</code> (<code>config/hooks/outbox-flush.sh:1-52</code>) on <code>TeammateIdle</code> so queued messages flush automatically before a teammate idles, and by verifying 100% blocker recall on the PR 1 replay corpus.</li><li><b>Lock contention on <code>$OUTBOX_FILE.lock</code>:</b> Debounce reads and writes reuse the same single <code>acquire_lock "$LOCK_DIR" 5</code> critical section in <code>send-gate.sh:140</code> — no second lock file, no deadlock risk.</li><li><b>Rollback:</b> Set <code>AW_SEND_GATE_DEBOUNCE_SEC=0</code> in the environment to disable burst coalescing immediately, or revert the PR to restore previous <code>WakeGateQuestion.cs</code> rules.</li></ul>
+<h2>Test plan</h2>
+<ul><li><code>WakeGate_bot_noise_drops_without_calling_model</code>: verifies <code>"⏳ Planning..."</code>, Mintlify preview updates, and Linear sync acks return <code>drop</code> via <code>PreRule</code> with zero provider calls.</li><li><code>WakeGate_incidental_error_words_do_not_force_urgent_send</code>: verifies <code>"fixed the error and 0 tests failed"</code> falls through to the model rather than triggering <code>Urgent</code> PreRule.</li><li><code>WakeGate_unsure_model_falls_back_to_batch</code>: verifies below-threshold confidence (<code>0.69 &lt; 0.70</code>) settles to <code>batch</code>.</li><li><code>SendGate_coalesces_non_urgent_sends_within_90s_and_attaches_digest_after_window</code>: verifies a second model-classified <code>send</code> within 90 seconds queues to <code>$OUTBOX_FILE</code> and attaches as <code>[queued progress, now attached]</code> after the window elapses.</li><li><code>SendGate_allows_pre_rule_urgent_send_inside_debounce_window</code>: verifies a genuine blocker (<code>reasonCode == "pre-rule"</code>) bypasses the 90s debounce and flushes queued progress immediately.</li></ul></template>
+<template id="pr-3" data-title="PR 3 · ask-check brief forwarding + small-diff bypass &amp; brief-scope opt-in + &gt;=120ch PreRule"><p class="muted">Screenshots: none for this PR.</p><h2>Goal</h2>
+<p>Fix two high-friction Stop/Dispatch gates simultaneously (updates <code>#4248</code> and <code>#5266</code>):</p>
+<ol><li><code>ask-check</code> fired <code>ask</code> 12,236 times vs <code>continue</code> 4,839 times (71.7% interruption rate) because <code>done-gate.sh</code> omitted the saved brief when calling <code>judge ask-check</code> and <code>AskCheckQuestion.DenyList</code> matched prose questions containing words like <code>"delete"</code> or <code>"merge"</code>.</li><li><code>brief-scope</code> returned <code>ready</code> 1,573 times vs <code>missing</code> 38 times (97.6% rubber-stamp), adding Turn-0 latency to every default <code>setup.sh</code> install even when prompts already carry concrete context.</li></ol>
+<h2>Changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>src/Judge/Aw.Judge.Core/Questions/AskCheckInput.cs:5</code></td><td>Extend record to <code>AskCheckInput(string TranscriptTail, string? Brief = null, int? DiffLines = null)</code> with backward-compatible optional fields (<code>AwJson</code> drops absent fields on older callers).</td></tr><tr><td><code>src/Judge/Aw.Judge.Core/PublicAPI.Unshipped.txt:636-642</code></td><td>Update <code>AskCheckInput</code> public API entries to match the new optional parameters.</td></tr><tr><td><code>src/Judge/Aw.Judge.Core/Questions/AskCheckQuestion.cs:40-53</code></td><td>Narrow <code>DenyList</code> to concrete mutating intent (imperative/first-person action or CLI flag, excluding prose questions or past-tense summaries); add deterministic small-diff bypass returning <code>Continue</code> when <code>input.DiffLines is &lt;= 25</code> and <code>!DenyList.IsMatch(...)</code>; include <code>input.Brief</code> in <code>Prompt</code> when present.</td></tr><tr><td><code>config/hooks/done-gate.sh:224-244</code></td><td>Move <code>judge brief get "task:$SESSION_ID"</code> lookup ahead of the <code>ask-check</code> branch (reusing the direct-child watchdog-safe pattern from lines 266–280), compute working-tree changed lines via <code>git diff --numstat HEAD</code>, and pass <code>{transcriptTail, brief, diffLines}</code> to <code>judge ask-check</code>.</td></tr><tr><td><code>src/Judge/Aw.Judge.Core/Questions/BriefScopeQuestion.cs:47-55</code></td><td>Add deterministic <code>PreRule</code> returning <code>Ready</code> when combined <code>Goal + AcceptanceCriteria</code> length is <code>&gt;= 120</code> chars and contains at least one concrete anchor (repo file path, ticket key like <code>#1234</code> / <code>ABC-12</code>, or backticked symbol/command).</td></tr><tr><td><code>providers/lib.sh:679-691</code></td><td>Remove <code>install-scope-gate</code> from default <code>AW_LEVER_INSTALLERS</code>; invoke <code>scripts/install-scope-gate.sh</code> only when <code>AW_WITH_SCOPE_GATE=1</code>.</td></tr><tr><td><code>setup.sh:153-193</code></td><td>Add <code>--with-scope-gate</code> opt-in CLI flag (default <code>WITH_SCOPE_GATE=0</code>, exported as <code>AW_WITH_SCOPE_GATE</code>), matching <code>--with-meta</code> and <code>--with-mods</code> conventions.</td></tr><tr><td><code>tests/Aw.Judge.Tests/Questions/AskCheckTests.cs:10-57</code></td><td>Add tests for brief inclusion in prompt, <code>DiffLines &lt;= 25</code> bypass, mutating-action <code>DenyList</code> hits, and non-mutating prose pass-through.</td></tr><tr><td><code>tests/Aw.Judge.Tests/Questions/BriefScopeTests.cs:10-61</code></td><td>Add tests for &gt;=120ch concrete-context <code>PreRule</code> auto-pass vs &gt;=120ch vague prose still hitting the model.</td></tr><tr><td><code>config/lib/tests/done-gate.test.sh</code></td><td>Verify <code>done-gate.sh</code> forwards saved brief and diff line count into <code>judge ask-check</code> JSON stdin without breaking existing <code>stop_hook_active</code> or timeout contracts.</td></tr></tbody></table>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Watchdog budget in <code>done-gate.sh</code>:</b> Fetching <code>judge brief get</code> (local SQLite lookup, &lt;15 ms) and <code>git diff --numstat</code> (&lt;25 ms) adds under 40 ms inside the 10,000 ms <code>AW_DONE_GATE_BUDGET_MS</code> budget while eliminating multi-second LLM calls on trivial/small tasks.</li><li><b>Unintended auto-continue on destructive small edits:</b> <code>DenyList</code> runs <i>before</i> the <code>DiffLines &lt;= 25</code> bypass in <code>AskCheckQuestion.PreRule</code>, so a 1-line <code>git push -f</code> or PR merge always returns <code>ask</code>.</li><li><b>Rollback:</b> Revert the PR; users who want <code>scope-gate</code> back immediately can run <code>scripts/install-scope-gate.sh</code> directly.</li></ul>
+<h2>Test plan</h2>
+<ul><li><code>AskCheck_forwards_saved_brief_into_model_prompt</code>: verifies <code>AskCheckInput.Brief</code> renders under a <code>Saved dispatch brief:</code> section in <code>AskCheckQuestion.Prompt</code>.</li><li><code>AskCheck_bypasses_model_for_trivial_small_diff_without_mutating_action</code>: verifies <code>DiffLines = 18</code> returns <code>continue</code> via <code>PreRule</code> with zero provider calls.</li><li><code>AskCheck_denylist_blocks_mutating_actions_even_on_small_diff</code>: verifies <code>git push -f</code>, <code>merge the PR</code>, and <code>delete the branch</code> still return <code>ask</code> even when <code>DiffLines = 3</code>, while <code>"Should we delete the old mock later?"</code> is not falsely pre-blocked.</li><li><code>BriefScope_auto_passes_concrete_briefs_over_120_chars</code>: verifies prompts &gt;= 120 chars containing a file path, <code>#4248</code> ticket key, or backticked symbol return <code>ready</code> via <code>PreRule</code> with zero provider calls.</li><li><code>Setup_skips_scope_gate_by_default_and_installs_with_flag</code>: dry-run test verifying <code>./setup.sh</code> omits <code>install-scope-gate</code> unless <code>--with-scope-gate</code> is passed.</li><li><code>DoneGate_sends_brief_and_diff_lines_to_ask_check</code>: bash hook test verifying <code>done-gate.sh</code> reads <code>judge brief get</code> and forwards both fields on stdin to <code>judge ask-check</code>.</li></ul></template>
+<template id="pr-4" data-title="PR 4 · trait-check Bash write guard, oxlint dedup, Edit MinProb 0.8 &amp; block-only exit 2"><p class="muted">Screenshots: none for this PR.</p><h2>Goal</h2>
+<p>Cut <code>trait-check</code> volume from 3.64M invocations to under 400k and stop advisory warnings from breaking agent flow (updates <code>#4248</code>, <code>#5266</code>). Four distinct noise sources caused the surge: unmatched PostToolUse hooks firing on read-only Bash calls, traits duplicating repo linters (<code>oxlint</code>, <code>eslint</code>, <code>dotnet format</code>), an overly sensitive <code>0.6</code> Edit probability floor, and <code>warn</code>-severity findings returning exit code <code>2</code>.</p>
+<h2>Changes</h2>
+<table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td><code>scripts/install-trait-check.sh:23-69</code></td><td>Keep Claude/Codex PostToolUse matchers scoped to file-mutating tools and install the shared read-only Bash guard helper alongside <code>trait-check.sh</code> for unmatched hosts (Cursor).</td></tr><tr><td><code>config/hooks/trait-check.sh:45-65</code></td><td>Add a fast Bash write-guard before <code>jq</code> path extraction: if <code>.tool_name</code> is <code>Bash</code>/<code>Shell</code> (or any non-edit tool), allow read-only commands (<code>git status/diff/log</code>, <code>ls</code>, <code>cat</code>, <code>rg</code>, <code>grep</code>, <code>jq</code>, <code>dotnet test</code>, <code>npm test</code>, etc.) to exit <code>0</code> in &lt;5 ms without touching <code>judge trait-check</code>.</td></tr><tr><td><code>src/Judge/Aw.Judge.Core/Traits/Trait.cs:14-35</code></td><td>Add optional <code>public string? CoveredByLinter { get; init; }</code> property naming a repo linter (<code>oxlint</code>, <code>eslint</code>, <code>dotnet-format</code>, <code>ruff</code>).</td></tr><tr><td><code>src/Judge/Aw.Judge.Infrastructure/Traits/TraitFileParser.cs:20-22,52</code></td><td>Add <code>"covered_by_linter"</code> to <code>_known</code> and <code>_optional</code>, and bind <code>CoveredByLinter = Text(map, "covered_by_linter")</code> on parsed <code>Trait</code> records.</td></tr><tr><td><code>src/Judge/Aw.Judge.Features/CheckTraits/TraitWorkspace.cs:169-180</code></td><td>In <code>Active(...)</code>, detect repo linter config files (<code>.oxlintrc.json</code>, <code>oxlint.json</code>, <code>eslint.config.*</code>, <code>.editorconfig</code> + <code>dotnet format</code>) and drop traits whose <code>CoveredByLinter</code> is active, logging one <code>skipped</code> entry with reason <code>covered-by-linter</code>.</td></tr><tr><td><code>src/Judge/Aw.Judge.Features/CheckTraits/CheckTraitsService.cs:34-40</code></td><td>Raise <code>TraitCheckMode.Edit</code> <code>MinProbability</code> at line 36 from <code>0.6</code> to <code>0.8</code>, matching <code>Stop</code> and <code>Scan</code>.</td></tr><tr><td><code>src/Judge/Aw.Judge.Features/CheckTraits/TraitVerdicts.cs:60-97</code></td><td>Tag findings with <code>HasBlocking</code> (whether any reported finding has <code>Severity == "block"</code>) while continuing to log advisory <code>warn</code> assessments cleanly.</td></tr><tr><td><code>src/Judge/Aw.Judge.Host/Commands/TraitCheckCommand.cs:36-51</code></td><td>Emit exit code <code>2</code> (<code>FindingsExit</code>) in Edit/Stop modes <b>only</b> when at least one finding is <code>severity: block</code>; warn-only findings emit advisory feedback on stderr (or log) and exit <code>0</code> so hosts never treat advisory traits as hard failures.</td></tr><tr><td><code>tests/Aw.Judge.Tests/CheckTraits/CheckTraitsTests.cs:100-125</code></td><td>Update threshold expectation from <code>0.6</code> to <code>0.8</code>; add tests for <code>covered_by_linter</code> deduplication when <code>.oxlintrc.json</code> is present vs absent.</td></tr><tr><td><code>tests/Aw.Judge.Tests/CheckTraits/TraitCheckCliTests.cs:51-75</code></td><td>Verify <code>severity: warn</code> findings exit <code>0</code> while <code>severity: block</code> findings still exit <code>2</code>.</td></tr></tbody></table>
+<h2>Risks &amp; Rollback</h2>
+<ul><li><b>Missing a subtle linter misconfiguration:</b> Deduplication only triggers when the trait YAML explicitly declares <code>covered_by_linter: &lt;linter&gt;</code> <i>and</i> the repo actually contains that linter's config file (or <code>package.json</code> dependency). Traits without the field are never skipped.</li><li><b>Edit feedback visibility when exiting <code>0</code>:</b> Advisory warnings still print concise guidance and write to <code>trait-check.jsonl</code> so telemetry tracks them without tripping the host's blocking-hook abort path.</li><li><b>Rollback:</b> Revert the PR; operators can also pass <code>--min-p 0.6</code> to <code>judge trait-check</code> for temporary override during validation.</li></ul>
+<h2>Test plan</h2>
+<ul><li><code>TraitCheckHook_skips_readonly_bash_commands_without_invoking_judge</code>: bash hook test verifying <code>git status</code>, <code>cat</code>, <code>rg</code>, and <code>dotnet test</code> exit <code>0</code> immediately with zero <code>judge</code> calls.</li><li><code>TraitFileParser_parses_optional_covered_by_linter_field</code>: unit test verifying valid <code>covered_by_linter: oxlint</code> parses cleanly and non-string values fail validation.</li><li><code>CheckTraits_skips_oxlint_duplicated_traits_when_repo_runs_oxlint</code>: unit test verifying a trait marked <code>covered_by_linter: oxlint</code> is skipped with <code>covered-by-linter</code> log event when <code>.oxlintrc.json</code> exists, and still runs when absent.</li><li><code>CheckTraits_edit_uses_0_8_min_probability_threshold</code>: unit test verifying <code>p=0.75</code> is logged as <code>reported: false</code> in Edit mode and <code>p=0.82</code> is reported.</li><li><code>TraitCheckCli_exits_0_for_warn_only_findings_and_2_for_block_findings</code>: integration test verifying warn-only Edit findings exit <code>0</code> and block findings exit <code>2</code>.</li></ul></template>
+<dialog class="prd" id="prd"><div class="prd-head"><b id="prd-title">PR</b><button type="button" id="prd-close">Close</button></div><div class="prd-body" id="prd-body"></div></dialog>
+<script>
+(function () {
+  const dlg = document.getElementById("prd"), body = document.getElementById("prd-body"), title = document.getElementById("prd-title");
+  function open(n) {
+    const t = document.getElementById("pr-" + n);
+    if (!t) return;
+    body.innerHTML = t.innerHTML; title.textContent = t.dataset.title;
+    dlg.showModal(); body.scrollTop = 0; history.replaceState(null, "", "#pr-" + n);
+  }
+  document.querySelectorAll(".pr").forEach(card => {
+    const n = card.dataset.pr;
+    card.addEventListener("click", () => open(n));
+    card.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(n); } });
+  });
+  document.getElementById("prd-close").addEventListener("click", () => dlg.close());
+  dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener("close", () => history.replaceState(null, "", location.pathname));
+  const m = location.hash.match(/^#pr-(\d+)$/); if (m) open(m[1]);
+})();
+</script>
+<!-- PR-DETAIL:END -->
+</body>
+</html>

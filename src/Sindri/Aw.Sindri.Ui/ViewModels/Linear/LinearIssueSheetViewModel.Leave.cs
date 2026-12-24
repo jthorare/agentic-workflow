@@ -43,7 +43,7 @@ internal sealed partial class LinearIssueSheetViewModel
         }
 
         (IsConfirmingDiscard, _then) = (false, null);
-        FocusRequested?.Invoke(this, new ValueEventArgs<LinearIssueFocus>(LinearIssueFocus.Title));
+        FocusRequested?.Invoke(this, new ValueEventArgs<LinearIssueFocus>(LinearIssueFocus.Form));
     }
 
     /// <summary>Drops the edits and lets the leaving go ahead.</summary>

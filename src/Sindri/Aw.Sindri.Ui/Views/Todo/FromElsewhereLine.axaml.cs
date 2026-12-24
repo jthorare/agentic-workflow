@@ -122,11 +122,16 @@ internal sealed partial class FromElsewhereLine : UserControl
             }
 
             var line = _line;
-            ElsewhereWords.Children.Add(Link(part.Text, part.Name, "Elsewhere" + part.Part, () => line.Open(part.Part), part.IsAction));
-            if (part.CanRetry)
+            var link = Link(part.Text, part.Name, "Elsewhere" + part.Part, () => line.Open(part.Part), part.IsAction);
+            if (!part.CanRetry)
             {
-                ElsewhereWords.Children.Add(Link(part.RetryText, part.RetryName, "Elsewhere" + part.Part + "Retry", () => _ = line.Retry(part.Part)));
+                ElsewhereWords.Children.Add(link);
+                continue;
             }
+
+            // The error and its action wrap together, even if both feeds fail.
+            var retry = Link(part.RetryText, part.RetryName, "Elsewhere" + part.Part + "Retry", () => _ = line.Retry(part.Part), action: true);
+            ElsewhereWords.Children.Add(new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8, Children = { link, retry } });
         }
 
         _active = Math.Clamp(_active, 0, _stops.Count - 1);

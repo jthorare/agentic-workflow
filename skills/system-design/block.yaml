@@ -1,0 +1,12 @@
+schema: 1
+blocks:
+  - id: system-design
+    sentence: Writes a system design packet with engineering TDD, shareable deck, product design page, diagrams and status doc.
+    inputs: { brief: { type: text, label: "The brief or context path to design", required: true } }
+    args: ["{brief}"]
+    outputs:
+      packet: { type: path, from: packet_dir }
+      status: { type: path, from: status_doc }
+    outcomes: { success: done }
+    pushes: false
+    maxDuration: 4h

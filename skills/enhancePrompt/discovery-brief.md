@@ -41,12 +41,24 @@ Write this block with the Write tool:
 **Relevant context from project docs:**
 <short bullets: constraints, conventions, patterns, gotchas that apply>
 
-**Full task:**
-- **Goal:** <the outcome the task must reach>
+**Turn-0 contract:**
+- **Goal:** <the outcome the task must reach, in one sentence>
+- **Scope:** <the files, packages or screens the task touches; then "out:" and what it leaves alone>
+- **Precedent:** <at least one existing `path:line` that already does something similar, and what to copy from it>
 - **Constraints:** <conventions, stack rules and limits from the docs>
-- **Out of scope:** <what this task does not cover>
+- **Verify:** <at least one command that proves the change, as the person would run it>
 - **Done when:** <concrete, checkable completion criteria>
 ```
+
+Find the precedent and the verify command in the repo, not from memory:
+
+1. Precedent: search the code for the nearest existing feature of the same kind. Open the file and cite the line that
+   starts it.
+2. Verify: take the command from the docs' test, lint or build sections (`AGENTS.md` "Commands", `planning/TESTING.md`,
+   a `package.json` or `Makefile` target). Name the narrowest one that covers the change.
+
+When the repo has none, write `Precedent: none found (searched <where>)` or `Verify: none found; the person must name
+the check`. Never invent a path or a command.
 
 With no docs at all, write `**Docs discovered / read / skipped:** no project docs found` and build the task from the
 request alone. Keep the user's intent exactly: add context, never change the goal.
@@ -60,8 +72,10 @@ verdict: pass
 artifact: <PROMPT_FILE>
 docs: read <N>, skipped <M>   (or: no project docs found)
 goal: <one line>
+scope: <one line: in, then out>
+precedent: <one path:line, or: none found>
 constraints: <one line, the 3 that matter most>
-out of scope: <one line>
+verify: <one command, or: none found>
 done when: <one line>
 ```
 

@@ -1,0 +1,32 @@
+{
+  "format": "before-after-split",
+  "title": "Schema review flow",
+  "before": {
+    "title": "Before",
+    "items": [
+      {
+        "label": "HTML table cards",
+        "detail": "two columns, no links",
+        "role": "grey"
+      },
+      {
+        "label": "No relations",
+        "role": "red"
+      }
+    ]
+  },
+  "after": {
+    "title": "After",
+    "items": [
+      {
+        "label": "Routed ER diagram",
+        "detail": "row-anchored connectors",
+        "role": "blue"
+      },
+      {
+        "label": "Cardinality shown",
+        "role": "green"
+      }
+    ]
+  }
+}

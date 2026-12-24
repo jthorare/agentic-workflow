@@ -19,8 +19,13 @@ internal static class NeedsYouMapper
         ArgumentNullException.ThrowIfNull(catalog);
         var readiness = catalog.Rows.ToDictionary(r => r.Action, r => r.Cli, StringComparer.Ordinal);
         var read = catalog.Rows.Count > 0;
-        return new NeedsYouFeed([.. list.Rows.Where(row => !NeedsYouKinds.Retired.Contains(row.Kind, StringComparer.Ordinal) && !string.Equals(row.Id, NeedsYouKinds.RetiredRecipesRowId, StringComparison.Ordinal)).Select(row => Entry(row, readiness, decisions, read))], list.Empty ?? string.Empty)
+        var entries = list.Rows
+            .Where(row => !NeedsYouKinds.Retired.Contains(row.Kind, StringComparer.Ordinal) && !string.Equals(row.Id, NeedsYouKinds.RetiredRecipesRowId, StringComparison.Ordinal))
+            .Select(row => Entry(row, readiness, decisions, read))
+            .ToLookup(static e => string.Equals(e.Kind, NeedsYouKinds.Note, StringComparison.Ordinal));
+        return new NeedsYouFeed([.. entries[false]], list.Empty ?? string.Empty)
         {
+            Notices = [.. entries[true]],
             Stalled = list.AsOf.Stalled,
             Rebuilding = list.AsOf.Rebuilding,
             Counts = counts,
@@ -72,7 +77,7 @@ internal static class NeedsYouMapper
         if (decision is null)
         {
             var (cli, hint) = ActionCommand.For(catalogCli, string.Equals(id, row.PrimaryAction, StringComparison.Ordinal), row.Cli, subject, row.Item);
-            yield return new NeedsYouAction(id, Labels.Action(id), ready, cli, RejectLike: false) { FillInHint = hint };
+            yield return new NeedsYouAction(id, LabelOf(row, id), ready, cli, RejectLike: false) { FillInHint = hint };
             yield break;
         }
 
@@ -81,6 +86,10 @@ internal static class NeedsYouMapper
             yield return new NeedsYouAction(id, option.Label, ready, option.Cli, option.RejectLike) { OptionId = option.Id, Recommended = string.Equals(option.Id, decision.Recommended, StringComparison.Ordinal) };
         }
     }
+
+    // On a note, marking its run seen is what dismisses the row (#5368); everywhere else an action reads as the catalog's.
+    private static string LabelOf(NeedsYouRowView row, string action) =>
+        string.Equals(row.Kind, NeedsYouKinds.Note, StringComparison.Ordinal) && string.Equals(action, NeedsYouDispatcher.SeenAction, StringComparison.Ordinal) ? Labels.DismissNote : Labels.Action(action);
 
     // The app maps the served word to a look and never invents urgency: one it does not know still shows, as a pulse.
     private static NeedsYouUrgency UrgencyOf(string urgency) => urgency switch

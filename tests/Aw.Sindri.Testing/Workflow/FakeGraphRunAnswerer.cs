@@ -15,6 +15,16 @@ public sealed class FakeGraphRunAnswerer : IGraphRunAnswerer
     /// <summary>When set, every answer fails with this error.</summary>
     public Error? Fail { get; set; }
 
+    /// <summary>The answer the workflow holds, as <see cref="Taken"/> tells it; null when it took none.</summary>
+    public GraphAnswer? Held { get; set; }
+
+    /// <summary>When set, the workflow can't be asked which answer it holds.</summary>
+    public Error? FailTaken { get; set; }
+
+    /// <inheritdoc/>
+    public ValueTask<Result<GraphAnswer?>> Taken(GraphAnswer answer, CancellationToken cancellationToken) =>
+        ValueTask.FromResult<Result<GraphAnswer?>>(FailTaken is { } error ? error : Held);
+
     /// <inheritdoc/>
     public ValueTask<Result<Unit>> Answer(GraphAnswer answer, CancellationToken cancellationToken)
     {

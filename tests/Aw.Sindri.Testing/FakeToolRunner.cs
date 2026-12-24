@@ -7,6 +7,7 @@ namespace Aw.Sindri.Testing;
 [SuppressMessage("Design", "MA0182:Avoid unused internal types", Justification = "Internal because IToolRunner is; Aw.Sindri.Tests uses it through InternalsVisibleTo, which MA0182 can't see.")]
 internal sealed class FakeToolRunner : IToolRunner
 {
+    private readonly Lock _gate = new();
     private readonly Func<string, IReadOnlyList<string>, ToolRun> _answer;
     private readonly IReadOnlyList<string> _standardErrorLines = [];
 
@@ -49,9 +50,12 @@ internal sealed class FakeToolRunner : IToolRunner
     public ToolRun Run(string fileName, IReadOnlyList<string> arguments, TimeSpan timeout, ToolRunOptions? options = null, CancellationToken cancellationToken = default)
     {
         var standardErrorLine = options?.StandardErrorLine;
-        Inputs.Add(options?.StandardInput);
-        WorkingDirectories.Add(options?.WorkingDirectory);
-        Calls.Add((fileName, [.. arguments], timeout, standardErrorLine is not null, options?.Environment));
+        lock (_gate)
+        {
+            Inputs.Add(options?.StandardInput);
+            WorkingDirectories.Add(options?.WorkingDirectory);
+            Calls.Add((fileName, [.. arguments], timeout, standardErrorLine is not null, options?.Environment));
+        }
         if (cancellationToken.IsCancellationRequested)
         {
             return ToolRun.Cancelled;

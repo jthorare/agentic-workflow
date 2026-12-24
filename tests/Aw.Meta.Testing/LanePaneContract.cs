@@ -114,4 +114,16 @@ public abstract class LanePaneContract
         Expect.That((await pane.PressEscape("t1-api", _none)).IsSuccess, "escape works for a live session");
         Expect.That((await pane.PressEscape("t1-ui", _none)).IsError, "escape fails for a missing session");
     }
+
+    /// <summary>Clearing the input box works for a live session and fails for a missing one.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task Clear_input_works_for_a_live_session_and_fails_for_a_missing_one()
+    {
+        var (pane, start) = await Create();
+        start("t1-api", "claude", 0);
+
+        Expect.That((await pane.ClearInput("t1-api", _none)).IsSuccess, "a clear works for a live session");
+        Expect.That((await pane.ClearInput("t1-ui", _none)).IsError, "a clear fails for a missing session");
+    }
 }

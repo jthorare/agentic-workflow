@@ -153,6 +153,7 @@ internal sealed partial class Projector(
 
             state = applied.Value.State;
             NoteUnreadable(applied.Value);
+            NoteSkipped(applied.Value);
             if (applied.Value.Stall is { } stall)
             {
                 return Stalled(state, head, stall);
@@ -200,6 +201,15 @@ internal sealed partial class Projector(
 
         _healing = true;
         LogUnreadable(log, page.Unreadable);
+    }
+
+    /// <summary>Logs each event the page's projections passed over on purpose (#5259): the projector goes on, so the log is where the hole shows.</summary>
+    private void NoteSkipped(PageApplied page)
+    {
+        foreach (var skip in page.Skipped ?? [])
+        {
+            LogSkipped(log, skip.Sequence, skip.Type, skip.Detail);
+        }
     }
 
     private ProjectorPass Stalled(ProjectorState state, long head, ViewStall stall)
@@ -253,6 +263,9 @@ internal sealed partial class Projector(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "SND-VIEW-001 {Sequence} {Type}: the projector stalled: {Code} {Detail}; it retries every 30 s, or run sindri views rebuild")]
     private static partial void LogStalled(ILogger logger, long sequence, string type, string code, string detail);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The views passed over {Type} at {Sequence}: {Detail}; the projector went on")]
+    private static partial void LogSkipped(ILogger logger, long sequence, string type, string detail);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Count} stored view row(s) are unreadable under the current shape (an older build wrote them); the fold saw them as absent, and the views rebuild from the ledger")]
     private static partial void LogUnreadable(ILogger logger, int count);

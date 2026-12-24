@@ -22,7 +22,7 @@ internal static class AgentStartScenarios
     /// <summary>The (slug, scenario) pairs of this class.</summary>
     public static IReadOnlyList<(string Slug, string Scenario)> All { get; } =
     [
-        ("sessions-start", "bad-act-id"), ("sessions-start", "empty-act-id"), ("sessions-start", "prompt-too-long"), ("sessions-start", "session-refused"), ("sessions-worktree", "unrecorded"), ("sessions-last-start", "present"), ("sessions-last-start", "absent"),
+        ("sessions-start", "bad-act-id"), ("sessions-start", "empty-act-id"), ("sessions-start", "prompt-too-long"), ("sessions-start", "session"), ("sessions-worktree", "unrecorded"), ("sessions-last-start", "present"), ("sessions-last-start", "absent"),
         (Terminal, "bad-ref"), (Terminal, "no-pane"), (Terminal, "pane-gone"),
     ];
 
@@ -65,7 +65,7 @@ internal static class AgentStartScenarios
                 return await Ask(host, Post(Start, Json("", "hi"), owner));
             case ("sessions-start", "prompt-too-long"):
                 return await Ask(host, Post(Start, Json("k3j9x0a1", new string('x', 8001)), owner));
-            case ("sessions-start", "session-refused"):
+            case ("sessions-start", "session"):
                 using (AsSession())
                 {
                     return await Ask(host, Post(Start, Json("k3j9x0a1", "hi"), Human(host.Token.Value)));

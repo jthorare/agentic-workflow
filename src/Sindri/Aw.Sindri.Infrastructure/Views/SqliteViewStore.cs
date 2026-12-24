@@ -60,7 +60,7 @@ internal sealed class SqliteViewStore(ViewsDatabase database, JsonSerializerOpti
 
                     var stalled = state with { StalledAt = recorded.Sequence, StalledType = recorded.Envelope.Type };
                     var kept = await WriteState(session, stalled, cancellationToken).ConfigureAwait(false);
-                    return kept.IsError ? kept.Error : new PageApplied(stalled, new ViewStall(recorded.Sequence, recorded.Envelope.Type, failure.Code, failure.Message), unreadable.Count);
+                    return kept.IsError ? kept.Error : new PageApplied(stalled, new ViewStall(recorded.Sequence, recorded.Envelope.Type, failure.Code, failure.Message), unreadable.Count, rows.Skipped);
                 }
 
                 state = state with { Cursor = recorded.Sequence, ProjectedAt = at, StalledAt = null, StalledType = null };
@@ -73,7 +73,7 @@ internal sealed class SqliteViewStore(ViewsDatabase database, JsonSerializerOpti
             }
 
             var written = await WriteState(session, state, cancellationToken).ConfigureAwait(false);
-            return written.IsError ? written.Error : new PageApplied(state, Stall: null, unreadable.Count);
+            return written.IsError ? written.Error : new PageApplied(state, Stall: null, unreadable.Count, rows.Skipped);
         }, cancellationToken);
 
     public ValueTask<Result<ProjectorState>> Reset(IReadOnlyList<string> views, int schemaVersion, DateTimeOffset at, long rebuiltThrough,

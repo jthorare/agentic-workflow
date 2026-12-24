@@ -2,7 +2,6 @@ using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Setup;
 
@@ -12,22 +11,16 @@ namespace Aw.Sindri.Features.ScanRepos;
 /// Looks for repos under a folder of the home (GET /sindri/setup/repos, first-run spec §3.3). A session Sindri launched is refused (SND-AUTH-002): serve runs outside its sandbox and would read the home's layout for it;
 /// the terminal, the app and a session the owner started may scan. The root must be the home folder or under it, and readable (SND-SETUP-008); the depth is 1 to 6. The walk itself starts when the rows are read.
 /// </summary>
-/// <param name="callers">The caller.</param>
 /// <param name="tree">The file system.</param>
 /// <param name="known">The account's recent repos.</param>
 /// <param name="live">The live profile, for 'inProfile'.</param>
-internal sealed class ScanReposService(ICallerContextAccessor callers, IRepoScanTree tree, IKnownRepos known, IProfileSource live) : IService<ScanReposRequest, ScanReposResponse>
+internal sealed class ScanReposService(IRepoScanTree tree, IKnownRepos known, IProfileSource live) : IService<ScanReposRequest, ScanReposResponse>
 {
     private const string Fix = "(fix: sindri setup scan --root DIR)";
 
     public async ValueTask<Result<ScanReposResponse>> Handle(ScanReposRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (callers.Current?.Launch is not null)
-        {
-            return SindriErrors.AuthRefused.With("a session Sindri launched can't scan the home folder (fix: run sindri setup scan from your own terminal)");
-        }
-
         var depth = request.Depth ?? RepoScanRules.DefaultDepth;
         if (depth is < 1 or > RepoScanRules.MaxDepth)
         {

@@ -1,0 +1,93 @@
+version: 1
+name: PR Auto-Settle
+description: Single-trigger graph on github.pr.merged that runs an optional aw-meta post-merge check, settles the card and removes worktrees (never forced) via board_settle, and moves Linear to Done unless the pull request is a partial fix.
+concurrency: queue
+nodes:
+  - id: pr_merged
+    type: connection_event
+    title: PR merged
+    config:
+      connection: "github:work"
+      event: "github.pr.merged"
+  - id: post_merge_check
+    type: meta_gate_run
+    title: Run aw-meta post-merge check
+    config:
+      repo: "{{pr_merged.repo}}"
+      pr: "{{pr_merged.number}}"
+      action: check
+  - id: settle_card
+    type: board_settle
+    title: Settle board card and clean worktrees
+    config:
+      cardId: "{{pr_merged.repo}}#{{pr_merged.number}}"
+  # most merged pull requests have no card: board_settle then answers with an empty id and the run ends here
+  - id: has_card
+    type: condition
+    title: The pull request has a card
+    config:
+      when: 'settle_card.cardId != ""'
+  - id: read_card
+    type: board_card
+    title: Read the settled card
+    config:
+      cardId: "{{settle_card.cardId}}"
+  - id: has_issue
+    type: condition
+    title: The card has a Linear issue
+    config:
+      when: "exists(read_card.issueKey)"
+  # why: bug-to-pr links "<pull request URL>#not-proven" as evidence when the judge called the fix partial; merging that pull request must not close the issue (issue 5960)
+  - id: partial_fix
+    type: code
+    title: Is this the pull request of a partial fix
+    config:
+      input: '{"pr": "{{pr_merged.repo}}#{{pr_merged.number}}", "links": {{read_card.links}}}'
+      code: |
+        // why: 'input' mixes text and references, so it arrives as one JSON string, not an object
+        var root = JsonNode.Parse(input!.GetValue<string>())!.AsObject();
+        var mark = "/" + root["pr"]!.GetValue<string>().Replace("#", "/pull/") + "#not-proven";
+        return root["links"]!.AsArray().Any(l => l?["kind"]?.GetValue<string>() == "evidence" && (l?["reference"]?.GetValue<string>() ?? "").EndsWith(mark, StringComparison.OrdinalIgnoreCase));
+  - id: fully_fixed
+    type: condition
+    title: The fix is not partial
+    config:
+      when: "not partial_fix.result"
+  - id: move_done
+    type: linear_move_state
+    title: Move Linear issue to Done
+    config:
+      state: Done
+  - id: notify_failed
+    type: notify
+    title: Post-merge check failed
+    config:
+      title: "Post-merge check failed for PR #{{pr_merged.number}}"
+      body: "aw-meta check reported: {{post_merge_check.detail}}"
+edges:
+  - from: pr_merged
+    to: post_merge_check
+  - from: post_merge_check
+    to: settle_card
+    output: passed
+  - from: post_merge_check
+    to: settle_card
+    output: no_team
+  - from: post_merge_check
+    to: notify_failed
+    output: failed
+  - from: settle_card
+    to: has_card
+  - from: has_card
+    to: read_card
+    output: "true"
+  - from: read_card
+    to: has_issue
+  - from: has_issue
+    to: partial_fix
+    output: "true"
+  - from: partial_fix
+    to: fully_fixed
+  - from: fully_fixed
+    to: move_done
+    output: "true"

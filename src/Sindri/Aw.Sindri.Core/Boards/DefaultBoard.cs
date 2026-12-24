@@ -17,7 +17,7 @@ public static class DefaultBoard
     private const string Prefix = "repo:";
 
     /// <summary>Gets the columns of a new board, left to right: the two an open PR with no card lands in (<see cref="BoardPrOnlyCard.Drafts"/>, <see cref="BoardPrOnlyCard.InReview"/>) are among them.</summary>
-    public static IReadOnlyList<string> Columns { get; } = ["To Do", "In Progress", BoardPrOnlyCard.Drafts, BoardPrOnlyCard.InReview, "Done"];
+    public static IReadOnlyList<string> Columns { get; } = ["Backlog", "To Do", "In Progress", BoardPrOnlyCard.Drafts, BoardPrOnlyCard.InReview, "Done"];
 
     /// <summary>The id of the default board of <paramref name="repo"/>.</summary>
     /// <param name="repo">The repo as 'owner/name'.</param>
@@ -48,6 +48,33 @@ public static class DefaultBoard
     {
         ArgumentNullException.ThrowIfNull(board);
         return string.Equals(board.Repo, repo, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The prefix of a Linear project key ('linear:project/&lt;id&gt;').</summary>
+    public const string LinearProjectPrefix = "linear:project/";
+
+    /// <summary>Extracts the Linear project key suffix from a 'linear:project/&lt;key&gt;' string when well-formed.</summary>
+    /// <param name="key">The candidate key.</param>
+    /// <param name="suffix">The Linear project key suffix without the prefix when valid.</param>
+    /// <returns>True when <paramref name="key"/> is a valid Linear project key.</returns>
+    public static bool TryLinearProjectKey(string? key, out string suffix)
+    {
+        var text = key?.Trim() ?? string.Empty;
+        if (!text.StartsWith(LinearProjectPrefix, StringComparison.Ordinal) || text.Length <= LinearProjectPrefix.Length || text.Length > 128)
+        {
+            suffix = string.Empty;
+            return false;
+        }
+
+        var raw = text[LinearProjectPrefix.Length..];
+        if (!char.IsAsciiLetterOrDigit(raw[0]) || raw.Any(static c => !(char.IsAsciiLetterOrDigit(c) || c == '-' || c == '_')))
+        {
+            suffix = string.Empty;
+            return false;
+        }
+
+        suffix = raw;
+        return true;
     }
 
     /// <summary>The board name in <paramref name="typed"/>.</summary>

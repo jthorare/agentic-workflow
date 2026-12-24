@@ -180,7 +180,7 @@ work context. In the work repo's main checkout:
 
 ```bash
 $SINDRI mcp register            # prints each provider's change (any caller may run this)
-$SINDRI mcp register --apply    # writes it: a human at a terminal only (a session gets SND-AUTH-002)
+$SINDRI mcp register --apply    # writes it
 $SINDRI mcp register --apply --providers claude,codex,cursor|all   # more than Claude Code (the default is claude alone)
 ```
 
@@ -1134,7 +1134,7 @@ A limit is read only where the CLI itself reports an error (Claude Code's `is_er
 
 1. The job's progress line says why, one clause per harness: `Paused: claude-code at its usage limit; codex at its usage limit; cursor not installed. Resume when one is back.` The map build's status and a source sync's feed row print the same line.
 2. The job goes to `waiting` on `model-limit` for up to 24 hours and gives its job slot back. It keeps its place in memory (the clusters left, the record in hand); what it already saved stays saved. It never retries by itself.
-3. **Resume** wakes it: the button on the job's row and in its sheet on the Jobs page, or `sindri jobs resume <jobId>` (`<jobId> resumed (sequence N)`, exit 0; a job not waiting on `model-limit` exits 2). It is the owner's action: a session is refused (`SND-AUTH-002`). The job's limited set is cleared and the stalled call starts again from the route's first harness. If every harness is still at its limit, the job pauses again.
+3. **Resume** wakes it: the button on the job's row and in its sheet on the Jobs page, or `sindri jobs resume <jobId>` (`<jobId> resumed (sequence N)`, exit 0; a job not waiting on `model-limit` exits 2). The job's limited set is cleared and the stalled call starts again from the route's first harness. If every harness is still at its limit, the job pauses again.
 
 A cancel or the 24 hours ending makes the stalled call fail with `SND-CONTEXT-240`, and so does a limit on a call with no job, since there is nothing to pause. A restart of Sindri ends a waiting job as failed. If no harness is installed the call fails at once with `SND-CONTEXT-241`; if no harness answered and none was at its limit it is the old `SND-CONTEXT-042`. Labeling reports 240 and 241 as 042 with their text, so its `degraded: labels` handling is unchanged. What each caller then does:
 

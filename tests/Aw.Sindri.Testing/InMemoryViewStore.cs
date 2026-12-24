@@ -40,22 +40,25 @@ public sealed class InMemoryViewStore(JsonSerializerOptions options) : IViewStor
         ArgumentNullException.ThrowIfNull(page);
         var (tables, state) = Snapshot();
         var unreadable = new UnreadableRows();
+        var skipped = new List<ViewSkip>();
         foreach (var recorded in page)
         {
             var before = InMemoryViewRows.Copy(tables);
-            var failure = await Fold(recorded, projections, new InMemoryViewRows(tables, options, unreadable), cancellationToken).ConfigureAwait(false);
+            var rows = new InMemoryViewRows(tables, options, unreadable);
+            var failure = await Fold(recorded, projections, rows, cancellationToken).ConfigureAwait(false);
             if (failure is not null)
             {
                 var stalled = state with { StalledAt = recorded.Sequence, StalledType = recorded.Envelope.Type };
                 Commit(before, stalled);
-                return new PageApplied(stalled, new ViewStall(recorded.Sequence, recorded.Envelope.Type, failure.Code, failure.Message), unreadable.Count);
+                return new PageApplied(stalled, new ViewStall(recorded.Sequence, recorded.Envelope.Type, failure.Code, failure.Message), unreadable.Count, skipped);
             }
 
+            skipped.AddRange(rows.Skipped);
             state = state with { Cursor = recorded.Sequence, ProjectedAt = at, StalledAt = null, StalledType = null };
         }
 
         Commit(tables, state);
-        return new PageApplied(state, Stall: null, unreadable.Count);
+        return new PageApplied(state, Stall: null, unreadable.Count, skipped);
     }
 
     /// <inheritdoc/>
@@ -96,6 +99,17 @@ public sealed class InMemoryViewStore(JsonSerializerOptions options) : IViewStor
     }
 
     /// <inheritdoc/>
+    public ValueTask<Result<ViewRowSnapshot<TRow>>> GetSnapshot<TRow>(string view, string key, CancellationToken cancellationToken)
+        where TRow : class
+    {
+        lock (_gate)
+        {
+            var row = new InMemoryViewRows(_tables, options).GetRow<TRow>(view, key);
+            return ValueTask.FromResult<Result<ViewRowSnapshot<TRow>>>(row.IsError ? row.Error : new ViewRowSnapshot<TRow>(row.Value, _state));
+        }
+    }
+
+    /// <inheritdoc/>
     public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
         where TRow : class
     {
@@ -112,6 +126,16 @@ public sealed class InMemoryViewStore(JsonSerializerOptions options) : IViewStor
         lock (_gate)
         {
             return ValueTask.FromResult(new InMemoryViewRows(_tables, options).Range<TRow>(view, afterKey, beforeKey, max));
+        }
+    }
+
+    /// <inheritdoc/>
+    public ValueTask<Result<IReadOnlyList<TRow>>> RangeDescending<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
+        where TRow : class
+    {
+        lock (_gate)
+        {
+            return ValueTask.FromResult(new InMemoryViewRows(_tables, options).RangeDescending<TRow>(view, afterKey, beforeKey, max));
         }
     }
 

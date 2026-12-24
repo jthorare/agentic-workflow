@@ -3,7 +3,9 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
@@ -15,7 +17,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// short (tmux caps one command near 16 KB); the server's global environment is never written ('set-environment -g' is
 /// never run), so one launch's secret can't leak into the next.
 /// </summary>
-internal sealed partial class TmuxSessionHost(TmuxHostOptions options) : ISessionHost, ISessionPanes
+internal sealed partial class TmuxSessionHost(TmuxHostOptions options, TimeProvider? clock = null) : ISessionHost, ISessionPanes
 {
     private static readonly TimeSpan _callBudget = TimeSpan.FromSeconds(5);
     private static readonly (int Major, int Minor) _minimum = (3, 2);
@@ -115,8 +117,8 @@ internal sealed partial class TmuxSessionHost(TmuxHostOptions options) : ISessio
         ArgumentNullException.ThrowIfNull(host);
         try
         {
-            var listed = await Run(["list-clients", "-t", Target(host), "-F", "#{client_name}"], cancellationToken, _callBudget).ConfigureAwait(false);
-            return listed.ExitCode == 0 ? listed.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length : 0;
+            var listed = await Run(["list-clients", "-t", Target(host), "-F", "#{client_pid}"], cancellationToken, _callBudget).ConfigureAwait(false);
+            return listed.ExitCode == 0 ? listed.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Count(static row => !(int.TryParse(row, NumberStyles.None, CultureInfo.InvariantCulture, out var pid) && OwnTmuxClients.Has(pid))) : 0;
         }
         catch (Win32Exception)
         {
@@ -136,19 +138,14 @@ internal sealed partial class TmuxSessionHost(TmuxHostOptions options) : ISessio
     internal async ValueTask<bool> SendLine(HostRef host, string text, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(host);
-        try
+        using var keyboard = await Keyboard(host, cancellationToken).ConfigureAwait(false);
+        var sent = await TypeThenEnter(host, text, _always, cancellationToken).ConfigureAwait(false);
+        if (sent == CardReplySend.Unknown)
         {
-            var typed = await Run(["send-keys", "-t", Target(host), "-l", "--", text], cancellationToken, _callBudget).ConfigureAwait(false);
-            return typed.ExitCode == 0 && (await Run(["send-keys", "-t", Target(host), "Enter"], cancellationToken, _callBudget).ConfigureAwait(false)).ExitCode == 0;
+            cancellationToken.ThrowIfCancellationRequested();
         }
-        catch (Win32Exception)
-        {
-            return false;
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            return false;
-        }
+
+        return sent == CardReplySend.Sent;
     }
 
     /// <inheritdoc/>

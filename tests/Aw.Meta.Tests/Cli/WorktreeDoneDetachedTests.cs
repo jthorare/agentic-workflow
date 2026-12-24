@@ -60,6 +60,37 @@ public sealed class WorktreeDoneDetachedTests : IDisposable
         Assert.NotEmpty(WorktreeLab.GitOut(_lab.Repo, "rev-parse", "--verify", "pushed-branch"));
     }
 
+    // #5353: the lane's path goes through a linked directory (macOS: /tmp -> /private/tmp); git lists the tree without the link.
+    private string ThroughLink(string tree)
+    {
+        var link = _lab.Cli.File("short");
+        _ = Directory.CreateSymbolicLink(link, _lab.Root);
+        return Path.Combine(link, Path.GetFileName(tree));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_tree_named_through_a_linked_directory_is_removed()
+    {
+        var (onMain, _, _) = await Box();
+
+        var sweep = await Sweep("--path", ThroughLink(onMain), "--done");
+
+        Assert.Equal(0, sweep.Exit);
+        Assert.False(Directory.Exists(onMain), sweep.Out);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_locked_tree_named_through_a_linked_directory_is_still_kept()
+    {
+        var (onMain, _, _) = await Box();
+        WorktreeLab.Git(_lab.Repo, "worktree", "lock", onMain);
+
+        var sweep = await Sweep("--path", ThroughLink(onMain), "--done");
+
+        Assert.True(Directory.Exists(onMain), sweep.Out);
+        Assert.Contains("locked", sweep.Out, StringComparison.Ordinal);
+    }
+
     [Fact, Trait("Lane", "integration")]
     public async Task Without_done_a_detached_tree_is_kept()
     {

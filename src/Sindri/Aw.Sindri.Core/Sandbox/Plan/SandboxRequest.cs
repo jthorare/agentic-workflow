@@ -47,6 +47,10 @@ public sealed record SandboxRequest(
     IReadOnlyList<string>? ExtraDeny = null,
     LearnContext? Learn = null)
 {
+    /// <summary>The dedicated inference listener for a metered sandbox, otherwise null.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? InferencePort { get; init; }
+
     /// <summary>Null, or a skill block's launch environment (AW_RESULT, AW_RESULT_SKILL, AW_RESULT_FILE, AW_DIR; skill flows spec §3.3, D8): the plan sets them and binds AW_DIR and the skill's bugfix state folder read-write. A skill launch is also not capped by longMax.</summary>
     public IReadOnlyDictionary<string, string>? SkillEnvironment { get; init; }
 
@@ -67,4 +71,10 @@ public sealed record SandboxRequest(
 
     /// <summary>The host groups a graph node adds (<see cref="AgentTask.HostGroups"/>): 'github' for a node that names a repo, and its connections' groups. Null for any other launch.</summary>
     public IReadOnlyList<string>? AddGroups { get; init; }
+
+    /// <summary>Null, or one non-protected branch name (a PR's head branch) the sandbox pre-push hook allows in addition to <see cref="RunNamespace"/> when GitHub push is enabled.</summary>
+    public string? AllowedPushBranch { get; init; }
+
+    /// <summary>External HTTP/HTTPS hostnames parsed from the host's registered MCP configs for this agent; allowed through the 'mcp' host group when non-empty.</summary>
+    public IReadOnlyList<string>? McpHosts { get; init; }
 }

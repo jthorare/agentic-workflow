@@ -92,6 +92,7 @@ internal sealed partial class ProjectSheetViewModel
         CanClearState = owned && attached && card.StateSetByOwner;
         CanHide = EditsInLinear = !hidden && string.Equals(card.Origin, "led", StringComparison.Ordinal);
         CanEditSources = owned || EditsInLinear;
+        CanCreateBoard = !hidden && !handMade;
         CanUnhide = hidden;
     }
 
@@ -156,7 +157,7 @@ internal sealed partial class ProjectSheetViewModel
         (OriginChip, HealthWord, LeadText, TargetText, IssuesText, PrsText, ActivityText, FinishedText, Description, Notes) = (null, null, null, null, null, null, null, null, null, null);
         (Links, Repos, Sources, SelectedState) = ([], [], [], null);
         (CanEdit, CanEditName, CanSetState, CanClearState, CanRemove, CanHide, CanUnhide) = (false, false, false, false, false, false, false);
-        (CanEditSources, EditsInLinear) = (false, false);
+        (CanEditSources, EditsInLinear, CanCreateBoard) = (false, false, false);
         (IsEditing, IsConflict, IsConfirmingRemove) = (false, false, false);
     }
 }

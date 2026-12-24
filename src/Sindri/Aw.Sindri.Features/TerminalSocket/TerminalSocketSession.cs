@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 using Aw.Kernel;
 using Aw.Sindri.Core;
@@ -9,17 +8,18 @@ namespace Aw.Sindri.Features.TerminalSocket;
 
 /// <summary>
 /// One terminal WebSocket (agents spec §15.8, message table in docs/sindri/agents.md): hello within 3 s, ready, whole-screen frames,
-/// keys, scroll, paste and size in, ping every 15 s with a 10 s pong deadline. A key makes the source capture at once (perf D14).
+/// keys, scroll, paste, size and attention in, ping every 15 s with a 10 s pong deadline. A key makes the source capture at once (perf D14).
 /// It writes no frame or key to a log or the ledger.
 /// </summary>
 // why: internal; the Host's TerminalSocketEndpoint builds it through InternalsVisibleTo, and MA0182 only looks inside this assembly
 #pragma warning disable MA0182
-internal sealed class TerminalSocketSession(ITerminalPaneSource source, Func<string, bool> tokenOk, TimeProvider time)
+internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, Func<string, bool> tokenOk, TimeProvider time, TerminalSocketLimiter? limiter = null)
 {
     private const int MaxPasteBytes = 256 * 1024;
     private static readonly TimeSpan _helloWithin = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan _pingEvery = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan _pongWithin = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan _closeWithin = TimeSpan.FromSeconds(1);
 
     /// <summary>Runs the socket until it closes.</summary>
     /// <param name="session">The session.</param>
@@ -35,7 +35,7 @@ internal sealed class TerminalSocketSession(ITerminalPaneSource source, Func<str
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            await channel.Close(1001, "Serve is stopping", CancellationToken.None).ConfigureAwait(false);
+            await CloseSoon(channel, 1001, "Serve is stopping").ConfigureAwait(false);
         }
     }
 
@@ -44,6 +44,13 @@ internal sealed class TerminalSocketSession(ITerminalPaneSource source, Func<str
         var hello = await ReadHello(channel, cancellationToken).ConfigureAwait(false);
         if (hello is null)
         {
+            return;
+        }
+
+        using var slot = limiter?.TryAcquire();
+        if (limiter is not null && slot is null)
+        {
+            await channel.Close(4019, SindriErrors.AgentTerminalLimitReached.Code, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -67,7 +74,7 @@ internal sealed class TerminalSocketSession(ITerminalPaneSource source, Func<str
         var pane = opened.Value;
         await using (pane.ConfigureAwait(false))
         {
-            await channel.Send(TerminalSocketText.Ready(pane.Host), cancellationToken).ConfigureAwait(false);
+            await channel.Send(TerminalSocketText.Ready(pane.Host, pane.ReadOnly), cancellationToken).ConfigureAwait(false);
             await Drive(pane, channel, cancellationToken).ConfigureAwait(false);
         }
     }
@@ -146,7 +153,7 @@ internal sealed class TerminalSocketSession(ITerminalPaneSource source, Func<str
     private static int Dimension(JsonElement root, string name, int fallback) =>
         root.TryGetProperty(name, out var value) && value.TryGetInt32(out var number) ? number : fallback;
 
-    private static async Task PumpFrames(IOpenTerminalPane pane, ITerminalChannel channel, CancellationTokenSource stop)
+    private async Task PumpFrames(IOpenTerminalPane pane, ITerminalChannel channel, CancellationTokenSource stop)
     {
         try
         {
@@ -159,19 +166,39 @@ internal sealed class TerminalSocketSession(ITerminalPaneSource source, Func<str
 
             if (!dead && !stop.IsCancellationRequested)
             {
-                await channel.Close(4016, SindriErrors.AgentPaneGone.Code, CancellationToken.None).ConfigureAwait(false);
+                await CloseSoon(channel, 4016, SindriErrors.AgentPaneGone.Code).ConfigureAwait(false);
                 await stop.CancelAsync().ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (!stop.IsCancellationRequested)
         {
             // The source's own call budget fired, not the socket closing: the screen would freeze while pings keep passing, so close with a code.
-            await channel.Close(4016, SindriErrors.AgentPaneGone.Code, CancellationToken.None).ConfigureAwait(false);
+            await CloseSoon(channel, 4016, SindriErrors.AgentPaneGone.Code).ConfigureAwait(false);
             await stop.CancelAsync().ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
             // the socket is closing
+        }
+    }
+
+    private static async Task Answered(Task sent, SemaphoreSlim pong, CancellationToken cancellationToken)
+    {
+        await sent.ConfigureAwait(false);
+        await pong.WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: a peer that vanished may never take the close, and a stuck frame holds the channel; the close gets a moment, then the view ends without it
+    private async Task CloseSoon(ITerminalChannel channel, int code, string reason)
+    {
+        using var within = new CancellationTokenSource(_closeWithin, time);
+        try
+        {
+            await channel.Close(code, reason, within.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // the peer is not taking it
         }
     }
 
@@ -182,14 +209,15 @@ internal sealed class TerminalSocketSession(ITerminalPaneSource source, Func<str
             while (true)
             {
                 await Task.Delay(_pingEvery, time, stop.Token).ConfigureAwait(false);
-                await channel.Send("""{"t":"ping"}""", stop.Token).ConfigureAwait(false);
+                // why: the deadline covers the send too. A peer that vanished stops taking bytes, and the send then never finishes by itself
+                var sent = channel.Send("""{"t":"ping"}""", stop.Token).AsTask();
                 try
                 {
-                    await pong.WaitAsync(stop.Token).WaitAsync(_pongWithin, time, stop.Token).ConfigureAwait(false);
+                    await Answered(sent, pong, stop.Token).WaitAsync(_pongWithin, time, stop.Token).ConfigureAwait(false);
                 }
                 catch (TimeoutException)
                 {
-                    await channel.Close(1001, "no pong in 10 s", CancellationToken.None).ConfigureAwait(false);
+                    await CloseSoon(channel, 1001, "no pong in 10 s").ConfigureAwait(false);
                     await stop.CancelAsync().ConfigureAwait(false);
                     return;
                 }
@@ -201,7 +229,7 @@ internal sealed class TerminalSocketSession(ITerminalPaneSource source, Func<str
         }
     }
 
-    private static async ValueTask ReceiveLoop(IOpenTerminalPane pane, ITerminalChannel channel, SemaphoreSlim pong, CancellationToken cancellationToken)
+    private async ValueTask ReceiveLoop(IOpenTerminalPane pane, ITerminalChannel channel, SemaphoreSlim pong, CancellationToken cancellationToken)
     {
         try
         {
@@ -216,80 +244,12 @@ internal sealed class TerminalSocketSession(ITerminalPaneSource source, Func<str
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             // A send hit the source's call budget while the socket was still open: close with a code, not silently.
-            await channel.Close(4016, SindriErrors.AgentPaneGone.Code, CancellationToken.None).ConfigureAwait(false);
+            await CloseSoon(channel, 4016, SindriErrors.AgentPaneGone.Code).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
             // the pinger or the pump ended the socket
         }
-    }
-
-    /// <summary>Applies one client message. Returns false when the socket was closed for it.</summary>
-    private static async ValueTask<bool> Apply(IOpenTerminalPane pane, ITerminalChannel channel, SemaphoreSlim pong, string message, CancellationToken cancellationToken)
-    {
-        JsonDocument doc;
-        try
-        {
-            doc = JsonDocument.Parse(message);
-        }
-        catch (JsonException)
-        {
-            return true;   // not a message of the table: dropped
-        }
-
-        using (doc)
-        {
-            var root = doc.RootElement;
-            var kind = root.TryGetProperty("t", out var t) ? t.GetString() : null;
-            if (string.Equals(kind, "paste", StringComparison.Ordinal) && root.TryGetProperty("text", out var body) && body.GetString() is { } pasted)
-            {
-                return await Paste(pane, channel, pasted, cancellationToken).ConfigureAwait(false);
-            }
-
-            await Typed(pane, pong, kind, root, cancellationToken).ConfigureAwait(false);
-        }
-
-        return true;
-    }
-
-    private static async ValueTask Typed(IOpenTerminalPane pane, SemaphoreSlim pong, string? kind, JsonElement root, CancellationToken cancellationToken)
-    {
-        switch (kind)
-        {
-            case "key" when root.TryGetProperty("key", out var key) && key.GetString() is { } name:
-                _ = await pane.SendKey(name, cancellationToken).ConfigureAwait(false);   // a name outside the list is dropped: no echo
-                break;
-            case "key" when root.TryGetProperty("text", out var text) && text.GetString() is { } literal:
-                _ = await pane.SendText(literal, cancellationToken).ConfigureAwait(false);
-                break;
-            case "scroll" when ScrollBack(root) is { } rows:
-                _ = await pane.Scroll(rows, cancellationToken).ConfigureAwait(false);   // the source clamps it to the history; a missing or fractional number is dropped
-                break;
-            case "size":
-                _ = await pane.Resize(new HostSize(Dimension(root, "cols", 0), Dimension(root, "rows", 0)), cancellationToken).ConfigureAwait(false);
-                break;
-            case "pong":
-                _ = pong.Release();
-                break;
-            default:
-                break;
-        }
-    }
-
-    /// <summary>The rows a scroll message asks for, or null when 'back' is missing or not a whole number.</summary>
-    private static int? ScrollBack(JsonElement root) =>
-        root.TryGetProperty("back", out var back) && back.ValueKind == JsonValueKind.Number && back.TryGetInt64(out var rows) ? (int)Math.Clamp(rows, 0, int.MaxValue) : null;
-
-    private static async ValueTask<bool> Paste(IOpenTerminalPane pane, ITerminalChannel channel, string pasted, CancellationToken cancellationToken)
-    {
-        if (Encoding.UTF8.GetByteCount(pasted) > MaxPasteBytes)
-        {
-            await channel.Close(1009, "paste is over 256 KiB", cancellationToken).ConfigureAwait(false);
-            return false;
-        }
-
-        _ = await pane.Paste(pasted, cancellationToken).ConfigureAwait(false);
-        return true;
     }
 }
 #pragma warning restore MA0182

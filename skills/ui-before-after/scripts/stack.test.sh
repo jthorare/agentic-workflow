@@ -154,6 +154,20 @@ test_sso_reports_an_expired_session_with_the_login_command() {
   UI_BEFORE_AFTER_SSO_CHECK=true bash "$STACK" sso || fail "sso command valid: exit $?, want 0"
 }
 
+test_sso_probe_that_hangs_exits_2_within_the_timeout() {
+  local err status start
+  start=$(date +%s)
+  err=$(UI_BEFORE_AFTER_SSO_CHECK='sleep 30' UI_BEFORE_AFTER_SSO_TIMEOUT_S=1 bash "$STACK" sso 2>&1 >/dev/null)
+  status=$?
+  [ "$status" -eq 2 ] || fail "sso hang: exit $status, want 2"
+  [ $(($(date +%s) - start)) -lt 10 ] || fail "sso hang: the probe was not cut off"
+  [[ "$err" == *"did not answer"* && "$err" == *"aws sso login"* ]] || fail "sso hang: stderr lacks the timeout and the login command: $err"
+}
+
+test_sso_check_none_skips_the_probe() {
+  UI_BEFORE_AFTER_SSO_CHECK=none bash "$STACK" sso || fail "sso none: exit $?, want 0"
+}
+
 test_up_refuses_a_port_held_by_something_unmanaged() {
   local dir err status listener
   dir=$(make_stub_worktree)
@@ -411,6 +425,8 @@ test_free_stops_everything_releases_the_slot_and_forgets_the_worktree
 test_free_without_a_slot_does_nothing
 test_app_up_stops_its_own_storybook_first_because_dev_local_starts_one
 test_storybook_up_reuses_the_app_stacks_storybook
+test_sso_probe_that_hangs_exits_2_within_the_timeout
+test_sso_check_none_skips_the_probe
 test_up_refuses_a_port_held_by_something_unmanaged
 test_up_waits_for_another_start_and_gives_up_when_it_never_finishes
 test_up_takes_over_a_start_lock_left_by_a_dead_run
@@ -422,7 +438,7 @@ test_storybook_up_needs_no_sso_and_reuses_its_own_run_until_down
 test_storybook_up_refuses_a_port_held_by_something_unmanaged
 
 if [ "$FAILURES" -eq 0 ]; then
-  echo "20 passed"
+  echo "22 passed"
 else
   echo "$FAILURES failed"
   exit 1

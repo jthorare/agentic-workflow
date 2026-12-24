@@ -148,4 +148,36 @@ public sealed class HostRulesTests
         Assert.Empty(HostChain.Ancestors(new Dictionary<int, ProcessEntry> { [10] = a }, a));
         Assert.Equal(HostChain.MaxSteps, HostChain.Ancestors(long_, long_[1]).Count);
     }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("tmux", "tmux", null)]
+    [InlineData("tmux", "/opt/homebrew/bin/tmux", "/opt/homebrew/bin/tmux")]
+    [InlineData("tmux", null, null)]
+    public void HostRules_finds_a_macos_tmux_server_named_tmux(string comm, string? argv0, string? exe)
+    {
+        var server = Proc(400, 1, comm, argv0: argv0, exe: exe, tty: 0);
+        var table = new[]
+        {
+            server, Proc(410, 400, "zsh"), Proc(411, 410, "claude"),
+            Proc(300, 1, "kitty"), Proc(305, 300, "zsh"), Proc(301, 305, "tmux", argv0: "tmux", tty: 34817),
+        };
+        var sources = TmuxSources(session: "snd-LCH-1");
+
+        var host = Detect(sources, table[2], table);
+
+        Assert.Equal(("tmux", "tmux · kitty"), (host.Kind, host.Label));
+        Assert.Equal(new TmuxFacts(Socket, "other", "snd-LCH-1", "%0") { AttachedClients = 1 }, host.Tmux);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void HostChain_does_not_classify_a_tmux_client_or_tmux_prefixed_process_as_a_tmux_server()
+    {
+        var clientWithTmuxExe = Proc(500, 1, "tmux: client", argv0: "tmux: client", exe: "/usr/bin/tmux");
+        var helper = Proc(501, 1, "tmux-resurrect", argv0: "tmux-resurrect");
+        var macServer = Proc(502, 1, "tmux", argv0: "tmux", tty: 0);
+
+        Assert.Null(HostChain.Classify([clientWithTmuxExe], [], allowTmux: true));
+        Assert.Null(HostChain.Classify([helper], [], allowTmux: true));
+        Assert.Null(HostChain.Classify([macServer], [], allowTmux: false));
+    }
 }

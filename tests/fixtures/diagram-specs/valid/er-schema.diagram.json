@@ -1,0 +1,251 @@
+{
+  "format": "er-schema",
+  "title": "Orders and billing schema",
+  "subtitle": "New and changed tables in this release",
+  "tables": [
+    {
+      "name": "customers",
+      "status": "existing",
+      "group": "Sales",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "constraints": [
+            "PK"
+          ]
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "constraints": [
+            "UK",
+            "NN"
+          ]
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "constraints": [
+            "NN"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "products",
+      "status": "existing",
+      "group": "Sales",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "constraints": [
+            "PK"
+          ]
+        },
+        {
+          "name": "sku",
+          "type": "text",
+          "constraints": [
+            "UK",
+            "NN"
+          ]
+        },
+        {
+          "name": "price_cents",
+          "type": "int",
+          "constraints": [
+            "NN"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "orders",
+      "status": "changed",
+      "group": "Sales",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "constraints": [
+            "PK"
+          ]
+        },
+        {
+          "name": "customer_id",
+          "type": "uuid",
+          "constraints": [
+            "FK",
+            "NN",
+            "IDX"
+          ]
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "constraints": [
+            "NN",
+            "IDX"
+          ]
+        },
+        {
+          "name": "tax_cents",
+          "type": "int",
+          "constraints": [
+            "NN"
+          ],
+          "change": "added"
+        },
+        {
+          "name": "legacy_note",
+          "type": "text",
+          "change": "removed"
+        }
+      ]
+    },
+    {
+      "name": "order_items",
+      "status": "new",
+      "group": "Sales",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "constraints": [
+            "PK"
+          ]
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "constraints": [
+            "FK",
+            "NN",
+            "IDX"
+          ]
+        },
+        {
+          "name": "product_id",
+          "type": "uuid",
+          "constraints": [
+            "FK"
+          ]
+        },
+        {
+          "name": "qty",
+          "type": "int",
+          "constraints": [
+            "NN"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "invoices",
+      "status": "new",
+      "group": "Billing",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "constraints": [
+            "PK"
+          ]
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "constraints": [
+            "FK",
+            "UK",
+            "NN"
+          ]
+        },
+        {
+          "name": "issued_at",
+          "type": "timestamptz",
+          "constraints": [
+            "NN"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "payments",
+      "status": "new",
+      "group": "Billing",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "constraints": [
+            "PK"
+          ]
+        },
+        {
+          "name": "invoice_id",
+          "type": "uuid",
+          "constraints": [
+            "FK",
+            "NN",
+            "IDX"
+          ]
+        },
+        {
+          "name": "method",
+          "type": "text",
+          "constraints": [
+            "NN"
+          ]
+        }
+      ]
+    }
+  ],
+  "refs": [
+    {
+      "from": "orders.customer_id",
+      "to": "customers.id",
+      "cardinality": "1:N"
+    },
+    {
+      "from": "order_items.order_id",
+      "to": "orders.id",
+      "cardinality": "1:N"
+    },
+    {
+      "from": "order_items.product_id",
+      "to": "products.id",
+      "cardinality": "0..1:N"
+    },
+    {
+      "from": "invoices.order_id",
+      "to": "orders.id",
+      "cardinality": "1:1"
+    },
+    {
+      "from": "payments.invoice_id",
+      "to": "invoices.id",
+      "cardinality": "1:N"
+    }
+  ],
+  "groups": [
+    {
+      "name": "Sales",
+      "tables": [
+        "customers",
+        "products",
+        "orders",
+        "order_items"
+      ]
+    },
+    {
+      "name": "Billing",
+      "tables": [
+        "invoices",
+        "payments"
+      ]
+    }
+  ]
+}

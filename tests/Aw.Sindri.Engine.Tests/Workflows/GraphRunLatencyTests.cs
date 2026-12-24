@@ -75,7 +75,7 @@ public sealed class GraphRunLatencyTests : IDisposable
         var options = new TemporalWorkerOptions(queue)
             .AddWorkflow<GraphWorkflow>()
             .AddWorkflow<GraphIterationWorkflow>()
-            .AddAllActivities(new GraphRunActivities(runs, workflows, starter, mirror, new GraphRunItemRepair(new SpyRunItemRepair(), NullLogger<GraphRunItemRepair>.Instance)))
+            .AddAllActivities(new GraphRunActivities(runs, workflows, starter, mirror, new GraphRunAftermath(new GraphRunItemRepair(new SpyRunItemRepair(), NullLogger<GraphRunItemRepair>.Instance), new GraphRunBoardOutcome(new SpyBoardRunOutcomes(), NullLogger<GraphRunBoardOutcome>.Instance))))
             .AddAllActivities(new GraphBlockActivities(registry, runs, workflows));
         using var worker = new TemporalWorker(client, options);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);

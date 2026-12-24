@@ -26,6 +26,12 @@ public sealed record GraphSpec(
     public GraphBudget? Budget { get; init; }
 
     /// <summary>
+    /// Gets how many runs of a 'queue' workflow may work at the same time, a whole number above 0, or null: then one, and a run waiting for a person's answer keeps its place.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MaxRuns { get; init; }
+
+    /// <summary>
     /// Gets the node whose output is the run's result, what 'run_workflow' and 'workflow_result' read (#3807), or null: then the result is what the nodes no edge leaves gave.
     /// The result is kept up to 64 KB on its own; a larger one is stored as a marker, never as null.
     /// </summary>

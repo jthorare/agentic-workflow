@@ -24,6 +24,7 @@ public sealed class ProjectFactsTests
     private readonly FakeRecordStore _store = new();
     private readonly FakeSourceIdentityStore _identities = new();
     private readonly FakeIndexSync _sync = new();
+    private readonly FakeLinearProjectUpdateStore _updates = new();
 
     [Fact]
     public async Task OpenIssues_counts_open_visible_issues_of_the_project_and_no_others()
@@ -279,6 +280,41 @@ public sealed class ProjectFactsTests
         _ = await _store.Commit(RecordSamples.Batch(LinearSourceIds.Issues, 1, issues), TestContext.Current.CancellationToken);
     }
 
+    [Fact]
+    public async Task The_asked_projects_updates_come_newest_first()
+    {
+        await Seed(Project(_alpha, "Alpha"), Project(_beta, "Beta"));
+        await PutUpdates(Update("u-old", "alpha", _projectAt.AddDays(-2)), Update("u-new", "alpha", _projectAt), Update("u-beta", "beta", _projectAt));
+
+        var answer = await Read([_alpha], updatesOf: _alpha);
+
+        Assert.Equal(["u-new", "u-old"], [.. answer.Updates.Select(u => u.Id.Value)], StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task No_updates_come_unless_asked_or_for_a_project_the_caller_cannot_see()
+    {
+        await Seed(Project(_alpha, "Alpha"), Project(_hidden, "Hidden", audience: "linear:OTHER"));
+        await PutUpdates(Update("u-alpha", "alpha", _projectAt), Update("u-hidden", "hidden", _projectAt));
+
+        var unasked = await Read([_alpha]);
+        var unseen = await Read([_hidden], updatesOf: _hidden);
+
+        Assert.Empty(unasked.Updates);
+        Assert.Empty(unseen.Updates);
+    }
+
+    private static LinearProjectUpdateRow Update(string id, string project, DateTimeOffset createdAt) =>
+        new(ExternalId.From(id), ExternalId.From(project), "atRisk", "Blocked on pricing", ExternalId.From("usr1"), createdAt);
+
+    private async Task PutUpdates(params LinearProjectUpdateRow[] rows)
+    {
+        foreach (var row in rows)
+        {
+            _ = await _updates.Put(row, TestContext.Current.CancellationToken);
+        }
+    }
+
     // PR 4 is attached to issue 1; PR 5 names its key instead
     private static StoredRecord Pr(int number, RecordState state, DateTimeOffset updatedAt) =>
         RecordSamples.Record("github:pr/acme/aw-split-panes/" + number.ToString(CultureInfo.InvariantCulture), source: RecordSamples.Github) with
@@ -293,11 +329,11 @@ public sealed class ProjectFactsTests
     private async Task SeedPrs(params StoredRecord[] prs) =>
         _ = await _store.Commit(RecordSamples.Batch(RecordSamples.Github, 1, [.. prs.Select(p => RecordSamples.Write(p, p.Title))]), TestContext.Current.CancellationToken);
 
-    private GetProjectFactsService Service() => new(_store, _identities, _sync);
+    private GetProjectFactsService Service() => new(_store, _identities, _sync, _updates);
 
-    private async Task<ProjectFactsAnswer> Read(IReadOnlyList<RecordKey> attached, string settings = Teams)
+    private async Task<ProjectFactsAnswer> Read(IReadOnlyList<RecordKey> attached, string settings = Teams, RecordKey? updatesOf = null)
     {
-        var answer = await Service().Handle(new GetProjectFactsRequest(new ProjectFactsRequest(attached), MapWorld.HumanWith(settings)), TestContext.Current.CancellationToken);
+        var answer = await Service().Handle(new GetProjectFactsRequest(new ProjectFactsRequest(attached) { UpdatesOf = updatesOf }, MapWorld.HumanWith(settings)), TestContext.Current.CancellationToken);
         Assert.False(answer.IsError);
         return answer.Value;
     }

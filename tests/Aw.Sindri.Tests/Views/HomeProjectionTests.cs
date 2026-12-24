@@ -54,6 +54,21 @@ public sealed class HomeProjectionTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Changed_fills_in_an_empty_repo_and_never_replaces_one()
+    {
+        await _h.Fold(EventTypes.HomeRowRaised, new HomeRowRaised(HomeRowSamples.Row(), _edges));
+
+        await _h.Fold(EventTypes.HomeRowChanged, InRepo(version: 2, "demo"));
+        Assert.Equal("demo", (await Row())!.Repo?.Value);
+
+        await _h.Fold(EventTypes.HomeRowChanged, InRepo(version: 3, "other"));
+        Assert.Equal("demo", (await Row())!.Repo?.Value);
+    }
+
+    private static HomeRowChanged InRepo(long version, string repo) =>
+        new(_id, version, Title: null, Facts: null, WaitsOn: null, Rank: null, BlocksList: null, Links: null, Actions: null, Source: null, Edges: null, Decision: null, RepoName.From(repo));
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Changed_with_edges_replaces_the_row_edges()
     {
         await _h.Fold(EventTypes.HomeRowRaised, new HomeRowRaised(HomeRowSamples.Row(), _edges));

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Testing;
@@ -13,6 +14,13 @@ namespace Aw.Sindri.Testing;
 /// <param name="unreadable">When given, a stored row that can't be deserialized reads as absent and is counted here; when null it is an error.</param>
 internal sealed class InMemoryViewRows(Dictionary<string, SortedDictionary<string, string>> tables, JsonSerializerOptions options, UnreadableRows? unreadable = null) : IViewRows
 {
+    private readonly List<ViewSkip> _skipped = [];
+
+    /// <summary>The events the projections passed over through these rows.</summary>
+    public IReadOnlyList<ViewSkip> Skipped => _skipped;
+
+    public void PassOver(LedgerEvent recorded, string detail) => _skipped.Add(new ViewSkip(recorded.Sequence, recorded.Envelope.Type, detail));
+
     /// <summary>Empty tables for every view.</summary>
     /// <returns>The tables.</returns>
     public static Dictionary<string, SortedDictionary<string, string>> Empty() =>
@@ -25,26 +33,29 @@ internal sealed class InMemoryViewRows(Dictionary<string, SortedDictionary<strin
         source.ToDictionary(t => t.Key, t => new SortedDictionary<string, string>(t.Value, StringComparer.Ordinal), StringComparer.Ordinal);
 
     public ValueTask<Result<TRow?>> Get<TRow>(string view, string key, CancellationToken cancellationToken)
+        where TRow : class => ValueTask.FromResult(GetRow<TRow>(view, key));
+
+    internal Result<TRow?> GetRow<TRow>(string view, string key)
         where TRow : class
     {
         if (!tables.TryGetValue(view, out var table))
         {
-            return ValueTask.FromResult<Result<TRow?>>(Unknown(view));
+            return Unknown(view);
         }
 
         if (!table.TryGetValue(key, out var text))
         {
-            return ValueTask.FromResult<Result<TRow?>>((TRow?)null);
+            return (TRow?)null;
         }
 
         var row = AwJson.Deserialize<TRow>(Encoding.UTF8.GetBytes(text), options);
         if (row.IsError && unreadable is not null)
         {
             unreadable.Note();
-            return ValueTask.FromResult<Result<TRow?>>((TRow?)null);
+            return (TRow?)null;
         }
 
-        return ValueTask.FromResult(row.IsError ? row.Error : Found(row.Value));
+        return row.IsError ? row.Error : Found(row.Value);
     }
 
     /// <summary>Every row of <paramref name="view"/>, ordered by key.</summary>
@@ -71,6 +82,28 @@ internal sealed class InMemoryViewRows(Dictionary<string, SortedDictionary<strin
         }
 
         var texts = table
+            .Where(r => string.CompareOrdinal(r.Key, afterKey) > 0 && (beforeKey is null || string.CompareOrdinal(r.Key, beforeKey) < 0))
+            .Take(max)
+            .Select(r => r.Value);
+        return Read<TRow>(texts);
+    }
+
+    /// <summary>The rows of <paramref name="view"/> with keys strictly between the bounds, in descending key order, at most <paramref name="max"/>.</summary>
+    /// <typeparam name="TRow">The row record.</typeparam>
+    /// <param name="view">The view.</param>
+    /// <param name="afterKey">The lower bound (exclusive).</param>
+    /// <param name="beforeKey">The upper bound (exclusive), or null.</param>
+    /// <param name="max">The most rows.</param>
+    /// <returns>The rows.</returns>
+    public Result<IReadOnlyList<TRow>> RangeDescending<TRow>(string view, string afterKey, string? beforeKey, int max)
+        where TRow : class
+    {
+        if (!tables.TryGetValue(view, out var table))
+        {
+            return Unknown(view);
+        }
+
+        var texts = table.Reverse()
             .Where(r => string.CompareOrdinal(r.Key, afterKey) > 0 && (beforeKey is null || string.CompareOrdinal(r.Key, beforeKey) < 0))
             .Take(max)
             .Select(r => r.Value);

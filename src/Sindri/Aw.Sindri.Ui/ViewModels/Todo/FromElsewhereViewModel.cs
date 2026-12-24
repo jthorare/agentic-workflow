@@ -41,6 +41,9 @@ internal sealed class FromElsewhereViewModel(ISindriApi api) : ObservableObject
     /// <summary>The parts that are drawn, in order: Reviews, Linear.</summary>
     public IReadOnlyList<ElsewherePartViewModel> Parts { get; private set => Set(ref field, value); } = [];
 
+    /// <summary>True when the line already links to the count of PRs waiting on the owner.</summary>
+    public bool HasReviewsCount => Parts.Any(part => part.Part == ElsewherePart.Reviews && !part.CanRetry && !part.IsAction);
+
     /// <summary>The line's name for a screen reader.</summary>
 #pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
     public string Name => Labels.ElsewhereName;
@@ -164,6 +167,7 @@ internal sealed class FromElsewhereViewModel(ISindriApi api) : ObservableObject
         }
 
         (Text, Parts) = (text, parts);
+        OnChanged(nameof(HasReviewsCount));
     }
 
     private ElsewherePartViewModel? ReviewsPart() =>

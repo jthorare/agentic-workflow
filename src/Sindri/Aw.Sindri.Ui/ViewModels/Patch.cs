@@ -14,6 +14,14 @@ internal static class Patch
     /// <param name="target">What it should hold; instances already in the list are the ones to keep.</param>
     /// <typeparam name="T">The item type.</typeparam>
     internal static void To<T>(ObservableCollection<T> list, IReadOnlyList<T> target)
+        where T : class => To(list, target, stays: null);
+
+    /// <summary>As <see cref="To{T}(ObservableCollection{T}, IReadOnlyList{T})"/>, and one item is never moved: the others move around it. A moved item's controls are built again, so this is the one that holds focus.</summary>
+    /// <param name="list">The bound list.</param>
+    /// <param name="target">What it should hold; instances already in the list are the ones to keep.</param>
+    /// <param name="stays">The item to leave in place; null, or one that isn't in both lists, changes nothing.</param>
+    /// <typeparam name="T">The item type.</typeparam>
+    internal static void To<T>(ObservableCollection<T> list, IReadOnlyList<T> target, T? stays)
         where T : class
     {
         var keep = new HashSet<T>(target, ReferenceEqualityComparer.Instance);
@@ -27,6 +35,11 @@ internal static class Patch
 
         for (var i = 0; i < target.Count; i++)
         {
+            if (stays is not null && ReferenceEquals(target[i], stays))
+            {
+                MoveBehind(list, stays, i);
+            }
+
             if (i < list.Count && ReferenceEquals(list[i], target[i]))
             {
                 continue;
@@ -41,6 +54,16 @@ internal static class Patch
             {
                 list.Insert(i, target[i]);
             }
+        }
+    }
+
+    // Everything before 'at' is in its place already, so what still sits between there and the item belongs after it.
+    private static void MoveBehind<T>(ObservableCollection<T> list, T item, int at)
+        where T : class
+    {
+        for (var between = IndexOf(list, item, at) - at; between > 0; between--)
+        {
+            list.Move(at, list.Count - 1);
         }
     }
 

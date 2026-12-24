@@ -32,9 +32,12 @@ public static class ConnectorsErrors
     /// <summary>AW-CONNECTORS-009.</summary>
     public static readonly ErrorDefinition RateLimited = new("AW-CONNECTORS-009", ErrorKind.RateLimited, "The source is rate limited; the next pull resumes from the cursor");
 
+    /// <summary>AW-CONNECTORS-010: GitHub answered 403 with an X-GitHub-SSO header. The token is good, but the organization has not authorized it for SAML SSO; signing in again changes nothing.</summary>
+    public static readonly ErrorDefinition SsoRequired = new("AW-CONNECTORS-010", ErrorKind.Forbidden, "The organization needs the token authorized for SSO; signing in again does not fix it");
+
     /// <summary>SND-INDEX-013 (the owned index spec §12.3 calls it 006, which the embed server already has): a Slack channel that is not in the profile, or a direct message. No request was sent.</summary>
     public static readonly ErrorDefinition ChannelNotAllowed = new("SND-INDEX-013", ErrorKind.Forbidden, "A channel is not in the profile, or is a direct message; no request was sent");
 
     /// <summary>Every Connectors error, for ErrorCatalogue.Validate.</summary>
-    public static IReadOnlyList<ErrorDefinition> All { get; } = [Invalid, Unauthorized, HostRefused, RedirectRefused, Unreachable, BadReply, AccessDenied, NotFound, RateLimited, ChannelNotAllowed];
+    public static IReadOnlyList<ErrorDefinition> All { get; } = [Invalid, Unauthorized, HostRefused, RedirectRefused, Unreachable, BadReply, AccessDenied, NotFound, RateLimited, SsoRequired, ChannelNotAllowed];
 }

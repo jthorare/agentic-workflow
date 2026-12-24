@@ -7,4 +7,5 @@ namespace Aw.Sindri.Features.PollConnections;
 /// <param name="Connection">The connection.</param>
 /// <param name="Kind">The event kind.</param>
 /// <param name="Triggers">The triggers.</param>
-internal sealed record PollGroup(ConnectionName Connection, EventKind Kind, IReadOnlyList<PollTrigger> Triggers);
+/// <param name="Observed">The repositories whose pull request changes are recorded for the Mate watch (issue 5730); null when none are.</param>
+internal sealed record PollGroup(ConnectionName Connection, EventKind Kind, IReadOnlyList<PollTrigger> Triggers, IReadOnlySet<string>? Observed = null);

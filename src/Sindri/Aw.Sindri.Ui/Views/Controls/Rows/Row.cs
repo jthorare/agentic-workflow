@@ -206,12 +206,17 @@ internal sealed partial class Row : Control
         UpdateStrip();
     }
 
-    // "<state>, <title>, <facts>, waits on <who>, <age>": what a screen reader says for the row, and what aw-ui-driver reports as its text.
+    // "<state>, <title>, <sub-line>, <facts>, waits on <who>, <age>": what a screen reader says for the row, and what aw-ui-driver reports as its text.
     private static string StateWord(IRowItem item) => (item.StateKey ?? item.StateClass.ToString()).Replace('-', ' ').ToLowerInvariant();
 
     private static string SpokenName(IRowItem item, string state)
     {
         var parts = new List<string> { state, item.Title };
+        if (!string.IsNullOrEmpty(item.SubLine))
+        {
+            parts.Add(item.SubLine);
+        }
+
         parts.AddRange(item.Facts.Values.Select(f => f.Text).Where(t => !string.IsNullOrEmpty(t)));
         if (item.WaitsOn is { } waits && waits.Who != RowWho.Nobody)
         {

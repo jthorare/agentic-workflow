@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text.Json;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Host;
 using Aw.Sindri.Tests.Jobs;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
 

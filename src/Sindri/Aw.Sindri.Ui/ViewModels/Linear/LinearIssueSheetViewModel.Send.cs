@@ -84,6 +84,7 @@ internal sealed partial class LinearIssueSheetViewModel
         SettleQuestion();
         Lock(locked: false);
         StatusLine = applied.AlreadyApplied == true ? Labels.LinearAlreadySaved
+            : Labels.LinearNotRecorded(applied.Warning) ? Labels.LinearSavedNotRecorded
             : applied.Warning is not null ? Labels.LinearSavedAfterSync
             : Labels.LinearSaved(StatusText.Clock(applied.Issue.UpdatedAt));
         FocusRequested?.Invoke(this, new ValueEventArgs<LinearIssueFocus>(LinearIssueFocus.Title));

@@ -94,6 +94,12 @@ internal sealed partial class ProjectsPageViewModel
     /// <summary>True when the Finished and Hidden folds belong to the view: on Projects only.</summary>
     public bool ShowsFolds => View == ProjectView.All;
 
+    /// <summary>True when the Triage tab is selected (#5249).</summary>
+    public bool IsTriageView => View == ProjectView.Triage;
+
+    /// <summary>True when the served project empty block should show (never alongside the Triage panel).</summary>
+    public bool ShowsEmptyBlock => IsEmptyBlock && !IsTriageView;
+
     /// <summary>The footer's key hints.</summary>
     public IReadOnlyList<ProjectKeyHint> KeyHints { get; private set => Set(ref field, value); } = [.. Labels.ProjectsKeyHints.Select(h => new ProjectKeyHint(h.Key, h.Word))];
 
@@ -161,6 +167,8 @@ internal sealed partial class ProjectsPageViewModel
         }
 
         OnChanged(nameof(ShowsFolds));
+        OnChanged(nameof(IsTriageView));
+        OnChanged(nameof(ShowsEmptyBlock));
     }
 
     /// <summary>The Sort menu picked a sort.</summary>

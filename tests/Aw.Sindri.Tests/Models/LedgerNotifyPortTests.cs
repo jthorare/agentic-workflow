@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Host.Models;
 
 namespace Aw.Sindri.Tests.Models;
@@ -17,7 +18,7 @@ public sealed class LedgerNotifyPortTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private LedgerNotifyPort Port() => new(_h.Store, _h.Held, _h.Events, _h.Callers);
+    private LedgerNotifyPort Port() => new(_h.Store, _h.Held, _h.Events, _h.Callers, _h.Profiles);
 
     [Fact]
     public async Task A_post_appends_one_event_with_the_run_node_title_and_body()
@@ -57,4 +58,57 @@ public sealed class LedgerNotifyPortTests
         Assert.True(posted.IsError);
         Assert.Empty(_h.Store.Events);
     }
+
+    [Fact]
+    public async Task A_note_the_owner_opted_in_is_recorded_as_quiet()
+    {
+        _ = await _h.HoldLease();
+        _h.Profiles.Live = With(new DigestSettings(Enabled: true, Quiet: ["nightly/notify"]));
+
+        _ = await Port().Post(_run, _node, "Nothing drifted", body: null, Token);
+
+        Assert.True(Quiet());
+    }
+
+    [Fact]
+    public async Task A_note_that_is_not_opted_in_keeps_the_payload_it_had()
+    {
+        _ = await _h.HoldLease();
+        _h.Profiles.Live = With(new DigestSettings(Enabled: true, Quiet: ["nightly/say_done"]));
+
+        _ = await Port().Post(_run, _node, "Drifted", body: null, Token);
+
+        Assert.False(Quiet());
+    }
+
+    [Fact]
+    public async Task The_quiet_list_does_nothing_while_the_digest_is_off()
+    {
+        _ = await _h.HoldLease();
+        _h.Profiles.Live = With(new DigestSettings(Quiet: ["nightly/notify"]));
+
+        _ = await Port().Post(_run, _node, "Nothing drifted", body: null, Token);
+
+        Assert.False(Quiet());
+    }
+
+    [Fact]
+    public async Task A_profile_that_cannot_be_read_shows_the_note()
+    {
+        _ = await _h.HoldLease();
+        _h.Profiles.Live = Core.SindriErrors.ProfileUnreadable.With("permission denied");
+
+        var posted = await Port().Post(_run, _node, "Nothing drifted", body: null, Token);
+
+        Assert.True(posted.IsSuccess);
+        Assert.False(Quiet());
+    }
+
+    private static LoadedProfile With(DigestSettings digest)
+    {
+        var loaded = SliceHarness.Profile();
+        return loaded with { Profile = loaded.Profile with { Digest = digest } };
+    }
+
+    private bool Quiet() => JsonNode.Parse(Assert.Single(_h.Store.Events).Envelope.Payload)!["quiet"]?.GetValue<bool>() ?? false;
 }

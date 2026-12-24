@@ -18,6 +18,7 @@
 set -uo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MSL="$DIR/../meta-start-lock.sh"
+. "$DIR/../lib/test-portable.sh"   # touch_ago
 fail=0
 
 check() {
@@ -106,7 +107,7 @@ check "the live holder's pid file is still in the guard" "$([ -e "$G3/$V_PID" ] 
 # --- case 4: an old empty guard with a dead owner is cleared and the lock taken over (#2613) ---
 L4="$WORK/d.lock"; G4="$L4.takeover"
 ln -s "$(dead_pid)" "$L4"
-mkdir "$G4"; touch -t "$(date -v-5M +%Y%m%d%H%M 2> /dev/null || date -d '5 minutes ago' +%Y%m%d%H%M)" "$G4"   # BSD date -v, GNU date -d (macOS touch lacks a relative date)
+mkdir "$G4"; touch_ago "$G4" "5 minutes ago"   # close to the one-minute limit, so a limit that grows turns this row red (#5351)
 ( start_lock="$L4"; lane_pid=$$; lane=x; . "$MSL"; take_over_dead x; take_over_dead x ) 2> /dev/null
 check "an old empty guard does not block the takeover: the lock is gone after two calls" "$([ -L "$L4" ] && echo kept || echo unlinked)" "unlinked"
 

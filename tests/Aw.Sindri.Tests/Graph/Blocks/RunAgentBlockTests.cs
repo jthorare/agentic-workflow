@@ -88,13 +88,16 @@ public sealed class RunAgentBlockTests
         Assert.Contains(block.CheckConfig(JsonNode.Parse("""{"repo":"web","prompt":"p","timeout":"soon"}""")!.AsObject()), p => p.Field == "timeout");
         Assert.Contains(block.CheckConfig(JsonNode.Parse("""{"repo":"web","prompt":"p","agent":"codex","readOnlyRepos":["api"]}""")!.AsObject()), p => p.Field == "readOnlyRepos");
         Assert.DoesNotContain(block.CheckConfig(JsonNode.Parse("""{"repo":"web","prompt":"p","agent":"claude-code","readOnlyRepos":["api"]}""")!.AsObject()), p => p.Field == "readOnlyRepos");
+        Assert.Contains(block.CheckConfig(JsonNode.Parse("""{"repo":"web","prompt":"p","allowPush":"{{trigger.push}}"}""")!.AsObject()), p => p.Field == "allowPush");
+        Assert.Contains(block.CheckConfig(JsonNode.Parse("""{"repo":"web","prompt":"p","allowPush":"true"}""")!.AsObject()), p => p.Field == "allowPush");
+        Assert.Empty(block.CheckConfig(JsonNode.Parse("""{"repo":"web","prompt":"p","allowPush":true}""")!.AsObject()));
         Assert.Empty(block.Config.Check(JsonNode.Parse(block.Example)!.AsObject()));
     }
 
     [Fact]
     public void The_config_reads_into_its_parts()
     {
-        var config = RunAgentConfig.Parse(JsonNode.Parse("""{"repo":"web","readOnlyRepos":["api"],"agent":"codex","prompt":"go","outputs":{"ok":"boolean"},"timeout":"45m","connections":["linear"],"resources":{"wall":"30m"}}""")!.AsObject());
+        var config = RunAgentConfig.Parse(JsonNode.Parse("""{"repo":"web","readOnlyRepos":["api"],"agent":"codex","prompt":"go","outputs":{"ok":"boolean"},"timeout":"45m","connections":["linear"],"resources":{"wall":"30m"},"allowPush":true}""")!.AsObject());
 
         Assert.True(config.IsSuccess, config.IsError ? config.Error.Message : null);
         Assert.Equal("web", config.Value.Repo);
@@ -103,7 +106,11 @@ public sealed class RunAgentBlockTests
         Assert.Equal(TimeSpan.FromMinutes(45), config.Value.Timeout);
         Assert.Equal(TimeSpan.FromMinutes(30), config.Value.Wall);
         Assert.Equal(["linear"], config.Value.Connections);
-        Assert.Equal(RunAgentConfig.DefaultTimeout, RunAgentConfig.Parse(JsonNode.Parse("""{"repo":"web","prompt":"go"}""")!.AsObject()).Value.Timeout);
+        Assert.True(config.Value.AllowPush);
+        var defaultConfig = RunAgentConfig.Parse(JsonNode.Parse("""{"repo":"web","prompt":"go"}""")!.AsObject()).Value;
+        Assert.Equal(RunAgentConfig.DefaultTimeout, defaultConfig.Timeout);
+        Assert.False(defaultConfig.AllowPush);
+        Assert.True(RunAgentConfig.Parse(JsonNode.Parse("""{"repo":"web","prompt":"go","allowPush":"true"}""")!.AsObject()).IsError);
     }
 
     [Fact]

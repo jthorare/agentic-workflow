@@ -80,9 +80,6 @@ public sealed class SkillStepEnvironmentReachesSandboxTests : IAsyncLifetime
     private static readonly Dictionary<string, string> _onPurpose = new(StringComparer.Ordinal)
     {
         ["AW_SINDRI_LAUNCH_SECRET_FILE"] = "the launch secret goes by file (session wrap reads it); the plan's AW_SINDRI_LAUNCH_SECRET is supplied at start",
-        ["GH_TOKEN"] = "Scrub empties it; --clearenv leaves it unset, which is no token either way",
-        ["GITHUB_TOKEN"] = "Scrub empties it; --clearenv leaves it unset",
-        ["GH_ENTERPRISE_TOKEN"] = "Scrub empties it; --clearenv leaves it unset",
         ["AW_FORGE_TOKEN"] = "Scrub empties it; --clearenv leaves it unset",
         ["AW_REVIEW_GITHUB_TOKEN"] = "Scrub empties it; --clearenv leaves it unset",
     };

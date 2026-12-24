@@ -4,10 +4,14 @@ using Aw.Sindri.Core.Text;
 namespace Aw.Sindri.Infrastructure.Text;
 
 /// <summary>The secret finder over Aw.Redaction. A hit's span is the value group when the rule has one (every secret-assignment rule does), so the span text is the value and the name before it is the key.</summary>
-/// <param name="redactor">The redactor.</param>
-internal sealed class RedactingSecretFinder(IRedactor redactor) : ISecretFinder
+/// <param name="redactor">The redactor; its <see cref="Redactor.FixedPrefixRules"/> scan a binary file's lines.</param>
+internal sealed class RedactingSecretFinder(Redactor redactor) : ISecretFinder
 {
-    public IReadOnlyList<SecretHit> Find(string text, out bool complete)
+    public IReadOnlyList<SecretHit> Find(string text, out bool complete) => Find(redactor, text, out complete);
+
+    public IReadOnlyList<SecretHit> FindFixedPrefix(string text, out bool complete) => Find(redactor.FixedPrefixRules, text, out complete);
+
+    private static IReadOnlyList<SecretHit> Find(Redactor redactor, string text, out bool complete)
     {
         ArgumentNullException.ThrowIfNull(text);
         var result = redactor.Scrub(text);

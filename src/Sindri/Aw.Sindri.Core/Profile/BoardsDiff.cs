@@ -7,7 +7,30 @@ internal static class BoardsDiff
 {
     internal static IEnumerable<(string Key, string Value)> Keys(BoardSettings? boards)
     {
-        if (boards?.PrSync is not { } sync)
+        if (boards is null)
+        {
+            yield break;
+        }
+
+        foreach (var pair in PrSyncKeys(boards.PrSync))
+        {
+            yield return pair;
+        }
+
+        foreach (var pair in TriageKeys(boards.Triage))
+        {
+            yield return pair;
+        }
+
+        if (boards.Babysitter?.AllowedReviewers is { } reviewers)
+        {
+            yield return ("boards.babysitter.allowedReviewers", string.Join(',', reviewers));
+        }
+    }
+
+    private static IEnumerable<(string Key, string Value)> PrSyncKeys(BoardPrSyncSettings? sync)
+    {
+        if (sync is null)
         {
             yield break;
         }
@@ -25,6 +48,83 @@ internal static class BoardsDiff
         if (sync.StaleHours is { } hours)
         {
             yield return ("boards.prSync.staleHours", hours.ToString(CultureInfo.InvariantCulture));
+        }
+    }
+
+    private static IEnumerable<(string Key, string Value)> TriageKeys(BoardTriageSettings? triage)
+    {
+        if (triage is null)
+        {
+            yield break;
+        }
+
+        foreach (var pair in TriageScalarKeys(triage))
+        {
+            yield return pair;
+        }
+
+        foreach (var pair in TriageCollectionKeys(triage))
+        {
+            yield return pair;
+        }
+    }
+
+    private static IEnumerable<(string Key, string Value)> TriageScalarKeys(BoardTriageSettings triage)
+    {
+        if (triage.Enabled is { } enabled)
+        {
+            yield return ("boards.triage.enabled", enabled ? "true" : "false");
+        }
+
+        if (triage.Connection is { } connection)
+        {
+            yield return ("boards.triage.connection", connection);
+        }
+
+        if (triage.Assignee is { } assigneeId)
+        {
+            yield return ("boards.triage.assigneeId", assigneeId);
+        }
+
+        if (triage.BugLabel is { } bugLabelId)
+        {
+            yield return ("boards.triage.bugLabelId", bugLabelId);
+        }
+
+        if (triage.WorkflowSlug is { } workflowSlug)
+        {
+            yield return ("boards.triage.workflowSlug", workflowSlug);
+        }
+
+        if (triage.DefaultRepo is { } defaultRepo)
+        {
+            yield return ("boards.triage.defaultRepo", defaultRepo);
+        }
+
+        if (triage.Board is { } boardId)
+        {
+            yield return ("boards.triage.boardId", boardId);
+        }
+    }
+
+    private static IEnumerable<(string Key, string Value)> TriageCollectionKeys(BoardTriageSettings triage)
+    {
+        if (triage.AllowedStates is { } stateIds)
+        {
+            yield return ("boards.triage.allowedStateIds", string.Join(',', stateIds));
+        }
+
+        if (triage.AllowedStateTypes is { } stateTypes)
+        {
+            yield return ("boards.triage.allowedStateTypes", string.Join(',', stateTypes));
+        }
+
+        if (triage.TeamRepos is { } teamRepos)
+        {
+            foreach (var (team, repo) in teamRepos.OrderBy(static p => p.Key, StringComparer.Ordinal))
+            {
+                yield return ($"boards.triage.teamRepos.{team}", repo);
+            }
         }
     }
 }
