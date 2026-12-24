@@ -43,6 +43,12 @@ internal sealed partial class SnapshotTerminalPaneLocator(ISessionSnapshot snaps
         }
 
         var discovered = Discovered(found);
+        // why: a tmux scan that was late or failed lists the session without its pane; "no pane" is final for the client, so it isn't said yet (#6261)
+        if (discovered.IsError && string.Equals(found.Host.Kind, "tmux", StringComparison.Ordinal) && pass.Problems.Any(static p => string.Equals(p.Source, "tmux", StringComparison.Ordinal)))
+        {
+            return SindriErrors.AgentPaneUnknown.With("the last scan could not ask tmux for the pane");
+        }
+
         return discovered.IsSuccess ? await MatesOwn(discovered.Value, cancellationToken).ConfigureAwait(false) : discovered;
     }
 
