@@ -38,6 +38,13 @@ public sealed class FakeScrubber(IReadOnlyList<(string Id, Regex Pattern)>? extr
     }
 
     /// <inheritdoc />
+    public bool IsSecretName(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return new[] { "password", "token", "api_key", "credentials" }.Any(word => name.Contains(word, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <inheritdoc />
     public ScrubbedField Clean(string raw, bool singleLine)
     {
         ArgumentNullException.ThrowIfNull(raw);

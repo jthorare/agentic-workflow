@@ -96,5 +96,7 @@ public sealed class GitHubRecordFeedsTests
         public ScrubbedField Clean(string raw, bool singleLine) => new(raw, Redacted: false, Blocked: false);
 
         public ScrubbedField Scrub(string value) => Clean(value, singleLine: false);
+
+        public bool IsSecretName(string name) => false;
     }
 }
