@@ -204,7 +204,7 @@ fresh; mkdir -p "$R/state"; chmod 500 "$R/state"; rel; expect "a state folder th
 fresh; touch "$F/cut"; rel; rm "$F/cut"; check "cut off after the upload left" test "$(uploads)" -eq 1; check_not "nothing recorded as published" test -e "$R/state/last-published-sha"
 rel; expect "a run cut off after the upload does not upload again" 1 "may already be" "--force"; check "still one upload" test "$(uploads)" -eq 1
 rel --force; expect "--force goes on, with the next number" 0 "as build 43"
-fresh; cp "$F/export.out" "$T/export.out"; echo 70 >"$F/export.exit"; echo "error: refused" >"$F/export.out"; rel; echo 0 >"$F/export.exit"; cp "$T/export.out" "$F/export.out"; rel; expect "a failed upload is still retried" 0 "as build 43"
+fresh; cp "$F/export.out" "$T/export.out"; echo 70 >"$F/export.exit"; echo "error: refused" >"$F/export.out"; rel; expect "a refused upload" 1 "the upload failed"; echo 0 >"$F/export.exit"; cp "$T/export.out" "$F/export.out"; rel; expect "a failed upload is still retried" 0 "as build 43"
 
 echo "== a full disk"
 fresh; echo 2097152 >"$F/free.kb"; rel; expect "too little room: names the disk" 1 "2 GB free on /Volumes/Fixture"; none "full disk"

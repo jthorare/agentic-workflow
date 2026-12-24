@@ -54,7 +54,7 @@ The signing happens with a certificate Apple keeps for the team ("cloud signing"
 5. It takes the next build number from App Store Connect. The number is always above the last one used here.
 6. It builds the app without signing it, under a Seatbelt profile. See "What can reach the key".
 7. It runs the phone tests (`tests/Aw.Sindri.Ui.Phone.Tests`) from the same copy of the commit and without the key. Their profile is the build's, and it also keeps them from writing where the built app is. A failed test, or a run in which no test passed, uploads nothing.
-8. It signs and uploads the app. Only this command gets the key. It counts as done only when Xcode's log says `Upload succeeded`.
+8. It signs and uploads the app. Only this command gets the key. It counts as done only when Xcode's log says `Upload succeeded`. When Xcode fails after that line, the app is up: `status` says so, and no run uploads the commit again by itself.
 9. It writes down the commit. One commit is one build.
 
 By default a build goes to testers of your own team only. `INTERNAL_ONLY=0` in `release.conf` changes that.
