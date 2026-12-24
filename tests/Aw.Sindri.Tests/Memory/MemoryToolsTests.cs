@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Aw.Kernel.Json;
 using Aw.Kernel.Services;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Features.CreateMemory;
@@ -23,7 +22,7 @@ public sealed class MemoryToolsTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private static ServiceProvider Services(MemoryHarness h) => new ServiceCollection()
-        .AddSingleton(AwJson.CreateOptions(SindriJsonContext.Default))
+        .AddSingleton(SindriJson.CreateOptions())
         .AddSingleton<IService<CreateMemoryRequest, CreateMemoryResponse>>(h.Create())
         .AddSingleton<IService<ListMemoriesRequest, ListMemoriesResponse>>(h.List())
         .AddSingleton<IService<WriteMemoryFactRequest, WriteMemoryFactResponse>>(h.Write())
