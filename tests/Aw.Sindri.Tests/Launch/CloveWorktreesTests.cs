@@ -112,6 +112,18 @@ public sealed class CloveWorktreesTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_clone_with_a_bisect_under_way_stays_and_clove_is_not_asked_to_remove_it()
+    {
+        var path = await Made("bisecting");
+        await TempGitRepo.GitIn(path, "bisect", "start");
+
+        var removed = await Clove().Remove(path, Token);
+
+        Assert.Equal(SindriErrors.WorktreeInUse.Code, removed.Error.Code);
+        Assert.DoesNotContain(await File.ReadAllLinesAsync(_log, Token), l => l.Contains(" remove ", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task A_clone_with_unpushed_commits_is_SND_WT_004()
     {
         var path = await Made("ahead");
