@@ -1,0 +1,124 @@
+version: 1
+name: "Triage Stage: To Do (/rootCause)"
+description: "Bug card, To Do: prove the cause."
+concurrency: unlimited
+nodes:
+  - id: "start"
+    type: "manual"
+    title: "Card entered Triage To Do"
+    config: {}
+  - id: "card"
+    type: "board_card"
+    title: "Read card"
+    config:
+      cardId: "{{trigger.payload.cardId}}"
+  - id: "guard"
+    type: "condition"
+    title: "Skip if hands-off"
+    config:
+      when: "not card.handsOff"
+  - id: "resolve"
+    type: "code"
+    title: "Resolve repo and bug brief"
+    config:
+      input: "{{card.snapshot}}"
+      code: |-
+        var issueKey = input?["issueKey"]?.GetValue<string>() ?? "";
+        var title = input?["title"]?.GetValue<string>() ?? "";
+        var boardRepo = input?["boardRepo"]?.GetValue<string>() ?? "";
+        var pr = input?["primaryPr"]?.GetValue<string>() ?? "";
+        var hash = pr.LastIndexOf('#');
+        var full = hash > 0 ? pr[..hash] : boardRepo;
+        var repo = full.Contains('/') ? full[(full.LastIndexOf('/') + 1)..] : "@board.repo@";
+        var evidenceUrl = "";
+        var handoffPath = "";
+        if (input?["links"] is JsonArray links)
+        {
+            foreach (var item in links)
+            {
+                var kind = item?["kind"]?.GetValue<string>() ?? "";
+                var reference = item?["reference"]?.GetValue<string>() ?? "";
+                var from = item?["from"]?.GetValue<string>() ?? "";
+                if (!string.Equals(kind, "evidence", StringComparison.OrdinalIgnoreCase)) continue;
+                if (from.Contains("handoff", StringComparison.OrdinalIgnoreCase) || reference.Contains("handoff", StringComparison.OrdinalIgnoreCase))
+                    handoffPath = reference;
+                else if (evidenceUrl.Length == 0 && reference.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                    evidenceUrl = reference;
+            }
+        }
+        var bugSummary = string.IsNullOrWhiteSpace(issueKey) ? title : $"{issueKey} {title}";
+        var bugInput = evidenceUrl.Length == 0 ? bugSummary : $"{bugSummary} ({evidenceUrl})";
+        var bugfixInput = handoffPath.Length > 0 ? handoffPath : bugInput;
+        return new JsonObject
+        {
+            ["repo"] = repo,
+            ["bugInput"] = bugInput,
+            ["bugfixInput"] = bugfixInput,
+            ["handoffPath"] = handoffPath,
+            ["evidenceUrl"] = evidenceUrl,
+        };
+  - id: "diagnose"
+    type: "run_skill"
+    title: "Investigate root cause (/rootCause)"
+    config:
+      skill: "root-cause"
+      repo: "{{resolve.result.repo}}"
+      agent: "@board.agents.design@"
+      inputs:
+        bug: "{{resolve.result.bugInput}}"
+      timeout: "2h"
+      connections: ["@board.linear@"]
+  - id: "link_report"
+    type: "board_card_link"
+    title: "Link root cause report"
+    config:
+      cardId: "{{card.cardId}}"
+      kind: "evidence"
+      reference: "{{diagnose.report}}"
+      from: "triage-todo-root-cause:report"
+  - id: "link_handoff"
+    type: "board_card_link"
+    title: "Link root cause handoff"
+    config:
+      cardId: "{{card.cardId}}"
+      kind: "evidence"
+      reference: "{{diagnose.handoff}}"
+      from: "triage-todo-root-cause:handoff"
+  - id: "diagnosed_note"
+    type: "notify"
+    title: "Root cause diagnosed"
+    config:
+      title: "Root cause diagnosed ({{card.issueKey}})"
+      body: "Boundary: {{diagnose.boundary}}. Report: {{diagnose.report}}. Moving to In Progress for /bugFixOrchestrator."
+  - id: "diag_failed"
+    type: "code"
+    title: "Stay in To Do if root cause not diagnosed"
+    config:
+      input: "{{diagnose.outcome}}"
+      code: "throw new System.InvalidOperationException(\"root-cause ended with outcome \" + (input?.ToJsonString() ?? \"unknown\") + \"; staying in To Do.\");"
+edges:
+  - from: start
+    to: card
+  - from: card
+    to: guard
+  - from: guard
+    to: resolve
+    output: "true"
+  - from: resolve
+    to: diagnose
+  - from: diagnose
+    to: link_report
+    output: "diagnosed"
+  - from: link_report
+    to: link_handoff
+  - from: link_handoff
+    to: diagnosed_note
+  - from: diagnose
+    to: diagnosed_note
+    output: "fixed"
+  - from: diagnose
+    to: diag_failed
+    output: "unfixed"
+  - from: diagnose
+    to: diag_failed
+    output: "scopeBreach"

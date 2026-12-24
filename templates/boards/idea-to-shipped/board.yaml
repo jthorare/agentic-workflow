@@ -1,0 +1,37 @@
+definition: 1
+id: idea-to-shipped
+version: 1
+columns: [Backlog, To Do, In Progress, Drafts, In Review, Done]
+stages:
+  - { id: design, title: Design, column: To Do,       workflow: stage-todo-design,        then: In Progress }
+  - { id: build,  title: Build,  column: In Progress, workflow: stage-in-progress-build,  then: Drafts }
+  - { id: review, title: Review, column: Drafts,      workflow: stage-drafts-review-3x,   then: In Review }
+  - { id: checks, title: Checks, column: In Review,   workflow: stage-in-review-champion, then: Done }
+  - { id: merge,  title: Merge,  column: Done,        workflow: stage-done-merge-gate }
+# The path for bug cards. It is paused: the stages above have no filter, so a bug card would start both.
+bindings:
+  - { column: To Do, "on": enter, workflow: triage-todo-root-cause,    then: In Progress, filter: { issueKeyPrefix: BUG- }, paused: true }
+  - { column: In Progress, "on": enter, workflow: triage-in-progress-bugfix, then: Drafts,      filter: { issueKeyPrefix: BUG- }, paused: true }
+  - { column: Drafts, "on": enter, workflow: triage-drafts-review-3x,   then: In Review,   filter: { issueKeyPrefix: BUG- }, paused: true }
+  - { column: In Review, "on": enter, workflow: triage-in-review-champion, then: Done,        filter: { issueKeyPrefix: BUG- }, paused: true }
+  - { column: Done, "on": enter, workflow: triage-done-merge-gate,                       filter: { issueKeyPrefix: BUG- }, paused: true }
+events:
+  - { id: checks,   workflow: event-pr-ci-failed }
+  - { id: conflict, workflow: event-pr-conflict, paused: true }
+  - { id: merged,   workflow: event-pr-merged-settle }
+  - { id: comment,  workflow: event-pr-review-comment, paused: true }   # it starts one agent for each comment
+settings:
+  repo:               { type: repo,       required: true }    # the repo's name in the profile
+  repo.slug:          { type: text,       required: true }    # the same repo as owner/name, for events
+  github:             { type: connection, required: true }
+  linear:             { type: connection, default: none }
+  linear.states.done: { type: state,      required: true }    # the Linear state of a finished card
+  author:             { type: logins,     required: true }    # one login: whose pull requests the board watches
+  events.firstLine:   { type: text,       default: none }     # none takes every pull request
+  baseBranch:         { type: branch,     default: none }
+  gate.command:       { type: command,    default: none }
+  gate.where:         { type: choice,     options: [ci, team], default: ci }
+  gate.team:          { type: text,       default: none }
+  agents.design:      { type: agent,      default: none }
+  agents.build:       { type: agent,      default: none }
+  agents.review:      { type: agent,      default: none }

@@ -1,0 +1,137 @@
+version: 1
+name: "Triage Stage: In Progress (/bugFixOrchestrator)"
+description: "Bug card, In Progress: fix the bug and open a draft pull request."
+concurrency: unlimited
+nodes:
+  - id: "start"
+    type: "manual"
+    title: "Card entered Triage In Progress"
+    config: {}
+  - id: "card"
+    type: "board_card"
+    title: "Read card"
+    config:
+      cardId: "{{trigger.payload.cardId}}"
+  - id: "guard"
+    type: "condition"
+    title: "Skip if hands-off"
+    config:
+      when: "not card.handsOff"
+  - id: "resolve"
+    type: "code"
+    title: "Resolve repo and handoff"
+    config:
+      input: "{{card.snapshot}}"
+      code: |-
+        var issueKey = input?["issueKey"]?.GetValue<string>() ?? "";
+        var title = input?["title"]?.GetValue<string>() ?? "";
+        var boardRepo = input?["boardRepo"]?.GetValue<string>() ?? "";
+        var pr = input?["primaryPr"]?.GetValue<string>() ?? "";
+        var hash = pr.LastIndexOf('#');
+        var full = hash > 0 ? pr[..hash] : boardRepo;
+        var repo = full.Contains('/') ? full[(full.LastIndexOf('/') + 1)..] : "@board.repo@";
+        var evidenceUrl = "";
+        var handoffPath = "";
+        if (input?["links"] is JsonArray links)
+        {
+            foreach (var item in links)
+            {
+                var kind = item?["kind"]?.GetValue<string>() ?? "";
+                var reference = item?["reference"]?.GetValue<string>() ?? "";
+                var from = item?["from"]?.GetValue<string>() ?? "";
+                if (!string.Equals(kind, "evidence", StringComparison.OrdinalIgnoreCase)) continue;
+                if (from.Contains("handoff", StringComparison.OrdinalIgnoreCase) || reference.Contains("handoff", StringComparison.OrdinalIgnoreCase))
+                    handoffPath = reference;
+                else if (evidenceUrl.Length == 0 && reference.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                    evidenceUrl = reference;
+            }
+        }
+        var bugSummary = string.IsNullOrWhiteSpace(issueKey) ? title : $"{issueKey} {title}";
+        var bugInput = evidenceUrl.Length == 0 ? bugSummary : $"{bugSummary} ({evidenceUrl})";
+        var bugfixInput = handoffPath.Length > 0 ? handoffPath : bugInput;
+        return new JsonObject
+        {
+            ["repo"] = repo,
+            ["bugInput"] = bugInput,
+            ["bugfixInput"] = bugfixInput,
+            ["handoffPath"] = handoffPath,
+            ["evidenceUrl"] = evidenceUrl,
+        };
+  - id: "bugfix"
+    type: "run_skill"
+    title: "Fix bug and open draft PR (/bugFixOrchestrator)"
+    config:
+      skill: "bug-fix-orchestrator"
+      repo: "{{resolve.result.repo}}"
+      agent: "@board.agents.build@"
+      inputs:
+        bug: "{{resolve.result.bugfixInput}}"
+      timeout: "8h"
+      connections: ["@board.linear@"]
+  - id: "link_pr"
+    type: "board_card_link"
+    title: "Link primary PR on card"
+    config:
+      cardId: "{{card.cardId}}"
+      kind: "pr"
+      reference: "{{bugfix.pr}}"
+      primary: true
+      from: "triage-in-progress-bugfix"
+  - id: "bug_done"
+    type: "notify"
+    title: "Bug fix draft PR opened"
+    config:
+      title: "Triage fix PR ready for Drafts ({{card.issueKey}})"
+      body: "PR: {{bugfix.pr}} on branch {{bugfix.branch}} ({{bugfix.resolution}})"
+  - id: "bugfix_failed"
+    type: "code"
+    title: "Stay in In Progress when not resolved"
+    config:
+      input: "{{bugfix.outcome}}"
+      code: "throw new System.InvalidOperationException(\"bug-fix-orchestrator ended with outcome \" + (input?.ToJsonString() ?? \"unknown\") + \"; staying in In Progress.\");"
+  - id: "mark_partial"
+    type: "board_card_link"
+    title: "Mark the pull request as a partial fix"
+    config:
+      cardId: "{{card.cardId}}"
+      kind: "evidence"
+      reference: "{{bugfix.pr}}#not-proven"
+  - id: "tell_partial"
+    type: "notify"
+    title: "Needs you (partly proven)"
+    config:
+      title: "A bug fix is only partly proven ({{card.issueKey}})"
+      body: "{{bugfix.pr}} is a draft: {{bugfix.reason}}"
+  - id: "tell_unresolved"
+    type: "notify"
+    title: "Needs you (not fixed)"
+    config:
+      title: "A bug is not fixed ({{card.issueKey}})"
+      body: "Card {{card.cardId}}: {{bugfix.reason}}"
+edges:
+  - from: start
+    to: card
+  - from: card
+    to: guard
+  - from: guard
+    to: resolve
+    output: "true"
+  - from: resolve
+    to: bugfix
+  - from: bugfix
+    to: link_pr
+    output: "resolved"
+  - from: link_pr
+    to: bug_done
+  - from: bugfix
+    to: mark_partial
+    output: "partial"
+  - from: mark_partial
+    to: tell_partial
+  - from: tell_partial
+    to: bugfix_failed
+  - from: bugfix
+    to: tell_unresolved
+    output: "unresolved"
+  - from: tell_unresolved
+    to: bugfix_failed

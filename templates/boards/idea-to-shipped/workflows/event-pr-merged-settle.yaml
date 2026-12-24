@@ -1,0 +1,115 @@
+version: 1
+name: "Event: PR Merged -> Settle Card, Clean Worktree & Close Ticket"
+description: "A pull request merged: its card is settled, its worktrees removed and its Linear issue moved."
+concurrency: unlimited
+nodes:
+  - id: "merged"
+    type: "connection_event"
+    title: "PR merged"
+    config:
+      connection: "@board.github@"
+      event: "github.pr.merged"
+  - id: "settle"
+    type: "board_settle"
+    title: "Clean up worktree and archive card"
+    config:
+      cardId: "{{merged.repo}}#{{merged.number}}"
+  - id: "has_card"
+    type: "condition"
+    title: "The pull request has a card"
+    config:
+      when: "settle.cardId != \"\""
+  - id: "read_card"
+    type: "board_card"
+    title: "Read the settled card"
+    config:
+      cardId: "{{settle.cardId}}"
+  - id: "has_issue"
+    type: "condition"
+    title: "The card has a Linear issue"
+    config:
+      when: "exists(read_card.issueKey)"
+  - id: "close_linear"
+    type: "linear_move_state"
+    title: "Close linked Linear ticket"
+    config:
+      state: "@board.linear.states.done@"
+  - id: "done"
+    type: "notify"
+    title: "Merged and cleaned up"
+    config:
+      title: "Settled #{{merged.number}} ({{merged.repo}})"
+      body: "Card {{settle.cardId}} archived, worktrees removed: {{settle.removedWorktrees}}."
+  - id: "pr_ref"
+    type: "code"
+    title: "Split the repo name"
+    config:
+      input: "{{merged.repo}}"
+      code: |-
+        var parts = (input?.GetValue<string>() ?? "").Split('/');
+        return new JsonObject { ["owner"] = parts[0], ["name"] = parts.Length > 1 ? parts[1] : "" };
+  - id: "read_pr"
+    type: "call_tool"
+    title: "Read the pull request text"
+    config:
+      connection: "@board.github@"
+      tool: "get_issue"
+      arguments:
+        owner: "{{pr_ref.result.owner}}"
+        repo: "{{pr_ref.result.name}}"
+        number: "{{merged.number}}"
+  - id: "wanted"
+    type: "code"
+    title: "The first line this board takes"
+    config:
+      input: "@board.events.firstLine@"
+      code: |-
+        var line = input?.GetValue<string>() ?? "";
+        return new JsonObject { ["line"] = line == "none" ? "" : line.Trim() };
+  - id: "mine"
+    type: "code"
+    title: "Does the first line name this board"
+    config:
+      input: "{\"pr\": {{read_pr.result}}, \"wanted\": {{wanted.result}}}"
+      code: |-
+        var root = JsonNode.Parse(input!.GetValue<string>())!;
+        var want = root["wanted"]?["line"]?.GetValue<string>() ?? "";
+        if (want.Length == 0) return true;
+        var body = root["pr"]?["body"]?.GetValue<string>() ?? "";
+        var line = body.Split('\n')[0].Trim();
+        if (!line.StartsWith(want, StringComparison.OrdinalIgnoreCase)) return false;
+        return line.Length == want.Length || !(char.IsLetterOrDigit(line[want.Length]) || line[want.Length] == '-');
+  - id: "ours"
+    type: "condition"
+    title: "This board takes this pull request"
+    config:
+      when: "mine.result"
+edges:
+  - from: settle
+    to: has_card
+  - from: has_card
+    to: read_card
+    output: "true"
+  - from: read_card
+    to: has_issue
+  - from: has_issue
+    to: close_linear
+    output: "true"
+  - from: close_linear
+    to: done
+  - from: has_issue
+    to: done
+    output: "false"
+  - from: merged
+    to: pr_ref
+  - from: pr_ref
+    to: read_pr
+  - from: read_pr
+    to: wanted
+  - from: wanted
+    to: mine
+  - from: mine
+    to: ours
+  - from: ours
+    to: settle
+    output: "true"

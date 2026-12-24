@@ -1,0 +1,87 @@
+version: 1
+name: "Event: PR CI Failed or Conflict -> Fix"
+description: "A check of one of your pull requests failed: an agent drives it back to green."
+concurrency: unlimited
+nodes:
+  - id: "checks"
+    type: "connection_event"
+    title: "PR check failed"
+    config:
+      connection: "@board.github@"
+      event: "github.pr.checks"
+      filter: "trigger.repo == \"@board.repo.slug@\" and trigger.author == \"@board.author@\" and trigger.conclusion == \"red\""
+  - id: "fix"
+    type: "run_skill"
+    title: "Fix failing PR checks"
+    config:
+      skill: "pr-champion"
+      repo: "@board.repo@"
+      inputs:
+        pr: "{{checks.url}}"
+      timeout: "4h"
+  - id: "tell"
+    type: "notify"
+    title: "CI failure handled"
+    config:
+      title: "CI recovery on #{{checks.number}}"
+      body: "{{checks.url}}: {{fix.outcome}}"
+  - id: "pr_ref"
+    type: "code"
+    title: "Split the repo name"
+    config:
+      input: "{{checks.repo}}"
+      code: |-
+        var parts = (input?.GetValue<string>() ?? "").Split('/');
+        return new JsonObject { ["owner"] = parts[0], ["name"] = parts.Length > 1 ? parts[1] : "" };
+  - id: "read_pr"
+    type: "call_tool"
+    title: "Read the pull request text"
+    config:
+      connection: "@board.github@"
+      tool: "get_issue"
+      arguments:
+        owner: "{{pr_ref.result.owner}}"
+        repo: "{{pr_ref.result.name}}"
+        number: "{{checks.number}}"
+  - id: "wanted"
+    type: "code"
+    title: "The first line this board takes"
+    config:
+      input: "@board.events.firstLine@"
+      code: |-
+        var line = input?.GetValue<string>() ?? "";
+        return new JsonObject { ["line"] = line == "none" ? "" : line.Trim() };
+  - id: "mine"
+    type: "code"
+    title: "Does the first line name this board"
+    config:
+      input: "{\"pr\": {{read_pr.result}}, \"wanted\": {{wanted.result}}}"
+      code: |-
+        var root = JsonNode.Parse(input!.GetValue<string>())!;
+        var want = root["wanted"]?["line"]?.GetValue<string>() ?? "";
+        if (want.Length == 0) return true;
+        var body = root["pr"]?["body"]?.GetValue<string>() ?? "";
+        var line = body.Split('\n')[0].Trim();
+        if (!line.StartsWith(want, StringComparison.OrdinalIgnoreCase)) return false;
+        return line.Length == want.Length || !(char.IsLetterOrDigit(line[want.Length]) || line[want.Length] == '-');
+  - id: "ours"
+    type: "condition"
+    title: "This board takes this pull request"
+    config:
+      when: "mine.result"
+edges:
+  - from: fix
+    to: tell
+  - from: checks
+    to: pr_ref
+  - from: pr_ref
+    to: read_pr
+  - from: read_pr
+    to: wanted
+  - from: wanted
+    to: mine
+  - from: mine
+    to: ours
+  - from: ours
+    to: fix
+    output: "true"

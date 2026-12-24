@@ -1,0 +1,336 @@
+version: 1
+name: "Board Stage: In Review (PR Champion)"
+description: "In Review: drive the pull request until it is ready to merge."
+concurrency: unlimited
+nodes:
+  - id: "start"
+    type: "manual"
+    title: "Card entered In Review"
+    config: {}
+  - id: "card"
+    type: "board_card"
+    title: "Read card"
+    config:
+      cardId: "{{trigger.payload.cardId}}"
+  - id: "guard"
+    type: "condition"
+    title: "Skip if hands-off"
+    config:
+      when: "not card.handsOff"
+  - id: "has_pr"
+    type: "condition"
+    title: "Has primary PR?"
+    config:
+      when: "exists(card.primaryPr) and card.primaryPr != \"\""
+  - id: "missing_pr"
+    type: "code"
+    title: "Fail when no primary PR linked"
+    config:
+      input: "{{card.issueKey}}"
+      code: "throw new System.InvalidOperationException(\"Card has no linked primaryPr; link the PR before entering In Review.\");"
+  - id: "champion_1"
+    type: "run_skill"
+    title: "Run prChampion pass 1"
+    config:
+      skill: "pr-champion"
+      repo: "@board.repo@"
+      agent: "@board.agents.build@"
+      inputs:
+        pr: "{{card.primaryPr}}"
+        ready: "--ready"
+      timeout: "4h"
+  - id: "wait_ci_1"
+    type: "pr_wait"
+    title: "Wait for PR checks (pass 1)"
+    config:
+      pr: "{{card.primaryPr}}"
+      until: "checks_done"
+      timeoutSeconds: 3600
+      intervalSeconds: 60
+  - id: "champion_2"
+    type: "run_skill"
+    title: "Run prChampion pass 2"
+    config:
+      skill: "pr-champion"
+      repo: "@board.repo@"
+      agent: "@board.agents.build@"
+      inputs:
+        pr: "{{card.primaryPr}}"
+        ready: "--ready"
+      timeout: "4h"
+  - id: "wait_ci_2"
+    type: "pr_wait"
+    title: "Wait for PR checks (pass 2)"
+    config:
+      pr: "{{card.primaryPr}}"
+      until: "checks_done"
+      timeoutSeconds: 3600
+      intervalSeconds: 60
+  - id: "champion_3"
+    type: "run_skill"
+    title: "Run prChampion pass 3"
+    config:
+      skill: "pr-champion"
+      repo: "@board.repo@"
+      agent: "@board.agents.build@"
+      inputs:
+        pr: "{{card.primaryPr}}"
+        ready: "--ready"
+      timeout: "4h"
+  - id: "ready_note"
+    type: "notify"
+    title: "PR merge-ready"
+    config:
+      title: "{{card.primaryPr}} is merge-ready"
+      body: "CI green, 0 open threads. Moving to Done for merge confirmation."
+  - id: "blocked_ask"
+    type: "ask_owner"
+    title: "PR Champion needs attention"
+    config:
+      question: |-
+        PR {{card.primaryPr}} is not merge-ready after champion passes.
+        Type instructions for an agent to fix it, pick 'retry', or pick 'hold'.
+      observed: "Card {{card.issueKey}} ({{card.primaryPr}}). Check latest prChampion node output."
+      choices: ["retry", "hold"]
+      recommended: "retry"
+      timeout: "24h"
+      default: "hold"
+      freeText: true
+  - id: "fail_not_ready"
+    type: "code"
+    title: "Stay in In Review when not merge-ready"
+    config:
+      input: "{{blocked_ask.answer}}"
+      code: "throw new System.InvalidOperationException(\"PR is not merge-ready (owner choice: \" + (input?.ToJsonString() ?? \"none\") + \"); staying in In Review.\");"
+  - id: "wants_hold"
+    type: "condition"
+    title: "Owner chose hold?"
+    config:
+      when: "blocked_ask.answer == \"hold\""
+  - id: "followup_fix"
+    type: "run_agent"
+    title: "Follow-up agent for owner reply"
+    config:
+      repo: "@board.repo@"
+      agent: "@board.agents.build@"
+      allowPush: true
+      timeout: "3h"
+      prompt: |-
+        The owner replied to the blocked pull request {{card.primaryPr}} (card {{card.issueKey}} {{card.title}}) with:
+        {{blocked_ask.answer}}
+
+        1. Check out the head branch of the pull request, not main.
+        2. Do what the owner asked. If they said "retry", repair what still blocks: a check, a review thread or a conflict.
+        3. Run the checks that belong to what you changed.
+        4. Push to the branch of the pull request.
+        5. Report a summary.
+      outputs:
+        summary: "string"
+  - id: "wait_ci_followup"
+    type: "pr_wait"
+    title: "Wait for PR checks after owner-steered fix"
+    config:
+      pr: "{{card.primaryPr}}"
+      until: "checks_done"
+      timeoutSeconds: 3600
+      intervalSeconds: 60
+  - id: "champion_followup"
+    type: "run_skill"
+    title: "Run prChampion after owner-steered fix"
+    config:
+      skill: "pr-champion"
+      repo: "@board.repo@"
+      agent: "@board.agents.build@"
+      inputs:
+        pr: "{{card.primaryPr}}"
+        ready: "--ready"
+      timeout: "4h"
+  - id: "wait_ci_3"
+    type: "pr_wait"
+    title: "Wait for PR checks (pass 3)"
+    config:
+      pr: "{{card.primaryPr}}"
+      until: "checks_done"
+      timeoutSeconds: 3600
+      intervalSeconds: 60
+  - id: "champion_4"
+    type: "run_skill"
+    title: "Run prChampion pass 4"
+    config:
+      skill: "pr-champion"
+      repo: "@board.repo@"
+      agent: "@board.agents.build@"
+      inputs:
+        pr: "{{card.primaryPr}}"
+        ready: "--ready"
+      timeout: "4h"
+  - id: "wait_ci_followup_2"
+    type: "pr_wait"
+    title: "Wait for PR checks again after owner-steered fix"
+    config:
+      pr: "{{card.primaryPr}}"
+      until: "checks_done"
+      timeoutSeconds: 3600
+      intervalSeconds: 60
+  - id: "champion_followup_2"
+    type: "run_skill"
+    title: "Run prChampion again after owner-steered fix"
+    config:
+      skill: "pr-champion"
+      repo: "@board.repo@"
+      agent: "@board.agents.build@"
+      inputs:
+        pr: "{{card.primaryPr}}"
+        ready: "--ready"
+      timeout: "4h"
+  - id: "fail_ci_stuck"
+    type: "code"
+    title: "Stay in In Review while checks keep running"
+    config:
+      code: "throw new System.InvalidOperationException(\"PR checks were still running after the last pass; staying in In Review.\");"
+edges:
+  - from: start
+    to: card
+  - from: card
+    to: guard
+  - from: guard
+    to: has_pr
+    output: "true"
+  - from: has_pr
+    to: champion_1
+    output: "true"
+  - from: has_pr
+    to: missing_pr
+    output: "false"
+  - from: champion_1
+    to: ready_note
+    output: "mergeReady"
+  - from: champion_1
+    to: ready_note
+    output: "merged"
+  - from: champion_1
+    to: wait_ci_1
+    output: "waitingOnCi"
+  - from: champion_1
+    to: blocked_ask
+    output: "blocked"
+  - from: champion_1
+    to: blocked_ask
+    output: "timeout"
+  - from: champion_1
+    to: blocked_ask
+    output: "heldAsDraft"
+  - from: wait_ci_1
+    to: champion_2
+  - from: champion_2
+    to: ready_note
+    output: "mergeReady"
+  - from: champion_2
+    to: ready_note
+    output: "merged"
+  - from: champion_2
+    to: wait_ci_2
+    output: "waitingOnCi"
+  - from: champion_2
+    to: blocked_ask
+    output: "blocked"
+  - from: champion_2
+    to: blocked_ask
+    output: "timeout"
+  - from: champion_2
+    to: blocked_ask
+    output: "heldAsDraft"
+  - from: wait_ci_2
+    to: champion_3
+  - from: champion_3
+    to: ready_note
+    output: "mergeReady"
+  - from: champion_3
+    to: ready_note
+    output: "merged"
+  - from: champion_3
+    to: wait_ci_3
+    output: "waitingOnCi"
+  - from: champion_3
+    to: blocked_ask
+    output: "blocked"
+  - from: champion_3
+    to: blocked_ask
+    output: "timeout"
+  - from: champion_3
+    to: blocked_ask
+    output: "heldAsDraft"
+  - from: blocked_ask
+    to: wants_hold
+    output: "answered"
+  - from: wants_hold
+    to: fail_not_ready
+    output: "true"
+  - from: wants_hold
+    to: followup_fix
+    output: "false"
+  - from: followup_fix
+    to: wait_ci_followup
+  - from: wait_ci_followup
+    to: champion_followup
+  - from: champion_followup
+    to: ready_note
+    output: "mergeReady"
+  - from: champion_followup
+    to: ready_note
+    output: "merged"
+  - from: champion_followup
+    to: wait_ci_followup_2
+    output: "waitingOnCi"
+  - from: champion_followup
+    to: fail_not_ready
+    output: "blocked"
+  - from: champion_followup
+    to: fail_not_ready
+    output: "timeout"
+  - from: champion_followup
+    to: fail_not_ready
+    output: "heldAsDraft"
+  - from: wait_ci_3
+    to: champion_4
+  - from: wait_ci_followup_2
+    to: champion_followup_2
+  - from: champion_4
+    to: ready_note
+    output: "mergeReady"
+  - from: champion_followup_2
+    to: ready_note
+    output: "mergeReady"
+  - from: champion_4
+    to: ready_note
+    output: "merged"
+  - from: champion_followup_2
+    to: ready_note
+    output: "merged"
+  - from: champion_4
+    to: blocked_ask
+    output: "waitingOnCi"
+  - from: champion_4
+    to: blocked_ask
+    output: "blocked"
+  - from: champion_followup_2
+    to: fail_not_ready
+    output: "blocked"
+  - from: champion_4
+    to: blocked_ask
+    output: "timeout"
+  - from: champion_followup_2
+    to: fail_not_ready
+    output: "timeout"
+  - from: champion_4
+    to: blocked_ask
+    output: "heldAsDraft"
+  - from: champion_followup_2
+    to: fail_not_ready
+    output: "heldAsDraft"
+  - from: champion_followup_2
+    to: fail_ci_stuck
+    output: "waitingOnCi"
+  - from: blocked_ask
+    to: wants_hold
+    output: "timeout"

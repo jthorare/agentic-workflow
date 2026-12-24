@@ -1,0 +1,165 @@
+version: 1
+name: "Board Stage: In Progress (Build or Root-Cause Fix)"
+description: "In Progress: build the card and prove it, or find the cause of a bug and fix it."
+concurrency: unlimited
+nodes:
+  - id: "start"
+    type: "manual"
+    title: "Card entered In Progress"
+    config: {}
+  - id: "card"
+    type: "board_card"
+    title: "Read card"
+    config:
+      cardId: "{{trigger.payload.cardId}}"
+  - id: "guard"
+    type: "condition"
+    title: "Skip if hands-off"
+    config:
+      when: "not card.handsOff"
+  - id: "classify"
+    type: "prompt"
+    title: "Classify bug vs feature"
+    config:
+      prompt: |-
+        Classify whether this work card is a bug fix or a new feature/enhancement, and extract the spec argument for /specToProvenPR.
+        Card snapshot: {{card.snapshot}}.
+        Payload: {{trigger.payload}}.
+        Return JSON with kind ('bug' or 'feature'), a one-line reason, and specPath: the exact absolute file or directory path from trigger.payload.spec or any attached evidence/doc link in card.snapshot (for example a system-design tdd.html or doc.md path), or empty string if none is attached.
+        If card.snapshot links include provenance 'stage-todo-design:approved' (or a completed stage-todo-design run alongside the evidence link), append ' --approved' after the path so /specToProvenPR proceeds without re-asking for signoff.
+      output:
+        type: "object"
+        required: ["kind", "reason", "specPath"]
+        properties:
+          kind:
+            type: "string"
+            enum: ["bug", "feature"]
+          reason:
+            type: "string"
+          specPath:
+            type: "string"
+  - id: "is_bug"
+    type: "condition"
+    title: "Bug or feature?"
+    config:
+      when: "classify.kind == \"bug\""
+  - id: "diagnose"
+    type: "run_skill"
+    title: "Investigate root cause"
+    config:
+      skill: "root-cause"
+      repo: "@board.repo@"
+      agent: "@board.agents.build@"
+      inputs:
+        bug: "{{card.issueKey}} {{trigger.payload.title}}"
+      timeout: "2h"
+  - id: "confirm_diag"
+    type: "ask_owner"
+    title: "Confirm root cause diagnosis"
+    config:
+      question: "Is the root cause diagnosis for {{card.issueKey}} right? Confirm to start /bugFixOrchestrator."
+      observed: "Boundary: {{diagnose.boundary}}. Report: {{diagnose.report}}"
+      choices: ["confirm-fix", "stop"]
+      recommended: "confirm-fix"
+      proof: ["{{diagnose.report}}", "{{diagnose.handoff}}"]
+      timeout: "24h"
+      default: "stop"
+  - id: "diag_ok"
+    type: "condition"
+    title: "Diagnosis confirmed?"
+    config:
+      when: "confirm_diag.answer == \"confirm-fix\""
+  - id: "bugfix"
+    type: "run_skill"
+    title: "Fix bug and open draft PR"
+    config:
+      skill: "bug-fix-orchestrator"
+      repo: "@board.repo@"
+      agent: "@board.agents.build@"
+      inputs:
+        bug: "{{diagnose.handoff}}"
+      timeout: "8h"
+  - id: "bug_done"
+    type: "notify"
+    title: "Bug fix draft PR opened"
+    config:
+      title: "Bug fix PR ready for Drafts ({{card.issueKey}})"
+      body: "PR: {{bugfix.pr}} on branch {{bugfix.branch}} ({{bugfix.resolution}})"
+  - id: "build"
+    type: "run_skill"
+    title: "Build proven PR from spec"
+    config:
+      skill: "spec-to-proven-pr"
+      repo: "@board.repo@"
+      agent: "@board.agents.build@"
+      inputs:
+        spec: "{{classify.specPath}}"
+      timeout: "12h"
+  - id: "feat_done"
+    type: "notify"
+    title: "Feature draft PR opened"
+    config:
+      title: "Feature stage built ({{card.issueKey}})"
+      body: "Epic: {{build.epic}}. Stages: {{build.stages}}"
+  - id: "diag_stopped"
+    type: "code"
+    title: "Stop when diagnosis not confirmed"
+    config:
+      input: "{{confirm_diag.answer}}"
+      code: "throw new System.InvalidOperationException(\"Root cause diagnosis not confirmed; staying in In Progress.\");"
+  - id: "link_feat_pr"
+    type: "board_card_link"
+    title: "Link feature PR on card"
+    config:
+      cardId: "{{card.cardId}}"
+      kind: "pr"
+      reference: "{{build.pr}}"
+      primary: true
+      from: "stage-in-progress-build"
+  - id: "link_bug_pr"
+    type: "board_card_link"
+    title: "Link bugfix PR on card"
+    config:
+      cardId: "{{card.cardId}}"
+      kind: "pr"
+      reference: "{{bugfix.pr}}"
+      primary: true
+      from: "stage-in-progress-build"
+edges:
+  - from: start
+    to: card
+  - from: card
+    to: guard
+  - from: guard
+    to: classify
+    output: "true"
+  - from: classify
+    to: is_bug
+  - from: is_bug
+    to: diagnose
+    output: "true"
+  - from: diagnose
+    to: confirm_diag
+    output: "diagnosed"
+  - from: confirm_diag
+    to: diag_ok
+    output: "answered"
+  - from: diag_ok
+    to: bugfix
+    output: "true"
+  - from: is_bug
+    to: build
+    output: "false"
+  - from: diag_ok
+    to: diag_stopped
+    output: "false"
+  - from: build
+    to: link_feat_pr
+    output: "done"
+  - from: link_feat_pr
+    to: feat_done
+  - from: bugfix
+    to: link_bug_pr
+    output: "resolved"
+  - from: link_bug_pr
+    to: bug_done
