@@ -868,7 +868,7 @@ test_hook_installers_refuse_a_broken_config() {
       setup_env
       f="$(hook_config "$p")"; mkdir -p "$(dirname "$f")"; printf '%s' "$broken" > "$f"
       if out="$(hook_install "$p" 2>&1)"; then fail "$p: install over $broken succeeded: $out"; fi
-      printf '%s' "$out" | grep -qF "$f" || fail "$p: $broken: the message does not name $f: $out"
+      grep -qF "$f" <<< "$out" || fail "$p: $broken: the message does not name $f: $out"
       [ "$(cat "$f")" = "$broken" ] || fail "$p: $broken was changed to $(cat "$f")"
       teardown_env
     done
@@ -885,7 +885,7 @@ test_hook_uninstall_keeps_an_empty_or_broken_config() {
     [ "$(wc -c < "$f")" -eq 2 ] || fail "$p: uninstall rewrote an empty config"
     printf '{"hooks": ' > "$f"
     if out="$(hook_install "$p" --uninstall 2>&1)"; then fail "$p: uninstall of a broken config succeeded: $out"; fi
-    printf '%s' "$out" | grep -qF "$f" || fail "$p: uninstall does not name the broken config: $out"
+    grep -qF "$f" <<< "$out" || fail "$p: uninstall does not name the broken config: $out"
     [ "$(cat "$f")" = '{"hooks": ' ] || fail "$p: uninstall changed the broken config"
     [ "$(ls -A "$(dirname "$f")" | grep -c "^$(basename "$f")\.")" = 0 ] || fail "$p: uninstall left a temp file"
     teardown_env
