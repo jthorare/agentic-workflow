@@ -24,6 +24,7 @@ internal static class WorkflowFindingWords
         ["GRAPH-NODE-004"] = ("{T} cannot carry on after a failure, because it has two exits.", "Turn off carrying on after failure, or add a step after both exits."),
         ["GRAPH-NODE-005"] = ("{T} cannot skip an item: it is not inside a loop.", "Put it between a loop and its collect step, or choose stop or continue."),
         ["GRAPH-NODE-006"] = ("{T} has an effect setting Sindri does not know.", "Choose read, keyed, checked or once, or remove it."),
+        ["GRAPH-NODE-007"] = ("{T} has an effect setting that is weaker than its kind of step allows.", "Choose a stricter effect setting, or remove it."),
         ["GRAPH-BLOCK-001"] = ("{T} is a kind of step this Sindri does not have.", "Replace it with another kind of step."),
         ["GRAPH-EDGE-001"] = ("{T} has a connection to a step that is not there.", "Remove the connection, or add the step."),
         ["GRAPH-EDGE-002"] = ("{T} has a connection from an exit it does not have.", "Reconnect it from one of its own exits."),
