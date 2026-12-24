@@ -63,11 +63,14 @@ internal sealed partial class PhoneView : UserControl
     // it away. A drag that scrolls raises no tap. The controls are looked for under the finger, so that a disabled one counts too.
     private void OnTapped(object? sender, TappedEventArgs e)
     {
-        if (Classes.Contains("typing") && !this.GetVisualsAt(e.GetPosition(this)).Any(static hit => hit.GetSelfAndVisualAncestors().Any(static v => v is Button or TextBox)))
+        // why: the source too, for a button that hid itself on this very tap, as the paste question's do
+        if (Classes.Contains("typing") && !IsControl(e.Source as Visual) && !this.GetVisualsAt(e.GetPosition(this)).Any(IsControl))
         {
             _ = TopLevel.GetTopLevel(this)?.FocusManager?.Focus(element: null);
         }
     }
+
+    private static bool IsControl(Visual? visual) => visual?.GetSelfAndVisualAncestors().Any(static v => v is Button or TextBox) == true;
 
     private void OnEdges(object? sender, SafeAreaChangedArgs e) => Fit();
 

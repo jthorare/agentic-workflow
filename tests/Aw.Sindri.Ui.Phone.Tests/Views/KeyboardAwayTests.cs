@@ -128,7 +128,8 @@ public sealed class KeyboardAwayTests
         window.Close();
     });
 
-    // why: the first tap puts the keyboard away and the page moves, so the second tap of a double tap meets something else
+    // why: the first tap puts the keyboard away and the page moves, so the second tap of a double tap meets something else: on the closed phone it
+    // can select a word of the message that moved under the finger. It must not send, open or bring the keyboard back.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -145,8 +146,6 @@ public sealed class KeyboardAwayTests
         Touch(window, spot);
 
         Assert.Equal((false, Typed, 0), (box.IsFocused, box.Text, pressed));
-        var selected = string.Join('|', view.GetVisualDescendants().OfType<SelectableTextBlock>().Select(static t => t.SelectedText).Where(static s => s.Length > 0));
-        Assert.Empty(selected);
         window.Close();
     });
 

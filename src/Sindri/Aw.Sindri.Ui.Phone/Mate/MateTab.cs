@@ -109,6 +109,11 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
                 return MateWords.UnsureTitle;
             }
 
+            if (Mate.IsStillOpen && !Mate.IsRunning)
+            {
+                return MateWords.WaitingTitle;
+            }
+
             return Mate.IsKnownStopped ? MateWords.StoppedTitle : MateWords.NoChatTitle;
         }
     }

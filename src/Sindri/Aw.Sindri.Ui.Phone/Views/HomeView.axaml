@@ -43,15 +43,15 @@
     <Panel>
     <DockPanel x:Name="TabPage" IsEnabled="{Binding IsLive}" IsVisible="{Binding !HasSheet}" Classes="content">
       <Border DockPanel.Dock="Top" MinHeight="44"><TextBlock Classes="phone-title" Text="{Binding Title}" /></Border>
-      <!-- The computer on the left; on the right what the tab that shows puts beside it. -->
-      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="16,0,16,12">
+      <!-- The computer on the left; on the right, or under a long name, what the tab that shows puts beside it. -->
+      <v:NameRow DockPanel.Dock="Top" Margin="16,0,16,12">
         <Button Classes="phone pill" Command="{Binding OpenComputers}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0}, computers'}">
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
             <Border Classes="dot" Classes.ok="{Binding IsLive}" />
             <TextBlock Grid.Column="1" Text="{Binding Name}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <ItemsControl Grid.Column="1" ItemsSource="{Binding Pages}">
+        <ItemsControl ItemsSource="{Binding Pages}">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><Panel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:PhonePage">
@@ -61,7 +61,7 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-      </Grid>
+      </v:NameRow>
       <Panel>
         <ItemsControl ItemsSource="{Binding Pages}">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><Panel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>

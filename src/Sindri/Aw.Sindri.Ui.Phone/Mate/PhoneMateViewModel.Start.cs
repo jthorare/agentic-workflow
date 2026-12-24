@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.Phone.Mate;
@@ -10,6 +11,7 @@ internal sealed partial class PhoneMateViewModel
     private static readonly TimeSpan _patience = TimeSpan.FromSeconds(30);
 
     private CancellationTokenSource? _waiting;
+    private string _stillOpen = MateWords.StillStarting;
 
     /// <summary>Gets a value indicating whether the person stopped waiting for a start that has not answered yet. No other one is sent meanwhile.</summary>
     public bool IsStillOpen
@@ -48,21 +50,15 @@ internal sealed partial class PhoneMateViewModel
         try
         {
             // why: what the screen shows may be old; only the Restart question may stop a Mate
-            var sent = (IsStopped ? _start : _restart)(CancellationToken.None);
+            var restarting = !IsStopped;
+            _stillOpen = restarting ? MateWords.StillRestarting : MateWords.StillStarting;
+            var sent = (restarting ? _restart : _start)(CancellationToken.None);
             _waiting = new CancellationTokenSource();
             var slow = WarnWhenSlow(_waiting.Token);
             var answer = await sent.ConfigureAwait(true);
             EndWait();
             await slow.ConfigureAwait(true);
-            _answers++;
-            if (IsStillOpen)
-            {
-                // why: it was given up on; its answer takes the place of the sentence that said so
-                _failed = null;
-                IsStillOpen = false;
-            }
-
-            Heard(answer);
+            Settle(answer);
         }
         finally
         {
@@ -80,9 +76,28 @@ internal sealed partial class PhoneMateViewModel
         await Refresh(CancellationToken.None).ConfigureAwait(true);
     }
 
-    private void Heard(Result<MateStatusView> answer)
+    private void Settle(Result<MateStatusView> answer)
     {
-        if (answer.IsError)
+        _answers++;
+        var gaveUp = IsStillOpen;
+        if (gaveUp)
+        {
+            // why: it was given up on; its answer takes the place of the sentence that said so
+            _failed = null;
+            IsStillOpen = false;
+        }
+
+        Heard(answer, gaveUp);
+    }
+
+    private void Heard(Result<MateStatusView> answer, bool gaveUp)
+    {
+        // why: the person stopped waiting and a read has since found a Mate that runs, so a lost answer is no news
+        if (gaveUp && IsRunning && !_unread && answer.IsError && string.Equals(answer.Error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal))
+        {
+            Message = string.Empty;
+        }
+        else if (answer.IsError)
         {
             _cantTell = string.Equals(answer.Error.Code, CantTell, StringComparison.Ordinal);
             _failed = Message = MateWords.NotStarted(answer.Error, _cantTell);
@@ -116,7 +131,7 @@ internal sealed partial class PhoneMateViewModel
     {
         EndWait();
         _answers++;
-        _failed = Message = MateWords.StillOpen;
+        _failed = Message = _stillOpen;
         IsStillOpen = true;
         (IsStarting, IsSlow) = (false, false);
         return Refresh(CancellationToken.None);

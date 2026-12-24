@@ -90,11 +90,12 @@ public sealed class MateRoomTests
         Assert.Equal(2, buttons.Count);
 
         var chip = Area(pill, window);
+        var under = width < 400 && text > 1;   // why: there the whole name leaves them no room beside it
         Assert.All(buttons, b =>
         {
             var area = Area(b, window);
-            Assert.InRange(area.Center.Y, chip.Center.Y - 1, chip.Center.Y + 1);
-            Assert.True(area.Left >= chip.Right && area.Right <= width - 15.5 && area.Height >= 44, $"{b.Content} is at {area}, the computer's chip at {chip}");
+            Assert.True(under ? area.Top >= chip.Bottom : Math.Abs(area.Center.Y - chip.Center.Y) <= 1 && area.Left >= chip.Right, $"{b.Content} is at {area}, the computer's chip at {chip}");
+            Assert.True(area.Right <= width - 15.5 && area.Height >= 44, $"{b.Content} is at {area}");
         });
 
         // why: enough of the computer's name to tell which one it is
