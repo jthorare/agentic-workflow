@@ -136,6 +136,7 @@ public sealed class CardStatusRulesTests
     {
         var status = CardStatusRules.Of(_quiet);
 
-        Assert.Equal((CardStatusWord.Idle, "Idle", (DateTimeOffset?)null), (status.Word, status.Line, status.Since));
+        Assert.Equal((CardStatusWord.Idle, "Idle"), (status.Word, status.Line));
+        Assert.Null(status.Since);
     }
 }

@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
@@ -9,7 +10,7 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Projects.Facts;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Core.Sessions;
@@ -202,6 +203,9 @@ public sealed class CardStatusReadTests
             case "idle-after-a-run":
                 await Run(WorkflowRunStatus.Succeeded, "build", NodeRunStatus.Succeeded);
                 break;
+            default:
+                Assert.Equal("idle", row);   // a card nothing happened to
+                break;
         }
     }
 
@@ -266,7 +270,7 @@ public sealed class CardStatusReadTests
     {
         await Start();
 
-        Assert.Null((object?)(await OnTheBoard())!.Since);
+        Assert.Null((await OnTheBoard())!.Since);
     }
 
     [Fact]
