@@ -15,6 +15,7 @@ internal sealed partial class QueueViewModel(ISindriApi api, CatalogViewModel ca
     internal const int PanelCap = 5;
 
     private QueueView? _view;
+    private CommandList? _shownCatalog;   // the catalog the shown rows took their actions from
     private QueueView? _answered;   // the last answer read: a read that answers the same instance (a 304) changes nothing
     private QueueScope _scope;   // the rows' page: the one the shell shows (PageShown), else where the selection was last made (Select, J / K)
     private string? _reveal;   // a just-created item to select as soon as a refresh draws it (Reveal)
@@ -131,8 +132,19 @@ internal sealed partial class QueueViewModel(ISindriApi api, CatalogViewModel ca
         Rest();
         if (ReferenceEquals(answer.Value, _answered))
         {
-            Reage();   // the same view as the last read: the rows stand as they are, only their ages move on, and nothing more is read
+            // The same view as the last read: the rows stand as they are and only their ages move on. What is missing is still made
+            // good: a catalog that came late gives the rows their actions, and a closed read that failed is asked for again.
+            if (ReferenceEquals(catalog.Listed, _shownCatalog))
+            {
+                Reage();
+            }
+            else
+            {
+                Show();
+            }
+
             IsLoading = false;
+            await LearnClosed(url, cancellationToken).ConfigureAwait(true);
             return;
         }
 
@@ -185,6 +197,7 @@ internal sealed partial class QueueViewModel(ISindriApi api, CatalogViewModel ca
             return;
         }
 
+        _shownCatalog = catalog.Listed;
         var now = clock.GetUtcNow();
         var fresh = new Dictionary<string, ItemRowViewModel>(StringComparer.Ordinal);
         var all = view.Groups.ToDictionary(g => g.Group, g => g.Items.Select(i => Row(i, g.Group, now, fresh)).ToList(), StringComparer.Ordinal);
