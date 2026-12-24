@@ -28,7 +28,7 @@ else
   bad "planted 0x08 rc=$rc out=$out"
 fi
 grep -q Clean.cs <<<"$out" && bad "tab or CR was flagged" || ok "tab, CR and LF pass"
-printf '%s' "$out" | LC_ALL=C grep -q "$(printf '\x08')" && bad "the raw byte was printed" || ok "the byte is printed as hex, never raw"
+LC_ALL=C grep -q "$(printf '\x08')" <<<"$out" && bad "the raw byte was printed" || ok "the byte is printed as hex, never raw"
 
 printf 'a\x00b\n' > "$R/src/Nul.cs"
 printf '// x\n// y\x1f\x0b\n' > "$R/src/Unit.cs"

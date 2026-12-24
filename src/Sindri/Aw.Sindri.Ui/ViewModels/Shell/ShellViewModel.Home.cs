@@ -11,6 +11,9 @@ internal sealed partial class ShellViewModel
     /// <summary>Home's Needs-you list.</summary>
     public NeedsYouViewModel NeedsYou { get; }
 
+    /// <summary>The workflows' plain notices, apart from what needs an answer.</summary>
+    public NoticesViewModel Notices { get; }
+
     /// <summary>The decision sheet.</summary>
     public DecisionSheetViewModel Decision { get; }
 
@@ -37,6 +40,7 @@ internal sealed partial class ShellViewModel
             return;
         }
 
+        Notices.Update(feed.Notices);
         NeedsYou.Update(feed, ShownOnHome);   // the inbox lists every row, whatever Home's filter says (see ShownOnHome)
         FollowDecision();
     }
@@ -159,9 +163,14 @@ internal sealed partial class ShellViewModel
 
     private bool OpenRouteOf(string? rowId)
     {
-        if (rowId is null || NeedsYou.Row(rowId)?.RouteLink is not { } link || link.Kind == DeepLinkKind.NeedsYou)
+        if (rowId is null || NeedsYou.Row(rowId) is not { RouteLink: { } link } row || link.Kind == DeepLinkKind.NeedsYou)
         {
             return false;
+        }
+
+        if (string.Equals(row.Entry.Kind, NeedsYouKinds.Question, StringComparison.Ordinal))
+        {
+            return false;   // why: a workflow's question is answered from its row, which says what is asked and the 'sindri answer' command; its route, the run page, has neither (#5368)
         }
 
         Navigate(link);

@@ -25,7 +25,11 @@ internal sealed partial class GraphAgentLoop
         }
         while (started.Launched.Waiting);
 
-        await events.Record(NodeAgentStates.Launching).ConfigureAwait(true);
+        if (started.TestOutput is null)
+        {
+            await events.Record(NodeAgentStates.Launching).ConfigureAwait(true);
+        }
+
         return started;
     }
 

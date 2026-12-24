@@ -1,16 +1,11 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ag="using:Aw.Sindri.Ui.ViewModels.Agents"
-             xmlns:ctl="using:Aw.Sindri.Ui.Views.Controls"
+             xmlns:term="using:Aw.Sindri.Ui.Views.Terminal"
              x:Class="Aw.Sindri.Ui.Views.Agents.TerminalView"
              x:DataType="ag:TerminalViewViewModel" Focusable="True">
-  <!-- The terminal view (agents spec §15.3, DG2 frames): header 32, list 360 (56 under 1100 wide) beside the live pane, footer 28. The focused side has the accent border; card states put the ring on a button. -->
+  <!-- The terminal view (agents spec §15.3, DG2 frames): header 32, list 360 (56 under 1100 wide) beside the live pane, footer 28. The focused side has the accent border; the pane, its cards and its banner are the EmbeddedTerminalPane. -->
   <UserControl.Resources>
-    <DataTemplate x:Key="CardButtonTemplate" x:DataType="ag:TerminalCardButtonItem">
-      <Border Classes="button-ring" Classes.focused="{Binding IsFocused}" Margin="-2,-2,6,-2">
-        <Button Classes="card-button" Content="{Binding Label}" Click="OnCardButton" />
-      </Border>
-    </DataTemplate>
     <DataTemplate x:Key="FooterRunTemplate" x:DataType="ag:TerminalFooterRun">
       <Panel>
         <Border IsVisible="{Binding IsKey}" Classes="kbd" VerticalAlignment="Center">
@@ -56,18 +51,6 @@
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
     </Style>
-    <Style Selector="Button.card-button">
-      <Setter Property="Foreground" Value="{StaticResource Brush.InkMuted}" />
-    </Style>
-    <!-- The card's focus ring: 2 px PrimaryHover outside the button, so focus moves no layout. -->
-    <Style Selector="Border.button-ring">
-      <Setter Property="BorderBrush" Value="Transparent" />
-      <Setter Property="BorderThickness" Value="2" />
-      <Setter Property="CornerRadius" Value="8" />
-    </Style>
-    <Style Selector="Border.button-ring.focused">
-      <Setter Property="BorderBrush" Value="{StaticResource Brush.PrimaryHover}" />
-    </Style>
     <Style Selector="ItemsControl.footer-runs TextBlock.caption"><Setter Property="Foreground" Value="{StaticResource Brush.InkSubtle}" /></Style>
     <Style Selector="ItemsControl.footer-runs.first TextBlock.caption"><Setter Property="Foreground" Value="{StaticResource Brush.InkMuted}" /></Style>
     <Style Selector="Ellipse.state-dot">
@@ -111,34 +94,8 @@
       <Border x:Name="ListFrame" Classes="frame list" Classes.accent="{Binding IsListAccented}" Margin="2,2,0,2" Padding="0,8">
         <ContentControl x:Name="ListHost" />
       </Border>
-      <Border Grid.Column="1" x:Name="PaneFrame" Classes="frame" Classes.accent="{Binding IsPaneAccented}" Margin="12,8,12,12" Background="{StaticResource Brush.Canvas}" ClipToBounds="True">
-        <Grid>
-          <ctl:TerminalPaneControl x:Name="Pane" Margin="12" HasPaneFocus="{Binding IsPaneAccented}" Dimmed="{Binding IsDimmed}" />
-          <Border x:Name="Card" IsVisible="{Binding HasCard}" Width="420" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,304,0,0" Padding="16"
-                  Background="{StaticResource Brush.Surface3}" BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="1" CornerRadius="8">
-            <StackPanel Spacing="4">
-              <TextBlock x:Name="CardTitle" FontSize="15" LineHeight="22" FontWeight="SemiBold" Text="{Binding CardTitle}" />
-              <TextBlock x:Name="CardBody" Classes="body" Foreground="{StaticResource Brush.InkMuted}" TextWrapping="Wrap" Text="{Binding CardBody}" Margin="0,0,0,8" />
-              <Border IsVisible="{Binding HasCardTail}" Background="{StaticResource Brush.Canvas}" BorderBrush="{StaticResource Brush.Hairline}" BorderThickness="1"
-                      CornerRadius="6" Padding="12,8" Margin="0,4,0,8">
-                <TextBlock x:Name="CardTail" Classes="caption mono" TextWrapping="Wrap" Text="{Binding CardTail}" />
-              </Border>
-              <ItemsControl x:Name="CardButtons" ItemsSource="{Binding CardButtonItems}" ItemTemplate="{StaticResource CardButtonTemplate}">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-              </ItemsControl>
-            </StackPanel>
-          </Border>
-          <Border x:Name="Banner" IsVisible="{Binding HasBanner}" VerticalAlignment="Bottom" Padding="16,12"
-                  Background="{StaticResource Brush.Surface3}" BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="0,1,0,0">
-            <StackPanel Spacing="8">
-              <TextBlock x:Name="BannerText" Classes="body" Foreground="{StaticResource Brush.InkMuted}" Text="{Binding EndedText}" />
-              <ItemsControl x:Name="BannerButtons" ItemsSource="{Binding CardButtonItems}" ItemTemplate="{StaticResource CardButtonTemplate}">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-              </ItemsControl>
-            </StackPanel>
-          </Border>
-        </Grid>
-      </Border>
+      <!-- The live pane, its card states and the ended banner: the chrome-free pane the drawer and the wall embed too (boards spec PR 4). -->
+      <term:EmbeddedTerminalPane Grid.Column="1" x:Name="Embedded" Margin="12,8,12,12" />
     </Grid>
     <Border Grid.Row="2" BorderBrush="{StaticResource Brush.Hairline}" BorderThickness="0,1,0,0" Padding="16,0">
       <ItemsControl x:Name="Footer" ItemsSource="{Binding FooterParts}" ItemTemplate="{StaticResource FooterPartTemplate}" AutomationProperties.Name="{Binding FooterText}" VerticalAlignment="Center">

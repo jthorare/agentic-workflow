@@ -89,6 +89,21 @@ public sealed class LinearIssueSheetTextTests
     }
 
     [Fact]
+    public async Task The_title_and_the_field_values_are_drawn_without_escape_sequences_controls_or_bidi_marks()
+    {
+        var issue = LinearIssueSheetFixture.Golden("full");
+        issue["title"] = "Sync\u001B[31m fails\u202E at midnight\u0007";
+        issue["state"]!["name"] = "In\u2066 Progress\u2069";
+        issue["assignee"]!["name"] = "Sam\u200F Lee\u009B1m";
+        _f.Server.LinearIssueAnswer = LinearIssueSheetFixture.Served(issue);
+
+        var sheet = await _f.Opened("ENG-12", Token);
+
+        Assert.Equal("Sync fails at midnight", sheet.Title);
+        Assert.Equal(("In Progress", "Sam Lee"), (sheet.Fields[0].Value, sheet.Fields[2].Value));
+    }
+
+    [Fact]
     public async Task A_comment_body_is_plain_text_with_the_same_links()
     {
         var issue = LinearIssueSheetFixture.Golden("full");

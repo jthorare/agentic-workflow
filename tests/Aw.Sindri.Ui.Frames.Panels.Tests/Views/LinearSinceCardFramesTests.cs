@@ -180,7 +180,7 @@ public sealed class LinearSinceCardFramesTests : FrameHost
         var (window, _) = await OnLinearConnect();
 
         var card = Named<Border>(window, "LinearConnect");
-        var page = Named<StackPanel>(window, "LinearFilterBar").GetVisualAncestors().OfType<StackPanel>().First();
+        var page = Named<Grid>(window, "LinearRoot");
         Assert.True(card.Bounds.Width >= page.Bounds.Width - 1, "the card runs the page's width");
         Assert.False(Named<Button>(window, "CreateButton").IsEnabled);
         Frame(window, "linear-not-connected-900", "l2536-");

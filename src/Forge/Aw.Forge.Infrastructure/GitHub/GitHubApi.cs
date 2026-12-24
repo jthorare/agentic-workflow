@@ -40,6 +40,17 @@ internal sealed class GitHubApi(HttpClient http, ICredentialSource credentials, 
     internal ValueTask<Result<GitHubReply>> Query(string host, byte[] body, CancellationToken cancellationToken) =>
         Send(host, new Wire(HttpMethod.Post, GraphQl(host), body), cancellationToken);
 
+    /// <summary>A strict GET for the observation: a 5xx or a rate limit comes back as a reply, never retried here.</summary>
+    /// <param name="host">The forge host the credential is bound to (github.com for api.github.com).</param>
+    /// <param name="url">The absolute URL: a first page from <see cref="Rest"/>, or a next link already checked with <see cref="SameOrigin"/>.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    internal ValueTask<Result<GitHubReply>> StrictGet(string host, Uri url, CancellationToken cancellationToken) =>
+        Send(host, new Wire(HttpMethod.Get, url, Body: null, Strict: true), cancellationToken);
+
+    /// <summary>A strict GraphQL query for the observation.</summary>
+    internal ValueTask<Result<GitHubReply>> StrictQuery(string host, byte[] body, CancellationToken cancellationToken) =>
+        Send(host, new Wire(HttpMethod.Post, GraphQl(host), body, Strict: true), cancellationToken);
+
     /// <summary>Reads every page of a list endpoint into one list of elements.</summary>
     internal async ValueTask<Result<IReadOnlyList<JsonElement>>> All(string host, string path, CancellationToken cancellationToken)
     {
@@ -106,8 +117,8 @@ internal sealed class GitHubApi(HttpClient http, ICredentialSource credentials, 
         }
     }
 
-    private static bool SameOrigin(Uri next, Uri current) =>
-        string.Equals(next.Scheme, "https", StringComparison.Ordinal) && string.Equals(next.Host, current.Host, StringComparison.OrdinalIgnoreCase);
+    internal static bool SameOrigin(Uri next, Uri current) =>
+        string.Equals(next.Scheme, "https", StringComparison.Ordinal) && string.Equals(next.Host, current.Host, StringComparison.OrdinalIgnoreCase) && next.Port == current.Port;
 
     /// <summary>Maps a non-2xx answer to the port error it means.</summary>
     internal static Error Fail(GitHubReply reply)
@@ -146,7 +157,7 @@ internal sealed class GitHubApi(HttpClient http, ICredentialSource credentials, 
 
     private async ValueTask<Result<GitHubReply>> Once(Wire wire, string token, CancellationToken cancellationToken)
     {
-        var (method, url, body, raw) = wire;
+        var (method, url, body, raw, strict) = wire;
         using var request = new HttpRequestMessage(method, url);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Accept.ParseAdd(raw ? "application/vnd.github.raw" : "application/vnd.github+json");
@@ -162,7 +173,7 @@ internal sealed class GitHubApi(HttpClient http, ICredentialSource credentials, 
         try
         {
             using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            return await Read(response, raw, cancellationToken).ConfigureAwait(false);
+            return await Read(response, raw, strict, cancellationToken).ConfigureAwait(false);
         }
         catch (HttpRequestException ex)
         {
@@ -174,17 +185,19 @@ internal sealed class GitHubApi(HttpClient http, ICredentialSource credentials, 
         }
     }
 
-    private static async ValueTask<Result<GitHubReply>> Read(HttpResponseMessage response, bool raw, CancellationToken cancellationToken)
+    private static async ValueTask<Result<GitHubReply>> Read(HttpResponseMessage response, bool raw, bool strict, CancellationToken cancellationToken)
     {
         var status = (int)response.StatusCode;
         if (status >= 500)
         {
-            return ForgeErrors.Unavailable.With(Inv.S($"the forge answered {status}"));
+            return strict ? new GitHubReply(status, default, Next: null) : ForgeErrors.Unavailable.With(Inv.S($"the forge answered {status}"));
         }
 
         if (IsRateLimited(response, status))
         {
-            return ForgeErrors.RateLimited.With("the forge is rate limiting this credential");
+            return strict
+                ? new GitHubReply(status, default, Next: null, RetryAfter: RetryDelay(response)) { Throttled = true }
+                : ForgeErrors.RateLimited.With("the forge is rate limiting this credential");
         }
 
         string text;
@@ -193,7 +206,7 @@ internal sealed class GitHubApi(HttpClient http, ICredentialSource credentials, 
             var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
             if (response.Content.Headers.ContentType?.MediaType?.Contains("json", StringComparison.OrdinalIgnoreCase) != true)
             {
-                return new GitHubReply(status, default, NextPage(response), bytes);
+                return new GitHubReply(status, default, NextPage(response).Next, bytes);
             }
 
             text = System.Text.Encoding.UTF8.GetString(bytes);
@@ -203,7 +216,36 @@ internal sealed class GitHubApi(HttpClient http, ICredentialSource credentials, 
             text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        return new GitHubReply(status, ParseBody(text), NextPage(response));
+        var (next, badNext) = NextPage(response);
+        var parsed = ParseBody(text);
+        return new GitHubReply(status, parsed, next, BadNext: badNext, Malformed: text.Length > 0 && parsed.ValueKind == JsonValueKind.Undefined);
+    }
+
+    // why: Retry-After is seconds or an HTTP date; X-RateLimit-Reset is epoch seconds. Both are read against the reply's own Date, never this machine's clock.
+    private static TimeSpan? RetryDelay(HttpResponseMessage response)
+    {
+        if (response.Headers.RetryAfter is { } after)
+        {
+            if (after.Delta is { } delta)
+            {
+                return delta;
+            }
+
+            if (after.Date is { } when && response.Headers.Date is { } now)
+            {
+                return when > now ? when - now : TimeSpan.Zero;
+            }
+        }
+
+        if (response.Headers.TryGetValues("X-RateLimit-Reset", out var reset)
+            && long.TryParse(reset.FirstOrDefault(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var epoch)
+            && response.Headers.Date is { } date)
+        {
+            var at = DateTimeOffset.FromUnixTimeSeconds(epoch);
+            return at > date ? at - date : TimeSpan.Zero;
+        }
+
+        return null;
     }
 
     // why: GitHub's secondary rate limit is a 403 with Retry-After and no X-RateLimit-Remaining: 0; read as a refusal it would skip the repo instead of stopping the pass
@@ -229,11 +271,11 @@ internal sealed class GitHubApi(HttpClient http, ICredentialSource credentials, 
         }
     }
 
-    private static Uri? NextPage(HttpResponseMessage response)
+    private static (Uri? Next, bool Bad) NextPage(HttpResponseMessage response)
     {
         if (!response.Headers.TryGetValues("Link", out var values))
         {
-            return null;
+            return (null, false);
         }
 
         foreach (var part in string.Join(',', values).Split(','))
@@ -242,13 +284,12 @@ internal sealed class GitHubApi(HttpClient http, ICredentialSource credentials, 
             {
                 var open = part.IndexOf('<', StringComparison.Ordinal);
                 var close = part.IndexOf('>', StringComparison.Ordinal);
-                if (open >= 0 && close > open && Uri.TryCreate(part[(open + 1)..close], UriKind.Absolute, out var next))
-                {
-                    return next;
-                }
+                return open >= 0 && close > open && Uri.TryCreate(part[(open + 1)..close], UriKind.Absolute, out var next)
+                    ? (next, false)
+                    : (null, true);
             }
         }
 
-        return null;
+        return (null, false);
     }
 }

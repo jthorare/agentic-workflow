@@ -11,7 +11,8 @@ public sealed class SessionsTests
 
     private static IEnumerable<Type> SessionTypes() =>
         Production.Assemblies.SelectMany(static a => a.GetTypes())
-            .Where(static t => _layers.Any(l => (t.Namespace ?? string.Empty).StartsWith($"Aw.Sindri.{l}.Sessions", StringComparison.Ordinal)));
+            .Where(static t => _layers.Any(l => (t.Namespace ?? string.Empty).StartsWith($"Aw.Sindri.{l}.Sessions", StringComparison.Ordinal))
+                && t.Name is not ("RexArgv" or "RexMateHost"));   // rex CLI helpers, not tmux
 
     [Fact]
     public void Only_TmuxCli_runs_tmux_with_five_read_verbs_and_TmuxAttachLine_is_never_executed() =>

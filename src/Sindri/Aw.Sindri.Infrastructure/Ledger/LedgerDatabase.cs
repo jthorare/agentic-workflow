@@ -168,6 +168,21 @@ internal sealed class LedgerDatabase : IDisposable
     /// <summary>The first migration with 'workflow_run.token_budget' (#4550); the frozen-budget store reads and writes it, and a file from before it answers "not recorded".</summary>
     internal const int RunTokenBudgetVersion = 25;
 
+    /// <summary>The first migration with 'proposal.released_by' and 'released_at' (the owner's release of a held proposal); a file from before it reads them as null.</summary>
+    internal const int ProposalReleaseVersion = 26;
+
+    /// <summary>The first migration with the 'workflow_run_in_flight' partial index (boards REQ-9); an older file still answers cross-workflow in-flight reads via table scan.</summary>
+    internal const int WorkflowRunInFlightVersion = 27;
+
+    /// <summary>The first migration with the memory_fact provenance columns (scope, trust_level, provider, source_path, content_hash); a fact read of an older file answers empty until serve migrates it (the same rule as the earlier memory migrations).</summary>
+    internal const int MemoryProvenanceVersion = 28;
+
+    /// <summary>The first migration with 'command_gate_receipts' and 'scheduled_timers' (issue 5555); reads of an older file find none. 29 and 30 are the reply and card stage tables.</summary>
+    internal const int ReceiptsAndTimersVersion = 31;
+
+    /// <summary>The first migration with 'pair_codes', 'paired_devices' and 'remote_state' (boards PR 13); reads of an older file find remote access on and no device. The number is rechecked at the final main merge.</summary>
+    internal const int PairedDevicesVersion = 33;
+
     private static IReadOnlyList<Migration> LoadMigrations()
     {
         var own = EmbeddedMigrations.Load(typeof(LedgerDatabase).Assembly, "Aw.Sindri.Infrastructure.Ledger.Migrations.").Value;

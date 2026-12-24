@@ -1,0 +1,53 @@
+{
+  "enabled": true,
+  "timezone": "America/Los_Angeles",
+  "nextDue": "2026-01-01T16:30:00.0000000Z",
+  "latest": {
+    "due": "2025-12-31T16:30:00.0000000Z",
+    "at": "2025-12-31T16:30:20.0000000Z",
+    "since": "2025-12-30T16:30:00.0000000Z",
+    "groups": [
+      {
+        "project": "web",
+        "decisions": [
+          {
+            "id": "wf:nightly@3:12:ask",
+            "title": "Ship the drifted contracts?",
+            "repo": "demo",
+            "since": "2025-12-30T19:30:00.0000000Z",
+            "route": "workflow-run/nightly@3:12",
+            "new": true
+          }
+        ],
+        "failures": [],
+        "recoveries": []
+      },
+      {
+        "project": null,
+        "decisions": [],
+        "failures": [
+          {
+            "id": "failure:service:index-sync",
+            "title": "failure · index-sync",
+            "repo": null,
+            "since": "2025-12-30T17:30:00.0000000Z",
+            "route": "service/index-sync",
+            "new": false,
+            "failures": 3
+          }
+        ],
+        "recoveries": [
+          {
+            "id": "workflow:triage",
+            "title": "Workflow triage works again",
+            "repo": null,
+            "since": "2025-12-30T21:30:00.0000000Z",
+            "route": "workflow/triage",
+            "new": true
+          }
+        ]
+      }
+    ],
+    "omitted": 1
+  }
+}

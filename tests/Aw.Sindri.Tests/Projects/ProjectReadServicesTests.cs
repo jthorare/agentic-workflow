@@ -21,7 +21,7 @@ public sealed class ProjectReadServicesTests
 
     private ListProjectsService List() => new(Reader(), _h.Views.Progress, _h.Slice.Callers);
 
-    private GetProjectService Get() => new(Reader(), _h.Views.Views, _h.Views.Progress, _h.Slice.Callers);
+    private GetProjectService Get() => new(Reader(), _h.Views.Views, _h.Views.Progress, _h.Slice.Callers, _facts);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 

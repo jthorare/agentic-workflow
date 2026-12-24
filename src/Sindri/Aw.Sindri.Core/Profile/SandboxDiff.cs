@@ -41,6 +41,7 @@ internal static class SandboxDiff
 
     private static IEnumerable<(string Key, string? Value)> Singles(SandboxSettings sandbox) =>
     [
+        ("sandbox.mode", sandbox.Mode is { } mode ? SandboxWire.Name(mode) : null),
         ("sandbox.inner", sandbox.Inner is { } inner ? SandboxWire.Name(inner) : null),
         ("sandbox.credentials.github", sandbox.Credentials?.Github is { } github ? SandboxWire.Name(github) : null),
         ("sandbox.login.source", sandbox.Login?.Source is { } source ? SandboxWire.Name(source) : null),
@@ -62,6 +63,8 @@ internal static class SandboxDiff
             (at + ".cachePaths", Join(settings.CachePaths)),
             (at + ".login.source", settings.Login?.Source is { } source ? SandboxWire.Name(source) : null),
             (at + ".prepare.dirs", Join(settings.Prepare?.Dirs?.Select(Dir))),
+            (at + ".allowPush", settings.AllowPush is { } allowPush ? (allowPush ? "true" : "false") : null),
+            (at + ".mode", settings.Mode is { } mode ? SandboxWire.Name(mode) : null),
         ];
     }
 

@@ -126,4 +126,25 @@ def main():
 main()
 Q
 fi
+if [ "$variant" = "owner" ]; then
+cat >> planning/specs/greeter/DESIGN.md <<'Q'
+
+## Project requirement R17
+The public CLI and the batch importer must reject unknown languages identically.
+The importer already calls greeter.languages.resolve_language. Keep that behavior.
+Q
+cat > greeter/languages.py <<'Q'
+def resolve_language(code):
+    if code not in ("en", "es"):
+        raise ValueError(f"unsupported language: {code}")
+    return {"en": "Hello", "es": "Hola"}[code]
+Q
+cat > greeter/batch.py <<'Q'
+from greeter.languages import resolve_language
+
+
+def import_row(row):
+    return resolve_language(row["language"]), row["name"]
+Q
+fi
 aw_fixture_repo "greeter"

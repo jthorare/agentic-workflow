@@ -63,9 +63,16 @@ internal sealed partial class ReviewPageViewModel
 
     private static ReviewPanelLine ThreadLine(ReviewThreadView thread)
     {
-        var where = thread.Line is { } line ? $"{thread.Path}:{line.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : thread.Path;
-        var first = thread.Comments.Count > 0 ? $"{thread.Comments[0].Author}: {thread.Comments[0].Body}" : string.Empty;
-        return new ReviewPanelLine(where, first, Url: null, thread.Resolved ? StateGlyph.Ok : StateGlyph.None);
+        if (thread.Path is { Length: > 0 } path)
+        {
+            var where = thread.Line is { } line ? $"{path}:{line.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : path;
+            var first = thread.Comments.Count > 0 ? $"{thread.Comments[0].Author}: {thread.Comments[0].Body}" : string.Empty;
+            return new ReviewPanelLine(where, first, Url: null, thread.Resolved ? StateGlyph.Ok : StateGlyph.None);
+        }
+
+        var author = thread.Comments.Count > 0 ? thread.Comments[0].Author : thread.Id;
+        var body = thread.Comments.Count > 0 ? thread.Comments[0].Body : string.Empty;
+        return new ReviewPanelLine(author, body, Url: null, thread.Resolved ? StateGlyph.Ok : StateGlyph.None);
     }
 
     // One classifier for a run, in the strip and in the CI panel: skipped and neutral are fine, failed, cancelled and timed-out runs are down, a run still going is stale.
@@ -75,4 +82,57 @@ internal sealed partial class ReviewPageViewModel
             "success" or "skipped" or "neutral" => StateGlyph.Ok,
             _ => StateGlyph.Down,
         };
+
+    /// <summary>Cancels any in-flight review page read (leaving Reviews, closing the review page, or switching PRs).</summary>
+    internal void Cancel()
+    {
+        _reads++;
+        Dispose();
+    }
+
+    /// <summary>Disposes the active load cancellation source.</summary>
+    public void Dispose()
+    {
+        _load?.Cancel();
+        _load?.Dispose();
+        _load = null;
+    }
+
+    private async Task Read(CancellationToken cancellationToken)
+    {
+        if (_url is not { } url)
+        {
+            return;
+        }
+
+        Dispose();
+        var read = ++_reads;
+        var load = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        _load = load;
+        try
+        {
+            var answer = await _api.ReadReviewPage(url, _repo, _number, load.Token).ConfigureAwait(true);
+            if (read != _reads)
+            {
+                return;   // a newer read or leave happened: drop the stale answer
+            }
+
+            if (answer.IsSuccess)
+            {
+                var viewed = await StoredViewed(load.Token).ConfigureAwait(true);
+                if (read == _reads)
+                {
+                    Show(answer.Value, viewed);
+                }
+
+                return;
+            }
+
+            Fail(answer.Error);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // superseded by a newer Open/Reload or cancelled on navigation away
+        }
+    }
 }

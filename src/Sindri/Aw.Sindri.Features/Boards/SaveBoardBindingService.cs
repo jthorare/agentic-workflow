@@ -1,0 +1,43 @@
+using Aw.Kernel;
+using Aw.Kernel.Services;
+using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Views;
+
+namespace Aw.Sindri.Features.Boards;
+
+/// <summary>Creates or updates a column-to-workflow binding on a board (issue 5524; desk, full human/agent parity).</summary>
+/// <param name="bindings">The board bindings writer.</param>
+/// <param name="progress">Waits for views when re-enabling a previously disabled binding.</param>
+/// <param name="callers">The caller.</param>
+internal sealed class SaveBoardBindingService(BoardBindings bindings, IProjectorStatus progress, ICallerContextAccessor callers)
+    : IService<SaveBoardBindingRequest, BoardBindingResponse>
+{
+    private static readonly TimeSpan _reEnableWait = TimeSpan.FromSeconds(5);
+
+    public async ValueTask<Result<BoardBindingResponse>> Handle(SaveBoardBindingRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var caller = BoardCardCalls.Caller(callers, "SaveBoardBinding");
+        if (caller.IsError)
+        {
+            return caller.Error;
+        }
+
+        var saved = await bindings.Save(request, cancellationToken).ConfigureAwait(false);
+        if (saved.IsError || !saved.Value.Binding.Disabled)
+        {
+            return saved;
+        }
+
+        // Re-adding a previously removed (disabled) binding reactivates it cleanly.
+        var waited = await progress.WaitFor(saved.Value.Sequence, _reEnableWait, cancellationToken).ConfigureAwait(false);
+        if (waited.IsError)
+        {
+            return waited.Error;
+        }
+
+        return await bindings.SetState(
+            new SetBoardBindingStateRequest(saved.Value.Binding.Board.Value, saved.Value.Binding.Id.Value, Paused: false, Disabled: false),
+            cancellationToken).ConfigureAwait(false);
+    }
+}

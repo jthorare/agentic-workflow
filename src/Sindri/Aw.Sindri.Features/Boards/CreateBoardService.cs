@@ -23,7 +23,15 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="scrubber">Redacts the name.</param>
 /// <param name="callers">The caller: the command id.</param>
 /// <param name="ids">The id source for the board.</param>
-internal sealed class CreateBoardService(IViewReader views, BoardRepos repos, BoardWriter writer, ITextScrubber scrubber, ICallerContextAccessor callers, IIdGenerator ids)
+/// <param name="linearSync">Best-effort initial Linear project sync when a project key is supplied; optional for unit tests.</param>
+internal sealed class CreateBoardService(
+    IViewReader views,
+    BoardRepos repos,
+    BoardWriter writer,
+    ITextScrubber scrubber,
+    ICallerContextAccessor callers,
+    IIdGenerator ids,
+    BoardLinearProjectSync? linearSync = null)
     : IService<CreateBoardRequest, CreateBoardResponse>
 {
     public async ValueTask<Result<CreateBoardResponse>> Handle(CreateBoardRequest request, CancellationToken cancellationToken)
@@ -34,6 +42,25 @@ internal sealed class CreateBoardService(IViewReader views, BoardRepos repos, Bo
             return SindriErrors.AuthRefused.With("CreateBoard needs a caller");
         }
 
+        var board = await NewBoard(request, cancellationToken).ConfigureAwait(false);
+        if (board.IsError)
+        {
+            return board.Error;
+        }
+
+        var recorded = await writer.Record(board.Value, cancellationToken).ConfigureAwait(false);
+        if (recorded.IsError)
+        {
+            return recorded.Error;
+        }
+
+        var seq = await InitialSyncSequence(recorded.Value.Board, recorded.Value.Sequence, cancellationToken).ConfigureAwait(false);
+        return new CreateBoardResponse(new CommandAccepted(caller.CommandId, seq), recorded.Value.Board);
+    }
+
+    // the checked request as the event that records it
+    private async ValueTask<Result<BoardCreated>> NewBoard(CreateBoardRequest request, CancellationToken cancellationToken)
+    {
         if (DefaultBoard.Name(request.Name) is not { } typed || DefaultBoard.Name(scrubber.Scrub(typed)) is not { } name)
         {
             return SindriErrors.InvalidInput.With($"a board name is 1 to {DefaultBoard.MaxName} characters on one line");
@@ -45,20 +72,73 @@ internal sealed class CreateBoardService(IViewReader views, BoardRepos repos, Bo
             return repo.Error;
         }
 
+        var project = await BoardLinearProjectSync.ResolveProjectKey(views, request.ProjectKey, cancellationToken).ConfigureAwait(false);
+        if (project.IsError)
+        {
+            return project.Error;
+        }
+
+        var check = await EnsureNameFree(repo.Value, name, cancellationToken).ConfigureAwait(false);
+        if (check.IsError)
+        {
+            return check.Error;
+        }
+
+        BoardAssignee? assignee = null;
+        if (request.AssignedToMe)
+        {
+            var bound = await Assignee(name, project.Value, cancellationToken).ConfigureAwait(false);
+            if (bound.IsError)
+            {
+                return bound.Error;
+            }
+
+            assignee = bound.Value;
+        }
+
+        return new BoardCreated(BoardId.From("brd_" + ids.NewId().ToString("N", CultureInfo.InvariantCulture)), name, DefaultBoard.Columns, repo.Value, project.Value, assignee);
+    }
+
+    private async ValueTask<Result<BoardAssignee>> Assignee(string name, string? project, CancellationToken cancellationToken)
+    {
+        if (project is not null)
+        {
+            return SindriErrors.InvalidInput.With("a board follows a Linear project or your assignments, not both");
+        }
+
+        if (string.Equals(name, TriageBoardIntake.BoardName, StringComparison.OrdinalIgnoreCase))
+        {
+            return SindriErrors.InvalidInput.With("Triage receives intake; pick another name for the Assigned to me board");
+        }
+
+        return linearSync is null
+            ? SindriErrors.InvalidInput.With("Linear isn't connected")
+            : await linearSync.Connected(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<Unit>> EnsureNameFree(string? repo, string name, CancellationToken cancellationToken)
+    {
         var boards = await views.List<BoardRow>(ViewNames.Boards, cancellationToken).ConfigureAwait(false);
         if (boards.IsError)
         {
             return boards.Error;
         }
 
-        if (boards.Value.Any(b => DefaultBoard.Reads(b, repo.Value) && string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase)))
+        return boards.Value.Any(b => !b.Archived && DefaultBoard.Reads(b, repo) && string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase))
+            ? SindriErrors.BoardNameTaken.With($"A board named '{name}' already exists for {repo ?? "every repo"} (sindri board list shows them). Pick another name.")
+            : Unit.Value;
+    }
+
+    // Best-effort initial sync: a Linear hiccup or unconnected source never fails board creation itself.
+    private async ValueTask<long> InitialSyncSequence(BoardRow board, long createdSequence, CancellationToken cancellationToken)
+    {
+        if ((board.ProjectKey is null && board.Assignee is null) || linearSync is null)
         {
-            return SindriErrors.BoardNameTaken.With($"A board named '{name}' already exists for {repo.Value ?? "every repo"} (sindri board list shows them). Pick another name.");
+            return createdSequence;
         }
 
-        var created = new BoardCreated(BoardId.From("brd_" + ids.NewId().ToString("N", CultureInfo.InvariantCulture)), name, DefaultBoard.Columns, repo.Value);
-        var recorded = await writer.Record(created, cancellationToken).ConfigureAwait(false);
-        return recorded.IsError ? recorded.Error : new CreateBoardResponse(new CommandAccepted(caller.CommandId, recorded.Value.Sequence), recorded.Value.Board);
+        var synced = await linearSync.SyncBoard(board, cancellationToken).ConfigureAwait(false);
+        return synced.IsSuccess && synced.Value.Sequence is { } syncSeq && syncSeq > createdSequence ? syncSeq : createdSequence;
     }
 
     // the 'owner/name' a typed repo stands for: null when none was typed

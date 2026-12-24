@@ -1,0 +1,74 @@
+macOS 27.2.1 Arm64 NSWindow client=1728, 900 theme=Dark scale=2
+list headings 40,80,456,672,858,1004,1160 values 40,80,456,672,858,1004,1160
+list headings 40,80,456,672,858,1004,1160 values 40,80,456,672,858,1004,1160
+list headings 40,80,456,672,858,1004,1160 values 40,80,456,672,858,1004,1160
+list headings 40,80,456,672,858,1004,1160 values 40,80,456,672,858,1004,1160
+list headings 40,80,456,672,858,1004,1160 values 40,80,456,672,858,1004,1160
+list headings 40,80,456,672,858,1004,1160 values 40,80,456,672,858,1004,1160
+list headings 40,80,456,672,858,1004,1160 values 40,80,456,672,858,1004,1160
+list headings 40,80,456,672,858,1004,1160 values 40,80,456,672,858,1004,1160
+checked 239 controls 62 texts 8 rows
+macOS 27.2.1 Arm64 NSWindow client=1000, 900 theme=Dark scale=2
+list headings 40,80,330,546,732,888 values 40,80,330,546,732,888
+list headings 40,80,330,546,732,888 values 40,80,330,546,732,888
+list headings 40,80,330,546,732,888 values 40,80,330,546,732,888
+list headings 40,80,330,546,732,888 values 40,80,330,546,732,888
+list headings 40,80,330,546,732,888 values 40,80,330,546,732,888
+list headings 40,80,330,546,732,888 values 40,80,330,546,732,888
+list headings 40,80,330,546,732,888 values 40,80,330,546,732,888
+list headings 40,80,330,546,732,888 values 40,80,330,546,732,888
+checked 238 controls 61 texts 8 rows
+macOS 27.2.1 Arm64 NSWindow client=1728, 900 theme=Dark scale=2
+list headings 40,80,456,672,858,1004,1160 values 40,80,456,672,858,1004,1160
+list headings 40,80,456,672,858,1004,1160 values 40,80,456,672,858,1004,1160
+list headings 40,80,456,672,858,1004,1160 values 40,80,456,672,858,1004,1160
+list headings 40,80,456,672,858,1004,1160 values 40,80,456,672,858,1004,1160
+list headings 40,80,456,672,858,1004,1160 values 40,80,456,672,858,1004,1160
+list headings 40,80,456,672,858,1004,1160 values 40,80,456,672,858,1004,1160
+list headings 40,80,456,672,858,1004,1160 values 40,80,456,672,858,1004,1160
+list headings 40,80,456,672,858,1004,1160 values 40,80,456,672,858,1004,1160
+checked 239 controls 62 texts 8 rows
+macOS 27.2.1 Arm64 NSWindow client=1000, 900 theme=Dark scale=2
+list headings 40,80,330,546,732,888 values 40,80,330,546,732,888
+list headings 40,80,330,546,732,888 values 40,80,330,546,732,888
+list headings 40,80,330,546,732,888 values 40,80,330,546,732,888
+list headings 40,80,330,546,732,888 values 40,80,330,546,732,888
+list headings 40,80,330,546,732,888 values 40,80,330,546,732,888
+list headings 40,80,330,546,732,888 values 40,80,330,546,732,888
+list headings 40,80,330,546,732,888 values 40,80,330,546,732,888
+list headings 40,80,330,546,732,888 values 40,80,330,546,732,888
+checked 238 controls 61 texts 8 rows
+macOS 27.2.1 Arm64 NSWindow client=1728, 900 theme=Dark scale=2
+run Time x=80 value=80
+run Trigger x=232 value=232
+run Revision x=416 value=416
+run Duration x=496 value=496
+run Result x=592 value=592
+run Time x=80 value=80
+run Trigger x=232 value=232
+run Revision x=416 value=416
+run Duration x=496 value=496
+run Result x=592 value=592
+run Time x=80 value=80
+run Trigger x=232 value=232
+run Revision x=416 value=416
+run Duration x=496 value=496
+run Result x=592 value=592
+checked 66 controls 13 texts 3 rows
+macOS 27.2.1 Arm64 NSWindow client=1000, 900 theme=Dark scale=2
+run Time x=80 value=80
+run Trigger x=232 value=232
+run Revision x=416 value=416
+run Duration x=496 value=496
+run Result x=592 value=592
+run Time x=80 value=80
+run Trigger x=232 value=232
+run Revision x=416 value=416
+run Duration x=496 value=496
+run Result x=592 value=592
+run Time x=80 value=80
+run Trigger x=232 value=232
+run Revision x=416 value=416
+run Duration x=496 value=496
+run Result x=592 value=592
+checked 66 controls 13 texts 3 rows

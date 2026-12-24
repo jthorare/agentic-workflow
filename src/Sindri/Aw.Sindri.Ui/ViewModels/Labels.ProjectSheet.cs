@@ -27,6 +27,12 @@ internal static partial class Labels
     /// <summary>The Edit button.</summary>
     internal const string ProjectEdit = "Edit";
 
+    /// <summary>The Create board button on a Linear project sheet.</summary>
+    internal const string ProjectCreateBoard = "Create board";
+
+    /// <summary>The announcement when a project-backed board is created.</summary>
+    internal static string ProjectBoardCreated(string name) => $"Created board for {name}";
+
     /// <summary>The line in the edit form of a Linear project the owner leads (#4509).</summary>
     internal const string ProjectLedEditInLinear = "You lead this project in Linear. Branches, work items and notes are kept here; edit everything else in Linear.";
 

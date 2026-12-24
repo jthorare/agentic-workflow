@@ -64,7 +64,7 @@ public static class JudgeInfrastructureServiceCollectionExtensions
     /// </summary>
     private static IServiceCollection AddModelProviders(this IServiceCollection services, Func<string, string?> environment) => services
         .AddSingleton(sp => new JevProvider(new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false }), sp.GetRequiredService<ISecretSource>(), sp.GetRequiredService<IInputRedactor>(), sp.GetRequiredService<IImageScaler>(),
-            JevEndpoint.Resolve(environment(JevEndpoint.Variable), static message => Console.Error.WriteLine("judge: warning: " + message))))
+            JevEndpoint.Resolve(environment(JevEndpoint.Variable), static message => Console.Error.WriteLine("judge: warning: " + message), environment(JevEndpoint.RegionVariable))))
         .AddSingleton<IBatchClassifier>(sp => new JevBatchClassifier(sp.GetRequiredService<JevProvider>(), environment))
         .AddSingleton<IProviderCatalog>(sp => new ProviderCatalog(
             environment,

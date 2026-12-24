@@ -43,7 +43,7 @@ test_24h_sweep_deletes_old_session_files_keeps_fresh() {
   local sessions_dir
   sessions_dir="$(mktemp -d)"
   echo '{}' > "$sessions_dir/old.json"
-  touch -d "2 days ago" "$sessions_dir/old.json" 2>/dev/null || touch -t "$(date -v-2d +%Y%m%d%H%M)" "$sessions_dir/old.json"
+  touch -t 202001010000 "$sessions_dir/old.json" # a fixed old date: GNU, BSD and busybox touch all take it (#5280)
   echo '{}' > "$sessions_dir/fresh.json"
   AW_JUDGE_SESSIONS_DIR="$sessions_dir" bash "$HOOK" <<< '{"session_id":"s2","prompt":"hi"}'
   [ ! -f "$sessions_dir/old.json" ] || { echo "FAIL: expected old.json (>24h) to be swept"; exit 1; }

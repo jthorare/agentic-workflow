@@ -34,6 +34,9 @@ public sealed class FakeSessionHost : ISessionHost, ISessionPanes
     /// <summary>When true, <see cref="Exists"/> answers false for a live session, as a host that did not answer in time does; Start still clashes with it.</summary>
     public bool ExistsAnswersFalse { get; set; }
 
+    /// <summary>When true, <see cref="Presence"/> says whether a session exists (null while <see cref="ExistsAnswersFalse"/>); false keeps the port's "can't say".</summary>
+    public bool AnswersPresence { get; set; }
+
     /// <summary>Makes the next Start fail with <paramref name="error"/>; the one after that works again.</summary>
     /// <param name="error">The error (SND-LAUNCH-009 for a host that overran).</param>
     public void FailNextStart(Error error) => _nextStartFailure = error;
@@ -76,6 +79,7 @@ public sealed class FakeSessionHost : ISessionHost, ISessionPanes
         ArgumentNullException.ThrowIfNull(host);
         _ = _clients.Remove(host.Name);
         _ = _panes.Remove(host.Name);
+        _ = _ended.Remove(host.Name);   // the next session of this name has a new pane
         return ValueTask.FromResult<Result<Unit>>(Unit.Value);
     }
 
@@ -85,6 +89,17 @@ public sealed class FakeSessionHost : ISessionHost, ISessionPanes
         ArgumentNullException.ThrowIfNull(host);
         return ValueTask.FromResult(!ExistsAnswersFalse && _clients.ContainsKey(host.Name));
     }
+
+    /// <inheritdoc/>
+    public ValueTask<bool?> Presence(HostRef host, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        return ValueTask.FromResult(AnswersPresence && !ExistsAnswersFalse ? _clients.ContainsKey(host.Name) : (bool?)null);
+    }
+
+    /// <inheritdoc/>
+    public ValueTask<bool?> PresenceOrNoHost(HostRef host, CancellationToken cancellationToken) =>
+        TmuxMissing ? ValueTask.FromResult<bool?>(false) : Presence(host, cancellationToken);
 
     /// <inheritdoc/>
     public ValueTask<int> AttachedClients(HostRef host, CancellationToken cancellationToken)

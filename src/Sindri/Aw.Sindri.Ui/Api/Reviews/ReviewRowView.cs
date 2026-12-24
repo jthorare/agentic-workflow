@@ -11,11 +11,15 @@ namespace Aw.Sindri.Ui.Api.Reviews;
 /// <param name="Waiting">"requested" or "newCommits" in the Waiting on you group; null in Yours.</param>
 /// <param name="WaitingText">"review requested", "reviewed, 2 new commits" or "reviewed, new commits"; null in Yours.</param>
 /// <param name="NewCommits">Commits since the owner's latest review; null when unknown or not waiting on one.</param>
-/// <param name="Ci">"pass", "fail", "running" or "none".</param>
+/// <param name="Ci">"pass", "fail", "running", "none" (no CI ran) or "notRead" (nobody has read CI on this commit yet).</param>
 /// <param name="RequiredOpen">Open required checks; null when the project has none decided.</param>
 /// <param name="RequiredText">"2 open", "none open"; null with <paramref name="RequiredOpen"/>.</param>
 /// <param name="ClaimsDoc">True when the PR names a design doc (a Covers: line).</param>
 /// <param name="Href">The page model's path ("/reviews/acme/api/2071").</param>
+/// <param name="Labels">The PR's label names; null from a Sindri that predates them.</param>
+/// <param name="CommentCount">Comments and review comments together; null when unknown.</param>
+/// <param name="Decision">"approved" or "changes" from the reviewers' verdicts; null when none gave one.</param>
+/// <param name="HeadSha">The PR's head commit; null from a Sindri that predates it or when the record has none.</param>
 /// <param name="RequiredState">"counted", "noneNamed" (the project names no checks) or "notRead" (no summary yet).</param>
 internal sealed record ReviewRowView(
     string Repo,
@@ -33,4 +37,8 @@ internal sealed record ReviewRowView(
     string? RequiredText,
     bool ClaimsDoc,
     string Href,
-    string RequiredState = "counted");
+    string RequiredState = "counted",
+    IReadOnlyList<string>? Labels = null,
+    int? CommentCount = null,
+    string? Decision = null,
+    string? HeadSha = null);

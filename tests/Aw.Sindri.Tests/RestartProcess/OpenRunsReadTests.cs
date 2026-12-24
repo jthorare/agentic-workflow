@@ -16,7 +16,7 @@ namespace Aw.Sindri.Tests.RestartProcess;
 
 /// <summary>
 /// The open set (first-run spec decision 11, A4): a superset of scripts/lib/sindri-open-runs.sh. Its bash cases (a session with a launch counts, one
-/// without does not), plus a workflow run with no agent session (running or waiting) and a running job; queued and ended runs and ended jobs are not open.
+/// without does not), plus a workflow run with no agent session (running or waiting) and a running job that is not a code index one; queued and ended runs and ended jobs are not open.
 /// </summary>
 [Lane(TestLane.Unit)]
 public sealed class OpenRunsReadTests
@@ -77,13 +77,23 @@ public sealed class OpenRunsReadTests
     [Fact]
     public async Task A_running_job_is_open_and_an_ended_one_is_not()
     {
-        _jobs.Put(A.Job().WithId(JobId.From("JOB-00000000000000000000000000000001")).OfKind(JobKind.From("BuildCodeIndex"), JobKey.From("agentic-workflow")).InRepo(RepoName.From("agentic-workflow")).Build());
+        _jobs.Put(A.Job().WithId(JobId.From("JOB-00000000000000000000000000000001")).OfKind(JobKind.From("RefreshContextMap"), JobKey.From("map")).InRepo(RepoName.From("agentic-workflow")).Build());
         _jobs.Put(A.Job().WithId(JobId.From("JOB-00000000000000000000000000000002")).Ended(JobState.Succeeded).Build());
 
         var open = (await Read.Read(Token)).Value;
 
         var only = Assert.Single(open);
-        Assert.Equal(("job", "BuildCodeIndex of agentic-workflow (a job)", "sindri://job/JOB-00000000000000000000000000000001"), (only.Kind, only.Name, only.Link));
+        Assert.Equal(("job", "RefreshContextMap of agentic-workflow (a job)", "sindri://job/JOB-00000000000000000000000000000001"), (only.Kind, only.Name, only.Link));
+    }
+
+    [Theory]
+    [InlineData("BuildCodeIndex")]
+    [InlineData("EmbedCodeIndex")]
+    public async Task A_code_index_job_goes_on_after_a_restart_so_it_is_not_open_gh5680(string kind)
+    {
+        _jobs.Put(A.Job().OfKind(JobKind.From(kind), JobKey.From("index:web")).InRepo(RepoName.From("web")).Build());
+
+        Assert.Empty((await Read.Read(Token)).Value);
     }
 
     [Fact]

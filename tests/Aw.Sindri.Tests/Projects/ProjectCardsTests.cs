@@ -119,6 +119,17 @@ public sealed class ProjectCardsTests
     }
 
     [Fact]
+    public void Build_gives_every_lead_their_Linear_id_because_two_people_may_share_a_name()
+    {
+        var led = Page([Fact()]).Projects.Single();
+        var attachedOwn = Page([Fact()], [Row()]).Projects.Single(static c => c.Origin == ProjectOrigin.Attached);
+        var attached = Page([Fact(led: false)], [Row()]).Projects.Single();
+        var unnamed = Page([Fact(led: false) with { Lead = null }], [Row()]).Projects.Single();
+
+        Expect.Equal(("me", "me", "other", null), (led.Lead!.Uuid, attachedOwn.Lead!.Uuid, attached.Lead!.Uuid, unnamed.Lead));
+    }
+
+    [Fact]
     public void Build_takes_Linears_state_on_an_attached_project_without_an_override()
     {
         var card = Page([Fact(led: false, state: "planned")], [Row()]).Projects.Single();

@@ -23,7 +23,7 @@
 # hash with the one in the build `current` names; a binary that matches is copied from that build (`install-cs: reusing judge from
 # <stamp>`) in the same order as a publish, so the first file of a name still wins (sindri-ui's libSkiaSharp.so). The stamp still
 # covers everything, so a change to scripts/heavy.sh alone makes a new build dir whose binaries are all copies. --rebuild, a first
-# build, and a `current` build made before this (no inputs/ folder) publish all eight. Each publish still takes its own heavy slot. The newest two
+# build, and a `current` build made before this (no inputs/ folder) publish all nine. Each publish still takes its own heavy slot. The newest two
 # builds are kept, plus the one `current` names, and any build a running control plane executes (the pid in control.json,
 # alive, its command line naming the build dir): that one is neither pruned nor rebuilt (it says to run `sindri stop`).
 # A publish while a control plane runs first checks for open agent runs (scripts/lib/sindri-open-runs.sh, #1000): it lists
@@ -44,6 +44,7 @@
 #   judge        src/Judge/Aw.Judge.Host          NativeAOT, with libe_sqlite3.* beside it
 #   aw-packets   src/Packets/Aw.Packets.App       NativeAOT
 #   bugfix-state src/BugFix/Aw.BugFix.Host        NativeAOT
+#   aw-executor-stdio  src/Executor/Aw.Executor.Host  NativeAOT, providers invoke the stamped binary directly
 #   ui-evidence  src/Evidence/Aw.Evidence.Host    framework-dependent
 #   aw-readiness src/Readiness/Aw.Readiness.App   NativeAOT
 # aw-meta is not here: it stays opt-in through scripts/install-meta.sh.
@@ -137,7 +138,7 @@ commit="$(git -C "$root" rev-parse --verify -q HEAD 2> /dev/null || true)"
 [ -n "$commit" ] || die "the C# binaries can only be published from a git checkout"
 # shellcheck source=lib/sindri-build-inputs.sh
 source "$here/lib/sindri-build-inputs.sh"
-PATHSPECS=("${SINDRI_BUILD_PATHSPECS[@]}" src/Evidence src/BugFix src/Readiness scripts/heavy.sh scripts/meta-gate-reserve.sh scripts/aw-commands.sh config/commands.toolkit.json scripts/aw-run.sh scripts/aw-pr-watch.sh scripts/aw-evolution.py scripts/evolution config/lib/heavy-config.sh)
+PATHSPECS=("${SINDRI_BUILD_PATHSPECS[@]}" src/Executor src/Evidence src/BugFix src/Readiness scripts/heavy.sh scripts/meta-gate-reserve.sh scripts/aw-commands.sh config/commands.toolkit.json scripts/aw-run.sh scripts/aw-pr-watch.sh scripts/aw-evolution.py scripts/evolution config/lib/heavy-config.sh)
 sha256() { shasum -a 256 2> /dev/null || sha256sum; }
 # hash_list <list> <header line>...: sha256 (16 hex) of the header lines, the file list and git's hash of each listed file. A git that
 # dies (killed under memory pressure) stops the script with a message; piped into sha256 it ended the script silently (#3218).
@@ -165,15 +166,25 @@ status="$(git -C "$root" status --porcelain -- "${PATHSPECS[@]}" 2> /dev/null)" 
 if [ -n "$status" ]; then dirty="-dirty"; fi
 revision="$commit$dirty"
 
-lock="" lock_new="" stage="" tree=""
+lock="" lock_new="" stage="" tree="" ptree="" interrupted=""
 cleanup() {
-  rm -f "$inputs"
-  if [ -n "$lock_new" ]; then rm -rf "$lock_new"; fi
-  if [ -n "$stage" ]; then rm -rf "$stage" "$stage".*; fi
-  if [ -n "$tree" ]; then rm -rf "$tree"; fi
-  if [ -n "$lock" ]; then rm -rf "$lock"; fi
+  trap '' INT TERM
+  rm -f "$inputs" 2> /dev/null || true
+  if [ -n "$lock_new" ]; then rm -rf "$lock_new" 2> /dev/null || true; fi
+  if [ -n "$stage" ]; then rm -rf "$stage" "$stage".* 2> /dev/null || true; fi
+  if [ -n "$tree" ]; then rm -rf "$tree" 2> /dev/null || true; fi
+  if [ -n "$ptree" ]; then rm -rf "$ptree" 2> /dev/null || true; fi
+  if [ -n "$lock" ]; then rm -rf "$lock" 2> /dev/null || true; fi
+}
+on_interrupt() {
+  [ -n "$interrupted" ] && exit "$1"
+  interrupted="$1"
+  echo "install-cs: interrupted" >&2
+  exit "$1"
 }
 trap cleanup EXIT
+trap 'on_interrupt 130' INT
+trap 'on_interrupt 143' TERM
 
 built() { # $1 = a stamp: a complete build is a build-info file written last
   [ -f "$base/$1/build-info" ]
@@ -433,7 +444,7 @@ publish_failed() { # publish_failed <binary> <log>
 publish() {
   # 1. The pinned SDK and temporal.
   if [ "$dry" = 1 ]; then
-    say "[dry-run] would ensure the .NET SDK $sdk, fetch the pinned temporal CLI, and publish ${BINARIES[*]} sindri-ui sindri-code-runner into $base/$stamp"
+    say "[dry-run] would ensure the .NET SDK $sdk, fetch the pinned temporal CLI, and publish ${BINARIES[*]} sindri-ui sindri-code-runner aw-executor-stdio into $base/$stamp"
     return 0
   fi
   local dotnet_root_given="${DOTNET_ROOT:-}" sdk_line sdk_dir
@@ -511,7 +522,7 @@ publish() {
   # pub <name> <project> <extra dotnet args>...: publish into $stage.<name>, then copy what the stage lacks into $stage;
   # or, when the hash of its inputs is the one in the current build, copy its files from there (the same order, the same rule)
   pub() {
-    local name="$1" proj="$2" out f want have; shift 2
+    local name="$1" proj="$2" out f want have rc=0; shift 2
     drop_earlier_outputs
     want="$(input_hash "$proj" "$@")"
     if [ -n "$from" ]; then
@@ -525,8 +536,10 @@ publish() {
     fi
     out="$stage.$name"; rm -rf "$out"
     say "publishing $name"
-    (cd "$tree" && ${pre[@]+"${pre[@]}"} dotnet publish "$proj" -c Release "${stampargs[@]}" "$@" -o "$out") < /dev/null >> "$log" 2>&1 \
-      || publish_failed "$name" "$log"
+    rc=0
+    (cd "$tree" && AW_HEAVY_STATUS_FD=3 ${pre[@]+"${pre[@]}"} dotnet publish "$proj" -c Release "${stampargs[@]}" "$@" -o "$out") < /dev/null 3>&2 >> "$log" 2>&1 || rc=$?
+    if [ "$rc" = 130 ] || [ "$rc" = 143 ]; then on_interrupt "$rc"; fi
+    if [ "$rc" != 0 ]; then publish_failed "$name" "$log"; fi
     [ -e "$out/$name" ] || die "the publish left no $name in $out (log: $log)"
     # Dot entries too: ui-evidence's Playwright driver is .playwright/, and without it every browser call fails.
     # The file list holds every top-level entry of the output (also those the stage already had), so a later copy can walk it.
@@ -579,6 +592,7 @@ publish() {
   # Keep sindri-ui BEFORE judge: pub() keeps the first file of a name, so the staged libSkiaSharp.so is sindri-ui's (SkiaSharp.NativeAssets.Linux,
   # which links fontconfig, so Avalonia finds system fonts), not judge's NoDependencies build. check_skia_fontconfig fails the install if that flips.
   pub sindri-ui src/Sindri/Aw.Sindri.Ui.Desktop/Aw.Sindri.Ui.Desktop.csproj "${aot[@]}"
+  pub aw-executor-stdio src/Executor/Aw.Executor.Host/Aw.Executor.Host.csproj "${aot[@]}"
   pub judge src/Judge/Aw.Judge.Host/Aw.Judge.Host.csproj "${aot[@]}"
   pub aw-packets src/Packets/Aw.Packets.App/Aw.Packets.App.csproj "${aot[@]}"
   pub bugfix-state src/BugFix/Aw.BugFix.Host/Aw.BugFix.Host.csproj "${aot[@]}"
@@ -644,7 +658,7 @@ check_skia_fontconfig() { # check_skia_fontconfig <dir>
 verify() { # verify <dir> <revision> <heavy source> <meta-gate-reserve source> <aw-pr-watch source, may be missing>
   local d="$1" rev="$2" src="$3" rsrc="$4" wsrc="$5" scratch b out rc
   scratch="$(mktemp -d "$cache/verify.XXXXXX")"
-  for b in "${BINARIES[@]}" sindri-ui sindri-code-runner; do
+  for b in "${BINARIES[@]}" sindri-ui sindri-code-runner aw-executor-stdio; do
     [ -x "$d/$b" ] || { rm -rf "$scratch"; die "install didn't take: $d/$b is missing or not executable"; }
   done
   run() { env -i HOME="$scratch" PATH="/usr/bin:/bin" DOTNET_ROOT="$DOTNET_ROOT" AW_STATE_DIR="$scratch/state" AW_JUDGE_PROVIDERS=rules \
@@ -816,20 +830,23 @@ pack_sdk() {
   # why: a run whose build was current released the lock, and another run's reclaim_scratch removes every sdk-tree.*
   # it finds under the lock. The EXIT trap releases it.
   [ -n "$lock" ] || take_lock
-  local ptree version out="$cache/pack-sdk.log" pre=()
+  local version out="$cache/pack-sdk.log" pre=() rc=0
   ptree="$(mktemp -d "$cache/sdk-tree.XXXXXX")"
   version="0.1.0-local.$(date -u +%Y%m%d%H%M%S)"
   (cd "$root" && tar -cf - -T "$list") | tar -xf - -C "$ptree"
   rm -f "$list"
   if [ -x "$heavy" ]; then pre=("$heavy" --expensive); fi
   say "packing the toolkit SDK $version"
-  if ! (cd "$ptree" && ${pre[@]+"${pre[@]}"} dotnet pack "$SDK_PROJECT" -c Release -p:Version="$version" -p:RestoreLockedMode=false -o "$ptree/out") < /dev/null > "$out" 2>&1; then
-    tail -20 "$out" >&2; rm -rf "$ptree"; warn "packing the toolkit SDK failed; the next install retries (log: $out)"; return 0
+  rc=0
+  (cd "$ptree" && AW_HEAVY_STATUS_FD=3 ${pre[@]+"${pre[@]}"} dotnet pack "$SDK_PROJECT" -c Release -p:Version="$version" -p:RestoreLockedMode=false -o "$ptree/out") < /dev/null 3>&2 > "$out" 2>&1 || rc=$?
+  if [ "$rc" = 130 ] || [ "$rc" = 143 ]; then on_interrupt "$rc"; fi
+  if [ "$rc" != 0 ]; then
+    tail -20 "$out" >&2; rm -rf "$ptree"; ptree=""; warn "packing the toolkit SDK failed; the next install retries (log: $out)"; return 0
   fi
-  ls "$ptree"/out/Aw.Sindri.Toolkit."$version".nupkg > /dev/null 2>&1 || { rm -rf "$ptree"; warn "the pack left no Aw.Sindri.Toolkit.$version.nupkg; the next install retries (log: $out)"; return 0; }
+  ls "$ptree"/out/Aw.Sindri.Toolkit."$version".nupkg > /dev/null 2>&1 || { rm -rf "$ptree"; ptree=""; warn "the pack left no Aw.Sindri.Toolkit.$version.nupkg; the next install retries (log: $out)"; return 0; }
   cp "$ptree"/out/*.nupkg "$sdk_feed/"
   printf '%s\n' "$want" > "$sdk_feed/.sdk-stamp"
-  rm -rf "$ptree"
+  rm -rf "$ptree"; ptree=""
   # keep the two newest Aw.Sindri.Toolkit packages (the version sorts by its timestamp)
   local old
   old="$(ls "$sdk_feed"/Aw.Sindri.Toolkit.*.nupkg | LC_ALL=C sort | sed '$d' | sed '$d')"

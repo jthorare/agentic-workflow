@@ -33,6 +33,41 @@ public sealed class AskOwnerBlockTests
     }
 
     [Fact]
+    public async Task The_block_posts_what_was_seen_the_recommendation_its_tradeoff_and_the_proof()
+    {
+        var port = new BlockFakes.RecordingQuestionPort();
+        var config = Config();
+        config["observed"] = "Two tests fail.";
+        config["recommended"] = "no";
+        config["tradeoff"] = "A day later.";
+        config["proof"] = new JsonArray("https://ci.example/run/7", "");
+
+        _ = (await new AskOwnerBlock(port, new FakeTimeProvider(_now)).Execute(BlockFakes.Context(config, node: "ask"), TestContext.Current.CancellationToken)).Value;
+
+        var posted = Assert.Single(port.Posted);
+        Assert.Equal(("Two tests fail.", "no", "A day later."), (posted.Observed, posted.Recommended, posted.Tradeoff));
+        Assert.Equal(["https://ci.example/run/7"], posted.Proof);   // why: the config has one filled entry
+    }
+
+    [Fact]
+    public async Task A_recommendation_that_is_not_a_choice_is_refused_and_an_empty_one_is_none()
+    {
+        var port = new BlockFakes.RecordingQuestionPort();
+        var block = new AskOwnerBlock(port, new FakeTimeProvider(_now));
+        var wrong = Config();
+        wrong["recommended"] = "maybe";
+        var empty = Config();
+        empty["recommended"] = "";
+
+        var refused = await block.Execute(BlockFakes.Context(wrong), TestContext.Current.CancellationToken);
+        _ = (await block.Execute(BlockFakes.Context(empty), TestContext.Current.CancellationToken)).Value;
+
+        Assert.Equal("recommended", Assert.Single(block.CheckConfig(wrong)).Field);
+        Assert.Contains("maybe", refused.Error.Message, StringComparison.Ordinal);
+        Assert.Null(Assert.Single(port.Posted).Recommended);
+    }
+
+    [Fact]
     public async Task A_question_the_port_cannot_write_fails_the_node_with_the_ports_reason()
     {
         var port = new BlockFakes.RecordingQuestionPort { Fail = KernelErrors.Invalid.With("the ledger is read-only") };
@@ -107,7 +142,7 @@ public sealed class AskOwnerBlockTests
     [InlineData("yes", "yes", "only one")]
     public void An_answer_must_be_one_of_the_choices_when_the_node_offers_any(string? text, string? choice, string? problem)
     {
-        var checkedAgainst = AskOwnerBlock.CheckAnswer(["yes", "no"], text, choice);
+        var checkedAgainst = AskOwnerBlock.CheckAnswer(["yes", "no"], text, choice, freeText: false);
 
         if (problem is null)
         {
@@ -122,8 +157,37 @@ public sealed class AskOwnerBlockTests
     [Fact]
     public void Any_text_is_an_answer_when_the_node_offers_no_choices_and_a_choice_is_not()
     {
-        Assert.Null(AskOwnerBlock.CheckAnswer([], "ship it on Friday", choice: null));
-        Assert.Contains("no choices", AskOwnerBlock.CheckAnswer([], text: null, "yes"), StringComparison.Ordinal);
+        Assert.Null(AskOwnerBlock.CheckAnswer([], "ship it on Friday", choice: null, freeText: false));
+        Assert.Contains("no choices", AskOwnerBlock.CheckAnswer([], text: null, "yes", freeText: false), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("rebase it on main first", null, null)]
+    [InlineData(null, "retry", null)]
+    [InlineData(null, "maybe", "is not one of")]
+    [InlineData("rebase", "retry", "only one")]
+    [InlineData(" ", null, "needs an answer")]
+    public void A_node_with_free_text_takes_a_typed_answer_beside_its_choices(string? text, string? choice, string? problem)
+    {
+        var config = new JsonObject { ["question"] = "What now?", ["choices"] = new JsonArray("retry", "hold"), ["freeText"] = true };
+
+        var checkedAgainst = AskOwnerBlock.CheckAnswer(AskOwnerBlock.ChoicesOf(config), text, choice, AskOwnerBlock.FreeTextOf(config));
+
+        if (problem is null)
+        {
+            Assert.Null(checkedAgainst);
+        }
+        else
+        {
+            Assert.Contains(problem, checkedAgainst, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Free_text_is_off_unless_the_node_says_true()
+    {
+        Assert.False(AskOwnerBlock.FreeTextOf(Config()));
+        Assert.False(AskOwnerBlock.FreeTextOf(new JsonObject { ["freeText"] = "true" }));
     }
 
     [Fact]

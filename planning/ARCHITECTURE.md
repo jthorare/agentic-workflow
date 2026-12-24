@@ -225,7 +225,7 @@ agentic-workflow/
 │   │   ├── mcp-servers.md               #   MCP server usage guide (Serena vs Grep/Read decision table)
 │   │   ├── skills.md                    #   Skill structure, preamble format, repo slug, output dirs
 │   │   └── testing.md                   #   Test infrastructure, shared helpers, coverage policy
-│   └── settings.json                    #   disableBypassPermissionsMode, enabledMcpjsonServers
+│   └── settings.json                    #   enabledMcpjsonServers
 ├── .dockerignore                        # Excludes node_modules, dist, *.db from Docker build context
 ├── setup.sh                             # One-command installer: setup.sh [--providers claude,codex,cursor]
 ├── .gitignore                           # Ignores node_modules, dist, *.db, .env, .review-cache

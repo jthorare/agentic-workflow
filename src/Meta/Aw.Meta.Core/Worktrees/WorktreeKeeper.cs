@@ -102,8 +102,13 @@ public sealed class WorktreeKeeper(RepoCommands repo, MetaPaths paths, IWorktree
         }
 
         var entries = PorcelainWorktrees.Parse(listed.Value);
-        var entry = Match(entries, path) ?? await ByTopLevel(entries, path).ConfigureAwait(false);
-        if (entry is null)
+        var named = PhysicalPath.Find(files, entries, path);
+        if (named.IsError)
+        {
+            return MetaErrors.WorktreeNotKeepable.With(named.Error.Message);
+        }
+
+        if ((named.Value ?? await ByTopLevel(entries, path).ConfigureAwait(false)) is not { } entry)
         {
             return MetaErrors.WorktreeNotKeepable.With($"{path} is not a worktree of {team.Repo} (aw-meta worktree-list shows them)");
         }
@@ -112,17 +117,12 @@ public sealed class WorktreeKeeper(RepoCommands repo, MetaPaths paths, IWorktree
         return Refusal(team, entry, repoRoot) is { } why ? MetaErrors.WorktreeNotKeepable.With($"{entry.Path} {why}") : entry;
     }
 
-    private static WorktreeEntry? Match(IReadOnlyList<WorktreeEntry> entries, string path)
-    {
-        var normalized = WorktreeRoots.Normalize(path);
-        return entries.FirstOrDefault(e => string.Equals(WorktreeRoots.Normalize(e.Path), normalized, StringComparison.Ordinal));
-    }
-
-    // A path git lists under another spelling (through a symlink, or a directory inside the tree): git names the tree's top level.
+    // A directory inside the tree: git names the tree's top level. Null when that is no listed tree, or could be more than one.
     private async ValueTask<WorktreeEntry?> ByTopLevel(IReadOnlyList<WorktreeEntry> entries, string path)
     {
         var top = await repo.Git(path, "rev-parse", "--show-toplevel").ConfigureAwait(false);
-        return top.IsError || top.Value.Length == 0 ? null : Match(entries, top.Value);
+        var found = top.IsError || top.Value.Length == 0 ? Results.Success<WorktreeEntry?>(value: null) : PhysicalPath.Find(files, entries, top.Value);
+        return found.IsSuccess ? found.Value : null;
     }
 
     // Why no sweep would remove the tree anyway (rules 5 and 6), or that it is aw-meta's own; null when it can be kept.
@@ -134,7 +134,7 @@ public sealed class WorktreeKeeper(RepoCommands repo, MetaPaths paths, IWorktree
             return "is the main worktree: no sweep removes it";
         }
 
-        if (string.Equals(normalized, WorktreeRoots.Normalize(team.Repo), StringComparison.Ordinal))
+        if (PhysicalPath.Same(files, entry.Path, team.Repo))
         {
             return "is the team's shared checkout: no sweep removes it";
         }

@@ -3,6 +3,9 @@ namespace Aw.Sindri.Ui.ViewModels;
 /// <summary>The app's own copy (<see cref="Labels"/>, continued): the inbox's action bar (F3 needs-you spec §6). No em dashes, no internal terms.</summary>
 internal static partial class Labels
 {
+    /// <summary>The one action of a workflow's note (issue 5368).</summary>
+    internal const string DismissNote = "Dismiss";
+
     /// <summary>The primary action of a desk request.</summary>
     internal const string NeedsYouApprove = "Approve";
 

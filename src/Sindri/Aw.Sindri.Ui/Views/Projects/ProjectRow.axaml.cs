@@ -25,6 +25,12 @@ internal sealed partial class ProjectRow : UserControl
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
+        // A release on the breakdown belongs to its button, even if it bubbles after the flyout opens.
+        if (ProjectRowDetails.IsEffectivelyVisible && new Avalonia.Rect(ProjectRowDetails.Bounds.Size).Contains(e.GetPosition(ProjectRowDetails)))
+        {
+            return;
+        }
+
         if (e.InitialPressMouseButton == MouseButton.Left && new Avalonia.Rect(Bounds.Size).Contains(e.GetPosition(this)))
         {
             RaiseEvent(new RoutedEventArgs(OpenEvent, this));

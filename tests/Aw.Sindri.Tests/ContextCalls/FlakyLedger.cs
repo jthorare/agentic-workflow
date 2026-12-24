@@ -36,6 +36,8 @@ internal sealed class FlakyLedger : ILedgerStore
 
     public ValueTask<Result<LedgerEvent?>> Latest(string type, CancellationToken cancellationToken) => Inner.Latest(type, cancellationToken);
 
+    public ValueTask<Result<LedgerEvent?>> ByKey(string idempotencyKey, CancellationToken cancellationToken) => Inner.ByKey(idempotencyKey, cancellationToken);
+
     public ValueTask<Result<long>> Head(CancellationToken cancellationToken) => Inner.Head(cancellationToken);
 
     public ValueTask<Result<SchemaStatus>> Schema(CancellationToken cancellationToken) => Inner.Schema(cancellationToken);

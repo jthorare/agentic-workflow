@@ -6,7 +6,7 @@ namespace Aw.Sindri.Testing;
 /// <summary>
 /// The GitHub, Linear, Slack and Google Calendar APIs in memory, as the innermost HttpMessageHandler of a poller's HttpClient. GitHub:
 /// GET /repos/{r}/pulls answers the open pull requests set, /repos/{r}/pulls/{n} the detail set for n or added to <see cref="GitHubPulls"/> (404 when none),
-/// /repos/{r}/commits/{sha}/check-runs the check runs set for sha (none when unset), and any other GET on api.github.com answers the
+/// /repos/{r}/commits/{sha}/check-runs the check runs set for sha (none when unset), /repos/{r}/check-runs/{id}/annotations the messages set for id (none when unset), and any other GET on api.github.com answers the
 /// added events as the repo events array, newest first. Linear: any POST on api.linear.app answers
 /// the added issues as {"data":{"issues":{"nodes":[...]}}}. A queued rate limit answers the next requests with 429 (or another
 /// status) and an optional Retry-After in seconds; a redirect answers every request with a 302 to another URL. Each request is
@@ -35,11 +35,13 @@ public sealed class FakeProvider : HttpMessageHandler
     private readonly List<string> _githubOpenPulls = [];
     private readonly Dictionary<string, string> _githubPullDetails = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _githubCheckRuns = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _githubAnnotations = new(StringComparer.Ordinal);
     private readonly List<string> _linearIssues = [];
     private readonly List<string> _slackMessages = [];
     private readonly List<string> _calendarEvents = [];
     private readonly List<ProviderRequest> _requests = [];
     private string? _slackError;
+    private string? _linearViewerId;
     private bool _unreachable;
     private bool _historyOldestFirst;
     private int _limitedLeft;
@@ -107,6 +109,18 @@ public sealed class FakeProvider : HttpMessageHandler
         }
     }
 
+    /// <summary>Sets the messages GET /repos/{r}/check-runs/{id}/annotations answers for one check run.</summary>
+    /// <param name="runId">The check run's id.</param>
+    /// <param name="messages">The annotations' messages.</param>
+    public void SetGitHubAnnotations(int runId, params string[] messages)
+    {
+        lock (_gate)
+        {
+            _githubAnnotations[runId.ToString(System.Globalization.CultureInfo.InvariantCulture)] =
+                new System.Text.Json.Nodes.JsonArray([.. messages.Select(static m => new System.Text.Json.Nodes.JsonObject { ["annotation_level"] = "failure", ["message"] = m })]).ToJsonString();
+        }
+    }
+
     /// <summary>Adds a Linear issue with its history (a JSON object from <see cref="ProviderFixtures"/>).</summary>
     /// <param name="json">The issue.</param>
     public void AddLinearIssue(string json)
@@ -114,6 +128,16 @@ public sealed class FakeProvider : HttpMessageHandler
         lock (_gate)
         {
             _linearIssues.Add(json);
+        }
+    }
+
+    /// <summary>Sets the immutable Linear viewer id returned in 'data.viewer.id'.</summary>
+    /// <param name="viewerId">The immutable Linear user id.</param>
+    public void SetLinearViewer(string viewerId)
+    {
+        lock (_gate)
+        {
+            _linearViewerId = viewerId;
         }
     }
 
@@ -287,19 +311,18 @@ public sealed class FakeProvider : HttpMessageHandler
     private string? GitHubPage(Uri uri, out string? link)
     {
         link = null;
-        var segments = uri.AbsolutePath.Trim('/').Split('/');
-        switch (segments)
+        return uri.AbsolutePath.Trim('/').Split('/') switch
         {
-            case ["repos", _, _, "pulls"]:
-                return "[" + string.Join(',', _githubOpenPulls) + "]";
-            case ["repos", _, _, "pulls", var number]:
-                return _githubPullDetails.GetValueOrDefault(number);
-            case ["repos", _, _, "commits", var sha, "check-runs"]:
-                return _githubCheckRuns.GetValueOrDefault(sha) ?? "{\"total_count\":0,\"check_runs\":[]}";
-            default:
-                break;
-        }
+            ["repos", _, _, "pulls"] => "[" + string.Join(',', _githubOpenPulls) + "]",
+            ["repos", _, _, "pulls", var number] => _githubPullDetails.GetValueOrDefault(number),
+            ["repos", _, _, "commits", var sha, "check-runs"] => _githubCheckRuns.GetValueOrDefault(sha) ?? "{\"total_count\":0,\"check_runs\":[]}",
+            ["repos", _, _, "check-runs", var run, "annotations"] => _githubAnnotations.GetValueOrDefault(run) ?? "[]",
+            _ => GitHubEventsPage(uri, out link),
+        };
+    }
 
+    private string GitHubEventsPage(Uri uri, out string? link)
+    {
         var page = int.TryParse(System.Web.HttpUtility.ParseQueryString(uri.Query)["page"], out var asked) && asked > 0 ? asked : 1;
         var all = Enumerable.Reverse(_githubEvents).ToList();
         link = page * GitHubPageSize < all.Count ? $"<https://{GitHubHost}{uri.AbsolutePath}?per_page={GitHubPageSize}&page={(page + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)}>; rel=\"next\"" : null;
@@ -324,26 +347,53 @@ public sealed class FakeProvider : HttpMessageHandler
     // Linear: issues in the order added, 50 to a page, variables.after is the offset the last page's endCursor named.
     private string LinearPage(string requestBody)
     {
-        var offset = 0;
-        DateTimeOffset? since = null;
-        if (requestBody.Length > 0)
+        var (offset, since, historyIssueId, invalidHistoryFilter) = ParseLinearRequest(requestBody);
+        if (invalidHistoryFilter)
         {
-            using var document = System.Text.Json.JsonDocument.Parse(requestBody);
-            if (document.RootElement.TryGetProperty("query", out var text) && LinearWindow.FiltersHistory(text.GetString()))
-            {
-                return LinearWindow.UnknownHistoryFilter;
-            }
+            return LinearWindow.UnknownHistoryFilter;
+        }
 
-            if (document.RootElement.TryGetProperty("variables", out var variables))
-            {
-                offset = variables.TryGetProperty("after", out var after) && int.TryParse(after.GetString(), out var parsed) ? parsed : 0;
-                since = variables.TryGetProperty("since", out var floor) && DateTimeOffset.TryParse(floor.GetString(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var when) ? when : null;
-            }
+        if (historyIssueId is { } issueId)
+        {
+            var found = _linearIssues.FirstOrDefault(json => json.Contains($"\"id\":\"{issueId}\"", StringComparison.Ordinal));
+            return found is null ? """{"data":{"issue":{"history":{"nodes":[],"pageInfo":{"hasNextPage":false}}}}}""" : LinearWindow.HistoryPage(found, offset, _historyOldestFirst);
         }
 
         var end = Math.Min(offset + LinearPageSize, _linearIssues.Count);
         var more = end < _linearIssues.Count ? "true" : "false";
         var page = _linearIssues.Skip(offset).Take(LinearPageSize).Select(issue => LinearWindow.Apply(issue, since, _historyOldestFirst));
-        return "{\"data\":{\"issues\":{\"nodes\":[" + string.Join(',', page) + "],\"pageInfo\":{\"hasNextPage\":" + more + ",\"endCursor\":\"" + end.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\"}}}}";
+        var viewer = _linearViewerId is { Length: > 0 } id ? "\"viewer\":{\"id\":\"" + id + "\"}," : string.Empty;
+        return "{\"data\":{" + viewer + "\"issues\":{\"nodes\":[" + string.Join(',', page) + "],\"pageInfo\":{\"hasNextPage\":" + more + ",\"endCursor\":\"" + end.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\"}}}}";
+    }
+
+    private static (int Offset, DateTimeOffset? Since, string? HistoryIssueId, bool InvalidHistoryFilter) ParseLinearRequest(string requestBody)
+    {
+        if (requestBody.Length == 0)
+        {
+            return (0, null, null, false);
+        }
+
+        using var document = System.Text.Json.JsonDocument.Parse(requestBody);
+        var queryText = document.RootElement.TryGetProperty("query", out var text) ? text.GetString() : null;
+        if (LinearWindow.FiltersHistory(queryText))
+        {
+            return (0, null, null, true);
+        }
+
+        var (offset, since, issueId) = ParseLinearVariables(document.RootElement);
+        return (offset, since, queryText?.Contains("issue(id:", StringComparison.Ordinal) == true ? issueId : null, false);
+    }
+
+    private static (int Offset, DateTimeOffset? Since, string? IssueId) ParseLinearVariables(System.Text.Json.JsonElement root)
+    {
+        if (!root.TryGetProperty("variables", out var variables))
+        {
+            return (0, null, null);
+        }
+
+        var offset = variables.TryGetProperty("after", out var after) && int.TryParse(after.GetString(), out var parsed) ? parsed : 0;
+        var since = variables.TryGetProperty("since", out var floor) && DateTimeOffset.TryParse(floor.GetString(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var when) ? when : (DateTimeOffset?)null;
+        var issueId = variables.TryGetProperty("id", out var id) ? id.GetString() : null;
+        return (offset, since, issueId);
     }
 }

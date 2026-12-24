@@ -14,4 +14,7 @@ public enum MetaReadOutcome
 
     /// <summary>The team name or pull request number was not valid, so nothing was opened or run; the read's Problem says why.</summary>
     Refused,
+
+    /// <summary>A board read found nothing to read: the aw-meta program is missing, or aw-meta has no team on this box; the read's Problem says which.</summary>
+    NotSetUp,
 }

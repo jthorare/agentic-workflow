@@ -6,6 +6,15 @@ namespace Aw.CodeIndex.Core.Planning;
 /// <summary>The structure layer's stamp: what changes the rows a parse stores (spec §5.2).</summary>
 public static class StructureStamp
 {
+    /// <summary>The one parser label of a set of parsers: their versions, ordered and joined with '+'.</summary>
+    /// <param name="versions">The registered parsers' version words.</param>
+    /// <returns>The label, as the first part of the stamp.</returns>
+    public static string ParserVersions(IEnumerable<string> versions)
+    {
+        ArgumentNullException.ThrowIfNull(versions);
+        return string.Join('+', versions.Order(StringComparer.Ordinal));
+    }
+
     /// <summary>Builds the stamp from the parser's id and the settings that shape stored rows.</summary>
     /// <param name="parserVersion">The parser's version label.</param>
     /// <param name="utilityGlobs">The profile's utility globs.</param>

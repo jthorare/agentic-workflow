@@ -1,0 +1,33 @@
+using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Ids;
+
+namespace Aw.Sindri.Core.Events;
+
+/// <summary>Payload of 'board.binding.saved' (issue 5248): creates or updates a column-to-workflow binding pinning an approved workflow revision, spec hash and repo.</summary>
+/// <param name="Id">The typed binding id.</param>
+/// <param name="Board">The board id.</param>
+/// <param name="Column">The board column watched by this binding.</param>
+/// <param name="Event">The trigger event ('enter', 'exit' or 'action').</param>
+/// <param name="ActionName">Explicit action name when Event is 'action', or null.</param>
+/// <param name="Filter">Optional card filter.</param>
+/// <param name="Workflow">The target workflow slug.</param>
+/// <param name="WorkflowRevision">The pinned active workflow revision.</param>
+/// <param name="SpecHash">The pinned spec hash ('sha256:...').</param>
+/// <param name="Repo">The pinned repository, or null.</param>
+/// <param name="InputMap">Optional card-to-workflow payload template map.</param>
+/// <param name="OutcomeDestination">Optional target column moved to on success when the board has AutoMove enabled.</param>
+/// <param name="Revision">Monotonic binding revision (starts at 1).</param>
+public sealed record BoardBindingSaved(
+    BoardBindingId Id,
+    BoardId Board,
+    string Column,
+    string Event,
+    string? ActionName,
+    BoardBindingFilter? Filter,
+    WorkflowSlug Workflow,
+    int WorkflowRevision,
+    string SpecHash,
+    string? Repo,
+    IReadOnlyDictionary<string, string>? InputMap,
+    string? OutcomeDestination,
+    long Revision);

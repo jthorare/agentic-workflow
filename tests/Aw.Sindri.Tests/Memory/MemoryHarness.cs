@@ -62,7 +62,7 @@ internal sealed class MemoryHarness
 
     public WriteMemoryFactService Write() => new(Store, Embedder, Scrubber, Clock, Ids, Callers);
 
-    public ForgetMemoryFactService Forget() => new(Store, Clock, Events());
+    public ForgetMemoryFactService Forget() => new(Store, Clock, Events(), Callers);
 
     public ExpireMemoryService Expire() => new(Store, Embedder, Clock);
 

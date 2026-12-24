@@ -9,12 +9,25 @@ public interface IOpenTerminalPane : IAsyncDisposable
     public TerminalHost Host { get; }
 
     /// <summary>
-    /// The frames, at most 30 a second and none while the screen is unchanged. A key sent through <see cref="SendKey"/> or <see cref="SendText"/>
+    /// True when the pane only shows: <see cref="SendKey"/>, <see cref="SendText"/> and <see cref="Paste"/> are refused. A tmux pane is never read-only; a Rex block is when
+    /// Sindri could not check that it is a live agent block (boards spec PR 4), and the view then offers Open in Rex.
+    /// </summary>
+    public bool ReadOnly { get; }
+
+    /// <summary>
+    /// The frames, at most 15 a second (<see cref="TerminalPoll"/>: fewer without focus, none off screen) and none while the screen is unchanged. A key sent through <see cref="SendKey"/> or <see cref="SendText"/>
     /// makes one capture at once instead of waiting for the next tick, and that tick is skipped so the cap holds (perf D14).
     /// </summary>
     /// <param name="cancellationToken">Ends the sequence.</param>
     /// <returns>The frames; the sequence ends after a frame with Dead set, or with SND-AGENT-016 raised when tmux goes away.</returns>
     public IAsyncEnumerable<TerminalFrame> Frames(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sets how often the pane is captured (<see cref="TerminalPoll"/>); a new stream starts <see cref="PaneAttention.Focused"/>. A change makes one capture at once,
+    /// so a pane that comes back on screen shows the current screen without waiting.
+    /// </summary>
+    /// <param name="attention">Focused, visible or hidden.</param>
+    public void Attend(PaneAttention attention);
 
     /// <summary>Sends one named key ('Enter', 'C-c'); a name outside the list is dropped.</summary>
     /// <param name="key">The key name (<see cref="TerminalKeys"/>).</param>
@@ -50,4 +63,16 @@ public interface IOpenTerminalPane : IAsyncDisposable
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>Success: an offset past the history is clamped, not refused.</returns>
     public ValueTask<Result<Unit>> Scroll(int back, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Handles a mouse-wheel or trackpad scroll delta (positive up / back, negative down / towards live) at the 1-based cell (<paramref name="col"/>, <paramref name="row"/>).
+    /// On the normal screen with scrollback history, adjusts the scrollback offset by <paramref name="delta"/> rows; on the alternate screen (or a pane with mouse reporting
+    /// enabled and no history), forwards mouse wheel escape sequences or Up/Down keys so full-screen TUI agent chats scroll natively.
+    /// </summary>
+    /// <param name="delta">Relative rows to scroll: positive up / into history, negative down / towards live.</param>
+    /// <param name="col">1-based pointer column in the pane, or 0 to use the pane center.</param>
+    /// <param name="row">1-based pointer row in the pane, or 0 to use the pane center.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>Success, or an error when the pane is gone.</returns>
+    public ValueTask<Result<Unit>> Wheel(int delta, int col, int row, CancellationToken cancellationToken);
 }

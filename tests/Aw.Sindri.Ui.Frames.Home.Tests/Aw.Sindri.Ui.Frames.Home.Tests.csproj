@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Todo, Needs you, the Home layout, the Projects pages and setup. -->
+  <Import Project="../Aw.Sindri.Ui.Frames.props" />
+  <ItemGroup>
+    <Compile Include="../Aw.Sindri.Ui.Tests/OffThreadTimers.cs" Link="Shared/OffThreadTimers.cs" />
+    <Compile Include="../Aw.Sindri.Ui.Tests/Views/Heard.cs" Link="Shared/Heard.cs" />
+    <Compile Include="../Aw.Sindri.Ui.Tests/Projects/ProjectsFixture.cs" Link="Shared/ProjectsFixture.cs" />
+    <Compile Include="../Aw.Sindri.Ui.Tests/Setup/SetupFixture.cs" Link="Shared/SetupFixture.cs" />
+  </ItemGroup>
+</Project>

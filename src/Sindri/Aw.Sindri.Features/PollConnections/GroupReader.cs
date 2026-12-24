@@ -9,8 +9,14 @@ namespace Aw.Sindri.Features.PollConnections;
 /// <param name="connections">The connections.</param>
 /// <param name="pollers">One poller per preset.</param>
 /// <param name="read">Reads one group, once or forward.</param>
-internal sealed class GroupReader(IConnectionStore connections, IEnumerable<IEventPoller> pollers, CatchUp read)
+/// <param name="onCall">Optional on-call Linear triage intake (#5249); null in unit tests that test only connection_event triggers.</param>
+internal sealed class GroupReader(IConnectionStore connections, IEnumerable<IEventPoller> pollers, CatchUp read, OnCallTriageIntake? onCall = null)
 {
+    internal ValueTask<IReadOnlyList<(ConnectionName Connection, string KindKey)>> OnCallWatched(CancellationToken cancellationToken) =>
+        onCall is null ? ValueTask.FromResult<IReadOnlyList<(ConnectionName, string)>>([]) : onCall.WatchedKinds(cancellationToken);
+
+    internal ValueTask<Result<int>> TickOnCall(bool catchUp, LeaseGrant grant, CancellationToken cancellationToken) =>
+        onCall is null ? ValueTask.FromResult<Result<int>>(0) : onCall.Tick(catchUp, cancellationToken, grant);
     // A null value: the group can't be polled here (no usable connection or poller), which is not an error.
     internal async ValueTask<Result<ReadOutcome?>> Read(GroupRead request, LeaseGrant grant, CancellationToken cancellationToken)
     {

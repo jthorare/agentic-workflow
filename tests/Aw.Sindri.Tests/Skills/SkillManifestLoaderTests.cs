@@ -148,4 +148,64 @@ public sealed class SkillManifestLoaderTests
         Assert.Empty(blocks.Loaded);
         Assert.Contains("64", Assert.Single(blocks.Skipped).Reason, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void The_repo_skills_folder_loads_with_interview_system_design_and_pr_champion_with_no_skips()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "AgenticWorkflow.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        var blocks = SkillManifestLoader.Load(Path.Combine(dir.FullName, "skills"));
+
+        Assert.Empty(blocks.Skipped);
+        var byId = blocks.Loaded.ToDictionary(static b => b.Manifest.Name, StringComparer.Ordinal);
+
+        var interview = Assert.Contains("with-interview", byId);
+        Assert.Equal("withInterview", interview.Skill);
+        Assert.False(interview.Manifest.Pushes);
+        Assert.Equal(TimeSpan.FromHours(4), interview.Manifest.MaxDuration);
+        Assert.Equal(["fact:withInterviewContext"], interview.Descriptor.Outputs.Select(static o => o.Fact.Value), StringComparer.Ordinal);
+        Assert.Equal(["done"], interview.Descriptor.Outcomes.Select(static o => o.Value), StringComparer.Ordinal);
+
+        var design = Assert.Contains("system-design", byId);
+        Assert.Equal("system-design", design.Skill);
+        Assert.False(design.Manifest.Pushes);
+        Assert.Equal(TimeSpan.FromHours(4), design.Manifest.MaxDuration);
+        Assert.Equal(["fact:systemDesignPacket", "fact:systemDesignStatus"], design.Descriptor.Outputs.Select(static o => o.Fact.Value), StringComparer.Ordinal);
+        Assert.Equal(["done"], design.Descriptor.Outcomes.Select(static o => o.Value), StringComparer.Ordinal);
+
+        var champion = Assert.Contains("pr-champion", byId);
+        Assert.Equal("prChampion", champion.Skill);
+        Assert.True(champion.Manifest.Pushes);
+        Assert.Equal(TimeSpan.FromHours(4), champion.Manifest.MaxDuration);
+        Assert.Equal(["fact:prChampionPr", "fact:prChampionSummary", "fact:prChampionHeadSha"], champion.Descriptor.Outputs.Select(static o => o.Fact.Value), StringComparer.Ordinal);
+        Assert.Equal(["blocked", "closed", "heldAsDraft", "mergeReady", "merged", "timeout", "waitingOnCi"], champion.Descriptor.Outcomes.Select(static o => o.Value).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(null, "/prChampion 12")]
+    [InlineData("", "/prChampion 12")]
+    [InlineData("--ready", "/prChampion 12 --ready")]
+    public void Pr_champion_passes_ready_only_when_the_caller_asks(string? ready, string seed)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "AgenticWorkflow.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        var champion = SkillManifestLoader.Load(Path.Combine(dir.FullName, "skills")).Loaded.Single(static b => string.Equals(b.Manifest.Name, "pr-champion", StringComparison.Ordinal));
+        var inputs = new Dictionary<string, string>(StringComparer.Ordinal) { ["pr"] = "12" };
+        if (ready is not null)
+        {
+            inputs["ready"] = ready;
+        }
+
+        Assert.Equal(seed, SkillSeed.Render(new SkillLaunch(champion.Skill, SkillTarget.ClaudeCode, champion.Manifest, inputs), "/run"));
+    }
 }

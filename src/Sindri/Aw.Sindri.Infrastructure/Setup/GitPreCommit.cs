@@ -55,12 +55,28 @@ internal sealed class GitPreCommit : IPreCommitGit
             return headDiff.Error;
         }
 
-        if (headDiff.Value.Count == 0 || !File.Exists(mergeHead.Output))
+        var added = headDiff.Value.Count == 0 || !File.Exists(mergeHead.Output)
+            ? headDiff
+            : await FilterMergeParents(folder, mergeHead.Output, headDiff.Value, cancellationToken).ConfigureAwait(false);
+        return added.IsError || !added.Value.Any(static l => l.Text.Contains('\0', StringComparison.Ordinal))
+            ? added
+            : MarkBinary(folder, added.Value, await GitProcess.Run(folder, DiffAddedLines.BinaryArgs("--cached"), cancellationToken).ConfigureAwait(false));
+    }
+
+    /// <summary>Marks the lines of the files git calls binary. Only a staged NUL byte makes the caller ask; a failed or late answer is an error, so the scan refuses.</summary>
+    /// <param name="folder">The repo, for the error.</param>
+    /// <param name="lines">The staged added lines.</param>
+    /// <param name="numstat">Git's answer to <see cref="DiffAddedLines.BinaryArgs"/>.</param>
+    /// <returns>The lines, or SND-SCRUB-005.</returns>
+    internal static Result<IReadOnlyList<AddedLine>> MarkBinary(string folder, IReadOnlyList<AddedLine> lines, GitRun numstat)
+    {
+        if (numstat.Exit != 0)
         {
-            return headDiff;
+            return SindriErrors.ScrubGitFailed.With($"git diff --cached --numstat failed in {Path.GetFullPath(folder)}: {numstat.Error.Trim()}");
         }
 
-        return await FilterMergeParents(folder, mergeHead.Output, headDiff.Value, cancellationToken).ConfigureAwait(false);
+        var binary = DiffAddedLines.BinaryPaths(numstat.Output);
+        return Results.Success<IReadOnlyList<AddedLine>>([.. lines.Select(l => binary.Contains(l.Path) ? l with { InBinaryFile = true } : l)]);
     }
 
     private static async ValueTask<Result<IReadOnlyList<AddedLine>>> FilterMergeParents(
@@ -111,7 +127,13 @@ internal sealed class GitPreCommit : IPreCommitGit
             return SindriErrors.ScrubGitFailed.With($"{command} failed in {Path.GetFullPath(folder)}: {diff.Error.Trim()}");
         }
 
-        IReadOnlyList<AddedLine> lines = [.. DiffAddedLines.Parse(diff.Output).Select(static l => new AddedLine(l.Path, l.Line, l.Text))];
+        var added = DiffAddedLines.Parse(diff.Output, SindriErrors.ScrubGitFailed);
+        if (added.IsError)
+        {
+            return added.Error;
+        }
+
+        IReadOnlyList<AddedLine> lines = [.. added.Value.Select(static l => new AddedLine(l.Path, l.Line, l.Text))];
         return Results.Success(lines);
     }
 }

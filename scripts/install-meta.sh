@@ -64,6 +64,21 @@ LOCAL_BIN="${CLAUDE_LOCAL_BIN:-$HOME/.local/bin}"
 HEAVY="$STATE/bin-r1b/heavy"
 dry() { [ "${AW_DRY_RUN:-0}" = 1 ]; }
 
+tree="" interrupted=""
+meta_cleanup() {
+  trap '' INT TERM
+  if [ -n "$tree" ] && [ -d "$tree" ]; then rm -rf "$tree" 2> /dev/null || true; fi
+}
+meta_interrupt() {
+  [ -n "$interrupted" ] && exit "$1"
+  interrupted="$1"
+  echo "install-meta: interrupted" >&2
+  exit "$1"
+}
+trap meta_cleanup EXIT
+trap 'meta_interrupt 130' INT
+trap 'meta_interrupt 143' TERM
+
 case "$(uname)" in
   Linux | Darwin) ;;
   *)
@@ -156,7 +171,10 @@ else
   run=(dotnet publish "$tree/src/Meta/Aw.Meta.Host/Aw.Meta.Host.csproj" -c Release -r "$rid" -p:RestoreLockedMode=false "${stamp[@]}" -o "$tree/out")
   [ -x "$HEAVY" ] && run=("$HEAVY" "${run[@]}")
   echo "  meta: publishing aw-meta ($rid) — takes a box-wide build slot"
-  "${run[@]}" < /dev/null > "$work/publish.log" 2>&1 || { tail -20 "$work/publish.log" >&2; exit 1; }
+  rc=0
+  AW_HEAVY_STATUS_FD=3 "${run[@]}" < /dev/null 3>&2 > "$work/publish.log" 2>&1 || rc=$?
+  if [ "$rc" = 130 ] || [ "$rc" = 143 ]; then meta_interrupt "$rc"; fi
+  if [ "$rc" != 0 ]; then tail -20 "$work/publish.log" >&2; exit 1; fi
   [ -e "$tree/out/aw-meta" ] || { echo "install-meta: the publish produced no aw-meta in $tree/out (log: $work/publish.log)" >&2; exit 1; }
   mkdir -p "$BIN"
   for f in aw-meta libe_sqlite3.so libe_sqlite3.dylib; do
@@ -164,6 +182,7 @@ else
     cp "$tree/out/$f" "$BIN/.$f.new" && mv "$BIN/.$f.new" "$BIN/$f"
   done
   find "$tree" -delete
+  tree=""
   # the binary now in place must be the one just built: its stamped commit is the one the publish was given
   installed="$(meta_version_json "$BIN/aw-meta" | jq -r '.commit // empty' 2> /dev/null || true)"
   if [ "$installed" != "${commit:-unknown}" ]; then

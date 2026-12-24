@@ -33,7 +33,7 @@ public sealed class HomeRunsServiceTests
     public HomeRunsServiceTests()
     {
         _runs = new InMemoryWorkflowRunStore(_h.Clock);
-        _service = new HomeRunsService(_runs, _view, new HomeRowWriter(_h.Store, _h.Events), new PassThroughScrubber(), _h.Clock);
+        _service = new HomeRunsService(_runs, _view, new HomeRowWriter(_h.Store, _h.Events), new PassThroughScrubber(), _h.Clock, new HomeSourceBoard(_h.Clock));
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;

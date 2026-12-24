@@ -44,7 +44,7 @@ public sealed class SessionSheetViewModelTests
         var sheet = await Opened(ClaudeRef);
 
         Assert.Equal((FramePhase.Shown, ClaudeRef, ClaudeRef, 1), (sheet.Phase, sheet.Ref, _server.LastSessionRef, _server.SessionCalls));
-        Assert.Equal(("Claude Code private title", "Working"), (sheet.Heading, sheet.StateLine));
+        Assert.Equal(("private title", "Working"), (sheet.Heading, sheet.StateLine));
     }
 
     [Fact]
@@ -63,9 +63,9 @@ public sealed class SessionSheetViewModelTests
     {
         var sheet = await Opened(CodexRef);
 
-        Assert.Equal(("Codex web/bbbbbbbb", "Waiting on you · approval · Bash"), (sheet.Heading, sheet.StateLine));
-        Assert.Equal(["Shown in", "Terminal"], sheet.HostFields.Select(f => f.Label), StringComparer.Ordinal);
-        Assert.Equal(("Warp", "warp", "/work/web"), (Value(sheet.HostFields, "Shown in"), Value(sheet.HostFields, "Terminal"), Value(sheet.Fields, "Working directory")));
+        Assert.Equal(("web · Bash", "Waiting on you · approval · Bash"), (sheet.Heading, sheet.StateLine));
+        Assert.Equal(["Shown in"], sheet.HostFields.Select(f => f.Label), StringComparer.Ordinal);
+        Assert.Equal(("Warp", "/work/web"), (Value(sheet.HostFields, "Shown in"), sheet.WorkingDirectory));
         Assert.DoesNotContain(sheet.Fields, f => new[] { "Worktree", "Lane" }.Contains(f.Label, StringComparer.Ordinal));
         Assert.False(sheet.HasHistory);
     }
@@ -77,8 +77,8 @@ public sealed class SessionSheetViewModelTests
 
         Assert.Equal(["● Idle", "● Waiting on you", "● Working"], sheet.History.Select(h => h.Chip.Text), StringComparer.Ordinal);
         Assert.Equal([false, false, true], sheet.History.Select(h => h.IsNow));
-        Assert.Equal("● Waiting on you · approval · " + Labels.SheetTime(new DateTimeOffset(2026, 10, 16, 11, 59, 0, TimeSpan.Zero)) + " · hook", sheet.History[1].Name);
-        Assert.EndsWith("· now · record", sheet.History[2].Detail, StringComparison.Ordinal);
+        Assert.Equal("● Waiting on you · approval · " + Labels.SheetTime(new DateTimeOffset(2026, 10, 16, 11, 59, 0, TimeSpan.Zero)) + " · Session hook", sheet.History[1].Name);
+        Assert.EndsWith("· now · Session record", sheet.History[2].Detail, StringComparison.Ordinal);
         Assert.True(sheet.HasHistory);
     }
 
@@ -90,7 +90,7 @@ public sealed class SessionSheetViewModelTests
         Assert.Equal(FramePhase.Shown, sheet.Phase);
         Assert.All(sheet.Fields.Concat(sheet.HostFields), f => Assert.False(string.IsNullOrWhiteSpace(f.Value), f.Label));
         Assert.DoesNotContain(sheet.HostFields, f => new[] { "Tmux session", "Pane", "Socket" }.Contains(f.Label, StringComparer.Ordinal));
-        Assert.EndsWith("bbbbbbbb", sheet.Heading, StringComparison.Ordinal);
+        Assert.EndsWith("web · Bash", sheet.Heading, StringComparison.Ordinal);
     }
 
     [Fact]

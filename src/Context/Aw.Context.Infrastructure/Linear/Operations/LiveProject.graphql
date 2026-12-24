@@ -1,0 +1,8 @@
+query LiveProject($id: String!) {
+  project(id: $id) {
+    id name description url updatedAt startDate targetDate
+    status { name type }
+    lead { id name }
+    teams { nodes { key } }
+  }
+}

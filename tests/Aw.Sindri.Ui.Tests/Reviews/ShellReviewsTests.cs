@@ -53,6 +53,28 @@ public sealed class ShellReviewsTests
     }, Token);
 
     [Fact]
+    public Task An_open_page_shows_the_new_CI_after_the_servers_signal_and_no_other_event() => UiThread.Run(async () =>
+    {
+        _server.ReviewsAnswer = WithFirstCi("running");
+        var shell = await Shell();
+        shell.GoTo(PageId.Reviews);
+        await ShellWait.Until(shell, () => !shell.Reviews.IsLoading, Token);
+        Assert.Equal("running", shell.Reviews.Groups[0].Sections[0].Rows[0].Ci);
+
+        _server.ReviewsAnswer = WithFirstCi("pass");
+        _server.Push(A.Event(58, "review.ci.changed"));
+
+        await ShellWait.Until(shell, () => string.Equals(shell.Reviews.Groups[0].Sections[0].Rows[0].Ci, "passing", StringComparison.Ordinal), Token);
+    }, Token);
+
+    private static RouteAnswer WithFirstCi(string ci)
+    {
+        var list = ReviewsFixture.Golden("some");
+        list["groups"]![0]!["sections"]![0]!["rows"]![0]!["ci"] = ci;   // why: the golden's shape
+        return new RouteAnswer(System.Net.HttpStatusCode.OK, list.ToJsonString());
+    }
+
+    [Fact]
     public Task Connect_GitHub_lands_on_the_Connections_page() => UiThread.Run(async () =>
     {
         _server.ReviewsAnswer = RouteAnswer.Api("reviews", "connect-github");
@@ -121,5 +143,31 @@ public sealed class ShellReviewsTests
         await ShellWait.Until(shell, () => Tab(shell).Count.Length > 0, Token);
 
         Assert.Equal(("1 PR waiting on you", "Reviews, 1 waiting on you"), (shell.ReviewsWaitingLine, Tab(shell).AccessibleName));
+    }, Token);
+
+    [Fact]
+    public Task Switching_away_from_an_open_review_hides_the_review_overlay_and_cancels_its_inflight_read() => UiThread.Run(async () =>
+    {
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.ReviewPageGate = gate;
+        var shell = await Shell();
+        var changed = new List<string?>();
+        shell.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        Assert.True(DeepLink.TryParse("reviews/acme/api/2071", out var link));
+        shell.Navigate(link);
+        Assert.True(shell.IsReviewPageShown);
+        Assert.Equal(ViewModels.Reviews.ReviewPageState.Loading, shell.ReviewPage.State);
+
+        changed.Clear();
+        shell.GoTo(PageId.Work);
+
+        Assert.False(shell.IsReviewPageShown);
+        Assert.True(shell.IsPagesShown);
+        Assert.Contains(nameof(ShellViewModel.IsReviewPageShown), changed, StringComparer.Ordinal);
+
+        _ = gate.TrySetResult();
+        await Task.Yield();
+        Assert.Equal(ViewModels.Reviews.ReviewPageState.Loading, shell.ReviewPage.State);
     }, Token);
 }

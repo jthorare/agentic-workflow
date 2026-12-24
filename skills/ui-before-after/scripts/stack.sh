@@ -18,9 +18,13 @@
 #     Exit 2 when the AWS SSO session `up` needs has expired.
 set -u
 
-STATE_DIR="${UI_BEFORE_AFTER_STATE_DIR:-$HOME/.agentic-workflow/vitalizecare-web-app/ui-before-after/.stacks}"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+. "$HERE/lib/paths.sh"
+STATE_DIR="$(ui_ba_state_dir)"
 # No --profile: the AWS CLI picks the profile (AWS_PROFILE or default), the same way web-app's own scripts do.
+# UI_BEFORE_AFTER_SSO_CHECK replaces the probe (a command line, run with bash -c); "none" skips it for a repo with no AWS login.
 SSO_CHECK="${UI_BEFORE_AFTER_SSO_CHECK:-aws sts get-caller-identity}"
+SSO_TIMEOUT_S="${UI_BEFORE_AFTER_SSO_TIMEOUT_S:-15}"
 INSTALL="${UI_BEFORE_AFTER_INSTALL:-bun install --frozen-lockfile}"
 READY_TIMEOUT_S=300
 START_WAIT_S="${UI_BEFORE_AFTER_START_WAIT_S:-600}"
@@ -97,11 +101,41 @@ wait_until_ready() {
   return 1
 }
 
+# Runs the probe in the background and gives up after SSO_TIMEOUT_S: a hung SSO prompt must not stall a proof run.
+sso_probe() {
+  bash -c "$SSO_CHECK" >/dev/null 2>&1 &
+  local pid=$! waited=0
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ "$waited" -ge "$SSO_TIMEOUT_S" ]; then
+      kill "$pid" 2>/dev/null
+      wait "$pid" 2>/dev/null
+      return 124
+    fi
+    sleep 1
+    waited=$((waited + 1))
+  done
+  wait "$pid"
+}
+
+# Pre-flight auth probe, before any stack or browser starts. Exit 2 with the fix when it fails.
 cmd_sso() {
-  if ! eval "$SSO_CHECK" >/dev/null 2>&1; then
-    echo "AWS SSO session expired. Run: aws sso login${AWS_PROFILE:+ --profile $AWS_PROFILE}" >&2
+  [ "$SSO_CHECK" = "none" ] && return 0
+  if [ "$SSO_CHECK" = "aws sts get-caller-identity" ] && ! command -v aws >/dev/null 2>&1; then
+    echo "The aws CLI is not installed, so the SSO session cannot be checked. Install it and run: aws sso login${AWS_PROFILE:+ --profile $AWS_PROFILE} (or set UI_BEFORE_AFTER_SSO_CHECK=none for a repo with no AWS login)" >&2
     exit 2
   fi
+  sso_probe
+  case $? in
+    0) ;;
+    124)
+      echo "The auth check did not answer in ${SSO_TIMEOUT_S}s. Run: aws sso login${AWS_PROFILE:+ --profile $AWS_PROFILE}, then try again." >&2
+      exit 2
+      ;;
+    *)
+      echo "AWS SSO session expired. Run: aws sso login${AWS_PROFILE:+ --profile $AWS_PROFILE}" >&2
+      exit 2
+      ;;
+  esac
 }
 
 cmd_up() {

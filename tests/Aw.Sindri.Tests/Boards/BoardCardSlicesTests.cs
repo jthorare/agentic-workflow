@@ -1,0 +1,175 @@
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Host.Catalog;
+using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Workflow;
+
+namespace Aw.Sindri.Tests.Boards;
+
+/// <summary>
+/// The card slices (issue 5247; agent parity Ph3d): an authenticated caller (owner or agent session) may run every card write and read while no caller gets SND-AUTH-002; work with no ticket gets one
+/// card per local key, and one per command without a key; a Linear issue is named by its id, never by its key.
+/// </summary>
+public sealed class BoardCardSlicesTests
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private static UpsertBoardCardService Upsert(BoardCardsHarness h) => new(h.Cards(), h.Boards.Slice.Callers);
+
+    private sealed class NothingSaid : IAgentLastMessage
+    {
+        public ValueTask<string?> Of(string agentSession, CancellationToken cancellationToken) => ValueTask.FromResult<string?>(null);
+    }
+
+    private static GetBoardCardService Read(BoardCardsHarness h)
+    {
+        var none = new NoCardReplies();
+        var views = h.Boards.Views.Views;
+        var targets = new CardReplyTargets(views, new InMemoryWorkflowRunStore(h.Boards.Slice.Clock), h.Boards.Slice.Store, h.Boards.Slice.Events, none);
+        return new(h.Cards(), h.Boards.Views.Progress, h.Boards.Slice.Callers, new CardReplyReader(new BoardReplyHistory(views), none, targets, views, new NothingSaid()));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Work_with_no_ticket_gets_one_card_per_local_key()
+    {
+        var h = await BoardCardsHarness.Start();
+        using var human = h.Boards.Human();
+
+        var first = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Tidy the logs", LocalKey: "tidy-logs"), Token);
+        var retry = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Tidy the logs", LocalKey: " tidy-logs "), Token);
+        var other = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Tidy the logs", LocalKey: "other"), Token);
+
+        Assert.True(first.IsSuccess, first.IsError ? first.Error.ToString() : null);
+        Assert.Equal((true, false, first.Value.Card.Id), (first.Value.Changed, retry.Value.Changed, retry.Value.Card.Id));
+        Assert.NotEqual(first.Value.Card.Id, other.Value.Card.Id);
+        Assert.Equal((BoardCardSource.Local, BoardCardIds.Local("tidy-logs").Identity), (first.Value.Card.Source?.Kind, first.Value.Card.Source?.Identity));
+        Assert.Null(first.Value.Card.IssueKey);
+        Assert.Equal(2, (await h.AllCards()).Count);
+        Assert.True(first.Value.Accepted.Sequence > 0);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Without_a_key_the_local_id_comes_from_the_command_so_a_run_that_retries_under_one_command_gets_one_card()
+    {
+        var h = await BoardCardsHarness.Start();
+        var caller = A.Caller().Human().Build();
+        using var entered = h.Boards.Slice.Callers.Enter(caller);
+
+        var first = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "No ticket"), Token);
+        var again = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "No ticket"), Token);
+
+        var expected = BoardCardIds.For(BoardCardsHarness.Work, BoardCardIds.Local(caller.CommandId.Value.ToString("N", System.Globalization.CultureInfo.InvariantCulture)));
+        Assert.Equal((expected, expected, false), (first.Value.Card.Id, again.Value.Card.Id, again.Value.Changed));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_linear_issue_is_named_by_its_id_and_never_by_its_key()
+    {
+        var h = await BoardCardsHarness.Start();
+        using var human = h.Boards.Human();
+
+        var byKey = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LinearIssue: "AW-12"), Token);
+        var both = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LinearIssue: BoardCardsHarness.Issue, LocalKey: "k"), Token);
+        var badBoard = await Upsert(h).Handle(new UpsertBoardCardRequest("not a board", "Title"), Token);
+        var byId = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", "linear:issue/" + BoardCardsHarness.Issue, "AW-12", "acme"), Token);
+
+        Assert.All([byKey, both, badBoard], static r => Assert.Equal(SindriErrors.InvalidInput.Code, r.Error.Code));
+        Assert.Contains("not by its key", byKey.Error.Message, StringComparison.Ordinal);
+        Assert.Equal((BoardCardsHarness.Issue, "acme", "AW-12"), (byId.Value.Card.Source?.Identity, byId.Value.Card.Source?.Workspace, byId.Value.Card.IssueKey));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_agent_session_may_run_every_card_write_with_its_own_actor_and_no_caller_is_refused()
+    {
+        var h = await BoardCardsHarness.Start();
+        var before = h.Boards.Slice.Store.Events.Count;
+        var nobodyWrite = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "k-nobody"), Token);
+        var nobodyRead = await Read(h).Handle(new GetBoardCardRequest("crd_nobody"), Token);
+        var nobodyEvents = h.Boards.Slice.Store.Events.Count;
+
+        using var session = h.Boards.Session();
+        var add = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "k-session"), Token);
+        Assert.True(add.IsSuccess, add.IsError ? add.Error.ToString() : null);
+        var card = add.Value.Card.Id.Value;
+        var link = await new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Slice.Callers).Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Run, "r1"), Token);
+        var reopen = await new ReopenBoardCardService(h.Cards(), h.Gate(), h.Boards.Slice.Callers).Handle(new ReopenBoardCardRequest(card, "again"), Token);
+        await h.Boards.CatchUp();
+        var read = await Read(h).Handle(new GetBoardCardRequest(card), Token);
+        var missing = await Read(h).Handle(new GetBoardCardRequest("crd_none"), Token);
+
+        Assert.Equal((SindriErrors.AuthRefused.Code, "SND-AUTH-002"), (nobodyWrite.Error.Code, SindriErrors.AuthRefused.Code));
+        Assert.Equal(SindriErrors.AuthRefused.Code, nobodyRead.Error.Code);
+        Assert.Equal(before, nobodyEvents);
+        Assert.True(link.IsSuccess, link.IsError ? link.Error.ToString() : null);
+        Assert.True(reopen.IsSuccess, reopen.IsError ? reopen.Error.ToString() : null);
+        Assert.True(read.IsSuccess, read.IsError ? read.Error.ToString() : null);
+        Assert.Equal((add.Value.Card.Id, 3), (read.Value.Card.Id, read.Value.History.Count));
+        Assert.All(h.Boards.Slice.Store.Events.Where(static e => e.Envelope.Type.StartsWith("board.card.", StringComparison.Ordinal)),
+            static e => Assert.StartsWith("session:", e.Envelope.Actor, StringComparison.Ordinal));
+        Assert.Equal(SindriErrors.CardNotFound.Code, missing.Error.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_owner_can_upsert_link_and_reopen_a_card_and_every_event_carries_the_human_actor()
+    {
+        var h = await BoardCardsHarness.Start();
+        var before = h.Boards.Slice.Store.Events.Count;
+        using var human = h.Boards.Human();
+
+        var added = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Login times out", LocalKey: "owner-card"), Token);
+        var card = added.Value.Card.Id.Value;
+        var linked = await new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Slice.Callers)
+            .Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Pr, "jthorare/agentic-workflow#101", Primary: true, From: "run:r1"), Token);
+        var reopened = await new ReopenBoardCardService(h.Cards(), h.Gate(), h.Boards.Slice.Callers)
+            .Handle(new ReopenBoardCardRequest(card, "QA regression"), Token);
+
+        var written = h.Boards.Slice.Store.Events.Skip(before).ToList();
+        Assert.All([added, linked, reopened], static r => Assert.True(r.IsSuccess && r.Value.Changed, r.IsError ? r.Error.ToString() : "not changed"));
+        Assert.Equal(
+            [EventTypes.BoardCardAdded, EventTypes.BoardCardPrBound, EventTypes.BoardCardLinked, EventTypes.BoardCardReopened],
+            written.Select(static e => e.Envelope.Type), StringComparer.Ordinal);
+        Assert.All(written, static e => Assert.StartsWith("human:", e.Envelope.Actor, StringComparison.Ordinal));
+    }
+
+    // issue 5809: a '#number' at the start of a typed title, or a linked issue URL, gives the card its issue key
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("#5230 some title", "GH-5230")]
+    [InlineData("https://github.com/acme/api/issues/41 login times out", "GH-41")]
+    [InlineData("Fix the #2 crash", null)]
+    public async Task A_typed_title_that_names_an_issue_gives_the_card_its_key(string title, string? key)
+    {
+        var h = await BoardCardsHarness.Start();
+        using var human = h.Boards.Human();
+
+        var added = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, title, LocalKey: "typed"), Token);
+
+        Assert.Equal(key, added.Value.Card.IssueKey);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Linking_an_issue_url_gives_a_card_without_a_key_that_issues_key()
+    {
+        var h = await BoardCardsHarness.Start();
+        using var human = h.Boards.Human();
+        var card = (await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Login times out", LocalKey: "linked"), Token)).Value.Card.Id.Value;
+        var link = new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Slice.Callers);
+
+        var first = await link.Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Evidence, "https://github.com/acme/api/issues/41"), Token);
+        var second = await link.Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Evidence, "https://github.com/acme/api/issues/42"), Token);
+
+        Assert.Equal("GH-41", first.Value.Card.IssueKey);
+        Assert.Equal("GH-41", second.Value.Card.IssueKey);   // the first key stays
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void The_card_writes_are_desk_rows_a_session_may_run()
+    {
+        var rows = BoardRows.All.Where(static r => r.Route?.StartsWith("/sindri/board-cards", StringComparison.Ordinal) == true).ToList();
+
+        Assert.Equal(["UpsertBoardCard", "LinkBoardCard", "ReopenBoardCard", "ArchiveBoardCard:remove", "ArchiveBoardCard:restore", "SetBoardCardDetails", "SetBoardCardHandsOff", "MoveBoardCard"], rows.Select(static r => r.Action.Value), StringComparer.Ordinal);
+        Assert.All(rows, static r => Assert.Equal((ActionClass.Desk, true, true), (r.Class, r.SessionOk, r.ReadsViews)));
+    }
+}

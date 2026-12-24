@@ -28,6 +28,9 @@ public sealed record ProvidersConfig(
     /// <summary>The smallest "providers.inputCapChars" config.json may set.</summary>
     public const int MinInputCapChars = 1_000;
 
-    /// <summary>The largest "providers.inputCapChars" config.json may set.</summary>
-    public const int MaxInputCapChars = 256_000;
+    /// <summary>The largest "providers.inputCapChars" config.json may set (sized for Jev 1.16's 262k-token long-context window).</summary>
+    public const int MaxInputCapChars = 640_000;
+
+    /// <summary>Above this serialized request length (~64k standard tokens), JevProvider sends the TypeSafe-Danger-Zone-Long-Context header.</summary>
+    public const int LongContextThresholdChars = 180_000;
 }

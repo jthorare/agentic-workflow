@@ -89,6 +89,22 @@ public sealed class GitHubEventEnrichTests
         Assert.Equal(Enumerable.Range(6, 20).Select(static n => "t" + n.ToString(CultureInfo.InvariantCulture)).ToArray(), events.Skip(5).Select(static e => e.Fields["title"]).ToArray());
     }
 
+    // #5825: a comment's feed item carries the pull request as it was when the comment was written, so only a read at poll time says whether it is still open
+    [Theory]
+    [InlineData("open")]
+    [InlineData("closed")]
+    public async Task A_comment_says_whether_its_pull_request_is_open_when_it_is_read(string state)
+    {
+        var provider = new FakeProvider();
+        provider.AddGitHubEvent(GitHubFeedFixtures.IssueComment("3001", "acme/app", 77, "bob", "merged as 78 instead", 601, onPull: true, "2026-11-08T10:00:00Z"));
+        provider.GitHubPulls.Add(77, ProviderFixtures.GitHubPull("acme/app", 77, "Fix login", "ada", state));
+        using var h = PollerHarness.For("github", provider);
+
+        var polled = await h.Poller.Poll(h.Connection, EventKind.GitHubPrComment, Before, TestContext.Current.CancellationToken);
+
+        Assert.Equal(state, Assert.Single(polled.Value.Events).Fields["prState"]);
+    }
+
     private static List<ProviderRequest> PullRequests(FakeProvider provider) =>
         [.. provider.Requests.Where(static r => r.Uri.AbsolutePath.Contains("/pulls/", StringComparison.Ordinal))];
 }

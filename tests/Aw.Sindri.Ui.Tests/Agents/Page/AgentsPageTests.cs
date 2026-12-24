@@ -184,6 +184,28 @@ public sealed class AgentsPageTests : FrameHost
     });
 
     [Fact]
+    public Task The_run_page_knows_when_the_window_is_hidden_or_minimised() => OnUi(async () =>
+    {
+        var (window, shell) = await OnAgents();
+        window.Activate();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(shell.Workflows.Run.InFront);
+
+        window.WindowState = WindowState.Minimized;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(shell.Workflows.Run.InFront);
+
+        window.WindowState = WindowState.Normal;
+        window.Activate();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(shell.Workflows.Run.InFront);
+
+        window.Hide();   // closing the window only hides it to the tray
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(shell.Workflows.Run.InFront);
+    });
+
+    [Fact]
     public Task The_provider_and_state_filters_keep_showing_their_choice_after_the_list_fills_them() => OnUi(async () =>
     {
         var (window, shell) = await OnAgents();

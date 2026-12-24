@@ -47,7 +47,7 @@ internal sealed class UsageReadCache(string directory)
         }
         catch (Exception e) when (e is SqliteException or InvalidDataException or FormatException or OverflowException or IOException or UnauthorizedAccessException)
         {
-            Delete(path);
+            Quarantine(path);
             return new Dictionary<string, FileState>(StringComparer.Ordinal);
         }
     }
@@ -87,9 +87,9 @@ internal sealed class UsageReadCache(string directory)
             transaction.Commit();
             Writes++;
         }
-        catch (Exception e) when (e is SqliteException or InvalidDataException)   // like Load: a file of another version is dropped, not kept failing
+        catch (Exception e) when (e is SqliteException or InvalidDataException)   // corrupt file is quarantined, not deleted
         {
-            Delete(path);
+            Quarantine(path);
             throw new InvalidDataException($"The usage read cache {path} could not be written", e);
         }
     }
@@ -246,17 +246,21 @@ internal sealed class UsageReadCache(string directory)
         }
     }
 
-    private static void Delete(string path)
+    private static void Quarantine(string path)
     {
+        var stamp = DateTimeOffset.UtcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
         foreach (var file in new[] { path, path + "-wal", path + "-shm" })
         {
             try
             {
-                File.Delete(file);
+                if (File.Exists(file))
+                {
+                    File.Move(file, $"{file}.corrupt.{stamp}", overwrite: true);
+                }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                // a cache file that can't be removed is left; the next open fails the same way and the reader goes on without it
+                // a cache file that can't be moved is left; the reader goes on without it
             }
         }
     }

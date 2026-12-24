@@ -726,7 +726,7 @@ This section changes these earlier rules. Decision 6 now says that no *op* types
 - **Foreign list**, for a socket Sindri did not create:
   - `capture-pane -e -p -t %N`, with `-S` and `-E` for scrollback. Scrollback never uses `copy-mode`, because copy-mode swallows the keys of a lane mid-turn.
   - `send-keys -t %N -l -- <text>` for literal text, and `send-keys -t %N <key>` for one named key. The key is one of `Enter`, `Escape`, `Tab`, `BTab`, `BSpace`, `DC`, `Up`, `Down`, `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`, `F1` to `F12`, `C-a` to `C-z` (Ctrl) and `M-a` to `M-z` (Alt). Any other name is dropped and the key message gets no echo.
-  - `load-buffer -b sindri-paste -` then `paste-buffer -p -d -b sindri-paste -t %N`. This is the one thing Sindri writes on a foreign server: a buffer named `sindri-paste`, and `-d` deletes it after the paste.
+  - `load-buffer -b sindri-paste-<12 hex digits> -` then `paste-buffer -p -d -b sindri-paste-<12 hex digits> -t %N`. This is the one thing Sindri writes on a foreign server: a random per-paste buffer (`TmuxPasteBuffer`), and `-d` deletes it after the paste (with `delete-buffer` on failure or cancellation).
   - `display-message -p -t %N` with a format, `list-clients -t <session>` and `list-panes -t <session> -s -F`.
   - No `attach`. Plain `attach` resizes the lane's window to the smallest client and runs his tmux prefix keys (§15.7).
   - It never runs `attach`, `copy-mode`, `select-window`, `kill-*`, `new-session`, `set-option` or `resize-window` there.
@@ -833,11 +833,11 @@ What the live pane can't do in v1, in the owner's words:
 
 | Limit | What he sees |
 |---|---|
-| Refresh | the screen repaints up to 30 times a second, not on every byte; a fast build log can skip frames |
+| Refresh | the screen repaints up to 15 times a second with focus (5 times a second visible without focus, paused off screen), not on every byte; a fast build log can skip frames |
 | Mouse | clicks and the scroll wheel inside Claude Code do nothing; the wheel scrolls Sindri's copy of the history instead |
 | Scrollback | `Shift+PageUp` sends `scroll` with `back + h`, and Serve reads tmux's history with `capture-pane -S -E`, one screen per press, with a short pause on each; the pane never enters `copy-mode` |
 | Select and copy | he can select and copy from the screen, but not past the screen's edge in one drag |
-| Paste and Ctrl keys | paste works as one bracketed paste (`load-buffer -b sindri-paste -` then `paste-buffer -p -d`); `Ctrl` and `Alt` combinations reach the agent through `send-keys`; a few rare keys (`Ctrl+Shift` chords) don't |
+| Paste and Ctrl keys | paste works as one bracketed paste (`load-buffer -b sindri-paste-<12 hex digits> -` then `paste-buffer -p -d`); `Ctrl` and `Alt` combinations reach the agent through `send-keys`; a few rare keys (`Ctrl+Shift` chords) don't |
 | Size | when another client (a Warp tab) shares the window, the pane draws at that window's size and scrolls sideways if it is wider; Sindri never resizes a window it did not start |
 
 **Budget** (perf measures it in the real app, §15.8 F2; agent defaults until perf's first numbers):
@@ -867,7 +867,7 @@ CLI and MCP (§8.1): `sindri agents start --repo R --agent claude-code|codex [--
 |---|---|---|---|
 | `hello` | in, first message | `{t, v: 1, token, cols, rows}` | must arrive 3 s after open, else close 1008. A bad token closes 1008 with SND-AUTH-002 |
 | `ready` | out | `{t, v, host: {socket, session, pane}}` | one, after a good hello |
-| `frame` | out | `{t, seq, rows: [ansi lines], cursor: {x, y}, w, h, alt, inMode, dead, back, hist}` whole screen each time (`dead` is 1 when the pane's process has exited; `rows` is always `h` lines; `back` is the history offset the rows show, 0 live; `hist` is `#{history_size}`, 0 on the alternate screen) | at most 30 a second; none when the screen is unchanged; if 1 MiB is unsent, older frames are dropped and the latest is kept |
+| `frame` | out | `{t, seq, rows: [ansi lines], cursor: {x, y}, w, h, alt, inMode, dead, back, hist}` whole screen each time (`dead` is 1 when the pane's process has exited; `rows` is always `h` lines; `back` is the history offset the rows show, 0 live; `hist` is `#{history_size}`, 0 on the alternate screen) | at most 15 a second when focused (5 a second visible without focus, paused off screen); none when the screen is unchanged; if 1 MiB is unsent, older frames are dropped and the latest is kept |
 | `key` | in | `{t, key}` with a name from the foreign list, or `{t, text}` for literal text | `text` at most 4 KiB; at most 200 messages a second |
 | `paste` | in | `{t, text}` | at most 256 KiB, else close 1009 |
 | `scroll` | in | `{t, back}`: rows above the live screen's top, 0 is live; Serve clamps to 0..`hist`, reads `capture-pane -S -back -E -back+h-1`, and answers with a frame carrying the clamped `back`. The view stays anchored when `hist` grows; a `key`, `text` or `paste` returns it to live; `size` keeps it. A message with an unknown `t` is ignored, so a newer client never drops an older Serve | stays 0 on the alternate screen and a `scroll` there is ignored; entering it while scrolled drops the scroll state (first alt frame `back` 0, leaving it lands live) |

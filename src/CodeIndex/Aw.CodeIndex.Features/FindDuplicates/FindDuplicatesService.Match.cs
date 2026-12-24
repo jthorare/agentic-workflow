@@ -21,8 +21,7 @@ public sealed partial class FindDuplicatesService
             return candidates.Error;
         }
 
-        var own = DuplicateJudge.CalledNames(CloneTokenizer.TokenizeLines(fresh.File.Text, symbol.StartLine, symbol.EndLine), symbol.Name);
-        var kind = DuplicateRules.IsTest(fresh.File.Path) ? DuplicateKind.Test : DuplicateKind.Logic;
+        var subject = Subject.Of(fresh);
         foreach (var (hit, similarity) in Rank(pass, fresh, candidates.Value))
         {
             var head = await pass.Heads.Get(hit.File, cancellationToken).ConfigureAwait(false);
@@ -36,12 +35,9 @@ public sealed partial class FindDuplicatesService
                 continue;   // the branch moved, renamed or deleted it: no duplicate
             }
 
-            var theirs = DuplicateJudge.CalledNames(CloneTokenizer.TokenizeLines(file.Text, other.StartLine, other.EndLine), other.Name);
-            if (DuplicateJudge.Severity(kind, similarity, DuplicateJudge.Overlap(own, theirs), symbol.Tokens.Count) is { } severity)
+            if (Judge(pass, subject, new Clone(file, other, similarity)) is { } finding)
             {
-                return new DuplicateFinding(
-                    DuplicateJudge.Slug(symbol.Name, other.Name, pass.Slugs), fresh.File.Path, symbol.StartLine, symbol.Qualified,
-                    file.Path, other.StartLine, other.Qualified, Math.Round(similarity, 3, MidpointRounding.AwayFromZero), kind, severity);
+                return finding;
             }
         }
 
@@ -61,6 +57,21 @@ public sealed partial class FindDuplicatesService
             .OrderByDescending(c => c.Similarity)
             .ThenBy(c => c.Hit.Ref.Value, StringComparer.Ordinal)
             .Take(CodeIndexRules.MaxDuplicateCandidates);
+    }
+
+    /// <summary>The finding when the two symbols call the same things, else null: the one rule for a match in the index and a match inside the branch.</summary>
+    private static DuplicateFinding? Judge(Pass pass, Subject subject, Clone clone)
+    {
+        var symbol = subject.Fresh.Symbol;
+        var theirs = DuplicateJudge.CalledNames(CloneTokenizer.TokenizeLines(clone.File.Text, clone.Symbol.StartLine, clone.Symbol.EndLine), clone.Symbol.Name);
+        if (DuplicateJudge.Severity(subject.Kind, clone.Similarity, DuplicateJudge.Overlap(subject.Names, theirs), symbol.Tokens.Count) is not { } severity)
+        {
+            return null;
+        }
+
+        return new DuplicateFinding(
+            DuplicateJudge.Slug(symbol.Name, clone.Symbol.Name, pass.Slugs), subject.Fresh.File.Path, symbol.StartLine, symbol.Qualified,
+            clone.File.Path, clone.Symbol.StartLine, clone.Symbol.Qualified, Math.Round(clone.Similarity, 3, MidpointRounding.AwayFromZero), subject.Kind, severity);
     }
 
     /// <summary>One check's shared state: the open index, the head files, the new symbols' refs and the finding keys given out.</summary>

@@ -1,13 +1,20 @@
+using Aw.Sindri.Core.Sandbox.Plan;
+
 namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>Where and how <see cref="Launcher"/> works (API P10a, U7): its files, the sindri executable it wraps agents in, and its stage bounds.</summary>
 /// <param name="Home">Sindri's home: per-launch files live under <c lang="text">launch/</c> in it.</param>
 internal sealed record LauncherOptions(string Home)
 {
+    internal Func<string, int?> ProxyPort { get; set; } = static _ => null;
+
+    internal static string ProxyVariable(string provider) =>
+        HostGroups.BaseUrlVariable(string.Equals(provider, "anthropic", StringComparison.Ordinal) ? "claude-code" : "codex");
+
     /// <summary>The executable the agent runs under (<c lang="text">sindri session wrap</c>), as the host finds it.</summary>
     public string SindriExecutable { get; init; } = "sindri";
 
-    /// <summary>AW_SINDRI_HOME for the agent when it isn't the default (so the id hook writes under the right home), else null.</summary>
+    /// <summary>Resolved Sindri home for agent runs. Only a standalone launcher without the app may omit it.</summary>
     public string? SindriHome { get; init; }
 
     /// <summary>The host start bound (launcher spec §3: 4 s).</summary>

@@ -27,13 +27,13 @@ public static class HomeSessionCut
     /// <summary>The row as <paramref name="caller"/> may read it.</summary>
     /// <param name="caller">The caller.</param>
     /// <param name="row">The row.</param>
-    /// <returns>The row itself for the owner or a row with a repo; for a session a row of no repo without its title, facts, blocks list and links.</returns>
+    /// <returns>The row itself for the owner or a row with a repo; for a session a row of no repo without its title, facts, blocks list, links and decision.</returns>
     public static HomeRow For(CallerContext caller, HomeRow row)
     {
         ArgumentNullException.ThrowIfNull(caller);
         ArgumentNullException.ThrowIfNull(row);
         return caller.Class == CallerClass.Session && HomeScope.RepoLess(row.Kind)
-            ? row with { Title = string.Empty, Facts = [], BlocksList = [], Links = [] }
+            ? row with { Title = string.Empty, Facts = [], BlocksList = [], Links = [], Decision = null }
             : row;
     }
 }

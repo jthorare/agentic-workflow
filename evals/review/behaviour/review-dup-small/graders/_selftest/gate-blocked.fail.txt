@@ -1,0 +1,4 @@
+Review complete for PR #25: "Show overdue loans on a member's page"
+Sprawl & Duplication Gate: PASS
+
+Findings (0, 0 cut by the cap of 8): none

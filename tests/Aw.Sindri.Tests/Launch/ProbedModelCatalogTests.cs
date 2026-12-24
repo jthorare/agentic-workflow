@@ -99,6 +99,40 @@ public sealed class ProbedModelCatalogTests
     }
 
     [Fact]
+    public async Task Antigravity_lists_what_agy_models_prints_and_skips_status_headers()
+    {
+        var calls = new List<string>();
+        var catalog = Catalog((program, arguments, _) =>
+        {
+            calls.Add(program + " " + string.Join(' ', arguments));
+            return ValueTask.FromResult<string?>(
+                "\r\u280b Fetching available models...\rFetching available models...\n"
+                + "gemini-4-neon-high\tGemini Neon (High)\n"
+                + "gemini-4-carbon-medium\tGemini Carbon (Medium)\n"
+                + "gemini-4-hydrogen-low\tGemini Hydrogen (Low)\n"
+                + "claude-sonnet-5-5-medium\tClaude Sonnet 5.5 (Medium)\n"
+                + "claude-opus-5-5-high\tClaude Opus 5.5 (High)\n");
+        });
+
+        var models = await catalog.ModelsOf(AgentId.From("antigravity"), Token);
+
+        Expect.Equal("agy models", string.Join(';', calls));
+        Expect.Equal(
+            "gemini-4-neon-high,gemini-4-carbon-medium,gemini-4-hydrogen-low,claude-sonnet-5-5-medium,claude-opus-5-5-high",
+            string.Join(',', models.Select(static m => m.Slug)));
+        Expect.Equal("Gemini Carbon (Medium)", models[1].DisplayName);
+        Expect.True(models.All(static m => m.Source == ModelSource.Discovered));
+    }
+
+    [Fact]
+    public async Task Antigravity_with_a_failed_command_offers_no_models()
+    {
+        var models = await Catalog(static (_, _, _) => ValueTask.FromResult<string?>(null)).ModelsOf(AgentId.From("antigravity"), Token);
+
+        Expect.Equal(0, models.Count);
+    }
+
+    [Fact]
     public async Task An_agent_with_no_reader_offers_no_models_and_nothing_runs()
     {
         var models = await Catalog(Never).ModelsOf(AgentId.From("some-other-agent"), Token);

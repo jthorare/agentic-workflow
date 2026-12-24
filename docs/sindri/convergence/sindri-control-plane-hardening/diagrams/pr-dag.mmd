@@ -1,0 +1,8 @@
+flowchart LR
+  pr1["PR 1 · PrWatchEventFilter & pr_wait"] --> perf["Closing · Performance Sweep"]
+  pr2["PR 2 · Inbox Split, apr_ Token & ColdSwitch"] --> pr6["PR 6 · DecisionSheet Previews & LivingDocs"]
+  pr3["PR 3 · OneOffWorktrees & WIP Caps (5/7)"] --> pr4["PR 4 · Layer-0 File & TF Collision Radar"]
+  pr4 --> perf
+  pr5["PR 5 · ModelPicker, Cache Guard & Budget Fix"] --> perf
+  pr6 --> perf
+  perf --> bug["Closing · Bug Sweep"]

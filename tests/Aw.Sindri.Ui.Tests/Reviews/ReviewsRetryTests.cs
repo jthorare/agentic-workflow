@@ -36,6 +36,22 @@ public sealed class ReviewsRetryTests
     }
 
     [Fact]
+    public async Task A_failed_retry_keeps_cached_rows_with_one_error_and_one_retry()
+    {
+        _f.Serve("github-failing");
+        var page = await _f.Shown(Token);
+        _f.Server.ReviewsAnswer = RouteAnswer.Problem(HttpStatusCode.BadGateway, "SND-REVIEW-502", "github returned 502");
+
+        await page.Retry(Token);
+
+        Assert.NotEmpty(page.Groups);
+        Assert.Contains("stale", page.SubLine, StringComparison.Ordinal);
+        Assert.NotEmpty(page.Error);
+        Assert.Null(page.StaleText);
+        Assert.Null(page.EmptyLines);
+    }
+
+    [Fact]
     public async Task A_list_that_read_has_no_Try_again()
     {
         _f.Serve("some");

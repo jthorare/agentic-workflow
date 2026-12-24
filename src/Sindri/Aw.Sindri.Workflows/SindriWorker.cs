@@ -16,8 +16,10 @@ internal static class SindriWorker
         new TemporalWorkerOptions(settings.TaskQueue)
             .AddWorkflow<GraphWorkflow>()
             .AddWorkflow<GraphIterationWorkflow>()
+            .AddWorkflow<TimerWorkflow>()
             .AddAllActivities(activities.Agents)
             .AddAllActivities(activities.Nodes)
+            .AddAllActivities(activities.Timers)
             .AddAllActivities(activities.Graph.Runs)
             .AddAllActivities(activities.Graph.Blocks);
 }

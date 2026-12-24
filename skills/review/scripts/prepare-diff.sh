@@ -8,7 +8,7 @@
 #   N-diffstat.txt    `git diff --numstat` of that diff: added<TAB>deleted<TAB>path
 #   N-files.txt       `git diff --name-status` of that diff
 #   N-diff-index.txt  path<TAB>first line<TAB>last line of each file's section in N.patch
-# Prints key=value lines on stdout: mode, base_sha, head_sha, diff_id, patch, diffstat, files, index, changed_lines,
+# Prints key=value lines on stdout: mode, base_sha, base_tip (the base commit the merge base came from), head_sha, diff_id, patch, diffstat, files, index, changed_lines,
 # file_count, excluded, note.
 # mode is one of:
 #   full         first run, or a replay that failed: the whole PR diff
@@ -67,7 +67,7 @@ while IFS= read -r path; do
   fi
 done < <(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
 
-pr_diff() { git diff --no-color "$@" -- . "${EXCLUDES[@]}"; }
+pr_diff() { git diff --no-color "$@" -- . ${EXCLUDES[@]+"${EXCLUDES[@]}"}; }   # bash 3.2: an empty array is unbound under set -u
 
 full_id="$(pr_diff "$BASE_SHA" "$HEAD_SHA" | git patch-id --stable | awk '{print $1}')"
 full_id="${full_id:-empty}"
@@ -115,6 +115,6 @@ fi
 CHANGED="$(awk -F'\t' '$1 != "-" { s += $1 + $2 } END { print s + 0 }' "$STAT")"
 COUNT="$(grep -c . "$STAT" || true)"
 
-printf 'mode=%s\nbase_sha=%s\nhead_sha=%s\ndiff_id=%s\npatch=%s\ndiffstat=%s\nfiles=%s\nindex=%s\n' \
-  "$MODE" "$BASE_SHA" "$HEAD_SHA" "$full_id" "$PATCH" "$STAT" "$FILES" "$INDEX"
+printf 'mode=%s\nbase_sha=%s\nbase_tip=%s\nhead_sha=%s\ndiff_id=%s\npatch=%s\ndiffstat=%s\nfiles=%s\nindex=%s\n' \
+  "$MODE" "$BASE_SHA" "$BASE_TIP" "$HEAD_SHA" "$full_id" "$PATCH" "$STAT" "$FILES" "$INDEX"
 printf 'changed_lines=%s\nfile_count=%s\nexcluded=%s\nnote=%s\n' "$CHANGED" "$COUNT" "$excluded_count" "$NOTE"

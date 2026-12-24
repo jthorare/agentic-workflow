@@ -74,7 +74,7 @@ kill "$holder" 2>/dev/null || true; wait "$holder" 2>/dev/null || true; holder="
 
 # --- an old empty guard and a dead lock owner: within two reclaims the lock is gone (a fix must not write into an empty guard) ---
 rm -rf "$G" "$LF"; dead_pid >"$LF"; mkdir "$G"
-touch -d '5 minutes ago' "$G" 2>/dev/null || touch -t "$(date -v-5M +%Y%m%d%H%M 2>/dev/null)" "$G"
+touch -t 202001010000 "$G" # a fixed old date: GNU, BSD and busybox touch all take it (#5280)
 reclaim_once >/dev/null; reclaim_once >/dev/null
 check "an old empty guard is cleared and the dead owner's lock removed within two reclaims" "$([ -e "$LF" ] && echo kept || echo removed)" "removed"
 rm -rf "$G" "$LF"

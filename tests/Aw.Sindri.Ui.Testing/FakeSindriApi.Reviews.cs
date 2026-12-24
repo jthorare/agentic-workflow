@@ -7,12 +7,16 @@ namespace Aw.Sindri.Ui.Testing;
 internal sealed partial class FakeSindriApi
 {
     private int _reviewsCalls;
+    private readonly List<Uri> _reviewsUrls = [];
 
     /// <summary>GET /sindri/reviews's answer: the "some" golden by default.</summary>
     public RouteAnswer ReviewsAnswer { get; set; } = RouteAnswer.Api("reviews", "some");
 
     /// <summary>How many times the Reviews list was read.</summary>
     public int ReviewsCalls => Volatile.Read(ref _reviewsCalls);
+
+    /// <summary>The API base URLs passed to GET /sindri/reviews, in call order.</summary>
+    public IReadOnlyList<Uri> ReviewsUrls { get { lock (_gate) { return [.. _reviewsUrls]; } } }
 
     /// <summary>When set, the Reviews list read waits for it: the page stays loading until the test completes it.</summary>
     public TaskCompletionSource? ReviewsGate { get; set; }
@@ -75,6 +79,11 @@ internal sealed partial class FakeSindriApi
     public async Task<Result<ReviewList>> Reviews(Uri api, CancellationToken cancellationToken)
     {
         _ = Interlocked.Increment(ref _reviewsCalls);
+        lock (_gate)
+        {
+            _reviewsUrls.Add(api);
+        }
+
         if (ReviewsGate is { } gate)
         {
             await gate.Task.WaitAsync(cancellationToken).ConfigureAwait(false);

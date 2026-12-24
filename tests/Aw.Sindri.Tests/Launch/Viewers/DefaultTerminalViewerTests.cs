@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 
@@ -33,7 +34,9 @@ public sealed class DefaultTerminalViewerTests : IDisposable
 
     private static string Q(string word) => "'" + word.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
 
-    private string RecordArgs(string name) => _f.Script(name, $"printf '%s\\n' \"$@\" > '{Out(name + ".args")}'; pwd -P > '{Out(name + ".pwd")}'");
+    private string RecordArgs(string name) => _f.Script(name, $"printf '%s\\n' \"$@\" > '{Out(name + ".args")}'; pwd -P > '{Out(name + ".pwd")}'; : > '{Out(name + ".done")}'");
+
+    private string RecordOpen(string extra = "") => _f.Script("open", $"printf '%s\\n' \"$@\" > '{Out("open.args")}'; {extra}: > '{Out("open.done")}'");
 
     private static async ValueTask<bool> Wait(Task task)
     {
@@ -47,11 +50,11 @@ public sealed class DefaultTerminalViewerTests : IDisposable
     public async Task Mac_writes_the_three_line_command_file_in_a_private_folder_and_opens_exactly_that_file()
     {
         await _f.StartSession();
-        _ = _f.Script("open", $"printf '%s\\n' \"$@\" > '{Out("open.args")}'");
+        _ = RecordOpen();
         var request = _f.Request() with { Cwd = "/tmp/a b/it's" };
         var viewer = Viewer(mac: true);
 
-        var outcome = await _f.Drive(viewer.Open(request, TestContext.Current.CancellationToken));
+        var outcome = await _f.Drive(viewer.Open(request, TestContext.Current.CancellationToken), hold: () => !File.Exists(Out("open.done")));
 
         Expect.Equal(ViewerOutcome.Unconfirmed, outcome);   // open exits 0 at once and no client attached
         var file = await OpenedFile("open.args");
@@ -66,12 +69,12 @@ public sealed class DefaultTerminalViewerTests : IDisposable
     public async Task Mac_execs_the_agents_own_resolved_program_when_the_host_is_not_tmux()
     {
         await _f.StartSession();
-        _ = _f.Script("open", $"printf '%s\\n' \"$@\" > '{Out("open.args")}'");
+        _ = RecordOpen();
         _ = _f.Script("claude", "exit 0");
         var request = _f.Request() with { AttachArgv = ["claude", "--x"] };
         var viewer = Viewer(mac: true);
 
-        _ = await _f.Drive(viewer.Open(request, TestContext.Current.CancellationToken));
+        _ = await _f.Drive(viewer.Open(request, TestContext.Current.CancellationToken), hold: () => !File.Exists(Out("open.done")));
 
         var content = await File.ReadAllTextAsync(await OpenedFile("open.args"), TestContext.Current.CancellationToken);
         Expect.True(content.EndsWith($"exec {Q(Out("claude"))} '--x'\n", StringComparison.Ordinal), content);
@@ -101,14 +104,28 @@ public sealed class DefaultTerminalViewerTests : IDisposable
     public async Task Mac_removes_the_folder_after_the_grace_even_when_the_file_never_ran()
     {
         await _f.StartSession();
-        _ = _f.Script("open", $"printf '%s\\n' \"$@\" > '{Out("open.args")}'");
+        _ = RecordOpen();
         var viewer = Viewer(mac: true, grace: "2");
-        _ = await _f.Drive(viewer.Open(_f.Request(), TestContext.Current.CancellationToken));
+        _ = await _f.Drive(viewer.Open(_f.Request(), TestContext.Current.CancellationToken), hold: () => !File.Exists(Out("open.done")));
         var file = await OpenedFile("open.args");
         var started = _f.Clock.GetUtcNow();
 
         Expect.True(File.Exists(file), "the terminal has not run it, so it is still there");
-        _ = await _f.Drive(Wait(viewer.Settled()));
+        var atGrace = 0L;
+        _ = await _f.Drive(Wait(viewer.Settled()), hold: () =>
+        {
+            if (_f.Clock.GetUtcNow() - started < TimeSpan.FromSeconds(2))
+            {
+                return false;
+            }
+
+            if (atGrace == 0)
+            {
+                atGrace = TimeProvider.System.GetTimestamp();
+            }
+
+            return TimeProvider.System.GetElapsedTime(atGrace) < TimeSpan.FromSeconds(2);   // let CleanUp delete the folder at the 2 s mark without Drive overshooting fake time on a busy box
+        });
 
         Expect.True(!Directory.Exists(Path.GetDirectoryName(file)), "the folder goes with whatever is left");
         Expect.True(_f.Clock.GetUtcNow() - started <= TimeSpan.FromSeconds(3), "AW_META_COMMAND_GRACE (2 s here) sets the wait, not the 20 s default");
@@ -118,9 +135,9 @@ public sealed class DefaultTerminalViewerTests : IDisposable
     public async Task Mac_removes_the_folder_as_soon_as_the_file_has_deleted_itself()
     {
         await _f.StartSession();
-        _ = _f.Script("open", $"printf '%s\\n' \"$@\" > '{Out("open.args")}'; rm -f -- \"$1\"");   // what the file's first line does when the terminal runs it
+        _ = RecordOpen("rm -f -- \"$1\"; ");   // what the file's first line does when the terminal runs it
         var viewer = Viewer(mac: true);
-        _ = await _f.Drive(viewer.Open(_f.Request(), TestContext.Current.CancellationToken));
+        _ = await _f.Drive(viewer.Open(_f.Request(), TestContext.Current.CancellationToken), hold: () => !File.Exists(Out("open.done")));
         var file = await OpenedFile("open.args");
 
         _ = await _f.Drive(Wait(viewer.Settled()));
@@ -136,10 +153,10 @@ public sealed class DefaultTerminalViewerTests : IDisposable
         _ = RecordArgs("x-terminal-emulator");
         var request = _f.Request();
 
-        _ = await _f.Drive(Viewer(mac: false).Open(request, TestContext.Current.CancellationToken));
+        _ = await _f.Drive(Viewer(mac: false).Open(request, TestContext.Current.CancellationToken), hold: () => !File.Exists(Out("xdg-terminal-exec.done")));
 
         Expect.Sequence([.. request.AttachArgv], await File.ReadAllLinesAsync(Out("xdg-terminal-exec.args"), TestContext.Current.CancellationToken));
-        Expect.Equal(Path.GetFullPath(_f.Dir), (await File.ReadAllTextAsync(Out("xdg-terminal-exec.pwd"), TestContext.Current.CancellationToken)).Trim());
+        Expect.Equal(RealPath.Of(_f.Dir) ?? Path.GetFullPath(_f.Dir), (await File.ReadAllTextAsync(Out("xdg-terminal-exec.pwd"), TestContext.Current.CancellationToken)).Trim());   // macOS /var is a symlink to /private/var; pwd -P writes the physical path
         Expect.True(!File.Exists(Out("x-terminal-emulator.args")), "the fallback is not run when xdg-terminal-exec exists");
     }
 
@@ -150,7 +167,7 @@ public sealed class DefaultTerminalViewerTests : IDisposable
         _ = RecordArgs("x-terminal-emulator");
         var request = _f.Request();
 
-        _ = await _f.Drive(Viewer(mac: false).Open(request, TestContext.Current.CancellationToken));
+        _ = await _f.Drive(Viewer(mac: false).Open(request, TestContext.Current.CancellationToken), hold: () => !File.Exists(Out("x-terminal-emulator.done")));
 
         Expect.Sequence(["-e", .. request.AttachArgv], await File.ReadAllLinesAsync(Out("x-terminal-emulator.args"), TestContext.Current.CancellationToken));
     }

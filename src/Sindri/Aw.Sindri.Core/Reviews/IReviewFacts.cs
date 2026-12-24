@@ -9,4 +9,9 @@ public interface IReviewFacts
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The facts, or the error.</returns>
     public ValueTask<Result<ReviewFactsSnapshot>> Read(CancellationToken cancellationToken);
+
+    /// <summary>Reads the open PR records and the GitHub source's state without reading design-doc claims or library counts.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The open PRs and GitHub freshness (with empty claims and empty library counts), or the error.</returns>
+    public ValueTask<Result<ReviewFactsSnapshot>> ReadPulls(CancellationToken cancellationToken);
 }

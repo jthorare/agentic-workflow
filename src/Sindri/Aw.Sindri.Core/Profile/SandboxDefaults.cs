@@ -35,6 +35,9 @@ public static class SandboxDefaults
     /// <summary>The attended wall ceiling: off.</summary>
     public const string AttendedWall = "off";
 
+    /// <summary>The sandbox confinement mode.</summary>
+    public const SandboxMode Mode = SandboxMode.Enforce;
+
     /// <summary>The model login source.</summary>
     public const ModelLoginSource Login = ModelLoginSource.OwnerCopy;
 

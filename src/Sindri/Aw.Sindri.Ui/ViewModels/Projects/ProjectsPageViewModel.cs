@@ -24,7 +24,20 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
     internal ProjectsPageViewModel(ISindriApi api, TimeProvider clock)
     {
         (_api, _clock) = (api, clock);
+        Triage = new ProjectsTriageViewModel(api, clock);
+        Triage.CountChanged += (_, _) =>
+        {
+            if (_list is { } list)
+            {
+                CountTabs(list);
+            }
+        };
+        Triage.ConnectRequested += (_, _) => RequestConnect();
+        Triage.BackRequested += (_, _) => SetView(ProjectView.NeedsMe);
     }
+
+    /// <summary>The Triage tab's view model (#5249).</summary>
+    public ProjectsTriageViewModel Triage { get; }
 
     /// <summary>The page's name.</summary>
 #pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
@@ -207,6 +220,12 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
 
         if (list.IsSuccess)
         {
+            await Triage.Load(url, cancellationToken).ConfigureAwait(true);
+            if (read != _reads)
+            {
+                return;
+            }
+
             Show(list.Value);
             return;
         }

@@ -149,7 +149,9 @@ Build the PR body from the template in `$SHARED_DIR/pr-body.md` (read it; re-sou
 
 **Draft-only rule (CD13):** if the diff is user-facing (Step 4.5) and the verification pack is **missing or its verdict is FAIL**, do NOT open a ready PR — create it with `--draft` and a warning checkbox noting the missing/failed evidence.
 
-Create the PR with `gh pr create --base {base} --head {branch} --title "{branch}" --body "..."` (adding `--draft` when the rule above applies). Capture the PR URL and number for the report and the next step.
+Write the body to `$AW_DIR/releases/pr-body-<branch with / replaced by ->.md` and keep it after the PR exists. Check it when the validator accepts that flag: run `sindri library validate --help` first. When `sindri` is missing, or its help does not list `--pr-body`, or the validate call exits 2, print `PR body check skipped: <reason>` and go on. Otherwise run `sindri library validate --pr-body <body.md>`, fix every error it names in the body and run it again. A body that still has errors after 3 passes is a blocker: stop and report them.
+
+Create the PR with `gh pr create --base {base} --head {branch} --title "{branch}" --body-file <body.md>` (adding `--draft` when the rule above applies). Capture the PR URL and number for the report and the next step.
 
 ## Step 6.5: PR champion
 
@@ -157,6 +159,7 @@ Unless the run has `--no-champion`, **Spawn a subagent** (tier: default) whose b
 
 - A PR opened as a draft under the draft-only rule (Step 6) gets no `--ready`. It stays a draft, and the subagent reports `held as draft`. Say why in the report.
 - The subagent answers with one line: `merge-ready at <sha>`, `held as draft at <sha>`, or a blocker with what is open. Read nothing else from it.
+- Then read Sindri's readiness decision once and put its line in the report: `bash "$SHARED_DIR/scripts/readiness-observe.sh" "<pr url>" "$AW_DIR/releases/<pr>-readiness.json"`. It prints `readiness (observe): held at <sha>: <codes>`, `ready at <sha>` or `unavailable (...)`. It is observe only. It never changes the draft-only rule, the champion's `--ready` or the go-on rule below. Acting on it waits for the project proof reader and a pilot (issue 5222).
 - Go on to Step 7 only after `merge-ready at <sha>` (or `held as draft`). A blocker or a timeout stops the release here: report the subagent's lines and skip Step 7.
 
 `/landAndDeploy --wait` waits for the human merge, so the two do not fight.

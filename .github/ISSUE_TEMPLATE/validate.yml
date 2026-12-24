@@ -1,0 +1,36 @@
+name: Validate on the Mac
+description: Ask the Mac session to check a PR's head in the simulator (docs/ios/mac-handoff.md). Title it "[validate] #<PR> <full sha>", or "[validate] main <full sha>" for a merged state.
+labels: ["for:mac"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This repo is public. No secret, host name, device id or home path.
+  - type: input
+    id: branch
+    attributes:
+      label: Branch
+      description: A branch of this repo, never of a fork.
+    validations:
+      required: true
+  - type: input
+    id: sha
+    attributes:
+      label: Sha
+      description: The full 40-character head sha.
+    validations:
+      required: true
+  - type: textarea
+    id: changed
+    attributes:
+      label: Changed
+      description: One or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: screens
+    attributes:
+      label: Screens
+      description: One for each line.
+    validations:
+      required: true

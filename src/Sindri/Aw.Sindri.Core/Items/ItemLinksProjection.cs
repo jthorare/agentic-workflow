@@ -7,7 +7,10 @@ using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Core.Items;
 
-/// <summary>Folds 'item.linked' into the 'item-links' view: one row per thing an item is linked to (issue, pull request, workflow run). A record of another kind has no row.</summary>
+/// <summary>
+/// Folds 'item.linked' into the 'item-links' view: one row per thing an item is linked to (issue, pull request, workflow run). A record of another kind has no row, and neither has
+/// a link about an item with no 'items' row (issue 5259: <see cref="ItemsProjection"/> passes over the same event and reports it).
+/// </summary>
 /// <param name="events">Reads the payloads through the package's AwJson options.</param>
 internal sealed class ItemLinksProjection(EventFactory events) : IProjection
 {
@@ -28,6 +31,12 @@ internal sealed class ItemLinksProjection(EventFactory events) : IProjection
         if (KindOf(linked.Value.Record) is not { } kind)
         {
             return Unit.Value;
+        }
+
+        var item = await rows.Get<ItemRow>(ViewNames.Items, linked.Value.Item.Value, cancellationToken).ConfigureAwait(false);
+        if (item.IsError || item.Value is null)
+        {
+            return item.IsError ? item.Error : Unit.Value;
         }
 
         var row = new ItemLinkRow(linked.Value.Item, kind, linked.Value.Alias?.Value ?? linked.Value.Record.Value, linked.Value.Url, State: null, recorded.Envelope.OccurredAt, recorded.Sequence);

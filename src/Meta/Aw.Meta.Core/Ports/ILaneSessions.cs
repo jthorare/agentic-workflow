@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Meta.Core.Ids;
+using Aw.Meta.Core.Lanes;
 
 namespace Aw.Meta.Core.Ports;
 
@@ -14,4 +15,10 @@ public interface ILaneSessions
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The id, or null when there is no such session, no Claude under its pane, or no record of it.</returns>
     public ValueTask<Result<SessionId?>> Current(string session, CancellationToken cancellationToken);
+
+    /// <summary>The Claude running in a lane's tmux session: its session id, what it is doing and since when, all from one read. Unlike <see cref="Current"/> it tells "no Claude" from "can't tell".</summary>
+    /// <param name="session">The tmux session name ("team-lane").</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The Claude, null when there is no such session or no Claude under its pane, or an error when that can't be read at the moment (tmux, the process table or the record).</returns>
+    public ValueTask<Result<LaneClaude?>> Read(string session, CancellationToken cancellationToken);
 }

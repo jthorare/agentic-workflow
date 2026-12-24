@@ -2,6 +2,7 @@ using System.Text;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Api.Notices;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.NeedsYou;
 using Microsoft.Extensions.Time.Testing;
@@ -50,6 +51,39 @@ public sealed class NeedsYouMapperTests
         Assert.Equal(_served.Select(r => (string)r!["kind"]!), Feed().Rows.Select(r => r.Kind), StringComparer.Ordinal);   // the strip finds a park by this
         Assert.Equal(((string)served["cli"]!, true, (string)served["notice"]!), (row.Cli, row.RecordedOnly, row.Notice));
         Assert.Equal(served["since"]!.GetValue<DateTimeOffset>(), row.Since);
+    }
+
+    [Fact]
+    public async Task A_notes_one_action_reads_Dismiss_in_the_notices_panel_and_clears_that_note()
+    {
+        var list = Golden<NeedsYouList>("needs-you", "fixture");
+        var note = list.Rows[0] with { Id = "workflow-notify:nightly@3:12:notify", Kind = "workflow-notify", Item = null, Subject = list.Rows[0].Subject! with { Kind = "workflow-run", Id = "nightly.3:12" }, PrimaryAction = "MarkWorkflowRunSeen", Actions = ["MarkWorkflowRunSeen"], Cli = "sindri wf seen nightly@3:12" };
+
+        var feed = NeedsYouMapper.Map(list with { Rows = [note] }, Catalog(), Pending(), _counts);
+        var action = Assert.Single(Assert.Single(feed.Notices).Actions);
+        List<IReadOnlyList<ShownNotice>> sent = [];
+        var panel = new NoticesViewModel(TimeProvider.System, shown =>
+        {
+            sent.Add(shown);
+            return Task.FromResult("");
+        });
+        panel.Update(feed.Notices);
+        await panel.Dismiss(Assert.Single(panel.Rows));
+
+        Assert.Equal(("Dismiss", ActionReadiness.Ready, "sindri wf seen nightly@3:12", ""), (action.Label, action.Readiness, action.Cli, action.FillInHint));
+        Assert.Equal("Dismiss", panel.DismissText);
+        Assert.Equal([new ShownNotice(note.Id, note.Since)], Assert.Single(sent));
+    }
+
+    [Fact]
+    public void A_note_is_not_among_the_rows_that_need_you()
+    {
+        var list = Golden<NeedsYouList>("needs-you", "fixture");
+        var note = list.Rows[0] with { Id = "workflow-notify:nightly@3:12:notify", Kind = "workflow-notify" };
+
+        var rows = NeedsYouMapper.Map(list with { Rows = [note, list.Rows[1]] }, Catalog(), Pending(), _counts).Rows;
+
+        Assert.Equal([list.Rows[1].Id], rows.Select(static r => r.Id), StringComparer.Ordinal);
     }
 
     [Fact]

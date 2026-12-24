@@ -7,6 +7,7 @@
     "id": "brd_00000000000000000000000000000008",
     "name": "Sprint 12",
     "columns": [
+      "Backlog",
       "To Do",
       "In Progress",
       "Drafts",
@@ -14,6 +15,13 @@
       "Done"
     ],
     "repo": null,
-    "createdAt": "2026-01-01T00:00:00.0000000Z"
+    "createdAt": "2026-01-01T00:00:00.0000000Z",
+    "autoMove": false,
+    "projectKey": null,
+    "archived": false,
+    "assignee": null,
+    "members": null,
+    "snapshot": 0,
+    "syncedAt": null
   }
 }

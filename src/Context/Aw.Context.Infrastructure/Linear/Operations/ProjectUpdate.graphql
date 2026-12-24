@@ -1,0 +1,11 @@
+mutation ProjectUpdate($id: String!, $input: ProjectUpdateInput!) {
+  projectUpdate(id: $id, input: $input) {
+    success
+    project {
+      id name description url updatedAt startDate targetDate
+      status { name type }
+      lead { id name }
+      teams { nodes { key } }
+    }
+  }
+}

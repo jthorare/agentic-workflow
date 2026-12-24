@@ -64,4 +64,57 @@ public sealed class ModelBandsTests
 
     [Fact]
     public void No_models_rank_to_nothing() => Expect.Equal(0, ModelBands.Rank([]).Count);
+
+    [Fact]
+    public void Antigravity_slugs_rank_cheapest_first_into_expected_bands_without_being_unordered()
+    {
+        var models = new[]
+        {
+            Model("gemini-4-neon-high", order: null),
+            Model("claude-opus-5-5-high", order: null),
+            Model("gemini-4-hydrogen-low", order: null),
+            Model("claude-sonnet-5-5-medium", order: null),
+            Model("gemini-4-carbon-medium", order: null),
+        };
+
+        var ranked = ModelBands.Rank(models);
+
+        Expect.Equal(
+            "gemini-4-hydrogen-low,gemini-4-carbon-medium,claude-sonnet-5-5-medium,gemini-4-neon-high,claude-opus-5-5-high",
+            string.Join(',', ranked.Select(static r => r.Model.Slug)));
+        Expect.True(ranked.All(static r => !r.Unordered));
+        Expect.True(ranked[0].Tiers.HasFlag(ModelTier.Cheap));
+        Expect.True(ranked[2].Tiers.HasFlag(ModelTier.Standard));
+        Expect.True(ranked[3].Tiers.HasFlag(ModelTier.Strong));
+        Expect.True(ranked[4].Tiers.HasFlag(ModelTier.Strong));
+    }
+
+    [Fact]
+    public void Full_antigravity_catalog_splits_low_medium_and_strong_bands_cleanly()
+    {
+        string[] slugs =
+        [
+            "gemini-4-neon-high", "gemini-4-neon-xhigh", "gemini-4-neon-medium", "gemini-4-neon-low",
+            "gemini-4-carbon-medium", "gemini-4-carbon-high", "gemini-4-carbon-low",
+            "gemini-helium-high", "gemini-helium-xhigh", "gemini-helium-medium", "gemini-helium-low",
+            "gemini-4-hydrogen-high", "gemini-4-hydrogen-xhigh", "gemini-4-hydrogen-medium", "gemini-4-hydrogen-low",
+            "gemini-pro-orchestrator-neon", "gemini-pro-orchestrator",
+            "claude-opus-5-5-low", "claude-opus-5-5-medium", "claude-opus-5-5-high",
+            "claude-sonnet-5-5-low", "claude-sonnet-5-5-medium", "claude-sonnet-5-5-high",
+        ];
+
+        var ranked = ModelBands.Rank([.. slugs.Select(static s => new ModelFacts(s, s, ModelSource.Discovered))]);
+        var bySlug = ranked.ToDictionary(static r => r.Model.Slug, StringComparer.Ordinal);
+
+        Expect.True(ranked.All(static r => !r.Unordered));
+        Expect.Equal(ModelTier.Cheap, bySlug["gemini-4-hydrogen-low"].Tiers);
+        Expect.Equal(ModelTier.Cheap, bySlug["gemini-helium-low"].Tiers);
+        Expect.Equal(ModelTier.Cheap, bySlug["gemini-4-carbon-low"].Tiers);
+        Expect.Equal(ModelTier.Standard, bySlug["gemini-helium-medium"].Tiers);
+        Expect.Equal(ModelTier.Standard, bySlug["gemini-4-carbon-medium"].Tiers);
+        Expect.Equal(ModelTier.Standard, bySlug["claude-sonnet-5-5-medium"].Tiers);
+        Expect.Equal(ModelTier.Strong, bySlug["gemini-4-neon-high"].Tiers);
+        Expect.Equal(ModelTier.Strong, bySlug["claude-opus-5-5-high"].Tiers);
+        Expect.Equal(ModelTier.Strong, bySlug["gemini-pro-orchestrator-neon"].Tiers);
+    }
 }

@@ -47,17 +47,16 @@ internal static class CodexTurnHooks
         return [.. Encoding.UTF8.GetBytes(document.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true })), .. "\n"u8];
     }
 
-    /// <summary>Writes the file into the worktree and git-excludes it. A file already there that is not exactly ours is the repo's own and refuses the launch; ours from an earlier attempt is rewritten.</summary>
+    /// <summary>Writes the file into the worktree and git-excludes it. A file already there with any other command is the repo's own and refuses the launch; ours is rewritten, also one an older Sindri wrote.</summary>
     /// <param name="workDir">The Step's worktree.</param>
     /// <param name="cancellationToken">Cancels the git query.</param>
     /// <returns>The file's path; an error when the repo has its own hooks file or the files can't be written.</returns>
     internal static async ValueTask<Result<string?>> Write(string workDir, CancellationToken cancellationToken)
     {
         var path = Path.Combine(workDir, RelativePath);
-        var ours = Render();
         try
         {
-            if (File.Exists(path) && !(await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false)).AsSpan().SequenceEqual(ours))
+            if (File.Exists(path) && !IsOurs(await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false)))
             {
                 return SindriErrors.RequestInvalid.With($"{path} is the repo's own Codex hooks file, and a skill Step needs that path for its turn hooks (fix: move the repo's hooks to the user-level ~/.codex/hooks.json, or run this skill on Claude Code)");
             }
@@ -68,12 +67,74 @@ internal static class CodexTurnHooks
             }
 
             _ = Directory.CreateDirectory(Path.GetDirectoryName(path)!);   // why: RelativePath always has a directory part
-            OwnerOnly.WriteAtomically(path, ours);
+            OwnerOnly.WriteAtomically(path, Render());
             return path;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return KernelErrors.Unavailable.With($"the Codex turn hooks could not be written to {path}: {e.Message}");
         }
+    }
+
+    // why: an upgrade changes the commands and the file stays in the worktree, so ours is told by its guard and not by its bytes (issue 5956)
+    private static bool IsOurs(byte[] text)
+    {
+        try
+        {
+            return JsonNode.Parse(text) is JsonObject { Count: 1 } root
+                && root["hooks"] is JsonObject { Count: > 0 } events
+                && events.All(static e => e.Value is JsonArray { Count: > 0 } groups && groups.All(IsOurGroup));
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or ArgumentException)   // not JSON, or a key given twice
+        {
+            return false;
+        }
+    }
+
+    private static bool IsOurGroup(JsonNode? group) =>
+        group is JsonObject own && own["hooks"] is JsonArray { Count: > 0 } handlers
+        && handlers.All(static h => h is JsonObject handler && handler["command"] is JsonValue value && value.TryGetValue<string>(out var command)
+            && command.StartsWith(TurnHookCommands.Guard, StringComparison.Ordinal));
+
+    /// <summary>
+    /// Merges the turn-marker hooks ('Stop', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse') into an existing
+    /// user-level 'CODEX_HOME/hooks.json' (or creates it if absent). Codex runs hooks from 'CODEX_HOME/hooks.json' even when
+    /// worktree-level '.codex/hooks.json' is skipped, so staging them here ensures '.turn-ended' is written on every turn.
+    /// </summary>
+    internal static bool MergeInto(string hooksPath)
+    {
+        try
+        {
+            var root = File.Exists(hooksPath) && JsonNode.Parse(File.ReadAllBytes(hooksPath)) is JsonObject existing ? existing : [];
+            var hooks = root["hooks"] as JsonObject ?? (JsonObject)(root["hooks"] = new JsonObject());
+            AppendHook(hooks, "Stop", BuildGroup(TurnHookCommands.Stop));
+            AppendHook(hooks, "UserPromptSubmit", BuildGroup(TurnHookCommands.Prompt(markers: true)));
+            AppendHook(hooks, "PreToolUse", BuildGroup(TurnHookCommands.PreTool, ".*"));
+            AppendHook(hooks, "PostToolUse", BuildGroup(TurnHookCommands.PostTool, ".*"));
+            OwnerOnly.WriteAtomically(hooksPath, [.. Encoding.UTF8.GetBytes(root.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true })), .. "\n"u8]);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static JsonObject BuildGroup(string command, string? matcher = null)
+    {
+        var group = new JsonObject();
+        if (matcher is not null)
+        {
+            group["matcher"] = matcher;
+        }
+
+        group["hooks"] = new JsonArray(new JsonObject { ["type"] = "command", ["command"] = command });
+        return group;
+    }
+
+    private static void AppendHook(JsonObject hooks, string eventName, JsonNode entry)
+    {
+        var target = hooks[eventName] as JsonArray ?? (JsonArray)(hooks[eventName] = new JsonArray());
+        target.Add(entry);
     }
 }

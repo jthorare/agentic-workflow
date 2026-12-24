@@ -424,6 +424,9 @@ allowed_in "--tags --ipv6 on main" "$MAIN_TREE" "git push --tags --ipv6"
 allowed_in "--tags -4 on main" "$MAIN_TREE" "git push --tags -4"
 allowed_in "--tags -6 on main" "$MAIN_TREE" "git push --tags -6"
 allowed_in "-4 --tags origin on main" "$MAIN_TREE" "git push -4 --tags origin"
+# Only whole flags are listed, so a bundle of them loses the allow (#5285).
+blocked_in "--tags -q4 on main (a bundle loses the tags-only allow)" "$MAIN_TREE" "git push --tags -q4"
+blocked_in "--tags -46 on main (a bundle loses the tags-only allow)" "$MAIN_TREE" "git push --tags -46"
 # A flag with a value, or one that pushes branches, still takes the allow back.
 blocked_in "--tags --force-with-lease=main on main" "$MAIN_TREE" "git push --tags --force-with-lease=main"
 blocked_in "--tags --prune on main" "$MAIN_TREE" "git push --tags --prune"
@@ -452,8 +455,19 @@ allowed_in "--e=x origin feature on main (= form, one-letter prefix)" "$MAIN_TRE
 # `git push origin -- -x:y` that way (src refspec -x), while `git push origin -x:y` is "unknown switch".
 blocked_in "origin -- -weird:main from a feature tree (refspec after --)" "$WT" "git push origin -- -weird:main"
 blocked_in "-- origin -weird:main from a feature tree (refspec after --)" "$WT" "git push -- origin -weird:main"
-allowed_in "origin -- -weird:feature from a feature tree" "$WT" "git push origin -- -weird:feature"
+# On a main checkout this is allowed only when `-weird:feature` is read as a refspec: without the `--` arm the word is
+# dropped as an option and a bare `git push origin` is left (blocked). In a feature tree the row passes either way (#5220).
+allowed_in "origin -- -weird:feature on a main checkout (refspec after --)" "$MAIN_TREE" "git push origin -- -weird:feature"
 allowed_in "-- origin -weird:feature on a main checkout" "$MAIN_TREE" "git push -- origin -weird:feature"
+# The value skip runs before the `--` check: `-o` takes `--` as its value, as git does, so `origin` is the remote and
+# `feature` the refspec. With the checks in the other order `origin` is skipped and a bare `git push feature` is left (#5220).
+allowed_in "-o -- origin feature on main (-- is -o's value)" "$MAIN_TREE" "git push -o -- origin feature"
+# `--` is no dash word that takes the tags-only allow back: git pushes only tags here (blocked before #5217).
+allowed_in "--tags -- origin on main (tags only)" "$MAIN_TREE" "git push --tags -- origin"
+# An option-looking word after `--` is a positional too, as git reads it: `-o` and `main` are refspecs (blocked), and
+# `--mirror` is a refspec, not the flag that pushes every branch (review round 2 of #5217).
+blocked_in "origin -- -o main from a feature tree" "$WT" "git push origin -- -o main"
+allowed_in "origin -- --mirror from a feature tree (a refspec after --)" "$WT" "git push origin -- --mirror"
 blocked_in "--rep fork origin (value skip)" "$MAIN_TREE" "git push --rep fork origin"
 blocked_in "--repo fork origin (value skip)" "$MAIN_TREE" "git push --repo fork origin"
 blocked_in "--recurse-submodules on-demand origin (value skip)" "$MAIN_TREE" "git push --recurse-submodules on-demand origin"

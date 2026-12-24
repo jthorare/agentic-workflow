@@ -39,7 +39,7 @@ public sealed class RecycleWaiterFailureTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_runner_failure_in_the_waiter_logs_a_note_with_the_code_and_the_manual_tmux_line_and_clears_the_waiter_record()
+    public async Task A_runner_failure_in_the_waiter_logs_a_note_with_the_code_and_the_command_to_run_again_and_clears_the_waiter_record()
     {
         await Ready(digestAgeMinutes: 5);
         var start = _world.Clock.GetUtcNow();
@@ -53,7 +53,7 @@ public sealed class RecycleWaiterFailureTests
         Assert.StartsWith("- NOTE ", note, StringComparison.Ordinal);
         Assert.Contains("meta", note, StringComparison.Ordinal);
         Assert.Contains("AW-META-022", note, StringComparison.Ordinal);
-        Assert.Contains("tmux -L t1 send-keys -t '=t1-meta:'", note, StringComparison.Ordinal);
+        Assert.Contains("aw-meta lane-recycle meta --digest '" + Digest + "' --detach", note, StringComparison.Ordinal);
         Assert.Null((await _world.LaneFiles.Waiter("meta", CancellationToken.None)).Value);
     }
 

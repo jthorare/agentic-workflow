@@ -52,7 +52,7 @@ public sealed class CliBoardCreateVerbTests : IDisposable
 
         var code = await Run(api, "create", "Sprint 12", "--repo", "web");
 
-        Assert.Equal((0, "made brd_1  Sprint 12  [To Do | In Progress | Drafts | In Review | Done]  jthorare/web\n", string.Empty), (code, Out, Err));
+        Assert.Equal((0, "made brd_1  Sprint 12  [Backlog | To Do | In Progress | Drafts | In Review | Done]  jthorare/web\n", string.Empty), (code, Out, Err));
         var post = api.Calls[^1];
         Assert.Equal(("POST", Route), (post.Method, post.Path));
         using var sent = JsonDocument.Parse(post.Body!);

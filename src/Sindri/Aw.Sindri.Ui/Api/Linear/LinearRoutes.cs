@@ -47,6 +47,15 @@ internal static class LinearRoutes
     /// <summary>DELETE: the write key.</summary>
     internal const string ConnectionWrite = Connection + "/write";
 
+    /// <summary>GET: the Linear triage queue and on-call status (#5249).</summary>
+    internal const string Triage = "/sindri/linear/triage";
+
+    /// <summary>POST: toggle on-call auto-triage (#5249).</summary>
+    internal const string TriageOnCall = Triage + "/on-call";
+
+    /// <summary>POST: act on one triage issue (#5249).</summary>
+    internal static string TriageAct(string key) => Triage + "/" + Uri.EscapeDataString(key) + "/act";
+
     private static void Add(List<string> parts, string name, string? value)
     {
         if (value is not null)

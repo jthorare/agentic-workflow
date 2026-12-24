@@ -49,6 +49,7 @@ public sealed class MetaDbReaderTests : MetaTeamReaderContract, IDisposable
         Assert.Equal("boards", board.Team);
         var question = Assert.Single(board.OwnerQuestions);
         Assert.Equal(new MetaOwnerQuestion(1, "aw-dec15-boards", "ship the radar?", _at, Answer: null, AnsweredAt: null), question);
+        Assert.Equal(new MetaOwnerQuestion(2, "aw-dec15-ui", "old", _at, "yes", _at), Assert.Single(board.AnsweredQuestions));
         Assert.Equal(new MetaLaneMail(1, "codex", "rebase on main", _at, _at), Assert.Single(board.LaneMail));
         Assert.Equal(new MetaEventRow(1, _at, "gate.started", "ui", """{"pr":4916}"""), Assert.Single(board.Events));
         Assert.Equal(0, program.BoardReads);
@@ -101,21 +102,59 @@ public sealed class MetaDbReaderTests : MetaTeamReaderContract, IDisposable
         Assert.False(File.Exists(Path.Combine(_root.FullName, "meta", "teams", "boards", "meta.db")));
     }
 
+    // why: the flat meta.db holds no team name, and aw-meta may have picked another team than the one that db belongs to
+    [Fact]
+    public async Task A_board_read_that_names_no_team_is_the_programs_though_a_legacy_db_is_there()
+    {
+        var theirs = new MetaOwnerQuestion(3, "x", "q", _at, Answer: null, AnsweredAt: null);
+        var program = new FakeMetaTeamReader(Team) { Board = new MetaBoardRead("aw-dec17", MetaReadOutcome.Cli, [theirs], [], [], Problem: null) };
+        await using (var db = await Create("meta.db"))
+        {
+            await Exec(db, "INSERT INTO owner_questions (asked_by, text, asked_at) VALUES ('a', 'legacy', $at)", ("$at", Stamp(_at)));
+        }
+
+        var board = await Reader(program).ReadBoard(team: null, Token);
+
+        Assert.Equal((MetaReadOutcome.Cli, "aw-dec17", null), (board.Outcome, board.Team, board.Problem));
+        Assert.Equal(theirs, Assert.Single(board.OwnerQuestions));
+    }
+
     [Fact]
     public async Task A_db_newer_than_the_reader_knows_falls_back_to_the_program()
     {
-        await using (var db = await Create("meta.db"))
+        await using (var db = await Create("teams/boards/meta.db"))
         {
             await Exec(db, "INSERT INTO schema_version (version, name, checksum, applied_at) VALUES ($v, 'future', 'x', $at)", ("$v", MetaDbReader.KnownVersion + 1), ("$at", Stamp(_at)));
         }
 
         var program = new FakeMetaTeamReader(Team) { Board = MetaBoardRead.Empty(team: null, MetaReadOutcome.Cli, "unused") with { Problem = null } };
 
-        var board = await Reader(program).ReadBoard(team: null, Token);
+        var board = await Reader(program).ReadBoard("boards", Token);
 
         Assert.Equal(MetaReadOutcome.Cli, board.Outcome);
         Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"schema {MetaDbReader.KnownVersion + 1}"), board.Problem, StringComparison.Ordinal);
         Assert.Equal(1, program.BoardReads);
+    }
+
+    [Fact]
+    public async Task Without_the_program_a_missing_db_is_not_set_up_and_one_that_cannot_be_read_is_a_failure()
+    {
+        var program = new FakeMetaTeamReader(Team) { Board = MetaBoardRead.Empty(team: null, MetaReadOutcome.NotSetUp, "no aw-meta") };
+
+        var none = await Reader(program).ReadBoard(team: null, Token);
+        await (await Create("meta.db")).DisposeAsync();
+        await using (var db = await Create("teams/boards/meta.db"))
+        {
+            await Exec(db, "INSERT INTO schema_version (version, name, checksum, applied_at) VALUES ($v, 'future', 'x', $at)", ("$v", MetaDbReader.KnownVersion + 1), ("$at", Stamp(_at)));
+        }
+
+        var legacy = await Reader(program).ReadBoard(team: null, Token);
+        var unread = await Reader(program).ReadBoard("boards", Token);
+
+        Assert.Equal((MetaReadOutcome.NotSetUp, "no aw-meta"), (none.Outcome, none.Problem));
+        Assert.Equal((MetaReadOutcome.Unavailable, "no aw-meta"), (legacy.Outcome, legacy.Problem));
+        Assert.Equal(MetaReadOutcome.Unavailable, unread.Outcome);   // a team's db is there: its questions are unread
+        Assert.Contains("is at schema", unread.Problem, StringComparison.Ordinal);
     }
 
     [Fact]

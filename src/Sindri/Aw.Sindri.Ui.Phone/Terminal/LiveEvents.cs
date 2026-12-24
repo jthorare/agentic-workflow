@@ -1,0 +1,10 @@
+using Aw.Sindri.Ui.Terminal;
+
+namespace Aw.Sindri.Ui.Phone.Terminal;
+
+/// <summary>What a live stream tells as it goes.</summary>
+/// <param name="Frame">Told each picture, and how many rows of older lines the computer holds above the live screen.</param>
+/// <param name="Live">Told the link that drew the picture, or null when the computer takes no typing.</param>
+/// <param name="Stale">Told that the picture on screen is no longer live.</param>
+/// <param name="Clock">Times how long the link has said nothing.</param>
+internal sealed record LiveEvents(Action<TerminalGrid, int> Frame, Action<ITerminalLink?> Live, Action Stale, TimeProvider Clock);

@@ -14,8 +14,9 @@ public interface IWorkflowRunStore
     public ValueTask<Result<WorkflowRun>> Insert(WorkflowRun run, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Decides and records a trigger's run in one write: refuses a used id, then by <paramref name="mode"/> inserts the run as running (nothing else in flight, or 'unlimited'),
-    /// inserts it as queued ('queue' with a run in flight) or inserts nothing ('one-per-workflow' with a run in flight).
+    /// Decides and records a trigger's run in one write: refuses a used id, then by <paramref name="mode"/> inserts the run as running (a free place, or 'unlimited'),
+    /// inserts it as queued ('queue' with no free place) or inserts nothing ('one-per-workflow' with a run in flight).
+    /// A workflow has one place, held by every run in flight; when its active revision sets 'maxRuns' it has that many, and a run with an unanswered question holds none.
     /// </summary>
     /// <param name="run">The run, with status running; its id is the primary key.</param>
     /// <param name="mode">The workflow's concurrency mode.</param>
@@ -24,12 +25,12 @@ public interface IWorkflowRunStore
     public ValueTask<Result<GraphStartKind>> Admit(WorkflowRun run, GraphConcurrency mode, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Starts the next queued run in one write: when nothing of <paramref name="workflow"/> is running or waiting, the oldest queued run becomes running and is returned.
-    /// The check and the change are one step, so two runs ending together cannot both promote one.
+    /// Starts the next queued run in one write: when <paramref name="workflow"/> has a free place (see <see cref="Admit"/>), the oldest queued run becomes running and is returned.
+    /// The check and the change are one step, so two runs ending together cannot take one place twice.
     /// </summary>
     /// <param name="workflow">The workflow whose run just ended.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
-    /// <returns>The run, now running; null when none is queued or another run is running or waiting.</returns>
+    /// <returns>The run, now running; null when none is queued or no place is free.</returns>
     public ValueTask<Result<WorkflowRun?>> PromoteOldestQueued(WorkflowId workflow, CancellationToken cancellationToken);
 
     /// <summary>The live runs of every workflow that ended 'failed' and have not been marked seen, newest first (a test run never counts; the Home failed-run row reads it).</summary>
@@ -56,6 +57,11 @@ public interface IWorkflowRunStore
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The runs.</returns>
     public ValueTask<Result<IReadOnlyList<WorkflowRun>>> InFlight(WorkflowId workflow, CancellationToken cancellationToken);
+
+    /// <summary>Every run that is queued, running or waiting, over all workflows, oldest first.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The runs.</returns>
+    public ValueTask<Result<IReadOnlyList<WorkflowRun>>> InFlight(CancellationToken cancellationToken);
 
     /// <summary>A workflow's live runs in every status (a test run is never listed), newest first (by start time, then by occurrence number, so occurrence 10 comes before 9), one page.</summary>
     /// <param name="workflow">The workflow.</param>

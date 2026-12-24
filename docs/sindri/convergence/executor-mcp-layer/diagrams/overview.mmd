@@ -1,0 +1,13 @@
+flowchart LR
+    CLAUDE["Claude Code"] --> EXEC["Executor Gateway\n127.0.0.1:4312/mcp"]
+    CODEX["Codex CLI"] --> EXEC
+    CURSOR["Cursor"] --> EXEC
+    AGY["Antigravity (agy)"] --> SHIM["aw-executor-stdio\nbridge shim"]
+    SHIM --> EXEC
+    CLAUDE --> GW["sindri gateway stdio\nreconnect + list_changed"]
+    CODEX --> GW
+    CURSOR --> GW
+    AGY --> GW
+    GW --> SINDRI["Sindri Direct Facade\n8 core tools"]
+    EXEC --> UPSTREAM["Upstream MCPs\nOpenAPI + GraphQL"]
+    EXEC --> TOOLKITS["Sindri Toolkits +\nLong-Tail Tools"]

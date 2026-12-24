@@ -67,6 +67,9 @@ public sealed class GoldenHost : IAsyncDisposable
     /// <summary>The temp home (normalized to '&lt;home&gt;' in the goldens).</summary>
     public string Home { get; }
 
+    /// <summary>The self-heal drafts folder the host reads, inside its home: never the box's own '$AW_STATE_DIR/self-heal/drafts', whose drafts would show in every status golden (#5152).</summary>
+    public string SelfHealDrafts => Path.Combine(Home, "state", "self-heal", "drafts");
+
     /// <summary>A client on the host's loopback address.</summary>
     public HttpClient Http { get; private set; } = new();
 
@@ -182,10 +185,19 @@ public sealed class GoldenHost : IAsyncDisposable
     {
         _ = Directory.CreateDirectory(Path.Combine(Home, "profile"));
         await File.WriteAllTextAsync(Path.Combine(Home, "profile", "profile.yaml"), _profileYaml, ct);
+        // why: the real serve has opened the remote port before anything can ask for a pair code; no test host binds one
+        var remote = new FakeRemoteListener();
+        _ = await remote.Open(ct);
         var app = LoopbackBinding.Build([], Environment, new FakeTimeProvider(KnownInstants.Epoch), services =>
         {
             // why: the dense leg of a context query embeds the query through Ollama on 127.0.0.1:11434; a box without it reports 'records-dense' degraded (CI), a box with it does not, so every golden would depend on the machine; a test that needs the model down sets Failure on a fake of its own in 'extra'
             _ = services.Replace(ServiceDescriptor.Singleton<Context.Core.Vectors.IQueryEmbedder>(new Context.Testing.Vectors.FakeQueryEmbedder()));
+            // why: JevReviewGuideClassifier reads Judge's config and shells out to Keychain / calls TypeSafe API; goldens stay offline and deterministic
+            _ = services.Replace(ServiceDescriptor.Singleton<Core.Reviews.IReviewGuideClassifier>(new FakeReviewGuideClassifier()));
+            _ = services.Replace(ServiceDescriptor.Singleton<Core.Health.ISelfHealDrafts>(new Infrastructure.Health.FileSelfHealDrafts(SelfHealDrafts)));
+            _ = services.Replace(ServiceDescriptor.Singleton<Core.Remote.IRemoteListener>(remote));
+            // why: the answer's 'sleep' comes from this computer's power and tools, so a golden would depend on the machine (and serve would start a real inhibitor)
+            _ = services.Replace(ServiceDescriptor.Singleton<Host.Remote.ISleepGuard>(new NoSleepTool()));
             _extra?.Invoke(services);
             _ = services.Replace(ServiceDescriptor.Singleton<IIdGenerator>(_ids));
             _ = services.Replace(ServiceDescriptor.Singleton<IProcessProbe>(new FakeProcessProbe(Pid)));
@@ -216,4 +228,14 @@ public sealed class GoldenHost : IAsyncDisposable
         "AW_STATE_DIR" when _elsewhere is not null => Path.Combine(_elsewhere.Path, "state"),
         _ => _environment is not null && _environment.TryGetValue(name, out var value) ? value : null,
     };
+
+    // on mains power, with no tool to hold sleep off
+    private sealed class NoSleepTool : Host.Remote.ISleepGuard
+    {
+        public bool CanHold => false;
+
+        public ValueTask<bool> OnPower(CancellationToken cancellationToken) => ValueTask.FromResult(true);
+
+        public Host.Remote.ISleepHold? Hold() => null;
+    }
 }

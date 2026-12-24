@@ -15,4 +15,7 @@ public sealed record GraphAnswer(WorkflowRunId Run, NodeId Node, string? Text, s
 
     /// <summary>The workflow that waits for the answer when it is not the run's own (the question recorded its id); null for the run's own.</summary>
     public string? BatchWorkflow { get; init; }
+
+    /// <summary>A deterministic update key so a retry after a mid-delivery crash deduplicates at the workflow engine; null when none is bound.</summary>
+    public string? DeliveryKey { get; init; }
 }

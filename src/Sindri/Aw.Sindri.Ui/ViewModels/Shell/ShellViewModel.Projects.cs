@@ -21,8 +21,10 @@ internal sealed partial class ShellViewModel
     /// <summary>True when the sheet is the Add project sheet.</summary>
     public bool IsProjectAddSheet => SheetLink?.Kind == DeepLinkKind.ProjectAdd;
 
-    /// <summary>True when the sheet's title is an id, not a name (a project's, "Add project", or a session's provider and title, #3872): a name is not set in mono.</summary>
-    public bool SheetTitleIsMono => !IsProjectSheet && !IsProjectAddSheet && !IsPinSheet && !IsLibrarySheet && !IsFixTaskSheet && !IsSessionSheet;
+    /// <summary>The session reference is an identifier during loading. The resolved session name uses the UI face.</summary>
+    public bool SheetTitleIsMono => IsSessionSheet
+        ? string.Equals(SheetTitle, AgentSheet.Ref, StringComparison.Ordinal)
+        : !IsProjectSheet && !IsProjectAddSheet && !IsPinSheet && !IsLibrarySheet && !IsFixTaskSheet;
 
     /// <summary>True when the sheet's subject is a project.</summary>
     public bool IsProjectSheet => SheetLink?.Kind == DeepLinkKind.Project;
@@ -60,6 +62,7 @@ internal sealed partial class ShellViewModel
             OpenerProject = Uri.UnescapeDataString(e.Link.Subject ?? string.Empty);   // Esc comes back to this card, after the sheet's own opening cleared it
         };
         ProjectSheet.Done += OnProjectDone;
+        ProjectSheet.BoardCreated += OnProjectBoardCreated;
         Projects.Laid += OnProjectsLaid;
         WireProjectAdd();
         ProjectSheet.PropertyChanged += OnProjectSheetChanged;
@@ -144,5 +147,17 @@ internal sealed partial class ShellViewModel
         SheetLink = null;
         Changed(nameof(SheetLink), nameof(SheetSubject), nameof(HasEdgeTab), nameof(IsEdgeTabShown), nameof(IsProjectSheet), nameof(IsProjectAddSheet), nameof(SheetTitleIsMono), nameof(SheetTitle), nameof(SheetName), nameof(EdgeTabName), nameof(EdgeTabText));
         _ = Projects.Settled(e, CancellationToken.None);
+    }
+
+    // Creating a project-backed board closes the sheet and navigates straight to Work -> Board on the new board.
+    private void OnProjectBoardCreated(object? sender, ProjectBoardCreatedEventArgs e)
+    {
+        CloseSheet();
+        SheetLink = null;
+        Changed(nameof(SheetLink), nameof(SheetSubject), nameof(HasEdgeTab), nameof(IsEdgeTabShown), nameof(IsProjectSheet), nameof(IsProjectAddSheet), nameof(SheetTitleIsMono), nameof(SheetTitle), nameof(SheetName), nameof(EdgeTabName), nameof(EdgeTabText));
+        if (OpenBoard() && e.BoardId.Length > 0)
+        {
+            _ = Board.OpenCreatedBoard(e.BoardId, CancellationToken.None);
+        }
     }
 }

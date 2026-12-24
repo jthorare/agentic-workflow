@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.ViewModels.Reviews;
 
@@ -7,7 +8,7 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 /// One PR's review page (review page spec §6.2-6.4, §16): the header, the summary strip, the panels in settings order and the diff, in every state of §6.3.
 /// Release 1 posts nothing: the review buttons open GitHub.
 /// </summary>
-internal sealed partial class ReviewPageViewModel : ObservableObject
+internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposable
 {
     private readonly ISindriApi _api;
     private readonly ReviewPanelMemory _memory;
@@ -15,14 +16,18 @@ internal sealed partial class ReviewPageViewModel : ObservableObject
     private string _repo = string.Empty;
     private int _number;
     private int _reads;
+    private CancellationTokenSource? _load;
     private string _settings = string.Empty;
     private ReviewFocus _seen = ReviewFocus.None;   // where focus really is: o and Enter act on it, not on the last place the page asked for
 
-    internal ReviewPageViewModel(ISindriApi api, ReviewPanelMemory? memory = null)
+    internal ReviewPageViewModel(ISindriApi api, ReviewPanelMemory? memory = null, Preferences? preferences = null, ITerminalConnector? connector = null)
     {
-        (_api, _memory) = (api, memory ?? new ReviewPanelMemory());
+        (_api, _memory, _preferences) = (api, memory ?? new ReviewPanelMemory(), preferences);
+        Chat = new ReviewChatViewModel(api, preferences, connector, static () => Guid.NewGuid().ToString("N")[..16]);
+        Actions = new ReviewActionsViewModel(api, preferences);
         Login = new ReviewLoginViewModel(api);
         Diff = new ReviewDiffViewModel();
+        Diff.ViewedChanged += (_, _) => RememberViewed();
         ShowLoading();
     }
 
@@ -103,6 +108,12 @@ internal sealed partial class ReviewPageViewModel : ObservableObject
 
     /// <summary>The diff.</summary>
     public ReviewDiffViewModel Diff { get; }
+
+    /// <summary>The right-hand review chat (#5525 R3).</summary>
+    public ReviewChatViewModel Chat { get; }
+
+    /// <summary>The custom buttons of the review bar (#5525 R3).</summary>
+    public ReviewActionsViewModel Actions { get; }
 
     /// <summary>True at 1,280 px and wider: the panel column beside the diff, every panel open. Below, the panels stack above the diff, collapsed except required checks.</summary>
     public bool IsWide
@@ -195,39 +206,18 @@ internal sealed partial class ReviewPageViewModel : ObservableObject
         Focus = new ReviewFocus(ReviewFocusRegion.Panel, panel);
     }
 
-    private async Task Read(CancellationToken cancellationToken)
-    {
-        if (_url is not { } url)
-        {
-            return;
-        }
-
-        var read = ++_reads;
-        var answer = await _api.ReadReviewPage(url, _repo, _number, cancellationToken).ConfigureAwait(true);
-        if (read != _reads)
-        {
-            return;   // a newer read was asked for: its answer is the one to show
-        }
-
-        if (answer.IsSuccess)
-        {
-            Show(answer.Value);
-            return;
-        }
-
-        Fail(answer.Error);
-    }
-
     private void Fail(Kernel.Error error)
     {
         Strip.Clear();
         Panels.Clear();
+        ClearGuide();
         (StateHeading, StateText) = error.Code switch
         {
             "SND-REVIEW-404" => (Labels.ReviewNotFoundHeading, error.Message),
             "SND-REVIEW-004" => (Labels.ReviewNotSyncedHeading, error.Message),
             "SND-REVIEW-007" => (Labels.ReviewLoginHeading, error.Message),
             "SND-REVIEW-503" => (Labels.ReviewOfflineHeading, error.Message),
+            "SND-FORGE-001" => (Labels.ReviewNoForgeHeading, Labels.ReviewNoForgeText),
             _ => (string.Empty, Labels.InstanceRefused(error)),
         };
         State = error.Code switch
@@ -252,6 +242,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject
             new ReviewStripSegmentViewModel(string.Empty, Labels.ReviewStripReadingCi, StateGlyph.None, isLoading: true),
         ]);
         Patch(Panels, [.. _defaultOrder.Select(id => new ReviewPanelViewModel(id, ReviewPanelState.Loading, Labels.ReviewPanelReading, string.Empty, collapsed: false))]);
+        ClearGuide();
         Diff.ShowLoading();
     }
 
@@ -266,7 +257,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject
         }
     }
 
-    private void Show(Api.Reviews.ReviewPage page)
+    private void Show(Api.Reviews.ReviewPage page, IReadOnlyDictionary<string, string>? viewed = null)
     {
         var pr = page.Pr;
         State = ReviewPageState.Ready;
@@ -283,7 +274,13 @@ internal sealed partial class ReviewPageViewModel : ObservableObject
         ReviewUrl = pr.Url + "/files";
         FixTarget = new ReviewFixTarget(pr.Repo, pr.Number, pr.Head.Sha, pr.Head.Sha7, pr.Head.Branch, pr.Author, pr.PostsFixThreads, DocIdOf(page));
         ShowPanels(page);
-        Diff.Show(page.Diff);
+        ShowGuide(page.Guide);
+        BindSide(pr);
+        Diff.Show(page.Diff, viewed);
+        if (page.Offline is null)
+        {
+            Opened?.Invoke(this, new ReviewOpenedEventArgs(pr.Repo, pr.Number, pr.Head.Sha));
+        }
     }
 
     private static string DocIdOf(Api.Reviews.ReviewPage page) =>

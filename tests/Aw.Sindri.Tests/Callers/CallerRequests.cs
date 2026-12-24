@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Aw.Context.Testing.Map;
-using Aw.Sindri.Host;
 
 namespace Aw.Sindri.Tests.Callers;
 
@@ -52,6 +51,9 @@ internal static class CallerRequests
     /// (the launch must be open: its hash file written). Its writes record the actor 'session:launch:&lt;id&gt;'.
     /// </summary>
     public static IDisposable AsLaunchedSession(string launchId) => AsLaunchedSession(launchId, static () => Task.FromResult(0L), out _);
+
+    /// <summary>The launch id of the <see cref="AsLaunchedSession(string)"/> scope this async flow runs in, or null outside one: a scenario whose call must come from a launch that really exists seeds this one.</summary>
+    public static string? LaunchedAs => _launch.Value;
 
     /// <summary>A request built under <see cref="AsLaunchedSession(string, Func{Task{long}}, out IReadOnlyCollection{SentRequest})"/>: its method, its path (no query string) and the ledger head read as it was built, before it was sent.</summary>
     /// <param name="Method">The HTTP method.</param>

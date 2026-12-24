@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             x:Class="Aw.Sindri.Ui.Phone.Views.UsageView"
+             x:DataType="vm:UsageViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border.old">
+      <Setter Property="Opacity" Value="0.6" />
+    </Style>
+  </UserControl.Styles>
+  <ScrollViewer>
+    <StackPanel Margin="16,0,16,16" Spacing="12">
+      <Border Classes="phone-card" Padding="12" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="phone-text" Text="{Binding Problem}" />
+          <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" />
+        </StackPanel>
+      </Border>
+      <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />
+      <ItemsControl ItemsSource="{Binding Providers}" IsVisible="{Binding ShowsProviders}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:UsageCard">
+            <Border Classes="phone-card" Classes.old="{Binding IsOld}" Padding="12" Margin="0,0,0,12">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="phone-strong" Text="{Binding Name}" />
+                <TextBlock Classes="phone-text" Text="{Binding Unknown}" TextWrapping="Wrap" IsVisible="{Binding Unknown, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <ItemsControl ItemsSource="{Binding Bars}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:UsageBar">
+                      <StackPanel Spacing="4" Margin="0,0,0,8">
+                        <TextBlock Classes="phone-caption" Text="{Binding Label}" />
+                        <ProgressBar Minimum="0" Maximum="100" MinWidth="0" Value="{Binding Used, TargetNullValue=0}" IsVisible="{Binding Used, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <TextBlock Classes="phone-text" Text="{Binding Text}" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="phone-caption" Text="{Binding AsOf}" IsVisible="{Binding AsOf, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Classes="phone-heading" Text="Nobody is out of usage" IsVisible="{Binding IsEmpty}" />
+      <TextBlock Classes="phone-heading" Text="{Binding Unseen}" TextWrapping="Wrap" IsVisible="{Binding Unseen, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <TextBlock Classes="phone-text" Text="{Binding Old}" TextWrapping="Wrap" IsVisible="{Binding Old, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <TextBlock Classes="phone-text" Text="{Binding Partial}" TextWrapping="Wrap" IsVisible="{Binding Partial, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <ItemsControl ItemsSource="{Binding Stops}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:UsageStop">
+            <Border Classes="phone-card" Padding="12" Margin="0,0,0,12">
+              <TextBlock Classes="phone-strong" Text="{Binding Title}" TextWrapping="Wrap" />
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

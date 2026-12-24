@@ -36,6 +36,6 @@ internal sealed class AgentNodeClosing(AgentClosing closing, IRunDiff diff, ILau
         }
 
         var closed = await closing.Close(run, cancellationToken).ConfigureAwait(false);
-        return new AgentNodeClosed(closed.Tokens, closed.EmptyDiff, commit, session);
+        return new AgentNodeClosed(closed.Tokens, closed.EmptyDiff, commit, session) { Unpublished = closed.Unpublished };
     }
 }

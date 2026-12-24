@@ -11,13 +11,7 @@ internal sealed class RecordLimitHitService(LaunchSessionEvents session) : IServ
     public async ValueTask<Result<RecordLimitHitResponse>> Handle(RecordLimitHitRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var proven = session.Verify(request.LaunchId, request.Secret);
-        if (proven.IsError)
-        {
-            return proven.Error;
-        }
-
-        var recorded = await session.LimitHit(request.LaunchId, request.Kind, request.Peak, cancellationToken).ConfigureAwait(false);
+        var recorded = await session.LimitHit(request.LaunchId, request.Secret, request.Kind, request.Peak, cancellationToken).ConfigureAwait(false);
         return recorded.IsError ? recorded.Error : new RecordLimitHitResponse(request.LaunchId);
     }
 }

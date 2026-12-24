@@ -69,9 +69,8 @@ internal sealed partial class TestConnectionService(IConnectionStore store, ICon
             return await Record(connection, ConnectionStatus.Connected, "the stored secret was read; this connection has no probe URL to try it against", cancellationToken, ok: true).ConfigureAwait(false);
         }
 
-        if (tried.IsError && (tried.Error.Code == SindriErrors.ConnectionKeyUnchecked.Code || tried.Error.Code == SindriErrors.ConnectionKeyRateLimited.Code))
+        if (tried.IsError && KeepsStatus(tried.Error.Code))
         {
-            // the service was out of reach or rate limiting: that says nothing about the key, so the row keeps its status
             return new TestConnectionResponse(ConnectionView.From(connection), Ok: false, ConnectionFailures.Reason(tried.Error));
         }
 
@@ -79,6 +78,11 @@ internal sealed partial class TestConnectionService(IConnectionStore store, ICon
             ? await Failed(connection, tried.Error, cancellationToken).ConfigureAwait(false)
             : await Record(connection, ConnectionStatus.Connected, reason: null, cancellationToken, ok: true).ConfigureAwait(false);
     }
+
+    // The service was out of reach, rate limiting, or wants the token authorized for SSO: a new sign-in fixes none of these, so the row keeps its status.
+    private static bool KeepsStatus(string code)
+        => code == SindriErrors.ConnectionKeyUnchecked.Code || code == SindriErrors.ConnectionKeyRateLimited.Code
+            || code == SindriErrors.ConnectionRateLimited.Code || code == SindriErrors.ConnectionSsoRequired.Code;
 
     // An mcp connection: read the secret, connect to its 'serverUrl' and list the tools (Ok true, Tools set), or Ok false with the SND code as the reason.
     private async ValueTask<Result<TestConnectionResponse>> TestMcp(Connection connection, CancellationToken cancellationToken)

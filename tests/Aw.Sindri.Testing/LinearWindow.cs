@@ -37,20 +37,83 @@ internal static class LinearWindow
             return;
         }
 
-        var kept = nodes.OfType<JsonObject>().Where(node => since is null || (DateTimeOffset.TryParse((string?)node["createdAt"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var at) && at > since)).ToList();
+        var kept = Filter(nodes, since, newestFirst);
+        var more = kept.Count > limit || (bool?)list["pageInfo"]?["hasNextPage"] == true;
+        list["nodes"] = Slice(kept, 0, limit);
+        list["pageInfo"] = PageInfo(more, includeCursor: name == "history" && issue["id"] is not null && kept.Count > limit, limit);
+    }
+
+    private static List<JsonObject> Filter(JsonArray nodes, DateTimeOffset? since, bool newestFirst)
+    {
+        var kept = nodes.OfType<JsonObject>()
+            .Where(node => since is null || (DateTimeOffset.TryParse((string?)node["createdAt"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var at) && at > since))
+            .ToList();
         if (newestFirst)
         {
             kept.Reverse();
         }
 
-        var more = kept.Count > limit || (bool?)list["pageInfo"]?["hasNextPage"] == true;
+        return kept;
+    }
+
+    private static JsonArray Slice(List<JsonObject> items, int offset, int limit)
+    {
         var window = new JsonArray();
-        foreach (var node in kept.Take(limit))
+        foreach (var node in items.Skip(offset).Take(limit))
         {
             window.Add(node.DeepClone());
         }
 
-        list["nodes"] = window;
-        list["pageInfo"] = new JsonObject { ["hasNextPage"] = more };
+        return window;
+    }
+
+    private static JsonObject PageInfo(bool more, bool includeCursor, int cursor)
+    {
+        var info = new JsonObject { ["hasNextPage"] = more };
+        if (more && includeCursor)
+        {
+            info["endCursor"] = cursor.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        return info;
+    }
+
+    internal static string HistoryPage(string issueJson, int offset, bool historyOldestFirst)
+    {
+        if (JsonNode.Parse(issueJson) is not JsonObject issue || issue["history"] is not JsonObject list || list["nodes"] is not JsonArray nodes)
+        {
+            return """{"data":{"issue":{"history":{"nodes":[],"pageInfo":{"hasNextPage":false}}}}}""";
+        }
+
+        var kept = nodes.OfType<JsonObject>().ToList();
+        if (!historyOldestFirst)
+        {
+            kept.Reverse();
+        }
+
+        var window = new JsonArray();
+        foreach (var node in kept.Skip(offset).Take(HistoryLimit))
+        {
+            window.Add(node.DeepClone());
+        }
+
+        var end = offset + window.Count;
+        var more = end < kept.Count;
+        var info = new JsonObject { ["hasNextPage"] = more };
+        if (more)
+        {
+            info["endCursor"] = end.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        return new JsonObject
+        {
+            ["data"] = new JsonObject
+            {
+                ["issue"] = new JsonObject
+                {
+                    ["history"] = new JsonObject { ["nodes"] = window, ["pageInfo"] = info },
+                },
+            },
+        }.ToJsonString();
     }
 }

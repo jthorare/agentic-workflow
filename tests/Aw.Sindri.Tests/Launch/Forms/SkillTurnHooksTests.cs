@@ -55,12 +55,42 @@ public sealed class SkillTurnHooksTests
         Assert.Equal(CodexTurnHooks.Render(), await File.ReadAllBytesAsync(Path.Combine(worktree.Path, ".codex", "hooks.json"), TestContext.Current.CancellationToken));
     }
 
+    // why: an upgrade changes the commands, and the worktree keeps the file the older Sindri wrote (issue 5956)
     [Fact, Trait("Lane", "unit")]
-    public async Task A_hooks_file_the_repo_already_has_refuses_the_launch()
+    public async Task The_codex_hooks_file_an_older_sindri_wrote_is_rewritten()
+    {
+        using var worktree = new TempDirectory();
+        var path = Path.Combine(worktree.Path, ".codex", "hooks.json");
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var older = "{\"hooks\":{\"Stop\":[" + Older("touch x.turn-ended") + "],\"UserPromptSubmit\":[" + Older("touch x.prompted") + "]}}";
+        await File.WriteAllTextAsync(path, older, TestContext.Current.CancellationToken);
+
+        var written = await CodexTurnHooks.Write(worktree.Path, CancellationToken.None);
+
+        Assert.False(written.IsError);
+        Assert.Equal(CodexTurnHooks.Render(), await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken));
+    }
+
+    private static string Older(string commands) =>
+        "{\"hooks\":[{\"type\":\"command\",\"command\":\"if [ -n \\\"$AW_SINDRI_LAUNCH\\\" -a -n \\\"$AW_SINDRI_HOME\\\" ]; then " + commands + "; fi; exit 0\"}]}";
+
+    public static TheoryData<string> RepoFiles() =>
+    [
+        "{}",
+        "not json",
+        """{"hooks":{}}""",
+        """{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"make lint"}]}]}}""",
+        "{\"hooks\":{\"Stop\":[" + Older("true") + ",{\"hooks\":[{\"type\":\"command\",\"command\":\"make lint\"}]}]}}",
+        "{\"model\":\"x\",\"hooks\":{\"Stop\":[" + Older("true") + "]}}",
+    ];
+
+    [Theory, Trait("Lane", "unit")]
+    [MemberData(nameof(RepoFiles))]
+    public async Task A_hooks_file_the_repo_already_has_refuses_the_launch(string theirs)
     {
         using var worktree = new TempDirectory();
         _ = Directory.CreateDirectory(Path.Combine(worktree.Path, ".codex"));
-        await File.WriteAllTextAsync(Path.Combine(worktree.Path, ".codex", "hooks.json"), "{}", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(worktree.Path, ".codex", "hooks.json"), theirs, TestContext.Current.CancellationToken);
 
         var written = await CodexTurnHooks.Write(worktree.Path, CancellationToken.None);
 
@@ -76,5 +106,21 @@ public sealed class SkillTurnHooksTests
 
         Assert.Contains("touch \\\"$AW_SINDRI_HOME/launches/$AW_SINDRI_LAUNCH.prompted\\\"", skill, StringComparison.Ordinal);
         Assert.DoesNotContain(".prompted", plain, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task MergeInto_appends_codex_turn_hooks_while_preserving_existing_user_hooks()
+    {
+        using var dir = new TempDirectory();
+        var path = Path.Combine(dir.Path, "hooks.json");
+        await File.WriteAllTextAsync(path, """{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo existing"}]}]}}""", TestContext.Current.CancellationToken);
+
+        Assert.True(CodexTurnHooks.MergeInto(path));
+
+        var merged = await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken);
+        Assert.Contains("echo existing", merged, StringComparison.Ordinal);
+        Assert.Contains(".turn-ended", merged, StringComparison.Ordinal);
+        Assert.Contains(".prompted", merged, StringComparison.Ordinal);
+        Assert.Contains(".tool-running", merged, StringComparison.Ordinal);
     }
 }

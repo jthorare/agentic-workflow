@@ -1,0 +1,22 @@
+name: Fix from a Mac check
+description: A failed check on the Mac (docs/ios/mac-handoff.md). Title it "[fix] #<PR> <full sha>".
+labels: ["for:dev"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This repo is public. Clean every path before you paste it. No secret, host name or device id.
+  - type: input
+    id: validate
+    attributes:
+      label: Validate issue
+      description: The number of the [validate] issue.
+    validations:
+      required: true
+  - type: textarea
+    id: failures
+    attributes:
+      label: Failures
+      description: One line each, as file:line and the message.
+    validations:
+      required: true

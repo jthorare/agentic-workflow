@@ -36,7 +36,18 @@ dd = os.path.join(root, "diagrams")
 for f in sorted(os.listdir(dd)) if os.path.isdir(dd) else []:
     if f.endswith(".mmd"):
         key = f[:-4]
+        if key in diagrams:
+            sys.exit(f"diagrams/{key}.mmd and diagrams/{key}.diagram.json both exist; keep one")
         diagrams[key] = {"mmd": rel("diagrams", f), "svg": rel("diagrams", key + ".svg") if exists(rel("diagrams", key + ".svg")) else None}
+    elif f.endswith(".diagram.json"):  # a format spec (skills/_shared/diagram-formats.md): no mermaid source, so "mmd" is null
+        key = f[: -len(".diagram.json")]
+        if key in diagrams:
+            sys.exit(f"diagrams/{key}.mmd and diagrams/{f} both exist; keep one")
+        try:
+            fmt = json.load(open(os.path.join(dd, f), encoding="utf-8")).get("format")
+        except (ValueError, OSError):
+            fmt = None
+        diagrams[key] = {"spec": rel("diagrams", f), "format": fmt, "mmd": None, "svg": rel("diagrams", key + ".svg") if exists(rel("diagrams", key + ".svg")) else None}
 
 tdd = open(os.path.join(root, "tdd.html"), encoding="utf-8").read()
 sections = []

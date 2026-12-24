@@ -38,6 +38,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The sanitized gate replay fixtures (#4257): one JSONL per gate, copied beside the test assembly. -->
+    <None Include="Replay/Fixtures/*.jsonl" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Golden files (Aw.Kernel.Testing Golden, through CliGolden) live in this project's source tree. -->
     <AssemblyMetadata Include="AwGoldenSourceRoot" Value="$(MSBuildProjectDirectory)" />
   </ItemGroup>

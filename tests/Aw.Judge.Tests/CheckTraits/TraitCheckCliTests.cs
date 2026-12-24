@@ -65,6 +65,21 @@ public sealed class TraitCheckCliTests : IDisposable
     }
 
     [Fact, Trait("Lane", "integration")]
+    public async Task Warn_only_findings_exit_0_with_the_message_on_stderr_and_a_block_finding_still_exits_2()
+    {
+        _repo.Write(".agents/traits/no-todo.yaml", TraitRepo.TraitText.Replace("severity: block", "severity: warn", StringComparison.Ordinal));
+        var cli = Cli(CheckTraitsHarness.Violating());
+
+        var warnOnly = await cli.Run("trait-check", "--edit", "--file", "src/app.ts");
+        _repo.Write(".agents/traits/no-todo.yaml", TraitRepo.TraitText);
+        var block = await Cli(CheckTraitsHarness.Violating()).Run("trait-check", "--edit", "--file", "src/app.ts");
+
+        Assert.Equal(0, warnOnly.ExitCode);
+        Assert.StartsWith("trait-check: your last edit likely breaks 1 project trait.", warnOnly.Stderr, StringComparison.Ordinal);
+        Assert.Equal(2, block.ExitCode);
+    }
+
+    [Fact, Trait("Lane", "integration")]
     public async Task A_stop_names_the_branch_in_its_message()
     {
         var run = await Cli(CheckTraitsHarness.Violating()).Run("trait-check", "--stop", "--base", "origin/main", "--min-p", "0.5", "--budget-ms", "5000");

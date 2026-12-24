@@ -18,7 +18,7 @@ internal static partial class Labels
     internal const string ElsewhereReviewsFailed = "Reviews didn't load";
 
     /// <summary>The Linear part when its read failed.</summary>
-    internal const string ElsewhereLinearFailed = "Linear didn't load";
+    internal const string ElsewhereLinearFailed = "Your assigned Linear issues didn't load";
 
     /// <summary>The Reviews part when no GitHub is connected (a home with no profile yet); it opens Connections.</summary>
     internal const string ElsewhereReviewsNotConnected = "Connect GitHub";

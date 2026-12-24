@@ -10,7 +10,7 @@ namespace Aw.Sindri.Infrastructure.Control;
 /// <summary>
 /// Repo resolution through git (API spec §3.1): the main checkout is the parent of 'git rev-parse --path-format=absolute
 /// --git-common-dir' (so a linked worktree, or a submodule, resolves to its repository), resolved to its real path, and
-/// matched against the entries' real paths. Outside git, without git, or when git doesn't answer within 5 s, there is no repo.
+/// matched against the entries' real paths. A checkout is matched only through its git common dir; an origin remote URL never names a repo, because anyone can `git remote add origin` in a scratch directory. Outside git, without git, or when git doesn't answer within 5 s, there is no repo.
 /// </summary>
 internal sealed class GitRepoLocator : IRepoLocator
 {
@@ -23,8 +23,22 @@ internal sealed class GitRepoLocator : IRepoLocator
             return null;
         }
 
+        var real = repos.Select(r => r with { Path = RealPath.Of(r.Path) ?? r.Path }).ToList();   // a link loop: kept as written
+        return await ByCheckout(directory, commonDir, real, cancellationToken).ConfigureAwait(false)
+           ;
+    }
+
+    // The main checkout is the common dir's parent. A worktree of a bare repo or of a separate-git-dir checkout has no such parent, so the common dir itself, then the primary worktree git names, are tried too.
+    private static async Task<RepoName?> ByCheckout(string directory, string commonDir, List<RepoEntry> real, CancellationToken cancellationToken)
+    {
         var checkout = Path.GetDirectoryName(commonDir.TrimEnd('/')) ?? "/";
-        return RepoScope.Longest(RealPath.Of(checkout) ?? checkout, [.. repos.Select(r => r with { Path = RealPath.Of(r.Path) ?? r.Path })]);   // a link loop: kept as written
+        var common = RealPath.Of(commonDir) ?? commonDir;
+        if ((RepoScope.Longest(RealPath.Of(checkout) ?? checkout, real) ?? RepoScope.Longest(common, real)) is { } found)
+        {
+            return found;
+        }
+
+        return await Primary(directory, cancellationToken).ConfigureAwait(false) is { } primary ? RepoScope.Longest(RealPath.Of(primary) ?? primary, real) : null;
     }
 
     public async ValueTask<RepoPlacement?> Place(string directory, IReadOnlyList<RepoEntry> repos, CancellationToken cancellationToken)
@@ -41,7 +55,21 @@ internal sealed class GitRepoLocator : IRepoLocator
             .Where(r => (RealPath.Of(r.Path) ?? r.Path) is var real && (Same(real, topReal) || (main is not null && Same(real, main))) && RepoName.TryFrom(r.Name, out _))
             .Select(static r => (RepoName?)RepoName.From(r.Name))
             .FirstOrDefault();
-        return new RepoPlacement(topReal, name);
+        return new RepoPlacement(topReal, name ?? await Fallbacks(directory, repos, cancellationToken).ConfigureAwait(false));
+    }
+
+    // What a checkout no entry names directly may still be: a worktree of a profiled bare repo or of a separate-git-dir checkout, found through its git common dir. An origin URL is never enough: anyone can set one.
+    private static async Task<RepoName?> Fallbacks(string directory, IReadOnlyList<RepoEntry> repos, CancellationToken cancellationToken) =>
+        repos.Count > 0 && await CommonDir(directory, cancellationToken).ConfigureAwait(false) is { } commonDir
+            ? await ByCheckout(directory, commonDir, [.. repos.Select(r => r with { Path = RealPath.Of(r.Path) ?? r.Path })], cancellationToken).ConfigureAwait(false)
+            : null;
+
+    // The first entry of 'git worktree list --porcelain' is the main worktree (the bare repo itself for a bare one).
+    private static async Task<string?> Primary(string directory, CancellationToken cancellationToken)
+    {
+        var list = await Run(directory, ["worktree", "list", "--porcelain"], cancellationToken).ConfigureAwait(false);
+        var first = list?.Split('\n').FirstOrDefault(static l => l.StartsWith("worktree ", StringComparison.Ordinal));
+        return first?["worktree ".Length..].Trim();
     }
 
     private static bool Same(string a, string b) => string.Equals(a.TrimEnd('/'), b.TrimEnd('/'), StringComparison.Ordinal);
@@ -66,9 +94,12 @@ internal sealed class GitRepoLocator : IRepoLocator
 
     private static Task<string?> CommonDir(string directory, CancellationToken cancellationToken) => Git(directory, ["--git-common-dir"], cancellationToken);
 
-    private static async Task<string?> Git(string directory, string[] queries, CancellationToken cancellationToken)
+    private static Task<string?> Git(string directory, string[] queries, CancellationToken cancellationToken) =>
+        Run(directory, ["rev-parse", "--path-format=absolute", .. queries], cancellationToken);
+
+    private static async Task<string?> Run(string directory, string[] args, CancellationToken cancellationToken)
     {
-        var start = ChildEnvironment.Start("git", ["-C", directory, "rev-parse", "--path-format=absolute", .. queries]);
+        var start = ChildEnvironment.Start("git", ["-C", directory, .. args]);
         start.RedirectStandardOutput = true;
         start.RedirectStandardError = true;
         Process? git;

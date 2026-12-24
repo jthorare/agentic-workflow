@@ -114,6 +114,46 @@ public sealed class TestConnectionServiceTests
         world.Gate.Exit();
     }
 
+    [Fact]
+    public async Task A_rate_limited_probe_is_SND_CONN_014_and_leaves_the_row_as_it_was()
+    {
+        var world = new ConnectionHarness();
+        _ = await SeedRest(world, "https://api.acme.example.test/ping");
+        var before = Assert.Single(world.Store.Rows);
+
+        var tested = await world.TestWith(new RateLimitedProbe()).Handle(new TestConnectionRequest("acme:key"), Token);
+
+        Assert.False(tested.Value.Ok);
+        Assert.Equal("The provider is rate limiting this connection (SND-CONN-014)", tested.Value.Reason);
+        Assert.Equal(before, Assert.Single(world.Store.Rows));
+    }
+
+    [Fact]
+    public async Task A_probe_that_needs_sso_is_SND_CONN_021_and_leaves_the_row_as_it_was()
+    {
+        var world = new ConnectionHarness();
+        _ = await SeedRest(world, "https://api.acme.example.test/ping");
+        var before = Assert.Single(world.Store.Rows);
+
+        var tested = await world.TestWith(new SsoProbe()).Handle(new TestConnectionRequest("acme:key"), Token);
+
+        Assert.False(tested.Value.Ok);
+        Assert.Equal(SindriErrors.ConnectionSsoRequired.Title + " (SND-CONN-021)", tested.Value.Reason);
+        Assert.Equal(before, Assert.Single(world.Store.Rows));
+    }
+
+    private sealed class SsoProbe : IConnectionProbe
+    {
+        public ValueTask<Result<Unit>> Probe(string url, TokenSet tokens, CancellationToken cancellationToken)
+            => ValueTask.FromResult<Result<Unit>>(SindriErrors.ConnectionSsoRequired.With("authorize the token"));
+    }
+
+    private sealed class RateLimitedProbe : IConnectionProbe
+    {
+        public ValueTask<Result<Unit>> Probe(string url, TokenSet tokens, CancellationToken cancellationToken)
+            => ValueTask.FromResult<Result<Unit>>(SindriErrors.ConnectionRateLimited.With("wait a minute"));
+    }
+
     private sealed class BlockedProbe : IConnectionProbe
     {
         public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);

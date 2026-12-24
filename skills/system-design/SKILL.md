@@ -37,7 +37,7 @@ Every run ends with the [Result block](#result-block), whatever the outcome: don
 ## Inputs
 
 - **Subject:** a ticket or project from the project's tracker, plus any brief. Read the ticket's decisions and the owner's replies first; never re-ask what they already answered. Reach the tracker through whatever the project provides (an MCP server or CLI named in `AGENTS.md`); if there is none, ask the user to paste the ticket.
-- **Code and surfaces:** Sindri context when the `sindri` MCP server is registered for the repo (`mcp: sindri/context_lenses`, `context_query`, `context_neighbors`, line runs) plus the repo's `AGENTS.md`. Sindri output is a lead, not a verdict: reconcile it against a hand map of readers, writers and screens, read from the remote default branch (`git fetch`, then `git show origin/<default>:<path>`), never a stale checkout.
+- **Code and surfaces:** Start with Sindri context whenever the `sindri` MCP server is registered for the repo: call `mcp: sindri/context_lenses`, `context_query`, and `context_neighbors` first to seed the surface map (skip only if Sindri reports the repo has no published map or returns empty anchors, and note that in `status.md`), plus read the repo's `AGENTS.md`. Sindri output is a lead, not a verdict: reconcile it against a hand map of readers, writers and screens read from the remote default branch (`git fetch`, then `git show origin/<default>:<path>`), never a stale checkout.
 - **Data:** read-only counts from whatever read access the project documents (`AGENTS.md` or its rules). Writes are out of scope. If none is documented, say so in the status doc and ask the user rather than guessing sizes.
 - **Style:** the repo's `design-tokens.json` and `.impeccable.md` from `/design-language` (see `_shared/design-artifact-paths.md`), or the tokens file the repo's `AGENTS.md` points to. They layer on top of the default look, Sindri's dark tokens in `$S/assets/sindri-tokens.json`. With no tokens file in the repo, use the Sindri tokens and carry on; do not stop to run `/design-language`, and the "No design language found" stop in the design preamble does not apply to this skill.
 
@@ -131,12 +131,13 @@ Run it when a later round changes an existing packet: `/autoplan` findings, revi
 4. **Prune the visuals.** Remove a diagram, mockup or screenshot that shows the old design; redraw it or delete its file and its embed.
 5. **Write "What changed since the last review"** at the top of `status.md`: 10 bullets at most, each one change in plain words. Copy the same bullets into the `<details class="review-banner">` at the top of `tdd.html`, below the summary. A reviewer of round N reads it in 60 seconds instead of the whole page.
 6. **Rebuild everything derived:** `build_prs.py`, the style pass and `build_share.py`, `write_packet.py`, then `verify_page.mjs` on every page (step 11).
+7. **End with the Result block:** Revision mode still finishes with [Result block](#result-block) — under `AW_RESULT_SKILL=system-design`, write the full JSON (`skill`, `slug`, `packet_dir`, `status_doc`, `artifacts`, `summary`) to `AW_RESULT_FILE`, never a plain `status: ok` summary alone.
 
 ## Diagrams
 
 Uses the tldraw offline app (`./setup.sh` installs it; the app's Develop -> Install Agent Skills step adds the `tldraw-offline` skill). The app must be running, so its `server.json` exists. `draw_diagrams.mjs` looks for it at `~/Library/Application Support/tldraw/server.json` on macOS and `${XDG_CONFIG_HOME:-~/.config}/tldraw/server.json` elsewhere; set `TLDRAW_SERVER_JSON` if yours is somewhere else.
 
-1. One mermaid file per diagram in `$SD/diagrams/` (`flowchart TB|LR`, `stateDiagram-v2`), 12 nodes at most. Split a bigger picture into focused diagrams: a system overview, a worked data flow, a state lifecycle and the PR order. The PR order is `pr-dag.mmd`; the share story's build plan shows its `pr-dag.svg`. Prefer top-to-bottom when a graph is wide. Optional `colors.json`: `{ "<diagram>": [["node text substring", "blue"], ...] }`, first match wins, default grey. Roles: blue = new or primary, violet = flagged or secondary, green = outcome, red = alert, grey = existing context.
+1. One mermaid file (or `.diagram.json` spec, see below) per diagram in `$SD/diagrams/` (`flowchart TB|LR`, `stateDiagram-v2`), 12 nodes at most. Split a bigger picture into focused diagrams: a system overview, a worked data flow, a state lifecycle and the PR order. The PR order is `pr-dag.mmd`; the share story's build plan shows its `pr-dag.svg`. Prefer top-to-bottom when a graph is wide. Optional `colors.json`: `{ "<diagram>": [["node text substring", "blue"], ...] }`, first match wins, default grey. Roles: blue = new or primary, violet = flagged or secondary, green = outcome, red = alert, grey = existing context.
 2. Draw:
 
 ```bash
@@ -148,6 +149,8 @@ A diagram over 12 nodes stops the run with exit 3 before anything is drawn; `--c
 Diagrams are exported dark by default (`--theme light` for the old look): the SVG comes from tldraw's `darkMode` export option, and the colors tldraw reports for each role are swapped for Sindri's, so they sit on the dark pages. It creates your own tldraw doc (`POST /api/docs/create`; never edit another session's doc), one page per diagram, clears and redraws on rerun, forces sans font, solid strokes, semi fill and a transparent background, runs the canvas lints, saves, and writes `<key>.svg`. Fix reported lints (overlapping text) by shortening labels or splitting the diagram, then rerun.
 3. Embed as `<figure class="shot diagram"><img src="diagrams/<key>.svg" alt="..."></figure>`: linked in the TDD, inlined in the shareable page.
 4. Render each SVG to an image and read it. A diagram nobody looked at is not done.
+
+**Pick the format first.** A flowchart is never the default. Choose one of the 15 formats from the question the picture answers (`${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/diagram-formats.md`). A non-flowchart format is a `<key>.diagram.json` spec in `$SD/diagrams/` instead of a `.mmd`; `draw_diagrams.mjs --check` validates it. An ER schema can go in the share story as `model.diagram` (`templates/share-story.md`).
 
 ## Style and build
 
@@ -196,13 +199,31 @@ node "$S/scripts/verify_page.mjs" "$SD/product-design.html" "$SD/shots" --playwr
 
 ```bash
 [ "${AW_RESULT:-0}" = 1 ] && echo "AW_RESULT=1" || echo "AW_RESULT=0"
-f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; [ -f "$f" ] && . "$f" 2>/dev/null; echo "AW_DIR=${AW_DIR:-}"
+f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; [ -f "$f" ] && . "$f" 2>/dev/null; echo "AW_DIR=${AW_DIR:-}"; echo "AW_RESULT_SKILL=${AW_RESULT_SKILL:-}"; echo "AW_RESULT_FILE=${AW_RESULT_FILE:-}"
 [ "${AW_RESULT:-0}" = 1 ] && [ -z "${AW_DIR:-}" ] && echo "AW_DIR is empty: source skills/_shared/repo-slug.sh, then write the result file; never skip it" || true
 ```
 
-`AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write `$AW_DIR/results/system-design-<timestamp>.json` with the Write tool (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front) first, along with every other file the run writes; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`.
+`AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write `$AW_DIR/results/system-design-<timestamp>.json` with the Write tool (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front) first, along with every other file the run writes; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`. Under `AW_RESULT_SKILL`, write the same JSON to `AW_RESULT_FILE` too, with a question in `waiting`.
 
-Keys: `skill` (`system-design`), `artifacts` (absolute paths: the packet under `$AW_DIR/system-design/<slug>/` (TDD, `tdd-share.html`, `deck.html`, persona pages, `packet.json`)), `summary` (one line),
-plus `slug` (design slug); `packet_dir` (absolute path of the packet directory).
+```aw-result
+{
+  "skill": "system-design",
+  "slug": "loan-reminders",
+  "packet_dir": "/home/u/.agentic-workflow/acme-api/system-design/loan-reminders",
+  "status_doc": "/home/u/.agentic-workflow/acme-api/system-design/loan-reminders/status.md",
+  "artifacts": [
+    "/home/u/.agentic-workflow/acme-api/system-design/loan-reminders/tdd.html",
+    "/home/u/.agentic-workflow/acme-api/system-design/loan-reminders/tdd-share.html",
+    "/home/u/.agentic-workflow/acme-api/system-design/loan-reminders/deck.html",
+    "/home/u/.agentic-workflow/acme-api/system-design/loan-reminders/product-design.html",
+    "/home/u/.agentic-workflow/acme-api/system-design/loan-reminders/packet.json",
+    "/home/u/.agentic-workflow/acme-api/system-design/loan-reminders/status.md"
+  ],
+  "summary": "System design packet for loan-reminders written and verified."
+}
+```
+
+Keys: `skill` (`system-design`), `artifacts` (absolute paths: the packet under `$AW_DIR/system-design/<slug>/` (TDD, `tdd-share.html`, `deck.html`, persona pages, `packet.json`, `status.md`)), `summary` (one line),
+plus `slug` (design slug); `packet_dir` (absolute path of the packet directory); `status_doc` (absolute path of `$SD/status.md`).
 
 Contract: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/output-contract.md`.

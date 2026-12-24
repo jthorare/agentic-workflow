@@ -1,0 +1,7 @@
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+  "title": "SND-AUTH-002",
+  "status": 403,
+  "detail": "agent_bind binds the calling session only: a session Sindri did not start names itself with the REX_BLOCK of its own environment (fix: sindri session bind --rex-block \"$REX_BLOCK\" ...)",
+  "traceId": "<trace>"
+}

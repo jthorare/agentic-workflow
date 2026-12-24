@@ -193,6 +193,24 @@ public sealed class AgentsPageTerminalTests
         Assert.Equal(("Paste too big to send", string.Empty, 1), (notice, page.Terminal.ControlLine, socket.Sent.Count));
     }
 
+    // #5449: a paste tagged with a previous target key is dropped silently instead of landing in the newly shown session.
+    [Fact]
+    public async Task A_paste_tagged_with_a_different_session_key_is_dropped_without_touching_the_socket()
+    {
+        var (page, socket) = await WithOpenPane(staysOpen: true);
+
+        var dropped = await page.SendPanePaste("echo wrong", targetKey: "claude-code/other");
+        var sent = await page.SendPanePaste("echo right", targetKey: page.TerminalKey);
+        for (var i = 0; i < 200 && socket.Sent.Count == 0; i++)
+        {
+            await Task.Delay(10, Token);
+        }
+
+        Assert.Equal(TerminalKeyFate.Dropped, dropped);
+        Assert.True(sent is TerminalKeyFate.Sent or TerminalKeyFate.Queued);
+        Assert.Equal([TerminalSocketMessages.Paste("echo right")], socket.Sent);
+    }
+
     // A page whose pane fitted before any row opened, then opens a row on the in-memory connector and waits for ready's size message (or just the connect when it sends none).
     private async Task<FakeTerminalConnector> OpenAfterFit(int cols, int rows, bool sends = true)
     {

@@ -2,7 +2,6 @@ using System.Text.Json;
 using Aw.Context.Core.Extract;
 using Aw.Context.Core.Graph;
 using Aw.Sindri.Core.Views;
-using Aw.Sindri.Host;
 using Aw.Sindri.Tests.Callers;
 using Aw.Sindri.Tests.ContextCalls;
 using Microsoft.Extensions.DependencyInjection;

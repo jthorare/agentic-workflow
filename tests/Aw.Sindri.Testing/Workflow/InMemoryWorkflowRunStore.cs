@@ -15,6 +15,12 @@ public sealed partial class InMemoryWorkflowRunStore(TimeProvider clock) : IWork
     /// <summary>Gets or sets an error <see cref="Count"/> answers with instead of counting (a test makes the count fail); null counts.</summary>
     public Error? CountFault { get; set; }
 
+    /// <summary>Gets or sets an error <see cref="InFlight(CancellationToken)"/> answers with instead of listing (a test makes the read fail); null lists.</summary>
+    public Error? InFlightFault { get; set; }
+
+    /// <summary>Gets or sets work to finish before the next read of all open runs.</summary>
+    public Func<Task>? BeforeInFlight { get; set; }
+
     private readonly List<WorkflowRun> _runs = [];
     private readonly Dictionary<WorkflowId, DateTimeOffset> _ticks = [];
     private readonly Dictionary<(WorkflowRunId Run, NodeId Node, int Item), NodeRun> _nodeRuns = [];
@@ -56,7 +62,7 @@ public sealed partial class InMemoryWorkflowRunStore(TimeProvider clock) : IWork
                 return Done<GraphStartKind>(SindriErrors.GraphRunIdTaken.With($"the run '{run.Id.Value}' already exists; a trigger that fires twice is one run"));
             }
 
-            var busy = mode != GraphConcurrency.Unlimited && run.Mode != WorkflowRunMode.Test && _runs.Exists(r => IsLiveInFlight(r, run.WorkflowId));
+            var busy = mode != GraphConcurrency.Unlimited && run.Mode != WorkflowRunMode.Test && Full(run.WorkflowId, [.. _runs.Where(r => IsLiveInFlight(r, run.WorkflowId))]);
             if (busy && mode == GraphConcurrency.OnePerWorkflow)
             {
                 return Done<GraphStartKind>(GraphStartKind.Skipped);
@@ -76,12 +82,12 @@ public sealed partial class InMemoryWorkflowRunStore(TimeProvider clock) : IWork
         lock (_gate)
         {
             var inFlight = _runs.Where(r => IsLiveInFlight(r, workflow)).ToList();
-            if (inFlight.Count == 0 || inFlight.Exists(static r => r.Status != WorkflowRunStatus.Queued))
+            var oldest = inFlight.Where(static r => r.Status == WorkflowRunStatus.Queued).OrderBy(static r => r.StartedAt).ThenBy(static r => r.Id.Value, StringComparer.Ordinal).FirstOrDefault();
+            if (oldest is null || Full(workflow, [.. inFlight.Where(static r => r.Status != WorkflowRunStatus.Queued)]))
             {
                 return Ok<WorkflowRun?>(value: null);
             }
 
-            var oldest = inFlight.OrderBy(static r => r.StartedAt).ThenBy(static r => r.Id.Value, StringComparer.Ordinal).First();
             var at = _runs.FindIndex(r => r.Id == oldest.Id);
             _runs[at] = oldest with { Status = WorkflowRunStatus.Running };
             return Ok<WorkflowRun?>(_runs[at]);
@@ -152,6 +158,30 @@ public sealed partial class InMemoryWorkflowRunStore(TimeProvider clock) : IWork
                 .OrderBy(static r => r.StartedAt)
                 .ThenBy(static r => r.Id.Value, StringComparer.Ordinal)];
             return Ok(inFlight);
+        }
+    }
+
+    /// <inheritdoc/>
+    public async ValueTask<Result<IReadOnlyList<WorkflowRun>>> InFlight(CancellationToken cancellationToken)
+    {
+        if (BeforeInFlight is { } finish)
+        {
+            BeforeInFlight = null;
+            await finish().ConfigureAwait(false);
+        }
+
+        if (InFlightFault is { } fault)
+        {
+            return fault;
+        }
+
+        lock (_gate)
+        {
+            IReadOnlyList<WorkflowRun> inFlight = [.. _runs
+                .Where(static r => r.Status is WorkflowRunStatus.Queued or WorkflowRunStatus.Running or WorkflowRunStatus.Waiting)
+                .OrderBy(static r => r.StartedAt)
+                .ThenBy(static r => r.Id.Value, StringComparer.Ordinal)];
+            return Results.Success(inFlight);
         }
     }
 

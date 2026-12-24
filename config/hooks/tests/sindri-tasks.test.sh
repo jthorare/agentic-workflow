@@ -121,7 +121,7 @@ fi
 
 # Pruning: a seen file older than 7 days goes on the next run, a young one stays.
 mkdir -p "$FT/seen"; : > "$FT/seen/old-session"; : > "$FT/seen/young-session"
-touch -d '8 days ago' "$FT/seen/old-session" 2> /dev/null || touch -t "$(date -v-8d +%Y%m%d%H%M 2> /dev/null)" "$FT/seen/old-session"
+touch -t 202001010000 "$FT/seen/old-session" # a fixed old date: GNU, BSD and busybox touch all take it (#5280)
 run p1 > /dev/null
 check "old seen file pruned" "$([ -e "$FT/seen/old-session" ] && echo y || echo n)" "n"
 check "young seen file kept" "$([ -e "$FT/seen/young-session" ] && echo y || echo n)" "y"

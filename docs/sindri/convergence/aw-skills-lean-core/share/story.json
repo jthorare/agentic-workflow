@@ -1,0 +1,167 @@
+{
+  "title": "Agentic Workflow Lean Core & Skill Convergence",
+  "eyebrow": "TDD · Agentic Workflow · #4040 · #5249 · #5267 · #3787",
+  "headline": "Half the Turn-0 skills,",
+  "headline_em": "twice the daily leverage.",
+  "lede": "Team mining showed 82% of installed skills go unused while engineers fork custom scripts for simplify and Linear triage. Five PRs slim default core from 37 to 18 skills and converge the full delivery loop.",
+  "user_facing": false,
+  "notes": "Start with the team mining numbers: 87/106 skills unused and 782 custom simplify runs. Walk through the lean 18-skill cut, the upgraded Linear-to-canary loop, and close with the three open decisions.",
+  "chips": [
+    { "text": "Scope: 5 PRs" },
+    { "text": "Reconciles #4040 · #5249 · #5506 · #5267 · #3787 · #5266" }
+  ],
+  "stats": [
+    { "value": "87 / 106", "label": "installed skills unused across 5,154 sessions" },
+    { "value": "37 -> 18", "label": "default CORE_SKILLS linked on Turn 0", "goal": true },
+    { "value": "782", "label": "team simplify runs with no native toolkit skill" },
+    { "value": "20", "label": "PR sessions trapped in 3–8 review rounds" }
+  ],
+  "chapters": [
+    {
+      "id": "lean-core",
+      "title": "Why we slim core and fill missing primitives",
+      "summary": "Cut Turn-0 bloat, fix shell/proof bugs, and bring the top custom skills natively into the toolkit.",
+      "sections": [
+        {
+          "type": "problem",
+          "title": "Bloated defaults paired with missing daily skills",
+          "lede": "Every session pays token cost for 37 default skills while daily work still leans on ad-hoc scripts.",
+          "image": {
+            "src": "diagrams/overview.svg",
+            "alt": "System overview of the 18-skill lean core, opt-in packs, new skills, and upgraded delivery loop",
+            "caption": "Lean 18-skill core plus five targeted PRs converge every mined team workflow."
+          },
+          "pains": [
+            { "title": "82% unused skill bloat", "text": "87 of 106 skills went unused in 5,154 sessions while CORE_SKILLS links 37 by default." },
+            { "title": "Missing top-used primitives", "text": "Team ran simplify 782 times and custom Linear triage 218 times outside the native toolkit." },
+            { "title": "Fragile proof scripts", "text": "locks.sh breaks in zsh and ui-before-after hardcodes author paths and overwrites PR bodies." }
+          ]
+        },
+        {
+          "type": "whys",
+          "title": "From wasted review rounds to the root causes",
+          "rows": [
+            { "text": "20 sessions took 3–8 review rounds and engineers bypassed native triage skills.", "evidence": "Team session mining across Tanner, Sid, and Joi" },
+            { "text": "Turn-0 prompts averaged 164 chars with no precedent or verification contract, and native skills lacked Linear telemetry.", "evidence": "`rootCause` ran 28x vs custom `investigate-linear-issue` 154x" },
+            { "text": "officeHours explicitly banned AskUserQuestion and CORE_SKILLS grew to 37 without opt-in tiers.", "evidence": "`skills/officeHours/SKILL.md:85` and `providers/skill-packs.sh:17`" },
+            { "text": "**The toolkit lacked a lean daily core, native simplify/Linear primitives, and a Turn-0 prompt contract.**" }
+          ]
+        },
+        {
+          "type": "fix",
+          "title": "How we solve it",
+          "thesis": "Slim defaults to ==18 daily skills==, ship ==native simplify and Linear loops==, and enforce a ==6-line Turn-0 contract==.",
+          "pieces": [
+            { "label": "1 · Harden", "title": "Portable locks & safe proofs", "text": "Fix zsh/AW_TOOLKIT in locks.sh and make ui-before-after repo-agnostic and non-destructive.", "where": "PR 1 · shell & Node scripts" },
+            { "label": "2 · Add", "title": "Three missing native skills", "text": "Ship simplify (--prose via check-prose.sh), split-to-prs, and attach-diagram-to-pr.", "where": "PR 2 · closes #4040" },
+            { "label": "3 · Converge", "title": "Linear intake & delivery loop", "text": "Add rootCause --linear, 1-Q clickable grill, prChampion order/flake agent, canary +3h, and meta fixes.", "where": "PR 3 & PR 4 · #5249 #5267" },
+            { "label": "4 · Slim", "title": "18-skill core & Turn-0 contract", "text": "Split 21 specialized skills into opt-in packs and ship the 6-line contract in enhancePrompt.", "where": "PR 5 · #3787 #5266" }
+          ],
+          "not_building": [
+            "A new runtime daemon or database schema migration",
+            "Auto-rollback inside canary or breaking changes to user-owned skill dirs"
+          ],
+          "building": [
+            "18-skill lean core with --with-planning and --with-scaffolds opt-in packs",
+            "Native simplify, Linear triage, clickable 1-Q grilling, and 6-line Turn-0 prompts"
+          ],
+          "building_note": "Every moved skill remains one setup.sh flag away."
+        },
+        {
+          "type": "diagram",
+          "title": "How the 39 native skills split into lean core and opt-in packs",
+          "src": "diagrams/skill-tiers.svg",
+          "alt": "Restructuring of 37 current defaults plus 3 new skills into 18 core skills and opt-in packs",
+          "caption": "Zero orphans or duplicates; verified automatically by providers/tests/skill-packs.test.sh."
+        }
+      ]
+    },
+    {
+      "id": "delivery-and-plan",
+      "title": "Converged delivery loop and five-PR build plan",
+      "summary": "One pipeline from Linear ticket to +3h canary soak, delivered in five small reversible PRs.",
+      "sections": [
+        {
+          "type": "diagram",
+          "title": "End-to-end converged delivery loop",
+          "src": "diagrams/delivery-loop.svg",
+          "alt": "Flow from Linear ticket through rootCause, clickable grill, six-line Turn-0 contract, specToProvenPR, simplify, prChampion, shipRelease, and canary",
+          "caption": "Replaces forked custom scripts for triage, grilling, simplification, and post-deploy checks."
+        },
+        {
+          "type": "compare",
+          "title": "Daily workflow before and after convergence",
+          "before_label": "Today",
+          "after_label": "With Lean Core",
+          "before": [
+            { "name": "37 default skills on Turn 0", "sub": "82% unused prompt overhead" },
+            { "name": "164-char terse Turn-0 prompts", "sub": "20 sessions stuck in 3–8 review rounds" },
+            { "name": "Forked simplify & Linear scripts", "sub": "782 simplify + 218 Linear ad-hoc runs" },
+            { "name": "prChampion fixes CI before threads", "sub": "Extra CI cycles & blind sleeps" }
+          ],
+          "after": [
+            { "name": "18 core skills + opt-in packs", "sub": "~50% less Turn-0 skill bloat", "hi": true },
+            { "name": "6-Line Turn-0 Contract", "sub": "Goal, scope, precedent, constraints, verify, done", "hi": true },
+            { "name": "Native simplify & Linear grill", "sub": "Jam/Grafana/PlanetScale + 1-Q AskUserQuestion", "hi": true },
+            { "name": "conflicts -> threads -> CI + flake agent", "sub": "Event-driven watch + Buildkite MCP canary", "hi": true }
+          ],
+          "side": [
+            { "title": "Zero breaking removals", "sub": "All moved skills live under --with-* packs" },
+            { "title": "Idempotent aw-meta", "sub": "No duplicate owner logs; new OVERLAP alerts" }
+          ]
+        },
+        {
+          "type": "decisions",
+          "title": "Locked engineering decisions",
+          "items": [
+            { "q": "simplify --prose", "a": "Delegate to check-prose.sh", "text": "Closes #4040 without duplicating Vale logic." },
+            { "q": "PlanetScale in rootCause", "a": "Read-only queries only", "text": "Extends #5249/#5506 safely with zero write risk." },
+            { "q": "AskUserQuestion in grill", "a": "On interactively, off in Sindri", "text": "Preserves headless waiting contract in Sindri steps." },
+            { "q": "aw-meta AnswerOwnerService", "a": "Idempotent on same text", "text": "Stops duplicate log lines while allowing amendments." }
+          ]
+        },
+        {
+          "type": "slices",
+          "title": "Five reversible PRs across three milestones",
+          "dag": {
+            "src": "diagrams/pr-dag.svg",
+            "alt": "Five-PR dependency graph from PR 1 and PR 2 through PR 5 and closing sweeps",
+            "caption": "PR 1 and PR 2 run in parallel; PR 5 slims defaults last once every skill is proven."
+          },
+          "items": [
+            { "title": "PR 1 · Locks & ui-before-after", "text": "Fix zsh locks, drop hardcoded paths, add SSO probe, and safe PR body splice.", "tags": ["M1", "shell"] },
+            { "title": "PR 2 · Three missing native skills", "text": "Add simplify (with prose check), split-to-prs, and attach-diagram-to-pr (#4040).", "tags": ["M1", "skills"] },
+            { "title": "PR 3 · Linear triage & 1-Q grill", "text": "Add rootCause linear telemetry and clickable 1-Q grill in officeHours.", "tags": ["M2", "linear"] },
+            { "title": "PR 4 · Delivery loop & aw-meta", "text": "Refine prChampion, specToProvenPR, shipRelease, canary (#5267), and meta.", "tags": ["M2", "csharp"] },
+            { "title": "PR 5 · Lean core & Turn-0 contract", "text": "Slim core from 37 to 18 skills with opt-in packs and 6-line Turn-0 contract.", "tags": ["M3", "packs"] }
+          ],
+          "done": [
+            "Performance sweep: Turn-0 skill tokens <= 55% of 37-skill baseline across all four providers.",
+            "Bug sweep: bash + zsh installs and pack toggles pass with zero user-owned skill loss."
+          ],
+          "questions": [
+            "Keep verify-web in extra or swap it into the 18-skill core?",
+            "Should simplify --prose run Vale --strict by default or match check-prose.sh?"
+          ]
+        }
+      ]
+    }
+  ],
+  "asks": [
+    {
+      "q": "Keep verify-web in extra or swap it into the 18-skill core?",
+      "options": ["Keep verify-web in extra (verify-app reads shared runner)", "Keep verify-web in core and move attach-diagram-to-pr to extra"],
+      "notes": "I'd keep verify-web in extra so core stays strictly at 18 and verify-app remains the single verification entry point."
+    },
+    {
+      "q": "Should simplify --prose fail on Vale warnings or errors only by default?",
+      "options": ["Match check-prose.sh default (errors only; --strict for warnings)", "Always run --strict inside simplify --prose"],
+      "notes": "Matching check-prose.sh avoids surprise churn on small edits while letting --strict enforce full style rules."
+    },
+    {
+      "q": "Should canary --schedule +3h default to on for production ci-deploy repos?",
+      "options": ["Opt-in via flag or canary.json", "Automatic on production ci-deploy repos"],
+      "notes": "Opt-in via flag or canary.json keeps short sessions quiet until teams choose the 3-hour soak check."
+    }
+  ]
+}

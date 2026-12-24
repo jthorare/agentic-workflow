@@ -21,6 +21,8 @@ public sealed class ShippedMigrationTests
         [9] = "410da89696743ee58d3bedc2171e684a10494c0f6e4b66c8951400335955095c",
         [10] = "b5f07b6f8994efed783fc4e84064ff8300e10e4fd46d52009ce26a55d6f4a0d4",
         [11] = "49037e0f08c489ec10a62ca890d84c6b5f3727e28dd1a1a29914e37ef54556a2",
+        [29] = "d1c1dc1b0e468ed8bf94862af6e2c36ff17c0ad5be67db5b442c9d5bd1225f2f",
+        [30] = "2d4ff32f8e5f481ffb091f0a3d96732d6073b6ff92dd1762882ad7632c723452",
     };
 
     [Fact, Trait("Lane", "unit")]

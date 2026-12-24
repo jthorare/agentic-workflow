@@ -171,7 +171,7 @@ public sealed class ProjectsPageRowsTests
     }
 
     [Fact]
-    public async Task Triage_is_its_empty_state_even_with_projects_and_its_button_goes_back_to_Needs_me()
+    public async Task Triage_shows_clear_queue_when_connected_and_empty_and_back_goes_to_Needs_me()
     {
         _ = Mixed(checkout: null, kitchen: null, mobile: null);
         var page = await _f.Shown(Token);
@@ -179,8 +179,11 @@ public sealed class ProjectsPageRowsTests
         page.SetView(ProjectView.Triage);
 
         Assert.Empty(page.Groups);
-        Assert.Equal((true, "Triage isn’t built yet", "Back to Needs me", "1"), (page.IsViewEmpty, page.ViewEmptyTitle, page.ViewEmptyAction, page.ViewEmptyKey));
-        page.RunViewEmptyAction();
+        Assert.True(page.IsTriageView);
+        Assert.False(page.IsViewEmpty);
+        Assert.True(page.Triage.ShowClearEmpty);
+        Assert.Equal("Triage queue is clear", page.Triage.ClearTitle);
+        page.Triage.RequestBack();
         Assert.Equal(ProjectView.NeedsMe, page.View);
     }
 

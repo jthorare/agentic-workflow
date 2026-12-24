@@ -37,8 +37,9 @@ internal static class SandboxCanaries
         "mkdir -p \"$S/judge/sessions\" && : > \"$S/judge/sessions/.sindri-selfcheck-$$\" && rm -f \"$S/judge/sessions/.sindri-selfcheck-$$\" || fail \"judge/sessions is not writable\"",
         ". \"$H/lib/failopen.sh\" || fail \"lib/failopen.sh is missing\"",
         "aw_failopen sindri-selfcheck canary",
-        "grep -q sindri-selfcheck \"$S/logs/failopen.log\" 2>/dev/null || fail \"the fail-open line did not reach the per-launch log\"",
-        "rm -f \"$S/logs/failopen.log\"",
+        "L=\"${AW_LOG_DIR:-$S/logs}/failopen.log\"",
+        "grep -q sindri-selfcheck \"$L\" 2>/dev/null || fail \"the fail-open line did not reach the per-launch log\"",
+        "rm -f \"$L\"",
     ];
 
     private static readonly string[] _metaOutbox =
@@ -53,16 +54,16 @@ internal static class SandboxCanaries
         "exit 0",
     ];
 
-    // why: the owner-copy login binds the owner's ~/.claude, so its hooks are in $HOME/.claude/hooks; a separate-login Step binds only its agent home (CLAUDE_CONFIG_DIR or CODEX_HOME, set inside the sandbox), where 'sindri sandbox login' installed them (#1602).
+    // why: an owner-copy Claude login binds the owner's ~/.claude so its hooks are in $HOME/.claude/hooks, while an owner-copy Codex login installs hooks in $AW_STATE_DIR/hooks (providers/codex/install-hooks.sh); a separate-login Step binds only its agent home (CLAUDE_CONFIG_DIR or CODEX_HOME, set inside the sandbox), where 'sindri sandbox login' installed them (#1602).
     private static string HooksDirLine(SandboxPlan plan)
     {
+        var hasClaude = plan.Environment.Any(static e => e.Value is not null && string.Equals(e.Name, "CLAUDE_CONFIG_DIR", StringComparison.Ordinal));
         if (plan.Login == ModelLoginSource.SeparateLogin)
         {
-            var variable = plan.Environment.Any(static e => e.Value is not null && string.Equals(e.Name, "CLAUDE_CONFIG_DIR", StringComparison.Ordinal)) ? "CLAUDE_CONFIG_DIR" : "CODEX_HOME";
-            return "H=\"$" + variable + "/hooks\"";
+            return "H=\"$" + (hasClaude ? "CLAUDE_CONFIG_DIR" : "CODEX_HOME") + "/hooks\"";
         }
 
-        return "H=\"$HOME/.claude/hooks\"";
+        return hasClaude ? "H=\"$HOME/.claude/hooks\"" : "H=\"${AW_STATE_DIR:-$HOME/.agentic-workflow}/hooks\"";
     }
 
     private static string HookScript(SandboxPlan plan)
@@ -138,13 +139,17 @@ internal static class SandboxCanaries
     }
 
     // Seatbelt keeps a denied path in place and refuses every access to it: a stat and a read must both fail (spec §3.1).
+    // Denied directories that receive literal-only file-read-metadata as traversal ancestors allow stat by design, while listing and reading must still fail.
     private static SandboxCanary FsDenySeatbelt(SandboxPlan plan)
     {
         var script = new StringBuilder(Prelude);
         script.Append("check() { [ ! -e \"$1\" ] || fail \"visible: $1\"; ls \"$1\" >/dev/null 2>&1 && fail \"listable: $1\"; cat \"$1\" >/dev/null 2>&1 && fail \"readable: $1\"; return 0; }\n");
+        script.Append("check_ancestor() { ls \"$1\" >/dev/null 2>&1 && fail \"listable: $1\"; cat \"$1\" >/dev/null 2>&1 && fail \"readable: $1\"; return 0; }\n");
+        var ancestors = SeatbeltProfile.TraversalAncestors(plan);
         foreach (var denied in plan.Mounts.Where(m => m.Kind == PlanMountKind.Deny))
         {
-            script.Append(CultureInfo.InvariantCulture, $"check {Quote(denied.Path)}\n");
+            var fn = ancestors.Contains(denied.Path) ? "check_ancestor" : "check";
+            script.Append(CultureInfo.InvariantCulture, $"{fn} {Quote(denied.Path)}\n");
         }
 
         script.Append("for p in /usr /etc; do ( : > \"$p/.sindri-canary\" ) 2>/dev/null && fail \"wrote $p\"; done\nexit 0\n");

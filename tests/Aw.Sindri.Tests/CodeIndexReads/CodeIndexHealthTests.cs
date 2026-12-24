@@ -92,6 +92,27 @@ public sealed class CodeIndexHealthTests
         Assert.Equal(["SND-CODEIDX-013"], problems.Select(static p => p.Code), StringComparer.Ordinal);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task Cache_serves_repeated_status_reads_within_ttl_and_refreshes_after_expiry()
+    {
+        var repo = RepoName.From("demo");
+        var index = new FakeCodeIndex().WithIndex(repo, _old);
+        var heads = new FakeRepoHeads().With(repo, _new, onDefaultBranch: true);
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
+        var cache = new CodeIndexHealthCache(clock);
+        var health = new CodeIndexHealth(index, new RepoHealths(heads, new InMemoryJobViews(), new NoPauses(), clock, new QueuedClock(clock.GetUtcNow())), new InMemoryProfiles(), cache);
+        var approved = Approved();
+
+        var first = await health.Problems(approved, Token);
+        var second = await health.Problems(approved, Token);
+        _ = Assert.Single(index.Scopes);
+        Assert.Equal(first.Select(static p => p.Code), second.Select(static p => p.Code), StringComparer.Ordinal);
+
+        clock.Advance(CodeIndexHealthCache.Ttl + TimeSpan.FromSeconds(1));
+        _ = await health.Problems(approved, Token);
+        Assert.Equal(2, index.Scopes.Count);
+    }
+
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;

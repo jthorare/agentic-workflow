@@ -3,8 +3,8 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
-using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Resources;
 using Aw.Sindri.Core.Skills;
@@ -29,6 +29,11 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
 {
     private readonly GraphResourceEnsurer _resources = new(provisioner, workflows);
 
+    /// <summary>Optional forge resolver for PR-scoped skill runs' head branch names.</summary>
+    internal SkillPrResolver? PrResolver { get; init; }
+
+    private SkillPrResolver Resolver => PrResolver ?? new SkillPrResolver(pulls: null, forgeRepos: null);
+
     /// <summary>Launches the node run's session, or answers the stand-in of a test run.</summary>
     /// <param name="node">The node run.</param>
     /// <param name="cancellationToken">Cancels the launch.</param>
@@ -43,7 +48,7 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
             return Failed(read.CutNode is null ? input : new Fitted("{}", Cut: false), unreadable);
         }
 
-        var prepared = Prepare(read, node.Node);
+        var prepared = Prepare(read, node);
         if (prepared.IsError)
         {
             return Failed(input, prepared.Error);
@@ -56,7 +61,7 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
     }
 
     // The node's parsed config, its loaded skill block and the input values, or why the node can't run.
-    private Result<Prepared> Prepare(AgentNodeRead read, NodeId node)
+    private Result<Prepared> Prepare(AgentNodeRead read, AgentNodeRef node)
     {
         var parsed = RunSkillConfig.Parse(read.Config);
         if (parsed.IsError)
@@ -66,44 +71,111 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
 
         if (skills.Loaded.FirstOrDefault(b => string.Equals(b.Manifest.Name, parsed.Value.Skill, StringComparison.Ordinal)) is not { } loaded)
         {
-            return SindriErrors.RequestInvalid.With($"the skill block '{parsed.Value.Skill}' is not loaded (fix: check 'sindri skills' for the reason, then restart serve)");
+            return SindriErrors.RequestInvalid.With($"the skill block '{parsed.Value.Skill}' is not loaded (fix: check 'sindri skills' for the reason, then fix that skill's block.yaml)");
         }
 
-        var raw = read.Spec.Nodes.FirstOrDefault(n => n.Id == node)?.Config ?? throw new ApplicationFailureException($"the spec has no node '{node.Value}'", nonRetryable: true);
+        var raw = read.Spec.Nodes.FirstOrDefault(n => n.Id == node.Node)?.Config ?? throw new ApplicationFailureException($"the spec has no node '{node.Node.Value}'", nonRetryable: true);
         var values = Inputs(loaded.Manifest, raw["inputs"] as JsonObject ?? [], parsed.Value, read.Scope.Lookup, model.Untrusted);
         if (values.IsError)
         {
             return values.Error;
         }
 
-        return new Prepared(parsed.Value, loaded, values.Value.Text, values.Value.FileOnly);
+        return new Prepared(node, parsed.Value, loaded, values.Value.Text, values.Value.FileOnly);
     }
 
     // Places the session as a 'run_agent' session is placed and asks the launcher for it.
     private async Task<SkillNodeLaunched> Start(AgentNodeRead read, Prepared prepared, NodeRunAddress address, Fitted input, CancellationToken cancellationToken)
     {
+        var agentConfig = await AgentConfigFor(prepared, address, cancellationToken).ConfigureAwait(false);
+        if (agentConfig.IsError)
+        {
+            return Failed(input, agentConfig.Error);
+        }
+
+        var planned = await Plan(read, prepared, agentConfig.Value, address, cancellationToken).ConfigureAwait(false);
+        if (planned.IsError)
+        {
+            return Failed(input, planned.Error);
+        }
+
+        var (request, repoPath, item, pushApproved, continued) = planned.Value;
+        var launched = await starting.Start(request, ct => _resources.Ensure(read.Run.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
+        var watch = launched.Failure is null && !launched.Waiting
+            ? new SkillWatch(request.Launch.Value, item, prepared.Loaded.Skill, prepared.Loaded.Manifest, launched.RunDirectory ?? launched.Worktree ?? repoPath, read.Run.StartedAt) { ReportVersion = prepared.Config.ReportVersion, Asks = new SkillQuestionTarget(prepared.Node.Run, prepared.Node.Node, prepared.Node.ItemIndex > 0 ? prepared.Node.ItemIndex : null) }
+            : null;
+        return new SkillNodeLaunched(new AgentNodeLaunched(launched, input.Text, prepared.Config.Timeout, InputCut: input.Cut) { Branch = continued?.Origin.WorkBranch }, watch, Publication: pushApproved ? PublicationOf(prepared, repoPath) : null);
+    }
+
+    // The node's config as a 'run_agent' config; a continuation first stops the earlier session and takes the other agent.
+    private async Task<Result<RunAgentConfig>> AgentConfigFor(Prepared prepared, NodeRunAddress address, CancellationToken cancellationToken)
+    {
         var config = prepared.Config;
         var agentConfig = new RunAgentConfig(config.Repo, [], config.Agent, Prompt: string.Empty, new Dictionary<string, string>(StringComparer.Ordinal), config.Timeout, config.Connections, Wall: null);
+        if (!prepared.Node.Pivot)
+        {
+            return agentConfig;
+        }
+
+        return await placing.StopFirst(prepared.Node.After is { } after ? LaunchId.From(after) : address.Launch(), cancellationToken).ConfigureAwait(false) is { } running
+            ? running
+            : agentConfig with { Agent = AgentNodeLaunching.PivotAgent(prepared.Node.From) };
+    }
+
+    // The launch request and what the result watch needs from the placement.
+    private async Task<Result<Planned>> Plan(AgentNodeRead read, Prepared prepared, RunAgentConfig agentConfig, NodeRunAddress address, CancellationToken cancellationToken)
+    {
         var placed = await placing.Place(agentConfig, read.Run, cancellationToken).ConfigureAwait(false);
         if (placed.IsError)
         {
-            return Failed(input, placed.Error);
+            return placed.Error;
         }
 
-        var target = placed.Value.Target.Agent.Value.StartsWith("codex", StringComparison.Ordinal) ? SkillTarget.Codex : SkillTarget.ClaudeCode;
-        var launch = prepared.Loaded.LaunchWith(target, prepared.Text) with { FileOnly = prepared.FileOnly };
-        var request = RunSkillLaunches.RequestFor(address, placed.Value.Target, agentConfig, launch, pushApproved: prepared.Loaded.Manifest.Pushes && PushApproved());
-        var launched = await starting.Start(request, ct => _resources.Ensure(read.Run.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
-        var watch = launched.Failure is null && !launched.Waiting
-            ? new SkillWatch(address.Launch().Value, placed.Value.Target.Item, prepared.Loaded.Skill, prepared.Loaded.Manifest, launched.RunDirectory ?? launched.Worktree ?? placed.Value.Target.RepoPath, read.Run.StartedAt)
-            : null;
-        return new SkillNodeLaunched(new AgentNodeLaunched(launched, input.Text, config.Timeout, InputCut: input.Cut), watch);
+        var launch = prepared.Loaded.LaunchWith(SkillLaunches.TargetOf(placed.Value.Target.Agent), prepared.Text) with { FileOnly = prepared.FileOnly };
+        var pushApproved = PushApproved(prepared, launch, placed.Value, read.Run);
+        var repoPath = placed.Value.Target.RepoPath;
+        var branch = await Resolver.ResolveForLaunch(repoPath, prepared.Text, cancellationToken).ConfigureAwait(false);
+        if (branch.IsError)
+        {
+            return branch.Error;
+        }
+
+        var request = RunSkillLaunches.RequestFor(address, placed.Value.Target, agentConfig, launch, pushApproved) with { PrHeadBranch = branch.Value };
+        var continued = ContinuedStep.Of(read.Run.Trigger, address.Node, address.ItemIndex);
+        request = continued?.Apply(request) ?? request;
+        if (prepared.Node.Pivot)
+        {
+            request = HandedOff(request, address, prepared.Node);
+        }
+
+        return new Planned(request, repoPath, placed.Value.Target.Item, pushApproved, continued);
     }
 
-    private sealed record Prepared(RunSkillConfig Config, LoadedSkillBlock Loaded, Dictionary<string, string> Text, HashSet<string> FileOnly);
+    private static bool PushApproved(Prepared prepared, SkillLaunch launch, AgentNodeLaunching.Placed placed, WorkflowRun run) =>
+        prepared.Loaded.Manifest.Pushes && !launch.Trial && placed.RepoAllowsPush && !string.Equals(run.Mode, WorkflowRunMode.Test, StringComparison.Ordinal);
 
-    // why: the owner's approval of a pushing skill is not built yet, so no 'run_skill' session gets the push credential or the github hosts
-    private static bool PushApproved() => false;
+    private static LaunchRequest HandedOff(LaunchRequest request, NodeRunAddress address, AgentNodeRef node)
+    {
+        var handoff = "\n\n" + AgentNodeLaunching.Handoff(node).Render();
+        return request with
+        {
+            Launch = address.PivotLaunch(),
+            Step = request.Step is { } step ? step with { Brief = step.Brief + handoff } : null,
+            Task = request.Task is { } task ? task with { Brief = task.Brief + handoff } : null,
+        };
+    }
+
+    // The one skill whose success claims a change to the PR. Asked only of a launch that may push: a trial, a test run and a repo that forbids pushes have no push to wait for.
+    private static PrPublication? PublicationOf(Prepared prepared, string repoPath) =>
+        string.Equals(prepared.Loaded.Manifest.Name, "address-review", StringComparison.Ordinal)
+        && prepared.Text.TryGetValue(PrReference.InputKey, out var pr)
+        && PrReference.Number(pr) is { IsError: false } number
+            ? new PrPublication(repoPath, number.Value)
+            : null;
+
+    private sealed record Prepared(AgentNodeRef Node, RunSkillConfig Config, LoadedSkillBlock Loaded, Dictionary<string, string> Text, HashSet<string> FileOnly);
+
+    private sealed record Planned(LaunchRequest Request, string RepoPath, ItemId Item, bool PushApproved, ContinuedStep? Continued);
 
     // A test run starts an agent only when asked ('--with-agents'); otherwise the node says what it would have run and hands on a placeholder per output, so the walk goes on as on the success outcome.
     /// <summary>A test run's stand-in, or null when the node starts a session.</summary>
@@ -114,7 +186,7 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
     /// <returns>The stand-in, or null.</returns>
     internal static SkillNodeLaunched? StandIn(WorkflowRun row, LoadedSkillBlock loaded, RunSkillConfig config, NodeRunAddress address)
     {
-        if (!string.Equals(row.Mode, WorkflowRunMode.Test, StringComparison.Ordinal) || WithAgents(row.TestOptions))
+        if (!GraphTestWalk.StubAgent(row))
         {
             return null;
         }
@@ -136,9 +208,6 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
         var started = new AgentNodeLaunched(new AgentLaunched(Worktree: null, StartHead: null, Failure: null), Input: null, config.Timeout);
         return new SkillNodeLaunched(started, Watch: null, output.ToJsonString(GraphTestWalk.Readable), ["out", success]);
     }
-
-    private static bool WithAgents(string? options) =>
-        options is not null && JsonNode.Parse(options) is JsonObject parsed && parsed["withAgents"] is JsonValue value && value.TryGetValue<bool>(out var on) && on;
 
     // The block's input values: a literal as written; a text input that reads a reference has every value fenced as untrusted and is only ever handed over as its file; a path that reads one must still be one absolute path.
     /// <summary>The block's input values (#4915).</summary>

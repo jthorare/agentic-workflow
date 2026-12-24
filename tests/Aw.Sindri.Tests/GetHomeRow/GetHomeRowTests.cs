@@ -2,7 +2,9 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.GetHomeRow;
+using Aw.Sindri.Features.HomeDecisions;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.HomeRoutes;
 using Aw.Sindri.Tests.Views;
 
@@ -15,9 +17,16 @@ public sealed class GetHomeRowTests
     private readonly ViewsHarness _views = new();
     private readonly InMemoryHomeView _view = HomeFixture.View();
 
+    private static readonly HomeRowId _decision = HomeRowId.From("need:meta:default/q7");
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private GetHomeRowService Service() => new(_view, _views.Progress, _slice.Callers);
+    private static HomeRow Decision() => HomeFixture.Row(_decision.Value, position: 9) with
+    {
+        Decision = new HomeDecision("meta:default/q7", "d", new HomeDecisionFacts(Version: "1"), [new HomeSurface("aw-meta-owner", "q7")], [], HomeUrgency.Blocking, "Answer the lane's question"),
+    };
+
+    private GetHomeRowService Service() => new(_view, _views.Progress, _slice.Callers, new DecisionAsks(_views.Views, _slice.Store, new InMemoryWorkflowRunStore(_slice.Clock), _slice.Events, new PassThroughScrubber(), _slice.Clock));
 
     [Fact, Trait("Lane", "unit")]
     public async Task The_row_comes_back_with_its_blocks_list()
@@ -105,6 +114,31 @@ public sealed class GetHomeRowTests
         var one = await Service().Handle(new GetHomeRowRequest(HomeRowId.From(HomeFixture.Review)), Token);
 
         Assert.Equal("SND-HOME-002", one.Error.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_decision_comes_with_its_ask_and_any_other_row_without()
+    {
+        _view.Put(Decision());
+        using var human = _slice.Callers.Enter(A.Caller().Human().Build());
+
+        var decision = (await Service().Handle(new GetHomeRowRequest(_decision), Token)).Value;
+        var review = (await Service().Handle(new GetHomeRowRequest(HomeRowId.From(HomeFixture.Review)), Token)).Value;
+
+        Assert.Equal("Row 9", decision.Ask?.Decision);
+        Assert.Null(review.Ask);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_session_gets_no_ask_of_a_decision_it_may_not_read_whole()
+    {
+        _view.Put(Decision() with { Kind = HomeKind.Dm, Repo = null });
+        using var session = _slice.Callers.Enter(A.Caller().Session().InRepo("demo").Build());
+
+        var one = (await Service().Handle(new GetHomeRowRequest(_decision), Token)).Value;
+
+        Assert.Null(one.Row.Decision);
+        Assert.Null(one.Ask);
     }
 
     [Fact, Trait("Lane", "unit")]

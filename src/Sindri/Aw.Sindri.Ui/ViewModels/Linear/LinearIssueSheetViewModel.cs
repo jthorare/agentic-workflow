@@ -18,6 +18,7 @@ internal sealed partial class LinearIssueSheetViewModel(ISindriApi api, ILaunche
     private int _generation;
     private (string Repo, int Number)? _pr;
     private Uri? _linearAddress;
+    private IReadOnlyList<Api.Linear.LinearComment> _comments = [];
 
     /// <summary>The issue's PR chip asked for its review page.</summary>
     internal event EventHandler<LinearPrRequestedEventArgs>? PrRequested;
@@ -121,6 +122,9 @@ internal sealed partial class LinearIssueSheetViewModel(ISindriApi api, ILaunche
             OnChanged(nameof(HasComments));
         }
     } = [];
+
+    /// <summary>The comments as threads, each with its reply box (boards spec D5).</summary>
+    public ThreadedCommentPanelViewModel Threads => field ??= NewThreads();
 
     /// <summary>The "Open in Linear" button's text.</summary>
 #pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it

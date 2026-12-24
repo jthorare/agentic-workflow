@@ -1,7 +1,9 @@
+using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Context.Core.Trust;
+using Aw.Kernel.Json;
 
 namespace Aw.Sindri.Host.Mcp;
 
@@ -20,6 +22,18 @@ internal static class McpFencing
 
     /// <summary>The value of <see cref="TrustMember"/>.</summary>
     internal const string Untrusted = "untrusted";
+
+    /// <summary>Serializes <paramref name="value"/>, fences every field of <paramref name="plan"/>, and returns an HTTP JSON result.</summary>
+    /// <typeparam name="T">The response type.</typeparam>
+    /// <param name="value">The response payload.</param>
+    /// <param name="json">The host's JSON options.</param>
+    /// <param name="plan">What to fence.</param>
+    /// <returns>The fenced JSON HTTP result.</returns>
+    internal static IResult JsonResult<T>(T value, JsonSerializerOptions json, FencePlan plan)
+    {
+        using var document = JsonDocument.Parse(AwJson.Serialize(value, json));
+        return TypedResults.Text(Apply(document.RootElement, plan).GetRawText(), "application/json", Encoding.UTF8);
+    }
 
     /// <summary>The body with every field of the plan fenced.</summary>
     /// <param name="body">The route's JSON body.</param>

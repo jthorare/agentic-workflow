@@ -17,6 +17,12 @@ aw_setup_meta_step() {
     case $rc in
       0) built=1 ;;
       3) echo "  meta: NOT installed for $p (the tree was refused, see above); setup goes on and fails at the end; rerun scripts/install-meta.sh from the canonical checkout" >&2; [ "$failed" != 0 ] || failed="$rc" ;;
+      130|143)
+        aw_meta_last_note=""
+        [ -z "$AW_META_NOTE_FILE" ] || rm -f "$AW_META_NOTE_FILE"
+        unset AW_META_NOTE_FILE
+        return "$rc"
+        ;;
       *) echo "  meta: scripts/install-meta.sh failed for $p (exit $rc); setup goes on and fails at the end, the installed aw-meta (if any) is unchanged and may be stale" >&2; [ "$failed" != 0 ] || failed="$rc" ;;
     esac
   done

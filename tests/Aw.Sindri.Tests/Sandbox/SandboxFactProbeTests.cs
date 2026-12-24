@@ -15,7 +15,7 @@ public sealed class SandboxFactProbeTests : IDisposable
 
     public SandboxFactProbeTests()
     {
-        _repo = Path.Combine(_temp.Path, "web");
+        _repo = Path.Combine(_temp.RealPath, "web");
         _git = Path.Combine(_repo, ".git");
         _ = Directory.CreateDirectory(Path.Combine(_git, "worktrees"));
     }
@@ -24,7 +24,7 @@ public sealed class SandboxFactProbeTests : IDisposable
 
     private string Dir(params string[] parts)
     {
-        var path = Path.Combine([_temp.Path, .. parts]);
+        var path = Path.Combine([_temp.RealPath, .. parts]);
         _ = Directory.CreateDirectory(path);
         return path;
     }
@@ -38,7 +38,7 @@ public sealed class SandboxFactProbeTests : IDisposable
         var facts = SandboxFactProbe.Probe(_repo, _git, clone, worktreeRoot: null);
 
         Assert.True(facts.IsStandaloneClone);
-        Assert.Equal(Path.Combine(_temp.Path, "web.clove"), facts.VerifiedExternalRoot);
+        Assert.Equal(Path.Combine(_temp.RealPath, "web.clove"), facts.VerifiedExternalRoot);
         Assert.Null(facts.GitdirName);
     }
 

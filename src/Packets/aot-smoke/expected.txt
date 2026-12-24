@@ -37,15 +37,17 @@ aw-packets freeze: packet aot-smoke — frozen sha256:<hex> (packets/example/rep
 ## freeze again
 "alreadyFrozen":true
 ## scoping validate
-aw-packets validate: scoping packet — PASS (0 failed, 0 unchecked)
+aw-packets validate: scoping packet — PASS (0 failed, 2 unchecked)
 pass      PKT-SCP-001 packet: all 15 scoping files are present
 pass      PKT-SCP-002 packet: the directory holds only the scoping files
 pass      PKT-SCP-003 packet: every file is well formed
 pass      PKT-SCP-004 packet: lenses.json matches its schema
 pass      PKT-SCP-005 packet: every lens item id is unique and names its own lens
 pass      PKT-SCP-006 packet: graph.json has unique node ids and whole edges
+unchecked PKT-SCP-007 packet: the packet has no scope.json (it predates the frozen tracker brief), so there is no brief to check
+unchecked PKT-SCP-008 packet: the packet has no scope.json (it predates the frozen tracker brief), so there is no brief to check
 ## scoping validate broken
-aw-packets validate: scoping packet — FAIL (1 failed, 0 unchecked)
+aw-packets validate: scoping packet — FAIL (1 failed, 2 unchecked)
 FAIL      PKT-SCP-001 file brief.md: brief.md is missing.
   fix: Write brief.md into the packet directory.
 pass      PKT-SCP-002 packet: the directory holds only the scoping files
@@ -53,6 +55,8 @@ pass      PKT-SCP-003 packet: every file is well formed
 pass      PKT-SCP-004 packet: lenses.json matches its schema
 pass      PKT-SCP-005 packet: every lens item id is unique and names its own lens
 pass      PKT-SCP-006 packet: graph.json has unique node ids and whole edges
+unchecked PKT-SCP-007 packet: the packet has no scope.json (it predates the frozen tracker brief), so there is no brief to check
+unchecked PKT-SCP-008 packet: the packet has no scope.json (it predates the frozen tracker brief), so there is no brief to check
 exit 1
 ## scoping hash
 sha256:<hex>
@@ -62,7 +66,7 @@ aw-packets freeze: scoping packet idea-1 — frozen sha256:<hex> (packets/exampl
 ## scoping freeze again
 "alreadyFrozen":true
 ## scoping freeze broken
-aw-packets freeze: scoping packet idea-2 — not frozen: FAIL (1 failed, 0 unchecked)
+aw-packets freeze: scoping packet idea-2 — not frozen: FAIL (1 failed, 2 unchecked)
 FAIL      PKT-SCP-001 file brief.md: brief.md is missing.
   fix: Write brief.md into the packet directory.
 pass      PKT-SCP-002 packet: the directory holds only the scoping files
@@ -70,6 +74,8 @@ pass      PKT-SCP-003 packet: every file is well formed
 pass      PKT-SCP-004 packet: lenses.json matches its schema
 pass      PKT-SCP-005 packet: every lens item id is unique and names its own lens
 pass      PKT-SCP-006 packet: graph.json has unique node ids and whole edges
+unchecked PKT-SCP-007 packet: the packet has no scope.json (it predates the frozen tracker brief), so there is no brief to check
+unchecked PKT-SCP-008 packet: the packet has no scope.json (it predates the frozen tracker brief), so there is no brief to check
 exit 1
 ## line validate
 aw-packets validate: review packet smoke-review — PASS (0 failed, 0 unchecked)

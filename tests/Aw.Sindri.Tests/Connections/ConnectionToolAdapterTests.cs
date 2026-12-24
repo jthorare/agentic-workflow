@@ -73,6 +73,43 @@ public sealed class ConnectionToolAdapterTests
     }
 
     [Fact(Timeout = 60_000)]
+    public async Task The_github_close_issue_action_patches_the_issue_with_state_closed()
+    {
+        var provider = new Recording("""{"number":42,"state":"closed"}""");
+        using var http = new HttpClient(provider, disposeHandler: false);
+        var world = new World(http);
+        world.AddRest("github:work", "github", RestCredential);
+
+        var listed = await world.Adapter.ListTools("github:work", TestContext.Current.CancellationToken);
+        var called = await world.Adapter.Call("github:work", "close_issue", """{"owner":"acme","repo":"app","number":42}""", TestContext.Current.CancellationToken);
+
+        Assert.Contains(("close_issue", "rest"), listed.Value.Select(static t => (t.Name, t.Source)));
+        Assert.True(called.IsSuccess);
+        var sent = Assert.Single(provider.Requests);
+        Assert.Equal(HttpMethod.Patch, sent.Method);
+        Assert.Equal("https://api.github.com/repos/acme/app/issues/42", sent.Uri);
+        Assert.Equal("""{"state":"closed"}""", sent.Body);
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task The_github_get_pr_checks_action_reads_commit_check_runs_with_query_params()
+    {
+        var provider = new Recording("""{"total_count":2,"check_runs":[]}""");
+        using var http = new HttpClient(provider, disposeHandler: false);
+        var world = new World(http);
+        world.AddRest("github:work", "github", RestCredential);
+
+        var listed = await world.Adapter.ListTools("github:work", TestContext.Current.CancellationToken);
+        var called = await world.Adapter.Call("github:work", "get_pr_checks", """{"owner":"acme","repo":"app","ref":"abc123","status":"completed","per_page":"50"}""", TestContext.Current.CancellationToken);
+
+        Assert.Contains(("get_pr_checks", "rest"), listed.Value.Select(static t => (t.Name, t.Source)));
+        Assert.True(called.IsSuccess);
+        var sent = Assert.Single(provider.Requests);
+        Assert.Equal(HttpMethod.Get, sent.Method);
+        Assert.Equal("https://api.github.com/repos/acme/app/commits/abc123/check-runs?status=completed&per_page=50", sent.Uri);
+    }
+
+    [Fact(Timeout = 60_000)]
     public async Task A_path_argument_with_a_quote_is_url_escaped_as_the_value_it_is_not_as_json_text()
     {
         var provider = new Recording("{}");

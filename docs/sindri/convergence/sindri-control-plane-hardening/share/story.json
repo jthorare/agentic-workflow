@@ -1,0 +1,212 @@
+{
+  "title": "Sindri Control Plane Hardening",
+  "eyebrow": "TDD · Sindri Control Plane · 6 PRs",
+  "headline": "Filtered PR wakes, single-use approvals,",
+  "headline_em": "and cache-safe agent routing.",
+  "lede": "Six focused pull requests stop bot chatter from waking sessions, bind approvals to single-use SQLite tokens, pool fresh worktrees under a 5/7 WIP cap, detect Terraform collisions deterministically, protect warm prompt caches, and preview visual proofs in DecisionSheet.",
+  "user_facing": true,
+  "notes": "Walk the team through two chapters: signal and approval integrity first, then worktree concurrency, cache-safe routing, and visual proofs. Close with the three open policy decisions.",
+  "chips": [
+    { "text": "Sindri Control Plane" },
+    { "text": "6 PRs · 3 Milestones" },
+    { "text": "Reconciles #4912–#5475" }
+  ],
+  "stats": [
+    { "value": "9 → 0", "label": "bash-poll premature turn-ends", "goal": true },
+    { "value": "1x", "label": "single-use apr_<ulid> approval redeem" },
+    { "value": "5 / 7", "label": "default active-agent / open-PR WIP cap", "goal": true },
+    { "value": "≥50k", "label": "cached-prefix model switch guard" }
+  ],
+  "chapters": [
+    {
+      "id": "integrity",
+      "title": "Signal & Approval Integrity",
+      "summary": "Drop noisy PR chatter, end bash sleep loops, and lock high-risk approvals to one human click.",
+      "sections": [
+        {
+          "type": "problem",
+          "title": "Unfiltered PR chatter and open approval seams burn turns and risk replay",
+          "lede": "Raw GitHub feeds wake Opus on bot acks, agents loop sleep in bash, and any session can answer owner prompts.",
+          "pains": [
+            { "title": "Noisy PR wakes & sleep loops", "text": "Linear, Mintlify, and planning acks wake sessions needlessly, while bash sleep polling ended nine turns early." },
+            { "title": "Replayable & agent-answered approvals", "text": "AnswerQuestionService accepts session actors today, and in-memory challenges vanish on restart." },
+            { "title": "Context drops on cold switches", "text": "Handoffs carry unstructured prose, forcing the next session to re-read open files from scratch." }
+          ],
+          "image": {
+            "src": "diagrams/overview.svg",
+            "alt": "Six-layer Sindri control plane hardening overview from PR watch through approvals, worktrees, collision radar, routing, and DecisionSheet previews",
+            "caption": "Six deterministic control-plane seams guard every agent wake, approval, worktree, and model pick."
+          }
+        },
+        {
+          "type": "fix",
+          "title": "Four deterministic guards before any agent wakes",
+          "thesis": "Enforce ==signal hygiene== and ==human-only single-use approvals== inside C# before any LLM turn starts.",
+          "pieces": [
+            { "label": "1 · Filter & Debounce", "title": "PrWatchEventFilter + 90s coalescing", "text": "Drops bot ack noise and folds rapid PR bursts into one wake; terminal merges flush immediately.", "where": "PR 1 · GitHubEventPoller" },
+            { "label": "2 · Durable Park", "title": "pr_wait MCP & graph node", "text": "Parks workflows and sessions on Temporal timers and signals with zero shell sleep loops.", "where": "PR 1 · GraphWorkflow.Wait" },
+            { "label": "3 · Single-Use Token", "title": "Human-only apr_<ulid> in SQLite", "text": "Rejects agent callers with SND-AUTH-002 and consumes each approval token atomically once.", "where": "PR 2 · AnswerQuestionService" },
+            { "label": "4 · Inbox & Handoff", "title": "Owner/Minion split + ColdSwitchBrief", "text": "Routes routine syncs out of NeedsYou and requires a 5-line brief on every handoff.", "where": "PR 2 · CreateHandoffItem" }
+          ],
+          "not_building": [
+            "An LLM classifier to filter GitHub bot noise",
+            "Auto-approvals triggered by launched agent sessions"
+          ],
+          "building": [
+            "Pure C# bot and prefix rules with 90s per-PR debounce",
+            "Additive SQLite approval_tokens table with atomic redeem"
+          ],
+          "building_note": "Every owner approval stays gated on a live human actor."
+        },
+        {
+          "type": "lifecycle",
+          "title": "ApprovalToken apr_<ulid> redeems exactly once",
+          "lede": "Agent callers are refused without touching the token; duplicate human clicks fail with SND-APR-409. Try it.",
+          "states": [
+            { "name": "Issued", "desc": "minted in SQLite", "tone": "accent" },
+            { "name": "OwnerInbox", "desc": "awaiting human", "tone": "warn" },
+            { "name": "Refused", "desc": "SND-AUTH-002", "tone": "bad" },
+            { "name": "Consumed", "desc": "redeemed once", "tone": "good" },
+            { "name": "ReplayRejected", "desc": "SND-APR-409", "tone": "bad" },
+            { "name": "Expired", "desc": "15m TTL elapsed", "tone": "mute" }
+          ],
+          "start": "Issued",
+          "actions": [
+            { "actor": "Control Plane", "label": "Route to Owner", "from": ["Issued"], "to": "OwnerInbox" },
+            { "actor": "Agent Session", "label": "Call Answer", "from": ["OwnerInbox"], "to": "Refused" },
+            { "actor": "Control Plane", "label": "Keep Token Open", "from": ["Refused"], "to": "OwnerInbox" },
+            { "actor": "Human Owner", "label": "Approve Once", "from": ["OwnerInbox"], "to": "Consumed" },
+            { "actor": "Duplicate Click", "label": "Redeem Again", "from": ["Consumed"], "to": "ReplayRejected" },
+            { "actor": "Clock", "label": "Expire 15m TTL", "from": ["OwnerInbox"], "to": "Expired" }
+          ],
+          "rule": "UPDATE approval_tokens\nSET consumed_at = @now, consumed_by = @human\nWHERE token_id = @id\n  AND consumed_at IS NULL\n  AND expires_at > @now"
+        },
+        {
+          "type": "diagram",
+          "title": "Approval token & inbox gating state machine",
+          "src": "diagrams/approval-lifecycle.svg",
+          "alt": "State diagram showing OwnerInbox vs MinionInbox routing, SND-AUTH-002 agent refusal, atomic SQLite consumption, SND-APR-409 replay rejection, and expiry",
+          "caption": "Owner decisions mint durable SQLite tokens; minion coordination stays off NeedsYou."
+        }
+      ]
+    },
+    {
+      "id": "concurrency-routing",
+      "title": "Concurrency, Cache-Safe Routing & Visual Proofs",
+      "summary": "Keep parallel worktrees fresh and conflict-free, protect warm caches, and render proofs beside Approve.",
+      "sections": [
+        {
+          "type": "compare",
+          "title": "Worktrees, collisions, and model routing before vs after",
+          "before_label": "Today",
+          "after_label": "Hardened Control Plane",
+          "before": [
+            { "name": "OneOffWorktrees uses local HEAD", "sub": "inherits stale branches; no idle pool reuse" },
+            { "name": "Unbounded parallel fan-out", "sub": "agents collide on files and Terraform roots" },
+            { "name": "ModelPicker unwired in GraphWorkflow", "sub": "mid-turn downgrade drops 226k warm cache" }
+          ],
+          "after": [
+            { "name": "origin/main default + reuse-clean", "sub": "<200ms idle recycle; 5-agent / 7-PR WIP cap", "hi": true },
+            { "name": "30s Layer-0 collision radar", "sub": "git diff warnings + hard TF-root block (SND-WT-011)", "hi": true },
+            { "name": "Risk floors + 50k cache guard + 0.10x", "sub": "Opus floor for IaC/auth; accurate cache budgets", "hi": true }
+          ]
+        },
+        {
+          "type": "diagram",
+          "title": "ModelPicker risk floors, 50k cache guard & 0.10x budget math",
+          "src": "diagrams/routing-guard.svg",
+          "alt": "Flowchart of GraphWorkflow agent node routing through Strong risk floors, 50k cached-prefix switch guard, ModelPicker, and 0.10x cache-read budget accounting",
+          "caption": "High-risk tags force Strong tier; warm caches above 50k tokens hold their active model."
+        },
+        {
+          "type": "model",
+          "title": "Minimal additive schema and profile extensions",
+          "tables": [
+            {
+              "name": "approval_tokens",
+              "status": "new",
+              "cols": [
+                { "name": "token_id", "type": "text (apr_ulid)", "key": true },
+                { "name": "run_id · node_id", "type": "text" },
+                { "name": "subject_hash", "type": "text" },
+                { "name": "expires_at · consumed_at", "type": "iso8601" },
+                { "name": "consumed_by", "type": "text, nullable" }
+              ]
+            },
+            {
+              "name": "profile.yaml",
+              "status": "changed",
+              "cols": [
+                { "name": "workflow.pr.debounceSeconds", "type": "int (90)", "added": true },
+                { "name": "limits.max_active_agents", "type": "int (5)", "added": true },
+                { "name": "limits.max_open_prs", "type": "int (7)", "added": true },
+                { "name": "workflow.docs.livingDocs", "type": "glob[]", "added": true }
+              ]
+            },
+            {
+              "name": "view_needs_you",
+              "status": "changed",
+              "cols": [
+                { "name": "channel", "type": "owner | minion", "added": true },
+                { "name": "artifacts", "type": "json[], nullable", "added": true }
+              ]
+            }
+          ],
+          "rules": [
+            { "title": "Profile hash safe", "text": "Every new profile key omits when null, keeping existing hashes intact." },
+            { "title": "Replay safe", "text": "GraphWorkflow changes sit behind `Workflow.Patched(...)` markers." }
+          ]
+        },
+        {
+          "type": "decisions",
+          "title": "Locked engineering decisions",
+          "items": [
+            { "q": "Approval persistence", "a": "SQLite approval_tokens", "text": "Survives daemon restarts and prevents duplicate redemption atomically." },
+            { "q": "Collision detection", "a": "Pure Layer-0 git diff", "text": "Zero LLM calls on the 30s tick or pre-dispatch Terraform gate." },
+            { "q": "Cache-read accounting", "a": "0.10x weighted tokens", "text": "Matches real provider cache pricing across both spend and run token budgets." }
+          ]
+        },
+        {
+          "type": "slices",
+          "title": "Six reviewable PRs across three milestones",
+          "items": [
+            { "title": "PR 1 · PR Watch Filter & pr_wait", "text": "Drop bot noise, 90s burst debounce, durable `pr_wait` MCP & graph node.", "tags": ["M1", "polling"] },
+            { "title": "PR 2 · Inbox Split & ApprovalToken", "text": "Owner and Minion channels, human-only question answers, SQLite single-use tokens, and five-line handoff briefs.", "tags": ["M1", "auth"] },
+            { "title": "PR 3 · OneOffWorktrees & WIP Caps", "text": "`origin/main` default, `<200ms` `--reuse-clean` pool, 5-agent / 7-PR limits.", "tags": ["M2", "worktrees"] },
+            { "title": "PR 4 · Layer-0 Collision Radar", "text": "30s git-diff overlap scan, `collision.detected` events, Terraform-root block (`SND-WT-011`).", "tags": ["M2", "radar"] },
+            { "title": "PR 5 · ModelPicker & Cache Guard", "text": "Wire `ModelPicker` in `GraphWorkflow`, risk floors, 50k switch guard, 0.10x cache weight.", "tags": ["M3", "routing"] },
+            { "title": "PR 6 · DecisionSheet Previews & LivingDocs", "text": "Inline PNG/SVG/HTML previews, `sindri artifact attach --pr`, `infra/projects/**/*.md` sync.", "tags": ["M3", "ui"] }
+          ],
+          "done": [
+            "Performance sweep: <200ms reuse-clean, <50ms collision tick, <100ms DecisionSheet preview render.",
+            "Bug sweep: every surface walked twice with zero untracked findings."
+          ],
+          "questions": [
+            "Keep full 90s debounce on changes_requested reviews?",
+            "Warn only on shared Terraform modules while hard-blocking state roots?"
+          ]
+        }
+      ]
+    }
+  ],
+  "asks": [
+    {
+      "q": "Keep the full 90s debounce on changes_requested reviews?",
+      "options": ["Yes, coalesce inline threads (recommended)", "Flush immediately on changes_requested"],
+      "notes": "Reviewers normally post inline threads right after clicking Request Changes; 90s batches them into one agent turn."
+    },
+    {
+      "q": "Warn or hard-block on shared Terraform module overlaps?",
+      "options": ["Warn on shared modules, block exclusive roots (recommended)", "Hard-block every .tf directory"],
+      "notes": "Exclusive roots with backend.tf hold state locks; shared modules are safe to warn on without stalling unrelated environments."
+    },
+    {
+      "q": "Allow urgent hotfix overflow above the 5-agent / 7-PR WIP cap?",
+      "options": ["Yes, 1 reserved urgent slot with audit log (recommended)", "Strict 5/7 cap everywhere"],
+      "notes": "Protects normal campaign throughput while keeping an escape hatch for production incidents."
+    }
+  ],
+  "links": [
+    { "text": "Engineering TDD", "href": "tdd.html" }
+  ]
+}

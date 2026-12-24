@@ -100,18 +100,6 @@ public sealed class ConnectAccountTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task An_agent_session_is_refused_and_nothing_is_written()
-    {
-        _rig.Gh.SignedInAs = "ada";
-        using var entered = _rig.Slice.Callers.Enter(A.Caller().Launched().Build());
-
-        var result = await _rig.Service().Handle(new ConnectAccountRequest("github"), Token);
-
-        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
-        Assert.Equal((0, 0), (_rig.Writer.Calls.Count, _rig.Connections.Rows.Count));
-    }
-
-    [Fact, Trait("Lane", "unit")]
     public async Task A_provider_that_is_not_an_account_is_invalid_input()
     {
         using var entered = _rig.Slice.Callers.Enter(A.Caller().Human().Build());

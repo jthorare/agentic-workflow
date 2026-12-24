@@ -1,0 +1,8 @@
+flowchart LR
+  RAW["Local Judge Telemetry<br/>5,154 sessions"] --> SAN["Sanitizer<br/>Strip secrets & PII"]
+  SAN --> FIX["Golden Fixtures<br/>4 gates JSONL"]
+  FIX --> RUN["Offline Replay Runner<br/>Aw.Judge.Tests"]
+  RUN --> CM["Confusion Matrix<br/>Precision · Recall · FI rate"]
+  RUN --> LAT["Latency & Cost Check<br/>PreRule hit ratio"]
+  CM --> GATE["CI Threshold Guard<br/>Fail on regression"]
+  LAT --> GATE

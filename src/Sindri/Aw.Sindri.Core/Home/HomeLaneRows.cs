@@ -94,7 +94,10 @@ public static class HomeLaneRows
         IReadOnlyList<HomeEdge> edges = lane.SessionName is { } tmux
             ? [.. queue.Where(q => string.Equals(q.From, tmux, StringComparison.Ordinal)).Select(q => new HomeEdge(id.Value, ReadyKey(repo, q.Pr), HomeEdgeKind.ItemOf))]
             : [];
-        var row = Row(new RowWords(id, HomeKind.LaneRecycle, $"{name}: {size}, recycle from a digest", RecycleWhy(lane.Tokens), name, $"lane {name}", LaneWeight), links, ["copy-digest-request", "open-session"], source);
+        var row = Row(new RowWords(id, HomeKind.LaneRecycle, $"{name}: {size}, recycle from a digest", RecycleWhy(lane.Tokens), name, $"lane {name}", LaneWeight), links, ["copy-digest-request", "open-session"], source) with
+        {
+            Channel = HomeChannel.Minion,   // why: the meta lane recycles a lane at its mark by routine; the owner reads it in the minion queue
+        };
         return new HomeRaise(row, edges);
     }
 

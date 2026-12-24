@@ -17,17 +17,18 @@ namespace Aw.Sindri.Features.CreateItem;
 /// 'item.linked' row under the key the node uses, so a repeat is a no-op and a link that is there is never written twice. Per run, when the run has no item, it sets the item made first
 /// (the lowest 'item.created' ledger sequence), the one the node's own first-wins write would have set. A run that has an item keeps it: it was shown already.
 /// A crash after the item was made and before the node output was recorded leaves an item this pass cannot see (it reads node outputs only).
+/// An 'itemId' is only a claim (issue 5259): a test run's fenced 'create_item' hands on a made-up id, a live re-run restores that output, and any node may name one. So a test run
+/// is left alone, and of a live run's ids only those the ledger has an 'item.created' for are linked or set; the others are passed over without an error. A link about an item that
+/// was never created can't be folded into the items view.
 /// </summary>
 /// <param name="runs">The runs and their node outputs.</param>
-/// <param name="ledger">Appends the link rows and orders the made items.</param>
+/// <param name="ledger">Appends the link rows and says which items were made, and in which order.</param>
 /// <param name="held">The lease this process holds.</param>
 /// <param name="events">Builds the entries.</param>
 /// <param name="callers">Enters 'service:workflow', the actor of the live path.</param>
 /// <param name="ids">The command id of a link row.</param>
 internal sealed class RunItemLinker(IWorkflowRunStore runs, ILedgerStore ledger, HeldLease held, EventFactory events, ICallerContextAccessor callers, IIdGenerator ids)
 {
-    private const int PageSize = 500;
-
     /// <summary>One run's pass.</summary>
     /// <param name="run">The run.</param>
     /// <param name="cancellationToken">Cancels the pass.</param>
@@ -39,22 +40,46 @@ internal sealed class RunItemLinker(IWorkflowRunStore runs, ILedgerStore ledger,
             return (0, SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)"));
         }
 
-        var rows = await runs.NodeRuns(run, cancellationToken).ConfigureAwait(false);
-        if (rows.IsError)
+        var created = await Made(run, cancellationToken).ConfigureAwait(false);
+        if (created.IsError)
         {
-            return (0, rows.Error);
+            return (0, created.Error);
         }
 
-        var made = rows.Value.Where(static r => r.Status == NodeRunStatus.Succeeded).Select(ItemOf).OfType<ItemId>().Distinct().ToList();
-        if (made.Count == 0)
+        if (created.Value.Count == 0)
         {
             return (0, null);
         }
 
+        var made = created.Value;
         using var entered = callers.EnterService("workflow");
         var (writes, failure) = await LinkAll(run, made, grant, cancellationToken).ConfigureAwait(false);
-        var set = await SetRunItem(run, made, cancellationToken).ConfigureAwait(false);
+        var set = await SetRunItem(run, made[0], cancellationToken).ConfigureAwait(false);
         return set.IsError ? (writes, failure ?? set.Error) : (writes + set.Value, failure);
+    }
+
+    /// <summary>The items the run made, the one made first at the head: what its succeeded nodes name in 'itemId', less what the ledger never created. None for a test run.</summary>
+    private async ValueTask<Result<List<ItemId>>> Made(WorkflowRunId run, CancellationToken cancellationToken)
+    {
+        var current = await runs.Get(run, cancellationToken).ConfigureAwait(false);
+        if (current.IsError)
+        {
+            return current.Error;
+        }
+
+        if (string.Equals(current.Value.Mode, WorkflowRunMode.Test, StringComparison.Ordinal))
+        {
+            return new List<ItemId>();   // why: a test run writes nothing (spec 2026-11-12 §5.1), and the item its 'create_item' names was never created
+        }
+
+        var rows = await runs.NodeRuns(run, cancellationToken).ConfigureAwait(false);
+        if (rows.IsError)
+        {
+            return rows.Error;
+        }
+
+        var named = rows.Value.Where(static r => r.Status == NodeRunStatus.Succeeded).Select(ItemOf).OfType<ItemId>().Distinct().ToList();
+        return named.Count == 0 ? named : await Created(named, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Appends the run's link row for each item; a row already there counts as no write. The first failure is kept and the others still run.</summary>
@@ -80,7 +105,8 @@ internal sealed class RunItemLinker(IWorkflowRunStore runs, ILedgerStore ledger,
         return (writes, failure);
     }
 
-    private async ValueTask<Result<int>> SetRunItem(WorkflowRunId run, List<ItemId> made, CancellationToken cancellationToken)
+    /// <summary>Sets the run's item to <paramref name="first"/>, the item made first, when the run has none; 1 when it wrote, 0 when the run has an item.</summary>
+    private async ValueTask<Result<int>> SetRunItem(WorkflowRunId run, ItemId first, CancellationToken cancellationToken)
     {
         var current = await runs.Get(run, cancellationToken).ConfigureAwait(false);
         if (current.IsError)
@@ -93,47 +119,29 @@ internal sealed class RunItemLinker(IWorkflowRunStore runs, ILedgerStore ledger,
             return 0;
         }
 
-        var first = made.Count == 1 ? (Result<ItemId>)made[0] : await FirstMade(made, cancellationToken).ConfigureAwait(false);
-        if (first.IsError)
-        {
-            return first.Error;
-        }
-
-        var set = await runs.SetItem(run, first.Value, cancellationToken).ConfigureAwait(false);
+        var set = await runs.SetItem(run, first, cancellationToken).ConfigureAwait(false);
         return set.IsError ? set.Error : 1;
     }
 
-    /// <summary>The item of <paramref name="made"/> with the lowest 'item.created' sequence; an item the ledger has no row for sorts after the others, by id.</summary>
-    private async ValueTask<Result<ItemId>> FirstMade(List<ItemId> made, CancellationToken cancellationToken)
+    /// <summary>The items of <paramref name="named"/> the ledger created, the one made first (the lowest 'item.created' sequence) at the head; an item with no 'item.created' is left out.</summary>
+    private async ValueTask<Result<List<ItemId>>> Created(List<ItemId> named, CancellationToken cancellationToken)
     {
-        var wanted = made.Select(static i => i.Value).ToHashSet(StringComparer.Ordinal);
-        var sequences = new Dictionary<string, long>(StringComparer.Ordinal);
-        var after = 0L;
-        while (sequences.Count < wanted.Count)
+        var created = new List<(ItemId Item, long Sequence)>(named.Count);
+        foreach (var item in named)
         {
-            var page = await ledger.ReadAfter(after, PageSize, cancellationToken).ConfigureAwait(false);
-            if (page.IsError)
+            var recorded = await ledger.ByKey($"{EventTypes.ItemCreated}:{item.Value}", cancellationToken).ConfigureAwait(false);
+            if (recorded.IsError)
             {
-                return page.Error;
+                return recorded.Error;
             }
 
-            if (page.Value.Count == 0)
+            if (recorded.Value is { } made)
             {
-                break;
+                created.Add((item, made.Sequence));
             }
-
-            foreach (var recorded in page.Value)
-            {
-                if (recorded.Envelope.Type == EventTypes.ItemCreated && recorded.Item is { } item && wanted.Contains(item))
-                {
-                    sequences[item] = recorded.Sequence;
-                }
-            }
-
-            after = page.Value[^1].Sequence;
         }
 
-        return made.OrderBy(i => sequences.TryGetValue(i.Value, out var sequence) ? sequence : long.MaxValue).ThenBy(static i => i.Value, StringComparer.Ordinal).First();
+        return created.OrderBy(static c => c.Sequence).Select(static c => c.Item).ToList();
     }
 
     /// <summary>The item id a node run's output holds in 'itemId', or null for a node that makes none.</summary>

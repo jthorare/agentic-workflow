@@ -10,7 +10,7 @@ namespace Aw.Sindri.Tests.Sessions;
 
 /// <summary>
 /// The preview's two tmux calls (collector spec CA-9, CI-5, CI-10) against a stand-in program that records its argv and environment: the exact argv, the socket
-/// flag before every verb, the 64 KiB tail, the one 1 s deadline and the preview's own timeout mark. Never a real tmux.
+/// and UTF-8 flags before every verb, the 64 KiB tail, the one 1 s deadline and the preview's own timeout mark. Never a real tmux.
 /// </summary>
 [UnsupportedOSPlatform("windows")]
 public sealed class PreviewTmuxCliTests : IDisposable
@@ -30,10 +30,10 @@ public sealed class PreviewTmuxCliTests : IDisposable
         var lines = new[]
         {
             $"if [ -f '{Marker("hang")}' ]; then : > '{Marker("started")}'; exec sleep 30; fi",
-            $"if [ \"$3\" = capture-pane ] && [ -f '{Marker("hang-capture")}' ]; then : > '{Marker("capture-started")}'; exec sleep 30; fi",
-            $"if [ \"$3\" = display-message ] && [ -f '{Marker("hold-display")}' ]; then : > '{Marker("display-started")}'; while [ ! -f '{Marker("go")}' ]; do sleep 0.05; done; fi",
+            $"if [ \"$4\" = capture-pane ] && [ -f '{Marker("hang-capture")}' ]; then : > '{Marker("capture-started")}'; exec sleep 30; fi",
+            $"if [ \"$4\" = display-message ] && [ -f '{Marker("hold-display")}' ]; then : > '{Marker("display-started")}'; while [ ! -f '{Marker("go")}' ]; do sleep 0.05; done; fi",
             $"{{ printf 'ARGS'; for a in \"$@\"; do printf ' [%s]' \"$a\"; done; echo; env | grep '^TMUX' | sed 's/^/ENV /'; }} >> '{Log}'",
-            "case \"$3\" in",
+            "case \"$4\" in",
             "  display-message) echo 4242 ;;",
             "  list-panes) printf '4242\\tapi\\t0\\t1\\t%%5\\n' ;;",
             "  list-clients) printf '777\\t/dev/pts/3\\tapi\\n' ;;",
@@ -60,8 +60,8 @@ public sealed class PreviewTmuxCliTests : IDisposable
             Assert.Equal(PaneReadKind.Captured, read.Kind);
             Assert.Equal((4242, "first\nsecond\n"), (read.PanePid, Encoding.UTF8.GetString(read.Capture.Span)));
             Assert.Equal(
-                ["ARGS [-S] [/tmp/tmux-1000/t1] [display-message] [-p] [-t] [%5] [#{pane_pid}]",
-                    "ARGS [-S] [/tmp/tmux-1000/t1] [capture-pane] [-p] [-J] [-S] [-40] [-t] [%5]"],
+                ["ARGS [-S] [/tmp/tmux-1000/t1] [-u] [display-message] [-p] [-t] [%5] [#{pane_pid}]",
+                    "ARGS [-S] [/tmp/tmux-1000/t1] [-u] [capture-pane] [-p] [-J] [-S] [-40] [-t] [%5]"],
                 Calls());   // no ENV line: neither TMUX nor TMUX_PANE reached a child
         }
         finally
@@ -83,8 +83,8 @@ public sealed class PreviewTmuxCliTests : IDisposable
         }
 
         Assert.Equal(5, verbs.Length);
-        Assert.Equal(["list-sessions", "list-panes", "list-clients", "display-message", "capture-pane"], Calls().Select(static c => c.Split(']')[2].TrimStart(' ', '[')), StringComparer.Ordinal);
-        Assert.All(Calls(), static call => Assert.StartsWith("ARGS [-S] [/tmp/tmux-1000/t1] [", call, StringComparison.Ordinal));
+        Assert.Equal(["list-sessions", "list-panes", "list-clients", "display-message", "capture-pane"], Calls().Select(static c => c.Split(']')[3].TrimStart(' ', '[')), StringComparer.Ordinal);
+        Assert.All(Calls(), static call => Assert.StartsWith("ARGS [-S] [/tmp/tmux-1000/t1] [-u] [", call, StringComparison.Ordinal));
     }
 
     [Fact, Trait("Lane", "integration")]

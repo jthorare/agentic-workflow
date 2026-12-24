@@ -159,6 +159,17 @@ internal static class McpArguments
         return ContextErrors.McpArgumentsInvalid.With($"{tool} needs '{name}', one of {string.Join(", ", names)} (fix: call it with {{\"{name}\": \"{names[0]}\"}})");
     }
 
+    /// <summary>Returns the error of a failed result, or null when it succeeded.</summary>
+    /// <typeparam name="T">The result's value type.</typeparam>
+    /// <param name="result">The bound argument result.</param>
+    /// <returns>The error, or null.</returns>
+    internal static Error? Failed<T>(Result<T> result) => result.IsError ? result.Error : null;
+
+    /// <summary>Returns the first non-null error in <paramref name="errors"/>, or null.</summary>
+    /// <param name="errors">Candidate binding errors in check order.</param>
+    /// <returns>The first error, or null.</returns>
+    internal static Error? FirstError(params Error?[] errors) => errors.FirstOrDefault(static e => e is not null);
+
     private static Error? ReadWhole(IDictionary<string, JsonElement>? arguments, string name, out int? number)
     {
         number = null;

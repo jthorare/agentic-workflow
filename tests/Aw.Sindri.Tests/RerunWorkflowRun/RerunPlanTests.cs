@@ -107,6 +107,15 @@ public sealed class RerunPlanTests
         => Assert.Equal([branch], RerunPlan.Branches(Node("a", "condition"), [Row("a", NodeRunStatus.Succeeded, output)]), StringComparer.Ordinal);
 
     [Theory]
+    [InlineData("invariant_gate", "{\"passed\":true,\"reason\":\"\"}", "pass")]
+    [InlineData("invariant_gate", "{\"passed\":false,\"reason\":\"x\"}", "fail")]
+    [InlineData("command_gate", "{\"executed\":true,\"exitCode\":0}", "succeeded")]
+    [InlineData("command_gate", "{\"executed\":true,\"exitCode\":2}", "failed")]
+    [InlineData("command_gate", "{\"executed\":false,\"exitCode\":-1}", "refused")]
+    public void A_gate_took_the_branch_its_stored_output_says(string type, string output, string branch)
+        => Assert.Equal([branch], RerunPlan.Branches(Node("a", type), [Row("a", NodeRunStatus.Succeeded, output)]), StringComparer.Ordinal);
+
+    [Theory]
     [InlineData("{\"answer\":\"yes\",\"answeredBy\":\"human:app\"}", "answered")]
     [InlineData("{\"answer\":\"\",\"answeredBy\":\"timeout\"}", "timeout")]
     public void An_ask_owner_took_answered_or_timeout_by_who_answered(string output, string branch)
@@ -119,6 +128,14 @@ public sealed class RerunPlanTests
     [InlineData("condition", "not json")]
     public void A_branching_step_whose_row_does_not_say_its_branch_has_no_branch(string type, string? output)
         => Assert.Null(RerunPlan.Branches(Node("a", type), [Row("a", NodeRunStatus.Succeeded, output)]));
+
+    [Theory]
+    [InlineData("pass", new[] { "out", "pass" })]
+    [InlineData("noChange", new[] { "noChange" })]
+    [InlineData("prClosed", new[] { "prClosed" })]
+    [InlineData("no_code", new string[0])]
+    public void A_skill_step_takes_what_the_walk_took_for_its_outcome(string outcome, string[] branches)
+        => Assert.Equal(branches, RerunPlan.Branches(Node("a", "run_skill"), [Row("a", NodeRunStatus.Succeeded, $"{{\"outcome\":\"{outcome}\"}}")]), StringComparer.Ordinal);
 
     [Fact]
     public void Any_other_step_took_out()

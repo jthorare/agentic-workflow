@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Infrastructure.Launch;
 
@@ -27,6 +28,15 @@ public sealed class SandboxPolicyFilesTests
         JsonDocument.Parse(StepPolicyFile.Render(policy, new SandboxPolicyOverlay(inner, InnerSandboxOn: innerSandbox))).RootElement.Clone();
 
     private static string[] Strings(JsonElement array) => [.. array.EnumerateArray().Select(static e => e.GetString()!)];
+
+    [Fact]
+    public void A_default_Step_runs_in_bypassPermissions_with_nothing_disabling_it()
+    {
+        var permissions = Render(_readOnly with { Mode = StepPermissionMode.Default }, _refuse).GetProperty("permissions");
+
+        Assert.Equal("bypassPermissions", permissions.GetProperty("defaultMode").GetString());
+        Assert.False(permissions.TryGetProperty("disableBypassPermissionsMode", out _));
+    }
 
     [Fact]
     public void A_refusing_plan_sets_dontAsk_explicitly()
@@ -113,5 +123,13 @@ public sealed class SandboxPolicyFilesTests
         var args = SandboxPolicyFiles.CodexOverrides(new StepPolicy([], StepPermissionMode.ReadOnly, "/work/wt"));
 
         Assert.Equal(["-c", "approval_policy=\"never\"", "-c", "sandbox_workspace_write.network_access=false"], args);
+    }
+
+    [Fact]
+    public void Codex_under_seatbelt_disables_inner_sandbox_to_avoid_nested_sandbox_exec_exit_71()
+    {
+        var args = SandboxPolicyFiles.CodexOverrides(new StepPolicy([], StepPermissionMode.Default, WritablePath: null), SandboxMechanism.Seatbelt);
+
+        Assert.Equal(["-c", "approval_policy=\"never\"", "-c", "sandbox_mode=\"danger-full-access\""], args);
     }
 }

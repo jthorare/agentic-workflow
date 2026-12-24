@@ -1,0 +1,1 @@
+[issue] stale-save: save_name overwrites a newer email with the stale snapshot

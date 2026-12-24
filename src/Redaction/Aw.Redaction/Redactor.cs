@@ -34,6 +34,13 @@ public sealed class Redactor : IRedactor
             _matchTimeout);
     }
 
+    /// <summary>
+    /// A redactor over only this one's fixed-prefix rules (a key that starts 'sk-ant-', 'ghp_', 'AKIA' or '-----BEGIN',
+    /// and the like), with the same timeout: for the lines of a binary file, where byte noise matches the rules that go
+    /// by shape alone (a URL with a password, a name=value pair). A configured extra pattern is not one of them.
+    /// </summary>
+    public Redactor FixedPrefixRules => field ??= new Redactor([.. _rules.Where(static r => r.FixedPrefix)], _matchTimeout, _clock);
+
     /// <summary>With extra patterns, a whole scrub may take this many times its per-pattern match timeout.</summary>
     public const int ScanBudgetFactor = 4;
 

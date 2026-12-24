@@ -56,5 +56,10 @@ internal static class SessionRoute
         _ => SindriErrors.InvalidInput.With("inWorkflow is true or false"),
     };
 
+    internal static Result<BoardId?> Board(string? board) =>
+        string.IsNullOrEmpty(board) ? (BoardId?)null
+        : BoardId.TryFrom(board, out var id) ? id
+        : SindriErrors.InvalidInput.With("board is a board id (sindri board list shows them)");
+
     private static string Echo(string value) => SafeText.Line(SafeText.Escape(value), 80);
 }

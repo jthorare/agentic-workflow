@@ -29,17 +29,18 @@ public static partial class TmuxAllowlist
 
         var launch = list == TmuxList.Launch;
         var rest = args.Skip(1).ToArray();
-        var problem = args[0] switch
+        var problem = args[0].EndsWith("-buffer", StringComparison.Ordinal) ? Buffer(args[0], rest) : args[0] switch
         {
             "capture-pane" => CapturePane(rest),
             "send-keys" => SendKeys(rest),
-            "load-buffer" => rest is ["-b", "sindri-paste", "-"] ? null : "load-buffer takes only '-b sindri-paste -'",
-            "paste-buffer" => PasteBuffer(rest),
+            "copy-mode" or "if-shell" => LiveScreen(args[0], rest),
+            "-u" => ControlAttach(rest),
+            "refresh-client" => rest is ["-A", { } resume] && Resume.IsMatch(resume) ? null : "refresh-client takes only '-A %N:continue'",
             "display-message" => DisplayMessage(rest),
             "list-clients" => Flags(rest, valued: ["-t", "-F"], bare: [], mustHave: ["-t"], target: "-t"),
             "list-panes" => ListPanes(rest, launch),
             "new-session" when launch => NewSession(rest),
-            "set-option" when launch => rest is ["-t", { } target, "remain-on-exit", "on"] ? OwnedSession(target) : "set-option takes only '-t <session> remain-on-exit on'",
+            "set-option" when launch => SetOption(rest),
             "resize-window" when launch => ResizeWindow(rest),
             "has-session" when launch => rest is ["-t", { } target] ? Target(target) : "has-session takes only '-t <target>'",
             "list-sessions" when launch => rest is [] or ["-F", _] ? null : "list-sessions takes only '-F <format>'",
@@ -50,6 +51,13 @@ public static partial class TmuxAllowlist
     }
 
     private static Error Refuse(string reason) => KernelErrors.Invalid.With("tmux call refused: " + reason);
+
+    private static string? SetOption(string[] args) => args switch
+    {
+        ["-t", { } target, "remain-on-exit", "on"] => OwnedSession(target),
+        ["-w", "-t", { } target, "window-size", "latest"] => OwnedSession(target),
+        _ => "set-option takes only '-t <session> remain-on-exit on' or '-w -t <session> window-size latest'",
+    };
 
     private static string? CapturePane(string[] args)
     {
@@ -94,13 +102,40 @@ public static partial class TmuxAllowlist
         return tail switch
         {
             ["-l", "--", _] => null,
+            ["-H", _, ..] when tail.Skip(1).All(HexByte.IsMatch) => null,
             [{ } key] when IsKey(key) => null,
             [{ } key] => $"'{key}' is not a key on the list",
             _ => "send-keys takes '-l -- <text>' or one key name",
         };
     }
 
+    // The two calls about a pane somebody scrolled up: leaving copy mode, and sending a key only when it is not in it.
+    private static string? LiveScreen(string verb, string[] args) =>
+        string.Equals(verb, "if-shell", StringComparison.Ordinal) ? WhileLive(args)
+        : args is ["-q", "-t", { } target] ? Target(target)
+        : "copy-mode takes only '-q -t <target>', which leaves it";
+
+    // Never a shell: '-F' only reads a format, and the one command it may run sends a key or hex bytes to the pane it asked about.
+    private static string? WhileLive(string[] args) =>
+        args is ["-F", "-t", { } target, "#{pane_in_mode}", "", { } send] && send.Split(' ') is ["send-keys", "-t", { } to, .. var tail]
+        && string.Equals(to, target, StringComparison.Ordinal) && tail is not ["-l", ..] && SendKeys(["-t", to, .. tail]) is null
+            ? null
+            : "if-shell takes only the send that leaves copy mode alone";
+
+    // A control client that leaves the window's size and the session's environment (-E) alone, on one session named exactly.
+    private static string? ControlAttach(string[] args) =>
+        args is ["-C", "attach-session", "-E", "-f", "ignore-size,pause-after=5", "-t", ['=', ..] target] ? Target(target) : "-u takes only the control attach that keeps the size";
+
     private static bool IsKey(string key) => _keys.Contains(key) || ModifiedKey.IsMatch(key);
+
+    // The three verbs that touch a buffer, on both lists, and only a buffer Sindri named. 'delete-buffer' with no name deletes the newest one, which can be the owner's.
+    private static string? Buffer(string verb, string[] rest) => verb switch
+    {
+        "load-buffer" => rest is ["-b", { } buffer, "-"] && TmuxPasteBuffer.IsName(buffer) ? null : "load-buffer takes only '-b sindri-paste-<12 hex> -'",
+        "delete-buffer" => rest is ["-b", { } used] && TmuxPasteBuffer.IsName(used) ? null : "delete-buffer takes only '-b sindri-paste-<12 hex>'",
+        "paste-buffer" => PasteBuffer(rest),
+        _ => $"'{verb}' is on no list",
+    };
 
     private static string? PasteBuffer(string[] args)
     {
@@ -123,7 +158,7 @@ public static partial class TmuxAllowlist
             }
         }
 
-        return buffer != "sindri-paste" ? "paste-buffer uses only the buffer sindri-paste" : target is null ? "paste-buffer needs -t" : Target(target);
+        return !TmuxPasteBuffer.IsName(buffer) ? "paste-buffer uses only a paste's own buffer, sindri-paste-<12 hex>" : target is null ? "paste-buffer needs -t" : Target(target);
     }
 
     private static string? DisplayMessage(string[] args) =>
@@ -246,6 +281,12 @@ public static partial class TmuxAllowlist
 
     [GeneratedRegex(@"^(C|M)-[a-z]\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ModifiedKey { get; }
+
+    [GeneratedRegex(@"^[0-9a-f]{2}\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex HexByte { get; }
+
+    [GeneratedRegex(@"^%[0-9]+:continue\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Resume { get; }
 
     [GeneratedRegex(@"^-?[0-9]+\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Number { get; }

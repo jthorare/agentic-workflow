@@ -28,6 +28,7 @@ trap 'failopen host-term; trap - TERM; kill -TERM $$' TERM
 
 INPUT="$(cat 2>/dev/null || true)"
 [ -n "$INPUT" ] || { failopen empty-input; exit 0; }
+command -v jq > /dev/null 2>&1 || { failopen jq-missing; exit 0; }
 
 SESSION_ID="$(printf '%s' "$INPUT" | jq -r '.session_id // empty')"
 TEAMMATE_NAME="$(printf '%s' "$INPUT" | jq -r '.teammate_name // empty')"

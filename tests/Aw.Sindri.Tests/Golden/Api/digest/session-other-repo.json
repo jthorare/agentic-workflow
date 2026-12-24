@@ -1,0 +1,12 @@
+{
+  "enabled": true,
+  "timezone": "America/Los_Angeles",
+  "nextDue": "2026-01-01T16:30:00.0000000Z",
+  "latest": {
+    "due": "2025-12-31T16:30:00.0000000Z",
+    "at": "2025-12-31T16:30:20.0000000Z",
+    "since": "2025-12-30T16:30:00.0000000Z",
+    "groups": [],
+    "omitted": 4
+  }
+}

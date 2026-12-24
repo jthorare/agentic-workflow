@@ -204,7 +204,7 @@ for _ in 1 2; do
   case $? in
     0) say "fixed: $what" ;;
     3) exit 3 ;;
-    *) tier2 "$(case "$what" in down) echo "sindri --headless" ;; views) echo "sindri views rebuild" ;; esac)" ;;
+    *) tier2 "$(case "$what" in (down) echo "sindri --headless" ;; (views) echo "sindri views rebuild" ;; esac)" ;;
   esac
 done
 problem

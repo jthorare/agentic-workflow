@@ -9,7 +9,15 @@ namespace Aw.Sindri.Core.Home;
 /// <param name="Unavailable">Why aw-meta could not be read (missing, exit 2, JSON that does not parse), or null when it was.</param>
 public sealed record MetaTeamRead(long RecycleAt, IReadOnlyList<MetaLane> Lanes, IReadOnlyList<MetaQueuedPr> MergeQueue, IReadOnlyList<MetaUsage> Usage, string? RepoDirectory, string? Unavailable)
 {
-    /// <summary>A read that found no aw-meta team.</summary>
+    /// <summary>True when <see cref="Unavailable"/> says that aw-meta is not set up here (the program is missing, or it has no team), not that a read failed.</summary>
+    public bool NotSetUp { get; init; }
+
+    /// <summary>A box where aw-meta is not set up: the program is missing, or it has no team.</summary>
+    /// <param name="reason">Which.</param>
+    /// <returns>The read, with no lanes.</returns>
+    public static MetaTeamRead NoTeam(string reason) => NotAvailable(reason) with { NotSetUp = true };
+
+    /// <summary>A read of aw-meta that failed.</summary>
     /// <param name="reason">Why.</param>
     /// <returns>The read, with no lanes.</returns>
     public static MetaTeamRead NotAvailable(string reason) => new(0, [], [], [], RepoDirectory: null, reason);

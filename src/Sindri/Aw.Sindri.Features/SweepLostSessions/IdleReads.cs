@@ -1,13 +1,15 @@
+using Aw.Sindri.Core.Graph.Timers;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Sessions;
 
 namespace Aw.Sindri.Features.SweepLostSessions;
 
-/// <summary>What the idle sweep reads about one Step session: the hooks' marker files and the collector's snapshot, as one <see cref="IdleInputs"/>, and the record that it was sent its re-prompt.</summary>
+/// <summary>What the idle sweep reads about one Step session: the hooks' marker files and the collector's snapshot, as one <see cref="IdleInputs"/>, whether it waits on a timer, and the record that it was sent its re-prompt.</summary>
 /// <param name="files">The per-launch files: the turn markers, the tool-running marker and the nudged marker.</param>
 /// <param name="snapshot">The collector's latest pass.</param>
-internal sealed class IdleReads(ILaunchFiles files, ISessionSnapshot snapshot)
+/// <param name="timers">The workflow timers, when wired.</param>
+internal sealed class IdleReads(ILaunchFiles files, ISessionSnapshot snapshot, IWorkflowTimers? timers = null)
 {
     private static readonly TimeSpan _freshSnapshot = TimeSpan.FromMinutes(1);
 
@@ -17,6 +19,13 @@ internal sealed class IdleReads(ILaunchFiles files, ISessionSnapshot snapshot)
     /// <returns>The inputs of <see cref="IdleRules.Decide"/>.</returns>
     public IdleInputs Read(LaunchId launch, DateTimeOffset now) =>
         new(now, files.TurnEndedAt(launch), files.TurnFailedAt(launch), SnapshotIdleSince(launch, now), files.ToolRunning(launch), files.NudgedAt(launch));
+
+    /// <summary>Whether the launch's session waits on an armed timer of its own.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>False when there is no timer store or it can't be read.</returns>
+    public async ValueTask<bool> TimerArmed(LaunchId launch, CancellationToken cancellationToken) =>
+        timers is not null && await timers.IsArmedFor(launch, cancellationToken).ConfigureAwait(false) is { IsError: false, Value: true };
 
     /// <summary>Records that the launch's session was sent its re-prompt.</summary>
     /// <param name="launch">The launch.</param>

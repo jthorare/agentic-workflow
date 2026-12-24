@@ -7,7 +7,7 @@ using Aw.Kernel.Services;
 
 namespace Aw.BugFix.Features.AdvanceReproduce;
 
-internal sealed class AdvanceReproduceService(IStateStore store, IRunLedger ledger, IFiles files, CheckLocator locator, WorkTree tree, TimeProvider clock)
+internal sealed class AdvanceReproduceService(IStateStore store, IRunLedger ledger, IFiles files, IGit git, CheckLocator locator, WorkTree tree, TimeProvider clock)
     : IService<AdvanceReproduceRequest, AdvanceReproduceResponse>
 {
     public ValueTask<Result<AdvanceReproduceResponse>> Handle(AdvanceReproduceRequest request, CancellationToken cancellationToken) =>
@@ -27,12 +27,48 @@ internal sealed class AdvanceReproduceService(IStateStore store, IRunLedger ledg
             return frozen.Error;
         }
 
+        var baseline = BaselineOf(request, run.Value.Commit);
+        if (baseline.IsError)
+        {
+            return baseline.Error;
+        }
+
         store.Save(
             request.StateDirectory,
-            (state with { Check = frozen.Value, Baseline = new Baseline(request.Evidence, run.Value.Commit) })
+            (state with { Check = frozen.Value, Baseline = baseline.Value })
                 .Step(Phase.Reproduce, "advance reproduce", clock.GetUtcNow(), request.Evidence));
         return new AdvanceReproduceResponse(Phase.Reproduce, frozen.Value.Path, run.Value.Commit);
     }
+
+    // The red base is stored as the commit the revision names now: a later commit on that branch changes nothing.
+    private Result<Baseline> BaselineOf(AdvanceReproduceRequest request, string commit)
+    {
+        if (request.RedBase is not { } named)
+        {
+            return new Baseline(request.Evidence, commit);
+        }
+
+        var resolved = git.CommitOf(request.WorkingDirectory, named);
+        if (resolved.IsError)
+        {
+            return BugFixErrors.RedBaseRefused.With($"--red-base {named} names no commit in {request.WorkingDirectory}; type the commit the red was cut from");
+        }
+
+        if (resolved.Value == commit)
+        {
+            return BugFixErrors.RedBaseRefused.With($"--red-base {named} is the baseline commit itself, so the red would hold no change; type the commit the red was cut from, the one before its first commit");
+        }
+
+        return git.IsAncestor(request.WorkingDirectory, resolved.Value, commit).Bind<Baseline>(held => held
+            ? new Baseline(request.Evidence, commit, resolved.Value)
+            : NotHeld(request.WorkingDirectory, named, resolved.Value, commit));
+    }
+
+    // Refused rather than moved to the shared commit: a wrong branch shares one too, and the judge would get a wrong diff with no word said.
+    private Error NotHeld(string directory, string named, string redBase, string commit) =>
+        BugFixErrors.RedBaseRefused.With(git.MergeBase(directory, redBase, commit).Match(
+            shared => $"--red-base {named} ({redBase}) holds commits the baseline {commit} doesn't; type --red-base {shared}, the last commit both hold (if {named} was rebased since, type the commit the red was cut from)",
+            _ => $"--red-base {named} ({redBase}) shares no commit with the baseline {commit}; type the commit the red was cut from"));
 
     // Frozen from a clean checkout at the baseline commit: what the check names is decided by the commit, not the index.
     private Result<RunRecord> AtHead(RunRecord record, BugFixState state, string directory) =>

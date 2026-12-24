@@ -5,15 +5,17 @@ using Aw.Sindri.Ui.Api.Workflows;
 namespace Aw.Sindri.Ui.ViewModels.Workflows;
 
 /// <summary>One execution of one node: status as a glyph and a word, then input, output, the cut-short note and the error as served.</summary>
-internal sealed class NodeRunViewModel : ObservableObject
+internal sealed partial class NodeRunViewModel : ObservableObject
 {
     private readonly Func<NodeRunViewModel, bool, CancellationToken, Task>? _control;
     private readonly Func<string, CancellationToken, Task>? _edit;
     private readonly Func<string, CancellationToken, Task>? _rerun;
 
-    internal NodeRunViewModel(NodeRunView run, int count, Func<NodeRunViewModel, bool, CancellationToken, Task>? control = null, Func<string, CancellationToken, Task>? edit = null, string nodeType = "", Func<string, CancellationToken, Task>? rerun = null)
+    internal NodeRunViewModel(NodeRunView run, int count, Func<NodeRunViewModel, bool, CancellationToken, Task>? control = null, Func<string, CancellationToken, Task>? edit = null, string nodeType = "", Func<string, CancellationToken, Task>? rerun = null,
+        Func<NodeRunViewModel, string, CancellationToken, Task>? answer = null)
     {
         (_control, _edit, _rerun) = (control, edit, rerun);
+        (_answer, Question) = (answer, run.Question);
         HasTitle = run.ItemIndex > 0 || count > 0;   // a node that runs once is named by the group's heading (#3307); a collect's own row reads "Result" (#4341)
         TitleText = run.ItemIndex > 0 ? Labels.WfItemTitle(run.ItemIndex, count) : HasTitle ? Labels.WfCollectResultTitle : string.Empty;
         var (glyph, word) = Labels.WfChip(run.Status);

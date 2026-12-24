@@ -14,11 +14,15 @@ echo one >"$repo/a.txt"
 git -C "$repo" add a.txt
 git -C "$repo" -c user.name="Ana Ruiz" -c user.email=ana@example.com commit -q -m "add a"
 
+# The date 7 days back, from the epoch: GNU and busybox date take -d "@N", BSD date takes -r N. Busybox date refuses -d '-7 days' (#5291).
+week_ago=$(($(date +%s) - 7 * 86400))
+since="$(date -d "@$week_ago" +%Y-%m-%d 2>/dev/null || date -r "$week_ago" +%Y-%m-%d)"
+
 # The skill's shortlog line, run as an agent would: in the repo, stdin not a terminal, bounded.
 run_line() { # run_line <skill file>
   local line
   line="$(grep -m1 '^git shortlog' "$1")" || { echo "no shortlog line in $1"; return 2; }
-  (cd "$repo" && SINCE_DATE="$(date -d '-7 days' +%Y-%m-%d 2>/dev/null || date -v-7d +%Y-%m-%d)" timeout 10 bash -c "$line" </dev/null)
+  (cd "$repo" && SINCE_DATE="$since" timeout 10 bash -c "$line" </dev/null)
 }
 
 check() { # check <name> <skill file> <expect: pass|fail>

@@ -1,0 +1,25 @@
+flowchart LR
+    TRG["Triggers<br/>Linear, GitHub, Cron, Manual"]
+    WF["GraphWorkflow<br/>Temporal durable walk"]
+    INV["invariant_gate<br/>JSON/regex check, fail closed"]
+    CMD["command_gate<br/>MaxAttempts=1 + apr_token"]
+    TMR["schedule_once<br/>Durable timer + MCP verb"]
+    LED["SQLite Ledger<br/>0026 approvals & timers"]
+    T1["Batch 1<br/>Triage-to-Spec & PR Babysitter"]
+    T2["Campaign Coordinator<br/>WIP-capped fan-out"]
+    T3["Batch 2<br/>Infra Apply & Post-Deploy"]
+    T4["Weekly Prompt Convergence<br/>Session miners & hygiene"]
+
+    TRG --> WF
+    WF --> INV
+    WF --> CMD
+    WF --> TMR
+    INV --> LED
+    CMD --> LED
+    TMR --> LED
+    WF --> T1
+    WF --> T2
+    INV --> T3
+    CMD --> T3
+    TMR --> T3
+    WF --> T4

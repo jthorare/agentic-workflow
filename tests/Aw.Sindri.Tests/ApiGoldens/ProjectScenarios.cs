@@ -11,7 +11,7 @@ namespace Aw.Sindri.Tests.ApiGoldens;
 
 /// <summary>
 /// The Projects page's goldens (projects page spec §6.2, §3.1): 'GET /projects' in each page state and 'GET /projects/{id}' for the attached project of 'mixed'. Context's data is a
-/// <see cref="FakeProjectFacts"/> seeded per scenario; the owner's state (attached, hand-made, hidden) is written through the real routes as the human, then the views catch up.
+/// <see cref="FakeProjectFacts"/> seeded per scenario ('projects-id' also with two project updates); the owner's state (attached, hand-made, hidden) is written through the real routes as the human, then the views catch up.
 /// The clock stands at the epoch, so "3 days ago" and "20 days ago" are fixed instants.
 /// </summary>
 internal static class ProjectScenarios
@@ -50,7 +50,7 @@ internal static class ProjectScenarios
     /// <summary>Starts the scenario's host: the item profile (plus Linear's team unless the scenario has none) over the scenario's facts.</summary>
     public static Task<GoldenHost> Start(string slug, string scenario, CancellationToken ct) =>
         GoldenHost.Start(temporary: true, ct, scenario == "empty-no-linear" ? ItemScenarios.ProfileYaml : scenario == "empty-key-missing" ? NoKeyProfile : LinearProfile,
-            extra: services => services.Replace(ServiceDescriptor.Singleton<IProjectFacts>(slug == LinearSlug ? LinearFacts(scenario) : Facts(scenario))));
+            extra: services => services.Replace(ServiceDescriptor.Singleton<IProjectFacts>(slug == LinearSlug ? LinearFacts(scenario) : Facts(slug, scenario))));
 
     /// <summary>Runs the scenario against <paramref name="host"/> and returns the body to compare.</summary>
     public static async Task<string> Body(GoldenHost host, string slug, string scenario, CancellationToken ct)
@@ -114,11 +114,11 @@ internal static class ProjectScenarios
         return JsonDocument.Parse(made.Body).RootElement.GetProperty("project").GetString();
     }
 
-    private static FakeProjectFacts Facts(string scenario)
+    private static FakeProjectFacts Facts(string slug, string scenario)
     {
         var facts = new FakeProjectFacts();
         var all = Fact(Led, "Checkout rewrite", "started", _owner, leadIsOwner: true, Epoch(-1), issues: 12, health: "atRisk", due: Epoch(30));
-        return scenario switch
+        var seeded = scenario switch
         {
             "empty-no-linear" => facts,
             "empty-key-missing" => facts.With(Snapshot(_owner)).WithFreshness(Ok("linear-projects"), Ok("linear"), Ok("github")),
@@ -141,6 +141,13 @@ internal static class ProjectScenarios
                 Fact(Mobile, "Mobile app", "started", _other, leadIsOwner: false, Epoch(-5), issues: 7),
             ])).WithFreshness(Ok("linear-projects"), Ok("linear"), Ok("github")),
         };
+
+        // why: one project's answer carries its updates (issue 5041); given oldest first, so the golden shows the route's newest-first order
+        return string.Equals(slug, "projects-id", StringComparison.Ordinal)
+            ? seeded.WithUpdates(
+                new ProjectUpdate("00000000-0000-4000-8000-0000000000b1", "onTrack", "Kickoff done; payments API picked.", _owner.Ref, Epoch(-6)),
+                new ProjectUpdate("00000000-0000-4000-8000-0000000000b2", "atRisk", "Blocked on pricing.", _other.Ref, Epoch(-1)))
+            : seeded;
     }
 
     /// <summary>The From Linear tab's catalog: what the owner leads (Led, Hidden), has attached (Mobile) and has finished is in it and must not show.</summary>

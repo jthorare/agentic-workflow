@@ -7,14 +7,14 @@ using Aw.Kernel.Services;
 
 namespace Aw.BugFix.Features.StartAttempt;
 
-internal sealed class StartAttemptService(IStateStore store, TimeProvider clock) : IService<StartAttemptRequest, StartAttemptResponse>
+internal sealed class StartAttemptService(IStateStore store, IRunLedger ledger, TimeProvider clock) : IService<StartAttemptRequest, StartAttemptResponse>
 {
     public ValueTask<Result<StartAttemptResponse>> Handle(StartAttemptRequest request, CancellationToken cancellationToken) =>
         ValueTask.FromResult(store.Locked(request.StateDirectory, () => store.Load(request.StateDirectory).Bind(state => Start(request, state))));
 
     private Result<StartAttemptResponse> Start(StartAttemptRequest request, BugFixState state)
     {
-        var allowed = state.Require(Phases(request)).Bind(_ => AttemptRule.CanStart(state, request.Mode, request.AbandonJudge, request.AbandonUnrun)).Bind(_ => HasUnrun(state, request));
+        var allowed = ledger.NotRecovered(request.StateDirectory).Bind(_ => state.Require(Phases(request))).Bind(_ => AttemptRule.CanStart(state, request.Mode, request.AbandonJudge, request.AbandonUnrun)).Bind(_ => HasUnrun(state, request));
         if (allowed.IsError)
         {
             return allowed.Error;

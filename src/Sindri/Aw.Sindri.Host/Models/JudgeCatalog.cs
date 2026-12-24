@@ -32,6 +32,10 @@ internal sealed class JudgeCatalog(Func<string, string?> environment, TimeProvid
     /// <returns>The classifier.</returns>
     internal IBatchClassifier Classifier() => _provider.Value.GetRequiredService<IBatchClassifier>();
 
+    /// <summary>Judge's input redactor, for callers that trim fields before sending them to Jev.</summary>
+    /// <returns>The redactor.</returns>
+    internal IInputRedactor Redactor() => _provider.Value.GetRequiredService<IInputRedactor>();
+
     /// <summary>The 'providers' block of the judge's config.json ('inputCapChars', and 'jev: false' which leaves Jev out), read each time so an edit to it counts.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The block, or null for the defaults (no file, no block, or a config that doesn't read).</returns>

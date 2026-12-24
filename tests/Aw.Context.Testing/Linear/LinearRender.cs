@@ -123,7 +123,37 @@ internal static class LinearRender
     public static JsonObject Member(LinearRow m) =>
         new() { ["id"] = m.Id, ["name"] = m.Name, ["displayName"] = m.Name, ["active"] = m.Active };
 
-    public static JsonObject Project(LinearStore s, LinearRow p) => new()
+    /// <summary>A project in the 'projects' list: what a mutation wrote, or a seeded row with no dates at all.</summary>
+    public static JsonObject Project(LinearStore s, LinearRow p) => s.WrittenProjects.GetValueOrDefault(p.Id) is { } written ? Project(s, written) : Seeded(s, p);
+
+    /// <summary>A project as the project mutations and 'project(id:)' answer it.</summary>
+    public static JsonObject Project(LinearStore s, FakeLinearProject p)
+    {
+        var node = Seeded(s, new LinearRow(p.Id, p.Name));
+        node["description"] = p.Description;
+        node["createdAt"] = p.UpdatedAt;
+        node["updatedAt"] = p.UpdatedAt;
+        node["startDate"] = p.StartDate;
+        node["targetDate"] = p.TargetDate;
+        node["lead"] = LinearStore.FindRow(s.Members, p.Lead) is { } lead ? Ref(lead) : null;
+        node["teams"] = Nodes(s.Teams.Where(t => t.Key is { } key && p.Teams.Contains(key, StringComparer.Ordinal)).Select(t => (JsonNode)Ref(t, key: true)));
+        return node;
+    }
+
+    /// <summary>A status update, with the whole project it is on (the feed filters updates by the project's teams).</summary>
+    public static JsonObject ProjectUpdate(LinearStore s, FakeLinearProjectUpdate u) => new()
+    {
+        ["id"] = u.Id,
+        ["health"] = u.Health,
+        ["url"] = "https://linear.fake/project/" + u.ProjectId[..8] + "/updates/" + u.Id[..8],
+        ["body"] = u.Body,
+        ["createdAt"] = u.CreatedAt,
+        ["updatedAt"] = u.CreatedAt,
+        ["user"] = Ref(LinearStore.FindRow(s.Members, u.User) ?? s.Viewer),
+        ["project"] = s.FindProject(u.ProjectId) is { } project ? Project(s, project) : null,
+    };
+
+    private static JsonObject Seeded(LinearStore s, LinearRow p) => new()
     {
         ["id"] = p.Id,
         ["name"] = p.Name,

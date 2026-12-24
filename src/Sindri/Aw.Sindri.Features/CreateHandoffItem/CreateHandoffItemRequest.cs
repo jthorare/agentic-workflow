@@ -13,6 +13,7 @@ namespace Aw.Sindri.Features.CreateHandoffItem;
 /// <param name="Prompt">The full prompt, or null: kept whole in 'item.handoff'; the item body keeps its first 4,000 characters.</param>
 /// <param name="Links">Links as label and URL (the inbox offer's shape), or null: at most 50; a label is 1 to 200 characters, a URL an absolute http or https one of at most 2,048.</param>
 /// <param name="Labels">Labels, or null: at most 20, each at most 64 characters.</param>
+/// <param name="Brief">The 5-line cold-switch brief: required (the validator refuses null); the item body starts with it and 'item.handoff' keeps it.</param>
 public sealed record CreateHandoffItemRequest(
     string Title,
     string Source,
@@ -21,4 +22,5 @@ public sealed record CreateHandoffItemRequest(
     string? Branch = null,
     string? Prompt = null,
     IReadOnlyList<HandoffLink>? Links = null,
-    IReadOnlyList<string>? Labels = null) : ICommand<HandoffItemCreatedResponse>;
+    IReadOnlyList<string>? Labels = null,
+    ColdSwitchBrief? Brief = null) : ICommand<HandoffItemCreatedResponse>;

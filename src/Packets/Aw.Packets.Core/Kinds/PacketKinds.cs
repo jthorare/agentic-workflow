@@ -9,6 +9,7 @@ public static class PacketKinds
     /// <summary>
     /// The scope packet of the scoping station (scoping spec §8.3): fifteen fixed files. 'lenses.json' has a typed
     /// schema; the others are checked for their shape only, and Sindri's 'ScopePacketChecks' owns what they mean.
+    /// 'scope.json', the frozen tracker brief (PKT-SCP-007, PKT-SCP-008), is optional so older packets keep their hash.
     /// </summary>
     public static PacketKind Scoping { get; } = new("scoping",
     [
@@ -27,7 +28,10 @@ public static class PacketKinds
         new("runs.json", PacketFileFormat.Json),
         new("sources.json", PacketFileFormat.Json),
         new("brief.md", PacketFileFormat.Text),
-    ]);
+    ])
+    {
+        OptionalFiles = [new("scope.json", PacketFileFormat.Json)],
+    };
 
     /// <summary>
     /// The design packet (line spec §3.2 row 2): the spec and its tables. Like every line kind it lists 'packet.json'

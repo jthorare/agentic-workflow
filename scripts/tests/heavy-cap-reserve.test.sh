@@ -78,21 +78,24 @@ timeout 5 env AW_STATE_DIR="$T" AW_HEAVY_JOB_LOCK="$BASE" AW_HEAVY_SESSION_PID="
 wait "$freer"
 check "wrapper: a cap lowered to 1 while waiting keeps a job off slot 2 (exit 124 = still waiting)" "$rc" "124"
 
-# Box case: a real wrapper job holds slot 1 (cap 2); the cap is then lowered to 1; a locks.sh taker must not get slot 2.
+# Box case: a real wrapper job holds slot 1 (cap 2); the cap is then lowered to 1; a locks.sh taker must not get slot 2. The job
+# holds the slot until the taker is done, not for a fixed time (#5429).
 scratch box 2 ""
-timeout 12 env AW_STATE_DIR="$T" AW_HEAVY_JOB_LOCK="$BASE" AW_HEAVY_SESSION_PID="$live" AW_HEAVY_RUN_MAX=0 AW_HEAVY_MIN_FREE_MB=0 \
-  bash "$HEAVY" --expensive sleep 5 >/dev/null 2>&1 & wrap=$!
-for _ in $(seq 1 40); do [ -f "$BASE/owner" ] && break; sleep 0.1; done
+timeout 60 env AW_STATE_DIR="$T" AW_HEAVY_JOB_LOCK="$BASE" AW_HEAVY_SESSION_PID="$live" AW_HEAVY_RUN_MAX=0 AW_HEAVY_MIN_FREE_MB=0 \
+  bash "$HEAVY" --expensive bash -c 'for _ in $(seq 1 600); do [ -e "$1" ] && exit 0; sleep 0.1; done' _ "$T/taker-done" >/dev/null 2>&1 & wrap=$!
+for _ in $(seq 1 300); do [ -f "$BASE/owner" ] && break; sleep 0.1; done
 echo 1 > "$T/heavy-slots-cap"
 check "box: wrapper holds slot 1, cap lowered to 1, a locks.sh taker gets no slot 2" "$(lockssh "$BASE" 2 2)" "none"
-wait "$wrap"
+: > "$T/taker-done"; wait "$wrap"
 
 # The timeout counts a pass unless a slot it skipped for the reserve was free (owner 2026-10-17: a lane job blocked only
 # by the reserve doesn't burn its timeout). Cap 2, reserve 1: with slot 1 busy too, nothing free was skipped, so the wait
 # counts and it gives up (ideas on #2061: it used to wait forever); with slot 1 free, the reserve alone blocks it, so it waits.
 scratch locks-timeout 2 1; hold "$BASE"; hold "$BASE.2"
-SECONDS=0; got="$(lockssh "$BASE" 2 2)"; took=$SECONDS
-check "locks.sh: reserve 1, both slots busy, timeout 2 gives up inside 6 s" "$got $([ "$took" -lt 6 ] && echo fast || echo "slow ${took}s")" "none fast"
+# The outer 60 s is for a busy box (#5429: a wait of just over 5 s read as 6). A wait that ignores its timeout ends on it with 124.
+rc=0
+timeout 60 env AW_STATE_DIR="$T" AW_HEAVY_JOB_LOCK="$BASE" bash -c '. "$1"; acquire_any_lock "$2" 2 2' _ "$LOCKS" "$BASE" >/dev/null 2>&1 || rc=$?
+check "locks.sh: reserve 1, both slots busy, timeout 2 gives up by itself (1)" "$rc" "1"
 
 scratch locks-reserve-free 2 1; hold "$BASE.2"
 rc=0
@@ -104,10 +107,10 @@ mkdir -p "$WORK/w/scripts"; ln -s "$DIR/../../config" "$WORK/w/config"
 TWO="$WORK/w/scripts/heavy-two.sh"; sed 's/^TIMEOUT=5400$/TIMEOUT=2/' "$HEAVY" > "$TWO"
 check "the TIMEOUT=2 copy differs from the wrapper in one line" "$(diff "$HEAVY" "$TWO" | grep -c '^>')" "1"
 scratch wrapper-timeout 2 1; hold "$BASE"; hold "$BASE.2"
-rc=0; SECONDS=0
-timeout 10 env AW_STATE_DIR="$T" AW_HEAVY_JOB_LOCK="$BASE" AW_HEAVY_SESSION_PID="$live" AW_HEAVY_RUN_MAX=0 AW_HEAVY_MIN_FREE_MB=0 \
+rc=0
+timeout 60 env AW_STATE_DIR="$T" AW_HEAVY_JOB_LOCK="$BASE" AW_HEAVY_SESSION_PID="$live" AW_HEAVY_RUN_MAX=0 AW_HEAVY_MIN_FREE_MB=0 \
   bash "$TWO" --expensive true >/dev/null 2>&1 || rc=$?
-check "wrapper: reserve 1, both slots busy, TIMEOUT=2 exits 75 inside 6 s" "$rc $([ "$SECONDS" -lt 6 ] && echo fast || echo "slow ${SECONDS}s")" "75 fast"
+check "wrapper: reserve 1, both slots busy, TIMEOUT=2 exits 75 by itself" "$rc" "75"
 
 scratch wrapper-reserve-free 2 1; hold "$BASE.2"
 rc=0

@@ -136,11 +136,11 @@ public abstract class GitHubReaderContract
         var reader = Reader(
             [A.GitHubIssue(12).UpdatedAt(T.AddHours(1)).AsPullRequest().WithBody("Fixes the save.")],
             [],
-            new Dictionary<int, GitHubPullDetail> { [12] = new(Merged: false, Draft: false, MergedAt: null, [], HeadSha: "abc", Mergeable: false, HeadRef: "feat/x") });
+            new Dictionary<int, GitHubPullDetail> { [12] = new(Merged: false, Draft: false, MergedAt: null, [], HeadSha: "abc", Mergeable: false, HeadRef: "feat/x", HeadRepo: "someone/widgets") });
 
         var detail = (await reader.PullRequest(Repo, 12, Ct)).Value.Detail!;
 
-        Assert.Equal(("feat/x", false), (detail.HeadRef, detail.Mergeable));
+        Assert.Equal(("feat/x", "someone/widgets", false), (detail.HeadRef, detail.HeadRepo, detail.Mergeable));
         var entry = Assert.IsType<GitHubIssue>(detail.Entry);
         Assert.Equal((12, "Fixes the save.", T.AddHours(1)), (entry.Number, entry.Body, entry.UpdatedAt));
     }

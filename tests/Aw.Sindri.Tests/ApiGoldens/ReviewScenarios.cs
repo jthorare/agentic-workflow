@@ -71,10 +71,10 @@ internal static class ReviewScenarios
         var read = scenario != "before-reviewers";
         List<ReviewPull> pulls = NoPulls(scenario) ? [] :
         [
-            Pull("acme/api", 2071, "Add retry budget to the sync worker", "sam-dev", draft: false, (2025, 12, 29, 12), (2025, 12, 31, 12), _heads[0], read ? ["joi-example"] : [], [], read, [new ReviewClaim("sindri-pr-review#Ph5", Resolved: true)]),
-            Pull("acme/web", 880, "Fold the settings tabs into one page", "kim-dev", draft: false, (2025, 12, 27, 12), (2025, 12, 30, 12), _heads[1], [], read ? [new ReviewedAt("joi-example", _heads[3], NewCommits: 2)] : [], read, []),
-            Pull("acme/api", 2064, "Cache the repo list between syncs", "joi-example", draft: false, (2025, 12, 28, 12), (2025, 12, 31, 12), _heads[2], [], [], read, [new ReviewClaim("sindri-pr-review#Ph4", Resolved: true)]),
-            Pull("acme/web", 875, "Draft: new empty state for Work", "joi-example", draft: true, (2025, 12, 30, 12), (2025, 12, 30, 12), head: null, [], [], read, []),
+            Pull("acme/api", 2071, "Add retry budget to the sync worker", "sam-dev", draft: false, (2025, 12, 29, 12), (2025, 12, 31, 12), _heads[0], read ? ["joi-example"] : [], read ? [new ReviewedAt("kim-dev", _heads[0], NewCommits: null, "CHANGES_REQUESTED")] : [], read, [new ReviewClaim("sindri-pr-review#Ph5", Resolved: true)], ["bug", "api"], comments: 3),
+            Pull("acme/web", 880, "Fold the settings tabs into one page", "kim-dev", draft: false, (2025, 12, 27, 12), (2025, 12, 30, 12), _heads[1], [], read ? [new ReviewedAt("joi-example", _heads[3], NewCommits: 2)] : [], read, [], ["design"], comments: 0),
+            Pull("acme/api", 2064, "Cache the repo list between syncs", "joi-example", draft: false, (2025, 12, 28, 12), (2025, 12, 31, 12), _heads[2], [], read ? [new ReviewedAt("sam-dev", _heads[2], NewCommits: null, "APPROVED")] : [], read, [new ReviewClaim("sindri-pr-review#Ph4", Resolved: true)], [], comments: 1),
+            Pull("acme/web", 875, "Draft: new empty state for Work", "joi-example", draft: true, (2025, 12, 30, 12), (2025, 12, 30, 12), head: null, [], [], read, [], ["wip"], comments: null),
         ];
         var synced = KnownInstants.Epoch.AddMinutes(-14.4);
         var github = new ProjectSourceFreshness("github", Usable: true, synced, scenario switch { "github-failing" => "SND-INDEX-401", "sign-in-again" => "AW-CONNECTORS-007", _ => null });
@@ -83,8 +83,8 @@ internal static class ReviewScenarios
     }
 
     private static ReviewPull Pull(string repo, int number, string title, string author, bool draft, (int, int, int, int) opened, (int, int, int, int) updated, string? head,
-        IReadOnlyList<string> requested, IReadOnlyList<ReviewedAt> reviews, bool read, IReadOnlyList<ReviewClaim> claims) =>
-        new(repo, number, title, author, draft, At(opened), At(updated), head, requested, reviews, read, claims);
+        IReadOnlyList<string> requested, IReadOnlyList<ReviewedAt> reviews, bool read, IReadOnlyList<ReviewClaim> claims, IReadOnlyList<string>? labels = null, int? comments = null) =>
+        new(repo, number, title, author, draft, At(opened), At(updated), head, requested, reviews, read, claims, Labels: labels, CommentCount: comments);
 
     private static DateTimeOffset At((int Year, int Month, int Day, int Hour) t) => new(t.Year, t.Month, t.Day, t.Hour, 0, 0, TimeSpan.Zero);
 

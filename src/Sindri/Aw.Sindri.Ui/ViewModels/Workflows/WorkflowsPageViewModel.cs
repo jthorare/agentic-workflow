@@ -149,6 +149,12 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
     internal async Task Show(Uri url, CancellationToken cancellationToken)
     {
         _url = url;
+        if (_linkedRun is { } linked)
+        {
+            await OpenLinkedRun(url, linked, cancellationToken).ConfigureAwait(true);
+            return;
+        }
+
         if (_level == Level.Run)
         {
             _listBehind = true;   // the runs level's Activate and Pause read the list's row: Back to it reads the list first
@@ -187,6 +193,7 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
     internal void Leave()
     {
         _reads++;
+        ForgetLink();
         Runs.ForgetStarting();   // the start deadlines stop with the page (#3702)
         Run.ForgetStarting();
         SetLevel(Level.List);
@@ -254,6 +261,11 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
         }
 
         (var left, _level) = (_level, level);
+        if (left == Level.Run)
+        {
+            Run.ForgetSeen();   // before OpenRun sets its own: it changes the level first
+        }
+
         ForgetDelete(left == Level.List);   // the confirm was about the workflow on screen: leaving its level closes it. The notice goes only when the list is left
         CloseEditor();   // the sheet edits the workflow it was opened on: leaving the runs level ends it, so Save never writes to the wrong one
         OnChanged(nameof(IsList));

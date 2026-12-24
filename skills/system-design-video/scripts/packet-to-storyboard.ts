@@ -333,6 +333,7 @@ if (import.meta.main) {
   let ox = 0;
   for (const key of keys) {
     const d = manifest.diagrams?.[key];
+    if (d?.spec && !d.mmd) throw new Error(`diagram "${key}" is a ${d.format ?? "format"} spec (${d.spec}); the film draws .mmd diagrams only`);
     if (!d?.mmd) throw new Error(`packet.json has no diagram "${key}" (has: ${Object.keys(manifest.diagrams ?? {}).join(", ")})`);
     const g = parseMermaid(readFileSync(join(root, d.mmd), "utf8"));
     const size = layout(g);

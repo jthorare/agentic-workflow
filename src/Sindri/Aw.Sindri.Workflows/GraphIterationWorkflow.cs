@@ -33,6 +33,7 @@ internal sealed partial class GraphIterationWorkflow
     private readonly Dictionary<(string Node, int Item), GraphAnswerInput> _answers = [];
     private (string Node, int Item)? _asking;
     private IReadOnlyList<string> _choices = [];
+    private bool _freeText;
 
     /// <summary>Runs the batch.</summary>
     /// <param name="input">The batch.</param>
@@ -108,7 +109,7 @@ internal sealed partial class GraphIterationWorkflow
                 continue;
             }
 
-            var outcome = await Execute(node, item).ConfigureAwait(true);
+            var outcome = await Execute(spec, node, item).ConfigureAwait(true);
             _ = decided.Add(node.Id);
             if (Drops(shape, node, outcome))
             {
@@ -150,13 +151,13 @@ internal sealed partial class GraphIterationWorkflow
         }
     }
 
-    private async Task<GraphBlockOutcome> Execute(GraphNode node, int item)
+    private async Task<GraphBlockOutcome> Execute(GraphSpec spec, GraphNode node, int item)
     {
         _current = node;
         _item = item;
         await Record(Row(node, item, NodeRunStatus.Running)).ConfigureAwait(true);
         var outcome = OverBudget(node) ?? await RunBlock(node, item).ConfigureAwait(true);
-        outcome = await Park(node, outcome).ConfigureAwait(true);
+        outcome = GraphWalkRules.Routed(spec, node, await ParkWithPr(node, outcome).ConfigureAwait(true));
         _spent += NodeRunUsage.Counted(outcome.Tokens);
 
         // why: as in the run's walk, once the block has answered the node's result is decided, so the write is not cancelled with the workflow
@@ -189,6 +190,11 @@ internal sealed partial class GraphIterationWorkflow
         if (string.Equals(node.Type, "wait", StringComparison.Ordinal) && Workflow.Patched("graph-iteration-wait"))
         {
             return await GraphWorkflow.Sleep(outcome).ConfigureAwait(true);   // why: the clock comment lives once, on Sleep
+        }
+
+        if (string.Equals(node.Type, "schedule_once", StringComparison.Ordinal) && Workflow.Patched("graph-iteration-schedule-once"))
+        {
+            return await GraphWorkflow.Sleep(outcome).ConfigureAwait(true);
         }
 
         return string.Equals(node.Type, "ask_owner", StringComparison.Ordinal) && Workflow.Patched("graph-iteration-ask")
@@ -252,7 +258,7 @@ internal sealed partial class GraphIterationWorkflow
             throw NotWaiting(input);
         }
 
-        if (waiting && AskOwnerBlock.CheckAnswer(_choices, input.Text, input.Choice) is { } problem)
+        if (waiting && AskOwnerBlock.CheckAnswer(_choices, input.Text, input.Choice, _freeText) is { } problem)
         {
             throw new ApplicationFailureException(problem, errorType: AnswerRefusal.BadAnswer, nonRetryable: true);
         }
@@ -264,6 +270,7 @@ internal sealed partial class GraphIterationWorkflow
         var key = (node.Id.Value, _item);
         _asking = key;
         _choices = AskOwnerBlock.ChoicesOf(config);
+        _freeText = AskOwnerBlock.FreeTextOf(config);
         try
         {
             if (AskOwnerBlock.TimeoutOf(config) is { } limit)

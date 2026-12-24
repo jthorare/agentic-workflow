@@ -15,9 +15,10 @@ namespace Aw.Forge.Infrastructure.GitHub;
 /// GitHubForge.Write.cs and the conversation in GitHubForge.Threads.cs. Every operation refuses a host outside the allowed set
 /// before it builds a request.
 /// </summary>
-internal sealed partial class GitHubForge(GitHubApi api, ICredentialSource credentials, GitPusher git, IRedactor redactor) : IForge
+internal sealed partial class GitHubForge(GitHubApi api, ICredentialSource credentials, GitPusher git, IRedactor redactor, TimeProvider? clock = null) : IForge
 {
     private readonly GitHubApi _api = api;
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private string? _login;   // why: one adapter holds one credential (one bound host), so the login GET /user reports never changes
 
     public ForgeKind Kind => ForgeKind.GitHub;

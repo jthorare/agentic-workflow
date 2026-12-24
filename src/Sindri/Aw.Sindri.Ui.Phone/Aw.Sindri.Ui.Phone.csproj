@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Aw.Sindri.Ui.Phone: the phone app's views and view models (issue 4921, docs/csharp/sindri-ui.md "Phone"): the saved
+       computers, Add computer, the host key check, connecting, every failure, the connected frame and the app lock. It runs
+       on the ssh link's port (Aw.RemoteLink.Core) and holds no platform type: the iOS head adds Main, composition and one
+       adapter per port in Platform/. Kept out of Aw.Sindri.Ui so the desktop app doesn't carry the phone or the link. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Aw.Sindri.Ui.Phone</RootNamespace>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../Aw.Kernel/Aw.Kernel.csproj" />
+    <ProjectReference Include="../../RemoteLink/Aw.RemoteLink.Core/Aw.RemoteLink.Core.csproj" />
+    <ProjectReference Include="../Aw.Sindri.Ui/Aw.Sindri.Ui.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Aw.Sindri.Ui.Phone.Tests" />
+    <InternalsVisibleTo Include="Aw.Sindri.Ui.iOS.Host" />
+  </ItemGroup>
+</Project>

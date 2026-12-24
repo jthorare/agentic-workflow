@@ -15,7 +15,8 @@ if grep -q -- '--include-no-pr' "$SKILL"; then bad "SKILL.md names a sweep flag 
 # Every removal instruction is limited to outside a meta lane, on its own line or the two before it.
 while IFS=: read -r n _; do
   from=$(( n > 2 ? n - 2 : 1 ))
-  sed -n "${from},${n}p" "$SKILL" | grep -qiE 'outside a meta lane|AW_META_LANE' || bad "SKILL.md:$n removes a worktree without limiting it to outside a meta lane (AW_META_LANE)"
+  near="$(sed -n "${from},${n}p" "$SKILL")"
+  grep -qiE 'outside a meta lane|AW_META_LANE' <<< "$near" || bad "SKILL.md:$n removes a worktree without limiting it to outside a meta lane (AW_META_LANE)"
 done < <(grep -n 'git worktree remove' "$SKILL" || true)
 
 [ "$fail" -eq 0 ] || exit 1

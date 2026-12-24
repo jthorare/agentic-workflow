@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Aw.Sindri.Ui.ViewModels.Projects;
 
 /// <summary>The project as one row of the Projects page (<see cref="ProjectCardViewModel"/>, continued; issue 3717): the served health reason, the PR glyphs, items, agents, who it is blocked on, the target and the age.</summary>
@@ -29,6 +31,18 @@ internal sealed partial class ProjectCardViewModel
 
     /// <summary>True for Paused: the state square is amber.</summary>
     public bool IsPaused { get; private set => Set(ref field, value); }
+
+    /// <summary>Keep risky projects in the summary layout even if an older server omits the count.</summary>
+    public bool ShowsPrSummary { get; private set => Set(ref field, value); }
+
+    /// <summary>Open PRs eligible for health, excluding drafts.</summary>
+    public string OpenPrText { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>The distinct blocked count, or a disclosure label if only the reason is available.</summary>
+    public string BlockedPrText { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>The PR states behind the total, including any drafts.</summary>
+    public string PrDetails { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>The PRs cell's glyphs, in order.</summary>
     public IReadOnlyList<ProjectPrGlyph> Prs { get; private set => Set(ref field, value); } = [];
@@ -119,7 +133,7 @@ internal sealed partial class ProjectCardViewModel
         IsOnTrack = string.Equals(HealthLevel, "onTrack", StringComparison.Ordinal);
         IsInProgress = string.Equals(Card.State, "inProgress", StringComparison.Ordinal);
         IsPaused = string.Equals(Card.State, "paused", StringComparison.Ordinal);
-        Prs = ProjectRows.Glyphs(truth);
+        DerivePrSummary();
         ItemsText = ProjectRows.Items(truth);
         AgentsText = ProjectRows.Agents(truth);
         BlockedOnText = ProjectRows.BlockedOn(truth);
@@ -131,14 +145,31 @@ internal sealed partial class ProjectCardViewModel
         RowName = SpokenRow();
     }
 
+    private void DerivePrSummary()
+    {
+        var truth = Card.Truth;
+        Prs = ProjectRows.Glyphs(truth);
+        var blocked = truth?.Health?.Blocked;
+        ShowsPrSummary = blocked.HasValue || IsAtRisk || IsOffTrack;
+        BlockedPrText = blocked is { } count ? Labels.ProjectBlockedPrs(count) : Labels.ProjectPrBlockers;
+        var open = truth?.OpenPrs.Count(p => !string.Equals(p.State, "draft", StringComparison.Ordinal)) ?? 0;
+        OpenPrText = open.ToString(CultureInfo.InvariantCulture);
+        PrDetails = string.Join(", ", Prs.Select(p => p.Name));
+    }
+
     private string SpokenRow()
     {
         var parts = new List<string> { Card.Name };   // no origin: the frames draw none on a row
 
         if (!FactsMissing)
         {
+            if (Card.Truth?.Health?.Blocked is not null)
+            {
+                parts.Add(BlockedPrText);
+            }
+
             parts.Add(HealthReason);
-            parts.AddRange(Prs.Select(p => p.Name));
+            parts.Add(PrDetails);
             parts.Add(ItemsText);
             parts.Add(BlockedOnText);
         }

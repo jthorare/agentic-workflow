@@ -228,3 +228,41 @@ static readonly Aw.Transcripts.Core.TranscriptsErrors.AmbiguousRef -> Aw.Kernel.
 static readonly Aw.Transcripts.Core.TranscriptsErrors.Invalid -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Transcripts.Core.TranscriptsErrors.SessionNotFound -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Transcripts.Core.TranscriptsErrors.Unreadable -> Aw.Kernel.ErrorDefinition!
+Aw.Transcripts.Core.Ports.ILastAgentReply
+Aw.Transcripts.Core.Ports.ILastAgentReply.Of(string! agentSession, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+Aw.Transcripts.Core.Messages.SessionMessage
+Aw.Transcripts.Core.Messages.SessionMessage.<Clone>$() -> Aw.Transcripts.Core.Messages.SessionMessage!
+Aw.Transcripts.Core.Messages.SessionMessage.SessionMessage(long Seq, bool FromHuman, System.DateTimeOffset At, string! Text) -> void
+Aw.Transcripts.Core.Messages.SessionMessage.Seq.get -> long
+Aw.Transcripts.Core.Messages.SessionMessage.Seq.init -> void
+Aw.Transcripts.Core.Messages.SessionMessage.FromHuman.get -> bool
+Aw.Transcripts.Core.Messages.SessionMessage.FromHuman.init -> void
+Aw.Transcripts.Core.Messages.SessionMessage.At.get -> System.DateTimeOffset
+Aw.Transcripts.Core.Messages.SessionMessage.At.init -> void
+Aw.Transcripts.Core.Messages.SessionMessage.Text.get -> string!
+Aw.Transcripts.Core.Messages.SessionMessage.Text.init -> void
+Aw.Transcripts.Core.Messages.SessionMessage.Deconstruct(out long Seq, out bool FromHuman, out System.DateTimeOffset At, out string! Text) -> void
+Aw.Transcripts.Core.Messages.SessionMessage.Equals(Aw.Transcripts.Core.Messages.SessionMessage? other) -> bool
+override Aw.Transcripts.Core.Messages.SessionMessage.Equals(object? obj) -> bool
+override Aw.Transcripts.Core.Messages.SessionMessage.GetHashCode() -> int
+override Aw.Transcripts.Core.Messages.SessionMessage.ToString() -> string!
+static Aw.Transcripts.Core.Messages.SessionMessage.operator !=(Aw.Transcripts.Core.Messages.SessionMessage? left, Aw.Transcripts.Core.Messages.SessionMessage? right) -> bool
+static Aw.Transcripts.Core.Messages.SessionMessage.operator ==(Aw.Transcripts.Core.Messages.SessionMessage? left, Aw.Transcripts.Core.Messages.SessionMessage? right) -> bool
+Aw.Transcripts.Core.Messages.SessionMessages
+Aw.Transcripts.Core.Messages.SessionMessages.<Clone>$() -> Aw.Transcripts.Core.Messages.SessionMessages!
+Aw.Transcripts.Core.Messages.SessionMessages.SessionMessages(System.Collections.Generic.IReadOnlyList<Aw.Transcripts.Core.Messages.SessionMessage!>! Messages, bool Earlier, bool More) -> void
+Aw.Transcripts.Core.Messages.SessionMessages.Messages.get -> System.Collections.Generic.IReadOnlyList<Aw.Transcripts.Core.Messages.SessionMessage!>!
+Aw.Transcripts.Core.Messages.SessionMessages.Messages.init -> void
+Aw.Transcripts.Core.Messages.SessionMessages.Earlier.get -> bool
+Aw.Transcripts.Core.Messages.SessionMessages.Earlier.init -> void
+Aw.Transcripts.Core.Messages.SessionMessages.More.get -> bool
+Aw.Transcripts.Core.Messages.SessionMessages.More.init -> void
+Aw.Transcripts.Core.Messages.SessionMessages.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Transcripts.Core.Messages.SessionMessage!>! Messages, out bool Earlier, out bool More) -> void
+Aw.Transcripts.Core.Messages.SessionMessages.Equals(Aw.Transcripts.Core.Messages.SessionMessages? other) -> bool
+override Aw.Transcripts.Core.Messages.SessionMessages.Equals(object? obj) -> bool
+override Aw.Transcripts.Core.Messages.SessionMessages.GetHashCode() -> int
+override Aw.Transcripts.Core.Messages.SessionMessages.ToString() -> string!
+static Aw.Transcripts.Core.Messages.SessionMessages.operator !=(Aw.Transcripts.Core.Messages.SessionMessages? left, Aw.Transcripts.Core.Messages.SessionMessages? right) -> bool
+static Aw.Transcripts.Core.Messages.SessionMessages.operator ==(Aw.Transcripts.Core.Messages.SessionMessages? left, Aw.Transcripts.Core.Messages.SessionMessages? right) -> bool
+Aw.Transcripts.Core.Ports.ISessionMessages
+Aw.Transcripts.Core.Ports.ISessionMessages.Read(string! agentSession, long? after, int most, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Transcripts.Core.Messages.SessionMessages?>

@@ -15,6 +15,7 @@ internal sealed partial class FakeSindriApi
     private readonly List<(string Slug, string Before)> _workflowRunsPages = [];
     private int _workflowRunCalls;
     private readonly List<string> _startedWorkflows = [];
+    private readonly List<(string Slug, string? Payload)> _startedWorkflowPayloads = [];
     private readonly List<string> _cancelledWorkflowRuns = [];
     private readonly List<string> _seenWorkflowRuns = [];
     private readonly List<string> _agentNodeControls = [];
@@ -59,6 +60,9 @@ internal sealed partial class FakeSindriApi
 
     /// <summary>Every workflow a run was started for, in order.</summary>
     public IReadOnlyList<string> StartedWorkflows { get { lock (_gate) { return [.. _startedWorkflows]; } } }
+
+    /// <summary>Every workflow run started with its payload JSON (or null), in order.</summary>
+    public IReadOnlyList<(string Slug, string? Payload)> StartedWorkflowPayloads { get { lock (_gate) { return [.. _startedWorkflowPayloads]; } } }
 
     /// <summary>Every run a cancel was sent for, in order.</summary>
     public IReadOnlyList<string> CancelledWorkflowRuns { get { lock (_gate) { return [.. _cancelledWorkflowRuns]; } } }
@@ -187,11 +191,15 @@ internal sealed partial class FakeSindriApi
         return Answer<WorkflowRunView>(api, WorkflowRoutes.Run(runId), answer);
     }
 
-    public async Task<Result<WorkflowRunStarted>> StartWorkflowRun(Uri api, string slug, CancellationToken cancellationToken)
+    public Task<Result<WorkflowRunStarted>> StartWorkflowRun(Uri api, string slug, CancellationToken cancellationToken) =>
+        StartWorkflowRun(api, slug, payloadJson: null, cancellationToken);
+
+    public async Task<Result<WorkflowRunStarted>> StartWorkflowRun(Uri api, string slug, string? payloadJson, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
             _startedWorkflows.Add(slug);
+            _startedWorkflowPayloads.Add((slug, payloadJson));
         }
 
         await WaitFor(StartWorkflowRunGate, cancellationToken).ConfigureAwait(false);
@@ -209,11 +217,20 @@ internal sealed partial class FakeSindriApi
 
     private readonly List<(string Run, string FromNode)> _rerunWorkflowRuns = [];
 
-    public async Task<Result<WorkflowRerunStarted>> RerunWorkflowRun(Uri api, string runId, string fromNode, CancellationToken cancellationToken)
+    /// <summary>The re-runs of <see cref="RerunWorkflowRuns"/> that asked to continue the step instead of starting it over.</summary>
+    public IReadOnlyList<(string Run, string FromNode)> ContinuedWorkflowRuns { get { lock (_gate) { return [.. _continuedWorkflowRuns]; } } }
+
+    private readonly List<(string Run, string FromNode)> _continuedWorkflowRuns = [];
+
+    public async Task<Result<WorkflowRerunStarted>> RerunWorkflowRun(Uri api, string runId, string fromNode, bool carryOn, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
             _rerunWorkflowRuns.Add((runId, fromNode));
+            if (carryOn)
+            {
+                _continuedWorkflowRuns.Add((runId, fromNode));
+            }
         }
 
         await WaitFor(RerunWorkflowRunGate, cancellationToken).ConfigureAwait(false);
@@ -239,6 +256,31 @@ internal sealed partial class FakeSindriApi
         }
 
         return Task.FromResult(Answer<WorkflowRunSeen>(api, WorkflowRoutes.Seen(runId), MarkWorkflowRunSeenAnswer));
+    }
+
+    internal List<IReadOnlyList<Api.Notices.ShownNotice>> ClearedNotices { get; } = [];
+
+    /// <summary>When set, POST /sindri/needs-you/notices/clear answers this refusal.</summary>
+    internal RouteAnswer? ClearNoticesRefusal { get; set; }
+
+    public Task<Result<Api.Notices.NoticesCleared>> ClearNotices(Uri api, IReadOnlyList<Api.Notices.ShownNotice> notices, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            ClearedNotices.Add(notices);
+        }
+
+        return Task.FromResult(ClearNoticesRefusal is { } refusal
+            ? Answer<Api.Notices.NoticesCleared>(api, "/sindri/needs-you/notices/clear", refusal)
+            : new Api.Notices.NoticesCleared(notices.Count));
+    }
+
+    internal List<(string Run, string Node, AnswerStepBody Body)> AnsweredSteps { get; } = [];
+
+    public Task<Result<StepAnswered>> AnswerStep(Uri api, string runId, string node, AnswerStepBody answer, CancellationToken cancellationToken)
+    {
+        AnsweredSteps.Add((runId, node, answer));
+        return Task.FromResult<Result<StepAnswered>>(new StepAnswered(answer.Choice ?? answer.Text ?? string.Empty));
     }
 
     public async Task<Result<AgentNodeControlled>> TakeOverAgentNode(Uri api, string runId, string node, int itemIndex, CancellationToken cancellationToken)

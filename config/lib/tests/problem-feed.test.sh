@@ -82,7 +82,7 @@ check "a session id that names a path is refused and writes nothing" "$RC:$(ls "
 
 # The sweep: turn-origin removes feed files older than 24 h and keeps newer ones.
 OLD="$AW_STATE_DIR/problem-feed/demo/s-old.json"; echo '{}' > "$OLD"
-touch -d '-3 days' "$OLD" 2> /dev/null || touch -t "$(date -v-3d +%Y%m%d%H%M.%S 2> /dev/null)" "$OLD"
+touch -t 202001010000 "$OLD" # a fixed old date: GNU, BSD and busybox touch all take it (#5276)
 printf '%s' '{"prompt":"hi","session_id":"s-x"}' | bash "$TURN" > /dev/null 2>&1
 check "turn-origin sweeps a feed file older than 24 h" "$([ -e "$OLD" ] && echo kept || echo gone)" "gone"
 check "turn-origin keeps a fresh feed file" "$([ -e "$F" ] && echo kept || echo gone)" "kept"
@@ -90,7 +90,7 @@ check "turn-origin keeps a fresh feed file" "$([ -e "$F" ] && echo kept || echo 
 # Orphan temp files a killed writer leaves (<sid>.json.tmp.<pid>) go on the same 24 h rule.
 OT_OLD="$AW_STATE_DIR/problem-feed/demo/s-old.json.tmp.4242"; OT_NEW="$AW_STATE_DIR/problem-feed/demo/s-new.json.tmp.4243"
 echo '{}' > "$OT_OLD"; echo '{}' > "$OT_NEW"
-touch -d '-3 days' "$OT_OLD" 2> /dev/null || touch -t "$(date -v-3d +%Y%m%d%H%M.%S 2> /dev/null)" "$OT_OLD"
+touch -t 202001010000 "$OT_OLD" # a fixed old date: GNU, BSD and busybox touch all take it (#5276)
 printf '%s' '{"prompt":"hi","session_id":"s-x"}' | bash "$TURN" > /dev/null 2>&1
 check "turn-origin sweeps an orphan temp file older than 24 h" "$([ -e "$OT_OLD" ] && echo kept || echo gone)" "gone"
 check "turn-origin keeps a fresh temp file" "$([ -e "$OT_NEW" ] && echo kept || echo gone)" "kept"

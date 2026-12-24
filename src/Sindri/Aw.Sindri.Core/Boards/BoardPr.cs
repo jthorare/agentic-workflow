@@ -1,10 +1,14 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace Aw.Sindri.Core.Boards;
 
 /// <summary>How a board names a PR: 'owner/name#42'. The one format the cards, session links and worktrees bind with, so a binding is one string compare.</summary>
-public static class BoardPr
+public static partial class BoardPr
 {
+    [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9._-]{0,99}/[A-Za-z0-9._-]{1,100}\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex RepoName { get; }
+
     /// <summary>The PR's name.</summary>
     /// <param name="repo">owner/name.</param>
     /// <param name="number">The PR number.</param>
@@ -25,7 +29,7 @@ public static class BoardPr
         repo = string.Empty;
         number = 0;
         var hash = text?.LastIndexOf('#') ?? -1;
-        if (text is null || hash <= 0 || text[..hash].Split('/') is not [{ Length: > 0 }, { Length: > 0 }]
+        if (text is null || hash <= 0 || !RepoName.IsMatch(text.AsSpan(0, hash))
             || !int.TryParse(text.AsSpan(hash + 1), NumberStyles.None, CultureInfo.InvariantCulture, out number) || number <= 0)
         {
             number = 0;

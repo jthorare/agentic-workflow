@@ -13,6 +13,23 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ui="${AW_SINDRI_UI:-}"
 if [ -n "$ui" ]; then
   [ -x "$ui" ] || { echo "sindri-ui-app: AW_SINDRI_UI=$ui is not an executable" >&2; exit 1; }
+elif [ "${AW_SANDBOX:-0}" = 1 ]; then
+  # Inside a sandbox $AW_STATE_DIR/bin/cs and $AW_STATE_DIR/cache are denied/read-only.
+  # Reuse a fresh checkout build from artifacts/bin if present, otherwise publish a framework-dependent
+  # build of this checkout's Aw.Sindri.Ui.Desktop into the launch's writable scratch dir.
+  ui=""
+  for cand in "$root/artifacts/bin/Aw.Sindri.Ui.Desktop/release/sindri-ui" "$root/artifacts/bin/Aw.Sindri.Ui.Desktop/debug/sindri-ui" "${TMPDIR:-/tmp}/sindri-ui-app/sindri-ui"; do
+    if [ -x "$cand" ] && [ -z "$(find "$root/src/Sindri" "$root/src/UiDriver" -type f \( -name '*.cs' -o -name '*.axaml' -o -name '*.csproj' \) -newer "$cand" -print -quit 2>/dev/null)" ]; then
+      ui="$cand"
+      break
+    fi
+  done
+  if [ -z "$ui" ]; then
+    out="${TMPDIR:-/tmp}/sindri-ui-app"
+    ui="$out/sindri-ui"
+    echo "sindri-ui-app: publishing sindri-ui to $out" >&2
+    dotnet publish "$root/src/Sindri/Aw.Sindri.Ui.Desktop" -c Debug -o "$out" --nologo -v quiet >&2 || { echo "sindri-ui-app: publishing sindri-ui failed" >&2; exit 1; }
+  fi
 else
   state="${AW_STATE_DIR:-$HOME/.agentic-workflow}"
   log="$(mktemp "${TMPDIR:-/tmp}/sindri-ui-app.XXXXXX")"

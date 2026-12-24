@@ -1,0 +1,42 @@
+{
+  "overview": [
+    ["15-Format Registry", "blue"],
+    ["diagram.json", "blue"],
+    ["Modular Renderers", "blue"],
+    ["Zero-Lint", "violet"],
+    ["Clean SVGs", "green"],
+    ["TDD, Share", "green"],
+    ["Flow Only", "grey"],
+    ["Voice & 7 Skills", "grey"]
+  ],
+  "format-dispatch": [
+    ["Question Shape", "grey"],
+    ["DBChart ER-Schema", "violet"],
+    ["Branching Logic Only", "red"],
+    ["Validated .diagram.json", "green"],
+    ["Time:", "blue"],
+    ["Flow:", "blue"],
+    ["Quant:", "blue"],
+    ["Matrix:", "blue"],
+    ["Structure:", "blue"]
+  ],
+  "render-pipeline": [
+    ["Ajv Schema", "violet"],
+    ["getLints()", "red"],
+    ["DBChart ER", "violet"],
+    ["14 Standard", "blue"],
+    ["growY Auto-Fit", "blue"],
+    ["Sindri Dark", "blue"],
+    ["Export key.svg", "green"],
+    ["packet.json", "green"],
+    ["Inputs", "grey"]
+  ],
+  "pr-dag": [
+    ["PR 1:", "blue"],
+    ["PR 2:", "blue"],
+    ["PR 3:", "violet"],
+    ["PR 4:", "blue"],
+    ["Performance Sweep", "green"],
+    ["Bug Sweep", "green"]
+  ]
+}

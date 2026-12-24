@@ -1,6 +1,5 @@
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
-using Aw.Sindri.Host;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
@@ -37,12 +36,14 @@ internal static class WrapSessionScenarios
     internal static (string Name, string Value)[] Wrap(string proof) => [(SindriHeaders.Caller, "session"), (SindriHeaders.Client, "cli"), (SindriHeaders.LaunchSecret, proof)];
 
     /// <summary>Starts a launch of a new item as the launcher would, with its hash file written.</summary>
-    internal static async Task<LaunchId> StartLaunch(GoldenHost host, CancellationToken ct)
+    internal static Task<LaunchId> StartLaunch(GoldenHost host, CancellationToken ct) => StartLaunch(host, A.FirstLaunchId, ct);
+
+    /// <summary>Starts <paramref name="launch"/> of a new item as the launcher would, with its hash file written; the launch's session id is <see cref="ReportedId"/>.</summary>
+    internal static async Task<LaunchId> StartLaunch(GoldenHost host, LaunchId launch, CancellationToken ct)
     {
         await ViewScenarios.Approve(host, ct);
         var item = await ItemScenarios.Create(host, "Try the queue", "demo");
         await ViewScenarios.CatchUp(host, ct);
-        var launch = A.FirstLaunchId;
         await LaunchScenarios.Request(host, launch, ItemId.From(item), ct);
         await LaunchScenarios.Started(host, launch, item, ViewerOutcomeKind.Skipped, ct);
         await ViewScenarios.CatchUp(host, ct);

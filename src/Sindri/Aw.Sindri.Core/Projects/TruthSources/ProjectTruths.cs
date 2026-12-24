@@ -214,6 +214,6 @@ public static class ProjectTruths
 
         var lead = red > 0 ? red : blocked;
         var (level, word) = blocked * 2 >= total ? (ProjectTruthLevel.OffTrack, "Off track") : (ProjectTruthLevel.AtRisk, "At risk");
-        return new ProjectTruthHealth(level, string.Create(CultureInfo.InvariantCulture, $"{word}: {lead} of {total} {noun}{Causes(red, RedFor(open, now), conflicts, changes)}{tail}"));
+        return new ProjectTruthHealth(level, string.Create(CultureInfo.InvariantCulture, $"{word}: {lead} of {total} {noun}{Causes(red, RedFor(open, now), conflicts, changes)}{tail}")) { Blocked = blocked };
     }
 }

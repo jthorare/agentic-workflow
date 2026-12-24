@@ -37,6 +37,47 @@ public sealed class InMemoryWorktreeFiles : IWorktreeFiles
     public ValueTask<DateTimeOffset?> LockSetAt(string gitDirectory, CancellationToken cancellationToken) =>
         ValueTask.FromResult<DateTimeOffset?>(Failure is null && _locks.TryGetValue(gitDirectory, out var time) ? time : null);
 
+    private readonly Dictionary<string, string> _links = new(StringComparer.Ordinal);
+
+    /// <summary>Makes a path a symbolic link to a directory.</summary>
+    /// <param name="link">The link's absolute path.</param>
+    /// <param name="target">The absolute directory it points to.</param>
+    public void Link(string link, string target)
+    {
+        ArgumentNullException.ThrowIfNull(link);
+        ArgumentNullException.ThrowIfNull(target);
+        _links[link] = target;
+    }
+
+    /// <inheritdoc />
+    public string Resolve(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        var resolved = path;
+        for (var followed = 0; followed < MaxLinks && Follow(resolved) is { } next; followed++)
+        {
+            resolved = next;
+        }
+
+        return resolved;
+    }
+
+    private const int MaxLinks = 40;
+
+    // The path with its first link replaced by the link's target; null when no part of it is a link.
+    private string? Follow(string path)
+    {
+        foreach (var (link, target) in _links)
+        {
+            if (string.Equals(path, link, StringComparison.Ordinal) || path.StartsWith(link + "/", StringComparison.Ordinal))
+            {
+                return target + path[link.Length..];
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>When set, every call fails with this error.</summary>
     public Error? Failure { get; set; }
 
