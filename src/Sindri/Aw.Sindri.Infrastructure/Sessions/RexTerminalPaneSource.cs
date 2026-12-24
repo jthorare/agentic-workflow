@@ -50,6 +50,11 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
         return new BlockStream(_cli, rex, block, facts, size?.Cols ?? 120, size?.Rows ?? 40, tick) { StartedBySindri = startedBySindri };
     }
 
+    // Rex says nothing when a block writes, and the capture right after a key often runs before the program drew the echo. These close
+    // captures follow each key; without them the echo waits for the next tick, 350 ms (issue 5742). Only a pane somebody types in pays them.
+    private const int ChaseCaptures = 6;
+    private static readonly TimeSpan _chaseWait = TimeSpan.FromMilliseconds(30);
+
     private sealed class BlockStream(RexCli cli, RexBinary rex, string block, RexBlockFacts facts, int cols, int visibleRows, TimeSpan? tick) : IOpenTerminalPane
     {
         private readonly SemaphoreSlim _kick = new(0);
@@ -57,6 +62,7 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
         private int _cols = cols;
         private int _rows = visibleRows;
         private long _seq;
+        private int _chase;   // close captures still due after the last key
 
         public TerminalHost Host { get; } = new("rex", facts.Session, block);
 
@@ -95,7 +101,7 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
                 }
 
                 // Cap subprocess-based Rex polling (350ms focused, 1500ms visible) so a multi-pane wall doesn't fork 45+ rex processes/sec.
-                var wait = RexWait(attention, step.Wait) is { } rate ? tick ?? rate : (TimeSpan?)null;
+                var wait = RexWait(attention, step.Wait) is { } rate ? Chasing() ? _chaseWait : tick ?? rate : (TimeSpan?)null;
                 _ = await _kick.WaitAsync(wait ?? Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
             }
         }
@@ -162,8 +168,21 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
                 return SindriErrors.AgentPaneGone.With("rex refused the call");
             }
 
+            Volatile.Write(ref _chase, ChaseCaptures);
             _ = _kick.Release();   // capture right away instead of waiting for the next tick
             return Unit.Value;
+        }
+
+        // Takes one of the close captures, false when none is left. Only the frame pump takes them; a key puts them all back.
+        private bool Chasing()
+        {
+            if (Volatile.Read(ref _chase) <= 0)
+            {
+                return false;
+            }
+
+            _ = Interlocked.Decrement(ref _chase);
+            return true;
         }
 
         private static TimeSpan? RexWait(PaneAttention attention, TimeSpan? baseWait) => (attention, baseWait) switch
