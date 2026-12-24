@@ -26,7 +26,7 @@ public sealed class WriteAttributionTests
     // Write routes ("METHOD /route/template") this check skips, each with the reason; only a route that writes no ledger event belongs here.
     private static readonly Dictionary<string, string> _notSwept = new(StringComparer.Ordinal)
     {
-        ["POST /sindri/worktrees/sweep"] = "the person's only (D13): a launched session gets SND-AUTH-002 and appends nothing; SweepWorktreesTests covers the person's sweep",
+        ["POST /sindri/worktrees/sweep"] = "no attribution fixture has a merged tree to sweep (git deletes, D13): a session's sweep drops only the trees it made (WorktreeSweepKeepsTests), and 'worktree.released' takes the caller as on a remove",
         ["POST /sindri/home/rows/{id}/act"] = "the owner's (#5251): settling a Home decision refuses a launched session with SND-AUTH-002 and appends nothing; the session-refused golden pins the refusal",
         ["POST /sindri/triage/{key}/reopen"] = "the owner's (#5580, OwnerCaller): a launched session gets SND-AUTH-002 and appends nothing; TriageReopenAndMetaBridgeTests covers the owner's reopen",
         ["POST /sindri/stop"] = "stops the host, so the ledger can't be read after it; its actor is covered by the stop tests",

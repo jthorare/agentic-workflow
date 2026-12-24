@@ -8,7 +8,7 @@ namespace Aw.Sindri.Host.Catalog;
 
 /// <summary>
 /// The worktree manager (D13): create and remove are Desk class and an agent session may run them (SessionOk), the way the MCP worktree_create and worktree_release tools do; the services hold a session to its own repo,
-/// its own worktrees and the quota. The sweep is the person's only (no SessionOk). The list is a query and has no row.
+/// its own worktrees and the quota. The sweep is Desk class too, so a session may run it; the service holds it to the trees that session may touch. The list is a query and has no row.
 /// </summary>
 internal static class WorktreeRows
 {
