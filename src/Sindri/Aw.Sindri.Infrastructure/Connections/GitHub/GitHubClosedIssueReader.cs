@@ -134,7 +134,7 @@ internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient
 
         async Task<bool> Trusts(string? login) =>
             login is not null
-            && (named.Any(name => string.Equals(name.Trim(), login, StringComparison.OrdinalIgnoreCase))
+            && (named.Any(name => !string.IsNullOrWhiteSpace(name) && string.Equals(name.Trim(), login, StringComparison.OrdinalIgnoreCase))
                 || await CanWrite(owner, repo, login, token, cancellationToken).ConfigureAwait(false));
     }
 
