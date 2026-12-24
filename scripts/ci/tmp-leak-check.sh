@@ -25,8 +25,9 @@ dir="${TMPDIR:-/tmp}"
 dir="${dir%/}"
 [ -n "$dir" ] || dir=/
 
+# -H: the temp dir may be a link itself, as /tmp is on a Mac. Without it find lists nothing there (#6212).
 list() {
-  find "$dir" -mindepth 1 -maxdepth 1 \( -name 'aw-*' -o -name 'sindri-*' -o -name 'tmp.*' \) 2>/dev/null | LC_ALL=C sort
+  find -H "$dir" -mindepth 1 -maxdepth 1 \( -name 'aw-*' -o -name 'sindri-*' -o -name 'tmp.*' \) 2>/dev/null | LC_ALL=C sort
 }
 
 # GNU stat first: BSD stat refuses -c, while GNU stat reads -f as "file system". A link is described itself, never its target.

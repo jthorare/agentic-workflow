@@ -243,7 +243,7 @@ SB-5a's rendered settings put it into effect.
 | `meta-lane-gate` | UserPromptSubmit, SessionStart, PostToolUse, Stop (Codex and Cursor lanes) | no | no | keep | acts only in a Meta lane (does nothing in a Sindri launch); blocks a stop, answers no permission |
 | `meta-outbox` | PostToolUse SendMessage | no | no | keep | records sent messages for the meta; answers nothing |
 | `meta-stop-gate` | Stop | no | no | keep | blocks only the registered meta's stop; answers no permission |
-| `outbox-flush` | TeammateIdle | no | no | keep | keeps a teammate working (exit 2); answers no permission |
+| `outbox-flush` | Stop, TeammateIdle | no | no | keep | holds a sender with unsent messages for one round (exit 2); answers no permission |
 | `prism-context` | SessionStart | no | no | keep | loads memory context; answers nothing |
 | `probe-log` | every event, while the probe is on | no | no | keep | logs the hook input; prints nothing |
 | `prompt-sort` | UserPromptSubmit | no | no | keep | may print a scaffold note; answers nothing |

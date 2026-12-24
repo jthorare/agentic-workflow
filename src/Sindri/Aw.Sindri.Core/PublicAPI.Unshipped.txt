@@ -33178,3 +33178,52 @@ const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AskForSeconds = 43200 -> in
 Aw.Sindri.Core.Launch.IOpenTerminalPane.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.init -> void
+Aw.Sindri.Core.Boards.CardStatus.Word.get -> Aw.Sindri.Core.Boards.CardStatusWord
+Aw.Sindri.Core.Boards.CardStatus.Tone.get -> Aw.Sindri.Core.Boards.CardStatusTone
+Aw.Sindri.Core.Boards.CardStatus.Line.get -> string!
+Aw.Sindri.Core.Boards.CardStatus.Tone.init -> void
+Aw.Sindri.Core.Boards.CardStatus.Word.init -> void
+Aw.Sindri.Core.Boards.CardStatus.Line.init -> void
+Aw.Sindri.Core.Boards.CardStatus.NeedsYou.get -> bool
+Aw.Sindri.Core.Boards.CardStatus.Since.get -> System.DateTimeOffset
+Aw.Sindri.Core.Boards.CardStatus.Stage.get -> string?
+Aw.Sindri.Core.Boards.CardStatus.Since.init -> void
+Aw.Sindri.Core.Boards.CardStatus.NeedsYou.init -> void
+Aw.Sindri.Core.Boards.CardStatus.Stage.init -> void
+Aw.Sindri.Core.Boards.CardStatus.Step.get -> int?
+Aw.Sindri.Core.Boards.CardStatus
+Aw.Sindri.Core.Boards.CardStatus.Step.init -> void
+Aw.Sindri.Core.Boards.CardStatus.Steps.get -> int?
+override Aw.Sindri.Core.Boards.CardStatus.ToString() -> string!
+Aw.Sindri.Core.Boards.CardStatus.Steps.init -> void
+static Aw.Sindri.Core.Boards.CardStatus.operator !=(Aw.Sindri.Core.Boards.CardStatus? left, Aw.Sindri.Core.Boards.CardStatus? right) -> bool
+static Aw.Sindri.Core.Boards.CardStatus.operator ==(Aw.Sindri.Core.Boards.CardStatus? left, Aw.Sindri.Core.Boards.CardStatus? right) -> bool
+Aw.Sindri.Core.Boards.CardStatusWord
+Aw.Sindri.Core.Boards.CardStatusWord.HandsOff = 0 -> Aw.Sindri.Core.Boards.CardStatusWord
+override Aw.Sindri.Core.Boards.CardStatus.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.CardStatus.Equals(object? obj) -> bool
+Aw.Sindri.Core.Boards.CardStatus.Equals(Aw.Sindri.Core.Boards.CardStatus? other) -> bool
+Aw.Sindri.Core.Boards.CardStatusWord.Running = 2 -> Aw.Sindri.Core.Boards.CardStatusWord
+Aw.Sindri.Core.Boards.CardStatusWord.Mate = 3 -> Aw.Sindri.Core.Boards.CardStatusWord
+Aw.Sindri.Core.Boards.CardStatusWord.NeedsYou = 1 -> Aw.Sindri.Core.Boards.CardStatusWord
+Aw.Sindri.Core.Boards.CardStatus.<Clone>$() -> Aw.Sindri.Core.Boards.CardStatus!
+Aw.Sindri.Core.Boards.CardStatus.Deconstruct(out Aw.Sindri.Core.Boards.CardStatusWord Word, out Aw.Sindri.Core.Boards.CardStatusTone Tone, out string! Line, out System.DateTimeOffset Since, out bool NeedsYou, out string? Stage, out int? Step, out int? Steps) -> void
+Aw.Sindri.Core.Boards.CardStatusWord.Shipped = 5 -> Aw.Sindri.Core.Boards.CardStatusWord
+Aw.Sindri.Core.Boards.CardStatusWord.Waiting = 4 -> Aw.Sindri.Core.Boards.CardStatusWord
+Aw.Sindri.Core.Boards.CardStatusWord.Merged = 6 -> Aw.Sindri.Core.Boards.CardStatusWord
+Aw.Sindri.Core.Boards.CardStatusWord.Done = 7 -> Aw.Sindri.Core.Boards.CardStatusWord
+Aw.Sindri.Core.Boards.CardStatusWord.Stopped = 8 -> Aw.Sindri.Core.Boards.CardStatusWord
+Aw.Sindri.Core.Boards.CardStatusWord.Idle = 9 -> Aw.Sindri.Core.Boards.CardStatusWord
+Aw.Sindri.Core.Boards.CardStatusTone.Quiet = 0 -> Aw.Sindri.Core.Boards.CardStatusTone
+Aw.Sindri.Core.Boards.CardStatusTone.Active = 1 -> Aw.Sindri.Core.Boards.CardStatusTone
+Aw.Sindri.Core.Boards.CardStatusTone
+Aw.Sindri.Core.Boards.CardStatusTone.Waiting = 2 -> Aw.Sindri.Core.Boards.CardStatusTone
+Aw.Sindri.Core.Boards.CardStatusTone.Failed = 3 -> Aw.Sindri.Core.Boards.CardStatusTone
+Aw.Sindri.Core.Boards.CardStatusTone.Ok = 4 -> Aw.Sindri.Core.Boards.CardStatusTone
+Aw.Sindri.Core.Boards.CardStatus.CardStatus(Aw.Sindri.Core.Boards.CardStatusWord Word, Aw.Sindri.Core.Boards.CardStatusTone Tone, string! Line, System.DateTimeOffset Since, bool NeedsYou, string? Stage = null, int? Step = null, int? Steps = null) -> void
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.Status.get -> Aw.Sindri.Core.Boards.CardStatus?
+Aw.Sindri.Core.Boards.BoardSessionOnlyCard.Status.init -> void
+Aw.Sindri.Core.Boards.BoardPrOnlyCard.Status.get -> Aw.Sindri.Core.Boards.CardStatus?
+Aw.Sindri.Core.Boards.BoardPrOnlyCard.Status.init -> void
+Aw.Sindri.Core.Boards.BoardCardView.Status.init -> void
+Aw.Sindri.Core.Boards.BoardCardView.Status.get -> Aw.Sindri.Core.Boards.CardStatus?

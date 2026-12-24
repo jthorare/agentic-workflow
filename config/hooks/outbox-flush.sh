@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# aw:outbox-flush — TeammateIdle hook (lever 1A). Exit 2 keeps a teammate
-# working when it still has its own queued progress to send; exit 0 lets it
-# go idle otherwise. Scoped by teammate_name == the queued item's agentType
-# (confirmed field correspondence, 2026-09-27 probe) — not a fallback. An item with a null agentType is the lead's
-# own: it matches the lead (no teammate_name) only, never a teammate (q93 JG-25).
+# aw:outbox-flush — Stop and TeammateIdle hook (lever 1A). A hook can't send a message, so exit 2 holds the sender for
+# one more round with the list of what it still has queued; send-gate.sh then lets those sends through and attaches the
+# text. Each queued item is marked `held` and holds its sender once, so this can't loop, also when stop_hook_active is
+# set: an item queued during the held round still gets out in this turn. Scoped by teammate_name == the queued item's
+# agentType (confirmed field correspondence, 2026-09-27 probe) — not a fallback. An item with a null agentType is the
+# lead's own: it matches the lead's Stop (no teammate_name) only, never a teammate (q93 JG-25). If the mark can't be
+# written, the sender is let go (#6139).
 set -uo pipefail
 # HOOK-FAILOPEN: record why this hook is failing open (config/lib/failopen.sh,
 # installed at <hooks>/lib/failopen.sh). Logging only: it runs in a subshell
@@ -39,14 +41,38 @@ OUTBOX_FILE="$OUTBOX_DIR/$SESSION_ID.jsonl"
 [ -f "$OUTBOX_FILE" ] || exit 0
 [ -s "$OUTBOX_FILE" ] || exit 0
 
-if [ -n "$TEAMMATE_NAME" ]; then
-  MATCH="$(jq -r --arg n "$TEAMMATE_NAME" 'select(.agentType == $n)' "$OUTBOX_FILE" 2>/dev/null)"
-  JQ_RC=$?
-  if [ -z "$MATCH" ]; then
-    [ "$JQ_RC" -ne 0 ] && failopen outbox-unreadable
-    exit 0
-  fi
-fi
+HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+for _aw_f in "$HOOK_DIR/lib/locks.sh" "$HOOK_DIR/../lib/locks.sh"; do
+  # shellcheck source=../lib/locks.sh
+  if [ -f "$_aw_f" ]; then . "$_aw_f" 2> /dev/null && break; fi
+done
+for _aw_f in "$HOOK_DIR/lib/outbox.sh" "$HOOK_DIR/../lib/outbox.sh"; do
+  if [ -f "$_aw_f" ]; then . "$_aw_f" 2> /dev/null && break; fi
+done
+type aw_queue_repair > /dev/null 2>&1 || aw_queue_repair() { AW_QUEUE_BROKEN=""; }
+command -v acquire_lock > /dev/null 2>&1 || { failopen locks-lib-missing; exit 0; }
 
-echo "Send your queued progress as one message now before going idle." >&2
+# The lead's items have a null agentType; a teammate's carry its name.
+PENDING='(.agentType == (if $n == "" then null else $n end)) and .held != true'
+LOCK_DIR="$OUTBOX_FILE.lock"
+acquire_lock "$LOCK_DIR" 5 || { failopen outbox-lock-timeout; exit 0; }
+aw_queue_repair "$OUTBOX_FILE" || failopen outbox-unwritable
+[ -z "$AW_QUEUE_BROKEN" ] || failopen outbox-broken-line
+LIST="" MARKED=""
+if LIST="$(jq -rs --arg n "$TEAMMATE_NAME" "map(select($PENDING)) | group_by(.to) | .[] | \"- to \\(.[0].to // \"the recipient you meant\"): \\(map(.text) | join(\" | \") | .[0:300])\"" "$OUTBOX_FILE" 2> /dev/null)"; then
+  if [ -n "$LIST" ]; then
+    if jq -c --arg n "$TEAMMATE_NAME" "if $PENDING then .held = true else . end" "$OUTBOX_FILE" > "$OUTBOX_FILE.tmp" 2> /dev/null \
+      && mv "$OUTBOX_FILE.tmp" "$OUTBOX_FILE" 2> /dev/null; then
+      MARKED=1
+    else
+      failopen outbox-unwritable
+    fi
+  fi
+else
+  failopen outbox-unreadable
+fi
+release_lock "$LOCK_DIR"
+[ -n "$MARKED" ] || exit 0
+
+printf '%s\n%s\n' "Queued messages of yours were never sent. Before you stop, send one SendMessage to each recipient below. The queued text is attached to it by itself, so write one line and don't repeat it." "$LIST" >&2
 exit 2

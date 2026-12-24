@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Aw.Kernel;
-using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Host;
@@ -29,7 +28,7 @@ public sealed class LaunchVerbsTests : IDisposable
         _err.Dispose();
     }
 
-    private LaunchVerbs Verbs(ScriptedLaunchSetup setup) => new(setup, new Output(_out, _err, AwJson.CreateOptions(SindriJsonContext.Default)));
+    private LaunchVerbs Verbs(ScriptedLaunchSetup setup) => new(setup, new Output(_out, _err, SindriJson.CreateOptions()));
 
     private static ScriptedLaunchSetup Setup(Result<LaunchInitReport>? init = null) =>
         new(init ?? new LaunchInitReport("kitty", "from $TERM_PROGRAM", "/home/u/launcher.json", "{}"), _shown);
