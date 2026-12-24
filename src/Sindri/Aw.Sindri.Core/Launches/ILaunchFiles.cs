@@ -88,7 +88,7 @@ public interface ILaunchFiles
 
     /// <summary>The ledger sequence of the launch's waiting line.</summary>
     /// <param name="launch">The launch.</param>
-    /// <returns>The sequence; 0 when the line was recorded before, so this launch has none of its own to clear; null when nothing was recorded.</returns>
+    /// <returns>The sequence; null when nothing was recorded.</returns>
     public long? WaitingNoted(LaunchId launch) => null;
 
     /// <summary>Records that sequence, or with null forgets it (a launch with no files directory is left alone).</summary>

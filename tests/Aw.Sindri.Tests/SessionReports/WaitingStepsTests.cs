@@ -137,6 +137,22 @@ public sealed class WaitingStepsTests
     }
 
     [Fact]
+    public async Task A_new_wait_that_began_between_two_sweeps_drops_the_old_line()
+    {
+        await Waiting();
+        _ = await SweepAfter(TimeSpan.FromMinutes(61));
+        var line = Assert.Single(Recorded).Sequence;
+
+        _s.Views.Slice.Clock.Advance(TimeSpan.FromSeconds(2));
+        _s.Files.UseTool(A.FirstLaunchId);
+        _s.Files.Wait(A.FirstLaunchId, _s.Views.Slice.Clock.GetUtcNow());
+        _ = await SweepAfter(TimeSpan.FromSeconds(8));
+
+        var cleared = _s.Views.Slice.Events.Payload<WorkflowNotesClearedPayload>(Assert.Single(Recorded, static e => e.Envelope.Type == EventTypes.WorkflowNotesCleared)).Value;
+        Assert.Equal(line, Assert.Single(cleared.Sequences!));
+    }
+
+    [Fact]
     public async Task A_limit_of_0_turns_it_off()
     {
         var profile = new SindriProfile(SindriProfile.CurrentSchemaVersion, "joi") { Workflow = new WorkflowSettings { WaitingNoticeMinutes = 0 } };

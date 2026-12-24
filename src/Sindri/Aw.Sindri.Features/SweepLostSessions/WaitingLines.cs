@@ -41,15 +41,30 @@ internal sealed class WaitingLines(ILaunchViews launches, IWorkflowRunStore runs
         var workflow = NodeRunAddress.Of(run, node).Workflow.Value;
         var title = string.Create(CultureInfo.InvariantCulture, $"Step {node.Value} of {workflow} has waited since {since:HH:mm} for its own background command");
         var payload = new WorkflowNotifyPayload(run, node, title, Body: null, By) { Waiting = true };
-        // why: the wait's start is in the key, so a restart between this write and the launch's note finds the same line again instead of losing its sequence
-        var key = string.Create(CultureInfo.InvariantCulture, $"{EventTypes.WorkflowNotify}:{run.Value}:{node.Value}:waiting:{since.ToUnixTimeMilliseconds()}");
-        var appended = await ledger.Append(events.Entry(EventTypes.WorkflowNotify, payload, key), grant, cancellationToken).ConfigureAwait(false);
+        var appended = await ledger.Append(events.Entry(EventTypes.WorkflowNotify, payload, Key(run, node, since)), grant, cancellationToken).ConfigureAwait(false);
         if (appended.IsError)
         {
             return null;   // the next sweep tries again
         }
 
         return appended.Value.Sequence;
+    }
+
+    /// <summary>Whether the line with this sequence belongs to the wait that began then.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="since">When the launch's wait began.</param>
+    /// <param name="sequence">The noted line's ledger sequence.</param>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    /// <returns>False only when it is known to belong to an earlier wait.</returns>
+    public async ValueTask<bool> Belongs(LaunchId launch, DateTimeOffset since, long sequence, CancellationToken cancellationToken)
+    {
+        if (await NodeOf(launch, cancellationToken).ConfigureAwait(false) is not { } at)
+        {
+            return true;
+        }
+
+        var line = await ledger.ByKey(Key(at.Run, at.Node, since), cancellationToken).ConfigureAwait(false);
+        return line.IsError || line.Value?.Sequence == sequence;
     }
 
     /// <summary>Takes the launch's line off Needs you.</summary>
@@ -69,6 +84,10 @@ internal sealed class WaitingLines(ILaunchViews launches, IWorkflowRunStore runs
         var appended = await ledger.Append(events.Entry(EventTypes.WorkflowNotesCleared, payload, key), grant, cancellationToken).ConfigureAwait(false);
         return appended.IsSuccess;
     }
+
+    // why: the wait's start is in the key, so a restart between the line and the launch's note finds the same line again, and a later wait does not
+    private static string Key(WorkflowRunId run, NodeId node, DateTimeOffset since) =>
+        string.Create(CultureInfo.InvariantCulture, $"{EventTypes.WorkflowNotify}:{run.Value}:{node.Value}:waiting:{since.ToUnixTimeMilliseconds()}");
 
     // The run and node of a graph launch; null for any other launch and for one the view can't read now.
     private async ValueTask<(WorkflowRunId Run, NodeId Node)?> NodeOf(LaunchId launch, CancellationToken cancellationToken)
