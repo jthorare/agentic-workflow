@@ -187,12 +187,13 @@ public sealed class TickLookupsTests
     }
 
     [Theory]
+    [InlineData("SND-CONTEXT-002")]
     [InlineData("SND-CONTEXT-071")]
     [InlineData("SND-CONTEXT-010")]
-    public async Task A_refused_key_or_a_rate_limit_is_not_asked_again(string code)
+    public async Task An_unusable_or_refused_key_or_a_rate_limit_is_not_asked_again(string code)
     {
         using var world = Rig();
-        world.Lookups.Answer = (code == ContextErrors.LinearKeyRefused.Code ? ContextErrors.LinearKeyRefused : ContextErrors.SourceUnavailable).With("no");
+        world.Lookups.Answer = new[] { ContextErrors.SourceNotConfigured, ContextErrors.LinearKeyRefused, ContextErrors.SourceUnavailable }.Single(e => e.Code == code).With("no");
 
         _ = await Tick(world);
 
