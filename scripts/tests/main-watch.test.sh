@@ -48,7 +48,7 @@ if [ "$dir" = tests/A.Tests ] && [ -f "$GH/flaky" ]; then failed=$(cat "$GH/flak
 if [ "$dir" = tests/A.Tests ] && [ -f together.a ] && [ -f together.b ]; then failed="N.A.Together"; fi
 jq -n --arg f "$failed" '($f | split("\n") | map(select(. != ""))) as $f |
   {results: {summary: {tests: (($f | length) + 1)}, tests: ([{name: "N.A.Ok", status: "passed"}] + ($f | map({name: ., status: "failed"})))}}' \
-  > "$out/r.json"
+  > "$out/r.ctrf"
 [ -z "$failed" ]
 STUB
 cat > "$WORK/bin/gh" <<'STUB'

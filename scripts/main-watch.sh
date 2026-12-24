@@ -208,11 +208,11 @@ test_project() {
     --filter-not-trait Lane=heavy "${filter[@]}" --ignore-exit-code 8 --results-directory "$out/ctrf" --report-xunit-ctrf
   rc=$?
   local names
-  names=$(jq -r '.results.tests[] | select(.status == "failed") | .name' "$out"/ctrf/*.json 2> /dev/null)
+  names=$(jq -r '.results.tests[] | select(.status == "failed") | .name' "$out"/ctrf/*.ctrf 2> /dev/null)
   if [ -z "$names" ] && [ "$rc" != 0 ]; then
     ! machine_fault "$rc" "$out/test.log" || fault "the tests of $dir ended with $rc"
   fi
-  [ $# = 0 ] || [ "$(jq -s 'map(.results.summary.tests) | add // 0' "$out"/ctrf/*.json 2> /dev/null)" != 0 ] \
+  [ $# = 0 ] || [ "$(jq -s 'map(.results.summary.tests) | add // 0' "$out"/ctrf/*.ctrf 2> /dev/null)" != 0 ] \
     || { find "$out/ctrf" -delete; test_project "$dir" "$out"; return; } # the filter matched nothing: run the whole project
   if [ -n "$names" ]; then printf '%s\n' "$names"; elif [ "$rc" != 0 ]; then echo "(the run ended with $rc)"; fi
 }
