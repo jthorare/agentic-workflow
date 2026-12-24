@@ -162,6 +162,21 @@ public sealed class TerminalConnectionTests
     }
 
     [Fact]
+    public void Focus_stays_on_the_card_from_one_4017_to_the_next()
+    {
+        var f = new TerminalFixture().Attached(TerminalFixture.Lane());
+        f.View.SocketClosed(4017);
+        f.Clock.Advance(TimeSpan.FromSeconds(61));
+        f.View.SocketClosed(4017);
+        f.View.ClickPane();
+        var before = f.View.Side;
+
+        f.View.SocketClosed(4017);
+
+        Assert.Equal((TerminalSide.Card, TerminalSide.Card), (before, f.View.Side));
+    }
+
+    [Fact]
     public void The_minute_starts_over_once_the_terminal_was_back()
     {
         var f = new TerminalFixture().Attached(TerminalFixture.Lane());
