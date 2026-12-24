@@ -86,7 +86,7 @@ public sealed class RerunPlanStepTests
         [
             ("start", "{}"), ("card", "{}"), ("route", """{"result":{"act":true}}"""), ("act", """{"result":true}"""), ("work", """{"summary":"the first plan"}"""),
             ("decision", """{"answer":"revise","answeredBy":"human:cli"}"""), ("continue_plan", """{"result":true}"""), ("human", """{"result":true}"""), ("approved", """{"result":false}"""),
-            ("revise", """{"result":true}"""), ("replan", """{"summary":"another plan"}"""), ("revised", "{}"), ("revised_outcome", "{}"),
+            ("revise", """{"result":true}"""), ("revised_outcome", "{}"),
         ];
         foreach (var (node, output) in ran)
         {
