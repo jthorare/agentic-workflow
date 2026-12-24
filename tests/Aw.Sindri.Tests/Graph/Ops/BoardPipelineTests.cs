@@ -387,7 +387,7 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         }
 
         Assert.Contains("build", after);
-        string[] local = ["condition", "board_card", "code", "run_agent", "notify"];
+        string[] local = ["condition", "board_card", "code", "run_agent", "notify", "run_outcome"];
         Assert.All(after, id => Assert.True(
             local.Contains(nodes[id]["type"]!.GetValue<string>(), StringComparer.Ordinal) && nodes[id]["config"]!["allowPush"] is null,
             $"the step '{id}' can act outside this machine after a yes that a since-revoked phone may have given; first replace the 'human' code step with one that looks the device up (issue 5654)"));

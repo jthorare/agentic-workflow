@@ -25,6 +25,10 @@ sindri wf activate app-plan --revision 2
 
 Review the saved prompt, repository mapping and agent settings before activation. The owner activates each revision. The default placeholders refuse execution. The profile must support sandboxed agents and worktrees. Real runs spend agent usage. Use `wf test` without agent or model flags to check routing on a build containing the dry-run fix.
 
+## What a run says about its end
+
+A `board-plan-build` run that succeeds records an [outcome](blocks/run_outcome.md). It is `done` after a build and its review. It is `stopped` after a stop, a revision request or an unanswered plan. It is `nothing` when the card needs no build. The status stays `succeeded`, so read the outcome to know whether anything was built.
+
 ## Give the workflow a card
 
 Use the stored card ID and current numeric version. Copy the original acceptance criteria into `spec` and identify the source version in `revision`. Include accepted amendments and their sources. These are caller-supplied records. Verify their provenance yourself. Add `scopeDigest`, the frozen brief's effective digest from the scoping packet's `scope.json` (`sha256:` and 64 hex digits). A project or plan run without it stops. Every agent, the plan question and the report name it, and an agent stops when the work needs a requirement outside it. The workflow does not fetch a Linear project or certify that its content is original.
