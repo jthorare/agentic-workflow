@@ -13,9 +13,8 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="client">The API client.</param>
 /// <param name="output">Where the verbs write.</param>
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
-/// <param name="environment">Reads an environment variable.</param>
 /// <param name="stdin">Where '--stdin' reads the text from; the default is the console.</param>
-internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Kernel.Error?>>? ensureRunning = null, Func<string, string?>? environment = null, Func<TextReader>? stdin = null)
+internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Kernel.Error?>>? ensureRunning = null, Func<TextReader>? stdin = null)
 {
     internal const string Usage = "board card wake (<card> | --pr <owner/name#n>) (--text <text> | --stdin) [--request-id <uuid>] [--json] [--no-start]"
         + " | board card wake --cancel <uuid> [--json] [--no-start]"
@@ -67,7 +66,7 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
     {
         var text = parsed.Value("--text") ?? (await (stdin?.Invoke() ?? Console.In).ReadToEndAsync(ct).ConfigureAwait(false)).TrimEnd('\r', '\n');
         var id = parsed.Value("--request-id") ?? Guid.NewGuid().ToString("D");
-        var request = new WakeCardAgentRequest(id, Source(), text, parsed.Words.Count == 0 ? null : parsed.Words[0], parsed.Value("--pr"));
+        var request = new WakeCardAgentRequest(id, await Source(ct).ConfigureAwait(false), text, parsed.Words.Count == 0 ? null : parsed.Words[0], parsed.Value("--pr"));
         var sent = await client.Post<WakeCardAgentRequest, WakeCardAgentResponse>("/sindri/agents/wake", request, ct).ConfigureAwait(false);
         if (sent.IsError)
         {
@@ -78,11 +77,8 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
         return await Woken(sent.Value, parsed).ConfigureAwait(false);
     }
 
-    private string Source()
-    {
-        var session = AgentSession.Detect(environment ?? Environment.GetEnvironmentVariable, interactive: false);
-        return session.Launch is null && !session.OneOff ? "owner" : "mate";
-    }
+    // why: the same token read as the caller headers, so the body never says 'owner' under a session's headers
+    private async ValueTask<string> Source(CancellationToken ct) => await client.ResolveSessionReason(ct).ConfigureAwait(false) is null ? "owner" : "mate";
 
     private async Task<int> Woken(ApiAnswer<WakeCardAgentResponse> sent, BoardCardArgs parsed)
     {
