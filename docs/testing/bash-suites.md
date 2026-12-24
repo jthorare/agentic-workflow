@@ -43,6 +43,7 @@ bash providers/tests/skill-packs.test.sh          # providers/skill-packs.sh (#4
 bash scripts/tests/remote-app-page.test.sh
 bash scripts/tests/sync-rules.test.sh
 bash scripts/tests/ios-project.test.sh   # the iPhone head's project file: Debug has the UI driver and the made-up screens, Release has neither; no signing id; not in the solution; no workflow builds an iPhone app
+bash scripts/tests/ios-test-computer.test.sh   # scripts/ios-test-computer.sh with a stub sindri, sshd and ssh in a temp HOME: the owner's Sindri home is refused (also by link or relative path), stop ends only recorded processes, a second start says so, ssh listens on loopback only, a model program is never found (also in a login shell), no owner token is in the environment
 bash scripts/tests/test-grep.test.sh
 bash scripts/tests/bulk-write.test.sh   # Isolated fixture patch, unrelated changes, and references that differ from HEAD
 bash scripts/tests/check-deps.test.sh

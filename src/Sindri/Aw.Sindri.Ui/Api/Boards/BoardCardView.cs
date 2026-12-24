@@ -9,6 +9,7 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="Decisions">The open decision ids waiting on the owner for this card; null or empty when none.</param>
 /// <param name="LatestRun">The latest live workflow run bound to this card; null when none.</param>
 /// <param name="WorkingSessions">How many of the sessions are running now.</param>
+/// <param name="Status">The status line; null until the server fills it.</param>
 internal sealed record BoardCardView(
     BoardCardRowView Card,
     BoardPrStatusView? Pr = null,
@@ -17,4 +18,5 @@ internal sealed record BoardCardView(
     IReadOnlyList<string>? RexBlocks = null,
     IReadOnlyList<string>? Decisions = null,
     BoardCardRunSummaryView? LatestRun = null,
-    int WorkingSessions = 0);
+    int WorkingSessions = 0,
+    CardStatusView? Status = null);
