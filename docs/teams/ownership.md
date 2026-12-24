@@ -1,17 +1,17 @@
 # Who owns which issue
 
-Every open issue has one row in `ownership.tsv`: 399 issues, read on 2026-12-23 at main `fef41f835f` and brought up to `28c8e1a168`. `python3 -I check-ownership.py` compares it with the open issues on GitHub. Whoever opens an issue adds its row, or the check fails. `[validate]` issues need none.
+Every open issue has one row in `ownership.tsv`: 437 issues, read on 2026-12-23 at main `fef41f835f` and brought up to `28c8e1a168`. `python3 -I check-ownership.py` compares it with the open issues on GitHub. Whoever opens an issue adds its row, or the check fails. `[validate]` issues need none.
 
 ## Counts
 
 | Team | Wave 1, daily annoyances | Wave 2, updates and their base | Wave 3, projects and next repairs | Wave 4, later | All |
 |---|---|---|---|---|---|
-| linux | 23 | 31 | 21 | 168 | 243 |
-| mac | 9 | 2 | 0 | 7 | 18 |
-| work | 22 | 9 | 11 | 93 | 135 |
+| linux | 28 | 34 | 24 | 170 | 256 |
+| mac | 9 | 2 | 1 | 7 | 19 |
+| work | 23 | 13 | 18 | 105 | 159 |
 | parked | 0 | 0 | 0 | 3 | 3 |
 
-**Balance:** linux has the most wave 1 work, 23 issues against 22 for work and 9 for mac. On 23 December every open issue was read against main, and 266 left the list: done, outdated, duplicates, or not worth building. Each has its reason in its last comment. The setup screens (#3019, #3049, #3050, #3054, #3115) are work's.
+**Balance:** linux has the most wave 1 work, 28 issues against 23 for work and 9 for mac. On 23 December every open issue was read against main, and 266 left the list: done, outdated, duplicates, or not worth building. Each has its reason in its last comment. The setup screens (#3019, #3049, #3050, #3054, #3115) are work's.
 
 ## What blocks daily use
 
@@ -59,7 +59,7 @@ The biggest blocker is #6025: workflow steps don't continue by themselves after 
 - **The order of agents** is always Gemini Neon, then Claude Opus, then Codex Astra (linux L21 to L23). Gemini exists only on the work computer. The Linux and the Mac team run only Claude. The key `workflow.agent.use` says it per computer.
 - **The gateway** is the product from executor.sh, with full write access. It is on by default as soon as it is built and its faults are fixed (#5510, linux L34 to L37).
 - **A board set to merge alone** may take its pull requests out of draft itself (#5222, work W11).
-- **The three teams' own boards for this repo may merge alone.** The owner switches it on once per computer, when W11 is on main and a test shows that an agent session never has the owner's rights (#1099, L17). If #1099 ends with docs only, it stays off and the owner is asked. Every other board keeps asking.
+- **The three teams' own boards for this repo may merge alone.** The owner switches it on once per computer, when W11 is on main. From day one the lead merges by hand the team's reviewed pull requests for this repo, also those of cards on that board. Every other board keeps asking.
 - **Five pictures are approved:** the model picker, the hour of extra usage, a question with its picture, a review without GitHub, and a step you run again. The one of extra usage was corrected the same day to match the automatic switch.
 - **All other pictures are approved** ("lgtm. yes for all."): the waiting list on the left of every page, search, the ring, standing instructions, a big card's parts, due today, and the look of the board. The tops of the columns are plain. That replaces the coloured tops in every picture approved earlier. Home opens as a list for everybody. For these the picture is posted first, then built, without waiting for a yes: work W28 (screens 8 and 9 of the missions spec), W36, W39 and W40, mac M15, the row of a waiting message in work W10, and the second picture of mac M14.
 - **Where a board asks before a merge, only the owner's own yes counts**, in the app or on the paired phone. The answer of an agent session never counts (work W11).

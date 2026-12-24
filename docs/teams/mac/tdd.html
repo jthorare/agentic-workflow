@@ -144,7 +144,7 @@ details.deep-ref pre { margin: 0; font: 0.8125rem/1.5 var(--f-mono); white-space
 <p class="problem">The phone app runs on the owner's iPhone, and no newer build gets there by itself. The mac team sees only sample data, and 9 daily annoyances are open.</p>
 <p class="thesis">We use it for our own work, fix what stops us, and let the Mac publish the newest main by itself.</p>
 <div class="stats" role="list"><div class="stat" role="listitem"><b>14</b><span>new PRs, after the check #6073</span></div>
-<div class="stat" role="listitem"><b>18</b><span>issues we own, sixteen with a PR</span></div>
+<div class="stat" role="listitem"><b>19</b><span>issues we own, sixteen with a PR</span></div>
 <div class="stat" role="listitem"><b>11 s</b><span>of waits today before the phone dials again on a new network</span></div>
 <div class="stat goal" role="listitem"><b>4 s</b><span>from unlock to live content (agent default)</span></div></div>
 <figure class="shot diagram"><img src="diagrams/overview.svg" alt="the Mac builds and tests the newest main and sends it through TestFlight to the iPhone; faults found by use become fixes on main"></figure>
@@ -355,7 +355,7 @@ dialog.prd::backdrop { background: rgba(0, 0, 0, .45); }
 <h2>Tests</h2>
 <ul><li>Only_listed_answers_are_buttons: with and without <code>switch</code>; buying is never a button, also while the computer offers it</li><li>Phone_that_asks_to_buy_is_refused: the server's list decides</li><li>Reset_time_is_local: not UTC</li><li>Lost_answer_is_sent_again_with_the_same_id: it counts once</li></ul></template>
 <template id="pr-15" data-title="PR 15 · M15 Read an agent&#x27;s page on the phone"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
-<p>An agent can show a page on the computer (work W39). This PR shows the same page on the phone, from the card and from the Mate's chat. It is for reading: you can move and zoom a diagram and open a detail, and you can't change or remove a page. Size S. Issue: to be opened (<code>ISSUE_M15</code>). Design: <a href="../clawban.md#21-pages-and-diagrams-drawn-in-sindri-l51-l52-w39-to-w41-m15">number 21</a>. <b>It has no picture yet.</b> Post the picture first, then build. Nobody waits for a yes. Rollback: revert the PR; pages show on the computer only.</p>
+<p>An agent can show a page on the computer (work W39). This PR shows the same page on the phone, from the card and from the Mate's chat. It is for reading: you can move and zoom a diagram and open a detail, and you can't change or remove a page. Size S. Issue: #6101. Design: <a href="../clawban.md#21-pages-and-diagrams-drawn-in-sindri-l51-l52-w39-to-w41-m15">number 21</a>. <b>It has no picture yet.</b> Post the picture first, then build. Nobody waits for a yes. Rollback: revert the PR; pages show on the computer only.</p>
 <h2>At a glance</h2>
 <table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Closes</td><td>its own issue</td></tr><tr><td>The user sees</td><td>The plan that the agent drew, away from the desk.</td></tr><tr><td>Needs</td><td>work W39: the page, its two read routes and its view. <b>It has no picture yet.</b> Post the picture first, then build. Nobody waits for a yes.</td></tr><tr><td>Used for real</td><td>The owner reads one real status page on the phone and answers the agent.</td></tr><tr><td>Can go wrong</td><td>A wide table doesn't fit. It scrolls sideways inside its block, never the whole page.</td></tr></tbody></table>
 <h2>Code changes</h2>

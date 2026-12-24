@@ -398,3 +398,41 @@ issue	team	wave	size	in_flight	why	blocks_use
 6070	work	2	M	-	Linear text unmarked for agents; typed notes can be lost	-
 6071	linux	3	M	-	slow reads that #6000 left; measure first	-
 6076	work	2	L	-	look and layout; cards W30 to W38	-
+6077	linux	1	S	-	a compacted team session is told where its note is	-
+6078	linux	1	S	-	look at a real limit first; build only a gap	-
+6079	linux	1	M	-	three failed tries, then one question to the owner	-
+6080	linux	1	S	-	events reach the Mate when its watch stopped	-
+6081	linux	1	S	-	missions PR 1; a design writes its stage list	-
+6082	linux	2	L	-	hand over before the context is full	-
+6083	linux	2	M	-	paste a picture or drop a file	-
+6084	linux	3	L	-	missions PR 3; stages start in waves	-
+6085	linux	3	M	-	missions PR 4 and 9; #5222 for the second	-
+6086	work	1	S	-	Start makes an item and no agent runs	-
+6087	work	2	L	-	two lists today; answer in one place	-
+6088	work	2	M	-	the palette finds only pages and actions	-
+6089	work	2	S	-	a rule for all agents, one per board	-
+6090	work	3	M	-	a parent card counts its children	-
+6091	work	4	M	-	due today, and boards for own projects	-
+6092	work	3	L	-	missions PR 5; a board per mission	-
+6093	work	3	L	-	missions PR 7 and 8; board and chat	-
+6094	work	3	M	-	missions PR 6; read and approve the plan	-
+6095	work	3	L	-	missions PR 10 and 11; merge and closing checks	-
+6096	linux	2	L	-	diagrams without tldraw; one command, no app	-
+6097	linux	3	M	-	skills, setup and rules stop using tldraw; last	-
+6098	work	2	L	-	an agent shows a page; replaces tldraw in chats	-
+6099	work	3	S	-	press a part of a page to ask	-
+6100	work	3	S	-	a page as a picture on a pull request	-
+6101	mac	3	S	-	read an agent's page on the phone	-
+6102	work	4	?	-	notes, dates, labels; Linear issue by its key	-
+6103	linux	4	?	-	read what a card's agent said last	-
+6104	work	4	?	-	labels for each pull request of a board	-
+6105	work	4	?	-	name, columns, icon, card from menu bar	-
+6106	work	4	?	-	dictation and meeting notes; owner decides first	-
+6107	linux	4	?	-	two read tools for Grafana	-
+6108	work	4	?	-	tie and untie sessions; open a card	-
+6109	work	4	?	-	ask the Mate; name a card with @	-
+6110	work	4	?	-	mission and Linear milestone in step	-
+6111	work	4	?	-	first tour; find a setting by question	-
+6112	work	4	?	-	app is dark only	-
+6113	work	4	?	-	one start window; warn of a similar session	-
+6114	work	4	?	-	not public yet; look again each day	-

@@ -5,7 +5,7 @@ The phone app runs on the owner's iPhone, and no newer build gets there by itsel
 We use it for our own work, fix what stops us, and let the Mac publish the newest main by itself.
 
 - **14** new PRs, after the check #6073
-- **18** issues we own, sixteen with a PR
+- **19** issues we own, sixteen with a PR
 - **11 s** of waits today before the phone dials again on a new network
 - **4 s** from unlock to live content (agent default)
 

@@ -9,7 +9,7 @@ The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8e
 Also after a compacted session and after your usage came back. You are one long session, with your own helpers.
 
 1. Read `~/.agentic-workflow/teams/work/handoff.md` and check it, as [handoff.md](../handoff.md) says. No file yet: make it from the template.
-2. Update your sign of life ([the protocol](../protocol.md), section 9), or make it. Look which helpers and background commands still run. Start the watcher if it does not run: `bash docs/teams/news.sh work`, in the background. Start it again each time it ends.
+2. Update your sign of life ([the protocol](../protocol.md), section 9), or make it. Look which helpers and background commands still run. A new session always starts the watcher: `bash docs/teams/news.sh work`, in the background. One that an old session left behind wakes nobody, and it ends by itself then. In the same session, start it only when it does not run, and again each time it ends.
 3. Set one repeating prompt, if this session has none. In Claude Code that is the tool `CronCreate`: cron `7,37 * * * *`, recurring, with this text:
 
    > You lead the work team. Read `~/.agentic-workflow/teams/work/handoff.md` and "At every start" in `docs/teams/work/start.md` if you don't remember your work. Read State of main and the other two signs of life. Check what you wait for. Update your own sign of life. Is the watcher running? Then go on.

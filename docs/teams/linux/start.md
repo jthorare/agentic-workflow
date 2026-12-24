@@ -9,7 +9,7 @@ The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8e
 Also after a compacted session and after your usage came back. You are one long session, with your own helpers.
 
 1. Read `~/.agentic-workflow/teams/linux/handoff.md` and check it, as [handoff.md](../handoff.md) says. No file yet: make it from the template.
-2. Update your sign of life ([the protocol](../protocol.md), section 9), or make it. Look which helpers and background commands still run. Start the watcher if it does not run: `bash docs/teams/news.sh linux`, in the background. Start it again each time it ends.
+2. Update your sign of life ([the protocol](../protocol.md), section 9), or make it. Look which helpers and background commands still run. A new session always starts the watcher: `bash docs/teams/news.sh linux`, in the background. One that an old session left behind wakes nobody, and it ends by itself then. In the same session, start it only when it does not run, and again each time it ends.
 3. Set one repeating prompt, if this session has none. In Claude Code that is the tool `CronCreate`: cron `7,37 * * * *`, recurring, with this text:
 
    > You lead the linux team. Read `~/.agentic-workflow/teams/linux/handoff.md` and "At every start" in `docs/teams/linux/start.md` if you don't remember your work. Read State of main and the other two signs of life. Check what you wait for. Update your own sign of life. Is the watcher running? Then go on.
@@ -33,7 +33,7 @@ Also after a compacted session and after your usage came back. You are one long 
 
    Then what is left of the open work: the table of that name in your design (section "What is left of the open work"). First the draft #5655, then #5806. #5770 and #6047 lose data, so repair them early. Then `prs/pr-17.md`: a secret can reach the context map or a commit, and most of its code is on branches already.
 2. `prs/pr-00.md` (two shared files), then `prs/pr-01.md` and the next cards: agents and steps go on after a restart. This is the owner's biggest complaint.
-3. `prs/pr-04.md`: the call that reaches a card's agent, with one agent per card at most. It needs no other PR, and work's next card waits for it. Beside it, take the part of `prs/pr-17.md` for #1099 as its own pull request.
+3. `prs/pr-04.md`: the call that reaches a card's agent, with one agent per card at most. It needs no other PR, and work's next card waits for it.
 4. `prs/pr-06.md`: the full test run of main, a few times a day, and a plain git tag on each version that passes. Automatic updates use it. Until its timer runs, start the script by hand.
 5. `prs/pr-22.md`, `prs/pr-31.md`, `prs/pr-34.md`, `prs/pr-50.md` and `prs/pr-51.md` beside the restart cards, because they wait for nothing. L50 writes a list of stages, and L51 draws our diagrams without tldraw; work's pages wait for L51. After L1 to L5 the owner wants any step on any subscription (#5696): `prs/pr-21.md`, `prs/pr-23.md`, `prs/pr-24.md`, `prs/pr-25.md`, with `prs/pr-35.md` beside them. The rest is in your design under "L21 to L37".
 6. `prs/pr-18.md` early, because #5121 can delete files. Then the other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one before you build it. Draw it, post it, then build. Nobody waits for a yes ([protocol](../protocol.md), section 8).

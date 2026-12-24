@@ -4,7 +4,7 @@ The board that works lives on one computer, and this repo holds 14 older templat
 
 We bring the real board here as one shared board with settings per repo. Each card gets one agent, one status and its own Mate, and the owner says yes twice: to the design and to the merge.
 
-- **31** issues of waves 1 and 2 are ours
+- **36** issues of waves 1 and 2 are ours
 - **40** new PRs, after 5 open drafts
 - **14** older templates: 8 go into the shared board, 6 stay as extras
 - **0** cards rescued by hand
@@ -234,7 +234,7 @@ A board has one definition and one permission, and a card has one permission and
 
 The status of a card is worked out at each read and not saved. All contracts other teams read are in [seams.md](seams.md).
 
-## Issues we own: 135
+## Issues we own: 159
 
 From the shared list, where each open issue has one team. Wave 1 is what annoys every day (22). Wave 2 is setup, one clean-up fault and one fault on Home (8), wave 3 the projects and the next repairs (11), wave 4 later (93). The first six stop our daily use.
 

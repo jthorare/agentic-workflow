@@ -64,12 +64,12 @@ Merge fast, fix after: a review and a build come before the merge, the full test
 3. Build the whole solution with warnings as errors.
 4. If you resolved a conflict, the reviewer reads the merge too.
 5. Push. Comment `proof`: head sha, main's sha, the build's result, the reviewer's verdict, and what you did with it in the running app.
-6. Fetch main again. If a project changed on both sides, or one that uses the other, go back to step 2. Otherwise merge with `gh pr merge --squash --match-head-commit <head sha>`.
+6. Fetch main again. If a project changed on both sides, or one that uses the other, go back to step 2. Otherwise merge with `gh pr merge <number> -R jthorare/agentic-workflow --squash --match-head-commit <head sha>`.
 
 - **Tests run alongside.** Start the tests of the projects you touched with the build. They don't hold the merge. Add their counts (passed, skipped, failed) to the proof, and repair what they show in the next PR.
 - **Tests do hold the merge** for a ledger migration, and for code that publishes, merges, spends or deletes.
 - **The format check** runs with the full test run on main, not before a merge.
-- **The merge hook.** On this computer a hook can refuse `gh pr merge`, `gh pr comment` and `gh pr review` when no person typed. This repo's own configuration lets them through, here only. So a team merges and comments in this repo and in no other. If it refuses here, the installed hook is old: say so in your session, and do other work until the owner refreshed it. Never work around it.
+- **The merge hook.** On this computer a hook can refuse `gh pr merge`, `gh pr comment` and `gh pr review` when no person typed. This repo's own configuration lets them through, here only. So a team merges and comments in this repo and in no other. It lets only a plain command through: `gh pr merge`, `gh pr comment` or `gh pr review` alone in its call, with `-R jthorare/agentic-workflow`, without variables, `$(...)` or a heredoc. The text comes from a file, with `--body-file <file>`. If it refuses here, the installed hook is old: say so in your session, and do other work until the owner refreshed it. Never work around it.
 - **A red GitHub check** blocks only when the build fails or a test that this PR changed fails. Write any other red on State of main. A missing check never blocks.
 - **A phone PR** merges after the build like any other. Then open a `[validate] main <sha>` for `mac`. A fault it finds becomes an issue.
 

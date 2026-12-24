@@ -4,7 +4,7 @@ Today each install ends every agent, and the owner continues the cards by hand. 
 
 Agents outlive a restart, lost ones are continued, and nothing is done twice. The Linux box tests main and tags what passes. Then Sindri can update itself.
 
-- **54** issues of waves 1 and 2 are ours
+- **62** issues of waves 1 and 2 are ours
 - **47** new PRs, after the open ones
 - **6.9 GB** held by Sindri after some hours
 - **0** cards red because of a restart
@@ -233,7 +233,7 @@ The typing lag has a likely cause. Keys already go to the terminal program over 
 
 The index is a special case. The owner decided that graphify, the tool that draws the code graph, keeps reading every file. **Do not merge the last two commits of `perf/5981-graph-scope`** (8092baa4be, d8134ed452): they do the opposite. The build must get faster in another way: a build that changes no code file skips it, and copying files out of git gets cheaper.
 
-## Issues we own: 243
+## Issues we own: 256
 
 From the shared list, where each open issue has one team. Wave 1 is what annoys every day (23), wave 2 is updates, their base and safety (31), wave 3 the projects and the next repairs (21), wave 4 later (168).
 
@@ -300,7 +300,7 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 | [#4842](https://github.com/jthorare/agentic-workflow/issues/4842) | a map build can store a secret |  | L17 |
 | [#5283](https://github.com/jthorare/agentic-workflow/issues/5283) | a normal private key passes the check before a commit |  | L17 |
 | [#4219](https://github.com/jthorare/agentic-workflow/issues/4219) | text of a model reaches an agent unmarked |  | L17 |
-| [#1099](https://github.com/jthorare/agentic-workflow/issues/1099) | an agent session never has the owner's rights, also without the sandbox; goes beside L4 |  | L17 |
+| [#1099](https://github.com/jthorare/agentic-workflow/issues/1099) | an agent session never has the owner's rights, also without the sandbox |  | L17 |
 | [#5121](https://github.com/jthorare/agentic-workflow/issues/5121) | setup can delete files behind a linked folder |  | L18 |
 
 ### Wave 3, projects and next repairs
@@ -388,7 +388,7 @@ L9
 
 ### D · Safe and honest
 
-L17 first, its part for #1099 beside L4; waves 2 and 3
+L17 first; waves 2 and 3
 
 - [L17 · Secrets stay inside](prs/pr-17.md): No secret gets into the context map, a commit or an answer to an agent. Rollback: one commit per issue
 - [L18 · Our own tools leave a person's work alone](prs/pr-18.md): Setup, the review skills and the team tool never delete, commit or merge what they should not touch. Rollback: one commit per issue
