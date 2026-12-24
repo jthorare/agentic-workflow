@@ -86,6 +86,11 @@ internal static class SeatbeltPlan
             var hooks = result.FindIndex(e => string.Equals(e.Name, "AW_STATE_DIR", StringComparison.Ordinal)) + 1;
             result.InsertRange(hooks, [HookDir("AW_LOG_DIR", "logs"), HookDir("AW_PROBE_DIR", "probe"), HookDir("AW_DIGEST_DIR", "digests")]);
 
+            // why: Claude Code makes a folder under /tmp/claude-<uid> before each command, whatever TMPDIR says, and /tmp here is the shared one (#6230)
+            const string claudeTemp = "CLAUDE_CODE_TMPDIR";
+            var temp = result.FindIndex(e => string.Equals(e.Name, "TMPDIR", StringComparison.Ordinal));
+            result.Insert(temp + 1, new PlanEnvVar(claudeTemp, result[temp].Value, EnvironmentAllowlist.Names[claudeTemp]));
+
             return result;
         }
 
