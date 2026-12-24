@@ -38,7 +38,7 @@ Every PR ends in these steps. A red or broken main goes first in line and skips 
 
 **Who merges.** By hand: the lead of the team, with no question to the owner. A card on a Sindri board: the board's setting decides, and its default is to ask the owner. No agent ever answers that question. The workflow `main-red` has no such question: it ends with a reviewed and built pull request and a note to the lead. The lead of the team that repairs merges it, like any other PR of the team.
 
-**OPEN, the owner is asked:** may the teams' own boards for this repo merge alone once W11 is on main? Until the answer they ask.
+**The three teams' own boards for this repo may merge alone** (owner decision, 2026-12-23). The owner switches it on once per computer, when work's W11 and the #1099 part of linux's L17 are on main. Until then these boards ask. Every other board keeps asking.
 
 ## When a skill and our rules disagree
 

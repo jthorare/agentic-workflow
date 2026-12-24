@@ -59,9 +59,10 @@ The biggest blocker is #6025: workflow steps don't continue by themselves after 
 - **The order of agents** is always Gemini Neon, then Claude Opus, then Codex Astra (linux L21 to L23). Gemini exists only on the work computer. The Linux and the Mac team run only Claude. The key `workflow.agent.use` says it per computer.
 - **The gateway** is the product from executor.sh, with full write access. It is on by default as soon as it is built and its faults are fixed (#5510, linux L34 to L37).
 - **A board set to merge alone** may take its pull requests out of draft itself (#5222, work W11).
+- **The three teams' own boards for this repo may merge alone.** The owner switches it on once per computer, when W11 and the #1099 part of L17 are on main. Every other board keeps asking.
 - **Five pictures are approved:** the model picker, the hour of extra usage, a question with its picture, a review without GitHub, and a step you run again. The one of extra usage was corrected the same day to match the automatic switch.
 - **All other pictures are approved** ("lgtm. yes for all."): the waiting list on the left of every page, search, the ring, standing instructions, a big card's parts, due today, and the look of the board. The tops of the columns are plain. That replaces the coloured tops in every picture approved earlier. Home opens as a list for everybody. For these the picture is posted first, then built, without waiting for a yes: work W28 (screens 8 and 9 of the missions spec), W36, W39 and W40, mac M15, the row of a waiting message in work W10, and the second picture of mac M14.
-- **A merge needs the owner's own yes**, in the app or on the paired phone. The answer of an agent session never counts (work W11).
+- **Where a board asks before a merge, only the owner's own yes counts**, in the app or on the paired phone. The answer of an agent session never counts (work W11).
 - **A page that an agent draws is made of blocks only**: text, tables, checklists and diagrams. No HTML with scripts for now (work W39). The lead added three kinds of block: charts, a diagram with numbered steps, and a cleaned SVG.
 - **Pages and diagrams are drawn in Sindri** and replace tldraw (linux L51 and L52, work W39 to W41). The files and formats of a packet stay.
 

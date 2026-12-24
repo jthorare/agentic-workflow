@@ -42,7 +42,7 @@ Turn off the change to another agent at a limit, because this computer has only 
 4. Say there whether `event-pr-conflict` is paused. It stays paused until W8 is on main.
 5. **On the first day:** read the first cleaned board and its texts. The team makes them first, so this can't be done before the start. Nothing of it is pushed before your yes, and the team builds other cards meanwhile.
 
-**OPEN, the owner is asked:** may the work account build this repo? And may agents of this public repo use every service that you connected on this computer, once the gateway (L35) is there?
+The gateway (L35) is on by default here too, and the team's agents work on this repo only. In the team's Sindri, connect only the services that this repo needs.
 
 The team runs its own Sindri here, with its own home and port. Yours, with your daily board, stays on the build that you pick.
 
@@ -53,4 +53,4 @@ The team runs its own Sindri here, with its own home and port. Yours, with your 
 - On linux and mac, after L21 is on main: `sindri profile set workflow.agent.use claude-code`.
 - For notifications (M10): make the key at Apple and put it on each computer that should send.
 - For each computer whose Sindri takes over cards: allow its agents to push (`sandbox.repos.<repo>.allowPush` in the profile).
-- For each board: may it merge alone (work W11)? **OPEN, the owner is asked.** Until then the board asks you for each merge, and the lead merges by hand what was built outside the board.
+- On each computer, once, when work's W11 and the #1099 part of linux's L17 are on main: set the team's own board for this repo to merge alone, in the board's settings. You decided that on 2026-12-23. Until then the board asks you for each merge, and the lead merges by hand what was built outside the board. Every other board keeps asking.
