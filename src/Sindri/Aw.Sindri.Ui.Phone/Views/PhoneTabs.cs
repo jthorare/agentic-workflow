@@ -13,7 +13,7 @@ internal static class PhoneTabs
         new("Boards", Boards, static () => new BoardsView(), PhoneIcons.Boards),
         new("Needs You", static c => c.NeedsYou.Tab = new NeedsYouViewModel(c.Api, c.Address, c.Owner, c.Clock), static () => new NeedsYouView(), PhoneIcons.NeedsYou),
         new("Wall", PhoneWallViewModel.For, static () => new PhoneWallView(), PhoneIcons.LiveWall),
-        new("Mate", MateTab.For, static () => new PhoneMateView(), PhoneIcons.Mate),
+        new("Mate", MateTab.For, static () => new PhoneMateView(), PhoneIcons.Mate) { Beside = static () => new MateRowView() },
         new("Usage", static c => new UsageViewModel(c.Api, c.Address, c.Clock), static () => new UsageView(), PhoneIcons.Usage),
     ];
 

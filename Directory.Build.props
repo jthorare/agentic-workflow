@@ -113,6 +113,8 @@
        silences the analyzer when the files are missing). Test projects turn it off in tests/.editorconfig. -->
   <ItemGroup>
     <AdditionalFiles Include="PublicAPI.Shipped.txt" Condition="Exists('PublicAPI.Shipped.txt')" />
-    <AdditionalFiles Include="PublicAPI.Unshipped.txt" Condition="Exists('PublicAPI.Unshipped.txt')" />
+    <!-- Every file of this prefix: a project may hold PublicAPI.Unshipped.<Area>.txt beside it, so that two teams' new
+         lines don't meet in one file (issue 4050; GitHub ignores the union merge). -->
+    <AdditionalFiles Include="PublicAPI.Unshipped*.txt" />
   </ItemGroup>
 </Project>

@@ -17,7 +17,7 @@ namespace Aw.Sindri.Tests.Sandbox.Denials;
 public sealed class DenialCounterTests
 {
     private static readonly LaunchId _launch = LaunchId.From("LCH-00000000000000000000000000000001");
-    private static readonly System.Text.Json.JsonSerializerOptions _json = AwJson.CreateOptions(SindriJsonContext.Default);
+    private static readonly System.Text.Json.JsonSerializerOptions _json = SindriJson.CreateOptions();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 

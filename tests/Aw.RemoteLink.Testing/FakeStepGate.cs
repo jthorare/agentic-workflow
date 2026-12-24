@@ -10,11 +10,12 @@ public sealed class FakeStepGate
     /// <summary>Makes the step stand still: the call after the first <paramref name="skip"/> calls waits.</summary>
     /// <param name="step">The step.</param>
     /// <param name="skip">How many calls pass before one waits.</param>
-    public void PauseAt(FakeStep step, int skip = 0)
+    /// <param name="once">True when only that one call waits and those after it pass.</param>
+    public void PauseAt(FakeStep step, int skip = 0, bool once = false)
     {
         lock (_lock)
         {
-            _holds[step] = new Hold(skip);
+            _holds[step] = new Hold(skip, once);
         }
     }
 
@@ -55,7 +56,7 @@ public sealed class FakeStepGate
             var count = _seen.GetValueOrDefault(step) + 1;
             _seen[step] = count;
             hold = _holds.GetValueOrDefault(step);
-            if (hold is null || count <= hold.Skip)
+            if (hold is null || count <= hold.Skip || (hold.Once && count > hold.Skip + 1))
             {
                 return;
             }
@@ -65,9 +66,11 @@ public sealed class FakeStepGate
         await hold.Go.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private sealed class Hold(int skip)
+    private sealed class Hold(int skip, bool once)
     {
         public int Skip { get; } = skip;
+
+        public bool Once { get; } = once;
 
         public TaskCompletionSource Reached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
