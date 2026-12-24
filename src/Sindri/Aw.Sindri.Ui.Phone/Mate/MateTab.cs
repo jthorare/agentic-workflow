@@ -16,6 +16,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
 
     private bool _on;
     private bool _opened;
+    private bool _starting;
 
     /// <summary>The tab over its two parts.</summary>
     /// <param name="mate">Where the Mate stands, Start and Restart, and its terminal.</param>
@@ -64,8 +65,25 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
     /// <summary>Gets a value indicating whether the chat shows.</summary>
     public bool ShowsChat => IsWide || !ShowsTerminal;
 
-    /// <summary>Gets a value indicating whether there is nothing to read or lose here: the Mate is stopped or has no chat, and no text waits.</summary>
-    public bool IsEmpty => (Mate.IsKnownStopped || Chat.HasNoChat) && !ShowsTerminal && Chat.Lines.Count == 0 && Chat.Draft.Length == 0 && Chat.Note is null;
+    /// <summary>Gets or sets a value indicating whether the message box has the focus; the view sets it.</summary>
+    public bool IsTyping
+    {
+        get;
+        set
+        {
+            field = value;
+            Retell();
+        }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether there is nothing to read or lose here: the Mate is stopped, can't be told or has no chat, no text waits,
+    /// and nobody is typing.
+    /// </summary>
+    public bool IsEmpty => (Mate.IsKnownStopped || Mate.IsUnsure || Chat.HasNoChat) && !ShowsTerminal && Chat.Lines.Count == 0 && Chat.Draft.Length == 0 && Chat.Note is null && !IsTyping;
+
+    /// <summary>Gets a value indicating whether the button that starts the Mate, or reads it again, is the one to tap.</summary>
+    public bool ActionIsMain => Mate.IsKnownStopped || Mate.IsUnsure;
 
     /// <summary>Gets the title of the empty page.</summary>
     public string Title
@@ -75,6 +93,11 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
             if (Mate.IsStarting)
             {
                 return MateWords.Starting;
+            }
+
+            if (Mate.IsUnsure)
+            {
+                return MateWords.UnsureTitle;
             }
 
             return Mate.IsKnownStopped ? MateWords.StoppedTitle : MateWords.NoChatTitle;
@@ -109,7 +132,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
     public bool TerminalIsMain => Chat.HasNoChat && !Mate.IsAsking;
 
     /// <summary>Gets a value indicating whether the button that opens the terminal shows.</summary>
-    public bool OffersTerminal => Mate.IsRunning && !_opened;
+    public bool OffersTerminal => Mate.IsRunning && !Mate.IsStarting && !_opened;
 
     /// <summary>The tab of one computer.</summary>
     /// <param name="context">What it is made from.</param>
@@ -157,6 +180,13 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
 
     private void OnMate(object? sender, PropertyChangedEventArgs e)
     {
+        // why: the Mate after a restart gets its own time to bring a chat
+        if (_starting && !Mate.IsStarting)
+        {
+            Chat.WaitAgain();
+        }
+
+        _starting = Mate.IsStarting;
         if (string.Equals(e.PropertyName, nameof(PhoneMateViewModel.IsRunning), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(PhoneMateViewModel.IsKnownStopped), StringComparison.Ordinal))
         {
             Follow();   // why: it tells too
@@ -193,7 +223,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
 
     private void Retell()
     {
-        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(ShowsChat), nameof(OffersTerminal), nameof(IsEmpty), nameof(Title), nameof(Line), nameof(TerminalIsMain)])
+        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(ShowsChat), nameof(OffersTerminal), nameof(IsEmpty), nameof(Title), nameof(Line), nameof(TerminalIsMain), nameof(ActionIsMain)])
         {
             OnChanged(name);
         }

@@ -109,10 +109,8 @@ internal sealed partial class MateChat : ObservableObject
             }
 
             Tell(ref field, value);
-            _missingSince = null;
-            (IsWorking, IsAsking, HasNoChat) = (false, false, false);
-            // why: the tab says that the Mate doesn't run, so "waiting" would contradict it
-            Status = Lines.Count > 0 || value ? null : MateChatWords.Waiting;
+            (IsWorking, IsAsking) = (false, false);
+            WaitAgain();
         }
     }
 
@@ -121,6 +119,14 @@ internal sealed partial class MateChat : ObservableObject
 
     /// <summary>Gets what sends the text once.</summary>
     public PhoneCommand Send { get; }
+
+    /// <summary>Gives a chat that is missing its full time again.</summary>
+    internal void WaitAgain()
+    {
+        (_missingSince, HasNoChat) = (null, false);
+        // why: the tab says that the Mate doesn't run, so "waiting" would contradict it
+        Status = Lines.Count > 0 || IsOff ? null : MateChatWords.Waiting;
+    }
 
     /// <summary>Whether the chat is on the screen with the link up and the Mate running. Only then it reads.</summary>
     /// <param name="on">True while it is.</param>

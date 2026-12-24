@@ -95,6 +95,9 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
         }
     } = true;
 
+    /// <summary>Gets a value indicating whether nobody can say that the Mate runs: a read failed, or a start couldn't be judged.</summary>
+    public bool IsUnsure => !IsRunning && (_unread || _cantTell);
+
     private bool IsStopped => _status is not null && Is(_status, "stopped");
 
     /// <summary>Gets the button's words.</summary>
@@ -245,12 +248,10 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
 
     private void Relabel()
     {
-        foreach (var name in (string[])[nameof(ActionLabel), nameof(Question), nameof(Consequence), nameof(YesLabel), nameof(NoLabel), nameof(IsRunning), nameof(IsKnownStopped)])
+        foreach (var name in (string[])[nameof(ActionLabel), nameof(Question), nameof(Consequence), nameof(YesLabel), nameof(NoLabel), nameof(IsRunning), nameof(IsKnownStopped), nameof(IsUnsure), nameof(ShowsAction)])
         {
             OnChanged(name);
         }
-
-        OnChanged(nameof(ShowsAction));
     }
 
     private void Take(MateStatusView status)

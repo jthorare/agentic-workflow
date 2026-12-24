@@ -45,6 +45,7 @@ internal static class MateFixtures
         ["9l-mate-older-messages"] = () => home("older"),
         ["9m-mate-start"] = () => Tapped(home("stopped"), static tab => tab.Mate.Act),
         ["9n-mate-stopped-after-messages"] = () => Tapped(home("stops"), static tab => tab.Reload),
+        ["9p-mate-unread"] = () => home("unread"),
         ["9o-mate-starting"] = () => Tapped(home("starting"), static tab =>
         {
             tab.Mate.Act.Execute(parameter: null);
@@ -53,7 +54,7 @@ internal static class MateFixtures
     };
 
     /// <summary>The tab with one of the sample chats.</summary>
-    /// <param name="sample">'talk', 'working', 'asking', 'lost', 'new', 'command', 'stopped', 'stops', 'starting', 'none', 'long' or 'older'.</param>
+    /// <param name="sample">'talk', 'working', 'asking', 'lost', 'new', 'command', 'stopped', 'stops', 'starting', 'unread', 'none', 'long' or 'older'.</param>
     /// <returns>The tab.</returns>
     internal static MateTab Tab(string sample)
     {
@@ -88,8 +89,9 @@ internal static class MateFixtures
         var first = Stands(Is(sample, "stopped") || Is(sample, "starting") ? "stopped" : "running");
         var later = Is(sample, "stops") ? Stands("stopped") : first;
         var start = Is(sample, "starting") ? new TaskCompletionSource<Result<MateStatusView>>(TaskCreationOptions.RunContinuationsAsynchronously).Task : first;   // why: a start that never ends
+        var unread = Is(sample, "unread") ? Task.FromResult<Result<MateStatusView>>(new Error("SND-UI-002", ErrorKind.Unavailable, "Sindri's API doesn't answer")) : null;
         var read = 0;
-        return new PhoneMateViewModel(_ => read++ > 0 ? later : first, _ => start, _ => start, static target => new PhoneTerminal(new OneFrame(), static () => new Uri("http://127.0.0.1:7415"), target));
+        return new PhoneMateViewModel(_ => unread ?? (read++ > 0 ? later : first), _ => start, _ => start, static target => new PhoneTerminal(new OneFrame(), static () => new Uri("http://127.0.0.1:7415"), target));
     }
 
     private static Task<Result<MateStatusView>> Stands(string state) => Task.FromResult<Result<MateStatusView>>(new MateStatusView(state, "snd-mate"));

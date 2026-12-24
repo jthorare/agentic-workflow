@@ -47,7 +47,8 @@
     <Style Selector="Border.asking TextBlock.phone-strong">
       <Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" />
     </Style>
-    <Style Selector="ScrollViewer.off">
+    <!-- The old words are dimmed; their links still open, so they keep their full strength. -->
+    <Style Selector="ScrollViewer.off SelectableTextBlock, ScrollViewer.off TextBlock.phone-caption">
       <Setter Property="Opacity" Value="0.5" />
     </Style>
   </UserControl.Styles>

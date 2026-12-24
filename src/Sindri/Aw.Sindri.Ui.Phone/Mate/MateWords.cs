@@ -9,6 +9,7 @@ internal static class MateWords
     internal const string Stopped = "The Mate isn't running.";
     internal const string Starting = "Starting the Mate…";
     internal const string StoppedTitle = "The Mate isn't running";
+    internal const string UnsureTitle = "Can't tell if the Mate runs";
     internal const string NoChatTitle = "No chat with this Mate";
     internal const string StartToChat = "Start it to chat with it here.";
     internal const string Stale = "The Mate is left from before Sindri restarted and can't reach its tools yet. Sindri brings it back by itself; Restart does it now.";
