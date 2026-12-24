@@ -7,7 +7,7 @@ using Aw.Sindri.Features.ReleaseProposal;
 namespace Aw.Sindri.Host.Catalog;
 
 /// <summary>
-/// Proposals (issue 3787, piece 3): reject and release are the owner's desk commands, refused to an agent session so no agent decides which of its own proposals live.
+/// Proposals (issue 3787, piece 3): reject and release are desk commands for a person or an agent session.
 /// The reads (list, show) are queries and have no row.
 /// </summary>
 internal static class ProposalRows
@@ -22,6 +22,6 @@ internal static class ProposalRows
             "POST", "/sindri/proposals/{id}/release", ShellRows.Form("sindri proposal release <id>"), "ready", SessionOk: false),
         new(ActionId.From("ReopenTriage"), typeof(ReopenTriageRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
-            "POST", "/sindri/triage/{key}/reopen", ShellRows.Form("sindri triage reopen <key>"), "ready", SessionOk: false),   // the owner's (OwnerCaller): an agent session gets SND-AUTH-002
+            "POST", "/sindri/triage/{key}/reopen", ShellRows.Form("sindri triage reopen <key>"), "ready", SessionOk: false),   // a person's or an agent session's (OwnerCaller)
     ];
 }
