@@ -179,7 +179,7 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         Assert.DoesNotContain("trigger.input", Work(Follow), StringComparison.Ordinal);
     }
 
-    // #6370: serve starts that re-run itself, so "revise" only records that a new plan is being made
+    // #6370: serve starts that re-run itself, maybe only after another run ends, so "revise" records that the changes are saved
     [Fact]
     public void Revise_reruns_the_plan_step_and_adds_no_agent_step_of_its_own()
     {

@@ -190,7 +190,7 @@ internal static partial class BoardPipeline
         After("idle", "idle_outcome", "Record that there was nothing to do", Outcome("nothing", "{{route.result.reason}}"));
         After("expired", "expired_outcome", "Record that nobody answered", Outcome("stopped", "Nobody answered the plan in one day. Nothing was built."));
         After("continue_plan", "stopped_outcome", "Record the stop", Outcome("stopped", "Stopped at Review the plan. Nothing was built.", Decider), "false");
-        After("revise", "revised_outcome", "Record that a new plan is being made", Outcome("stopped", "A revision was asked for. Nothing was built. A new plan is being made.", Decider), "true");
+        After("revise", "revised_outcome", "Record that the changes are saved", Outcome("stopped", "Your changes are saved. A new plan starts when no other run of this workflow is running.", Decider), "true");
     }
 
     // why: a run that skips every agent step succeeds, and without this note nobody learns why nothing happened (#6346).
