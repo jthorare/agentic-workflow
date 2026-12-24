@@ -22,8 +22,28 @@ Also after a compacted session and after your usage came back. You are one long 
 0. Run `gh api user --jq .login` and compare it with the owner of this repo. If they differ, stop and ask the owner: the other teams don't see messages from another login.
 1. Read, in this order: [the protocol](../protocol.md), [your design](tdd.html), your seams (`seams.md`), and the newest comments on [State of main](https://github.com/jthorare/agentic-workflow/issues/6031) and [Questions for the owner](https://github.com/jthorare/agentic-workflow/issues/6032).
 2. Look for claims on issues with the label `team:work`.
-3. Build the newest main and open it as **the team's own Sindri**, with its own home, port and checkout. The owner's Sindri, with the daily work board, stays on the build that the owner picks. Your session has its home and ports already ([owner-once.md](../owner-once.md)): `echo $AW_SINDRI_HOME` prints a path that ends in `sindri-team`. If it doesn't, start no Sindri and tell the owner. From your checkout, `dotnet run --project src/Sindri/Aw.Sindri.Host -- --headless` starts Sindri, and `dotnet run --project src/Sindri/Aw.Sindri.Ui.Desktop` opens the app. Put every other command after the same `--`, for example `status` or `stop`. Stop it before you build again. A step with C# code doesn't run this way, because its helper program is not beside this build. Never run plain `sindri` here: it is the owner's build. **Never run `scripts/install-cs.sh --link`, `scripts/install-cs.sh` without an option, or `./setup.sh` on this computer**, because each switches the owner's own build. That lasts until L1 and L2 are on main and a week of `good` versions passed. Install nothing before linux posted the first `good` or `red`. If it does not build, write `broken` on State of main.
+3. Build the newest main and open it as **the team's own Sindri**, with its own home, port and checkout. The owner's Sindri, with the daily work board, stays on the build that the owner picks. Your session has its home and ports already ([owner-once.md](../owner-once.md)): `echo $AW_SINDRI_HOME` prints a path that ends in `sindri-team`. If it doesn't, start no Sindri and tell the owner. How to build and start it is in the next part. Never run plain `sindri` here: it is the owner's build. **Never run `scripts/install-cs.sh --link`, `scripts/install-cs.sh` without an option, or `./setup.sh` on this computer**, because each switches the owner's own build. That lasts until L1 and L2 are on main and a week of `good` versions passed. Install nothing before linux posted the first `good` or `red`. If it does not build, write `broken` on State of main.
 4. Comment `Team: work | claim` on [the shared board issue](https://github.com/jthorare/agentic-workflow/issues/6028).
+
+## The team's own Sindri: build and start
+
+Stop the team's Sindri first. Then, in your checkout:
+
+```bash
+AW_STATE_DIR=~/.agentic-workflow/sindri-team-build scripts/install-cs.sh --publish
+```
+
+Its last lines name the build, a folder under `~/.agentic-workflow/sindri-team-build/bin/cs/`. Start Sindri and its app from there:
+
+```bash
+B=~/.agentic-workflow/sindri-team-build/bin/cs/<build>
+export DOTNET_ROOT=<the folder of dotnet, often ~/.dotnet>
+AW_SINDRI_JUDGE=$B/judge AW_PACKETS_BIN=$B/aw-packets AW_UI_EVIDENCE_BIN=$B/ui-evidence $B/sindri
+```
+
+`$B/sindri status` and `$B/sindri stop` work the same way. **Always set `AW_STATE_DIR` for the first command, and only for that one.** The script deletes old builds. It keeps the two newest, the one that is switched on, and the one that the Sindri of your session runs. It doesn't see what the owner's Sindri runs. With its own folder it can't reach the owner's builds.
+
+For a quick look, `dotnet run --project src/Sindri/Aw.Sindri.Host -- --headless` starts Sindri from your checkout, and `dotnet run --project src/Sindri/Aw.Sindri.Ui.Desktop` opens the app. Steps with C# code don't run that way.
 
 ## What to build, in this order
 
