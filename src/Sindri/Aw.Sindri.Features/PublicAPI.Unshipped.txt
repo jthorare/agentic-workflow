@@ -7236,3 +7236,5 @@ Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse.CancelCardWakeResponse(s
 Aw.Sindri.Features.WakeCardAgent.CancelCardWakeRequest.CancelCardWakeRequest(string! Request) -> void
 Aw.Sindri.Features.Boards.GetBoardCardResponse.Agent.get -> Aw.Sindri.Core.Boards.CardAgentSeat?
 Aw.Sindri.Features.Boards.GetBoardCardResponse.Agent.init -> void
+Aw.Sindri.Features.Boards.GetBoardCardResponse.Status.get -> Aw.Sindri.Core.Boards.CardStatus?
+Aw.Sindri.Features.Boards.GetBoardCardResponse.Status.init -> void
