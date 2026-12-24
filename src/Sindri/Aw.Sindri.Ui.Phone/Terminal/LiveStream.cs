@@ -12,19 +12,21 @@ internal static class LiveStream
     /// <summary>The longest a live link may say nothing. The computer pings every 15 seconds.</summary>
     private static readonly TimeSpan _silence = TimeSpan.FromSeconds(20);
 
-    /// <summary>Streams until the socket ends. A break after a picture is dialled once more, so that a refusal then says why it broke.</summary>
+    /// <summary>Streams until the socket ends. A break after a picture is dialled once more, so that a refusal then says why it broke.
+    /// A break is dialled again too when the address changed meanwhile.</summary>
     /// <param name="connector">Opens the socket.</param>
-    /// <param name="open">Which session.</param>
+    /// <param name="open">Which session, and where to dial. Asked before each dial: a new connection to the computer may forward another port.</param>
     /// <param name="events">What is told as it goes.</param>
     /// <param name="cancellationToken">Closes the view.</param>
     /// <returns>Why it ended.</returns>
-    internal static async Task<LiveEnd> Run(ITerminalConnector connector, TerminalOpen open, LiveEvents events, CancellationToken cancellationToken)
+    internal static async Task<LiveEnd> Run(ITerminalConnector connector, Func<TerminalOpen> open, LiveEvents events, CancellationToken cancellationToken)
     {
         while (true)
         {
-            var (end, drawn) = await Once(connector, open, events, cancellationToken).ConfigureAwait(true);
+            var dialled = open();
+            var (end, drawn) = await Once(connector, dialled, events, cancellationToken).ConfigureAwait(true);
             events.Stale();
-            if (end != LiveEnd.Dropped || !drawn)
+            if (end != LiveEnd.Dropped || (!drawn && open().Api == dialled.Api))
             {
                 return end;
             }

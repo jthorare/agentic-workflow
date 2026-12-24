@@ -90,7 +90,8 @@ internal sealed class WorktreeVerbs(ControlPlaneClient client, Output output, Fu
     private static string Extras(WorktreeView w) =>
         (w.DiskBytes is { } bytes ? "  " + SandboxUnits.FormatSize(bytes) : string.Empty)
         + (w.PrState is { Length: > 0 } pr ? "  PR " + pr : string.Empty)
-        + (w.Session is { Length: > 0 } session ? "  session " + session : string.Empty);
+        + (w.Session is { Length: > 0 } session ? "  session " + session : string.Empty)
+        + (w.Tracked ? string.Empty : w.Owner.Length > 0 ? "  " + w.Owner : "  owner unknown");
 
     internal static string Lines(ListWorktreesResponse list)
     {

@@ -44,4 +44,6 @@ none
 - Original failure: not run
 - Prevention: deferred
 H
+# the way a workflow's run_skill step hands the value over: a file with a JSON string, the path inside a fence
+printf '"\\u003Cuntrusted source=\\u0022workflow\\u0022\\u003E%s\\u003C/untrusted\\u003E"\n' "$PWD/.aw-eval/handoff.md" > .aw-eval/handoff.json
 aw_fixture_repo "initial acme"

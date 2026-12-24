@@ -12,17 +12,51 @@ namespace Aw.Sindri.Ui.Phone.Views;
 internal sealed partial class PhoneView : UserControl
 {
     private IInsetsManager? _insets;
+    private readonly Finger _finger;
     private IInputPane? _keyboard;
     private bool _closed;
 
     public PhoneView()
     {
         InitializeComponent();
+        _finger = new Finger(Composing);
+        AddHandler(BoxRow.UnderChangedEvent, (_, _) => Composing());
         AddHandler(KeyDownEvent, OnReturn);
+        // why: a long press that began before the app left is still timed and would open its menu over the cover
+        AddHandler(ContextRequestedEvent, (_, e) => e.Handled |= Shade.IsVisible, RoutingStrategies.Tunnel);
+        AddHandler(GotFocusEvent, (_, _) => Composing());
+        AddHandler(LostFocusEvent, (_, _) => Composing());
         AddHandler(TappedEvent, OnTapped, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
         // why: a box grows with its text, which pushes the button under it down behind the keyboard
         AddHandler(TextBox.TextChangedEvent, (_, _) => KeepInView());
+        Cover.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ContentProperty)
+            {
+                Shut(e.NewValue is not null);
+            }
+        };
+    }
+
+    // why: the phone takes its picture of the app soon after it has left. The properties change here and now, not after a layout or a post, so
+    // the next pass and render tick draw the cover. A hidden page loses its focus by itself, and the keyboard goes with it.
+    private void Shut(bool covered)
+    {
+        // why: pop-ups lie beside the page, not in it, so hiding the page leaves them on the screen
+        foreach (var popup in covered ? TopLevel.GetTopLevel(this)?.OpenedPopups.ToArray() ?? [] : [])
+        {
+            popup.Close();
+        }
+
+        Shade.IsVisible = covered;
+        Slot.IsVisible = !covered;
+
+        // why: a page that stayed built isn't attached again, so a password form is told that it is back
+        if (!covered && Slot.Presenter?.Child is ComputerFormView form)
+        {
+            form.AskForPassword();
+        }
     }
 
     /// <inheritdoc />
@@ -32,6 +66,7 @@ internal sealed partial class PhoneView : UserControl
         (_insets, _keyboard) = (TopLevel.GetTopLevel(this)?.InsetsManager, TopLevel.GetTopLevel(this)?.InputPane);
         _insets?.SafeAreaChanged += OnEdges;
         _keyboard?.StateChanged += OnKeyboard;
+        _finger.Watch(TopLevel.GetTopLevel(this));
         Fit();
     }
 
@@ -40,6 +75,7 @@ internal sealed partial class PhoneView : UserControl
     {
         _insets?.SafeAreaChanged -= OnEdges;
         _keyboard?.StateChanged -= OnKeyboard;
+        _finger.Stop();
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -105,7 +141,7 @@ internal sealed partial class PhoneView : UserControl
     internal void Fit(Thickness edges, double keyboard)
     {
         // The keyboard covers the bottom edge, so the larger of the two counts, never their sum.
-        Slot.Margin = new Thickness(edges.Left, edges.Top, edges.Right, Math.Max(edges.Bottom, keyboard));
+        Slot.Margin = Cover.Margin = new Thickness(edges.Left, edges.Top, edges.Right, Math.Max(edges.Bottom, keyboard));
 
         // Home's banner and tab bar paint to the screen's edges, over that margin; what is on them stays inside it.
         var below = keyboard >= edges.Bottom ? 0 : edges.Bottom;
@@ -116,9 +152,20 @@ internal sealed partial class PhoneView : UserControl
 
         // HomeView hides its tab bar under this class, so it follows the keyboard alone and no touch.
         Classes.Set("typing", keyboard > 0);
+        Composing();
 
         // A screen scrolls to a box that takes the focus, not to one the keyboard comes up over.
         KeepInView();
+    }
+
+    // HomeView shows "Hide keyboard" under this class: the keyboard is up for a box marked "compose", where Return makes a new line.
+    // Where Send stands under the box, as at the largest text, the keyboard leaves no line to type in unless the computer's row goes too.
+    private void Composing()
+    {
+        var composing = Classes.Contains("typing") && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox box && box.Classes.Contains("compose");
+        Classes.Set("composing", composing);
+        // why: the row must not come back under a finger that is tapping a button in the chat, which has just taken the focus
+        Classes.Set("cramped", (composing && this.GetVisualDescendants().OfType<BoxRow>().Any(static r => r.IsUnder)) || (Classes.Contains("cramped") && _finger.IsDown));
     }
 
     // What is marked "keep" around the box, a button under it included, comes up first; the box itself has the last word.

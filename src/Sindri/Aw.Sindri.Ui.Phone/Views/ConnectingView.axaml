@@ -11,7 +11,7 @@
     </v:NavPanel>
     <ScrollViewer>
       <StackPanel Classes="centered">
-        <TextBlock Classes="phone-heading" Text="Connecting…" />
+        <v:TitleText Classes="phone-heading" Text="Connecting…" />
         <ItemsControl ItemsSource="{Binding Steps}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:ConnectStep">

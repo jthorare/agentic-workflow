@@ -87,6 +87,13 @@ esac
 exit 0
 STUB
 chmod +x "$WORK/bin/dotnet" "$WORK/bin/gh"
+# the watcher's free disk is a fixed number here, so a nearly full computer doesn't fail these tests
+real_df=$(command -v df)
+fixed_disk() { # free KB
+  printf '#!/bin/sh\nif [ "$1" = -Pk ]; then printf "h\\nx 1 1 %s 1%%%% /\\n"; exit 0; fi\nexec %s "$@"\n' "$1" "$real_df" > "$WORK/bin/df"
+  chmod +x "$WORK/bin/df"
+}
+fixed_disk 20971520
 export PATH="$WORK/bin:$PATH"
 
 # new <name>: a scratch origin, clone, state and gh record, with one commit on main and one pass over it
@@ -528,11 +535,11 @@ git -C "$R/clone" rev-parse 'origin/main~2' > "$AW_STATE_DIR/main-watch/tested";
 check "asked again, the pull request is still noted once" "$(asked 'pr comment 42')" "1"
 
 new low-mid-run
-real_df=$(command -v df)
+stub_df=$(command -v df)
 mkdir -p "$R/bin"
 cat > "$R/bin/df" <<STUB
 #!/usr/bin/env bash
-[ -f "$R/gh/low" ] || exec "$real_df" "\$@"
+[ -f "$R/gh/low" ] || exec "$stub_df" "\$@"
 rm "$R/gh/low"; echo header; echo "x 1 1 5000000 1% /"
 STUB
 chmod +x "$R/bin/df"
@@ -542,12 +549,14 @@ check "a note about a low disk is not taken for a failed test" \
   "$(asked 'issue') $(cat "$AW_STATE_DIR/main-watch/flaky.log" 2> /dev/null | grep -c 'low disk')" "0 0"
 
 new full-disk
-printf '#!/bin/sh\necho "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "x 1 1 5000000 1%% /"\n' > "$WORK/bin/df"; chmod +x "$WORK/bin/df"
+fixed_disk 6291456
 commit "x (#51)" src/Lib/a.cs; : > "$CALLS"
 out=$(pass); rc=$?
-rm "$WORK/bin/df"
-check "under 10 GB free it stops before it builds, with 75" "$rc $(echo "$out" | grep -c 'GB free') $(grep -c '^build' "$CALLS")" "75 1 0"
-check "and the next pass does that batch" "$(pass > /dev/null; ran A)" "1"
+check "under 10 GB free it stops before it builds, with 75" \
+  "$rc $(echo "$out" | grep -c '6 GB free on the disk, 10 needed') $(grep -c '^build' "$CALLS")" "75 1 0"
+fixed_disk 10485760
+check "with 10 GB free the next pass does that batch" "$(pass > /dev/null; ran A)" "1"
+fixed_disk 20971520
 
 new no-slot
 printf '#!/bin/sh\nshift\ncase "$*" in *"dotnet test"*) exit 75 ;; esac\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
