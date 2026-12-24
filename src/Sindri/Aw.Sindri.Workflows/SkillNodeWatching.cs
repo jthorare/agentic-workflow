@@ -136,22 +136,6 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         return Decide(Input(watch, file, lastHandled: null, prompt), ownerPrompt);
     }
 
-    // why: an agent that waits for its own background work has not stopped without a result, so the owner isn't asked; its next turn end is read as any other (issue 6198)
-    private SkillResultDecision Own(LaunchId launch, SkillResultDecision decision)
-    {
-        if (!files.BackgroundRunning(launch) || (decision.Kind != SkillResultKind.Working && decision.Reason != SkillWaitReason.NoResult))
-        {
-            return decision;
-        }
-
-        if (decision.Kind == SkillResultKind.Working)
-        {
-            files.MarkOwnerWaiting(launch, waiting: false);   // the owner's prompt answered what the session had asked
-        }
-
-        return decision with { Kind = SkillResultKind.StillWaiting, Reason = null };
-    }
-
     // One settled turn end: a finished result or a block-author bug ends the watch; a question or no result records 'launch.owner-waiting' once (redacted) and marks the launch waiting.
     private async Task<SkillResultDecision?> TurnEnded(Seen seen, DateTimeOffset turn, CancellationToken cancellationToken)
     {
@@ -160,7 +144,7 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         // why: with no turn end handled yet, the seed's own prompt is no news. After one, the owner's prompt says the file may be stale; a notice's does not, or a turn it started would hide a new file (issue 5956)
         var prompt = handled is null ? null : seen.OwnerPrompted;
         var file = SkillResultFiles.Read(resultFile);
-        var decision = Own(id, Decide(Input(watch, file, handled, prompt), seen.OwnerPrompted));
+        var decision = SkillBackgroundWork.Own(files, id, Decide(Input(watch, file, handled, prompt), seen.OwnerPrompted));
         if (decision.Kind is SkillResultKind.Complete or SkillResultKind.StepFailed)
         {
             files.MarkOwnerWaiting(id, waiting: false);
