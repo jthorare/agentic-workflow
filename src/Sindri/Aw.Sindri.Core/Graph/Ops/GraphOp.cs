@@ -16,6 +16,7 @@ namespace Aw.Sindri.Core.Graph.Ops;
 [JsonDerivedType(typeof(RenameOp), "rename")]
 [JsonDerivedType(typeof(SetMetaOp), "set_meta")]
 [JsonDerivedType(typeof(ReplaceNodeOp), "replace_node")]
+[JsonDerivedType(typeof(SetEffectOp), "set_effect")]
 public abstract record GraphOp
 {
     private protected GraphOp()

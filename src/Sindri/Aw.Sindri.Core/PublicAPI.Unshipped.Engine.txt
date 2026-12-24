@@ -18,3 +18,30 @@ Aw.Sindri.Core.Launch.IOpenTerminalPane.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.init -> void
 Aw.Sindri.Core.Worktrees.WorktreeAccess.Repos(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<(string! Name, string! Root)>!>
+static Aw.Sindri.Core.Graph.GraphEffect.IsAtLeast(string! value, string! block) -> bool
+Aw.Sindri.Core.Graph.Blocks.IGraphBlockType.Effect.get -> string!
+Aw.Sindri.Core.Graph.Blocks.IGraphBlockType.AllowsEffect(string! effect) -> bool
+Aw.Sindri.Core.Graph.Blocks.CommandGateBlock.AllowsEffect(string! effect) -> bool
+Aw.Sindri.Core.Graph.Blocks.PromptBlock.Effect.get -> string!
+Aw.Sindri.Core.Graph.Blocks.NotifyBlock.Effect.get -> string!
+Aw.Sindri.Core.Graph.Blocks.MetaGateRunBlock.Effect.get -> string!
+Aw.Sindri.Core.Graph.Blocks.LinearMoveStateBlock.Effect.get -> string!
+Aw.Sindri.Core.Events.WorkflowNotifyPayload.Item.get -> int?
+Aw.Sindri.Core.Events.WorkflowNotifyPayload.Item.init -> void
+Aw.Sindri.Core.Graph.Ops.AddNodeOp.Effect.get -> string?
+Aw.Sindri.Core.Graph.Ops.AddNodeOp.Effect.init -> void
+Aw.Sindri.Core.Graph.Ops.SetEffectOp
+Aw.Sindri.Core.Graph.Ops.SetEffectOp.Deconstruct(out Aw.Sindri.Core.Graph.Ids.NodeId Node, out string? Effect) -> void
+Aw.Sindri.Core.Graph.Ops.SetEffectOp.Equals(Aw.Sindri.Core.Graph.Ops.SetEffectOp? other) -> bool
+Aw.Sindri.Core.Graph.Ops.SetEffectOp.Node.get -> Aw.Sindri.Core.Graph.Ids.NodeId
+Aw.Sindri.Core.Graph.Ops.SetEffectOp.Node.init -> void
+Aw.Sindri.Core.Graph.Ops.SetEffectOp.SetEffectOp(Aw.Sindri.Core.Graph.Ids.NodeId Node, string? Effect = null) -> void
+override Aw.Sindri.Core.Graph.Ops.SetEffectOp.<Clone>$() -> Aw.Sindri.Core.Graph.Ops.SetEffectOp!
+override Aw.Sindri.Core.Graph.Ops.SetEffectOp.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Ops.SetEffectOp.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Ops.SetEffectOp.ToString() -> string!
+override sealed Aw.Sindri.Core.Graph.Ops.SetEffectOp.Equals(Aw.Sindri.Core.Graph.Ops.GraphOp? other) -> bool
+static Aw.Sindri.Core.Graph.Ops.SetEffectOp.operator !=(Aw.Sindri.Core.Graph.Ops.SetEffectOp? left, Aw.Sindri.Core.Graph.Ops.SetEffectOp? right) -> bool
+static Aw.Sindri.Core.Graph.Ops.SetEffectOp.operator ==(Aw.Sindri.Core.Graph.Ops.SetEffectOp? left, Aw.Sindri.Core.Graph.Ops.SetEffectOp? right) -> bool
+Aw.Sindri.Core.Graph.Ops.SetEffectOp.Effect.get -> string?
+Aw.Sindri.Core.Graph.Ops.SetEffectOp.Effect.init -> void

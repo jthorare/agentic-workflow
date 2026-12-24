@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
@@ -26,7 +27,7 @@ public static class NeedsYouRowIds
     /// <param name="run">The run.</param>
     /// <param name="node">The notify node.</param>
     /// <returns>The id.</returns>
-    public static NeedsYouRowId WorkflowNotify(WorkflowRunId run, NodeId node) => NeedsYouRowId.From($"workflow-notify:{run.Value}:{node.Value}");
+    public static NeedsYouRowId WorkflowNotify(WorkflowRunId run, NodeId node, int? item = null) => NeedsYouRowId.From(item is null ? $"workflow-notify:{run.Value}:{node.Value}" : string.Create(CultureInfo.InvariantCulture, $"workflow-notify:{run.Value}:{node.Value}:{item}"));
 
     /// <summary>The row id of a failed run: one row per run.</summary>
     /// <param name="run">The run.</param>

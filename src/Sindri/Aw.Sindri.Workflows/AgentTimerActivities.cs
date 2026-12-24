@@ -93,7 +93,7 @@ internal sealed class AgentTimerActivities(IWorkflowTimers timers, IWorkflowRunS
         if (launched.Failure is { } failure)
         {
             _ = GraphFailures.Value(await timers.SetState(WorkflowTimerId.From(timer), WorkflowTimer.Failed, failure.Text, cancel).ConfigureAwait(false));
-            _ = await notify.Post(node.Run, node.Node, "A timer could not wake its agent", $"{found.Note}\n{failure.Text}", cancel).ConfigureAwait(false);
+            _ = await notify.Post(node.Run, node.Node, node.ItemIndex > 0 ? node.ItemIndex : null, "A timer could not wake its agent", $"{found.Note}\n{failure.Text}", cancel).ConfigureAwait(false);
         }
         else if (!launched.Waiting)
         {

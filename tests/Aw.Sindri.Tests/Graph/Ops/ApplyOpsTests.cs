@@ -21,6 +21,32 @@ public sealed class ApplyOpsTests
     private static NodeId Id(string id) => NodeId.From(id);
 
     [Fact]
+    public void A_step_is_added_with_an_effect_and_set_effect_changes_it()
+    {
+        var added = Apply(Base(), new AddNodeOp(Id("extra"), "notify", Title: null, new JsonObject { ["title"] = "x" }, Effect: "checked"), new ConnectOp(Id("a"), Id("extra")));
+
+        Assert.Equal("checked", added.Value.Nodes.Single(n => n.Id == Id("extra")).Effect);
+        var changed = Apply(added.Value, new SetEffectOp(Id("extra"), "once"));
+        Assert.Equal("once", changed.Value.Nodes.Single(n => n.Id == Id("extra")).Effect);
+        var cleared = Apply(changed.Value, new SetEffectOp(Id("extra"), Effect: null));
+        Assert.Null(cleared.Value.Nodes.Single(n => n.Id == Id("extra")).Effect);
+    }
+
+    [Fact]
+    public void Removing_a_step_and_adding_it_again_without_its_effect_is_refused()
+    {
+        var spec = Apply(Base(), new SetEffectOp(Id("tell"), "once")).Value;
+        var again = new AddNodeOp(Id("tell"), "notify", Title: null, new JsonObject { ["title"] = "x" });
+
+        var silently = Apply(spec, new RemoveNodeOp(Id("tell")), again, new ConnectOp(Id("a"), Id("tell")));
+        var said = Apply(spec, new RemoveNodeOp(Id("tell")), again with { Effect = "once" }, new ConnectOp(Id("a"), Id("tell")));
+
+        Assert.True(silently.IsError);
+        Assert.Contains("effect 'once'", silently.Error.Message, StringComparison.Ordinal);
+        Assert.True(said.IsSuccess);
+    }
+
+    [Fact]
     public void A_stale_base_revision_returns_a_conflict_with_the_current_revision()
     {
         var result = GraphOps.Apply(Base(), baseRevision: 3, currentRevision: 5, [new RemoveNodeOp(Id("tell"))], Validator());

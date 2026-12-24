@@ -9,9 +9,10 @@ public interface INotifyPort
     /// <summary>Writes the row.</summary>
     /// <param name="runId">The run that asked.</param>
     /// <param name="node">The node that asked.</param>
+    /// <param name="item">The loop item, from 1, when the node is in a 'for_each' body, else null: each item has its own row.</param>
     /// <param name="title">The row's title.</param>
     /// <param name="body">The row's text, or null.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>Success, or why the row could not be written.</returns>
-    public ValueTask<Result<Unit>> Post(WorkflowRunId runId, NodeId node, string title, string? body, CancellationToken cancellationToken);
+    public ValueTask<Result<Unit>> Post(WorkflowRunId runId, NodeId node, int? item, string title, string? body, CancellationToken cancellationToken);
 }

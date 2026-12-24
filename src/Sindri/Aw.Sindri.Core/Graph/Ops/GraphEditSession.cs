@@ -9,6 +9,7 @@ internal sealed partial class GraphEditSession(GraphSpec spec, Func<string, bool
 {
     private const string DefaultOutput = "out";
 
+    private readonly Dictionary<string, string> _removedEffects = new(StringComparer.Ordinal);
     private readonly List<GraphNode> _nodes = [.. spec.Nodes.Select(static n => n with { Config = (JsonObject)n.Config.DeepClone() })];
     private readonly List<GraphEdge> _edges = [.. spec.Edges];
     private string _name = spec.Name;
@@ -30,6 +31,7 @@ internal sealed partial class GraphEditSession(GraphSpec spec, Func<string, bool
         RenameOp rename => Rename(rename),
         SetMetaOp meta => Meta(meta),
         ReplaceNodeOp replace => Replace(replace),
+        SetEffectOp effect => SetEffect(effect),
         _ => "that is not a known op",
     };
 
@@ -80,7 +82,24 @@ internal sealed partial class GraphEditSession(GraphSpec spec, Func<string, bool
             return $"node '{add.Id.Value}' already exists";
         }
 
-        _nodes.Add(new GraphNode(add.Id, add.Type, add.Title, CloneConfig(add.Config), add.OnFailure));
+        if (add.Effect is null && _removedEffects.TryGetValue(add.Id.Value, out var lost))
+        {
+            return $"'{add.Id.Value}' was removed with effect '{lost}', so add_node must say 'effect': write '{lost}', or the word you want instead";
+        }
+
+        _nodes.Add(new GraphNode(add.Id, add.Type, add.Title, CloneConfig(add.Config), add.OnFailure, add.Effect));
+        return null;
+    }
+
+    private string? SetEffect(SetEffectOp set)
+    {
+        var index = IndexOf(set.Node.Value);
+        if (index < 0)
+        {
+            return $"there is no node '{set.Node.Value}'";
+        }
+
+        _nodes[index] = _nodes[index] with { Effect = set.Effect };
         return null;
     }
 
@@ -169,6 +188,11 @@ internal sealed partial class GraphEditSession(GraphSpec spec, Func<string, bool
         if (index < 0)
         {
             return $"there is no node '{id}'";
+        }
+
+        if (_nodes[index].Effect is { } effect)
+        {
+            _removedEffects[id] = effect;
         }
 
         _nodes.RemoveAt(index);

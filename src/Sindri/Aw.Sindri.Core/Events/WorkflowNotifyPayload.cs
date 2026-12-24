@@ -11,4 +11,9 @@ namespace Aw.Sindri.Core.Events;
 /// <param name="By">Who posted it, as the envelope's actor reads.</param>
 /// <param name="Quiet">True when the owner opted this note in to quiet when it was posted (issue 5255): it raises no row and stays in the ledger and on its run. Left out when false, so earlier events keep their shape.</param>
 public sealed record WorkflowNotifyPayload(WorkflowRunId Run, NodeId Node, string Title, string? Body, string By,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Quiet = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Quiet = false)
+{
+    /// <summary>The loop item, from 1, when the node is in a 'for_each' body; left out otherwise, so earlier events keep their shape.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Item { get; init; }
+}

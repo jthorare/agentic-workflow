@@ -28,7 +28,7 @@ public static partial class NeedsYouRows
         }
 
         return new NeedsYouRow(
-            NeedsYouRowIds.WorkflowNotify(note.Run, note.Node),
+            NeedsYouRowIds.WorkflowNotify(note.Run, note.Node, note.Item),
             NeedsYouKind.WorkflowNotify,
             "workflow · note",
             new NeedsYouSubject(SubjectKind.WorkflowRun, RunSubject(note.Run)),
