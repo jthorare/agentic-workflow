@@ -2,6 +2,9 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -9,7 +12,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="cards">The card writer.</param>
 /// <param name="gate">The per-card lock, serializing version-bumping writes.</param>
 /// <param name="callers">The caller.</param>
-internal sealed class LinkBoardCardService(IBoardCards cards, ICardAutomationGate gate, ICallerContextAccessor callers) : IService<LinkBoardCardRequest, BoardCardResponse>
+internal sealed class LinkBoardCardService(IBoardCards cards, ICardAutomationGate gate, IViewReader views, ICallerContextAccessor callers) : IService<LinkBoardCardRequest, BoardCardResponse>
 {
     public async ValueTask<Result<BoardCardResponse>> Handle(LinkBoardCardRequest request, CancellationToken cancellationToken)
     {
@@ -21,10 +24,26 @@ internal sealed class LinkBoardCardService(IBoardCards cards, ICardAutomationGat
         }
 
         var card = BoardCardCalls.Card(request.Card);
-        return card.IsError
-            ? card.Error
-            : BoardCardCalls.Answer(
-                caller.Value,
-                await gate.Owner(card.Value, ct => cards.Link(new BoardCardLinking(card.Value, request.Kind, request.Reference ?? string.Empty, request.Primary, request.From, request.Version), ct), cancellationToken).ConfigureAwait(false));
+        if (card.IsError)
+        {
+            return card.Error;
+        }
+
+        var linked = BoardCardCalls.Answer(
+            caller.Value,
+            await gate.Owner(card.Value, ct => cards.Link(new BoardCardLinking(card.Value, request.Kind, request.Reference ?? string.Empty, request.Primary, request.From, request.Version), ct), cancellationToken).ConfigureAwait(false));
+        return linked.IsSuccess && request.Kind == BoardCardLinkKind.Session
+            ? linked.Value with { Warning = await Unknown(request.Reference ?? string.Empty, cancellationToken).ConfigureAwait(false) }
+            : linked;
+    }
+
+    // The link is kept either way: a session can live where Sindri cannot see it. A read that fails says nothing.
+    private async ValueTask<string?> Unknown(string reference, CancellationToken cancellationToken)
+    {
+        var launches = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
+        var ids = new HashSet<string>(StringComparer.Ordinal) { CardSessionLinks.Id(reference) };
+        return launches.IsError || launches.Value.Any(l => CardSessionLinks.Names(l, ids))
+            ? null
+            : "No session that Sindri launched has this id. The link is kept, but 'board card reply' cannot reach it.";
     }
 }
