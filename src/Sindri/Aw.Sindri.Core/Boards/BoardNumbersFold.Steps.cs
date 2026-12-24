@@ -88,7 +88,7 @@ public sealed partial class BoardNumbersFold
 
     private void Ended(BoardNumbersStep step, DateTimeOffset at)
     {
-        // why: the events of a step don't agree on the item index of a step outside a loop (0 or 1), so both are closed
+        // why: a step's end closes whichever wait it left open, for a slot or for an answer
         Close(_slot, _forMachine, step, at);
         Close(_asked, _forPerson, step, at);
     }
