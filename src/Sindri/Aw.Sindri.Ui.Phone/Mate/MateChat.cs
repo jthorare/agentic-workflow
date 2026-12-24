@@ -79,7 +79,18 @@ internal sealed partial class MateChat : ObservableObject
     public bool NeedsTerminal => Is(Note, MateChatWords.OnlyThere) || Is(Note, MateChatWords.HelpOnlyThere);
 
     /// <summary>Gets why no message shows or the read failed, or null.</summary>
-    public string? Status { get; private set => Set(ref field, value); } = MateChatWords.Waiting;
+    public string? Status
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(HasNoChat));
+        }
+    } = MateChatWords.Waiting;
+
+    /// <summary>Gets a value indicating whether this Mate turned out to have no chat. Nothing can be typed to it here.</summary>
+    public bool HasNoChat => Is(Status, MateChatWords.NoChat);
 
     /// <summary>Gets a value indicating whether the Mate has a chat.</summary>
     public bool HasChat { get; private set => Tell(ref field, value); }

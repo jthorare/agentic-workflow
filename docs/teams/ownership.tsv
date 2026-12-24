@@ -27,9 +27,7 @@ issue	team	wave	size	in_flight	why	blocks_use
 2776	linux	2	M	perf/gh-2776-queue-virtual clean +3 more	long lists build every row; partly done (#3929)	-
 2775	linux	2	M	-	each event re-reads about 10 views; parent of #5996	-
 6148	mac	1	S	-	phone terminal keyboard has no easy way to close	-
-6147	mac	1	S	mac/keyboard-after-return-forms	tap after Return opens no keyboard in one-line boxes	-
 6138	mac	1	S	-	phone Mate chat design notes; none blocks	-
-6137	mac	1	S	-	tap after Return opens no keyboard in Mate chat	-
 6045	mac	1	S	-	phone tab bar colour stops short of the edge; part of #5883	-
 6035	mac	1	?	-	design findings of the check at 4e27e631	-
 6008	mac	1	S	-	Fit to phone looks on for foreign sessions; needs a linux flag	-

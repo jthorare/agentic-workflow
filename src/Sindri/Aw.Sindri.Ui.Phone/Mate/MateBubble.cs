@@ -58,6 +58,9 @@ internal sealed class MateBubble : ObservableObject
     /// <summary>Gets when it was said, and what became of it.</summary>
     public string Caption { get; private set => Set(ref field, value); }
 
+    /// <summary>Gets a value indicating whether it may not have arrived.</summary>
+    public bool IsDoubtful { get; private set => Set(ref field, value); }
+
     /// <summary>Gets a value indicating whether a tap sends it again.</summary>
     public bool CanRetry { get; private set => Set(ref field, value); }
 
@@ -121,6 +124,7 @@ internal sealed class MateBubble : ObservableObject
     internal void Say(string? mark, bool canRetry = false)
     {
         (Caption, CanRetry) = (Told(mark), canRetry);
+        IsDoubtful = string.Equals(mark, MateChatWords.Lost, StringComparison.Ordinal) || string.Equals(mark, MateChatWords.LookThere, StringComparison.Ordinal);
         Tried = string.Equals(mark, MateChatWords.Sending, StringComparison.Ordinal) ? _clock.GetUtcNow() : Tried;
     }
 

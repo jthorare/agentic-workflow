@@ -61,7 +61,7 @@ public sealed class MateDesignTests
         var window = Open("9-mate");
         var times = window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.DataContext is MateBubble && t.Classes.Contains("phone-caption") && t.IsEffectivelyVisible).ToList();
 
-        Assert.All(times, static t => Assert.Equal(((MateBubble)t.DataContext!).IsYours ? TextAlignment.Right : TextAlignment.Left, t.TextAlignment));
+        Assert.All(times, static t => Assert.Equal(((MateBubble)t.DataContext!).IsYours ? TextAlignment.Right : TextAlignment.Start, t.TextAlignment));
         window.Close();
     });
 

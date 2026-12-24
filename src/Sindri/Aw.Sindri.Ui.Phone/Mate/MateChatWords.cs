@@ -53,22 +53,36 @@ internal static partial class MateChatWords
     internal static string WhyNot(Error refused, string text) =>
         text.StartsWith('?') && string.Equals(refused.Code, InvalidInput, StringComparison.Ordinal) ? HelpOnlyThere : "Not sent: " + UntrustedText.Line(refused.Message);
 
-    /// <summary>The web pages a message names, https only. Each shows its whole address, so nothing hides behind a word.</summary>
+    /// <summary>
+    /// The web pages a message names, https only. Each says what it opens, a pull request by its number and any other page by its host; where two would read the same,
+    /// they show their addresses. A screen reader gets the address.
+    /// </summary>
     /// <param name="text">The message.</param>
     /// <returns>At most three links.</returns>
-    internal static IReadOnlyList<CardLink> LinksIn(string text) =>
-    [
-        .. Links.Matches(text).Select(static m => m.Value.TrimEnd('.', ',', ';', ':', '!', '?'))
-            .Distinct(StringComparer.Ordinal)
-            .Select(static found => Uri.TryCreate(found, UriKind.Absolute, out var page) && string.Equals(page.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) && page.UserInfo.Length == 0 ? page : null)
-            .OfType<Uri>()
-            .Take(MostLinks)
-            .Select(static page => new CardLink(page.AbsoluteUri, page)),
-    ];
+    internal static IReadOnlyList<CardLink> LinksIn(string text)
+    {
+        Uri[] pages =
+        [
+            .. Links.Matches(text).Select(static m => m.Value.TrimEnd('.', ',', ';', ':', '!', '?'))
+                .Distinct(StringComparer.Ordinal)
+                .Select(static found => Uri.TryCreate(found, UriKind.Absolute, out var page) && string.Equals(page.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) && page.UserInfo.Length == 0 ? page : null)
+                .OfType<Uri>()
+                .Take(MostLinks),
+        ];
+        var words = Array.ConvertAll(pages, Opens);
+        return [.. pages.Select((page, i) => new CardLink(words.Where(w => string.Equals(w, words[i], StringComparison.Ordinal)).Skip(1).Any() ? page.AbsoluteUri : words[i], page))];
+    }
+
+    // why: the host in its ASCII form, so that a look-alike letter shows
+    private static string Opens(Uri page) =>
+        PullRequest.Match(page.AbsolutePath) is { Success: true } pull ? "Open pull request " + pull.Groups["number"].Value : "Open " + page.IdnHost;
 
     [GeneratedRegex(@"[\p{Cc}\u2028\u2029]+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Breaks { get; }
 
     [GeneratedRegex("""https://[^\s<>"'`()\[\]{}|\\]+""", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Links { get; }
+
+    [GeneratedRegex("/pull/(?<number>[0-9]+)(?:/|$)", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex PullRequest { get; }
 }

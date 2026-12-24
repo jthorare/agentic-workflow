@@ -59,6 +59,15 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
     /// <summary>Gets a value indicating whether the chat shows.</summary>
     public bool ShowsChat => IsWide || !ShowsTerminal;
 
+    /// <summary>Gets a value indicating whether the Mate is stopped and nothing was said, so the page is only about starting it.</summary>
+    public bool IsEmpty => Mate.IsKnownStopped && Chat.Lines.Count == 0;
+
+    /// <summary>Gets the line about the Mate.</summary>
+    public string Line => IsEmpty && string.Equals(Mate.Message, MateWords.Stopped, StringComparison.Ordinal) ? MateWords.StartToChat : Mate.Message;
+
+    /// <summary>Gets a value indicating whether the terminal's button is the one to tap: there is no chat, and no question is up.</summary>
+    public bool TerminalIsMain => Chat.HasNoChat && !Mate.IsAsking;
+
     /// <summary>Gets a value indicating whether the button that opens the terminal shows.</summary>
     public bool OffersTerminal => Mate.IsRunning && !_opened;
 
@@ -107,10 +116,12 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
 
     private void OnMate(object? sender, PropertyChangedEventArgs e)
     {
-        if (string.Equals(e.PropertyName, nameof(PhoneMateViewModel.IsRunning), StringComparison.Ordinal))
+        if (string.Equals(e.PropertyName, nameof(PhoneMateViewModel.IsRunning), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(PhoneMateViewModel.IsKnownStopped), StringComparison.Ordinal))
         {
             Follow();
         }
+
+        Retell();
     }
 
     // why: a chat that went away may mean that the Mate stopped
@@ -120,6 +131,11 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
         {
             Mate.Reload.Execute(parameter: null);
         }
+
+        if (string.Equals(e.PropertyName, nameof(MateChat.HasNoChat), StringComparison.Ordinal))
+        {
+            Retell();
+        }
     }
 
     private void Follow()
@@ -127,7 +143,12 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
         Mate.WantsTerminal = _opened;
         Chat.IsOff = !Mate.IsRunning;
         Chat.Shown(_on && Mate.IsRunning && ShowsChat);
-        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(ShowsChat), nameof(OffersTerminal)])
+        Retell();
+    }
+
+    private void Retell()
+    {
+        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(ShowsChat), nameof(OffersTerminal), nameof(IsEmpty), nameof(Line), nameof(TerminalIsMain)])
         {
             OnChanged(name);
         }

@@ -81,6 +81,9 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
     /// <summary>Gets a value indicating whether the Mate runs and reaches its tools.</summary>
     public bool IsRunning => _status is not null && Is(_status, "running");
 
+    /// <summary>Gets a value indicating whether the Mate is known not to run, so that Start is the thing to do.</summary>
+    public bool IsKnownStopped => IsStopped && !_unread && !_cantTell;
+
     /// <summary>Gets or sets a value indicating whether the terminal is open.</summary>
     internal bool WantsTerminal
     {
@@ -242,7 +245,7 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
 
     private void Relabel()
     {
-        foreach (var name in (string[])[nameof(ActionLabel), nameof(Question), nameof(Consequence), nameof(YesLabel), nameof(NoLabel), nameof(IsRunning)])
+        foreach (var name in (string[])[nameof(ActionLabel), nameof(Question), nameof(Consequence), nameof(YesLabel), nameof(NoLabel), nameof(IsRunning), nameof(IsKnownStopped)])
         {
             OnChanged(name);
         }

@@ -5,14 +5,31 @@
              x:Class="Aw.Sindri.Ui.Phone.Views.PhoneMateView"
              x:DataType="m:MateTab">
   <!-- The Mate tab (mobile mockup 9): what the Mate is doing, the chat, and its terminal one tap away. -->
-  <DockPanel>
-    <StackPanel DockPanel.Dock="Top" Margin="16,0,16,8" Spacing="8">
-      <TextBlock Classes="phone-caption" Text="{Binding Mate.Message}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
-                 IsVisible="{Binding Mate.Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-      <WrapPanel HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="8">
-        <Button Classes="phone small" Content="Terminal" Command="{Binding OpenTerminal}" IsVisible="{Binding OffersTerminal}" />
+  <UserControl.Styles>
+    <Style Selector="StackPanel.head > WrapPanel">
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+    <!-- Stopped, with nothing said: the head is the whole page, in the middle of it. -->
+    <Style Selector="StackPanel.head.empty">
+      <Setter Property="Grid.RowSpan" Value="2" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="StackPanel.head.empty > TextBlock">
+      <Setter Property="TextAlignment" Value="Center" />
+    </Style>
+    <Style Selector="StackPanel.head.empty > WrapPanel">
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="Auto,*">
+    <StackPanel Classes="head" Classes.empty="{Binding IsEmpty}" Margin="16,0,16,8" Spacing="8">
+      <TextBlock Classes="phone-large" Text="The Mate isn't running" TextWrapping="Wrap" IsVisible="{Binding IsEmpty}" />
+      <TextBlock Classes="phone-caption" Text="{Binding Line}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                 IsVisible="{Binding Line, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <Button Classes="phone small" Classes.primary="{Binding TerminalIsMain}" Content="Terminal" Command="{Binding OpenTerminal}" IsVisible="{Binding OffersTerminal}" />
         <Button Classes="phone small" Content="Back to the chat" Command="{Binding Back}" IsVisible="{Binding ShowsTerminal}" />
-        <Button Classes="phone small" Content="{Binding Mate.ActionLabel}" Command="{Binding Mate.Act}" IsVisible="{Binding Mate.ShowsAction}" />
+        <Button Classes="phone small" Classes.primary="{Binding Mate.IsKnownStopped}" Content="{Binding Mate.ActionLabel}" Command="{Binding Mate.Act}" IsVisible="{Binding Mate.ShowsAction}" />
       </WrapPanel>
       <Border Classes="phone-card" Padding="12" MaxWidth="480" IsVisible="{Binding Mate.IsAsking}">
         <StackPanel Spacing="6">
@@ -26,10 +43,10 @@
       </Border>
     </StackPanel>
     <!-- One pane takes the whole width; two share it. -->
-    <UniformGrid Rows="1">
+    <UniformGrid Grid.Row="1" Rows="1" IsVisible="{Binding !IsEmpty}">
       <ContentControl x:Name="Chat" DataContext="{Binding Chat}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                       IsVisible="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).ShowsChat, FallbackValue=True}" />
       <ContentControl Content="{Binding Mate.Pane}" IsVisible="{Binding ShowsTerminal}" />
     </UniformGrid>
-  </DockPanel>
+  </Grid>
 </UserControl>
