@@ -247,6 +247,51 @@ public sealed class ReconnectTests
         _ = await f.Link.Disconnect();
     }
 
+    // The person comes back just as the link is found gone: after the keeper has seen it and before the reconnect has begun.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_resume_as_the_drop_is_found_makes_the_first_try_at_once()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        var opens = f.Transport.Opens;
+        f.Transport.Current.OnDispose = () => _ = f.Link.Resume();
+        f.Rig.Gate.PauseAt(FakeStep.Open);
+
+        f.Transport.Drop();
+
+        await f.Rig.Gate.Reached(FakeStep.Open);   // the clock was not stepped, so nothing was waited out
+        f.Rig.Gate.Release(FakeStep.Open);
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
+        Assert.Equal(opens + 1, f.Transport.Opens);
+        _ = await f.Link.Disconnect();
+    }
+
+    // The same while the probe that finds the link gone is still out.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_resume_during_the_probe_that_ends_the_link_makes_the_first_try_at_once()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        f.Http.Up = false;
+        await f.Clock.Step(LinkRules.ProbeEvery);   // the first miss
+        f.Rig.Gate.PauseAt(FakeStep.HttpReached);
+        await f.Clock.Step(LinkRules.ProbeEvery);
+        await f.Rig.Gate.Reached(FakeStep.HttpReached);   // the second probe is out
+        var opens = f.Transport.Opens;
+        f.Rig.Gate.PauseAt(FakeStep.Open);
+
+        _ = f.Link.Resume();
+        f.Rig.Gate.Release(FakeStep.HttpReached);
+
+        await f.Rig.Gate.Reached(FakeStep.Open);
+        Assert.Equal(opens, f.Transport.Opens);
+        f.Http.Up = true;
+        f.Rig.Gate.Release(FakeStep.Open);
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
+        Assert.Equal(opens + 1, f.Transport.Opens);
+        _ = await f.Link.Disconnect();
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task Resume_when_idle_does_nothing()
     {
