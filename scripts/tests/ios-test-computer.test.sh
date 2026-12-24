@@ -54,7 +54,9 @@ case "$1 ${2:-}" in
   "profile init")
     # As Sindri: it refuses when a profile exists.
     [ ! -e "$AW_SINDRI_HOME/profile/profile.yaml" ] || { echo "SND-PROFILE-002 a profile already exists" >&2; exit 2; }
-    mkdir -p "$AW_SINDRI_HOME/profile" && : > "$AW_SINDRI_HOME/profile/profile.yaml" ;;
+    mkdir -p "$AW_SINDRI_HOME/profile" && : > "$AW_SINDRI_HOME/profile/profile.yaml"
+    # Holds a start in the middle while the file `slow` is there.
+    [ ! -e "$here/slow" ] || { : > "$here/inside"; while [ -e "$here/slow" ]; do sleep 0.2; done; } ;;
   *) : ;;
 esac
 STUB
@@ -98,8 +100,8 @@ for f in sys.argv[1:]:
 run() {
   (cd "$TMP" && env HOME="$TMP/home" PATH="$SAFE_PATH" GH_TOKEN=s1 ANTHROPIC_API_KEY=s2 OPENAI_API_KEY=s3 SSH_AUTH_SOCK=/s4 \
     TZ="${ZONE:-UTC}" AW_FLEET_DIR=/s5 CLAUDECODE=1 LINEAR_API_KEY=s6 AW_TEST_SECRET=s7 \
-    IOS_TEST_DIR="${DIR:-$TMP/c}" IOS_TEST_SINDRI="$TMP/stubs/sindri" IOS_TEST_SSHD="$TMP/stubs/sshd" IOS_TEST_SSH="$TMP/stubs/ssh" \
-    IOS_TEST_PORT="${P:-$PORT}" IOS_TEST_REMOTE_PORT="$REMOTE" IOS_TEST_SSH_PORT="$SSHPORT" bash "$SCRIPT" "$@") 2>&1
+    IOS_TEST_DIR="${DIR:-$TMP/c}" IOS_TEST_SINDRI="${BUILD:-$TMP/stubs/sindri}" IOS_TEST_SSHD="$TMP/stubs/sshd" IOS_TEST_SSH="$TMP/stubs/ssh" \
+    IOS_TEST_PORT="${P:-$PORT}" IOS_TEST_REMOTE_PORT="$REMOTE" IOS_TEST_SSH_PORT="$SSHPORT" bash "${UNDER_TEST:-$SCRIPT}" "$@") 2>&1
 }
 alive() { kill -0 "$1" 2> /dev/null && echo yes || echo no; }
 owner_files() { find "$TMP/home/.agentic-workflow/sindri-app" "$TMP/home/.ssh" | sort | tr '\n' ' '; }
@@ -246,13 +248,39 @@ mkdir -p "$TMP/outside/dir"
 for f in a b c d e; do echo "outside $f" > "$TMP/outside/$f"; chmod 644 "$TMP/outside/$f"; done
 before="$(state_of "$TMP"/outside/?)"
 plant() { rm -rf "${TMP:?}/c/$2"; ln -s "$TMP/outside/$1" "$TMP/c/$2"; }
-plant a bin/tmux; plant b bin/claude; plant c home/.gitconfig; plant d log/serve.log; plant e state/launcher.json; plant dir tmp
+echo "$TMP/c" > "$TMP/outside/f"; chmod 644 "$TMP/outside/f"
+before="$(state_of "$TMP"/outside/?)"
+plant f .ios-test-computer; plant a bin/tmux; plant b bin/claude; plant c home/.gitconfig; plant d log/serve.log; plant e state/launcher.json; plant dir tmp
 out="$(run start)"; ok "start over them" 0 $?
 ok "what they pointed at is as before" "$before" "$(state_of "$TMP"/outside/?)"
 plant a log/stop.log; plant b pids.kept
 run stop > /dev/null
 ok "and after stop" "$before" "$(state_of "$TMP"/outside/?)"
 ok "nothing was made outside" "" "$(ls -A "$TMP/outside/dir")"
+
+echo "A_start_that_is_refused_touches_nothing"
+mkdir -p "$TMP/home/.agentic-workflow/cache/bin/temporal-0.0.0"
+link="$TMP/c/state/cache/bin/temporal-0.0.0"
+: > "$TMP/stubs/slow"
+run start > "$TMP/first.log" & first=$!
+n=0; while [ "$n" -lt 100 ] && [ ! -e "$TMP/stubs/inside" ]; do sleep 0.1; n=$((n + 1)); done
+ok "the first start has its Temporal link" yes "$([ -L "$link" ] && echo yes || echo no)"
+out="$(run start)"; ok "a second, overlapping start is refused" 2 $?
+has "and says why" "another start runs" "$out"
+ok "the first one's link is still there" yes "$([ -L "$link" ] && echo yes || echo no)"
+rm "$TMP/stubs/slow"; wait "$first"; ok "the first start finishes" 0 $?
+run stop > /dev/null
+
+echo "A_path_with_a_space_and_an_apostrophe"
+ODD="$TMP/o'neil s repo"
+mkdir -p "$ODD/scripts" "$ODD/build"
+cp "$SCRIPT" "$ODD/scripts/"; cp "$TMP/stubs/sindri" "$ODD/build/"
+out="$(UNDER_TEST="$ODD/scripts/ios-test-computer.sh" BUILD="$ODD/build/sindri" run start)"; rc=$?
+ok "start" 0 "$rc"; [ "$rc" = 0 ] || echo "$out"
+ok "the toolkit folder arrives whole" "$ODD" "$(sed -n 's/^AW_TOOLKIT=//p' "$TMP/c/s/env.txt" 2> /dev/null)"
+for f in bin/sindri bin/claude bin/tmux ssh/command; do bash -n "$TMP/c/$f" 2> /dev/null; ok "$f is a script a shell can read" 0 $?; done
+has "the stand-in names the hook by that path" "o'\\''neil s repo/config/hooks/fleet-state.sh" "$(cat "$TMP/c/bin/claude" 2> /dev/null)"
+run stop > /dev/null
 
 echo "macOS refuses a user's sshd"
 : > "$TMP/stubs/refuse"
