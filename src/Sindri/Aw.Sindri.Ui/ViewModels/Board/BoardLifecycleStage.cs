@@ -29,7 +29,7 @@ internal sealed record BoardLifecycleStage(string Label, string Glyph, BoardStag
     internal static IReadOnlyList<BoardLifecycleStage> Build(BoardCardViewModel card, bool isDraft)
     {
         var hasSession = card.SessionCount > 0 || card.IsStarting;
-        var todo = card.IsDoneColumn || hasSession || card.HasPr ? BoardStageState.Done : BoardStageState.Open;
+        var todo = card.IsDoneColumn || hasSession || card.ShowsPr ? BoardStageState.Done : BoardStageState.Open;
         var agent = AgentState(card, hasSession);
         var pr = PrState(card, isDraft);
         var merged = card.IsDoneColumn ? BoardStageState.Done : BoardStageState.Pending;
@@ -47,10 +47,10 @@ internal sealed record BoardLifecycleStage(string Label, string Glyph, BoardStag
     {
         if (!hasSession)
         {
-            return card.HasPr || card.IsDoneColumn ? BoardStageState.Done : BoardStageState.Pending;
+            return card.ShowsPr || card.IsDoneColumn ? BoardStageState.Done : BoardStageState.Pending;
         }
 
-        if (card.IsDoneColumn || card.HasPr)
+        if (card.IsDoneColumn || card.ShowsPr)
         {
             return BoardStageState.Done;
         }
@@ -60,7 +60,7 @@ internal sealed record BoardLifecycleStage(string Label, string Glyph, BoardStag
 
     private static BoardStageState PrState(BoardCardViewModel card, bool isDraft)
     {
-        if (!card.HasPr)
+        if (!card.ShowsPr)
         {
             return card.IsDoneColumn ? BoardStageState.Merged : BoardStageState.Pending;
         }

@@ -110,6 +110,7 @@ public sealed class LinearSessionEditRouteTests
 
         Assert.Equal((HttpStatusCode.Conflict, "SND-LINEAR-409"), (answer.Status, answer.Code));
         Assert.Equal((Fenced(Title), Fenced(Title), Fenced(Description), Fenced(Comment)), LinearText(answer.Body));
+        Assert.Equal(Fenced("An older title"), Opened(answer.Body));
         Assert.DoesNotContain(writes.Calls, static c => c.Method == "Change");
     }
 
@@ -123,6 +124,7 @@ public sealed class LinearSessionEditRouteTests
 
         Assert.Equal((HttpStatusCode.Conflict, "SND-LINEAR-409"), (answer.Status, answer.Code));
         Assert.Equal((Title, Title, Description, Comment), LinearText(answer.Body));
+        Assert.Equal("An older title", Opened(answer.Body));
         Assert.DoesNotContain(writes.Calls, static c => c.Method == "Change");
     }
 
@@ -135,6 +137,13 @@ public sealed class LinearSessionEditRouteTests
         var field = Assert.Single(document.RootElement.GetProperty("fields").EnumerateArray().ToArray());
         var issue = document.RootElement.GetProperty("issue");
         return (Text(field, "linear"), Text(issue, "title"), Text(issue, "description"), Text(issue.GetProperty("comments")[0], "body"));
+    }
+
+    // the 409 also gives back the value the edit opened with, which a session read from Linear
+    private static string Opened(string body)
+    {
+        using var document = JsonDocument.Parse(body);
+        return Text(Assert.Single(document.RootElement.GetProperty("fields").EnumerateArray().ToArray()), "opened");
     }
 
     private static string Text(JsonElement owner, string member) => owner.GetProperty(member).GetString()!;   // why: every member read here is a string in the route's 409

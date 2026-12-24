@@ -185,10 +185,14 @@ public static class BoardBindingRules
             return SindriErrors.InvalidInput.With($"outcome destination '{outcomeDestination}' is not a column on board {board.Id.Value}");
         }
 
-        return string.Equals(normalizedEvent, EventEnter, StringComparison.Ordinal) && string.Equals(matched, matchedColumn, StringComparison.OrdinalIgnoreCase)
+        return EntersItself(normalizedEvent, matchedColumn, matched)
             ? SindriErrors.BoardBindingLoop.With($"entering '{matchedColumn}' cannot move back to '{matched}' without self-triggering in a loop")
             : Results.Success<string?>(matched);
     }
+
+    // why: one rule for a save and for a shared board's file
+    internal static bool EntersItself(string eventKind, string column, string? destination) =>
+        string.Equals(eventKind, EventEnter, StringComparison.Ordinal) && string.Equals(column, destination, StringComparison.OrdinalIgnoreCase);
 
     private static BoardBindingDecision? GuardState(BoardBindingRow binding, BoardCardRow card, BoardBindingTransition transition)
     {

@@ -112,6 +112,32 @@ public sealed class CloveWorktreesTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_clone_with_a_bisect_under_way_stays_and_clove_is_not_asked_to_remove_it()
+    {
+        var path = await Made("bisecting");
+        await TempGitRepo.GitIn(path, "bisect", "start");
+
+        var removed = await Clove().Remove(path, Token);
+
+        Assert.Equal(SindriErrors.WorktreeInUse.Code, removed.Error.Code);
+        Assert.DoesNotContain(await File.ReadAllLinesAsync(_log, Token), l => l.Contains(" remove ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Remove_runs_no_fsmonitor_program_the_clones_config_names()
+    {
+        var path = await Made("watched");
+        var marker = Path.Combine(_temp.Path, "fsmonitor-ran");
+        var script = Path.Combine(_temp.Path, "fsmonitor.sh");
+        _ = ExecutableScript.Write(script, $"touch '{marker}'\n", "/usr/bin/env bash");
+        _ = await _repo.Git("config", "core.fsmonitor", script);
+
+        _ = await Clove().Remove(path, Token);
+
+        Assert.False(File.Exists(marker), "the clone's fsmonitor program ran");
+    }
+
+    [Fact]
     public async Task A_clone_with_unpushed_commits_is_SND_WT_004()
     {
         var path = await Made("ahead");
