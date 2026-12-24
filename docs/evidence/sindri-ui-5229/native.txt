@@ -1,0 +1,34 @@
+c428cc76e6c68b0fc6380f493c7b45ae0662f3b4
+1b3d5f1149ec44d3513a7e45be5c2f81f8201c63
+2739f2e93a36adb26d56d4476e027675b97a7fce3565c04e65b5f76e9f9d1039  artifacts/bin/Aw.Sindri.Ui.Tests/debug/Aw.Sindri.Ui.dll
+NSWindow 1728, 900 Dark 2x
+files x=1490
+Pages in no concept (8) 1314, 193, 129.5, 18
+24 new suggested pages 1314, 262, 160, 18
+Nothing in the map matches this yet. Add features or words with Edit pin. 38, 330, 1652, 18
+1 new suggested page 1314, 366, 160, 18
+billing 24 Set by a person
+tip 0, 0, 162, 58 Dark Avalonia.Controls.Primitives.PopupRoot
+alerts 0 Suggested
+tip 0, 0, 80, 44 Dark Avalonia.Controls.Primitives.PopupRoot
+auth 1 Set by a person
+tip 0, 0, 306, 73 Dark Avalonia.Controls.Primitives.PopupRoot
+refunds 0 Set by a person
+tip 0, 0, 108, 44 Dark Avalonia.Controls.Primitives.PopupRoot
+NSWindow 1000, 900 Dark 2x
+files x=762
+Pages in no concept (8) 586, 193, 129.5, 18
+24 new suggested pages 586, 262, 160, 18
+Nothing in the map matches this yet. Add features or words with Edit pin. 38, 330, 924, 18
+1 new suggested page 586, 366, 160, 18
+billing 24 Set by a person
+tip 0, 0, 162, 58 Dark Avalonia.Controls.Primitives.PopupRoot
+alerts 0 Suggested
+tip 0, 0, 80, 44 Dark Avalonia.Controls.Primitives.PopupRoot
+auth 1 Set by a person
+tip 0, 0, 306, 73 Dark Avalonia.Controls.Primitives.PopupRoot
+refunds 0 Set by a person
+tip 0, 0, 108, 44 Dark Avalonia.Controls.Primitives.PopupRoot
+NSWindow 1728, 900 Dark 2x
+files x=1490
+exit=0

@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -44,12 +45,15 @@ public sealed class HomeRowsPageTests
                 return true;
             }, Token);
 
-    private (HomeRowsPage Page, HomeRowsViewModel Home) Show(string scenario)
+    private (HomeRowsPage Page, HomeRowsViewModel Home) Show(string scenario) =>
+        Show(AwJson.Deserialize<HomeView>(Encoding.UTF8.GetBytes(GoldenFiles.Api("home", scenario)), SindriApiClient.Json).Value with { Sources = null }, _now);
+
+    private (HomeRowsPage Page, HomeRowsViewModel Home) Show(HomeView read, DateTimeOffset now, double width = 1200)
     {
         var home = new HomeRowsViewModel();
-        home.Show(AwJson.Deserialize<HomeView>(Encoding.UTF8.GetBytes(GoldenFiles.Api("home", scenario)), SindriApiClient.Json).Value, _now);
+        home.Show([read], now);
         var page = new HomeRowsPage { DataContext = home };
-        var window = new Window { Width = 1200, Height = 800, Content = page };
+        var window = new Window { Width = width, Height = 800, Content = page };
         _windows.Add(window);
         window.Show();
         Settle(window);
@@ -63,7 +67,208 @@ public sealed class HomeRowsPageTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static List<ToggleButton> Tabs(HomeRowsPage page) => [.. page.GetVisualDescendants().OfType<ToggleButton>()];
+    private static List<ToggleButton> Tabs(HomeRowsPage page) => [.. page.GetVisualDescendants().OfType<ToggleButton>().Where(t => t.Classes.Contains("home-tab"))];
+
+    // Two repos and two urgencies, so both filters are offered.
+    private static HomeView Filterable(params string[] order) => HomePages.Of([.. order.Select(id => id == "a" ? HomePages.Decision(id, repo: "api", places: 2) : HomePages.Row(id, repo: "web"))]);
+
+    private static T Named<T>(HomeRowsPage page, string name)
+        where T : Control => page.GetVisualDescendants().OfType<T>().Single(c => string.Equals(c.Name, name, StringComparison.Ordinal));
+
+    private static List<ComboBox> Offered(HomeRowsPage page) => [.. page.GetVisualDescendants().OfType<ComboBox>().Where(c => c.IsEffectivelyVisible)];
+
+    private Visual? Focused() => _windows[0].FocusManager?.GetFocusedElement() as Visual;
+
+    private string? FocusedKey() => (Focused()?.FindAncestorOfType<Row>(includeSelf: true)?.DataContext as HomeRowItem)?.Key;
+
+    private void Press(Key key, PhysicalKey physical)
+    {
+        _windows[0].KeyPress(key, RawInputModifiers.None, physical, keySymbol: null);
+        Settle(_windows[0]);
+    }
+
+    [Theory]
+    [InlineData(1000)]
+    [InlineData(1728)]
+    public Task The_filter_bar_fits_its_drop_downs_the_count_and_Clear_filters(double width) => OnUi(() =>
+    {
+        var (page, home) = Show(Filterable("a", "b", "c"), HomePages.Now, width);
+        Assert.Equal(["All repos, filter by repo", "Any urgency, filter by urgency"], Offered(page).Select(c => Avalonia.Automation.AutomationProperties.GetName(c)), StringComparer.Ordinal);   // no project is known, so none is offered
+        Assert.False(Named<Button>(page, "HomeClearFilters").IsVisible);
+
+        Offered(page)[0].SelectedItem = home.Filters[0].Choices.Single(c => c.Text == "web");
+        Settle(_windows[0]);
+
+        var clear = Named<Button>(page, "HomeClearFilters");
+        Assert.Equal((true, "2 of 3 shown"), (clear.IsEffectivelyVisible, Named<TextBlock>(page, "HomeShownLine").Text));
+        Assert.True(clear.TranslatePoint(new Point(clear.Bounds.Width, 0), page)!.Value.X <= width - 24, "Clear filters stays inside the page's inset");
+        Assert.Equal(2, page.GetVisualDescendants().OfType<RowList>().Single().RealizedRowCount);
+    });
+
+    [Fact]
+    public Task A_refresh_that_reorders_the_list_keeps_focus_on_the_same_row() => OnUi(() =>
+    {
+        var (page, home) = Show(Filterable("a", "b", "c"), HomePages.Now);
+        home.FocusRows();
+        Settle(_windows[0]);
+        Assert.Equal("a", FocusedKey());
+
+        home.Show([Filterable("c", "b", "d", "a")], HomePages.Now);
+        Settle(_windows[0]);
+
+        Assert.Equal("a", FocusedKey());
+        Assert.Equal(4, page.GetVisualDescendants().OfType<RowList>().Single().RealizedRowCount);
+    });
+
+    [Fact]
+    public Task Escape_on_a_row_clears_the_filters_and_stays_on_the_row() => OnUi(() =>
+    {
+        var (_, home) = Show(Filterable("a", "b", "c"), HomePages.Now);
+        home.Filters[0].Pick("web");
+        Settle(_windows[0]);
+        home.FocusRows();
+        Settle(_windows[0]);
+
+        Press(Key.Escape, PhysicalKey.Escape);
+
+        Assert.Equal((false, "b"), (home.IsFiltered, FocusedKey()));
+    });
+
+    [Fact]
+    public Task A_filter_that_hides_the_focused_row_and_every_other_leaves_focus_in_the_list_so_Escape_clears_it() => OnUi(() =>
+    {
+        var (page, home) = Show(Filterable("a", "b"), HomePages.Now);
+        home.FocusRows();
+        Settle(_windows[0]);
+        home.Filters[0].Pick("api");
+        home.Filters[2].Pick("waiting");
+        Settle(_windows[0]);
+        Assert.Equal("No match: the filters hide 2 rows", Named<TextBlock>(page, "HomeEmptyLine").Text);
+
+        Press(Key.Escape, PhysicalKey.Escape);
+
+        Assert.Equal((false, null), (home.IsFiltered, home.EmptyLine));
+    });
+
+    [Fact]
+    public Task Clear_filters_hands_its_focus_to_the_first_filter() => OnUi(() =>
+    {
+        var (page, home) = Show(Filterable("a", "b"), HomePages.Now);
+        home.Filters[0].Pick("web");
+        Settle(_windows[0]);
+        var clear = Named<Button>(page, "HomeClearFilters");
+        _ = clear.Focus(NavigationMethod.Tab);
+
+        clear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(_windows[0]);
+
+        Assert.False(home.IsFiltered);
+        Assert.Same(Offered(page)[0], Focused());
+    });
+
+    [Fact]
+    public Task Clearing_a_focused_filter_that_hides_hands_focus_to_the_list() => OnUi(() =>
+    {
+        var (page, home) = Show(HomePages.Of(HomePages.Row("a", repo: "api"), HomePages.Row("b", repo: "web")), HomePages.Now);
+        home.Filters[0].Pick("api");
+        home.Show([HomePages.Of(HomePages.Row("b", repo: "web"))], HomePages.Now);
+        Settle(_windows[0]);
+        var combo = Assert.Single(Offered(page));
+        Assert.True(home.FocusFilters());
+        Settle(_windows[0]);
+        Assert.Same(combo, Focused());
+
+        Assert.True(home.ClearFilters());
+        Settle(_windows[0]);
+
+        Assert.False(home.HasFilters);
+        Assert.Same(Named<RowList>(page, "HomeRowList"), Focused());
+    });
+
+    [Fact]
+    public Task A_refresh_that_hides_a_focused_filter_hands_focus_to_the_list() => OnUi(() =>
+    {
+        var (page, home) = Show(HomePages.Of(HomePages.Row("a", repo: "api"), HomePages.Row("b", repo: "web")), HomePages.Now);
+        Assert.True(home.FocusFilters());
+        Settle(_windows[0]);
+        Assert.Same(Offered(page)[0], Focused());
+
+        home.Show([HomePages.Of(HomePages.Row("b", repo: "web"))], HomePages.Now);
+        Settle(_windows[0]);
+
+        Assert.False(home.HasFilters);
+        Assert.Same(Named<RowList>(page, "HomeRowList"), Focused());
+    });
+
+    [Fact]
+    public Task A_refresh_that_swaps_offered_filters_hands_focus_to_the_list_instead_of_an_invisible_combo() => OnUi(() =>
+    {
+        var (page, home) = Show(HomePages.Of(HomePages.Row("a", repo: "api"), HomePages.Row("b", repo: "web")), HomePages.Now);
+        Assert.True(home.FocusFilters());
+        Settle(_windows[0]);
+        Assert.Same(Offered(page)[0], Focused());
+
+        home.Show([HomePages.Of(HomePages.Decision("a", repo: "web", project: "Alpha"), HomePages.Decision("b", repo: "web", project: "Beta"))], HomePages.Now);
+        Settle(_windows[0]);
+
+        Assert.Same(Named<RowList>(page, "HomeRowList"), Focused());
+    });
+
+    [Fact]
+    public Task A_refresh_that_hides_an_unpicked_filter_keeps_focus_on_Clear_filters() => OnUi(() =>
+    {
+        var (page, home) = Show(Filterable("a", "b"), HomePages.Now);
+        home.Filters[2].Pick("blocking");
+        Settle(_windows[0]);
+        var clear = Named<Button>(page, "HomeClearFilters");
+        _ = clear.Focus(NavigationMethod.Tab);
+        Settle(_windows[0]);
+        Assert.Same(clear, Focused());
+
+        home.Show([HomePages.Of(HomePages.Decision("a", repo: "web"), HomePages.Row("b", repo: "web"))], HomePages.Now);
+        Settle(_windows[0]);
+
+        Assert.True(home.IsFiltered);
+        Assert.Same(clear, Focused());
+    });
+
+    [Fact]
+    public Task The_source_line_shows_over_the_list_only_while_a_source_is_behind() => OnUi(() =>
+    {
+        var (page, home) = Show(HomePages.Of() with { Sources = [new("workflow-questions", "unavailable", HomePages.Now.AddMinutes(-18))] }, HomePages.Now, width: 1000);
+        var line = Named<Grid>(page, "HomeSourceLine");
+        Assert.Equal((true, "Not up to date: workflow questions (last read 08:52)"), (line.IsVisible, Named<TextBlock>(page, "HomeSourceText").Text));
+        Assert.Equal("Nothing waiting in what Sindri could read", Named<TextBlock>(page, "HomeEmptyLine").Text);
+
+        home.Show([HomePages.Of()], HomePages.Now);
+        Settle(_windows[0]);
+
+        Assert.Equal((false, "Nothing needs you."), (line.IsVisible, Named<TextBlock>(page, "HomeEmptyLine").Text));
+    });
+
+    [Fact]
+    public Task The_source_line_gives_each_reason_its_own_line_and_wraps_a_long_one() => OnUi(() =>
+    {
+        var (page, home) = Show(HomePages.Of() with { Sources = [new("reviews", "unavailable", LastGoodRead: null, "no login"), new("home-lanes", "unavailable", LastGoodRead: null, "no answer")] }, HomePages.Now, width: 1000);
+        var text = Named<TextBlock>(page, "HomeSourceText");
+        Assert.Equal(("Not up to date:\nreviews: no login\nagent lanes: no answer", 3), (text.Text, text.TextLayout.TextLines.Count));
+
+        home.Show([HomePages.Of() with { Sources = [new("reviews", "unavailable", LastGoodRead: null, string.Join(' ', Enumerable.Repeat("a long reason", 40)))] }], HomePages.Now);
+        Settle(_windows[0]);
+
+        Assert.True(text.TextLayout.TextLines.Count > 1);
+        Assert.True(text.Bounds.Width <= 1000);
+    });
+
+    [Fact]
+    public Task A_decision_row_draws_and_speaks_its_next_action() => OnUi(() =>
+    {
+        var (page, _) = Show(Filterable("a"), HomePages.Now);
+
+        var row = page.GetVisualDescendants().OfType<Row>().Single(r => r.DataContext is HomeRowItem);
+        Assert.Equal(("Answer the question", false), (row.Layout.Sub, row.Layout.TitleTrimmed));
+        Assert.Contains("Answer the question, 2 places ask, repo api", Avalonia.Automation.AutomationProperties.GetName(row), StringComparison.Ordinal);
+    });
 
     [Fact]
     public Task The_header_draws_the_five_tabs_with_their_counts_and_the_list_draws_the_rows() => OnUi(() =>

@@ -4,7 +4,7 @@ using Aw.Sindri.Host.Endpoints;
 
 namespace Aw.Sindri.Host.Commands;
 
-/// <summary>'sindri wf seen &lt;run&gt; [--json]': a client of POST /sindri/workflow-runs/{run}/seen. It marks a failed run seen, so its Home row clears. Exit 0 ok, 1 not running, 2 refused or unknown.</summary>
+/// <summary>'sindri wf seen &lt;run&gt; [--json]': a client of POST /sindri/workflow-runs/{run}/seen. It marks a run seen, so a failed run's Home row and any run's notes on Needs you clear. Exit 0 ok, 1 not running, 2 refused or unknown.</summary>
 internal static class WfSeenCommand
 {
     private const string Usage = "usage: sindri wf seen <run> [--json]";
@@ -31,6 +31,6 @@ internal static class WfSeenCommand
 
         return json
             ? await output.Raw(seen.Value.Body, 0).ConfigureAwait(false)
-            : await output.Text(seen.Value.Value.Marked ? $"{seen.Value.Value.Run.Value} marked seen\n" : $"{seen.Value.Value.Run.Value} is not a failed run: nothing to mark\n", 0).ConfigureAwait(false);
+            : await output.Text(seen.Value.Value.Marked ? $"{seen.Value.Value.Run.Value} marked seen\n" : $"{seen.Value.Value.Run.Value} has no notes and did not fail: nothing to mark\n", 0).ConfigureAwait(false);
     }
 }

@@ -30,4 +30,9 @@ public sealed record FleetStateFile(AgentId Provider, SessionId Session, HookSta
 
     /// <summary>The agent's start ticks; present exactly when <see cref="AgentPid"/> is.</summary>
     public long? AgentStartTicks { get; init; }
+
+    /// <summary>The allowlisted environment names the hook wrote (<see cref="EnvironmentAllowlist"/>: REX_BLOCK, AW_META_TEAM, AW_META_LANE, TERM_PROGRAM and the like); a REX_BLOCK that isn't a <see cref="RexBlockId"/> is dropped on read.</summary>
+    public IReadOnlyDictionary<string, string> Env { get; init; } = _noEnv;
+
+    private static readonly IReadOnlyDictionary<string, string> _noEnv = new Dictionary<string, string>(StringComparer.Ordinal);
 }

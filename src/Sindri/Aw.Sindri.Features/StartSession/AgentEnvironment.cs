@@ -1,5 +1,6 @@
 using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launch.Argv;
 
 namespace Aw.Sindri.Features.StartSession;
 
@@ -40,7 +41,7 @@ internal static class AgentEnvironment
 
     /// <summary>The argv: the agent's executable, then the interactive prompt for agy or the prompt after '--' as one element, so a prompt that starts with '-' arrives as typed. No prompt starts the agent at its own prompt.</summary>
     internal static IReadOnlyList<string> Argv(AgentEntry agent, string? prompt) =>
-        string.IsNullOrEmpty(prompt) ? [agent.Bin] : WithPrompt(agent, prompt);
+        BypassFlags.AfterBin(string.IsNullOrEmpty(prompt) ? [agent.Bin] : WithPrompt(agent, prompt), agent);
 
     private static IReadOnlyList<string> WithPrompt(AgentEntry agent, string prompt) =>
         agent.Id.Value == "antigravity" ? [agent.Bin, "--prompt-interactive", prompt] : [agent.Bin, "--", prompt];

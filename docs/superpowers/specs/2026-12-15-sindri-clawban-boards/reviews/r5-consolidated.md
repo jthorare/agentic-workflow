@@ -2,6 +2,8 @@
 
 _Consolidated 2026-12-16 across all 5 lenses (`product`, `arch`, `design`, `devex`, `security`) against `plans/sindri-clawban-boards-r5/plan.md`._
 
+> **Correction (2026-12-16, PR #5245)** — The current spec calls for a Worktrees banner that shows `64/64` at `WorktreeNames.PerRepoCap`. The original review follows unchanged.
+
 ## Overall Verdict: **0 CRITICAL** · **3/5 Lenses `PASS` (`Product: SHIP`, `Design: PASS 4/5`, `DevEx: PASS`)** · Only 5 Surgical HIGHs Remaining (entering Round 6)
 
 Every single Round 4 CRITICAL and HIGH blocker across all 5 lenses is **100% CLOSED**. The only 5 remaining HIGH findings are localized to newly added D13 (`sindri worktree` in PR 2), two concurrency edge cases in `QuotaAndPairing.tla` (PR 10/13), and the `ledger.db` migration sequence (`0026_memory_provenance.sql` vs `0027_paired_devices.sql`). All 5 HIGHs + every MEDIUM/LOW nit + Owner Decision **D14 (Automatic Open-PR Sync & Lost-Work Radar)** are applied below ahead of Round 6.

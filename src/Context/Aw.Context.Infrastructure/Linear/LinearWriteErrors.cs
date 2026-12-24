@@ -28,7 +28,7 @@ internal sealed class LinearWriteErrors : LinearErrorSet
         LinearHubErrors.NoAnswer.With(string.Create(CultureInfo.InvariantCulture, $"Linear at {address} didn't confirm {operation}: it answered HTTP {status}."));
 
     /// <inheritdoc />
-    public override Error NotFound(string address) => LinearHubErrors.IssueNotFound.With($"Linear at {address} has no such issue or comment (deleted, moved out of your teams, or not synced yet).");
+    public override Error NotFound(string address) => LinearHubErrors.IssueNotFound.With($"Linear at {address} has no such issue, comment or project (deleted, moved out of your teams, or not synced yet).");
 
     /// <inheritdoc />
     public override Error Other(string address, IReadOnlyList<LinearGraphQlError> errors)

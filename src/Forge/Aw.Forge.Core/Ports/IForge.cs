@@ -36,6 +36,17 @@ public interface IForge
     /// <returns>The conversation, oldest first.</returns>
     public ValueTask<Result<IReadOnlyList<ForgeThread>>> ListThreads(ForgeRef pull, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Reads a pull request strictly for a readiness decision (issue 5222): every page of threads, reviews, comments and checks
+    /// at the pinned head, the base branch's required-check policy, and the target sampled before and after. Read-only: it never
+    /// writes to the forge. Anything it could not read completely is a gap on the result, not an error; an error means nothing
+    /// usable was read (host refused, not found, credential rejected).
+    /// </summary>
+    /// <param name="pull">The pull request.</param>
+    /// <param name="cancellationToken">Cancellation; a cancelled reading never returns a result.</param>
+    /// <returns>The reading, complete or with its gaps.</returns>
+    public ValueTask<Result<PullObservation>> Observe(ForgeRef pull, CancellationToken cancellationToken);
+
     /// <summary>Reads a check's log, capped to ForgeLimits.LogExcerptCharacters and scrubbed.</summary>
     /// <param name="pull">The pull request.</param>
     /// <param name="check">The check's name.</param>

@@ -7,11 +7,20 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 /// <summary>The Work page's Linear view in the shell (<see cref="ShellViewModel"/>, continued; Linear hub spec §3): it reads while Work is the page shown, and its Connect Linear button opens Settings.</summary>
 internal sealed partial class ShellViewModel
 {
+    // How often the Linear changes are read while Work's list is not shown.
+    private static readonly TimeSpan _linearEvery = TimeSpan.FromSeconds(60);
+
     /// <summary>The Work page's Linear view: its switch, list and since-you-looked strip.</summary>
     public LinearWorkViewModel Linear { get; private set; }
 
     /// <summary>The Linear "New issue" dialog (`C` on the Linear view).</summary>
     public NewLinearIssueViewModel NewIssue { get; private set; }
+
+    /// <summary>
+    /// True while the page shown pins its own head and scrolls its own rows, so the shell's page scroller stands still: Projects, Work on the board, and Work on the
+    /// Linear view, whose filter row stays under the tabs while the updates and the issues scroll (#5256). Work's Sindri view scrolls with the page as before.
+    /// </summary>
+    public bool IsFixedPage => IsProjects || IsBoardShown || IsWallShown || (IsWork && Board.IsList && Linear.IsLinear);
 
     [MemberNotNull(nameof(Linear), nameof(NewIssue))]
     private void InitLinear()
@@ -19,12 +28,27 @@ internal sealed partial class ShellViewModel
         Linear = new LinearWorkViewModel(_api, _store, _clock);
         NewIssue = new NewLinearIssueViewModel(_api, Health.ApiUrl, _clock);
         NewIssue.Created += (_, created) => Linear.SelectWhenShown(created.Value, NewIssue.CreatedWhileOpen);
-        Health.Follow(Linear.Refresh);
+        var follow = new SlowFollow(Health, _clock, static () => 0, () => Linear.IsActive, _linearEvery);   // no event says Linear changed: the count on Home and the tray is a minute old at most
+        Health.Follow((url, token) => follow.Read(url, () => Linear.TryRefresh(url, token)));
         PropertyChanged += (_, e) =>
         {
             if (string.Equals(e.PropertyName, nameof(IsWork), StringComparison.Ordinal))
             {
-                Linear.SetShown(IsWork);
+                Linear.SetShown(IsWork && Board.IsList);
+                OnChanged(nameof(IsFixedPage));   // every page change raises IsWork
+            }
+        };
+        Linear.PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(LinearWorkViewModel.IsLinear), StringComparison.Ordinal))
+            {
+                Changed(nameof(IsFixedPage), nameof(WorkCreateText), nameof(CanWorkCreate), nameof(WorkCreateTip));
+            }
+            else if (string.Equals(e.PropertyName, nameof(LinearWorkViewModel.CanCreate), StringComparison.Ordinal)
+                || string.Equals(e.PropertyName, nameof(LinearWorkViewModel.CreateText), StringComparison.Ordinal)
+                || string.Equals(e.PropertyName, nameof(LinearWorkViewModel.CreateTip), StringComparison.Ordinal))
+            {
+                Changed(nameof(WorkCreateText), nameof(CanWorkCreate), nameof(WorkCreateTip));
             }
         };
         Linear.ConnectRequested += (_, _) => GoTo(PageId.Connections);   // Connect Linear and Reconnect open the Connections page, a top tab
@@ -34,7 +58,7 @@ internal sealed partial class ShellViewModel
     // The row keys belong to the Linear rows on the Linear view (J / K select, Enter opens, / focuses the filter bar), never to the hidden queue; Y has no action there. In a sheet J, K and Enter go to the sheet.
     private bool LinearKeyPressed(string key, bool inSheet)
     {
-        if (!IsWork)
+        if (!IsWork || !Board.IsList)
         {
             return false;
         }

@@ -165,6 +165,19 @@ public sealed class SandboxPlanPatternAndPathTests
         Assert.Equal(SandboxPlannerTests.Build(Req.WriteScope).PlanHash, SandboxPlannerTests.Build(Req.WriteScope with { Host = host }).PlanHash);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public void A_dumb_host_term_falls_back_to_xterm_256color_in_the_sandbox_plan()
+    {
+        var host = Req.Host with
+        {
+            Environment = new Dictionary<string, string>(Req.Host.Environment, StringComparer.Ordinal) { ["TERM"] = "dumb" },
+        };
+
+        var plan = SandboxPlannerTests.Build(Req.WriteScope with { Host = host });
+
+        Assert.Equal("xterm-256color", plan.Environment.Single(e => e.Name == "TERM").Value);
+    }
+
     [Theory, Trait("Lane", "unit")]
     [InlineData("sindri/x/1/2")]
     [InlineData("sindri/a..b/1")]

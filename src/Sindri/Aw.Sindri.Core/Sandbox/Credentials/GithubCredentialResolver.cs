@@ -6,6 +6,12 @@ namespace Aw.Sindri.Core.Sandbox.Credentials;
 /// <summary>The one place that decides a Step's GitHub credentials: the launch mints the token with it and the plan binds it with it, so they cannot disagree.</summary>
 public static class GithubCredentialResolver
 {
+    /// <summary>Whether <paramref name="credentials"/> enables sandboxed git push and gh shims (either the agent GitHub App or the profile token).</summary>
+    /// <param name="credentials">The credential mode.</param>
+    /// <returns>True for <see cref="GithubCredentials.AgentApp"/> or <see cref="GithubCredentials.ProfileToken"/>.</returns>
+    public static bool EnablesPush(this GithubCredentials credentials) =>
+        credentials is GithubCredentials.AgentApp or GithubCredentials.ProfileToken;
+
     /// <summary>
     /// The profile's 'credentials.github', loosened to the Step's ask only when <paramref name="pushApproved"/>, except none for an attended session and for a skill Step that cannot push (<paramref name="skillPushes"/> false: the block does not push, or the run is a trial).
     /// <paramref name="skillPushes"/> is null for a Step that is not a skill block (a recipe phase), which keeps the profile's choice.
@@ -23,7 +29,10 @@ public static class GithubCredentialResolver
             return GithubCredentials.None;
         }
 
-        // why: the ask is the one loosening a Step can make, and it counts only with the owner's approval for the repo
-        return pushApproved && policy?.Github is { } ask ? ask : settings?.Credentials?.Github ?? SandboxDefaults.Github;
+        var configured = settings?.Credentials?.Github ?? SandboxDefaults.Github;
+        // why: the ask is the one loosening a Step can make, and it counts only with the owner's approval for the repo; if the owner configured a push credential mode (e.g. profile-token), honour it over the ask's default
+        return pushApproved && policy?.Github is { } ask
+            ? configured != GithubCredentials.None ? configured : ask
+            : configured;
     }
 }

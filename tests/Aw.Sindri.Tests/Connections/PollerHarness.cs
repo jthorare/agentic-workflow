@@ -26,8 +26,9 @@ internal sealed record PollerHarness(IEventPoller Poller, Connection Connection,
     /// <param name="provider">The fake provider.</param>
     /// <param name="settings">Connection settings to add or override, or null.</param>
     /// <param name="pageCap">The most pages one GitHub or Linear poll reads.</param>
+    /// <param name="burstWindow">The GitHub burst hold; null turns it off.</param>
     /// <returns>The harness. The Google poller's clock stands at <see cref="KnownInstants.Epoch"/>.</returns>
-    public static PollerHarness For(string preset, FakeProvider provider, IReadOnlyDictionary<string, string>? settings = null, int pageCap = PollLimits.DefaultPageCap)
+    public static PollerHarness For(string preset, FakeProvider provider, IReadOnlyDictionary<string, string>? settings = null, int pageCap = PollLimits.DefaultPageCap, TimeSpan? burstWindow = null)
     {
         var secrets = new FakeConnectionSecrets();
         var name = ConnectionSamples.Name(preset, "work");
@@ -43,7 +44,7 @@ internal sealed record PollerHarness(IEventPoller Poller, Connection Connection,
         var clock = new FakeTimeProvider(KnownInstants.Epoch);
         return preset switch
         {
-            "github" => new PollerHarness(new GitHubEventPoller(http, secrets, clock, pageCap), connection, EventKind.GitHubPrMerged, http),
+            "github" => new PollerHarness(new GitHubEventPoller(http, secrets, clock, pageCap, burstWindow: burstWindow ?? TimeSpan.Zero)   /* why: these fixtures sit within 90 s of the fake clock, so the hold is off unless a test asks for it (PrWatchTests) */, connection, EventKind.GitHubPrMerged, http),
             "linear" => new PollerHarness(new LinearEventPoller(http, secrets, clock, pageCap), connection, EventKind.LinearIssueLabeled, http),
             "slack" => new PollerHarness(new SlackEventPoller(http, secrets, clock, pageCap), connection, EventKind.SlackMessage, http),
             _ => new PollerHarness(new GoogleCalendarPoller(http, secrets, clock), connection, EventKind.GoogleCalendarEventStarting, http),

@@ -59,6 +59,11 @@ public static partial class SkillResultReader
             return Of(SkillResultKind.OwnerWaiting, SkillWaitReason.Question) with { Text = question };
         }
 
+        if (input.ReportVersion == SkillReport.Version && root.TryGetProperty("report", out var report) && report.ValueKind != JsonValueKind.Null)
+        {
+            return Reported(root, report, input);
+        }
+
         var (outcome, unmapped) = OutcomeOf(root, input);
         if (unmapped is not null)
         {
@@ -129,7 +134,7 @@ public static partial class SkillResultReader
         else
         {
             value = Text(root, output.From);
-            if (value is null)
+            if (value is null || (input.ReportVersion is not null && string.IsNullOrWhiteSpace(value)))
             {
                 return Fail($"{input.Skill}'s result has no '{output.From}'");
             }

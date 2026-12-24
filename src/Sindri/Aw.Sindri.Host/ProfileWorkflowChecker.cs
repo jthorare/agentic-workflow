@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Memory;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Resources;
 using Aw.Sindri.Core.Sandbox.Plan;
+using Aw.Sindri.Core.Skills;
 
 namespace Aw.Sindri.Host;
 
@@ -16,8 +17,11 @@ namespace Aw.Sindri.Host;
 /// <param name="codeCheck">Compiles a 'code' node's body, or null to skip the check.</param>
 /// <param name="connections">The connection store the trigger names are checked against, or null when there is no ledger.</param>
 /// <param name="memories">The memory store the memory block names are checked against, or null when there is no ledger.</param>
-internal sealed class ProfileWorkflowChecker(IApprovedProfile profile, IGraphBlockCatalog blocks, ICodeCheck? codeCheck = null, IConnectionStore? connections = null, IMemoryStore? memories = null) : IWorkflowChecker
+/// <param name="skills">The loaded skill blocks (used by <see cref="SkillPushes"/>).</param>
+internal sealed class ProfileWorkflowChecker(IApprovedProfile profile, IGraphBlockCatalog blocks, ICodeCheck? codeCheck = null, IConnectionStore? connections = null, IMemoryStore? memories = null, ISkillBlocks? skills = null) : IWorkflowChecker
 {
+    public bool SkillPushes(string skill) =>
+        skills?.Loaded.Any(b => string.Equals(b.Manifest.Name, skill, StringComparison.Ordinal) && b.Manifest.Pushes) == true;
     public async ValueTask<GraphValidator> Validator(CancellationToken cancellationToken)
     {
         var world = await ProfileGraphWorld.Load(profile, connections, memories, cancellationToken).ConfigureAwait(false);

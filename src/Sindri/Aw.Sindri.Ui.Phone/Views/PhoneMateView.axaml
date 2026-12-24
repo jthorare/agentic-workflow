@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aw.Sindri.Ui.Phone.Mate"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.PhoneMateView"
+             x:DataType="m:MateTab">
+  <!-- The Mate tab (mobile mockup 9): what the Mate is doing, the chat, and its terminal one tap away. -->
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Margin="16,0,16,8" Spacing="8">
+      <TextBlock Classes="phone-caption" Text="{Binding Mate.Message}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                 IsVisible="{Binding Mate.Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <WrapPanel HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="8">
+        <Button Classes="phone small" Content="Terminal" Command="{Binding OpenTerminal}" IsVisible="{Binding OffersTerminal}" />
+        <Button Classes="phone small" Content="Back to the chat" Command="{Binding Back}" IsVisible="{Binding ShowsTerminal}" />
+        <Button Classes="phone small" Content="{Binding Mate.ActionLabel}" Command="{Binding Mate.Act}" IsVisible="{Binding Mate.ShowsAction}" />
+      </WrapPanel>
+      <Border Classes="phone-card" Padding="12" MaxWidth="480" IsVisible="{Binding Mate.IsAsking}">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="phone-strong" Text="{Binding Mate.Question}" TextWrapping="Wrap" />
+          <TextBlock Classes="phone-text" TextWrapping="Wrap" Text="{Binding Mate.Consequence}" />
+          <v:AnswerRow>
+            <Button Classes="phone small primary" HorizontalAlignment="Stretch" Content="{Binding Mate.NoLabel}" Command="{Binding Mate.Keep}" />
+            <Button Classes="phone small danger" HorizontalAlignment="Stretch" Content="{Binding Mate.YesLabel}" Command="{Binding Mate.Confirm}" />
+          </v:AnswerRow>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+    <!-- One pane takes the whole width; two share it. -->
+    <UniformGrid Rows="1">
+      <ContentControl x:Name="Chat" DataContext="{Binding Chat}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                      IsVisible="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).ShowsChat, FallbackValue=True}" />
+      <ContentControl Content="{Binding Mate.Pane}" IsVisible="{Binding ShowsTerminal}" />
+    </UniformGrid>
+  </DockPanel>
+</UserControl>

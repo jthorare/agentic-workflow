@@ -107,14 +107,14 @@ public sealed class FindDuplicatesTests
     [Fact]
     public async Task A_helper_under_the_token_floor_is_never_checked()
     {
-        const string plus = """
-                public static int Plus(int x, int y)
+        const string one = """
+                public static int One()
                 {
-                    return x + y;
+                    return 1;
                 }
             """;
 
-        var answer = await Answer(Base(), Base(("src/Billing.cs", Billing(plus))));
+        var answer = await Answer(Base(), Base(("src/Billing.cs", Billing(one))));
 
         Assert.Empty(answer.Findings);
         Assert.Equal(0, answer.Checked);

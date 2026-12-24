@@ -15,6 +15,9 @@ public static class LinearUpdatedAt
         ["attachmentLinkURL"] = true,
         ["issueArchive"] = true,
         ["issueLabelCreate"] = false,
+        ["projectCreate"] = false,
+        ["projectUpdate"] = false,
+        ["projectUpdateCreate"] = false,
     };
 
     /// <summary>The table: mutation name to whether it moves the issue's updatedAt.</summary>

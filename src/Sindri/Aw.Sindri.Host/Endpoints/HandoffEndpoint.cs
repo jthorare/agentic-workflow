@@ -37,7 +37,7 @@ internal static class HandoffEndpoint
 
             return Parse(body, json) is { } request
                 ? (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult()
-                : Problem(SindriErrors.InvalidInput, StatusCodes.Status400BadRequest, "the body isn't a handoff: {\"title\", \"source\", ...} (fix: see sindri handoff send)");
+                : Problem(SindriErrors.InvalidInput, StatusCodes.Status400BadRequest, "the body isn't a handoff: {\"title\", \"source\", \"brief\", ...} (fix: see sindri handoff send)");
         });
         return group;
     }

@@ -171,11 +171,22 @@ public sealed class GetStatusReadsNoWholeViewTests
             return result;
         }
 
+        public async ValueTask<Result<ViewRowSnapshot<TRow>>> GetSnapshot<TRow>(string view, string key, CancellationToken cancellationToken)
+            where TRow : class
+        {
+            var result = await inner.GetSnapshot<TRow>(view, key, cancellationToken);
+            calls.Add(new ReadCall(view, "GetSnapshot", result.IsSuccess && result.Value.Row is not null ? 1 : 0));
+            return result;
+        }
+
         public async ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
             where TRow : class => Count(view, "List", await inner.List<TRow>(view, cancellationToken));
 
         public async ValueTask<Result<IReadOnlyList<TRow>>> Range<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
             where TRow : class => Count(view, "Range", await inner.Range<TRow>(view, afterKey, beforeKey, max, cancellationToken));
+
+        public async ValueTask<Result<IReadOnlyList<TRow>>> RangeDescending<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
+            where TRow : class => Count(view, "Range", await inner.RangeDescending<TRow>(view, afterKey, beforeKey, max, cancellationToken));
 
         public async ValueTask<Result<IReadOnlyList<TRow>>> Where<TRow>(string view, ViewColumn column, string value, CancellationToken cancellationToken)
             where TRow : class => Count(view, "Where", await inner.Where<TRow>(view, column, value, cancellationToken));

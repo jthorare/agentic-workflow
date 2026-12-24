@@ -100,7 +100,7 @@ public sealed class MapHealthTests : IDisposable
         var check = (await _world.Map.CheckRetention(MapWorld.None)).Value;
 
         Assert.Equal(MapHealthState.Warn, check.State);
-        Assert.Equal("1 export older than 14 days and 1 map version past the last 100 still present", check.Detail);
+        Assert.Equal("1 export older than 14 days and 1 map version past the last 10 still present", check.Detail);
         Assert.Contains("context-purge", check.Fix, StringComparison.Ordinal);
     }
 }

@@ -106,19 +106,38 @@
 #                                  drop the hold and resume the service first; every other state removes the index file again;
 #                                  pause and resume only toggle the service
 #
-#   sindri-ui-fixture.sh linear-catchup [empty|typical|error|read-error]
+#   sindri-ui-fixture.sh linear-catchup [empty|typical|many|error|read-error]
 #                                  the Work > Linear "Since you last looked" strip (Linear hub spec 3, #2536; run after 'context up'; needs
 #                                  the migrations through 0036). Seeds 25 SPL issues (audience linear:SPL, ids fxc-N, 3+ projects, priorities
 #                                  1 to 4, titles up to 85 characters, 12 over 60) into <home>/context/context.db: linear_issue, linear_issue_change
 #                                  (assignments to the viewer and state moves with names, via 'feed') and linear_comment (5 comments that
 #                                  @-mention the viewer), 37 strip rows in all, spread over the last 71 hours, 10 issues with 2 or 3 of them.
-#                                  typical (default) clears the marker; empty sets the marker to now (nothing new); error records a failed
+#                                  typical (default) clears the marker; many adds 295 more issues, each assigned to the viewer within the last
+#                                  71 hours, so the strip holds 320 issues (#5256: the pinned filter row over a long strip); empty sets the
+#                                  marker to now (nothing new); error records a failed
 #                                  Linear sync on the feed's source_cursor row (source 'linear', repo 'records': last_error SND-CONTEXT-071,
 #                                  failures 3, last_sync 4 minutes ago, last_error_text 'Linear refused the key (401)'), rows kept: the
 #                                  Reconnect card; read-error renames linear_issue_change so the strip's stored read fails (it says it could
 #                                  not read, with Retry). The other states put the cursor and the table back. The marker lives in
 #                                  <home>/ui/preferences.json (linearSince): restart the app after a run, it keeps preferences in memory.
 #                                  Idempotent: a repeat replaces the fxc rows and puts a renamed table back; 'projects' leaves them alone
+#
+#   sindri-ui-fixture.sh linear-thread [empty|typical|read-only]
+#                                  the issue sheet's comment threads (boards spec D5, #4916; run after 'linear-catchup'; needs migration
+#                                  0038). Seeds five comments on SPL-208 (two threads + one orphan) and sets or removes the write key.
+#   sindri-ui-fixture.sh linear-triage [typical|empty|disconnected]
+#                                  Projects > Triage queue + On-Call Auto-Triage fixture (#5249; run after 'context up' and 'projects').
+#                                  Seeds 4 SPL triage issues (state_type='triage', Bug/Backend labels) + triage/todo/canceled states
+#                                  and a 'boards: triage:' profile block so Projects > Triage renders real rows and actions.
+#                                  0038). typical (default) adds five comments (ids fxt-N) to SPL-208, which already holds Dana's mention:
+#                                  two replies under the mention (the second answers the first, so it joins the same thread), a comment by
+#                                  Sindri with a web link and a picture, a reply under that one, and a reply whose parent was not read (the
+#                                  "Replies to an earlier comment" thread). It also names a write key on the profile's Linear line
+#                                  (writeToken: "env:FIXTURE_LINEAR_WRITE_KEY"; an env pointer is allowed because the url is loopback), so
+#                                  start sindri with FIXTURE_LINEAR_WRITE_KEY set to any word and the Reply buttons show; the url is a dead
+#                                  port, so a posted reply is refused and its text stays (the error state). read-only keeps the comments
+#                                  and takes the write key off: the threads show with no Reply button. empty removes the fxt rows; SPL-203
+#                                  is an issue with no comments. Restart sindri after a change to the write key. Idempotent
 #
 #   sindri-ui-fixture.sh projects  (run after 'context up')
 #                                  the Projects page's data (projects page spec 4.1, 5, 12 Ph5, 13.1): seeds six Linear projects into
@@ -159,6 +178,23 @@
 #                                  sindri-prove.sh's guard). 'projects' deletes every github:pr/acme/ row: run reviews up after it. down
 #                                  removes the PR record, the forge world and the profile's review and forge entries, then restarts the
 #                                  control plane when it is running. Needs jq and sqlite3 or python3.
+#   sindri-ui-fixture.sh reviews merged <N>  (run after 'reviews up')
+#                                  the stored record of acme/api#<N> says merged, and the board code trusts the GitHub records: what a
+#                                  board_settle run and the PR sweep need (they read Context's stored records, never the forge). The record
+#                                  github:pr/acme/api/<N> gets state merged and a closed_at. The GitHub records feed exists only with a token
+#                                  that resolves, so every later start exports FIXTURE_GITHUB_TOKEN (a word, not a token), and the profile's
+#                                  github source gets host "127.0.0.1:9" with allowPrivateHost, so a tick of that feed can reach nothing, least of
+#                                  all github.com. A failed tick would mark the source as failing, which the board code refuses to read: the
+#                                  profile names index-sync (every 24h) and the verb pauses it right after the restart (its first run is due 210 s
+#                                  after a start). Restarts the control plane. 'reviews down' takes the two profile changes back.
+#
+#   sindri-ui-fixture.sh boards up|down  (run after 'up'; needs jq and sqlite3 or python3)
+#                                  the board hub's data (Work -> Board, or G B; boards packet PR 4): one board.created (fx-board "Fixture
+#                                  board", columns Todo, In Progress, In Review, Done, repo acme/api) and 4 board.card.added rows, one per
+#                                  column; the In Review card binds acme/api#1, the PR 'reviews up' opens, so with both the card shows that
+#                                  PR's checks. Fixed ids and keys (INSERT OR IGNORE), so a repeat adds nothing. down deletes those rows
+#                                  (then Rebuild views, or restart, drops the board). Empty: any home without 'boards up' ("No board yet").
+#                                  Error: STALL_TYPE=board.created sindri-ui-fixture.sh stall (an unparseable board row stalls the views).
 #
 #   sindri-ui-fixture.sh sessions up|ask <pid>|end <pid>|back <pid>|disable|enable|down
 #                                  the Agents page's data (U11a; run after 'up'. Without it the control plane reads an empty
@@ -235,9 +271,9 @@ need() { command -v "$1" >/dev/null 2>&1 || die "$1 is needed for '$verb'"; }
 use_cli() { [ "${SINDRI_UI_FIXTURE_SQL:-}" != python ] && command -v sqlite3 >/dev/null 2>&1; }
 need_sql() { use_cli || { command -v python3 >/dev/null 2>&1 && python3 -I -c 'import sqlite3' >/dev/null 2>&1; } || die "sqlite3 (or python3) is needed for '$verb'"; }
 
-# $1 db file, $2 statements.
+# $1 db file, $2 statements. They go in on stdin: Linux takes 128 KB in one argument, and 'linear-catchup many' writes more.
 sql_on() {
-  if use_cli; then sqlite3 -bail "$1" "$2"; else python_sql "$1" "$2"; fi
+  if use_cli; then sqlite3 -batch -bail "$1" <<< "$2"; else python_sql "$1" <<< "$2"; fi
 }
 
 ledger() {
@@ -250,7 +286,7 @@ python_sql() {
 import sqlite3, sys
 con = sqlite3.connect(sys.argv[1], isolation_level=None)
 pending = ""
-for part in sys.argv[2].split(";"):
+for part in sys.stdin.read().split(";"):
     pending += part
     if not sqlite3.complete_statement(pending + ";"):
         pending += ";"
@@ -258,7 +294,7 @@ for part in sys.argv[2].split(";"):
     for row in con.execute(pending):
         print("|".join("" if v is None else str(v) for v in row))
     pending = ""
-' "$1" "$2"
+' "$1"
 }
 
 profile_path() { printf '%s\n' "$AW_SINDRI_HOME/profile/profile.yaml"; }
@@ -952,7 +988,7 @@ lc_connect() {
 
 linear_catchup() {
   local mode="${1:-typical}" db now
-  case "$mode" in empty | typical | error | read-error) ;; *) die "linear-catchup: '$mode' is not a state (empty, typical, error, read-error)" ;; esac
+  case "$mode" in empty | typical | many | error | read-error) ;; *) die "linear-catchup: '$mode' is not a state (empty, typical, many, error, read-error)" ;; esac
   need_sql
   need jq
   db="$(context_db)"
@@ -998,6 +1034,13 @@ DELETE FROM source_record WHERE key LIKE 'linear:issue/fxc-%';
   lc_issue 23 platform   4 other  'Update the API reference for the new pagination parameters' 'M@30'
   lc_issue 24 checkout   1 viewer 'Handle expired sessions on the checkout confirmation page without losing the cart' 'A@64' 'S:Todo>In Progress@63'
   lc_issue 25 mobile     3 other  'Mobile: cache the last 50 shifts for offline viewing' 'M@7'
+  # many: 295 more issues, one assignment each, so the strip holds 320 issues (#5256).
+  if [ "$mode" = many ]; then
+    local n lc_projects=(checkout billing search mobile platform onboarding)
+    for n in $(seq 26 320); do
+      lc_issue "$n" "${lc_projects[$((n % 6))]}" "$((n % 4 + 1))" viewer "Rollout checklist follow-up $n" "A@$((n % 71 + 1))"
+    done
+  fi
   lc_sql+="INSERT OR REPLACE INTO source_identity (source, user_ref, name, read_at) VALUES ('linear', 'linear:user/$PROJECTS_VIEWER', '$PROJECTS_VIEWER_NAME', $(projects_ts '+0 seconds'));
 INSERT OR REPLACE INTO linear_team (id, key, name, synced_at) VALUES ('$LC_TEAM_ID', '$PROJECTS_TEAM', 'Spline', $(projects_ts '-3 minutes'));
 INSERT OR REPLACE INTO linear_member (team_id, id, name, display_name, active) VALUES ('$LC_TEAM_ID', '$PROJECTS_VIEWER', '$PROJECTS_VIEWER_NAME', 'sam', 1), ('$LC_TEAM_ID', 'fx-dana', 'Dana Okafor', 'dana', 1);
@@ -1008,7 +1051,7 @@ UPDATE store_epoch SET record_stamp = record_stamp + 1 WHERE id = 1;
 
   now="$(date -u +%s)"
   case "$mode" in
-    typical) lc_set_marker "" ;;
+    typical | many) lc_set_marker "" ;;
     # the marker is now: newer than every change, so the strip says nothing is new
     empty) lc_set_marker "$(lc_marker "$now")" ;;
     # the feed's last tick failed: Linear refused the key (SND-CONTEXT-071, a 401), three ticks in a row; the earlier rows stay, which is what the Reconnect card sits beside
@@ -1020,6 +1063,137 @@ UPDATE store_epoch SET record_stamp = record_stamp + 1 WHERE id = 1;
   printf 'linear-catchup %s: %s changes and mentions on %s issues in %s. Restart the app (it keeps its preferences in memory).\n' "$mode" \
     "$(sql_on "$db" "SELECT (SELECT COUNT(*) FROM $([ "$mode" = read-error ] && echo "$LC_SQL_BAK" || echo linear_issue_change) WHERE issue_key LIKE 'linear:issue/fxc-%') + (SELECT COUNT(*) FROM linear_comment WHERE issue_key LIKE 'linear:issue/fxc-%')")" \
     "$(sql_on "$db" "SELECT COUNT(*) FROM linear_issue WHERE key LIKE 'linear:issue/fxc-%'")" "$db"
+}
+
+# --- linear-thread: the issue sheet's comment threads (boards spec D5; #4916) ---
+# The sheet builds its threads from linear_comment.parent_id (migration 0038). The rows go on SPL-208 (fxc-8), the issue 'linear-catchup'
+# gives one top-level comment (fxc-c-8, Dana's mention), so the sheet shows a thread with replies, a second thread by Sindri and a thread
+# whose first comment was not read. No body has an '@', so the "Since you last looked" strip keeps its 37 rows.
+LT_ISSUE="linear:issue/fxc-8"
+LT_WRITE_KEY='writeToken: "env:FIXTURE_LINEAR_WRITE_KEY"'
+
+# Names or removes the write key on the profile's Linear line ($1: on or off). The line is the one lc_connect wrote.
+lt_write_key() {
+  local profile
+  profile="$(profile_path)"
+  if [ "$1" = on ]; then
+    grep -qF "$LT_WRITE_KEY" "$profile" && return 0
+    sed "s|url: \"http://127.0.0.1:9/graphql\" }|url: \"http://127.0.0.1:9/graphql\", $LT_WRITE_KEY }|" "$profile" > "$profile.new" && mv "$profile.new" "$profile" \
+      || die "linear-thread: can't add the write key pointer to $profile"
+    grep -qF "$LT_WRITE_KEY" "$profile" || die "linear-thread: the profile's Linear line isn't the one 'linear-catchup' writes; run 'linear-catchup' first"
+  else
+    grep -qF "$LT_WRITE_KEY" "$profile" || return 0
+    sed "s|, $LT_WRITE_KEY }| }|" "$profile" > "$profile.new" && mv "$profile.new" "$profile" || die "linear-thread: can't take the write key pointer out of $profile"
+  fi
+}
+
+# One comment on the issue. $1 id suffix, $2 author id, $3 hours ago, $4 sindri (0 or 1), $5 parent id or NULL, $6 body (no single quote).
+lt_comment() {
+  local parent="NULL"
+  [ "$5" = NULL ] || parent="'$5'"
+  printf "INSERT INTO linear_comment (id, issue_key, author_id, created_at, body, sindri, parent_id) VALUES ('fxt-%s', '%s', '%s', %s, '%s', %s, %s);\n" \
+    "$1" "$LT_ISSUE" "$2" "$(projects_ts "-$3 hours")" "$6" "$4" "$parent"
+}
+
+linear_thread() {
+  local mode="${1:-typical}" db sql
+  need_sql
+  db="$(context_db)"
+  [ -f "$db" ] || die "no context store at $db: run 'context up' first"
+  sql_on "$db" "SELECT parent_id FROM linear_comment LIMIT 1" >/dev/null 2>&1 || die "the context store at $db has no linear_comment.parent_id (migration 0038): rebuild sindri and run 'context up' first"
+  [ "$(sql_on "$db" "SELECT COUNT(*) FROM linear_issue WHERE key = '$LT_ISSUE'")" = 1 ] || die "linear-thread: $db has no issue SPL-208: run 'linear-catchup' first"
+  sql="DELETE FROM linear_comment WHERE id LIKE 'fxt-%';
+"
+  if [ "$mode" != empty ]; then
+    sql+="$(lt_comment 1 "$PROJECTS_VIEWER" 9 0 fxc-c-8 'Yes. I can take the signing change, the retry policy needs a second pair of eyes.')
+$(lt_comment 2 fx-dana 8 0 fxt-1 'Thanks. Thursday still works for the cutover.')
+$(lt_comment 3 "$PROJECTS_VIEWER" 30 1 NULL 'Opened the migration branch. Runbook: https://example.com/runbooks/webhooks and the flow ![delivery flow](https://example.com/flow.png)')
+$(lt_comment 4 fx-dana 29 0 fxt-3 'Does the branch cover the retry headers too?')
+$(lt_comment 5 fx-dana 60 0 fxt-not-read 'Following up on the question above: the old endpoint goes away on the 14th.')
+UPDATE store_epoch SET record_stamp = record_stamp + 1 WHERE id = 1;
+"
+  fi
+  sql_on "$db" "$sql" >/dev/null || die "linear-thread: can't write the comments to $db"
+  case "$mode" in
+    typical) lt_write_key on ;;
+    read-only) lt_write_key off ;;
+    empty) ;;
+  esac
+  printf 'linear-thread %s: %s comment(s) on SPL-208 in %s (%s). Open Work > Linear and the issue; SPL-203 has no comments. Restart sindri after a write key change.\n' "$mode" \
+    "$(sql_on "$db" "SELECT COUNT(*) FROM linear_comment WHERE issue_key = '$LT_ISSUE'")" "$db" \
+    "$(grep -qF "$LT_WRITE_KEY" "$(profile_path)" && echo 'write key named: start sindri with FIXTURE_LINEAR_WRITE_KEY set' || echo 'no write key: no Reply buttons')"
+}
+
+# --- linear-triage: Projects > Triage queue + On-Call Auto-Triage fixture (#5249) ---
+ltriage_issue() {
+  local n="$1" prio="$2" assignee="$3" labels_json="$4" hours="$5" title="$6" desc="$7"
+  local key="linear:issue/fxtr-$n" id="$PROJECTS_TEAM-$((300 + n))"
+  local assignee_sql="NULL"
+  [ -z "$assignee" ] || assignee_sql="'$assignee'"
+  ltriage_sql+="INSERT INTO source_record (key, source, kind, repo, audience_key, title, url, author, state, state_raw, created_at, updated_at, closed_at, version, text_hash, ruleset, blocked, removed_at, synced_at)
+    VALUES ('$key', 'linear', 'issue', NULL, '$PROJECTS_AUDIENCE', '$title', 'https://linear.app/fixture/issue/$id', 'Dana Okafor', 'open', 'Triage', $(projects_ts '-2 days'), $(projects_ts "-$hours hours"), NULL, 'fixture', 'fixture-tr-$n', 'fixture', 0, NULL, $(projects_ts '+0 seconds'));
+INSERT INTO linear_issue (key, team_id, identifier, state_id, state_type, assignee_id, priority, estimate, cycle_id, project_id, parent_id, labels, due_date, sort_order, updated_at, description, state_name)
+    VALUES ('$key', '$LC_TEAM_ID', '$id', 'st-triage', 'triage', $assignee_sql, $prio, NULL, NULL, NULL, NULL, '$labels_json', NULL, $n, $(projects_ts "-$hours hours"), '$desc', 'Triage');
+"
+}
+
+linear_triage() {
+  local mode="${1:-typical}" db profile
+  case "$mode" in typical | empty | disconnected) ;; *) die "linear-triage: '$mode' is not a state (typical, empty, disconnected)" ;; esac
+  need_sql
+  db="$(context_db)"
+  [ -f "$db" ] || die "no context store at $db: run 'context up' first"
+  sql_on "$db" "SELECT state_name FROM linear_issue LIMIT 1" >/dev/null 2>&1 || die "the context store at $db has no linear_issue.state_name (migration 0036): rebuild sindri and run 'context up' first"
+  rm -f "$AW_SINDRI_HOME/linear/triage-state.json"
+
+  local ltriage_sql="DELETE FROM linear_issue WHERE key LIKE 'linear:issue/fxtr-%';
+DELETE FROM source_record WHERE key LIKE 'linear:issue/fxtr-%';
+"
+  if [ "$mode" = disconnected ]; then
+    profile="$(profile_path)"
+    if [ -f "$profile" ] && grep -q 'linear:' "$profile"; then
+      grep -v 'linear:' "$profile" > "$profile.tmp" && mv "$profile.tmp" "$profile" \
+        || die "linear-triage: can't remove linear source from $profile"
+    fi
+    ltriage_sql+="DELETE FROM source_cursor WHERE source = 'linear';
+DELETE FROM source_identity WHERE source = 'linear';
+UPDATE store_epoch SET record_stamp = record_stamp + 1 WHERE id = 1;
+"
+    sql_on "$db" "$ltriage_sql" >/dev/null || die "linear-triage: can't clear Linear rows in $db"
+    printf 'linear-triage disconnected: cleared Linear source and cursor in %s. Open Projects > Triage to see Connect Linear.\n' "$db"
+    return 0
+  fi
+
+  profile="$(profile_path)"
+  if [ -f "$profile" ] && grep -q '^context:' "$profile" && ! grep -q "teams: \[$PROJECTS_TEAM\]" "$profile"; then
+    awk -v e="    linear: { teams: [$PROJECTS_TEAM] }" '{print} /^  sources:/ && !done {print e; done=1}' "$profile" > "$profile.tmp" && mv "$profile.tmp" "$profile" \
+      || die "linear-triage: can't restore linear source in $profile"
+  fi
+  projects_profile || return
+  lc_connect
+  if ! grep -q '^boards:' "$profile"; then
+    printf '\nboards:\n  triage:\n    enabled: false\n    bugLabelId: lbl-bug\n    workflowSlug: bug-to-pr\n' >> "$profile" \
+      || die "linear-triage: can't add boards.triage to $profile"
+  fi
+
+  ltriage_sql+="INSERT OR REPLACE INTO source_identity (source, user_ref, name, read_at) VALUES ('linear', 'linear:user/$PROJECTS_VIEWER', '$PROJECTS_VIEWER_NAME', $(projects_ts '+0 seconds'));
+INSERT OR REPLACE INTO linear_team (id, key, name, synced_at) VALUES ('$LC_TEAM_ID', '$PROJECTS_TEAM', 'Spline', $(projects_ts '-2 minutes'));
+INSERT OR REPLACE INTO linear_member (team_id, id, name, display_name, active) VALUES ('$LC_TEAM_ID', '$PROJECTS_VIEWER', '$PROJECTS_VIEWER_NAME', 'sam', 1), ('$LC_TEAM_ID', 'fx-dana', 'Dana Okafor', 'dana', 1);
+INSERT OR REPLACE INTO linear_state (team_id, id, name, type, position) VALUES ('$LC_TEAM_ID', 'st-triage', 'Triage', 'triage', 0), ('$LC_TEAM_ID', 'st-todo', 'Todo', 'unstarted', 1), ('$LC_TEAM_ID', 'st-canceled', 'Canceled', 'canceled', 2);
+INSERT OR REPLACE INTO linear_label (team_id, id, name) VALUES ('$LC_TEAM_ID', 'lbl-bug', 'Bug'), ('$LC_TEAM_ID', 'lbl-oncall', 'On-Call'), ('$LC_TEAM_ID', 'lbl-backend', 'Backend');
+INSERT OR REPLACE INTO source_cursor (source, repo, cursor, last_sync, last_error, phase, failures, next_try, last_error_text) VALUES ('linear', 'records', NULL, $(projects_ts '-2 minutes'), NULL, 'incremental', 0, NULL, NULL);
+"
+  if [ "$mode" = typical ]; then
+    ltriage_issue 1 1 "$PROJECTS_VIEWER" '["lbl-bug","lbl-oncall"]' 1 'Checkout throws 500 when promo code removed twice' 'Customer report: removing the second coupon returns HTTP 500 on POST /checkout/recalc.'
+    ltriage_issue 2 1 "$PROJECTS_VIEWER" '["lbl-bug","lbl-backend"]' 2 'Webhook retries drop idempotency key after 429 backoff' 'Observed duplicate payment ledger rows during upstream rate-limit spike.'
+    ltriage_issue 3 2 'fx-dana'          '["lbl-bug"]'              5 'Invoice PDF rounds EUR totals differently from billing portal' 'Off-by-one-cent discrepancy on multi-line tax invoices.'
+    ltriage_issue 4 3 ''                 '["lbl-backend"]'          9 'Expose retry-after seconds in SDK rate limit error payload' 'Support escalation from enterprise integrator.'
+  fi
+  ltriage_sql+="UPDATE store_epoch SET record_stamp = record_stamp + 1 WHERE id = 1;
+"
+  sql_on "$db" "$ltriage_sql" >/dev/null || die "linear-triage: can't write triage rows to $db"
+  printf 'linear-triage %s: %s triage issue(s) in %s. Open Projects > Triage (key 4).\n' "$mode" \
+    "$(sql_on "$db" "SELECT COUNT(*) FROM linear_issue WHERE key LIKE 'linear:issue/fxtr-%'")" "$db"
 }
 
 # --- reviews: a review page on a fixture PR (PR review page spec 8.2) ---
@@ -1212,13 +1386,46 @@ reviews_down() {
   if [ -f "$profile" ] && reviews_marked ghtoken; then
     sed 's|, token: "env:FIXTURE_GITHUB_TOKEN" }| }|' "$profile" > "$profile.new" && mv "$profile.new" "$profile" || die "reviews: can't remove the github token pointer from $profile"
   fi
+  if [ -f "$profile" ] && reviews_marked trust; then
+    sed "s|, $REVIEWS_GUARD_HOST }| }|" "$profile" | grep -v '^  index-sync: { every: 24h }$' > "$profile.new" && mv "$profile.new" "$profile" || die "reviews: can't remove the guard host and index-sync from $profile"
+  fi
   rm -f -- "$(reviews_marker)"
   # The dir is gone, so the restart no longer points AW_STATE_DIR at it.
   if [ -f "$AW_SINDRI_HOME/control.json" ]; then sessions_restart >&2 || return; fi
 }
 
+# The stored record of acme/api#N says merged and the board code trusts the GitHub records (ContextOpenPrIndex): see the usage text.
+REVIEWS_TOKEN_WORD="fixture-not-a-token"
+REVIEWS_GUARD_HOST='host: "127.0.0.1:9", allowPrivateHost: true'
+reviews_merged() {
+  need jq
+  need_sql
+  local number="$1" db profile key
+  db="$(context_db)"
+  profile="$(profile_path)"
+  key="github:pr/$REVIEWS_SLUG/$number"
+  [ -f "$db" ] && [ -d "$(reviews_state)" ] || die "reviews merged: run 'reviews up' first"
+  [ -n "$(sql_on "$db" "SELECT 1 FROM source_record WHERE key = '$key' AND source = 'github' AND kind = 'pr'")" ] || die "reviews merged: no stored record $key ('reviews up' stores #1 to #4)"
+  grep -q 'token: "env:FIXTURE_GITHUB_TOKEN"' "$profile" || die "reviews merged: the profile's github source has no token pointer env:FIXTURE_GITHUB_TOKEN: run 'reviews up' first"
+  if ! grep -qF "$REVIEWS_GUARD_HOST" "$profile"; then
+    sed "s|token: \"env:FIXTURE_GITHUB_TOKEN\" }|token: \"env:FIXTURE_GITHUB_TOKEN\", $REVIEWS_GUARD_HOST }|" "$profile" > "$profile.new" && mv "$profile.new" "$profile" || die "reviews merged: can't edit $profile"
+    grep -qF "$REVIEWS_GUARD_HOST" "$profile" || die "reviews merged: the profile's github line did not take the guard host"
+  fi
+  if ! grep -q '^  index-sync:' "$profile"; then
+    awk '{print} /^  heartbeat:/ {print "  index-sync: { every: 24h }"}' "$profile" > "$profile.new" && mv "$profile.new" "$profile" || die "reviews merged: can't edit $profile"
+    grep -q '^  index-sync:' "$profile" || die "reviews merged: the profile has no 'heartbeat' service line to add index-sync after"
+  fi
+  reviews_mark trust
+  approve >&2 || return
+  sql_on "$db" "UPDATE source_record SET state = 'merged', state_raw = 'merged', closed_at = $(projects_ts '+0 seconds'), updated_at = $(projects_ts '+0 seconds') WHERE key = '$key';
+UPDATE store_epoch SET record_stamp = record_stamp + 1 WHERE id = 1;" >/dev/null || die "reviews merged: can't write $key to $db"
+  sessions_restart >&2 || return
+  "$PROVE" human services pause index-sync >&2 || die "reviews merged: can't pause index-sync"
+  printf '%s#%s merged\n' "$REVIEWS_SLUG" "$number"
+}
+
 reviews() {
-  case "$1" in up) reviews_up ;; down) reviews_down ;; esac
+  case "$1" in up) reviews_up ;; down) reviews_down ;; merged) reviews_merged "$2" ;; esac
 }
 
 # --- context sources: the node panel's source links (#1702) ---
@@ -1282,6 +1489,8 @@ sessions_export() {
   if [ -s "$(sandbox_dir)/bwrap" ]; then export AW_SANDBOX_BWRAP="$(cat "$(sandbox_dir)/bwrap")"; else unset AW_SANDBOX_BWRAP; fi
   # 'reviews up' keeps serve on its forge world (acting as the viewer, as the world's PR was opened) while <home>/ui-fixture-forge exists.
   if [ -d "$(reviews_state)" ]; then export AW_STATE_DIR="$(reviews_state)" AW_FORGE_LOGIN="$PROJECTS_VIEWER"; fi
+  # 'reviews merged' keeps the GitHub records feed registered (a token that resolves) and unable to reach a host (the profile's 127.0.0.1:9).
+  if reviews_marked trust; then export FIXTURE_GITHUB_TOKEN="$REVIEWS_TOKEN_WORD"; else unset FIXTURE_GITHUB_TOKEN; fi
 }
 
 sessions_restart() {
@@ -1543,6 +1752,123 @@ home() {
   printf '%s home.row.raised event(s) in the ledger\n' "$n"
 }
 
+# --- boards: the board hub's Clawban boards (boards packet PR 4 + Ph4b parity) ---
+boards() {
+  need jq
+  need_sql
+  if [ "$1" = down ]; then
+    ledger "DELETE FROM events WHERE idempotency_key LIKE 'sindri-ui-fixture:boards:%'; SELECT changes() || ' row(s) removed';"
+    return
+  fi
+
+  boards_event created:fx-board board.created \
+    "$(jq -cn '{board: "fx-board", name: "Fixture board", columns: ["Backlog", "To Do", "In Progress", "In Review", "Done"], repo: "acme/api"}')" || return
+  boards_event created:fx-chores board.created \
+    "$(jq -cn '{board: "fx-chores", name: "Chores", columns: ["To Do", "In Progress", "Done"], repo: null}')" || return
+  local board card column title issue pr n=0
+  while IFS='|' read -r board card column title issue pr; do
+    boards_event "card:$card" board.card.added "$(jq -cn --arg b "$board" --arg c "$card" --arg col "$column" --arg t "$title" --arg i "$issue" --arg p "$pr" \
+      '{card: $c, board: $b, column: $col, title: $t, issueKey: (if $i == "" then null else $i end), primaryPr: (if $p == "" then null else $p end)}')" || return
+    n=$((n + 1))
+  done <<'CARDS'
+fx-board|fx-card-0|Backlog|Write the sync setup guide|ENG-100|
+fx-board|fx-card-1|To Do|Retry budget per sync job|ENG-101|
+fx-board|fx-card-2|In Progress|Show the sync queue depth on Health|ENG-102|
+fx-board|fx-card-3|In Review|Cap sync retries at the budget|ENG-103|acme/api#1
+fx-board|fx-card-4|Done|Drop the old sync cron|ENG-104|
+fx-chores|fx-chore-1|To Do|Rotate staging tokens||
+fx-chores|fx-chore-2|Done|Clean old release archives||
+CARDS
+  boards_event flags:fx-card-2 board.card.flags.set \
+    "$(jq -cn '{card: "fx-card-2", handsOff: false, version: 2}')" || return
+  boards_event session:fx-sess-1 session.linked \
+    "$(jq -cn '{session: "fx-sess-1", projectId: null, issueKey: "ENG-102", primaryPr: null, card: "fx-card-2"}')" || return
+  boards_event wt:fx-wt-2 worktree.tracked \
+    "$(jq -cn '{worktree: "wt_000000000102", repo: "acme/api", path: "/tmp/wt-sync-depth", branch: "feat/sync-queue-depth", session: "fx-sess-1", card: "fx-card-2", primaryPr: null}')" || return
+  printf '2 board.created and %s board.card.added event(s) in the ledger\n' "$n"
+}
+
+# $1 key suffix, $2 type, $3 payload JSON: one fixed-id board row, like home_event.
+boards_event() {
+  local key="sindri-ui-fixture:boards:$1" id corr payload="${3//\'/\'\'}"
+  id="$(printf '%s' "$key" | cksum | awk '{printf "5d0f1e03-%04x-4d1e-9a55-3c2f6d8e1b06", $1 % 65536}')"
+  corr="${id%?}7"
+  ledger "INSERT OR IGNORE INTO events (id, type, schema_version, occurred_at, actor, tenant, ring, correlation_id, epoch, idempotency_key, payload_json)
+          VALUES ('$id', '$2', 1, strftime('%Y-%m-%dT%H:%M:%S', 'now') || '.0000000Z', 'sindri-ui-fixture', 'local', 0, '$corr',
+                  COALESCE((SELECT MAX(epoch) FROM events), 0), '$key', '$payload');" >/dev/null
+}
+
+# --- wall: multi-pane Live Wall fixture (boards spec PR 12: 8 live/mock Rex + tmux panes across Claude, Antigravity, Codex, Cursor) ---
+wall() {
+  need jq
+  need_sql
+  local d uid now i pid provider procname sid state block lane cwd pdir fdir tmp
+  d="$(sessions_dir)"
+  if [ "$1" = down ]; then
+    boards down >/dev/null 2>&1 || true
+    sessions_down
+    return
+  fi
+
+  boards up || return
+  uid="$(id -u)"
+  now="$(date -u +%Y-%m-%dT%H:%M:%S.000Z)"
+  sessions_remove "$d" || return
+  mkdir -p "$d/proc/1" "$d/claude-sessions" "$d/ended" || return
+  mkdir -m 700 "$d/fleet" && : > "$d/fleet/.aw-fleet" || return
+  printf '{"schema":1}\n' > "$d/launcher.json"
+  printf '/sbin/init\0' > "$d/proc/1/cmdline"
+  printf 'Name:\tsystemd\nState:\tS (sleeping)\nPid:\t1\nPPid:\t0\nUid:\t0\t0\t0\t0\n' > "$d/proc/1/status"
+  printf '1 (systemd) S 0 1 1 0 -1 4194304 0 0 0 0 0 0 0 0 20 0 1 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n' > "$d/proc/1/stat"
+  : > "$d/proc/1/environ"
+
+  i=0
+  while IFS='|' read -r pid provider sid state block lane; do
+    i=$((i + 1))
+    case "$provider" in
+      claude-code) procname="claude" ;;
+      antigravity) procname="agy" ;;
+      codex) procname="codex" ;;
+      cursor) procname="agent" ;;
+      *) procname="$provider" ;;
+    esac
+    cwd="$d/worktree-$i"
+    mkdir -p "$cwd"
+    pdir="$d/proc/$pid"
+    mkdir -p "$pdir"
+    printf '%s\0--session\0%s\0' "$procname" "$sid" > "$pdir/cmdline"
+    printf 'Name:\t%s\nState:\tS (sleeping)\nPid:\t%s\nPPid:\t1\nUid:\t%s\t%s\t%s\t%s\n' "$procname" "$pid" "$uid" "$uid" "$uid" "$uid" > "$pdir/status"
+    printf '%s (%s) S 1 %s %s 34816 %s 4194304 0 0 0 0 0 0 0 0 20 0 1 0 1000 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n' "$pid" "$procname" "$pid" "$pid" "$pid" > "$pdir/stat"
+    printf 'REX_BLOCK=%s\0AW_META_TEAM=wall\0AW_META_LANE=%s\0' "$block" "$lane" > "$pdir/environ"
+    ln -snf "$cwd" "$pdir/cwd"
+    if [ "$provider" = cursor ]; then
+      ln -snf "/nonexistent-fixture-root/home/dev/.local/share/cursor-agent/versions/2026.10.1/agent" "$pdir/exe"
+    fi
+
+    fdir="$d/fleet/$provider"
+    mkdir -p "$fdir" && chmod 700 "$fdir" && : > "$fdir/.aw-fleet"
+    tmp="$(mktemp "$fdir/.wall.XXXXXX")"
+    jq -n --arg p "$provider" --arg id "$sid" --arg st "$state" --arg at "$now" --arg cwd "$cwd" \
+      --argjson pid "$pid" --arg blk "$block" --arg ln "$lane" \
+      '{schema: 1, provider: $p, sessionId: $id, event: (if $st == "asking" then "Notification" else "PostToolUse" end),
+        state: $st, reason: (if $st == "asking" then "approval" else null end), tool: (if $st == "asking" then "Bash" else null end),
+        at: $at, cwd: $cwd, transcript: null, agentPid: $pid, agentStartTicks: 1000,
+        env: {REX_BLOCK: $blk, AW_META_TEAM: "wall", AW_META_LANE: $ln}}' > "$tmp" \
+      && chmod 600 "$tmp" && mv -f "$tmp" "$fdir/$sid.json"
+  done <<'PANES'
+9101|claude-code|wall-claude-1|asking|blk-wall-1|api-retries
+9102|antigravity|wall-agy-2|running|blk-wall-2|wall-grid-ui
+9103|codex|wall-codex-3|running|blk-wall-3|rex-sync-cli
+9104|claude-code|wall-claude-4|asking|blk-wall-4|ws-cap-guard
+9105|antigravity|wall-agy-5|running|blk-wall-5|board-radar
+9106|codex|wall-codex-6|running|blk-wall-6|worktree-sweep
+9107|cursor|wall-cursor-7|idle|blk-wall-7|docs-wall
+9108|claude-code|wall-claude-8|running|blk-wall-8|perf-throttle
+PANES
+  sessions_restart
+  printf '8 wall fixture panes (blk-wall-1..8 across claude-code, antigravity, codex, cursor) seeded\n'
+}
+
 verb="${1:-}"
 case "$verb" in
   -h | --help) usage; exit 0 ;;
@@ -1552,12 +1878,16 @@ case "$verb" in
   items) [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && [ "$2" = "--large" ]; } || die "usage: items [--large]" ;;
   close) [ "$#" -eq 2 ] || { [ "$#" -eq 3 ] && [ "$3" = "--cancelled" ]; } || die "usage: close <item> [--cancelled]" ;;
   projects) [ "$#" -eq 1 ] || die "'projects' takes no arguments" ;;
-  linear-catchup) { [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && case "$2" in empty | typical | error | read-error) true ;; *) false ;; esac; }; } || die "usage: linear-catchup [empty|typical|error|read-error]" ;;
+  linear-catchup) { [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && case "$2" in empty | typical | many | error | read-error) true ;; *) false ;; esac; }; } || die "usage: linear-catchup [empty|typical|many|error|read-error]" ;;
+  linear-thread) { [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && case "$2" in empty | typical | read-only) true ;; *) false ;; esac; }; } || die "usage: linear-thread [empty|typical|read-only]" ;;
+  linear-triage) { [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && case "$2" in typical | empty | disconnected) true ;; *) false ;; esac; }; } || die "usage: linear-triage [typical|empty|disconnected]" ;;
   todos) [ "$#" -eq 1 ] || die "'todos' takes no arguments" ;;
+  boards) { [ "$#" -eq 2 ] && { [ "$2" = up ] || [ "$2" = down ]; }; } || die "usage: boards up|down" ;;
+  wall) { [ "$#" -eq 2 ] && { [ "$2" = up ] || [ "$2" = down ]; }; } || die "usage: wall up|down" ;;
   home) [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && [ "$2" = clear ]; } || die "usage: home [clear]" ;;
   resources) [ "$#" -eq 1 ] || die "'resources' takes no arguments" ;;
   connections) { [ "$#" -eq 2 ] && case "$2" in empty | typical | error | down) true ;; *) false ;; esac; } || die "usage: connections empty|typical|error|down" ;;
-  reviews) { [ "$#" -eq 2 ] && { [ "$2" = up ] || [ "$2" = down ]; }; } || die "usage: reviews up|down" ;;
+  reviews) { [ "$#" -eq 2 ] && { [ "$2" = up ] || [ "$2" = down ]; }; } || { [ "$#" -eq 3 ] && [ "$2" = merged ] && [[ "$3" =~ ^[1-9][0-9]*$ ]]; } || die "usage: reviews up|down|merged <N>" ;;
   request) [ "$#" -ge 2 ] || die "usage: request [--item ID] [--repo R] <text>" ;;
   context)
     case "${2:-}" in

@@ -2,11 +2,7 @@ using System.Globalization;
 
 namespace Aw.Sindri.Ui.ViewModels;
 
-/// <summary>
-/// The app's own copy (UI spec §12.4): labels, headings and the sentences no API serves at that moment. Everything else
-/// the app shows is the API's text as it is. One file, shared by every head (heads get theirs through the app, e.g.
-/// <see cref="Platform.TrayView"/>). Later phases add theirs here, keyed by view name and action id.
-/// </summary>
+/// <summary>Shared copy (UI spec §12.4) lives here and in one partial per view. API text appears as served.</summary>
 internal static partial class Labels
 {
     // Pages and the top bar (§3.2, §3.3).
@@ -296,4 +292,8 @@ internal static partial class Labels
         < 3600 => string.Create(CultureInfo.InvariantCulture, $"updated {(int)age.TotalMinutes}m ago"),
         _ => string.Create(CultureInfo.InvariantCulture, $"updated {(int)age.TotalHours}h ago"),
     };
+
+    private static string WithOptionalDetail(string label, string detail) => detail.Length == 0 ? label : label + " \u00b7 " + detail;
+
+    private static string ItemCount(int count) => string.Create(CultureInfo.InvariantCulture, $"{count} {(count == 1 ? "item" : "items")}");
 }

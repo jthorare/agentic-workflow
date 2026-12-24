@@ -5,6 +5,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Docs;
 using Aw.Sindri.Features.ListWorkflowBlocks;
+using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Tests.Graph.Blocks;
 using Aw.Sindri.Tests.Toolkits;
 using Microsoft.Extensions.Time.Testing;
@@ -82,6 +83,7 @@ public sealed class BlockFieldCaptionsTests
                 .. GraphBlockRegistry.ResultBlocks(new FlowFakes.ScriptedResultPort()),
                 .. GraphBlockRegistry.MemoryBlocks(new BlockFakes.RecordingMemoryPort()),
                 new CallToolBlock(new FakeRunningToolkits([]), new NoConnections()),
+                .. GraphBlockRegistry.LinearStateBlocks(new FakeLinearStatePort()),
                 .. GraphBlockRegistry.CodeBlocks(new FlowFakes.ScriptedCodePort())]);
 
     private sealed class NoConnections : IConnectionToolPort

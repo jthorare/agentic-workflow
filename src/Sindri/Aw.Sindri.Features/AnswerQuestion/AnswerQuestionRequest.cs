@@ -10,4 +10,5 @@ namespace Aw.Sindri.Features.AnswerQuestion;
 /// <param name="Choice">One of the node's choices, or null.</param>
 /// <param name="Item">The item inside a 'for_each' body the answer is for, or null for a node outside a loop.</param>
 /// <param name="By">Who answers: the caller's actor: 'human:&lt;client&gt;', 'session:launch:&lt;launch id&gt;' or 'session:&lt;client&gt;'.</param>
-internal sealed record AnswerQuestionRequest(WorkflowRunId Run, NodeId Node, string? Text, string? Choice, string By, int? Item = null) : ICommand<AnswerQuestionResponse>;
+/// <param name="Ask">The version of the question the caller saw (its ledger sequence, 'ask.expect.ask' of the Home row), or null to answer whatever the node asks now (issue 5251).</param>
+internal sealed record AnswerQuestionRequest(WorkflowRunId Run, NodeId Node, string? Text, string? Choice, string By, int? Item = null, long? Ask = null) : ICommand<AnswerQuestionResponse>;

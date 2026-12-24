@@ -1,12 +1,11 @@
 namespace Aw.Sindri.Core.Forge;
 
-/// <summary>A pull request as the snapshot Step reads it.</summary>
+/// <summary>A pull request as the snapshot Step reads it. It carries nothing about its review threads: a thread list can take over 30 s to read, so a caller that needs one asks <see cref="IPullRequests.Threads"/> (issue 5604).</summary>
 /// <param name="Link">The pull request's link.</param>
 /// <param name="State">Open, closed or merged.</param>
 /// <param name="HeadSha">The head branch's tip now.</param>
 /// <param name="Mergeable">Whether the forge says it merges cleanly; false is a conflict, null while the forge computes.</param>
 /// <param name="ReviewDecision">'APPROVED', 'CHANGES_REQUESTED' or null.</param>
-/// <param name="UnresolvedThreads">How many review threads are open.</param>
 /// <param name="Checks">The checks.</param>
 /// <param name="Labels">The labels on it, by name.</param>
 /// <param name="Base">The base branch it targets, by name.</param>
@@ -17,4 +16,4 @@ namespace Aw.Sindri.Core.Forge;
 /// <param name="HeadRef">The head branch's name; empty where the port does not read it. Untrusted text.</param>
 /// <param name="Body">The body, or null where the port does not read it. Untrusted text.</param>
 /// <param name="HeadRepo">The repository the head branch lives in as "owner/name"; null when the forge does not say (a fork it can't name).</param>
-public sealed record PullView(string Link, PullState State, string HeadSha, bool? Mergeable, string? ReviewDecision, int UnresolvedThreads, PullChecks Checks, IReadOnlyList<string> Labels, string Base, string? BaseSha = null, string Title = "", string Author = "", bool Draft = false, string HeadRef = "", string? Body = null, string? HeadRepo = null);
+public sealed record PullView(string Link, PullState State, string HeadSha, bool? Mergeable, string? ReviewDecision, PullChecks Checks, IReadOnlyList<string> Labels, string Base, string? BaseSha = null, string Title = "", string Author = "", bool Draft = false, string HeadRef = "", string? Body = null, string? HeadRepo = null);

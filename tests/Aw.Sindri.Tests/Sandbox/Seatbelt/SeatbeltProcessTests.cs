@@ -68,6 +68,7 @@ public sealed class SeatbeltProcessTests : IDisposable
 
         Assert.True(Directory.Exists(_root + "/area/tmp"));
         Assert.Contains("TMPDIR=" + _root + "/area/tmp", argv, StringComparer.Ordinal);
+        Assert.Contains("TMPPREFIX=" + _root + "/area/tmp/zsh", argv, StringComparer.Ordinal);
         Assert.Contains("HOME=" + _root + "/area/tmp/home", argv, StringComparer.Ordinal);
     }
 

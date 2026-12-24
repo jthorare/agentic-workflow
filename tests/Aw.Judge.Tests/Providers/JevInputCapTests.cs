@@ -86,9 +86,17 @@ public sealed class JevInputCapTests
     }
 
     [Theory]
+    [InlineData(1_000)]
+    [InlineData(640_000)]
+    public void A_cap_at_the_1000_to_640000_boundaries_is_accepted(int cap) =>
+        Assert.Equal(
+            cap,
+            Parse(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{{\"questions\":{{}},\"providers\":{{\"inputCapChars\":{cap}}}}}")).Value.Providers?.InputCapChars);
+
+    [Theory]
     [InlineData(999)]
-    [InlineData(256_001)]
-    public void A_cap_outside_1000_to_256000_makes_the_config_invalid(int cap) =>
+    [InlineData(640_001)]
+    public void A_cap_outside_1000_to_640000_makes_the_config_invalid(int cap) =>
         Assert.Equal(
             JudgeErrors.ConfigMalformed.Code,
             Parse(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{{\"questions\":{{}},\"providers\":{{\"inputCapChars\":{cap}}}}}")).Error.Code);

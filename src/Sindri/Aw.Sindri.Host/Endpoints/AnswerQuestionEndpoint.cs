@@ -7,7 +7,7 @@ using Aw.Sindri.Features.AnswerQuestion;
 
 namespace Aw.Sindri.Host.Endpoints;
 
-/// <summary>POST /sindri/workflow-runs/{run}/nodes/{node}/answer ('sindri answer', MCP workflow_answer): answers an 'ask_owner' node's question; any caller may, and the answer is attributed to the caller.</summary>
+/// <summary>POST /sindri/workflow-runs/{run}/nodes/{node}/answer ('sindri answer', MCP workflow_answer): answers an 'ask_owner' node's question; any caller may answer a low-risk one, a high-risk one is the owner's (SND-TRIAGE-001), and the answer is attributed to the caller.</summary>
 internal static class AnswerQuestionEndpoint
 {
     internal static RouteGroupBuilder MapAnswerQuestion(this RouteGroupBuilder group)
@@ -25,7 +25,7 @@ internal static class AnswerQuestionEndpoint
             }
 
             var by = callers.Current?.Actor ?? "service:host";
-            return (await service.Handle(new AnswerQuestionRequest(parsedRun, parsedNode, body?.Text, body?.Choice, by, body?.Item), ct).ConfigureAwait(false)).ToHttpResult();
+            return (await service.Handle(new AnswerQuestionRequest(parsedRun, parsedNode, body?.Text, body?.Choice, by, body?.Item, body?.Ask), ct).ConfigureAwait(false)).ToHttpResult();
         });
         return group;
     }

@@ -140,7 +140,7 @@ internal sealed partial class TerminalViewViewModel
     private string ListFooter() =>
         CardButtons.Count > 0 ? Labels.TerminalFooterListCard(ButtonLabel(CardButtons[0]))
         : State == TerminalState.Reconnecting ? Labels.TerminalFooterReconnecting
-        : State is TerminalState.CantAttach or TerminalState.Ended or TerminalState.Gone ? Labels.TerminalFooterListOnly
+        : IsReadOnly || State is TerminalState.CantAttach or TerminalState.Ended or TerminalState.Gone ? Labels.TerminalFooterListOnly
         : Labels.TerminalFooterList(HeaderName, IsMac);
 
     private TerminalKeyRoute RouteOnCard(string key)

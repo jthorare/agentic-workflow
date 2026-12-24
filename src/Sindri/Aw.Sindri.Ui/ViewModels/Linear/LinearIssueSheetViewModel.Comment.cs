@@ -1,20 +1,18 @@
-using Aw.Kernel;
-using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Linear;
 
 namespace Aw.Sindri.Ui.ViewModels.Linear;
 
 /// <summary>
 /// The sheet's comment box (<see cref="LinearIssueSheetViewModel"/>, continued; Linear hub spec §3, "Issue sheet, Post comment"): separate from the form, with its own Post
-/// (⌘Enter) and its own client id, made at the box's first character and sent again by Retry. Typed text counts as unsaved for the discard question.
+/// (⌘Enter) and its own client id, made at the box's first character and sent again by Retry. Typed text counts as unsaved for the discard question. Once a send has no
+/// answer the box stays locked with Retry until the comment is posted or discarded.
 /// </summary>
 internal sealed partial class LinearIssueSheetViewModel
 {
     private const int CommentCap = 65_536;
 
-    private static readonly TimeSpan _sendingAfter = TimeSpan.FromMilliseconds(300);
-
     private string? _clientId;
+
     /// <summary>The comment being typed.</summary>
     public string CommentText
     {
@@ -93,8 +91,8 @@ internal sealed partial class LinearIssueSheetViewModel
     /// <summary>True when the note under the box shows.</summary>
     public bool HasCommentNote => CommentNote.Length > 0;
 
-    /// <summary>True after a comment with no answer: Retry sends the same client id and text.</summary>
-    public bool CanRetryComment => CommentUnknown;
+    /// <summary>True after a comment with no answer, until it is posted or discarded: Retry sends the same client id and text, and Discard sits beside it.</summary>
+    public bool CanRetryComment => CommentUnknown && !IsPosting;
 
     /// <summary>The box's accessible name.</summary>
 #pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
@@ -102,11 +100,18 @@ internal sealed partial class LinearIssueSheetViewModel
 
     /// <summary>The box's placeholder.</summary>
     public string CommentPlaceholder => Labels.LinearCommentPlaceholder;
+
+    /// <summary>The Discard button's text, beside Retry.</summary>
+    public string DiscardCommentText => Labels.LinearDiscardComment;
+
+    /// <summary>The line beside Discard: the comment may have landed.</summary>
+    public string DiscardCommentNote => Labels.LinearCommentDiscardNote;
 #pragma warning restore CA1822, MA0041
 
     /// <summary>True when anything would be lost by leaving: a changed field or typed comment text.</summary>
-    public bool HasUnsaved => HasChanges || HasCommentText;
+    public bool HasUnsaved => HasChanges || HasCommentText || Threads.HasDraft;
 
+    // True once a send had no answer, so the comment may be in Linear: a refused Retry says nothing about that first send and changes nothing here.
     private bool CommentUnknown { get; set; }
 
     private bool IsCommentLocked => IsPosting || CommentUnknown;
@@ -121,116 +126,73 @@ internal sealed partial class LinearIssueSheetViewModel
     /// <summary>After a comment with no answer: sends it again with the same client id.</summary>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>A task that ends when the answer has been drawn.</returns>
-    internal Task RetryComment(CancellationToken cancellationToken) => CommentUnknown && CanEdit && !IsPosting && _clientId is { } id ? SendComment(id, CommentText, cancellationToken) : Task.CompletedTask;
+    internal Task RetryComment(CancellationToken cancellationToken) => CanRetryComment && _clientId is { } id ? SendComment(id, CommentText, cancellationToken) : Task.CompletedTask;
 
-    private async Task SendComment(string clientId, string text, CancellationToken cancellationToken)
+    /// <summary>Drops an unconfirmed comment and hands the box back. Nothing is sent: the comment may already be in Linear, and the line beside the button says so.</summary>
+    internal void DiscardComment()
     {
-        if (_url is not { } url)
+        if (!CanRetryComment)
         {
             return;
         }
 
-        var epoch = _epoch;
-        CommentUnknown = false;
-        (CommentStatus, CommentError) = (string.Empty, string.Empty);
-        IsPosting = true;
-        NotifyComment();
-        await using var sending = _clock.CreateTimer(_ => _ui.PostOrInline(() => CommentSending(epoch)), state: null, _sendingAfter, Timeout.InfiniteTimeSpan).ConfigureAwait(true);
-        await using var checking = _clock.CreateTimer(_ => _ui.PostOrInline(() => CommentChecking(epoch)), state: null, _checkAfter, Timeout.InfiniteTimeSpan).ConfigureAwait(true);
-        var answer = await Api.LinearComment(url, Key, clientId, text, cancellationToken).ConfigureAwait(true);
-        if (epoch != _epoch)
-        {
-            return;   // another issue took the sheet over meanwhile
-        }
-
-        (IsPosting, PostText) = (false, Labels.LinearPost);
-        if (answer.IsSuccess)
-        {
-            CommentAnswered(answer.Value);
-        }
-        else
-        {
-            CommentRefused(answer.Error);
-        }
-
+        ResetComment();
         NotifyComment();
         SettleQuestion();
-    }
-
-    private void CommentSending(int epoch)
-    {
-        if (IsPosting && epoch == _epoch)
-        {
-            PostText = Labels.LinearSending;
-        }
-    }
-
-    private void CommentChecking(int epoch)
-    {
-        if (IsPosting && epoch == _epoch)
-        {
-            CommentStatus = Labels.LinearChecking(Key);
-        }
-    }
-
-    private void CommentAnswered(LinearWriteOutcome outcome)
-    {
-        switch (outcome)
-        {
-            case LinearCommentPosted posted:
-                CommentPosted(posted);
-                break;
-            case LinearWriteUnknown:
-                CommentUnknown = true;
-                CommentStatus = Labels.LinearCommentUnknown;
-                break;
-            case LinearWriteRateLimited limited:
-                CommentError = Labels.LinearRateLimited(StatusText.Clock(limited.RetryAfter));
-                break;
-            default:
-                break;
-        }
-    }
-
-    private void CommentPosted(LinearCommentPosted posted)
-    {
-        var c = posted.Comment;
-        var now = _clock.GetUtcNow();
-        Comments = [new LinearCommentViewModel(c.Author.Name, Labels.AgoWords(now - c.CreatedAt), LinearText.Lines(c.Body, Open), c.Sindri), .. Comments];
-        _clientId = null;
-        CommentText = string.Empty;
-        CommentStatus = posted.Slow ? Labels.LinearPostedSlow : Labels.LinearPosted;
         FocusRequested?.Invoke(this, new ValueEventArgs<LinearIssueFocus>(LinearIssueFocus.CommentBox));
     }
 
-    private void CommentRefused(Error error)
+    // Every typed comment and reply goes: another issue took the sheet, or the discard question's Discard.
+    private void ClearComment()
     {
-        if (string.Equals(error.Code, "SND-AUTH-002", StringComparison.Ordinal))
-        {
-            CanEdit = false;   // a session may not write: the box reads as off, with no banner
-            return;
-        }
-
-        // A comment is a create: with no answer from Sindri (its deadline, a reset mid-answer) the POST may have gone through, and
-        // SND-UI-002 can't say it didn't. So it's unknown, the box stays locked, and Retry sends the same client id.
-        if (string.Equals(error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal))
-        {
-            CommentUnknown = true;
-            CommentStatus = Labels.LinearCommentUnknown;
-            return;
-        }
-
-        CommentError = Labels.LinearWriteError(error, _issue?.Team.Key ?? string.Empty, Key);
+        ResetComment();
+        Threads.Discard();
+        NotifyComment();
     }
 
-    // The comment's own state goes: another issue took the sheet, or Discard dropped the typed text.
-    private void ClearComment()
+    // The comment box's own state goes: the comment was posted, or it was dropped.
+    private void ResetComment()
     {
         (_clientId, CommentUnknown) = (null, false);
         (IsPosting, PostText) = (false, Labels.LinearPost);
         (CommentStatus, CommentError) = (string.Empty, string.Empty);
         CommentText = string.Empty;
-        NotifyComment();
+    }
+
+    // The newest comment goes first; one already held under the same id (a re-read brought it meanwhile) is replaced.
+    private void Add(LinearComment comment) =>
+        _comments = [comment, .. _comments.Where(c => !string.Equals(c.Id, comment.Id, StringComparison.Ordinal))];
+
+    // The flat list, newest first, and the same comments as threads.
+    private void DrawComments(string team)
+    {
+        var now = _clock.GetUtcNow();
+        Comments = [.. _comments.Select(c => Comment(c, now))];
+        if (_url is { } url)
+        {
+            Threads.Load(url, Key, team, _comments, Open);
+        }
+    }
+
+    private LinearCommentViewModel Comment(LinearComment c, DateTimeOffset now) =>
+        new(UntrustedText.Line(c.Author.Name), Labels.AgoWords(now - c.CreatedAt), LinearText.Lines(c.Body, Open), c.Sindri);
+
+    private ThreadedCommentPanelViewModel NewThreads()
+    {
+        var threads = new ThreadedCommentPanelViewModel(Api, _clock) { CanReply = CanEdit };
+        threads.Posted += (_, e) =>
+        {
+            // The panel has drawn the reply in its thread already: only the flat list follows.
+            Add(e.Value);
+            var now = _clock.GetUtcNow();
+            Comments = [.. _comments.Select(c => Comment(c, now))];
+        };
+        threads.DraftsChanged += (_, _) =>
+        {
+            NotifyComment();
+            SettleQuestion();
+        };
+        return threads;
     }
 
     private void NotifyComment()

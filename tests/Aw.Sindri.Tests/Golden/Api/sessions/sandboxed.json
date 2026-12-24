@@ -20,7 +20,8 @@
         "terminal": "warp",
         "session": "main",
         "pane": "%3",
-        "socket": null
+        "socket": null,
+        "rexBlock": null
       },
       "lane": {
         "team": "sindri",
@@ -62,7 +63,8 @@
         "terminal": "warp",
         "session": null,
         "pane": null,
-        "socket": null
+        "socket": null,
+        "rexBlock": null
       },
       "lane": null,
       "launchId": null,
@@ -97,7 +99,8 @@
         "terminal": null,
         "session": null,
         "pane": null,
-        "socket": null
+        "socket": null,
+        "rexBlock": null
       },
       "lane": null,
       "launchId": "LCH-00000000000000000000000000000001",

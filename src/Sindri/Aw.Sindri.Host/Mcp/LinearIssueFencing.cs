@@ -3,39 +3,67 @@ using Aw.Context.Core.Trust;
 using Aw.Kernel.Json;
 using Aw.Sindri.Features.LinearIssues;
 using Aw.Sindri.Host.Endpoints;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Aw.Sindri.Host.Mcp;
 
-/// <summary>The Linear issue list's fencing for a session (<see cref="McpFencing"/> with <see cref="FencePlan.LinearIssues"/>).</summary>
+/// <summary>The Linear issue and triage answers' fencing for a session (<see cref="McpFencing"/> with the Linear plans of <see cref="FencePlan"/>).</summary>
 /// <param name="json">The host's JSON options.</param>
 internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIssueFencing
 {
-    public IResult List(ListLinearIssuesResponse list)
+    // the edit's fields that hold text somebody typed in Linear; the others are ids and numbers
+    private static readonly string[] _text = [LinearChangeFields.Title, LinearChangeFields.Description];
+
+    public IResult List(ListLinearIssuesResponse list) => Fenced(list, FencePlan.LinearIssues);
+
+    public IResult One(GetLinearIssueResponse issue) => Fenced(issue, FencePlan.LinearIssue);
+
+    public ChangeLinearIssueBody Opened(ChangeLinearIssueBody body)
     {
-        using var document = JsonDocument.Parse(AwJson.Serialize(list, json));
-        return TypedResults.Text(McpFencing.Apply(document.RootElement, FencePlan.LinearIssues).GetRawText(), "application/json", System.Text.Encoding.UTF8);
+        ArgumentNullException.ThrowIfNull(body);
+        return body.Opened is { } opened ? body with { Opened = opened.ToDictionary(static f => f.Key, static f => Unfenced(f.Value), StringComparer.Ordinal) } : body;
     }
 
-    public IResult One(GetLinearIssueResponse issue)
-    {
-        using var document = JsonDocument.Parse(AwJson.Serialize(issue, json));
-        return TypedResults.Text(McpFencing.Apply(document.RootElement, FencePlan.LinearIssue).GetRawText(), "application/json", System.Text.Encoding.UTF8);
-    }
+    public IResult Triage(GetLinearTriageResponse triage) => Fenced(triage, FencePlan.LinearTriage);
 
-    public ChangeLinearIssueBody Opened(ChangeLinearIssueBody body) =>
-        body.Opened is { } opened ? body with { Opened = opened.ToDictionary(static f => f.Key, static f => PlainText(f.Value), StringComparer.Ordinal) } : body;
+    public IResult Changed(LinearChangeApplied change) => Fenced(change, FencePlan.LinearIssueChanged);
 
     public (JsonElement Fields, JsonElement Issue) Conflict(LinearChangeConflict conflict)
     {
-        // why: only a title and a description are text somebody typed; the other fields hold ids and a number, which a session needs as they are
-        LinearFieldConflict[] fields = [.. conflict.Fields.Select(static f => f.Field is LinearChangeFields.Title or LinearChangeFields.Description ? f with { Opened = FencedText(f.Opened), Linear = FencedText(f.Linear) } : f)];
-        return (JsonSerializer.SerializeToElement(fields, json.GetTypeInfo(typeof(LinearFieldConflict[]))),
-            McpFencing.Apply(JsonSerializer.SerializeToElement(conflict.Issue, json.GetTypeInfo(typeof(GetLinearIssueResponse))), FencePlan.LinearIssue));
+        ArgumentNullException.ThrowIfNull(conflict);
+        var fields = conflict.Fields.Select(f => _text.Contains(f.Field, StringComparer.Ordinal) ? Apply(f, FencePlan.LinearConflictField) : Plain(f));
+        using var list = JsonDocument.Parse("[" + string.Join(',', fields.Select(static f => f.GetRawText())) + "]");
+        return (list.RootElement.Clone(), Apply(conflict.Issue, FencePlan.LinearIssue));
     }
 
-    private static JsonElement PlainText(JsonElement value) =>
+    public IResult Commented(CommentLinearIssueResponse comment) => Fenced(comment, FencePlan.LinearCommentWritten);
+
+    public IResult Created(CreateLinearIssueResponse created, string location)
+    {
+        ArgumentNullException.ThrowIfNull(created);
+        return new CreatedJson(location, Fenced(created, FencePlan.LinearIssueCreated, StatusCodes.Status201Created));
+    }
+
+    private static JsonElement Unfenced(JsonElement value) =>
         value.ValueKind == JsonValueKind.String && UntrustedFence.Unwrap(FencePlan.LinearIssue.Source, value.GetString() ?? string.Empty) is { } text ? LinearChangeFields.Text(text) : value;
 
-    private static JsonElement FencedText(JsonElement value) =>
-        value.ValueKind == JsonValueKind.String ? LinearChangeFields.Text(UntrustedFence.Wrap(FencePlan.LinearIssue.Source, author: null, value.GetString() ?? string.Empty)) : value;
+    private ContentHttpResult Fenced<T>(T answer, FencePlan plan, int status = StatusCodes.Status200OK) =>
+        TypedResults.Text(Apply(answer, plan).GetRawText(), "application/json", System.Text.Encoding.UTF8, status);
+
+    private sealed class CreatedJson(string location, ContentHttpResult inner) : IResult
+    {
+        public Task ExecuteAsync(HttpContext httpContext)
+        {
+            httpContext.Response.Headers.Location = location;
+            return inner.ExecuteAsync(httpContext);
+        }
+    }
+
+    private JsonElement Apply<T>(T answer, FencePlan plan) => McpFencing.Apply(Plain(answer), plan);
+
+    private JsonElement Plain<T>(T answer)
+    {
+        using var document = JsonDocument.Parse(AwJson.Serialize(answer, json));
+        return document.RootElement.Clone();
+    }
 }

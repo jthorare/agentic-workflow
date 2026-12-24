@@ -5,7 +5,7 @@ using Aw.Sindri.Infrastructure.Sandbox;
 
 namespace Aw.Sindri.Tests.Sandbox.Seatbelt;
 
-/// <summary>The process-group start (SB-9c): the argv, and the script run by a real sh as a session leader and as a plain child.</summary>
+/// <summary>The process-group start (SB-9c): the argv, and the wrapper run both as a plain child (under <c lang="text">sindri session wrap</c>) and as a session leader.</summary>
 [Lane(TestLane.Integration)]
 public sealed class ProcessGroupScopeArgvTests : IDisposable
 {
@@ -14,14 +14,11 @@ public sealed class ProcessGroupScopeArgvTests : IDisposable
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
     [Fact]
-    public void Start_is_a_sh_script_the_group_file_and_the_inner_command()
+    public void Start_is_the_perl_wrapper_the_group_file_and_the_inner_command()
     {
         var argv = ProcessGroupScopeArgv.Start("/l/pgroups", "LCH-abc", ["env", "-i", "x"]);
 
-        Assert.Equal(["/bin/sh", "-c", ProcessGroupScopeArgv.Script, "sh", "/l/pgroups/LCH-abc.pgid", "env", "-i", "x"], argv, StringComparer.Ordinal);
-        Assert.Equal(
-            "[ \"$(ps -o pgid= -p $$ | tr -d \" \")\" = \"$$\" ] || { echo \"sindri: the session is not its own process group\" >&2; exit 70; }; mkdir -p \"${1%/*}\" && echo $$ > \"$1.tmp\" && mv \"$1.tmp\" \"$1\" && shift && exec \"$@\"",
-            ProcessGroupScopeArgv.Script);
+        Assert.Equal(["/usr/bin/perl", "-e", ExecScope.MacScript, "/l/pgroups/LCH-abc.pgid", "env", "-i", "x"], argv, StringComparer.Ordinal);
     }
 
     [Fact]
@@ -44,9 +41,10 @@ public sealed class ProcessGroupScopeArgvTests : IDisposable
     public async Task A_session_leader_writes_its_group_id_and_runs_the_command()
     {
         Assert.SkipUnless(File.Exists("/usr/bin/setsid") || File.Exists("/bin/setsid"), "setsid is not installed");
+        Assert.SkipUnless(File.Exists("/usr/bin/perl"), "perl is not installed");
         var argv = ProcessGroupScopeArgv.Start(_dir + "/pgroups", "LCH-a", ["/bin/sh", "-c", "exit 0"]);
 
-        var (exit, _) = await Run(["setsid", "-w", .. argv]);
+        var (exit, _, _) = await Run(["setsid", "-w", .. argv]);
 
         Assert.Equal(0, exit);
         var written = (await File.ReadAllTextAsync(_dir + "/pgroups/LCH-a.pgid", TestContext.Current.CancellationToken)).Trim();
@@ -55,28 +53,34 @@ public sealed class ProcessGroupScopeArgvTests : IDisposable
     }
 
     [Fact]
-    public async Task A_session_that_is_not_a_group_leader_is_refused_with_70_and_writes_nothing()
+    public async Task A_plain_child_creates_its_own_process_group_writes_its_group_id_and_runs_the_command()
     {
-        var argv = ProcessGroupScopeArgv.Start(_dir + "/pgroups", "LCH-b", ["/bin/sh", "-c", "exit 0"]);
+        Assert.SkipUnless(File.Exists("/usr/bin/perl"), "perl is not installed");
+        var argv = ProcessGroupScopeArgv.Start(_dir + "/pgroups", "LCH-b", ["/bin/sh", "-c", "printf '%s %s' \"$$\" \"$(ps -o pgid= -p $$ | tr -d ' ')\""]);
 
-        var (exit, error) = await Run(argv);   // a child of the test host shares its group
+        var (exit, output, error) = await Run(argv);   // plain child of the test host, just like under 'sindri session wrap'
 
-        Assert.Equal(70, exit);
-        Assert.Contains("not its own process group", error, StringComparison.Ordinal);
-        Assert.False(File.Exists(_dir + "/pgroups/LCH-b.pgid"));
+        Assert.True(exit == 0, string.Create(CultureInfo.InvariantCulture, $"expected exit 0, got {exit}: {error}"));
+        var parts = output.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(2, parts.Length);
+        Assert.Equal(parts[0], parts[1]);
+        var written = (await File.ReadAllTextAsync(_dir + "/pgroups/LCH-b.pgid", TestContext.Current.CancellationToken)).Trim();
+        Assert.Equal(parts[1], written);
+        Assert.False(File.Exists(_dir + "/pgroups/LCH-b.pgid.tmp"));
     }
 
-    private static async Task<(int Exit, string Error)> Run(IReadOnlyList<string> argv)
+    private static async Task<(int Exit, string Output, string Error)> Run(IReadOnlyList<string> argv)
     {
-        using var process = new Process { StartInfo = new ProcessStartInfo(argv[0]) { RedirectStandardError = true, UseShellExecute = false } };
+        using var process = new Process { StartInfo = new ProcessStartInfo(argv[0]) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false } };
         foreach (var a in argv.Skip(1))
         {
             process.StartInfo.ArgumentList.Add(a);
         }
 
         _ = process.Start();
+        var output = await process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
         var error = await process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
         await process.WaitForExitAsync(TestContext.Current.CancellationToken);
-        return (process.ExitCode, error);
+        return (process.ExitCode, output, error);
     }
 }

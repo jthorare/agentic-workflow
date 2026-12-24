@@ -148,8 +148,10 @@ aw_adapter_run() {
   (
     if [ -n "$call" ]; then export AW_HOOK_CALL="$call"; else unset AW_HOOK_CALL; fi
     if [ -n "$cwd" ] && [ -d "$cwd" ]; then cd "$cwd" || true; fi
-    printf '%s' "$payload" | AW_HOOK_PROVIDER="$provider" \
+    # A hook may answer without reading its stdin. The writer then fails on the closed pipe, so take the hook's own status, not the pipe's.
+    printf '%s' "$payload" 2> /dev/null | AW_HOOK_PROVIDER="$provider" \
       bash "$AW_ADAPTER_SCRIPT" ${AW_ADAPTER_ARGS[@]+"${AW_ADAPTER_ARGS[@]}"} > "$out_f" 2> "$err_f"
+    exit "${PIPESTATUS[1]}"
   )
   AW_RC=$?
   AW_OUT="$(cat "$out_f")"

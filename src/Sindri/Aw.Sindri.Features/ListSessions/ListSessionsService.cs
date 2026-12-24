@@ -1,9 +1,9 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Launch;
-using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sessions;
@@ -14,7 +14,7 @@ namespace Aw.Sindri.Features.ListSessions;
 /// The live sessions (collector spec CA-1): the collector's snapshot, trimmed to the caller. A session caller sees only its repo's rows and none of the human-only fields;
 /// the head counts cover what the caller may see, before the request's filters. SND-SESSION-002 replaces the list.
 /// </summary>
-internal sealed class ListSessionsService(ISessionSnapshot snapshot, IAgentCatalog catalog, IApprovedProfile approvals, ICallerContextAccessor callers, TimeProvider clock, ILaunchViews launches, ISessionSandboxes sandboxes)
+internal sealed class ListSessionsService(ISessionSnapshot snapshot, IAgentCatalog catalog, IApprovedProfile approvals, ICallerContextAccessor callers, TimeProvider clock, ListSessionsLaunchFacts launchFacts, ListSessionsBoardScope boardScope)
     : IService<ListSessionsRequest, SessionList>
 {
     internal const string EmptyText = "No agent sessions are running.";
@@ -39,10 +39,16 @@ internal sealed class ListSessionsService(ISessionSnapshot snapshot, IAgentCatal
 
         var paths = await RepoPaths(cancellationToken).ConfigureAwait(false);
         var visible = current.Sessions;
-        var matching = visible.Where(s => Matches(request, s)).ToList();
+        var scope = await boardScope.For(request.Board, cancellationToken).ConfigureAwait(false);
+        if (scope.IsError)
+        {
+            return scope.Error;
+        }
+
+        var matching = visible.Where(s => Matches(request, s) && (scope.Value is not { } onBoard || BoardSessionScope.Matches(s, onBoard.Board, onBoard.Linked))).ToList();
         var endedVisible = current.RecentlyEnded;
-        var steps = await LaunchSteps.Of(launches, matching.Concat(endedVisible.Select(static e => e.Session)).Select(static s => s.LaunchId).OfType<LaunchId>(), cancellationToken).ConfigureAwait(false);
-        var sandboxed = await LaunchSandboxes.Of(launches, sandboxes, matching.Concat(endedVisible.Select(static e => e.Session)).Select(static s => s.LaunchId).OfType<LaunchId>(), cancellationToken).ConfigureAwait(false);
+        var steps = await launchFacts.Steps(matching.Concat(endedVisible.Select(static e => e.Session)).Select(static s => s.LaunchId).OfType<LaunchId>(), cancellationToken).ConfigureAwait(false);
+        var sandboxed = await launchFacts.Sandboxes(matching.Concat(endedVisible.Select(static e => e.Session)).Select(static s => s.LaunchId).OfType<LaunchId>(), cancellationToken).ConfigureAwait(false);
         var shown = matching.Select(s => Row(s, paths, steps, sandboxed)).ToList();
         var ended = endedVisible.Select(e => Ended(e, paths, steps, sandboxed)).ToList();
         var counts = new SessionCounts(visible.Count, visible.Count(static s => s.State == SessionState.Asking), visible.Count(static s => s.LaunchId is null));

@@ -1,0 +1,50 @@
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Sessions;
+
+namespace Aw.Sindri.Features.Boards;
+
+/// <summary>Which of a card's linked sessions are at work now. A link outlives its session, so only the collector's latest pass says.</summary>
+internal static class BoardWorkingSessions
+{
+    // why: the collector may have stopped; an old pass must not keep a card "working"
+    private static readonly TimeSpan _fresh = TimeSpan.FromSeconds(60);
+
+    /// <summary>The names a running session goes by: its ref, its id, and the name of the launch it belongs to.</summary>
+    public static IReadOnlySet<string> Running(SessionSnapshot? snapshot, DateTimeOffset now)
+    {
+        var running = new HashSet<string>(StringComparer.Ordinal);
+        if (Fresh(snapshot, now) is not { } scan)
+        {
+            return running;
+        }
+
+        foreach (var session in scan.Sessions.Where(static s => s.State == SessionState.Running))
+        {
+            running.UnionWith(Names(session));
+        }
+
+        return running;
+    }
+
+    /// <summary>The snapshot while it is fresh enough to say what the agents do now; else null.</summary>
+    public static SessionSnapshot? Fresh(SessionSnapshot? snapshot, DateTimeOffset now) =>
+        snapshot is not null && now - snapshot.ObservedAt <= _fresh ? snapshot : null;
+
+    /// <summary>The live sessions on <paramref name="card"/>: linked to it, or named after its issue.</summary>
+    public static IEnumerable<ObservedSession> On(BoardCardRow card, LocalWork local, SessionSnapshot scan)
+    {
+        var linked = local.SessionsOf(card.Id, card.PrimaryPr, card.IssueKey).Select(BoardLiveSessionMetadata.BareId).ToHashSet(StringComparer.Ordinal);
+        return scan.Sessions.Where(s => linked.Overlaps(Names(s)) || IsNamedAfter(card, s));
+    }
+
+    /// <summary>How many of <paramref name="sessions"/> are in <paramref name="running"/>.</summary>
+    public static int Count(IReadOnlyList<string> sessions, IReadOnlySet<string> running) =>
+        sessions.Count(s => running.Contains(BoardLiveSessionMetadata.BareId(s)));
+
+    private static bool IsNamedAfter(BoardCardRow card, ObservedSession session) =>
+        BoardLiveSessionMetadata.MatchCardByIssueKey([card], BoardLiveSessionMetadata.ExtractIssueKey(session, worktree: null), session, worktree: null) is not null;
+
+    private static string[] Names(ObservedSession session) =>
+        session.LaunchId is { } launch ? [session.Ref.Id.Value, LaunchSessionName.For(launch)] : [session.Ref.Id.Value];
+}

@@ -30,4 +30,9 @@ public interface IForgeSeed
     /// <param name="request">The files.</param>
     /// <returns>Success or the error.</returns>
     public Result<Unit> SeedFiles(SeedFilesRequest request);
+
+    /// <summary>Seeds what a strict observation needs (repository id, merge base, required checks) and an optional mid-reading move.</summary>
+    /// <param name="request">The seed.</param>
+    /// <returns>Success or the error.</returns>
+    public Result<Unit> SeedObservation(SeedObservationRequest request);
 }

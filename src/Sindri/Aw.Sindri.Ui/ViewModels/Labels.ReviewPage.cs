@@ -76,6 +76,10 @@ internal static partial class Labels
 
     internal const string ReviewLoginHeading = "Set your GitHub login";
 
+    internal const string ReviewNoForgeHeading = "GitHub isn't connected";
+
+    internal const string ReviewNoForgeText = "Connect GitHub in Connections, or configure workflow.forge.adapter in your profile, to open pull requests.";
+
     internal const string ReviewBack = "Reviews";
 
     internal const string ReviewTryAgain = "Try again";

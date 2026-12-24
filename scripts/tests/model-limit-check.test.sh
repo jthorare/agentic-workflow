@@ -130,7 +130,7 @@ else
   F="$HOME_DIR/fake-bin"; L="$HOME_DIR/model-limit"
   if [ -x "$F/claude" ] && [ -x "$F/codex" ] && [ -e "$L/limited-claude-code" ] && [ -e "$L/limited-codex" ]; then ok "both fakes are written, both at their limit"; else fail "both fakes are written, both at their limit"; ls -la "$F" "$L" 2>&1 | sed 's/^/       | /'; fi
   OUT="$(printf '%s' "$LABEL_PROMPT" | env -i PATH="$PATH" HOME="$T" "$F/claude" -p --output-format json)"; CODE=$?
-  if [ "$CODE" = 1 ] && [ "$(printf '%s' "$OUT" | jq -r '.is_error')" = true ] && printf '%s' "$OUT" | jq -r .result | grep -q "^You've hit your session limit"; then ok "a limited claude prints its real limit envelope and exits 1 (minimal environment)"; else fail "a limited claude prints its real limit envelope (exit $CODE)"; printf '%s\n' "$OUT" | sed 's/^/       | /'; fi
+  if [ "$CODE" = 1 ] && [ "$(printf '%s' "$OUT" | jq -r '.is_error')" = true ] && RESULT="$(printf '%s' "$OUT" | jq -r .result)" && grep -q "^You've hit your session limit" <<< "$RESULT"; then ok "a limited claude prints its real limit envelope and exits 1 (minimal environment)"; else fail "a limited claude prints its real limit envelope (exit $CODE)"; printf '%s\n' "$OUT" | sed 's/^/       | /'; fi
   OUT="$(printf '%s' "$LABEL_PROMPT" | "$F/codex" exec --json -- -)"; CODE=$?
   if [ "$CODE" = 1 ] && printf '%s\n' "$OUT" | jq -se 'map(.type) == ["error","turn.failed"] and (.[0].message | startswith("You'"'"'ve hit your usage limit"))' >/dev/null; then ok "a limited codex prints an error event and turn.failed and exits 1"; else fail "a limited codex prints an error event and turn.failed (exit $CODE)"; printf '%s\n' "$OUT" | sed 's/^/       | /'; fi
   run unlimit claude-code

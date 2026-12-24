@@ -1,0 +1,10 @@
+flowchart TB
+  EV["Hook Event<br/>Send · Stop · Agent · Edit"] --> SH["Shell Fast Guards<br/>Bash write · 90s debounce · opt-in"]
+  SH -->|fast exit 0 or queue| FAST["No LLM Call<br/>Allow or coalesce"]
+  SH -->|needs decision| CTX["Context Loader<br/>Saved brief + diff size"]
+  CTX --> PRE["C# PreRules<br/>BotNoise · >=120ch · Action DenyList"]
+  PRE -->|deterministic hit| OUT["Outcome & Exit Code<br/>Block=2 · Warn/Allow=0"]
+  PRE -->|ambiguous| LLM["Judge Classifier<br/>Jev / CLI chain"]
+  LLM -->|confident| OUT
+  LLM -->|below threshold| FB["Calibrated Fallback<br/>wake=batch · ask=ask"]
+  FB --> OUT

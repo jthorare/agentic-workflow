@@ -147,6 +147,37 @@ public sealed class ReviewPagePanelsTests
     }
 
     [Fact]
+    public async Task A_top_level_conversation_thread_with_null_path_and_line_deserializes_and_shows_author_and_body()
+    {
+        var page = await _f.Opened("full", json =>
+        {
+            var threads = json["panels"]!.AsArray().Single(p => (string?)p!["id"] == "conversation")!["data"]!["threads"]!.AsArray();
+            threads.Add(new System.Text.Json.Nodes.JsonObject
+            {
+                ["id"] = "issuecomment-123",
+                ["path"] = null,
+                ["line"] = null,
+                ["resolved"] = false,
+                ["outdated"] = false,
+                ["comments"] = new System.Text.Json.Nodes.JsonArray
+                {
+                    new System.Text.Json.Nodes.JsonObject
+                    {
+                        ["author"] = "tanner-dev",
+                        ["body"] = "Looks good overall.",
+                        ["at"] = "2026-12-18T18:00:00Z",
+                    },
+                },
+            });
+        }, Token);
+
+        Assert.Equal(ReviewPageState.Ready, page.State);
+        var lines = Panel(page, "conversation").Lines;
+        Assert.Equal(2, lines.Count);
+        Assert.Equal(("tanner-dev", "Looks good overall.", StateGlyph.None), (lines[1].Primary, lines[1].Secondary, lines[1].Glyph));
+    }
+
+    [Fact]
     public async Task Every_panels_empty_state_shows_its_served_words()
     {
         _f.Serve("empty-panels");

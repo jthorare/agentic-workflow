@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Aw.RemoteLink.Tests (scaffolded by /new-package): by feature, one Lane trait per test (spec §4b.5). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Aw.RemoteLink.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/RemoteLink/Aw.RemoteLink.Core/Aw.RemoteLink.Core.csproj" />
+    <ProjectReference Include="../../src/RemoteLink/Aw.RemoteLink.Features/Aw.RemoteLink.Features.csproj" />
+    <ProjectReference Include="../../src/RemoteLink/Aw.RemoteLink.Infrastructure/Aw.RemoteLink.Infrastructure.csproj" />
+    <ProjectReference Include="../Aw.RemoteLink.Testing/Aw.RemoteLink.Testing.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <!-- The phone's HTTP adapter for the link's ILinkHttp port, compiled in so the real ssh tests reach a real Sindri-shaped server through the forward.
+       A project reference would point the link library's tests at the app. A test program declares no public API, so RS0016 and RS0037 are off. -->
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);RS0016;RS0037</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Sindri/Aw.Sindri.Ui.Phone/Http/*.cs" Link="PhoneHttp/%(Filename).cs" />
+  </ItemGroup>
+</Project>

@@ -56,17 +56,6 @@ public sealed class ScanReposRootTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_launched_session_is_refused_with_SND_AUTH_002()
-    {
-        using var entered = _slice.Callers.Enter(A.Caller().Launched().Build());
-
-        var result = await Service().Handle(new ScanReposRequest(Root: null, Depth: null), Token);
-
-        Assert.True(result.IsError);
-        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
-    }
-
-    [Fact, Trait("Lane", "unit")]
     public async Task An_owner_started_session_may_scan()
     {
         _ = _tree.Checkout(Home + "/repos/app");

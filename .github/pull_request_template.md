@@ -1,32 +1,50 @@
 <!--
-Title: `type: short description` (feat, fix, refactor, test, docs, chore). One logical change per PR.
-The sections follow skills/_shared/pr-body.md, the body /specToProvenPR and /shipRelease write.
-Never paste a secret, a token, a private path or a work-repo name.
+The reviewer reads What, Why and How first: 3-4 sentences in total, plain language,
+no Linear links or issue keys (those go under Links). Everything else goes in the
+collapsed Agent Notes block. CI checks this layout: scripts/ci/pr-description.mjs
 -->
 
-## Summary
-<!-- What changed and why. Link the issue, spec section or packet. -->
+## What
 
-## Key decisions
-| decision | why |
-|---|---|
-<!-- One row per decision, or the line `None.` -->
+<!-- What changed, as the user or the system sees it. -->
 
-## Evidence
-<!-- Embed the evidence text itself, not only a link: the verdict line, the journey table, and each cross-check
-     as its recorded command with raw output. For CLI, library and docs changes, a cli-transcript (commands with
-     their raw output). For a web UI change, the /ui-evidence summary and screenshots. -->
+## Why
 
-## Tests
-<!-- Runner, pass/fail counts, lanes run (unit, integration, heavy). -->
+<!-- The problem or request behind it. -->
 
-## Coverage
-<!-- Overall % or "not available"; files below 80%. -->
+## How
 
-## Review resolution
-<!-- Findings found and fixed, and how many review runs. -->
+<!-- The approach, in one sentence. -->
 
-## Merge gate
-<!-- Every item of the Merge Gate in AGENTS.md (the list there is the one source; don't copy it here).
-     Say which items this change touched and paste their output under Evidence. -->
-- [ ] Every item of the AGENTS.md Merge Gate passes
+## Media
+
+<!--
+A diagram that explains the change, made by running /attach-diagram-to-pr once the PR
+exists. Skip it for docs-only, trivial and dependency-bump PRs.
+
+A visible change: before and after, same viewport and same data, or a short video, beside the diagram.
+
+| Before | After |
+| --- | --- |
+| ![Before: <state>](<url>) | ![After: <state>](<url>) |
+
+Nothing to show and no diagram: one line, N/A: <why there is nothing visible to record>.
+-->
+
+## Links
+
+<!-- One per line: Fixes #123, Fixes FRN-123, Part of #456, Depends on #789, Follow-up: #101. Delete this section if there are none. -->
+
+<details>
+<summary>Agent Notes</summary>
+
+<!--
+Optional. Use only these ### subsections, in this order, and drop the empty ones:
+Changes, Root cause, Decisions, Tests, Evidence, Rollout, Follow-ups.
+-->
+
+### Changes
+
+### Tests
+
+</details>

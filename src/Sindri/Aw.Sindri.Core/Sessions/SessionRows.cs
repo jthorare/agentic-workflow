@@ -44,6 +44,7 @@ public static class SessionRows
         {
             Session = tmux?.Session,
             Pane = tmux?.Pane,
+            RexBlock = info.RexBlock,
         };
     }
 

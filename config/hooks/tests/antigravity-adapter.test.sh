@@ -77,7 +77,8 @@ check "clove new in a profiled repo: deny" "$(printf '%s' "$OUT" | jq -r .decisi
 OUT="$(pre 'git worktree add -b feat/x ../wt' | AW_SINDRI_DISABLE=1 bash "$ADAPTER" "$HOOKS/block-worktree-add.sh" 2> "$WORK/err")"
 check "AW_SINDRI_DISABLE=1, no clove: allow" "$OUT" '{"decision":"allow"}'
 run "$(pre 'git worktree add -b bugfix/x-a1 ../wt HEAD')" "$HOOKS/block-worktree-add.sh"
-check "worktree add with a start point in a profiled repo: allow (sindri has no --base)" "$OUT" '{"decision":"allow"}'
+check "worktree add with a start point in a profiled repo: deny (#5154)" "$(printf '%s' "$OUT" | jq -r .decision)" "deny"
+check "worktree add with a start point in a profiled repo: reason names --base" "$(printf '%s' "$OUT" | jq -r '.reason | test("--base <ref>")')" "true"
 rm -rf "$AW_STATE_DIR/sindri-app"
 
 if [ -f "$HOOKS/rtk-rewrite.sh" ]; then

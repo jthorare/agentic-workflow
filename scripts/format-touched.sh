@@ -234,7 +234,16 @@ status=0
 [ "$not_checked" -gt 0 ] && status=1
 cd "$repo_root" || exit 2
 out_file="$(mktemp)"
-trap 'rm -f "$out_file"' EXIT
+interrupted=""
+on_interrupt() {
+  [ -n "$interrupted" ] && exit "$1"
+  interrupted="$1"
+  echo "format-touched: interrupted" >&2
+  exit "$1"
+}
+trap 'trap "" INT TERM; rm -f "$out_file"' EXIT
+trap 'on_interrupt 130' INT
+trap 'on_interrupt 143' TERM
 csprojs="$(printf '%s' "$pairs" | cut -f1 | sort -u)"
 while IFS= read -r csproj; do
   [ -n "$csproj" ] || continue
@@ -246,8 +255,9 @@ $pairs
 EOF
   mode=(--verify-no-changes)
   [ "$fix" = 1 ] && mode=()
-  "${runner[@]}" format "$csproj" ${mode[@]+"${mode[@]}"} --include "${inc[@]}" > "$out_file" 2>&1 < /dev/null
+  AW_HEAVY_STATUS_FD=3 "${runner[@]}" format "$csproj" ${mode[@]+"${mode[@]}"} --include "${inc[@]}" 3>&2 > "$out_file" 2>&1 < /dev/null
   rc=$?
+  if [ "$rc" = 130 ] || [ "$rc" = 143 ]; then on_interrupt "$rc"; fi
   cat "$out_file"
   errs="$(grep -c ' error ' "$out_file" || true)"
   echo "format $csproj: ${#inc[@]} files checked, $errs errors"

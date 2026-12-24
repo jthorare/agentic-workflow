@@ -12,7 +12,7 @@ public static class BoardPrCloseRules
     /// <summary>The 'board.pr.closed' payload for a closed PR, or null when it releases no worktree.</summary>
     /// <param name="pr">The PR ('owner/name#42').</param>
     /// <param name="merged">Whether it merged, or null when unknown.</param>
-    /// <param name="headRepo">The repo (owner/name) of the PR's head branch, or null when unknown (a stored record doesn't carry it).</param>
+    /// <param name="headRepo">The repo (owner/name) of the PR's head branch, or null when unknown (the closed-PR read doesn't give it).</param>
     /// <param name="headRef">The head branch, or null when unknown.</param>
     /// <param name="tracked">The tracked worktrees.</param>
     /// <returns>The payload, or null.</returns>

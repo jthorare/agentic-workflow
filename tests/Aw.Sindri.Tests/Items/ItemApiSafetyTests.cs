@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Aw.Sindri.Host;
 using Aw.Sindri.Tests.ApiGoldens;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
 

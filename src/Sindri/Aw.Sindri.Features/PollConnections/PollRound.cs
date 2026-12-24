@@ -53,10 +53,35 @@ internal sealed class PollRound(IGraphRunStarter starter, IPollCursors cursors, 
             recent.Record(group.Connection, polled);   // why: seen is seen, whether or not a trigger's filter takes it or its start fails (the trigger step lists it)
         }
 
-        var fanned = await FanOut(group, poll, grant, cancellationToken).ConfigureAwait(false);
-        return fanned.IsError
-            ? await Failed(cursor, fanned.Error, now, cancellationToken).ConfigureAwait(false)
+        var observed = await Observe(group, poll, grant, cancellationToken).ConfigureAwait(false);
+        var fanned = await FanOut(request, poll, grant, cancellationToken).ConfigureAwait(false);   // why: a failed observation must not hold back the triggers
+        var failed = fanned.IsError ? fanned.Error : observed.IsError ? observed.Error : null;
+        return failed is not null
+            ? await Failed(cursor, failed, now, cancellationToken).ConfigureAwait(false)
             : await Advance(cursor, poll, fanned.Value, now, cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: recorded before the cursor moves, so a failed append reads the same events again; the key holds the delivery, so a repeat records nothing
+    private async ValueTask<Result<Unit>> Observe(PollGroup group, PollResult poll, LeaseGrant grant, CancellationToken cancellationToken)
+    {
+        if (group.Observed is not { } repos)
+        {
+            return Unit.Value;
+        }
+
+        foreach (var polled in poll.Events)
+        {
+            if (BoardPrObservations.Of(polled, repos) is { } observed)
+            {
+                var recorded = await events.PrObserved(observed, grant, cancellationToken).ConfigureAwait(false);
+                if (recorded.IsError)
+                {
+                    return recorded.Error;
+                }
+            }
+        }
+
+        return Unit.Value;
     }
 
     // A poller error or a failed start: the cursor value stays and the backoff is saved, so a Temporal outage or a store error is not retried against the provider every 30 s tick.
@@ -77,15 +102,15 @@ internal sealed class PollRound(IGraphRunStarter starter, IPollCursors cursors, 
     }
 
     // Each event goes to every trigger whose filter takes it; the first failed start stops the round.
-    private async ValueTask<Result<Fan>> FanOut(PollGroup group, PollResult poll, LeaseGrant grant, CancellationToken cancellationToken)
+    private async ValueTask<Result<Fan>> FanOut(RoundRequest request, PollResult poll, LeaseGrant grant, CancellationToken cancellationToken)
     {
         var started = 0;
         var skipped = 0;
         foreach (var polled in poll.Events)
         {
-            foreach (var trigger in group.Triggers.Where(t => TriggerMatch.Wants(t.Filter, group.Connection, polled)))
+            foreach (var trigger in request.Group.Triggers.Where(t => TriggerMatch.Wants(t.Filter, request.Group.Connection, polled)))
             {
-                var outcome = await Start(group, trigger, polled, grant, cancellationToken).ConfigureAwait(false);
+                var outcome = await StartWithGate(request, trigger, polled, grant, cancellationToken).ConfigureAwait(false);
                 if (outcome.IsError)
                 {
                     return outcome.Error;   // why: the cursor stays where it was, so the next poll reads these events again
@@ -97,6 +122,26 @@ internal sealed class PollRound(IGraphRunStarter starter, IPollCursors cursors, 
         }
 
         return new Fan(started, skipped);
+    }
+
+    private async ValueTask<Result<bool>> StartWithGate(RoundRequest request, PollTrigger trigger, PolledEvent polled, LeaseGrant grant, CancellationToken cancellationToken)
+    {
+        if (request.Babysitter is not null)
+        {
+            var decision = await request.Babysitter.Check(request.Group, trigger, polled, cancellationToken).ConfigureAwait(false);
+            if (decision.IsError)
+            {
+                return decision.Error;
+            }
+
+            if (!decision.Value.Allowed)
+            {
+                await events.TriggerSkipped(new SkippedTrigger(trigger.Slug.Value, request.Group.Connection, request.Group.Kind.Key, polled.DeliveryKey, decision.Value.Code ?? "babysitter"), grant, cancellationToken).ConfigureAwait(false);
+                return false;
+            }
+        }
+
+        return await Start(request.Group, trigger, polled, grant, cancellationToken).ConfigureAwait(false);
     }
 
     // Saved only after every run started.

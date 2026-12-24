@@ -6,11 +6,13 @@ using Aw.Packets.Core.Kinds.Scoping;
 namespace Aw.Packets.App.Infrastructure;
 
 /// <summary>
-/// Reads a scope packet directory from disk: the fifteen files the scoping kind lists (a symbolic link is refused rather
+/// Reads a scope packet directory from disk: the fifteen files the scoping kind lists and its optional scope.json (a symbolic link is refused rather
 /// than followed), and the names of every other top-level entry. Nothing in a sub-directory is read.
 /// </summary>
 internal sealed class FileSystemScopingPacketSource : IScopingPacketSource
 {
+    private static readonly PacketFileSpec[] _listed = [.. PacketKinds.Scoping.Files, .. PacketKinds.Scoping.OptionalFiles];
+
     public ValueTask<Result<ScopingFiles>> Read(string packetDirectory, CancellationToken cancellationToken)
     {
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(packetDirectory));
@@ -22,7 +24,7 @@ internal sealed class FileSystemScopingPacketSource : IScopingPacketSource
     private static Result<ScopingFiles> ReadDirectory(string root)
     {
         var present = new Dictionary<string, ReadOnlyMemory<byte>>(StringComparer.Ordinal);
-        foreach (var spec in PacketKinds.Scoping.Files)
+        foreach (var spec in _listed)
         {
             var bytes = FileSystemPacketSource.ReadFile(root, spec.Name);
             if (bytes.IsError)
@@ -39,7 +41,7 @@ internal sealed class FileSystemScopingPacketSource : IScopingPacketSource
         try
         {
             var unlisted = new DirectoryInfo(root).EnumerateFileSystemInfos()
-                .Where(entry => !present.ContainsKey(entry.Name) && !PacketKinds.Scoping.Files.Any(f => string.Equals(f.Name, entry.Name, StringComparison.Ordinal)))
+                .Where(entry => !present.ContainsKey(entry.Name) && !_listed.Any(f => string.Equals(f.Name, entry.Name, StringComparison.Ordinal)))
                 .Select(static entry => entry is DirectoryInfo && entry.LinkTarget is null ? entry.Name + "/" : entry.Name)
                 .Order(StringComparer.Ordinal)
                 .ToList();

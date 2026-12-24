@@ -73,7 +73,8 @@ internal static class ReviewDiffRows
 
     private static void AddFile(List<ReviewDiffRow> rows, ReviewDiffFileViewModel file)
     {
-        var hunks = file.Hunks;
+        // a folded file draws its header only: its card closes on that row
+        var hunks = file.IsFolded ? [] : file.Hunks;
         rows.Add(new ReviewDiffFileRow(file, isLast: hunks.Count == 0));
         for (var h = 0; h < hunks.Count; h++)
         {

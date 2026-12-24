@@ -9,4 +9,49 @@ internal interface IBoardFencing
     /// <param name="boards">The boards answer.</param>
     /// <returns>The JSON answer with board and card names, PR titles and authors, issue keys and PR refs fenced.</returns>
     public IResult Boards(GetBoardsResponse boards);
+
+    /// <summary>One card's answer as a fenced caller reads it.</summary>
+    /// <param name="card">The card answer.</param>
+    /// <returns>The JSON answer with the card's title, issue key, reopen reason and conflict notes, and each link's and history line's text, fenced.</returns>
+    public IResult Card(GetBoardCardResponse card);
+
+    /// <summary>A created board's answer as a fenced caller reads it.</summary>
+    /// <param name="board">The created board answer.</param>
+    /// <returns>The JSON answer with the board's name fenced.</returns>
+    public IResult BoardCreated(CreateBoardResponse board);
+
+    /// <summary>A card write's answer as a fenced caller reads it.</summary>
+    /// <param name="card">The card write answer.</param>
+    /// <returns>The JSON answer with the card's untrusted free text fenced.</returns>
+    public IResult CardWritten(BoardCardResponse card);
+
+    /// <summary>A hands-off write's answer as a fenced caller reads it.</summary>
+    /// <param name="card">The hands-off write answer.</param>
+    /// <returns>The JSON answer with the card's untrusted free text fenced.</returns>
+    public IResult CardHandsOff(BoardCardHandsOffResponse card);
+
+    /// <summary>A Linear project sync answer as a fenced caller reads it.</summary>
+    /// <param name="synced">The Linear project sync answer.</param>
+    /// <returns>The JSON answer with the project key fenced.</returns>
+    public IResult LinearSynced(SyncBoardLinearResponse synced);
+
+    /// <summary>A board bindings list answer as a fenced caller reads it.</summary>
+    /// <param name="bindings">The board bindings answer.</param>
+    /// <returns>The JSON answer with untrusted free text in bindings fenced.</returns>
+    public IResult Bindings(ListBoardBindingsResponse bindings);
+
+    /// <summary>A board binding write answer as a fenced caller reads it.</summary>
+    /// <param name="binding">The board binding write answer.</param>
+    /// <returns>The JSON answer with untrusted free text in the binding fenced.</returns>
+    public IResult BindingWritten(BoardBindingResponse binding);
+
+    /// <summary>A board settings write answer as a fenced caller reads it.</summary>
+    /// <param name="settings">The board settings write answer.</param>
+    /// <returns>The JSON answer with the board's name fenced.</returns>
+    public IResult BoardSettings(BoardSettingsResponse settings);
+
+    /// <summary>A board archive/restore write answer as a fenced caller reads it.</summary>
+    /// <param name="archived">The board archive write answer.</param>
+    /// <returns>The JSON answer with the board's name fenced.</returns>
+    public IResult BoardArchived(ArchiveBoardResponse archived);
 }

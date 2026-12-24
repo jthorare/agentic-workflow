@@ -84,6 +84,26 @@ public sealed partial class GraphWorkflowParkingTests
     }
 
     [Fact]
+    public async Task A_schedule_once_node_parks_on_a_durable_timer_and_the_run_then_goes_on()
+    {
+        await using var rig = await GraphRig.StartAsync();
+        var workflow = await rig.Define(GraphRig.Spec("unlimited",
+            [GraphRig.Node("start", "manual"), GraphRig.Node("soak", "schedule_once", config: new JsonObject { ["delay"] = "+10m", ["label"] = "post-deploy" }), GraphRig.Node("after", "echo")],
+            [GraphRig.Edge("start", "soak"), GraphRig.Edge("soak", "after")]));
+
+        var started = await rig.Trigger(workflow, occurrence: 1, GraphConcurrency.Unlimited);
+        await WaitUntilRunning(rig, started.RunId, "soak");   // the node parks before any time is skipped
+        await SkipUntilEnded(rig, started.RunId, TimeSpan.FromMinutes(11));
+        var result = await Result(rig, started.RunId);
+        var history = await rig.Client.GetWorkflowHandle(started.RunId.Value).FetchHistoryAsync();
+
+        Assert.Equal(WorkflowRunStatus.Succeeded, result.Status);
+        // why: only a 10 minute timer in the history shows the node slept instead of finishing at once
+        Assert.Contains(history.Events, static e => e.TimerStartedEventAttributes != null && e.TimerStartedEventAttributes.StartToFireTimeout.ToTimeSpan() == TimeSpan.FromMinutes(10));
+        Assert.Equal([$"{rig.Slug}@1:1/after"], rig.Blocks.Log);
+    }
+
+    [Fact]
     public async Task A_cancel_ends_a_wait_node_cancelled_and_skips_the_rest()
     {
         await using var rig = await GraphRig.StartAsync();

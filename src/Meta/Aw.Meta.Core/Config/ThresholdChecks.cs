@@ -23,6 +23,11 @@ public static class ThresholdChecks
             : HeavyAndDefectsProblem(team) ?? AgentAndRoutingProblem(team);
     }
 
+    private static string? GateProblem(GateConfig gate) =>
+        GateModeProblem(gate) ?? (string.Equals(gate.Checks, GateConfig.RequiredChecksOnly, StringComparison.Ordinal) || gate.UsesAllChecks
+            ? null
+            : $"gate.checks must be \"{GateConfig.RequiredChecksOnly}\" or \"{GateConfig.AllHeadChecks}\", not \"{gate.Checks}\"");
+
     private static string? GateModeProblem(GateConfig gate) =>
         string.Equals(gate.Mode, GateConfig.LocalMode, StringComparison.Ordinal) || gate.IsCi ? null : $"gate.mode must be \"{GateConfig.LocalMode}\" or \"{GateConfig.CiMode}\", not \"{gate.Mode}\"";
 
@@ -43,7 +48,7 @@ public static class ThresholdChecks
             : null;
 
     private static string? AgentAndRoutingProblem(TeamConfig team) =>
-        GateModeProblem(team.Gate) ?? ReviewProblem(team) ?? AgentProblem(team.Agent) ?? RoutingChecks.Problem(team) ?? team.Idle.Problem(team.Lanes);
+        GateProblem(team.Gate) ?? ReviewProblem(team) ?? AgentProblem(team.Agent) ?? RoutingChecks.Problem(team) ?? team.Idle.Problem(team.Lanes);
 
     private static string? AgentProblem(string? agent) =>
         agent is null || IsAgentId(agent) ? null : $"agent must be an agent id (^[a-z][a-z0-9-]{{1,31}}$), not '{agent}'";

@@ -30,6 +30,12 @@ public interface ISessionHost
     /// <returns>True when it exists; false when it is gone, or the host could not be asked.</returns>
     public ValueTask<bool> Exists(HostRef host, CancellationToken cancellationToken);
 
+    /// <summary>Whether the session exists, told apart from a host that can't be asked.</summary>
+    /// <param name="host">The session.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>True when it exists, false when the host says it is gone, null when the host can't say.</returns>
+    public ValueTask<bool?> Presence(HostRef host, CancellationToken cancellationToken) => ValueTask.FromResult<bool?>(null);
+
     /// <summary>The number of clients attached to the session now.</summary>
     /// <param name="host">The session.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
@@ -40,6 +46,12 @@ public interface ISessionHost
     /// <param name="host">The session.</param>
     /// <returns>The argv, built from the session's checked name.</returns>
     public IReadOnlyList<string> AttachArgv(HostRef host);
+
+    /// <summary><see cref="Presence"/>, except that a host that isn't installed here has no session (false, not "can't say").</summary>
+    /// <param name="host">The session.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>True when it exists, false when it can't, null when the host can't say.</returns>
+    public ValueTask<bool?> PresenceOrNoHost(HostRef host, CancellationToken cancellationToken) => Presence(host, cancellationToken);
 
     /// <summary>Whether this host can start sessions here.</summary>
     /// <param name="cancellationToken">Cancels the call.</param>

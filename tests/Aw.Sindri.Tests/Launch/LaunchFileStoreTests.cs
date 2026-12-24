@@ -71,6 +71,21 @@ public sealed class LaunchFileStoreTests : LaunchFilesContract, IDisposable
     }
 
     [Fact]
+    public void OwnerPromptedAt_reads_its_own_file_and_an_older_hooks_one_file_without_it()
+    {
+        var files = Create();
+        Expect.True(files.OwnerPromptedAt(A.FirstLaunchId) is null);
+        _ = Seed(LaunchFiles.PromptedName(A.FirstLaunchId), KnownInstants.Epoch.AddMinutes(1));
+        Expect.Equal(KnownInstants.Epoch.AddMinutes(1), files.OwnerPromptedAt(A.FirstLaunchId)!.Value);
+
+        var path = Seed(LaunchFiles.OwnerPromptedName(A.FirstLaunchId), KnownInstants.Epoch);
+        Expect.Equal(KnownInstants.Epoch, files.OwnerPromptedAt(A.FirstLaunchId)!.Value);
+
+        files.Forget(A.FirstLaunchId);
+        Expect.True(!File.Exists(path));
+    }
+
+    [Fact]
     public void Forget_deletes_the_turn_failed_tool_running_and_nudged_files()
     {
         var files = Create();
@@ -79,6 +94,26 @@ public sealed class LaunchFileStoreTests : LaunchFilesContract, IDisposable
         files.Forget(A.FirstLaunchId);
 
         Expect.True(paths.TrueForAll(static path => !File.Exists(path)));
+    }
+
+    [Fact]
+    public void LockWait_reads_the_waiters_file_ignores_anything_else_and_Forget_deletes_it()
+    {
+        var files = Create();
+        Expect.True(files.LockWait(A.FirstLaunchId) is null);
+        var path = Seed(LaunchFiles.LockWaitName(A.FirstLaunchId), KnownInstants.Epoch);
+        foreach (var junk in new[] { string.Empty, "soon qa-stack", "100 some-other-lock", "100 qa-stack extra", "999999999999999 qa-stack" })
+        {
+            File.WriteAllText(path, junk);
+            Expect.True(files.LockWait(A.FirstLaunchId) is null);
+        }
+
+        File.WriteAllText(path, "100 heavy-job\n");
+        File.SetLastWriteTimeUtc(path, KnownInstants.Epoch.UtcDateTime);
+        Expect.Equal(new LaunchLockWait("heavy-job", DateTimeOffset.FromUnixTimeSeconds(100), KnownInstants.Epoch), files.LockWait(A.FirstLaunchId));
+
+        files.Forget(A.FirstLaunchId);
+        Expect.True(!File.Exists(path));
     }
 
     [Fact]

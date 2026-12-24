@@ -228,6 +228,10 @@ public sealed class EgressIntegrationTests : IAsyncDisposable
             catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException or SocketException)
             {
             }
+            catch (InvalidOperationException) when (_stop.IsCancellationRequested)
+            {
+                // stopped between the loop's look and its accept: "Not listening"
+            }
 
             _stop.Dispose();
         }

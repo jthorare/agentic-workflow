@@ -24,12 +24,13 @@ internal sealed partial class TerminalView : UserControl
         InitializeComponent();
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         DataContextChanged += (_, _) => FollowStopAsk();
-        Pane.FitChanged += (_, e) => PaneFitChanged?.Invoke(this, e);
-        PaneFrame.AddHandler(PointerPressedEvent, OnPanePressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        Embedded.FitChanged += (_, e) => PaneFitChanged?.Invoke(this, e);
+        Embedded.AttentionChanged += (_, e) => PaneAttentionChanged?.Invoke(this, e);
+        Embedded.WheelScrolled += (_, e) => PaneWheelScrolled?.Invoke(this, e);
     }
 
-    // A press in the pane (or on its card) gives it the keys; the page then moves keyboard focus here.
-    private void OnPanePressed(object? sender, PointerPressedEventArgs e) => (DataContext as TerminalViewViewModel)?.ClickPane();
+    /// <summary>Raised when the pane gets or loses the keys, shows or hides: the page sends it to the socket, and Serve captures the pane at that rate (boards spec PR 4).</summary>
+    internal event EventHandler<TerminalAttentionEventArgs>? PaneAttentionChanged;
 
     /// <summary>Raised for a key that goes to the agent (the pane has focus and the key is not a chord).</summary>
     internal event EventHandler<TerminalKeyEventArgs>? PaneKeyPressed;
@@ -47,6 +48,9 @@ internal sealed partial class TerminalView : UserControl
     /// <summary>Raised by Shift+PageUp (1) and Shift+PageDown (-1): the page asks Serve for the screen further back or towards live (#3730).</summary>
     internal event EventHandler<TerminalScrollEventArgs>? PaneScrollRequested;
 
+    /// <summary>Raised on mouse wheel or trackpad vertical scroll over the live pane.</summary>
+    internal event EventHandler<TerminalWheelEventArgs>? PaneWheelScrolled;
+
     /// <summary>Raised when the drawing area changes the columns and rows it fits.</summary>
     internal event EventHandler<TerminalSizeEventArgs>? PaneFitChanged;
 
@@ -54,7 +58,7 @@ internal sealed partial class TerminalView : UserControl
     internal event EventHandler? TranscriptRequested;
 
     /// <summary>The pane the socket's frames are drawn into.</summary>
-    internal ITerminalPane PaneDrawing => Pane;
+    internal ITerminalPane PaneDrawing => Embedded.PaneDrawing;
 
     /// <summary>The list column's content (the page's row list).</summary>
     internal object? ListContent
@@ -96,7 +100,7 @@ internal sealed partial class TerminalView : UserControl
                 break;
             case TerminalKeyRoute.Pane:
                 e.Handled = true;
-                PaneKey(name, e.KeySymbol);
+                PaneKey(vm, name, e.KeySymbol);
                 break;
             case TerminalKeyRoute.Page:
             default:
@@ -106,7 +110,7 @@ internal sealed partial class TerminalView : UserControl
 
     // A key in the pane: Shift+PageUp and Shift+PageDown ask for one screen of tmux history further back or towards live and send no key; a paste
     // sends the clipboard's text as one paste; any other key goes to the agent (Serve puts the pane back on live for it).
-    private void PaneKey(string name, string? symbol)
+    private void PaneKey(TerminalViewViewModel vm, string name, string? symbol)
     {
         if (string.Equals(name, "Shift+PageUp", StringComparison.Ordinal))
         {
@@ -118,7 +122,7 @@ internal sealed partial class TerminalView : UserControl
         }
         else if (TerminalKeyNames.IsPaste(name))
         {
-            _ = PasteClipboard();
+            _ = PasteClipboard(vm);
         }
         else
         {
@@ -126,25 +130,32 @@ internal sealed partial class TerminalView : UserControl
         }
     }
 
-    private async Task PasteClipboard()
+    private bool IsSamePasteTarget(TerminalViewViewModel vm, long version) =>
+        IsEffectivelyVisible && ReferenceEquals(DataContext, vm) && vm.TargetVersion == version && vm.Side == TerminalSide.Pane;
+
+    private async Task PasteClipboard(TerminalViewViewModel vm)
     {
-        var text = await ReadClipboard().ConfigureAwait(true);
-        if (!string.IsNullOrEmpty(text))
+        var target = vm.Target?.Key;
+        var version = vm.TargetVersion;
+        string? text;
+        try
         {
-            PanePasted?.Invoke(this, new TerminalPasteEventArgs(text));
+            text = await ReadClipboard().ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is TimeoutException or System.Runtime.InteropServices.ExternalException or IOException or InvalidOperationException or ObjectDisposedException or OperationCanceledException)
+        {
+            // clipboard unavailable, locked, or window closed mid-read: drop cleanly rather than faulting a discarded task
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(text) && IsSamePasteTarget(vm, version))
+        {
+            PanePasted?.Invoke(this, new TerminalPasteEventArgs(text, target));
         }
     }
 
     private async Task<string?> ReadWindowClipboard() =>
         TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard ? await clipboard.TryGetTextAsync().ConfigureAwait(true) : null;
-
-    private void OnCardButton(object? sender, RoutedEventArgs e)
-    {
-        if (sender is Button { DataContext: TerminalCardButtonItem item } && DataContext is TerminalViewViewModel vm)
-        {
-            vm.Press(item.Button);
-        }
-    }
 
     private void OnClose(object? sender, RoutedEventArgs e) => (DataContext as TerminalViewViewModel)?.Close();
 

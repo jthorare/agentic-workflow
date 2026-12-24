@@ -3,7 +3,9 @@
 Literal PR-body template with evidence embedding rules (CD13). Referenced by shipRelease and specToProvenPR.
 Referenced via: SHARED_DIR pattern (CD2).
 
-Write the body in the toolkit's plain style, `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/config/packs/style/plain/voice.md`: short sentences, one term per meaning, steps as numbered lists, and a tldraw diagram where a picture explains it better.
+Write the body in the toolkit's plain style, `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/config/packs/style/plain/voice.md`: short sentences, one term per meaning, steps as numbered lists, and a tldraw diagram where a picture explains it better (pick its format with `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/diagram-formats.md`).
+
+**Repo PR template wins.** When the repo has `.github/pull_request_template.md`, follow its required top-level headings (for example `## What`, `## Why`, `## How`, `## Media`, and `<details><summary>Agent Notes</summary>` with `### Evidence`, `### Tests`, `### Decisions` instead of top-level `## Summary` / `## Evidence`), and keep `Covers:` in the body where the template allows it. When `scripts/ci/check-pr-description.mjs` exists in the repo, run `node scripts/ci/check-pr-description.mjs --body-file <body.md>` before `gh pr create` and fix every reported error. Use the fallback layout below only when the repo has no PR template.
 
 ```markdown
 ## Summary

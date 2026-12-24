@@ -16,7 +16,10 @@ internal sealed partial class GraphAgentLoop
         var why = state.EndedAs switch
         {
             AgentSessionEnd.Lost => "lost: the session stopped heartbeating",
+            AgentSessionEnd.Interrupted => "interrupted: Sindri stopped while the session was working",
             AgentSessionEnd.Idle => "idle: the agent sat idle at its prompt with no report",
+            AgentSessionEnd.UsageLimit => "usage limit: the agent stopped on its usage limit with no report",
+            AgentSessionEnd.SwitchRequested => "switch: the session was closed for a switch with no report",
             AgentSessionEnd.Exit or AgentSessionEnd.Limit or null or _ => $"exit: the agent exited (code {state.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "unknown"}) without reporting",
         };
         var text = recovered.Reason is { } detail ? $"{why}; {detail}" : why;
@@ -29,7 +32,7 @@ internal sealed partial class GraphAgentLoop
         : state.EndedAs == AgentSessionEnd.Limit ? $"limit: the sandbox killed the session ({state.Limit?.Detail})"
         : null;
 
-    private static AgentNodeEnding TimedOut(TimeSpan timeout) =>
+    internal static AgentNodeEnding TimedOut(TimeSpan timeout) =>
         new(Outputs: null, string.Create(CultureInfo.InvariantCulture, $"timeout: the node ran past its limit of {timeout.TotalSeconds:0} s (time a person held it does not count)"));
 
     // The watch ends by its own cancel or by the session's end; either way its outcome was read already or is not wanted, so a cancelled or failed watch is not an error here.

@@ -6,7 +6,7 @@ using static Aw.Sindri.Tests.Callers.CallerRequests;
 namespace Aw.Sindri.Tests.ApiGoldens;
 
 /// <summary>
-/// The goldens of the proposal routes (issue 3787, piece 3): 'GET /sindri/proposals[?state=]', 'GET /sindri/proposals/{id}' and the owner's 'POST /sindri/proposals/{id}/reject'.
+/// The goldens of the proposal routes (issue 3787, piece 3): 'GET /sindri/proposals[?state=]', 'GET /sindri/proposals/{id}' and the owner's 'POST /sindri/proposals/{id}/reject' and '.../release'.
 /// A scenario seeds proposals through the host's store; the ids come from the golden host's id sequence.
 /// </summary>
 internal static class ProposalScenarios
@@ -28,7 +28,11 @@ internal static class ProposalScenarios
         ("proposals-id", "bad-id", _empty, "GET", "/sindri/proposals/nope", false),
         ("proposals-id-reject", "rejected", _two, "POST", "/sindri/proposals/{0}/reject", false),
         ("proposals-id-reject", "not-found", _empty, "POST", Missing + "/reject", false),
-        ("proposals-id-reject", "session-refused", _two, "POST", "/sindri/proposals/{0}/reject", true),
+        ("proposals-id-reject", "session", _two, "POST", "/sindri/proposals/{0}/reject", true),
+        ("proposals-id-release", "released", _two, "POST", "/sindri/proposals/{0}/release", false),
+        ("proposals-id-release", "not-releasable", _two, "POST", "/sindri/proposals/{0}/release", false),
+        ("proposals-id-release", "not-found", _empty, "POST", Missing + "/release", false),
+        ("proposals-id-release", "session", _two, "POST", "/sindri/proposals/{0}/release", true),
     ];
 
     /// <summary>The (slug, scenario) pairs of this class.</summary>
@@ -56,6 +60,11 @@ internal static class ProposalScenarios
         {
             var saved = (await store.Save(ProposalSeeds.Saving(title), ct)).Value;
             first = first.Length == 0 ? saved.Id.Value : first;
+        }
+
+        if (string.Equals(slug, "proposals-id-release", StringComparison.Ordinal) && (string.Equals(scenario, "released", StringComparison.Ordinal) || string.Equals(scenario, "session", StringComparison.Ordinal)))
+        {
+            _ = await store.Hold("skill:review", row.Seed[0], ct);   // why: only a parked proposal can be released
         }
 
         var path = row.Path.Replace("{0}", first, StringComparison.Ordinal);

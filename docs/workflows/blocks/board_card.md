@@ -2,7 +2,7 @@
 
 Read a stored Sindri board card by its required text field `cardId`. A test run reads the same views. The step never writes to the board.
 
-The step fails if the ID is invalid, the card or board is missing, the views are rebuilding or stalled, or a read fails. A PR that only appears on the open PR radar has no stored card.
+The step fails if the ID is invalid, the card or board is missing, the views are stalled, or a read fails. When the views are behind or rebuilding, the step waits for them (the `runs` page says how long). A PR that only appears on the open PR radar has no stored card.
 
 | Output | Type | Meaning |
 |---|---|---|
@@ -23,7 +23,7 @@ Read the card again before acting. Stop if `handsOff` is true or the version cha
   "version": 1, "name": "Read a board card",
   "nodes": [
     { "id": "start", "type": "manual", "config": {} },
-    { "id": "card", "type": "board_card", "config": { "cardId": "{{start.payload.cardId}}" } }
+    { "id": "card", "type": "board_card", "config": { "cardId": "{{trigger.payload.cardId}}" } }
   ],
   "edges": [ { "from": "start", "to": "card" } ]
 }

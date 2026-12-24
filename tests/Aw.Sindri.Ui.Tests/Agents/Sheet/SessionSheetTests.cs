@@ -102,7 +102,7 @@ public sealed class SessionSheetTests : FrameHost
     {
         var (window, _) = await Opened(Codex);
 
-        Assert.False(Visible(window, "SessionFocusRow"));
+        Assert.False(Visible(window, "SessionFocus"));
         Frame(window, "codex");
     });
 

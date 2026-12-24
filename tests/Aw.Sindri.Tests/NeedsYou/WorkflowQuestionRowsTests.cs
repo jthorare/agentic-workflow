@@ -43,9 +43,76 @@ public sealed class WorkflowQuestionRowsTests
         Assert.Equal(new NeedsYouSubject(SubjectKind.WorkflowRun, SubjectId.From("nightly.3:12")), row.Row.Subject);
         Assert.Equal("Ship the release?", row.Row.Title);
         Assert.Contains("yes", row.Row.Reason, StringComparison.Ordinal);
-        Assert.Contains("sindri answer <run>/<node>", row.Row.Cli, StringComparison.Ordinal);
-        Assert.Contains("nightly@3:12/ask", row.Row.Reason, StringComparison.Ordinal);
+        Assert.Equal(["yes", "no"], row.Row.Choices, StringComparer.Ordinal);
+        Assert.Equal("sindri answer nightly@3:12/ask [--text <text>] [--choice <choice>]", row.Row.Cli);
+        Assert.StartsWith("The workflow nightly asks. Choices: yes, no.", row.Row.Reason, StringComparison.Ordinal);
+        Assert.Equal("Answer the question", row.Row.Open.Label);
         Assert.Equal(asked.Sequence, row.Sequence);
+    }
+
+    [Fact]
+    public async Task A_node_with_an_underscore_is_filled_into_the_command()
+    {
+        await _v.Apply([Event(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(_run, NodeId.From("ask_owner"), "Ship?", [], Default: null, TimeoutAt: null, "service:workflow"))]);
+
+        var row = Assert.Single(await Rows()).Row;
+
+        Assert.Equal("sindri answer nightly@3:12/ask_owner [--text <text>] [--choice <choice>]", row.Cli);
+    }
+
+    [Fact]
+    public async Task Long_choices_keep_their_answer_values_and_the_command_target()
+    {
+        string[] choices = [new string('a', 121), new string('b', 121), new string('c', 121)];
+        await _v.Apply([Event(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(_run, NodeId.From("ask_owner"), "Ship?", choices, Default: null, TimeoutAt: null, "service:workflow"))]);
+
+        var row = Assert.Single(await Rows()).Row;
+
+        Assert.Equal(choices, row.Choices, StringComparer.Ordinal);
+        Assert.Contains("nightly@3:12/ask_owner", row.Cli, StringComparison.Ordinal);
+    }
+
+    private async Task<NeedsYouRow> Asked(IReadOnlyList<string> choices, bool freeText = false)
+    {
+        await _v.Apply([Event(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(_run, _ask, "Ship?", choices, Default: null, TimeoutAt: null, "service:workflow") { FreeText = freeText })]);
+        return Assert.Single(await Rows()).Row;
+    }
+
+    [Fact]
+    public async Task A_question_with_choices_takes_no_text_unless_it_says_so() =>
+        Assert.False((await Asked(["yes", "no"])).TakesText);
+
+    [Fact]
+    public async Task A_question_that_also_takes_your_own_words_says_so()
+    {
+        var row = await Asked(["yes", "no"], freeText: true);
+
+        Assert.True(row.TakesText);
+        Assert.Equal(["yes", "no"], row.Choices, StringComparer.Ordinal);
+    }
+
+    // why: the row shows a hidden character written out, and the workflow refuses that as an answer, so no list goes out
+    [Fact]
+    public async Task A_choice_that_cannot_be_shown_as_written_sends_no_choices_and_takes_text()
+    {
+        var row = await Asked(["\U0001F469\u200D\U0001F4BB build", "stop"]);
+
+        Assert.Null(row.Choices);
+        Assert.True(row.TakesText);
+    }
+
+    // why: an agent can ask again from the same node, under the same row id; the answer names which question it saw
+    [Fact]
+    public async Task The_row_names_the_question_it_shows_and_a_second_one_replaces_it()
+    {
+        var first = Question(_run);
+        await _v.Apply([first]);
+        var shown = Assert.Single(await Rows()).Row;
+        var second = Question(_run);
+        await _v.Apply([second]);
+        var now = Assert.Single(await Rows()).Row;
+
+        Assert.Equal((shown.Id, first.Sequence, second.Sequence), (now.Id, shown.Ask, now.Ask));
     }
 
     private LedgerEvent ItemQuestion(int item) =>
@@ -59,7 +126,8 @@ public sealed class WorkflowQuestionRowsTests
         var rows = (await Rows()).OrderBy(static r => r.Row.Id.Value, StringComparer.Ordinal).ToList();
 
         Assert.Equal(["question:nightly@3:12:ask:1", "question:nightly@3:12:ask:2"], rows.Select(static r => r.Row.Id.Value), StringComparer.Ordinal);
-        Assert.Contains("nightly@3:12/ask item 2", rows[1].Row.Reason, StringComparison.Ordinal);
+        Assert.StartsWith("The workflow nightly asks about item 2.", rows[1].Row.Reason, StringComparison.Ordinal);
+        Assert.Null(rows[1].Row.Choices);
         Assert.Contains("--item <item>", rows[1].Row.Cli, StringComparison.Ordinal);
         Assert.All(rows, static r => Assert.Equal("nightly@3:12/each/1", r.BatchWorkflow));
     }

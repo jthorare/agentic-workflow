@@ -2,7 +2,7 @@
 # NativeAOT smoke for bugfix-state (src/BugFix/Aw.BugFix.Host): publish it with PublishAot for the host RID, fail on any
 # trim/AOT (IL2xxx/IL3xxx) warning, then run the native binary through a bug fix in a temp git repository: init,
 # investigate, a ui-evidence run, a failing baseline run, reproduce, an attempt, a fixed candidate, its passing run, judge,
-# report, resume, and a usage error. judge and ui-evidence are stub scripts in the temp directory (AW_JUDGE_BIN,
+# report, resume, recover under a changed PATH, and a usage error. judge and ui-evidence are stub scripts in the temp directory (AW_JUDGE_BIN,
 # AW_UI_EVIDENCE_BIN), so the adapters run for real against them. The normalized output must equal expected.txt.
 # Output goes to artifacts/aot-bugfix-smoke/ (gitignored). The publish runs on a copy of the files it needs (the root
 # build files, src/Aw.Kernel, src/Aw.Kernel.Telemetry and src/Redaction (the host starts telemetry, which scrubs through
@@ -68,6 +68,7 @@ export AW_JUDGE_BIN="$work/stubs/judge" AW_UI_EVIDENCE_BIN="$work/stubs/ui-evide
 
 bin="$out/bin/bugfix-state"
 state="$work/state"
+rm -f "$out/raw.recover"
 step() { echo "## $*"; (cd "$repo" && "$bin" "$@") || echo "exit $?"; }
 evidence() { sed -n 's/.*"evidence":"\([^"]*\)".*/\1/p' "$out/raw.txt" | tail -1; }
 {
@@ -85,7 +86,12 @@ evidence() { sed -n 's/.*"evidence":"\([^"]*\)".*/\1/p' "$out/raw.txt" | tail -1
   step record-candidate --state "$state" --branch fix-a1 --cwd "$work/a1"
   step run-test --state "$state" --check tests/bug.test.sh --cwd "$work/a1" -- bash tests/bug.test.sh
 } >>"$out/raw.txt" 2>&1
+# recover: the same candidate proven again, red and fix, under another PATH (on a copy of the state, so the journey goes on).
+cp -R "$state" "$work/lost"
+git_ "$repo" worktree add -q --detach "$work/red" HEAD
+(export PATH="$PATH:/nowhere"; step recover --state "$work/recovered" --from "$work/lost" --candidate c1 --baseline-cwd "$work/red" --cwd "$work/a1") >>"$out/raw.recover" 2>&1
 {
+  cat "$out/raw.recover"
   step record-run c1 --state "$state" --evidence "$(evidence)"
   step judge c1 --state "$state"
   step advance report --state "$state" --unresolved

@@ -23,7 +23,10 @@ internal static class SettingsFromEnvironment
                 HeavyJob: LockPath(environment("AW_HEAVY_JOB_LOCK")) ?? Path.Combine(locks, "heavy-job.lock"),
                 HeavyJobHeld: string.Equals(environment("AW_HEAVY_LOCK_HELD"), "1", StringComparison.Ordinal),
                 HeavyJobSlots: slotCount ?? DefaultHeavyJobSlots,
-                IgnoredHeavyJobSlots: slots is not null && slotCount is null ? slots : null));
+                IgnoredHeavyJobSlots: slots is not null && slotCount is null ? slots : null)
+            {
+                QaStackHeld = string.Equals(environment("AW_QA_STACK_LOCK_HELD"), "1", StringComparison.Ordinal),
+            });
     }
 
     private static int? HeavyJobSlots(string? value) =>

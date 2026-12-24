@@ -9,6 +9,7 @@ namespace Aw.Sindri.Ui.Api.Sessions;
 /// <param name="Session">Session: the tmux session's name; null for a session caller.</param>
 /// <param name="Pane">Pane, as served; null for a session caller.</param>
 /// <param name="Socket">Socket: the tmux socket path; served on one session only.</param>
+/// <param name="RexBlock">Validated Rex block id when running in Rex, or null.</param>
 internal sealed record SessionHostView(
     string Kind,
     string Label,
@@ -17,4 +18,5 @@ internal sealed record SessionHostView(
     string? Terminal,
     string? Session,
     string? Pane,
-    string? Socket);
+    string? Socket,
+    string? RexBlock = null);

@@ -14,7 +14,7 @@ namespace Aw.Sindri.Tests.Workflows;
 
 /// <summary>
 /// The 'skill-proposer' starter end to end on the time-skipping server (issue 3787, piece 4): the shipped spec, the real prompt, code, condition, loop and notify blocks,
-/// a model that matches two of three findings to a skill, and a scripted agent for each draft. Two drafts come back; the third finding is counted as having no skill.
+/// a model that matches two of three findings to a skill, and a scripted agent for each draft whose report has the four fields a ready draft needs (since ad3cad9ab4 the summary counts ready drafts only). Two drafts come back; the third finding is counted as having no skill.
 /// </summary>
 [Lane(TestLane.Integration)]
 public sealed class SkillProposerRunTests
@@ -27,7 +27,7 @@ public sealed class SkillProposerRunTests
     public async Task Two_matched_findings_get_one_draft_each_and_the_unmatched_one_is_counted()
     {
         var model = new MatchingModel();
-        var agents = new FakeAgentNodeRuntime { Recovered = new AgentNodeRecovered("""{"report":{"title":"Say done only after the tests ran","files":["skills/review/SKILL.md"],"checks":"selftest passed"}}""", Reason: null) };
+        var agents = new FakeAgentNodeRuntime { Recovered = new AgentNodeRecovered("""{"report":{"title":"Say done only after the tests ran","rationale":"The skill never says to run the tests first.","description":"Adds the check.","files":["skills/review/SKILL.md"],"checks":"selftest passed","failing_example":"An assistant reports done with no test run.","counterexample":"A docs-only change needs no test run.","owner":"review skill","retire_when":"a shared deterministic check covers it"}}""", Reason: null) };
         var catalog = new FakeSkillCatalog([new SkillCatalogSeed("review", "Looks a pull request over."), new SkillCatalogSeed("bugHunt", "Fix-and-verify loop.")]);
         await using var rig = await GraphRig.StartAsync(agents, [new PromptBlock(model), new CodeBlock(new InProcessCodePort()), .. GraphBlockRegistry.SkillBlocks(catalog)]);
         var workflow = await rig.Define(GraphTemplates.Find("skill-proposer")!.Spec);

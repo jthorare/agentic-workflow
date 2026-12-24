@@ -1,0 +1,28 @@
+version: 1
+name: PR Babysitter - Review Comments
+description: Single-trigger graph on github.pr.comment that delegates allowlisted reviewer feedback (pinned in profile.yaml boards.babysitter.allowedReviewers) to pr-babysitter-core via workflow_call.
+concurrency: queue
+nodes:
+  - id: review_comment
+    type: connection_event
+    title: PR review comment received
+    config:
+      connection: "github:work"
+      event: "github.pr.comment"
+      filter: "exists(trigger.commenter) and trigger.commenter != trigger.author"
+  - id: call_core
+    type: run_workflow
+    title: Run pr-babysitter-core
+    config:
+      workflow: pr-babysitter-core
+      wait: true
+      payload:
+        repo: "{{review_comment.repo}}"
+        prNumber: "{{review_comment.number}}"
+        eventKind: review_comment
+        author: "{{review_comment.author}}"
+        reviewer: "{{review_comment.commenter}}"
+        threadId: "{{review_comment.threadId}}"
+edges:
+  - from: review_comment
+    to: call_core

@@ -43,12 +43,14 @@
     <ProjectReference Include="../../src/BugFix/Aw.BugFix.Features/Aw.BugFix.Features.csproj" />
     <ProjectReference Include="../../src/BugFix/Aw.BugFix.Infrastructure/Aw.BugFix.Infrastructure.csproj" />
     <ProjectReference Include="../../src/BugFix/Aw.BugFix.Host/Aw.BugFix.Host.csproj" />
+    <ProjectReference Include="../../src/Executor/Aw.Executor.Host/Aw.Executor.Host.csproj" />
     <ProjectReference Include="../../src/Sindri/Aw.Sindri.Core/Aw.Sindri.Core.csproj" />
     <ProjectReference Include="../../src/Sindri/Aw.Sindri.Features/Aw.Sindri.Features.csproj" />
     <ProjectReference Include="../../src/Sindri/Aw.Sindri.Infrastructure/Aw.Sindri.Infrastructure.csproj" />
     <ProjectReference Include="../../src/Sindri/Aw.Sindri.Host/Aw.Sindri.Host.csproj" />
     <ProjectReference Include="../../src/Sindri/Aw.Sindri.Ui/Aw.Sindri.Ui.csproj" />
     <ProjectReference Include="../../src/Sindri/Aw.Sindri.Ui.Desktop/Aw.Sindri.Ui.Desktop.csproj" />
+    <ProjectReference Include="../../src/Sindri/Aw.Sindri.Ui.Phone/Aw.Sindri.Ui.Phone.csproj" />
     <ProjectReference Include="../../src/Context/Aw.Context.Core/Aw.Context.Core.csproj" />
     <ProjectReference Include="../../src/Context/Aw.Context.Features/Aw.Context.Features.csproj" />
     <ProjectReference Include="../../src/Context/Aw.Context.Infrastructure/Aw.Context.Infrastructure.csproj" />
@@ -72,6 +74,9 @@
     <ProjectReference Include="../../src/Transcripts/Aw.Transcripts.Core/Aw.Transcripts.Core.csproj" />
     <ProjectReference Include="../../src/Transcripts/Aw.Transcripts.Features/Aw.Transcripts.Features.csproj" />
     <ProjectReference Include="../../src/Transcripts/Aw.Transcripts.Infrastructure/Aw.Transcripts.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/RemoteLink/Aw.RemoteLink.Core/Aw.RemoteLink.Core.csproj" />
+    <ProjectReference Include="../../src/RemoteLink/Aw.RemoteLink.Features/Aw.RemoteLink.Features.csproj" />
+    <ProjectReference Include="../../src/RemoteLink/Aw.RemoteLink.Infrastructure/Aw.RemoteLink.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

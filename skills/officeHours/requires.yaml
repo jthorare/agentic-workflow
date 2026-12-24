@@ -1,2 +1,4 @@
 bins: [git]
 skills: [formal-verify]
+# Optional MCP tools for `--linear <ID>`, used only when the server is connected (never in `mcp:`):
+#   linear: get_issue, list_comments, save_comment, save_issue, prepare_file_upload

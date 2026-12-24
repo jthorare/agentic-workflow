@@ -21,7 +21,8 @@ namespace Aw.Sindri.Features.HomeRuns;
 /// <param name="writer">Appends the pass's events.</param>
 /// <param name="scrubber">Scrubs the run's error before it reaches a row.</param>
 /// <param name="clock">The read time each row's source carries.</param>
-internal sealed class HomeRunsService(IWorkflowRunStore runs, IHomeViewReader view, HomeRowWriter writer, ITextScrubber scrubber, TimeProvider clock) : IScheduledService
+/// <param name="board">Where the read of the run store is noted, so a store that can't be read shows on Home as such (issue 5250).</param>
+internal sealed class HomeRunsService(IWorkflowRunStore runs, IHomeViewReader view, HomeRowWriter writer, ITextScrubber scrubber, TimeProvider clock, HomeSourceBoard board) : IScheduledService
 {
     /// <summary>The most failed runs one pass raises rows for (the newest first).</summary>
     internal const int FailedLimit = 200;
@@ -42,6 +43,7 @@ internal sealed class HomeRunsService(IWorkflowRunStore runs, IHomeViewReader vi
     {
         ArgumentNullException.ThrowIfNull(run);
         var failed = await runs.FailedUnseen(FailedLimit, cancellationToken).ConfigureAwait(false);
+        board.Record(new HomeSourceRead(HomeRunRows.SourceName, failed.IsSuccess, failed.IsError ? "the run store could not be read: " + failed.Error.Code : null));
         if (failed.IsError)
         {
             return failed.Error;

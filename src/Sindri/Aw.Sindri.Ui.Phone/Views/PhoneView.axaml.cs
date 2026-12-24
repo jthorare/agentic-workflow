@@ -1,0 +1,81 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Platform;
+using Avalonia.Threading;
+
+namespace Aw.Sindri.Ui.Phone.Views;
+
+/// <summary>The app's one view: the screen that shows, kept clear of the phone's edges and of its keyboard.</summary>
+internal sealed partial class PhoneView : UserControl
+{
+    private IInsetsManager? _insets;
+    private IInputPane? _keyboard;
+
+    public PhoneView()
+    {
+        InitializeComponent();
+    }
+
+    /// <inheritdoc />
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        (_insets, _keyboard) = (TopLevel.GetTopLevel(this)?.InsetsManager, TopLevel.GetTopLevel(this)?.InputPane);
+        _insets?.SafeAreaChanged += OnEdges;
+        _keyboard?.StateChanged += OnKeyboard;
+        Fit();
+    }
+
+    /// <inheritdoc />
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _insets?.SafeAreaChanged -= OnEdges;
+        _keyboard?.StateChanged -= OnKeyboard;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    /// <inheritdoc />
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+
+        // why: folding the phone changes the height that the keyboard's place is measured against
+        Fit();
+    }
+
+    private void OnEdges(object? sender, SafeAreaChangedArgs e) => Fit();
+
+    private void OnKeyboard(object? sender, InputPaneStateEventArgs e) => Fit();
+
+    /// <summary>How much of the bottom edge the keyboard covers.</summary>
+    /// <param name="state">Whether it is up.</param>
+    /// <param name="occluded">Where the phone says it is. iOS gives its size also as it goes away, so the size alone says nothing.</param>
+    /// <param name="height">The app's height. A keyboard that iOS puts below it covers nothing, though iOS calls it open.</param>
+    /// <returns>The height, or 0.</returns>
+    internal static double Covered(InputPaneState? state, Rect occluded, double height) => state == InputPaneState.Open ? Math.Clamp(height - occluded.Y, 0, occluded.Height) : 0;
+
+    /// <summary>Keeps the screen clear of the phone's edges and its keyboard, with the box being typed in on the screen.</summary>
+    /// <param name="edges">The phone's safe area.</param>
+    /// <param name="keyboard">The height the keyboard covers.</param>
+    internal void Fit(Thickness edges, double keyboard)
+    {
+        // The keyboard covers the bottom edge, so the larger of the two counts, never their sum.
+        Slot.Margin = new Thickness(edges.Left, edges.Top, edges.Right, Math.Max(edges.Bottom, keyboard));
+
+        // Home's banner and tab bar paint to the screen's edges, over that margin; what is on them stays inside it.
+        var below = keyboard >= edges.Bottom ? 0 : edges.Bottom;
+        Resources["Edge.Banner.Bleed"] = new Thickness(-edges.Left, 0, -edges.Right, 0);
+        Resources["Edge.Banner.Inset"] = new Thickness(edges.Left, 0, edges.Right, 0);
+        Resources["Edge.Tabs.Bleed"] = new Thickness(-edges.Left, 0, -edges.Right, -below);
+        Resources["Edge.Tabs.Inset"] = new Thickness(edges.Left, 0, edges.Right, below);
+
+        // A screen scrolls to a box that takes the focus, not to one the keyboard comes up over.
+        if (keyboard > 0 && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control focused)
+        {
+            // why: the screen has its new height only after the next layout
+            Dispatcher.UIThread.Post(focused.BringIntoView, DispatcherPriority.Background);
+        }
+    }
+
+    private void Fit() => Fit(_insets?.SafeAreaPadding ?? default, Covered(_keyboard?.State, _keyboard?.OccludedRect ?? default, Bounds.Height));
+}

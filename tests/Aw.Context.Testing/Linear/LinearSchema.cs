@@ -6,10 +6,10 @@ namespace Aw.Context.Testing.Linear;
 internal static class LinearSchema
 {
     public static readonly IReadOnlyList<string> Queries =
-        ["issues", "issue", "comment", "comments", "viewer", "organization", "teams", "users", "issueLabels", "workflowStates", "cycles", "projects", "documents", "projectUpdates"];
+        ["issues", "issue", "comment", "comments", "viewer", "organization", "teams", "users", "issueLabels", "workflowStates", "cycles", "projects", "project", "documents", "projectUpdates", "projectUpdate"];
 
     public static readonly IReadOnlyList<string> Mutations =
-        ["issueCreate", "issueUpdate", "commentCreate", "commentUpdate", "attachmentLinkURL", "issueArchive", "issueLabelCreate"];
+        ["issueCreate", "issueUpdate", "commentCreate", "commentUpdate", "attachmentLinkURL", "issueArchive", "issueLabelCreate", "projectCreate", "projectUpdate", "projectUpdateCreate"];
 
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<LinearInputField>> Inputs = new Dictionary<string, IReadOnlyList<LinearInputField>>(StringComparer.Ordinal)
     {
@@ -28,6 +28,13 @@ internal static class LinearSchema
         ["CommentCreateInput"] = [new("id", "String"), new("body", "String", Required: true), new("issueId", "String", Required: true), new("parentId", "String")],
         ["CommentUpdateInput"] = [new("body", "String", Required: true)],
         ["IssueLabelCreateInput"] = [new("id", "String"), new("name", "String", Required: true), new("teamId", "String"), new("color", "String")],
+        ["ProjectCreateInput"] =
+        [
+            new("id", "String"), new("name", "String", Required: true), new("teamIds", "String", Required: true, List: true), new("description", "String"),
+            new("leadId", "String"), new("startDate", "TimelessDate"), new("targetDate", "TimelessDate"),
+        ],
+        ["ProjectUpdateInput"] = [new("name", "String"), new("description", "String"), new("leadId", "String"), new("startDate", "TimelessDate"), new("targetDate", "TimelessDate")],
+        ["ProjectUpdateCreateInput"] = [new("id", "String"), new("projectId", "String", Required: true), new("body", "String"), new("health", "ProjectUpdateHealthType")],
     };
 
     /// <summary>The answer to __type(name:), or null for a type the fake doesn't know.</summary>

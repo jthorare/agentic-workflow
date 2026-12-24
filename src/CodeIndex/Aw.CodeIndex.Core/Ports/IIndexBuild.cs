@@ -5,17 +5,23 @@ namespace Aw.CodeIndex.Core.Ports;
 
 /// <summary>
 /// One build file in progress (spec §4.1, §5.7): the only way to write an index. Dispose without publishing deletes the
-/// file and leaves the live index alone.
+/// file, unless <see cref="Keep"/> was called, and leaves the live index alone.
 /// </summary>
 public interface IIndexBuild : IAsyncDisposable
 {
     /// <summary>True when this build started from a copy of the live index; false for a first build or one that started over (integrity check failed, SND-CODEIDX-010, or another schema).</summary>
     public bool Incremental { get; }
 
-    /// <summary>The header of the index this build copied, or null when it started from scratch; the planner's stamps come from it.</summary>
+    /// <summary>The header of the index this build copied, or null when it started from scratch or was resumed; the planner's stamps come from it.</summary>
     public IndexHeader? Previous { get; }
 
-    /// <summary>The file rows the build file holds.</summary>
+    /// <summary>True when this build continues one that was interrupted (<see cref="IIndexStore.ResumeOrBegin"/>): every stored file whose blob is the snapshot's is already read, under the stamp asked for.</summary>
+    public bool Resumed { get; }
+
+    /// <summary>Makes the dispose of an unpublished build keep its file for the next <see cref="IIndexStore.ResumeOrBegin"/>: the build was stopped, or failed while its file is good. Does nothing for a published build or one of <see cref="IIndexStore.BeginBuild"/>.</summary>
+    public void Keep();
+
+    /// <summary>The file rows the build file holds. A file still to be read again under a new stamp has an empty blob.</summary>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>Path, blob and parsed flag per file.</returns>
     public ValueTask<Result<IReadOnlyList<StoredFile>>> StoredFiles(CancellationToken cancellationToken);
@@ -60,6 +66,16 @@ public interface IIndexBuild : IAsyncDisposable
     /// <returns>Success.</returns>
     public ValueTask<Result<Unit>> AddEdges(IReadOnlyList<EdgeRecord> edges, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Makes the stored edges of a basis exactly the given ones, as clearing that basis and adding them would, but writes only the sites (source, line, target name
+    /// and kind) whose rows differ. A site's rows keep the order they were given in.
+    /// </summary>
+    /// <param name="basis">Syntax or graphify.</param>
+    /// <param name="edges">Every edge of that basis.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>How many rows were removed and added.</returns>
+    public ValueTask<Result<EdgeSync>> SyncEdges(EdgeBasis basis, IReadOnlyList<EdgeRecord> edges, CancellationToken cancellationToken);
+
     /// <summary>Empties the graph tables and fills them from a run.</summary>
     /// <param name="graph">The checked graph; an empty one when the layer is not ok.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
@@ -96,7 +112,7 @@ public interface IIndexBuild : IAsyncDisposable
 
     /// <summary>Finishes the build: writes the meta (counting files, symbols and edges itself; the counts in <paramref name="meta"/> are ignored), checks integrity, leaves the file immutable with no sidecars and swaps the pointer.</summary>
     /// <param name="meta">The header.</param>
-    /// <param name="cancellationToken">Cancels the call; a cancel before the swap leaves the live index alone.</param>
+    /// <param name="cancellationToken">Cancels the call until the integrity check passed, which leaves the live index alone; after it the publish goes on to its end.</param>
     /// <returns>The published header; SND-CODEIDX-010 when the integrity check fails (nothing is published).</returns>
     public ValueTask<Result<IndexHeader>> Publish(IndexMeta meta, CancellationToken cancellationToken);
 }

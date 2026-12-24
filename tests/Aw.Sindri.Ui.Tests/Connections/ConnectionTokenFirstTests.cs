@@ -108,6 +108,7 @@ public sealed class ConnectionTokenFirstTests
     [InlineData("SND-CONN-018", "Linear refused the token.")]
     [InlineData("SND-CONN-019", "Couldn't reach Linear to check the token.")]
     [InlineData("SND-CONN-020", "Linear is limiting requests right now, so the token wasn't checked. Wait a minute, then try again.")]
+    [InlineData("SND-CONN-021", "Linear needs this token authorized for your organization's SSO. Authorize it there, then try again.")]
     public async Task A_refused_or_unchecked_token_names_the_service_in_words_and_no_code(string code, string words)
     {
         var tile = await Tile("linear");
@@ -121,11 +122,12 @@ public sealed class ConnectionTokenFirstTests
         Assert.DoesNotContain("SND-", tile.ErrorText, StringComparison.Ordinal);
     }
 
-    // #4428: only a refused key (018) is the token's fault; 019 and 020 never judged it, so the pasted token stays, Try again is live, and the line is amber, not red.
+    // #4428: only a refused key (018) is the token's fault; 019, 020 and 021 (the organization wants it authorized for SSO) don't ask for another one, so the pasted token stays, Try again is live, and the line is amber, not red.
     [Theory]
     [InlineData("SND-CONN-018", false, false)]
     [InlineData("SND-CONN-019", true, true)]
     [InlineData("SND-CONN-020", true, true)]
+    [InlineData("SND-CONN-021", true, true)]
     public async Task A_check_that_never_judged_the_token_keeps_it_and_shows_amber_only_a_refused_token_clears(string code, bool kept, bool caution)
     {
         var tile = await Tile("github");

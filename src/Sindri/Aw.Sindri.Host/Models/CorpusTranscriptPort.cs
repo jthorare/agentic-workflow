@@ -44,7 +44,7 @@ internal sealed class CorpusTranscriptPort(ITranscriptCorpus corpus) : IGraphTra
                 continue;   // why: a file that went away or can't be read between the list and the read is skipped, not the whole list
             }
 
-            turns.AddRange(read.Value.Turns.Where(t => t.Role == TurnRole.Human && t.At >= query.Since).Select(t => new HumanTurnRef(t.Ref.Value, session.Ref.Value, t.At)));
+            turns.AddRange(read.Value.Turns.Where(t => t.Role == TurnRole.Human && t.At >= query.Since).Select(t => new HumanTurnRef(t.Ref.Value, session.Ref.Value, t.At, TranscriptProviderNames.Of(session.Provider))));
         }
 
         return Kernel.Results.Success<IReadOnlyList<HumanTurnRef>>([.. turns.OrderByDescending(static t => t.At).ThenBy(static t => t.Ref, StringComparer.Ordinal)]);

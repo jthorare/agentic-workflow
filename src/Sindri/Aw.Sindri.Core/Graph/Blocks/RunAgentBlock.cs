@@ -42,6 +42,7 @@ public sealed class RunAgentBlock : IGraphBlock
         new("timeout", BlockFieldType.Text, Required: false, Caption: "Stop after"),
         new("connections", BlockFieldType.TextList, Required: false, Caption: "Connections it can use"),
         new("resources", BlockFieldType.Map, Required: false, Caption: "Resources it needs"),
+        new("allowPush", BlockFieldType.Boolean, Required: false, Caption: "Allow git push and PR creation"),
     ]);
 
     /// <inheritdoc />

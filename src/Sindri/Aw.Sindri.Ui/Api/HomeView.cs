@@ -9,4 +9,5 @@ namespace Aw.Sindri.Ui.Api;
 /// <param name="Moving">The page's moving rows.</param>
 /// <param name="Cursor">The id to send as 'after' for the next page, or null at the end.</param>
 /// <param name="Degraded">What makes the page less than whole; empty when nothing does.</param>
-internal sealed record HomeView(AsOfView AsOf, HomeCountsView Counts, IReadOnlyList<HomeRowView> NeedsYou, IReadOnlyList<HomeRowView> Moving, string? Cursor, IReadOnlyList<HomeDegradedView> Degraded);
+/// <param name="Sources">Every source Home reads and how its last read went; null from a Sindri older than issue 5250.</param>
+internal sealed record HomeView(AsOfView AsOf, HomeCountsView Counts, IReadOnlyList<HomeRowView> NeedsYou, IReadOnlyList<HomeRowView> Moving, string? Cursor, IReadOnlyList<HomeDegradedView> Degraded, IReadOnlyList<HomeSourceHealthView>? Sources = null);

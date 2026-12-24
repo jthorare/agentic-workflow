@@ -24,18 +24,16 @@ internal static class T3Projects
     /// <param name="left">A folder.</param>
     /// <param name="right">Another.</param>
     /// <returns>True when they are.</returns>
-    public static bool Same(string left, string right) => string.Equals(Normal(left), Normal(right), StringComparison.Ordinal);
+    public static bool Same(string left, string right) => string.Equals(RealPath.Normal(left), RealPath.Normal(right), StringComparison.Ordinal);
 
     private static T3Project? Holding(IReadOnlyList<T3Project> projects, string path)
     {
-        var target = Normal(path);
+        var target = RealPath.Normal(path);
         return projects
-            .Select(static p => (Project: p, Root: Normal(p.Root)))
+            .Select(static p => (Project: p, Root: RealPath.Normal(p.Root)))
             .Where(p => string.Equals(p.Root, target, StringComparison.Ordinal) || target.StartsWith(p.Root + Path.DirectorySeparatorChar, StringComparison.Ordinal))
             .OrderByDescending(static p => p.Root.Length)
             .Select(static p => p.Project)
             .FirstOrDefault();
     }
-
-    private static string Normal(string path) => Path.TrimEndingDirectorySeparator(RealPath.Of(path) ?? Path.GetFullPath(path));   // macOS /tmp is /private/tmp: both sides compare as real paths
 }

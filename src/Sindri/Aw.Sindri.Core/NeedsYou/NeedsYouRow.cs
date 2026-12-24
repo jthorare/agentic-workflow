@@ -56,6 +56,28 @@ public sealed record NeedsYouRow(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public StatusSandbox? Sandbox { get; init; }
 
+    /// <summary>
+    /// On a 'question' row, whether its answer can let a risky command run (a push, merge, deploy, delete or extra usage), joined at read time from the question's triage row. A risk that isn't known yet
+    /// reads as true. Null (omitted) on every other row and in the stored view.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? HighRisk { get; init; }
+
     /// <summary>The decision a 'decision' row asks, joined at read time from the pending decisions (issue #2789); null on every other row and in the stored view.</summary>
     public NeedsYouDecision? Decision { get; init; }
+
+    /// <summary>
+    /// On a workflow's question row, the answers it offers, in the node's order and exactly as the node wrote them, so each can be sent back: a choice has no length limit and may have line breaks.
+    /// Null (omitted) when the question offers none, when one of them can't be shown as written, and on every other row. Whether typed text is taken is <see cref="TakesText"/>.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Choices { get; init; }
+
+    /// <summary>On a workflow's question row, true when the person may answer with a text of their own; false (omitted) when only a choice answers, and on every other row.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool TakesText { get; init; }
+
+    /// <summary>On a workflow's question row, the version of the question it shows: an answer sends it back as 'ask', and is refused when the node has asked again since. Null (omitted) on every other row.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? Ask { get; init; }
 }

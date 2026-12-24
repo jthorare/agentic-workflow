@@ -11,4 +11,7 @@ public enum ScrubMode
 
     /// <summary>'scrub --install-pre-commit [--repo PATH] [--bin PATH]': the pre-commit hook is written.</summary>
     InstallPreCommit,
+
+    /// <summary>'scrub --pushed &lt;sha&gt;[:&lt;remote sha&gt;]...': the added lines of each commit a push would send are scanned; a finding is SND-SCRUB-007, a commit that can't be read SND-SCRUB-008.</summary>
+    Pushed,
 }

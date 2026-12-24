@@ -56,7 +56,8 @@ internal sealed partial class NeedsYouRowViewModel : ObservableObject
     /// <summary>The name screen readers hear: the urgency word, the chip, the title and the id, and "new" while the row is unseen (§11.3).</summary>
     public string AccessibleName => Labels.NeedsYouRowName(UrgencyWord, Entry.Chip?.Word ?? "", Entry.Title, IdShown, Entry.Urgency == NeedsYouUrgency.Pulse && !_seen);
 
-    private string UrgencyWord => Entry.Urgency switch
+    // why: a question and a failure share the colour urgency, and nothing failed when a run asks
+    private string UrgencyWord => string.Equals(Entry.Kind, NeedsYouKinds.Question, StringComparison.Ordinal) ? Labels.UrgencyQuestion : Entry.Urgency switch
     {
         NeedsYouUrgency.Pulse => Labels.UrgencyPulse,
         NeedsYouUrgency.Colour => Labels.UrgencyColour,
@@ -81,7 +82,7 @@ internal sealed partial class NeedsYouRowViewModel : ObservableObject
     /// <summary>Where Enter and a click on the title go: the row's own sheet, keyed on the row id (never the subject).</summary>
     public DeepLink SheetLink => new(DeepLinkKind.NeedsYou, Entry.Id);
 
-    /// <summary>Where a click on the row goes, from Home, the inbox or the tray: the served route when there is one, else the row's own sheet.</summary>
+    /// <summary>Where a click on the row goes, from Home, the inbox or the tray: the served route when there is one, else the row's own sheet. The shell keeps a workflow's question on its row (#5368).</summary>
     public DeepLink OpenLink => RouteLink ?? SheetLink;
 
     /// <summary>True when the row names an item, so it offers Open.</summary>

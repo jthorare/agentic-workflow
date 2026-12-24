@@ -4,7 +4,7 @@ Runs a C# method body on a value and hands on what it returns. Use it for the sm
 
 | Config | Type | Meaning |
 |---|---|---|
-| `input` | text, optional | A reference such as `{{triage.items}}`, or any JSON text. The code gets it as `JsonNode? input`; `null` when the node has none. |
+| `input` | text, optional | A single reference such as `{{triage.items}}` reaches the code as that value. Any other text, such as JSON that mixes text and references, reaches it as one JSON string: read it with `JsonNode.Parse(input!.GetValue<string>())`. The code gets it as `JsonNode? input`; `null` when the node has none. |
 | `code` | text | The body of a method that returns any value. It is read as written: a `{{` in it is C#, not a reference. `System`, `System.Linq`, `System.Collections.Generic`, `System.Text.Json`, `System.Text.Json.Nodes` and `System.Text.RegularExpressions` are in scope. |
 | `repo` | text, optional | A repo of the profile. The code may read its folder, and write nothing. |
 | `branch` | text, optional | Accepted for a later change; today the code reads the repo folder as it is checked out. |

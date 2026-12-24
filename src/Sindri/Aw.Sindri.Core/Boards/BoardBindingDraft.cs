@@ -1,0 +1,9 @@
+namespace Aw.Sindri.Core.Boards;
+
+/// <summary>Candidate binding fields checked by <see cref="BoardBindingRules.Validate"/> (issue 5248).</summary>
+/// <param name="Column">The watched board column.</param>
+/// <param name="Event">The event kind ('enter', 'exit' or 'action').</param>
+/// <param name="ActionName">Action name when Event is 'action', or null.</param>
+/// <param name="OutcomeDestination">Optional column moved to on success.</param>
+/// <param name="SpecHash">Pinned workflow spec hash ('sha256:...').</param>
+public sealed record BoardBindingDraft(string? Column, string? Event, string? ActionName, string? OutcomeDestination, string? SpecHash);

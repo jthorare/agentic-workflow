@@ -133,7 +133,9 @@ public sealed class RunWorkflowServiceTests
     {
         await Create(concurrency: null, activate: true);
         var launch = LaunchId.From("LCH-" + new string('0', 31) + "1");
-        _launches.Add(launch, WorkflowRunId.Of(WorkflowSlug.From("morning-checker"), 1, 1));
+        var parent = WorkflowRunId.Of(WorkflowSlug.From("morning-checker"), 1, 1);
+        _launches.Add(launch, parent);
+        _ = (await _runs.Insert(new WorkflowRun(parent, WorkflowId.From("WF-00000000000000000000000000000002"), 1, "{\"kind\":\"manual\"}", WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, _clock.GetUtcNow(), EndedAt: null), Token)).Value;
         using var caller = _callers.Enter(new CallerContext(CallerClass.Session, Terminal: false, "session:s1", _ids.New<CommandId>(), _ids.New<CorrelationId>(), Repo: null, launch));
 
         var result = await _service.Handle(new RunWorkflowRequest(_slug, Payload: null, "session:s1"), Token);

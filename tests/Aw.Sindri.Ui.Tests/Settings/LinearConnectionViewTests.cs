@@ -90,9 +90,9 @@ public sealed class LinearConnectionViewTests : FrameHost
     });
 
     [Fact]
-    public Task An_agent_session_gets_no_Linear_row() => OnUi(async () =>
+    public Task An_agent_session_gets_the_Linear_row() => OnUi(async () =>
     {
-        Server.LinearConnectionAnswer = RouteAnswer.Problem("linear-connection", "session-refused");
+        Server.LinearConnectionAnswer = RouteAnswer.Api("linear-connection", "session");
         var card = Card();
         var (window, _) = ShowSettings(card);
         Assert.True(Find<Control>(window, "LinearSettingsSlot").IsEffectivelyVisible);
@@ -100,7 +100,7 @@ public sealed class LinearConnectionViewTests : FrameHost
         await card.Refresh(_api, Token);
         Settle(window);
 
-        Assert.False(Find<Control>(window, "LinearSettingsSlot").IsEffectivelyVisible);
+        Assert.True(Find<Control>(window, "LinearSettingsSlot").IsEffectivelyVisible);
         window.Close();
     });
 

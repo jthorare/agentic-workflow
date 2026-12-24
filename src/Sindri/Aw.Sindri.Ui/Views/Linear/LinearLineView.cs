@@ -8,7 +8,7 @@ using AvaloniaRun = Avalonia.Controls.Documents.Run;
 
 namespace Aw.Sindri.Ui.Views.Linear;
 
-#pragma warning disable MA0182 // why: LinearIssueSheetView.axaml places it in a data template, which the analyzer cannot see
+#pragma warning disable MA0182 // why: LinearIssueSheetView.axaml and ThreadedCommentPanel.axaml place it in a data template, which the analyzer cannot see
 /// <summary>One line of an issue's description or a comment: its runs as text, a link run as a button that opens it in the browser (the run's text already names its host).</summary>
 internal sealed class LinearLineView : SelectableTextBlock
 {

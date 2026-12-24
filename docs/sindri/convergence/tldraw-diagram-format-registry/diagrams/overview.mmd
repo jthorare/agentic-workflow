@@ -1,0 +1,10 @@
+flowchart LR
+  G1["Voice & 7 Skills"] --> G2["15-Format Registry"]
+  G2 --> S1["diagram.json Specs"]
+  G2 --> S2["Mermaid .mmd (Flow Only)"]
+  S1 --> R1["draw_diagrams.mjs"]
+  S2 --> R1
+  R1 --> R2["Modular Renderers + DBChart ER"]
+  R2 --> L1["Zero-Lint & Sindri Dark Gate"]
+  L1 --> O1["Clean SVGs"]
+  O1 --> O2["TDD, Share & Deck"]

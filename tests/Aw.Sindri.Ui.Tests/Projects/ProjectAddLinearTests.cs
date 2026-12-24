@@ -57,6 +57,22 @@ public sealed class ProjectAddLinearTests
     }
 
     [Fact]
+    public async Task A_rows_name_and_lead_are_drawn_without_escape_sequences_controls_or_bidi_marks()
+    {
+        var list = System.Text.Json.Nodes.JsonNode.Parse(GoldenFiles.Api("projects-linear", "some"))!;
+        var first = list["projects"]![0]!;
+        first["name"] = "api\u001B[31m cleanup\u202E";
+        first["lead"] = "Ana\u200F Ruiz\u0007";
+        _f.Server.LinearAnswer = new RouteAnswer(HttpStatusCode.OK, list.ToJsonString());
+
+        var add = await Opened();
+
+        var row = add.LinearRows.Single(r => string.Equals(r.Key, first["key"]!.GetValue<string>(), StringComparison.Ordinal));
+        Assert.Equal(("api cleanup", "Attach api cleanup"), (row.Name, row.AttachName));
+        Assert.StartsWith("Lead: Ana Ruiz · ", row.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void One_open_issue_is_singular() =>
         Assert.Equal("Lead: Sam · Paused · 1 open issue", Labels.ProjectLinearDetail("Sam", "paused", 1));
 

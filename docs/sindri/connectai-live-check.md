@@ -34,7 +34,7 @@ Proof that a hit came from the owned index is the `rrf:records` / `rrf:records-d
    - GitHub: a fine-grained read-only token covering exactly the listed repos (Issues, Pull requests, Metadata, all read). Entered at the `connect` prompt.
    - Linear: a read-only API key, entered at the `sindri index connect linear` prompt like the others. A pointer you write yourself (`env:NAME`, `file:/abs/path` mode 0600, `op:vault/item/field`, or `keychain:` on macOS) works too.
    - Slack: a bot token. Scopes the prompt names: `channels:history`, `channels:read`, plus `groups:history` for private channels. The bot must be invited to each listed channel. Direct messages are never read. Entered at the `connect` prompt.
-5. `connect` is the human's verb. It refuses agent sessions (`SND-AUTH-002`) and needs a real terminal. If you are an agent, ask the person at the keyboard to run it, or run it in the terminal they gave you.
+5. `connect` reads the token at the terminal. An agent session with no terminal passes it in an environment variable with `--token-env NAME`.
 
 ## 3. Steps
 
@@ -81,7 +81,7 @@ sindri index connect github
 
 Prompts once for the token (not echoed). It first reads one issue page from every listed repo and stores the token only if all pass. Expected: `github connected: the token reads all N listed repos and is stored at <pointer>; the profile points to it.` then `Saved. The profile points to it and applies on save.`
 
-Failures: `SND-INDEX-009` the token was refused (nothing saved; make a new one); `SND-INDEX-010` the token can't read some listed repos (they are named); `SND-INDEX-011` the profile lists no repo; `SND-AUTH-002` you are in an agent session, or stdin is not a terminal.
+Failures: `SND-INDEX-009` the token was refused (nothing saved; make a new one); `SND-INDEX-010` the token can't read some listed repos (they are named); `SND-INDEX-011` the profile lists no repo; `SND-AUTH-002` stdin is not a terminal and no `--token-env` was given.
 
 ### 3.5 Connect Linear
 

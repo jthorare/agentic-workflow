@@ -19,4 +19,5 @@ These rules set structure, not tone. Write a reply to the owner in their casual 
 
 Draw a diagram when a picture explains it better than text: a flow, an architecture, a state machine, a before and after.
 Draw it in the tldraw offline app, as `skills/system-design/scripts/draw_diagrams.mjs` does, and embed the exported SVG.
+Pick the format from the question the picture answers, using `skills/_shared/diagram-formats.md`. A flowchart is never the default.
 Use a mermaid block only when the tldraw app is not running, and say so under the diagram.

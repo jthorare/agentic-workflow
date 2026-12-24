@@ -59,6 +59,9 @@ internal sealed class FlakyViewStore(InMemoryViewStore inner) : IViewStore, IVie
     public ValueTask<Result<TRow?>> Get<TRow>(string view, string key, CancellationToken cancellationToken)
         where TRow : class => FailReads ? ValueTask.FromResult<Result<TRow?>>(Unreadable) : inner.Get<TRow>(view, key, cancellationToken);
 
+    public ValueTask<Result<ViewRowSnapshot<TRow>>> GetSnapshot<TRow>(string view, string key, CancellationToken cancellationToken)
+        where TRow : class => FailReads ? ValueTask.FromResult<Result<ViewRowSnapshot<TRow>>>(Unreadable) : inner.GetSnapshot<TRow>(view, key, cancellationToken);
+
     public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
         where TRow : class => FailReads ? ValueTask.FromResult<Result<IReadOnlyList<TRow>>>(Unreadable) : inner.List<TRow>(view, cancellationToken);
 
@@ -66,6 +69,11 @@ internal sealed class FlakyViewStore(InMemoryViewStore inner) : IViewStore, IVie
         where TRow : class => FailReads
             ? ValueTask.FromResult<Result<IReadOnlyList<TRow>>>(Unreadable)
             : inner.Range<TRow>(view, afterKey, beforeKey, max, cancellationToken);
+
+    public ValueTask<Result<IReadOnlyList<TRow>>> RangeDescending<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
+        where TRow : class => FailReads
+            ? ValueTask.FromResult<Result<IReadOnlyList<TRow>>>(Unreadable)
+            : inner.RangeDescending<TRow>(view, afterKey, beforeKey, max, cancellationToken);
 
     public ValueTask<Result<IReadOnlyList<TRow>>> Where<TRow>(string view, ViewColumn column, string value, CancellationToken cancellationToken)
         where TRow : class => FailReads

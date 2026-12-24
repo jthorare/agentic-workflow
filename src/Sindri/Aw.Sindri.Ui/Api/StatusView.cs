@@ -11,6 +11,7 @@ namespace Aw.Sindri.Ui.Api;
 /// <param name="Views">The views' freshness (API P2 ViewsStatus, §2.3; its stall fields aren't read); null or absent when unknown.</param>
 /// <param name="Health">The health word and problems (UI spec E-14, API P2); null or absent when unknown.</param>
 /// <param name="Sessions">The session collector's counts (collector spec CA-8): live, asking and failed sources; absent before CO-3.</param>
+/// <param name="SelfHeal">The self-heal drafts (#5152): count, newest time and folder; absent while there is none, and from a Sindri that predates it.</param>
 internal sealed record StatusView(
     bool Running,
     int Pid,
@@ -21,4 +22,5 @@ internal sealed record StatusView(
     int? ApiVersion = null,
     AsOfView? Views = null,
     HealthView? Health = null,
-    SessionCountsView? Sessions = null);
+    SessionCountsView? Sessions = null,
+    SelfHealView? SelfHeal = null);

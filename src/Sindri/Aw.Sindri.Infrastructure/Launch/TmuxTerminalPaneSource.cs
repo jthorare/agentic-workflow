@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
@@ -9,16 +10,18 @@ using Aw.Sindri.Core.Sessions;
 namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>
-/// The tmux <see cref="ITerminalPaneSource"/> (agents spec §15.7, way C): polls 'capture-pane -e -p' on one pane id, up to 30 times a second and only
-/// while the stream is open, and types with 'send-keys' and 'paste-buffer -p'. Every call passes <see cref="TmuxAllowlist"/> first and drops TMUX from
-/// its environment. It never attaches, never enters copy-mode and never resizes a foreign window. It logs no frame or key.
+/// The tmux <see cref="ITerminalPaneSource"/> (agents spec §15.7, way C): polls 'capture-pane -e -p' on one pane id only while the stream is open, at the rate
+/// <see cref="TerminalPoll"/> gives for the pane's attention, and on a control client's word that the pane wrote (no faster, but for a moment after a key), and types with 'send-keys' and 'paste-buffer -p' through the
+/// a buffer of each paste's own (<see cref="TmuxPasteBuffer"/>). Every call passes <see cref="TmuxAllowlist"/> first and drops TMUX from
+/// its environment. While a session is viewed a control client is attached to it (<see cref="TmuxControlHub"/>); it never enters copy-mode or resizes a foreign window. It logs no frame or key.
+/// A test gives a long tick in place of the poll rate's wait, so only a wake can make the next capture (issue 5921).
 /// </summary>
-internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, ITerminalPaneLocator locator) : ITerminalPaneSource
+internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, ITerminalPaneLocator locator, Action<string>? warn = null, TimeProvider? time = null, int clients = 32, TimeSpan? tick = null) : ITerminalPaneSource, IDisposable
 {
     private const int TimedOut = 124;   // the exit code timeout(1) uses
-    private const string PasteBuffer = "sindri-paste";
-    private static readonly TimeSpan _tick = TimeSpan.FromMilliseconds(33);   // 30 a second
     private static readonly TimeSpan _callBudget = TimeSpan.FromSeconds(5);
+    private readonly TmuxWindowSizes _sizes = new();
+    private readonly TmuxControlHub _hub = new(options, time ?? TimeProvider.System, warn, clients);
 
     /// <inheritdoc/>
     public async ValueTask<Result<IOpenTerminalPane>> Open(SessionRef session, HostSize? size, CancellationToken cancellationToken)
@@ -30,15 +33,17 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
         }
 
 #pragma warning disable CA2000 // disposed in the finally below on every failure path; on success it is handed to the caller
-        PaneStream? stream = new(options, found.Value);
+        PaneStream? stream = new(options, found.Value, tick, _sizes);
 #pragma warning restore CA2000
         try
         {
-            if (await stream.Facts(cancellationToken).ConfigureAwait(false) is null)
+            if (await stream.Facts(cancellationToken).ConfigureAwait(false) is not { } initial)
             {
                 return SindriErrors.AgentPaneGone.With("tmux or the session is gone");
             }
 
+            stream.Seed(initial);
+            stream.Join(_hub);
             var opened = stream;
             stream = null;   // the caller owns it now
             return opened;
@@ -52,28 +57,48 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
         }
     }
 
-    private sealed partial class PaneStream(TmuxHostOptions options, TerminalTarget target) : IOpenTerminalPane
+    private sealed partial class PaneStream(TmuxHostOptions options, TerminalTarget target, TimeSpan? tick, TmuxWindowSizes sizes) : IOpenTerminalPane
     {
-        private readonly SemaphoreSlim _kick = new(0);
+        private readonly SemaphoreSlim _kick = new(0, 1);
         private readonly Lock _view = new();   // guards _back, _hist, _alt and _seenBack: the pump reads them, the receive loop sets them
         private int _back;   // rows above the live screen the view shows; 0 is live
         private int _hist;   // the history size of the last capture, 0 on the alternate screen
         private bool _alt;
+        private int _width;
+        private int _height;
+        private bool _dead;
+        private bool _mouseAny;
+        private bool _mouseSgr;
         private int _seenBack;   // the offset of the last capture's rows: a view still there was not scrolled since
         private List<string>? _seen;   // the last capture's rows, which a full history finds again by content (the pump only)
         private long _seq;   // per stream, not per enumeration: a reader that comes back gets the next number, so frames always count up
+        private int _attention = (int)PaneAttention.Focused;   // set by the receive loop, read by the pump after each capture
+        private int _server;   // the pid of the tmux server that answered first; 0 until then
+        private bool _gone;   // set when a later answer came from another server
+
+        public bool ReadOnly => false;
+
+        public void Attend(PaneAttention attention)
+        {
+            if (Interlocked.Exchange(ref _attention, (int)attention) != (int)attention)
+            {
+                WakeCapture();   // the new rate starts now: a pane that came back on screen is captured at once
+            }
+        }
 
         public TerminalHost Host { get; } = new(target.SocketIsPath ? "path" : target.Socket, target.Session, target.Pane);
 
         public async IAsyncEnumerable<TerminalFrame> Frames([EnumeratorCancellation] CancellationToken cancellationToken)
         {
             string? last = null;   // a new reader gets the current screen at once
+            var kicked = false;
             while (!cancellationToken.IsCancellationRequested)
             {
+                await Pace(cancellationToken).ConfigureAwait(false);
                 var facts = await Facts(cancellationToken).ConfigureAwait(false);
                 if (facts is null)
                 {
-                    yield break;   // tmux or the session went away: the socket closes with 4016
+                    yield break;   // tmux or the session went away, or another server took the socket: the socket closes with 4016
                 }
 
                 if (await Capture(facts, cancellationToken).ConfigureAwait(false) is not { } shown)
@@ -83,7 +108,8 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
 
                 var (rows, back, hist) = shown;
                 var signature = string.Join('\n', rows) + facts.Signature + "|" + back.ToString(CultureInfo.InvariantCulture) + "," + hist.ToString(CultureInfo.InvariantCulture);
-                if (!string.Equals(signature, last, StringComparison.Ordinal))
+                var step = TerminalPoll.Next((PaneAttention)Volatile.Read(ref _attention), changed: !string.Equals(signature, last, StringComparison.Ordinal));
+                if (step.Emit)
                 {
                     last = signature;
                     yield return new TerminalFrame(Interlocked.Increment(ref _seq), rows, facts.CursorX, facts.CursorY, facts.Width, facts.Height, facts.Alt, facts.InMode, facts.Dead) { Back = back, Hist = hist };
@@ -93,10 +119,14 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
                     }
                 }
 
-                // The next capture is a tick away, or at once after a key (perf D14); the tick after a kicked capture is still a full tick, so the cap holds.
-                _ = await _kick.WaitAsync(_tick, cancellationToken).ConfigureAwait(false);
+                // A visible program may not have drawn the echo yet. Retry once if the wake saw no change.
+                var retry = kicked && !step.Emit && step.Wait is not null;
+                kicked = await _kick.WaitAsync(retry ? TimeSpan.Zero : UntilNext(step), cancellationToken).ConfigureAwait(false);
             }
         }
+
+        // why: a paused pane stays paused, whatever the tick
+        private TimeSpan UntilNext(TerminalPollStep step) => step.Wait is { } rate ? tick ?? rate : Timeout.InfiniteTimeSpan;
 
         /// <summary>
         /// The rows this capture shows, with its offset and history size, or null when tmux refused it. With a full history it also captures the rows above
@@ -145,7 +175,7 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
 
             return text.Length == 0
                 ? Unit.Value
-                : Live(await Typed(["send-keys", "-t", target.Pane, "-l", "--", EscapeTrailingSemicolon(text)], stdin: null, cancellationToken).ConfigureAwait(false));
+                : Live(await Literal(text, cancellationToken).ConfigureAwait(false));
         }
 
         /// <summary>
@@ -161,53 +191,26 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
                 return SindriErrors.InvalidInput.With("A paste is over 256 KiB");
             }
 
-            var loaded = await Typed(["load-buffer", "-b", PasteBuffer, "-"], text, cancellationToken).ConfigureAwait(false);
-            return loaded.IsError
-                ? loaded
-                : Live(await Typed(["paste-buffer", "-p", "-d", "-b", PasteBuffer, "-t", target.Pane], stdin: null, cancellationToken).ConfigureAwait(false));
-        }
-
-        public async ValueTask<Result<Unit>> Resize(HostSize newSize, CancellationToken cancellationToken)
-        {
-            if (newSize.Cols is < 20 or > 400 || newSize.Rows is < 5 or > 200)
+            var buffer = TmuxPasteBuffer.Name(BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(sizeof(ulong))));
+            var pasted = false;
+            try
             {
-                return SindriErrors.InvalidInput.With("A size is 20 to 400 columns and 5 to 200 rows");
-            }
-
-            if (target.Foreign)   // only how Sindri draws changes; a foreign window is never resized
-            {
-                return Unit.Value;
-            }
-
-            return await Typed(
-                ["resize-window", "-t", target.Session, "-x", newSize.Cols.ToString(CultureInfo.InvariantCulture), "-y", newSize.Rows.ToString(CultureInfo.InvariantCulture)],
-                stdin: null,
-                cancellationToken).ConfigureAwait(false);
-        }
-
-        public ValueTask<Result<Unit>> Scroll(int back, CancellationToken cancellationToken)
-        {
-            lock (_view)
-            {
-                _back = _alt ? 0 : Math.Clamp(back, 0, _hist);   // clamped to the history of the last capture; the next capture clamps again
-            }
-
-            _ = _kick.Release();   // capture right away, like a key
-            return ValueTask.FromResult<Result<Unit>>(Unit.Value);
-        }
-
-        /// <summary>A key, text or paste that went through returns the view to the live screen.</summary>
-        private Result<Unit> Live(Result<Unit> sent)
-        {
-            if (sent.IsSuccess)
-            {
-                lock (_view)
+                var sent = await Typed(["load-buffer", "-b", buffer, "-"], text, cancellationToken).ConfigureAwait(false);
+                if (sent.IsSuccess)
                 {
-                    _back = 0;
+                    sent = Live(await Typed(["paste-buffer", "-p", "-d", "-b", buffer, "-t", target.Pane], stdin: null, cancellationToken).ConfigureAwait(false));
+                }
+
+                pasted = sent.IsSuccess;
+                return sent;
+            }
+            finally
+            {
+                if (!pasted)   // only a paste that went through drops its buffer ('-d'): a failed or cancelled one would leave the clipboard's text in the server
+                {
+                    _ = await Call(["delete-buffer", "-b", buffer], stdin: null, CancellationToken.None).ConfigureAwait(false);
                 }
             }
-
-            return sent;
         }
 
         /// <summary>
@@ -220,6 +223,11 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
             lock (_view)
             {
                 _alt = facts.Alt;
+                _width = facts.Width;
+                _height = facts.Height;
+                _dead = facts.Dead;
+                _mouseAny = facts.MouseAny;
+                _mouseSgr = facts.MouseSgr;
                 var hist = facts.Alt ? 0 : facts.Hist;
                 var anchored = _back > 0 && _back == _seenBack;   // not scrolled since the last capture, so its rows are where the view was
                 if (facts.Alt)
@@ -252,17 +260,17 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
             }
         }
 
-        public ValueTask DisposeAsync()
+        public async ValueTask DisposeAsync()
         {
+            await LetGoOfSize().ConfigureAwait(false);
+            Control?.Dispose();
+
+            lock (_view)
+            {
+                _closed = true;   // a late wake from the client must not touch the disposed kick
+            }
+
             _kick.Dispose();
-            return ValueTask.CompletedTask;   // detaching is dropping the polling: nothing was attached, nothing is stopped
         }
     }
-
-    private sealed record PaneFacts(int CursorX, int CursorY, int Width, int Height, bool InMode, bool Alt, bool Dead, int Hist, int Limit)
-    {
-        public string Signature => string.Create(CultureInfo.InvariantCulture, $"|{CursorX},{CursorY},{Width},{Height},{InMode},{Alt},{Dead}");
-    }
-
-    private readonly record struct TmuxOutput(int ExitCode, string Output);
 }

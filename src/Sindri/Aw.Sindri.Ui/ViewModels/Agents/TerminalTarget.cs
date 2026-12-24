@@ -36,6 +36,9 @@ internal sealed record TerminalTarget
     /// <summary>The one-off session's worktree path; empty when it has none.</summary>
     public string WorktreePath { get; init; } = string.Empty;
 
+    /// <summary>The Rex block the session runs in; empty for a session outside Rex. A read-only pane offers Open in Rex on it (boards spec PR 4).</summary>
+    public string RexBlock { get; init; } = string.Empty;
+
     /// <summary>The command that resumes the session; empty when none is known.</summary>
     public string ResumeCommand { get; init; } = string.Empty;
 }

@@ -885,6 +885,7 @@ Aw.CodeIndex.Core.Ports.IEmbedder.Embed(Aw.CodeIndex.Core.Model.EmbeddingsSettin
 Aw.CodeIndex.Core.Ports.IEmbedder.ModelFor(Aw.CodeIndex.Core.Model.EmbeddingsSettings! settings) -> string!
 Aw.CodeIndex.Core.Ports.IEmbedder.Probe(Aw.CodeIndex.Core.Model.EmbeddingsSettings! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.CodeIndex.Core.Ports.IGraphRunner
+Aw.CodeIndex.Core.Ports.IGraphRunner.Pin.get -> string!
 Aw.CodeIndex.Core.Ports.IGraphRunner.Probe(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.CodeIndex.Core.Ports.IGraphRunner.Run(Aw.CodeIndex.Core.Ports.GraphRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Model.GraphSnapshot!>!>
 Aw.CodeIndex.Core.Ports.IIndexBuild
@@ -915,6 +916,9 @@ Aw.CodeIndex.Core.Ports.IIndexStore
 Aw.CodeIndex.Core.Ports.IIndexStore.BeginBuild(Aw.CodeIndex.Core.Values.RepoName repo, bool incremental, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Ports.IIndexBuild!>!>
 Aw.CodeIndex.Core.Ports.IIndexStore.OpenRead(Aw.CodeIndex.Core.Values.RepoName repo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Ports.IIndexReader!>!>
 Aw.CodeIndex.Core.Ports.IIndexStore.ReadHeader(Aw.CodeIndex.Core.Values.RepoName repo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Model.IndexHeader?>!>
+Aw.CodeIndex.Core.Ports.IIndexBuild.Keep() -> void
+Aw.CodeIndex.Core.Ports.IIndexBuild.Resumed.get -> bool
+Aw.CodeIndex.Core.Ports.IIndexStore.ResumeOrBegin(Aw.CodeIndex.Core.Values.RepoName repo, string! stamp, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Ports.IIndexBuild!>!>
 Aw.CodeIndex.Core.Ports.IIndexStore.Sweep(Aw.CodeIndex.Core.Values.RepoName repo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.CodeIndex.Core.Ports.IManifestReader
 Aw.CodeIndex.Core.Ports.IManifestReader.Handles(string! path) -> bool
@@ -1363,6 +1367,7 @@ static Aw.CodeIndex.Core.Planning.BuildPlan.operator ==(Aw.CodeIndex.Core.Planni
 static Aw.CodeIndex.Core.Planning.BuildPlanInput.operator !=(Aw.CodeIndex.Core.Planning.BuildPlanInput? left, Aw.CodeIndex.Core.Planning.BuildPlanInput? right) -> bool
 static Aw.CodeIndex.Core.Planning.BuildPlanInput.operator ==(Aw.CodeIndex.Core.Planning.BuildPlanInput? left, Aw.CodeIndex.Core.Planning.BuildPlanInput? right) -> bool
 static Aw.CodeIndex.Core.Planning.BuildPlanner.Plan(Aw.CodeIndex.Core.Planning.BuildPlanInput! input) -> Aw.CodeIndex.Core.Planning.BuildPlan!
+static Aw.CodeIndex.Core.Planning.BuildPlanner.StructureHolds(System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.LayerRecord!>! stored, string! stamp) -> bool
 static Aw.CodeIndex.Core.Planning.StructureStamp.Compute(string! parserVersion, System.Collections.Generic.IReadOnlyList<string!>! utilityGlobs, System.Collections.Generic.IReadOnlyList<string!>! scrubPatterns) -> string!
 static Aw.CodeIndex.Core.Ports.CallWalk.operator !=(Aw.CodeIndex.Core.Ports.CallWalk? left, Aw.CodeIndex.Core.Ports.CallWalk? right) -> bool
 static Aw.CodeIndex.Core.Ports.CallWalk.operator ==(Aw.CodeIndex.Core.Ports.CallWalk? left, Aw.CodeIndex.Core.Ports.CallWalk? right) -> bool
@@ -1572,7 +1577,7 @@ Aw.CodeIndex.Core.Similarity.DuplicateJudge
 Aw.CodeIndex.Core.Similarity.DuplicateRules
 const Aw.CodeIndex.Core.CodeIndexRules.MaxDiffFileBytes = 2097152 -> int
 const Aw.CodeIndex.Core.CodeIndexRules.MaxDuplicateCandidates = 20 -> int
-const Aw.CodeIndex.Core.CodeIndexRules.MinDuplicateTokens = 25 -> int
+const Aw.CodeIndex.Core.CodeIndexRules.MinDuplicateTokens = 16 -> int
 const Aw.CodeIndex.Core.Similarity.DuplicateJudge.OverlapFloor = 0.25 -> double
 override Aw.CodeIndex.Core.Model.ChangedFile.Equals(object? obj) -> bool
 override Aw.CodeIndex.Core.Model.ChangedFile.GetHashCode() -> int
@@ -1684,3 +1689,54 @@ static Aw.CodeIndex.Core.Facade.DuplicatesAnswer.operator ==(Aw.CodeIndex.Core.F
 static Aw.CodeIndex.Core.Facade.DuplicatesQuery.operator !=(Aw.CodeIndex.Core.Facade.DuplicatesQuery? left, Aw.CodeIndex.Core.Facade.DuplicatesQuery? right) -> bool
 static Aw.CodeIndex.Core.Facade.DuplicatesQuery.operator ==(Aw.CodeIndex.Core.Facade.DuplicatesQuery? left, Aw.CodeIndex.Core.Facade.DuplicatesQuery? right) -> bool
 static Aw.CodeIndex.Core.Similarity.DuplicateJudge.Severity(Aw.CodeIndex.Core.Facade.DuplicateKind kind, double similarity, double overlap, int tokens) -> Aw.CodeIndex.Core.Facade.DuplicateSeverity?
+Aw.CodeIndex.Core.Facade.ICodeIndex.StructureStamps(Aw.CodeIndex.Core.Facade.CodeIndexScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Facade.StructureStampCheck!>!>!>
+Aw.CodeIndex.Core.Facade.StructureStampCheck
+Aw.CodeIndex.Core.Facade.StructureStampCheck.<Clone>$() -> Aw.CodeIndex.Core.Facade.StructureStampCheck!
+Aw.CodeIndex.Core.Facade.StructureStampCheck.Changed.get -> bool
+Aw.CodeIndex.Core.Facade.StructureStampCheck.Changed.init -> void
+Aw.CodeIndex.Core.Facade.StructureStampCheck.Current.get -> string!
+Aw.CodeIndex.Core.Facade.StructureStampCheck.Current.init -> void
+Aw.CodeIndex.Core.Facade.StructureStampCheck.Deconstruct(out Aw.CodeIndex.Core.Values.RepoName Repo, out bool Changed, out string? Stored, out string! Current) -> void
+Aw.CodeIndex.Core.Facade.StructureStampCheck.Equals(Aw.CodeIndex.Core.Facade.StructureStampCheck? other) -> bool
+Aw.CodeIndex.Core.Facade.StructureStampCheck.Repo.get -> Aw.CodeIndex.Core.Values.RepoName
+Aw.CodeIndex.Core.Facade.StructureStampCheck.Repo.init -> void
+Aw.CodeIndex.Core.Facade.StructureStampCheck.Stored.get -> string?
+Aw.CodeIndex.Core.Facade.StructureStampCheck.Stored.init -> void
+Aw.CodeIndex.Core.Facade.StructureStampCheck.StructureStampCheck(Aw.CodeIndex.Core.Values.RepoName Repo, bool Changed, string? Stored, string! Current) -> void
+override Aw.CodeIndex.Core.Facade.StructureStampCheck.Equals(object? obj) -> bool
+override Aw.CodeIndex.Core.Facade.StructureStampCheck.GetHashCode() -> int
+override Aw.CodeIndex.Core.Facade.StructureStampCheck.ToString() -> string!
+static Aw.CodeIndex.Core.Facade.StructureStampCheck.operator !=(Aw.CodeIndex.Core.Facade.StructureStampCheck? left, Aw.CodeIndex.Core.Facade.StructureStampCheck? right) -> bool
+static Aw.CodeIndex.Core.Facade.StructureStampCheck.operator ==(Aw.CodeIndex.Core.Facade.StructureStampCheck? left, Aw.CodeIndex.Core.Facade.StructureStampCheck? right) -> bool
+static Aw.CodeIndex.Core.Planning.StructureStamp.ParserVersions(System.Collections.Generic.IEnumerable<string!>! versions) -> string!
+Aw.CodeIndex.Core.Graph.ParsedCover
+Aw.CodeIndex.Core.Graph.ParsedCover.<Clone>$() -> Aw.CodeIndex.Core.Graph.ParsedCover!
+Aw.CodeIndex.Core.Graph.ParsedCover.Deconstruct(out System.Collections.Generic.IReadOnlySet<string!>! Files, out System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.ResolutionSymbol!>! Symbols) -> void
+Aw.CodeIndex.Core.Graph.ParsedCover.Equals(Aw.CodeIndex.Core.Graph.ParsedCover? other) -> bool
+Aw.CodeIndex.Core.Graph.ParsedCover.Files.get -> System.Collections.Generic.IReadOnlySet<string!>!
+Aw.CodeIndex.Core.Graph.ParsedCover.Files.init -> void
+Aw.CodeIndex.Core.Graph.ParsedCover.ParsedCover(System.Collections.Generic.IReadOnlySet<string!>! Files, System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.ResolutionSymbol!>! Symbols) -> void
+Aw.CodeIndex.Core.Graph.ParsedCover.Symbols.get -> System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.ResolutionSymbol!>!
+Aw.CodeIndex.Core.Graph.ParsedCover.Symbols.init -> void
+override Aw.CodeIndex.Core.Graph.ParsedCover.Equals(object? obj) -> bool
+override Aw.CodeIndex.Core.Graph.ParsedCover.GetHashCode() -> int
+override Aw.CodeIndex.Core.Graph.ParsedCover.ToString() -> string!
+static Aw.CodeIndex.Core.Graph.GraphMerge.Plan(Aw.CodeIndex.Core.Values.RepoName repo, Aw.CodeIndex.Core.Model.GraphSnapshot! graph, System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.SnapshotFile!>! files, Aw.CodeIndex.Core.Graph.ParsedCover! cover) -> Aw.CodeIndex.Core.Graph.GraphMerged!
+static Aw.CodeIndex.Core.Graph.ParsedCover.None.get -> Aw.CodeIndex.Core.Graph.ParsedCover!
+static Aw.CodeIndex.Core.Graph.ParsedCover.operator !=(Aw.CodeIndex.Core.Graph.ParsedCover? left, Aw.CodeIndex.Core.Graph.ParsedCover? right) -> bool
+static Aw.CodeIndex.Core.Graph.ParsedCover.operator ==(Aw.CodeIndex.Core.Graph.ParsedCover? left, Aw.CodeIndex.Core.Graph.ParsedCover? right) -> bool
+Aw.CodeIndex.Core.Model.EdgeSync
+Aw.CodeIndex.Core.Model.EdgeSync.<Clone>$() -> Aw.CodeIndex.Core.Model.EdgeSync!
+Aw.CodeIndex.Core.Model.EdgeSync.Deconstruct(out int Deleted, out int Inserted) -> void
+Aw.CodeIndex.Core.Model.EdgeSync.Deleted.get -> int
+Aw.CodeIndex.Core.Model.EdgeSync.Deleted.init -> void
+Aw.CodeIndex.Core.Model.EdgeSync.EdgeSync(int Deleted, int Inserted) -> void
+Aw.CodeIndex.Core.Model.EdgeSync.Equals(Aw.CodeIndex.Core.Model.EdgeSync? other) -> bool
+Aw.CodeIndex.Core.Model.EdgeSync.Inserted.get -> int
+Aw.CodeIndex.Core.Model.EdgeSync.Inserted.init -> void
+Aw.CodeIndex.Core.Ports.IIndexBuild.SyncEdges(Aw.CodeIndex.Core.Model.EdgeBasis basis, System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.EdgeRecord!>! edges, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Model.EdgeSync!>!>
+override Aw.CodeIndex.Core.Model.EdgeSync.Equals(object? obj) -> bool
+override Aw.CodeIndex.Core.Model.EdgeSync.GetHashCode() -> int
+override Aw.CodeIndex.Core.Model.EdgeSync.ToString() -> string!
+static Aw.CodeIndex.Core.Model.EdgeSync.operator !=(Aw.CodeIndex.Core.Model.EdgeSync? left, Aw.CodeIndex.Core.Model.EdgeSync? right) -> bool
+static Aw.CodeIndex.Core.Model.EdgeSync.operator ==(Aw.CodeIndex.Core.Model.EdgeSync? left, Aw.CodeIndex.Core.Model.EdgeSync? right) -> bool

@@ -1,0 +1,8 @@
+flowchart TB
+  PR1["PR 1: Replay Suite<br/>Fixtures + CI matrix (#4257)"] --> PR2["PR 2: wake-gate<br/>BotNoise + 90s debounce"]
+  PR1 --> PR3["PR 3: ask-check & brief-scope<br/>Brief + bypass + opt-in"]
+  PR1 --> PR4["PR 4: trait-check<br/>Bash guard + dedup + 0.8"]
+  PR2 --> SW1["Ph5: Performance Sweep<br/>Hook latency & call volume"]
+  PR3 --> SW1
+  PR4 --> SW1
+  SW1 --> SW2["Ph6: Bug Sweep<br/>End-to-end hook walk"]

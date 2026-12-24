@@ -43,7 +43,7 @@ internal static partial class Labels
     /// <param name="title">The card's line 1.</param>
     /// <param name="line">The card's settings line.</param>
     /// <returns>The words.</returns>
-    internal static string WfCardTip(string title, string line) => line.Length == 0 ? title : title + " \u00b7 " + line;   // no dangling " · " (#4253)
+    internal static string WfCardTip(string title, string line) => WithOptionalDetail(title, line);
 
     /// <summary>The Schedule card's chip for a workflow that is on (#3758): the next run in local time, "next 7:00" within the next 24 hours, else "next Mon 7:00".</summary>
     /// <param name="local">The next run in the viewer's time zone.</param>

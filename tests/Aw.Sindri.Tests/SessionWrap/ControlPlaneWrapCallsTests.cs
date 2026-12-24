@@ -7,7 +7,6 @@ using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Features.GetRunSuspension;
 using Aw.Sindri.Features.RecordLimitHit;
 using Aw.Sindri.Features.SessionExit;
-using Aw.Sindri.Host;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Host.Commands.SessionWrap;
 using Aw.Sindri.Testing;

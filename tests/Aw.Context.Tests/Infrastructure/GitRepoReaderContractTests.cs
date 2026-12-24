@@ -150,4 +150,79 @@ public sealed class GitRepoReaderContractTests : RepoReaderContract, IDisposable
         Assert.Equal(Files["src/commands/registry.ts"], text.Value);
         Assert.DoesNotContain("untracked.ts", listed.Value, StringComparer.Ordinal);
     }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task ReadEach_gives_the_text_a_single_read_gives_for_odd_files()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var temp = new TempGitRepo(Files);
+        var odd = new Dictionary<string, byte[]>(StringComparer.Ordinal)
+        {
+            ["bom.ts"] = [0xEF, 0xBB, 0xBF, .. "links"u8],
+            ["latin1.ts"] = [.. "links "u8, 0xE9, 0xFF, (byte)'\n'],
+            ["cut-short.ts"] = [.. "links "u8, 0xE2, 0x82],
+            ["crlf.ts"] = [.. "links\r\nlinks\r\n"u8],
+            ["nul.ts"] = [.. "links"u8, 0, .. "links"u8],
+            ["empty.ts"] = [],
+            ["d\u00e9 tail [x].ts"] = [.. "links"u8],
+            ["-dash.ts"] = [.. "links"u8],
+            ["big.ts"] = [.. Enumerable.Repeat("\u20ac links "u8.ToArray(), 60_000).SelectMany(b => b)],
+        };
+        foreach (var (name, bytes) in odd)
+        {
+            await File.WriteAllBytesAsync(Path.Combine(temp.Path, name), bytes, ct);
+        }
+
+        _ = temp.Run("add", "-A");
+        _ = temp.Run("commit", "-q", "-m", "odd");
+        var head = temp.Run("rev-parse", "HEAD");
+        var reader = new GitRepoReader(new GitCli());
+        var taken = new Dictionary<string, string?>(StringComparer.Ordinal);
+
+        var read = await reader.ReadEach(temp.Repo, head, [.. odd.Keys], new FileTake(int.MaxValue / 2, taken.Add), ct);
+
+        Assert.True(read.IsSuccess);
+        foreach (var name in odd.Keys)
+        {
+            Assert.Equal((await reader.Read(temp.Repo, head, name, ct)).Value, taken[name]);
+        }
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task ReadEach_stops_handing_over_when_it_is_cancelled()
+    {
+        var reader = CreateReader(out var repo, out var commit);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var taken = new List<string>();
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await reader.ReadEach(repo, commit, [.. Enumerable.Repeat("README.md", 20_000)], new FileTake(100, (path, _) =>
+        {
+            taken.Add(path);
+            if (taken.Count == 2)
+            {
+                stop.Cancel();
+            }
+        }), stop.Token));
+        var atReturn = taken.Count;
+        await Task.Yield();
+
+        Assert.InRange(atReturn, 2, 19_999);
+        Assert.Equal(atReturn, taken.Count);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task ReadEach_is_unreadable_when_git_stops_halfway_and_keeps_what_it_handed_over()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the stand-in git is a shell script");
+        using var temp = new TempGitRepo(Files);
+        var script = Path.Combine(temp.Path, "half-git.sh");
+        await File.WriteAllTextAsync(script, "case \"$*\" in *--batch*) git \"$@\" | head -c 80;; *) exec git \"$@\";; esac\n", TestContext.Current.CancellationToken);
+        var taken = new List<(string, string?)>();
+
+        var read = await new GitRepoReader(new GitCli(["/bin/sh", script], TimeSpan.FromSeconds(2)))
+            .ReadEach(temp.Repo, temp.Head, ["README.md", "docs/guide.md", "src/commands/registry.ts"], new FileTake(100, (path, text) => taken.Add((path, text))), TestContext.Current.CancellationToken);
+
+        Assert.Equal("SND-CONTEXT-048", read.Error.Code);
+        Assert.Equal([("README.md", Files["README.md"])], taken);
+    }
 }

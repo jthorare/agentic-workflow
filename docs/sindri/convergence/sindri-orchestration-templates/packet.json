@@ -1,0 +1,88 @@
+{
+  "slug": "sindri-orchestration-templates",
+  "title": "Sindri End-to-End Orchestration Primitives & 6 Stock Workflow Templates",
+  "personas": {
+    "engineering": {
+      "page": "tdd.html"
+    }
+  },
+  "status": "status.md",
+  "share": "tdd-share.html",
+  "deck": "deck.html",
+  "story": "share/story.json",
+  "diagrams": {
+    "gate-state": {
+      "mmd": "diagrams/gate-state.mmd",
+      "svg": "diagrams/gate-state.svg"
+    },
+    "overview": {
+      "mmd": "diagrams/overview.mmd",
+      "svg": "diagrams/overview.svg"
+    },
+    "pr-dag": {
+      "mmd": "diagrams/pr-dag.mmd",
+      "svg": "diagrams/pr-dag.svg"
+    },
+    "template-catalog": {
+      "mmd": "diagrams/template-catalog.mmd",
+      "svg": "diagrams/template-catalog.svg"
+    }
+  },
+  "sections": [
+    {
+      "id": "roi",
+      "title": "Productizing proven manual loops cuts human interruptions by 6x",
+      "anchor": "#roi",
+      "diagrams": []
+    },
+    {
+      "id": "architecture",
+      "title": "Three deterministic primitives close the safety gap in Temporal",
+      "anchor": "#architecture",
+      "diagrams": [
+        "gate-state"
+      ]
+    },
+    {
+      "id": "design",
+      "title": "Six stock templates cover the full engineering lifecycle",
+      "anchor": "#design",
+      "diagrams": [
+        "template-catalog"
+      ]
+    },
+    {
+      "id": "requirements",
+      "title": "Deterministic safety and catalog requirements",
+      "anchor": "#requirements",
+      "diagrams": []
+    },
+    {
+      "id": "prs",
+      "title": "PR order: primitives first, three template streams in parallel, catalog last",
+      "anchor": "#prs",
+      "diagrams": [
+        "pr-dag"
+      ]
+    },
+    {
+      "id": "questions",
+      "title": "Open questions for owner sign-off",
+      "anchor": "#questions",
+      "diagrams": []
+    },
+    {
+      "id": "decisions",
+      "title": "Locked decisions",
+      "anchor": "#decisions",
+      "diagrams": []
+    }
+  ],
+  "prs": [
+    "prs/pr-01.md",
+    "prs/pr-02.md",
+    "prs/pr-03.md",
+    "prs/pr-04.md",
+    "prs/pr-05.md"
+  ]
+}

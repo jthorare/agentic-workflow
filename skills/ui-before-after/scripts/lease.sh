@@ -8,7 +8,8 @@
 # Sourced, it gives main-worktree.sh the same functions to use while holding the lock.
 set -u
 
-LEASE_STATE_DIR="${UI_BEFORE_AFTER_STATE_DIR:-$HOME/.agentic-workflow/vitalizecare-web-app/ui-before-after/.stacks}"
+. "$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)/lib/paths.sh"
+LEASE_STATE_DIR="$(ui_ba_state_dir)"
 LEASE_DIR="$LEASE_STATE_DIR/proof-main.leases"
 LEASE_LOCK="$LEASE_DIR.lock"
 LEASE_TTL_S="${UI_BEFORE_AFTER_LEASE_TTL_S:-7200}"
@@ -62,7 +63,13 @@ lease_others() {
   echo "$count"
 }
 
-if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+_lease_is_main=0
+if [ -n "${BASH_VERSION:-}" ]; then
+  [ "${BASH_SOURCE[0]}" = "$0" ] && _lease_is_main=1
+elif [ -n "${ZSH_VERSION:-}" ]; then
+  case "${ZSH_EVAL_CONTEXT:-}" in *:file*) ;; *) _lease_is_main=1 ;; esac
+fi
+if [ "$_lease_is_main" = 1 ]; then
   usage="usage: lease.sh take|release|others <n>"
   [ $# -eq 2 ] || { echo "$usage" >&2; exit 64; }
   case "$1" in take | release | others) ;; *) echo "$usage" >&2; exit 64 ;; esac

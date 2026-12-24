@@ -36,11 +36,12 @@ public static class ProviderFixtures
     /// <param name="number">The pull request number.</param>
     /// <param name="title">The title.</param>
     /// <param name="author">The author's login.</param>
+    /// <param name="state">'open' or 'closed'.</param>
     /// <returns>The JSON object.</returns>
-    public static string GitHubPull(string repo, int number, string title, string author)
+    public static string GitHubPull(string repo, int number, string title, string author, string state = "open")
     {
         var n = number.ToString(CultureInfo.InvariantCulture);
-        return "{\"number\":" + n + ",\"title\":\"" + title + "\",\"html_url\":\"https://github.com/" + repo + "/pull/" + n + "\",\"user\":{\"login\":\"" + author + "\"}}";
+        return "{\"number\":" + n + ",\"title\":\"" + title + "\",\"html_url\":\"https://github.com/" + repo + "/pull/" + n + "\",\"user\":{\"login\":\"" + author + "\"},\"state\":\"" + state + "\"}";
     }
 
     /// <summary>A GitHub PullRequestEvent with action 'review_requested'.</summary>
@@ -148,6 +149,35 @@ public static class ProviderFixtures
         var nodes = string.Join(',', Enumerable.Range(1, count).Select(i =>
             "{\"id\":\"h-" + Num(i) + "\",\"createdAt\":\"" + At(firstAt, i) + "\",\"addedLabels\":[{\"id\":\"lbl-" + Num(i) + "\",\"name\":\"bug\"}],\"fromState\":null,\"toState\":null}"));
         return Issue(identifier, "\"history\":{\"nodes\":[" + nodes + "],\"pageInfo\":{\"hasNextPage\":" + Flag(hasNextPage) + "}},\"comments\":{\"nodes\":[]}");
+    }
+
+    /// <summary>A Linear issue with one assignee-change history entry carrying immutable IDs (#5249).</summary>
+    /// <param name="issueId">Immutable issue ID.</param>
+    /// <param name="identifier">'ENG-42'.</param>
+    /// <param name="historyId">History entry ID.</param>
+    /// <param name="toAssigneeId">New assignee's immutable ID.</param>
+    /// <param name="createdAt">ISO timestamp of the assignment.</param>
+    /// <returns>The JSON object.</returns>
+    public static string LinearAssigned(string issueId, string identifier, string historyId, string toAssigneeId, string createdAt)
+        => $$$"""
+            {"id":"{{{issueId}}}","identifier":"{{{identifier}}}","title":"Crash on checkout","description":"Repro steps","url":"https://linear.app/acme/issue/{{{identifier}}}","createdAt":"2025-01-01T00:00:00Z","team":{"id":"team-eng","key":"ENG","name":"Engineering"},"assignee":{"id":"{{{toAssigneeId}}}","name":"Joi"},"state":{"id":"st-triage","name":"Triage","type":"triage"},"labels":{"nodes":[{"id":"lbl-bug","name":"Bug"}]},"history":{"nodes":[{"id":"{{{historyId}}}","createdAt":"{{{createdAt}}}","addedLabels":[],"fromState":null,"toState":null,"fromAssignee":{"id":"usr-sam","name":"Sam"},"toAssignee":{"id":"{{{toAssigneeId}}}","name":"Joi"}}]}}
+            """;
+
+    /// <summary>A Linear issue with <paramref name="totalEntries"/> history entries (oldest first in fixture, reversed by LinearWindow) where entry <paramref name="assignedAtIndex"/> assigns the issue.</summary>
+    /// <param name="issueId">Immutable issue ID (enables history pagination cursor).</param>
+    /// <param name="identifier">'ENG-99'.</param>
+    /// <param name="totalEntries">Total history entries.</param>
+    /// <param name="assignedAtIndex">1-based index of the assignment entry.</param>
+    /// <param name="firstAt">Timestamp of the first entry.</param>
+    /// <returns>The JSON object.</returns>
+    public static string LinearBusyHistoryWithAssignment(string issueId, string identifier, int totalEntries, int assignedAtIndex, DateTimeOffset firstAt)
+    {
+        var nodes = string.Join(',', Enumerable.Range(1, totalEntries).Select(i => i == assignedAtIndex
+            ? "{\"id\":\"h-" + Num(i) + "\",\"createdAt\":\"" + At(firstAt, i) + "\",\"addedLabels\":[],\"fromState\":null,\"toState\":null,\"fromAssignee\":null,\"toAssignee\":{\"id\":\"usr-joi\",\"name\":\"Joi\"}}"
+            : "{\"id\":\"h-" + Num(i) + "\",\"createdAt\":\"" + At(firstAt, i) + "\",\"addedLabels\":[{\"id\":\"lbl-" + Num(i) + "\",\"name\":\"tag\"}],\"fromState\":null,\"toState\":null,\"fromAssignee\":null,\"toAssignee\":null}"));
+        return "{\"id\":\"" + issueId + "\",\"identifier\":\"" + identifier + "\",\"title\":\"Busy incident\",\"url\":\"https://linear.app/acme/issue/" + identifier
+            + "\",\"createdAt\":\"2025-01-01T00:00:00Z\",\"team\":{\"id\":\"team-eng\",\"key\":\"ENG\",\"name\":\"Engineering\"},\"assignee\":{\"id\":\"usr-joi\",\"name\":\"Joi\"},\"state\":{\"id\":\"st-triage\",\"name\":\"Triage\",\"type\":\"triage\"},\"labels\":{\"nodes\":[{\"id\":\"lbl-bug\",\"name\":\"Bug\"}]},\"history\":{\"nodes\":["
+            + nodes + "],\"pageInfo\":{\"hasNextPage\":false}},\"comments\":{\"nodes\":[]}}";
     }
 
     private static string Num(int value) => value.ToString(CultureInfo.InvariantCulture);

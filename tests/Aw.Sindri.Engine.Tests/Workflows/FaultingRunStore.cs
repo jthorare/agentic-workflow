@@ -30,6 +30,8 @@ internal sealed class FaultingRunStore(IWorkflowRunStore inner) : IWorkflowRunSt
 
     public ValueTask<Result<IReadOnlyList<WorkflowRun>>> InFlight(WorkflowId workflow, CancellationToken cancellationToken) => inner.InFlight(workflow, cancellationToken);
 
+    public ValueTask<Result<IReadOnlyList<WorkflowRun>>> InFlight(CancellationToken cancellationToken) => inner.InFlight(cancellationToken);
+
     public ValueTask<Result<IReadOnlyList<WorkflowRun>>> Recent(WorkflowId workflow, int offset, int limit, CancellationToken cancellationToken) => inner.Recent(workflow, offset, limit, cancellationToken);
 
     public ValueTask<Result<int>> Count(WorkflowId workflow, CancellationToken cancellationToken) => inner.Count(workflow, cancellationToken);

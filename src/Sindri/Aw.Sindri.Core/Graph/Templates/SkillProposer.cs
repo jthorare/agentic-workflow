@@ -12,6 +12,9 @@ internal static partial class SkillProposer
     /// <summary>The template's name.</summary>
     public const string Name = "skill-proposer";
 
+    /// <summary>The review-learning variant's name: the same graph with a 'pin' step first that records what each run was measured against.</summary>
+    public const string ReviewLearningName = "review-learning-v1";
+
     /// <summary>The most findings one run drafts for: one agent session each, so only the top ranked.</summary>
     public const int MaxFindings = 5;
 
@@ -27,17 +30,26 @@ internal static partial class SkillProposer
         + "Change only files under skills/{{pick.result.skill}}/. Keep the change small and general: no names of people, companies, repos or products, and no text quoted from a session. "
         + "Then check it with the free modes of scripts/skill-evals.sh only: --skills {{pick.result.skill}} with --selftest, then --lint-descriptions, then --dry-run. "
         + "Never run skill-evals.sh without --selftest, --lint-descriptions or --dry-run: a real run spends shared usage and needs the owner's OK. "
+        + "Try the cheapest fix first, in this order: delete the instruction that causes the mistake, then a type, then a lint rule, then a behavior test, and only then "
+        + "new skill text. When the mistake is observable in files or output, prefer one shared deterministic check over more words.\n\n"
         + "Commit the change on your branch; do not push and do not open a pull request.\n\n"
         + "Report one output, report: an object with title (one line), rationale (why, in general words), files (the repo-relative paths you changed), "
-        + "description (what you changed) and checks (each check you ran and whether it passed).";
+        + "description (what you changed), checks (each check you ran and whether it passed), failing_example (a made-up case the old skill gets wrong), "
+        + "counterexample (a made-up case where the old behavior is right and the change must not fire), owner (who keeps the change: a team or a skill, never a person's name) "
+        + "and retire_when (what would make the change unneeded). Make the examples up; never copy them from a session.";
 
     /// <summary>Builds the template's spec as JSON text.</summary>
+    /// <param name="reviewLearning">True for review-learning-v1: a 'pin' step after 'start' fails the run unless the payload pins all six run facts.</param>
     /// <returns>The spec.</returns>
-    public static string Json()
+    public static string Json(bool reviewLearning = false)
     {
+        JsonNode?[] pin = reviewLearning
+            ? [Node("pin", "code", "Check the run's pins", new JsonObject { ["input"] = "{{trigger.payload}}", ["code"] = PinCode, ["timeout"] = "10s" })]
+            : [];
         JsonNode?[] nodes =
         [
             Node("start", "manual", "Run with findings and the toolkit repo", []),
+            .. pin,
             Node("check", "code", "Check the payload", new JsonObject { ["input"] = "{{trigger.payload}}", ["code"] = CheckCode(MaxFindings), ["timeout"] = "10s" }),
             Node("skills", "skill_catalog", "List the skills", []),
             Node("each", "for_each", "Each top finding", new JsonObject { ["items"] = "{{check.result.top}}", ["maxItems"] = MaxFindings }),
@@ -54,17 +66,20 @@ internal static partial class SkillProposer
         return new JsonObject
         {
             ["version"] = 1,
-            ["name"] = "Skill proposer",
-            ["description"] = "Drafts a skill edit for each of the top mistakes a steering-miner run found.",
+            ["name"] = reviewLearning ? "Review learning" : "Skill proposer",
+            ["description"] = reviewLearning
+                ? "Drafts a skill edit for each of the top review mistakes, after checking the run pins what it is measured against."
+                : "Drafts a skill edit for each of the top mistakes a steering-miner run found.",
             ["nodes"] = new JsonArray(nodes),
-            ["edges"] = Edges(),
+            ["edges"] = Edges(reviewLearning),
         }.ToJsonString();
     }
 
     // why: one straight line but for the condition, whose true branch goes on to the draft; a false branch ends the item, which then adds nothing to the collect
-    private static JsonArray Edges()
+    private static JsonArray Edges(bool reviewLearning)
     {
-        string[] order = ["start", "check", "skills", "each", "match", "pick", "has_skill", "draft", "entry", "gather", "summary", "tell"];
+        string[] head = reviewLearning ? ["start", "pin"] : ["start"];
+        string[] order = [.. head, "check", "skills", "each", "match", "pick", "has_skill", "draft", "entry", "gather", "summary", "tell"];
         var edges = new JsonArray();
         for (var i = 1; i < order.Length; i++)
         {

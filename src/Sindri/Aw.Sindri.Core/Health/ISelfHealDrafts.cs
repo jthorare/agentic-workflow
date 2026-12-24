@@ -11,4 +11,9 @@ public interface ISelfHealDrafts
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>Where the draft is and whether this call wrote it.</returns>
     public ValueTask<Result<SelfHealDraftSaved>> Save(string name, string body, CancellationToken cancellationToken);
+
+    /// <summary>Counts the drafts in the folder and reads the newest one's time. It never fails: no folder is no drafts, and a folder that can't be listed is <see cref="SelfHealDraftsStatus.Unreadable"/>.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The count, the newest draft's time and the folder.</returns>
+    public ValueTask<SelfHealDraftsStatus> Status(CancellationToken cancellationToken);
 }

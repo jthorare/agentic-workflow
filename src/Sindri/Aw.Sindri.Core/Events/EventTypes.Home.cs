@@ -30,6 +30,9 @@ public static partial class EventTypes
     /// <summary>The owner muted a row.</summary>
     public const string HomeRowMuted = "home.row.muted";
 
+    /// <summary>A person asked for a clarification on a decision.</summary>
+    public const string HomeDecisionClarified = "home.decision.clarified";
+
     /// <summary>An action on a row went to its source.</summary>
     public const string HomeActSent = "home.act.sent";
 

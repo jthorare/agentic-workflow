@@ -4,6 +4,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
@@ -18,12 +19,21 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="defaults">Makes the default boards that are missing.</param>
 /// <param name="status">How fresh the views are.</param>
 /// <param name="callers">The caller; a read needs one.</param>
-internal sealed class GetBoardsService(IViewReader views, OpenPrBoardComposer composer, DefaultBoards defaults, IProjectorStatus status, ICallerContextAccessor callers) : IService<GetBoardsRequest, GetBoardsResponse>
+/// <param name="launchFiles">The launch marker files for live skill waiting state, when wired.</param>
+/// <param name="runProgress">Loads live workflow step progress and launch heartbeats, when wired.</param>
+internal sealed class GetBoardsService(
+    IViewReader views,
+    OpenPrBoardComposer composer,
+    DefaultBoards defaults,
+    IProjectorStatus status,
+    ICallerContextAccessor callers,
+    ILaunchFiles? launchFiles = null,
+    CardRunProgressReader? runProgress = null) : IService<GetBoardsRequest, GetBoardsResponse>
 {
     public async ValueTask<Result<GetBoardsResponse>> Handle(GetBoardsRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (callers.Current is null)
+        if (callers.Current is not { } caller)
         {
             return SindriErrors.AuthRefused.With("the boards need a caller");
         }
@@ -42,13 +52,13 @@ internal sealed class GetBoardsService(IViewReader views, OpenPrBoardComposer co
 
         var sessions = links.Value.OrderByDescending(static l => l.At).ThenBy(static l => l.Session.Value, StringComparer.Ordinal).ToList();
         var made = await defaults.Ensure(rows.Value, cancellationToken).ConfigureAwait(false);
-        var boards = rows.Value.Concat(made).OrderBy(static b => b.CreatedAt).ThenBy(static b => b.Id.Value, StringComparer.Ordinal).ToList();
+        var boards = rows.Value.Where(static b => !b.Archived).Concat(made).OrderBy(static b => b.CreatedAt).ThenBy(static b => b.Id.Value, StringComparer.Ordinal).ToList();
         return request.Board is null
             ? new GetBoardsResponse(status.Current.AsOf, boards, Board: null, sessions)
-            : await One(request.Board, made, boards, sessions, cancellationToken).ConfigureAwait(false);
+            : await One(request.Board, made, new GetBoardsResponse(status.Current.AsOf, boards, Board: null, sessions), caller, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<GetBoardsResponse>> One(string board, IReadOnlyList<BoardRow> made, List<BoardRow> boards, List<SessionLinkRow> sessions, CancellationToken cancellationToken)
+    private async ValueTask<Result<GetBoardsResponse>> One(string board, IReadOnlyList<BoardRow> made, GetBoardsResponse list, CallerContext caller, CancellationToken cancellationToken)
     {
         if (!BoardId.TryFrom(board, out var id))
         {
@@ -64,8 +74,18 @@ internal sealed class GetBoardsService(IViewReader views, OpenPrBoardComposer co
             return composed.Error;
         }
 
-        return composed.Value is null
-            ? SindriErrors.BoardNotFound.With($"No board {board} (sindri board list shows them)")
-            : new GetBoardsResponse(status.Current.AsOf, boards, composed.Value, sessions);
+        if (composed.Value is null)
+        {
+            return SindriErrors.BoardNotFound.With($"No board {board} (sindri board list shows them)");
+        }
+
+        var joined = await CardDecisions.Join(composed.Value, views, caller, cancellationToken).ConfigureAwait(false);
+        if (joined.IsError)
+        {
+            return joined.Error;
+        }
+
+        var withRuns = await CardRuns.Join(joined.Value, views, launchFiles, cancellationToken, runProgress).ConfigureAwait(false);
+        return withRuns.IsError ? withRuns.Error : list with { Board = withRuns.Value };
     }
 }

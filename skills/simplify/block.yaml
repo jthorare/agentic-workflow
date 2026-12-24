@@ -1,0 +1,19 @@
+schema: 1
+blocks:
+  - id: simplify
+    sentence: Tidies the code a branch changed (reuse, clarity, efficiency) or, in prose mode, fixes its Markdown style hits, and proves the tests or the checker still pass.
+    inputs:
+      base: { type: text, label: "Base ref to diff against (default the repo's main branch)", required: false }
+      mode: { type: text, label: "code or prose (default code)", required: false, values: [code, prose] }
+    args:
+      - { flag: --base, input: base }
+      - { flag: --mode, input: mode }
+    outputs:
+      summary: { type: text, from: summary }
+      edits:   { type: text, from: edits }
+    outcomes:
+      from: verdict
+      map: { done: done, blocked: blocked }
+      success: done
+    pushes: false
+    maxDuration: 1h

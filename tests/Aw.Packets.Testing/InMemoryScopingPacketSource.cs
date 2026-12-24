@@ -28,7 +28,7 @@ internal sealed class InMemoryScopingPacketSource : IScopingPacketSource
             return ValueTask.FromResult<Result<ScopingFiles>>(PacketsErrors.NotFound.With($"No packet directory at {packetDirectory}."));
         }
 
-        var listed = PacketKinds.Scoping.Files.Select(static f => f.Name).ToHashSet(StringComparer.Ordinal);
+        var listed = PacketKinds.Scoping.Files.Concat(PacketKinds.Scoping.OptionalFiles).Select(static f => f.Name).ToHashSet(StringComparer.Ordinal);
         var present = files.Where(f => listed.Contains(f.Key)).ToDictionary(f => f.Key, f => new ReadOnlyMemory<byte>(f.Value), StringComparer.Ordinal);
         var unlisted = files.Keys
             .Select(static path => path.Contains('/', StringComparison.Ordinal) ? path[..path.IndexOf('/', StringComparison.Ordinal)] + "/" : path)

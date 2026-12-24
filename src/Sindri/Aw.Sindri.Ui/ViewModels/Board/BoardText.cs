@@ -1,0 +1,63 @@
+using System.Globalization;
+using System.Text;
+
+namespace Aw.Sindri.Ui.ViewModels.Board;
+
+/// <summary>
+/// What the board does to text and links it did not write (boards spec D14): a PR's title and author come from GitHub, so a title is drawn without
+/// terminal escape sequences, control characters, direction overrides (which could reorder what the owner reads) or other invisible characters, and a link is opened only when it is https.
+/// </summary>
+internal static class BoardText
+{
+    private const int Joiner = 0x200D;
+
+    /// <summary>
+    /// The text without ANSI escape sequences, control characters and Unicode format characters (direction controls, zero-width characters, tag characters); runs of white space
+    /// become one space. The zero-width joiner stays, because a joined emoji needs it.
+    /// </summary>
+    /// <param name="text">The text as served.</param>
+    /// <returns>The text to draw; empty for null and for text with nothing visible in it.</returns>
+    internal static string Clean(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return string.Empty;
+        }
+
+        // Normalize standalone control-whitespace (\r, \v, \f, NEL) to \n before UntrustedText.Block so they collapse to spaces instead of being dropped.
+        var normalized = text.Replace('\r', '\n').Replace('\v', '\n').Replace('\f', '\n').Replace('\u0085', '\n');
+        var plain = UntrustedText.Block(normalized);
+        var kept = new StringBuilder(plain.Length);
+        var (space, visible) = (false, false);
+        for (var i = 0; i < plain.Length; i++)
+        {
+            _ = Rune.DecodeFromUtf16(plain.AsSpan(i), out var rune, out var length);   // half a surrogate pair reads as U+FFFD
+            i += length - 1;
+            if (Rune.IsWhiteSpace(rune))
+            {
+                space = kept.Length > 0;
+                continue;
+            }
+
+            if (IsHidden(rune))
+            {
+                continue;
+            }
+
+            _ = kept.Append(space ? " " : string.Empty).Append(rune.ToString());
+            visible |= rune.Value != Joiner;
+            space = false;
+        }
+
+        return visible ? kept.ToString() : string.Empty;
+    }
+
+    /// <summary>The link as one the app may open: absolute and https.</summary>
+    /// <param name="url">The link as served.</param>
+    /// <returns>The link, or null when it is missing, relative or of any other scheme (http, file, javascript, a custom app scheme).</returns>
+    internal static Uri? HttpsLink(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var link) && string.Equals(link.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) && link.Host.Length > 0 ? link : null;
+
+    // A control character, or a format character (category Cf) other than the joiner: none of them draws anything, and some reorder or hide what is drawn.
+    private static bool IsHidden(Rune rune) => Rune.IsControl(rune) || (rune.Value != Joiner && Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format);
+}

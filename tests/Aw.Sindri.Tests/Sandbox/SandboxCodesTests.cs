@@ -1,7 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Sandbox;
-using Aw.Sindri.Host;
 
 namespace Aw.Sindri.Tests.Sandbox;
 

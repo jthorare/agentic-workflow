@@ -11,7 +11,7 @@ internal sealed class TempFleet : IDisposable
 {
     public string Root { get; } = Directory.CreateTempSubdirectory("aw-fleet").FullName;
 
-    public void Write(string provider, string session, DateTimeOffset at, bool marker = true)
+    public void Write(string provider, string session, DateTimeOffset at, bool marker = true, string env = "{}")
     {
         var directory = Path.Combine(Root, provider);
         _ = Directory.CreateDirectory(directory);
@@ -23,10 +23,10 @@ internal sealed class TempFleet : IDisposable
 
         var stamp = at.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
         File.WriteAllText(Path.Combine(directory, session + ".json"),
-            $$"""{ "schema": 1, "provider": "{{provider}}", "sessionId": "{{session}}", "event": "Stop", "state": "idle", "at": "{{stamp}}", "cwd": null, "transcript": null, "agentPid": null, "agentStartTicks": null, "env": {} }""");
+            $$"""{ "schema": 1, "provider": "{{provider}}", "sessionId": "{{session}}", "event": "Stop", "state": "idle", "at": "{{stamp}}", "cwd": null, "transcript": null, "agentPid": null, "agentStartTicks": null, "env": {{env}} }""");
     }
 
-    public FleetStateFiles Files(bool pruning) => new(Root, [AgentId.From("claude-code"), AgentId.From("codex")], pruning);
+    public FleetStateFiles Files(bool pruning) => new(Root, [AgentId.From("claude-code"), AgentId.From("codex"), AgentId.From("antigravity")], pruning);
 
     public List<string> Names(string provider) =>
         [.. Directory.EnumerateFiles(Path.Combine(Root, provider), "*.json").Select(static f => Path.GetFileName(f)).Order(StringComparer.Ordinal)];

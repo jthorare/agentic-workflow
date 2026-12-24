@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Credentials;
 using Aw.Sindri.Core.Sandbox.Plan;
+using Aw.Sindri.Core.Secrets;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Infrastructure.Launch;
@@ -63,7 +64,7 @@ public static class PlatformSandboxServiceCollectionExtensions
     private static SandboxLaunchStages StagesFor(IServiceProvider sp) =>
         new(
                 sp.GetRequiredService<IApprovedProfile>(), sp.GetRequiredService<ILearnHistory>(), [.. sp.GetServices<IModelCredentialSource>()], sp.GetRequiredService<ISandboxLaunchInputs>(),
-                sp.GetRequiredService<LaunchSandboxRegistry>(), sp.GetRequiredService<TimeProvider>(), new AgentTokenRenewal(sp.GetRequiredService<IAgentTokenSource>(), sp.GetRequiredService<TimeProvider>(), static message => Console.Error.WriteLine("{\"level\":\"warn\",\"source\":\"sindri.agent-token\",\"message\":\"" + System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(message) + "\"}")))
+                sp.GetRequiredService<LaunchSandboxRegistry>(), sp.GetRequiredService<TimeProvider>(), new AgentTokenRenewal(sp.GetRequiredService<IAgentTokenSource>(), sp.GetRequiredService<TimeProvider>(), static message => Console.Error.WriteLine("{\"level\":\"warn\",\"source\":\"sindri.agent-token\",\"message\":\"" + System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(message) + "\"}"), sp.GetService<ISecretPointers>()))
         {
             WorktreeRoot = async (repo, ct) => sp.GetService<ILaunchWorktrees>() is { } worktrees && await worktrees.Root(repo, ct).ConfigureAwait(false) is { IsSuccess: true } root ? root.Value : null,
         };   // the JSON line serve's stderr carries, as the egress warns
@@ -85,7 +86,8 @@ public static class PlatformSandboxServiceCollectionExtensions
                             await scope.DisposeAsync().ConfigureAwait(false);
                         }
                     }),
-                    sp.GetRequiredService<System.Text.Json.JsonSerializerOptions>(), sp.GetRequiredService<ITextScrubber>(), sp.GetRequiredService<TimeProvider>()));
+                    sp.GetRequiredService<System.Text.Json.JsonSerializerOptions>(), sp.GetRequiredService<ITextScrubber>(), sp.GetRequiredService<TimeProvider>()),
+                () => sp.GetService<Core.Remote.IRemoteListener>()?.Port ?? Core.Remote.RemotePorts.From(environment));
 
     /// <summary>Registers the macOS sandbox (SB-9c): Seatbelt, the same login sources, a session that is its own process group (the group id file is the scope), the cap over the live groups and the loopback egress. Exec and login are registered too (#1936); the fixture self-check stays Core's refusing default.</summary>
     private static IServiceCollection AddSindriSeatbeltSandbox(this IServiceCollection services, Func<string, string?> environment)
@@ -140,7 +142,7 @@ public static class PlatformSandboxServiceCollectionExtensions
     private static SandboxExec ExecMac(IServiceProvider sp)
     {
         var pgroups = ProcessGroupFiles.Directory(sp.GetRequiredService<LauncherOptions>().LaunchDirectory);
-        return ExecWith(sp, new ExecPlatform(ExecScope.Mac(pgroups), ExecScope.MacEnded(pgroups)));
+        return ExecWith(sp, new ExecPlatform(ExecScope.Mac(pgroups), ExecScope.MacEnded(pgroups), sp.GetRequiredService<LaunchSandboxRegistry>()));
     }
 
     private static SandboxLaunchOptions LaunchOptions(IServiceProvider sp, Func<string, string?> environment)
@@ -152,7 +154,10 @@ public static class PlatformSandboxServiceCollectionExtensions
             new BoxFacts(machine.RamBytes, machine.Cores),   // one source for machine memory: doctor's limits row and the scope limits agree
             settings.Home,
             sp.GetRequiredService<LauncherOptions>().SecretsDirectory,
-            ControlFor(sp));
+            ControlFor(sp))
+        {
+            ProxyPort = provider => sp.GetRequiredService<LauncherOptions>().ProxyPort(provider),
+        };
     }
 
     /// <summary>Gets the reader of the running control plane's endpoint record (control.json), shared by the launch options and the inputs.</summary>

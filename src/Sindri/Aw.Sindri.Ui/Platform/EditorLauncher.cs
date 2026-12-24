@@ -8,7 +8,7 @@ namespace Aw.Sindri.Ui.Platform;
 /// <param name="inner">The OS default launcher.</param>
 /// <param name="environment">Reads the editor settings at each request.</param>
 /// <param name="start">Starts an argv list with no shell; true when the process started.</param>
-internal sealed class EditorLauncher(ILauncher inner, Func<EditorEnvironment> environment, Func<IReadOnlyList<string>, bool> start) : ILauncher
+internal sealed class EditorLauncher(ILauncher inner, Func<EditorEnvironment> environment, Func<IReadOnlyList<string>, bool> start) : ILauncher, IFolderLauncher
 {
     /// <summary>The launcher of the running app: the editor from this process's environment, started directly.</summary>
     /// <param name="inner">The OS default launcher.</param>
@@ -16,6 +16,9 @@ internal sealed class EditorLauncher(ILauncher inner, Func<EditorEnvironment> en
     internal static EditorLauncher OfProcess(ILauncher inner) => new(inner, EditorEnvironment.Read, StartDetached);
 
     public Task<bool> OpenUri(Uri uri, CancellationToken cancellationToken) => inner.OpenUri(uri, cancellationToken);
+
+    public Task<bool> OpenFolder(string path) =>
+        inner is IFolderLauncher folders ? folders.OpenFolder(path) : Task.FromResult(false);
 
     public bool FileExists(string path) => inner.FileExists(path);
 

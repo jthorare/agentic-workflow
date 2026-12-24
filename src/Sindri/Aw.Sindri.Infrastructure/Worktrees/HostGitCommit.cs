@@ -13,7 +13,7 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 /// <summary>
 /// The host's commit for a session (<see cref="IHostGitCommit"/>). It commits only in the worktree the launch record names, and only when that path is its own real path (no symlink along it)
 /// and git's top level. git runs with no system or global config (GIT_CONFIG_NOSYSTEM=1, GIT_CONFIG_GLOBAL=/dev/null), no hooks, no fsmonitor, no ssh, no signing, and every clean, smudge and
-/// process filter the repo's own config names emptied, so nothing the worktree brings runs on the host. A file with a 'filter' attribute that names a driver is refused (SND-WT-001), since no filter runs. The message goes on stdin ('-F -') and the paths after '--'; it never amends.
+/// process filter the repo's config names emptied, so nothing the worktree brings runs on the host. The names come from each config file git reads for the repo: '.git/config', the files it includes and '.git/config.worktree'; when they can't be read, the commit is refused. A file with a 'filter' attribute that names a driver is refused (SND-WT-001), since no filter runs. The message goes on stdin ('-F -') and the paths after '--'; it never amends.
 /// </summary>
 /// <param name="identity">The author and committer; null reads the owner's global 'user.name' and 'user.email' once (the commit itself runs with no global config), else 'Sindri &lt;sindri@localhost&gt;'.</param>
 internal sealed class HostGitCommit((string Name, string Email)? identity = null) : IHostGitCommit
@@ -33,6 +33,7 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
         ["GIT_EXEC_PATH"] = null,
         ["GIT_SSH_COMMAND"] = null,
         ["GIT_EXTERNAL_DIFF"] = null,
+        ["GIT_CONFIG"] = null,   // only 'git config' reads it, so the filter names would come from another file than the commit uses
         ["GIT_CONFIG_COUNT"] = null,
         ["GIT_CONFIG_PARAMETERS"] = null,
     };
@@ -57,9 +58,9 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
         }
 
         var (name, email) = await Identity(cancellationToken).ConfigureAwait(false);
-        var filters = await Run(worktree, ["config", "--local", "--name-only", "--get-regexp", "^filter\\."], input: null, [], cancellationToken).ConfigureAwait(false);
-        string[] guard = [.. _guard, "-c", "user.name=" + name, "-c", "user.email=" + email, .. FilterGuard(filters.Exit == 0 ? filters.Output : string.Empty)];
-        if (await Filtered(worktree, request.Paths, guard, cancellationToken).ConfigureAwait(false) is { } filtered)
+        var filters = await Run(worktree, ["config", "--name-only", "--get-regexp", "^filter\\."], input: null, [], cancellationToken).ConfigureAwait(false);
+        string[] guard = [.. _guard, "-c", "user.name=" + name, "-c", "user.email=" + email, .. HostGitFilters.FilterGuard(filters.Output)];
+        if ((Unguarded(worktree, filters) ?? await Filtered(worktree, request.Paths, guard, cancellationToken).ConfigureAwait(false)) is { } filtered)
         {
             return filtered;
         }
@@ -79,6 +80,12 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
         var head = await Run(worktree, ["rev-parse", "--verify", "HEAD^{commit}"], input: null, guard, cancellationToken).ConfigureAwait(false);
         return head.Exit == 0 && head.Output.Length == 40 ? head.Output : SindriErrors.WorktreeGitFailed.With($"the new commit in {worktree} can't be read: {Reason(head)}");
     }
+
+    // Why the filters can't all be emptied: the read failed (exit 1 is "no filter"), or a name that '-c' can't carry: git ends the key at the first '=', and an argument is always UTF-8.
+    private static Error? Unguarded(string worktree, GitRun filters) =>
+        filters.Exit is not (0 or 1) ? SindriErrors.WorktreeGitFailed.With($"git config failed in {worktree}: {Reason(filters)}")
+        : filters.Output.Contains('=', StringComparison.Ordinal) || filters.Output.Contains('\uFFFD', StringComparison.Ordinal) ? SindriErrors.WorktreeInvalid.With($"the git config of {worktree} has a filter driver whose name has '=' or is not UTF-8, so the host can't turn it off; rename the driver")
+        : null;
 
     private (string Name, string Email)? _owner = identity;
 
@@ -172,7 +179,7 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
         }
 
         var gone = deleted.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
-        return FilteredPaths(attributes.Output).FirstOrDefault(f => !gone.Contains(f.Path) && !IsLink(worktree, f.Path)) is { Path: not null } hit
+        return HostGitFilters.FilteredPaths(attributes.Output).FirstOrDefault(f => !gone.Contains(f.Path) && !IsLink(worktree, f.Path)) is { Path: not null } hit
             ? SindriErrors.WorktreeInvalid.With($"'{Text(hit.Path)}' has the git attribute filter={Text(hit.Filter)}; the host commit runs no filter, so it would store the raw file. Leave it out, or commit it with a git that runs the '{Text(hit.Filter)}' filter")
             : null;
     }
@@ -182,42 +189,6 @@ internal sealed class HostGitCommit((string Name, string Email)? identity = null
     {
         var text = Text(raw);
         return !text.Contains('\uFFFD', StringComparison.Ordinal) && new FileInfo(worktree + "/" + text).LinkTarget is not null;
-    }
-
-    /// <summary>
-    /// The paths of 'git check-attr -z filter' output (path, attribute and value, each ended by NUL) whose filter attribute names a driver. 'unspecified', 'unset' and 'set' (a bare 'filter')
-    /// name none, and git runs no filter for them. '' ('filter=') counts: git runs a driver of the empty name ('[filter ""]') for it.
-    /// </summary>
-    internal static IEnumerable<(string Path, string Filter)> FilteredPaths(string attributes)
-    {
-        var fields = attributes.Split('\0');
-        for (var i = 0; i + 2 < fields.Length; i += 3)
-        {
-            if (fields[i + 2] is not ("unspecified" or "unset" or "set"))
-            {
-                yield return (fields[i], fields[i + 2]);
-            }
-        }
-    }
-
-    /// <summary>
-    /// '-c filter.&lt;name&gt;.clean=' and the rest for every filter driver the repo's config names, so none of its commands runs (an empty command is no filter). The empty name counts:
-    /// '[filter ""]' lists as 'filter..clean' and is emptied as '-c filter..clean='.
-    /// </summary>
-    internal static IEnumerable<string> FilterGuard(string names)
-    {
-        var drivers = names.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(static n => n.StartsWith("filter.", StringComparison.Ordinal) && n.LastIndexOf('.') is var dot and >= 7 ? n[7..dot] : null)
-            .OfType<string>()
-            .Distinct(StringComparer.Ordinal);
-        foreach (var driver in drivers)
-        {
-            foreach (var key in new[] { "clean=", "smudge=", "process=", "required=false" })
-            {
-                yield return "-c";
-                yield return $"filter.{driver}.{key}";
-            }
-        }
     }
 
     // A name read with 'raw' holds one char per byte; this is the text to show for it.

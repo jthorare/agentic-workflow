@@ -1,0 +1,15 @@
+{
+  "format": "funnel",
+  "title": "x",
+  "bogus": 1,
+  "stages": [
+    {
+      "label": "a",
+      "value": 2
+    },
+    {
+      "label": "b",
+      "value": 1
+    }
+  ]
+}

@@ -76,7 +76,8 @@ internal sealed partial class DefaultTerminalViewer(DefaultTerminalOptions optio
         }
         finally
         {
-            var cleanup = Task.Run(() => CleanUp(folder), CancellationToken.None);
+            var deadline = CleanupDeadline();
+            var cleanup = Task.Run(() => CleanUp(folder, deadline), CancellationToken.None);
             _cleanups[cleanup] = 0;
             _ = cleanup.ContinueWith(done => _cleanups.TryRemove(done, out _), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);   // only pending cleanups stay in the list
         }
@@ -148,11 +149,16 @@ internal sealed partial class DefaultTerminalViewer(DefaultTerminalOptions optio
     /// <summary>One shell word in single quotes; a quote inside it becomes <c lang="text">'\''</c>.</summary>
     internal static string Quote(string word) => "'" + word.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
 
-    /// <summary>Waits up to AW_META_COMMAND_GRACE seconds (default 20) for the folder to be empty, then removes it with whatever is left.</summary>
-    private async Task CleanUp(string folder)
+    /// <summary>The deadline for removing the '.command' folder, computed before the background cleanup starts so the grace period starts deterministically.</summary>
+    private DateTimeOffset CleanupDeadline()
     {
         var grace = int.TryParse((options.GetEnv ?? Environment.GetEnvironmentVariable)("AW_META_COMMAND_GRACE"), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds) ? seconds : 20;
-        var deadline = time.GetUtcNow() + TimeSpan.FromSeconds(grace);
+        return time.GetUtcNow() + TimeSpan.FromSeconds(grace);
+    }
+
+    /// <summary>Waits up to AW_META_COMMAND_GRACE seconds (default 20) for the folder to be empty, then removes it with whatever is left.</summary>
+    private async Task CleanUp(string folder, DateTimeOffset deadline)
+    {
         while (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any() && time.GetUtcNow() < deadline)
         {
             await Task.Delay(_step, time).ConfigureAwait(false);

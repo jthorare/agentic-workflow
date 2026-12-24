@@ -114,21 +114,33 @@ $(cat "$WORK/log")"
   echo "PASS: test_sums_each_package_and_passes_under_budget"
 }
 
-test_a_package_over_budget_fails_with_the_rule_id() {
+test_a_package_over_budget_warns_with_the_rule_id() {
   local d="$WORK/over"; make_fixture "$d"; : > "$WORK/log"
   # Aw.Foo.Tests is the slower of Foo's two projects, so the fix command names it.
   export STUB_Aw_Foo_Tests_unit=0.6 STUB_Aw_Foo_Core_Tests_unit=0.1
-  run_check "$d" --budget unit=0.5,integration=5
-  unset STUB_Aw_Foo_Tests_unit STUB_Aw_Foo_Core_Tests_unit
-  [ "$RC" -eq 1 ] || fail "over budget must exit 1, got $RC:
+  GITHUB_ACTIONS='' run_check "$d" --budget unit=0.5,integration=5
+  [ "$RC" -eq 0 ] || fail "over budget is a warning and must exit 0, got $RC:
 $OUT"
-  printf '%s\n' "$OUT" | grep -E '^LANE-PKG-001' | grep -F 'Foo' | grep -F 'unit' | grep -F 'limit 0.5 s' \
+  printf '%s\n' "$OUT" | has -E '^OVER +Foo +unit' || fail "the row must still read OVER:
+$OUT"
+  printf '%s\n' "$OUT" | has -F 'within budget' && fail "a run over budget must not say it is within budget:
+$OUT"
+  printf '%s\n' "$OUT" | grep -E '^warning: LANE-PKG-001' | grep -F 'Foo' | grep -F 'unit' | grep -F 'limit 0.5 s' \
     | grep -F 'Slowest project: Aw.Foo.Tests' | has -F 'dotnet test --project tests/Aw.Foo.Tests/Aw.Foo.Tests.csproj' \
     || fail "LANE-PKG-001 must name the package, lane, measured s, limit, the slowest project and the fix command:
 $OUT"
   printf '%s\n' "$OUT" | has -E '^ok +FooData' || fail "a package under budget still reports ok:
 $OUT"
-  echo "PASS: test_a_package_over_budget_fails_with_the_rule_id"
+  GITHUB_ACTIONS=true run_check "$d" --budget unit=0.5,integration=5
+  printf '%s\n' "$OUT" | has -E '^::warning title=Over the lane budget::LANE-PKG-001 Foo unit' || fail "GitHub must show the warning on the run:
+$OUT"
+  STUB_EXIT_Aw_Foo_Data_Tests_integration=2 run_check "$d" --budget unit=0.5,integration=5
+  unset STUB_Aw_Foo_Tests_unit STUB_Aw_Foo_Core_Tests_unit
+  [ "$RC" -eq 1 ] || fail "a failed run still exits 1 when a lane is also over budget, got $RC:
+$OUT"
+  printf '%s\n' "$OUT" | has -E '^LANE-PKG-002' || fail "the failed run must be named next to the warning:
+$OUT"
+  echo "PASS: test_a_package_over_budget_warns_with_the_rule_id"
 }
 
 test_a_failing_test_run_fails_the_check() {
@@ -268,11 +280,48 @@ $OUT"
   echo "PASS: test_a_listed_test_project_is_its_own_row_outside_the_package_sum"
 }
 
+test_frame_suites_have_separate_90_second_rows() {
+  local d="$WORK/frames" p
+  make_fixture "$d"
+  local projects=(Aw.Sindri.Ui.Frames.Tests Aw.Sindri.Ui.Frames.Panels.Tests Aw.Sindri.Ui.Frames.Home.Tests
+                  Aw.Sindri.Ui.Frames.Pages.Tests Aw.Sindri.Ui.Frames.Workflows.Tests Aw.Sindri.Ui.Frames.Shell.Tests
+                  Aw.Sindri.Ui.Frames.Services.Tests Aw.Sindri.Ui.Frames.SystemPage.Tests)
+  printf '  - id: SindriUi\n    kind: package\n    tier: 4\n    projectPrefix: Aw.Sindri.Ui\n' >> "$d/deps.yaml"
+  for p in Aw.Sindri.Ui.Tests "${projects[@]}"; do
+    grep -Fq "Path=\"tests/$p/$p.csproj\"" "$ROOT/AgenticWorkflow.slnx" || fail "CI does not run $p from the solution"
+    mkdir -p "$d/tests/$p"; echo '<Project />' > "$d/tests/$p/$p.csproj"
+    perl -pi -e 's#^(\s*)</Folder>#$1  <Project Path="tests/'"$p"'/'"$p"'.csproj" />\n$1</Folder>#' "$d/AgenticWorkflow.slnx"
+  done
+  run_check "$d"
+  [ "$RC" -eq 0 ] || fail "frame fixture failed: $OUT"
+  for p in "${projects[@]}"; do
+    printf '%s\n' "$OUT" | has -E "^ok +${p//./[.]} +integration +[0-9.]+ s +limit 90 s +\\(1 project\\)" || fail "missing separate 90 s row for $p: $OUT"
+  done
+  printf '%s\n' "$OUT" | has -E '^ok +SindriUi +integration +[0-9.]+ s +limit 130 s +\(1 project\)' || fail "frame tests counted twice: $OUT"
+  echo "PASS: test_frame_suites_have_separate_90_second_rows"
+}
+
+test_frame_suites_have_separate_90_second_rows
+
+# #5561: the lanes are timed in a job of their own, and a job that "CI result" does not need could go red unnoticed.
+test_ci_times_the_lanes_in_their_own_job_and_ci_result_needs_every_job() {
+  local ci="$ROOT/.github/workflows/ci.yml" jobs needs job
+  jobs="$(awk '/^jobs:/ { on = 1; next } on && /^  [a-z0-9-]+:$/ { sub(/:$/, "", $1); print $1 }' "$ci")"
+  needs="$(awk '/^  ci-result:/ { on = 1 } on && /^    needs:/ { gsub(/^ *needs: *\[|\] *$/, ""); gsub(/, */, "\n"); print; exit }' "$ci")"
+  for job in $jobs; do
+    [ "$job" = ci-result ] || has -x "$job" <<<"$needs" || fail "CI result does not need the job '$job'"
+  done
+  awk '/^  [a-z0-9-]+:$/ { job = $1 } /scripts\/ci\/lane-budgets\.mjs/ && /run:/ { print job }' "$ci" | has -x 'dotnet-budgets:' \
+    || fail "lane budgets are not timed in the dotnet-budgets job"
+  echo "PASS: test_ci_times_the_lanes_in_their_own_job_and_ci_result_needs_every_job"
+}
+
+test_ci_times_the_lanes_in_their_own_job_and_ci_result_needs_every_job
 test_sums_each_package_and_passes_under_budget
 test_sindri_ui_budgets_are_130_s_and_17_s
 test_sindri_budgets_are_195_s_and_37_s
 test_a_listed_test_project_is_its_own_row_outside_the_package_sum
-test_a_package_over_budget_fails_with_the_rule_id
+test_a_package_over_budget_warns_with_the_rule_id
 test_a_failing_test_run_fails_the_check
 test_a_failing_run_names_its_failed_test_past_the_log_lines
 test_tool_errors_exit_2

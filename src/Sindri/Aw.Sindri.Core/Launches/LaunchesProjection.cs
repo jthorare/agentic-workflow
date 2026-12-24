@@ -10,7 +10,7 @@ namespace Aw.Sindri.Core.Launches;
 
 /// <summary>
 /// Folds the launch events into the 'launches' view (UI spec E-1, launcher L-9 and L-10): 'item.open-requested' makes a row, and the outcome,
-/// 'launch.viewer-attached', 'launch.session-reported' and 'session.ended' change it. A launch the engine started without a request (the
+/// 'launch.viewer-attached', 'launch.session-reported', 'launch.owner-waiting' and 'session.ended' change it. A launch the engine started without a request (the
 /// agent runtime, P8) makes its row at 'launch.started'. An event for a launch with no row is a fold that can't continue (SND-VIEW-001): the
 /// ledger holds events the view can't explain. Free text from the launcher (a failure message, the viewer's stderr) is escaped again on read.
 /// </summary>
@@ -28,6 +28,7 @@ internal sealed class LaunchesProjection(EventFactory events) : IProjection
         || string.Equals(eventType, EventTypes.LaunchViewerAttached, StringComparison.Ordinal)
         || string.Equals(eventType, EventTypes.LaunchTakeoverOpened, StringComparison.Ordinal)
         || string.Equals(eventType, EventTypes.LaunchSessionReported, StringComparison.Ordinal)
+        || string.Equals(eventType, EventTypes.LaunchOwnerWaiting, StringComparison.Ordinal)
         || string.Equals(eventType, EventTypes.SessionEnded, StringComparison.Ordinal);
 
     public async ValueTask<Result<Unit>> Apply(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
@@ -42,6 +43,7 @@ internal sealed class LaunchesProjection(EventFactory events) : IProjection
             EventTypes.LaunchViewerAttached => await Change<LaunchViewerAttached>(recorded, rows, static a => a.Launch, Fold, cancellationToken).ConfigureAwait(false),
             EventTypes.LaunchTakeoverOpened => await Change<LaunchTakeoverOpened>(recorded, rows, static o => o.Launch, Fold, cancellationToken).ConfigureAwait(false),
             EventTypes.LaunchSessionReported => await Change<LaunchSessionReported>(recorded, rows, static r => r.Launch, Fold, cancellationToken).ConfigureAwait(false),
+            EventTypes.LaunchOwnerWaiting => await Change<LaunchOwnerWaiting>(recorded, rows, static w => w.Launch, Fold, cancellationToken).ConfigureAwait(false),
             _ => await Change<SessionEnded>(recorded, rows, static e => e.Launch, Fold, cancellationToken).ConfigureAwait(false),
         };
     }
@@ -236,6 +238,20 @@ internal sealed class LaunchesProjection(EventFactory events) : IProjection
         ArgumentNullException.ThrowIfNull(reported);
         ArgumentNullException.ThrowIfNull(recorded);
         return row.ReportedSessionId is null ? row with { ReportedSessionId = reported.SessionId, Sequence = recorded.Sequence } : row;
+    }
+
+    /// <summary>The row after a 'launch.owner-waiting': the last turn end that needed the owner, with its question. A later turn end replaces it; nothing takes it off, since no event says the owner replied.</summary>
+    /// <param name="row">The row so far.</param>
+    /// <param name="waiting">The payload.</param>
+    /// <param name="recorded">The recorded event.</param>
+    /// <returns>The row.</returns>
+    public static LaunchRow Fold(LaunchRow row, LaunchOwnerWaiting waiting, LedgerEvent recorded)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        ArgumentNullException.ThrowIfNull(waiting);
+        ArgumentNullException.ThrowIfNull(recorded);
+        var text = waiting.Text is { } question ? SafeText.Escape(question) : null;
+        return row with { OwnerWait = new LaunchOwnerWait(waiting.Reason, text, recorded.Envelope.OccurredAt, recorded.Sequence), Sequence = recorded.Sequence };
     }
 
     /// <summary>The row after a 'session.ended': how and when. A second end changes nothing.</summary>

@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "workstreams": [
+    {
+      "id": "W1",
+      "title": "Missions"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "S1",
+      "workstream": "W1",
+      "title": "Store missions",
+      "deps": [],
+      "size": "S",
+      "writeScope": [
+        "new: src/missions.sql"
+      ],
+      "readSeeds": [],
+      "acceptance": [
+        {
+          "id": "E1",
+          "text": "Given a packet, when imported, then it is stored",
+          "evidence": [
+            "a test"
+          ]
+        }
+      ],
+      "budget": {
+        "tokens": 200000,
+        "wallMinutes": 120
+      }
+    },
+    {
+      "id": "S2",
+      "workstream": "W1",
+      "title": "List missions",
+      "deps": [
+        "S1"
+      ],
+      "size": "S",
+      "writeScope": [
+        "new: src/list.cs"
+      ],
+      "readSeeds": [],
+      "acceptance": [
+        {
+          "id": "E1",
+          "text": "Given a mission, when listed, then it shows",
+          "evidence": [
+            "a test"
+          ]
+        }
+      ],
+      "budget": {
+        "tokens": 200000,
+        "wallMinutes": 120
+      }
+    }
+  ]
+}

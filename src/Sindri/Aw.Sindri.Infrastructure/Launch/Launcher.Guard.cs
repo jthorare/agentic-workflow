@@ -10,12 +10,12 @@ internal sealed partial class Launcher
     private async ValueTask<Error?> GuardAndPrepare(LaunchRequest request, AgentEntry entry, (string WorkDir, bool Created) worktree, CancellationToken cancellationToken) =>
         await Guard(request, entry, worktree.WorkDir, cancellationToken).ConfigureAwait(false) ?? await PrepareWorkspace(request, worktree.WorkDir, worktree.Created, cancellationToken).ConfigureAwait(false);
 
-    /// <summary>A Step's worktree gets the pre-push guard and, for claude-code, its trust mark before anything else is written; an error when either is refused.</summary>
+    /// <summary>A Step's worktree gets the pre-push guard (no push to the default branch, secret scan) and, for claude-code, its trust mark before anything else is written; an error when either fails.</summary>
     private async ValueTask<Error?> Guard(LaunchRequest request, AgentEntry entry, string workDir, CancellationToken cancellationToken)
     {
-        if (!request.Attended && request.Step is not null && await PrePushGuard.Install(workDir, cancellationToken).ConfigureAwait(false) is { } foreign)
+        if (!request.Attended && request.Step is not null && await PrePushGuard.Install(workDir, cancellationToken).ConfigureAwait(false) is { } unwritten)
         {
-            return foreign;
+            return unwritten;
         }
 
         return await Trust(request, entry, workDir, cancellationToken).ConfigureAwait(false);

@@ -1,0 +1,46 @@
+{
+  "format": "line-chart",
+  "title": "API latency after the cache",
+  "unit": "ms",
+  "x": [
+    "Mon",
+    "Tue",
+    "Wed",
+    "Thu",
+    "Fri",
+    "Sat",
+    "Sun"
+  ],
+  "series": [
+    {
+      "name": "p50",
+      "values": [
+        82,
+        80,
+        79,
+        41,
+        40,
+        38,
+        39
+      ],
+      "role": "green"
+    },
+    {
+      "name": "p95",
+      "values": [
+        310,
+        305,
+        320,
+        190,
+        185,
+        170,
+        176
+      ],
+      "role": "blue"
+    }
+  ],
+  "threshold": {
+    "label": "SLO 250 ms",
+    "value": 250
+  }
+}

@@ -98,6 +98,14 @@ public sealed class TerminalSocketMessagesTests
     }
 
     [Fact]
+    public void Wheel_carries_the_signed_delta_and_pointer_cell()
+    {
+        var json = TerminalSocketMessages.Wheel(-3, 14, 9);
+
+        Assert.Equal(("wheel", "-3", "14", "9"), (Field(json, "t"), Field(json, "delta"), Field(json, "col"), Field(json, "row")));
+    }
+
+    [Fact]
     public void A_frame_reads_back_and_hist_and_a_frame_without_them_reads_0()
     {
         const string Frame = """{"t":"frame","seq":1,"rows":["a"],"cursor":{"x":0,"y":0},"w":1,"h":1,"alt":0,"inMode":0,"dead":0""";

@@ -41,6 +41,10 @@ internal static class LaunchFolds
     public static Task Reported(this ViewsHarness v, SessionId session, LaunchId? launch = null) =>
         v.Fold(EventTypes.LaunchSessionReported, new LaunchSessionReported(launch ?? A.FirstLaunchId, session), A.FirstItemId);
 
+    /// <summary>Folds a 'launch.owner-waiting': a skill session's turn ended and it needs the owner; a null <paramref name="question"/> is a stop without a result.</summary>
+    public static Task WaitOnOwner(this ViewsHarness v, string? question, LaunchId? launch = null) =>
+        v.Fold(EventTypes.LaunchOwnerWaiting, new LaunchOwnerWaiting(launch ?? A.FirstLaunchId, A.FirstItemId, question is null ? "noResult" : "question", question, "/runs/result.json"), A.FirstItemId);
+
     /// <summary>Folds a 'session.ended'.</summary>
     public static Task End(this ViewsHarness v, SessionEndReason reason = SessionEndReason.Exit, LaunchId? launch = null) =>
         v.Fold(EventTypes.SessionEnded, new SessionEnded(launch ?? A.FirstLaunchId, reason, reason == SessionEndReason.Exit ? 0 : null), A.FirstItemId);

@@ -7,7 +7,7 @@ using Aw.Sindri.Ui.ViewModels.Context.Concepts;
 namespace Aw.Sindri.Ui.Views.Context.Concepts;
 
 /// <summary>The Pin sheet (concept pins spec §3.6), bound to a <see cref="PinSheetViewModel"/>: focus starts on Name, a question puts focus on its safe button, and Esc answers the sheet from anywhere inside it.</summary>
-#pragma warning disable MA0182 // why: ShellWindow.axaml places it through a data template, which the analyzer cannot see
+#pragma warning disable MA0182 // why: ShellView.axaml places it through a data template, which the analyzer cannot see
 internal sealed partial class PinSheetView : UserControl
 {
     private PinSheetViewModel? _watched;

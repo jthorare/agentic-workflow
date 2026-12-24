@@ -45,6 +45,8 @@ internal sealed partial class JevProvider(HttpClient http, ISecretSource secrets
 
     private const string ImagesHeader = "TypeSafe-Danger-Zone-Images";
 
+    private const string LongContextHeader = "TypeSafe-Danger-Zone-Long-Context";
+
     private const string ImageSentence = "\n\nThe images are in `images`, in the order the input lists them.";
 
     private static readonly Uri _endpoint = new("https://api.typesafe.ai/v1/systemone");
@@ -199,6 +201,11 @@ internal sealed partial class JevProvider(HttpClient http, ISecretSource secrets
         if (images.Count > 0)
         {
             request.Headers.Add(ImagesHeader, "true");
+        }
+
+        if (json.Length > ProvidersConfig.LongContextThresholdChars)
+        {
+            request.Headers.Add(LongContextHeader, "true");
         }
 
         return request;

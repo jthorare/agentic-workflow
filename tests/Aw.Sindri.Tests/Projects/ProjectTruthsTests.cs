@@ -325,6 +325,7 @@ public sealed class ProjectTruthsTests
         var truth = ProjectTruths.Build(open with { Facts = facts });
 
         Assert.Equal((ProjectTruthLevel.AtRisk, "At risk: 1 of 9 PRs red for 3 d, 2 with conflicts, 1 changes requested, 1 not checked yet"), (truth.Health!.Level, truth.Health.Reason));
+        Assert.Equal(4, truth.Health.Blocked);
     }
 
     [Fact]
@@ -335,6 +336,7 @@ public sealed class ProjectTruthsTests
         var truth = ProjectTruths.Build(Inputs(pulls: pulls));
 
         Assert.Equal((ProjectTruthLevel.AtRisk, "At risk: 2 of 9 PRs blocked: 1 with conflicts, 1 changes requested"), (truth.Health!.Level, truth.Health.Reason));
+        Assert.Equal(2, truth.Health.Blocked);
     }
 
     [Fact]
@@ -346,6 +348,7 @@ public sealed class ProjectTruthsTests
         var truth = ProjectTruths.Build(Inputs(pulls: pulls, summaries: summaries, now: _now));
 
         Assert.Equal((ProjectTruthLevel.OffTrack, "Off track: 1 of 2 PRs red for 2 h, 1 with conflicts"), (truth.Health!.Level, truth.Health.Reason));
+        Assert.Equal(1, truth.Health.Blocked);
     }
 
     [Fact]

@@ -11,7 +11,7 @@
     <Style Selector="Border.concept-row StackPanel.pin-slot">
       <Setter Property="IsVisible" Value="False" />
     </Style>
-    <Style Selector="Border.concept-row:pointerover StackPanel.pin-slot, Border.concept-row:focus-within StackPanel.pin-slot">
+    <Style Selector="Border.concept-row.with-details StackPanel.pin-slot, Border.concept-row:pointerover StackPanel.pin-slot, Border.concept-row:focus-within StackPanel.pin-slot">
       <Setter Property="IsVisible" Value="True" />
     </Style>
   </UserControl.Styles>
@@ -35,28 +35,33 @@
       <ItemsControl x:Name="ConceptList" ctl:ResultListKeys.Arrows="True" ItemsSource="{Binding Tiles}" AutomationProperties.Name="{Binding ListName}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:ConceptTileViewModel">
-            <Border Classes="concept-row" Margin="0,0,0,4" AutomationProperties.AutomationId="{Binding AutomationId}"
-                    Background="{DynamicResource Brush.Surface1}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="1" CornerRadius="{StaticResource Radius.MD}"
+            <Border Classes="concept-row" Classes.with-details="{Binding HasFooter}" AutomationProperties.AutomationId="{Binding AutomationId}"
+                    Background="{DynamicResource Brush.Surface1}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,0,0,1"
                     Classes.needs-you="{Binding NeedsYou}" ClipToBounds="True">
               <StackPanel>
-                <Grid ColumnDefinitions="*,Auto">
+                <Grid ColumnDefinitions="*,96">
                   <Button Classes="result-open" Click="OnOpen" Padding="14,8" HorizontalContentAlignment="Stretch" HorizontalAlignment="Stretch" Background="Transparent" BorderThickness="0"
-                          ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.AutomationId="{Binding OpenAutomationId}">
-                    <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="16">
+                          ToolTip.Tip="{Binding Tip}" AutomationProperties.HelpText="{Binding MarkText}" AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.AutomationId="{Binding OpenAutomationId}">
+                    <Grid ColumnSpacing="16">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" MinWidth="160" SharedSizeGroup="ConceptSuggestions" />
+                        <ColumnDefinition Width="Auto" MinWidth="88" SharedSizeGroup="ConceptFiles" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="ConceptChanged" />
+                      </Grid.ColumnDefinitions>
                       <TextBlock Classes="body-strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="1" Classes="caption subtle" Text="{Binding MarkText}" IsVisible="{Binding HasMark}" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="2" Classes="caption" Text="{Binding NewSuggestedText}" IsVisible="{Binding HasNewSuggested}" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="3" Classes="caption subtle" Text="{Binding FilesText}" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="4" Classes="caption subtle" Text="{Binding ChangedText}" IsVisible="{Binding HasChanged}" MinWidth="88" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="1" Classes="caption" Text="{Binding NewSuggestedText}" IsVisible="{Binding HasNewSuggested}" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2" Classes="caption subtle" Text="{Binding FilesText}" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="3" Classes="caption subtle" Text="{Binding ChangedText}" IsVisible="{Binding HasChanged}" MinWidth="88" VerticalAlignment="Center" />
                     </Grid>
                   </Button>
-                  <!-- The pin buttons: out of sight until the pointer or the keyboard is on the row. -->
-                  <StackPanel Grid.Column="1" Classes="pin-slot" Orientation="Horizontal" Margin="0,0,8,0" VerticalAlignment="Center">
+                  <!-- Reserve the pin slot even when hidden. Rows with an explanation keep their action visible. -->
+                  <StackPanel Grid.Column="1" Classes="pin-slot" Orientation="Horizontal" Margin="0,0,8,0" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button Content="{Binding PinThisText}" IsVisible="{Binding ShowPinThis}" Click="OnPinThis" AutomationProperties.AutomationId="{Binding PinAutomationId}" />
                     <Button Content="{Binding EditPinText}" IsVisible="{Binding ShowEditPin}" Click="OnEditPin" AutomationProperties.AutomationId="{Binding EditPinAutomationId}" />
                   </StackPanel>
                 </Grid>
-                <Border IsVisible="{Binding HasFooter}" Padding="14,8" Background="{DynamicResource Brush.Surface2}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,1,0,0">
+                <Border IsVisible="{Binding HasFooter}" Padding="14,4,14,8">
                   <StackPanel Spacing="4">
                     <ItemsControl ItemsSource="{Binding Lines}">
                       <ItemsControl.ItemTemplate>

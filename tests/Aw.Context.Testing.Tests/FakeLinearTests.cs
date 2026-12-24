@@ -17,6 +17,7 @@ public sealed class FakeLinearTests
     private const string Link = "mutation M($issueId: String!, $url: String!, $title: String) { attachmentLinkURL(issueId: $issueId, url: $url, title: $title) { success attachment { id url title } } }";
     private const string Archive = "mutation M($id: String!) { issueArchive(id: $id) { success entity { id } } }";
     private const string List = "query Q($includeArchived: Boolean) { issues(first: 50, orderBy: updatedAt, includeArchived: $includeArchived) { nodes { id identifier title updatedAt estimate team { key } } pageInfo { hasNextPage } } }";
+    private const string Assigned = "query Q($filter: IssueFilter, $first: Int, $after: String) { viewer { id assignedIssues(filter: $filter, first: $first, after: $after, orderBy: updatedAt) { nodes { title } pageInfo { hasNextPage endCursor } } } }";
     private const string One = "query Q($id: String!) { issue(id: $id) { id identifier title estimate updatedAt team { key } comments { nodes { id body } } attachments { nodes { id url title } } } }";
 
     [Fact]
@@ -34,6 +35,27 @@ public sealed class FakeLinearTests
         Assert.Equal(["ENG-1"], Identifiers(list));
         Assert.Equal(id, (string?)one["data"]!["issue"]!["id"]);
         Assert.Equal("Fix the login timeout", linear.Issues.Single().Title);
+    }
+
+    [Fact]
+    public async Task The_viewers_assigned_issues_are_filtered_and_paged_like_the_issues_list()
+    {
+        await using var linear = await FakeLinear.Start(seed => seed.Team("ENG")
+            .Issue("ENG", "Mine one", new FakeLinearIssueSeed { Assignee = "Fixture Viewer" })
+            .Issue("ENG", "Mine two", new FakeLinearIssueSeed { Assignee = "Fixture Viewer" })
+            .Issue("ENG", "Mine done", new FakeLinearIssueSeed { State = "Done", Assignee = "Fixture Viewer" })
+            .Issue("ENG", "Nobody's"));
+        var filter = new JsonObject { ["state"] = new JsonObject { ["type"] = new JsonObject { ["neq"] = "completed" } } };
+
+        var first = await Gql(linear, Assigned, new JsonObject { ["filter"] = filter.DeepClone(), ["first"] = 1 });
+        var page = first["data"]!["viewer"]!["assignedIssues"]!;
+        var second = await Gql(linear, Assigned, new JsonObject { ["filter"] = filter.DeepClone(), ["first"] = 1, ["after"] = (string?)page["pageInfo"]!["endCursor"] });
+        var rest = second["data"]!["viewer"]!["assignedIssues"]!;
+
+        Assert.True((bool)page["pageInfo"]!["hasNextPage"]!);
+        Assert.False((bool)rest["pageInfo"]!["hasNextPage"]!);
+        string?[] titles = [(string?)page["nodes"]!.AsArray().Single()!["title"], (string?)rest["nodes"]!.AsArray().Single()!["title"]];
+        Assert.Equal(["Mine one", "Mine two"], titles.Order(StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]

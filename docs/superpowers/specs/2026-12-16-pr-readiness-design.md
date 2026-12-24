@@ -12,7 +12,7 @@ issues: [5222]
 
 Status: draft, revision 7 (skills lane, 2026-12-17). Serves issue 5222, the owner's approved intent: seven initiatives and 17 proposed PRs. This spec does not repeat the issue. It says what the issue leaves open, what it gets wrong against the code, and how the work is cut into PRs.
 
-Code facts were read at `origin/main` `adcbcb8c71` and rechecked for revision 5 at `3a45869f45`. Two changes matter that the issue could not see. PR 5179 merged after the issue's author wrote it and added the review proof gates. PR 5209 (the board pipeline templates) merged on 2026-12-17, through PR 5272. Its templates, the `board_card` block and `skills/_shared/review-prevention.md` are on main.
+Code facts were read at `origin/main` `adcbcb8c71` and rechecked for revision 5 at `3a45869f45`. Two changes matter that the issue could not see. PR 5179 merged after the issue's author wrote it and added the review proof gates. PR 5209 (the board pipeline templates) merged on 2026-12-17, through PR 5272. Its templates and the `board_card` block are on main. It also added `skills/_shared/review-prevention.md`, which PR 5361 moved into `skills/_shared/review-proof-gates.md`.
 
 Reviews before ready: three `/autoplan` rounds, then meta's UX pass on §6. No owner read (owner decision, 2026-11-11, spec PRs). Revisions 2, 3 and 4 answer the three rounds in order. Revision 5 answers the first review of this PR, with its nits and meta's UX points. Revisions 6 and 7 answer the second and the third review. Revisions 5 to 7 also compare the spec with the outside session's eight draft PRs and its branch for position 02, at their heads of 2026-12-17 (§7, §8).
 
@@ -74,7 +74,7 @@ Nearly every `path:line` in the issue still points at the right code. Since the 
 | S1 | `prChampion` uses saved success shortcuts | True. `initial_review: done` in its state file skips the review for every later head (`SKILL.md:72`) | Ph4b keys the skip on the receipt, not on a flag |
 | S2 | PR 3 records an independent reviewer session in `prepare-diff.sh` | `prepare-diff.sh:39` already computes the base tip and line 118 does not print it. No file records a session. The review state file has `last_reviewed_sha`, `reviewed_diff_id` and `reviewed_at` (`skills/_shared/review-file.md:31-37`) | The receipt is new. Its facts mostly exist. §3.3 |
 | S3 | The diff digest identifies the diff | `diff_id` is the `git patch-id` of the filtered diff: lockfiles, snapshots and generated files are left out (`prepare-diff.sh:42-48`, `:72`). A lockfile-only push keeps the same id. `git patch-id` also ignores whitespace | The decision key needs an exact digest of the whole diff. The receipt keeps both. §3.2 |
-| S4 | PRs 5 and 6 add owner search, duplicate scan and regression checks | PR 5179 landed the rules: `skills/_shared/review-proof-gates.md` (proof, regression, sprawl, performance), the lens `proof-and-performance.md`, a stricter duplication lens and an `evidence` field per finding. Main also has `skills/_shared/review-prevention.md` (from PR 5209) with an overlapping table | Ph5 and Ph6 shrink to what is still open. §7. The two shared files get one owner each |
+| S4 | PRs 5 and 6 add owner search, duplicate scan and regression checks | PR 5179 landed the rules: `skills/_shared/review-proof-gates.md` (proof, regression, sprawl, performance), the lens `proof-and-performance.md`, a stricter duplication lens and an `evidence` field per finding. PR 5361 moved the overlapping table of `skills/_shared/review-prevention.md` (from PR 5209) into it and deleted that file | Ph5 and Ph6 shrink to what is still open. §7. One shared file holds the rules |
 | S5 | Run the duplicate query for every logic change | `dup-index.sh` runs only when the review selects the duplication lens (`skills/review/SKILL.md:210-211`). Exit 3, exit 2 and a timeout all become `unavailable`, and the lens brief says not to mention the index | As the issue says. The unknown must reach the receipt |
 | S6 | The evidence selector can accept stale evidence | True. A pack whose record names the PR number matches whatever head it ran on (`evidence-select.sh:105-108`) | As the issue says, in Ph6 |
 | S7 | `addressReview/SKILL.md:279-310` | The file moved twice since. The replies are its Step 9, "Reply and resolve on GitHub". The state file is its Step 10, "Update the state file and the learnings" | Cite the step names |
@@ -1054,7 +1054,7 @@ Open work after PR 5288. Each line is a difference from this spec, to settle in 
 5. **A dependency check that could not run is a finding of severity `issue`**, which does not block. This spec holds on it with `boundary.unknown` when the block names a command.
 6. The receipt's `duplicates` and `boundary` fields (§3.3) wait for Ph3. Ph3 maps the script's states to them one to one.
 
-`review-proof-gates.md` stays the owner of the rules. `review-prevention.md` is on main with an overlapping table. An unmerged branch, `skills/5211-board-pipeline-nits` (read at `3647210066`), deletes it and moves its table into `review-proof-gates.md`. When that lands, one file holds the rules and Ph5 has nothing to split.
+`review-proof-gates.md` stays the owner of the rules. PR 5361 moved the overlapping table of `review-prevention.md` into it and deleted that file. One file holds the rules, so Ph5 has nothing to split.
 
 - Needs: nothing to build. A repository with no index gets `notIndexed`, and `duplicates.notIndexed` decides (§3.6).
 - Rollback: set `duplicates.notIndexed: pass` and `boundaryCommand: null`. The report stays.
@@ -1206,16 +1206,16 @@ One limit is the same in both. Two plan runs that start at one card version, bef
 
 ### Ph16 Skills: identify the deployed revision
 
-- Changes: `landAndDeploy` reads deploy receipts from the sources named in local config (§4) and maps a squash commit to a build digest, an environment and a flag cohort. Review-ready, merged, deployed and verified are four separate facts. No deploy credential enters a workflow.
+- Changes: `landAndDeploy` reads deploy receipts from the sources named in local config (§4) and maps a squash commit to a build digest, an environment and a flag cohort. Review-ready, merged, deployed and verified are four separate facts. No deploy credential enters a workflow. Aligns with `#5512` PR 4 (`canary`/`landAndDeploy` Buildkite MCP + K8s pod restart delta + `--schedule +3h`).
 - Tests: reject staging, an earlier production artifact, a partial rollout outside the cohort and a reverted release. Accept a verified squash mapping.
 - Needs: nothing from the board.
 - Rollback: turn the reader off. Outcomes read `unknown`.
 
 ### Ph17 Sindri: verify the production outcome
 
-- Changes: the template `production-verification-v1`. It reuses `canary` with the allowlisted read-only probes of §4. Per requirement it pins the metric, threshold, minimum sample, window and owner before release. A breach opens one owner question with the evidence and a rollback link.
-- Tests: a healthy deploy with a failing business invariant, an empty sample, a delayed event, a rollback. Only enough passing observations close the card.
-- Needs: Ph15, Ph16.
+- Changes: the template `production-verification-v1` (converged with stock template `post-deploy-verify-v1`, `#5514` PR 1/4 & `#5520`, and `#5267`). It uses durable Temporal `schedule_once` timers (`+10m` and `+3h`, overridable per service) plus `invariant_gate` over `canary`'s allowlisted read-only probes (Buildkite, K8s, Grafana, Postgres, synthetics). Per requirement it pins the metric, threshold, minimum sample, window and owner before release. A breach opens one `ask_owner` escalation with the evidence and a rollback command.
+- Tests: a healthy deploy with a failing business invariant, an empty sample, a delayed event, a rollback, and daemon restart across `+10m`/`+3h` timers. Only enough passing observations close the card.
+- Needs: Ph15, Ph16, `#5514` PR 1 (`schedule_once`, `invariant_gate`).
 - Rollback: pause the probes. Show the last verified observation.
 
 ### Ph18 Performance sweep

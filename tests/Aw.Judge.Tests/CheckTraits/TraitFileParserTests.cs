@@ -27,6 +27,18 @@ public sealed class TraitFileParserTests
         Assert.Equal("\\bacquire\\(", trait!.Trigger);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public void TraitFileParser_parses_the_optional_covered_by_linter_field()
+    {
+        const string text = "version: 1\nname: x\nsubject: s\nrequirement: r\npurpose: p\nseverity: block\ncovered_by_linter: oxlint\n";
+
+        var (trait, error) = TraitFileParser.Parse(text, "/r/x.yaml");
+
+        Assert.Null(error);
+        Assert.Equal("oxlint", trait!.CoveredByLinter);
+        Assert.Null(TraitFileParser.Parse(text.Replace("covered_by_linter: oxlint\n", "", StringComparison.Ordinal), "/r/x.yaml").Trait!.CoveredByLinter);
+    }
+
     [Theory, Trait("Lane", "unit")]
     [InlineData("version: 2\nname: x\nsubject: s\nrequirement: r\npurpose: p\nseverity: block\n", "version: must be 1")]
     [InlineData("version: 1\nname: X\nsubject: s\nrequirement: r\npurpose: p\nseverity: block\n", "name: invalid")]
@@ -37,6 +49,7 @@ public sealed class TraitFileParserTests
     [InlineData("version: 1\nname: x\nsubject: s\nrequirement: r\npurpose: p\nseverity: block\npaths: []\n", "paths: must be a non-empty list")]
     [InlineData("version: 1\nname: x\nsubject: s\nrequirement: r\npurpose: p\nseverity: block\npaths: ['a/{b']\n", "paths: unclosed { in glob")]
     [InlineData("version: 1\nname: x\nsubject: s\nrequirement: r\npurpose: p\nseverity: block\ntrigger: [a]\n", "trigger: must be text")]
+    [InlineData("version: 1\nname: x\nsubject: s\nrequirement: r\npurpose: p\nseverity: block\ncovered_by_linter: [oxlint]\n", "covered_by_linter: must be text")]
     [InlineData("- just\n- a list\n", "trait: expected a mapping")]
     [InlineData("name: [unclosed\n", "invalid YAML")]
     public void A_bad_trait_file_is_refused_with_the_field(string text, string expectedStart)
