@@ -139,6 +139,50 @@ public sealed class LockAndNetworkFlowTests
     });
 
     [Fact]
+    public void A_cancelled_tap_on_a_second_computer_does_not_keep_the_first_from_being_told() => _rig.Run(async () =>
+    {
+        await ConnectedThenTheOtherPicked();
+        _rig.Gate.PauseAt(FakeStep.Open);
+        var tap = _rig.Tap(1);
+        await _rig.Gate.Reached(FakeStep.Open);
+        await _rig.On<ConnectingViewModel>().Cancel.Run();
+        _rig.Gate.Release(FakeStep.Open);
+        await tap;
+
+        await UnlockWithoutNetworkThenTheNetworkComes();
+    });
+
+    [Fact]
+    public void A_second_computer_that_was_off_does_not_keep_the_first_from_being_told() => _rig.Run(async () =>
+    {
+        await ConnectedThenTheOtherPicked();
+        _rig.Transport.FailNextOpen(new SshOpenFailure(SshOpenFailureKind.TimedOut, "connect timed out"));
+        await _rig.Tap(1);
+        _ = await _rig.Until<FailureViewModel>();
+
+        await UnlockWithoutNetworkThenTheNetworkComes();
+    });
+
+    [Fact]
+    public void A_computer_whose_key_could_not_be_removed_is_not_dialled_by_a_changed_network() => _rig.Run(async () =>
+    {
+        await _rig.Known(PhoneRig.Studio);
+        await _rig.Tap();
+        await (await _rig.Until<HomeViewModel>()).OpenComputers.Run();
+        await _rig.On<ComputersViewModel>().ToggleEdit.Run();
+        await _rig.Tap();
+        await _rig.On<ComputerFormViewModel>().Remove.Run();
+        _rig.Machine.Reachable = false;
+        await _rig.On<RemoveComputerViewModel>().Remove.Run();
+        _rig.Machine.Reachable = true;
+        _rig.Gate.PauseAt(FakeStep.Open);   // a dial, if one is made, stays pending
+
+        _rig.System.ChangeNetwork();
+
+        Assert.False(_rig.App.Session.LinkOf(PhoneRig.Studio.Id)!.IsDialPending);
+    });
+
+    [Fact]
     public void A_first_dial_that_fails_after_the_app_left_is_not_made_again_off_the_screen() => _rig.Run(async () =>
     {
         await _rig.Paired(PhoneRig.Studio);
@@ -152,11 +196,11 @@ public sealed class LockAndNetworkFlowTests
         var opens = _rig.Transport.Opens;
 
         _rig.Machine.Reachable = true;
+        _rig.Gate.PauseAt(FakeStep.Open);   // a dial, if one is made, stays pending
         _rig.System.ChangeNetwork();
-        _rig.Clock.Advance(TimeSpan.FromSeconds(20));
-        await Task.Delay(100, TestContext.Current.CancellationToken);
 
-        Assert.Equal(opens, _rig.Transport.Opens);
+        // why: the link decides in the call whether a dial follows, so there is nothing to wait for
+        Assert.Equal((false, opens), (_rig.App.Session.LinkOf(PhoneRig.Studio.Id)!.IsDialPending, _rig.Transport.Opens));
     });
 
     [Fact]
@@ -189,6 +233,28 @@ public sealed class LockAndNetworkFlowTests
         _rig.Gate.PauseAt(FakeStep.Open);
         _rig.System.ChangeNetwork();
         await _rig.Gate.Reached(FakeStep.Open);
+    }
+
+    // Studio is connected and the person went back to the list to pick the other computer.
+    private async Task ConnectedThenTheOtherPicked()
+    {
+        await _rig.Known(PhoneRig.Studio);
+        await _rig.Known(PhoneRig.Work);
+        await _rig.Tap();
+        await (await _rig.Until<HomeViewModel>()).OpenComputers.Run();
+    }
+
+    private async Task UnlockWithoutNetworkThenTheNetworkComes()
+    {
+        await LeaveUntilLocked();
+        _rig.Machine.Reachable = false;
+        await _rig.On<LockViewModel>().Unlock.Run();
+        await _rig.Until(() => _rig.LinkPhaseOf(0) == LinkPhase.Failed, clock: true);   // the unlock dialled the first
+
+        _rig.Machine.Reachable = true;
+        _rig.System.ChangeNetwork();
+
+        await _rig.Until(() => _rig.LinkPhaseOf(0) == LinkPhase.Connected, clock: true);
     }
 
     private async Task LeaveUntilLocked()

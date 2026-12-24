@@ -142,6 +142,11 @@ internal sealed partial class LinkSession
         await _links.DisconnectAll().ConfigureAwait(true);
     }
 
+    /// <summary>Finds a computer's link, for a test.</summary>
+    /// <param name="computer">Which computer.</param>
+    /// <returns>The link, or null when it has none yet.</returns>
+    internal ComputerLink? LinkOf(ComputerId computer) => _links.Find(computer);
+
     /// <summary>Probes a computer's live link now.</summary>
     /// <param name="computer">Which computer.</param>
     internal void CheckNow(ComputerId computer) => _links.Find(computer)?.CheckNow();

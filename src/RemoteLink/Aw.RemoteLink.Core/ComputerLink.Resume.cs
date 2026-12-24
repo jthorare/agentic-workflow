@@ -97,6 +97,18 @@ public sealed partial class ComputerLink
         return _box.Current;
     }
 
+    // For a test: whether a dial that no person asked for is asked and not over. It is set in the call that asks.
+    internal bool IsDialPending
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _redialing;
+            }
+        }
+    }
+
     private bool Calling()
     {
         lock (_lock)
