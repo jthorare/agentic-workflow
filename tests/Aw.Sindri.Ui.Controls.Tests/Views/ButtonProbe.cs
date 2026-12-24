@@ -11,8 +11,23 @@ namespace Aw.Sindri.Ui.Controls.Tests.Views;
 /// <summary>Shows one button of a kind in a window and reads what is drawn and read out.</summary>
 internal static class ButtonProbe
 {
+    // The windows the running test opened. Only the UI thread touches it.
+    private static readonly List<Window> _open = [];
+
     public static Task<T> OnUi<T>(Func<T> body) =>
-        HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ButtonProbe).Assembly).Dispatch(body, TestContext.Current.CancellationToken);
+        HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ButtonProbe).Assembly).Dispatch(
+            () =>
+            {
+                try
+                {
+                    return body();
+                }
+                finally
+                {
+                    CloseAll();
+                }
+            },
+            TestContext.Current.CancellationToken);
 
     /// <summary>Shows <paramref name="button"/> with the classes of <paramref name="kind"/> (space separated).</summary>
     public static (Window Window, T Button) Show<T>(T button, string kind)
@@ -26,9 +41,23 @@ internal static class ButtonProbe
         button.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
         button.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
         var window = new Window { Content = button, Width = 400, Height = 200 };
+        window.Closed += (_, _) => _open.Remove(window);
+        _open.Add(window);
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return (window, button);
+    }
+
+    // Also after a failed assert: a layout left queued runs at the session's teardown, without fonts, and its error hides the failure.
+    private static void CloseAll()
+    {
+        foreach (var window in _open.ToArray())
+        {
+            window.UpdateLayout();
+            window.Close();
+        }
+
+        Dispatcher.UIThread.RunJobs();
     }
 
     public static T Part<T>(Button button, string name)

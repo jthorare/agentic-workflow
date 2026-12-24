@@ -5,12 +5,12 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Input;
 using Avalonia.Media;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Tests.Theme;
 using Aw.Sindri.Ui.Theme;
 using Aw.Sindri.Ui.Views.Controls;
+using Aw.Sindri.Ui.Views.Icons;
 using static Aw.Sindri.Ui.Controls.Tests.Views.ButtonProbe;
 
 namespace Aw.Sindri.Ui.Controls.Tests.Views;
@@ -107,10 +107,6 @@ public sealed class ButtonKindTests
         pseudo.Set(":pointerover", value: false);
         button.IsBusy = true;
         AssertReadable(button, "busy");
-
-        // Lay the busy look out while the app lives: a queued pass would run at the session's teardown, without fonts.
-        window.UpdateLayout();
-        Dispatcher.UIThread.RunJobs();
         window.Close();
         return true;
     });
@@ -169,6 +165,14 @@ public sealed class ButtonKindTests
     {
         var fill = Fill(button);
         var backs = fill.A == 0 ? _surfaces : [Hex(fill)];
+        if (Part<StackPanel>(button, "PART_Words").Opacity == 0)
+        {
+            // A busy icon button shows the spinner in the mark's place: a graphic, so 3:1.
+            var spinner = Hex(Solid(Part<StateIcon>(button, "PART_Spinner").Foreground));
+            Assert.All(backs, back => Assert.True(Wcag.Contrast(spinner, back) >= 3, $"the spinner is under 3:1 on {back}, {state}"));
+            return;
+        }
+
         foreach (var text in button.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsVisible))
         {
             Assert.All(text.GetVisualAncestors().Prepend(text), v => Assert.Equal(1.0, v.Opacity));
