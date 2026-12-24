@@ -18,7 +18,7 @@ The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8e
 2. `prs/pr-00.md` (two shared files), then `prs/pr-01.md` and the next cards: agents and steps go on after a restart. This is the owner's biggest complaint.
 3. `prs/pr-04.md`: the call that reaches a card's agent, with one agent per card at most. It needs no other PR, and work's next card waits for it.
 4. `prs/pr-06.md`: the full test run of main, a few times a day, and a plain git tag on each version that passes. Automatic updates use it. Until then run the tests by hand, with the script in your handoff note.
-5. `prs/pr-22.md`, `prs/pr-31.md` and `prs/pr-34.md` beside the restart cards, because they wait for nothing. After L1 to L5 the owner wants any step on any subscription (#5696): `prs/pr-21.md`, `prs/pr-23.md`, `prs/pr-24.md`, `prs/pr-25.md`, with `prs/pr-35.md` beside them. The rest is in your design under "L21 to L37".
+5. `prs/pr-22.md`, `prs/pr-31.md`, `prs/pr-34.md`, `prs/pr-50.md` and `prs/pr-51.md` beside the restart cards, because they wait for nothing. After L1 to L5 the owner wants any step on any subscription (#5696): `prs/pr-21.md`, `prs/pr-23.md`, `prs/pr-24.md`, `prs/pr-25.md`, with `prs/pr-35.md` beside them. The rest is in your design under "L21 to L37".
 6. `prs/pr-18.md` early, because #5121 can delete files. Then the other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one, and a yes, before you build it.
 
 ## Main is yours

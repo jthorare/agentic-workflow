@@ -5,7 +5,7 @@ Today each install ends every agent, and the owner continues the cards by hand. 
 Agents outlive a restart, lost ones are continued, and nothing is done twice. The Linux box tests main and tags what passes. Then Sindri can update itself.
 
 - **54** issues of waves 1 and 2 are ours
-- **38** new PRs, after the open ones
+- **47** new PRs, after the open ones
 - **6.9 GB** held by Sindri after some hours
 - **0** cards red because of a restart
 
@@ -331,7 +331,7 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 
 Wave 4: 168 issues with the label `team:linux` and no wave label. We take one only when it is hit in daily use, or when a PR touches its file anyway.
 
-## What is left of the open work, then 38 new PRs
+## What is left of the open work, then 47 new PRs
 
 Read at main `fef41f835f`, 23 December, and brought up to `28c8e1a168`. Every other open PR of the first list is merged. These are left. They waited while main moved a lot, so compare each with main before you build it.
 
@@ -346,7 +346,7 @@ Read at main `fef41f835f`, 23 December, and brought up to `28c8e1a168`. Every ot
 
 ![Order of the pull requests from the open ones to automatic updates](diagrams/pr-dag.svg)
 
-*L0, L5, L11, L12, L13, L15 and L16 wait for nothing on this picture. L15 and L16 go early, because daily work needs them. L4 waits for nothing either and goes before L6, because work's W8 needs it. Until L6 the full run works by hand. L17 to L37 came later and are not on it.*
+*L0, L5, L11, L12, L13, L15 and L16 wait for nothing on this picture. L15 and L16 go early, because daily work needs them. L4 waits for nothing either and goes before L6, because work's W8 needs it. Until L6 the full run works by hand. L17 to L52 came later and are not on it.*
 
 ### A · Use it daily
 
@@ -363,6 +363,8 @@ L0
 - [L13 · Pages answer from what Sindri already knows](prs/pr-13.md): No page waits for git, GitHub or a model. Rollback: one commit per page
 - [L15 · The workflow editor can say what the engine can do](prs/pr-15.md): In the editor a step's named exits can be connected and a trigger can be changed. Rollback: one commit per issue
 - [L16 · A key shows on screen at once](prs/pr-16.md): Typing in an embedded terminal feels like a real one: 95 of 100 keys show within 50 ms. Rollback: the old way stays as the fallback when the connection is lost
+- [L44 · Three failed tries, then a person](prs/pr-44.md): After three different failed tries on one card, events stop waking its agent and one question asks you. Rollback: revert the PR; each red commit wakes the agent again
+- [L47 · The Mate hears events also when its watch stopped](prs/pr-47.md): Events reach the Mate even when it forgot to listen. Rollback: revert the PR; the Mate hears only what its own watch brings
 
 ### B · Main stays good
 
@@ -398,6 +400,8 @@ L17 first; waves 2 and 3
 - [L23 · The Mate goes on with another agent](prs/pr-23.md): When the Mate's agent is out of usage, the Mate goes on with another one and knows what you were doing. Rollback: revert the PR; the Mate stays on the agent of the profile
 - [L24 · A card's chat goes on with another agent](prs/pr-24.md): The agent you talk to on a card can change, and the card, branch and worktree stay the same. Rollback: revert the PR; a card's agent stays the one it started with
 - [L25 · One model picker, everywhere](prs/pr-25.md): One button shows the model that answers. Press it to pick another agent or model. Rollback: revert the PR; the routes and the command line stay
+- [L45 · A fresh session before the context is full](prs/pr-45.md): A ring shows how full an agent is, and one press hands the work to a fresh session. Rollback: revert the PR; a full session goes on as today
+- [L46 · Give an agent a file](prs/pr-46.md): Paste a picture or drop a file, and the agent can read it. Rollback: revert the PR; paste takes text only
 
 ### F · Usage, money and memory
 
@@ -431,6 +435,21 @@ L17 first; waves 2 and 3
 - [L36 · The guards you have today still work](prs/pr-36.md): The hook against writing without you sees through executor, and a run started from outside can only read. Then executor is on for everybody. Rollback: revert the PR; that also turns the default off again
 - [L37 · Move the servers your agents have now](prs/pr-37.md): One list shows the servers of all four agents. You add each to executor with one press or command, and the old entry goes when it works. Rollback: `sindri executor import --undo` puts the old entries back
 
+### J · Missions
+
+L50 at once, L48 in wave 3 after L1 to L4, L49 after work's W26
+
+- [L48 · Sindri starts the stages of a mission, in waves](prs/pr-48.md): The scheduler starts each stage when what it builds on is merged. Rollback: revert the PR; a mission is stored and nothing starts
+- [L49 · A mission's own agent, and who wrote what](prs/pr-49.md): Each mission has an agent to plan with, and each stage records who wrote it. Rollback: revert the PR; a mission runs without a chat
+- [L50 · A design writes its list of stages](prs/pr-50.md): The system-design skill writes the stages, their order and their files. Rollback: revert the PR; designs have no stage list
+
+### K · Pages and diagrams
+
+L51 waits for nothing, L52 is last
+
+- [L51 · Sindri draws our diagrams itself](prs/pr-51.md): One command turns our diagram files into pictures, with no other app open. Rollback: revert the PR; the scripts still draw with tldraw, because L52 comes later
+- [L52 · Our skills draw with Sindri, and tldraw goes](prs/pr-52.md): No skill, script or text of ours needs tldraw any more. Rollback: revert the PR; setup installs tldraw again
+
 ### L21 to L37: subscriptions, usage and one gateway
 
 These cards come from [#5696](https://github.com/jthorare/agentic-workflow/issues/5696), [#5510](https://github.com/jthorare/agentic-workflow/issues/5510), [#5511](https://github.com/jthorare/agentic-workflow/issues/5511) and [#4920](https://github.com/jthorare/agentic-workflow/issues/4920). They were read in the code of main `aaf11dccb1`. Nothing was built or run.
@@ -439,6 +458,18 @@ These cards come from [#5696](https://github.com/jthorare/agentic-workflow/issue
 2. **Wave 2, after L1 to L5:** L21, L23, L24 and L25. L35 beside them, then L36, which turns the gateway on for everybody, and L37. A switched agent without its tools is half a switch.
 3. **Right after L25:** L26 with L27. The phone's M14 waits for L26.
 4. **Wave 3, whenever somebody is free:** L33, L32, L29. L30 after L33. L28 if it is still wanted.
+
+### L44 to L52: ideas from Clawban
+
+The design of each is in [clawban.md](../clawban.md), with the changes to L4, L5, L16 and L21 to L25.
+
+1. L50 waits for nothing.
+2. L4 with `when`, L5 and L22 with the effort come first, because they start first.
+3. L44 comes right behind work's W8. L47 comes after L5.
+4. L46 comes after L4. L45 comes after L23 and L24, and waits for a picture.
+5. L48 starts the missions after L1 to L4. Then work's W26, then L49.
+6. L51 waits for nothing. work's W39 needs it. L52 is last: it takes tldraw away after L51 drew two real packets.
+7. The keys L38 to L43 are not used. They belonged to gateway cards that the executor.sh product replaced.
 
 ### One owner per piece
 
@@ -561,7 +592,7 @@ All thirteen are the owner's, shortened. D1 to D9 come from the confirmed plan, 
 ## How this packet grows
 
 1. **A new issue** gets one team label. If it stops daily use it goes in wave 1 and to the top. Otherwise it waits in wave 4.
-2. **A new PR** takes the next free key, L38 on. Add `prs/pr-NN.md` with the same rows as the others, then build the pages again.
+2. **A new PR** takes the next free key, L53 on. Add `prs/pr-NN.md` with the same rows as the others, then build the pages again.
 3. **A seam** changes only in `seams.md`, in a PR that the teams named there have answered.
 4. **A done card** keeps its file. The line "Used for real" gets a link to the comment that shows it.
 5. **Each Monday** the team reads its five numbers and moves what hurts most to the top.

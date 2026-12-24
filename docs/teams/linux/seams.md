@@ -1,6 +1,6 @@
 # Seams of the linux team
 
-Version 5, 2026-12-23. Written against `main` at fef41f835f. `linux` owns this file. `work` and `mac` build on it.
+Version 6, 2026-12-23. Written against `main` at fef41f835f. `linux` owns this file. `work` and `mac` build on it.
 To change a seam: open an issue titled `[seam] <name>` with the label of the linux team. A seam changes only in this file, and only after the teams named in it have answered.
 Words: a **seat** is the one place on a card where an agent may work. A **step agent** is the agent a workflow step started. A **card's Mate** is the agent that takes typing when no step agent runs. A **launch** is one started agent session, with an id `LCH-...`.
 Everything here is an agent default unless it says "owner decision".
@@ -25,7 +25,7 @@ Request:
 
 | Field | Type | Rule |
 |---|---|---|
-| `requestId` | lower-case UUID | Required. The same request again gives the first answer again and sends nothing. "The same" means the same `text`, `provider`, `model` and `expectSeat`. This is looked at before `expectSeat`. A field that is left out and a field that is null count as the same value. |
+| `requestId` | lower-case UUID | Required. The same request again gives the first answer again and sends nothing. "The same" means the same `text`, `provider`, `model`, `expectSeat`, `when` and `attachments`. This is looked at before `expectSeat`. A field that is left out and a field that is null count as the same value. |
 | `card` | card id | Exactly one of `card` and `pull` |
 | `pull` | `owner/name#N` | The server finds the card. No card, or more than one, is a refusal, never a guess. |
 | `text` | 1 to 4,000 characters | Required. May be empty when `provider` or `model` is sent (L24). What the agent is told. Stored redacted. Text from a PR or an issue is fenced as untrusted by the server. |
@@ -33,6 +33,8 @@ Request:
 | `eventKey` | text, 200 characters at most | Required for `pr-event`: for example `ci_failed:<head sha>` or `conflict:<head sha>:<base sha>`. One wake per card and key, whoever asks. |
 | `expectSeat` | integer | Optional. The `generation` the caller saw. If it differs, nothing is sent. Required with `provider` or `model`. |
 | `provider`, `model` | as in seam 2 | Optional, from L24 on. Left out, everything stays as it is. New values switch the agent on the seat; the same values are a normal wake. Only `owner` and `phone` may send them. |
+| `when` | `turnEnd`, `now`, `interrupt` | Optional; `turnEnd` when left out. `now` types into the running turn. `interrupt` stops the turn, waits for the proof that it ended, then sends. Only `owner` and `phone` may send the last two. |
+| `attachments` | list of ids | Optional, from L46. Files kept with `POST /sindri/attachments`. The agent gets their paths. |
 
 Answer `200` (repeated requests too) or `202` while the agent starts:
 
@@ -47,12 +49,14 @@ Answer `200` (repeated requests too) or `202` while the agent starts:
 | `warning` | text or null, from L31 on: a start by the owner or the phone goes on with low memory and says so here |
 | `generation` | the seat's number after this call; it grows with each new session |
 
+**Take a message back.** `POST /sindri/agents/wake/cancel` with `{requestId}`, for `owner` and `phone` only. It works while the outcome is `queued`. "Send now" on a waiting message is this call, then a wake with `when: now` and a new id.
+
 What the server does, in this order, under the card's lock (`CardAutomationGate`):
 
 1. The card is hands-off or removed: refuse.
 2. The request id or the event key is known: give the first answer again.
 3. The step agent lives and waits on a question, and `source` is `owner` or `phone`: the text answers it (`answered`). Any other source: `queued`.
-4. The step agent lives: type the text at the end of its turn (`delivered` or `queued`).
+4. The step agent lives: type the text at the end of its turn (`delivered` or `queued`), or at once with `when`. If `now` or `interrupt` can't be done, the outcome is `queued` and `note` says why. The same holds for a live card's Mate.
 5. The step is being continued after a restart: `queued`. The text goes in with the continuation.
 6. The run waits with no agent (an `ask_owner` question, a PR wait): the card's Mate gets it. The question stays open. For `pr-event`, a PR wait that waits on this same event keeps it, and the answer is `queued` with the run's id.
 7. Nothing runs: the card's Mate takes it. It resumes the Mate's own conversation (`resumed`); without one, the last step agent's conversation on the card's saved branch (`resumed`); without that, it starts new with the branch, the PR and the last step's end (`started`).
@@ -73,6 +77,9 @@ Refusals. Each is a problem body with `code`, `detail` and a `fix` line:
 | `SND-WAKE-008` | 409 | An earlier message to this card is `uncertain`. Look at the terminal, then release it. |
 | `SND-WAKE-009` | 409 | From L24 on: the agent is not installed or not signed in. |
 | `SND-WAKE-010` | 409 | From L24 on: the agent is out of usage. Holds the reset time when Sindri knows it. |
+| `SND-WAKE-011` | 409 | Three different failed tries on this card (L44). Only for `pr-event`, `mate` and `workflow`. A message of the owner starts the count again. |
+| `SND-WAKE-012` | 403 | `when` is `now` or `interrupt`, and the source isn't `owner` or `phone`. |
+| `SND-WAKE-013` | 409 | The message to take back is delivered already, or `uncertain`. |
 | `SND-BOARD-003` | 409 | Hands-off or removed (exists today). |
 | `SND-LAUNCH-020` | 503 | Not enough memory (L31). The message is kept and the agent starts by itself when there is enough memory. The answer has `Retry-After`. |
 | `SND-API-010`, `SND-API-011` | 503 | The views rebuild or lag (exist today). Try again. |

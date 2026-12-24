@@ -5,7 +5,7 @@ The board that works lives on one computer, and this repo holds 14 older templat
 We bring the real board here as one shared board with settings per repo. Each card gets one agent, one status and its own Mate, and the owner says yes twice: to the design and to the merge.
 
 - **30** issues of waves 1 and 2 are ours
-- **18** new PRs, after 5 open drafts
+- **40** new PRs, after 5 open drafts
 - **14** older templates: 8 go into the shared board, 6 stay as extras
 - **0** cards rescued by hand
 
@@ -303,9 +303,9 @@ mac takes the phone's side of the same base.
 
 Wave 4 is 93 issues in the shared list: [all open issues of the work team](https://github.com/jthorare/agentic-workflow/issues?q=is%3Aopen+label%3Ateam%3Awork). One moves up when it stops daily use, or when a PR touches the same files.
 
-## Nineteen cards; the real board comes first, then what stops daily use
+## Forty-one cards; the real board comes first, then what stops daily use
 
-The order to take them in is under [Every day](#we-build-this-repo-with-our-own-board-and-that-is-the-return). W1 is the owner's first step, and W0 (open work: review, build, merge) runs beside it. W1 to W4, W6, W7 and W13 to W15 wait for no other team, so there is always something to take. W17 and W18 are not in the picture below. Keys: card 1 is W1, and so on.
+The order to take them in is under [Every day](#we-build-this-repo-with-our-own-board-and-that-is-the-return). W1 is the owner's first step, and W0 (open work: review, build, merge) runs beside it. W1 to W4, W6, W7 and W13 to W15 wait for no other team, so there is always something to take. W17 to W41 are not in the picture below. Keys: card 1 is W1, and so on.
 
 ![The order of the PRs and what waits for the linux team](diagrams/pr-dag.svg)
 
@@ -337,6 +337,7 @@ one small line on every card
 after linux L4
 
 - [An event on a pull request wakes the card's own agent](prs/pr-08.md): Red checks, a conflict or a comment go to the agent of the card, and never start a second one Rollback: go back to the earlier version of the shared board; the event workflows are text
+- [Start on a card starts its agent](prs/pr-19.md): One press on Start, and the card's agent works Rollback: revert the PR; Start makes an item again
 
 ### Daily · The card's own Mate
 
@@ -355,6 +356,20 @@ after linux L4
 - [A sheet belongs to its page](prs/pr-13.md): Leaving a page takes its sheet with it, and Escape closes the open one Rollback: revert
 - [Home, Reviews and Linear say what is true](prs/pr-14.md): Four small repairs of texts and rows, each its own commit Rollback: revert the one commit
 - [The week's numbers of a board](prs/pr-15.md): One command counts finished cards, rescues, waiting time and repeated steps Rollback: revert; nothing else reads it
+- [A banner when something waits for you](prs/pr-21.md): The computer tells you when an agent waits Rollback: turn the setting off, or revert the PR
+
+### Daily · Easy to read
+
+the owner hasn't approved these pictures yet
+
+- [One set of buttons and one chip](prs/pr-30.md): Every button is a main, plain or icon button, and every small label is the same chip Rollback: revert; each page has its own styles again
+- [Waiting, empty and broken look the same](prs/pr-31.md): Each page shows one kind of loading, empty and failed state, and failed always has a button Rollback: revert; the pages show their old text
+- [A calm card](prs/pr-32.md): A card shows its key, title, one status line and one button; everything else is in its menu Rollback: revert; the card shows all its rows again
+- [The board's top line says who waits first](prs/pr-33.md): One line names the most urgent card with its button; rare actions are in a menu Rollback: revert; the old line returns
+- [Colour means something](prs/pr-34.md): Only cards that need a person are orange or red, and columns use the free width Rollback: revert; colours and widths return
+- [A review is the change first](prs/pr-36.md): The change has the most room, and the buttons stay in view Rollback: revert; the boxes return
+- [You see a card move, and dragging feels right](prs/pr-37.md): A card that an agent moves glides to its new column, and a message has an edge Rollback: turn on reduced motion; or revert
+- [Settings has a list of sections](prs/pr-38.md): The sections stand on the left, and the search goes to the setting Rollback: revert; one long page returns
 
 ### Next · Setup without reading a page
 
@@ -368,6 +383,43 @@ wave 3
 
 - [Approve and comment in Sindri](prs/pr-17.md): A person approves, asks for changes and comments on lines without leaving the Reviews page Rollback: revert; the buttons open GitHub again
 - [Small faults in Linear and Agents](prs/pr-18.md): Three small repairs, each its own commit Rollback: revert the one commit
+
+### Next · Ideas from Clawban
+
+waves 2 to 4
+
+- [One list of what waits for you, answered there, on every page](prs/pr-20.md): Everything that waits for you is in one list. You answer it there, and you see it on every page Rollback: revert the PR; both lists are there again. Step 2 can also be hidden in Settings
+- [Search finds cards, agents, pull requests and issues](prs/pr-22.md): One key finds a card, an agent, a pull request or an issue Rollback: revert the PR; the palette finds pages and actions
+- [Your standing instructions](prs/pr-23.md): Write a rule once, and every agent follows it Rollback: empty both texts, or revert the PR
+- [A parent card counts its subtasks](prs/pr-24.md): A parent card shows how many of its subtasks are done Rollback: revert the PR; the line is gone
+- [What is due today, and boards for my projects](prs/pr-25.md): See today's issues in one view, and get an offer for a board Rollback: revert the PR; both lines are gone
+
+### Next · Missions
+
+wave 3, after linux L48
+
+- [A mission has a board, and each stage a card](prs/pr-26.md): Approving a mission makes its board, with one card per stage Rollback: revert the PR; a mission is stored and has no board
+- [The board and the chat of a mission](prs/pr-27.md): See a mission's waves, and talk to its agent Rollback: revert the PR; the command line stays
+- [Read the plan and approve it](prs/pr-28.md): One page shows the plan, five reviews and the waves, and you approve there Rollback: revert the PR; approve from the command line
+- [A mission's cards merge by one rule, and closing checks](prs/pr-29.md): A stage that you allowed merges by the step of W11, and a mission ends with two checks Rollback: set every card to needs me, or revert the PR
+
+### Next · Pages an agent draws
+
+after linux L51
+
+- [An agent shows you a page](prs/pr-39.md): An agent draws a page or a sketch, and you see it in the app beside its chat Rollback: revert the PR; the stored pages stay and nobody shows them
+- [Point at a part of a page](prs/pr-40.md): Press a box or a line of a page, and the agent knows which one you mean Rollback: revert the PR; you describe the part in words
+- [A page as a picture on a pull request](prs/pr-41.md): A page or one part of it goes on a pull request as a picture Rollback: revert the PR; attach a file by hand
+
+### W19 to W41: ideas from Clawban
+
+The design of each is in [clawban.md](../clawban.md), with the changes to W7, W11 and W17.
+
+1. W21 waits for nothing. W19 comes after W2 and linux L4.
+2. W26, W27, W28 and W29 are the missions, in that order. They start after linux L48.
+3. How it looks: first the shared buttons, chips and states (W30, W31). After W6 the calm card and the board's top line (W32, W33). Then W34, W36, W37 and W38. There is no W35.
+4. Pages that an agent draws: W39 after linux L51, then W40 and W41.
+5. **The owner hasn't approved these pictures yet:** W10's form, W20, W22 to W25, W30 to W34, W36 to W40. [The proposal](proposals/look.html) has drawings for W10, W20 and W32 to W34. Build no screen of them before the yes. The server parts may start.
 
 ### Two sweeps at the end
 
@@ -472,7 +524,7 @@ D1 to D9 are shortened from the confirmed plan, the answers from the owner's two
 ## How this packet grows
 
 1. **A new issue** gets one team label. If it stops daily use, it goes to the top of wave 1. Otherwise it waits in wave 4.
-2. **A new PR** takes the next free key, W19 on. Add `prs/pr-NN.md` with the same rows, then build the pages again.
+2. **A new PR** takes the next free key, W42 on. Add `prs/pr-NN.md` with the same rows, then build the pages again.
 3. **A seam** changes only in `seams.md`, in a PR that the teams named there have answered.
 4. **A shared board** gets version plus 1 at the merge, with one line in its `CHANGES.md`.
 5. **A done card** keeps its file. The row "Used for real" gets a link to its proof.

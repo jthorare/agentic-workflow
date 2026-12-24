@@ -17,7 +17,7 @@ The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8e
 1. `prs/pr-01.md` and `prs/pr-02.md`: the real board comes into this repo, cleaned. **This is your first step.**
 2. Install the newest main and try what merged on 23 December: add a card by link, answer in its terminal, Run again and Continue, a finished card. Then ask the owner about the changed workflows in `docs/sindri/workflows/pr-event-filters/`: red checks wake the card's agent, and a comment on a closed PR starts nothing. The owner switches them on. Don't offer `event-pr-conflict-limit.ops.json`: the owner wants no limit on how many agents run. Ask instead whether `event-pr-conflict` is paused on this computer, and keep it paused until `prs/pr-08.md` is on main (#6050).
 3. `prs/pr-00.md`: five open drafts for the Linear page. Read the head on GitHub first: the owner's Sindri also pushes to them.
-4. The other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one, and a yes, before you build it. Take `prs/pr-08.md` as soon as linux's `prs/pr-04.md` is on main, before any other new card: it switches the conflict workflow on again.
+4. The other cards in the order of your design. `prs/pr-21.md` waits for nothing. The owner approved the pictures in `mockups/` on 2026-12-23, and none in `proposals/`. A screen that has no picture there needs one, and a yes, before you build it. Take `prs/pr-08.md` as soon as linux's `prs/pr-04.md` is on main, before any other new card: it switches the conflict workflow on again.
 
 ## What must never happen here
 

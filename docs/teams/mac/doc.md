@@ -4,7 +4,7 @@ The phone app runs on the owner's iPhone, and no newer build gets there by itsel
 
 We use it for our own work, fix what stops us, and let the Mac publish the newest main by itself.
 
-- **13** new PRs, after the check #6073
+- **14** new PRs, after the check #6073
 - **18** issues we own, sixteen with a PR
 - **11 s** of waits today before the phone dials again on a new network
 - **4 s** from unlock to live content (agent default)
@@ -102,9 +102,9 @@ That moment has come: linux's phone PRs are on main. Every phone file is ours no
 
 ![Order of the PRs: M1, then M8 to M10; the check #6073 first, then M6, M7 and M13; M6 also waits for linux's routes](diagrams/pr-dag.svg)
 
-*M2, M3, M5 and M12 wait for nobody. M11 waits for linux L10, and M14 for linux L26.*
+*M2, M3, M5 and M12 wait for nobody. M11 waits for linux L10, and M14 for linux L26. M15 waits for work W39 and isn't on the picture.*
 
-### Thirteen new PRs
+### Fourteen new PRs
 
 There is no M4. Its work is part of M1, and the other PRs kept their numbers.
 
@@ -135,6 +135,7 @@ wave 3
 - [M12 Phone tests that tell the truth](prs/pr-12.md): A change that breaks the phone turns red on Linux, and a shaky test holds Rollback: revert the PR; the extra build step in CI comes back with it
 - [M13 The browser page looks right in Safari on the Duo](prs/pr-13.md): The page at /app uses the Duo's two screens and stays clear of the clock column and the keyboard Rollback: revert the PR; the page keeps its plain layout
 - [M14 Out of usage: decide from the phone](prs/pr-14.md): Answer from the phone when an agent is out of usage and Sindri can't switch by itself Rollback: revert the PR; the phone shows usage and offers no action
+- [M15 Read an agent's page on the phone](prs/pr-15.md): A page that an agent drew opens on the phone, to read only Rollback: revert the PR; pages show on the computer only
 
 ### Roadmap (#5261)
 
@@ -382,4 +383,4 @@ D11 All 13 pictures are approved. The owner's words: 'yes that looks good to me'
 
 ### The two sweeps at the end
 
-After M14 comes the performance sweep: each number above is measured in the real app and holds. Then the bug sweep: we walk every screen on the phone, and each finding is an issue with a merged fix or a written reason. The packet is done when a second walk finds nothing new.
+After M15 comes the performance sweep: each number above is measured in the real app and holds. Then the bug sweep: we walk every screen on the phone, and each finding is an issue with a merged fix or a written reason. The packet is done when a second walk finds nothing new.

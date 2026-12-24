@@ -33,7 +33,7 @@ Take issues of your own team. A fault in another team's area becomes an issue wi
 - **Coming back.** Read the issue before you go on. If it was taken over, stop, push what you have to your own branch and name it there.
 - **Handing over.** Push, then comment `handover`: what works, what is left, the branch with its full sha, and the next command. Then change the label. It is theirs once they claim it.
 
-**A new feature.** Before you design one, look how [Clawban](https://github.com/sidpremkumar/clawban) does it, and adapt that to Sindri. Its license is PolyForm Noncommercial, so take the design and never the code, texts or pictures. The card names the file you looked at. Where the two clash, Sindri's own rules win.
+**A new feature.** Before you design one, look how [Clawban](https://github.com/sidpremkumar/clawban) does it, and adapt that to Sindri. Its functions are in [the parity list](../parity/clawban.md). Its license is PolyForm Noncommercial, so take the design and never the code, texts or pictures. The card names the file you looked at. Where the two clash, Sindri's own rules win.
 
 **Parity.** Sindri keeps feature parity with Clawban at all times. `docs/parity/clawban.md` lists what Clawban can do and where Sindri stands (it comes with the next docs PR). The work team looks at Clawban's new merges once a day, adds a row for each new feature, and opens an issue for the team that owns that area. A missing row comes after a broken main and faults, and before the team's own new ideas.
 
