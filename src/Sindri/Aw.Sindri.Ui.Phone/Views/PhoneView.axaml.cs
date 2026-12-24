@@ -28,6 +28,27 @@ internal sealed partial class PhoneView : UserControl
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
         // why: a box grows with its text, which pushes the button under it down behind the keyboard
         AddHandler(TextBox.TextChangedEvent, (_, _) => KeepInView());
+        Cover.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ContentProperty)
+            {
+                Shut(e.NewValue is not null);
+            }
+        };
+    }
+
+    // why: the phone takes its picture of the app as soon as it has left, so all of this is done at once, not at a later layout. A hidden page
+    // loses its focus by itself, and the keyboard goes with it.
+    private void Shut(bool covered)
+    {
+        // why: pop-ups lie beside the page, not in it, so hiding the page leaves them on the screen
+        foreach (var popup in covered ? TopLevel.GetTopLevel(this)?.OpenedPopups.ToArray() ?? [] : [])
+        {
+            popup.Close();
+        }
+
+        Shade.IsVisible = covered;
+        Slot.IsVisible = !covered;
     }
 
     /// <inheritdoc />
@@ -112,7 +133,7 @@ internal sealed partial class PhoneView : UserControl
     internal void Fit(Thickness edges, double keyboard)
     {
         // The keyboard covers the bottom edge, so the larger of the two counts, never their sum.
-        Slot.Margin = new Thickness(edges.Left, edges.Top, edges.Right, Math.Max(edges.Bottom, keyboard));
+        Slot.Margin = Cover.Margin = new Thickness(edges.Left, edges.Top, edges.Right, Math.Max(edges.Bottom, keyboard));
 
         // Home's banner and tab bar paint to the screen's edges, over that margin; what is on them stays inside it.
         var below = keyboard >= edges.Bottom ? 0 : edges.Bottom;

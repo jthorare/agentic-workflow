@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -11,6 +12,7 @@ using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
@@ -33,7 +35,7 @@ public sealed class AwayKeepsPlaceTests
 
     private static readonly TimeSpan _day = TimeSpan.FromDays(1);
 
-    private readonly PhoneRig _rig = new(new Aw.Sindri.Ui.Phone.Platform.SavedComputer(PhoneRig.Studio, HasKey: true));
+    private readonly PhoneRig _rig = new(new SavedComputer(PhoneRig.Studio, HasKey: true));
     private readonly Spy _spy = new();
 
     [Theory]
@@ -270,6 +272,69 @@ public sealed class AwayKeepsPlaceTests
 
         Assert.False(tab.Hands.Any);
     });
+
+    // why: the form stays built under the cover now, and its password must not stay with it
+    [Fact]
+    public Task A_kept_form_holds_no_password_when_the_app_comes_back() => OnForm(async (rig, window) =>
+    {
+        var box = Box(window, "The computer's password");
+        Assert.True(box.Focus());
+
+        await rig.App.Leave();
+        await rig.App.Return();
+        Draw(window);
+
+        Assert.Same(box, Box(window, "The computer's password"));
+        Assert.Equal((string.Empty, false, false), (box.Text ?? string.Empty, box.CanUndo, box.IsFocused));
+        Assert.Equal("studio-mac.local", Box(window, "Host").Text);
+    });
+
+    // why: this form is new, made while the app was away, and it asks for its keyboard as it comes up, as it did before
+    [Fact]
+    public Task A_sign_in_stopped_by_leaving_comes_back_to_the_password_box() => OnForm(async (rig, window) =>
+    {
+        await rig.On<ComputerFormViewModel>().Submit.Run();
+        _ = await rig.Until<FingerprintViewModel>();
+        Draw(window);
+
+        await rig.App.Leave();
+        Draw(window);
+        Assert.Null(window.FocusManager.GetFocusedElement());
+        await rig.App.Return();
+        Draw(window);
+
+        Assert.True(Box(window, "The computer's password").IsFocused);
+    });
+
+    private static TextBox Box(Window window, string name) =>
+        Shown<TextBox>(window).Single(b => string.Equals(AutomationProperties.GetName(b), name, StringComparison.Ordinal));
+
+    // The app with no computer yet, on the form that is filled in.
+    private static Task<bool> OnForm(Func<PhoneRig, Window, Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(AwayKeepsPlaceTests).Assembly).Dispatch(
+        async () =>
+        {
+            var rig = new PhoneRig();
+            var window = new Window { Width = Closed, Height = 678, Content = new PhoneView { DataContext = rig.App } };
+            window.Show();
+            if (rig.App.Screen is LockViewModel locked)
+            {
+                await locked.Unlock.Run();
+            }
+
+            _ = await rig.Form();
+            Draw(window);
+            try
+            {
+                await body(rig, window);
+            }
+            finally
+            {
+                window.Close();
+            }
+
+            return true;
+        },
+        TestContext.Current.CancellationToken);
 
     private static IEnumerable<AutomationPeer> Read(AutomationPeer peer) => peer.GetChildren().SelectMany(Read).Prepend(peer);
 

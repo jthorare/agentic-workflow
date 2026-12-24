@@ -31,7 +31,16 @@ internal sealed class PhoneViewModel : ObservableObject
     }
 
     /// <summary>Gets the screen that shows; while the app is locked or away it is the lock and nothing else.</summary>
-    public ObservableObject Screen => _gate.IsAway ? _cover : _gate.IsLocked ? _lock : _screens.Screen;
+    public ObservableObject Screen => Cover ?? Page;
+
+    /// <summary>
+    /// Gets the screen the view keeps built. An app that is away and not locked keeps its own, under the <see cref="Cover"/>, so that a person
+    /// finds their place again; a locked one has the lock here and nothing else.
+    /// </summary>
+    public ObservableObject Page => _gate.IsLocked ? _lock : _screens.Screen;
+
+    /// <summary>Gets what lies over the <see cref="Page"/> while the app is away, or null. The phone's app switcher shows it.</summary>
+    public ObservableObject? Cover => _gate.IsAway ? _cover : null;
 
     /// <summary>Gets the link the screens follow.</summary>
     internal LinkSession Session { get; }
@@ -136,5 +145,15 @@ internal sealed class PhoneViewModel : ObservableObject
         return null;
     }
 
-    private void Changed() => OnChanged(nameof(Screen));
+    // why: while the app is away the page isn't told of a new screen, so nothing is built or starts under the cover (a form would ask for its
+    // keyboard where it can't have one). On the way back the page is in place before the cover goes.
+    private void Changed()
+    {
+        if (!_gate.IsAway)
+        {
+            OnChanged(nameof(Page));
+        }
+
+        OnChanged(nameof(Cover));
+    }
 }
