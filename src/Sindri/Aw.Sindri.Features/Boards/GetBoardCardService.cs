@@ -12,12 +12,13 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="status">How fresh the views are.</param>
 /// <param name="callers">The caller; a read needs one.</param>
 /// <param name="replies">The reply history and destination.</param>
-internal sealed class GetBoardCardService(IBoardCards cards, IProjectorStatus status, ICallerContextAccessor callers, CardReplyReader replies) : IService<GetBoardCardRequest, GetBoardCardResponse>
+/// <param name="boards">Reads the card's board, so the card's status is the one the board shows.</param>
+internal sealed class GetBoardCardService(IBoardCards cards, IProjectorStatus status, ICallerContextAccessor callers, CardReplyReader replies, BoardReading boards) : IService<GetBoardCardRequest, GetBoardCardResponse>
 {
     public async ValueTask<Result<GetBoardCardResponse>> Handle(GetBoardCardRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (callers.Current is null)
+        if (callers.Current is not { } caller)
         {
             return SindriErrors.AuthRefused.With("a card needs a caller");
         }
@@ -39,11 +40,18 @@ internal sealed class GetBoardCardService(IBoardCards cards, IProjectorStatus st
             return SindriErrors.CardNotFound.With($"No card {card.Value.Value} (sindri board show <board> --json lists a board's cards)");
         }
 
+        var board = await boards.Read(detail.Card.Board, detail.Card.Id, caller, cancellationToken).ConfigureAwait(false);
+        if (board.IsError)
+        {
+            return board.Error;
+        }
+
         var reply = await replies.Read(detail, request.BeforeSeq, request.Limit, cancellationToken).ConfigureAwait(false);
         return reply.IsError
             ? reply.Error
             : new GetBoardCardResponse(status.Current.AsOf, detail.Card, detail.Links, detail.History)
             {
+                Status = board.Value?.Cards.FirstOrDefault(c => c.Card.Id == detail.Card.Id)?.Status ?? CardStatuses.Of(detail.Card),
                 Replies = reply.Value.Page.Rows,
                 NextBeforeSeq = reply.Value.Page.Next,
                 Reply = reply.Value.State,

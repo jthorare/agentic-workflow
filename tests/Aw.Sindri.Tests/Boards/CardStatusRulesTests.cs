@@ -1,0 +1,141 @@
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Graph.Ids;
+
+namespace Aw.Sindri.Tests.Boards;
+
+/// <summary>The table of seam A: one case per row, and which row wins when two fit.</summary>
+public sealed class CardStatusRulesTests
+{
+    private static readonly DateTimeOffset _changed = DateTimeOffset.UnixEpoch.AddDays(1);
+    private static readonly DateTimeOffset _started = _changed.AddHours(1);
+    private static readonly DateTimeOffset _stepStarted = _changed.AddHours(2);
+    private static readonly DateTimeOffset _ended = _changed.AddHours(3);
+
+    private static readonly string[] _over = ["succeeded", "failed", "cancelled"];
+
+    private static readonly CardFacts _quiet = new(HandsOff: false, Asking: false, AtWork: false, Run: null, Finished: false, Shipped: false, Merged: false, _changed);
+
+    private static BoardCardRunSummary Run(string status, string? current = "Build") =>
+        new(WorkflowRunId.From("idea-to-shipped@1:1"), "idea-to-shipped", status, Error: null, _started, _over.Contains(status, StringComparer.Ordinal) ? _ended : null)
+        {
+            CurrentStepId = current is null ? null : NodeId.From("build"),
+            CurrentStepTitle = current,
+            CurrentStepStartedAt = current is null ? null : _stepStarted,
+            Steps =
+            [
+                new(NodeId.From("design"), "Design", "succeeded"),
+                new(NodeId.From("plan"), "Plan", "succeeded"),
+                new(NodeId.From("build"), "Build", status),
+                new(NodeId.From("review"), "Review", "pending"),
+            ],
+        };
+
+    private static string Told(CardFacts facts)
+    {
+        var status = CardStatusRules.Of(facts);
+        return $"{status.Word}|{status.Tone}|{status.Line}|{status.NeedsYou}";
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_hands_off_card_is_the_persons_work_whatever_else_is_true() =>
+        Assert.Equal("HandsOff|Quiet|Hands-off · you do this one|False", Told(_quiet with { HandsOff = true, Asking = true, AtWork = true, Run = Run("running"), Finished = true }));
+
+    [Fact, Trait("Lane", "unit")]
+    public void An_open_question_needs_you_before_the_agent_that_still_works() =>
+        Assert.Equal("NeedsYou|Waiting|Needs you · step 3 of 4|True", Told(_quiet with { Asking = true, AtWork = true, Run = Run("running") }));
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_question_without_a_step_is_the_line() =>
+        Assert.Equal("NeedsYou|Waiting|Needs you · Which database?|True", Told(_quiet with { Run = Run("waiting", current: null) with { WaitingQuestion = "Which database?", Steps = null } }));
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_question_with_control_characters_is_one_clean_line_of_at_most_90_characters()
+    {
+        var question = "Which\r\ndatabase\t\u001b[31m\u202e should " + new string('x', 200);
+
+        var line = CardStatusRules.Of(_quiet with { Run = Run("waiting", current: null) with { WaitingQuestion = question, Steps = null } }).Line;
+
+        Assert.Equal(CardStatusRules.LineMax, line.Length);
+        Assert.StartsWith("Needs you · Which database [31m should xxx", line, StringComparison.Ordinal);
+        Assert.EndsWith("x…", line, StringComparison.Ordinal);
+        Assert.DoesNotContain(line, static c => char.IsControl(c) || c == '\u202e');
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_cut_line_never_splits_a_surrogate_pair()
+    {
+        var question = new string('x', CardStatusRules.LineMax - "Needs you · ".Length - 2) + "\U0001F600tail";
+
+        var line = CardStatusRules.Of(_quiet with { Run = Run("waiting", current: null) with { WaitingQuestion = question, Steps = null } }).Line;
+
+        Assert.EndsWith("x…", line, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_run_whose_agent_asks_without_words_needs_you() =>
+        Assert.Equal("NeedsYou|Waiting|Needs you · step 3 of 4|True", Told(_quiet with { Run = Run("waiting") with { AsksOwner = true } }));
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_working_step_is_running_with_its_place_and_counts_from_its_start()
+    {
+        var status = CardStatusRules.Of(_quiet with { AtWork = true, Run = Run("running") });
+
+        Assert.Equal((CardStatusWord.Running, CardStatusTone.Active, "Build · step 3 of 4", _stepStarted), (status.Word, status.Tone, status.Line, status.Since));
+        Assert.Equal(("Build", 3, 4), (status.Stage, status.Step, status.Steps));
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("queued")]
+    [InlineData("running")]
+    public void A_live_run_is_running_before_any_session_is_seen(string status) =>
+        Assert.StartsWith("Running|Active|", Told(_quiet with { Run = Run(status) }), StringComparison.Ordinal);
+
+    [Fact, Trait("Lane", "unit")]
+    public void An_agent_at_work_with_no_live_run_is_running_and_names_no_old_step()
+    {
+        var status = CardStatusRules.Of(_quiet with { AtWork = true, Run = Run("failed") });
+
+        Assert.Equal((CardStatusWord.Running, "Running", _changed), (status.Word, status.Line, status.Since));
+        Assert.Null(status.Stage);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_run_that_waits_on_something_outside_is_waiting() =>
+        Assert.Equal("Waiting|Quiet|Waiting · Build|False", Told(_quiet with { Run = Run("waiting") }));
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_shipped_card_is_shipped_and_never_failed() =>
+        Assert.Equal("Shipped|Ok|Shipped|False", Told(_quiet with { Finished = true, Shipped = true, Merged = true, Run = Run("failed") }));
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(true, "Merged|Quiet|Merged · not shipped yet|False")]
+    [InlineData(false, "Done|Quiet|Done|False")]
+    public void A_done_card_with_a_failed_last_run_is_never_failed(bool merged, string expected) =>
+        Assert.Equal(expected, Told(_quiet with { Finished = true, Merged = merged, Run = Run("failed") }));
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_done_card_whose_agent_still_works_is_running() =>
+        Assert.StartsWith("Running|", Told(_quiet with { Finished = true, AtWork = true }), StringComparison.Ordinal);
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_failed_run_is_stopped_and_counts_from_its_end()
+    {
+        var status = CardStatusRules.Of(_quiet with { Run = Run("failed") });
+
+        Assert.Equal((CardStatusWord.Stopped, CardStatusTone.Failed, "Stopped · Build failed", _ended), (status.Word, status.Tone, status.Line, status.Since));
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("succeeded", "Idle · last: Build, done")]
+    [InlineData("cancelled", "Idle · last: Plan, cancelled")]
+    public void Anything_else_is_idle_and_names_what_ran_last(string run, string line) =>
+        Assert.Equal($"Idle|Quiet|{line}|False", Told(_quiet with { Run = Run(run, current: null) }));
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_card_nothing_ever_ran_on_is_idle_since_its_last_change()
+    {
+        var status = CardStatusRules.Of(_quiet);
+
+        Assert.Equal((CardStatusWord.Idle, "Idle", _changed), (status.Word, status.Line, status.Since));
+    }
+}

@@ -46,6 +46,27 @@ internal sealed class OpenPrBoardComposer(
     public async ValueTask<Result<ComposedBoard?>> Compose(BoardRow board, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(board);
+        return await Compose(board, only: null, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Composes one card of a board, so a card read does not pay for the whole board. No PR-only card comes with it.</summary>
+    /// <param name="board">The card's board.</param>
+    /// <param name="card">The card.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>The board with that card alone (none when the board doesn't show it), null when no board has that id, or the error of a read.</returns>
+    public async ValueTask<Result<ComposedBoard?>> Compose(BoardId board, BoardCardId card, CancellationToken cancellationToken)
+    {
+        var row = await views.Get<BoardRow>(ViewNames.Boards, board.Value, cancellationToken).ConfigureAwait(false);
+        if (row.IsError || row.Value is not { Archived: false })
+        {
+            return row.IsError ? row.Error : Results.Success<ComposedBoard?>(value: null);
+        }
+
+        return await Compose(row.Value, card, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<ComposedBoard?>> Compose(BoardRow board, BoardCardId? only, CancellationToken cancellationToken)
+    {
         var local = await LocalWork.Read(views, cancellationToken).ConfigureAwait(false);
         if (local.IsError)
         {
@@ -53,7 +74,7 @@ internal sealed class OpenPrBoardComposer(
         }
 
         var inputs = await Inputs(local.Value, cancellationToken).ConfigureAwait(false);
-        return inputs.IsError ? inputs.Error : await Build(board, local.Value, inputs.Value, cancellationToken).ConfigureAwait(false);
+        return inputs.IsError ? inputs.Error : await Build((board, only), local.Value, inputs.Value, cancellationToken).ConfigureAwait(false);
     }
 
     // the profile's PR filter, configured repos and the open PR records, the two reads after the views
@@ -77,28 +98,41 @@ internal sealed class OpenPrBoardComposer(
     }
 
     private async ValueTask<Result<ComposedBoard?>> Build(
-        BoardRow board, LocalWork local, (ReviewFactsSnapshot Snapshot, BoardPrSyncSettings Sync, Mine Mine, IReadOnlyList<RepoEntry> Repos) inputs, CancellationToken cancellationToken)
+        (BoardRow Board, BoardCardId? Only) asked, LocalWork local, (ReviewFactsSnapshot Snapshot, BoardPrSyncSettings Sync, Mine Mine, IReadOnlyList<RepoEntry> Repos) inputs, CancellationToken cancellationToken)
     {
+        var (board, only) = asked;
         var now = clock.GetUtcNow();
         var open = OpenPulls(board, inputs.Snapshot);
         var stored = local.Cards.Where(c => ActiveOn(c, board.Id)).ToList();
         var boardCards = stored.Where(c => board.Shows(c.Id)).ToList();
-        var unbound = open.Where(o => board.Assignee is null && !local.BoundByCard.Contains(o.Key) && inputs.Mine.Shows(o.Value, o.Key)).ToList();
+        var unbound = Unbound(asked, open, local, inputs.Mine);
         var live = BoardLiveSessions.Resolve(new BoardLiveSessionInputs(board, boardCards, unbound, local, inputs.Repos), collector.Current, fleet, cancellationToken);
         var statuses = new Dictionary<string, BoardPrStatus>(StringComparer.Ordinal);
         var running = BoardWorkingSessions.Running(collector.Current, now);
 
-        var bound = boardCards.Select(c => (c, c.PrimaryPr is { } pr && open.TryGetValue(Key(pr), out var pull) ? pull : null)).ToList();
+        var bound = Bound(boardCards, only, open);
         var (cards, handsOff) = await Cards(bound, local, (inputs.Sync, now, live, running), statuses, cancellationToken).ConfigureAwait(false);
         var prOnly = await PrOnly(unbound, local, (inputs.Sync, now, live, running), statuses, cancellationToken).ConfigureAwait(false);
         var leftBehind = statuses.Values.Count(s => s.Radar is not null && !handsOff.Contains(s.Pr));
+        var composed = new ComposedBoard(board, cards, prOnly, leftBehind, inputs.Snapshot.Github) { SessionOnly = board.Assignee is null && live.SessionOnly.Count > 0 ? live.SessionOnly : null };
+        return WithTheRest(composed, local, stored);
+    }
+
+    // the open PRs no card is bound to: none on an assigned-to-me board, and none for a one-card read
+    private static List<KeyValuePair<string, ReviewPull>> Unbound((BoardRow Board, BoardCardId? Only) asked, Dictionary<string, ReviewPull> open, LocalWork local, Mine mine) =>
+        asked.Only is null && asked.Board.Assignee is null ? [.. open.Where(o => !local.BoundByCard.Contains(o.Key) && mine.Shows(o.Value, o.Key))] : [];
+
+    // the cards to compose, each with its open PR if it has one
+    private static List<(BoardCardRow Card, ReviewPull? Pull)> Bound(List<BoardCardRow> shown, BoardCardId? only, Dictionary<string, ReviewPull> open) =>
+        [.. shown.Where(c => only is null || c.Id == only).Select(c => (c, c.PrimaryPr is { } pr && open.TryGetValue(Key(pr), out var pull) ? pull : null))];
+
+    // the cards taken off the board and the ones its assignment no longer shows
+    private static ComposedBoard WithTheRest(ComposedBoard composed, LocalWork local, List<BoardCardRow> stored)
+    {
+        var board = composed.Board;
         var removed = Removed(local, board.Id);
-        return new ComposedBoard(board, cards, prOnly, leftBehind, inputs.Snapshot.Github)
-        {
-            Removed = removed.Count > 0 ? removed : null,
-            SessionOnly = board.Assignee is null && live.SessionOnly.Count > 0 ? live.SessionOnly : null,
-            Saved = stored.Count > boardCards.Count ? [.. stored.Where(c => !board.Shows(c.Id))] : null,
-        };
+        var saved = stored.Where(c => !board.Shows(c.Id)).ToList();
+        return composed with { Removed = removed.Count > 0 ? removed : null, Saved = saved.Count > 0 ? saved : null };
     }
 
     private static Dictionary<string, ReviewPull> OpenPulls(BoardRow board, ReviewFactsSnapshot snapshot) =>

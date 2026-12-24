@@ -1,1 +1,33 @@
 #nullable enable
+Aw.Sindri.Core.Boards.CardFacts
+Aw.Sindri.Core.Boards.CardFacts.<Clone>$() -> Aw.Sindri.Core.Boards.CardFacts!
+Aw.Sindri.Core.Boards.CardFacts.Asking.get -> bool
+Aw.Sindri.Core.Boards.CardFacts.Asking.init -> void
+Aw.Sindri.Core.Boards.CardFacts.AtWork.get -> bool
+Aw.Sindri.Core.Boards.CardFacts.AtWork.init -> void
+Aw.Sindri.Core.Boards.CardFacts.CardFacts(bool HandsOff, bool Asking, bool AtWork, Aw.Sindri.Core.Boards.BoardCardRunSummary? Run, bool Finished, bool Shipped, bool Merged, System.DateTimeOffset ChangedAt) -> void
+Aw.Sindri.Core.Boards.CardFacts.ChangedAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Boards.CardFacts.ChangedAt.init -> void
+Aw.Sindri.Core.Boards.CardFacts.Deconstruct(out bool HandsOff, out bool Asking, out bool AtWork, out Aw.Sindri.Core.Boards.BoardCardRunSummary? Run, out bool Finished, out bool Shipped, out bool Merged, out System.DateTimeOffset ChangedAt) -> void
+Aw.Sindri.Core.Boards.CardFacts.Equals(Aw.Sindri.Core.Boards.CardFacts? other) -> bool
+Aw.Sindri.Core.Boards.CardFacts.Finished.get -> bool
+Aw.Sindri.Core.Boards.CardFacts.Finished.init -> void
+Aw.Sindri.Core.Boards.CardFacts.HandsOff.get -> bool
+Aw.Sindri.Core.Boards.CardFacts.HandsOff.init -> void
+Aw.Sindri.Core.Boards.CardFacts.Merged.get -> bool
+Aw.Sindri.Core.Boards.CardFacts.Merged.init -> void
+Aw.Sindri.Core.Boards.CardFacts.Run.get -> Aw.Sindri.Core.Boards.BoardCardRunSummary?
+Aw.Sindri.Core.Boards.CardFacts.Run.init -> void
+Aw.Sindri.Core.Boards.CardFacts.Shipped.get -> bool
+Aw.Sindri.Core.Boards.CardFacts.Shipped.init -> void
+Aw.Sindri.Core.Boards.CardStatusRules
+const Aw.Sindri.Core.Boards.CardStatusRules.LineMax = 90 -> int
+override Aw.Sindri.Core.Boards.CardFacts.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.CardFacts.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.CardFacts.ToString() -> string!
+static Aw.Sindri.Core.Boards.CardFacts.operator !=(Aw.Sindri.Core.Boards.CardFacts? left, Aw.Sindri.Core.Boards.CardFacts? right) -> bool
+static Aw.Sindri.Core.Boards.CardFacts.operator ==(Aw.Sindri.Core.Boards.CardFacts? left, Aw.Sindri.Core.Boards.CardFacts? right) -> bool
+static Aw.Sindri.Core.Boards.CardStatusRules.Of(Aw.Sindri.Core.Boards.CardFacts! facts) -> Aw.Sindri.Core.Boards.CardStatus!
+Aw.Sindri.Core.Boards.BoardCardRunSummary.AsksOwner.get -> bool
+Aw.Sindri.Core.Boards.BoardCardRunSummary.AsksOwner.init -> void
+static readonly Aw.Sindri.Core.SindriErrors.ReplyNeedsNewId -> Aw.Kernel.ErrorDefinition!

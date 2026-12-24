@@ -189,6 +189,7 @@ internal static class CardRuns
 
         return summary with
         {
+            AsksOwner = true,
             Status = RunWords.Of(WorkflowRunStatus.Waiting),
             WaitingQuestion = question ?? launch?.OwnerWait?.Text,
         };
