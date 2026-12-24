@@ -59,6 +59,22 @@ public sealed class SandboxPlanSeatbeltTests
         Assert.Null(Env(plan, "AW_DIGEST_DIR"));
     }
 
+    // Issue 6230: Claude Code makes its own temp folder under /tmp/claude-<uid> before each command, whatever TMPDIR says.
+    [Fact, Trait("Lane", "unit")]
+    public void A_seatbelt_plan_points_claude_codes_temp_folder_at_the_launchs_own()
+    {
+        var plan = Build(Req.WriteScope);
+
+        Assert.Equal(ShortTmp, Env(plan, "CLAUDE_CODE_TMPDIR"));
+        var exec = LaunchId.From("LCH-" + new string('e', 32));
+        var again = plan.ForExec(exec, "/home/owner/.agentic-workflow/sindri-app/workflow/areas/exec", "/run/user/1000/sindri/eeee").Value;
+        Assert.Equal(SandboxPaths.SeatbeltTemp(exec), Env(again, "CLAUDE_CODE_TMPDIR"));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_bubblewrap_plan_leaves_claude_codes_temp_folder_alone() =>
+        Assert.Null(Env(Build(Req.WriteScope, SandboxMechanism.Bubblewrap), "CLAUDE_CODE_TMPDIR"));   // /tmp is the Step's own there
+
     [Fact, Trait("Lane", "unit")]
     public void A_seatbelt_plan_has_no_device_proc_run_or_net_entries()
     {
