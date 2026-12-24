@@ -1,0 +1,141 @@
+using Aw.Kernel;
+using Aw.Kernel.Json;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Ledger;
+using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Workflow;
+using Aw.Sindri.Core.Workflow.Engine.Runtime;
+using Aw.Sindri.Features.SweepLostSessions;
+using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
+using Aw.Sindri.Testing.Workflow;
+
+namespace Aw.Sindri.Tests.SessionReports;
+
+/// <summary>An agent step that waits for its own background command gets one line on Needs you after the limit, and loses it when the agent goes on (issue 6245).</summary>
+[Lane(TestLane.Unit)]
+public sealed class WaitingStepsTests
+{
+    private static readonly WorkflowRunId _run = WorkflowRunId.From("nightly@3:12");
+    private readonly SessionHarness _s = new();
+    private readonly InMemoryWorkflowRunStore _runs;
+
+    public WaitingStepsTests() => _runs = new InMemoryWorkflowRunStore(_s.Views.Slice.Clock);
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private sealed class NoInstances : IInstanceReader
+    {
+        public ValueTask<Result<InstanceView>> Get(InstanceAddress address, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Result<InstanceView>>(WorkflowErrors.InstanceNotFound.With(address.Value));
+    }
+
+    // Each call is a new process's worth of instances over the same files and ledger.
+    private WaitingSteps Sweeper(LaunchLiveness? liveness = null)
+    {
+        var views = new LaunchViews(_s.Views.Views);
+        var lines = new WaitingLines(views, _runs, new IdleReads(_s.Files, new InMemorySessionSnapshot()), new StepTakeovers(views, new NoInstances(), _s.Files),
+            _s.Views.Slice.Store, _s.Views.Slice.Held, _s.Views.Slice.Events);
+        return new WaitingSteps(liveness ?? _s.Liveness, _s.Files, _s.Views.Slice.Profiles, _s.Views.Slice.Clock, lines);
+    }
+
+    private async Task Waiting(WorkflowRunStatus status = WorkflowRunStatus.Running)
+    {
+        await _s.Started(run: _run.Value, node: "draft");
+        _ = (await _runs.Insert(new WorkflowRun(_run, WorkflowId.From("WF-00000000000000000000000000000001"), 3, """{"kind":"manual"}""", status, Outputs: null, Error: null, ItemId: null, KnownInstants.Epoch, EndedAt: null, WorkflowRunMode.Live), Token)).Value;
+        _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
+        _s.Files.Wait(A.FirstLaunchId, _s.Now);
+    }
+
+    private async Task<int> SweepAfter(TimeSpan wait)
+    {
+        _s.Views.Slice.Clock.Advance(wait);
+        _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
+        return await Sweeper().Sweep(Token);
+    }
+
+    private IReadOnlyList<LedgerEvent> Recorded => _s.Views.Slice.Store.Events;
+
+    [Fact]
+    public async Task A_step_waiting_59_minutes_gets_no_line_and_one_waiting_61_gets_exactly_one()
+    {
+        await Waiting();
+        var since = _s.Now;
+
+        var early = await SweepAfter(TimeSpan.FromMinutes(59));
+        var due = await SweepAfter(TimeSpan.FromMinutes(2));
+        var later = await SweepAfter(TimeSpan.FromHours(2));
+
+        Expect.Equal((0, 1, 0), (early, due, later));
+        var recorded = Assert.Single(Recorded);
+        var note = _s.Views.Slice.Events.Payload<WorkflowNotifyPayload>(recorded).Value;
+        Expect.Equal(("workflow.notify:nightly@3:12:draft", true), (recorded.IdempotencyKey, note.Waiting));
+        Assert.Equal(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Step draft of nightly has waited since {since:HH:mm} for its own background command"), note.Title);
+    }
+
+    [Fact]
+    public async Task The_line_is_cleared_when_the_agent_goes_on()
+    {
+        await Waiting();
+        _ = await SweepAfter(TimeSpan.FromMinutes(61));
+        var line = Assert.Single(Recorded).Sequence;
+
+        _s.Files.UseTool(A.FirstLaunchId);
+        _ = await SweepAfter(TimeSpan.FromSeconds(10));
+        _ = await SweepAfter(TimeSpan.FromSeconds(10));
+
+        var cleared = _s.Views.Slice.Events.Payload<WorkflowNotesClearedPayload>(Assert.Single(Recorded, static e => e.Envelope.Type == EventTypes.WorkflowNotesCleared)).Value;
+        Expect.Equal((_run, line), (cleared.Run, Assert.Single(cleared.Sequences!)));
+    }
+
+    [Fact]
+    public async Task A_prompt_alone_does_not_clear_the_line()   // the 10 minute reminder is a prompt
+    {
+        await Waiting();
+        _ = await SweepAfter(TimeSpan.FromMinutes(61));
+
+        _s.Files.StartTurn(A.FirstLaunchId);
+        _ = await SweepAfter(TimeSpan.FromSeconds(10));
+
+        _ = Assert.Single(Recorded);
+    }
+
+    [Fact]
+    public async Task A_limit_of_0_turns_it_off()
+    {
+        var profile = new SindriProfile(SindriProfile.CurrentSchemaVersion, "joi") { Workflow = new WorkflowSettings { WaitingNoticeMinutes = 0 } };
+        _ = await _s.Views.Slice.Profiles.Save(new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml"), Token);
+        await Waiting();
+
+        Expect.Equal(0, await SweepAfter(TimeSpan.FromDays(1)));
+        Expect.Equal(0, Recorded.Count);
+    }
+
+    [Fact]
+    public async Task A_run_that_already_ended_gets_no_line()
+    {
+        await Waiting(WorkflowRunStatus.Cancelled);
+
+        Expect.Equal(0, await SweepAfter(TimeSpan.FromMinutes(61)));
+    }
+
+    [Fact]
+    public async Task After_a_restart_there_is_no_second_line_and_the_wait_still_starts_where_it_did()
+    {
+        await Waiting();
+        var since = _s.Files.BackgroundSince(A.FirstLaunchId);
+        _ = await SweepAfter(TimeSpan.FromMinutes(61));
+
+        var liveness = new LaunchLiveness();
+        liveness.Beat(A.FirstLaunchId, _s.Now);
+        var again = await Sweeper(liveness).Sweep(Token);
+
+        Expect.Equal((0, 1), (again, Recorded.Count));
+        Expect.Equal(since, _s.Files.BackgroundSince(A.FirstLaunchId));
+    }
+}
