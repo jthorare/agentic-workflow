@@ -136,7 +136,7 @@ internal sealed partial class OwnerCopyCredentialSource : IModelCredentialSource
     /// </summary>
     /// <param name="isLive">Whether the launch with this id (the directory name) still has a live scope.</param>
     /// <returns>How many copies were removed.</returns>
-    internal int SweepStale(Func<string, bool> isLive)
+    public int SweepStale(Func<LaunchId, bool> isLive)
     {
         ArgumentNullException.ThrowIfNull(isLive);
         if (!Directory.Exists(_launches))
@@ -148,7 +148,7 @@ internal sealed partial class OwnerCopyCredentialSource : IModelCredentialSource
         foreach (var launch in Directory.EnumerateDirectories(_launches))
         {
             var login = launch + "/login";
-            if (Directory.Exists(login) && !isLive(Path.GetFileName(launch)) && _clock.GetUtcNow() - PreparedAt(login) >= OwnerCopyOptions.SweepGrace)
+            if (Directory.Exists(login) && LaunchId.TryParse(Path.GetFileName(launch), provider: null, out var id) && !isLive(id) && _clock.GetUtcNow() - PreparedAt(login) >= OwnerCopyOptions.SweepGrace)
             {
                 Release(new LoginHandle(login));
                 removed++;

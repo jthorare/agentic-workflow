@@ -56,6 +56,17 @@ public sealed class SandboxLaunchStagesTests : IDisposable
     private static LaunchRequest Step() =>
         A.LaunchRequest().InDirectory("/work/web").Unattended(new StepArgs(Model: null, Policy: null, Ref: new StepRef("build", "agent"))).OnInstance(InstanceAddress.From("ITM-1/spec/1"), RunToken.For(1, 1)).Build();   // a real Step: an instance address with slashes and a run token
 
+    // why: every end of a launch (done, failed, stopped) goes through this one release; after a restart the plan is forgotten
+    [Fact]
+    public async Task Release_releases_the_launchs_sign_in_copy_also_after_a_restart()
+    {
+        var launch = A.FirstLaunchId;
+
+        await Make().Release(launch, CancellationToken.None);
+
+        Assert.Equal(_inputs.Host().SindriHome + "/launches/" + launch.Value + "/login", Assert.Single(_login.Released).Value);
+    }
+
     [Fact]
     public async Task Request_names_the_launch_paths_net_host_login_and_learn_history()
     {

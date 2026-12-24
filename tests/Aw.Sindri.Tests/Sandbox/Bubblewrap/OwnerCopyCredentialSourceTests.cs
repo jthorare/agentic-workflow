@@ -405,6 +405,68 @@ public sealed class OwnerCopyCredentialSourceTests
     }
 
     [Fact]
+    public async Task Release_removes_every_sign_in_file_and_keeps_what_the_session_wrote()
+    {
+        using var home = new FakeOwnerHome(LoginState.Ready);
+        var source = home.Source();
+        var ended = (await source.Prepare(_claude, _launch, TestContext.Current.CancellationToken)).Value.Handle;
+        var other = (await source.Prepare(_claude, LaunchId.From("LCH-" + new string('f', 32)), TestContext.Current.CancellationToken)).Value.Handle;
+        Directory.CreateDirectory(ended.Value + "/projects/-x");
+        Directory.CreateDirectory(ended.Value + "/backups");
+        await File.WriteAllTextAsync(ended.Value + "/projects/-x/s.jsonl", "{}", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(ended.Value + "/backups/.claude.json.backup.1", "{}", TestContext.Current.CancellationToken);
+
+        source.Release(ended);
+
+        Assert.True(File.Exists(ended.Value + "/projects/-x/s.jsonl"));
+        Assert.False(File.Exists(ended.Value + "/.credentials.json"));
+        Assert.False(File.Exists(ended.Value + "/.claude.json"));
+        Assert.False(File.Exists(ended.Value + "/settings.json"));
+        Assert.False(File.Exists(ended.Value + "/backups/.claude.json.backup.1"));
+        Assert.True(File.Exists(other.Value + "/.credentials.json"));
+    }
+
+    [Theory]
+    [InlineData("auth.json")]
+    [InlineData(".credentials.json.tmp.1")]
+    [InlineData("antigravity-cli/antigravity-oauth-token")]
+    [InlineData("config/mcp_config.json")]
+    public void Release_removes_each_agents_sign_in_files(string name)
+    {
+        using var home = new FakeOwnerHome(LoginState.Ready);
+        var login = home.SindriHome + "/launches/" + _launch.Value + "/login";
+        Directory.CreateDirectory(login + "/sessions");
+        Directory.CreateDirectory(Path.GetDirectoryName(login + "/" + name)!);
+        File.WriteAllText(login + "/sessions/s.jsonl", "{}");
+        File.WriteAllText(login + "/" + name, "{}");
+
+        home.Source().Release(new LoginHandle(login));
+
+        Assert.False(File.Exists(login + "/" + name));
+        Assert.True(File.Exists(login + "/sessions/s.jsonl"));
+    }
+
+    [Theory]
+    [InlineData("backups")]
+    [InlineData("antigravity-cli")]
+    [InlineData("config")]
+    public void Release_does_not_follow_a_link_the_session_made(string folder)
+    {
+        using var home = new FakeOwnerHome(LoginState.Ready);
+        var login = home.SindriHome + "/launches/" + _launch.Value + "/login";
+        var owners = home.Root + "/owners";
+        Directory.CreateDirectory(login);
+        Directory.CreateDirectory(owners);
+        string[] files = [owners + "/.claude.json", owners + "/antigravity-oauth-token", owners + "/mcp_config.json"];
+        Array.ForEach(files, file => File.WriteAllText(file, "{}"));
+        _ = Directory.CreateSymbolicLink(login + "/" + folder, owners);
+
+        home.Source().Release(new LoginHandle(login));
+
+        Assert.All(files, file => Assert.True(File.Exists(file), file));
+    }
+
+    [Fact]
     public async Task The_copy_is_stamped_before_the_first_file_is_copied_so_a_sweep_never_sees_it_unstamped()
     {
         using var home = new FakeOwnerHome(LoginState.Ready);
@@ -445,7 +507,7 @@ public sealed class OwnerCopyCredentialSourceTests
 
         var tooSoon = source.SweepStale(static _ => false);   // still preparing: no scope yet, but not dead
         home.Clock.Advance(TimeSpan.FromMinutes(3));
-        var removed = source.SweepStale(id => string.Equals(id, live.Value, StringComparison.Ordinal));
+        var removed = source.SweepStale(id => id == live);
 
         Assert.Equal(0, tooSoon);
         Assert.Equal(1, removed);
