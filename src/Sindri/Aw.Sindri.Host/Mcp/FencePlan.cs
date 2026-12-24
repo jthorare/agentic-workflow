@@ -53,6 +53,7 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
     [
         new("error"), new("trigger.payload", EveryString: true), new("outputs", EveryString: true),
         new("nodes[].input", EveryString: true), new("nodes[].output", EveryString: true), new("nodes[].error"), new("nodes[].failure", EveryString: true), new("nodes[].question.question"), new("nodes[].question.observed"), new("nodes[].question.choices[]"), new("nodes[].question.recommended"),
+        new("nodes[].recovery.reason"), new("nodes[].recovery.check.what"), new("nodes[].recovery.check.found"), new("nodes[].recovery.check.question"),
     ]);
 
     /// <summary>sindri_projects: the Linear-sourced text of every card (name, description, lead's name) in the three lists, and the viewer's name; the owner's notes (free text a session reads) and each open PR's title (forge text); the owner's links stay plain.</summary>
@@ -134,8 +135,14 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
     /// <summary>POST /sindri/linear/issues/{key}/change for a session: the re-read issue, fenced as GET serves it.</summary>
     internal static FencePlan LinearIssueChanged { get; } = new("sindri:linear", [.. LinearIssue.Fields.Select(static f => f with { Path = "issue." + f.Path })]);
 
+    /// <summary>A live Linear project for a caller that asked for the fence (#5489): its name and description. A session's has none to fence.</summary>
+    internal static FencePlan LinearProject { get; } = new("sindri:linear", [new("name"), new("description")]);
+
     /// <summary>One differing title or description of the change route's 409 for a session. The opened value is fenced too: the route compares the text inside the fence the session sent back (#5340).</summary>
     internal static FencePlan LinearConflictField { get; } = new("sindri:linear", [new("opened"), new("linear")]);
+
+    /// <summary>One differing name or description of a project edit's 409 for a session: only Linear's value is text, the opened one is the hash the session sent (#5489).</summary>
+    internal static FencePlan LinearProjectConflictField { get; } = new("sindri:linear", [new("linear")]);
 
     /// <summary>POST /sindri/linear/issues for a session: the new issue's row, fenced as the list serves it.</summary>
     internal static FencePlan LinearIssueCreated { get; } = new("sindri:linear",
@@ -173,6 +180,7 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
         new("board.cards[].status.line"), new("board.cards[].status.stage"), new("board.prOnly[].status.line"), new("board.prOnly[].status.stage"), new("board.sessionOnly[].status.line"), new("board.sessionOnly[].status.stage"),
         new("board.sessionOnly[].title"), new("board.sessionOnly[].issueKey"), new("board.sessionOnly[].worktree"),
         new("sessions[].issueKey"), new("sessions[].primaryPr"),
+        new("board.cards[].latestRun.recovery.reason"), new("board.cards[].latestRun.recovery.check.what"), new("board.cards[].latestRun.recovery.check.found"), new("board.cards[].latestRun.recovery.check.question"),
     ]);
 
     /// <summary>board_pr_radar for a fenced caller (Boards PR 8, D14): the forge text of each PR the radar flags (title, author, the PR reference and the board's name). The Mate reads this to answer "which open PRs are getting left behind?", so none of it may act as an instruction. Raw PR bodies and comments are never in the answer.</summary>

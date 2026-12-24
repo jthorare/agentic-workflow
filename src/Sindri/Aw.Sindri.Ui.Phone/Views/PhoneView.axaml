@@ -4,7 +4,8 @@
              xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
              x:Class="Aw.Sindri.Ui.Phone.Views.PhoneView"
              x:DataType="vm:PhoneViewModel"
-             TopLevel.AutoSafeAreaPadding="False">
+             TopLevel.AutoSafeAreaPadding="False"
+             Background="Transparent">
   <!-- Avalonia pads its content for the safe area by itself. Fit() does it here, with the keyboard, so that has to be off: both together
        took the iPhone Duo's status column (85 points on the right of the outer screen) off the width twice. -->
   <UserControl.DataTemplates>
@@ -20,5 +21,11 @@
     <DataTemplate x:DataType="vm:LockViewModel"><v:LockView Classes="column" /></DataTemplate>
     <DataTemplate x:DataType="vm:LockSettingsViewModel"><v:LockSettingsView Classes="column" /></DataTemplate>
   </UserControl.DataTemplates>
-  <ContentControl x:Name="Slot" Content="{Binding Screen}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+  <!-- The shade is opaque and keeps no edge free: it takes the status column, the safe area and the keyboard's place too. -->
+  <Panel>
+    <ContentControl x:Name="Slot" Content="{Binding Page}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+    <Border x:Name="Shade" Background="{DynamicResource Brush.Canvas}" IsVisible="False">
+      <ContentControl x:Name="Cover" Content="{Binding Cover}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+    </Border>
+  </Panel>
 </UserControl>

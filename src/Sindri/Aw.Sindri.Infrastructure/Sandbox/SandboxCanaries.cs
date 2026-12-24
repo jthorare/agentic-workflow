@@ -6,7 +6,7 @@ using Aw.Sindri.Core.Sandbox.Plan;
 namespace Aw.Sindri.Infrastructure.Sandbox;
 
 /// <summary>The canaries of sandbox spec §6, as sh scripts built from the plan. The network canaries that need the forwarders (net-forward, and the proxy half of net-deny) belong to SB-4a.</summary>
-internal static class SandboxCanaries
+internal static partial class SandboxCanaries
 {
     private const string Prelude = "fail() { echo \"$1\"; exit 1; }\n";
 
@@ -99,6 +99,8 @@ internal static class SandboxCanaries
     {
         ArgumentNullException.ThrowIfNull(plan);
         List<SandboxCanary> canaries = seatbelt ? [FsDenySeatbelt(plan), FsWrite(plan, SandboxPaths.SeatbeltTemp(plan.Launch)), Env(), LoginSeatbelt(plan)] : [FsDeny(plan), FsWrite(plan, "/tmp"), Env(), Login(plan)];
+        canaries.AddRange(PathLooks(plan, seatbelt));
+
         // why: the hooks live in the agent home a login binds; a plan without one (Check again's fixture when no agent is picked for Steps) has none to run, and every launch's plan has one
         if (plan.Environment.Any(static e => e.Value is not null && (string.Equals(e.Name, "CLAUDE_CONFIG_DIR", StringComparison.Ordinal) || string.Equals(e.Name, "CODEX_HOME", StringComparison.Ordinal))))
         {

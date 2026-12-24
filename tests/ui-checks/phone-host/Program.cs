@@ -103,6 +103,8 @@ internal sealed class Memory(Action<string> say) : ILinkSecrets, ILinkKeys, IPho
 
     public bool AsksForLocalNetwork => false;
 
+    public bool HasNetwork => true;
+
     public void OpenSettings() => say("open-settings");
 
     public Task<bool> Unlock(UnlockMethod method, string reason, CancellationToken cancellationToken)

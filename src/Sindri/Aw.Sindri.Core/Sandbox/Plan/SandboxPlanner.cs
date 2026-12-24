@@ -61,7 +61,7 @@ public static class SandboxPlanner
     {
         var mechanism = linux.Mechanism;
         var plan = mechanism == SandboxMechanism.Seatbelt ? SeatbeltPlan.Rewrite(linux, c) : linux;
-        if (mechanism == SandboxMechanism.Seatbelt && SeatbeltPlan.Check(plan, c.RunArea, c.SessionHome, StagedLoginDirectory(c)) is { } unsafePlan)
+        if (mechanism == SandboxMechanism.Seatbelt && (SeatbeltPlan.Places(linux, c) ?? SeatbeltPlan.Check(plan, c.RunArea, c.SessionHome, StagedLoginDirectory(c))) is { } unsafePlan)
         {
             return unsafePlan;
         }

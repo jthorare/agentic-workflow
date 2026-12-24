@@ -33,7 +33,7 @@ public sealed class CoreJsonContextRuleTests
     public void A_context_the_rule_names_only_for_another_exception_is_refused()
     {
         // why: ProviderWireJsonContext is in csharp.md for Judge's Infrastructure exception, not as a Core context.
-        var violations = CoreJsonContextRule.Violations(["GraphJsonContext", "GraphOpJsonContext", "ProviderWireJsonContext"], _rule);
+        var violations = CoreJsonContextRule.Violations(["BoardDefinitionJsonContext", "GraphJsonContext", "GraphOpJsonContext", "ProviderWireJsonContext"], _rule);
 
         Assert.Equal(["ProviderWireJsonContext"], violations);
     }
@@ -42,7 +42,7 @@ public sealed class CoreJsonContextRuleTests
     public void A_context_whose_name_is_part_of_an_allowed_one_is_refused()
     {
         // why: "JsonContext" is a substring of "GraphJsonContext", but no Core context of that name was reviewed.
-        var violations = CoreJsonContextRule.Violations(["GraphJsonContext", "GraphOpJsonContext", "JsonContext"], _rule);
+        var violations = CoreJsonContextRule.Violations(["BoardDefinitionJsonContext", "GraphJsonContext", "GraphOpJsonContext", "JsonContext"], _rule);
 
         Assert.Equal(["JsonContext"], violations);
     }
@@ -53,7 +53,7 @@ public sealed class CoreJsonContextRuleTests
         // why: folding GraphOpJsonContext back into GraphJsonContext leaves one context; the stale list entry must still fail (#2576).
         var violations = CoreJsonContextRule.Violations(["GraphJsonContext"], _rule);
 
-        Assert.Equal(["GraphOpJsonContext"], violations);
+        Assert.Equal(["BoardDefinitionJsonContext", "GraphOpJsonContext"], violations);
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public sealed class CoreJsonContextRuleTests
     {
         var rule = _rule.Replace("GraphOpJsonContext", "SomethingElse", StringComparison.Ordinal);
 
-        var violations = CoreJsonContextRule.Violations(["GraphJsonContext", "GraphOpJsonContext"], rule);
+        var violations = CoreJsonContextRule.Violations(["BoardDefinitionJsonContext", "GraphJsonContext", "GraphOpJsonContext"], rule);
 
         Assert.Equal(["GraphOpJsonContext"], violations);
     }
