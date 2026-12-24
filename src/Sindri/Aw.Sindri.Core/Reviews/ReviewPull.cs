@@ -41,4 +41,7 @@ public sealed record ReviewPull(
 {
     /// <summary>The profile's name for the checkout of <see cref="Repo"/>, which scopes what a session may read (issue 5250); null when the record was stored without one.</summary>
     public RepoName? ProfileRepo { get; init; }
+
+    /// <summary>The repo (owner/name) the head branch is in: another one than <see cref="Repo"/> for a fork; null when unknown (a record stored before it was kept, a deleted fork).</summary>
+    public string? HeadRepo { get; init; }
 }
