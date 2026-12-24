@@ -36,7 +36,15 @@ case "$1 ${2:-}" in
       [ -x "$sh" ] || continue
       for p in claude codex cursor-agent agy gemini ollama; do "$sh" -lc "command -v $p" 2> /dev/null; done
     done > "$AW_SINDRI_HOME/programs.txt"
-    printf '{"pid":%s,"token":"t"}\n' "$$" > "$AW_SINDRI_HOME/control.json"
+    for p in security open osascript ssh gh caffeinate terminal-notifier rex; do
+      echo "$p $(/bin/bash -lc "command -v $p" 2> /dev/null)"
+    done > "$AW_SINDRI_HOME/refusing.txt"
+    # Reparented at once, so that only its record ends it.
+    temporal="$(sh -c 'exec sleep 300 > /dev/null 2>&1 & echo $!')"
+    echo "$temporal" > "$here/temporal"
+    # A program a session left running: it names the folder nowhere but in its working directory.
+    [ ! -e "$here/detach" ] || (cd "$HOME/work" && exec sh -c 'exec nohup sleep 300 > /dev/null 2>&1 & echo $!') > "$here/detached"
+    printf '{"pid":%s,"temporal":{"pid":%s},"token":"t"}\n' "$$" "$temporal" > "$AW_SINDRI_HOME/control.json"
     exec sleep 300 ;;
   "stop "*) pid="$(jq -r .pid "$AW_SINDRI_HOME/control.json" 2> /dev/null)"; [ -z "$pid" ] || kill "$pid" 2> /dev/null; rm -f "$AW_SINDRI_HOME/control.json" ;;
   "remote status")
@@ -63,7 +71,10 @@ cat > "$TMP/stubs/ssh" <<'STUB'
 #!/bin/bash
 here="$(dirname "$0")"
 while [ $# -gt 1 ]; do [ "$1" = -i ] && key="$2"; shift; done
-SSH_ORIGINAL_COMMAND="$1" SSH_CONNECTION="127.0.0.1 1 127.0.0.1 2" exec "$(dirname "$key")/command"
+[ ! -e "$here/nologin" ] || exit 255
+forced="$(awk '$1 == "ForceCommand" { print $2 }' "$(dirname "$key")/sshd_config")"
+[ -n "$forced" ] || { echo "stub: the config has no ForceCommand" >&2; exit 255; }
+SSH_ORIGINAL_COMMAND="$1" SSH_CONNECTION="127.0.0.1 1 127.0.0.1 2" exec "$forced"
 STUB
 chmod +x "$TMP/stubs/"*
 
@@ -72,7 +83,7 @@ PORT="$(free_port)"; REMOTE="$(free_port)"; SSHPORT="$(free_port)"
 # Every run is the owner's shell with secrets in it.
 run() {
   (cd "$TMP" && env HOME="$TMP/home" PATH="$TMP/owner-bin:$PATH" GH_TOKEN=s1 ANTHROPIC_API_KEY=s2 OPENAI_API_KEY=s3 SSH_AUTH_SOCK=/s4 \
-    AW_FLEET_DIR=/s5 CLAUDECODE=1 LINEAR_API_KEY=s6 AW_TEST_SECRET=s7 \
+    TZ="${ZONE:-UTC}" AW_FLEET_DIR=/s5 CLAUDECODE=1 LINEAR_API_KEY=s6 AW_TEST_SECRET=s7 \
     IOS_TEST_DIR="${DIR:-$TMP/c}" IOS_TEST_SINDRI="$TMP/stubs/sindri" IOS_TEST_SSHD="$TMP/stubs/sshd" IOS_TEST_SSH="$TMP/stubs/ssh" \
     IOS_TEST_PORT="${P:-$PORT}" IOS_TEST_REMOTE_PORT="$REMOTE" IOS_TEST_SSH_PORT="$SSHPORT" bash "$SCRIPT" "$@") 2>&1
 }
@@ -114,12 +125,24 @@ ok "one ListenAddress, loopback" "127.0.0.1" "$(awk '$1 == "ListenAddress" { pri
 ok "keys only" "no" "$(awk '$1 == "PasswordAuthentication" { print $2 }' "$CONF" 2> /dev/null)"
 ok "a tunnel reaches the test remote port only" "127.0.0.1:$REMOTE" "$(awk '$1 == "PermitOpen" { print $2 }' "$CONF" 2> /dev/null)"
 ok "the authorized_keys file is the test computer's own" "$TMP/c/home/.ssh/authorized_keys" "$(awk '$1 == "AuthorizedKeysFile" { print $2 }' "$CONF" 2> /dev/null)"
+ok "no terminal" "no" "$(awk '$1 == "PermitTTY" { print $2 }' "$CONF" 2> /dev/null)"
+ok "no unix socket forwarding" "no" "$(awk '$1 == "AllowStreamLocalForwarding" { print $2 }' "$CONF" 2> /dev/null)"
+if [ -x /usr/sbin/sshd ]; then
+  said="$(/usr/sbin/sshd -t -f "$CONF" 2>&1)"; rc=$?
+  # Some Linux sshd wants a folder that only root makes.
+  case "$said" in *"privilege separation"*) echo "  skip sshd -t: $said" ;; *) ok "this sshd takes the config: $said" 0 "$rc" ;; esac
+fi
 ok "the check key is not left authorized" 0 "$(wc -c < "$TMP/c/home/.ssh/authorized_keys" 2> /dev/null | tr -d ' ')"
+
+echo "The_temporal_process_is_recorded"
+ok "by its own pid" "$(cat "$TMP/stubs/temporal" 2> /dev/null)" "$(awk -F'|' '$3 == "temporal" { print $1 }' "$TMP/c/pids" 2> /dev/null)"
 
 echo "Only_stand_in_agents_can_start"
 ENVF="$TMP/c/s/env.txt"
 ok "no program outside the test folder" "" "$(grep -v "^$TMP/c/bin/" "$TMP/c/s/programs.txt" 2> /dev/null)"
 ok "claude and codex are the stand-ins, also in a login shell" yes "$(grep -qx "$TMP/c/bin/claude" "$TMP/c/s/programs.txt" && grep -qx "$TMP/c/bin/codex" "$TMP/c/s/programs.txt" && echo yes)"
+ok "every refusing stub is found in the test folder" "" "$(awk -v d="$TMP/c/bin/" '$2 != d $1 { print $1 }' "$TMP/c/s/refusing.txt" 2> /dev/null | tr '\n' ' ')"
+ok "all eight" 8 "$(wc -l < "$TMP/c/s/refusing.txt" 2> /dev/null | tr -d ' ')"
 ok "PATH is the test bin and the system's" "$TMP/c/bin:/usr/bin:/bin:/usr/sbin:/sbin" "$(sed -n 's/^PATH=//p' "$ENVF" 2> /dev/null)"
 
 if command -v tmux > /dev/null; then
@@ -143,16 +166,61 @@ sleep 300 & BYSTANDERS="$BYSTANDERS $!"; reused="$!"
 echo "$reused|Thu Jan  1 00:00:00 1970|sshd" >> "$TMP/c/pids"
 serve="$(awk -F'|' '$3 == "serve" { print $1 }' "$TMP/c/pids")"
 sshd="$(awk -F'|' '$3 == "sshd" { print $1; exit }' "$TMP/c/pids")"
+temporal="$(cat "$TMP/stubs/temporal")"
 out="$(run stop)"; rc=$?
 ok "stop" 0 "$rc"; [ "$rc" = 0 ] || echo "$out"
 ok "serve ended" no "$(alive "${serve:-0.0}")"
 ok "sshd ended" no "$(alive "${sshd:-0.0}")"
+ok "temporal ended" no "$(alive "${temporal:-0.0}")"
 ok "another process lives" yes "$(alive "$other")"
 ok "a reused pid lives" yes "$(alive "$reused")"
 ok "the folder is gone" no "$([ -e "$TMP/c" ] && echo yes || echo no)"
 ok "no process still names the folder" "" "$(pgrep -f "$TMP/c/" | tr '\n' ' ')"
 out="$(run stop)"; ok "a second stop has nothing to do" 0 $?
 run status > /dev/null; ok "status is 1 when nothing runs" 1 $?
+
+echo "Stop_after_a_change_of_time_zone"
+ZONE=Pacific/Auckland run start > /dev/null
+serve="$(awk -F'|' '$3 == "serve" { print $1 }' "$TMP/c/pids")"; sshd="$(awk -F'|' '$3 == "sshd" { print $1 }' "$TMP/c/pids")"
+ZONE=America/New_York run stop > /dev/null
+ok "serve ended" no "$(alive "${serve:-0.0}")"
+ok "sshd ended" no "$(alive "${sshd:-0.0}")"
+# Left over by a red run; the pids are this run's own.
+kill "${serve:-}" "${sshd:-}" 2> /dev/null
+
+echo "A_delete_that_fails_can_be_run_again"
+run start > /dev/null
+mkdir -p "$TMP/c/home/work/kept/inner"; chmod 500 "$TMP/c/home/work/kept"
+out="$(run stop)"; rc=$?
+ok "stop fails" 1 "$rc"
+has "and says so" "could not delete" "$out"
+ok "the marker is kept" yes "$([ -f "$TMP/c/.ios-test-computer" ] && echo yes || echo no)"
+chmod 700 "$TMP/c/home/work/kept" 2> /dev/null
+out="$(run stop)"; ok "a second stop works" 0 $?
+ok "the folder is gone" no "$([ -e "$TMP/c" ] && echo yes || echo no)"
+
+echo "A_detached_program_is_named_not_ended"
+: > "$TMP/stubs/detach"
+run start > /dev/null
+left="$(cat "$TMP/stubs/detached")"
+out="$(run stop)"; ok "stop does not claim it stopped" 1 $?
+has "it names the process" "$left" "$out"
+ok "which it did not end" yes "$(alive "$left")"
+ok "the folder stays" yes "$([ -d "$TMP/c" ] && echo yes || echo no)"
+kill "$left" 2> /dev/null; rm "$TMP/stubs/detach"
+out="$(run stop)"; ok "once it is gone, stop works" 0 $?
+
+echo "A_failed_start_keeps_the_records_of_what_it_could_not_end"
+: > "$TMP/stubs/nologin"
+# A shell in which no signal gets through, so ending fails without harm to anything.
+echo 'kill() { case "$1" in -TERM | -KILL) return 1 ;; *) command kill "$@" ;; esac; }' > "$TMP/nokill"
+out="$(BASH_ENV="$TMP/nokill" run start)"; ok "start fails" 1 $?
+sshd="$(awk -F'|' '$3 == "sshd" { print $1 }' "$TMP/c/pids")"
+ok "the sshd it could not end is still recorded" yes "$(alive "${sshd:-0.0}")"
+rm "$TMP/stubs/nologin"
+run stop > /dev/null
+ok "and a later stop ends it" no "$(alive "${sshd:-0.0}")"
+kill "${sshd:-}" 2> /dev/null
 
 echo "macOS refuses a user's sshd"
 : > "$TMP/stubs/refuse"
