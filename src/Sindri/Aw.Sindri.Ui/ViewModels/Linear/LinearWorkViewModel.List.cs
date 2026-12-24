@@ -47,7 +47,7 @@ internal sealed partial class LinearWorkViewModel
     public bool ShowsFinding => _list is { Connected: true, Viewer: null } && Mine.Rows.Count == 0;
 
     /// <summary>True when filters are on and nothing matches.</summary>
-    public bool ShowsNoMatch => _list is { Connected: true, Viewer: not null } && !IsLoading && HasFilters && Mine.Rows.Count == 0 && Teams.Rows.Count == 0;
+    public bool ShowsNoMatch => _list is { Connected: true, Viewer: not null } && !IsLoading && !ListFailed && HasFilters && Mine.Rows.Count == 0 && Teams.Rows.Count == 0;
 
     /// <summary>"Updating issues… 412 of 1,000" while the feed re-reads; empty otherwise.</summary>
     public string UpdatingText => _list is { } list && string.Equals(list.Feed.State, "rereading", StringComparison.Ordinal) ? Labels.LinearUpdating(list.Feed.Reread) : string.Empty;
@@ -117,7 +117,7 @@ internal sealed partial class LinearWorkViewModel
 
         if (page.IsError)
         {
-            Unanswered(page.Error);
+            Unanswered(page.Error, more: true);
             return;
         }
 
@@ -134,6 +134,13 @@ internal sealed partial class LinearWorkViewModel
         (mine ? Mine : Teams).Append(added, page.Total);
         (_mineNext, _teamsNext) = mine ? (page.Next, _teamsNext) : (_mineNext, page.Next);
         OnChanged(nameof(HasMore));
+        if (_onlyMoreFailed)
+        {
+            ClearReadProblem();
+            OnChanged(nameof(ShowsNoMatch));
+            Notify();
+        }
+
         if (added.Count > 0)
         {
             FocusRequested?.Invoke(this, new FocusRequestedEventArgs(added[0].Key, onlyIfLost: false));
@@ -202,8 +209,7 @@ internal sealed partial class LinearWorkViewModel
     {
         _list = mine;
         _lastGood = _clock.GetUtcNow();
-        (IsSindriDown, IsSindriOlder, AsOfText) = (false, false, string.Empty);
-        (ReadProblem, ShowsReadProblem, ReadProblemText) = (LinearReadProblem.None, false, string.Empty);
+        ClearReadProblem();
         var kept = new Dictionary<string, LinearIssueRowViewModel>(StringComparer.Ordinal);
         var mineRows = mine.Rows.Select(r => Row(r, kept)).ToList();
         var teamRows = teams.Rows.Select(r => Row(r, kept)).ToList();

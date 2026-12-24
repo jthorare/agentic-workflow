@@ -12,16 +12,20 @@ internal sealed partial class LinearWorkViewModel
     /// <summary>True when the page shows the failed read's line with Retry: every failed read but an older Sindri's, which has its own line.</summary>
     public bool ShowsReadProblem { get; private set => Set(ref field, value); }
 
-    /// <summary>The failed read's line: that Sindri isn't answering, that its views are stalled or rebuilding, or the refusal's own reason and code; empty otherwise.</summary>
+    /// <summary>The failed read's line: that Sindri isn't answering, or why the read failed, with the code; empty otherwise.</summary>
     public string ReadProblemText { get; private set => Set(ref field, value); } = string.Empty;
 
-    // The list read of the last round failed: the card says no all-clear beside it.
+    // The list read of the last round failed: the page says no all-clear and no "no match" beside it.
     private bool ListFailed => ReadProblem != LinearReadProblem.None;
 
+    // Only a "Show more" failed, so the rows shown are those of a good full read: the next "Show more" that works takes the line away.
+    private bool _onlyMoreFailed;
+
     // The last read failed. A bare 404 is an older Sindri that needs a restart; nothing answering is "isn't answering"; a refusal with one of Sindri's
-    // codes comes from a Sindri that answers, and says its own reason (#5259).
-    private void Unanswered(Error error)
+    // codes, and a call past its deadline, come from a Sindri that is there, and say their own reason (#5259).
+    private void Unanswered(Error error, bool more = false)
     {
+        _onlyMoreFailed = more && (!ListFailed || _onlyMoreFailed);
         var problem = Classify(error);
         if (problem == LinearReadProblem.Older)
         {
@@ -33,18 +37,21 @@ internal sealed partial class LinearWorkViewModel
             ReadFailed(problem, error);
         }
 
+        OnChanged(nameof(ShowsNoMatch));
         Notify();   // the card's all-clear goes while the list read beside it failed
     }
 
     private static LinearReadProblem Classify(Error error) =>
         OlderSindri.IsNotServed(error) ? LinearReadProblem.Older
-        : SindriApiReads.IsNotAnswering(error) ? LinearReadProblem.Unreachable
-        : string.Equals(error.Code, ViewsStalledCode, StringComparison.Ordinal) ? LinearReadProblem.ViewsStalled
-        : string.Equals(error.Code, ViewsRebuildingCode, StringComparison.Ordinal) || SindriApiReads.IsViewsBehind(error) ? LinearReadProblem.ViewsRebuilding
+        : SindriApiReads.IsNotAnswering(error) && !SindriUiErrors.IsDeadline(error) ? LinearReadProblem.Unreachable
         : LinearReadProblem.Refused;
 
-    private const string ViewsStalledCode = "SND-VIEW-001";
-    private const string ViewsRebuildingCode = "SND-API-010";
+    // A read answered: the line, its time and Retry go.
+    private void ClearReadProblem()
+    {
+        (_onlyMoreFailed, IsSindriDown, IsSindriOlder, AsOfText) = (false, false, false, string.Empty);
+        (ReadProblem, ShowsReadProblem, ReadProblemText) = (LinearReadProblem.None, false, string.Empty);
+    }
 
     // The running Sindri is reachable but has no Linear routes: one line for the page, never "isn't answering".
     private void SindriOlder()
@@ -63,19 +70,12 @@ internal sealed partial class LinearWorkViewModel
         ReadProblem = problem;
         (IsSindriDown, IsSindriOlder) = (problem == LinearReadProblem.Unreachable, false);
         OnChanged(nameof(OlderText));
-        ReadProblemText = problem switch
-        {
-            LinearReadProblem.Unreachable => Labels.LinearSindriDown,
-            LinearReadProblem.ViewsStalled => Labels.LinearViewsStalled(error.Code),
-            LinearReadProblem.ViewsRebuilding => Labels.LinearViewsRebuilding(error.Code),
-            LinearReadProblem.Refused or LinearReadProblem.None or LinearReadProblem.Older => Labels.LinearReadRefused(Labels.InstanceRefused(error)),
-            _ => Labels.LinearReadRefused(Labels.InstanceRefused(error)),
-        };
+        ReadProblemText = problem == LinearReadProblem.Unreachable ? Labels.LinearSindriDown : Labels.LinearReadRefused(Labels.LinearReadReason(error));
         ShowsReadProblem = true;
         AsOfText = _list is not null && _lastGood is { } at ? Labels.LinearAsOf(Clock(at)) : string.Empty;
         if (_list is null)
         {
-            Mine.Show([], total: 0, Labels.LinearListUnread);
+            Mine.Unread(Labels.LinearListUnread);
         }
 
         OnChanged(nameof(IsLoading));

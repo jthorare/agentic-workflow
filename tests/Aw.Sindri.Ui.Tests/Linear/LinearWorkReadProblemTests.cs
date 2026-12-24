@@ -17,6 +17,14 @@ public sealed class LinearWorkReadProblemTests
 
     private void ListAnswers(RouteAnswer answer) => (_f.Mine, _f.Teams) = (answer, answer);
 
+    // The "mine" page with another page after it, so "Show more" asks Sindri.
+    private void Paged()
+    {
+        var first = LinearFixture.Golden("mine");
+        (first["next"], first["total"]) = ("cursor-1", 60);
+        _f.Mine = LinearFixture.Served(first);
+    }
+
     private static RouteAnswer Refusal(string code, string detail) => RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, code, detail);
 
     [Fact]
@@ -30,25 +38,105 @@ public sealed class LinearWorkReadProblemTests
     }
 
     [Fact]
-    public async Task Stalled_views_say_so_with_the_code()
+    public async Task An_error_of_Sindris_own_is_said_in_plain_words_with_its_code_on_the_list_line_and_on_the_card()
     {
-        ListAnswers(Refusal("SND-VIEW-001", "views stalled at event 100"));
+        var failed = Refusal("SND-API-005", "GET /sindri/linear/issues failed with SqliteException; the control plane logged it");
+        ListAnswers(failed);
+        _f.Server.LinearSinceAnswer = failed;
 
         var work = await _f.Shown(Token);
 
-        Assert.Equal((LinearReadProblem.ViewsStalled, true, "Sindri's views are stalled, so this list can't update (SND-VIEW-001)"), (work.ReadProblem, work.ShowsReadProblem, work.ReadProblemText));
+        const string Reason = "Sindri hit an error of its own, and Retry may help · SND-API-005";
+        Assert.Equal(("Couldn't load your issues. " + Reason, "Couldn't load what changed", Reason), (work.ReadProblemText, work.StripReason, work.StripDetail));
     }
 
-    [Theory]
-    [InlineData("SND-API-010")]
-    [InlineData("SND-API-011")]
-    public async Task Views_that_rebuild_or_are_behind_say_so_with_the_code(string code)
+    [Fact]
+    public async Task A_call_past_its_deadline_says_it_took_too_long_not_that_Sindri_is_not_answering()
     {
-        ListAnswers(Refusal(code, "views are rebuilding"));
+        var late = Refusal("SND-UI-002", SindriUiErrors.DeadlineMessage("127.0.0.1:7410", SindriApiClient.CallTimeout.TotalSeconds));
+        ListAnswers(late);
+        _f.Server.LinearSinceAnswer = late;
 
         var work = await _f.Shown(Token);
 
-        Assert.Equal((LinearReadProblem.ViewsRebuilding, $"Sindri is rebuilding its views, so this list can't update yet ({code})"), (work.ReadProblem, work.ReadProblemText));
+        const string Reason = "Sindri took too long to answer · SND-UI-002";
+        Assert.Equal((false, "Couldn't load your issues. " + Reason, Reason), (work.IsSindriDown, work.ReadProblemText, work.StripDetail));
+    }
+
+    [Fact]
+    public async Task A_failed_first_read_shows_no_count_because_none_is_known()
+    {
+        ListAnswers(Refusal("SND-LEDGER-002", "the ledger is busy"));
+
+        var work = await _f.Shown(Token);
+
+        Assert.Equal((string.Empty, "Couldn't load your issues"), (work.Mine.Count, work.Mine.Empty));
+    }
+
+    [Fact]
+    public async Task Filters_with_no_match_are_not_said_beside_a_failed_read()
+    {
+        var work = await _f.Shown(Token);
+        ListAnswers(LinearFixture.Nothing("mine"));
+        work.Filter("team").Pick("ENG");
+        await work.Reading;
+        Assert.True(work.ShowsNoMatch);
+        ListAnswers(Refusal("SND-LEDGER-002", "the ledger is busy"));
+
+        await work.Refresh(LinearFixture.Url, Token);
+
+        Assert.False(work.ShowsNoMatch);
+    }
+
+    [Fact]
+    public async Task A_Show_more_that_works_after_a_failed_one_takes_the_line_away()
+    {
+        Paged();
+        var work = await _f.Shown(Token);
+        Assert.True(work.HasMore);
+        var (mine, teams) = (_f.Mine, _f.Teams);
+        ListAnswers(Refusal("SND-LEDGER-002", "the ledger is busy"));
+        await work.ShowMore();
+        Assert.True(work.ShowsReadProblem);
+        (_f.Mine, _f.Teams) = (mine, teams);
+
+        await work.ShowMore();
+
+        Assert.Equal((LinearReadProblem.None, false, string.Empty, string.Empty), (work.ReadProblem, work.ShowsReadProblem, work.ReadProblemText, work.AsOfText));
+    }
+
+    [Fact]
+    public async Task A_Show_more_that_works_leaves_the_line_of_a_failed_full_read_because_the_rows_above_are_still_old()
+    {
+        Paged();
+        var work = await _f.Shown(Token);
+        var (mine, teams) = (_f.Mine, _f.Teams);
+        ListAnswers(Refusal("SND-LEDGER-002", "the ledger is busy"));
+        await work.Refresh(LinearFixture.Url, Token);
+        await work.ShowMore();   // fails too: the full read's failure still stands
+        (_f.Mine, _f.Teams) = (mine, teams);
+
+        await work.ShowMore();
+
+        Assert.True(work.ShowsReadProblem);
+    }
+
+    [Fact]
+    public async Task A_late_failure_of_an_older_read_does_not_put_the_line_back()
+    {
+        var work = await _f.Shown(Token);
+        var (mine, teams) = (_f.Mine, _f.Teams);
+        ListAnswers(Refusal("SND-LEDGER-002", "the ledger is busy"));
+        var gate = _f.Server.LinearIssuesGate = new TaskCompletionSource();
+        var older = work.Refresh(LinearFixture.Url, Token);
+        _f.Server.LinearIssuesGate = null;
+        (_f.Mine, _f.Teams) = (mine, teams);
+        await work.Refresh(LinearFixture.Url, Token);
+
+        gate.SetResult();
+        await older;
+
+        Assert.Equal((false, string.Empty), (work.ShowsReadProblem, work.ReadProblemText));
     }
 
     [Fact]

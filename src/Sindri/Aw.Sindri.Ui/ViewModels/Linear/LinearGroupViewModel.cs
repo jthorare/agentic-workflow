@@ -41,6 +41,14 @@ internal sealed class LinearGroupViewModel(string heading) : ObservableObject
         OnChanged(nameof(IsVisible));
     }
 
+    /// <summary>Shows the group when no read has answered: the line and no count, because none is known (#5259).</summary>
+    /// <param name="line">Why there is no row.</param>
+    internal void Unread(string line)
+    {
+        Show([], total: 0, line);
+        Count = string.Empty;
+    }
+
     /// <summary>Shows the group before its first answer: nothing, and no line.</summary>
     internal void Clear() => Show([], total: 0, empty: string.Empty);
 }

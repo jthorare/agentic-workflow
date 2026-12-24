@@ -17,21 +17,18 @@ public sealed class LinearWorkReadFailureTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    // A 503 as the API writes one: the title is Sindri's code. A fixture event number, not a real one.
-    private static RouteAnswer Refusal(string code) =>
-        RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, code, "views stalled at event 100 (item.linked); fix: sindri views rebuild");
+    // The API's answer to a handler that threw (a store read that failed, say): the title is Sindri's code.
+    private static RouteAnswer Refusal() =>
+        RouteAnswer.Problem(HttpStatusCode.InternalServerError, "SND-API-005", "GET /sindri/linear/issues failed with SqliteException; the control plane logged it");
 
     private void ListAnswers(RouteAnswer answer) => (_f.Mine, _f.Teams) = (answer, answer);
 
     private void NothingChanged() => _f.Server.LinearSinceAnswer = RouteAnswer.Api("linear-since", "empty");
 
-    [Theory]
-    [InlineData("SND-VIEW-001")]   // the projector stalled on an event
-    [InlineData("SND-API-010")]    // the views rebuild
-    [InlineData("SND-API-011")]    // the views are behind the sequence asked for
-    public async Task A_refusal_about_the_views_comes_from_a_Sindri_that_answers_so_the_page_does_not_say_it_is_not_answering(string code)
+    [Fact]
+    public async Task A_refusal_comes_from_a_Sindri_that_answers_so_the_page_does_not_say_it_is_not_answering()
     {
-        ListAnswers(Refusal(code));
+        ListAnswers(Refusal());
 
         var work = await _f.Shown(Token);
 
@@ -39,11 +36,11 @@ public sealed class LinearWorkReadFailureTests
     }
 
     [Fact]
-    public async Task After_a_good_read_a_refusal_about_the_views_keeps_the_rows_and_their_time_and_does_not_say_Sindri_is_not_answering()
+    public async Task After_a_good_read_a_refusal_keeps_the_rows_and_their_time_and_does_not_say_Sindri_is_not_answering()
     {
         var work = await _f.Shown(Token);
         _f.Clock.Advance(TimeSpan.FromMinutes(7));
-        ListAnswers(Refusal("SND-VIEW-001"));
+        ListAnswers(Refusal());
 
         await work.Refresh(LinearFixture.Url, Token);
 
@@ -54,7 +51,7 @@ public sealed class LinearWorkReadFailureTests
     public async Task The_card_does_not_say_nothing_is_new_while_the_list_read_beside_it_failed()
     {
         NothingChanged();
-        ListAnswers(Refusal("SND-VIEW-001"));
+        ListAnswers(Refusal());
 
         var work = await _f.Shown(Token);
 
@@ -64,7 +61,7 @@ public sealed class LinearWorkReadFailureTests
     [Fact]
     public async Task A_first_list_read_that_is_refused_leaves_a_line_where_the_rows_go_not_a_blank_list()
     {
-        ListAnswers(Refusal("SND-VIEW-001"));
+        ListAnswers(Refusal());
 
         var work = await _f.Shown(Token);
 
@@ -89,7 +86,7 @@ public sealed class LinearWorkReadFailureTests
         var work = await _f.Shown(Token);
         work.Filter("team").Pick("ENG");
         await work.Reading;
-        ListAnswers(Refusal("SND-VIEW-001"));
+        ListAnswers(Refusal());
         await work.Refresh(LinearFixture.Url, Token);
         ListAnswers(RouteAnswer.Api("linear-issues", "mine"));
 
@@ -101,7 +98,7 @@ public sealed class LinearWorkReadFailureTests
     [Fact]
     public async Task A_read_that_works_again_after_a_refused_first_read_shows_the_rows_and_drops_the_line()
     {
-        ListAnswers(Refusal("SND-VIEW-001"));
+        ListAnswers(Refusal());
         var work = await _f.Shown(Token);
         _f.Mine = RouteAnswer.Api("linear-issues", "mine");
         _f.Teams = RouteAnswer.Api("linear-issues", "teams-page2");
@@ -129,7 +126,7 @@ public sealed class LinearWorkReadFailureTests
     {
         NothingChanged();
         var work = await _f.Shown(Token);
-        _f.Server.LinearSinceAnswer = Refusal("SND-VIEW-001");
+        _f.Server.LinearSinceAnswer = Refusal();
 
         await work.Refresh(LinearFixture.Url, Token);
 

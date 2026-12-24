@@ -150,7 +150,7 @@ internal sealed partial class LinearWorkViewModel
         if (answer.IsError)
         {
             StripFailed = true;   // the issues already shown stay under the line
-            StripDetailText = Labels.InstanceRefused(answer.Error);
+            StripDetailText = Labels.LinearReadReason(answer.Error);
             Notify();
             return;
         }

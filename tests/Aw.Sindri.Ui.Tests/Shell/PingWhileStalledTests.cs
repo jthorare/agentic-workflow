@@ -31,7 +31,7 @@ public sealed class PingWhileStalledTests
         Assert.True(condition());
     }
 
-    // Work on the Linear view, followed, with the first list read shown.
+    // The app followed, on Home, with Work on the Linear view read once.
     private async Task<ShellViewModel> Followed()
     {
         _records.Write(A.Record());
@@ -59,15 +59,18 @@ public sealed class PingWhileStalledTests
         Assert.Equal((statuses, lists), (_server.StatusCalls, _server.LinearQueries.Count));
     }, Token);
 
+    // Home, the page shown, carries the stalled banner from the status; no event follows the projector's recovery.
     [Fact]
-    public Task While_the_last_status_said_stalled_one_ping_reads_the_status_and_the_views_again() => UiThread.Run(async () =>
+    public Task When_the_projector_recovers_with_no_event_one_ping_takes_the_stalled_banner_away() => UiThread.Run(async () =>
     {
         _server.Current = A.Status() with { Views = new AsOfView(Cursor: 7, LedgerHead: 8, ProjectedAt: A.Noon, Rebuilding: false, Stalled: true) };
-        _ = await Followed();
-        var (statuses, lists) = (_server.StatusCalls, _server.LinearQueries.Count);
+        _server.ServiceView = RouteAnswer.SpecShaped("services", "stalled");
+        var shell = await Followed();
+        await Settled(() => shell.Health.Banner.IsStalled);
+        (_server.Current, _server.ServiceView) = (A.Status(), RouteAnswer.SpecShaped("services", "fixture"));
 
         _clock.Advance(HealthViewModel.PingEvery);
 
-        await Settled(() => _server.StatusCalls > statuses && _server.LinearQueries.Count > lists);
+        await Settled(() => !shell.Health.Banner.IsStalled);
     }, Token);
 }
