@@ -13,7 +13,7 @@ using Aw.Sindri.Core.Profile;
 namespace Aw.Sindri.Features.LinearIssues;
 
 /// <summary>
-/// Acts on a Linear triage issue (POST /sindri/linear/triage/{key}/act, #5249): enforces owner-only caller (SND-AUTH-002),
+/// Acts on a Linear triage issue (POST /sindri/linear/triage/{key}/act, #5249): takes a person or an agent session (SND-AUTH-002 otherwise),
 /// validates <see cref="LinearClientId"/> for idempotency, optionally writes state through to Linear, persists a pending
 /// receipt before starting 'bug-to-pr' with fenced untrusted issue data for 'accept_and_start' (never auto-closing or
 /// auto-merging), adds a card to the dedicated Triage board for 'send_to_board', and records the final outcome.

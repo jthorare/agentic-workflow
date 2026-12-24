@@ -69,7 +69,7 @@ internal sealed partial class CommentThreadViewModel
         {
             if (!IsUnknown)
             {
-                Reset();   // a session may not write: the reply boxes go, with no banner, and a box nobody can see holds no text
+                Reset();   // the write was refused (SND-AUTH-002): the reply boxes go, with no banner, and a box nobody can see holds no text
                 _panel.CanReply = false;
                 return;
             }

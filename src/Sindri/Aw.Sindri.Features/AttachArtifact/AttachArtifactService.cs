@@ -13,7 +13,7 @@ namespace Aw.Sindri.Features.AttachArtifact;
 
 /// <summary>
 /// Sanitizes every file, then posts one comment keyed by the SHA-256 of the sanitized set, so a second run of the same set posts nothing (<see cref="PullDelivery.AlreadyDelivered"/>).
-/// The owner or an in-process workflow may attach; an agent session is refused (SND-AUTH-002), as a proof posted under the owner's credential is the owner's word.
+/// A person, an agent session or an in-process workflow may attach; the comment is posted under the owner's credential.
 /// One bad file refuses the call before the forge is touched. Nothing is uploaded anywhere but the comment text.
 /// </summary>
 /// <param name="callers">The current caller.</param>
@@ -39,7 +39,7 @@ internal sealed class AttachArtifactService(ICallerContextAccessor callers, IPul
         ArgumentNullException.ThrowIfNull(request);
         if (callers.Current?.Class is not (CallerClass.Human or CallerClass.Session or CallerClass.Service))
         {
-            return SindriErrors.AuthRefused.With("Attaching a proof is the owner's or a workflow's to do; a session can't (fix: ask the owner to run 'sindri artifact attach')");
+            return SindriErrors.AuthRefused.With("Attaching a proof is for a person, an agent session or a workflow");
         }
 
         var link = Link(request.Pr, request.Repo);

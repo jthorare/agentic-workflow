@@ -22,7 +22,11 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
     private readonly RexCli _cli = new(runner, environment, systemFolders);
 
     /// <inheritdoc/>
-    public async ValueTask<Result<IOpenTerminalPane>> Open(SessionRef session, HostSize? size, CancellationToken cancellationToken)
+    public ValueTask<Result<IOpenTerminalPane>> Open(SessionRef session, HostSize? size, CancellationToken cancellationToken) =>
+        Open(session, size, startedBySindri: false, cancellationToken);
+
+    /// <summary>Opens a block whose session the pane locator knows the start of; a bare block id says nothing about who started it.</summary>
+    public async ValueTask<Result<IOpenTerminalPane>> Open(SessionRef session, HostSize? size, bool startedBySindri, CancellationToken cancellationToken)
     {
         var block = session.Id.Value;
         if (!RexBlockId.IsValid(block))
@@ -42,7 +46,7 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
             return SindriErrors.AgentPaneGone.With("Rex did not answer, or it does not know that block");
         }
 
-        return new BlockStream(_cli, rex, block, facts, size?.Cols ?? 120, size?.Rows ?? 40);
+        return new BlockStream(_cli, rex, block, facts, size?.Cols ?? 120, size?.Rows ?? 40) { StartedBySindri = startedBySindri };
     }
 
     private sealed class BlockStream(RexCli cli, RexBinary rex, string block, RexBlockFacts facts, int cols, int visibleRows) : IOpenTerminalPane
@@ -56,6 +60,8 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
         public TerminalHost Host { get; } = new("rex", facts.Session, block);
 
         public bool ReadOnly { get; } = !facts.CanAttach;
+
+        public bool StartedBySindri { get; init; }
 
         public void Attend(PaneAttention attention)
         {

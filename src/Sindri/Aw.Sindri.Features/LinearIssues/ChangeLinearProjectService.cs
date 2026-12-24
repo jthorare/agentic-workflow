@@ -12,7 +12,7 @@ using Aw.Sindri.Core.Linear;
 namespace Aw.Sindri.Features.LinearIssues;
 
 /// <summary>
-/// Edits a Linear project as the owner (boards spec D5, #4980), in this order: the owner check (SND-AUTH-002 for a session); the fields (SND-CLI-003); Linear's live read (SND-LINEAR-005); the lead among the project's teams' members
+/// Edits a Linear project as the owner (boards spec D5, #4980), in this order: the caller check (SND-AUTH-002 for neither a person nor an agent session); the fields (SND-CLI-003); Linear's live read (SND-LINEAR-005); the lead among the project's teams' members
 /// (SND-LINEAR-006); a change Linear already holds is applied with nothing sent; an opened value Linear has changed since is a conflict with nothing sent (an opened lead is a Linear id; an opened name or description is also compared with Linear's cleaned the way Sindri stores it, <see cref="IContextLinearProjectWrites.AsStored"/>, so the clean alone is no conflict); then Context's change. An edit Linear took is 'applied' even when its ledger event failed: the answer then carries that error's code as its warning.
 /// </summary>
 /// <param name="callers">The current caller.</param>
