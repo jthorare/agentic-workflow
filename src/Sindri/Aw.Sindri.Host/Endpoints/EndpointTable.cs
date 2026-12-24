@@ -76,6 +76,7 @@ internal static class EndpointTable
         _ = queries.MapResolveLinks();
         _ = queries.MapGetLinearLookups();
         _ = queries.MapGetLinearSince();
+        _ = queries.MapMissionReads();
         _ = queries.MapGetLinearConnection();
         return queries;
     }
@@ -138,6 +139,7 @@ internal static class EndpointTable
         _ = commands.MapResumeJob();
         _ = commands.MapCloseItem().MapProjectWrites().MapConnectionWrites().MapMemoryWrites().MapResourceWrites().MapWorktreeWrites().MapToolkitWrites().MapProposalWrites().MapChangeLinearIssue().MapLinearTriageWrites().MapTodoWrites().MapBoardWrites().MapFocusRexSession().MapMintGatewayToken().MapMateWrites().MapBindAgent().MapHomeWrites();
         _ = commands.MapEndLearnMode().MapAllowDenial();
+        _ = commands.MapMissionWrites();
         _ = commands.MapOpenItem();
         _ = commands.MapPauseService();
         _ = commands.MapSetReviewLogin().MapSendReviewFix().MapRunReviewAction().MapRecordReviewReceipt().MapAttachArtifact().MapLinearConnectionWrites();
