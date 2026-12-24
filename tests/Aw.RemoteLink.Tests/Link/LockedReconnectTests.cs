@@ -144,6 +144,29 @@ public sealed class LockedReconnectTests
         _ = await f.Link.Disconnect();
     }
 
+    // why: a dial after a return was made lately, so this one waits out the gap and the lock is sure to come first
+    [Fact]
+    public async Task A_lock_before_the_dial_begins_leaves_nothing_dialled_until_the_next_return()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        _ = await f.Link.Disconnect();
+        _ = f.Link.Resume();
+        await Until(() => f.Link.State.Phase == LinkPhase.Connected);
+        _ = await f.Link.Disconnect();
+        var opened = f.Transport.SessionsOpened;
+
+        _ = f.Link.Resume();
+        _ = f.Link.Suspend();
+        await f.Clock.Step(LinkRules.DialGap);
+        await Settle();
+        Assert.Equal((LinkPhase.Idle, opened), (f.Link.State.Phase, f.Transport.SessionsOpened));
+        _ = f.Link.Resume();
+
+        await Until(() => f.Link.State.Phase == LinkPhase.Connected);
+        _ = await f.Link.Disconnect();
+    }
+
     [Fact]
     public async Task A_phone_revoked_while_it_was_locked_is_told_so_at_the_return_and_tries_no_more()
     {

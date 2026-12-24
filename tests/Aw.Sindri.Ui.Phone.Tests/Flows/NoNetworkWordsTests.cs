@@ -28,6 +28,21 @@ public sealed class NoNetworkWordsTests
     });
 
     [Fact]
+    public void A_computer_that_was_never_paired_is_not_promised_a_connect() => _rig.Run(async () =>
+    {
+        await _rig.Known(PhoneRig.Studio);
+        (_rig.Machine.Reachable, _rig.System.HasNetwork) = (false, false);
+
+        await _rig.Tap();
+        var card = (await _rig.Until<FailureViewModel>()).Card;
+
+        Assert.Equal(["Connect to Wi-Fi or mobile data."], card.Lines);
+    });
+
+    [Fact]
+    public void A_second_computer_is_not_promised_a_connect_while_the_first_is_up() => new TwoComputers().Run();
+
+    [Fact]
     public void Home_after_an_unlock_says_it_in_the_banner_and_keeps_Retry() => _rig.Run(async () =>
     {
         var home = await LockedAndUnlocked(reachable: false, hasNetwork: false);
@@ -54,6 +69,25 @@ public sealed class NoNetworkWordsTests
         await _rig.Until(() => _rig.LinkPhaseOf(0) == LinkPhase.Connected, clock: true);
         await _rig.Until(() => home().Banner is null);
     });
+
+    private sealed class TwoComputers
+    {
+        private readonly PhoneRig _rig = new(new SavedComputer(PhoneRig.Studio, HasKey: true), new SavedComputer(PhoneRig.Work, HasKey: true));
+
+        internal void Run() => _rig.Run(async () =>
+        {
+            await _rig.Paired(PhoneRig.Work);
+            await _rig.Known(PhoneRig.Studio);
+            await _rig.Tap();
+            await (await _rig.Until<HomeViewModel>()).OpenComputers.Run();
+            (_rig.Machine.Reachable, _rig.System.HasNetwork) = (false, false);
+
+            await _rig.Tap(1);
+            var card = (await _rig.Until<FailureViewModel>()).Card;
+
+            Assert.Equal(["Connect to Wi-Fi or mobile data."], card.Lines);
+        });
+    }
 
     private async Task<Func<HomeViewModel>> LockedAndUnlocked(bool reachable, bool hasNetwork)
     {
