@@ -1,7 +1,6 @@
-using Aw.Sindri.Host.Mcp;
-using Aw.Context.Core.Trust;
-using System.Text.Json;
 using System.Text;
+using System.Text.Json;
+using Aw.Context.Core.Trust;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Features.GetWorkflow;
@@ -10,6 +9,7 @@ using Aw.Sindri.Features.ListWorkflowBlocks;
 using Aw.Sindri.Features.ListWorkflowRuns;
 using Aw.Sindri.Features.ListWorkflows;
 using Aw.Sindri.Features.SearchWorkflowDocs;
+using Aw.Sindri.Host.Mcp;
 
 namespace Aw.Sindri.Host.Commands;
 
