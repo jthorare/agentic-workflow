@@ -93,7 +93,8 @@ internal sealed partial class PhoneMateViewModel
     private void Heard(Result<MateStatusView> answer, bool gaveUp)
     {
         // why: the person stopped waiting and a read has since found a Mate that runs, so a lost answer is no news
-        if (gaveUp && IsRunning && !_unread && answer.IsError && string.Equals(answer.Error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal))
+        // A restart is different: the Mate that runs may be the old one, so its lost answer is said.
+        if (gaveUp && _stillOpen == MateWords.StillStarting && IsRunning && !_unread && answer.IsError && string.Equals(answer.Error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal))
         {
             Message = string.Empty;
         }

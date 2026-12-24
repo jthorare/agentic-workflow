@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Platform;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -12,12 +13,14 @@ internal sealed partial class PhoneView : UserControl
 {
     private IInsetsManager? _insets;
     private IInputPane? _keyboard;
+    private bool _closed;
 
     public PhoneView()
     {
         InitializeComponent();
         AddHandler(KeyDownEvent, OnReturn);
         AddHandler(TappedEvent, OnTapped, handledEventsToo: true);
+        AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
         // why: a box grows with its text, which pushes the button under it down behind the keyboard
         AddHandler(TextBox.TextChangedEvent, (_, _) => KeepInView());
     }
@@ -67,7 +70,20 @@ internal sealed partial class PhoneView : UserControl
         if (Classes.Contains("typing") && !IsControl(e.Source as Visual) && !this.GetVisualsAt(e.GetPosition(this)).Any(IsControl))
         {
             _ = TopLevel.GetTopLevel(this)?.FocusManager?.Focus(element: null);
+            _closed = true;
         }
+    }
+
+    // why: the page moves as the keyboard goes, so the second tap of a double tap can find a button under the finger that was not there: it
+    // would send a half-typed reply. That press is nobody's; the platform says how close in time and place makes it the second.
+    private void OnPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_closed && e.ClickCount > 1)
+        {
+            e.Handled = true;
+        }
+
+        _closed = false;
     }
 
     private static bool IsControl(Visual? visual) => visual?.GetSelfAndVisualAncestors().Any(static v => v is Button or TextBox) == true;

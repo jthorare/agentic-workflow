@@ -7,7 +7,7 @@ internal sealed class YesOwner : IAppLock
 {
     public bool IsAvailable => true;
 
-    public string Name => "Face ID";
+    public string Name => "Touch ID";
 
     public Task<bool> Unlock(UnlockMethod method, string reason, CancellationToken cancellationToken) => Task.FromResult(true);
 }
