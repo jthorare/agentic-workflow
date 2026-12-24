@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Theme;
@@ -50,6 +51,21 @@ public sealed class PhoneApp : Application
     /// <summary>The app is on the screen again.</summary>
     /// <returns>Ends when the link was told.</returns>
     public Task Return() => _phone?.Return() ?? Task.CompletedTask;
+
+    /// <summary>Gets the colour behind every screen, for what a head draws itself.</summary>
+    internal Color Canvas
+    {
+        get
+        {
+            _ = _ports;
+            throw new NotSupportedException();
+        }
+    }
+
+    /// <summary>Asks for a frame of the window that holds the view.</summary>
+    /// <param name="view">The view.</param>
+    /// <returns>Ends when that frame has been drawn.</returns>
+    internal static Task Drawn(Visual view) => throw new NotSupportedException();
 
     /// <summary>Sizes the text for the phone's setting.</summary>
     /// <param name="scale">1 for the default.</param>
