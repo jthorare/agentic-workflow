@@ -18,6 +18,7 @@ public sealed class FakeMcpServer : IDisposable
     private readonly List<string> _methods = [];
     private readonly List<string> _registered = [];
     private readonly List<(string Tool, string Arguments)> _calls = [];
+    private volatile bool _discoverPending;
 
     /// <summary>Starts the server on a free loopback port.</summary>
     /// <param name="key">The bearer key it accepts.</param>
@@ -33,6 +34,12 @@ public sealed class FakeMcpServer : IDisposable
         Url = baseUri.AbsoluteUri.TrimEnd('/');
         _ = Serve();
     }
+
+    /// <summary>
+    /// Gets or sets how long it takes to answer 'server/discover'. Until then an 'initialize' is refused with 400, as a server refuses the
+    /// fallback of a client that gave up on the question too early.
+    /// </summary>
+    public TimeSpan DiscoverDelay { get; set; }
 
     /// <summary>Gets the server's base URL.</summary>
     public string Url { get; }
@@ -157,7 +164,13 @@ public sealed class FakeMcpServer : IDisposable
         var method = request["method"]!.GetValue<string>();
         if (request["id"] is { } unknownId && method is not ("initialize" or "tools/list" or "tools/call"))
         {
-            MethodNotFound(context, unknownId);   // newer clients try 'server/discover' first and fall back; it is not one of the methods this fake records
+            _ = Unknown(context, unknownId.DeepClone());   // newer clients try 'server/discover' first and fall back; it is not one of the methods this fake records
+            return;
+        }
+
+        if (method == "initialize" && _discoverPending)
+        {
+            Reply(context, 400, new JsonObject { ["error"] = "the question is not answered yet" });
             return;
         }
 
@@ -176,6 +189,22 @@ public sealed class FakeMcpServer : IDisposable
 
         var result = ResultOf(method, request);
         Reply(context, 200, new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id.DeepClone(), ["result"] = result });
+    }
+
+    // Beside the accept loop, so that a slow answer holds back no other request.
+    private async Task Unknown(HttpListenerContext context, JsonNode id)
+    {
+        _discoverPending = true;
+        await Task.Delay(DiscoverDelay);
+        _discoverPending = false;
+        try
+        {
+            MethodNotFound(context, id);
+        }
+        catch (Exception e) when (e is HttpListenerException or ObjectDisposedException or IOException)
+        {
+            // the client stopped waiting
+        }
     }
 
     private JsonObject ResultOf(string method, JsonObject request)

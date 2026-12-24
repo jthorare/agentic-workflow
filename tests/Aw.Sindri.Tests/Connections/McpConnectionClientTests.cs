@@ -29,6 +29,19 @@ public sealed class McpConnectionClientTests
         Assert.Equal(["initialize", "notifications/initialized", "tools/list"], server.Methods);
     }
 
+    // The SDK's own limit on its first question is 5 s.
+    [Fact(Timeout = 60_000)]
+    public async Task A_server_that_answers_the_first_question_after_6_s_connects_gh6341()
+    {
+        using var server = new FakeMcpServer(Key, _tools) { DiscoverDelay = TimeSpan.FromSeconds(6) };
+        using var http = new HttpClient();
+
+        var tools = await new McpConnectionClient(http).ListTools(server.Endpoint, new TokenSet(Key, RefreshToken: null, ExpiresAt: null), TestContext.Current.CancellationToken);
+
+        Assert.True(tools.IsSuccess, tools.IsError ? tools.Error.Message : null);
+        Assert.Equal(_tools, tools.Value);
+    }
+
     [Fact(Timeout = 60_000)]
     public async Task A_refused_key_is_SND_CONN_002_and_the_text_holds_no_key()
     {

@@ -17,6 +17,10 @@ internal sealed class McpConnectionClient(HttpClient http) : IMcpConnectionClien
 {
     private static readonly TimeSpan _limit = TimeSpan.FromSeconds(30);
 
+    // why: the SDK asks 'server/discover' first and gives up after 5 s by default; an answer close to that limit makes its fallback send
+    // a version header the server refuses (#6341). Under _limit, so a server that never answers the question still gets the fallback.
+    private static readonly TimeSpan _discoverLimit = TimeSpan.FromSeconds(20);
+
     private readonly HttpClient _http = http;
 
     public ValueTask<Result<IReadOnlyList<string>>> ListTools(Uri server, TokenSet tokens, CancellationToken cancellationToken)
@@ -87,7 +91,7 @@ internal sealed class McpConnectionClient(HttpClient http) : IMcpConnectionClien
                 },
                 _http, loggerFactory: null, ownsHttpClient: false);
 #pragma warning restore CA2000
-            var options = new McpClientOptions { ClientInfo = new Implementation { Name = "sindri", Version = "1" } };
+            var options = new McpClientOptions { ClientInfo = new Implementation { Name = "sindri", Version = "1" }, DiscoverProbeTimeout = _discoverLimit };
             var client = await McpClient.CreateAsync(transport, options, loggerFactory: null, limited.Token).ConfigureAwait(false);
             try
             {
