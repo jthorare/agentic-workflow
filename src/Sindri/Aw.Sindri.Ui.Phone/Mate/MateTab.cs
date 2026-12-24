@@ -123,6 +123,11 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
     {
         get
         {
+            if (Mate.IsChecking)
+            {
+                return MateWords.Checking;
+            }
+
             if (!IsEmpty)
             {
                 return Mate.Message;

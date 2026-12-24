@@ -16,6 +16,7 @@ public sealed class PhoneMateTests
 {
     private static readonly Error _lost = new("SND-CLI-001", ErrorKind.Unavailable, "not running");
 
+    private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
     private readonly List<FakeTerminal> _opened = [];
     private Result<MateStatusView> _status = Status("running");
     private Result<MateStatusView> _restarted = Status("running");
@@ -44,7 +45,7 @@ public sealed class PhoneMateTests
             _opened.Add(terminal);
             return terminal;
         },
-        new FakeTimeProvider(KnownInstants.Epoch));
+        _clock);
 
     private IEnumerable<WallTarget> Streaming => _opened.Where(static t => !t.Closed).Select(static t => t.Target);
 
@@ -222,7 +223,9 @@ public sealed class PhoneMateTests
         Assert.Equal(("Try again", true), (mate.ActionLabel, mate.ShowsAction));
 
         _status = Status("stopped");
-        await mate.Act.Run();
+        var look = mate.Act.Run();
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await look;
 
         Assert.False(mate.IsAsking);
         Assert.Equal("Start the Mate", mate.ActionLabel);

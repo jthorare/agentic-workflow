@@ -176,7 +176,7 @@ public sealed class MateStateTests
         Assert.Equal(["Try again"], Filled(window), StringComparer.Ordinal);
 
         // why: trying again reads what runs, and offers no second start while the first is open
-        Tap(window, "Try again");
+        Look(window, "Try again");
         Assert.Empty(Loading(window));
         Assert.Equal(["Waiting for your computer", "Your computer hasn't answered yet. It may still be starting the Mate."], Texts(window), StringComparer.Ordinal);
         Assert.Equal(["Check again"], Filled(window), StringComparer.Ordinal);
@@ -230,7 +230,7 @@ public sealed class MateStateTests
         Assert.False(HasBox(window));
 
         (_statusFails, _state) = (null, "stopped");
-        Tap(window, "Try again");
+        Look(window, "Try again");
 
         Assert.Equal([NotRunning, Hint], Texts(window), StringComparer.Ordinal);
         Assert.Equal(["Start the Mate"], Filled(window), StringComparer.Ordinal);
@@ -387,6 +387,14 @@ public sealed class MateStateTests
         window.MouseDown(spot, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
         window.MouseUp(spot, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    // A tap that only reads: it ends after the time it is shown for.
+    private void Look(Window window, string words)
+    {
+        Tap(window, words);
+        _clock.Advance(TimeSpan.FromSeconds(1));
         Dispatcher.UIThread.RunJobs();
     }
 

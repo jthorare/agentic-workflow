@@ -108,6 +108,11 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
     {
         get
         {
+            if (IsChecking)
+            {
+                return MateWords.Checking;
+            }
+
             var words = _status is null || IsStopped ? "Start the Mate" : "Restart";
             if (IsStillOpen)
             {
@@ -120,7 +125,8 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
 
     /// <summary>Gets a value indicating whether the button shows: the Mate's state was read or failed to read, and no question or fresh start is up.</summary>
     // A Mate that the open start made gets no button while a read finds it running: a restart would replace it.
-    public bool ShowsAction => (_status is not null || _unread) && (!IsStarting || IsSlow) && !IsAsking && !(IsStillOpen && _failed is null && IsRunning && !_unread);
+    public bool ShowsAction => IsChecking
+        || ((_status is not null || _unread) && (!IsStarting || IsSlow) && !IsAsking && !(IsStillOpen && _failed is null && IsRunning && !_unread));
 
     /// <summary>Gets a value indicating whether "are you sure" shows.</summary>
     public bool IsAsking
@@ -141,6 +147,7 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
         {
             Set(ref field, value);
             OnChanged(nameof(ShowsAction));
+            OnChanged(nameof(IsWaiting));
         }
     }
 
@@ -170,6 +177,7 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
         }
 
         IsAsking = false;
+        EndLook();
         Detach();
     }
 
@@ -191,16 +199,7 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
             return;
         }
 
-        if (answer.IsError)
-        {
-            // why: a Start drawn from a state that couldn't be read would be a guess
-            (_unread, IsAsking) = (true, false);
-            Message = "Couldn't read the Mate: " + answer.Error.Message;
-            Relabel();
-            return;
-        }
-
-        Take(answer.Value);
+        Hear(answer);
     }
 
     public void Dispose()
@@ -208,6 +207,7 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
         EndWait();
         _waiting?.Dispose();
         Shown(on: false);
+        _looking?.Dispose();
     }
 
     private static bool Is(MateStatusView status, string state) => string.Equals(status.State, state, StringComparison.Ordinal);
@@ -222,7 +222,7 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
         // why: while the first start is open a second one could replace the Mate it makes, so this only reads
         if (_unread || IsStillOpen)
         {
-            return Refresh(CancellationToken.None);
+            return Check();
         }
 
         IsAsking = _shown && _status is not null;

@@ -17,6 +17,8 @@ internal static class MateWords
     internal const string StillStarting = "Your computer hasn't answered yet. It may still be starting the Mate.";
     internal const string StillRestarting = "Your computer hasn't answered yet. It may still be restarting the Mate.";
     internal const string WaitingTitle = "Waiting for your computer";
+    internal const string Checking = "Checking…";
+    internal const string NoLook = "No answer from your computer. Check that it is awake and that Sindri runs on it.";
     private const string NoAnswer = "No answer from your computer. This is what runs now.";
 
     /// <summary>Why a start failed.</summary>

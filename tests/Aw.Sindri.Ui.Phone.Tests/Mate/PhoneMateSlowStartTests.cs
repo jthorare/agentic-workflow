@@ -28,9 +28,9 @@ public sealed class PhoneMateSlowStartTests
         _clock.Advance(TimeSpan.FromSeconds(30));
         await Task.Yield();
 
-        await mate.Act.Run();
+        await Look(mate);
         Assert.Equal(("Check again", "Your computer hasn't answered yet. It may still be restarting the Mate."), (mate.ActionLabel, mate.Message));
-        await mate.Act.Run();
+        await Look(mate);
         Assert.Equal((false, 1), (mate.IsAsking, _sent));
 
         _answer.SetResult(new MateStatusView("running", "snd-mate"));
@@ -47,7 +47,7 @@ public sealed class PhoneMateSlowStartTests
         var first = mate.Confirm.Run();
         _clock.Advance(TimeSpan.FromSeconds(30));
         await Task.Yield();
-        await mate.Act.Run();
+        await Look(mate);
 
         _state = "running";
         await mate.Refresh(TestContext.Current.CancellationToken);
@@ -131,7 +131,7 @@ public sealed class PhoneMateSlowStartTests
         {
             _clock.Advance(TimeSpan.FromSeconds(30));
             await Task.Yield();
-            await mate.Act.Run();
+            await Look(mate);
         }
         else
         {
@@ -164,8 +164,16 @@ public sealed class PhoneMateSlowStartTests
         _first = mate.Confirm.Run();
         _clock.Advance(TimeSpan.FromSeconds(30));
         await Task.Yield();
-        await mate.Act.Run();
+        await Look(mate);
         return mate;
+    }
+
+    // A tap that only reads: it ends after the time it is shown for.
+    private async Task Look(PhoneMateViewModel mate)
+    {
+        var look = mate.Act.Run();
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await look;
     }
 
     private Task<Result<MateStatusView>> Send()
