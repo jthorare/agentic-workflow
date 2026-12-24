@@ -13,7 +13,7 @@ Runs one command on this machine, with no shell and at most once. The run's acti
 | `approveChoice` | text, optional | The answer that means yes. Default `approve`. |
 | `timeout` | text, optional | Stop the command after this long (`90s`, `30m`). Default 30 minutes, at most 55. |
 
-A `low` command runs at once. A `high` command runs only when the `ask_owner` step named by `approvalNode` was answered by a person (`answeredBy` starts with `human:`) with the `approveChoice`. An answer from an agent session, from a timeout, or with any other choice leaves the node by `refused`, and nothing runs. Give the `ask_owner` step `choices` that include `approve`.
+A `low` command runs at once. A `high` command runs only when the `ask_owner` step named by `approvalNode` was answered by a person (at the computer or on a paired phone) or an agent session with the `approveChoice`. An answer from a service, from a timeout, or with any other choice leaves the node by `refused`, and nothing runs. Give the `ask_owner` step `choices` that include `approve`.
 
 ## Outputs
 
@@ -25,7 +25,7 @@ A `low` command runs at once. A `high` command runs only when the `ask_owner` st
 | `stderr` | string | The last 8,000 characters of standard error. A cut one starts with `(cut) `. |
 | `reason` | string | Why it failed or was refused. Empty on success. |
 
-Branches: `succeeded` (exit code 0), `failed` (any other end, a timeout included) and `refused` (a high-risk command without a person's yes). A missing program or folder fails the node with the reason.
+Branches: `succeeded` (exit code 0), `failed` (any other end, a timeout included) and `refused` (a high-risk command without a yes from a person or an agent session). A missing program or folder fails the node with the reason.
 
 ## Trust
 

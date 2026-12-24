@@ -11,8 +11,8 @@ using Aw.Sindri.Features.ReleaseProposal;
 namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>
-/// The proposal routes (issue 3787, piece 3): GET /sindri/proposals[?state=] lists them, GET /sindri/proposals/{id} reads one, and POST /sindri/proposals/{id}/reject and /release are the owner's
-/// (a session gets SND-AUTH-002). A bad id or state is a 400 SND-CLI-003.
+/// The proposal routes (issue 3787, piece 3): GET /sindri/proposals[?state=] lists them, GET /sindri/proposals/{id} reads one, and POST /sindri/proposals/{id}/reject and /release take a person
+/// or an agent session. A bad id or state is a 400 SND-CLI-003.
 /// </summary>
 internal static class ProposalEndpoints
 {

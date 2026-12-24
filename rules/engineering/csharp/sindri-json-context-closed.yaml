@@ -1,0 +1,18 @@
+schemaVersion: 1
+id: engineering.csharp.sindri-json-context-closed
+kind: engineering
+section: "4b.3"
+text: "SindriJsonContext.cs takes no new row; a new JSON type goes in the context of the team's own file."
+why: "Every team's pull requests met in one file at its line limit."
+select:
+  languages: [csharp]
+  paths: ["src/Sindri/Aw.Sindri.Host/**"]
+checks:
+  - type: archunit
+    id: "ARCH-JSON-CLOSED-001"
+    status: active
+gap: closed
+source:
+  type: adr
+  ref: "docs/superpowers/specs/2026-10-09-agent-readiness-design.md#4b3"
+status: active
