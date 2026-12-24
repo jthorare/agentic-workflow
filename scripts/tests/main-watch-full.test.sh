@@ -470,12 +470,37 @@ watch --full > /dev/null; rc=$?
 check "a part that runs into its time limit is a fault of the computer, never of main and never a pass" \
   "$rc $(tags) $(asked_issue)" "75 0 0"
 
-new limits
-# shellcheck disable=SC2016
-printf '#!/bin/sh\nshift\necho "$*" >> "$GH/heavy"\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
+new stubborn-child
+# the command dies from TERM, the child it started ignores it
+jq '(.parts[] | select(.name == "format")) += {run: "bash -c '"'"'trap \"\" TERM; exec sleep 60'"'"' & echo $! > \"$GH/child\"; wait", minutes: 0.02}' \
+  "$R/clone/scripts/ci/full-run.json" > "$R/json"
+cp "$R/json" "$R/clone/scripts/ci/full-run.json"; commit "stubborn child (#13)" x
+watch --full > /dev/null; rc=$?
+child=$(cat "$GH/child" 2> /dev/null)
+check "after the limit nothing of the part stays running, a child that ignores TERM too" \
+  "$rc ${child:+started} $(kill -0 "$child" 2> /dev/null && echo running || echo gone)" "75 started gone"
+[ -z "$child" ] || kill -KILL "$child" 2> /dev/null
+
+new stubborn-part
+jq '(.parts[] | select(.name == "format")) += {run: "trap \"\" TERM; echo \"  failed: x\"; sleep 50", minutes: 0.02}' \
+  "$R/clone/scripts/ci/full-run.json" > "$R/json"
+cp "$R/json" "$R/clone/scripts/ci/full-run.json"; commit "stubborn part (#14)" x
+watch --full > /dev/null; rc=$?
+check "a part that had to be killed at its limit counts like one that stopped at it" "$rc $(tags) $(asked_issue)" "75 0 0"
+
+new interrupt
+jq '(.parts[] | select(.name == "format")) += {run: "trap \"exit 0\" INT; kill -INT $$; sleep 1; echo \"  failed: deaf to INT\"; exit 1"}' \
+  "$R/clone/scripts/ci/full-run.json" > "$R/json"
+cp "$R/json" "$R/clone/scripts/ci/full-run.json"; commit "int (#15)" x
 watch --full > /dev/null
-check "every build and command part has its limit inside the heavy entry" \
-  "$(grep -E 'bash -c|dotnet build AgenticWorkflow' "$GH/heavy" | grep -vcE 'timeout [0-9.]+m ')" "0"
+check "a part under its limit can still be interrupted" "$(why | grep -c 'deaf to INT')" "0"
+
+new limits
+# read from the script: the reruns and the clean-ups only run after a red
+# shellcheck disable=SC2016
+steps=$(grep -oE '"\$HEAVY" "?--.*' "$SCRIPT")
+check "every step behind the heavy entry has a limit inside it" \
+  "$([ -n "$steps" ] && echo found) $(grep -vc 'LIMITED\[@\]}" ' <<< "$steps")" "found 0"
 
 new tick
 watch --tick > /dev/null
