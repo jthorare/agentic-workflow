@@ -4,8 +4,8 @@ What you do with Sindri once [SETUP.md](SETUP.md) is done: sync context, build a
 as its pages land, and this page shrinks with them.
 
 Every command is `sindri`. **By hand** commands are yours to choose when to run; an agent session may run them too.
-A CLI that can read the per-start token (an agent you started included) is a full caller, and one that can't is refused with `SND-AUTH-002`
-([SETUP.md, Troubleshooting](SETUP.md#9-troubleshooting)). Sections marked **to be confirmed by the demo** are written
+A CLI that can read the per-start token calls as you. One that can't (a session Sindri launched, a sandboxed agent) calls as an agent session, and it
+runs the same commands, except where a command's own text refuses a session ([SETUP.md, Troubleshooting](SETUP.md#9-troubleshooting)). Sections marked **to be confirmed by the demo** are written
 from the docs and the code and haven't been run end to end yet.
 
 ## 1. Context: sources, the product map, review
@@ -66,7 +66,7 @@ sindri context map review --list --limit 200            # By hand: the draft's q
 sindri context query --draft "how a user exports a report"   # Agent OK: check the draft finds the right features
 sindri context lenses --draft feature:reports.export   # Agent OK: one node of the draft and what it reaches
 sindri context map review                               # By hand: the loop (bulk-accept deterministic, then a/r/n/m/s)
-sindri context map promote                              # By hand: type 'promote map vN'
+sindri context map promote                              # By hand: promotes the draft at once, with no prompt
 ```
 
 `promote` refuses while anything is undecided (`SND-CONTEXT-046`; skipping doesn't decide). Then prove the map

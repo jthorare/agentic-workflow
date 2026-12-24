@@ -12,7 +12,7 @@ Examples use `~/code/my-app` as the work repo and `my-app` as its name in the pr
 ## Who runs what
 
 Some commands are easier to type yourself at a real terminal (they ask you to confirm or paste a secret). An agent session is
-not refused them; `SND-AUTH-002` means no caller context (see [Troubleshooting](#9-troubleshooting)). Each command below is marked:
+not refused them unless a command's own message says so (see [Troubleshooting](#9-troubleshooting)). Each command below is marked:
 
 - **By hand**: it asks for you or changes your setup, so type it in your own terminal (Terminal, iTerm, Warp).
 - **Agent OK**: read-only or harmless; an agent session may run it for you.
@@ -348,17 +348,18 @@ running the line) is in [OPERATIONS.md](OPERATIONS.md) until those move into the
 
 ## 9. Troubleshooting
 
-### `SND-AUTH-002`: no caller, or a local-only row
+### `SND-AUTH-002`: this caller may not run it
 
 ```text
 SND-AUTH-002 …
 ```
 
-An agent session may run every command, so this code no longer means "a person only". The API answers it when a call carries
-no caller context (the CLI couldn't read Sindri's per-start token, or Sindri runs under another `AW_SINDRI_HOME`) or the
-action is a local-only row that never goes through the API. The ledger records who ran each command.
+An agent session may run most commands. A few refuse it and say so, for example `sindri mate say` (the chat with the Mate is
+yours) and `sindri remote pair` from a sandbox. The API also answers this code for a call with no caller, and for a command
+that never goes through the API. A CLI that can't read Sindri's per-start token is not refused for that: it calls as an agent
+session. The ledger records who ran each command.
 
-Fix: run Sindri first (`sindri`), then run the command.
+Fix: read the message. It names what was refused. A command that refuses a session is run by you.
 
 ### The codes you're most likely to meet
 

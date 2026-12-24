@@ -152,7 +152,7 @@ public interface IContextMap : IScopeProposals
     /// <returns>What the scan did, or SND-CONTEXT-001/004/044/190.</returns>
     public ValueTask<Result<ConceptScanReport>> ScanConcepts(ContextScope scope, CancellationToken cancellationToken, int? expectedVersion = null);
 
-    /// <summary>Makes the latest draft current (a protected command with the typed challenge: Sindri checks the caller first).</summary>
+    /// <summary>Makes the latest draft current (a protected command with no typed challenge: Sindri checks the caller first).</summary>
     /// <param name="scope">The profile's context section and repos, and the caller.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <param name="expectedVersion">The draft the caller means, or null for whichever is latest (the human path, which is never held). Bound to the draft read at the start of the call.</param>

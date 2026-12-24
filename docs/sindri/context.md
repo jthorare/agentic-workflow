@@ -380,18 +380,13 @@ $SINDRI context map import ~/maps/product-map.yaml
 # map file /Users/you/maps/product-map.yaml
 # repo aw-split-panes, authored: 20 nodes, 21 edges, 1 aliases, 1 decisions, 2 overrides
 # hash 3f0c…
-# Type 'import map 3f0c9a' to import it: import map 3f0c9a
 # Imported map v1 (current) for aw-split-panes: 20 nodes, 21 edges, 1 aliases, 1 decisions, 2 overrides
 ```
 
-Import is a protected command, typed at a terminal: the CLI asks you to type the challenge (a session that
-is let in still has to redeem it; with `context.sessions.enabled: false` it gets `SND-CONTEXT-020`). The preview issues the engine's shared challenge (engine spec §4.2,
-README X30): the action `import map <hash6>`, bound to the file's whole content hash. You type that action; the server
-redeems it once. A missing, mistyped, reused or expired answer is `SND-AUTH-002`, and a file changed after you saw its
-hash is `SND-CONTEXT-034`; either way nothing is written. The new version becomes `current`, the previous one
-`retained`, and the ledger records `context.map.imported`. HTTP: `POST /sindri/context/map/import` with `{"path"}`
-previews and returns `challenge: {challenge, action, expiresAt}`; `{"path", "hash", "answer": {"challenge", "typed"}}`
-imports.
+The CLI shows the file and its hash, then sends the hash back. No typed phrase and no terminal are needed. An agent session
+can't import (`SND-CONTEXT-020`). A file changed after you saw its hash is `SND-CONTEXT-034`, and nothing is written. The new
+version becomes `current`, the previous one `retained`, and the ledger records `context.map.imported`. HTTP:
+`POST /sindri/context/map/import` with `{"path"}` previews; `{"path", "hash"}` imports.
 
 ### Status and export
 
@@ -744,9 +739,8 @@ run scope-1 · map v13 · draft v14
   new       Zoom → feature:zoom
 ```
 
-A scoping run (the scoping recipe) posts the surfaces its brief cites with `POST /sindri/context/map/proposals`. The terminal,
-the app and the engine's own services may call it (a `job` command run synchronously: it only writes draft rows); a session
-may not. Each surface with a key, or a kind and a name, becomes a `propose` row in the latest draft (opened as a copy of
+A scoping run (the scoping recipe) posts the surfaces its brief cites with `POST /sindri/context/map/proposals`. A person, an
+agent session and the engine's own services may call it (a `job` command run synchronously: it only writes draft rows). Each surface with a key, or a kind and a name, becomes a `propose` row in the latest draft (opened as a copy of
 `current` when there is none); `current` is never written. The call is idempotent and never re-proposes what you rejected.
 `GET /sindri/context/map/proposals?run=` reports each proposed surface as `new` (only the draft has it), `mapped` (the
 current map has it: after a promote) or `unmapped` (you rejected it). The `POST` answers with the same per-surface list

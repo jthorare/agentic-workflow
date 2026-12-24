@@ -34,11 +34,11 @@ internal static class SetupRows
         new(ActionId.From("RestartProcess"), typeof(RestartProcessRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: true, Destructive: true, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/restart", ShellRows.Form("sindri restart [--wait] [--timeout <duration>]"), "ready"),
-        // the owner's: signs in or takes a pasted token for github, linear or slack (first-run spec decisions 13 to 17). Pending until first-run phase 5 builds the accounts (FR5)
+        // a person or an agent session: signs in or takes a pasted token for github, linear or slack (first-run spec decisions 13 to 17). Pending until first-run phase 5 builds the accounts (FR5)
         new(ActionId.From("ConnectAccount"), typeof(ConnectAccountRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/setup/accounts/{provider}", ShellRows.Form("sindri setup connect <provider>"), "pending:FR5"),
-        // the owner's: undoes the accounts step's GitHub writes (the github:gh and github:default rows, the gh review.credential) and ends a device sign-in in progress. Pending with ConnectAccount until the question 1 screen (P11) draws it
+        // a person or an agent session: undoes the accounts step's GitHub writes (the github:gh and github:default rows, the gh review.credential) and ends a device sign-in in progress. Pending with ConnectAccount until the question 1 screen (P11) draws it
         new(ActionId.From("DisconnectAccount"), typeof(DisconnectAccountRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: true, ReadsViews: false, Shortcut: null,
             "DELETE", "/sindri/setup/accounts/{provider}", ShellRows.Form("sindri setup disconnect <provider>"), "pending:FR5"),

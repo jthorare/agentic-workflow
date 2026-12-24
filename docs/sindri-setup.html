@@ -234,7 +234,8 @@ details.more .body li { margin: 4px 0; }
     <p>Sindri's hints say <code>sindri …</code>: type them as written.</p>
   </div></details>
   <details class="more"><summary>May an agent session run the <b>By hand</b> ones?</summary><div class="body">
-    <p>Yes. Sindri doesn't refuse an agent session these commands. <code>SND-AUTH-002</code> means the call carries no caller context: run Sindri first (<code>sindri</code>), then run the command.</p>
+    <p>Yes, unless a command's own message refuses an agent session. <code>SND-AUTH-002</code> is that refusal, a command that never goes through the API, or a call with no caller. Read its message for the fix.</p>
+    <p>A command that asks you to type <code>yes</code> needs a terminal: <code>sindri index purge</code> and <code>sindri onyx down --purge</code>.</p>
   </div></details>
 </section>
 

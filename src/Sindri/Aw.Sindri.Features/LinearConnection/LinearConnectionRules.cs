@@ -28,7 +28,7 @@ internal static class LinearConnectionRules
 
     /// <summary>Whether the current caller may read where the connection stands: the owner, also on a paired device. Every change stays <see cref="IsOwner"/>'s.</summary>
     /// <param name="callers">The current caller.</param>
-    /// <returns>True for a human, a service or a paired device.</returns>
+    /// <returns>True for a human, an agent session, a service or a paired device.</returns>
     internal static bool MayRead(ICallerContextAccessor callers) => IsOwner(callers) || callers.Current is { Class: CallerClass.RemoteHuman, RemoteDevice: not null };
 
     /// <summary>Words Linear's refusal and silence as the page shows them; anything else passes as it is. The key is never in a message.</summary>
