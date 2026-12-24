@@ -123,7 +123,7 @@ To ask for a check, open a `[validate]` issue from your user ([mac-box.md](mac-b
 ## C. TestFlight (your user)
 
 1. Do "One-time setup" in `docs/ios/testflight.md`. It asks for your encryption answer in `release.conf`.
-2. Build once without uploading. This needs no key.
+2. Build and test once without uploading. This needs no key.
 
 ```bash
 bash scripts/ios-release.sh --dry-run
@@ -201,11 +201,11 @@ The box's sandbox. `selftest` writes the profile. Run each line in `aw-macbox` a
 | [ ] | `tmux new -d -s aw-check; sandbox-exec -f $P "$(command -v tmux)" ls` (needs `tmux`) | An error, not the session list. Then `tmux kill-session -t aw-check` |
 | [ ] | `sandbox-exec -f $P /usr/bin/ssh-add -l` | It can't connect to the agent |
 
-The release, in your user. The dry run writes two profiles. Run the lines with `P=~/.aw-ios-release/build.sb`, then with `P=~/.aw-ios-release/restore.sb`:
+The release, in your user. The dry run writes three profiles. Run the lines with `P=~/.aw-ios-release/build.sb`, then with `P=~/.aw-ios-release/restore.sb` and `P=~/.aw-ios-release/test.sb`:
 
 | Done | Command | Expected |
 |---|---|---|
-| [ ] | `bash scripts/ios-release.sh --dry-run` | It builds under the profile and says what it would upload |
+| [ ] | `bash scripts/ios-release.sh --dry-run` | It builds and runs the phone tests under the profile, and says what it would upload |
 | [ ] | `sandbox-exec -f $P /usr/bin/head -c 1 ~/.aw-ios-release/release.conf` | `Operation not permitted` |
 | [ ] | `sandbox-exec -f $P /bin/ls /Library/Keychains ~/Library/Keychains` | `Operation not permitted` for both |
 | [ ] | `sandbox-exec -f $P /bin/ls ~/.ssh ~/.claude ~/.codex ~/.aws` | `Operation not permitted` for each folder that exists |

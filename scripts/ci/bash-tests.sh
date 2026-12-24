@@ -30,6 +30,18 @@ set -uo pipefail
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 
+# Folders of HOME that a tool fills on its own, whatever the suite does. Each is one line here with its reason; the rest of HOME
+# is the suite's. A new line needs the path that was seen and the tool that wrote it.
+#   .dotnet/            dotnet's first-run sentinels and certificates
+#   .nuget/NuGet/       NuGet's user config, made on the first restore (packages stay at the shared cache, checked below)
+#   .local/share/NuGet/ NuGet's http cache and migration markers
+#   .templateengine/    dotnet's template store, made on first use
+#   .aspnet/            ASP.NET's data protection keys, made on first use
+#   .npm/               npm's cache and logs, for a suite that unsets npm_config_cache
+#   .cache/             the Linux cache folder (XDG): playwright and others
+#   Library/Caches/     the macOS cache folder
+HOME_ALLOWED=".dotnet/ .nuget/NuGet/ .local/share/NuGet/ .templateengine/ .aspnet/ .npm/ .cache/ Library/Caches/"
+
 # --run-one <mode> <suite> <outdir> <index>: the pool's (and the serial phase's) worker.
 # Runs one suite with its own log and writes <index>.rc and <index>.secs next to it.
 if [ "${1:-}" = "--run-one" ]; then
@@ -77,6 +89,18 @@ if [ "${1:-}" = "--run-one" ]; then
     echo "bash-tests: $suite left in TMPDIR: $leaked" >>"$out/$idx.log"
     [ "$rc" -ne 0 ] || rc=1
     note="  (left files in TMPDIR)"
+  fi
+  # Whatever is a file in the sandbox HOME or state dir is what the suite writes into the real ones when it is run alone, so it
+  # fails here (#6143). A suite sets its own HOME inside its temp dir.
+  wrote="$(cd "$sandbox" 2>/dev/null && find home state \( -type f -o -type l \) 2>/dev/null)"
+  for allowed in $HOME_ALLOWED; do
+    wrote="$(printf '%s\n' "$wrote" | awk -v p="home/$allowed" 'index($0, p) != 1')"
+  done
+  wrote="$(printf '%s\n' "$wrote" | grep . | head -10 | tr '\n' ' ')"
+  if [ -n "$wrote" ]; then
+    echo "bash-tests: $suite wrote into HOME or the state dir: $wrote" >>"$out/$idx.log"
+    [ "$rc" -ne 0 ] || rc=1
+    note="$note  (wrote into HOME)"
   fi
   # What the delete could not remove, for the check at the end: a sandbox that stayed is not one that came back.
   find "$sandbox" -delete 2>"$out/$idx.delete"

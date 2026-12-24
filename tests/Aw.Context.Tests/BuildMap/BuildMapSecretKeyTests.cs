@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Aw.Context.Core.Graph;
+using Aw.Context.Core.Sources;
 using Aw.Context.Core.Map;
 using Aw.Context.Testing.Code;
 using Aw.Context.Testing.Engine;
@@ -46,11 +48,19 @@ public sealed class BuildMapSecretKeyTests : IDisposable
     }
 
     [Fact]
-    public async Task The_report_counts_one_dropped_key_and_never_holds_its_text()
+    public async Task Nothing_in_the_saved_draft_holds_the_secret_path()
+    {
+        var (_, draft) = await Build(SecretPath);
+
+        Assert.DoesNotContain(FakeScrubber.Secret, Text(draft), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_report_counts_the_withheld_values_and_never_holds_their_text()
     {
         var (report, _) = await Build(SecretPath);
 
-        Assert.Equal(1, report.SecretKeysDropped);
+        Assert.Equal(2, report.SecretKeysDropped);   // the code node's key and the file's evidence key
         var everything = string.Join('\n', report.Degraded.Concat(report.Notes).Append(report.ToString()));
         Assert.DoesNotContain(FakeScrubber.Secret, everything, StringComparison.Ordinal);
     }
@@ -60,7 +70,7 @@ public sealed class BuildMapSecretKeyTests : IDisposable
     {
         var (report, draft) = await Build(BlockedPath);
 
-        Assert.Equal(1, report.SecretKeysDropped);
+        Assert.Equal(2, report.SecretKeysDropped);
         Assert.Null(draft.Graph.Nodes.FirstOrDefault(n => n.Key.Value == _blockedNode.Value));
         Assert.DoesNotContain(draft.Graph.Edges, e => e.From.Value == _blockedNode.Value || e.To.Value == _blockedNode.Value);
     }
@@ -74,11 +84,58 @@ public sealed class BuildMapSecretKeyTests : IDisposable
         Assert.Contains(draft.Graph.Nodes, n => n.Key.Value == "code:src/commands/more.ts");
     }
 
+    // why: every text field of a node and an edge, one at a time, on a map the build carries over; a new field is caught by ImportMapSecretFieldTests' property list
+    [Theory]
+    [InlineData("node.key", false)]
+    [InlineData("node.label", false)]
+    [InlineData("node.attributes", false)]
+    [InlineData("node.evidence.record", true)]
+    [InlineData("node.evidence.span", true)]
+    [InlineData("edge.from", false)]
+    [InlineData("edge.to", false)]
+    [InlineData("edge.evidence.record", true)]
+    [InlineData("edge.evidence.span", true)]
+    public async Task A_secret_in_one_field_of_the_current_map_is_not_in_the_draft(string place, bool nodeStays)
+    {
+        var world = World(MapWorld.BuildFiles);
+        var current = Maps.Checked(Maps.Fixture());
+        var secret = Maps.Key($"code:src/{FakeScrubber.Secret}.ts");
+        var planted = Maps.Key("code:src/planted.ts");
+        var other = current.Graph.Nodes[0].Key;
+        IReadOnlyList<EvidenceRef>? Evidence(string of) =>
+            place == of + ".record" ? [new EvidenceRef(RecordKey.From($"repo:aw-split-panes/src/{FakeScrubber.Secret}.ts"))]
+            : place == of + ".span" ? [new EvidenceRef(RecordKey.From("linear:issue/PLANTED-1"), FakeScrubber.Secret)]
+            : null;
+        var node = new GraphNode(
+            place == "node.key" ? secret : planted,
+            place == "node.label" ? FakeScrubber.Secret : "Planted",
+            Evidence: Evidence("node.evidence"),
+            Attributes: place == "node.attributes" ? JsonSerializer.SerializeToElement(new[] { FakeScrubber.Secret }) : null);
+        var edge = new GraphEdge(place == "edge.from" ? secret : planted, place == "edge.to" ? secret : other, EdgeType.Reads, Evidence: Evidence("edge.evidence"));
+        IReadOnlyList<GraphNode> added = place is "edge.from" or "edge.to" ? [node, new GraphNode(secret, "Planted")] : [node];
+        var graph = current.Graph with { Nodes = [.. current.Graph.Nodes, .. added], Edges = [.. current.Graph.Edges, edge] };
+        _ = (await world.Store.SaveCurrent(current with { Graph = graph }, DateTimeOffset.UnixEpoch, MapWorld.None)).Value;
+
+        _ = (await world.Map.BuildMap(progress: null, MapWorld.HumanWith(MapWorld.OnlyFixtureRepo), MapWorld.None)).Value;
+        var draft = (await world.Store.Snapshot(draft: true, MapWorld.None)).Value!;
+
+        Assert.DoesNotContain(FakeScrubber.Secret, Text(draft), StringComparison.Ordinal);
+        Assert.True(!nodeStays || draft.Graph.Nodes.Any(n => n.Key.Value == planted.Value), "the node with a clean key was dropped with its evidence");
+    }
+
+    private static string Text(MapSnapshot draft) => JsonSerializer.Serialize(draft.Graph) + JsonSerializer.Serialize(draft.Overrides);
+
+    private MapWorld World(IReadOnlyDictionary<string, string> files)
+    {
+        var world = new MapWorld(new FakeRepoReader(MapWorld.Repos[0], MapWorld.Head, files), codeSearch: new FakeCodeSearch(MapWorld.Repos[0], MapWorld.Head, files));
+        _worlds.Add(world);
+        return world;
+    }
+
     private async Task<(MapBuildReport Report, MapSnapshot Draft)> Build(string extraPath)
     {
         var files = new Dictionary<string, string>(MapWorld.BuildFiles, StringComparer.Ordinal) { [extraPath] = Registers };
-        var world = new MapWorld(new FakeRepoReader(MapWorld.Repos[0], MapWorld.Head, files), codeSearch: new FakeCodeSearch(MapWorld.Repos[0], MapWorld.Head, files));
-        _worlds.Add(world);
+        var world = World(files);
         var report = (await world.Map.BuildMap(progress: null, MapWorld.HumanWith(MapWorld.OnlyFixtureRepo), MapWorld.None)).Value;
         var draft = (await world.Store.Snapshot(draft: true, MapWorld.None)).Value!;
         return (report, draft);

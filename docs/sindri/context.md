@@ -372,12 +372,13 @@ overrides:                                  # human decisions that outlive rebui
   status, and applies again if the node comes back.
 - The file is all or nothing: `SND-CONTEXT-031` names each shape problem by key path (`edges[3].type: 'reads' doesn't
   go from a feature to a thing`), `SND-CONTEXT-032` each reference to a node the file doesn't define. Nothing is written.
-- `SND-CONTEXT-262` refuses a file whose node key, edge end, alias, decision record or override target the scrubber would
-  redact or block (a token in a file path, say). The key is stored and answered raw, so no such key may enter the map. The
-  message names the key path and the rule id (`nodes[3].key matches a scrub rule (fake)`), never the key text, and
-  nothing is written. `context map import` and its preview both refuse it, before the hash is confirmed. Fix: rename the
-  key, or take the secret out of the path. The map build does not refuse: it
-  leaves such a node out (below).
+- `SND-CONTEXT-262` refuses a file with a text field the scrubber would redact or block: a key, a label, an attribute,
+  an evidence record or span, a decision's quote or wording, or an override's text and proposal. These are stored and
+  answered raw. The message names the field and the rule id (`edges[2].evidence[0].span matches a scrub rule (fake)`),
+  never the text, and nothing is written. The check runs before the file's other checks, so their messages can't quote
+  such a key. `context map import` and its preview both refuse it, before the hash is confirmed. Fix: rename it, or take
+  the secret out of the field. The map build does not refuse: it leaves
+  such a value out (below).
 
 ### Importing (a protected command)
 
@@ -632,11 +633,12 @@ job (the engine's step lines are the job's progress), and exits 0, 1 or 2 as `so
   `context.map.built`;
 - a scoping run's surfaces: `context map propose <file>` (below).
 
-**Secret-shaped keys (#4842).** A node key is stored and answered raw, so the build keeps out any node whose key the scrubber
+**Secret-shaped text (#4842).** A map's text is stored and answered raw, so the build keeps out what the scrubber
 (the profile's `extraPatterns` included) would redact or block, for instance a token in a file path or in a route a recognizer
-read out of code. In `BuildMapService.Save`, before the surface step, the concept pass and the write, it drops the node, every edge,
-alias and decision that names it, and every override row about it. The build does not fail. The build report's `SecretKeysDropped`
-counts the distinct keys dropped; the job result carries it as `secretKeysDropped` (left out of the JSON when 0) and the CLI prints
+read out of code. A node or edge with such a key, label or attribute is dropped, with every edge, alias and decision at a
+dropped node. A kept node or edge only loses the piece of evidence that holds one, and stays when none is left. Override rows
+about a dropped node, or holding such a value, are left out. The build does not fail. The build report's `SecretKeysDropped`
+counts the distinct values withheld; the job result carries it as `secretKeysDropped` (left out of the JSON when 0) and the CLI prints
 `withheld: N map keys looked like secrets and were left out of the draft`. The key text is in no report, log or error. A bad
 `extraPatterns` entry fails the build with `SND-CONTEXT-001`, as in `show`. The same check refuses a hand-written map file
 (`SND-CONTEXT-262`, "S-3a: map import").

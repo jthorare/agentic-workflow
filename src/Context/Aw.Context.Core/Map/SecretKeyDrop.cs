@@ -1,71 +1,118 @@
 using Aw.Context.Core.Extract;
 using Aw.Context.Core.Graph;
 using Aw.Context.Core.Overrides;
+using Aw.Context.Core.Results;
 using Aw.Context.Core.Trust;
 
 namespace Aw.Context.Core.Map;
 
 /// <summary>
-/// The map build's half of the key scrub (#4842). A key is stored and answered raw, so a node whose key the scrubber would
-/// redact or block never enters a draft: <see cref="Graph"/> and <see cref="Found"/> drop the node with every edge, alias and
-/// decision that names it, and <see cref="Overrides"/> drops the rows about it. The build does not fail; <see cref="Count"/>
-/// is the number of distinct keys dropped, for the build report. The key text is never kept anywhere but the in-memory set
-/// that decides the filter.
+/// The map build's half of the secret screen (#4842), over the fields <see cref="MapKeyScreen"/> names. Text is stored and
+/// answered raw, so none the scrubber would redact or block enters a draft. A node or edge with such a field of its own is
+/// dropped, with every edge, alias and decision at a dropped node; a kept node or edge only loses the piece of evidence that
+/// holds one, and stays when none is left, as a node without evidence does today. The build does not fail; <see cref="Count"/>
+/// is the number of distinct values withheld, for the build report. The text is never kept anywhere but in memory.
 /// </summary>
 /// <param name="egress">The egress scrubber built from the profile's extra patterns.</param>
 // why: internal so only the map build can drop nodes; BuildMapService in Features uses it through InternalsVisibleTo, and MA0182 only looks inside this assembly
 #pragma warning disable MA0182
 internal sealed class SecretKeyDrop(IEgressScrubber egress)
 {
-    private readonly HashSet<string> _keys = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _withheld = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _gone = new(StringComparer.Ordinal);
 
-    /// <summary>How many distinct node keys were dropped so far.</summary>
-    public int Count => _keys.Count;
+    /// <summary>How many distinct values were withheld so far.</summary>
+    public int Count => _withheld.Count;
 
-    /// <summary>Drops the secret-shaped nodes of an extraction, and the edges at them.</summary>
+    /// <summary>Screens an extraction.</summary>
     /// <param name="found">The extraction.</param>
-    /// <returns>The extraction without them (the same instance when nothing was dropped).</returns>
+    /// <returns>The extraction without the secrets (the same instance when there were none).</returns>
     public ExtractedMap Found(ExtractedMap found)
     {
         var kept = Graph(new GraphSnapshot(found.Nodes, found.Edges, [], []));
         return ReferenceEquals(kept.Nodes, found.Nodes) && ReferenceEquals(kept.Edges, found.Edges) ? found : new ExtractedMap(kept.Nodes, kept.Edges);
     }
 
-    /// <summary>Drops the secret-shaped nodes of a graph, with every edge, alias and decision that names one.</summary>
+    /// <summary>Screens a graph.</summary>
     /// <param name="graph">The graph.</param>
-    /// <returns>The graph without them (the same instance when nothing was dropped).</returns>
+    /// <returns>The graph without the secrets (each list is the same instance when it had none).</returns>
     public GraphSnapshot Graph(GraphSnapshot graph)
     {
-        var gone = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var node in graph.Nodes.Where(n => MapKeyScreen.IsSecretShaped(egress, n.Key.Value)))
-        {
-            _ = gone.Add(node.Key.Value);
-            _ = _keys.Add(node.Key.Value);
-        }
-
-        var decisions = graph.Decisions.Where(d => IsGone(gone, $"record:{d.Record.Value}")).ToList();
-        if (gone.Count == 0 && decisions.Count == 0)
-        {
-            return graph;
-        }
-
-        foreach (var decision in decisions)
-        {
-            _ = gone.Add(decision.ToKey().Value);
-        }
-
-        return new GraphSnapshot(
-            [.. graph.Nodes.Where(n => !gone.Contains(n.Key.Value))],
-            [.. graph.Edges.Where(e => !gone.Contains(e.From.Value) && !gone.Contains(e.To.Value))],
-            [.. graph.Aliases.Where(a => !IsGone(gone, a.Alias.Value) && !IsGone(gone, a.Target.Value))],
-            [.. graph.Decisions.Where(d => !decisions.Contains(d))]);
+        var decisions = Same(graph.Decisions, [.. graph.Decisions.Where(Keeps)]);
+        var nodes = Same(graph.Nodes, [.. graph.Nodes.Where(Keeps).Select(Cleaned)]);
+        var edges = Same(graph.Edges, [.. graph.Edges.Where(Keeps).Select(Cleaned)]);
+        var aliases = Same(graph.Aliases, [.. graph.Aliases.Where(a => !IsGone(a.Alias.Value) && !IsGone(a.Target.Value))]);
+        return new GraphSnapshot(nodes, edges, aliases, decisions);
     }
 
-    /// <summary>Drops the override rows whose target or other end is a dropped or secret-shaped key.</summary>
+    /// <summary>Drops the override rows about a dropped node, or holding a secret anywhere.</summary>
     /// <param name="overrides">The rows.</param>
     /// <returns>The rows that remain.</returns>
-    public IReadOnlyList<MapOverride> Overrides(IReadOnlyList<MapOverride> overrides) =>
-        [.. overrides.Where(o => !IsGone(_keys, o.Target.Value) && (o.Other is null || !IsGone(_keys, o.Other.Value.Value)))];
+    public IReadOnlyList<MapOverride> Overrides(IReadOnlyList<MapOverride> overrides) => [.. overrides.Where(Keeps)];
 
-    private bool IsGone(HashSet<string> gone, string key) => gone.Contains(key) || MapKeyScreen.IsSecretShaped(egress, key);
+    private static IReadOnlyList<T> Same<T>(IReadOnlyList<T> original, List<T> kept)
+        where T : class
+        => kept.SequenceEqual(original, ReferenceEqualityComparer.Instance) ? original : kept;
+
+    private bool Keeps(DecisionRow decision)
+    {
+        if (!Holds([("record", $"record:{decision.Record.Value}"), ("quote", decision.Quote), ("wording", decision.Wording)]))
+        {
+            return true;
+        }
+
+        _ = _gone.Add(decision.ToKey().Value);
+        return false;
+    }
+
+    private bool Keeps(GraphNode node)
+    {
+        if (!_gone.Contains(node.Key.Value) && !Holds(MapKeyScreen.Fields(node)))
+        {
+            return true;
+        }
+
+        _ = _gone.Add(node.Key.Value);
+        return false;
+    }
+
+    private bool Keeps(GraphEdge edge) => !Holds(MapKeyScreen.Fields(edge)) && !IsGone(edge.From.Value) && !IsGone(edge.To.Value);
+
+    private bool Keeps(MapOverride row) =>
+        !IsGone(row.Target.Value) && (row.Other is not { } other || !IsGone(other.Value)) && !Holds(MapKeyScreen.Fields(row))
+        && (row.Proposal is not { } proposal || (!Holds(MapKeyScreen.Fields(proposal)) && ReferenceEquals(Clean(proposal.Evidence), proposal.Evidence)));
+
+    private GraphNode Cleaned(GraphNode node) =>
+        Clean(node.Evidence) is var evidence && ReferenceEquals(evidence, node.Evidence) ? node : node with { Evidence = evidence };
+
+    private GraphEdge Cleaned(GraphEdge edge) =>
+        Clean(edge.Evidence) is var evidence && ReferenceEquals(evidence, edge.Evidence) ? edge : edge with { Evidence = evidence };
+
+    private IReadOnlyList<EvidenceRef>? Clean(IReadOnlyList<EvidenceRef>? evidence)
+    {
+        if (evidence is null)
+        {
+            return null;
+        }
+
+        List<EvidenceRef> kept = [.. evidence.Where(e => !Holds(MapKeyScreen.Fields(e)))];
+        return kept.Count == evidence.Count ? evidence : kept.Count == 0 ? null : kept;
+    }
+
+    private bool IsGone(string key) => _gone.Contains(key) || Holds([("key", key)]);
+
+    private bool Holds(IEnumerable<(string Field, string? Text)> fields)
+    {
+        var holds = false;
+        foreach (var (_, text) in fields)
+        {
+            if (text is not null && MapKeyScreen.Hit(egress, text) is not null)
+            {
+                _ = _withheld.Add(text);
+                holds = true;
+            }
+        }
+
+        return holds;
+    }
 }
