@@ -26,6 +26,9 @@ internal sealed partial class GraphAgentLoop
         return recovered.Denials is { } refused ? $"{text}; {refused}" : text;
     }
 
+    // The node's raw text of a failed session: the heading marks what follows as the agent's own words.
+    private static string? TerminalText(string? terminal) => terminal is null ? null : AgentTerminalText.Heading + "\n" + terminal;
+
     // Why a session that ended can't have finished the node: a report the engine refused it for, or a sandbox limit. Null when its output folder may still prove it did.
     private static string? Unrecoverable(AgentSessionState state) =>
         state.Refused ? $"exit: {state.Detail}"

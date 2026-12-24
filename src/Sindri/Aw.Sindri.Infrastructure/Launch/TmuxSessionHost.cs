@@ -199,6 +199,14 @@ internal sealed partial class TmuxSessionHost(TmuxHostOptions options, TimeProvi
     [GeneratedRegex("^[A-Za-z_][A-Za-z0-9_]*\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ShellName { get; }
 
+    /// <summary>The last 40 rows and the screen of a session's pane, wrapped lines joined; null when there is no such session.</summary>
+    internal async Task<string?> Capture(string session, CancellationToken cancellationToken)
+    {
+        // the plain name: '=name' is no pane target; a launch's name is never the start of another's
+        var shown = await Run(["capture-pane", "-p", "-J", "-S", "-40", "-t", session], cancellationToken, _callBudget).ConfigureAwait(false);
+        return shown.ExitCode == 0 ? shown.Output : null;
+    }
+
     private static string Target(HostRef host) => "=" + host.Name;   // '=' : this exact name, never a prefix
 
     private static string Short(string text) => text.Trim() is { Length: > 200 } t ? t[..200] : text.Trim();

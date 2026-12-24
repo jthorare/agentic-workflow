@@ -17,10 +17,15 @@ internal sealed class SessionExitService(LaunchSessionEvents session, ISessionUs
     public async ValueTask<Result<SessionExitResponse>> Handle(SessionExitRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        _ = terminal;   // red stub: read in the next commit
         var ended = request.Limit is { } limit
             ? SessionEnded.Limited(request.LaunchId, limit)
             : new SessionEnded(request.LaunchId, SessionEndReason.Exit, request.ExitCode);
+        // why: the wrapper is still the pane's process while it waits for this answer, so the terminal is still there; after the answer it is gone within a second (issue 6168)
+        if (request.Limit is not null || request.ExitCode != 0)
+        {
+            ended = ended with { Terminal = await terminal.Tail(request.LaunchId, cancellationToken).ConfigureAwait(false) };
+        }
+
         var result = await session.Exit(ended, request.Secret, request.SessionId, sampler, cancellationToken).ConfigureAwait(false);
         return result.IsError ? result.Error : new SessionExitResponse(request.LaunchId);
     }

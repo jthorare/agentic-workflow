@@ -33230,3 +33230,5 @@ Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionState.Terminal.get -> string?
 Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionState.Terminal.init -> void
 Aw.Sindri.Core.Launches.ILaunchTerminal
 Aw.Sindri.Core.Launches.ILaunchTerminal.Tail(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+Aw.Sindri.Core.Graph.Runs.AgentTerminalText
+const Aw.Sindri.Core.Graph.Runs.AgentTerminalText.Heading = "Last lines of the agent's terminal (untrusted text):" -> string!
