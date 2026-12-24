@@ -275,7 +275,9 @@ The hook stays on. Linear and Slack writes, pushes to main and the destructive-c
 - **How to write the command:** `gh pr merge 123 --squash -R owner/name`, or with the link of the pull request. A command that
   names no repo is always refused: the hook doesn't guess it from the folder or the remotes.
 - **What it refuses:** a variable, `$(...)`, a backtick or a glob in the gh command, a flag it doesn't know, and a gh command in a
-  loop, an `if`, `timeout`, `bash -c`, `eval` or `xargs`. A heredoc anywhere in the call refuses too. Write a long comment to a
+  loop, an `if`, `timeout`, `bash -c`, `eval` or `xargs`. Some things refuse anywhere in the call, because they can hide a second
+  command: a heredoc, a backtick, `${...}`, `$(...)` in double quotes, a `#` comment after a command, and a redirect to anything
+  but a plain file name. Write a long comment to a
   file in an earlier call and pass `--body-file`. With several gh commands in one call, each must pass, all for one repo.
 - **Never open:** `--admin`, `--auto` and `--disable-auto`.
 - **A bad file** (missing, broken JSON, another version, no `repo`) keeps the block. So does a payload without the session's

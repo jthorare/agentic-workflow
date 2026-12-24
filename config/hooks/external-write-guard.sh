@@ -141,20 +141,34 @@ function judge(verb,   i, j, w, name, eq, pos, only, shortval, shortbool, longva
   if (tgt == "") fail("norepo")
   if (bad != "") refuse(bad); else print verb " " tgt
 }
-function endword() { if (inword && !redir) W[++nw] = cur; if (inword) redir = 0; cur = ""; inword = 0 }
+# A redirect goes with its target, so the target must be a plain file name or number: bash expands the word after >& twice, even
+# in single quotes, and in `>&-gh` it ends the target at the dash.
+function endword() {
+  if (inword && redir && cur !~ /^(-|[A-Za-z0-9_.,\/~+:@%=][A-Za-z0-9_.,\/~+:@%=-]*)$/) refuse("redirect")
+  if (inword && !redir) W[++nw] = cur
+  if (inword) redir = 0
+  cur = ""; inword = 0
+}
 function endcmd(   i, text) {
-  endword(); redir = 0
+  endword()
+  if (redir) { refuse("redirect"); redir = 0 }
   if (nw > 0) {
     text = W[1]
     for (i = 2; i <= nw; i++) text = text " " W[i]
     if (W[1] == "gh" && W[2] == "pr" && W[3] ~ /^(merge|comment|review)$/) judge(W[3])
-    else if (text ~ /gh[ \t\n]+pr[ \t\n]+(merge|comment|review)/ || (W[1] == "gh" && (W[2] ~ /^-/ || (W[2] == "pr" && W[3] ~ /^-/)))) refuse("wrapped")
+    else if (text ~ GATED || (W[1] == "gh" && (W[2] ~ /^-/ || (W[2] == "pr" && W[3] ~ /^-/)))) refuse("wrapped")
+    else if (W[1] == "gh" && (W[2] ~ /\$/ || (W[2] == "pr" && W[3] ~ /\$/))) refuse("dynamic")
   }
   nw = 0; dyn = 0
   split("", W)
 }
 function add(c) { cur = cur c; inword = 1 }
-BEGIN { SQ = "\047"; DQ = "\042"; st = "n"; nw = 0 }
+BEGIN {
+  SQ = "\047"; DQ = "\042"; st = "n"; nw = 0
+  # The gated commands in a text, with any flags (and their values) between the words.
+  flags = "(-[^ \t\n]*[ \t\n]+([^- \t\n][^ \t\n]*[ \t\n]+)?)*"
+  GATED = "gh[ \t\n]+" flags "pr[ \t\n]+" flags "(merge|comment|review)"
+}
 {
   line = $0; n = length(line); joined = 0
   for (i = 1; i <= n; i++) {
@@ -163,26 +177,34 @@ BEGIN { SQ = "\047"; DQ = "\042"; st = "n"; nw = 0 }
     if (st == "d") {
       if (c == DQ) st = "n"
       else if (c == "\\") { if (i == n) joined = 1; else if (nx ~ /[$`"\\]/) { add(nx); i++ } else add(c) }
-      else { if (c == "$" || c == "`") dyn = 1; add(c) }
+      # These hold quotes of their own, so where this word ends is more than this reads.
+      else if (c == "`" || (c == "$" && nx ~ /[({[]/)) { refuse("dynamic"); exit }
+      else { if (c == "$") dyn = 1; add(c) }
       continue
     }
     if (c == "\\") { if (i == n) joined = 1; else { add(nx); i++ } }
     else if (c == SQ) { st = "s"; inword = 1 }
     else if (c == DQ) { st = "d"; inword = 1 }
     else if (c == " " || c == "\t") endword()
-    else if (c == "#" && !inword) break
-    # In a $-quoted word a backslash hides a quote, so where it ends is more than this reads.
-    else if (c == "$" && nx == SQ) { refuse("dynamic"); exit }
+    # Only a line that is all comment is skipped. After a command a # may be text (in arithmetic, a pattern, an expansion), and
+    # then the rest of the line, dropped, could hide a second command.
+    else if (c == "#" && !inword) {
+      if (nw == 0 && !redir && substr(line, 1, i - 1) ~ /^[ \t]*$/) break
+      refuse("comment"); exit
+    }
+    # The end of these words is more than this reads: a $-quoted word, a backtick, ${ and $[, arithmetic, and a ( that belongs to a word.
+    else if (c == "`" || (c == "$" && (nx == SQ || nx ~ /[{[]/))) { refuse("dynamic"); exit }
+    else if (c == "(" && (nx == "(" || (inword && cur !~ /\$$/))) { refuse("dynamic"); exit }
     else if (c == "&" && nx == ">") endword()
     else if (c == ">" || c == "<") {
       # So is a heredoc or a process substitution. Any other redirect goes, with its target word.
       if ((c == "<" && nx == "<") || nx == "(") { refuse("heredoc"); exit }
       if (cur ~ /^[0-9]+$/) { cur = ""; inword = 0 }
       endword(); redir = 1
-      while (substr(line, i + 1, 1) ~ /[>&|]/) i++
+      if (nx ~ /[>&|]/) i++
     }
     else if (c ~ /[;&|()]/) endcmd()
-    else { if (c ~ /[$`*?{]/ || c == "[") dyn = 1; add(c) }
+    else { if (c ~ /[$*?{]/ || c == "[") dyn = 1; add(c) }
   }
   if (joined) next
   if (st == "n") endcmd(); else add("\n")
@@ -216,11 +238,11 @@ base_ref() {
 # ref_allows <ref> <owner/name> <calls>: hooks.json on that ref allows every one of the calls for that repo. Read from the ref, never
 # from the working copy: an unmerged edit must not open the hook.
 ref_allows() {
-  local config verb _
+  local config verb repo
   config="$(GIT_NO_LAZY_FETCH=1 git -C "$SESSION_CWD" show "$1:.agentic-workflow/hooks.json" 2> /dev/null)" || return 1
-  while read -r verb _; do
+  while read -r verb repo; do
     # `repo` keeps the exception at home: a fork's main carries the same file.
-    printf '%s' "$config" | jq -e --arg c "gh pr $verb" --arg t "$2" '
+    [ "$repo" = "$2" ] && printf '%s' "$config" | jq -e --arg c "gh pr $verb" --arg t "$repo" '
       .version == 1 and (.externalWriteGuard | (.repo | ascii_downcase) == $t
         and (.allowUnattended | type == "array" and any(.[]; . == $c)))' > /dev/null 2>&1 || return 1
   done <<< "$3"
@@ -241,7 +263,9 @@ repo_allows_unattended() {
     "") ;;
     norepo) WHY="it names no repo" ;;
     never) WHY="--admin, --auto and --disable-auto are never open" ;;
-    dynamic) WHY="it holds a variable, \$(...), a backtick or a glob; write the values out, and put long text in a file for --body-file" ;;
+    dynamic) WHY="the call holds a variable, \$(...), a backtick, a glob or arithmetic; write the values out, and put long text in a file for --body-file" ;;
+    redirect) WHY="the call holds a redirect to something other than a plain file name" ;;
+    comment) WHY="the call holds a # after a command; leave the comment out" ;;
     heredoc) WHY="the call holds a heredoc; write the file in an earlier call, then pass --body-file" ;;
     repo) WHY="a call may name one repo only, as owner/name or a github.com link" ;;
     flag) WHY="it has a flag the hook doesn't know, a flag without its value, or a second pull request" ;;
