@@ -13,6 +13,7 @@ public static class HookInventory
         new("digests", StatePathKind.PerLaunchDir, "context-guard writes digests; a Step can't read other sessions' excerpts"),
         new("context-guard", StatePathKind.ReadOnly, "context-guard reads its configuration"),
         new("context-guard/state", StatePathKind.ReadWrite, "context-guard writes per-session state"),
+        new("teams", StatePathKind.Absent, "git-context and context-guard only check for a team's handoff note: a Step leads no team and reads no notes"),
         new("retry-guard", StatePathKind.PerLaunchDir, "retry-record writes, and retry-gate reads, the session's failed calls; a Step starts with none"),
         new("problem-feed", StatePathKind.PerLaunchDir, "context-guard (lib/problem-feed.sh) writes, and meta-stop-gate and turn-origin read, a producer's problems per session; a Step starts with none"),
         new("duplicate-script", StatePathKind.PerLaunchDir, "dup-script-gate (lib/dup-script.sh) records its matches and exceptions per session"),

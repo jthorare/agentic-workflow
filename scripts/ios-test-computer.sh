@@ -148,7 +148,7 @@ remove_folder() {
 # this script writes to is removed: the link itself, never its target. find doesn't go into a folder that is a link.
 drop_links() {
   local folder="$DIR" sub
-  for sub in "" /bin /home /home/.ssh /home/work /ssh /log /tmp /s /s/tmux /state /state/cache /state/cache/bin; do
+  for sub in "" /bin /user /user/.ssh /user/work /ssh /log /tmp /s /s/tmux /state /state/cache /state/cache/bin; do
     [ ! -e "${folder:?}$sub" ] && [ ! -L "${folder:?}$sub" ] || find "${folder:?}$sub" -maxdepth 1 -type l -exec rm -f {} +
   done
 }
@@ -160,7 +160,7 @@ environment() {
     ! ls -d "$d"/shared/Microsoft.NETCore.App/10.* > /dev/null 2>&1 || { dotnet="$d"; break; }
   done
   cat <<ENV
-HOME=$DIR/home
+HOME=$DIR/user
 PATH=$DIR/bin:/usr/bin:/bin:/usr/sbin:/sbin
 SHELL=/bin/bash
 TERM=xterm-256color
@@ -177,7 +177,7 @@ AW_STATE_DIR=$DIR/state
 AW_SINDRI_APP_NO_MCP=1
 AW_TOOLKIT=$ROOT
 TMUX_TMPDIR=$DIR/s/tmux
-GIT_CONFIG_GLOBAL=$DIR/home/.gitconfig
+GIT_CONFIG_GLOBAL=$DIR/user/.gitconfig
 GIT_CONFIG_NOSYSTEM=1
 GIT_SSH_COMMAND=/usr/bin/false
 GIT_TERMINAL_PROMPT=0
@@ -193,35 +193,74 @@ hook_provider() { case "$1" in codex) echo codex ;; cursor-agent) echo cursor ;;
 # Folders, stand-ins, the ssh server's keys and config. Everything is written again on each start.
 prepare() {
   local p f
-  mkdir -p "$DIR/bin" "$DIR/home/.ssh" "$DIR/home/work" "$DIR/s/tmux" "$DIR/state/cache/bin" "$DIR/tmp" "$DIR/log" "$DIR/ssh" || return 1
-  chmod 700 "$DIR/s/tmux" "$DIR/home/.ssh"
+  mkdir -p "$DIR/bin" "$DIR/user/.ssh" "$DIR/user/work" "$DIR/s/tmux" "$DIR/state/cache/bin" "$DIR/tmp" "$DIR/log" "$DIR/ssh" || return 1
+  chmod 700 "$DIR/s/tmux" "$DIR/user/.ssh"
   # A login shell of macOS puts /etc/paths first (path_helper), and Homebrew's folder can hold a model program. The files
-  # in the test home run after that and set PATH again.
+  # in its HOME run after that and set PATH again.
   for f in .bash_profile .profile .zprofile .zshrc; do
-    echo "export PATH='$DIR/bin:/usr/bin:/bin:/usr/sbin:/sbin'" > "$DIR/home/$f"
+    echo "export PATH='$DIR/bin:/usr/bin:/bin:/usr/sbin:/sbin'" > "$DIR/user/$f"
   done
-  printf '[user]\n\tname = Test\n\temail = test@example.invalid\n[credential]\n\thelper =\n' > "$DIR/home/.gitconfig"
+  printf '[user]\n\tname = Test\n\temail = test@example.com\n[credential]\n\thelper =\n' > "$DIR/user/.gitconfig"
   # Programs that would reach the owner: the keychain, the browser, notifications, other computers, GitHub, the Mac's sleep.
   # rex: Sindri looks for it on PATH first, so this one is found before the system folders it also searches.
   for p in security open osascript ssh gh caffeinate terminal-notifier rex; do
     printf '#!/bin/sh\necho "%s: not on the test computer" >&2\nexit 1\n' "$p" > "$DIR/bin/$p"
   done
+  # Writes one message and its answer into a transcript, as lines that Sindri reads from Claude Code. The texts are data only.
+  cat > "$DIR/bin/stand-in-transcript" <<'PERL'
+#!/usr/bin/perl
+# stand-in-transcript <file> <working folder> <your message> <answer>
+use strict; use warnings;
+use Encode qw(decode); use JSON::PP; use POSIX qw(strftime);
+my ($file, @texts) = @ARGV;
+my ($cwd, $you, $answer) = map { decode('UTF-8', $_) } @texts;
+my $json = JSON::PP->new->utf8->canonical;
+my $at = strftime('%Y-%m-%dT%H:%M:%SZ', gmtime);
+open my $out, '>>', $file or die "$file: $!\n";
+for (['user', $you], ['assistant', [{ type => 'text', text => $answer }]]) {
+  my ($role, $content) = @$_;
+  print $out $json->encode({ type => $role, timestamp => $at, cwd => $cwd, message => { role => $role, content => $content } }), "\n";
+}
+close $out or die "$file: $!\n";
+PERL
+  local home state
+  home="$(quoted <<< "$DIR/user")" state="$(quoted <<< "$DIR/state/fleet")"
   for p in $STANDINS; do
     cat > "$DIR/bin/$p" <<STUB
 #!/bin/bash
-# A stand-in: it calls no model. It repeats what is typed to it.
+# A stand-in: it calls no model. It repeats what is typed to it; claude also writes it into a transcript.
 case "\${1:-}" in --version | -v) echo "0.0.0 (stand-in)"; exit 0 ;; esac
 # In a terminal it takes the agent's process name and reports through the toolkit's hook, so the phone's Wall lists it.
 if [ -t 0 ]; then
   [ "\${AW_STAND_IN:-}" = 1 ] || AW_STAND_IN=1 exec -a $p /bin/bash "\$0" "\$@"
-  : > "\$TMPDIR/stand-in-\$\$.jsonl"
+  # The test folder by name, never the caller's HOME: started by hand, it writes nothing into that person's files.
+  home=${home# }
+  id="stand-in-\$\$" transcript="\$home/stand-in-\$\$.jsonl"
+  if [ $p = claude ]; then
+    # The Mate names its conversation. Sindri finds the transcript by that name under .claude/projects.
+    flag=""
+    for arg in "\$@"; do
+      case "\$flag" in --session-id | --resume) case "\$arg" in "" | *[!A-Za-z0-9-]*) ;; *) id="\$arg" ;; esac ;; esac
+      flag="\$arg"
+    done
+    mkdir -p "\$home/.claude/projects/stand-in"
+    transcript="\$home/.claude/projects/stand-in/\$id.jsonl"
+  fi
+  : >> "\$transcript"
   for event in SessionStart UserPromptSubmit; do
-    printf '{"session_id":"stand-in-%s","hook_event_name":"%s","cwd":"%s","transcript_path":"%s"}' "\$\$" "\$event" "\$PWD" "\$TMPDIR/stand-in-\$\$.jsonl" |
-      AW_HOOK_PROVIDER=$(hook_provider "$p") bash $(quoted <<< "$ROOT/config/hooks/fleet-state.sh") > /dev/null 2>&1
+    printf '{"session_id":"%s","hook_event_name":"%s","cwd":"%s","transcript_path":"%s"}' "\$id" "\$event" "\$PWD" "\$transcript" |
+      HOME="\$home" AW_FLEET_DIR=${state# } AW_HOOK_PROVIDER=$(hook_provider "$p") bash $(quoted <<< "$ROOT/config/hooks/fleet-state.sh") > /dev/null 2>&1
   done
 fi
 echo "stand-in $p: type a line"
-while IFS= read -r line; do echo "stand-in $p got: \$line"; done
+# For claude in a terminal, read -e takes key by key: else macOS cuts a line at 1024 bytes. It needs the locale for more than ASCII.
+edit=""
+[ $p != claude ] || [ ! -t 0 ] || { edit=-e; export LC_ALL=en_US.UTF-8; }
+while IFS= read -r \$edit line; do
+  [ $p != claude ] || [ ! -t 0 ] || [ -z "\$line" ] ||
+    $(quoted <<< "$DIR/bin/stand-in-transcript") "\$transcript" "\$PWD" "\$line" "I got your message. I am a stand-in, so I do nothing with it."
+  echo "stand-in $p got: \$line"
+done
 STUB
   done
   # A small script and not a link: nothing done to the folder can then reach the owner's program.
@@ -234,13 +273,13 @@ STUB
   # What sshd runs for every command of a connection. $SSH_ORIGINAL_COMMAND is what the client asked for.
   script "$DIR/ssh/command" 'SSH_CONNECTION="$SSH_CONNECTION" /bin/sh -c "$SSH_ORIGINAL_COMMAND"'
   [ -f "$DIR/ssh/host_key" ] || ssh-keygen -q -t ed25519 -N '' -C test-computer -f "$DIR/ssh/host_key" || return 1
-  [ -f "$DIR/home/.ssh/authorized_keys" ] || : > "$DIR/home/.ssh/authorized_keys"
+  [ -f "$DIR/user/.ssh/authorized_keys" ] || : > "$DIR/user/.ssh/authorized_keys"
   cat > "$DIR/ssh/sshd_config" <<CONF
 Port $SSH_PORT
 ListenAddress 127.0.0.1
 HostKey $DIR/ssh/host_key
 PidFile none
-AuthorizedKeysFile $DIR/home/.ssh/authorized_keys
+AuthorizedKeysFile $DIR/user/.ssh/authorized_keys
 AuthenticationMethods publickey
 PasswordAuthentication no
 KbdInteractiveAuthentication no
@@ -290,13 +329,13 @@ check_ssh() {
   fi
   # A real login with a key made for this check, taken out again after it.
   [ -f "$DIR/ssh/check_key" ] || ssh-keygen -q -t ed25519 -N '' -C check -f "$DIR/ssh/check_key" || fail "ssh-keygen failed"
-  cp "$DIR/home/.ssh/authorized_keys" "$DIR/ssh/authorized_keys.kept"
-  cat "$DIR/ssh/check_key.pub" >> "$DIR/home/.ssh/authorized_keys"
+  cp "$DIR/user/.ssh/authorized_keys" "$DIR/ssh/authorized_keys.kept"
+  cat "$DIR/ssh/check_key.pub" >> "$DIR/user/.ssh/authorized_keys"
   "$SSH" -F /dev/null -p "$SSH_PORT" -i "$DIR/ssh/check_key" -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes \
     -o ConnectTimeout=10 -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile="$DIR/ssh/known_hosts" -o StrictHostKeyChecking=accept-new \
     "$(id -un)@127.0.0.1" "sindri remote status --json" > "$DIR/log/ssh-check.log" 2>&1
   local rc=$?
-  cp "$DIR/ssh/authorized_keys.kept" "$DIR/home/.ssh/authorized_keys"
+  cp "$DIR/ssh/authorized_keys.kept" "$DIR/user/.ssh/authorized_keys"
   [ "$rc" = 0 ] && grep -Eq '"listening": *true' "$DIR/log/ssh-check.log" ||
     fail "macOS refused the ssh server's login or its command (see $DIR/log/sshd.log and ssh-check.log). Remote Login stays off."
 }
@@ -307,7 +346,7 @@ stand_in_terminal() {
   local socket="$DIR/s/tmux/tmux-$(id -u)/stand-in"
   if [ "${#socket}" -gt 103 ]; then say "no stand-in terminal: the tmux socket path is over 103 characters"; return 0; fi
   # shellcheck disable=SC2046 # one assignment a line, and no line holds a space outside its quotes
-  eval "/usr/bin/env -i$(environment | quoted) '$DIR/bin/tmux' -f /dev/null -L stand-in new-session -d -s stand-in -x 60 -y 30 -c '$DIR/home/work' '$DIR/bin/claude'" \
+  eval "/usr/bin/env -i$(environment | quoted) '$DIR/bin/tmux' -f /dev/null -L stand-in new-session -d -s stand-in -x 60 -y 30 -c '$DIR/user/work' '$DIR/bin/claude'" \
     >> "$DIR/log/tmux.log" 2>&1 || say "no stand-in terminal (see $DIR/log/tmux.log)"
 }
 
@@ -336,7 +375,7 @@ start() {
   p="$(sed -n 's/.*"temporal" *: *{[^}]*"pid" *: *\([0-9]*\).*/\1/p' "$DIR/s/control.json" 2> /dev/null)"
   [ -z "$p" ] || record "$p" temporal
   # shellcheck disable=SC2086 # the words of the env line
-  background sshd "$DIR/log/sshd.log" /usr/bin/env -i HOME="$DIR/home" PATH=/usr/bin:/bin "$SSHD" -D -f "$DIR/ssh/sshd_config" -E "$DIR/log/sshd.log"
+  background sshd "$DIR/log/sshd.log" /usr/bin/env -i HOME="$DIR/user" PATH=/usr/bin:/bin "$SSHD" -D -f "$DIR/ssh/sshd_config" -E "$DIR/log/sshd.log"
   sleep 1
   p="$(running sshd)" && wait_for 10 answers "$SSH_PORT" || fail "macOS refused the ssh server (see $DIR/log/sshd.log). Remote Login stays off."
   check_ssh "$p"
@@ -354,7 +393,7 @@ status() {
   listening || { say "the remote port is closed"; return 1; }
   cat <<INFO
 In the phone app, add a computer:  host 127.0.0.1  port $SSH_PORT  user $(id -un)
-Then add the app's key line to:    $DIR/home/.ssh/authorized_keys
+Then add the app's key line to:    $DIR/user/.ssh/authorized_keys
 Sindri commands on it:             $DIR/bin/sindri <command>   (port $PORT, remote port $REMOTE_PORT)
 INFO
 }

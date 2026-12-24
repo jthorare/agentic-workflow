@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
 
 namespace Aw.Sindri.Core.Boards;
 
@@ -65,4 +66,8 @@ public sealed record BoardCardRunSummary(
     /// <summary>Ordered workflow steps (completed, active, pending) for the detail panel progress strip, or null when unavailable.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<BoardCardRunStep>? Steps { get; init; }
+
+    /// <summary>How Sindri is bringing the current step back after it lost its session (teams seam 4), or null when there is no recovery.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public StepRecovery? Recovery { get; init; }
 }
