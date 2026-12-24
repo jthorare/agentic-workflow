@@ -3,7 +3,7 @@ using Aw.Sindri.Features.LinearIssues;
 
 namespace Aw.Sindri.Host.Catalog;
 
-/// <summary>The Linear project writes (boards spec D5, #4980). Desk class like the other Linear writes; each service refuses every caller but the owner (SND-AUTH-002).</summary>
+/// <summary>The Linear project writes (boards spec D5, #4980). Desk class like the other Linear writes; each service takes a person, also on a paired device, or an agent session (SND-AUTH-002 otherwise).</summary>
 internal static class LinearProjectRows
 {
     internal static IReadOnlyList<CommandRow> All { get; } =

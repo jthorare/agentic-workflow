@@ -4,7 +4,7 @@ using Aw.Sindri.Features.EndLearnMode;
 
 namespace Aw.Sindri.Host.Endpoints;
 
-/// <summary>POST /sindri/sandbox/learn-off (sandbox spec §3.6; desk): body '{repo?}'; a launched session is refused by the authorization table.</summary>
+/// <summary>POST /sindri/sandbox/learn-off (sandbox spec §3.6; desk): body '{repo?}'; a person or an agent session.</summary>
 internal static class EndLearnModeEndpoint
 {
     internal static RouteGroupBuilder MapEndLearnMode(this RouteGroupBuilder group)
