@@ -131,7 +131,8 @@ internal sealed partial class QueueViewModel(ISindriApi api, CatalogViewModel ca
         Rest();
         if (ReferenceEquals(answer.Value, _answered))
         {
-            IsLoading = false;   // the same view as the last read: the rows stand as they are, and nothing more is read
+            Reage();   // the same view as the last read: the rows stand as they are, only their ages move on, and nothing more is read
+            IsLoading = false;
             return;
         }
 
@@ -162,6 +163,16 @@ internal sealed partial class QueueViewModel(ISindriApi api, CatalogViewModel ca
         {
             _spoken = null;
             Say(text);
+        }
+    }
+
+    // A row's age counts to now, so it moves on although the view didn't; a row raises a change only when its words change.
+    private void Reage()
+    {
+        var now = clock.GetUtcNow();
+        foreach (var row in _rows.Values)
+        {
+            row.Reage(now);
         }
     }
 

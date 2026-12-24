@@ -18,7 +18,9 @@ internal sealed partial class SindriApiClient
         var answer = await Call<QueueView>(api, HttpMethod.Get, "/sindri/queue", cancellationToken, options).ConfigureAwait(false);
         if (answer.IsSuccess)
         {
-            if (answer.Value.Tag is { Length: > 0 } fresh)
+            // The tag leaves the cursor out, so only a settled view is kept: a 304 for a moving one would freeze its progress and its time.
+            var asOf = answer.Value.AsOf;
+            if (answer.Value.Tag is { Length: > 0 } fresh && !asOf.Rebuilding && asOf.Cursor >= asOf.LedgerHead)
             {
                 _queues[key] = (fresh, answer.Value);
             }
