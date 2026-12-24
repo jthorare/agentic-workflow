@@ -223,17 +223,25 @@ internal static class SeatbeltPlan
             }
         }
 
+        // why: a value already under one of this computer's own folders moves only by an entry for a folder there (the hooks' folders under the state folder), never because that folder happens to lie under /tmp
         private string Rebase(string path)
         {
+            var own = OnThisComputer(path);
             foreach (var (from, to) in _rebase.OrderByDescending(r => r.From.Length))
             {
-                if (Under(path, from))
+                if (Under(path, from) && (!own || OnThisComputer(from)))
                 {
                     return to + path[from.Length..];
                 }
             }
 
             return path;
+        }
+
+        private bool OnThisComputer(string path)
+        {
+            string?[] folders = [c.RunArea, c.StateDir, c.Request.Host.SindriHome, SessionHomePaths.Sessions(c.Request.Host.SindriHome), c.Worktree];
+            return folders.Any(f => f is not null && Under(path, f));
         }
     }
 }

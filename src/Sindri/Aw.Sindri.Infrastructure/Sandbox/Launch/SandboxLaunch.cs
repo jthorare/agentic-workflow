@@ -237,7 +237,7 @@ internal sealed class SandboxLaunch(ISandbox sandbox, ISessionCap cap, ISandboxL
 
         SessionHome.Remove(SessionHomePaths.For(options.SindriHome, launch));   // a token renewal racing this writes nothing: TokenFile.Replace(create: false) never makes a folder
         var area = (plan is null ? null : RunAreaPreparer.RunAreaOf(plan)) ?? LaunchPaths.RunArea(options.LaunchDirectory, launch);
-        PolicyFiles.Remove(SandboxPaths.SeatbeltAgentFiles(area));
+        AgentFilesFolder.Remove(SandboxPaths.SeatbeltAgentFiles(area));
 
         await stages.Release(launch, cancellationToken).ConfigureAwait(false);
     }

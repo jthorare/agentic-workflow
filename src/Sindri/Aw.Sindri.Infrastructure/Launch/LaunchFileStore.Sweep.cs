@@ -1,7 +1,6 @@
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Infrastructure.Sandbox;
-using Aw.Sindri.Infrastructure.Sandbox.Launch;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
@@ -70,7 +69,7 @@ internal sealed partial class LaunchFileStore
             if (LaunchId.TryParse(Path.GetFileName(area), provider: null, out var launch) && Directory.Exists(files)
                 && !live(launch) && !HasSessionHome(launch) && now - new DateTimeOffset(Directory.GetLastWriteTimeUtc(files)) > olderThan)
             {
-                PolicyFiles.Remove(files);
+                AgentFilesFolder.Remove(files);
             }
         }
     }
