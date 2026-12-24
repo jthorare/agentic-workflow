@@ -203,7 +203,7 @@ internal sealed partial class BoardHubViewModel
     {
         var all = Columns.SelectMany(static c => c.All).ToList();
         RunningCount = all.Count(static c => c.IsActive && !c.IsDoneColumn);
-        HasActiveWorkflowRun = all.Exists(static c => c.HasActiveRun);
+        NeedsTick = all.Exists(static c => c.HasActiveRun);
         NeedsYouCount = all.Count(static c => !c.IsDoneColumn && c.WantsYou);
         OpenCount = all.Count(static c => !c.IsDoneColumn);
         OpenPrCount = all.Count(static c => c.HasPr && !c.IsDoneColumn);

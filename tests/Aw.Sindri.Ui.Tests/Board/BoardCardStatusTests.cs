@@ -74,12 +74,19 @@ public sealed class BoardCardStatusTests
     }
 
     [Fact]
-    public async Task A_line_with_no_run_behind_it_shows_no_age()
+    public async Task A_line_with_no_start_shows_no_age()
     {
-        // why: with no run the server's "since" is when the card was last edited, not when anything started
+        var card = Card("In Progress", Status("Running", "active", "Working") with { Since = null }) with { LatestRun = Run("running") };
+
+        Assert.Equal("Working", Drawn(await Shown(card)).CardLine);
+    }
+
+    [Fact]
+    public async Task A_card_an_agent_works_on_with_no_run_counts_its_minutes_and_is_ticked()
+    {
         var hub = await Shown(Card("In Progress", Status("Running", "active", "Working", TimeSpan.FromMinutes(12))));
 
-        Assert.Equal("Working", Drawn(hub).CardLine);
+        Assert.Equal(("Working · 12 min", true), (Drawn(hub).CardLine, hub.NeedsTick));
     }
 
     [Fact]
@@ -196,15 +203,30 @@ public sealed class BoardCardStatusTests
     }
 
     [Fact]
-    public async Task A_tick_leaves_a_card_with_no_run_alone()
+    public async Task A_tick_moves_the_minutes_of_a_line_with_no_run()
     {
         var hub = await Shown(Card("In Progress", Status("Running", "active", "Working", TimeSpan.FromMinutes(2))));
+        var card = Drawn(hub);
+        var raised = new List<string?>();
+        card.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        hub.TickRunProgress();
+
+        Assert.Equal([nameof(card.CardLine)], raised, StringComparer.Ordinal);
+        Assert.Equal("Working · 3 min", card.CardLine);
+    }
+
+    [Fact]
+    public async Task A_tick_leaves_a_line_with_no_start_alone()
+    {
+        var hub = await Shown(Card("In Progress", Status("Running", "active", "Working") with { Since = null }));
         var raised = new List<string?>();
         Drawn(hub).PropertyChanged += (_, e) => raised.Add(e.PropertyName);
 
         _clock.Advance(TimeSpan.FromMinutes(1));
         hub.TickRunProgress();
 
-        Assert.Empty(raised);
+        Assert.Equal((false, 0), (hub.NeedsTick, raised.Count));
     }
 }

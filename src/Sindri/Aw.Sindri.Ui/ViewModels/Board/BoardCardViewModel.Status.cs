@@ -41,7 +41,7 @@ internal sealed partial class BoardCardViewModel
                 return line;
             }
 
-            var age = RunClockNow - served.Since;
+            var age = RunClockNow - (served.Since ?? RunClockNow);
             return age.TotalMinutes < 1 ? line : $"{line} · {Labels.Age(age)}";
         }
     }

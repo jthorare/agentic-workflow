@@ -125,7 +125,7 @@ internal sealed partial class BoardHubViewModel
         SidebarAgents.Clear();
         LeftBehind = 0;
         _radarStale = false;
-        HasActiveWorkflowRun = false;
+        NeedsTick = false;
         (HasBoard, BoardName, CardsText, PrOnlyText, ShowsConnect, SourceText) = (false, string.Empty, string.Empty, string.Empty, false, string.Empty);
         Changed(
             nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale), nameof(ShowsRadarPill),
