@@ -17,6 +17,8 @@ internal sealed class WorktreeStateCache(IWorktreeInspector inspector, TimeProvi
     private readonly ConcurrentDictionary<string, bool> _queued = new(StringComparer.Ordinal);
     private readonly Channel<(string Key, Func<CancellationToken, ValueTask> Read)> _wanted = Channel.CreateUnbounded<(string, Func<CancellationToken, ValueTask>)>();
 
+    private long _writes;   // how many writes there were: a read that spans one is not kept
+
     public WorktreeStateRead? Read(ManagedWorktree worktree, string? mergedHead)
     {
         ArgumentNullException.ThrowIfNull(worktree);
@@ -25,8 +27,12 @@ internal sealed class WorktreeStateCache(IWorktreeInspector inspector, TimeProvi
         {
             Want("tree:" + worktree.Path, async token =>
             {
+                var writes = Volatile.Read(ref _writes);
                 var state = await WorktreeMergedHead.Inspect(inspector, worktree, mergedHead, token).ConfigureAwait(false);
-                _states[worktree.Path] = (worktree.Ref, new WorktreeStateRead(state, clock.GetUtcNow()));
+                if (writes == Volatile.Read(ref _writes))
+                {
+                    Store(worktree, state);   // why the check: a write during the read makes what it saw old
+                }
             });
         }
 
@@ -39,7 +45,15 @@ internal sealed class WorktreeStateCache(IWorktreeInspector inspector, TimeProvi
         var found = _untracked.TryGetValue(repoRoot, out var held);
         if (!found || clock.GetUtcNow() - held.At >= Fresh)
         {
-            Want("repo:" + repoRoot, async token => _untracked[repoRoot] = (await inspector.Untracked(repoRoot, tracked, token).ConfigureAwait(false), clock.GetUtcNow()));
+            Want("repo:" + repoRoot, async token =>
+            {
+                var writes = Volatile.Read(ref _writes);
+                var trees = await inspector.Untracked(repoRoot, tracked, token).ConfigureAwait(false);
+                if (writes == Volatile.Read(ref _writes))
+                {
+                    _untracked[repoRoot] = (trees, clock.GetUtcNow());
+                }
+            });
         }
 
         return found ? [.. held.Trees.Where(t => !tracked.Contains(t.Path) && inspector.FolderExists(t.Path))] : null;
@@ -47,10 +61,15 @@ internal sealed class WorktreeStateCache(IWorktreeInspector inspector, TimeProvi
 
     public void Store(ManagedWorktree worktree, WorktreeState state)
     {
+        ArgumentNullException.ThrowIfNull(worktree);
+        _states[worktree.Path] = (worktree.Ref, new WorktreeStateRead(state, clock.GetUtcNow()));
     }
 
     public void Forget(string repoRoot, string path)
     {
+        _ = Interlocked.Increment(ref _writes);
+        _ = _states.TryRemove(path, out _);
+        _ = _untracked.TryRemove(repoRoot, out _);
     }
 
     public async ValueTask ReadNext(CancellationToken cancellationToken)

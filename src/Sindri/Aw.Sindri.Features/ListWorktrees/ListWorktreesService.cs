@@ -41,8 +41,8 @@ internal sealed partial class ListWorktreesService(
         }
 
         var others = repo is null && caller.Value.Class == CallerClass.Human ? await access.Repos(cancellationToken).ConfigureAwait(false) : [];
-        var (views, unreadRepos) = await Collect(repo?.Value, others, request, cancellationToken).ConfigureAwait(false);
-        return new ListWorktreesResponse(await Filled(views, cancellationToken).ConfigureAwait(false), WorktreeNames.PerRepoCap, unreadRepos);
+        var (views, unreadRepos, pendingRepos) = await Collect(repo?.Value, others, request, cancellationToken).ConfigureAwait(false);
+        return new ListWorktreesResponse(await Filled(views, cancellationToken).ConfigureAwait(false), WorktreeNames.PerRepoCap, unreadRepos, pendingRepos);
     }
 
     // the three fields the registry and git don't know: each from its own source, null when the source has nothing
@@ -77,7 +77,7 @@ internal sealed partial class ListWorktreesService(
     [LoggerMessage(Level = LogLevel.Warning, Message = "The worktree list has no PR states: the read threw {Type}: {Detail}")]
     private static partial void LogNoPrStates(ILogger logger, string type, string detail);
 
-    private async ValueTask<(List<WorktreeView> Views, IReadOnlyList<string>? UnreadRepos)> Collect((string Name, string Root)? repo, IReadOnlyList<(string Name, string Root)> others, ListWorktreesRequest request, CancellationToken cancellationToken)
+    private async ValueTask<(List<WorktreeView> Views, IReadOnlyList<string>? UnreadRepos, IReadOnlyList<string>? PendingRepos)> Collect((string Name, string Root)? repo, IReadOnlyList<(string Name, string Root)> others, ListWorktreesRequest request, CancellationToken cancellationToken)
     {
         var tracked = (await registry.List(cancellationToken).ConfigureAwait(false)).Where(w => repo is not { } one || string.Equals(w.Repo, one.Name, StringComparison.Ordinal)).ToList();
         // why before the reads: a remove that ends while they run leaves a row read half deleted; it must still say so, or nothing makes a page read again
@@ -90,9 +90,24 @@ internal sealed partial class ListWorktreesService(
             ? await reads.States(tracked, mergedHeads, cancellationToken).ConfigureAwait(false)
             : [.. last.Select(static r => r?.State ?? WorktreeState.Unread)];
         var (orphans, unreadRepos) = await untracked.ConfigureAwait(false);
-        var views = tracked.Select((worktree, i) => WorktreeAccess.View(worktree, states[i]) with { RemovingSince = removing[i], ReadAt = last?[i]?.At }).ToList();
+        var views = tracked.Select((worktree, i) => WorktreeAccess.View(worktree, states[i]) with { RemovingSince = removing[i], ReadAt = last?[i]?.At, Pending = last is not null && last[i] is null }).ToList();
+        if (last is null)
+        {
+            Remember(tracked, states);
+        }
+
         views.AddRange(orphans);
-        return (request.Stale ? [.. views.Where(static v => v.Reclaimable || v.Missing || v.NotRead || !v.Tracked)] : views, unreadRepos);
+        var shown = request.Stale ? [.. views.Where(static v => v.Reclaimable || v.Missing || v.NotRead || !v.Tracked)] : views;
+        return request.Cached ? (shown, null, unreadRepos) : (shown, unreadRepos, null);   // a cached list has no time limit to miss: a repo without an answer is not listed yet
+    }
+
+    // a fresh read is remembered, so a later cached list does not fall back to an older one
+    private void Remember(List<ManagedWorktree> tracked, WorktreeState[] states)
+    {
+        foreach (var (worktree, state) in tracked.Zip(states).Where(static p => !p.Second.NotRead))
+        {
+            known.Store(worktree, state);
+        }
     }
 
     private async ValueTask<(List<WorktreeView> Views, IReadOnlyList<string>? UnreadRepos)> Orphans(List<(string Name, string Root)> roots, List<ManagedWorktree> tracked, bool cached, CancellationToken cancellationToken)

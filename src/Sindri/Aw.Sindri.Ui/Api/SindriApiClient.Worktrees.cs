@@ -9,11 +9,11 @@ internal sealed partial class SindriApiClient
 {
     /// <inheritdoc />
     public Task<Result<WorktreeList>> ListWorktrees(Uri api, CancellationToken cancellationToken) =>
-        Get<WorktreeList>(api, WorktreeRoutes.Root, cancellationToken);
+        Get<WorktreeList>(api, WorktreeRoutes.Root + "?cached=true", cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<WorktreeList>> ReadWorktrees(Uri api, string repo, CancellationToken cancellationToken) =>
-        ListWorktrees(api, cancellationToken);
+        Get<WorktreeList>(api, WorktreeRoutes.Root + "?repo=" + Uri.EscapeDataString(repo), cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<SweepWorktreesResult>> SweepWorktrees(Uri api, bool apply, CancellationToken cancellationToken) =>

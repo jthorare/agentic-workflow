@@ -13,10 +13,13 @@ internal sealed class WorktreeRowViewModel : ObservableObject
 
     private readonly Func<WorktreeRowViewModel, CancellationToken, Task> _remove;
     private readonly Action<string> _open;
+    private readonly Func<WorktreeRowViewModel, CancellationToken, Task> _ask;
+    private readonly TimeZoneInfo _zone;
 
-    internal WorktreeRowViewModel(WorktreeView view, Func<WorktreeRowViewModel, CancellationToken, Task> remove, Action<string> open)
+    internal WorktreeRowViewModel(WorktreeView view, Func<WorktreeRowViewModel, CancellationToken, Task> remove, Action<string> open,
+        Func<WorktreeRowViewModel, CancellationToken, Task> ask, TimeZoneInfo zone)
     {
-        (View, _remove, _open) = (view, remove, open);
+        (View, _remove, _open, _ask, _zone) = (view, remove, open, ask, zone);
     }
 
     /// <summary>The worktree as served.</summary>
@@ -82,14 +85,14 @@ internal sealed class WorktreeRowViewModel : ObservableObject
     public string AccessibleName => string.Join(", ", ((string[])
     [
         TitleText, RepoText, KindText, IsDirty ? DirtyText : string.Empty, IsMissing ? Labels.WorktreeMissing : string.Empty,
-        IsReclaimable ? Labels.WorktreeReclaimable : string.Empty, PrText, SizeText, PathText,
+        IsReclaimable ? Labels.WorktreeReclaimable : string.Empty, PrText, SizeText, ReadText, PathText,
     ]).Where(static part => part.Length > 0));
 
     /// <summary>The state badge's words: "Being removed", or "Not read in time" for a worktree the server could not read, which counts as having changes.</summary>
-    public string DirtyText => IsRemoving ? Labels.WorktreeRemoving : View.NotRead ? Labels.WorktreeNotRead : Labels.WorktreeDirty;
+    public string DirtyText => IsRemoving ? Labels.WorktreeRemoving : View.Pending ? Labels.WorktreeReading : View.NotRead ? Labels.WorktreeNotRead : Labels.WorktreeDirty;
 
     /// <summary>What "Not read in time" means: the badge's tip and the row's help text; null for a worktree that was read.</summary>
-    public string? DirtyTip => View.NotRead && !IsRemoving ? Labels.WorktreeNotReadTip : null;
+    public string? DirtyTip => View.NotRead && !View.Pending && !IsRemoving ? Labels.WorktreeNotReadTip : null;
 
 #pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
     /// <summary>The missing badge's words.</summary>
@@ -138,16 +141,15 @@ internal sealed class WorktreeRowViewModel : ObservableObject
     };
 
     /// <summary>When the row's state was read, for one that comes from the server's memory; empty otherwise.</summary>
-    public string ReadText => string.Empty;
+    public string ReadText => View.ReadAt is { } at ? Labels.WorktreeReadAt(TimeZoneInfo.ConvertTime(at, _zone)) : string.Empty;
+
+    /// <summary>True when the row says when it was read.</summary>
+    public bool HasReadText => ReadText.Length > 0;
 
     /// <summary>Remove was pressed: reads the tree fresh, then asks.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>A task that ends when the question shows, or the read failed.</returns>
-    internal Task Ask(CancellationToken cancellationToken)
-    {
-        AskRemove();
-        return cancellationToken.IsCancellationRequested ? Task.FromCanceled(cancellationToken) : Task.CompletedTask;
-    }
+    internal Task Ask(CancellationToken cancellationToken) => CanRemove ? _ask(this, cancellationToken) : Task.CompletedTask;
 
     /// <summary>Asks first, naming the worktree; nothing is sent. A row with no id asks nothing.</summary>
     internal void AskRemove() => IsConfirming = CanRemove;

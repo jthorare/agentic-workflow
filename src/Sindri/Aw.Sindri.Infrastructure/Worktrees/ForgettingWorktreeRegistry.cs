@@ -14,11 +14,20 @@ internal sealed class ForgettingWorktreeRegistry(IWorktreeRegistry inner, IWorkt
 
     public ValueTask<Result<IReadOnlyList<ManagedWorktree>>> ReadForWrite(CancellationToken cancellationToken) => inner.ReadForWrite(cancellationToken);
 
-    public ValueTask<Result<Unit>> Add(ManagedWorktree worktree, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(states);
-        return inner.Add(worktree, cancellationToken);
-    }
+    public ValueTask<Result<Unit>> Add(ManagedWorktree worktree, CancellationToken cancellationToken) => Writing(worktree, inner.Add(worktree, cancellationToken));
 
-    public ValueTask<Result<Unit>> Remove(ManagedWorktree worktree, CancellationToken cancellationToken) => inner.Remove(worktree, cancellationToken);
+    public ValueTask<Result<Unit>> Remove(ManagedWorktree worktree, CancellationToken cancellationToken) => Writing(worktree, inner.Remove(worktree, cancellationToken));
+
+    // after the write, so a read that starts between cannot keep what was there before; whatever the write answers, git may have changed the tree
+    private async ValueTask<Result<Unit>> Writing(ManagedWorktree worktree, ValueTask<Result<Unit>> write)
+    {
+        try
+        {
+            return await write.ConfigureAwait(false);
+        }
+        finally
+        {
+            states.Forget(worktree.RepoRoot, worktree.Path);
+        }
+    }
 }
