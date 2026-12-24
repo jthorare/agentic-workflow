@@ -51,10 +51,16 @@ internal static class MateFixtures
             tab.Mate.Act.Execute(parameter: null);
             return tab.Mate.Confirm;
         }),
+        ["9q-mate-start-with-chat"] = () => Tapped(home("stops"), static tab =>
+        {
+            tab.Reload.Execute(parameter: null);
+            return tab.Mate.Act;
+        }),
+        ["9r-mate-checking"] = () => Tapped(home("checking"), static tab => tab.Mate.Act),
     };
 
     /// <summary>The tab with one of the sample chats.</summary>
-    /// <param name="sample">'talk', 'working', 'asking', 'lost', 'new', 'command', 'stopped', 'stops', 'starting', 'unread', 'none', 'long' or 'older'.</param>
+    /// <param name="sample">'talk', 'working', 'asking', 'lost', 'new', 'command', 'stopped', 'stops', 'starting', 'unread', 'checking', 'none', 'long' or 'older'.</param>
     /// <returns>The tab.</returns>
     internal static MateTab Tab(string sample)
     {
@@ -89,9 +95,9 @@ internal static class MateFixtures
         var first = Stands(Is(sample, "stopped") || Is(sample, "starting") ? "stopped" : "running");
         var later = Is(sample, "stops") ? Stands("stopped") : first;
         var start = Is(sample, "starting") ? new TaskCompletionSource<Result<MateStatusView>>(TaskCreationOptions.RunContinuationsAsynchronously).Task : first;   // why: a start that never ends
-        var unread = Is(sample, "unread") ? Task.FromResult<Result<MateStatusView>>(new Error("SND-UI-002", ErrorKind.Unavailable, "Sindri's API doesn't answer")) : null;
+        var unread = Is(sample, "unread") || Is(sample, "checking") ? Task.FromResult<Result<MateStatusView>>(new Error("SND-UI-002", ErrorKind.Unavailable, "Sindri's API doesn't answer")) : null;
         var read = 0;
-        return new PhoneMateViewModel(_ => unread ?? (read++ > 0 ? later : first), _ => start, _ => start, static target => new PhoneTerminal(new OneFrame(), static () => new Uri("http://127.0.0.1:7415"), target), TimeProvider.System);
+        return new PhoneMateViewModel(_ => unread ?? (read++ > 0 ? later : first), _ => start, _ => start, static target => new PhoneTerminal(new OneFrame(), static () => new Uri("http://127.0.0.1:7415"), target), Is(sample, "checking") ? new StillClock() : TimeProvider.System);   // why: a look that stays on screen
     }
 
     private static Task<Result<MateStatusView>> Stands(string state) => Task.FromResult<Result<MateStatusView>>(new MateStatusView(state, "snd-mate"));
