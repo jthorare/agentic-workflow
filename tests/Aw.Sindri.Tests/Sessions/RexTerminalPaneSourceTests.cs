@@ -25,7 +25,8 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
         case "$1" in
           version) echo "rex 1.0.2-preview.2" ;;
           block) /bin/cat "$dir/inspect.json" ;;
-          capture) [ ! -f "$dir/slow" ] || /bin/sleep 0.1; /bin/cat "$dir/screen" ;;
+          capture) [ ! -f "$dir/slow" ] || { /bin/mkdir "$dir/reading" 2>/dev/null || : > "$dir/overlap"; /bin/sleep 0.3; /bin/rmdir "$dir/reading" 2>/dev/null; }
+            /bin/cat "$dir/screen"; [ ! -f "$dir/spin" ] || printf 'spinner %s\n' "$$" ;;
           send) /bin/cat > "$dir/typed" ;;
           send-key) printf '%s\n' "$6" >> "$dir/keys"
             [ ! -f "$dir/echo" ] || { /bin/sleep "$(/bin/cat "$dir/after")"; /bin/mv "$dir/echo" "$dir/screen"; } >/dev/null 2>&1 & ;;
@@ -134,7 +135,7 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
     }
 
     [Fact]
-    public async Task Keys_faster_than_the_captures_do_not_queue_one_capture_each()
+    public async Task Keys_faster_than_slow_captures_never_overlap_two_and_do_not_queue_one_each()
     {
         await using var pane = (await OnlyKeysCapture()).Value;
         using var stop = Limit();
@@ -160,8 +161,75 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
         next = frames.MoveNextAsync().AsTask();
         await Task.Delay(TimeSpan.FromSeconds(2), Token);
         Assert.InRange(Captures() - before, 1, 20);   // 31 keys
+        Assert.False(File.Exists(Path.Combine(_bin, "overlap")));
         await stop.CancelAsync();
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => next);
+    }
+
+    [Fact]
+    public async Task A_screen_that_a_spinner_keeps_changing_still_shows_a_late_echo_without_waiting_for_the_next_tick()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_bin, "spin"), string.Empty, Token);
+        await using var pane = (await OnlyKeysCapture()).Value;
+        using var stop = Limit();
+        await using var frames = pane.Frames(stop.Token).GetAsyncEnumerator(stop.Token);
+        Assert.True(await frames.MoveNextAsync());
+        Echo("claude> echoed\n", "0.08");
+
+        Assert.True((await pane.SendKey("Enter", Token)).IsSuccess);
+
+        do
+        {
+            Assert.True(await frames.MoveNextAsync());
+        }
+        while (!string.Equals(frames.Current.Rows[0], "claude> echoed", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Thirty_keys_in_a_second_capture_at_most_once_in_20_ms()
+    {
+        await using var pane = (await OnlyKeysCapture()).Value;
+        using var stop = Limit();
+        var pump = Task.Run(async () => { await foreach (var _ in pane.Frames(stop.Token)) { } }, Token);
+        while (Captures() < 1)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(20), stop.Token);
+        }
+
+        var before = Captures();
+        var started = TimeProvider.System.GetTimestamp();
+        for (var i = 0; i < 30; i++)
+        {
+            Assert.True((await pane.SendKey("Enter", Token)).IsSuccess);
+            await Task.Delay(TimeSpan.FromMilliseconds(33), Token);
+        }
+
+        var captured = Captures() - before;
+        var most = (int)(TimeProvider.System.GetElapsedTime(started).TotalMilliseconds / 20) + 1;
+        Assert.InRange(captured, 1, most);
+        await stop.CancelAsync();
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pump);
+    }
+
+    [Fact]
+    public async Task A_pane_closed_between_two_close_captures_captures_no_more()
+    {
+        var pane = (await OnlyKeysCapture()).Value;
+        using var stop = Limit();
+        var pump = Task.Run(async () => { await foreach (var _ in pane.Frames(stop.Token)) { } }, Token);
+        while (Captures() < 1)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(20), stop.Token);
+        }
+
+        Assert.True((await pane.SendKey("Enter", Token)).IsSuccess);
+        await stop.CancelAsync();
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pump);
+        await pane.DisposeAsync();
+        var after = Captures();
+        await Task.Delay(TimeSpan.FromMilliseconds(600), Token);
+
+        Assert.Equal(after, Captures());
     }
 
     [Fact]

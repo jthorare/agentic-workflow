@@ -51,7 +51,8 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
     }
 
     // Rex says nothing when a block writes, and the capture right after a key often runs before the program drew the echo. So after a key the
-    // pane is captured again after these growing waits, until the screen changed; without them the echo waits for the next tick (issue 5742).
+    // pane is captured again after these growing waits; without them the echo waits for the next tick (issue 5742). All of them run, also when
+    // the screen changed: a spinner or the echo of the key before changes it too. A new key starts them over, so a pane has one schedule.
     private sealed class EchoChase
     {
         private static readonly int[] _waits = [20, 40, 80, 160];   // milliseconds
@@ -60,17 +61,11 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
 
         /// <summary>The wait before the next close capture, or null for the calm rhythm.</summary>
         /// <param name="key">The keys typed when the capture that just ended began.</param>
-        /// <param name="changed">True when that capture differs from the last frame sent.</param>
-        public TimeSpan? After(int key, bool changed)
+        public TimeSpan? After(int key)
         {
             if (key != _key)
             {
                 (_key, _step) = (key, 0);
-            }
-
-            if (changed)
-            {
-                _step = _waits.Length;
             }
 
             return _step < _waits.Length ? TimeSpan.FromMilliseconds(_waits[_step++]) : null;
@@ -79,6 +74,7 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
 
     private sealed class BlockStream(RexCli cli, RexBinary rex, string block, RexBlockFacts facts, int cols, int visibleRows, TimeSpan? tick) : IOpenTerminalPane
     {
+        private static readonly TimeSpan _closest = TimeSpan.FromMilliseconds(20);   // between the starts of two captures, however fast the keys come
         private readonly SemaphoreSlim _kick = new(0, 1);   // one capture pending at most, however many keys asked
         private readonly Lock _waking = new();
         private int _attention = (int)PaneAttention.Focused;
@@ -86,6 +82,7 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
         private int _rows = visibleRows;
         private long _seq;
         private int _keys;   // keys, texts and pastes typed: the pump chases the echo of the newest one
+        private long _began;   // when the last capture started (the pump only)
 
         public TerminalHost Host { get; } = new("rex", facts.Session, block);
 
@@ -107,6 +104,7 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
             var chase = new EchoChase();
             while (!cancellationToken.IsCancellationRequested)
             {
+                await Spaced(cancellationToken).ConfigureAwait(false);
                 var keys = Volatile.Read(ref _keys);   // before the capture: only one that began after a key speaks for it
                 var captured = await Task.Run(() => cli.Call(rex, RexArgv.Capture(facts.Session, block), standardInput: null, cancellationToken), cancellationToken).ConfigureAwait(false);
                 if (captured is null)
@@ -126,7 +124,7 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
                 }
 
                 // Cap subprocess-based Rex polling (350ms focused, 1500ms visible) so a multi-pane wall doesn't fork 45+ rex processes/sec.
-                var close = chase.After(keys, step.Emit);
+                var close = chase.After(keys);
                 var wait = RexWait(attention, step.Wait) is { } rate ? close ?? tick ?? rate : (TimeSpan?)null;
                 _ = await _kick.WaitAsync(wait ?? Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
             }
@@ -197,6 +195,18 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
             _ = Interlocked.Increment(ref _keys);
             Wake();   // capture right away instead of waiting for the next tick
             return Unit.Value;
+        }
+
+        // A held key wakes the pump faster than a capture is worth: the next one starts no sooner than the shortest wait after the last one.
+        private async ValueTask Spaced(CancellationToken cancellationToken)
+        {
+            var early = _closest - TimeProvider.System.GetElapsedTime(_began);
+            if (early > TimeSpan.Zero)
+            {
+                await Task.Delay(early, TimeProvider.System, cancellationToken).ConfigureAwait(false);
+            }
+
+            _began = TimeProvider.System.GetTimestamp();
         }
 
         private void Wake()
