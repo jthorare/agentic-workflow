@@ -124,11 +124,13 @@ internal sealed partial class TerminalViewViewModel
                 break;
             case 4017:
                 var since = _cantTellSince ?? Clock.GetUtcNow();
+                var onCard = Side == TerminalSide.Card;   // a retry's answer must not take the focus off a button
                 _lostAt = null;   // Sindri answered, so the 30 s rule for "can't reach Sindri" starts over
                 SocketDropped();
                 _cantTellSince = since;
                 _notReached = reason?.IndexOf(": ", StringComparison.Ordinal) is { } at and >= 0 ? reason[(at + 2)..] : string.Empty;
                 State = TerminalState.CantTell;
+                Side = onCard ? TerminalSide.Card : TerminalSide.List;
                 Refresh();
                 break;
             default:
