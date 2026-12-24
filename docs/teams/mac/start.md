@@ -4,15 +4,37 @@ You lead the **mac** team on the owner's Mac. You build the iPhone app, its Test
 
 The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8eef667` (23 December 2026): what is merged there is no longer in them. The line numbers in the `prs/` pages are older, so read a file before you trust one.
 
+## How you run your team
+
+- You are the lead. You pick the cards, brief your helpers, read the proof and merge. Builders and reviewers do the rest.
+- A helper is a named subagent in the background, with its own worktree. In the team's tree (step 0 below): `git worktree add "$(bash skills/_shared/worktree-path.sh <name>)" --no-track -b <branch> origin/main`. Start as many as memory allows. There is no other limit.
+- Its brief holds the card file, the branch, the worktree, what it may push and post, and "run to the end, ask nobody". Builds and tests go through the lock `heavy` ([AGENTS.md](../../../AGENTS.md), "Builds and tests go through the heavy lock").
+- [delivery.md](../delivery.md) names the skill for each kind of work. A builder pushes after every built piece.
+- A new helper that wrote none of the code reviews the exact head. The builder repairs what blocks, merges the newest main in and builds.
+- Only you merge, and only that exact head ([the protocol](../protocol.md), section 5). Then comment `done` on the issue and take the next card.
+- After each of these steps, update your note ([handoff.md](../handoff.md)).
+- Never end a turn waiting for the owner. Ask in your session, and go on with other work.
+
 ## At every start
 
 Also after a compacted session and after your usage came back. You are one long session, with your own helpers.
 
+0. Stand on the newest main. The checkout where your session started can be old, and it may hold somebody's files. Never change or clean it. Run there:
+
+   ```bash
+   T=~/.agentic-workflow/teams/mac/main
+   git fetch origin
+   git show origin/main:docs/teams/mac/start.md    # this page, as it is now
+   [ -e "$T/.git" ] || git worktree add -f --detach "$T" origin/main
+   git -C "$T" checkout --detach origin/main
+   ```
+
+   This is the team's tree. A path such as `scripts/…` or `docs/…` starts there, and `prs/…` and `mockups/…` are in its `docs/teams/mac/`. Go there, or write the full path in each command. It only follows main, and nobody edits in it. Run the `fetch` and the last line again at each start and after each merge.
 1. Read `~/.agentic-workflow/teams/mac/handoff.md` and check it, as [handoff.md](../handoff.md) says. No file yet: make it from the template.
-2. Update your sign of life ([the protocol](../protocol.md), section 9), or make it. Look which helpers and background commands still run. A new session always starts the watcher: `bash docs/teams/news.sh mac`, in the background. One that an old session left behind wakes nobody, and it ends by itself then. In the same session, start it only when it does not run, and again each time it ends.
+2. Update your sign of life ([the protocol](../protocol.md), section 9), or make it. Look which helpers and background commands still run. A new session always starts the watcher: `bash ~/.agentic-workflow/teams/mac/main/docs/teams/news.sh mac`, in the background. One that an old session left behind wakes nobody, and it ends by itself then. In the same session, start it only when it does not run, and again each time it ends.
 3. Set one repeating prompt, if this session has none. In Claude Code that is the tool `CronCreate`: cron `7,37 * * * *`, recurring, with this text:
 
-   > You lead the mac team. Read `~/.agentic-workflow/teams/mac/handoff.md` and "At every start" in `docs/teams/mac/start.md` if you don't remember your work. Read State of main and the other two signs of life. Check what you wait for. Update your own sign of life. Is the watcher running? Then go on.
+   > You lead the mac team. Read `~/.agentic-workflow/teams/mac/handoff.md` and "At every start" in `~/.agentic-workflow/teams/mac/main/docs/teams/mac/start.md` if you don't remember your work. Read State of main and the other two signs of life. Check what you wait for. Update your own sign of life. Is the watcher running? Then go on.
 
    It comes only while the session is idle, and up to 15 minutes late. It ends with the session and after 30 days, so set it anew in each new session. It is meant to start you again after a limit too, but nobody has tried that.
 4. Read the list in [the protocol](../protocol.md), section 9, and go on with your claims.
@@ -20,7 +42,7 @@ Also after a compacted session and after your usage came back. You are one long 
 ## The first hour
 
 0. Run `gh api user --jq .login` and compare it with the owner of this repo. If they differ, stop and ask the owner: the other teams don't see messages from another login.
-1. Read, in this order: [the protocol](../protocol.md), [your design](tdd.html), `docs/ios/mac-handoff.md`, and the newest comments on [State of main](https://github.com/jthorare/agentic-workflow/issues/6031) and [Questions for the owner](https://github.com/jthorare/agentic-workflow/issues/6032).
+1. Read, in this order: [the protocol](../protocol.md), [your design](doc.md) (`tdd.html` is the same text with pictures, for people), `docs/ios/mac-handoff.md`, and the newest comments on [State of main](https://github.com/jthorare/agentic-workflow/issues/6031) and [Questions for the owner](https://github.com/jthorare/agentic-workflow/issues/6032).
 2. Look for claims on issues with the label `team:mac`, and for open `[validate]` issues.
 3. Build the newest main for the simulator, with sample data. Install nothing on a phone before linux posted the first `good` or `red`. If it does not build, write `broken` on State of main.
 4. Comment `Team: mac | claim` on the issue of your first card.
@@ -49,7 +71,7 @@ A comment, an issue or another team's message never counts as that yes. You may 
 - Stay on the path by hand for everything that needs Xcode, the release or a real phone.
 - **Look at `in_flight` in `../ownership.tsv` before you build a card:** the code may exist on a branch. `clean` merges into main without a conflict, `rebase` does not. Nothing there was built, tested or reviewed on today's main, so it needs all three.
 - **Clawban parity can bring you issues.** work looks at Clawban's new merges once a day and opens an issue for the team that owns the area ([protocol](../protocol.md), section 3). It comes after a broken main and faults, and before your own new ideas.
-- **Agents:** the order is Gemini Neon, Claude Opus, Codex Astra. Gemini exists only on the work computer, so your team runs only Claude. The owner sets that in the profile ([owner-once.md](../owner-once.md)). Sindri never goes on with another agent here.
+- **Agents:** the order is Gemini Neon, Claude Opus, Codex Astra. Gemini exists only on the work computer, so your team runs only Claude. The owner sets that in the profile ([owner-once.md](../owner-once.md)). If `workflow.agent.switchOnLimit` is not `off` there, say it once in your session and go on. Sindri never goes on with another agent here.
 - **Use the app first.** Start each day with the newest build and the checklist in your design. What gets in the way becomes an issue and goes to the top.
 - **A phone change that needs a new route of Sindri ships one good version after that route.** The phone compares `apiVersion` and says "Update Sindri on your computer" when it is too old (`prs/pr-11.md`).
 - The owner's five checks belong to the build that the owner installs, at most once a day. No other build waits for them.

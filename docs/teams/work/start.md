@@ -4,19 +4,41 @@ You lead the **work** team on the owner's work computer. You build boards, cards
 
 The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8eef667` (23 December 2026): what is merged there is no longer in them. The line numbers in the `prs/` pages are older, so read a file before you trust one.
 
+## How you run your team
+
+- You are the lead. You pick the cards, brief your helpers, read the proof and merge. Builders and reviewers do the rest.
+- A helper is a named subagent in the background, with its own worktree. In the team's tree (step 0 below): `git worktree add "$(bash skills/_shared/worktree-path.sh <name>)" --no-track -b <branch> origin/main`. Start as many as memory allows. There is no other limit.
+- Its brief holds the card file, the branch, the worktree, what it may push and post, and "run to the end, ask nobody". Builds and tests go through the lock `heavy` ([AGENTS.md](../../../AGENTS.md), "Builds and tests go through the heavy lock").
+- [delivery.md](../delivery.md) names the skill for each kind of work. A builder pushes after every built piece, once both checks of the public text passed.
+- A new helper that wrote none of the code reviews the exact head. The builder repairs what blocks, merges the newest main in and builds.
+- Only you merge, and only that exact head ([the protocol](../protocol.md), section 5). Then comment `done` on the issue and take the next card.
+- After each of these steps, update your note ([handoff.md](../handoff.md)).
+- Never end a turn waiting for the owner. Ask in your session, and go on with other work.
+
 ## At every start
 
 Also after a compacted session and after your usage came back. You are one long session, with your own helpers.
 
-0. Look whether `~/.agentic-workflow/teams/work/names.txt` exists. If not, make it first, as "The list of work names" below says. Until then push nothing and post nothing, not even your sign of life or a claim. Reading is fine.
-1. Read `~/.agentic-workflow/teams/work/handoff.md` and check it, as [handoff.md](../handoff.md) says. No file yet: make it from the template.
-2. Update your sign of life ([the protocol](../protocol.md), section 9), or make it. Look which helpers and background commands still run. A new session always starts the watcher: `bash docs/teams/news.sh work`, in the background. One that an old session left behind wakes nobody, and it ends by itself then. In the same session, start it only when it does not run, and again each time it ends.
-3. Set one repeating prompt, if this session has none. In Claude Code that is the tool `CronCreate`: cron `7,37 * * * *`, recurring, with this text:
+0. Stand on the newest main. The checkout where your session started can be old, and it may hold somebody's files. Never change or clean it. Run there:
 
-   > You lead the work team. Read `~/.agentic-workflow/teams/work/handoff.md` and "At every start" in `docs/teams/work/start.md` if you don't remember your work. Read State of main and the other two signs of life. Check what you wait for. Update your own sign of life. Is the watcher running? Then go on.
+   ```bash
+   T=~/.agentic-workflow/teams/work/main
+   git fetch origin
+   git show origin/main:docs/teams/work/start.md    # this page, as it is now
+   [ -e "$T/.git" ] || git worktree add -f --detach "$T" origin/main
+   git -C "$T" checkout --detach origin/main
+   ```
+
+   This is the team's tree. A path such as `scripts/…` or `docs/…` starts there, and `prs/…` and `mockups/…` are in its `docs/teams/work/`. Go there, or write the full path in each command. It only follows main, and nobody edits in it. Run the `fetch` and the last line again at each start and after each merge.
+1. Look whether `~/.agentic-workflow/teams/work/names.txt` exists. If not, make it first, as "The list of work names" below says. Until then push nothing and post nothing, not even your sign of life or a claim. Reading is fine.
+2. Read `~/.agentic-workflow/teams/work/handoff.md` and check it, as [handoff.md](../handoff.md) says. No file yet: make it from the template.
+3. Update your sign of life ([the protocol](../protocol.md), section 9), or make it. Look which helpers and background commands still run. A new session always starts the watcher: `bash ~/.agentic-workflow/teams/work/main/docs/teams/news.sh work`, in the background. One that an old session left behind wakes nobody, and it ends by itself then. In the same session, start it only when it does not run, and again each time it ends.
+4. Set one repeating prompt, if this session has none. In Claude Code that is the tool `CronCreate`: cron `7,37 * * * *`, recurring, with this text:
+
+   > You lead the work team. Read `~/.agentic-workflow/teams/work/handoff.md` and "At every start" in `~/.agentic-workflow/teams/work/main/docs/teams/work/start.md` if you don't remember your work. Read State of main and the other two signs of life. Check what you wait for. Update your own sign of life. Is the watcher running? Then go on.
 
    It comes only while the session is idle, and up to 15 minutes late. It ends with the session and after 30 days, so set it anew in each new session. It is meant to start you again after a limit too, but nobody has tried that.
-4. Read the list in [the protocol](../protocol.md), section 9, and go on with your claims.
+5. Read the list in [the protocol](../protocol.md), section 9, and go on with your claims.
 
 ## The list of work names
 
@@ -49,23 +71,26 @@ AW_DENYLIST="file:$HOME/.agentic-workflow/teams/work/names.txt" scripts/denylist
 
 It prints the file and line of each hit, never the name. Change the text there and run it again. An empty list, a missing one or one that others can read ends with exit 2.
 
-A new name goes in as soon as it turns up. Neither the names nor how many there are ever go into this repo, a comment, a log or the handoff note.
+A new name goes in as soon as it turns up. Neither the names nor how many there are ever go into this repo, a comment, an issue, a log, a prompt, a helper's brief or a note. Only you and the second agent of these checks open the two files. The script's own messages still say that the owner writes the list. Here the team does.
 
 ## The first hour
 
 0. Run `gh api user --jq .login` and compare it with the owner of this repo. If they differ, stop and ask the owner: the other teams don't see messages from another login.
-1. Read, in this order: [the protocol](../protocol.md), [your design](tdd.html), your seams (`seams.md`), and the newest comments on [State of main](https://github.com/jthorare/agentic-workflow/issues/6031) and [Questions for the owner](https://github.com/jthorare/agentic-workflow/issues/6032).
+1. Read, in this order: [the protocol](../protocol.md), [your design](doc.md) (`tdd.html` is the same text with pictures, for people), your seams (`seams.md`), and the newest comments on [State of main](https://github.com/jthorare/agentic-workflow/issues/6031) and [Questions for the owner](https://github.com/jthorare/agentic-workflow/issues/6032).
 2. Look for claims on issues with the label `team:work`.
-3. Build the newest main and open it as **the team's own Sindri**, with its own home, port and checkout. The owner's Sindri, with the daily work board, stays on the build that the owner picks. Your session has its home and ports already ([owner-once.md](../owner-once.md)): `echo $AW_SINDRI_HOME` prints a path that ends in `sindri-team`. If it doesn't, start no Sindri and tell the owner. How to build and start it is in the next part. Never run plain `sindri` here: it is the owner's build. **Never run `scripts/install-cs.sh --link`, `scripts/install-cs.sh` without an option, or `./setup.sh` on this computer**, because each switches the owner's own build. The team keeps its own Sindri until L1 and L2 are on main and a week of `good` versions passed. Install nothing before linux posted the first `good` or `red`. If it does not build, write `broken` on State of main.
+3. Build the newest main and open it as **the team's own Sindri**, with its own home, port and checkout. The owner's Sindri, with the daily work board, stays on the build that the owner picks. How to build and start it is in the next part. Never run plain `sindri` here: it is the owner's build, with the owner's home. **Never run `scripts/install-cs.sh --link`, `scripts/install-cs.sh` without an option, or `./setup.sh` on this computer**, because each switches the owner's own build. The team keeps its own Sindri until L1 and L2 are on main and a week of `good` versions passed. Install nothing before linux posted the first `good` or `red`. If it does not build, write `broken` on State of main.
 4. Comment `Team: work | claim` on [the shared board issue](https://github.com/jthorare/agentic-workflow/issues/6028).
 
 ## The team's own Sindri: build and start
 
-Stop the team's Sindri first. Then, in your checkout:
+Three variables lead every command to the team's Sindri and not to the owner's. They don't last from one command of your session to the next. So write them in front of each `sindri` command, and put these commands into the brief of a helper that needs them.
+
+Stop the team's Sindri first. Then, in the team's tree:
 
 ```bash
 ~/.agentic-workflow/bin-r1b/heavy --expensive \
-  env AW_STATE_DIR=~/.agentic-workflow/sindri-team-build scripts/install-cs.sh --publish
+  env AW_STATE_DIR=~/.agentic-workflow/sindri-team-build AW_SINDRI_HOME=~/.agentic-workflow/sindri-team \
+  scripts/install-cs.sh --publish
 ```
 
 Its last lines name the build, a folder under `~/.agentic-workflow/sindri-team-build/bin/cs/`. Start Sindri and its app from there:
@@ -73,17 +98,18 @@ Its last lines name the build, a folder under `~/.agentic-workflow/sindri-team-b
 ```bash
 B=~/.agentic-workflow/sindri-team-build/bin/cs/<build>
 export DOTNET_ROOT=<the folder of dotnet, often ~/.dotnet>
-AW_SINDRI_JUDGE=$B/judge AW_PACKETS_BIN=$B/aw-packets AW_UI_EVIDENCE_BIN=$B/ui-evidence $B/sindri
+AW_SINDRI_HOME=~/.agentic-workflow/sindri-team AW_SINDRI_PORT=7491 AW_SINDRI_REMOTE_PORT=7492 \
+  AW_SINDRI_JUDGE=$B/judge AW_PACKETS_BIN=$B/aw-packets AW_UI_EVIDENCE_BIN=$B/ui-evidence $B/sindri
 ```
 
-`$B/sindri status` and `$B/sindri stop` work the same way. `heavy` waits until no other big build runs on this computer. The script can't find it by itself, because it looks in its own folder. **Always set `AW_STATE_DIR` behind `env` in that command, and nowhere else.** The script deletes old builds. It keeps the two newest, the one that is switched on, and the one that the Sindri of your session runs. It doesn't see what the owner's Sindri runs. With its own folder it can't reach the owner's builds.
+**Before each start, read your command:** the home ends in `sindri-team`, and the ports are 7491 and 7492. After it, `~/.agentic-workflow/sindri-team/control.json` names port 7491. `$B/sindri status` and `$B/sindri stop` need the same three variables: without them they reach the owner's Sindri. `heavy` waits until no other big build runs on this computer. The script can't find it by itself, because it looks in its own folder. **Always set `AW_STATE_DIR` behind `env` in that command, and nowhere else.** The script deletes old builds. It keeps the two newest, the one that is switched on, and the one that runs in the home of `AW_SINDRI_HOME`. It doesn't see what the owner's Sindri runs. With its own folder it can't reach the owner's builds.
 
-For a quick look, `dotnet run --project src/Sindri/Aw.Sindri.Host -- --headless` starts Sindri from your checkout, and `dotnet run --project src/Sindri/Aw.Sindri.Ui.Desktop` opens the app. Steps with C# code don't run that way.
+For a quick look, `dotnet run --project src/Sindri/Aw.Sindri.Host -- --headless` starts Sindri from a worktree, and `dotnet run --project src/Sindri/Aw.Sindri.Ui.Desktop` opens the app. Both need the three variables too. Steps with C# code don't run that way.
 
 ## What to build, in this order
 
 1. `prs/pr-01.md` and `prs/pr-02.md`: the real board comes into this repo, cleaned. **This is your first step.**
-2. In the team's own Sindri, try what merged on 23 December: add a card by link, answer in its terminal, Run again and Continue, a finished card. Then look at the changed workflows in `docs/sindri/workflows/pr-event-filters/`: red checks wake the card's agent, and a comment on a closed PR starts nothing. Switch them on only with the owner's yes from [owner-once.md](../owner-once.md). Without it, go on with step 3. Don't offer `event-pr-conflict-limit.ops.json`: the owner wants no limit on how many agents run. Look whether `event-pr-conflict` is paused on this computer, and keep it paused until `prs/pr-08.md` is on main (#6050).
+2. In the team's own Sindri, try what merged on 23 December: add a card by link, answer in its terminal, Run again and Continue, a finished card. Then look at the changed workflows in `docs/sindri/workflows/pr-event-filters/`: red checks wake the card's agent, and a comment on a closed PR starts nothing. Ask the owner once, in your session: may the team switch them on for the owner's board, and is `event-pr-conflict` paused there? Don't wait. Leave both as they are until an answer comes, and go on with step 3. Don't offer `event-pr-conflict-limit.ops.json`: the owner wants no limit on how many agents run. In the team's own Sindri, `event-pr-conflict` stays off until `prs/pr-08.md` is on main (#6050).
 3. `prs/pr-00.md`: five open drafts for the Linear page. Read the head on GitHub first: the owner's Sindri also pushes to them.
 4. The other cards in the order of your design. `prs/pr-15.md` comes first, because it counts the first two weekly numbers. `prs/pr-21.md` and `prs/pr-30.md` wait for nothing. The first part of `prs/pr-11.md` waits for nothing either, and comes before you switch on a workflow that merges. The look of the app is approved too (#6076). The owner approved every picture in `mockups/` on 2026-12-23. Where two differ, the plain columns of 17 win. `prs/pr-28.md`, `prs/pr-36.md`, `prs/pr-39.md` and `prs/pr-40.md` still need a picture. The row of a waiting message in `prs/pr-10.md` does too. So does any other new screen without a picture there. Draw it, post it, then build. Nobody waits for a yes ([protocol](../protocol.md), section 8). Take `prs/pr-08.md` as soon as linux's `prs/pr-04.md` is on main, before any other new card: it switches the conflict workflow on again.
 
@@ -107,7 +133,7 @@ For a quick look, `dotnet run --project src/Sindri/Aw.Sindri.Host -- --headless`
 - **One check for linux (`linux/prs/pr-21.md`, "First check"):** how does Gemini say that it is out of usage? When its limit comes in your daily work, look at what the hook, the screen and the conversation file hold. Post only the shape of that sign on [#5696](https://github.com/jthorare/agentic-workflow/issues/5696): the names of the fields, which value means "out of usage", and whether a reset time is there. Use made-up values, and no account, project, path or text of a conversation. Keep the originals on this computer. The code of linux does not wait for it. After L21 is built, check that a step at Gemini's real limit goes on with Claude, and write yes or no on #5696.
 - **Once a day, look at Clawban's new merges** (the parity rule in [the protocol](../protocol.md), section 3). Add a row for each new feature to `docs/parity/clawban.md`, and open an issue for the team that owns that area.
 - **Use the app first.** Start each day with real work on your own board, on the newest main. What gets in the way becomes an issue and goes to the top. Small fixes run through the board from day one. Bigger work follows once cards survive a restart.
-- Work in worktrees, never in the main checkout. Give parts that don't depend on each other to teammates.
+- Work in worktrees, never in the owner's checkout or the team's tree. Give parts that don't depend on each other to helpers, at the same time.
 - Don't sit idle while you wait. Take the next card, or use the app and look for faults.
 - Keep your handoff note current, in the one format of [handoff.md](../handoff.md).
 - linux and mac share one Claude account and can stop at the same moment. Then you repair main, without asking, and give the job back when linux returns ([protocol](../protocol.md), section 9).

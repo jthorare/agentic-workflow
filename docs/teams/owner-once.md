@@ -7,21 +7,15 @@ After this list the teams run on their own. It takes one sitting per computer, i
 1. Sign in: `gh auth login` with the login that owns this repo, and Claude Code with this computer's account.
 2. In the checkout, on the newest main, run `bash scripts/install-external-write-guard.sh`. Only a computer that never had the toolkit needs `./setup.sh` before it, because `./setup.sh` changes much more than this one hook. Do this only after the hook's exception for this repo is on main. The script brings the hook that lets a team merge and comment in this repo when nobody typed. Everywhere else it still refuses, and Linear and Slack stay blocked.
 3. Turn off sleep, for the lid too.
-4. Do the part for this computer below. It names what comes after step 5.
-5. In a terminal, in the checkout, start the team. `tmux` keeps it alive when the window closes. The session asks no permission questions, or it would stop at the first one at night (owner decision). The hooks still hold. On the first start, Claude Code may ask you once to accept this mode.
+4. Do the part for this computer below. It says when something comes after the start.
+5. In a terminal, in the checkout, start the team. The line is the same everywhere, with `linux`, `mac` or `work` as the team. The checkout may be old: the team gets the newest main itself and changes nothing in it.
 
 ```bash
-tmux new -s linux
-claude --permission-mode bypassPermissions "You lead the linux team. Read docs/teams/linux/start.md and do 'At every start'."
+tmux new -s <team>
+claude --permission-mode bypassPermissions "Read docs/teams/<team>/start.md on the newest origin/main and go."
 ```
 
-On the Mac, write `mac` in place of `linux`. On the work computer, the second line also names the team's own Sindri, for the whole session:
-
-```bash
-tmux new -s work
-AW_SINDRI_HOME=~/.agentic-workflow/sindri-team AW_SINDRI_PORT=7491 AW_SINDRI_REMOTE_PORT=7492 \
-  claude --permission-mode bypassPermissions "You lead the work team. Read docs/teams/work/start.md and do 'At every start'."
-```
+`tmux` keeps the session alive when the window closes. The session asks no permission questions, or it would stop at the first one at night (owner decision). The hooks still hold. On the first start, Claude Code may ask you once to accept this mode.
 
 Ctrl-B, then D, leaves the screen, and `tmux attach -t <team>` brings it back.
 
@@ -45,9 +39,9 @@ Turn off the change to another agent at a limit, because this computer has only 
 ## work
 
 1. Sign in the other agents of this computer: Gemini and Codex.
-2. After step 5, say in the session, yes or no: may the team switch on the changed workflows of `docs/sindri/workflows/pr-event-filters/` on your board?
-3. Say there whether `event-pr-conflict` is paused. It stays paused until W8 is on main.
-4. **On the first day:** read the first cleaned board and its texts. The team makes them first, so this can't be done before the start. Nothing of it is pushed before your yes, and the team builds other cards meanwhile.
+2. **On the first day, after the start:** read the first cleaned board and its texts. Nothing of it is pushed before your yes, and the team builds other cards meanwhile.
+
+The team asks you once, in its session, about the changed workflows on your board and whether `event-pr-conflict` is paused. It doesn't wait, and leaves both as they are until you answer.
 
 The team makes the list of work names that must never reach this repo. That is its first task, and you write nothing for it.
 

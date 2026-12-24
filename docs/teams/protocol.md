@@ -35,7 +35,7 @@ Take issues of your own team. A fault in another team's area becomes an issue wi
 
 **A new feature.** Before you design one, look how [Clawban](https://github.com/sidpremkumar/clawban) does it, and adapt that to Sindri. Its functions are in [the parity list](../parity/clawban.md). Its license is PolyForm Noncommercial, so take the design and never the code, texts or pictures. The card names the file you looked at. Where the two clash, Sindri's own rules win.
 
-**Parity.** Sindri keeps feature parity with Clawban at all times. `docs/parity/clawban.md` lists what Clawban can do and where Sindri stands (it comes with the next docs PR). The work team looks at Clawban's new merges once a day, adds a row for each new feature, and opens an issue for the team that owns that area. A row counts as kept up once it has an issue and a team. It is built in the normal order, never ahead of the short list below.
+**Parity.** Sindri keeps feature parity with Clawban at all times. `docs/parity/clawban.md` lists what Clawban can do and where Sindri stands. The work team looks at Clawban's new merges once a day, adds a row for each new feature, and opens an issue for the team that owns that area. A row counts as kept up once it has an issue and a team. It is built in the normal order, never ahead of the short list below.
 
 **What comes first.** This short list is used for real before the later cards start: linux L1 to L4, L6, L13 and L16; work W1, W2, W6 and W8 to W11; mac M1, M2 and M6. Then agents survive a restart, main is known to be good, a board drives a card to its merge, and a phone shows it. Nothing else is cut. When the short list has no free card, a helper may take a later one that waits for nothing.
 
@@ -49,7 +49,7 @@ Take issues of your own team. A fault in another team's area becomes an issue wi
 
 A fault first seen on a private repo is made to happen again with made-up data, and the issue is written from that second time. If it does not happen again, name only the kind of step, the state, the error code and the build.
 
-The owning team answers within 2 hours: `claim`, or a reason and a wave. A `daily: yes` fault goes to the top of its list. An issue closes when the fix is on main and the finder, or another team that uses that part, tried it.
+The owning team answers within 2 hours: `claim`, or a reason and a wave. A `daily: yes` fault goes to the top of its list. A fault closes when the fix is on main and the finder, or another team that uses that part, tried it. So its PR says "Part of #<issue>". A planned card closes at the merge: its PR says "Fixes #<issue>". What the later try finds is a new fault.
 
 **Old worktrees.** A team removes only its own, with a plain `git worktree remove <path>`, and only when the PR is merged, nothing is uncommitted and nothing is unpushed. Never with force, and never another's.
 
@@ -137,7 +137,7 @@ A repair that brings a screen back to its picture needs no new choice.
 A sleeping session wakes when a command that it runs in the background ends. So each team always has one watcher in the background:
 
 ```bash
-bash docs/teams/news.sh linux    # or mac, or work
+bash ~/.agentic-workflow/teams/linux/main/docs/teams/news.sh linux    # or mac, or work, in both places
 ```
 
 It looks at GitHub once a minute. It ends when there is news, and prints the numbers of the issues and comments. Read them, act, and start it again. Exit 3 means that GitHub failed three times: wait 5 minutes, then start it again. After the second exit 3 in a row, wait 30 minutes each time. Exit 4 means that a newer watcher of your team runs: don't start another. It reports:

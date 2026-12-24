@@ -33,7 +33,7 @@ Every PR ends in these steps. A red or broken main goes first in line and skips 
 | 2. Repair what blocks | `/addressReview` | builder | commits, and an answer in each thread | a blocking finding is open after 3 rounds: the lead changes the plan |
 | 3. Merge newest main in, build, push, `proof` | none, protocol section 5 | builder | the proof comment with both shas | the build fails |
 | 4. Read a merge that had a conflict | `/review` | reviewer | a verdict | a new blocking finding |
-| 5. Take it out of draft, then merge that exact head | `gh pr ready`, then `gh pr merge --squash --match-head-commit`. GitHub refuses to merge a draft. Do both only after the review is OK and the tests that hold this merge passed | **lead** | the commit on main | the tests hold it: ledger migration, or code that publishes, merges, spends or deletes |
+| 5. Take it out of draft, then merge that exact head | `gh pr ready <number> -R jthorare/agentic-workflow`, then `gh pr merge <number> -R jthorare/agentic-workflow --squash --match-head-commit <head sha>`, each alone in its call. GitHub refuses to merge a draft. Do both only after the review is OK and the tests that hold this merge passed | **lead** | the commit on main | the tests hold it: ledger migration, or code that publishes, merges, spends or deletes |
 | 6. Use it for the real task | none | author, then the team named in the PR | `done`, then `tried` | it doesn't work: a `[fault]` |
 
 **Who merges.** By hand: the lead of the team, with no question to the owner. A card on a Sindri board: the board's setting decides, and its default is to ask the owner. No agent ever answers that question. For this repo, the lead also merges by hand the pull request of a card on the team's own board, without asking, from day one (owner decision). An agent that wrote none of the code has reviewed it first, as always. Any other board that asks waits for the owner, and nobody goes around that. The workflow `main-red` has no such question: it ends with a reviewed and built pull request and a note to the lead. The lead of the team that repairs merges it, like any other PR of the team.
@@ -58,6 +58,7 @@ The skills were written for a repo with working GitHub checks and a person who m
 | What comes after the merge? | `/landAndDeploy`, then `/canary` | **Neither.** The Mac publishes, and the desktop app updates from the `good/` tag |
 | Must it be seen working before the review? | Yes: `/specToProvenPR` steps 4 to 6 | **The skill.** A green test is no proof |
 | Must a check fail before a bug is fixed? | Yes: `/bugFixOrchestrator` | **The skill**, also for a red main. When main does not build, the failed build is that check |
+| How does an answer to a comment get posted? | `/addressReview` runs `gh pr comment` with `--body "..."` | **Protocol, section 5.** Write the text to a file: `gh pr comment <number> -R jthorare/agentic-workflow --body-file <file>`, alone in its call. The hook refuses the other form |
 | What about a fix that is only partly proven? | It stays a draft and closes no issue | **The skill** |
 
 On the work computer the public check of protocol section 1 runs before each push and post, whatever the skill does.
