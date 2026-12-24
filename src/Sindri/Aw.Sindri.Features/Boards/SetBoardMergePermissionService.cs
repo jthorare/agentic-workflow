@@ -10,7 +10,6 @@ namespace Aw.Sindri.Features.Boards;
 internal sealed class SetBoardMergePermissionService(ICallerContextAccessor callers) : IService<SetBoardMergePermissionRequest, SetBoardMergePermissionResponse>
 {
     public ValueTask<Result<SetBoardMergePermissionResponse>> Handle(SetBoardMergePermissionRequest request, CancellationToken cancellationToken) =>
-        ValueTask.FromResult<Result<SetBoardMergePermissionResponse>>(callers.Current is { Class: CallerClass.Human, IsMate: false }
-            ? SindriErrors.BoardsNotBuilt.With("Setting a board's merge permission is not built yet; nothing is stored")
-            : SindriErrors.AuthRefused.With("Only the owner changes a merge permission"));
+        ValueTask.FromResult<Result<SetBoardMergePermissionResponse>>(OwnerCaller.RefusalUnlessOwner(callers, "changing a merge permission")
+            ?? SindriErrors.BoardsNotBuilt.With("Setting a board's merge permission is not built yet; nothing is stored"));
 }

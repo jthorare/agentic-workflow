@@ -15,6 +15,27 @@ public sealed class MergeContractTests
     private const string MergeBody = """{"card":"crd-1","head":"0123456789abcdef0123456789abcdef01234567","requestId":"3f2b8a10-5c1e-4d7a-9b61-0a4c2e8f9d11"}""";
 
     [Fact(Timeout = 120_000), Trait("Lane", "integration")]
+    public async Task A_number_is_not_a_permission_or_a_gesture()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await GoldenHost.Start(temporary: true, ct);
+        await ViewScenarios.Approve(host, ct);
+        await ViewScenarios.CatchUp(host, ct);
+
+        foreach (var (route, body) in new[]
+        {
+            (BoardRoute, """{"permission":1}"""),
+            (CardRoute, """{"card":"crd-1","permission":7}"""),
+            (MergeRoute, MergeBody.Replace("}", ",\"how\":1}", StringComparison.Ordinal)),
+        })
+        {
+            var answer = await host.Http.Ask(Post(route, body, Human(host.Token.Value)));
+            Assert.Equal(HttpStatusCode.BadRequest, answer.Status);
+            Assert.Contains("SND-CLI-003", answer.Body, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact(Timeout = 120_000), Trait("Lane", "integration")]
     public async Task The_three_routes_refuse_and_a_session_may_not_change_a_permission()
     {
         var ct = TestContext.Current.CancellationToken;
