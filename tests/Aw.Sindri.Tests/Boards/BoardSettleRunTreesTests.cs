@@ -100,9 +100,9 @@ public sealed class BoardSettleRunTreesTests
         await rig.Activate();
         var card = await rig.Card();
         var (path, _) = await rig.RunTree(CardGateRig.Trigger(card));
-        await Ignore(rig, "bin/", "node_modules/", ".env", ".serena/memories/");
-        await Write(path, "src/bin/app.dll");
-        await Write(path, "node_modules/left-pad/index.js");
+        await rig.Ignore("bin/", "node_modules/", ".env", ".serena/memories/");
+        await BoardSettleRig.Write(path, "src/bin/app.dll");
+        await BoardSettleRig.Write(path, "node_modules/left-pad/index.js");
         _ = Directory.CreateDirectory(Path.Combine(path, ".serena", "memories"));   // empty
         _ = File.CreateSymbolicLink(Path.Combine(path, ".env"), Path.Combine(rig.Trees.Repo.Path, ".env"));
         var run = await rig.Run(BoardSettleRig.PullEvent());
@@ -241,12 +241,12 @@ public sealed class BoardSettleRunTreesTests
                 _ = await rig.Trees.Repo.Git("-C", path, "checkout", "-q", "-b", "feat/else");
                 break;
             case "an agent's report":
-                await Ignore(rig, "out/");
-                await Write(path, "out/report.md");
+                await rig.Ignore("out/");
+                await BoardSettleRig.Write(path, "out/report.md");
                 break;
             case "a file of secrets":
-                await Ignore(rig, ".env");
-                await Write(path, ".env");
+                await rig.Ignore(".env");
+                await BoardSettleRig.Write(path, ".env");
                 break;
             default:
                 HoldByAgents(rig, path, held);
@@ -270,21 +270,6 @@ public sealed class BoardSettleRunTreesTests
             default:
                 break;   // the run that goes on is set up by the caller
         }
-    }
-
-    // ignored in every tree of the repo, as a '.gitignore' on main would be
-    private static async Task Ignore(BoardSettleRig rig, params string[] rules)
-    {
-        var info = Path.Combine(rig.Trees.Repo.Path, ".git", "info");
-        _ = Directory.CreateDirectory(info);
-        await File.AppendAllLinesAsync(Path.Combine(info, "exclude"), rules, Token);
-    }
-
-    private static async Task Write(string tree, string file)
-    {
-        var path = Path.Combine(tree, file);
-        _ = Directory.CreateDirectory(Path.GetDirectoryName(path)!);   // why: a path in a tree has a folder
-        await File.WriteAllTextAsync(path, "work", Token);
     }
 
     /// <summary>Views that never catch up.</summary>

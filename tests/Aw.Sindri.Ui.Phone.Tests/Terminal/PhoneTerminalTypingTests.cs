@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.TextInput;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -286,6 +287,9 @@ public sealed partial class PhoneTerminalTypingTests
         await Until(() => scroll.Offset.Y > 100);
         var middle = scroll.TranslatePoint(new Point(scroll.Bounds.Width / 2, scroll.Bounds.Height / 2), window)!.Value;
         _ = window.FocusManager!.Focus(element: null);
+
+        // why: the same as in the Mate chat (issue 6137): after Done the box would keep its focus and no tap would open the keyboard
+        Assert.Equal(TextInputReturnKeyType.Return, TextInputOptions.FromStyledElement(box).ReturnKeyType);
 
         window.MouseDown(middle, MouseButton.Left);
         window.MouseUp(middle, MouseButton.Left);
