@@ -19,6 +19,9 @@ internal sealed class RebuildGate(TimeProvider clock, Func<bool> underPressure)
         return info.HighMemoryLoadThresholdBytes > 0 && info.MemoryLoadBytes >= info.HighMemoryLoadThresholdBytes;
     }
 
+    /// <summary>Whether <paramref name="job"/> only waits for a code index job to leave the turn (issue 6321).</summary>
+    internal bool WaitsForCodeIndex(JobId job) => throw new NotSupportedException();
+
     internal async ValueTask<IDisposable?> Enter(JobKind kind, JobId job, bool automatic, Action<string> report, CancellationToken cancellationToken)
     {
         if (Work(kind) is not { } work)

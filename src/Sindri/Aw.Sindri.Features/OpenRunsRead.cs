@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Core.Views;
+using Aw.Sindri.Features.Jobs;
 
 namespace Aw.Sindri.Features;
 
@@ -20,9 +21,13 @@ namespace Aw.Sindri.Features;
 /// <param name="workflows">The workflows, for each one's name and slug.</param>
 /// <param name="runs">The runs in flight.</param>
 /// <param name="jobs">The 'jobs' view.</param>
-internal sealed class OpenRunsRead(ISessionSnapshot snapshot, IWorkflowStore workflows, IWorkflowRunStore runs, IJobViews jobs) : IOpenRuns
+/// <param name="rebuilds">The turn the costly builds take, which knows the jobs that only wait for it.</param>
+internal sealed class OpenRunsRead(ISessionSnapshot snapshot, IWorkflowStore workflows, IWorkflowRunStore runs, IJobViews jobs, RebuildGate rebuilds) : IOpenRuns
 {
     private static readonly JobKind[] _resumed = [JobKind.From("BuildCodeIndex"), JobKind.From("EmbedCodeIndex")];
+
+    // why: its service starts it again after a restart (ContextConceptScanService), so while it only waits, stopping it costs nothing (issue 6321)
+    private static readonly JobKind _scan = JobKind.From("ScanContextConcepts");
 
     public async ValueTask<Result<IReadOnlyList<OpenRun>>> Read(CancellationToken cancellationToken)
     {
@@ -41,7 +46,7 @@ internal sealed class OpenRunsRead(ISessionSnapshot snapshot, IWorkflowStore wor
             return running.Error;
         }
 
-        open.AddRange(running.Value.Where(static j => !_resumed.Contains(j.Kind)).OrderBy(static j => j.StartedAt).Select(Job));
+        open.AddRange(running.Value.Where(static j => !_resumed.Contains(j.Kind) && !(j.Kind == _scan && rebuilds.WaitsForCodeIndex(j.Id))).OrderBy(static j => j.StartedAt).Select(Job));
         return open;
     }
 
