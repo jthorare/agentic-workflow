@@ -85,7 +85,7 @@ internal sealed partial class TerminalViewViewModel
     }
 
     /// <summary>The server closed the socket with a code.</summary>
-    /// <param name="code">4001 replaced, 4015 no pane, 4016 gone; any other code retries like a drop.</param>
+    /// <param name="code">4001 replaced, 4015 no pane, 4016 gone, 4017 Sindri can't tell yet; any other code retries like a drop.</param>
     public void SocketClosed(int code)
     {
         _refused = false;
@@ -112,6 +112,10 @@ internal sealed partial class TerminalViewViewModel
                 (State, Side, _retryAt) = (TerminalState.Gone, TerminalSide.List, null);
                 IsDimmed = true;
                 Refresh();
+                break;
+            case 4017:
+                _lostAt = null;   // Sindri answered, so the 30 s rule for "can't reach Sindri" starts over
+                SocketDropped();
                 break;
             default:
                 SocketDropped();

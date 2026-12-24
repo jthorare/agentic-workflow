@@ -110,6 +110,31 @@ public sealed class TerminalSocketRouteTests
         Assert.Equal(((WebSocketCloseStatus)4019, SindriErrors.AgentTerminalLimitReached.Code), (r.CloseStatus, r.CloseStatusDescription));
     }
 
+    [Fact(Timeout = 30_000), Trait("Lane", "integration")]
+    public async Task A_session_that_cannot_be_checked_yet_is_upgraded_and_closed_4017()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await GoldenHost.Start(temporary: true, ct, extra: static services =>
+        {
+            _ = services.Replace(ServiceDescriptor.Singleton<ITerminalPaneLocator>(new UnknownPane()));
+            _ = services.Replace(ServiceDescriptor.Singleton<IHumanTokenStore>(new FixedTokenStore()));
+        });
+        using var socket = new ClientWebSocket();
+        await socket.ConnectAsync(new Uri(new UriBuilder(host.Http.BaseAddress!) { Scheme = "ws", Path = Route }.ToString()), ct);
+        var hello = $$"""{"t":"hello","v":1,"token":"{{host.Token.Value}}","cols":120,"rows":36}""";
+        await socket.SendAsync(Encoding.UTF8.GetBytes(hello), WebSocketMessageType.Text, endOfMessage: true, ct);
+
+        var closed = await socket.ReceiveAsync(new byte[4096], ct);
+
+        Assert.Equal((WebSocketMessageType.Close, 4017, "SND-AGENT-020"), (closed.MessageType, (int?)socket.CloseStatus, socket.CloseStatusDescription));
+    }
+
+    private sealed class UnknownPane : ITerminalPaneLocator
+    {
+        public ValueTask<Result<TerminalTarget>> Find(SessionRef session, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Result<TerminalTarget>>(SindriErrors.AgentPaneUnknown.With("no scan yet"));
+    }
+
     private sealed class LivePane : ITerminalPaneLocator
     {
         public ValueTask<Result<TerminalTarget>> Find(SessionRef session, CancellationToken cancellationToken) =>

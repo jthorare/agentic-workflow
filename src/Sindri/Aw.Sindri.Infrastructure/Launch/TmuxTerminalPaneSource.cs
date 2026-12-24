@@ -39,7 +39,9 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
         {
             if (await stream.Facts(cancellationToken).ConfigureAwait(false) is not { } initial)
             {
-                return SindriErrors.AgentPaneGone.With("tmux or the session is gone");
+                return stream.Slow
+                    ? SindriErrors.AgentPaneUnknown.With("tmux took too long to answer")
+                    : SindriErrors.AgentPaneGone.With("tmux or the session is gone");
             }
 
             stream.Seed(initial);
@@ -75,6 +77,7 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
         private int _attention = (int)PaneAttention.Focused;   // set by the receive loop, read by the pump after each capture
         private int _server;   // the pid of the tmux server that answered first; 0 until then
         private bool _gone;   // set when a later answer came from another server
+        private bool _slow;   // set while the last tmux call ran out of its budget
 
         public bool ReadOnly => false;
 
@@ -100,11 +103,13 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
                 var facts = await Facts(cancellationToken).ConfigureAwait(false);
                 if (facts is null)
                 {
+                    StopIfSlow();
                     yield break;   // tmux or the session went away, or another server took the socket: the socket closes with 4016
                 }
 
                 if (await Capture(facts, cancellationToken).ConfigureAwait(false) is not { } shown)
                 {
+                    StopIfSlow();
                     yield break;
                 }
 

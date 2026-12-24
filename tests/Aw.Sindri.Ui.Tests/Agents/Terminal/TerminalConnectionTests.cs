@@ -129,7 +129,7 @@ public sealed class TerminalConnectionTests
         for (var i = 0; i < 20; i++)
         {
             f.View.SocketClosed(4017);
-            f.Clock.Advance(TimeSpan.FromSeconds(10));
+            f.Clock.Advance(TimeSpan.FromSeconds(20));
             f.View.Tick();
             Assert.Equal(TerminalState.Connecting, f.View.State);
         }
