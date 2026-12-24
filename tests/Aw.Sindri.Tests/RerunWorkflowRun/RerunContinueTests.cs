@@ -103,6 +103,19 @@ public sealed class RerunContinueTests
         Assert.Empty(_starter.Requests);
     }
 
+    // why: a step that switched agents ran on under its pivot launch, whose terminal has another name
+    [Fact]
+    public async Task A_switched_step_whose_second_session_may_still_run_is_refused()
+    {
+        await EndedRun("idle: the agent sat idle at its prompt with no report");
+        _guard.Running = NodeRunAddress.Of(_source, N("b")).PivotLaunch();
+
+        var result = await Continue(_guard);
+
+        Assert.Equal(SindriErrors.GraphContinueRefused.Code, result.Error.Code);
+        Assert.Empty(_starter.Requests);
+    }
+
     [Fact]
     public async Task A_step_that_failed_another_way_is_refused()
     {
@@ -141,7 +154,10 @@ public sealed class RerunContinueTests
     {
         public string? Reason { get; set; }
 
-        public ValueTask<string?> Refusal(LaunchId launch, NodeRunAddress origin, CancellationToken cancellationToken) => ValueTask.FromResult(Reason);
+        public LaunchId? Running { get; set; }
+
+        public ValueTask<string?> Refusal(LaunchId launch, NodeRunAddress origin, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(launch == Running ? "the earlier session is still running" : Reason);
     }
 
     private sealed class Starter(InMemoryWorkflowRunStore runs, TimeProvider clock) : IGraphRunStarter
