@@ -140,6 +140,15 @@ fi
 # the timer's runs are heavy sessions of their own, however they were started. The jobs they start don't inherit it.
 case "$MODE" in tick | full) export AW_HEAVY_SESSION_PID=$$ ;; esac
 JOB=(env -u AW_HEAVY_SESSION_PID)
+# "${LIMITED[@]}" <minutes>m <command>: the time limit of a step, inside its heavy entry so that waiting doesn't count.
+# 124: it ran into the limit. timeout alone answers 137 when it had to KILL, and leaves a child that ignores TERM running
+# once its parent is gone: whatever is left of the step's process group is killed. set -m: else the step can't be interrupted.
+# shellcheck disable=SC2016
+LIMITED=(bash -c 'set -m; timeout -k 30 "$0" "$@" & p=$!; set +m; trap "kill -TERM $p 2> /dev/null" TERM INT HUP
+while :; do wait $p; rc=$?; kill -0 $p 2> /dev/null || break; done
+[ $rc != 137 ] || ! awk -v s=$SECONDS -v m="${0%m}" "BEGIN { exit !(s >= m * 60) }" || rc=124
+[ $rc != 124 ] || kill -KILL -- -$p 2> /dev/null
+exit $rc')
 for c in git jq gh flock; do command -v "$c" > /dev/null || die "$c is missing"; done
 
 # Neither git nor gh, nor anything they leave running, keeps the lock; a call over the network has a time limit.
@@ -320,7 +329,7 @@ out_of_space() { # log
 free_gb() { df -Pk "$W" | awk 'NR == 2 { print int($4 / 1048576) }'; }
 need_disk() {
   [ "$(free_gb)" -ge "$MIN_FREE_GB" ] && return 0
-  [ ! -d "$TREE" ] || { say "low disk: cleaning the loop's own build" >&2; (cd "$TREE" && AW_HEAVY_STATUS_FD=3 "$HEAVY" --light dotnet clean AgenticWorkflow.slnx -c Release 3>&2 > /dev/null 2>&1 9>&-); }
+  [ ! -d "$TREE" ] || { say "low disk: cleaning the loop's own build" >&2; (cd "$TREE" && AW_HEAVY_STATUS_FD=3 "$HEAVY" --light "${LIMITED[@]}" 15m dotnet clean AgenticWorkflow.slnx -c Release 3>&2 > /dev/null 2>&1 9>&-); }
   local free; free=$(free_gb)
   [ "$free" -ge "$MIN_FREE_GB" ] || fault "$free GB free on the disk, $MIN_FREE_GB needed"
 }
@@ -397,12 +406,12 @@ run() {
   need_disk
   (cd "$TREE" && PATH="$W/stubs:$PATH" "$@") > "$log" 2>&1 < /dev/null 9>&-
 }
-BUILD_LIMIT=45m # of a build of the whole solution; counted inside heavy, so waiting for a slot doesn't count
+BUILD_LIMIT=45m # of a build, of the whole solution or of one project
 LOCKED=-p:RestoreLockedMode=true # else a stale packages.lock.json is rewritten and the build passes
 # build <log> [more arguments]: 0 built, 1 it did not build (BUILD_RC)
 build() {
   local rc
-  run "$1" "$HEAVY" --expensive "${JOB[@]}" timeout "$BUILD_LIMIT" dotnet build AgenticWorkflow.slnx -c Release -warnaserror "$LOCKED" "${@:2}" && return 0
+  run "$1" "$HEAVY" --expensive "${JOB[@]}" "${LIMITED[@]}" "$BUILD_LIMIT" dotnet build AgenticWorkflow.slnx -c Release -warnaserror "$LOCKED" "${@:2}" && return 0
   rc=$?
   BUILD_RC=$rc
   ! machine_fault "$rc" "$1" || fault "the build of main ended with $rc"
@@ -430,7 +439,7 @@ test_project() {
   mkdir -p "$out/ctrf"
   # not through shm-tmp.sh: it sets a long TMPDIR of its own over ours
   [ ! -f "$TREE/scripts/ci/tmp-leak-check.sh" ] || wrap=(env "TMPDIR=$TEST_TMP" bash scripts/ci/tmp-leak-check.sh --)
-  run "$out/test.log" "$HEAVY" --light "${JOB[@]}" timeout 45m "${wrap[@]}" dotnet test --project "$dir" -c Release "$LOCKED" \
+  run "$out/test.log" "$HEAVY" --light "${JOB[@]}" "${LIMITED[@]}" 45m "${wrap[@]}" dotnet test --project "$dir" -c Release "$LOCKED" \
     --filter-not-trait Lane=heavy --ignore-exit-code 8 --results-directory "$out/ctrf" --report-xunit-ctrf
   rc=$?
   echo "$rc" > "$out/rc"
@@ -470,7 +479,7 @@ script_part() {
   if [ "$name" = bash-suites ] && [ $# -gt 0 ] && ! printf '%s\n' "$@" | grep -q '^('; then
     for s in "$@"; do # only the suites that failed, each in the runner's own sandbox
       i=$((i + 1))
-      run "$out/$i.run" "$HEAVY" --light "${JOB[@]}" bash scripts/ci/bash-tests.sh --run-one ser "$s" "$out" "$i"
+      run "$out/$i.run" "$HEAVY" --light "${JOB[@]}" "${LIMITED[@]}" 45m bash scripts/ci/bash-tests.sh --run-one ser "$s" "$out" "$i"
       rc=$(cat "$out/$i.rc" 2> /dev/null)
       [ "$rc" != 0 ] || { echo "$s" >> "$out/suites-passed"; continue; }
       ! machine_fault "${rc:-137}" "$out/$i.log" || fault "the suite $s ended with ${rc:-no result}"
@@ -480,7 +489,7 @@ script_part() {
   fi
   [ -n "$cmd" ] || { echo "(no such part in full-run.json)"; return; }
   limit=$(part_field "$name" minutes)
-  run "$out/$name.log" "$HEAVY" "--${slot:-light}" "${JOB[@]}" timeout "${limit:-45}m" bash -c "$cmd"
+  run "$out/$name.log" "$HEAVY" "--${slot:-light}" "${JOB[@]}" "${LIMITED[@]}" "${limit:-45}m" bash -c "$cmd"
   rc=$?
   # out of time says nothing about main: neither a failure nor a pass
   [ "$rc" != 124 ] || fault "the part $name ran into its time limit of ${limit:-45} minutes"
@@ -568,7 +577,7 @@ rerun() {
   fi
   # a project that a commit before the head doesn't have has none of the items; at the head that proves nothing
   [ -d "$TREE/$2" ] || { [ "$1" = "$HEAD_SHA" ] || cp "$3" "$out/absent"; return 0; }
-  run "$out/build.log" "$HEAVY" --light "${JOB[@]}" dotnet build "$2" -c Release -warnaserror "$LOCKED" || rc=$?
+  run "$out/build.log" "$HEAVY" --light "${JOB[@]}" "${LIMITED[@]}" "$BUILD_LIMIT" dotnet build "$2" -c Release -warnaserror "$LOCKED" || rc=$?
   if [ "$rc" != 0 ]; then
     ! machine_fault "$rc" "$out/build.log" || fault "the build of $2 ended with $rc"
     return 1
@@ -1119,7 +1128,7 @@ full_run() {
   no_fault full
   flush_outbox || unsent=2
   checkout "$HEAD_SHA"
-  (cd "$TREE" && AW_HEAVY_STATUS_FD=3 "$HEAVY" --light dotnet clean AgenticWorkflow.slnx -c Release 3>&2 > "$LOGS/clean.log" 2>&1 9>&-)
+  (cd "$TREE" && AW_HEAVY_STATUS_FD=3 "$HEAVY" --light "${LIMITED[@]}" 15m dotnet clean AgenticWorkflow.slnx -c Release 3>&2 > "$LOGS/clean.log" 2>&1 9>&-)
   exit "$unsent"
 }
 
