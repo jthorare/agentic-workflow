@@ -40,6 +40,16 @@ public sealed class CodeIndexEmbedServiceTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Every_tick_sweeps_the_old_index_files_also_with_nothing_to_embed_gh6149()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New).WithEmbeddings(CodeIndexJobsRig.Demo, LayerState.Ok);
+
+        _ = await Run();
+
+        Assert.Equal([CodeIndexJobsRig.Demo], _rig.Index.Swept);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_pending_embeddings_layer_starts_one_embed_of_that_repo_as_the_service_without_any_head_move()
     {
         _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New).WithEmbeddings(CodeIndexJobsRig.Demo, LayerState.Pending);
