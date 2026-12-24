@@ -29,7 +29,8 @@ internal sealed record CardRunProgressInput(
         get
         {
             var at = NodeRuns.Where(static r => r.Status is NodeRunStatus.Running or NodeRunStatus.Waiting).ToList();
-            return at.Count > 0 && at.TrueForAll(r => Spec?.Nodes.FirstOrDefault(n => n.Id == r.NodeId)?.Type is "wait" or PrWaitBlock.TypeName);
+            return at.Count > 0 && at.TrueForAll(r => Waits(Spec?.Nodes.FirstOrDefault(n => n.Id == r.NodeId)?.Type));
         }
     }
+    private static bool Waits(string? type) => string.Equals(type, "wait", StringComparison.Ordinal) || string.Equals(type, PrWaitBlock.TypeName, StringComparison.Ordinal);
 }
