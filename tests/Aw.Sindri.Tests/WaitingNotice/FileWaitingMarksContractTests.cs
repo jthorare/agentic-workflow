@@ -14,5 +14,5 @@ public sealed class FileWaitingMarksContractTests : WaitingMarksContract, IDispo
 
     public void Dispose() => _home.Dispose();
 
-    protected override IWaitingMarks Create() => new FileWaitingMarks(new SindriSettings(_home.Path, System.IO.Path.Combine(_home.Path, "profile.yaml")));
+    protected override IWaitingMarks Create() => new FileWaitingMarks(new SindriSettings(_home.Path, Path.Combine(_home.Path, "profile.yaml")));
 }

@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Kernel.Ids;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
@@ -79,7 +80,7 @@ public sealed class TellWaitingServiceTests
     public async Task Restart_tells_nothing_twice()
     {
         using var home = new TempHome();
-        var settings = new SindriSettings(home.Path, System.IO.Path.Combine(home.Path, "profile.yaml"));
+        var settings = new SindriSettings(home.Path, Path.Combine(home.Path, "profile.yaml"));
         await Ask(1);
         Advance(20);
         using (var marks = new FileWaitingMarks(settings))
@@ -159,12 +160,12 @@ public sealed class TellWaitingServiceTests
 
     private const string SeedType = "test.seed";
 
-    private sealed class SeedRows(Func<IViewRows, ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>>> write) : IProjection
+    private sealed class SeedRows(Func<IViewRows, ValueTask<Result<Unit>>> write) : IProjection
     {
         public IReadOnlyList<string> Views => [ViewNames.Boards, ViewNames.BoardCards, ViewNames.BoardCardHistory];
 
         public bool Handles(string eventType) => eventType == SeedType;
 
-        public async ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>> Apply(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken) => await write(rows);
+        public async ValueTask<Result<Unit>> Apply(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken) => await write(rows);
     }
 }

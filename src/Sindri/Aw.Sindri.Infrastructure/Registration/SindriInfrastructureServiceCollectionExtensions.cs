@@ -40,6 +40,7 @@ using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Toolkits;
 using Aw.Sindri.Core.Views;
+using Aw.Sindri.Core.WaitingNotices;
 using Aw.Sindri.Core.Workflow.Blocks;
 using Aw.Sindri.Core.Workflow.Engine.Effects;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
@@ -214,7 +215,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<IHarnessVersions, CommandHarnessVersions>().AddSingleton<Core.Remote.IPairedDeviceStore, Remote.SqlitePairedDeviceStore>().AddSingleton<Core.Remote.IRemoteEntropy, Remote.CryptoRemoteEntropy>()   // boards PR 13: paired devices
             .AddSingleton<IOsNotifier>(static _ => OperatingSystem.IsLinux() ? new NotifySendNotifier() : new OsascriptNotifier())   // engine P6 unit (c): the only OS notifiers (README X5, X50)
             .AddSingleton<IDeskNotices, FileDeskNotices>()           // engine P6 unit (c): notifications.jsonl
-            .AddSingleton<Aw.Sindri.Core.WaitingNotices.IWaitingMarks, FileWaitingMarks>()   // #3026: each waiting row is told once, also after a restart
+            .AddSingleton<IWaitingMarks, FileWaitingMarks>()   // #3026: each waiting row is told once, also after a restart
             .AddSingleton<ITextScrubber>(new RedactingScrubber(Redactor.Default))
             .AddSingleton<ISecretFinder>(new RedactingSecretFinder(Redactor.Default))
             .AddSingleton<Core.Health.ISelfHealDrafts>(static sp => new Health.FileSelfHealDrafts(Path.Combine(sp.GetRequiredService<SindriSettings>().StateDirectory, "self-heal", "drafts")));   // Boards PR 9: Tier-2 self-heal drafts
