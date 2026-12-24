@@ -148,7 +148,7 @@ remove_folder() {
 # this script writes to is removed: the link itself, never its target. find doesn't go into a folder that is a link.
 drop_links() {
   local folder="$DIR" sub
-  for sub in "" /bin /home /home/.ssh /home/work /ssh /log /tmp /s /s/tmux /state /state/cache /state/cache/bin; do
+  for sub in "" /bin /user /user/.ssh /user/work /ssh /log /tmp /s /s/tmux /state /state/cache /state/cache/bin; do
     [ ! -e "${folder:?}$sub" ] && [ ! -L "${folder:?}$sub" ] || find "${folder:?}$sub" -maxdepth 1 -type l -exec rm -f {} +
   done
 }
@@ -160,7 +160,7 @@ environment() {
     ! ls -d "$d"/shared/Microsoft.NETCore.App/10.* > /dev/null 2>&1 || { dotnet="$d"; break; }
   done
   cat <<ENV
-HOME=$DIR/home
+HOME=$DIR/user
 PATH=$DIR/bin:/usr/bin:/bin:/usr/sbin:/sbin
 SHELL=/bin/bash
 TERM=xterm-256color
@@ -177,7 +177,7 @@ AW_STATE_DIR=$DIR/state
 AW_SINDRI_APP_NO_MCP=1
 AW_TOOLKIT=$ROOT
 TMUX_TMPDIR=$DIR/s/tmux
-GIT_CONFIG_GLOBAL=$DIR/home/.gitconfig
+GIT_CONFIG_GLOBAL=$DIR/user/.gitconfig
 GIT_CONFIG_NOSYSTEM=1
 GIT_SSH_COMMAND=/usr/bin/false
 GIT_TERMINAL_PROMPT=0
@@ -193,14 +193,14 @@ hook_provider() { case "$1" in codex) echo codex ;; cursor-agent) echo cursor ;;
 # Folders, stand-ins, the ssh server's keys and config. Everything is written again on each start.
 prepare() {
   local p f
-  mkdir -p "$DIR/bin" "$DIR/home/.ssh" "$DIR/home/work" "$DIR/s/tmux" "$DIR/state/cache/bin" "$DIR/tmp" "$DIR/log" "$DIR/ssh" || return 1
-  chmod 700 "$DIR/s/tmux" "$DIR/home/.ssh"
+  mkdir -p "$DIR/bin" "$DIR/user/.ssh" "$DIR/user/work" "$DIR/s/tmux" "$DIR/state/cache/bin" "$DIR/tmp" "$DIR/log" "$DIR/ssh" || return 1
+  chmod 700 "$DIR/s/tmux" "$DIR/user/.ssh"
   # A login shell of macOS puts /etc/paths first (path_helper), and Homebrew's folder can hold a model program. The files
-  # in the test home run after that and set PATH again.
+  # in its HOME run after that and set PATH again.
   for f in .bash_profile .profile .zprofile .zshrc; do
-    echo "export PATH='$DIR/bin:/usr/bin:/bin:/usr/sbin:/sbin'" > "$DIR/home/$f"
+    echo "export PATH='$DIR/bin:/usr/bin:/bin:/usr/sbin:/sbin'" > "$DIR/user/$f"
   done
-  printf '[user]\n\tname = Test\n\temail = test@example.invalid\n[credential]\n\thelper =\n' > "$DIR/home/.gitconfig"
+  printf '[user]\n\tname = Test\n\temail = test@example.com\n[credential]\n\thelper =\n' > "$DIR/user/.gitconfig"
   # Programs that would reach the owner: the keychain, the browser, notifications, other computers, GitHub, the Mac's sleep.
   # rex: Sindri looks for it on PATH first, so this one is found before the system folders it also searches.
   for p in security open osascript ssh gh caffeinate terminal-notifier rex; do
@@ -234,13 +234,13 @@ STUB
   # What sshd runs for every command of a connection. $SSH_ORIGINAL_COMMAND is what the client asked for.
   script "$DIR/ssh/command" 'SSH_CONNECTION="$SSH_CONNECTION" /bin/sh -c "$SSH_ORIGINAL_COMMAND"'
   [ -f "$DIR/ssh/host_key" ] || ssh-keygen -q -t ed25519 -N '' -C test-computer -f "$DIR/ssh/host_key" || return 1
-  [ -f "$DIR/home/.ssh/authorized_keys" ] || : > "$DIR/home/.ssh/authorized_keys"
+  [ -f "$DIR/user/.ssh/authorized_keys" ] || : > "$DIR/user/.ssh/authorized_keys"
   cat > "$DIR/ssh/sshd_config" <<CONF
 Port $SSH_PORT
 ListenAddress 127.0.0.1
 HostKey $DIR/ssh/host_key
 PidFile none
-AuthorizedKeysFile $DIR/home/.ssh/authorized_keys
+AuthorizedKeysFile $DIR/user/.ssh/authorized_keys
 AuthenticationMethods publickey
 PasswordAuthentication no
 KbdInteractiveAuthentication no
@@ -290,13 +290,13 @@ check_ssh() {
   fi
   # A real login with a key made for this check, taken out again after it.
   [ -f "$DIR/ssh/check_key" ] || ssh-keygen -q -t ed25519 -N '' -C check -f "$DIR/ssh/check_key" || fail "ssh-keygen failed"
-  cp "$DIR/home/.ssh/authorized_keys" "$DIR/ssh/authorized_keys.kept"
-  cat "$DIR/ssh/check_key.pub" >> "$DIR/home/.ssh/authorized_keys"
+  cp "$DIR/user/.ssh/authorized_keys" "$DIR/ssh/authorized_keys.kept"
+  cat "$DIR/ssh/check_key.pub" >> "$DIR/user/.ssh/authorized_keys"
   "$SSH" -F /dev/null -p "$SSH_PORT" -i "$DIR/ssh/check_key" -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes \
     -o ConnectTimeout=10 -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile="$DIR/ssh/known_hosts" -o StrictHostKeyChecking=accept-new \
     "$(id -un)@127.0.0.1" "sindri remote status --json" > "$DIR/log/ssh-check.log" 2>&1
   local rc=$?
-  cp "$DIR/ssh/authorized_keys.kept" "$DIR/home/.ssh/authorized_keys"
+  cp "$DIR/ssh/authorized_keys.kept" "$DIR/user/.ssh/authorized_keys"
   [ "$rc" = 0 ] && grep -Eq '"listening": *true' "$DIR/log/ssh-check.log" ||
     fail "macOS refused the ssh server's login or its command (see $DIR/log/sshd.log and ssh-check.log). Remote Login stays off."
 }
@@ -307,7 +307,7 @@ stand_in_terminal() {
   local socket="$DIR/s/tmux/tmux-$(id -u)/stand-in"
   if [ "${#socket}" -gt 103 ]; then say "no stand-in terminal: the tmux socket path is over 103 characters"; return 0; fi
   # shellcheck disable=SC2046 # one assignment a line, and no line holds a space outside its quotes
-  eval "/usr/bin/env -i$(environment | quoted) '$DIR/bin/tmux' -f /dev/null -L stand-in new-session -d -s stand-in -x 60 -y 30 -c '$DIR/home/work' '$DIR/bin/claude'" \
+  eval "/usr/bin/env -i$(environment | quoted) '$DIR/bin/tmux' -f /dev/null -L stand-in new-session -d -s stand-in -x 60 -y 30 -c '$DIR/user/work' '$DIR/bin/claude'" \
     >> "$DIR/log/tmux.log" 2>&1 || say "no stand-in terminal (see $DIR/log/tmux.log)"
 }
 
@@ -336,7 +336,7 @@ start() {
   p="$(sed -n 's/.*"temporal" *: *{[^}]*"pid" *: *\([0-9]*\).*/\1/p' "$DIR/s/control.json" 2> /dev/null)"
   [ -z "$p" ] || record "$p" temporal
   # shellcheck disable=SC2086 # the words of the env line
-  background sshd "$DIR/log/sshd.log" /usr/bin/env -i HOME="$DIR/home" PATH=/usr/bin:/bin "$SSHD" -D -f "$DIR/ssh/sshd_config" -E "$DIR/log/sshd.log"
+  background sshd "$DIR/log/sshd.log" /usr/bin/env -i HOME="$DIR/user" PATH=/usr/bin:/bin "$SSHD" -D -f "$DIR/ssh/sshd_config" -E "$DIR/log/sshd.log"
   sleep 1
   p="$(running sshd)" && wait_for 10 answers "$SSH_PORT" || fail "macOS refused the ssh server (see $DIR/log/sshd.log). Remote Login stays off."
   check_ssh "$p"
@@ -354,7 +354,7 @@ status() {
   listening || { say "the remote port is closed"; return 1; }
   cat <<INFO
 In the phone app, add a computer:  host 127.0.0.1  port $SSH_PORT  user $(id -un)
-Then add the app's key line to:    $DIR/home/.ssh/authorized_keys
+Then add the app's key line to:    $DIR/user/.ssh/authorized_keys
 Sindri commands on it:             $DIR/bin/sindri <command>   (port $PORT, remote port $REMOTE_PORT)
 INFO
 }
