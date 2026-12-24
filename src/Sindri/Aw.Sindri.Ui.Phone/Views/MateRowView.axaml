@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aw.Sindri.Ui.Phone.Mate"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.MateRowView"
+             x:DataType="m:MateTab">
+  <!-- Beside the computer, in the size of its chip, so that both fit the closed phone at large text too. -->
+  <UserControl.Styles>
+    <Style Selector="Button.phone.small">
+      <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Caption}" />
+      <Setter Property="Padding" Value="8,0" />
+    </Style>
+  </UserControl.Styles>
+  <v:MateButtonsView IsVisible="{Binding !IsEmpty}" />
+</UserControl>

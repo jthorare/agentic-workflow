@@ -258,7 +258,7 @@ The same table is in all three packets. This is the original.
 |---|---|---|
 | `Infrastructure/Ledger/Migrations/00NN_*.sql` | the merger | Work with the name `00NN_<topic>.sql` in the PR text. Take the next free number only in the last commit before the merge. After the merge the file never changes, comments included. |
 | `Core/Views/ViewSchema.cs`, `ViewRowShapeTests.cs` | the merger | Take main's number plus 1 at the merge. Never two version steps in one PR. |
-| `*/PublicAPI.Unshipped.txt` | nobody | Merged by union. After a merge of main, build and fix what the analyzer names. |
+| `*/PublicAPI.Unshipped*.txt` | nobody | In `Aw.Sindri.Core` and `Aw.Sindri.Features`, a new line goes into your team's file: `PublicAPI.Unshipped.Engine.txt` (linux), `PublicAPI.Unshipped.Boards.txt` (work), `PublicAPI.Unshipped.Remote.txt` (mac). Merged by union. After a merge of main, build and fix what the analyzer names. |
 | `Host/SindriJsonContext.cs` | linux | Closed for new types from L0 on. New types go in the context of your area: `SindriBoardsJsonContext.cs` (work), `SindriRemoteJsonContext.cs` (mac), `SindriEngineJsonContext.cs` (linux). Until L0 is merged: linux only. |
 | `Core/Events/EventCatalog.cs`, `Core/SindriErrors.cs`, `Host/Mcp/FencePlan.cs`, `Ui/ViewModels/Labels.Actions.cs`, `Host/Commands/Usage.cs` | linux | Add your lines in a partial file of your area. If the class has none, make one. Touch the main file only with one line. |
 | `SindriApiContract.cs` | the merger | Take main's version plus 1 at the merge. |

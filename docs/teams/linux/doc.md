@@ -301,7 +301,7 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 | [#4842](https://github.com/jthorare/agentic-workflow/issues/4842) | a map build can store a secret |  | L17 |
 | [#5283](https://github.com/jthorare/agentic-workflow/issues/5283) | a normal private key passes the check before a commit |  | L17 |
 | [#4219](https://github.com/jthorare/agentic-workflow/issues/4219) | text of a model reaches an agent unmarked |  | L17 |
-| [#1099](https://github.com/jthorare/agentic-workflow/issues/1099) | an agent session never has the owner's rights, also without the sandbox |  | L17 |
+| [#1099](https://github.com/jthorare/agentic-workflow/issues/1099) | the docs say that only the sandbox keeps the owner's token from a launched agent |  | L17 |
 | [#5121](https://github.com/jthorare/agentic-workflow/issues/5121) | setup can delete files behind a linked folder |  | L18 |
 
 ### Wave 3, projects and next repairs
