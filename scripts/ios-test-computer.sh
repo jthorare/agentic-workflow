@@ -140,7 +140,8 @@ naming() {
 
 # Deletes the folder. The mark goes last, so that a delete that fails can be run again.
 remove_folder() {
-  find "${DIR:?}" -mindepth 1 -maxdepth 1 ! -name "$MARK" -exec rm -rf {} + && rm -f "${DIR:?}/$MARK" && rmdir "${DIR:?}"
+  local folder="$DIR"
+  find "${folder:?}" -mindepth 1 -maxdepth 1 ! -name "$MARK" -exec rm -rf {} + && rm -f "${folder:?}/$MARK" && rmdir "${folder:?}"
 }
 
 # The fixed environment of every process of the test computer, as NAME=value lines.
