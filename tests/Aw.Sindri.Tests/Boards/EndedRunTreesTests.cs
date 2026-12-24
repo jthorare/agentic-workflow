@@ -1,9 +1,12 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Tests.Worktrees;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -123,6 +126,19 @@ public sealed class EndedRunTreesTests
         Assert.Contains(reason, kept.For(path), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task The_worktree_list_says_why_a_runs_tree_stayed()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (path, _) = await rig.RunTree(Trigger(), status: "failed");
+
+        Assert.Equal(0, await Pass(rig, rig.Trees.Kept));
+
+        var listed = (await rig.Trees.List(WorktreeRig.Human())).Value;
+        var tree = Assert.Single(listed.Worktrees, w => string.Equals(w.Path, path, StringComparison.Ordinal));
+        Assert.Contains("kept until", tree.Kept, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("2d", null)]
     [InlineData("soon", "worktrees.keep_after_run")]
@@ -163,7 +179,9 @@ public sealed class EndedRunTreesTests
                 rig.Sessions = new InMemorySessionSnapshot();
                 break;
             case "a later run that continues in it":
-                _ = await rig.Run(new JsonObject { ["kind"] = "rerun", ["fromNode"] = "build", ["continue"] = new JsonObject { ["origin"] = run } }.ToJsonString());
+                var trigger = new JsonObject { ["kind"] = "rerun", ["fromNode"] = "build", ["continue"] = new JsonObject { ["origin"] = run } }.ToJsonString();
+                var later = CardGateRig.Run(41);
+                await rig.Cards.H.Record(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(later, CardGateRig.Workflow, 1, trigger, "human:cli", WorkflowRunMode.Live), "test.run-started:" + later.Value);
                 await rig.Cards.H.Boards.CatchUp();
                 break;
             case "a branch somebody took it for":

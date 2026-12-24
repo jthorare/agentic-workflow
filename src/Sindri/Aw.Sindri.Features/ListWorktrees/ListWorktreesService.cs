@@ -19,8 +19,9 @@ namespace Aw.Sindri.Features.ListWorktrees;
 /// <param name="pulls">The PR state of each worktree's branch, from stored records.</param>
 /// <param name="folders">The folders' real paths and the live session in each.</param>
 /// <param name="logger">Where a PR read that threw is logged.</param>
+/// <param name="kept">Why the cleanup of ended runs left a tree, or null when there is no cleanup.</param>
 internal sealed partial class ListWorktreesService(
-    WorktreeAccess access, IWorktreeRegistry registry, WorktreeReads reads, IWorktreeSizes sizes, IWorktreePulls pulls, WorktreeFolders folders, ILogger<ListWorktreesService> logger)
+    WorktreeAccess access, IWorktreeRegistry registry, WorktreeReads reads, IWorktreeSizes sizes, IWorktreePulls pulls, WorktreeFolders folders, ILogger<ListWorktreesService> logger, EndedRunKept? kept = null)
     : IService<ListWorktreesRequest, ListWorktreesResponse>
 {
     public async ValueTask<Result<ListWorktreesResponse>> Handle(ListWorktreesRequest request, CancellationToken cancellationToken)
@@ -108,7 +109,7 @@ internal sealed partial class ListWorktreesService(
 
             foreach (var orphan in orphans.Where(o => seen.Add(o.Path)))
             {
-                views.Add(new WorktreeView(WorktreeId: null, orphan.Path, name, orphan.Branch, string.Empty, Reclaimable: false, Tracked: false, Dirty: false, Merged: false, Missing: false, WorkflowTree.OwnerOf(orphan.Branch)));
+                views.Add(new WorktreeView(WorktreeId: null, orphan.Path, name, orphan.Branch, string.Empty, Reclaimable: false, Tracked: false, Dirty: false, Merged: false, Missing: false, WorkflowTree.OwnerOf(orphan.Branch)) { Kept = kept?.For(orphan.Path) });
             }
         }
 

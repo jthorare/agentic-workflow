@@ -33293,3 +33293,7 @@ Aw.Sindri.Core.Worktrees.ILaunchWorktrees.KeepAfterRun(System.Threading.Cancella
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.SeesHolders.get -> bool
 Aw.Sindri.Core.Worktrees.WorktreeView.Kept.get -> string?
 Aw.Sindri.Core.Worktrees.WorktreeView.Kept.init -> void
+Aw.Sindri.Core.Worktrees.EndedRunKept
+Aw.Sindri.Core.Worktrees.EndedRunKept.EndedRunKept() -> void
+Aw.Sindri.Core.Worktrees.EndedRunKept.For(string! path) -> string?
+Aw.Sindri.Core.Worktrees.EndedRunKept.Replace(System.Collections.Generic.IReadOnlyDictionary<string!, string!>! reasons) -> void

@@ -80,8 +80,9 @@ internal sealed class BoardSettleRig : IDisposable
         var views = Cards.H.Boards.Views.Views;
         var folders = new FileRepoScanTree(Trees.Repo.Path);
         var repos = new BoardRepos(slice.Profiles, folders, slice.Clock, new DefaultBoardsSeen());
-        var runTrees = new CardRunWorktrees(views, repos, Trees.Inspector, Trees.Launch, folders);
-        return new EndedRunTrees(views, repos, runTrees, Trees.Registry, inspect(Trees.Inspector), Trees.Removal, new WorktreeAgents(Sessions, folders, slice.Clock), Trees.Launch, kept, folders, slice.Clock);
+        var inspector = inspect(Trees.Inspector);
+        var runTrees = new CardRunWorktrees(views, repos, inspector, Trees.Launch, folders);
+        return new EndedRunTrees(views, repos, runTrees, Trees.Registry, inspector, Trees.Removal, new WorktreeAgents(Sessions, folders, slice.Clock), Trees.Launch, kept, folders, slice.Clock);
     }
 
     /// <summary>The settler of one process.</summary>

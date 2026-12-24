@@ -156,6 +156,8 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
         }
     }
 
+    public bool SeesHolders => OperatingSystem.IsLinux() && Directory.Exists("/proc");
+
     public ValueTask<string?> HeldBy(string path, CancellationToken cancellationToken)
     {
         if (!OperatingSystem.IsLinux() || !Directory.Exists("/proc"))
