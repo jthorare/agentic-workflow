@@ -4,6 +4,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Features.SessionExit;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.SessionReports;
 
 namespace Aw.Sindri.Tests.SessionExit;
@@ -24,15 +25,18 @@ public sealed class SessionExitTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private readonly Terminal _terminal = new();
+    private readonly FakeGraphLaunchRuns _runs = new();
 
     private SessionExitService Service() => new(_s.Events(), _sampler, _terminal);
 
     [Theory]
-    [InlineData(1, "boom")]
-    [InlineData(0, null)]
-    public async Task A_failed_agent_leaves_its_terminal_lines_on_session_ended(int code, string? expected)
+    [InlineData(1, true, "boom")]
+    [InlineData(0, true, null)]
+    [InlineData(1, false, null)]   // the Mate, or a session the owner opened: no graph run started it
+    public async Task Only_a_failed_workflow_step_leaves_its_terminal_lines_on_session_ended(int code, bool step, string? expected)
     {
         await _s.Started();
+        _runs.Record(A.SessionExitRequest().Build().LaunchId, step ? Core.Graph.Ids.WorkflowRunId.From("nightly@3:12") : null);
 
         _ = await Service().Handle(A.SessionExitRequest().WithExitCode(code).Build(), Token);
 
