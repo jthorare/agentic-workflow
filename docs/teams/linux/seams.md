@@ -1,6 +1,7 @@
 # Seams of the linux team
 
-Version 7, 2026-12-23. Written against `main` at fef41f835f. `linux` owns this file. `work` and `mac` build on it.
+Version 8, 2026-12-23. Written against `main` at fef41f835f. `linux` owns this file. `work` and `mac` build on it.
+**New in version 8, for work and mac:** 1 - `POST /sindri/attachments` takes a file without a card too. Then it is for the home Mate, and only the Mate may read it. 2 - From L46 on `POST /sindri/boards/cards/{card}/reply` takes `attachments`, by the same rules as the wake call.
 To change a seam: open an issue titled `[seam] <name>` with the label of the linux team. A seam changes only in this file, and only after the teams named in it have answered.
 Words: a **seat** is the one place on a card where an agent may work. A **step agent** is the agent a workflow step started. A **card's Mate** is the agent that takes typing when no step agent runs. A **launch** is one started agent session, with an id `LCH-...`.
 Everything here is an agent default unless it says "owner decision".
@@ -56,7 +57,7 @@ Answer `200` (repeated requests too) or `202` while the agent starts:
 - A wake that comes again with the `requestId` of a message taken back sends nothing. It answers `cancelled`.
 - "Send now" on a waiting message is this call, then a wake with `when: now`, `expectSeat` and a new id. The app keeps the text until the second call has answered.
 
-The phone may make these calls. It shows no button for `now`, `interrupt`, taking back or `effort` before the owner approved a picture.
+The phone may make these calls. It has no button for `now`, `interrupt`, taking back or `effort` today. Who adds one posts its picture first.
 
 What the server does, in this order, under the card's lock (`CardAutomationGate`):
 

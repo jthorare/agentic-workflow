@@ -228,7 +228,7 @@ Clawban doesn't look at usage. Our L21, L26 and L27 do.
 - Only the owner and the paired phone may use the last two. They name the seat they saw (`expectSeat`). Everyone else waits.
 - When `now` can't be done, the outcome is `queued`, with a `note`.
 - In the panel of W10, Enter waits. A second key sends now.
-- A message that still waits can be taken back, or sent now. It is delivered or taken back, never both. The row for it in W10 has no approved picture yet.
+- A message that still waits can be taken back, or sent now. It is delivered or taken back, never both. For its row in W10, the picture is posted first.
 
 **Tests:** `now` from a workflow: refused · `interrupt` while a tool runs: the text goes in once · an open question gets no `now` text from an agent · the same `requestId` sends once.
 

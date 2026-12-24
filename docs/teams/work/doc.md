@@ -278,7 +278,7 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 
 ### Project: Look and layout (wave 2)
 
-The owner wants Sindri to look better, with pages in a clearer order. Clawban is the reference for the design, under the rule for new features in [the protocol](../protocol.md). The issue is [#6076](https://github.com/jthorare/agentic-workflow/issues/6076), and the cards are W30 to W38. The owner approved the look on 2026-12-23: [a calm card](mockups/14-calm-card.png), [the top line](mockups/15-board-top-line.png), [the question form](mockups/16-question-form.png), [plain columns](mockups/17-plain-columns.png) and [the waiting list on every page](mockups/09-waiting-list.png). Only W36, the review page, still needs its own picture.
+The owner wants Sindri to look better, with pages in a clearer order. Clawban is the reference for the design, under the rule for new features in [the protocol](../protocol.md). The issue is [#6076](https://github.com/jthorare/agentic-workflow/issues/6076), and the cards are W30 to W38. The owner approved the look on 2026-12-23: [a calm card](mockups/14-calm-card.png), [the top line](mockups/15-board-top-line.png), [the question form](mockups/16-question-form.png), [plain columns](mockups/17-plain-columns.png) and [the waiting list on every page](mockups/09-waiting-list.png). W36, the review page, gets its own picture, which is posted first.
 
 1. **A shared base first.** One type scale, one set of spacings, one kind of chip, and one way to show empty, loading and error. It builds on `docs/sindri/DESIGN.md`.
 2. **Then single pages.** Each page takes the base. No page gets its own sizes or chips.
@@ -362,7 +362,7 @@ after linux L4
 
 ### Daily · Easy to read
 
-#6076; only W36 still needs a picture
+#6076; for W36 the picture is posted first
 
 - [One set of buttons and one chip](prs/pr-30.md): Every button is a main, plain or icon button, and every small label is the same chip Rollback: revert; each page has its own styles again
 - [Waiting, empty and broken look the same](prs/pr-31.md): Each page shows one kind of loading, empty and failed state, and failed always has a button Rollback: revert; the pages show their old text
@@ -421,7 +421,7 @@ The design of each is in [clawban.md](../clawban.md), with the changes to W7, W1
 2. W26, W27, W28 and W29 are the missions, in that order. They start after linux L48.
 3. How it looks: first the shared buttons, chips and states (W30, W31). After W6 the calm card and the board's top line (W32, W33). Then W34, W36, W37 and W38. There is no W35.
 4. Pages that an agent draws: W39 after linux L51, then W40 and W41.
-5. **Pictures:** all are approved, except those of W28, W36, W39 and W40 and the row of a waiting message in W10. Build none of those before the owner's yes. W30, W31, W37 and W38 follow the approved look and need none first.
+5. **Pictures:** all are approved, except those of W28, W36, W39 and W40 and the row of a waiting message in W10. For these, post the picture first, then build. Nobody waits for a yes. W30, W31, W37 and W38 follow the approved look and need none first.
 
 ### Two sweeps at the end
 

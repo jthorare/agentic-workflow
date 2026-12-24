@@ -371,7 +371,7 @@ D9 Notifications may go through Apple, only from computers the owner chooses. Th
 
 D10 The browser page is for laptops. Nothing is added for the iPhone. M13 therefore changes only its style, as in picture E1.
 
-D11 All 13 pictures are approved. The owner's words: 'yes that looks good to me'. In the evening a new picture of "Out of usage" replaced F1, also approved. A second one shows the same page while one agent has room. No yes is on record for that one: show it to the owner before you build it.
+D11 All 13 pictures are approved. The owner's words: 'yes that looks good to me'. In the evening a new picture of "Out of usage" replaced F1, also approved. A second one shows the same page while one agent has room. The owner saw that one and didn't answer. Post it with the choice, then build it.
 
 ## New work finds its place without a meeting
 
