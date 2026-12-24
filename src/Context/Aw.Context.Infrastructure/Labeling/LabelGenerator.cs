@@ -40,8 +40,7 @@ internal sealed class LabelGenerator(IModelPort model, IEgressScrubber egress, P
             var withPick = pickTokens + pack.Sum(l => PickTokens(l.Line));
             if (spent + Tokens(prompt) + answerCap + (spent > 0 ? withPick : 0) > maxTokens)
             {
-                return named.Count > 0 ? new Generated(named, Complete: false, Unavailable: null, spent) { Capped = true } : ContextErrors.LabelingUnavailable.With(string.Create(CultureInfo.InvariantCulture,
-                    $"the labeling pass would pass its {maxTokens} token cap before it named a cluster (fix: raise 'context.labeling.maxTokens' or label fewer clusters)"));
+                return named.Count > 0 ? new Generated(named, Complete: false, Unavailable: null, spent) { Capped = true } : NothingNamed(maxTokens, answered: spent > 0);
             }
 
             pickTokens = withPick;
@@ -60,11 +59,17 @@ internal sealed class LabelGenerator(IModelPort model, IEgressScrubber egress, P
         return new Generated(named, Complete: true, Unavailable: null, spent);
     }
 
-    internal static int Tokens(string text) => (text.Length + 3) / 4;
+    internal static int Tokens(string text) => Tokens(text.Length);
+
+    private static int Tokens(int chars) => (chars + 3) / 4;
+
+    private static Error NothingNamed(int maxTokens, bool answered) => ContextErrors.LabelingUnavailable.With(answered
+        ? string.Create(CultureInfo.InvariantCulture, $"the model answered and named no cluster before the pass reached its {maxTokens} token cap (fix: check which agent CLI answers, or raise 'context.labeling.maxTokens' so it is asked about more clusters)")
+        : string.Create(CultureInfo.InvariantCulture, $"the labeling pass would pass its {maxTokens} token cap before it named a cluster (fix: raise 'context.labeling.maxTokens' or label fewer clusters)"));
 
     // What asking Jev about one cluster is expected to cost; nothing when the pass asks for one label and so has no pick.
     private int PickTokens(string line) =>
-        candidates <= 1 ? 0 : ((line.Length + PickTextChars + ((candidates + 1) * PickOptionChars)) / 4) + LabelPickLimits.AnswerTokens;
+        candidates <= 1 ? 0 : Tokens(line.Length + PickTextChars + ((candidates + 1) * PickOptionChars)) + LabelPickLimits.AnswerTokens;
 
     // The packs already answered are kept (and paid for): the pass is incomplete, the build says 'degraded: labels', and the label cache leaves only the rest to the next pass. Null when no pack answered.
     private static Generated? Partial(List<(FileCluster, List<string>)> named, int spent) =>
