@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Wake gating (lever 1A): send-gate.sh + record-teammate-name.sh (PreToolUse)
-# and outbox-flush.sh (TeammateIdle). Deliberately NOT part of installing
+# and outbox-flush.sh (Stop and TeammateIdle). Deliberately NOT part of installing
 # judge itself — the user approves live steps one at a time, and "install judge"
 # silently turning on the send gate for every future SendMessage would
 # violate that. Split out in the style of install-context-guard.sh.
@@ -28,6 +28,7 @@ if [ "${1:-}" = "--uninstall" ]; then
   merge_hook "$SETTINGS_FILE" PreToolUse aw:send-gate null
   merge_hook "$SETTINGS_FILE" PreToolUse aw:record-teammate-name null
   merge_hook "$SETTINGS_FILE" TeammateIdle aw:outbox-flush null
+  merge_hook "$SETTINGS_FILE" Stop aw:outbox-flush null
   echo "  wake-gating: hook entries removed from $SETTINGS_FILE"
 
   OUTBOX_DIR="$STATE_DIR/judge/outbox"
@@ -99,5 +100,6 @@ cp "$ROOT/config/hooks/outbox-flush.sh" "$HOOKS_DIR/outbox-flush.sh"
 chmod +x "$HOOKS_DIR/outbox-flush.sh"
 FLUSH_ENTRY=$(jq -nc --arg c "$HOOKS_DIR/outbox-flush.sh # aw:outbox-flush" '{hooks:[{type:"command",command:$c}]}')
 merge_hook "$SETTINGS_FILE" TeammateIdle aw:outbox-flush "$FLUSH_ENTRY"
+merge_hook "$SETTINGS_FILE" Stop aw:outbox-flush "$FLUSH_ENTRY"   # the lead has no TeammateIdle (#6139)
 
 echo "  wake-gating: send-gate, record-teammate-name, outbox-flush hooks installed (lever 1A)"
