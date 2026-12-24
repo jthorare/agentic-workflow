@@ -140,6 +140,9 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>One differing title, name or description of a change route's 409 for a session. The opened value is fenced too: the route compares the text inside the fence the session sent back (#5340).</summary>
     internal static FencePlan LinearConflictField { get; } = new("sindri:linear", [new("opened"), new("linear")]);
 
+    /// <summary>One differing name or description of a project edit's 409 for a session: only Linear's value is text, the opened one is the hash the session sent (#5489).</summary>
+    internal static FencePlan LinearProjectConflictField { get; } = new("sindri:linear", [new("linear")]);
+
     /// <summary>POST /sindri/linear/issues for a session: the new issue's row, fenced as the list serves it.</summary>
     internal static FencePlan LinearIssueCreated { get; } = new("sindri:linear",
     [

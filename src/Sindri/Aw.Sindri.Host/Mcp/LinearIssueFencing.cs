@@ -16,6 +16,8 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
     // the edit's fields that hold text somebody typed in Linear; the others are ids and numbers
     private static readonly string[] _text = [LinearChangeFields.Title, LinearChangeFields.Description];
 
+    private static readonly string[] _projectText = [LinearProjectFields.Name, LinearProjectFields.Description];
+
     public IResult List(ListLinearIssuesResponse list) => Fenced(list, FencePlan.LinearIssues);
 
     public IResult One(GetLinearIssueResponse issue) => Fenced(issue, FencePlan.LinearIssue);
@@ -23,9 +25,9 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
     public Result<ChangeLinearIssueBody> Sent(ChangeLinearIssueBody body)
     {
         ArgumentNullException.ThrowIfNull(body);
-        if (body.Set?.FirstOrDefault(static f => _text.Contains(f.Key, StringComparer.Ordinal) && HoldsFence(f.Value)).Key is { } field)
+        if (Refusal(body.Set, _text) is { } refused)
         {
-            return SindriErrors.InvalidInput.With($"set.{field} holds the <untrusted> fence that reads put around Linear's text, so nothing was sent (fix: send the plain text, without the fence and its &lt; entities)");
+            return refused;
         }
 
         return body.Opened is { } opened ? body with { Opened = opened.ToDictionary(static f => f.Key, static f => Unfenced(f.Value), StringComparer.Ordinal) } : body;
@@ -33,16 +35,16 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
 
     public IResult Project(LinearProjectWriteView project) => Fenced(project, FencePlan.LinearProject);
 
-    public ChangeLinearProjectBody Opened(ChangeLinearProjectBody body)
+    public Result<ChangeLinearProjectBody> Sent(ChangeLinearProjectBody body)
     {
         ArgumentNullException.ThrowIfNull(body);
-        return body.Opened is { } opened ? body with { Opened = opened.ToDictionary(static f => f.Key, static f => Unfenced(f.Value), StringComparer.Ordinal) } : body;
+        return Refusal(body.Set, _projectText) is { } refused ? refused : body;
     }
 
     public (JsonElement Fields, JsonElement Project) Conflict(LinearProjectChangeConflict conflict)
     {
         ArgumentNullException.ThrowIfNull(conflict);
-        var fields = conflict.Fields.Select(f => f.Field is LinearProjectFields.Name or LinearProjectFields.Description ? Apply(f, FencePlan.LinearConflictField) : Plain(f));
+        var fields = conflict.Fields.Select(f => _projectText.Contains(f.Field, StringComparer.Ordinal) ? Apply(f, FencePlan.LinearProjectConflictField) : Plain(f));
         using var list = JsonDocument.Parse("[" + string.Join(',', fields.Select(static f => f.GetRawText())) + "]");
         return (list.RootElement.Clone(), Apply(conflict.Project, FencePlan.LinearProject));
     }
@@ -66,6 +68,10 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
         ArgumentNullException.ThrowIfNull(created);
         return new CreatedJson(location, Fenced(created, FencePlan.LinearIssueCreated, StatusCodes.Status201Created));
     }
+
+    private static Error? Refusal(Dictionary<string, JsonElement>? set, string[] text) => set?.FirstOrDefault(f => text.Contains(f.Key, StringComparer.Ordinal) && HoldsFence(f.Value)).Key is { } field
+        ? SindriErrors.InvalidInput.With($"set.{field} holds the <untrusted> fence that reads put around Linear's text, so nothing was sent (fix: send the plain text, without the fence and its &lt; entities)")
+        : null;
 
     // why: a new value is never unwrapped, so a fence sent back would reach Linear as text (#5340). The opening tag finds a whole or edited fence, the closing one at the end a fence whose head was cut off.
     private static bool HoldsFence(JsonElement value) =>

@@ -10,7 +10,7 @@ namespace Aw.Sindri.Host.Endpoints;
 /// <summary>
 /// The Linear project writes (boards spec D5, #4980; commands, the owner or an agent session): POST /sindri/linear/projects (201), POST /sindri/linear/projects/{project}/change and POST /sindri/linear/projects/{project}/updates. Each binds, calls one service and
 /// maps the result. An edit whose opened value Linear changed since is 409 SND-LINEAR-409 with the differing fields and Linear's project, and nothing was sent.
-/// A session may send an opened name or description back fenced, as it read it (#5489); its 409 has that text fenced.
+/// A session has no name or description of Linear's: it opens with their hashes, its answers carry hashes in place of the text, and a 409 shows it the cleaned copy, fenced (#5489). A new name or description that holds the fence is refused.
 /// </summary>
 internal static class LinearProjectWriteEndpoints
 {
@@ -24,7 +24,13 @@ internal static class LinearProjectWriteEndpoints
         _ = group.MapPost("/linear/projects/{project}/change", static async Task<IResult> (string project, ChangeLinearProjectBody body, IService<ChangeLinearProjectRequest, LinearProjectChangeResult> service, ICallerContextAccessor callers, ILinearIssueFencing fencing, HttpContext http, CancellationToken ct) =>
         {
             var session = callers.Current?.Class == CallerClass.Session;
-            var result = await service.Handle((session ? fencing.Opened(body) : body).ToRequest(project), ct).ConfigureAwait(false);
+            var sent = session ? fencing.Sent(body) : body;
+            if (sent.IsError)
+            {
+                return sent.ToHttpResult();
+            }
+
+            var result = await service.Handle(sent.Value.ToRequest(project), ct).ConfigureAwait(false);
             return result.IsError ? result.ToHttpResult()
                 : result.Value.Conflict is { } conflict ? Conflict(conflict, session ? fencing.Conflict(conflict) : Plain(conflict, http.RequestServices.GetRequiredService<JsonSerializerOptions>()))
                 : TypedResults.Ok(result.Value.Applied);

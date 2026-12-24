@@ -1,8 +1,12 @@
+using System.Text.RegularExpressions;
 using Aw.Context.Core;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Facade;
 using Aw.Context.Core.Linear;
 using Aw.Context.Core.Sources;
+using Aw.Context.Core.Sync;
+using Aw.Context.Core.Trust;
+using Aw.Context.Testing.Engine;
 using Aw.Kernel;
 
 namespace Aw.Context.Testing.Linear;
@@ -10,9 +14,9 @@ namespace Aw.Context.Testing.Linear;
 /// <summary>
 /// A scripted <see cref="IContextLinearProjectWrites"/> for the tests of whatever calls it. A test scripts the next write's outcome with <see cref="Next"/> or <see cref="NextError"/>, and gives a project to change or post on with <see cref="SetLive"/>;
 /// every call that gets past the session and limit checks is recorded in <see cref="Calls"/>. An unscripted create answers Applied with a project built from the draft, whose id is the client id; a change applies the sent fields to the live project;
-/// a status update answers Posted and stored, by <see cref="AuthorId"/> at <see cref="Now"/>. A change or an update of a project nobody set is SND-LINEAR-005.
+/// a status update answers Posted and stored, by <see cref="AuthorId"/> at <see cref="Now"/>. A change or an update of a project nobody set is SND-LINEAR-005. <see cref="AsStored"/> keeps a markdown link's text only, then cleans with <see cref="FakeScrubber"/>.
 /// </summary>
-public sealed class FakeContextLinearProjectWrites : IContextLinearProjectWrites
+public sealed partial class FakeContextLinearProjectWrites : IContextLinearProjectWrites
 {
     /// <summary>When every unscripted write happened.</summary>
     public static readonly DateTimeOffset Now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
@@ -86,6 +90,24 @@ public sealed class FakeContextLinearProjectWrites : IContextLinearProjectWrites
     }
 
     /// <inheritdoc />
+    public Result<LinearProjectView> AsStored(LinearProjectView live, ContextScope scope)
+    {
+        ArgumentNullException.ThrowIfNull(live);
+        if (Refuse(scope) is { } refused)
+        {
+            return refused;
+        }
+
+        var name = Clean(live.Name, singleLine: true);
+        var description = Clean(live.Description ?? string.Empty, singleLine: false);
+        return live with
+        {
+            Name = UntrustedFence.Cap(name.Text),
+            Description = string.IsNullOrWhiteSpace(description.Text) ? null : UntrustedFence.Cap(description.Text, RecordBatches.MaxDescription),
+        };
+    }
+
+    /// <inheritdoc />
     public ValueTask<Result<LinearProjectWriteOutcome>> CreateProject(LinearProjectDraft draft, LinearClientId clientId, ContextScope scope, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(draft);
@@ -119,6 +141,11 @@ public sealed class FakeContextLinearProjectWrites : IContextLinearProjectWrites
             scope, LinearWriteLimits.ProjectUpdate(update), new FakeLinearProjectWriteCall("PostProjectUpdate", projectId, update.ClientId, Update: update),
             _ => new LinearProjectUpdatePosted(new LinearProjectUpdateRow(ExternalId.From(update.ClientId.Value), projectId, update.Health, update.Body, AuthorId, Now), Stored: true));
     }
+
+    private static ScrubbedField Clean(string raw, bool singleLine) => new FakeScrubber().Clean(Link.Replace(raw, "${text}"), singleLine);
+
+    [GeneratedRegex(@"\[(?<text>[^\]]*)\]\([^)]*\)", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Link { get; }
 
     private static Error? Refuse(ContextScope scope)
     {

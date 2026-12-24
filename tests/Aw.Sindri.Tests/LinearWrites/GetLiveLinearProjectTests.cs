@@ -50,14 +50,14 @@ public sealed class GetLiveLinearProjectTests
     }
 
     [Fact]
-    public async Task A_session_reads_it_too()
+    public async Task A_session_reads_it_too_with_hashes_in_place_of_the_text()
     {
         _writes.SetLive(LinearProjectWriteScenarios.Live());
         using var entered = _slice.Callers.Enter(A.Caller().Launched().InRepo("web").Build());
 
         var result = await Read();
 
-        Assert.Equal("Sync worker", result.Value.Name);
+        Assert.Equal((null, null, LinearProjectWriteView.Hash("Sync worker")), (result.Value.Name, result.Value.Description, result.Value.NameSha256));
     }
 
     [Fact]

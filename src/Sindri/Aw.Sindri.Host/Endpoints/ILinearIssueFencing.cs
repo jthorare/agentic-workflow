@@ -51,18 +51,18 @@ internal interface ILinearIssueFencing
     /// <returns>The 201's JSON body with the title and the names fenced.</returns>
     public IResult Created(CreateLinearIssueResponse created, string location);
 
-    /// <summary>A live project as a session reads it (#5489).</summary>
+    /// <summary>A live project as a caller that asked for the fence reads it (#5489; a session's has no text to fence).</summary>
     /// <param name="project">The project.</param>
     /// <returns>The JSON answer with the name and description fenced.</returns>
     public IResult Project(LinearProjectWriteView project);
 
-    /// <summary>A session's project edit with its opened values out of the fence, as <see cref="Opened(ChangeLinearIssueBody)"/> does for an issue.</summary>
+    /// <summary>A session's project edit as it goes on: a new name or description that holds the fence is refused. Its opened values are hashes, so nothing is taken out of a fence.</summary>
     /// <param name="body">The edit as the session sent it.</param>
-    /// <returns>The edit; an opened value that isn't one whole fence, and every new value, stays as sent.</returns>
-    public ChangeLinearProjectBody Opened(ChangeLinearProjectBody body);
+    /// <returns>The edit unchanged, or SND-CLI-003.</returns>
+    public Result<ChangeLinearProjectBody> Sent(ChangeLinearProjectBody body);
 
     /// <summary>The members of a project edit's 409 as a session reads them.</summary>
     /// <param name="conflict">The conflict.</param>
-    /// <returns>The differing fields with a name's and a description's values fenced, and the project with its name and description fenced.</returns>
+    /// <returns>The differing fields with a name's and a description's Linear value fenced (the opened one is a hash), and the project with the name and description it has fenced.</returns>
     public (JsonElement Fields, JsonElement Project) Conflict(LinearProjectChangeConflict conflict);
 }

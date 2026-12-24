@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.LinearIssues;
 /// <summary>
 /// Reads one Linear project live (#5489), in this order: the caller (SND-AUTH-002 unless a person or an agent session, before anything is read); the project (SND-CLI-003); Linear's live read (SND-LINEAR-005 when Linear has none in the
 /// profile's teams). 'sindri linear project edit' sends these values as the opened ones, so the edit's conflict check compares Linear with Linear and never with Sindri's stored copy.
-/// The answer is Linear's own text, which the ingest clean never saw: the route fences it for a session.
+/// The answer's text is Linear's own, which the ingest clean never saw, so a session gets hashes in its place (<see cref="LinearProjectWriteView.ForSession"/>).
 /// </summary>
 /// <param name="callers">The current caller.</param>
 /// <param name="scopes">The owner's scope.</param>
@@ -37,6 +37,6 @@ internal sealed class GetLiveLinearProjectService(ICallerContextAccessor callers
         }
 
         var live = await engine.LiveProject(project, scope.Value, cancellationToken).ConfigureAwait(false);
-        return live.IsError ? LinearWriteFailures.Of(live.Error) : LinearProjectWriteView.Of(live.Value);
+        return live.IsError ? LinearWriteFailures.Of(live.Error) : LinearProjectWriteView.Of(live.Value).For(callers);
     }
 }

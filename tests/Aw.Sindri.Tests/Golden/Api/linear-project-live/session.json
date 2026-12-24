@@ -1,7 +1,16 @@
 {
-  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
-  "title": "SND-AUTH-002",
-  "status": 403,
-  "detail": "Reading a Linear project live is for the person at the keyboard (fix: run it from your own terminal or the app)",
-  "traceId": "<trace>"
+  "project": "linear:project/00000000-0000-4000-8000-0000000000b1",
+  "name": null,
+  "description": null,
+  "url": null,
+  "state": "started",
+  "leadId": "00000000-0000-4000-8000-0000000000a1",
+  "startDate": "2026-01-05",
+  "targetDate": "2026-02-27",
+  "teams": [
+    "ENG"
+  ],
+  "updatedAt": "2026-01-01T10:01:00.0000000Z",
+  "nameSha256": "a7cf0a597e87bca911db461a62c0f67ffe60bd1da2957d64ffcc23006cc2869f",
+  "descriptionSha256": "d3285cce8402d3a72ea3b3e89b5843b7a325f729e0fe0a4cd2f5f1cf050be6bb"
 }

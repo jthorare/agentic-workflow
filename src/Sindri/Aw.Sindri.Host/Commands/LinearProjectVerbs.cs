@@ -6,9 +6,9 @@ using Aw.Sindri.Host.Endpoints;
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
-/// 'sindri linear project create|edit|update' (boards spec D5, #4980): the owner's writes on Linear projects, clients of the /sindri/linear/projects routes. 'create' and 'update' send a fresh client id unless --client-id names the one an
+/// 'sindri linear project create|edit|update' (boards spec D5, #4980): the owner's and an agent session's writes on Linear projects, clients of the /sindri/linear/projects routes. 'create' and 'update' send a fresh client id unless --client-id names the one an
 /// earlier run printed: every error that may hide a write that was made ends with 'retry with --client-id &lt;id&gt;', so a retry never doubles it. 'edit' first reads the project live from Linear (GET /sindri/linear/projects/{project}, #5489) and
-/// sends only the fields given, each with Linear's value from that read as the opened one, so a field somebody changed in Linear between that read and the route's own is the route's 409 SND-LINEAR-409 (exit 1, nothing sent). The routes refuse an agent session (SND-AUTH-002).
+/// sends only the fields given, each with Linear's value from that read as the opened one, so a field somebody changed in Linear between that read and the route's own is the route's 409 SND-LINEAR-409 (exit 1, nothing sent). An agent session's live read has hashes in place of the name and the description, and they are what it sends back.
 /// 'sindri project edit' is a different verb: it changes what Sindri itself keeps about a project.
 /// </summary>
 /// <param name="client">The API client.</param>
@@ -66,7 +66,7 @@ internal sealed class LinearProjectVerbs(ControlPlaneClient client, Output outpu
         }
 
         var set = Set(command);
-        var sent = await client.Post<ChangeLinearProjectBody, LinearProjectChangeApplied>(Of(command) + "/change", new ChangeLinearProjectBody(LinearProjectOpened.Of(live.Value.Value, set.Keys), set), ct).ConfigureAwait(false);
+        var sent = await client.Post<ChangeLinearProjectBody, LinearProjectChangeApplied>(Of(command) + "/change", LinearProjectOpened.Body(live.Value.Value, set), ct).ConfigureAwait(false);
         return sent.IsError
             ? await LinearVerbs.Refused(output, sent.Error).ConfigureAwait(false)
             : await Answer(sent.Value, command.Json, sent.Value.Value.Warning, static a => (a.AlreadyApplied ? "nothing to change on " : "edited ") + a.Project.Project).ConfigureAwait(false);
