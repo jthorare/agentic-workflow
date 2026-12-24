@@ -10,3 +10,4 @@ Aw.Sindri.Core.Launch.IOpenTerminalPane.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.init -> void
 static readonly Aw.Sindri.Core.SindriErrors.AgentPaneUnknown -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Worktrees.WorktreeAccess.Repos(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<(string! Name, string! Root)>!>
