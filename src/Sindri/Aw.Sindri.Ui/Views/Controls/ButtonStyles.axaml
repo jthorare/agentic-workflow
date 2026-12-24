@@ -1,0 +1,171 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
+        xmlns:icons="using:Aw.Sindri.Ui.Views.Icons">
+  <!-- The presenter keeps the name PART_ContentPresenter, or a screen reader can't read authored content. The theme paints a
+       presenter of that name in every state, so the rule below takes its fill, border and ink away again: the face draws them. -->
+  <!-- The three kinds of button (#6076): main (filled, one per card, form or bar), plain (a hairline border) and icon (a bare mark,
+       which needs AutomationProperties.Name and a ToolTip). Add .danger to a main button that removes something. 28 high at least,
+       10 to the sides, Radius.SM. A press moves the words 1 px; the border stays where it is (#3190). A BusyButton at work keeps
+       its width: the spinner sits in the left padding and the words give way 3 px. Text is never dimmed (4.5:1). -->
+  <Style Selector=":is(Button).main, :is(Button).plain, :is(Button).icon">
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="Padding" Value="10,2" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="PART_Face" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <Panel>
+            <StackPanel Name="PART_Words" Orientation="Horizontal" Spacing="{StaticResource Space.XSM}"
+                        HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+              <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                RecognizesAccessKey="True" VerticalAlignment="Center" />
+              <TextBlock Name="PART_Keys" Classes="kbd" Text="{TemplateBinding (controls:BusyButton.KeyHint)}" VerticalAlignment="Center"
+                         IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                         AutomationProperties.AccessibilityView="Raw" />
+            </StackPanel>
+            <icons:StateIcon Name="PART_Spinner" Icon="Spinner" Width="8" Height="8" HorizontalAlignment="Left" VerticalAlignment="Center" />
+          </Panel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <!-- The spinner's place and visibility are styles, not template values, so the busy rules below win. -->
+  <Style Selector=":is(Button).main /template/ icons|StateIcon#PART_Spinner, :is(Button).plain /template/ icons|StateIcon#PART_Spinner, :is(Button).icon /template/ icons|StateIcon#PART_Spinner">
+    <Setter Property="IsVisible" Value="False" />
+    <Setter Property="Margin" Value="-10,0,0,0" />
+  </Style>
+  <Style Selector=":is(Button).main /template/ ContentPresenter#PART_ContentPresenter, :is(Button).plain /template/ ContentPresenter#PART_ContentPresenter, :is(Button).icon /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{x:Null}" />
+    <Setter Property="BorderBrush" Value="{x:Null}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}" />
+  </Style>
+  <Style Selector=":is(Button).main:pressed /template/ StackPanel#PART_Words, :is(Button).plain:pressed /template/ StackPanel#PART_Words, :is(Button).icon:pressed /template/ StackPanel#PART_Words">
+    <Setter Property="RenderTransform" Value="translateY(1px)" />
+  </Style>
+  <Style Selector=":is(Button).main:busy:pressed /template/ StackPanel#PART_Words, :is(Button).plain:busy:pressed /template/ StackPanel#PART_Words, :is(Button).icon:busy:pressed /template/ StackPanel#PART_Words">
+    <Setter Property="RenderTransform" Value="none" />
+  </Style>
+
+  <!-- main -->
+  <Style Selector=":is(Button).main">
+    <Setter Property="Background" Value="{DynamicResource Brush.Primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.OnPrimary}" />
+  </Style>
+  <Style Selector=":is(Button).main:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.PrimaryHoverFill}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.PrimaryHoverFill}" />
+  </Style>
+  <Style Selector=":is(Button).main:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.PrimaryPressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.PrimaryPressed}" />
+  </Style>
+  <Style Selector=":is(Button).main.danger">
+    <Setter Property="Background" Value="{DynamicResource Brush.ErrorFill}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.ErrorFill}" />
+  </Style>
+  <Style Selector=":is(Button).main.danger:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.ErrorFillHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.ErrorFillHover}" />
+  </Style>
+  <Style Selector=":is(Button).main.danger:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.ErrorFillPressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.ErrorFillPressed}" />
+  </Style>
+  <Style Selector=":is(Button).main TextBlock, :is(Button).main /template/ TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.OnPrimary}" />
+  </Style>
+  <Style Selector=":is(Button).main icons|StateIcon, :is(Button).main /template/ icons|StateIcon">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.OnPrimary}" />
+  </Style>
+
+  <!-- plain -->
+  <Style Selector=":is(Button).plain">
+    <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Rest}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
+  </Style>
+  <Style Selector=":is(Button).plain:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Lift}" />
+  </Style>
+  <Style Selector=":is(Button).plain:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Pressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Clickable.PressedBorder}" />
+  </Style>
+  <Style Selector=":is(Button).plain TextBlock, :is(Button).plain /template/ TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
+  </Style>
+  <Style Selector=":is(Button).plain icons|StateIcon, :is(Button).plain /template/ icons|StateIcon">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
+  </Style>
+
+  <!-- icon -->
+  <Style Selector=":is(Button).icon">
+    <Setter Property="MinWidth" Value="28" />
+    <Setter Property="Padding" Value="4,2" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Rest}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
+  </Style>
+  <Style Selector=":is(Button).icon:pointerover">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Lift}" />
+  </Style>
+  <Style Selector=":is(Button).icon:pressed">
+    <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Pressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Clickable.PressedBorder}" />
+  </Style>
+  <Style Selector=":is(Button).icon TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
+  </Style>
+  <Style Selector=":is(Button).icon icons|StateIcon">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
+  </Style>
+  <Style Selector=":is(Button).icon:pointerover TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
+  </Style>
+  <Style Selector=":is(Button).icon:pointerover icons|StateIcon">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
+  </Style>
+
+  <!-- off. Words given as a string take the button's own Foreground; authored TextBlocks need the rules below. -->
+  <Style Selector=":is(Button).main:disabled, :is(Button).plain:disabled, :is(Button).icon:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkTertiary}" />
+  </Style>
+  <Style Selector=":is(Button).main:disabled, :is(Button).plain:disabled">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
+  </Style>
+  <Style Selector=":is(Button).main:disabled TextBlock, :is(Button).plain:disabled TextBlock, :is(Button).icon:disabled TextBlock, :is(Button).main:disabled /template/ TextBlock, :is(Button).plain:disabled /template/ TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkTertiary}" />
+  </Style>
+  <Style Selector=":is(Button).main:disabled icons|StateIcon, :is(Button).plain:disabled icons|StateIcon, :is(Button).icon:disabled icons|StateIcon">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkTertiary}" />
+  </Style>
+
+  <!-- busy -->
+  <!-- The same 20 to the sides, shared so the spinner fits before the words: the width stays. -->
+  <Style Selector=":is(Button).main:busy, :is(Button).plain:busy">
+    <Setter Property="Padding" Value="13,2,7,2" />
+  </Style>
+  <Style Selector=":is(Button).main:busy /template/ icons|StateIcon#PART_Spinner, :is(Button).plain:busy /template/ icons|StateIcon#PART_Spinner, :is(Button).icon:busy /template/ icons|StateIcon#PART_Spinner">
+    <Setter Property="IsVisible" Value="True" />
+    <Setter Property="Spins" Value="True" />
+  </Style>
+  <!-- An icon button has no words to keep: the spinner takes the mark's place. -->
+  <Style Selector=":is(Button).icon:busy /template/ StackPanel#PART_Words">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <Style Selector=":is(Button).icon:busy /template/ icons|StateIcon#PART_Spinner">
+    <Setter Property="Margin" Value="5,0,0,0" />
+  </Style>
+</Styles>
