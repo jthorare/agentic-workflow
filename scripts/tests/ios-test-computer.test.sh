@@ -122,6 +122,11 @@ ok "no program outside the test folder" "" "$(grep -v "^$TMP/c/bin/" "$TMP/c/s/p
 ok "claude and codex are the stand-ins, also in a login shell" yes "$(grep -qx "$TMP/c/bin/claude" "$TMP/c/s/programs.txt" && grep -qx "$TMP/c/bin/codex" "$TMP/c/s/programs.txt" && echo yes)"
 ok "PATH is the test bin and the system's" "$TMP/c/bin:/usr/bin:/bin:/usr/sbin:/sbin" "$(sed -n 's/^PATH=//p' "$ENVF" 2> /dev/null)"
 
+if command -v tmux > /dev/null; then
+  n=0; while [ "$n" -lt 50 ] && ! ls "$TMP"/c/state/fleet/*/*.json > /dev/null 2>&1; do sleep 0.2; n=$((n + 1)); done
+  ok "the stand-in terminal reports itself to the Wall" 1 "$(ls "$TMP"/c/state/fleet/*/*.json 2> /dev/null | wc -l | tr -d ' ')"
+fi
+
 echo "No_owner_token_is_in_its_environment"
 ALLOWED='^(HOME|PATH|SHELL|TERM|LANG|TMPDIR|USER|LOGNAME|DOTNET_ROOT|DOTNET_CLI_TELEMETRY_OPTOUT|AW_SINDRI_HOME|AW_SINDRI_PORT|AW_SINDRI_REMOTE_PORT|AW_STATE_DIR|AW_SINDRI_APP_NO_MCP|AW_TOOLKIT|TMUX_TMPDIR|GIT_CONFIG_GLOBAL|GIT_CONFIG_NOSYSTEM|GIT_SSH_COMMAND|GIT_TERMINAL_PROMPT|PWD|SHLVL|_|OLDPWD|__CF_USER_TEXT_ENCODING|SSH_CONNECTION)='
 ok "serve sees allowed names only" "" "$(grep -vE "$ALLOWED" "$ENVF" 2> /dev/null | cut -d= -f1 | tr '\n' ' ')"

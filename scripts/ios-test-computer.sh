@@ -153,10 +153,11 @@ quoted() { local v; while IFS= read -r v; do printf " '%s'" "${v//\'/\'\\\'\'}";
 # script <file> <what follows the environment>
 script() { { echo '#!/bin/sh'; printf 'exec /usr/bin/env -i%s %s\n' "$(environment | quoted)" "$2"; } > "$1" && chmod 700 "$1"; }
 
+hook_provider() { case "$1" in codex) echo codex ;; cursor-agent) echo cursor ;; agy) echo antigravity ;; *) echo claude ;; esac; }
+
 # Folders, stand-ins, the ssh server's keys and config. Everything is written again on each start.
 prepare() {
   local p f
-  mkdir -p "$DIR" && chmod 700 "$DIR" && echo "$DIR" > "$DIR/$MARK" || return 1
   mkdir -p "$DIR/bin" "$DIR/home/.ssh" "$DIR/home/work" "$DIR/s/tmux" "$DIR/state/cache/bin" "$DIR/tmp" "$DIR/log" "$DIR/ssh" || return 1
   chmod 700 "$DIR/s/tmux" "$DIR/home/.ssh"
   # A login shell of macOS puts /etc/paths first (path_helper), and Homebrew's folder can hold a model program. The files
@@ -174,6 +175,15 @@ prepare() {
 #!/bin/bash
 # A stand-in: it calls no model. It repeats what is typed to it.
 case "\${1:-}" in --version | -v) echo "0.0.0 (stand-in)"; exit 0 ;; esac
+# In a terminal it takes the agent's process name and reports through the toolkit's hook, so the phone's Wall lists it.
+if [ -t 0 ]; then
+  [ "\${AW_STAND_IN:-}" = 1 ] || AW_STAND_IN=1 exec -a $p /bin/bash "\$0" "\$@"
+  : > "\$TMPDIR/stand-in-\$\$.jsonl"
+  for event in SessionStart UserPromptSubmit; do
+    printf '{"session_id":"stand-in-%s","hook_event_name":"%s","cwd":"%s","transcript_path":"%s"}' "\$\$" "\$event" "\$PWD" "\$TMPDIR/stand-in-\$\$.jsonl" |
+      AW_HOOK_PROVIDER=$(hook_provider "$p") bash '$ROOT/config/hooks/fleet-state.sh' > /dev/null 2>&1
+  done
+fi
 echo "stand-in $p: type a line"
 while IFS= read -r line; do echo "stand-in $p got: \$line"; done
 STUB
@@ -271,7 +281,7 @@ start() {
   done
   [ -x "$SINDRI" ] || refuse "no build at $SINDRI: run  heavy --light dotnet build src/Sindri/Aw.Sindri.Host  in $ROOT"
   # One start at a time.
-  mkdir -p "$DIR" && echo "$DIR" > "$DIR/$MARK" && mkdir "$DIR/starting" 2> /dev/null || refuse "another start runs (or remove $DIR/starting)"
+  mkdir -p "$DIR" && chmod 700 "$DIR" && echo "$DIR" > "$DIR/$MARK" && mkdir "$DIR/starting" 2> /dev/null || refuse "another start runs (or remove $DIR/starting)"
   trap 'rmdir "$DIR/starting" 2> /dev/null' EXIT
   prepare || { say "could not make $DIR" >&2; return 1; }
   : > "$DIR/pids"

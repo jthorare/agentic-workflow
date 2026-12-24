@@ -26,6 +26,37 @@ The app opens on an iPhone Duo simulator when there is one. The box makes its ow
 
 If the workload wants another Xcode than yours, put that Xcode next to the first one. Then set `DEVELOPER_DIR=/Applications/<that Xcode>.app/Contents/Developer` in front of the command.
 
+## A test computer for the app
+
+`scripts/ios-test-computer.sh` makes this Mac look like a second computer to the app in the simulator. It is a test Sindri with its own home, ports and tmux folder, and its own ssh server on `127.0.0.1`. Your own Sindri, `~/.ssh` and Remote Login stay as they are. The test Sindri has stand-in agents only, and gets no token or key of yours.
+
+```bash
+~/.agentic-workflow/bin-r1b/heavy --light dotnet build src/Sindri/Aw.Sindri.Host   # once, and after an update
+bash scripts/ios-test-computer.sh start
+bash scripts/ios-test-computer.sh status
+bash scripts/ios-test-computer.sh stop      # ends it and removes its folder, with its cards
+```
+
+Connect the app:
+
+1. Run `bash scripts/ios-sim.sh`.
+2. In the app, add a computer with the host, port and user that `status` prints. Type any text as the password. The server takes keys only, so the app offers "Use a key".
+3. Tap "Copy line". Add the line to the file that `status` names: `xcrun simctl pbpaste booted >> <that file>; echo >> <that file>`.
+4. Tap "Connect".
+
+The folder is `~/.agentic-workflow/teams/mac/test-computer`. Its `bin/sindri` is the CLI of the test Sindri and of no other. For example, `.../bin/sindri board list`. It has one stand-in terminal to read and type into. A question for Needs You is a workflow with one `ask_owner` step:
+
+```bash
+S=~/.agentic-workflow/teams/mac/test-computer/bin/sindri
+"$S" wf create ask --file ask.json && "$S" wf activate ask && "$S" wf run ask
+```
+
+```json
+{"version":1,"name":"ask","nodes":[{"id":"start","type":"manual","config":{}},{"id":"ask","type":"ask_owner","config":{"question":"Ship it?","choices":["yes","no"]}}],"edges":[{"from":"start","to":"ask"}]}
+```
+
+It is not a sandbox. Whoever holds a key in its `authorized_keys` file has a shell as your user, so add only the key of the simulator. The user name shows on the app's screens: keep it out of pictures that leave the Mac.
+
 ## Set up the Mac box
 
 1. Sign in to GitHub with a fine-grained token that can only read this repo (code, pull requests, issues): `gh auth login`.
