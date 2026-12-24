@@ -48,12 +48,15 @@ A dispose of a session or forward must return within a short limit even after th
 | `Disconnect` | Ends the link from any state with nothing left undisposed. |
 | `Suspend` | The app calls it when it leaves the screen. A connected link turns into `CheckingLink`. Nothing closes, and nothing is probed until `Resume`. |
 | `Resume` | The app calls it when it is back on the screen. A connected link reads `CheckingLink` until a new probe ends, and the probe starts at once. Idle, or failed with `ConnectionLost`: dials in the background with the stored credential, never pairing and never using a password. With no credential stored, idle stays idle. Any other failure: does nothing. |
+| `NetworkChanged` | The app calls it when the phone has another network. A connected link reads `CheckingLink` and is raced as after a return. A link that waits to try again tries at once. Off the screen, and with no link up, it dials nothing. |
 
 ## States
 
 `LinkPhase`: Idle, Reaching, SigningIn, InstallingKey, CheckingHostKey, CheckingSindri, OpeningPort, Pairing, Connected, CheckingLink, Reconnecting, Failed. `Connected` carries the local port. `Reconnecting` carries the attempt number. `CheckingHostKey` carries what the person must judge, including the old key when it changed.
 
 A view shows data as live in `Connected` only. iOS freezes the app when it leaves the screen, and a frozen ssh session can die without a word. So `CheckingLink` covers the time from `Suspend` to the end of the first probe that began after `Resume`. An answer that was asked for before `Resume` does not count, because it may be from before the freeze. This holds for a dial that ends in that time too.
+
+After a return or a changed network the old link is asked first. When it has not answered within 1.5 seconds (`LinkRules.ReturnPatience`), a reconnect's dial starts beside it. The first that answers stays and the other is closed. The new dial never pairs, and it checks the host key and the install id as every reconnect does.
 
 An app that closes the link when it locks calls `Disconnect` at the lock, waits for it to end, and calls `Resume` on unlock.
 
@@ -94,7 +97,7 @@ Every text that comes from the computer or the library goes through `LinkRules.C
 9. The phone reports a removed key only for `removed`. It signed in with that key, so `none` means that the computer takes the key from somewhere else, and that is a failure.
 10. Accepting a changed host key or another computer replaces the pin or the paired install and forgets the credential in the same store write.
 11. The remote port comes from `remotePort` in the status on every dial. No constant is used.
-12. Backoff is 1, 2, 4, 8, then 15 seconds. After `LinkEnvironment.ReconnectTries` tries (default 20) the link ends as `ConnectionLost` with the last cause.
+12. Backoff is 1, 2, 4, 8, then 15 seconds. After `LinkEnvironment.ReconnectTries` tries (default 20) the link ends as `ConnectionLost` with the last cause. Right after a return or a changed network the first try has no wait, and either one ends a wait that runs.
 13. One call at a time per computer. A second call gets `AW-LINK-002`. `Connect` while connected is a no-op. `Disconnect` is always accepted.
 14. Sindri is found as `sindri` on the PATH, then `$HOME/.local/bin/sindri`, then `$HOME/.agentic-workflow/bin/cs/current/sindri`. None gives exit 127 and `SindriNotInstalled`.
 15. A failed `ComputerChanged` carries the old and the new install id in `LinkState.InstallChange`, and the detail names them.
