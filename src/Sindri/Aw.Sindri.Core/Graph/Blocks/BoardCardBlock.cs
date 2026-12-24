@@ -33,6 +33,8 @@ public sealed class BoardCardBlock(
         ["column"] = "string",
         ["links"] = "array",
         ["snapshot"] = "object",
+        ["issueBody"] = "string",
+        ["issueBodyState"] = "string",
     });
 
     /// <inheritdoc />
@@ -51,6 +53,7 @@ public sealed class BoardCardBlock(
     public BlockSchema Config { get; } = new([
         new("cardId", BlockFieldType.Text, Required: false, Caption: "Card ID"),
         new("pr", BlockFieldType.Text, Required: false, Caption: "Pull request"),
+        new("issueText", BlockFieldType.Boolean, Required: false, Caption: "Read the issue's text"),
     ]);
 
     /// <inheritdoc />
@@ -87,7 +90,6 @@ public sealed class BoardCardBlock(
     public async ValueTask<Result<BlockResult>> Execute(BlockContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
-        _ = (issues, untrusted);
         var lookup = ParseLookup(context.Config);
         if (lookup.IsError)
         {
@@ -95,7 +97,7 @@ public sealed class BoardCardBlock(
         }
 
         var ready = await Ready(cancellationToken).ConfigureAwait(false);
-        return ready.IsError ? ready.Error : await Read(lookup.Value, cancellationToken).ConfigureAwait(false);
+        return ready.IsError ? ready.Error : await Read(lookup.Value, BoardCardIssueText.Asked(context.Config), cancellationToken).ConfigureAwait(false);
     }
 
     private static Result<(BoardCardId? Id, string? Pr)> ParseLookup(JsonObject config)
@@ -142,7 +144,7 @@ public sealed class BoardCardBlock(
         };
     }
 
-    private async ValueTask<Result<BlockResult>> Read((BoardCardId? Id, string? Pr) lookup, CancellationToken cancellationToken)
+    private async ValueTask<Result<BlockResult>> Read((BoardCardId? Id, string? Pr) lookup, bool issueText, CancellationToken cancellationToken)
     {
         var found = await FindCard(lookup, cancellationToken).ConfigureAwait(false);
         if (found.IsError)
@@ -181,8 +183,15 @@ public sealed class BoardCardBlock(
             ["links"] = LinksJson(card, lines.Value),
         };
         outputs["snapshot"] = new JsonObject(outputs.Select(static pair => KeyValuePair.Create(pair.Key, pair.Value?.DeepClone())));
+        // why: added after the snapshot, so an issue edited between two reads, or GitHub being away, is not "the card changed"
+        var (body, state) = issueText ? await IssueText(card, board.Value.Repo, cancellationToken).ConfigureAwait(false) : (string.Empty, "not-asked");
+        outputs["issueBody"] = body;
+        outputs["issueBodyState"] = state;
         return new BlockResult(outputs);
     }
+
+    private ValueTask<(string Body, string State)> IssueText(BoardCardRow card, string? repo, CancellationToken cancellationToken) =>
+        BoardCardIssueText.Read(issues, untrusted, card.IssueKey is { Length: > 0 } key && repo is { Length: > 0 } ? new BoardIssueRef(key, repo) : null, cancellationToken);
 
     private static JsonArray LinksJson(BoardCardRow card, IReadOnlyList<BoardCardHistoryRow> lines) =>
         [

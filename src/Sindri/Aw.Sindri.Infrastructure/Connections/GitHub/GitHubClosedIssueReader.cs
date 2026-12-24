@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using Aw.Kernel;
@@ -15,7 +16,6 @@ namespace Aw.Sindri.Infrastructure.Connections.GitHub;
 /// </summary>
 internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient http, IConnectionCredentials credentials, TimeProvider clock) : IGitHubIssueStateReader, IGitHubIssueTitleReader, IGitHubIssueBodyReader
 {
-    public ValueTask<IssueBodyRead> Body(BoardIssueRef issue, CancellationToken cancellationToken) => ValueTask.FromResult(new IssueBodyRead(IssueBodyStatus.Read));
 
     private const string Preset = "github";
     private const int MaxConcurrency = 4;
@@ -62,6 +62,28 @@ internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient
         return await Field(IssueUri(owner, repo, number), token, "title", cancellationToken).ConfigureAwait(false);
     }
 
+    public async ValueTask<IssueBodyRead> Body(BoardIssueRef issue, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(issue);
+        if (!TryParse(issue, out var owner, out var repo, out var number))
+        {
+            return new IssueBodyRead(IssueBodyStatus.NoIssue);
+        }
+
+        if (await ResolveToken(cancellationToken).ConfigureAwait(false) is not { } token)
+        {
+            return new IssueBodyRead(IssueBodyStatus.NoAccount);
+        }
+
+        var answer = await Ask(IssueUri(owner, repo, number), token, "body", cancellationToken).ConfigureAwait(false);
+        return answer.Code switch
+        {
+            HttpStatusCode.OK => new IssueBodyRead(IssueBodyStatus.Read, answer.Value ?? string.Empty),
+            HttpStatusCode.NotFound or HttpStatusCode.Gone => new IssueBodyRead(IssueBodyStatus.Missing),
+            _ => new IssueBodyRead(IssueBodyStatus.Unreachable),
+        };
+    }
+
     private async Task<bool> IsClosedAsync(Uri uri, string token, CancellationToken cancellationToken) =>
         string.Equals(await Field(uri, token, "state", cancellationToken).ConfigureAwait(false), "closed", StringComparison.OrdinalIgnoreCase);
 
@@ -69,7 +91,11 @@ internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient
         new(string.Create(CultureInfo.InvariantCulture, $"https://api.github.com/repos/{Uri.EscapeDataString(owner)}/{Uri.EscapeDataString(repo)}/issues/{number}"));
 
     // One text field of the issue's JSON, or null on anything but a 200 that holds it.
-    private async Task<string?> Field(Uri uri, string token, string name, CancellationToken cancellationToken)
+    private async Task<string?> Field(Uri uri, string token, string name, CancellationToken cancellationToken) =>
+        (await Ask(uri, token, name, cancellationToken).ConfigureAwait(false)).Value;
+
+    // The status GitHub answered with and one text field of a 200; no status when it didn't answer in time or what it sent can't be read.
+    private async Task<(HttpStatusCode? Code, string? Value)> Ask(Uri uri, string token, string name, CancellationToken cancellationToken)
     {
         using var limit = new CancellationTokenSource(AnswerLimit, clock);
         using var either = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, cancellationToken);
@@ -80,21 +106,21 @@ internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient
             request.Headers.UserAgent.ParseAdd("sindri");
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, either.Token).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
+            if (response.StatusCode != HttpStatusCode.OK)
             {
-                return null;
+                return (response.StatusCode, null);
             }
 
             var stream = await response.Content.ReadAsStreamAsync(either.Token).ConfigureAwait(false);
             await using (stream.ConfigureAwait(false))
             {
                 using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: either.Token).ConfigureAwait(false);
-                return doc.RootElement.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+                return (response.StatusCode, doc.RootElement.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null);
             }
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            return null;
+            return (null, null);
         }
     }
 
