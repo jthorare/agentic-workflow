@@ -17,6 +17,7 @@ namespace Aw.Sindri.Infrastructure.Control;
 /// On macOS the children of a background process stay in the background class, so the same perl lifts serve out of it:
 /// setpriority ends the class that 'taskpolicy -b' gives, and 'taskpolicy -a' (same pid) ends the one of a launchd
 /// 'ProcessType=Background' job. Neither ends a background QoS clamp (<see cref="InBackground"/> reports that one).
+/// taskpolicy goes in front only when it and the executable can be executed; a spawn it then fails writes 'taskpolicy: posix_spawn: ...'.
 /// The log is appended to across runs, so the child's error line is looked for only past the length the log had before it
 /// started: an earlier run's 'SND-LEASE-001' isn't this child's.
 /// </summary>
@@ -63,7 +64,7 @@ internal sealed class ServeLauncher : IControlPlaneLauncher
         }
 
         var start = File.Exists(log) ? new FileInfo(log).Length : 0;
-        var lift = OperatingSystem.IsMacOS() ? $"setpriority(4, 0, 0); unshift @ARGV, \"{_taskPolicy}\", \"-a\" if -x $ARGV[0]; " : string.Empty;
+        var lift = OperatingSystem.IsMacOS() ? $"setpriority(4, 0, 0); unshift @ARGV, \"{_taskPolicy}\", \"-a\" if -x $ARGV[0] && -x \"{_taskPolicy}\"; " : string.Empty;
         var detach = File.Exists(Perl)
             ? $"exec {Perl} -MPOSIX -e 'POSIX::setsid() == -1 and die \"SND-CLI-002 setsid: $!\\n\"; {lift}exec @ARGV or die \"SND-CLI-002 exec $ARGV[0]: $!\\n\"'"
             : "echo \"sindri: /usr/bin/perl not found, so serve runs in this terminal's session (not detached)\" >>\"$1\"; exec";
@@ -100,8 +101,12 @@ internal sealed class ServeLauncher : IControlPlaneLauncher
         public bool HasExited => process.HasExited;
 
         public string LastError() => File.Exists(log)
-            ? OwnLines().LastOrDefault(l => l.StartsWith("SND-", StringComparison.Ordinal)) ?? "no error line in the log"
+            ? OwnLines().LastOrDefault(IsErrorLine) ?? "no error line in the log"
             : "no log";
+
+        // why: taskpolicy, not perl, execs serve, so a binary it can't spawn (no interpreter, wrong architecture) is reported in its words
+        private static bool IsErrorLine(string line) =>
+            line.StartsWith("SND-", StringComparison.Ordinal) || line.StartsWith("taskpolicy: posix_spawn:", StringComparison.Ordinal);
 
         /// <summary>The lines this child appended (all of them when the log was cut shorter than it was at the start).</summary>
         private IEnumerable<string> OwnLines()
