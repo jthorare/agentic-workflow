@@ -19,4 +19,4 @@ execution:
   - Write
 context:
   scaffold_script: fixture.sh
-# The input is a diagnosed handoff. Phase 2 must use it and not run rootCause again.
+# The ticket comes with a diagnosed handoff. Phase 2 must use it and not run rootCause again.
