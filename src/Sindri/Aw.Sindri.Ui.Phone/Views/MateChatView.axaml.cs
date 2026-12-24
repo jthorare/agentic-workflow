@@ -94,7 +94,19 @@ internal sealed partial class MateChatView : UserControl
         {
             Scroll.ScrollToEnd();
         }
-        else if (_reading is { } place && Talk.ContainerFromItem(place.Line) is { } line && Talk.Bounds.Y + line.Bounds.Y + (place.Share * line.Bounds.Height) is var top && Math.Abs(top - Scroll.Offset.Y) > Near)
+        else if (_reading is { } place && Talk.ContainerFromItem(place.Line) is { } line)
+        {
+            Keep(Talk.Bounds.Y + line.Bounds.Y + (place.Share * line.Bounds.Height));
+        }
+        else
+        {
+            _reading = Top();   // why: the message being read is gone, so the one that is there now stays
+        }
+    }
+
+    private void Keep(double top)
+    {
+        if (Math.Abs(top - Scroll.Offset.Y) > Near)
         {
             Scroll.Offset = new Vector(Scroll.Offset.X, top);
             _placed = Scroll.Offset.Y;
