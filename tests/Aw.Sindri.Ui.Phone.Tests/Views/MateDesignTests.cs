@@ -39,6 +39,8 @@ public sealed class MateDesignTests
     [InlineData("See https://github.com/acme/shop/more/pull/88", "Open github.com")]
     [InlineData("See https://github.com:8443/acme/shop/pull/88", "Open github.com:8443")]
     [InlineData("See https://example.com:8443/a", "Open example.com:8443")]
+    [InlineData("See https://example.com/acme/shop/pull/88", "Open example.com")]
+    [InlineData("See https://github.com.example.com/acme/shop/pull/88", "Open github.com.example.com")]
     public void A_link_has_a_short_label(string text, string label) => Assert.Equal(label, Assert.Single(MateChatWords.LinksIn(text)).Label);
 
     // why: two buttons with the same words would leave nothing to choose by

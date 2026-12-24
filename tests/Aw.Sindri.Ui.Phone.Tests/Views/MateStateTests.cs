@@ -1,4 +1,7 @@
+using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -17,11 +20,14 @@ namespace Aw.Sindri.Ui.Phone.Tests.Views;
 public sealed class MateStateTests
 {
     private const string NotRunning = "The Mate isn't running";
+    private const string Unknown = "Can't tell if the Mate runs";
     private const string NoChatTitle = "No chat with this Mate";
     private const string Hint = "Start it to chat with it here.";
 
     private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
-    private readonly TaskCompletionSource<Result<MateStatusView>> _start = new();
+    private TaskCompletionSource<Result<MateStatusView>> _start = new();
+    private Error? _statusFails;
+    private bool _statusHangs;
     private string _state = "running";
     private string? _conversation = "a";
     private MateMessageView[] _messages = [];
@@ -176,9 +182,164 @@ public sealed class MateStateTests
         window.Close();
     });
 
+    // why: a failed read says nothing about the Mate, so the page offers only to read again
+    [Fact]
+    public Task A_Mate_that_could_not_be_read_has_a_centred_page_and_Try_again_reads_it() => OnUi(() =>
+    {
+        _statusFails = new Error("SND-CLI-001", ErrorKind.Unavailable, "not running");
+        var (window, _) = Show();
+        Assert.Equal([Unknown, "Couldn't read the Mate: not running"], Texts(window), StringComparer.Ordinal);
+        Assert.Equal(["Try again"], Filled(window), StringComparer.Ordinal);
+        Assert.False(HasBox(window));
+
+        (_statusFails, _state) = (null, "stopped");
+        Tap(window, "Try again");
+
+        Assert.Equal([NotRunning, Hint], Texts(window), StringComparer.Ordinal);
+        Assert.Equal(["Start the Mate"], Filled(window), StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_start_the_computer_cannot_judge_keeps_the_centred_page_and_Try_again_asks() => OnUi(() =>
+    {
+        _state = "stopped";
+        var (window, tab) = Show();
+        tab.Mate.Act.Execute(parameter: null);
+        _ = tab.Mate.Confirm.Run();
+        _start.SetResult(new Error("SND-MATE-008", ErrorKind.Unavailable, "Rex did not answer"));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal([Unknown, "Rex did not answer"], Texts(window), StringComparer.Ordinal);
+        Assert.Equal(["Try again"], Filled(window), StringComparer.Ordinal);
+
+        _start = new();
+        Tap(window, "Try again");
+        Assert.Equal(["Not now"], Filled(window), StringComparer.Ordinal);
+        Tap(window, "Start");
+        _state = "running";
+        _start.SetResult(new MateStatusView("running", "snd-mate"));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(HasBox(window));
+        Assert.DoesNotContain(Unknown, Texts(window), StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_failed_read_after_messages_keeps_them_and_fills_Try_again() => OnUi(() =>
+    {
+        _messages = [new(1, "mate", KnownInstants.Epoch, "Done.")];
+        var (window, tab) = Show();
+        Become(tab, "stopped");
+
+        _statusFails = new Error("SND-CLI-001", ErrorKind.Unavailable, "not running");
+        _ = tab.Reload.Run();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(HasBox(window));
+        Assert.Equal(["Couldn't read the Mate: not running"], Texts(window), StringComparer.Ordinal);
+        Assert.Equal(["Try again"], Filled(window), StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_first_read_that_has_not_answered_shows_no_page_about_the_Mate() => OnUi(() =>
+    {
+        _statusHangs = true;
+
+        var (window, _) = Show();
+
+        Assert.DoesNotContain(Unknown, Texts(window), StringComparer.Ordinal);
+        Assert.DoesNotContain(NotRunning, Texts(window), StringComparer.Ordinal);
+        Assert.Empty(Filled(window));
+        window.Close();
+    });
+
+    // why: a box that goes while a person types in it takes the keyboard with it
+    [Fact]
+    public Task A_box_with_the_focus_stays_when_its_last_letter_goes_and_Start_still_takes_the_tap() => OnUi(() =>
+    {
+        var (window, tab) = Show();
+        _ = Box(window).Focus();
+        tab.Chat.Draft = "a";
+        Become(tab, "stopped");
+
+        tab.Chat.Draft = string.Empty;
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(HasBox(window));
+        Assert.True(Box(window).IsFocused);
+
+        Tap(window, "Start the Mate");
+
+        Assert.Equal(["Not now"], Filled(window), StringComparer.Ordinal);
+        Assert.Equal(NotRunning, Texts(window)[0]);
+        Assert.False(HasBox(window));
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_restart_gives_a_Mate_without_chat_its_time_again() => OnUi(() =>
+    {
+        _conversation = null;
+        var (window, tab) = Show();
+        WaitForNoChat(tab);
+
+        tab.Mate.Act.Execute(parameter: null);
+        _ = tab.Mate.Confirm.Run();
+        Dispatcher.UIThread.RunJobs();
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && Equals(b.Content, "Terminal"));
+
+        _start.SetResult(new MateStatusView("running", "snd-mate"));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotContain(NoChatTitle, Texts(window), StringComparer.Ordinal);
+        Assert.True(HasBox(window));
+        WaitForNoChat(tab);
+        Assert.Equal(NoChatTitle, Texts(window)[0]);
+        window.Close();
+    });
+
+    // why: the old links still open, so they don't look switched off
+    [Fact]
+    public Task A_stopped_Mate_dims_its_old_words_and_not_their_links() => OnUi(() =>
+    {
+        _messages = [new(1, "mate", KnownInstants.Epoch, "See https://example.com/a")];
+        var (window, tab) = Show();
+
+        Become(tab, "stopped");
+
+        var link = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && AutomationProperties.GetName(b)?.StartsWith("Open example.com", StringComparison.Ordinal) == true);
+        var words = Assert.Single(window.GetVisualDescendants().OfType<SelectableTextBlock>(), static t => t.IsEffectivelyVisible);
+        Assert.Equal((1d, 0.5d), (Strength(link), Strength(words)));
+        Assert.True(link.IsEffectivelyEnabled);
+        window.Close();
+    });
+
+    private static double Strength(Visual visual) => visual.GetSelfAndVisualAncestors().Aggregate(1d, static (product, v) => product * v.Opacity);
+
+    // A finger's tap: down and up on the same spot, with the page laid out again in between.
+    private static void Tap(Window window, string words)
+    {
+        var button = Assert.Single(window.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && Equals(b.Content, words));
+        var spot = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(spot, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        window.MouseUp(spot, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
+
     private (Window Window, MateTab Tab) Show()
     {
-        Task<Result<MateStatusView>> Status(CancellationToken _) => Task.FromResult<Result<MateStatusView>>(new MateStatusView(_state, "snd-mate"));
+        Task<Result<MateStatusView>> Status(CancellationToken _)
+        {
+            if (_statusHangs)
+            {
+                return new TaskCompletionSource<Result<MateStatusView>>().Task;
+            }
+
+            return Task.FromResult(_statusFails is { } failed ? failed : (Result<MateStatusView>)new MateStatusView(_state, "snd-mate"));
+        }
+
         var tab = new MateTab(
             new PhoneMateViewModel(Status, _ => _start.Task, _ => _start.Task, static _ => throw new NotSupportedException("No test here opens the terminal.")),
             new MateChat(
