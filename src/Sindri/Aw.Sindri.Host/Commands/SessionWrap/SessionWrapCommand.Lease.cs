@@ -7,6 +7,8 @@ namespace Aw.Sindri.Host.Commands.SessionWrap;
 /// <summary>The heartbeats, and the end of an agent whose heartbeats nobody answers.</summary>
 internal sealed partial class SessionWrapCommand
 {
+    private bool _refusalSaid;
+
     private async Task Beats(LaunchId launch, LaunchSecret proof, Action end, CancellationToken token)
     {
         var lease = new WrapLease(clock);
@@ -38,11 +40,18 @@ internal sealed partial class SessionWrapCommand
         try
         {
             var sent = await calls.Heartbeat(launch, proof, _found, either.Token).ConfigureAwait(false);
-            return sent.IsSuccess || LaunchSessionEvents.IsPatternTimeout(sent.Error);
+            var counted = sent.IsSuccess || LaunchSessionEvents.IsPatternTimeout(sent.Error);
+            if (!counted && !_refusalSaid)
+            {
+                _refusalSaid = true;   // once: the first words before "the agent is ended"
+                await Say($"heartbeat refused: {sent.Error.Message}").ConfigureAwait(false);
+            }
+
+            return counted;
         }
         catch (Exception e) when (!token.IsCancellationRequested)
         {
-            await errors.WriteLineAsync($"heartbeat failed: {e.Message}").ConfigureAwait(false);   // the next one tries again; the agent and its exit report go on
+            await Say($"heartbeat failed: {e.Message}").ConfigureAwait(false);   // the next one tries again; the agent and its exit report go on
             return false;
         }
     }
@@ -50,21 +59,39 @@ internal sealed partial class SessionWrapCommand
     /// <summary>Ends an agent nobody watches. The end is written down first: the control plane can't be told, and reads it from the launch folder.</summary>
     private async Task EndUnsupervised(LaunchId launch, Action end)
     {
-        await errors.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"no heartbeat was answered for {LaunchRules.Lease.TotalMinutes:0} minutes: the agent is ended")).ConfigureAwait(false);
-        if (extras?.SindriHome is { Length: > 0 } home)
+        try
         {
-            var file = LaunchEndFile.PathFor(home, launch);
-            try
+            await Say(string.Create(CultureInfo.InvariantCulture, $"no heartbeat was answered for {LaunchRules.Lease.TotalMinutes:0} minutes: the agent is ended")).ConfigureAwait(false);
+            if (extras?.SindriHome is { Length: > 0 } home)
             {
-                _ = Directory.CreateDirectory(Path.GetDirectoryName(file)!);   // why: the path has a folder
-                await File.WriteAllTextAsync(file, LaunchEndFile.Unsupervised).ConfigureAwait(false);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                await errors.WriteLineAsync($"the end could not be written to {file}: {e.Message}").ConfigureAwait(false);
+                var file = LaunchEndFile.PathFor(home, launch);
+                try
+                {
+                    _ = Directory.CreateDirectory(Path.GetDirectoryName(file)!);   // why: the path has a folder
+                    await File.WriteAllTextAsync(file, LaunchEndFile.Unsupervised).ConfigureAwait(false);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    await Say($"the end could not be written to {file}: {e.Message}").ConfigureAwait(false);
+                }
             }
         }
+        finally
+        {
+            end();   // disposes the child: the agent's tree is killed and Exited completes with 137
+        }
+    }
 
-        end();   // disposes the child: the agent's tree is killed and Exited completes with 137
+    /// <summary>Writes one line of wrap's own. A terminal that is gone must not stop the heartbeats or the lease.</summary>
+    private async Task Say(string line)
+    {
+        try
+        {
+            await errors.WriteLineAsync(line).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is IOException or ObjectDisposedException)
+        {
+            // nobody is left to read it
+        }
     }
 }

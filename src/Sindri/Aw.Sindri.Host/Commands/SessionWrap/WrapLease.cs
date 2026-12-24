@@ -18,7 +18,7 @@ internal sealed class WrapLease(TimeProvider clock)
     internal bool Expired(bool answered)
     {
         var now = clock.GetUtcNow();
-        var gap = now - _last;
+        var gap = now > _last ? now - _last : TimeSpan.Zero;   // a clock set back takes no silence away
         _last = now;
         _silent = answered ? TimeSpan.Zero : _silent + (gap < LaunchRules.SweepGap ? gap : LaunchRules.SweepGap);
         return _silent >= LaunchRules.Lease;
