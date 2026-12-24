@@ -4,22 +4,67 @@ You lead the **linux** team on the owner's Linux computer. You build the engine,
 
 The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8eef667` (23 December 2026): what is merged there is no longer in them. The line numbers in the `prs/` pages are older, so read a file before you trust one.
 
+## How you run your team
+
+- You are the lead. You pick the cards, brief your helpers, read the proof and merge. Builders and reviewers do the rest.
+- A helper is a named subagent in the background, with its own worktree. In the team's tree (step 0 below): `git worktree add "$(bash skills/_shared/worktree-path.sh <name>)" --no-track -b <branch> <remote>/main`. Start as many as memory allows. There is no other limit.
+- Its brief holds the card file, the branch, the worktree, what it may push and post, and "run to the end, ask nobody". Builds and tests go through the lock `heavy` ([AGENTS.md](../../../AGENTS.md), "Builds and tests go through the heavy lock").
+- [delivery.md](../delivery.md) names the skill for each kind of work. A builder pushes after every built piece.
+- **Clawban's polish and experience are the measure for each screen.** Read "How it must look and feel" in [the protocol](../protocol.md#how-it-must-look-and-feel) before you draw or review one, and put it into the brief.
+- A new helper that wrote none of the code reviews the exact head. For a screen, another one looks at the real app and uses it. The builder repairs what blocks, merges the newest main in and builds.
+- Only you merge, and only that exact head ([the protocol](../protocol.md), section 5). Then comment `done` on the issue and take the next card.
+- After each of these steps, update your note ([handoff.md](../handoff.md)).
+- Never end a turn waiting for the owner. Ask in your session, and go on with other work.
+
+## At every start
+
+Also after a compacted session and after your usage came back. You are one long session, with your own helpers.
+
+0. Stand on the newest main. The checkout where your session started can be old, and it may hold somebody's files. Never change or clean it. Run there:
+
+   ```bash
+   R=$(git remote -v | awk 'tolower($2) ~ /github\.com[:\/]jthorare\/agentic-workflow(\.git)?\/?$/ { print $1; exit }')
+   [ -n "$R" ] || { R=jthorare; git remote add "$R" https://github.com/jthorare/agentic-workflow.git; }
+   T=~/.agentic-workflow/teams/linux/main
+   git fetch "$R"
+   git show "$R/main:docs/teams/linux/start.md"    # this page, as it is now
+   [ -e "$T/.git" ] || git worktree add -f --detach "$T" "$R/main"
+   git -C "$T" checkout --detach "$R/main"
+   echo "remote: $R"
+   ```
+
+   The first two lines look for a remote with this repo's address and add it when it is missing. An older clone has only the earlier address. Fetching works there, but the merge hook refuses. Write the remote's name in your note. `<remote>` on these pages is that name, and `origin/main` means its main.
+
+   This is the team's tree. A path such as `scripts/…` or `docs/…` starts there, and `prs/…` and `mockups/…` are in its `docs/teams/linux/`. Go there, or write the full path in each command. It only follows main, and nobody edits in it. Run the `fetch` and the `checkout` again at each start and after each merge. Run `git fetch <remote>` before your first merge too, because the merge hook reads its exception from the main of that remote, as it was fetched last.
+1. Read `~/.agentic-workflow/teams/linux/handoff.md` and check it, as [handoff.md](../handoff.md) says. No file yet: make it from the template.
+2. Update your sign of life ([the protocol](../protocol.md), section 9), or make it. Look which helpers and background commands still run. A new session always starts the watcher: `bash ~/.agentic-workflow/teams/linux/main/docs/teams/news.sh linux`, in the background. One that an old session left behind wakes nobody, and it ends by itself then. In the same session, start it only when it does not run, and again each time it ends.
+3. Set one repeating prompt, if this session has none. In Claude Code that is the tool `CronCreate`: cron `7,37 * * * *`, recurring, with this text:
+
+   > You lead the linux team. Read `~/.agentic-workflow/teams/linux/handoff.md` and "At every start" in `~/.agentic-workflow/teams/linux/main/docs/teams/linux/start.md` if you don't remember your work. Read State of main and the other two signs of life. Check what you wait for. Update your own sign of life. Is the watcher running? Then go on.
+
+   It comes only while the session is idle, and up to 15 minutes late. It ends with the session and after 30 days, so set it anew in each new session. It is meant to start you again after a limit too, but nobody has tried that.
+4. Read the list in [the protocol](../protocol.md), section 9, and go on with your claims.
+
 ## The first hour
 
 0. Run `gh api user --jq .login` and compare it with the owner of this repo. If they differ, stop and ask the owner: the other teams don't see messages from another login.
-1. Read, in this order: your handoff note on this computer, [the protocol](../protocol.md), [your design](tdd.html), your seams (`seams.md`), and the newest comments on [State of main](https://github.com/jthorare/agentic-workflow/issues/6031) and [Questions for the owner](https://github.com/jthorare/agentic-workflow/issues/6032).
-2. List your running teammates and jobs before you start new ones. Finish what is started.
+1. Read, in this order: your handoff note on this computer, [the protocol](../protocol.md), [your design](doc.md) (`tdd.html` is the same text with pictures, for people), your seams (`seams.md`), and the newest comments on [State of main](https://github.com/jthorare/agentic-workflow/issues/6031) and [Questions for the owner](https://github.com/jthorare/agentic-workflow/issues/6032).
+2. List your running helpers and jobs before you start new ones. Finish what is started.
 3. Build the newest main. If it does not build, that comes before everything else.
 4. Comment `Team: linux | claim` on the issue of your first card.
 
 ## What to build, in this order
 
-1. What is left of the open work: the table of that name in your design (section "What is left of the open work"). First the draft #5655, then #5806. #5770 and #6047 lose data, so repair them early. Then `prs/pr-17.md`: a secret can reach the context map or a commit, and most of its code is on branches already.
+1. **Your first PR is the script of the full test run**, `scripts/main-watch.sh`: the first half of `prs/pr-06.md`. Run it on the newest main and post the first `good` or `red` on State of main. The other teams install nothing before that. The script needs no agent, so its timer goes on when you are out of usage.
+
+   On the same day, go through the old drafts (`gh pr list --draft`). Each one gets a team label and a claim, or a comment with the reason and is closed. Ask first when its branch had a push in the last 4 hours. Keep the branches. The five for the Linear page belong to work (`work/prs/pr-00.md`).
+
+   Then what is left of the open work: the table of that name in your design (section "What is left of the open work"). First the draft #5655, then #5806. #5770 and #6047 lose data, so repair them early. Then `prs/pr-17.md`: a secret can reach the context map or a commit, and most of its code is on branches already.
 2. `prs/pr-00.md` (two shared files), then `prs/pr-01.md` and the next cards: agents and steps go on after a restart. This is the owner's biggest complaint.
 3. `prs/pr-04.md`: the call that reaches a card's agent, with one agent per card at most. It needs no other PR, and work's next card waits for it.
-4. `prs/pr-06.md`: the full test run of main, a few times a day, and a plain git tag on each version that passes. Automatic updates use it. Until then run the tests by hand, with the script in your handoff note.
-5. `prs/pr-22.md`, `prs/pr-31.md` and `prs/pr-34.md` beside the restart cards, because they wait for nothing. After L1 to L5 the owner wants any step on any subscription (#5696): `prs/pr-21.md`, `prs/pr-23.md`, `prs/pr-24.md`, `prs/pr-25.md`, with `prs/pr-35.md` beside them. The rest is in your design under "L21 to L37".
-6. `prs/pr-18.md` early, because #5121 can delete files. Then the other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one, and a yes, before you build it.
+4. `prs/pr-06.md`: the full test run of main, a few times a day, and a plain git tag on each version that passes. Automatic updates use it. Until its timer runs, start the script by hand.
+5. `prs/pr-22.md`, `prs/pr-31.md`, `prs/pr-34.md`, `prs/pr-50.md` and `prs/pr-51.md` beside the restart cards, because they wait for nothing. L50 writes a list of stages, and L51 draws our diagrams without tldraw; work's pages wait for L51. After L1 to L5 the owner wants any step on any subscription (#5696): `prs/pr-21.md`, `prs/pr-23.md`, `prs/pr-24.md`, `prs/pr-25.md`, with `prs/pr-35.md` beside them. The rest is in your design under "L21 to L37".
+6. `prs/pr-18.md` early, because #5121 can delete files. Then the other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one before you build it. Draw it, post it, then build. Nobody waits for a yes ([protocol](../protocol.md), section 8).
 
 ## Main is yours
 
@@ -33,10 +78,11 @@ The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8e
 - A red main takes the path "Main is `red`" and goes before your cards.
 - You build the engine and the workflow `main-red` (`prs/pr-06.md`). Move your own small fixes to the board once work's `prs/pr-03.md` is on main, and big cards after `prs/pr-02.md` and `prs/pr-03.md`.
 - **Look at `in_flight` in `../ownership.tsv` before you build a card:** the code may exist on a branch. `clean` merges into main without a conflict, `rebase` does not. Nothing there was built, tested or reviewed on today's main, so it needs all three.
-- **Agents:** the order is Gemini Neon, Claude Opus, Codex Astra. Gemini exists only on the work computer, so your team runs only Claude.
+- **Agents:** the order is Gemini Neon, Claude Opus, Codex Astra. Gemini exists only on the work computer, so your team runs only Claude. The owner sets that in the profile ([owner-once.md](../owner-once.md)). If `workflow.agent.switchOnLimit` is not `off` there, say it once in your session and go on. Sindri never goes on with another agent here.
 - **Clawban parity can bring you issues.** work looks at Clawban's new merges once a day and opens an issue for the team that owns the area ([protocol](../protocol.md), section 3). It comes after a broken main and faults, and before your own new ideas.
 - **Use the app first.** Start each day with real work on your own board, on the newest main. What gets in the way becomes an issue and goes to the top.
-- Work in worktrees, never in the main checkout. Give parts that don't depend on each other to teammates.
-- Ask the owner about money, keys, sign-ins, deleting, security rules, product choices and new screens. Decide the rest yourself.
+- Work in worktrees, never in the owner's checkout or the team's tree. Give parts that don't depend on each other to helpers, at the same time.
+- Only what section 1 of the protocol names waits for the owner: money, keys, sign-ins, signing, security rules, and deleting what you did not make. You decide the rest, product choices and new screens too, as section 8 says.
 - Don't sit idle while you wait. Take the next card, or use the app and look for faults.
-- Keep your handoff note current: what runs, what waits, the next command.
+- Keep your handoff note current, in the one format of [handoff.md](../handoff.md).
+- You share one Claude account and its limit with mac. When it gets low: repair main first, then finish and push, then new cards ([protocol](../protocol.md), section 9).

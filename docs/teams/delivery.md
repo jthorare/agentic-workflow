@@ -8,12 +8,12 @@ Pick the path by the kind of work. The steps are skills that a team's session ru
 
 | Kind of work | Step | Skill | Who | Leaves behind | Stops when |
 |---|---|---|---|---|---|
-| **New project** | 1. Ask what is needed | `/officeHours` for a rough idea, `/withInterview` when only details are open | lead | requirements | the owner has not answered a product question |
+| **New project** | 1. Ask what is needed | `/officeHours` for a rough idea, `/withInterview` when only details are open | lead | requirements, and each open choice posted with the team's pick | the answer is one that only the owner may give (protocol section 1) |
 | | 2. Design it | `/system-design` | lead, with builders | the packet: pages, pictures, one card per PR | a card is too big for one PR |
 | | 3. Challenge it | `/autoplan --revise` | five reviewers | findings, repaired in the packet | a critical or high finding is open after 3 rounds |
-| | 4. Show the pictures | none | lead | the owner's yes, for each new or changed screen | no yes |
+| | 4. Show the pictures | none | lead | a `choice` with the picture, for each new or changed screen, for another team to look at | never: post it, then build (protocol section 8) |
 | | 5. File it | none | lead | issues, and rows in `ownership.tsv` | - |
-| **Planned card** (`prs/pr-NN.md`) | Build it and prove it in the running app | `/specToProvenPR <the card's file> --no-champion` | builder | a draft PR, what was tried by hand, the evidence | it does not work in the app, or its screen has no yes |
+| **Planned card** (`prs/pr-NN.md`) | Build it and prove it in the running app | `/specToProvenPR <the card's file> --no-champion` | builder | a draft PR, what was tried by hand, the evidence | it does not work in the app, or the picture of its screen is not posted |
 | **Bug** | Prove the cause, then fix it | `/bugFixOrchestrator <issue> --no-champion`. It runs `/rootCause` itself | builder | a check that failed before and passes now, and a PR | the bug can't be made to happen, or the fix is `partial` |
 | **Small fix**: one place, cause known, no new behaviour | Failing test, fix, one try in the app | none, then `/shipRelease --no-deploy --skip-docs --no-champion` | builder | a PR | it needs a second place or a decision: take the path of a bug or a card |
 | **Open draft or old branch** | Read the head, merge main in, build | none | builder | the same PR, now current | writing it again is shorter: close it with a link |
@@ -30,13 +30,18 @@ Every PR ends in these steps. A red or broken main goes first in line and skips 
 | Step | Skill | Who | Leaves behind | Stops when |
 |---|---|---|---|---|
 | 1. Review the exact head | `/review`, then `/postReview` | reviewer | findings on the PR | - |
-| 2. Repair what blocks | `/addressReview` | builder | commits, and an answer in each thread | a blocking finding is open after 3 rounds: the lead changes the plan |
-| 3. Merge newest main in, build, push, `proof` | none, protocol section 5 | builder | the proof comment with both shas | the build fails |
-| 4. Read a merge that had a conflict | `/review` | reviewer | a verdict | a new blocking finding |
-| 5. Take it out of draft, then merge that exact head | `gh pr ready`, then `gh pr merge --squash --match-head-commit`. GitHub refuses to merge a draft. Do both only after the review is OK and the tests that hold this merge passed | **lead** | the commit on main | the tests hold it: ledger migration, or code that publishes, merges, spends or deletes |
-| 6. Use it for the real task | none | author, then the team named in the PR | `done`, then `tried` | it doesn't work: a `[fault]` |
+| 2. For a screen: does it look and feel finished? | `/design-verify-desktop`, or `/design-verify-ios` on the Mac, then by hand | a fresh helper that built none of it | pictures of the real app, and an answer to each of the ten points | a point fails, or the picture and the app differ. "Works, but looks unfinished" blocks like a bug |
+| 3. Repair what blocks | `/addressReview` | builder | commits, and an answer in each thread | a blocking finding is open after 3 rounds: the lead changes the plan |
+| 4. Merge newest main in, build, push, `proof` | none, protocol section 5 | builder | the proof comment with both shas | the build fails |
+| 5. Read a merge that had a conflict | `/review` | reviewer | a verdict | a new blocking finding |
+| 6. Take it out of draft, then merge that exact head | `gh pr ready <number> -R jthorare/agentic-workflow`, then `gh pr merge <number> -R jthorare/agentic-workflow --squash --match-head-commit <head sha>`, each alone in its call. GitHub refuses to merge a draft. Do both only after the review is OK and the tests that hold this merge passed | **lead** | the commit on main | the tests hold it: ledger migration, or code that publishes, merges, spends or deletes |
+| 7. Use it for the real task | none | author, then the team named in the PR | `done`, then `tried` | it doesn't work: a `[fault]` |
 
-**Who merges.** By hand: the lead of the team, with no question to the owner. A card on a Sindri board: the board's setting decides, and its default is to ask the owner.
+**The look at a screen (step 2)** holds for each card or fix that changes what a person sees. The helper starts the real app on sample data and compares it with the approved picture and with ["How it must look and feel"](protocol.md#how-it-must-look-and-feel). It looks at the normal state, and at empty, loading, failed and a narrow window. On the phone that is closed and open. Then it does the task once by hand, with the keyboard too. It writes yes, no or "doesn't apply" for each point, with a picture for each no. **Where an approved picture breaks a point, the picture wins, and that point doesn't fail.** `/design-verify-desktop` stops when the screen is not in the screens manifest. So the builder adds the screen and its picture there, or the helper compares by hand. After a repair, the same points are looked at again. For a phone screen that was built on another computer, `mac` does this look after the merge, on the `[validate]` issue. What it finds is a fault.
+
+**Who merges.** By hand: the lead of the team, with no question to the owner. A card on a Sindri board: the board's setting decides, and its default is to ask the owner. No agent ever answers that question. For this repo, the lead also merges by hand the pull request of a card on the team's own board, without asking, from day one (owner decision). An agent that wrote none of the code has reviewed it first, as always. Any other board that asks waits for the owner, and nobody goes around that. The workflow `main-red` has no such question: it ends with a reviewed and built pull request and a note to the lead. The lead of the team that repairs merges it, like any other PR of the team.
+
+**The three teams' own boards for this repo may merge alone** (owner decision, 2026-12-23). The owner switches it on once per computer, when work's W11 is on main. Until then the lead merges by hand, as above. Every other board keeps asking.
 
 ## When a skill and our rules disagree
 
@@ -51,14 +56,23 @@ The skills were written for a repo with working GitHub checks and a person who m
 | How many reviews? | `/specToProvenPR` allows two | **This page.** Until nothing blocks, three at most |
 | May the builder's own review count? | `/specToProvenPR` starts the reviewer itself | **Protocol.** Yes, when that agent wrote no code and names the head sha |
 | Is a review after the merge of main needed? | - | **Protocol.** Only when somebody resolved a conflict |
-| Where do questions go? | The skills ask the person in the session, also "pause after each stage?" | **Protocol, section 8.** Owner questions go on the issue. The lead answers the rest: run to the end |
+| Where do questions go? | The skills ask the person in the session, also "pause after each stage?" | **Protocol, section 8.** The lead answers them: run to the end. Only what section 1 leaves to the owner is asked, as a `question` |
 | What does the PR text start with? | The skills' own template | **Protocol.** First the line `Team: ... \| ...`, then the template |
 | What comes after the merge? | `/landAndDeploy`, then `/canary` | **Neither.** The Mac publishes, and the desktop app updates from the `good/` tag |
 | Must it be seen working before the review? | Yes: `/specToProvenPR` steps 4 to 6 | **The skill.** A green test is no proof |
 | Must a check fail before a bug is fixed? | Yes: `/bugFixOrchestrator` | **The skill**, also for a red main. When main does not build, the failed build is that check |
+| How does an answer to a comment get posted? | `/addressReview` runs `gh pr comment` with `--body "..."` | **Protocol, section 5.** Write the text to a file: `gh pr comment <number> -R jthorare/agentic-workflow --body-file <file>`, alone in its call. The hook refuses the other form |
 | What about a fix that is only partly proven? | It stays a draft and closes no issue | **The skill** |
 
-On the work computer the public check of protocol section 1 runs before each push and post, whatever the skill does.
+**On the work computer, until W1 is on main and installed, only the lead pushes and posts.** The skills in these tables push and post by themselves, so a helper there stops each one before that point and reports. The lead runs both checks of the public text and does the rest:
+
+| Skill or step | The helper stops with | The lead then |
+|---|---|---|
+| `/specToProvenPR`, `/bugFixOrchestrator`, `/shipRelease` | commits, and the text of the pull request in a file | pushes, and opens the draft |
+| `/review` | the findings in its local file | runs `/postReview` |
+| `/addressReview` | commits, and each answer in a file | pushes, and posts the answers |
+| Merge newest main in, build, `proof` | the merge commit, and the text of the proof in a file | pushes, and comments the proof |
+| The look at a screen | pictures and answers in local files | posts them |
 
 ## Which card takes which path
 
