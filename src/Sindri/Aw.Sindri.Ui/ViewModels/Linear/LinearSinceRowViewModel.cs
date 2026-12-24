@@ -23,7 +23,8 @@ internal sealed class LinearSinceRowViewModel : ObservableObject
         var latest = newestFirst[0];
         Key = latest.Key;
         At = latest.At;
-        Title = string.IsNullOrWhiteSpace(latest.Title) ? latest.Key : latest.Title;
+        var title = UntrustedText.Line(latest.Title ?? string.Empty);
+        Title = string.IsNullOrWhiteSpace(title) ? latest.Key : title;
         Group = changes.Any(static c => string.Equals(c.Kind, "assigned", StringComparison.Ordinal)) ? LinearSinceGroup.Assigned
             : changes.Any(static c => string.Equals(c.Kind, "state", StringComparison.Ordinal)) ? LinearSinceGroup.Moved
             : LinearSinceGroup.Other;
@@ -49,7 +50,7 @@ internal sealed class LinearSinceRowViewModel : ObservableObject
     /// <summary>The newest change's instant.</summary>
     public DateTimeOffset At { get; }
 
-    /// <summary>The issue's title: the row's main line.</summary>
+    /// <summary>The issue's title, drawn plain: the row's main line; the key when the title has nothing to draw.</summary>
     public string Title { get; }
 
     /// <summary>When the title fell back to the key, display the key only once.</summary>
@@ -106,9 +107,9 @@ internal sealed class LinearSinceRowViewModel : ObservableObject
     /// <param name="issue">The listed issue.</param>
     internal void Apply(LinearIssueRow? issue)
     {
-        StateChip = _movedChip ?? issue?.State.Name ?? string.Empty;
+        StateChip = UntrustedText.Line(_movedChip ?? issue?.State.Name ?? string.Empty);
         PriorityChip = PriorityOf(issue);
-        Project = issue?.Project?.Name ?? string.Empty;
+        Project = UntrustedText.Line(issue?.Project?.Name ?? string.Empty);
         Initials = InitialsOf(issue);
         IsUrgent = issue is { Priority: 1 };
         foreach (var name in _issueBound)
@@ -124,5 +125,5 @@ internal sealed class LinearSinceRowViewModel : ObservableObject
 
     private static string PriorityOf(LinearIssueRow? issue) => issue is { Priority: > 0 } ? Labels.LinearPriority(issue.Priority) : string.Empty;
 
-    private static string InitialsOf(LinearIssueRow? issue) => issue?.Assignee is { } who ? Labels.LinearInitials(who.Name) : string.Empty;
+    private static string InitialsOf(LinearIssueRow? issue) => issue?.Assignee is { } who ? Labels.LinearInitials(UntrustedText.Line(who.Name)) : string.Empty;
 }
