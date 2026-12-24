@@ -33278,11 +33278,3 @@ Aw.Sindri.Core.Boards.BoardPrOnlyCard.Status.get -> Aw.Sindri.Core.Boards.CardSt
 Aw.Sindri.Core.Boards.BoardPrOnlyCard.Status.init -> void
 Aw.Sindri.Core.Boards.BoardCardView.Status.init -> void
 Aw.Sindri.Core.Boards.BoardCardView.Status.get -> Aw.Sindri.Core.Boards.CardStatus?
-Aw.Sindri.Core.Events.SessionEnded.Terminal.get -> string?
-Aw.Sindri.Core.Events.SessionEnded.Terminal.init -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionState.Terminal.get -> string?
-Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionState.Terminal.init -> void
-Aw.Sindri.Core.Launches.ILaunchTerminal
-Aw.Sindri.Core.Launches.ILaunchTerminal.Tail(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
-Aw.Sindri.Core.Graph.Runs.AgentTerminalText
-const Aw.Sindri.Core.Graph.Runs.AgentTerminalText.Heading = "Last lines of the agent's terminal (untrusted text):" -> string!
