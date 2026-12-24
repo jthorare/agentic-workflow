@@ -17,8 +17,14 @@ public static partial class PersonalHooks
     // An entry with one of these says how it runs or what a failure means: with 'args' no shell reads the command, and a check would turn a block into a pass.
     private static readonly string[] _runSettings = ["args", "onFailure", "shell"];
 
-    // The shell has these itself, so no file says whether they run.
-    private static readonly string[] _builtins = [".", ":", "cd", "command", "echo", "eval", "exec", "exit", "false", "printf", "source", "test", "true"];
+    // The shell has these itself (sh and bash), so no file says whether they run.
+    private static readonly string[] _builtins =
+    [
+        ".", ":", "[", "alias", "bg", "break", "builtin", "caller", "cd", "chdir", "command", "compgen", "complete", "compopt", "continue", "declare",
+        "dirs", "disown", "echo", "enable", "eval", "exec", "exit", "export", "false", "fc", "fg", "getopts", "hash", "help", "history", "jobs",
+        "kill", "let", "local", "logout", "mapfile", "popd", "printf", "pushd", "pwd", "read", "readarray", "readonly", "return", "set", "shift",
+        "shopt", "source", "suspend", "test", "times", "trap", "true", "type", "typeset", "ulimit", "umask", "unalias", "unset", "wait"
+    ];
 
     /// <summary>
     /// The command with its presence check, or the command itself: only one plain command (words, no quotes, variables, pipes or separators) is changed.
@@ -69,48 +75,39 @@ public static partial class PersonalHooks
             .Select(static name => $"a personal hook can't run in this session: '{name}' is not there (the hook does nothing)")];
     }
 
-    // The programs named by the presence checks in a filtered copy.
+    // The programs named by the presence checks in the hook entries of a filtered copy: one word each, so no command line gets into a note.
     private static List<string> CheckedPrograms(string settingsJson)
     {
         ArgumentNullException.ThrowIfNull(settingsJson);
-        List<string> programs = [];
         try
         {
             using var document = JsonDocument.Parse(settingsJson, DroppedHooks.Lenient);
-            Collect(document.RootElement, programs);
+            return [.. Property(document.RootElement, "hooks") is { ValueKind: JsonValueKind.Object } events
+                ? events.EnumerateObject().SelectMany(static e => Items(e.Value)).SelectMany(static group => Items(Property(group, "hooks"))).Select(Checked).OfType<string>()
+                : []];
         }
         catch (JsonException)
         {
             return [];
         }
-
-        return programs;
     }
 
-    private static void Collect(JsonElement element, List<string> programs)
+    private static JsonElement? Property(JsonElement? element, string name) =>
+        element is { ValueKind: JsonValueKind.Object } value && value.TryGetProperty(name, out var found) ? found : null;
+
+    private static IEnumerable<JsonElement> Items(JsonElement? element) =>
+        element is { ValueKind: JsonValueKind.Array } array ? array.EnumerateArray() : [];
+
+    // The program of one entry's presence check, or null when the entry has none.
+    private static string? Checked(JsonElement entry)
     {
-        if (element.ValueKind == JsonValueKind.Object)
+        if (Property(entry, "command") is not { ValueKind: JsonValueKind.String } command || command.GetString() is not { } text || !text.StartsWith(Prefix, StringComparison.Ordinal))
         {
-            foreach (var property in element.EnumerateObject())
-            {
-                Collect(property.Value, programs);
-            }
+            return null;
         }
-        else if (element.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var item in element.EnumerateArray())
-            {
-                Collect(item, programs);
-            }
-        }
-        else if (element.ValueKind == JsonValueKind.String && element.GetString() is { } text && text.StartsWith(Prefix, StringComparison.Ordinal))
-        {
-            var end = text.IndexOf(Middle, StringComparison.Ordinal);
-            if (end > 0)
-            {
-                programs.Add(text[Prefix.Length..end]);
-            }
-        }
+
+        var end = text.IndexOf(Middle, StringComparison.Ordinal);
+        return end > Prefix.Length && text[Prefix.Length..end] is var program && !program.Contains(' ', StringComparison.Ordinal) ? program : null;
     }
 
     /// <summary>Guards every personal command under the 'hooks' object; true when one changed.</summary>
