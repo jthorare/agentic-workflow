@@ -26,7 +26,7 @@ Take issues of your own team. A fault in another team's area becomes an issue wi
 2. Comment `claim`, with the branch name on the next line.
 3. Wait 30 seconds and read the comments again. **The live claim with the lowest comment id wins.** If yours lost, comment `release` and leave.
 4. Comment `news` at every change that matters, such as a push, a review result or a new blocker, and push your branch each time. It has the five lines of [handoff.md](handoff.md), so that another computer can go on from it.
-5. End with `done` and the PR, or with `release` and what is left.
+5. End with `done` and the PR, or with `release` and what is left. When another team waits for the card, write `done | for <team>`, so that its watcher wakes it. The "Needs" of the cards say who waits.
 
 - **Expiry.** A claim is live as long as its team is: until the sign of life of that team is older than 2 hours (section 9). Use GitHub's times, not your own clock. A claim without `news` for a day looks forgotten: ask with `question | for <team>`, and it is free when no answer comes in 2 hours.
 - **Takeover.** Look at the sign of life and at the branch first: a commit pushed in the last 2 hours means the team is alive. Then comment `takeover` with the id of the old claim. Two takeovers at once: the lowest id wins. Start your own branch from the last pushed commit, and never push to theirs.
@@ -140,7 +140,7 @@ A sleeping session wakes when a command that it runs in the background ends. So 
 bash docs/teams/news.sh linux    # or mac, or work
 ```
 
-It looks at GitHub once a minute. It ends when there is news, and prints the numbers of the issues and comments. Read them, act, and start it again. Exit 3 means that GitHub failed three times: wait 5 minutes, then start it again. It reports:
+It looks at GitHub once a minute. It ends when there is news, and prints the numbers of the issues and comments. Read them, act, and start it again. Exit 3 means that GitHub failed three times: wait 5 minutes, then start it again. After the second exit 3 in a row, wait 30 minutes each time. It reports:
 
 - a new issue or PR with your label;
 - another team's comment on State of main, Questions for the owner, the Main issue, or an issue with your label;

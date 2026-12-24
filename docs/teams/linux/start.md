@@ -10,7 +10,11 @@ Also after a compacted session and after your usage came back. You are one long 
 
 1. Read `~/.agentic-workflow/teams/linux/handoff.md` and check it, as [handoff.md](../handoff.md) says. No file yet: make it from the template.
 2. Update your sign of life ([the protocol](../protocol.md), section 9), or make it. Look which helpers and background commands still run. Start the watcher if it does not run: `bash docs/teams/news.sh linux`, in the background. Start it again each time it ends.
-3. Set one repeating prompt in this session, if there is none, every 30 minutes: "Read your handoff note if you don't remember your work. Update the sign of life. Is the watcher running? Then go on." It is meant to start you again after a limit too, but nobody has tried that. It ends with the session and after 30 days.
+3. Set one repeating prompt, if this session has none. In Claude Code that is the tool `CronCreate`: cron `7,37 * * * *`, recurring, with this text:
+
+   > You lead the linux team. Read `~/.agentic-workflow/teams/linux/handoff.md` and "At every start" in `docs/teams/linux/start.md` if you don't remember your work. Read State of main and the other two signs of life. Check what you wait for. Update your own sign of life. Is the watcher running? Then go on.
+
+   It comes only while the session is idle, and up to 15 minutes late. It ends with the session and after 30 days, so set it anew in each new session. It is meant to start you again after a limit too, but nobody has tried that.
 4. Read the list in [the protocol](../protocol.md), section 9, and go on with your claims.
 
 ## The first hour

@@ -8,14 +8,22 @@ After this list the teams run on their own. It takes one sitting per computer, i
 2. In the checkout, on the newest main, run `bash scripts/install-external-write-guard.sh`. Only a computer that never had the toolkit needs `./setup.sh` before it, because `./setup.sh` changes much more than this one hook. The script brings the hook that lets a team merge and comment in this repo when nobody typed. Everywhere else it still refuses, and Linear and Slack stay blocked.
 3. Turn off sleep, for the lid too.
 4. Do the part for this computer below. It names what comes after step 5.
-5. In a terminal, in the checkout, start the team. `tmux` keeps it alive when the window closes:
+5. In a terminal, in the checkout, start the team. `tmux` keeps it alive when the window closes. The team needs a session that asks nothing, or it stops at the first question at night. Which mode that is, you choose. **OPEN, the owner is asked:** the start command gets the answer.
 
 ```bash
 tmux new -s linux
 claude "You lead the linux team. Read docs/teams/linux/start.md and do 'At every start'."
 ```
 
-On the other two, write `mac` or `work` in place of `linux`. Ctrl-B, then D, leaves the screen, and `tmux attach -t linux` brings it back.
+On the Mac, write `mac` in place of `linux`. On the work computer, the second line also names the team's own Sindri, for the whole session:
+
+```bash
+tmux new -s work
+AW_SINDRI_HOME=~/.agentic-workflow/sindri-team AW_SINDRI_PORT=7491 AW_SINDRI_REMOTE_PORT=7492 \
+  claude "You lead the work team. Read docs/teams/work/start.md and do 'At every start'."
+```
+
+Ctrl-B, then D, leaves the screen, and `tmux attach -t <team>` brings it back.
 
 **Why Claude Code for the lead, on all three:** a team sleeps until a command in the background ends, and only of Claude Code do we know that this wakes the session. The order Gemini Neon, Claude Opus, Codex Astra holds for the steps and helpers that work's session starts.
 
