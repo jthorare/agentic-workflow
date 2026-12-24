@@ -57,7 +57,10 @@ if [ "$UNINSTALL" = 1 ]; then
   # git-context/prism-context SessionStart commands).
   # Script files in ~/.claude/hooks/ are left in place: lever installers
   # reference the same copies.
-  if [ -f "$SETTINGS_FILE" ] && command -v jq &>/dev/null; then
+  # shellcheck source=../../config/lib/merge-hook.sh
+  source "$SCRIPT_DIR/config/lib/merge-hook.sh"
+  if [ -f "$SETTINGS_FILE" ] && ! aw_json_blank "$SETTINGS_FILE" && command -v jq &>/dev/null; then
+    aw_json_object "$SETTINGS_FILE" || { echo "  claude hooks: $SETTINGS_FILE is not a JSON object; left it alone" >&2; exit 1; }
     jq --arg re "$HOOKS_PATH_RE" '
       def ours: test("/" + $re + "/(block-destructive|block-push-main|block-worktree-add|detect-secrets|rtk-rewrite|git-context|prism-context)\\.sh$");
       if .hooks then
@@ -81,7 +84,10 @@ echo "Installing safety hooks..."
 
 mkdir -p "$HOOKS_DIR"
 # A fresh agent home has no settings.json yet; the default install leaves a missing one alone.
-if [ -n "$TARGET_DIR" ] && [ ! -f "$SETTINGS_FILE" ]; then echo '{}' > "$SETTINGS_FILE"; fi
+# An empty one is seeded in both cases (#6120).
+if { [ -n "$TARGET_DIR" ] && [ ! -f "$SETTINGS_FILE" ]; } || { [ -f "$SETTINGS_FILE" ] && aw_json_blank "$SETTINGS_FILE"; }; then
+  echo '{}' > "$SETTINGS_FILE"
+fi
 
 for hook_file in "$SCRIPT_DIR/config/hooks/"*.sh; do
   [ -f "$hook_file" ] || continue

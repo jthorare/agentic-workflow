@@ -437,4 +437,5 @@ issue	team	wave	size	in_flight	why	blocks_use
 6112	work	4	?	-	app is dark only	-
 6113	work	4	?	-	one start window; warn of a similar session	-
 6114	work	4	?	-	not public yet; look again each day	-
+6120	linux	1	S	linux/fix-6120-empty-hook-config	hook installers report success and write nothing	-
 6124	linux	1	S	linux/pr-description-team-line	every team PR has a red description check	-
