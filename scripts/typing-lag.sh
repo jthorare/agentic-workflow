@@ -13,11 +13,16 @@
 # paint. One pane only. The scratch Sindri lists this computer's other agents; the script opens its own row only.
 # SINDRI is the build under test (default: the installed one). --count-tmux puts a wrapper in front of tmux and counts
 # the tmux processes Sindri starts while the keys go in; the wrapper slows them, so don't compare its times.
-# Needs python3 with 'websockets', tmux (--app: xvfb-run). Exit 0 measured, 1 a key was lost or swapped, 2 the run could not be made.
+# Needs tmux, and python3 with 'websockets' or uv (uv then fetches it). --app needs xvfb-run, so it runs on Linux only.
+# It never touches another tmux server or agent: its sessions are on its own scratch Sindri's socket. Exit 0 measured, 1 a key was lost or swapped, 2 the run could not be made.
 set -euo pipefail
 
 SINDRI="${SINDRI:-$HOME/.agentic-workflow/bin/cs/current/sindri}"
 [ -x "$SINDRI" ] || { echo "typing-lag: SINDRI is not a program" >&2; exit 2; }
 command -v tmux >/dev/null || { echo "typing-lag: tmux is missing" >&2; exit 2; }
-python3 -c 'import websockets' 2>/dev/null || { echo "typing-lag: python3 needs 'websockets'" >&2; exit 2; }
-exec python3 "$(dirname "${BASH_SOURCE[0]}")/lib/typing-lag.py" "$SINDRI" "$@"
+run=(python3)
+if ! python3 -c 'import websockets' 2>/dev/null; then
+  command -v uv >/dev/null || { echo "typing-lag: python3 needs 'websockets', or install uv" >&2; exit 2; }
+  run=(uv run --no-project --with websockets python)
+fi
+exec "${run[@]}" "$(dirname "${BASH_SOURCE[0]}")/lib/typing-lag.py" "$SINDRI" "$@"

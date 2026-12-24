@@ -185,7 +185,11 @@ def main():
     options.add_argument("--app", action="store_true")
     args = options.parse_args()
 
-    root = tempfile.mkdtemp(prefix="typing-lag-")
+    # a stop or a hang-up ends the run through the 'finally' below, so the scratch Sindri and its folder don't stay behind
+    for stop in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(stop, lambda number, _: sys.exit(128 + number))
+    # under /tmp: macOS's own temp folder is too long for the path of a tmux socket
+    root = tempfile.mkdtemp(prefix="typing-lag-", dir="/tmp")
     home = os.path.join(root, "home")
     for folder in ("home", "state", "user", "t", "bin"):
         os.makedirs(os.path.join(root, folder), mode=0o700, exist_ok=True)
