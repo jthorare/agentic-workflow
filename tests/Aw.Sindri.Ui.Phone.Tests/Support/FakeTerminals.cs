@@ -54,6 +54,13 @@ internal sealed class FakeTerminals : ITerminalConnector
 
         internal void Say(string message) => _ = _messages.Writer.TryWrite(message);
 
+        /// <summary>The computer closes the socket with a code, after what it has said.</summary>
+        internal void Close(int code)
+        {
+            CloseCode = code;
+            _ = _messages.Writer.TryComplete();
+        }
+
         internal void Break() => _ = _messages.Writer.TryComplete(new IOException("the socket broke"));
 
         public async IAsyncEnumerable<TerminalServerMessage> Read([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)

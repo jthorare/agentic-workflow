@@ -32,7 +32,7 @@ internal static class RemoteSindri
     /// <summary>The address of the forward.</summary>
     internal static Uri Address(int localPort) => new UriBuilder(Uri.UriSchemeHttp, "127.0.0.1", localPort).Uri;
 
-    internal static SindriApiClient Client(HttpClient http, ILinkSecrets secrets, ComputerId computer, TimeProvider clock) =>
+    internal static SindriApiClient Client(HttpClient http, ILinkSecrets secrets, ComputerId computer, TimeProvider clock, string? name = null) =>
         new(http, new Credential(secrets, computer, unreadIsIo: true), clock);
 
     /// <summary>The live terminal's socket, with this phone's credential on the upgrade.</summary>

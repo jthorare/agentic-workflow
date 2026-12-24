@@ -25,6 +25,10 @@ public sealed partial class ComputerLink
         return _box.Current;
     }
 
+    /// <summary>Asks for a try now.</summary>
+    /// <returns>Ended already.</returns>
+    public Task DialNow() => _lock is null ? Task.FromResult(false) : Task.CompletedTask;
+
     /// <summary>Gets a value indicating whether the last dial had a stored device credential, so that a return or a changed network can dial again by itself.</summary>
     public bool HadCredential => _dialer.HadCredential;
 

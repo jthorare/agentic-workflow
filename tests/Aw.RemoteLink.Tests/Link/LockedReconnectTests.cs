@@ -65,6 +65,7 @@ public sealed class LockedReconnectTests
         f.Transport.Drop();
         await f.UntilPhase(LinkPhase.Reconnecting, times: 3);
         Assert.Contains("its saved key", f.Link.State.Detail, StringComparison.Ordinal);
+        Assert.True(f.Link.State.KeyUnusable);
         f.Rig.Secrets.Refuses = false;
 
         await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
@@ -88,6 +89,8 @@ public sealed class LockedReconnectTests
         await f.UntilPhase(LinkPhase.Failed);
 
         Assert.Equal(LinkFailure.ConnectionLost, f.Link.State.Failure);
+        Assert.Null(f.Link.State.LastTry);   // the phone's own trouble, not a kind of failure to reach the computer
+        Assert.True(f.Link.State.KeyUnusable);
         Assert.Contains("its saved key", f.Link.State.Detail, StringComparison.Ordinal);
         Assert.Equal(TimeSpan.FromSeconds(30), f.Rig.Observer.Times[^1] - dropped);
 

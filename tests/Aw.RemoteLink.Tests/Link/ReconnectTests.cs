@@ -24,6 +24,81 @@ public sealed class ReconnectTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_reconnect_says_why_its_last_try_failed_and_keeps_that_when_it_gives_up()
+    {
+        var f = new LinkFixture(reconnectTries: 3);
+        _ = await f.Connected();
+        f.Machine.Reachable = false;
+
+        f.Transport.Drop();
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Failed);
+
+        var tries = f.Rig.Observer.States.Where(static s => s.Phase == LinkPhase.Reconnecting).Select(static s => s.LastTry).ToList();
+        Assert.Equal(new LinkFailure?[] { null, LinkFailure.Unreachable, LinkFailure.Unreachable }, tries);
+        Assert.Equal((LinkFailure.ConnectionLost, LinkFailure.Unreachable), (f.Link.State.Failure, f.Link.State.LastTry));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_try_that_is_asked_for_is_made_without_the_pause()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        f.Machine.Reachable = false;
+        f.Transport.Drop();
+        await f.UntilPhase(LinkPhase.Reconnecting, times: 4);
+        // why: the dial waits out the gap after the last one; the pause in front of it is 8 s, so 2 s end neither
+        await f.Clock.Step(LinkRules.DialGap);
+        var (opens, at) = (f.Transport.Opens, f.Clock.GetUtcNow());
+
+        await f.Link.DialNow().WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, LinkFixture.Ct);
+
+        Assert.Equal((opens + 1, at), (f.Transport.Opens, f.Clock.GetUtcNow()));
+        _ = await f.Link.Disconnect();
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_try_that_is_asked_for_while_one_runs_starts_no_second_dial()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        f.Machine.Reachable = false;
+        f.Rig.Gate.PauseAt(FakeStep.Open);
+        var dialling = f.Rig.Gate.Reached(FakeStep.Open);
+        f.Transport.Drop();
+        await f.Until(() => dialling.IsCompleted);
+        await dialling;
+        var opens = f.Transport.Opens;
+
+        var first = f.Link.DialNow();
+        var second = f.Link.DialNow();
+        await Task.Delay(50, LinkFixture.Ct);
+
+        Assert.Equal((opens, false, false), (f.Transport.Opens, first.IsCompleted, second.IsCompleted));
+        f.Rig.Gate.Release(FakeStep.Open);
+        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, LinkFixture.Ct);
+        _ = await f.Link.Disconnect();
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_return_forgets_what_the_tries_before_it_met()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        f.Machine.Reachable = false;
+        f.Transport.Drop();
+        await f.UntilPhase(LinkPhase.Reconnecting, times: 4);
+        await f.Clock.Armed();
+        Assert.Equal(LinkFailure.Unreachable, f.Link.State.LastTry);
+
+        _ = f.Link.Suspend();
+        _ = f.Link.Resume();
+
+        await LinkFixture.Eventually(() => f.Link.State.LastTry is null);
+        Assert.Equal(LinkPhase.Reconnecting, f.Link.State.Phase);
+        _ = await f.Link.Disconnect();
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_reconnect_never_pairs_and_sends_the_stored_credential()
     {
         var f = new LinkFixture();

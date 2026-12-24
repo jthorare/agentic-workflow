@@ -115,6 +115,12 @@ internal static class FailureText
         return failure == LinkFailure.Unreachable && PrivateHost.Is(computer.Host) ? AtHome(card, computer.Host, asksForLocalNetwork) : card;
     }
 
+    /// <summary>Not decided yet.</summary>
+    /// <param name="line">The line.</param>
+    /// <param name="host">The host.</param>
+    /// <returns>False.</returns>
+    internal static bool NamesAddress(string line, string host) => false;
+
     /// <summary>The screen of a key this phone couldn't read or make.</summary>
     /// <param name="why">The phone's own words.</param>
     /// <returns>The screen.</returns>

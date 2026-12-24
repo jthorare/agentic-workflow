@@ -17,10 +17,10 @@ internal sealed class HomeViewModel : ObservableObject
     /// <param name="computers">Goes to the computers.</param>
     /// <param name="pages">Makes the tabs, from what puts a sheet over them. Null in a screen with no link.</param>
     /// <param name="live">Makes what keeps the tabs current, from what reads them all.</param>
-    /// <param name="hasNetwork">Whether the phone has a network now, for the banner's words. Null: it has.</param>
-    internal HomeViewModel(Computer computer, Func<Task> retry, Action computers, Func<Action<PhonePage>, IReadOnlyList<PhonePage>>? pages = null, Func<Func<Task<long>>, LiveReads>? live = null, Func<bool>? hasNetwork = null)
+    /// <param name="banner">Whether the phone has a network now, for the banner's words. Null: it has.</param>
+    internal HomeViewModel(Computer computer, Func<Task> retry, Action computers, Func<Action<PhonePage>, IReadOnlyList<PhonePage>>? pages = null, Func<Func<Task<long>>, LiveReads>? live = null, AwayBanner? banner = null)
     {
-        _hasNetwork = hasNetwork;
+        _hasNetwork = banner?.HasNetwork;
         Pages = pages?.Invoke(Open) ?? [];
         _live = live?.Invoke(ReadAll);
         foreach (var page in Pages)
@@ -138,6 +138,15 @@ internal sealed class HomeViewModel : ObservableObject
 
     /// <summary>Gets what Retry does.</summary>
     public PhoneCommand Retry { get; }
+
+    /// <summary>Gets a value indicating whether the banner has a button.</summary>
+    public bool OffersRetry => CanRetry;
+
+    /// <summary>Gets the button's words.</summary>
+    public string RetryLabel => "Retry";
+
+    /// <summary>Gets a value indicating whether a try runs.</summary>
+    public bool IsTrying => false;
 
     /// <summary>Gets what the computer's pill does.</summary>
     public PhoneCommand OpenComputers { get; }
