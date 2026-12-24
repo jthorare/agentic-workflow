@@ -111,7 +111,7 @@ A repair that brings a screen back to its picture needs no new choice.
 ## 9. When a machine is off
 
 - Before you stop, push, and comment `away until <time, UTC>` on your claims. If that is more than 2 hours, `release` what others wait for.
-- **Out of usage** can come without a warning. So push after every commit, and keep the handoff note current. If you see it coming, comment `away until <reset time, UTC>`.
+- **Out of usage** can come without a warning. So push after every commit, and keep the handoff note current. If you see it coming, comment `away until <time, UTC>`, without a reason. **What is left of an account is private.** In public, say only `enough`, `low` or `out`. `low` means less than a quarter. Amounts, reset times and the state of a provider stay in the local handoff note.
 - **Stuck.** The same thing stopped you three times: comment `stuck | for <team that can help>` with what you tried, push, and take the next card.
 - **Sign of life.** Each team has ONE comment of its own on State of main and edits it at least every hour, also at night and at weekends. An edit wakes nobody. It has four lines, and its id stands in the handoff note:
 
@@ -119,14 +119,14 @@ A repair that brings a screen back to its picture needs no new choice.
   Team: linux | alive
   Now: <time, UTC>
   Work: <issue and card>
-  Usage: <what is left, and when it resets, or unknown>
+  Usage: <enough, low, out or unknown>
   ```
 
   Edit it with `gh api -X PATCH repos/jthorare/agentic-workflow/issues/comments/<id> -F body=@<file>`. Read the others' with `gh api repos/jthorare/agentic-workflow/issues/comments/<id> --jq .updated_at`. GitHub's time counts, not the text.
 - **Gone** means: the sign of life is older than 2 hours. The other pages say "silent" for the same thing. This is the only rule for it.
 - **Who takes over.** Whoever waits for a silent team's card takes it with `takeover` (section 3), a contract between teams first. For such a contract you may also build your own side against its text in the seam file, with a stand-in, and try it with the real part later. If two wait, the lowest comment id wins. The third team reviews.
 - **Both others are silent.** Go on. A second agent of your own does the look that another team would do, and the PR says so. Only a change to a contract between teams waits for one of them.
-- **`linux` and `mac` share one Claude account and its limit**, so both can stop at the same moment. Whoever sees the limit coming posts `away until <reset time, UTC>` on State of main, for both. What is left is used in this order: repair main, then finish and push what is started, then new cards. With less than a quarter left, `mac` starts no new card, and `linux` does only main and the short list.
+- **`linux` and `mac` share one Claude account and its limit**, so both can stop at the same moment. Whoever sees the limit coming posts `away until <time, UTC>` on State of main, for both. What is left is used in this order: repair main, then finish and push what is started, then new cards. When the account is `low`, `mac` starts no new card, and `linux` does only main and the short list.
 - **`work` repairs main without asking** when nobody claimed it: `broken` after 30 minutes, `red` after 1 hour. When `linux` is gone or posted `away`, `work` starts at once. It finishes the repair it claimed. When `linux` is back, `work` comments `handover | for linux` with what is still red. Nobody but `linux` writes `good` or pushes its tag. Its script does both without an agent, also while `linux` is out of usage.
 - **At the reset** `linux` and `mac` go on by themselves, each with its handoff note first. Only `work` can go on with another provider at a limit. On the other two a limit means waiting.
 - Work that needs the missing machine waits, and the others do something else. Nobody signs, uploads or checks a real phone in its place.

@@ -1151,7 +1151,7 @@ dialog.prd::backdrop { background: rgba(0, 0, 0, .45); }
 <template id="pr-54" data-title="PR 54 · L54 · A team goes on after its usage limit"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
 <p><b>Key L54.</b> Issue: to be opened (<code>ISSUE_L54</code>). Size S, or nothing to build.</p>
 <p>Each team is one Claude Code session in tmux. Two things may wake it after a reset: the repeating prompt of its start page, and the watcher that ends. <b>Not tested:</b> whether either works after a real limit, and what happens while the limit menu is open. linux and mac share one account, so both can stand still at the same time.</p>
-<p><b>First look, then build.</b> Nobody uses up the account to try this. linux watches the first real limit and writes on State of main and on the issue: was a menu open, did the repeating prompt come after the reset, did the session go on? If it did, close the issue with that proof. Until then the takeover rules cover it.</p>
+<p><b>First look, then build.</b> Nobody uses up the account to try this. linux watches the first real limit and writes on State of main and on the issue: was a menu open, did the repeating prompt come after the reset, did the session go on? It writes no amount and no reset time. If it did, close the issue with that proof. Until then the takeover rules cover it.</p>
 <p>Rollback: revert the PR; the owner types <code>go on</code> after a reset.</p>
 <h2>Code changes</h2>
 <p>Only when the look shows a gap:</p>

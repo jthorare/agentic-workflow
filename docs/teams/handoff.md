@@ -14,7 +14,7 @@ Change the lines that changed, and set the time at the top. **At most 150 lines.
 
 ## What also goes on GitHub
 
-Another computer can't read the note. So each `news` and each `handover` on a claim has five lines, and nothing private:
+Another computer can't read the note. So each `news` and each `handover` on a claim has five lines, and nothing private. Amounts of usage and reset times are private too (protocol, section 9):
 
 ```text
 Team: linux | news
@@ -51,7 +51,7 @@ Current state: <where it stands>
 Open files: <what to open first>
 Next action: <the exact next command or step>
 Blockers: <what stops it, or none>
-Usage: <what is left, and when it resets, UTC>
+Usage: <what is left, and when it resets, UTC; only here, never on GitHub>
 Sign of life: comment <id> on State of main
 
 ## The owner's words that hold
