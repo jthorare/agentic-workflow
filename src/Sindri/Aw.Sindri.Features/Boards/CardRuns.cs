@@ -173,7 +173,7 @@ internal static class CardRuns
         var launchSession = launch is null ? null : $"{launch.Target.Value}/{LaunchSessionName.For(launch.Id)}";
         var baseSummary = WithWait(Summarize(run), env.Lookup.QuestionFor(run), sessionWaits, launch, env) with { LaunchSession = launchSession };
         var input = new CardRunProgressInput(run, env.Lookup.SpecFor(run), env.Lookup.NodesFor(run), launch, env.LaunchFiles, env.Liveness, active, sessionWaits);
-        var summary = CardRunProgress.Enrich(baseSummary, input);
+        var summary = CardRunProgress.Enrich(baseSummary, input) with { Outcome = RunOutcomes.Of(env.Lookup.SpecFor(run), env.Lookup.NodesFor(run)) };
         return launchSession is null
             ? card with { LatestRun = summary }
             : card with { LatestRun = summary, Sessions = PrependSession(card.Sessions, launchSession) };

@@ -58,9 +58,11 @@ internal static partial class BoardPipeline
         Step("tell", "notify", "Report to the owner", Report(kind));
         if (kind == Plan)
         {
+            Step("done", "run_outcome", "Record that it was built", Outcome("done", "Built on {{build.branch}} and reviewed."));
             AddRevision(nodes, edges);
             AddTimeout(nodes, edges);
             AddNothingToDo(nodes, edges);
+            AddOutcomes(nodes, edges);
         }
 
         return new JsonObject { ["version"] = 1, ["name"] = kind, ["nodes"] = nodes, ["edges"] = edges }.ToJsonString();
@@ -152,6 +154,39 @@ internal static partial class BoardPipeline
         edges.Add((JsonNode)new JsonObject { ["from"] = "approved", ["output"] = "false", ["to"] = "revise" });
         edges.Add((JsonNode)new JsonObject { ["from"] = "revise", ["output"] = "true", ["to"] = "replan" });
         edges.Add((JsonNode)new JsonObject { ["from"] = "replan", ["to"] = "revised" });
+    }
+
+    private static JsonObject Outcome(string kind, string text, string? by = null)
+    {
+        var config = new JsonObject { ["kind"] = kind, ["text"] = text };
+        if (by is not null)
+        {
+            config["by"] = by;
+        }
+
+        return config;
+    }
+
+    // why: each of these ways ends the run as succeeded, and only the outcome says that nothing was built (#6358)
+    private static void AddOutcomes(JsonArray nodes, JsonArray edges)
+    {
+        const string Decider = "{{decision.answeredBy}}";
+        void After(string from, string id, string title, JsonObject config, string? output = null)
+        {
+            nodes.Add((JsonNode)new JsonObject { ["id"] = id, ["type"] = "run_outcome", ["title"] = title, ["config"] = config });
+            var edge = new JsonObject { ["from"] = from, ["to"] = id };
+            if (output is not null)
+            {
+                edge["output"] = output;
+            }
+
+            edges.Add((JsonNode)edge);
+        }
+
+        After("idle", "idle_outcome", "Record that there was nothing to do", Outcome("nothing", "{{route.result.reason}}"));
+        After("expired", "expired_outcome", "Record that nobody answered", Outcome("stopped", "Nobody answered the plan in one day. Nothing was built."));
+        After("continue_plan", "stopped_outcome", "Record the stop", Outcome("stopped", "Stopped at Review the plan. Nothing was built.", Decider), "false");
+        After("revised", "revised_outcome", "Record that a revision waits", Outcome("stopped", "A revision was asked for. Nothing was built.", Decider));
     }
 
     // why: a run that skips every agent step succeeds, and without this note nobody learns why nothing happened (#6346).
