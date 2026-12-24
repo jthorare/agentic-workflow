@@ -82,7 +82,9 @@ public sealed class TrialWorktreeTests : IAsyncLifetime
         await LaunchWorktree.Remove(_repo.Path, request.Worktree!, _warnings.Add);
 
         Assert.True(File.Exists(Path.Combine(request.Worktree!, "agent-work.txt")));
-        Assert.Contains(request.Worktree!, Assert.Single(_warnings), StringComparison.Ordinal);
+        var warning = Assert.Single(_warnings);
+        Assert.Contains(request.Worktree!, warning, StringComparison.Ordinal);
+        Assert.Contains("uncommitted or untracked files", warning, StringComparison.Ordinal);
     }
 
     [Fact]

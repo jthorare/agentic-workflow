@@ -87,6 +87,41 @@ public sealed class WorktreeUnfinishedEdgeTests
         Assert.Contains("a bisect is under way", Assert.Single(warnings), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_changed_tree_with_unpushed_commits_names_the_operation_under_way()
+    {
+        using var rig = await WorktreeRig.Create();
+        var tree = await Tree(rig, "notes.txt", "true");
+        await Git(tree.Path, "commit", "-q", "--allow-empty", "-m", "local only");
+        var side = await rig.Repo.Git("-C", tree.Path, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit-tree", "HEAD^{tree}", "-p", "HEAD~1", "-m", "side");
+        await Git(tree.Path, "merge", "-q", "--no-ff", "--no-commit", "-s", "ours", side);
+        await File.WriteAllTextAsync(Path.Combine(tree.Path, "new.txt"), "x", Token);
+
+        var removed = await rig.Remove(WorktreeRig.Human(), tree.WorktreeId!.Value.Value);
+
+        Assert.Equal(SindriErrors.WorktreeDirty.Code, removed.Error.Code);
+        Assert.Contains("a merge is under way", removed.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Remove_takes_a_clean_tree_of_a_repo_with_a_separate_git_directory()
+    {
+        using var host = await TempGitRepo.Create();
+        var repo = Path.Combine(host.Path, "..", "apart");
+        var tree = Path.Combine(host.Path, "..", "apart-tree");
+        var store = Path.Combine(host.Path, "..", "store");
+        _ = Directory.CreateDirectory(repo);
+        _ = Directory.CreateDirectory(store);
+        await Git(repo, "init", "-q", "-b", "main", "--separate-git-dir", Path.Combine(store, "apart.git"));
+        await Git(repo, "commit", "-q", "--allow-empty", "-m", "one");
+        await Git(repo, "worktree", "add", "-q", "--detach", tree);
+
+        var removed = await new GitWorktrees().Remove(tree, Token);
+
+        Assert.True(removed.IsSuccess, removed.IsError ? removed.Error.Message : null);
+        Assert.False(Directory.Exists(tree));
+    }
+
     // a tree with 'run.sh' (executable) and 'notes.txt' (not), one of them marked assume-unchanged
     private static async Task<WorktreeView> Tree(WorktreeRig rig, string marked, string fileMode)
     {
