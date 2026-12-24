@@ -11,8 +11,8 @@ namespace Aw.Context.Features.ImportMap;
 
 /// <summary>
 /// Imports a map file as the current version (spec Phase 3, §8.7). It is bound to the content hash the owner confirmed:
-/// a file that changed since is SND-CONTEXT-034, and nothing is written on any refusal. Sindri's protected-command
-/// gate (a human at a terminal) runs before this. The new version's concepts and glossary are built and kept after it is saved, in the background (issue 3676).
+/// a file that changed since is SND-CONTEXT-034, and nothing is written on any refusal. A session is refused here
+/// (SND-CONTEXT-020). The new version's concepts and glossary are built and kept after it is saved, in the background (issue 3676).
 /// </summary>
 internal sealed class ImportMapService(IMapFileReader reader, IGraphStore store, IScrubberFactory scrubbers, IConceptAnswerFills fills, TimeProvider clock) : IService<ImportMapRequest, MapImported>
 {
@@ -20,7 +20,7 @@ internal sealed class ImportMapService(IMapFileReader reader, IGraphStore store,
     {
         if (request.Scope.Caller.Kind == ContextCallerKind.Session)
         {
-            return ContextErrors.SessionsDisabled.With("importing a map is a human decision: a session can't preview or import one");
+            return ContextErrors.SessionsDisabled.With("importing a map is a human decision: a session can't import one (it may preview it)");
         }
 
         var file = await reader.Read(request.Path, cancellationToken).ConfigureAwait(false);

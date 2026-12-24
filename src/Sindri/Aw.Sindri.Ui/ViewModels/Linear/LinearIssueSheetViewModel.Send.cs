@@ -142,7 +142,7 @@ internal sealed partial class LinearIssueSheetViewModel
         Lock(locked: false);
         if (string.Equals(error.Code, "SND-AUTH-002", StringComparison.Ordinal))
         {
-            CanEdit = false;   // a session may not write: the form reads as text, with no banner
+            CanEdit = false;   // the write was refused (SND-AUTH-002): the form reads as text, with no banner
             return;
         }
 

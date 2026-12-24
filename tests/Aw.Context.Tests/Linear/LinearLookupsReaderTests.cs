@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Context.Core.Linear;
 using Aw.Context.Testing.Linear;
 
@@ -81,6 +82,20 @@ public sealed class LinearLookupsReaderTests : IAsyncLifetime
         var teams = await Read();
 
         Assert.Equal(["ENG", "OPS"], teams.Select(static t => t.TeamKey).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task More_teams_than_one_page_are_all_read()
+    {
+        var keys = Enumerable.Range(1, 20).Select(static n => string.Create(CultureInfo.InvariantCulture, $"T{n:00}")).ToList();
+        await _linear.DisposeAsync();
+        _harness.Dispose();
+        _linear = await FakeLinear.Start(seed => keys.ForEach(k => seed.Team(k)));
+        _harness = new LinearSourceHarness(_linear.Url, _linear.Token, "T01");
+
+        var teams = await Read();
+
+        Assert.Equal(keys, teams.Select(static t => t.TeamKey).Order(StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
