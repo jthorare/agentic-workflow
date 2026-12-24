@@ -122,7 +122,7 @@ public sealed class SessionWrapLeaseTests : IDisposable
 
         await Pass(TimeSpan.FromMinutes(32));
 
-        Expect.True(!_children.Child!.Killed);
+        Expect.True(!_children.Child!.Killed && _calls.Pings == 0);   // a ping against its stale record would only lose the control plane it has
         _calls.Refuse = null;
         _children.Child.Exit(0);
         Expect.Equal(0, await Ended(run));

@@ -39,7 +39,14 @@ internal sealed class FakeWrapCalls(TimeProvider clock) : IWrapCalls
     /// <summary>What <see cref="ServeAnswers"/> says: whether the recorded control plane answers a ping.</summary>
     public bool ServeUp { get; set; }
 
-    public ValueTask<bool> ServeAnswers(CancellationToken cancellationToken) => ValueTask.FromResult(ServeUp);
+    /// <summary>How often <see cref="ServeAnswers"/> was asked.</summary>
+    public int Pings { get; private set; }
+
+    public ValueTask<bool> ServeAnswers(CancellationToken cancellationToken)
+    {
+        Pings++;
+        return ValueTask.FromResult(ServeUp);
+    }
 
     /// <summary>When set, a heartbeat throws it (an unreachable control plane, a bad response) instead of answering.</summary>
     public Exception? ThrowOnBeat { get; set; }

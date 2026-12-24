@@ -52,15 +52,23 @@ public sealed class ControlPlaneWrapCallsTests
         serve.Ping = new Ping(99, 9);
         var stranger = await calls.ServeAnswers(Token);
 
+        _ = await calls.Suspended(A.FirstLaunchId, _proof, Token);
+
         Expect.Equal((true, true, false), (first, restarted, stranger));
+        Expect.Equal(Route, serve.Last);   // a ping that failed leaves the control plane the client had
     }
 
     private sealed class PingAnswer : HttpMessageHandler
     {
         public Ping Ping { get; set; } = new(0, 0);
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(AwJson.Serialize(Ping, SliceHarness.Json)) });
+        public string? Last { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Last = request.RequestUri?.AbsolutePath;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(AwJson.Serialize(Ping, SliceHarness.Json)) });
+        }
     }
 
     [Theory]
