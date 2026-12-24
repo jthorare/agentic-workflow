@@ -3,7 +3,7 @@ using System.Xml.Linq;
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
 /// <summary>Every phone box that accepts Return says that the keyboard's Return key is a Return key (issue 6137).</summary>
-[Trait("Lane", "unit")]
+[Trait("Lane", "integration")]
 public sealed class ReturnKeyTests
 {
     // why: without it iOS shows Done and closes the keyboard after it, while the box keeps its focus, so a tap opens nothing

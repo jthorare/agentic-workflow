@@ -11,6 +11,11 @@ internal static class WorktreeIgnored
     /// <returns>Paths relative to the worktree, a folder with a '/' at its end; null when git fails.</returns>
     internal static async ValueTask<IReadOnlyList<string>?> List(string path, CancellationToken cancellationToken)
     {
+        if (!Directory.Exists(path))
+        {
+            return [];   // a tree whose folder is gone holds nothing, and its record must still be droppable
+        }
+
         // why 'matching': git then names the folder an ignore rule names (node_modules/), not every file in it
         var status = await GitProcess.Run(path, ["--no-optional-locks", "status", "--porcelain", "-z", "--ignored=matching", "--untracked-files=all"], cancellationToken).ConfigureAwait(false);
         return status.Exit == 0

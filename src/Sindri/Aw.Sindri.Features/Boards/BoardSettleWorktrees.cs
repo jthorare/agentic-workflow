@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>
 /// The worktrees of a card, and their removal for 'board_settle' (never forced). A tracked tree is the card's when its row names the card, or names the card's PR and no other card. A row that names another
 /// PR or another card is left alone, and so is a tree made again at the same path for another branch. The trees the card's workflow runs made are in no registry (<see cref="CardRunWorktrees"/>, issue 5849).
-/// A tree with changes, commits that are not pushed, an agent in it or a lock stays, and so does a run's tree with ignored files worth keeping (<see cref="IgnoredFiles"/>). The answer names it.
+/// A tree with changes, commits that are not pushed, an agent in it, a lock or ignored files worth keeping (<see cref="IgnoredFiles"/>, issue 6047) stays. The answer names it.
 /// </summary>
 /// <param name="views">The tracked worktree rows: which card and PR each serves.</param>
 /// <param name="registry">The worktrees the manager holds; a row with no record here is a tree that is gone.</param>
@@ -90,13 +90,16 @@ internal sealed class BoardSettleWorktrees(IViewReader views, IWorktreeRegistry 
             return SindriErrors.WorktreeInUse.With(busy);
         }
 
-        if (run is null)
+        var reason = run is null
+            ? await IgnoredIn(tree.Path, cancellationToken).ConfigureAwait(false)
+            : await StaysFor(tree, run, worktree.Unsure, mergedHead, cancellationToken).ConfigureAwait(false);
+        if (reason is not null)
         {
-            return await removal.Remove(tree, mergedHead, cancellationToken).ConfigureAwait(false);
+            return SindriErrors.WorktreeInUse.With(reason);
         }
 
-        return await StaysFor(tree, run, worktree.Unsure, mergedHead, cancellationToken).ConfigureAwait(false) is { } reason
-            ? SindriErrors.WorktreeInUse.With(reason)
+        return run is null
+            ? await removal.Remove(tree, mergedHead, cancellationToken).ConfigureAwait(false)
             : await removal.RemoveUntracked(tree, mergedHead, cancellationToken).ConfigureAwait(false);
     }
 
@@ -120,13 +123,19 @@ internal sealed class BoardSettleWorktrees(IViewReader views, IWorktreeRegistry 
             return $"{tree.Path} is on the branch {tree.Branch} now, which the run that made it did not make";
         }
 
-        if (await inspector.Ignored(tree.Path, cancellationToken).ConfigureAwait(false) is not { } ignored)
+        return await IgnoredIn(tree.Path, cancellationToken).ConfigureAwait(false);
+    }
+
+    // neither git nor the removal looks at ignored files, so this does, for every tree a settle removes
+    private async ValueTask<string?> IgnoredIn(string path, CancellationToken cancellationToken)
+    {
+        if (await inspector.Ignored(path, cancellationToken).ConfigureAwait(false) is not { } ignored)
         {
-            return $"the files git ignores in {tree.Path} can't be listed";
+            return $"the files git ignores in {path} can't be listed";
         }
 
         var worth = IgnoredFiles.Worth(ignored);
-        return worth.Count == 0 ? null : $"{tree.Path} holds ignored files that a remove would delete: {string.Join(", ", worth.Take(MaxNamed))}{(worth.Count > MaxNamed ? ", …" : string.Empty)}";
+        return worth.Count == 0 ? null : $"{path} holds ignored files that a remove would delete: {string.Join(", ", worth.Take(MaxNamed))}{(worth.Count > MaxNamed ? ", …" : string.Empty)}";
     }
 
     private static bool Serves(WorktreeRow row, BoardCardRow card, string pr)
