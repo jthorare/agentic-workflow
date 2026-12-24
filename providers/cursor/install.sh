@@ -61,7 +61,10 @@ cursor_register_mcp() {
     echo "  WARN: could not merge into $mcp_file (is mcpServers an object?) — leaving it alone"
     rm -f "$tmp" "$tmp.next"; return 0
   fi
-  mv "$tmp.next" "$tmp"
+  if ! mv "$tmp.next" "$tmp"; then
+    echo "  WARN: could not write $mcp_file — leaving it alone"
+    rm -f "$tmp" "$tmp.next"; config_refused=1; return 0
+  fi
 
   if [ -f "$mcp_file" ] && cmp -s "$tmp" "$mcp_file"; then
     echo "  mcp.json: up to date ($(printf '%s' "$servers" | jq -r 'keys | join(", ")'))"
