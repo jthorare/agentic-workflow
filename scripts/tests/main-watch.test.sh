@@ -180,7 +180,8 @@ check "and its commit is not called red" "$(echo "$out" | grep -c ': reported')"
 new old
 commit "B fails, untested (#72)" tests/B.Tests/fail N.B.Old
 rm "$AW_STATE_DIR/main-watch/tested" "$AW_STATE_DIR/main-watch/failed.tsv"; git -C "$R/clone" rev-parse HEAD > "$AW_STATE_DIR/main-watch/tested"
-commit "lib and B (#73)" tests/B.Tests/b.cs; pass > /dev/null; rc=$?
+commit "lib and B (#73)" tests/B.Tests/b.cs; out=$(pass); rc=$?
+check "the log says why it is not posted" "$(grep -c 'N.B.Old (no pass of it at the base' <<< "$out")" "1"
 check "a test that fails at the base too is not posted: it may be the computer" "$rc $(asked 'issue')" "75 0"
 pass > /dev/null; pass > /dev/null; rc=$?
 check "at the third pass it is taken as known, said once, and nobody is named" \

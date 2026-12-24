@@ -51,6 +51,7 @@ elif [ -f "$GH/flaked" ]; then
 fi
 # a project with no result file, or half of one
 [ ! -f "$dir/silent" ] || exit 0
+[ ! -f "$dir/full-disk" ] || echo "System.IO.IOException: No space left on device"
 [ ! -f "$dir/truncated" ] || { printf '{"results": {"summ' > "$out/r.ctrf"; exit 0; }
 ran=2; [ ! -f "$dir/zero" ] || ran=0
 # a second result file that says nothing
@@ -243,7 +244,7 @@ check "nor a missing one" "$(says "$R/none" | grep -c -e 'no result file' -e '^r
 new broken-list
 commit "conflict (#2)" scripts/ci/full-run.json '<<<<<<< HEAD'
 watch --full > /dev/null; notag "a full-run.json that can't be read tags nothing"
-check "and the reason is kept" "$(why | grep -q 'full-run.json' && echo kept)" "kept"
+check "and the reason is kept" "$(grep -q 'full-run.json' <<< "$(why)" && echo kept)" "kept"
 
 new empty-list
 echo '{"parts": []}' > "$R/clone/scripts/ci/full-run.json"; commit "no parts (#2)" x
@@ -437,6 +438,21 @@ watch --full > /dev/null
 rm "$R/origin.git/hooks/update"; mv "$R/origin.git" "$R/away.git"
 for _ in 1 2 3 4 5; do watch --full > /dev/null 2>&1; done
 check "a tag push that fails 3 times without a refusal is told once" "$(cat "$GH"/body.* 2> /dev/null | grep -c 'could not be pushed 3 times')" "1"
+
+if [ -w /dev/shm ]; then
+  new swept
+  dead=$(mktemp -d /dev/shm/mw.XXXX); live=$(mktemp -d /dev/shm/mw.XXXX)
+  sh -c 'echo $$' > "$dead/.owner"; echo $$ > "$live/.owner"
+  watch --full > /dev/null
+  check "a folder in memory of a dead run is swept, one of a live run stays" \
+    "$([ -e "$dead" ] || echo gone) $([ -e "$live" ] && echo stays)" "gone stays"
+  find "$live" -delete; [ ! -e "$dead" ] || find "$dead" -delete
+fi
+
+new full-disk
+project B.Tests x; echo N.B.x > "$R/clone/tests/B.Tests/fail"; echo x > "$R/clone/tests/B.Tests/full-disk"; commit "disk (#10)" x
+watch --full > /dev/null; rc=$?
+check "a full disk that fails a named test is no result" "$rc $(tags) $(asked_issue)" "75 0 0"
 
 new tick
 watch --tick > /dev/null

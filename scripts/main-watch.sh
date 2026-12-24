@@ -313,12 +313,21 @@ need_disk() {
 }
 # A short TMPDIR of the run's own: a unix socket path has about 107 bytes, and the suites and tmux add their folders to it.
 # The name is none of those that the leak checks of other runs watch in /tmp. It is removed when the run ends.
+# a killed run leaves its folder in memory: remove one only when the run that made it is gone
+sweep_shm() {
+  local d pid
+  for d in /dev/shm/mw.????; do
+    [ -O "$d" ] && [ ! -L "$d" ] && pid=$(cat "$d/.owner" 2> /dev/null) && [[ $pid =~ ^[0-9]+$ ]] || continue
+    [ -d "/proc/$pid" ] || find "$d" -delete 2> /dev/null
+  done
+}
 own_tmp() {
   RUN_TMP=$(mktemp -d "${AW_MAIN_WATCH_TMP:-/tmp}/mw.XXXX") || die "can't make a TMPDIR"
   TEST_TMP=$RUN_TMP
   # test runs make thousands of small files: in memory when there is room, with a path as short
   if [ -z "${AW_MAIN_WATCH_TMP:-}" ] && [ "$(df -Pm /dev/shm 2> /dev/null | awk 'NR == 2 { print $4 }')" -ge 4096 ] 2> /dev/null; then
-    TEST_TMP=$(mktemp -d /dev/shm/mw.XXXX) || TEST_TMP=$RUN_TMP
+    sweep_shm
+    if TEST_TMP=$(mktemp -d /dev/shm/mw.XXXX); then echo $$ > "$TEST_TMP/.owner"; else TEST_TMP=$RUN_TMP; fi
   fi
   trap 'find "$RUN_TMP" "$TEST_TMP" -delete 2> /dev/null' EXIT
   [ ${#RUN_TMP} -le 20 ] || die "the TMPDIR $RUN_TMP is longer than 20 characters: a socket under it would not fit"
@@ -416,6 +425,8 @@ test_project() {
   names=$(jq -r '.results.tests[] | select(.status == "failed") | .name' "$out"/ctrf/*.ctrf 2> /dev/null)
   # a test that hangs is a failed test like any other; the "(" makes a rerun run the whole project
   [ "$rc" != 124 ] || names="${names:+$names$'\n'}(ran into the time limit)"
+  # a full disk fails tests by name too, and that says nothing about them
+  if [ "$rc" != 0 ] && grep -q 'No space left on device' "$out/test.log"; then fault "no space left in the tests of $dir"; fi
   if [ -z "$names" ] && [ "$rc" != 0 ]; then
     ! machine_fault "$rc" "$out/test.log" || fault "the tests of $dir ended with $rc"
   fi
@@ -597,13 +608,13 @@ prove() {
   WHO="since $(name_of "$CULPRIT")"
 }
 # no post for these: they leave this pass's failures
-unproven() { # part, file of items
+unproven() { # part, file of items, why
   local item
   while IFS= read -r item; do
     printf '%s\t%s\n' "$1" "$item" >> "$LOGS/unproven"
     grep -vxF "$1"$'\t'"$item" "$LOGS/failed.now" > "$LOGS/kept" || true
     cp "$LOGS/kept" "$LOGS/failed.now"
-    say "not proven, so not posted: $1 $item" >&2
+    say "not proven, so not posted: $1 $item${3:+ ($3)}" >&2
   done < "$2"
 }
 
@@ -754,7 +765,7 @@ blame() {
     rerun "$BASE" "$part" "$items" "$old" || not_built "$BASE" "$part"
     grep -xFf <(cat "$old/passed" "$old/absent" 2> /dev/null) "$items" > "$new" || true
     grep -vxFf "$new" "$items" > "$LOGS/old-$tag" || true
-    unproven "$part" "$LOGS/old-$tag"
+    unproven "$part" "$LOGS/old-$tag" "no pass of it at the base ${BASE:0:12} either"
     [ -s "$new" ] || continue
 
     prove "$part" "$new"
