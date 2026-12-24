@@ -39,7 +39,10 @@ internal sealed partial class CreateWorktreeService(WorktreeAccess access, ILaun
         using var running = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, claims.Stopping);   // a stop ends the waits and the reads; a git that writes a checkout goes on (LetFinish)
         try
         {
-            return await Run(request, caller.Value, running.Token).ConfigureAwait(false);
+            var tree = await Run(request, caller.Value, running.Token).ConfigureAwait(false);
+
+            // why: asked here, where every answer passes, so a new way to hand a tree out (from a record, a reuse, git) can't skip it
+            return tree.IsSuccess && inspector.HalfMade(tree.Value.Path) is { } halfMade ? SindriErrors.WorktreeGitFailed.With(halfMade) : tree;
         }
         catch (OperationCanceledException) when (claims.Stopping.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {

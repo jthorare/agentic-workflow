@@ -22,7 +22,7 @@ internal static class HalfMadeWorktree
 
         var locked = Path.Combine(Path.GetFullPath(text[Pointer.Length..], worktree), "locked");
         return File.Exists(locked) && string.Equals(File.ReadAllText(locked).Trim(), "initializing", StringComparison.Ordinal)
-            ? $"{worktree} is half made: a 'git worktree add' was cut off in its checkout, or one is still running. It is not used (fix: when no git is working on it, git worktree remove --force --force {worktree}, then try again)"
+            ? $"{worktree} is half made, so it is not used. A git may still be making this tree, so try again in a minute. If it stays half made: look into the folder, unlock the tree (git -C {worktree} worktree unlock {worktree}), move the folder aside, then run git worktree prune in the repo"
             : null;
     }
 }
