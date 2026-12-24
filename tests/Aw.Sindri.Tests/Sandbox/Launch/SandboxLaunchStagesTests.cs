@@ -250,7 +250,7 @@ public sealed class SandboxLaunchStagesTests : IDisposable
 
         Expect.True(written.IsSuccess);
         var folder = mechanism == SandboxMechanism.Seatbelt ? asked.Paths.RunArea + "/agent-files" : Home;
-        Expect.Equal(Path.Combine(folder, plan.Launch.Value + ".settings.json"), written.Value.To!);
+        Expect.Equal(Path.Combine(folder, plan.Launch.Value + ".settings.json"), written.Value.To);
         Expect.True(File.Exists(written.Value.To));
         await stages.Release(plan.Launch, CancellationToken.None);
     }
