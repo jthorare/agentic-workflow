@@ -1,4 +1,5 @@
 using Aw.CodeIndex.Core.Values;
+using Aw.CodeIndex.Infrastructure.Store;
 
 namespace Aw.CodeIndex.Tests.Store;
 
@@ -113,11 +114,35 @@ public sealed partial class SqliteIndexStoreFilesTests
         var store = Store();
         await Publish(store);
         var dead = Leave($"fixture.{NewerUlid}.db", old: true);
+        _ = Leave($"fixture.{NewerUlid}.db.lock", old: false);
         await File.WriteAllTextAsync(Path.Combine(Indexes, "fixture.building"), NewerUlid + "\n", _none);
 
         Assert.True((await Store().Sweep(_repo, _none)).IsSuccess);
 
         Assert.False(File.Exists(dead));
+    }
+
+    // An older Sindri takes no lease. A published file has no -wal or -shm, so an open reader of one reads on from the deleted file.
+    [Fact]
+    public async Task A_reader_without_a_lease_reads_on_after_the_sweep_and_a_late_open_only_fails_gh6149()
+    {
+        var store = Store();
+        await Publish(store);
+        var old = LiveFile;
+        var reader = (await SqliteIndexReader.Open(old, lease: null, _none)).Value;
+        await using (reader)
+        {
+            await Publish(store);
+            Assert.True((await store.Sweep(_repo, _none)).IsSuccess);
+            Assert.False(File.Exists(old));
+
+            Assert.True(await reader.QuickCheck(_none));
+        }
+
+        var late = await SqliteIndexReader.Open(old, lease: null, _none);
+
+        Assert.True(late.IsError);
+        Assert.False(File.Exists(old), "a read-only open never creates the file");
     }
 
     [Fact]

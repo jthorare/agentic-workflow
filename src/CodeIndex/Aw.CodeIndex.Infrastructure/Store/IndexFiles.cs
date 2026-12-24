@@ -16,6 +16,7 @@ internal sealed class IndexFiles(string directory)
     private static readonly TimeSpan _interruptedAge = TimeSpan.FromDays(7);
     private const string InterruptedSuffix = ".interrupted";
     private const int LeaseAttempts = 3;
+    private const string LeaseSuffix = ".lock";
     private const UnixFileMode PrivateFile = UnixFileMode.UserRead | UnixFileMode.UserWrite;
     private const UnixFileMode PrivateDirectory = PrivateFile | UnixFileMode.UserExecute;
 
@@ -124,9 +125,9 @@ internal sealed class IndexFiles(string directory)
         var live = LiveUlid(repo);
         var interrupted = InterruptedBuild(repo);
         var files = new DirectoryInfo(Root).GetFiles($"{repo.Value}.*")
-            .Select(f => (Match: pattern.Match(f.Name), f.LastWriteTimeUtc))
+            .Select(f => (Match: pattern.Match(f.Name), Written: WrittenAt(f)))
             .Where(static f => f.Match.Success)
-            .GroupBy(static f => f.Match.Groups["ulid"].Value, static f => f.LastWriteTimeUtc, StringComparer.Ordinal);
+            .GroupBy(static f => f.Match.Groups["ulid"].Value, static f => f.Written, StringComparer.Ordinal);
         foreach (var file in files)
         {
             var ulid = file.Key;
@@ -182,6 +183,10 @@ internal sealed class IndexFiles(string directory)
         }
     }
 
+    // A lease file says when somebody first read the index, not how old it is: alone, it is a leftover of a deleted one.
+    private static DateTime WrittenAt(FileInfo file)
+        => file.Name.EndsWith(LeaseSuffix, StringComparison.Ordinal) ? DateTime.UnixEpoch : file.LastWriteTimeUtc;
+
     private static void DeleteUnleased(string path)
     {
         // On Windows the lease file can only be deleted by a handle that shares deletion.
@@ -192,7 +197,7 @@ internal sealed class IndexFiles(string directory)
         }
     }
 
-    private static string LeasePath(string path) => path + ".lock";
+    private static string LeasePath(string path) => path + LeaseSuffix;
 
     private static FileStream? TryLock(string path, FileAccess access, FileShare share)
     {
