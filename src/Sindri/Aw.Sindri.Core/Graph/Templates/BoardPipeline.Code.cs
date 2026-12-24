@@ -14,6 +14,9 @@ internal static partial class BoardPipeline
 
     private const string Verify =
         "var pair = JsonNode.Parse(input!.GetValue<string>())!;\n" +
+        // why: the state comes from a synced record, not from the card, and a failed sync must not end a run a person approved
+        "(pair[\"before\"] as JsonObject)?.Remove(\"primaryPrState\");\n" +
+        "(pair[\"after\"] as JsonObject)?.Remove(\"primaryPrState\");\n" +
         "if (pair[\"after\"]?[\"handsOff\"]?.GetValue<bool>() != false ||\n" +
         "    !JsonNode.DeepEquals(pair[\"before\"], pair[\"after\"]))\n" +
         "    throw new InvalidOperationException(\"Card changed. Start a fresh plan\");\n" +
