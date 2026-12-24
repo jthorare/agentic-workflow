@@ -175,6 +175,8 @@ echo 0 >"$F/build.exit"; echo ok >"$F/build.out"; rel --force; expect "--force t
 fresh; echo "** EXPORT SUCCEEDED **" >"$F/export.out"; rel; expect "exit 0 without Upload succeeded is a failure" 1 "no \"Upload succeeded\""; check_not "not published" test -e "$R/state/last-published-sha"
 check "its number is spent" test "$(state last-build-number)" = 42; echo "Upload succeeded" >"$F/export.out"; rel; expect "no retry by itself: it may be up" 1 "--force"; rel --force; expect "--force takes the next" 0 "as build 43"
 fresh; echo 70 >"$F/export.exit"; rel; expect "a refused upload" 1 "upload"; echo 0 >"$F/export.exit"
+fresh; echo 70 >"$F/export.exit"; rel; expect "Xcode fails after the upload" 1 "the upload failed"; echo 0 >"$F/export.exit"; rel; expect "it does not go up again by itself" 1 "--force"; check "one upload" test "$(uploads)" -eq 1
+fresh; conf MAX_FAILURES none; rel; rel; rel; expect "MAX_FAILURES is not a number" 1 "MAX_FAILURES"; check "that notifies once too" test "$(cat "$MAC/calls/osascript" 2>/dev/null | wc -l)" -eq 1
 fresh; touch "$F/asc.500"; rel; expect "App Store Connect is down" 1 "500"; none "ASC down"; rm "$F/asc.500"
 fresh; touch "$F/asc.elsewhere"; rel; expect "a next page on another host is not followed" 1 "another host"; rm "$F/asc.elsewhere"
 fresh; echo com.example.other >"$T/x"; conf BUNDLE_ID com.example.other; rel; expect "an app Apple does not know" 1 "no app with"; none "unknown app"
@@ -203,7 +205,7 @@ fresh; mkdir -p "$R/state"; chmod 500 "$R/state"; rel; expect "a state folder th
 fresh; touch "$F/cut"; rel; rm "$F/cut"; check "cut off after the upload left" test "$(uploads)" -eq 1; check_not "nothing recorded as published" test -e "$R/state/last-published-sha"
 rel; expect "a run cut off after the upload does not upload again" 1 "may already be" "--force"; check "still one upload" test "$(uploads)" -eq 1
 rel --force; expect "--force goes on, with the next number" 0 "as build 43"
-fresh; echo 70 >"$F/export.exit"; rel; echo 0 >"$F/export.exit"; rel; expect "a failed upload is still retried" 0 "as build 43"
+fresh; cp "$F/export.out" "$T/export.out"; echo 70 >"$F/export.exit"; echo "error: refused" >"$F/export.out"; rel; echo 0 >"$F/export.exit"; cp "$T/export.out" "$F/export.out"; rel; expect "a failed upload is still retried" 0 "as build 43"
 
 echo "== a full disk"
 fresh; echo 2097152 >"$F/free.kb"; rel; expect "too little room: names the disk" 1 "2 GB free on /Volumes/Fixture"; none "full disk"
@@ -216,7 +218,7 @@ fresh; rel; check_not "after a publish" test -e "$R/src"
 fresh; rel --dry-run; check_not "after a dry run" test -e "$R/src"; check "the logs stay" test -n "$(find "$R/logs" -name build.log)"
 fresh; phone 2 0 "N.Red.x"; rel; check_not "after a failure" test -e "$R/src"
 fresh; echo TERM >"$F/cut"; rel; rm "$F/cut"; check_not "after a kill" test -e "$R/src"
-fresh; mkdir -p "$T/elsewhere"; touch "$T/elsewhere/keep"; echo "$T/elsewhere" >"$F/swap-src"; phone 2 0 "N.Red.x"; rel; rm "$F/swap-src"; check "a link in its place is not followed" test -e "$T/elsewhere/keep"
+fresh; mkdir -p "$T/elsewhere"; touch "$T/elsewhere/keep"; echo "$T/elsewhere" >"$F/swap-src"; phone 2 0 "N.Red.x"; rel; rm "$F/swap-src"; check "a link in its place is left alone" test -L "$R/src"; check "and not followed" test -e "$T/elsewhere/keep"; rm -f "$R/src"
 
 echo "== the lock"
 fresh; mkdir -p "$R/lock"; sleep 60 & HOLD=$!; { echo $HOLD; LC_ALL=C ps -o lstart= -p $HOLD | tr -s ' ' | sed 's/^ //;s/ $//'; } >"$R/lock/owner"

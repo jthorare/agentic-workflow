@@ -201,7 +201,7 @@ The box's sandbox. `selftest` writes the profile. Run each line in `aw-macbox` a
 | [ ] | `tmux new -d -s aw-check; sandbox-exec -f $P "$(command -v tmux)" ls` (needs `tmux`) | An error, not the session list. Then `tmux kill-session -t aw-check` |
 | [ ] | `sandbox-exec -f $P /usr/bin/ssh-add -l` | It can't connect to the agent |
 
-The release, in your user. The dry run writes two profiles. Run the lines with `P=~/.aw-ios-release/build.sb`, then with `P=~/.aw-ios-release/restore.sb`:
+The release, in your user. The dry run writes three profiles. Run the lines with `P=~/.aw-ios-release/build.sb`, then with `P=~/.aw-ios-release/restore.sb` and `P=~/.aw-ios-release/test.sb`:
 
 | Done | Command | Expected |
 |---|---|---|

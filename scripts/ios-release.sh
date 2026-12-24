@@ -94,7 +94,7 @@ key_id=$(setting ASC_KEY_ID '[A-Za-z0-9]+' "" dryrun) || failed "$key_id"
 issuer=$(setting ASC_ISSUER_ID '[A-Za-z0-9-]+' "" dryrun) || failed "$issuer"
 bundle=$(setting BUNDLE_ID '[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*' "" com.example.phone) || failed "$bundle"
 repo=$(setting REPO '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+' jthorare/agentic-workflow "") || failed "$repo"
-max=$(setting MAX_FAILURES '[1-9][0-9]?' 3 "") || failed "$max"
+m=$(setting MAX_FAILURES '[1-9][0-9]?' 3 "") || failed "$m"; max=$m   # failed() compares with max, so it never holds the error
 internal=$(setting INTERNAL_ONLY '[01]' 1 "") || failed "$internal"
 min_free=$(setting MIN_FREE_GB '[1-9][0-9]{0,3}' 8 "") || failed "$min_free"
 project=$(aw_conf "$CONF" IOS_PROJECT "$IOS_PROJECT_DEFAULT")
@@ -213,7 +213,7 @@ print(count("passed"), count("skipped"), count("failed"), ", ".join(names[:3]) +
 PY
 }
 mkdir -p "$NUGET"; write_build_profile "$PROFILE"; write_build_profile "$RESTORE_PROFILE" restore; echo "the build must not read this" >"$HOME_DIR/probe"
-# the phone tests' profile: the build's, and no writing where the built app is, so no test can change what gets signed
+# the phone tests' profile: the build's, and no writing where the built app is, so a test does not change by accident what gets signed
 TEST_PROFILE=$HOME_DIR/test.sb
 { cat "$PROFILE"; for d in "$SRC/artifacts/bin/$(basename "$project" .csproj)" "$SRC/$(dirname "$project")/bin"; do echo "(deny file-write* (subpath \"$d\"))"; done; } >"$TEST_PROFILE"
 for p in "$PROFILE" "$RESTORE_PROFILE" "$TEST_PROFILE"; do
@@ -323,8 +323,9 @@ masked "$logs/upload.log" xcodebuild -exportArchive -archivePath "$archive" -exp
   -allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$key_id" -authenticationKeyIssuerID "$issuer"
 rc=$?
 if [ "$rc" != 0 ]; then
-  # xcodebuild itself said no, so nothing is up and the next run tries again. Stopped by the time limit or a signal: unknown
-  [ "$rc" = 124 ] || [ "$rc" -ge 128 ] || rm -f "$STATE/uploading-sha"
+  # xcodebuild itself said no, so nothing is up and the next run tries again. Stopped by the time limit or a signal: unknown.
+  # A log that says "Upload succeeded" is up, whatever failed after it.
+  [ "$rc" = 124 ] || [ "$rc" -ge 128 ] || grep "Upload succeeded" "$logs/upload.log" >/dev/null || rm -f "$STATE/uploading-sha"
   failed "the upload failed ($logs/upload.log): $(grep -m 1 -i 'error' "$logs/upload.log")"
 fi
 grep "Upload succeeded" "$logs/upload.log" >/dev/null || failed "xcodebuild ended well but its log has no \"Upload succeeded\" ($logs/upload.log)"
