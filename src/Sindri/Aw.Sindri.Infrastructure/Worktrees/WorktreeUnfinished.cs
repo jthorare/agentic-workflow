@@ -63,7 +63,7 @@ internal static class WorktreeUnfinished
         }
 
         return why is { } found && string.Equals(found.Code, SindriErrors.WorktreeInUse.Code, StringComparison.Ordinal)
-            ? SindriErrors.WorktreeDirty.With($"{dirty.Message}. {found.Message}")
+            ? SindriErrors.WorktreeDirty.With($"{dirty.Message}\n{found.Message}")
             : dirty;
     }
 
