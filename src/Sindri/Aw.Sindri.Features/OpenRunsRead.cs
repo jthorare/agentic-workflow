@@ -13,7 +13,7 @@ namespace Aw.Sindri.Features;
 
 /// <summary>
 /// <see cref="IOpenRuns"/> over the live stores (first-run spec decision 11): the launched agent sessions (what scripts/lib/sindri-open-runs.sh counts:
-/// a session with a launch), the workflow runs that are running or waiting, and the running jobs, in that order. A code index build or embed is left out: the next process goes on with it, so a restart costs it little (issue 5680). A superset of the bash guard: a workflow run
+/// a session with a launch), the workflow runs that are running or waiting, and the running jobs, in that order. A code index build or embed is left out: the next process goes on with it, so a restart costs it little (issue 5680); so is a concept scan that only waits for one of them (issue 6321). A superset of the bash guard: a workflow run
 /// in a code node or an approval wait has no agent session, and a job has none either. It sits beside the slices because the restart and the
 /// GET /sindri/runs/open read both use it.
 /// </summary>

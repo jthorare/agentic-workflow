@@ -62,6 +62,11 @@ internal static class IndexJobs
         return tries;
     }
 
+    /// <summary>Whether the newest ended job is one a restart interrupted and that counts as no try, so the next one goes on (issue 6322).</summary>
+    internal static bool RestartInterrupted(IReadOnlyList<JobRow> jobs) =>
+        jobs.Where(static j => j.State != JobState.Running && j.EndedAt is not null).MaxBy(static j => j.EndedAt) is { } newest
+        && Interrupted(newest) && !Tries(jobs).Contains(newest);
+
     private const int FreeInterruptions = 2;
 
     private static void DropFree(List<JobRow> tries, int interrupted)
