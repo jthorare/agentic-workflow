@@ -1,0 +1,9 @@
+namespace Aw.Sindri.Core.WaitingNotices;
+
+/// <summary>The rows that became due together. It holds no question, title or reason, so no teller can show one.</summary>
+/// <param name="Identity">The same rows give the same identity.</param>
+/// <param name="Count">How many rows.</param>
+/// <param name="Boards">The names of the boards they are on, each once, sorted; a row on no board adds none.</param>
+/// <param name="DeepLink">Where the app should open.</param>
+/// <param name="At">When they were told.</param>
+public sealed record WaitingBatch(string Identity, int Count, IReadOnlyList<string> Boards, string DeepLink, DateTimeOffset At);

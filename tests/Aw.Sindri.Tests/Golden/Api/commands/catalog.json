@@ -2982,6 +2982,24 @@
       "confirm": null
     },
     {
+      "action": "SetBanners",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/notifications",
+      "cli": "sindri profile set <key> <value>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "StartSession",
       "class": "desk",
       "allowedCallers": [

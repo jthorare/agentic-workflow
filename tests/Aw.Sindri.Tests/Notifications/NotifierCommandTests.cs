@@ -20,6 +20,15 @@ public sealed class NotifierCommandTests
     }
 
     [Fact]
+    public void Notify_send_gets_the_title_and_a_body_with_no_markup()
+    {
+        var command = NotifierCommand.ForNotifySend("Waiting for you", "Something waits for you on the board <b>R&D.", "/usr/bin/notify-send");
+
+        Assert.Equal("/usr/bin/notify-send", command.File);
+        Assert.Equal(["--app-name=Sindri", "--", "Waiting for you", "Something waits for you on the board &lt;b&gt;R&amp;D."], command.Arguments, StringComparer.Ordinal);
+    }
+
+    [Fact]
     public void A_path_with_a_quote_is_quoted_for_the_shell()
     {
         var command = NotifierCommand.For("t", "x", "workflow/a", Notifier, "/Users/o'neil/sindri-ui");

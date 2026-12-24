@@ -13,7 +13,7 @@ public sealed class ProfileDiffDriftGuardTests
 {
     private static readonly (Type Type, string[] Properties)[] _pinned =
     [
-        (typeof(SindriProfile), ["SchemaVersion", "User", "Tenant", "Repos", "Services", "Api", "Workflow", "Context", "Index", "Launch", "Agents", "Setup", "Sandbox", "Review", "Todo", "Worktrees", "Boards", "Digest", "Mcp", "Harness", "Remote"]),
+        (typeof(SindriProfile), ["SchemaVersion", "User", "Tenant", "Repos", "Services", "Api", "Workflow", "Context", "Index", "Launch", "Agents", "Setup", "Sandbox", "Review", "Todo", "Worktrees", "Boards", "Digest", "Mcp", "Harness", "Remote", "Notifications"]),
         (typeof(RepoEntry), ["Name", "Path", "Index", "Workflow"]),
         (typeof(RepoWorkflowSettings), ["Judge"]),
         (typeof(IndexSettings), ["DenyPaths", "UtilityGlobs", "MaxFileKB", "MaxTotalMB", "Embeddings", "Graph", "Roles", "Concepts", "Ignore", "Demote", "Pages"]),
@@ -49,6 +49,7 @@ public sealed class ProfileDiffDriftGuardTests
         (typeof(HarnessProfileSettings), ["Gateway"]),
         (typeof(GatewayProfileSettings), ["Enabled"]),
         (typeof(RemoteSettings), ["StayAwake"]),
+        (typeof(NotificationSettings), ["Banners"]),
         (typeof(DigestSettings), ["Enabled", "Timezone", "At", "QuietHours", "Quiet"]),
         (typeof(McpProfileSettings), ["Surface"]),
         (typeof(PrReviewProject), ["Project", "Repos", "Settings"]),

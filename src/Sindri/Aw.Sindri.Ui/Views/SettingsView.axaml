@@ -135,6 +135,22 @@
     <Border x:Name="ThisAppCard" IsVisible="{Binding ShowsThisApp}" AutomationProperties.Name="{Binding ThisAppLabel}" Background="{DynamicResource Brush.Surface1}" BorderBrush="{DynamicResource Brush.Hairline}"
             BorderThickness="1" CornerRadius="{StaticResource Radius.LG}" Padding="{StaticResource Space.MD.Thickness}">
       <StackPanel Spacing="{StaticResource Space.MD}">
+        <!-- The banner for what waits: Sindri's setting, so the row shows once Sindri answers (issue 3026). -->
+        <StackPanel x:Name="BannersRow" DataContext="{Binding Banners}" x:DataType="vm:BannerSwitchViewModel" IsVisible="{Binding IsAvailable, FallbackValue=False}" Spacing="{StaticResource Space.MD}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.MD}">
+            <StackPanel VerticalAlignment="Center" Spacing="{StaticResource Space.XXS}">
+              <TextBlock x:Name="BannersText" Classes="body-strong" Text="{Binding Label}" AutomationProperties.Name="{Binding Label}" />
+              <TextBlock x:Name="BannersNoteText" Classes="caption" Foreground="{DynamicResource Brush.InkSubtle}" Text="{Binding Note}" TextWrapping="Wrap"
+                         AutomationProperties.Name="{Binding Note}" />
+              <TextBlock x:Name="BannersErrorText" Classes="caption" Foreground="{DynamicResource Brush.Error}" Text="{Binding ErrorText}" IsVisible="{Binding HasError}" TextWrapping="Wrap"
+                         AutomationProperties.Name="{Binding ErrorText}" />
+            </StackPanel>
+            <ToggleSwitch x:Name="BannersSwitch" Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding IsOn, Mode=TwoWay}"
+                          AutomationProperties.Name="{Binding Label}" />
+          </Grid>
+          <Border Height="1" Background="{DynamicResource Brush.Hairline}" />
+        </StackPanel>
+
         <!-- Reduce motion: the switch, and a note while the OS already reduces motion (§11.4). -->
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.MD}">
           <StackPanel VerticalAlignment="Center" Spacing="{StaticResource Space.XXS}">

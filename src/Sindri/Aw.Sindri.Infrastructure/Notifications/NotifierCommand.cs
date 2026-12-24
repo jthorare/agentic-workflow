@@ -35,6 +35,17 @@ internal static partial class NotifierCommand
     internal static BannerProcess For(string title, string text, string deepLink, string terminalNotifier, string uiBinary) =>
         new(terminalNotifier, ["-title", title, "-message", text, "-execute", Quote(uiBinary) + " " + deepLink]);
 
+    /// <summary>
+    /// The command for a Linux banner. It has no click: 'notify-send' only learns of one while it waits for it. Some notification servers read the body as
+    /// markup, so its three markup characters are written as entities.
+    /// </summary>
+    /// <param name="title">The title.</param>
+    /// <param name="text">The body.</param>
+    /// <param name="notifySend">The full path of notify-send.</param>
+    /// <returns>The command.</returns>
+    internal static BannerProcess ForNotifySend(string title, string text, string notifySend) =>
+        new(notifySend, ["--app-name=Sindri", "--", title, text.Replace("&", "&amp;", StringComparison.Ordinal).Replace("<", "&lt;", StringComparison.Ordinal).Replace(">", "&gt;", StringComparison.Ordinal)]);
+
     /// <summary>Where the app's binary is: the one AW_SINDRI_UI names, else 'sindri-ui' next to this program.</summary>
     /// <param name="environment">Reads an environment variable.</param>
     /// <param name="baseDirectory">The directory this program runs from.</param>
