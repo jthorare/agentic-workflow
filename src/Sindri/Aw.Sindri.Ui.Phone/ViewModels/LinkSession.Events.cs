@@ -1,0 +1,54 @@
+using Aw.RemoteLink.Core;
+
+namespace Aw.Sindri.Ui.Phone.ViewModels;
+
+/// <summary>
+/// What the phone says by itself: the app left or came back, or the network changed. Every link hears that the app is off the screen. One computer is dialled for,
+/// and <see cref="Reached"/> is the one rule that says which.
+/// </summary>
+internal sealed partial class LinkSession
+{
+    // The computer to dial at the return, as the rule said it while the links still stood: a lock closes them. A tap, a connect or a disconnect replaces it.
+    private Computer? _wanted;
+    private bool _away;
+
+    private Computer? Up => _up is { } up && IsUp(StateOf(up.Id)) ? up : null;
+
+    // The current computer, unless its key is being removed.
+    private Computer? Picked => _removals.Count == 0 ? Current : null;
+
+    // The connected computer; else the current one, while it is dialled or couldn't be reached; else the one that was connected, when it was lost that way.
+    private Computer? Reached => Up ?? (IsSought(State) ? Picked : null) ?? (_up is { } last && IsSought(StateOf(last.Id)) ? last : null);
+
+    /// <summary>The app left the screen: no computer counts as live until <see cref="Resume"/> proved it again, and nothing dials.</summary>
+    internal void Suspend()
+    {
+        _away = true;
+        _wanted = Reached ?? _wanted;
+        _links.Suspend();
+    }
+
+    /// <summary>The phone has another network. One link is told and decides whether that means a dial. A link that is off the screen ignores it.</summary>
+    internal void NetworkChanged()
+    {
+        if ((Reached ?? Picked) is { } computer)
+        {
+            _ = _links.Find(computer.Id)?.NetworkChanged();
+        }
+    }
+
+    /// <summary>The app is back: the computer is probed, or dialled again when the lock closed it or nothing could be reached. It never pairs and never asks for a password.</summary>
+    internal void Resume()
+    {
+        _away = false;
+        _links.Resume((Reached ?? _wanted)?.Id);
+    }
+
+    /// <summary>Tells whether a return or a changed network dials this computer by itself, so that the words may promise it.</summary>
+    /// <param name="computer">Which computer.</param>
+    /// <returns>True for a paired computer when no other one is connected.</returns>
+    internal bool ConnectsByItself(Computer computer) => (Up is not { } up || up.Id == computer.Id) && _links.Find(computer.Id)?.HadCredential == true;
+
+    private static bool IsSought(LinkState state) => state.Failure is LinkFailure.Unreachable or LinkFailure.ConnectionLost
+        || state.Phase is LinkPhase.Reaching or LinkPhase.SigningIn or LinkPhase.InstallingKey or LinkPhase.CheckingSindri or LinkPhase.Pairing or LinkPhase.OpeningPort;
+}

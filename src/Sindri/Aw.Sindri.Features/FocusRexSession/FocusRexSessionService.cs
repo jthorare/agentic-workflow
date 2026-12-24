@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.FocusRexSession;
 
 /// <summary>
 /// Focuses one Rex block (boards spec D6), or opens/focuses a Rex session attached to a live tmux-backed Sindri session:
-/// the owner's (SND-AUTH-002 for a session), strict id validation (SND-API-INVALID), then the Rex CLI behind <see cref="IRexSessions"/>;
+/// a person or an agent session (SND-AUTH-002 otherwise), strict id validation (SND-API-INVALID), then the Rex CLI behind <see cref="IRexSessions"/>;
 /// SND-BOARD-005 when Rex can't, and the card falls back to its `>_ Peek` terminal. Every attempt that reaches the service appends 'rex.focus.attempted'.
 /// </summary>
 /// <param name="callers">The caller.</param>

@@ -128,7 +128,7 @@ public sealed class BuildMapTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_labeling_pass_over_its_cap_is_SND_CONTEXT_042_and_no_draft_appears()
+    public async Task A_labeling_pass_whose_first_pack_is_over_the_cap_is_SND_CONTEXT_042_and_no_draft_appears()
     {
         _world.Clusters.Set = new ClusterSet([Cluster("src/commands/ids.ts", "src/commands/registry.ts")], Available: true);
         _world.Labeler.Failure = ContextErrors.LabelingUnavailable.With("over the cap (fix: raise 'context.labeling.maxTokens')");

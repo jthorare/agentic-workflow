@@ -4,7 +4,7 @@ using Aw.Sindri.Features.LinearIssues;
 
 namespace Aw.Sindri.Host.Catalog;
 
-/// <summary>The Linear hub's comment and create writes (spec §5.2, §5.3). Desk class like the other owner writes; the service itself refuses a session, because Linear writes are the owner's.</summary>
+/// <summary>The Linear hub's comment and create writes (spec §5.2, §5.3). Desk class like the other owner writes; an agent session may call them, held to the repos the profile maps.</summary>
 internal static class LinearCommentCreateRows
 {
     internal static IReadOnlyList<CommandRow> All { get; } =
