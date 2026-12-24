@@ -40,10 +40,10 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
         }
 
         // The runner is synchronous: its calls leave the caller's thread.
-        var facts = await Task.Run(() => _cli.Answers(rex, cancellationToken) ? _cli.Inspect(rex, block, cancellationToken) : null, cancellationToken).ConfigureAwait(false);
+        var (answers, facts) = await Task.Run(() => _cli.Answers(rex, cancellationToken) ? (true, _cli.Inspect(rex, block, cancellationToken)) : (false, null), cancellationToken).ConfigureAwait(false);
         if (facts is null)
         {
-            return SindriErrors.AgentPaneGone.With("Rex did not answer, or it does not know that block");
+            return answers ? SindriErrors.AgentPaneGone.With("Rex does not know that block") : SindriErrors.AgentPaneUnknown.With("Rex did not answer");
         }
 
         return new BlockStream(_cli, rex, block, facts, size?.Cols ?? 120, size?.Rows ?? 40) { StartedBySindri = startedBySindri };
@@ -79,7 +79,13 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
                 var captured = await Task.Run(() => cli.Call(rex, RexArgv.Capture(facts.Session, block), standardInput: null, cancellationToken), cancellationToken).ConfigureAwait(false);
                 if (captured is null)
                 {
-                    yield break;   // Rex or the block went away: the socket closes with 4016
+                    // why: a Rex that does not answer says nothing about the block; the socket reads this cancel as a call that took too long (4017, #6261)
+                    if (!await Task.Run(() => cli.Answers(rex, cancellationToken), cancellationToken).ConfigureAwait(false))
+                    {
+                        throw new OperationCanceledException("Rex did not answer");
+                    }
+
+                    yield break;   // Rex answers and no longer shows the block: the socket closes with 4016
                 }
 
                 var attention = (PaneAttention)Volatile.Read(ref _attention);

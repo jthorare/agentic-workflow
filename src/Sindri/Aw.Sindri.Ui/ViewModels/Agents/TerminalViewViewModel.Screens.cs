@@ -35,7 +35,8 @@ internal sealed partial class TerminalViewViewModel
     public string CardReason =>
         State == TerminalState.CantAttach
             ? Target is { CantAttachReason.Length: > 0 } t ? t.CantAttachReason : Labels.TerminalNoPane
-            : State == TerminalState.Gone ? Labels.TerminalSessionGone : string.Empty;
+            : State == TerminalState.Gone ? Labels.TerminalSessionGone
+            : State == TerminalState.CantTell ? Labels.TerminalCantTellReason : string.Empty;
 
     /// <summary>The card's last screen: the transcript's tail.</summary>
     public string CardTail => State == TerminalState.CantAttach ? Target?.TailText ?? string.Empty : string.Empty;
@@ -43,7 +44,7 @@ internal sealed partial class TerminalViewViewModel
     /// <summary>The buttons of the card or banner in this state, in Tab order; empty when the state has none.</summary>
     public IReadOnlyList<TerminalCardButton> CardButtons => State switch
     {
-        TerminalState.CantReachSindri => [TerminalCardButton.RetryNow],
+        TerminalState.CantReachSindri or TerminalState.CantTell => [TerminalCardButton.RetryNow],
         TerminalState.TakenOver => [TerminalCardButton.TakeItBack],
         TerminalState.CantAttach => [TerminalCardButton.Jump, .. If(CanCopyResume, TerminalCardButton.CopyResume)],
         TerminalState.Gone => [.. If(CanCopyResume, TerminalCardButton.CopyResume)],
@@ -56,7 +57,7 @@ internal sealed partial class TerminalViewViewModel
     public IReadOnlyList<TerminalCardButtonItem> CardButtonItems => [.. CardButtons.Select((b, i) => new TerminalCardButtonItem(b, ButtonLabel(b), Side == TerminalSide.Card && i == FocusedButton))];
 
     /// <summary>True when a card sits over the pane (Can't reach, open in another window, Can't attach, Gone).</summary>
-    public bool HasCard => State is TerminalState.CantReachSindri or TerminalState.TakenOver or TerminalState.CantAttach or TerminalState.Gone;
+    public bool HasCard => State is TerminalState.CantTell or TerminalState.CantReachSindri or TerminalState.TakenOver or TerminalState.CantAttach or TerminalState.Gone;
 
     /// <summary>True when the ended banner sits under the frozen screen.</summary>
     public bool HasBanner => State == TerminalState.Ended;

@@ -78,6 +78,7 @@ internal sealed partial class BoardHubViewModel
             TerminalState.TakenOver => "Terminal opened in another view.",
             TerminalState.CantAttach => "Live terminal stream unavailable — use Open in Rex to attach.",
             TerminalState.Gone => "Terminal session ended or gone.",
+            TerminalState.CantTell => "Sindri can't tell yet. Trying again…",
             TerminalState.Ended => "Agent exited; terminal session ended.",
             _ => string.Empty,
         };

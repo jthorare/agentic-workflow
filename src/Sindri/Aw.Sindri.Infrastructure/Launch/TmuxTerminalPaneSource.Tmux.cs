@@ -136,22 +136,22 @@ internal sealed partial class TmuxTerminalPaneSource
             return Unit.Value;
         }
 
-        /// <summary>Whether the last tmux call ran out of its budget: its failure then says nothing about the pane.</summary>
-        internal bool Slow => Volatile.Read(ref _slow);
+        /// <summary>Whether the last tmux call did not start or ran out of its budget: its failure then says nothing about the pane.</summary>
+        internal bool Unanswered => Volatile.Read(ref _unanswered);
 
         // why: the socket reads a cancel that is not its own as the source's call budget and closes with 4017, try again (#6261)
-        private void StopIfSlow()
+        private void StopIfUnanswered()
         {
-            if (Slow)
+            if (Unanswered)
             {
-                throw new OperationCanceledException("tmux took too long to answer");
+                throw new OperationCanceledException("tmux did not answer");
             }
         }
 
         private async Task<TmuxOutput> Call(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
         {
             var run = await Run(args, stdin, cancellationToken).ConfigureAwait(false);
-            Volatile.Write(ref _slow, run.ExitCode == TimedOut);
+            Volatile.Write(ref _unanswered, run.ExitCode is TimedOut or NotStarted);
             return run;
         }
 
@@ -194,7 +194,7 @@ internal sealed partial class TmuxTerminalPaneSource
             }
             catch (Win32Exception)
             {
-                return new TmuxOutput(127, string.Empty);
+                return new TmuxOutput(NotStarted, string.Empty);
             }
 
             using (process)

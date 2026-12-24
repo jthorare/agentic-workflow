@@ -116,6 +116,8 @@ internal sealed partial class TerminalViewViewModel
             case 4017:
                 _lostAt = null;   // Sindri answered, so the 30 s rule for "can't reach Sindri" starts over
                 SocketDropped();
+                State = TerminalState.CantTell;
+                Refresh();
                 break;
             default:
                 SocketDropped();
@@ -135,7 +137,7 @@ internal sealed partial class TerminalViewViewModel
             case TerminalState.Connecting:
                 _queued.Add((key, Clock.GetUtcNow()));
                 return TerminalKeyFate.Queued;
-            case TerminalState.Reconnecting or TerminalState.CantReachSindri or TerminalState.TakenOver or TerminalState.CantAttach or TerminalState.Gone or TerminalState.Ended:
+            case TerminalState.Reconnecting or TerminalState.CantReachSindri or TerminalState.TakenOver or TerminalState.CantAttach or TerminalState.Gone or TerminalState.Ended or TerminalState.CantTell:
             default:
                 FlashCount++;
                 Refresh();
@@ -159,7 +161,7 @@ internal sealed partial class TerminalViewViewModel
             FlashCount++;
         }
 
-        if (_retryAt is { } due && due <= now && State is TerminalState.Reconnecting or TerminalState.CantReachSindri)
+        if (_retryAt is { } due && due <= now && State is TerminalState.Reconnecting or TerminalState.CantReachSindri or TerminalState.CantTell)
         {
             _attempt++;
             _retryAt = null;
