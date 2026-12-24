@@ -10,7 +10,7 @@ public sealed partial class BoardNumbersFold
     {
         PairCancels();
         var cards = _cards.Values.Where(static c => c.Active).ToList();
-        var finished = cards.Count(c => c.EnteredDone && (c.Settled || c.Prs.Overlaps(_merged)));
+        var finished = cards.Count(c => c.EnteredDone && c.Prs.Overlaps(_merged));
         var open = _asked.Values.Select(from => _now - from);
         var waiting = _slot.Values.Select(from => _now - from);
         return new BoardNumbers(cards.Count, finished, Rescues(cards, named), _continuedRecorded ? _continuedBySindri : null,

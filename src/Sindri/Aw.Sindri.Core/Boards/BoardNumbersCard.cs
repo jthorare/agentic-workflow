@@ -12,9 +12,6 @@ internal sealed class BoardNumbersCard
     /// <summary>Whether it entered the finished column in the period.</summary>
     public bool EnteredDone { get; set; }
 
-    /// <summary>Whether the post-merge settle moved it there, which it does only for a merged pull request.</summary>
-    public bool Settled { get; set; }
-
     public bool Active { get; set; }
 
     public HashSet<string> Prs { get; } = new(StringComparer.OrdinalIgnoreCase);

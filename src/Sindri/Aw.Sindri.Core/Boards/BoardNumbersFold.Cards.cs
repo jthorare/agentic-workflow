@@ -12,7 +12,7 @@ public sealed partial class BoardNumbersFold
     {
         folds[EventTypes.BoardCardAdded] = static (f, e) => f.Read<BoardCardAdded>(e, p => f.Added(p, e));
         folds[EventTypes.BoardCardUpdated] = static (f, e) => f.Read<BoardCardUpdated>(e, p => f.On(p.Card, c => c.Title = p.Title));
-        folds[EventTypes.BoardCardMoved] = static (f, e) => f.Read<BoardCardMoved>(e, p => f.On(p.Card, c => f.Moved(c, p.Column, p.Archived, e)));
+        folds[EventTypes.BoardCardMoved] = static (f, e) => f.Read<BoardCardMoved>(e, p => f.On(p.Card, c => f.Moved(c, p.Column, e)));
         folds[EventTypes.BoardCardReopened] = static (f, e) => f.Read<BoardCardReopened>(e, p => f.On(p.Card, c => f.Reopened(c, p.Column, e)));
         folds[EventTypes.BoardCardPrBound] = static (f, e) => f.Read<BoardCardPrBound>(e, p => f.On(p.Card, c => Bound(c, p.PrimaryPr)));
         folds[EventTypes.BoardCardFlagsSet] = static (f, e) => f.Read<BoardCardFlagsSet>(e, p => f.On(p.Card, c => f.Flagged(c, p.HandsOff, e)));
@@ -83,7 +83,7 @@ public sealed partial class BoardNumbersFold
         return -1;
     }
 
-    private void Moved(BoardNumbersCard card, string column, bool settled, LedgerEvent recorded)
+    private void Moved(BoardNumbersCard card, string column, LedgerEvent recorded)
     {
         var (from, to, at) = (Position(card.Column), Position(column), recorded.Envelope.OccurredAt);
         if (to >= 0 && to < from)
@@ -93,7 +93,6 @@ public sealed partial class BoardNumbersFold
 
         Touch(card, at);
         Entered(card, column, at);
-        card.Settled |= settled && string.Equals(column, _done, StringComparison.OrdinalIgnoreCase);
     }
 
     private void Reopened(BoardNumbersCard card, string column, LedgerEvent recorded)
