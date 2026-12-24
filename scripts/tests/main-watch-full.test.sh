@@ -51,7 +51,7 @@ elif [ -f "$GH/flaked" ]; then
 fi
 # a project with no result file, or half of one
 [ ! -f "$dir/silent" ] || exit 0
-[ ! -f "$dir/full-disk" ] || echo "System.IO.IOException: No space left on device"
+[ ! -f "$dir/full-disk" ] || { echo "System.IO.IOException: No space left on device"; [ ! -f "$GH/fills" ] || : > "$GH/disk-full"; }
 [ ! -f "$dir/truncated" ] || { printf '{"results": {"summ' > "$out/r.ctrf"; exit 0; }
 ran=2; [ ! -f "$dir/zero" ] || ran=0
 # a second result file that says nothing
@@ -80,6 +80,9 @@ printf '#!/bin/sh\necho "$*" >> "$GH/systemd"\n' > "$WORK/bin/systemctl"
 printf '#!/bin/sh\necho "$*" >> "$GH/run"\n' > "$WORK/bin/systemd-run"
 # shellcheck disable=SC2016
 printf '#!/bin/sh\ncat "$GH/linger" 2> /dev/null || echo yes\n' > "$WORK/bin/loginctl"
+# $GH/disk-full: the two places look full to the script's own question; $GH/no-shm-room: /dev/shm has too little for a run
+# shellcheck disable=SC2016
+printf '#!/bin/sh\nif [ "$1" = -Pm ]; then\n  if [ $# = 3 ] && [ -f "$GH/disk-full" ]; then printf "h\\nx 9 9 10 99%% /\\n"; exit 0; fi\n  if [ $# = 2 ] && [ -f "$GH/no-shm-room" ]; then printf "h\\nx 9 9 10 99%% /dev/shm\\n"; exit 0; fi\nfi\nexec %s "$@"\n' "$(command -v df)" > "$WORK/bin/df"
 chmod +x "$WORK"/bin/*
 export PATH="$WORK/bin:$PATH"
 
@@ -443,7 +446,7 @@ if [ -w /dev/shm ]; then
   new swept
   dead=$(mktemp -d /dev/shm/mw.XXXX); live=$(mktemp -d /dev/shm/mw.XXXX)
   sh -c 'echo $$' > "$dead/.owner"; echo $$ > "$live/.owner"
-  watch --full > /dev/null
+  : > "$GH/no-shm-room"; watch --full > /dev/null
   check "a folder in memory of a dead run is swept, one of a live run stays" \
     "$([ -e "$dead" ] || echo gone) $([ -e "$live" ] && echo stays)" "gone stays"
   find "$live" -delete; [ ! -e "$dead" ] || find "$dead" -delete
@@ -451,8 +454,14 @@ fi
 
 new full-disk
 project B.Tests x; echo N.B.x > "$R/clone/tests/B.Tests/fail"; echo x > "$R/clone/tests/B.Tests/full-disk"; commit "disk (#10)" x
-watch --full > /dev/null; rc=$?
+touch "$GH/fills"; watch --full > /dev/null; rc=$?
 check "a full disk that fails a named test is no result" "$rc $(tags) $(asked_issue)" "75 0 0"
+
+new prints-disk
+project B.Tests x; echo N.B.x > "$R/clone/tests/B.Tests/fail"; echo x > "$R/clone/tests/B.Tests/full-disk"; commit "prints (#11)" x
+watch --full > /dev/null; rc=$?
+check "a test that only prints the disk text is a red like any other" \
+  "$rc $(tags) $(why | grep -c 'failed: tests/B.Tests N.B.x')" "0 0 1"
 
 new tick
 watch --tick > /dev/null

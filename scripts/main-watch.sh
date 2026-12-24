@@ -301,13 +301,18 @@ note_fault() {
 no_fault() { rm -f "$W/faults.$1" "$W/faults.$1.told"; }
 machine_fault() { # exit code, log
   case "$1" in 3 | 75 | 124 | 127 | 130 | 137 | 143) return 0 ;; esac
-  grep -qE 'NU1301|Unable to load the service index|No space left on device' "$2" 2> /dev/null
+  grep -qE 'NU1301|Unable to load the service index' "$2" 2> /dev/null || out_of_space "$2"
+}
+# the text alone proves nothing, a test can print it: the disk or /dev/shm has to be nearly full right now
+out_of_space() { # log
+  grep -q 'No space left on device' "$1" 2> /dev/null \
+    && df -Pm "$W" /dev/shm 2> /dev/null | awk 'NR > 1 && $4 < 512 { full = 1 } END { exit !full }'
 }
 
 free_gb() { df -Pk "$W" | awk 'NR == 2 { print int($4 / 1048576) }'; }
 need_disk() {
   [ "$(free_gb)" -ge "$MIN_FREE_GB" ] && return 0
-  [ ! -d "$TREE" ] || { say "low disk: cleaning the loop's own build" >&2; (cd "$TREE" && "$HEAVY" --light dotnet clean AgenticWorkflow.slnx -c Release > /dev/null 2>&1 9>&-); }
+  [ ! -d "$TREE" ] || { say "low disk: cleaning the loop's own build" >&2; (cd "$TREE" && AW_HEAVY_STATUS_FD=3 "$HEAVY" --light dotnet clean AgenticWorkflow.slnx -c Release 3>&2 > /dev/null 2>&1 9>&-); }
   local free; free=$(free_gb)
   [ "$free" -ge "$MIN_FREE_GB" ] || fault "$free GB free on the disk, $MIN_FREE_GB needed"
 }
@@ -325,8 +330,8 @@ own_tmp() {
   RUN_TMP=$(mktemp -d "${AW_MAIN_WATCH_TMP:-/tmp}/mw.XXXX") || die "can't make a TMPDIR"
   TEST_TMP=$RUN_TMP
   # test runs make thousands of small files: in memory when there is room, with a path as short
+  sweep_shm # before the look at the free room: what dead runs left takes some of it
   if [ -z "${AW_MAIN_WATCH_TMP:-}" ] && [ "$(df -Pm /dev/shm 2> /dev/null | awk 'NR == 2 { print $4 }')" -ge 4096 ] 2> /dev/null; then
-    sweep_shm
     if TEST_TMP=$(mktemp -d /dev/shm/mw.XXXX); then echo $$ > "$TEST_TMP/.owner"; else TEST_TMP=$RUN_TMP; fi
   fi
   trap 'find "$RUN_TMP" "$TEST_TMP" -delete 2> /dev/null' EXIT
@@ -426,7 +431,7 @@ test_project() {
   # a test that hangs is a failed test like any other; the "(" makes a rerun run the whole project
   [ "$rc" != 124 ] || names="${names:+$names$'\n'}(ran into the time limit)"
   # a full disk fails tests by name too, and that says nothing about them
-  if [ "$rc" != 0 ] && grep -q 'No space left on device' "$out/test.log"; then fault "no space left in the tests of $dir"; fi
+  if [ "$rc" != 0 ] && out_of_space "$out/test.log"; then fault "no space left in the tests of $dir"; fi
   if [ -z "$names" ] && [ "$rc" != 0 ]; then
     ! machine_fault "$rc" "$out/test.log" || fault "the tests of $dir ended with $rc"
   fi
@@ -657,7 +662,8 @@ computer_error() { # exit code of a build, its log: the computer is the likelier
   line=$(first_error "$2")
   [ -n "$line" ] || return 0
   # NETSDK by full code: target framework too new, targeting pack, SDK of global.json, workload, workload pack
-  grep -qiE 'compatible( \.NET)? SDK (was )?not found|No space left on device' "$2" \
+  out_of_space "$2" && return 0
+  grep -qiE 'compatible( \.NET)? SDK (was )?not found' "$2" \
     || grep -qE 'NU1101|NU1102|NU1301|MSB6006|MSB3073.*code 127|NETSDK(1045|1127|1141|1147|1178)([^0-9]|$)' <<< "$line"
 }
 # a note, once per commit, when nothing can be said about main but main-builds stands still
