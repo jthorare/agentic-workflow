@@ -74,7 +74,8 @@ public sealed class WaitingStepsTests
         Expect.Equal((0, 1, 0), (early, due, later));
         var recorded = Assert.Single(Recorded);
         var note = _s.Views.Slice.Events.Payload<WorkflowNotifyPayload>(recorded).Value;
-        Expect.Equal(("workflow.notify:nightly@3:12:draft", true), (recorded.IdempotencyKey, note.Waiting));
+        var key = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"workflow.notify:nightly@3:12:draft:waiting:{since.ToUnixTimeMilliseconds()}");
+        Expect.Equal((key, true), (recorded.IdempotencyKey, note.Waiting));
         Assert.Equal(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Step draft of nightly has waited since {since:HH:mm} for its own background command"), note.Title);
     }
 
@@ -103,6 +104,36 @@ public sealed class WaitingStepsTests
         _ = await SweepAfter(TimeSpan.FromSeconds(10));
 
         _ = Assert.Single(Recorded);
+    }
+
+    [Fact]
+    public async Task A_line_whose_note_was_lost_is_found_again_and_still_cleared()   // Sindri died between the event and the launch's note
+    {
+        await Waiting();
+        _ = await SweepAfter(TimeSpan.FromMinutes(61));
+        var line = Assert.Single(Recorded).Sequence;
+        _s.Files.MarkWaitingNoted(A.FirstLaunchId, sequence: null);
+
+        _ = await SweepAfter(TimeSpan.FromSeconds(10));
+        _s.Files.UseTool(A.FirstLaunchId);
+        _ = await SweepAfter(TimeSpan.FromSeconds(10));
+
+        var cleared = _s.Views.Slice.Events.Payload<WorkflowNotesClearedPayload>(Assert.Single(Recorded, static e => e.Envelope.Type == EventTypes.WorkflowNotesCleared)).Value;
+        Expect.Equal((2, line), (Recorded.Count, Assert.Single(cleared.Sequences!)));
+    }
+
+    [Fact]
+    public async Task A_second_wait_after_the_agent_went_on_gets_its_own_line()
+    {
+        await Waiting();
+        _ = await SweepAfter(TimeSpan.FromMinutes(61));
+        _s.Files.UseTool(A.FirstLaunchId);
+        _ = await SweepAfter(TimeSpan.FromSeconds(10));
+
+        _s.Files.Wait(A.FirstLaunchId, _s.Views.Slice.Clock.GetUtcNow());
+        var second = await SweepAfter(TimeSpan.FromMinutes(61));
+
+        Expect.Equal((1, 2), (second, Recorded.Count(static e => e.Envelope.Type == EventTypes.WorkflowNotify)));
     }
 
     [Fact]

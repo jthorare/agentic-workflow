@@ -10,7 +10,7 @@ using Aw.Sindri.Core.Ledger;
 namespace Aw.Sindri.Features.SweepLostSessions;
 
 /// <summary>
-/// The ledger side of the waiting line (issue 6245): a 'workflow.notify' event under the key 'workflow.notify:&lt;run&gt;:&lt;node&gt;', so a node gets one per run, over restarts too,
+/// The ledger side of the waiting line (issue 6245): a 'workflow.notify' event under the key 'workflow.notify:&lt;run&gt;:&lt;node&gt;:waiting:&lt;since&gt;', so one wait gets one line,
 /// and the 'workflow.notes.cleared' that takes it back.
 /// </summary>
 /// <param name="launches">The 'launches' view: the run and node a launch belongs to.</param>
@@ -28,7 +28,7 @@ internal sealed class WaitingLines(ILaunchViews launches, IWorkflowRunStore runs
     /// <param name="launch">The launch.</param>
     /// <param name="since">When its wait began, in the computer's time zone.</param>
     /// <param name="cancellationToken">Cancels the operation.</param>
-    /// <returns>The line's ledger sequence; 0 when this node of this run had its line already; null when nothing is to be written now.</returns>
+    /// <returns>The line's ledger sequence, the same one when this wait had its line already; null when nothing is to be written now.</returns>
     public async ValueTask<long?> Post(LaunchId launch, DateTimeOffset since, CancellationToken cancellationToken)
     {
         if (held.Current is not { } grant || await NodeOf(launch, cancellationToken).ConfigureAwait(false) is not { } at
@@ -41,13 +41,15 @@ internal sealed class WaitingLines(ILaunchViews launches, IWorkflowRunStore runs
         var workflow = NodeRunAddress.Of(run, node).Workflow.Value;
         var title = string.Create(CultureInfo.InvariantCulture, $"Step {node.Value} of {workflow} has waited since {since:HH:mm} for its own background command");
         var payload = new WorkflowNotifyPayload(run, node, title, Body: null, By) { Waiting = true };
-        var appended = await ledger.Append(events.Entry(EventTypes.WorkflowNotify, payload, $"{EventTypes.WorkflowNotify}:{run.Value}:{node.Value}"), grant, cancellationToken).ConfigureAwait(false);
+        // why: the wait's start is in the key, so a restart between this write and the launch's note finds the same line again instead of losing its sequence
+        var key = string.Create(CultureInfo.InvariantCulture, $"{EventTypes.WorkflowNotify}:{run.Value}:{node.Value}:waiting:{since.ToUnixTimeMilliseconds()}");
+        var appended = await ledger.Append(events.Entry(EventTypes.WorkflowNotify, payload, key), grant, cancellationToken).ConfigureAwait(false);
         if (appended.IsError)
         {
             return null;   // the next sweep tries again
         }
 
-        return appended.Value.AlreadyRecorded ? 0 : appended.Value.Sequence;   // why: 0 is "not this launch's line", as for a later item of a loop, which must not clear the first one's
+        return appended.Value.Sequence;
     }
 
     /// <summary>Takes the launch's line off Needs you.</summary>

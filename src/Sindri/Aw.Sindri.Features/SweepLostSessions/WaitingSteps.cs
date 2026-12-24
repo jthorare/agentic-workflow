@@ -44,13 +44,13 @@ internal sealed class WaitingSteps(LaunchLiveness liveness, ILaunchFiles files, 
         }
 
         files.MarkWaitingNoted(launch, sequence);
-        return sequence > 0 ? 1 : 0;
+        return 1;
     }
 
     // why: only a tool call or a turn end with nothing running takes '.background-since' away. A prompt ends the turn-ended mark too, and the 10 minute reminder is a prompt.
     private async ValueTask Clear(LaunchId launch, long noted, CancellationToken cancellationToken)
     {
-        if (files.BackgroundSince(launch) is null && (noted == 0 || await lines.Clear(launch, noted, cancellationToken).ConfigureAwait(false)))
+        if (files.BackgroundSince(launch) is null && await lines.Clear(launch, noted, cancellationToken).ConfigureAwait(false))
         {
             files.MarkWaitingNoted(launch, sequence: null);
         }
