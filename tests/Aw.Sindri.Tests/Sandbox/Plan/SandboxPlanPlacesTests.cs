@@ -33,8 +33,8 @@ public sealed class SandboxPlanPlacesTests
     private static void AssertPlaceRefusal(Result<SandboxPlan> result)
     {
         Assert.True(result.IsError);
-        Assert.Equal(SindriErrors.LaunchSelfCheckFailed.Code, result.Error.Code);
-        Assert.Equal(SandboxReasons.FsDeny, SandboxRefusal.ReasonOf(result.Error));
+        Assert.Equal(SindriErrors.LaunchUnconfinable.Code, result.Error.Code);
+        Assert.Equal("unprotected-place", SandboxRefusal.ReasonOf(result.Error));
         Assert.Contains("choose another place for Sindri's home", result.Error.Message, StringComparison.Ordinal);
     }
 
@@ -73,6 +73,18 @@ public sealed class SandboxPlanPlacesTests
         var result = SandboxPlanner.Build(SandboxMechanism.Seatbelt, At(state, sindriHome));
 
         Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : string.Empty);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_workspace_that_contains_Sindris_home_is_refused()
+    {
+        var request = At(Req.StateDir, Req.SindriHome);
+
+        AssertPlaceRefusal(SandboxPlanner.Build(SandboxMechanism.Seatbelt, request with
+        {
+            Paths = request.Paths with { Repo = Req.Home, GitCommonDir = Req.Home + "/.git", Worktree = Req.Home },
+            Policy = new StepPolicy([], StepPermissionMode.Default, Req.Home),
+        }));
     }
 
     [Theory, Trait("Lane", "unit")]
