@@ -219,7 +219,7 @@ public sealed class ListWorktreeFieldsTests
 
         var listed = await rig.List(new CallerContextBuilder().Human().Build());
 
-        TestContext.Current.TestOutputHelper!.WriteLine($"listed eleven repos in {clock.ElapsedMilliseconds} ms");
+        TestContext.Current.TestOutputHelper!.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"listed eleven repos in {clock.ElapsedMilliseconds} ms"));
         Assert.Equal(9, listed.Value.Worktrees.Count);
         made.ForEach(static r => r.Dispose());
     }
