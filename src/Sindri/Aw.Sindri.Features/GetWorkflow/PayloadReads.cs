@@ -1,4 +1,7 @@
+using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Graph;
+using Aw.Sindri.Core.Graph.Expressions;
+using Aw.Sindri.Core.Graph.Interpolation;
 
 namespace Aw.Sindri.Features.GetWorkflow;
 
@@ -7,5 +10,36 @@ namespace Aw.Sindri.Features.GetWorkflow;
 /// <param name="Whole">True when a step reads the whole payload, so it may use fields that <paramref name="Names"/> does not show.</param>
 internal sealed record PayloadReads(IReadOnlyList<string> Names, bool Whole)
 {
-    public static PayloadReads Of(GraphSpec spec) => new([], Whole: false);
+    private const string Payload = "trigger.payload";
+
+    public static PayloadReads Of(GraphSpec spec)
+    {
+        var references = spec.Nodes.SelectMany(References).ToList();
+        var names = references.Where(static r => r.StartsWith(Payload + ".", StringComparison.Ordinal))
+            .Select(static r => r[(Payload.Length + 1)..].Split('.', '[')[0])
+            .Where(static name => name.Length > 0)
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal);
+        return new PayloadReads([.. names], references.Exists(static r => r is "trigger" or Payload));
+    }
+
+    // why: the same text the graph validator reads references from: a code body is a program, and a condition names its references without braces
+    private static IEnumerable<string> References(GraphNode node) =>
+        node.Config.SelectMany(field => (node.Type, field.Key) switch
+        {
+            ("code", "code") => [],
+            ("condition", "when") => Strings(field.Value).SelectMany(Condition),
+            _ => Strings(field.Value).SelectMany(Template.References),
+        });
+
+    private static IReadOnlyList<string> Condition(string text) =>
+        ConditionExpression.TryParse(text, out var expression, out _) ? expression!.References : [];   // why: TryParse sets the expression when it returns true
+
+    private static IEnumerable<string> Strings(JsonNode? node) => node switch
+    {
+        JsonObject found => found.SelectMany(static p => Strings(p.Value)),
+        JsonArray list => list.SelectMany(Strings),
+        JsonValue value when value.TryGetValue<string>(out var text) => [text],
+        _ => [],
+    };
 }
