@@ -7,6 +7,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed class HomeViewModel : ObservableObject
 {
     private readonly LiveReads? _live;
+    private readonly Func<bool>? _hasNetwork;
     private LinkState _state = LinkState.Idle;
     private bool _away;
 
@@ -16,8 +17,10 @@ internal sealed class HomeViewModel : ObservableObject
     /// <param name="computers">Goes to the computers.</param>
     /// <param name="pages">Makes the tabs, from what puts a sheet over them. Null in a screen with no link.</param>
     /// <param name="live">Makes what keeps the tabs current, from what reads them all.</param>
-    internal HomeViewModel(Computer computer, Func<Task> retry, Action computers, Func<Action<PhonePage>, IReadOnlyList<PhonePage>>? pages = null, Func<Func<Task<long>>, LiveReads>? live = null)
+    /// <param name="hasNetwork">Whether the phone has a network now, for the banner's words. Null: it has.</param>
+    internal HomeViewModel(Computer computer, Func<Task> retry, Action computers, Func<Action<PhonePage>, IReadOnlyList<PhonePage>>? pages = null, Func<Func<Task<long>>, LiveReads>? live = null, Func<bool>? hasNetwork = null)
     {
+        _hasNetwork = hasNetwork;
         Pages = pages?.Invoke(Open) ?? [];
         _live = live?.Invoke(ReadAll);
         foreach (var page in Pages)
@@ -121,6 +124,7 @@ internal sealed class HomeViewModel : ObservableObject
     {
         { Phase: LinkPhase.Connected } => null,
         { Phase: LinkPhase.Idle } => PhoneLabels.NotConnected,
+        { Phase: LinkPhase.Failed, Failure: LinkFailure.Unreachable } when _hasNetwork?.Invoke() == false => PhoneLabels.NoNetwork,
         { Phase: LinkPhase.Failed, Failure: LinkFailure.ConnectionLost } => PhoneLabels.Lost(_state.Detail),
         { Phase: LinkPhase.Failed, Failure: { } failure } => PhoneLabels.Lost(FailureText.Short(failure)),
         _ => PhoneLabels.Reconnecting(Name),
