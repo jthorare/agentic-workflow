@@ -57,7 +57,7 @@ Example. A card of the work repo says Running for two hours with no agent. We ma
 | Turn | PRs | Which daily stop it removes |
 |---|---|---|
 | 1 | W1, W2 | the real board can be used and repaired here: [#5974](https://github.com/jthorare/agentic-workflow/issues/5974), [#5849](https://github.com/jthorare/agentic-workflow/issues/5849) |
-| beside it | W0, W15 | none: five open drafts for the Linear page, and the command that counts the week. The rest of W0 is on main |
+| beside it | W15, then W0 | none: the command that counts the week, and five open drafts for the Linear page. The rest of W0 is on main |
 | 2 | W8 as soon as linux L4 is on main, W6, then W9 to W11 | place in the workflow ([#5741](https://github.com/jthorare/agentic-workflow/issues/5741)), events ([#6003](https://github.com/jthorare/agentic-workflow/issues/6003)), wrong agent ([#5942](https://github.com/jthorare/agentic-workflow/issues/5942)), the card's Mate ([#6029](https://github.com/jthorare/agentic-workflow/issues/6029)) |
 | 3 | W3, W4, W5, W7, W12 | settings per repo ([#6028](https://github.com/jthorare/agentic-workflow/issues/6028)), one card per issue, Shipped |
 | 4 | W13, W14, W16 | small faults, numbers, setup |
@@ -305,7 +305,7 @@ Wave 4 is 93 issues in the shared list: [all open issues of the work team](https
 
 ## Forty-one cards; the real board comes first, then what stops daily use
 
-The order to take them in is under [Every day](#we-build-this-repo-with-our-own-board-and-that-is-the-return). W1 is the owner's first step, and W0 (open work: review, build, merge) runs beside it. So does W15, because it counts the first two weekly numbers and waits for nothing. W1 to W4, W6, W7 and W13 to W15 wait for no other team, so there is always something to take. W19 to W41 are in the second picture, without W21, W24 and W25. W17 and W18 are in none. Keys: card 1 is W1, and so on.
+The order to take them in is under [Every day](#we-build-this-repo-with-our-own-board-and-that-is-the-return). W1 is the owner's first step. Beside it runs W15, because it counts the first two weekly numbers and waits for nothing, and then W0 (open work: review, build, merge). W1 to W4, W6, W7 and W13 to W15 wait for no other team, so there is always something to take. W19 to W41 are in the second picture, without W21, W24 and W25. W17 and W18 are in none. Keys: card 1 is W1, and so on.
 
 ![The order of the PRs and what waits for the linux team](diagrams/pr-dag.svg)
 
