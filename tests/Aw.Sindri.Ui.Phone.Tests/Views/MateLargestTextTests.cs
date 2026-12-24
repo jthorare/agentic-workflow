@@ -162,14 +162,28 @@ public sealed class MateLargestTextTests
 
         foreach (var title in window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text) && (t.Classes.Contains("phone-large") || t.Classes.Contains("phone-heading"))))
         {
-            if (title.FontSize > BodySize(text))
+            if (title.FontSize > LeastSize(text))
             {
                 Whole(title.Text!, title.TextLayout.TextLines);
             }
 
+            Tidy(title.Text!, title.TextLayout.TextLines);
             Assert.True(title.TextLayout.Width <= title.Bounds.Width + 0.5, $"'{title.Text}' is cut at the side");
         }
 
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(3.01)]
+    [InlineData(Largest)]
+    public Task Connecting_keeps_its_dots_on_the_line_of_its_word(double text) => OnUi(text, () =>
+    {
+        var (window, _) = Open("4-connecting", open: false);
+
+        var title = window.GetVisualDescendants().OfType<TitleText>().Single(static t => t.IsEffectivelyVisible && string.Equals(t.Text, "Connecting\u2026", StringComparison.Ordinal));
+
+        Tidy(title.Text!, title.TextLayout.TextLines);
         window.Close();
     });
 
@@ -293,7 +307,7 @@ public sealed class MateLargestTextTests
     [InlineData("Joris-Werkstation-Kantoor-Verdieping-2.internal.example.com refused the connection", Largest)]
     [InlineData("joris-macbook-pro-16.local", 1)]
     [InlineData("joris-macbook-pro-16.local", Largest)]
-    public Task A_title_with_a_long_name_stays_as_large_as_the_body_text(string words, double text) => OnUi(text, () =>
+    public Task A_title_with_a_long_name_stays_as_large_as_the_smaller_text(string words, double text) => OnUi(text, () =>
     {
         var title = new TitleText { Text = words, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16) };
         title.Classes.Add("phone-heading");
@@ -301,17 +315,19 @@ public sealed class MateLargestTextTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        Assert.True(title.FontSize >= BodySize(text), string.Create(CultureInfo.InvariantCulture, $"the title is {title.FontSize} points, the body text {BodySize(text)}"));
-        if (title.FontSize > BodySize(text))
+        Assert.True(title.FontSize >= LeastSize(text), string.Create(CultureInfo.InvariantCulture, $"the title is {title.FontSize} points, the smaller text {LeastSize(text)}"));
+        if (title.FontSize > LeastSize(text))
         {
             Whole(words, title.TextLayout.TextLines);
         }
 
+        Tidy(words, title.TextLayout.TextLines);
+
         window.Close();
     });
 
-    // PhoneTextScale's body size is 17 points at the default text size
-    private static double BodySize(double text) => 17 * text;
+    // PhoneTextScale's smaller text is 16 points at the default text size, and no title shrinks below it
+    private static double LeastSize(double text) => 16 * text;
 
     private static Button ChatButton(Window window, string fixture)
     {
@@ -396,6 +412,15 @@ public sealed class MateLargestTextTests
         var page = button.FindAncestorOfType<ScrollViewer>()!;
         var whole = Area(page, window);
         Assert.True(button.IsEffectivelyVisible && area.Top >= whole.Top - 0.5 && area.Bottom <= whole.Bottom + 0.5, $"the button is at {area}, the page at {whole}");
+    }
+
+    private static void Tidy(string text, IReadOnlyList<TextLine> lines)
+    {
+        foreach (var line in lines)
+        {
+            var words = text.Substring(line.FirstTextSourceIndex, Math.Min(line.Length, text.Length - line.FirstTextSourceIndex)).Trim();
+            Assert.True(words.Length == 0 || (words.Any(char.IsLetterOrDigit) && words[0] != '-'), $"'{text}' has a line that is '{words}'");
+        }
     }
 
     private static void Whole(string text, IReadOnlyList<TextLine> lines)
