@@ -9,3 +9,6 @@ Aw.Sindri.Core.Launches.ILaunchFiles.MarkReminded(Aw.Sindri.Core.Launch.LaunchId
 Aw.Sindri.Core.Launch.IOpenTerminalPane.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.init -> void
+Aw.Sindri.Core.Sandbox.Plan.PersonalHooks
+static Aw.Sindri.Core.Sandbox.Plan.PersonalHooks.Guard(string! command, string! eventName) -> string!
+static Aw.Sindri.Core.Sandbox.Plan.PersonalHooks.Notes(string! settingsJson, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sandbox.Plan.PlanMount!>! mounts, string! searchPath, string! home, System.Func<string!, string?>! executable) -> System.Collections.Generic.IReadOnlyList<string!>!
