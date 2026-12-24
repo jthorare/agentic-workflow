@@ -62,6 +62,8 @@ test_installs_exactly_its_three_entries() {
     || { echo "FAIL: expected record-teammate-name installed"; exit 1; }
   jq -e '.hooks.TeammateIdle[]?.hooks[]? | select(.command | contains("outbox-flush"))' "$settings" > /dev/null \
     || { echo "FAIL: expected outbox-flush installed"; exit 1; }
+  jq -e '.hooks.Stop[]?.hooks[]? | select(.command | contains("outbox-flush"))' "$settings" > /dev/null \
+    || { echo "FAIL: expected outbox-flush on Stop too, or the lead's queue never flushes"; exit 1; }
 
   local pre_count; pre_count="$(jq '[.hooks.PreToolUse[]?.hooks[]? | select(.command | contains("send-gate") or contains("record-teammate-name"))] | length' "$settings")"
   [ "$pre_count" -eq 2 ] || { echo "FAIL: expected exactly 2 PreToolUse entries installed, got $pre_count"; exit 1; }

@@ -304,14 +304,14 @@ test_a_pre_rule_send_bypasses_the_debounce_and_flushes_the_queue() {
   run_hook "$SEND_A" "$bin_dir" "$outbox" > /dev/null
   run_hook "$SEND_B" "$bin_dir" "$outbox" > /dev/null
   out="$(run_hook '{"session_id":"s1","agent_type":"builder-a","tool_input":{"to":"main","message":"Blocked on credentials"}}' "$urgent_dir" "$outbox")"
-  echo "$out" | jq -e '.hookSpecificOutput.permissionDecision == "allow" and (.hookSpecificOutput.updatedInput.message | contains("[queued progress, now attached]: progress B"))' > /dev/null \
+  echo "$out" | jq -e '.hookSpecificOutput.permissionDecision == "allow" and (.hookSpecificOutput.updatedInput.message | contains("[queued progress, now attached] from builder-a:") and contains("progress B"))' > /dev/null \
     || { echo "FAIL: an urgent pre-rule send must go through with the queued progress attached, got $out"; exit 1; }
   echo "PASS: test_a_pre_rule_send_bypasses_the_debounce_and_flushes_the_queue"
 }
 
 test_the_debounce_expires_after_the_window() {
   local bin_dir out outbox; bin_dir="$(setup_fake_judge send)"; outbox="$(mktemp -d)"
-  printf '{"main":%s}' "$(( $(date +%s) - 100 ))" > "$outbox/s1.debounce.json"
+  printf '{"builder-a/>main":%s}' "$(( $(date +%s) - 100 ))" > "$outbox/s1.debounce.json"
   out="$(run_hook "$SEND_B" "$bin_dir" "$outbox")"
   echo "$out" | jq -e '.hookSpecificOutput.permissionDecision == "allow"' > /dev/null || { echo "FAIL: a send 100s after the last one must be allowed, got $out"; exit 1; }
   echo "PASS: test_the_debounce_expires_after_the_window"
@@ -343,4 +343,131 @@ test_an_unreadable_debounce_file_fails_open
 test_a_200kb_message_still_reaches_wake_gate
 test_a_200kb_batched_message_is_queued_whole
 test_a_200kb_send_with_a_pending_digest_is_still_rewritten
+# --- #6139: what is queued gets out, under its own sender's name ---
+# Real PreToolUse input. <agent_type> <agent_id> <to> <message>; an empty agent_type is the main session.
+send_input() {
+  jq -nc --arg a "$1" --arg id "$2" --arg to "$3" --arg m "$4" '{session_id:"s1", transcript_path:"/nonexistent/s1.jsonl", cwd:"/tmp", permission_mode:"default",
+    hook_event_name:"PreToolUse", tool_name:"SendMessage", tool_use_id:"toolu_1", tool_input:{to:$to, summary:"s", message:$m}}
+    + (if $a == "" then {} else {agent_type:$a} end) + (if $id == "" then {} else {agent_id:$id} end)'
+}
+queued() { jq -nc --arg a "$1" --arg id "$2" --arg to "$3" --arg t "$4" '{ts:"2026-12-24T04:00:00Z", agentType:(if $a == "" then null else $a end), to:$to, text:$t} + (if $id == "" then {} else {agentId:$id} end)'; }
+# A judge that says batch and counts its calls.
+setup_counting_judge() {
+  local bin_dir; bin_dir="$(mktemp -d)"
+  cat > "$bin_dir/judge" <<EOF
+#!/usr/bin/env bash
+cat > /dev/null
+echo x >> "$bin_dir/calls"
+echo '{"decision":"batch","confidence":0.9,"model":"claude-cli","reason_code":"model","id":"fixed-id"}'
+EOF
+  chmod +x "$bin_dir/judge"
+  : > "$bin_dir/calls"
+  echo "$bin_dir"
+}
+calls() { wc -l < "$1/calls" | tr -d ' '; }
+decision() { jq -r '.hookSpecificOutput.permissionDecision' <<< "$1"; }
+sent_text() { jq -r '.hookSpecificOutput.updatedInput.message // empty' <<< "$1"; }
+
+test_one_helpers_text_never_travels_under_another_name() {
+  local bin_dir out outbox; bin_dir="$(setup_fake_judge send pre-rule)"; outbox="$(mktemp -d)"
+  { queued build-l1 "" main "from l1"; queued build-l4 "" main "from l4"; queued "" "" main "from the lead"; } > "$outbox/s1.jsonl"
+  out="$(run_hook "$(send_input build-l1 a1 main "l1 reports")" "$bin_dir" "$outbox")"
+  case "$(sent_text "$out")" in *"from build-l1"*"from l1"*) ;; *) echo "FAIL: the attached text must name build-l1, got $out"; exit 1 ;; esac
+  case "$(sent_text "$out")" in *"from l4"* | *"from the lead"*) echo "FAIL: another sender's text attached: $out"; exit 1 ;; esac
+  [ "$(jq -s length "$outbox/s1.jsonl")" -eq 2 ] || { echo "FAIL: the two other items must stay queued"; exit 1; }
+  out="$(run_hook "$(send_input "" "" main "lead speaks")" "$bin_dir" "$outbox")"
+  case "$(sent_text "$out")" in *"from the main session"*"from the lead"*) ;; *) echo "FAIL: the lead's item must be named, got $out"; exit 1 ;; esac
+  case "$(sent_text "$out")" in *"from l4"*) echo "FAIL: a helper's text in the lead's message: $out"; exit 1 ;; esac
+  echo "PASS: test_one_helpers_text_never_travels_under_another_name"
+}
+
+test_two_unnamed_helpers_of_one_type_do_not_share_a_queue() {
+  local bin_dir out outbox; bin_dir="$(setup_counting_judge)"; outbox="$(mktemp -d)"
+  run_hook "$(send_input general-purpose a1 main "a1 still reading files")" "$bin_dir" "$outbox" > /dev/null
+  jq -e '.agentId == "a1"' "$outbox/s1.jsonl" > /dev/null || { echo "FAIL: the item must record the unnamed helper's id"; exit 1; }
+  bin_dir="$(setup_fake_judge send pre-rule)"
+  out="$(run_hook "$(send_input general-purpose a2 main "a2 reports")" "$bin_dir" "$outbox")"
+  [ -z "$(sent_text "$out")" ] || { echo "FAIL: a2 must not carry a1's text, got $out"; exit 1; }
+  echo "PASS: test_two_unnamed_helpers_of_one_type_do_not_share_a_queue"
+}
+
+test_the_same_message_again_goes_out_and_is_not_judged_again() {
+  local bin_dir out outbox in; bin_dir="$(setup_counting_judge)"; outbox="$(mktemp -d)"
+  in="$(send_input "" "" build-l4 "waiting on the build now")"
+  out="$(run_hook "$in" "$bin_dir" "$outbox")"
+  [ "$(decision "$out")" = deny ] || { echo "FAIL: first try is queued, got $out"; exit 1; }
+  out="$(run_hook "$in" "$bin_dir" "$outbox")"
+  [ "$(decision "$out")" = allow ] || { echo "FAIL: the second try must go out, got $out"; exit 1; }
+  [ "$(calls "$bin_dir")" -eq 1 ] || { echo "FAIL: the same message must not be judged twice, judge calls: $(calls "$bin_dir")"; exit 1; }
+  [ -z "$(sent_text "$out")" ] || { echo "FAIL: the message must not carry itself twice, got $out"; exit 1; }
+  [ -s "$outbox/s1.jsonl" ] && { echo "FAIL: the queue must be empty"; exit 1; }
+  echo "PASS: test_the_same_message_again_goes_out_and_is_not_judged_again"
+}
+
+test_after_a_hold_the_next_send_goes_out_with_the_queued_text() {
+  local bin_dir out outbox; bin_dir="$(setup_counting_judge)"; outbox="$(mktemp -d)"
+  queued build-l1 "" main "half the tests are written" | jq -c '.held = true' > "$outbox/s1.jsonl"
+  out="$(run_hook "$(send_input build-l1 a1 main "here it is")" "$bin_dir" "$outbox")"
+  [ "$(decision "$out")" = allow ] || { echo "FAIL: a held sender's next send must go out, got $out"; exit 1; }
+  case "$(sent_text "$out")" in *"half the tests are written"*) ;; *) echo "FAIL: the held text must be attached, got $out"; exit 1 ;; esac
+  [ "$(calls "$bin_dir")" -eq 0 ] || { echo "FAIL: no judge call for a held queue"; exit 1; }
+  [ -s "$outbox/s1.jsonl" ] && { echo "FAIL: the queue must be empty"; exit 1; }
+  out="$(run_hook "$(send_input build-l4 a4 main "unrelated progress of l4")" "$bin_dir" "$outbox")"
+  [ "$(decision "$out")" = deny ] || { echo "FAIL: another helper is still gated, got $out"; exit 1; }
+  echo "PASS: test_after_a_hold_the_next_send_goes_out_with_the_queued_text"
+}
+
+test_a_message_that_asks_for_something_is_never_queued() {
+  local bin_dir out outbox m
+  for m in "ACTION: rebase on main before you push" "Review of the head: verdict is changes requested" "one blocking finding in the parser" \
+           "Should I take the next card as well" "Do not merge that pull request yet" "That is pushed. Stop the second build"; do
+    case "$m" in "Should I"*) m="$m?" ;; esac
+    bin_dir="$(setup_counting_judge)"; outbox="$(mktemp -d)"
+    out="$(run_hook "$(send_input "" "" build-l4 "$m")" "$bin_dir" "$outbox")"
+    [ "$(decision "$out")" = allow ] || { echo "FAIL: '$m' must go out, got $out"; exit 1; }
+    out="$(run_hook "$(send_input "" "" build-l4 "$m (again, inside the debounce window)")" "$bin_dir" "$outbox")"
+    [ "$(decision "$out")" = allow ] || { echo "FAIL: '$m' must not be debounced, got $out"; exit 1; }
+    [ "$(calls "$bin_dir")" -eq 0 ] || { echo "FAIL: '$m' needs no judge"; exit 1; }
+  done
+  bin_dir="$(setup_counting_judge)"; outbox="$(mktemp -d)"
+  out="$(run_hook "$(send_input "" "" build-l4 "reading the files at https://example.test/a?b=1 now")" "$bin_dir" "$outbox")"
+  [ "$(decision "$out")" = deny ] || { echo "FAIL: plain progress with a query string is still judged, got $out"; exit 1; }
+  echo "PASS: test_a_message_that_asks_for_something_is_never_queued"
+}
+
+test_another_senders_send_does_not_start_my_debounce() {
+  local bin_dir out outbox; bin_dir="$(setup_fake_judge send)"; outbox="$(mktemp -d)"
+  run_hook "$(send_input build-l1 a1 review-6128 "the diff is ready to read")" "$bin_dir" "$outbox" > /dev/null
+  out="$(run_hook "$(send_input "" "" review-6128 "main is red until this merges")" "$bin_dir" "$outbox")"
+  [ "$(decision "$out")" = allow ] || { echo "FAIL: another sender's send must not delay the lead's, got $out"; exit 1; }
+  run_hook "$(send_input general-purpose a1 review-6128 "the first unnamed one is done")" "$bin_dir" "$outbox" > /dev/null
+  out="$(run_hook "$(send_input general-purpose a2 review-6128 "the second unnamed one is done")" "$bin_dir" "$outbox")"
+  [ "$(decision "$out")" = allow ] || { echo "FAIL: unnamed helpers must not share a debounce, got $out"; exit 1; }
+  out="$(run_hook "$(send_input build-l1 a1 review-6128 "a second note from the same sender")" "$bin_dir" "$outbox")"
+  [ "$(decision "$out")" = deny ] || { echo "FAIL: the same sender to the same receiver is still debounced, got $out"; exit 1; }
+  echo "PASS: test_another_senders_send_does_not_start_my_debounce"
+}
+
+test_the_queued_answer_tells_each_sender_the_truth() {
+  local bin_dir outbox names r
+  bin_dir="$(setup_counting_judge)"; outbox="$(mktemp -d)"; names="$(mktemp)"
+  echo '{"name":"build-l1"}' > "$names"
+  reason() { AW_TEAMMATE_NAMES_FILE="$names" run_hook "$(send_input "$1" "$2" "$3" "$4")" "$bin_dir" "$outbox" | jq -r '.hookSpecificOutput.permissionDecisionReason'; }
+  r="$(reason "" "" build-l4 "the lead is reading files")"
+  case "$r" in *"send the same message again"*"when your turn ends"*) ;; *) echo "FAIL: lead: $r"; exit 1 ;; esac
+  r="$(reason build-l1 a1 main "the helper is reading files")"
+  case "$r" in *"send the same message again"*"before you go idle"*) ;; *) echo "FAIL: teammate: $r"; exit 1 ;; esac
+  r="$(reason general-purpose a2 main "an unnamed helper reads files")"
+  case "$r" in *"before you go idle"* | *"turn ends"*) echo "FAIL: nothing flushes an unnamed helper: $r"; exit 1 ;; esac
+  case "$r" in *"send the same message again"*) ;; *) echo "FAIL: unnamed helper: $r"; exit 1 ;; esac
+  echo "PASS: test_the_queued_answer_tells_each_sender_the_truth"
+}
+
+test_one_helpers_text_never_travels_under_another_name
+test_another_senders_send_does_not_start_my_debounce
+test_two_unnamed_helpers_of_one_type_do_not_share_a_queue
+test_the_same_message_again_goes_out_and_is_not_judged_again
+test_after_a_hold_the_next_send_goes_out_with_the_queued_text
+test_a_message_that_asks_for_something_is_never_queued
+test_the_queued_answer_tells_each_sender_the_truth
 echo "All send-gate tests passed."
