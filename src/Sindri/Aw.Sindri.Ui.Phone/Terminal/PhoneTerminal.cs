@@ -107,8 +107,8 @@ internal sealed class PhoneTerminal : IWallTerminal
         try
         {
             // why: a hello resizes nothing. A Rex block is drawn only as wide and as tall as asked here; tmux ignores it
-            var open = new TerminalOpen(_address(), _target.Provider, _target.Id, Cols: 200, Rows: 200);
-            var end = await LiveStream.Run(_connector, open, new LiveEvents(Draw, Live, Stale, _clock), stream.Token).ConfigureAwait(true);
+            TerminalOpen Open() => new(_address(), _target.Provider, _target.Id, Cols: 200, Rows: 200);
+            var end = await LiveStream.Run(_connector, Open, new LiveEvents(Draw, Live, Stale, _clock), stream.Token).ConfigureAwait(true);
             Ended(Words(end), retry: end != LiveEnd.AccessEnded);
         }
         catch (OperationCanceledException)
