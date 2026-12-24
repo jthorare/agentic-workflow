@@ -16,6 +16,12 @@ internal sealed partial class TerminalViewViewModel
     private DateTimeOffset? _retryAt;
     private int _attempt;
     private bool _refused;
+    private DateTimeOffset? _cantTellSince;   // the first 4017 since the terminal was last anything else
+    private string _notReached = string.Empty;
+    private static readonly TimeSpan _stuckAfter = TimeSpan.FromMinutes(1);
+
+    // why: past a minute "trying again" says nothing, so the pane names what was not reached and offers the ways out (#6394)
+    private bool IsStuck => State == TerminalState.CantTell && _cantTellSince is { } since && Clock.GetUtcNow() - since >= _stuckAfter;
 
     /// <summary>How many times the header word flashed because a key was dropped.</summary>
     public int FlashCount { get; private set; }
@@ -32,7 +38,7 @@ internal sealed partial class TerminalViewViewModel
     /// <summary>The socket is opening.</summary>
     public void SocketOpening()
     {
-        if (State is not (TerminalState.Starting or TerminalState.Attached or TerminalState.CantReachSindri or TerminalState.TakenOver))
+        if (State is not (TerminalState.Starting or TerminalState.Attached or TerminalState.CantReachSindri or TerminalState.TakenOver) && !IsStuck)
         {
             State = TerminalState.Connecting;
         }
@@ -53,7 +59,7 @@ internal sealed partial class TerminalViewViewModel
 
         _queued.Clear();
         _refused = false;
-        (_lostAt, _retryAt, _attempt) = (null, null, 0);
+        (_lostAt, _retryAt, _attempt, _cantTellSince) = (null, null, 0, null);
         State = Target is { IsStarting: true } && !_agentReported ? TerminalState.Starting : TerminalState.Attached;
         Refresh();
         return fresh;
@@ -76,6 +82,7 @@ internal sealed partial class TerminalViewViewModel
     {
         var now = Clock.GetUtcNow();
         _lostAt ??= now;
+        _cantTellSince = null;
         _queued.Clear();
         Side = TerminalSide.List;
         IsDimmed = true;
@@ -93,6 +100,7 @@ internal sealed partial class TerminalViewViewModel
         switch (code)
         {
             case 4001:
+                _cantTellSince = null;
                 (State, Side, _retryAt, _lostAt) = (TerminalState.TakenOver, TerminalSide.List, null, null);
                 IsDimmed = true;
                 _queued.Clear();
@@ -115,8 +123,11 @@ internal sealed partial class TerminalViewViewModel
                 Refresh();
                 break;
             case 4017:
+                var since = _cantTellSince ?? Clock.GetUtcNow();
                 _lostAt = null;   // Sindri answered, so the 30 s rule for "can't reach Sindri" starts over
                 SocketDropped();
+                _cantTellSince = since;
+                _notReached = reason?.IndexOf(": ", StringComparison.Ordinal) is { } at and >= 0 ? reason[(at + 2)..] : string.Empty;
                 State = TerminalState.CantTell;
                 Refresh();
                 break;
@@ -165,8 +176,9 @@ internal sealed partial class TerminalViewViewModel
         if (_retryAt is { } due && due <= now && State is TerminalState.Reconnecting or TerminalState.CantReachSindri or TerminalState.CantTell)
         {
             _attempt++;
+            var stuck = IsStuck;
             _retryAt = null;
-            State = TerminalState.Connecting;
+            State = stuck ? State : TerminalState.Connecting;
             Raise(SocketRequested);
         }
 
@@ -184,7 +196,7 @@ internal sealed partial class TerminalViewViewModel
         _refused = false;
         _attempt++;
         _retryAt = null;
-        State = TerminalState.Connecting;
+        State = IsStuck ? State : TerminalState.Connecting;
         Refresh();
         Raise(SocketRequested);
     }

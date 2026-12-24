@@ -68,7 +68,8 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
         {
             var code = opened.Error.Code;
             var closeCode = code == SindriErrors.AgentNoPane.Code ? 4015 : code == SindriErrors.AgentPaneUnknown.Code ? 4017 : 4016;
-            await channel.Close(closeCode, code, cancellationToken).ConfigureAwait(false);
+            // why: a 4017 reason also says what could not be asked, so the client can name it (#6394); a close reason holds 123 bytes, and these are short fixed sentences
+            await channel.Close(closeCode, closeCode == 4017 ? code + ": " + opened.Error.Message : code, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -174,7 +175,7 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
         catch (OperationCanceledException) when (!stop.IsCancellationRequested)
         {
             // The source's own call budget fired, not the socket closing: the screen would freeze while pings keep passing, so close with a code.
-            await CloseSoon(channel, 4017, SindriErrors.AgentPaneUnknown.Code).ConfigureAwait(false);
+            await CloseSoon(channel, 4017, SindriErrors.AgentPaneUnknown.Code + ": the pane did not answer in time").ConfigureAwait(false);
             await stop.CancelAsync().ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -245,7 +246,7 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             // A send hit the source's call budget while the socket was still open: close with a code, not silently.
-            await CloseSoon(channel, 4017, SindriErrors.AgentPaneUnknown.Code).ConfigureAwait(false);
+            await CloseSoon(channel, 4017, SindriErrors.AgentPaneUnknown.Code + ": the pane did not answer in time").ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {

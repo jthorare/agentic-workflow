@@ -27,15 +27,16 @@ internal sealed partial class TerminalViewViewModel
 
     public bool CanDiscardSession => State == TerminalState.Ended && Target is { Kind: TerminalKind.OneOff };
 
-    public bool CanCopyResume => State is TerminalState.Ended or TerminalState.CantAttach or TerminalState.Gone && Target is { ResumeCommand.Length: > 0 };
+    public bool CanCopyResume => (State is TerminalState.Ended or TerminalState.CantAttach or TerminalState.Gone || IsStuck) && Target is { ResumeCommand.Length: > 0 };
 
-    public bool CanJump => State == TerminalState.CantAttach;
+    public bool CanJump => State == TerminalState.CantAttach || IsStuck;
 
     /// <summary>The card's reason: why a terminal can't attach, or that tmux is gone.</summary>
     public string CardReason =>
         State == TerminalState.CantAttach
             ? Target is { CantAttachReason.Length: > 0 } t ? t.CantAttachReason : Labels.TerminalNoPane
             : State == TerminalState.Gone ? Labels.TerminalSessionGone
+            : IsStuck ? Labels.TerminalStillCantTell(_notReached)
             : State == TerminalState.CantTell ? Labels.TerminalCantTellReason : string.Empty;
 
     /// <summary>The card's last screen: the transcript's tail.</summary>
@@ -44,7 +45,8 @@ internal sealed partial class TerminalViewViewModel
     /// <summary>The buttons of the card or banner in this state, in Tab order; empty when the state has none.</summary>
     public IReadOnlyList<TerminalCardButton> CardButtons => State switch
     {
-        TerminalState.CantReachSindri or TerminalState.CantTell => [TerminalCardButton.RetryNow],
+        TerminalState.CantReachSindri => [TerminalCardButton.RetryNow],
+        TerminalState.CantTell => [TerminalCardButton.RetryNow, .. If(CanJump, TerminalCardButton.Jump), .. If(CanCopyResume, TerminalCardButton.CopyResume)],
         TerminalState.TakenOver => [TerminalCardButton.TakeItBack],
         TerminalState.CantAttach => [TerminalCardButton.Jump, .. If(CanCopyResume, TerminalCardButton.CopyResume)],
         TerminalState.Gone => [.. If(CanCopyResume, TerminalCardButton.CopyResume)],
@@ -241,7 +243,7 @@ internal sealed partial class TerminalViewViewModel
         IsReadOnly = false;
         _refused = false;
         _queued.Clear();
-        (_agentReported, _lostAt, _retryAt, _attempt, _endedAt, _otherClients) = (false, null, null, 0, null, 0);
+        (_agentReported, _lostAt, _retryAt, _attempt, _endedAt, _otherClients, _cantTellSince) = (false, null, null, 0, null, 0, null);
     }
 
     private void Freeze()
