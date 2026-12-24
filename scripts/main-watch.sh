@@ -19,10 +19,21 @@
 # project). heavy gives up after 90 minutes, then this ends with exit 75 and the next run tries again.
 #
 # One pass builds the newest origin/main. It built: main-builds moves to it, forward only and never forced. Then it runs the
-# tests of the projects that changed (with all that reference them; a change to a shared build file runs all). What fails now
-# and did not in the last pass is searched for in the batch by halves, running only what failed, and reported: one open issue
-# with the label main:red, and a `broken` or `red` comment on State of main. A change in docs/, scripts/ or skills/ runs no
-# test here: the full run covers those.
+# tests of the projects that changed (with all that reference them; a change to a shared build file runs all). A change in
+# docs/, scripts/ or skills/ runs no test here: the full run covers those.
+#
+# The full run reruns and searches the same way, with the newest good version as the base. A test that fails and then passes
+# doesn't stop a good version: the `good` comment names it as flaky.
+#
+# Nothing is blamed on one look. A build that fails is built again. A test that fails now and did not in the last pass is run
+# again: passing then, it is flaky, goes to flaky.log and is not reported. A test that fails at the last tested commit too is
+# older than the batch and names nobody. Only what is left is searched for by halves and reported: one open issue with the
+# label main:red, and a `broken` or `red` comment on State of main.
+#
+# A fault of the computer (no heavy slot, a full disk, the NuGet feed, a killed or timed out job) is no result of main: the
+# pass ends and the next one tries again. After 3 in a row, one comment on State of main says that the loop can't run.
+# A comment or issue that could not be sent waits in the outbox, and a refused push is remembered: the next pass tries only
+# that again.
 #
 #   --repo DIR          the clone to work from (default: this script's). Its main folder is never checked out or written
 #   --github OWNER/REPO where issues and comments go (default: from origin's address)
@@ -30,8 +41,8 @@
 #
 # State, logs and the worktree live in $AW_STATE_DIR/main-watch. Builds go through heavy. Under 10 GB free disk it stops
 # before it starts a build. Passes run one at a time; a second one leaves at once.
-# Exit: 0 done (also a red main, once reported) or nothing to do, 2 usage or something it could not do (it tries again at the
-# next pass), 75 the disk is too full or heavy gave up waiting.
+# Exit: 0 done (also a red main, once reported) or nothing to do, 2 usage or something it could not send or do, 75 a fault of
+# the computer.
 #
 # The whole script is one { } block, so bash has parsed all of it before an update of the file can reach a run.
 {
@@ -70,6 +81,16 @@ fi
 case "$MODE" in tick | full) export AW_HEAVY_SESSION_PID=$$ ;; esac
 JOB=(env -u AW_HEAVY_SESSION_PID)
 for c in git jq gh flock; do command -v "$c" > /dev/null || die "$c is missing"; done
+
+# Neither git nor gh, nor anything they leave running, keeps the lock; a call over the network has a time limit.
+git() {
+  case " $* " in
+    *" fetch "* | *" push "* | *" ls-remote "*) timeout 300 git "$@" 9>&- ;;
+    *) command git "$@" 9>&- ;;
+  esac
+}
+gh() { timeout 120 gh "$@" 9>&-; }
+
 if [ -z "$GITHUB" ]; then
   GITHUB=$(git -C "$REPO" remote get-url origin 2> /dev/null | sed -nE 's#.*github\.com[:/]([^/]+/[^/]+)$#\1#p' | sed 's/\.git$//')
   [ -n "$GITHUB" ] || die "origin is no GitHub address: pass --github"
@@ -81,7 +102,7 @@ unset TMUX TMUX_PANE TMUX_TMPDIR DISPLAY WAYLAND_DISPLAY REX_BLOCK AW_SINDRI_HOM
   AW_SINDRI_LAUNCH AW_LAUNCHER_CONFIG
 for v in $(env | sed -n 's/^\(AW_META[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$v"; done
 
-mkdir -p "$W/stubs" || die "can't make $W"
+mkdir -p "$W/stubs" "$W/outbox" || die "can't make $W"
 # the clone's main folder, also when --repo is a worktree of it: only git's own commands run there, never a checkout
 REPO=$(dirname "$(git -C "$REPO" rev-parse --path-format=absolute --git-common-dir)") || die "$REPO is no git repository"
 # no model and no GitHub call can come from a test: these names fail at once
@@ -89,12 +110,95 @@ for c in claude codex cursor-agent agy gh; do
   printf '#!/bin/sh\necho "main-watch stub: %s is off" >&2\nexit 97\n' "$c" > "$W/stubs/$c" && chmod +x "$W/stubs/$c"
 done
 
+# --- what is posted: it waits in the outbox until both steps went through ---
+# the repo is public: no path of this computer in anything posted
+scrub() {
+  local text host
+  text=$(cat) host=$(hostname)
+  text=${text//"$TREE"/<tree>}
+  text=${text//"$W"/<watch>}
+  text=${text//"$HOME"/<home>}
+  printf '%s\n' "${text//"$host"/<host>}"
+}
+
+# queue <title or empty> <body file>: with a title it is an issue (or a comment on the open one) and a comment on State of
+# main, without one only the comment.
+queue() {
+  local entry=$W/outbox.new name
+  name=$(date -u +%Y%m%dT%H%M%S%N)
+  mkdir -p "$entry" || die "can't make $entry"
+  scrub < "$2" > "$entry/body"
+  [ -z "$1" ] || echo "$1" | scrub | cut -c1-200 > "$entry/title"
+  mv "$entry" "$W/outbox/$name" || die "can't queue the post"
+}
+
+send() { # entry folder
+  local issue
+  if [ -f "$1/title" ] && [ ! -f "$1/issue.done" ]; then
+    issue=$(gh issue list -R "$GITHUB" --label main:red --state open --json number --jq '.[0].number // empty') || return 1
+    if [ -n "$issue" ]; then
+      gh issue comment "$issue" -R "$GITHUB" --body-file "$1/body" > /dev/null || return 1
+    else
+      gh issue create -R "$GITHUB" --title "$(cat "$1/title")" --label main:red --label team:linux --body-file "$1/body" \
+        > /dev/null || return 1
+    fi
+    : > "$1/issue.done"
+  fi
+  gh issue comment "$STATE_ISSUE" -R "$GITHUB" --body-file "$1/body" > /dev/null
+}
+
+flush_outbox() { # oldest first; stops at the first that doesn't go through. One sender at a time.
+  local entry
+  (
+    flock 6
+    for entry in "$W/outbox"/*; do
+      [ -d "$entry" ] || continue
+      send "$entry" || { say "could not post to GitHub: it waits for the next pass" >&2; exit 1; }
+      rm -f -- "$entry/body" "$entry/title" "$entry/issue.done"
+      rmdir -- "$entry"
+    done
+  ) 6> "$W/outbox.lock"
+}
+
+# a fault of the computer: no result, try again, and say so once when it keeps happening. Passes and full runs count apart.
+fault() {
+  local n kind=pass
+  [ "$MODE" != full ] || kind=full
+  say "can't run: $1" >&2
+  n=$(($(cat "$W/faults.$kind" 2> /dev/null || echo 0) + 1))
+  echo "$n" > "$W/faults.$kind"
+  if [ "$n" -ge 3 ] && [ ! -f "$W/faults.$kind.told" ]; then
+    printf "Team: linux | news\n\nThe loop on linux can't run: %s times in a row a %s ended with a fault of the computer. The last one: %s.\n" \
+      "$n" "$([ $kind = full ] && echo 'full run' || echo pass)" "$1" > "$W/fault.$kind.md"
+    queue "" "$W/fault.$kind.md"
+    : > "$W/faults.$kind.told"
+    flush_outbox
+  fi
+  # a full run that faulted is due again at once, the first two times
+  [ "$kind" != full ] || [ "$n" -ge 3 ] || rm -f "$W/full.started"
+  exit 75
+}
+no_fault() { rm -f "$W/faults.$1" "$W/faults.$1.told"; }
+machine_fault() { # exit code, log
+  case "$1" in 3 | 75 | 124 | 127 | 130 | 137 | 143) return 0 ;; esac
+  grep -qE 'NU1301|Unable to load the service index|No space left on device' "$2" 2> /dev/null
+}
+
+free_gb() { df -Pk "$W" | awk 'NR == 2 { print int($4 / 1048576) }'; }
+need_disk() {
+  [ "$(free_gb)" -ge "$MIN_FREE_GB" ] && return 0
+  [ ! -d "$TREE" ] || { say "low disk: cleaning the loop's own build"; (cd "$TREE" && "$HEAVY" --light dotnet clean AgenticWorkflow.slnx -c Release > /dev/null 2>&1 9>&-); }
+  local free; free=$(free_gb)
+  [ "$free" -ge "$MIN_FREE_GB" ] || fault "$free GB free on the disk, $MIN_FREE_GB needed"
+}
 own_worktree() { # dir sha: a worktree of the script's own, clean at that commit
   if [ ! -e "$1/.git" ]; then
-    git -C "$REPO" worktree add -q --detach "$1" "$2" 9>&- || die "can't make the worktree $1"
+    git -C "$REPO" worktree prune
+    git -C "$REPO" worktree add -q --detach "$1" "$2" || die "can't make the worktree $1"
   fi
-  { git -C "$1" checkout -qf --detach "$2" 9>&- && git -C "$1" clean -qfd 9>&-; } || die "can't check out $2 in $1"
+  { git -C "$1" checkout -qf --detach "$2" && git -C "$1" clean -qfd; } || die "can't check out $2 in $1"
 }
+checkout() { own_worktree "$TREE" "$1"; }
 
 install_timer() {
   git -C "$REPO" fetch -q origin main || die "could not fetch main"
@@ -126,27 +230,23 @@ UNIT_END
 }
 if [ "$MODE" = install-timer ]; then install_timer; exit 0; fi
 
-free_gb() { df -Pk "$W"| awk 'NR == 2 { print int($4 / 1048576) }'; }
-need_disk() {
-  [ "$(free_gb)" -ge "$MIN_FREE_GB" ] && return 0
-  [ ! -d "$TREE" ] || { say "low disk: cleaning the loop's own build"; (cd "$TREE" && "$HEAVY" --light dotnet clean AgenticWorkflow.slnx -c Release > /dev/null 2>&1 9>&-); }
-  local free; free=$(free_gb)
-  [ "$free" -ge "$MIN_FREE_GB" ] || die "stopped: $free GB free on the disk, $MIN_FREE_GB needed" 75
-}
-checkout() { own_worktree "$TREE" "$1"; }
-
-# run <log> <command...>: in the tree, with the stubs on PATH. A heavy wait that ran out is no test result.
+# run <log> <command...>: in the tree, with the stubs on PATH
 run() {
-  local log=$1 rc; shift
+  local log=$1; shift
   need_disk
   (cd "$TREE" && PATH="$W/stubs:$PATH" "$@") > "$log" 2>&1 < /dev/null 9>&-
-  rc=$?
-  [ "$rc" != 75 ] || die "heavy gave up waiting for a slot" 75
-  return "$rc"
 }
-build() { run "$1" "$HEAVY" --expensive "${JOB[@]}" dotnet build AgenticWorkflow.slnx -c Release -warnaserror; }
+# build <log>: 0 built, 1 the code doesn't build
+build() {
+  local rc
+  run "$1" "$HEAVY" --expensive "${JOB[@]}" dotnet build AgenticWorkflow.slnx -c Release -warnaserror && return 0
+  rc=$?
+  ! machine_fault "$rc" "$1" || fault "the build of main ended with $rc"
+  return 1
+}
 
 # test_project <tests/dir> <outdir> [method...]: prints the names that failed, one a line. Nothing printed means green.
+# Call it with a redirect, never in a pipe: a fault has to end the pass.
 test_project() {
   local dir=$1 out=$2 rc wrap=() filter=(); shift 2
   mkdir -p "$out/ctrf"
@@ -157,17 +257,20 @@ test_project() {
   run "$out/test.log" "$HEAVY" --light "${JOB[@]}" timeout 45m "${wrap[@]}" dotnet test --project "$dir" -c Release \
     --filter-not-trait Lane=heavy "${filter[@]}" --ignore-exit-code 8 --results-directory "$out/ctrf" --report-xunit-ctrf
   rc=$?
-  [ $# = 0 ] || [ "$(jq -s 'map(.results.summary.tests) | add // 0' "$out"/ctrf/*.json 2> /dev/null)" != 0 ] \
-    || { rm -rf "$out/ctrf"; test_project "$dir" "$out"; return; } # the filter matched nothing: run the whole project
   local names
   names=$(jq -r '.results.tests[] | select(.status == "failed") | .name' "$out"/ctrf/*.json 2> /dev/null)
+  if [ -z "$names" ] && [ "$rc" != 0 ]; then
+    ! machine_fault "$rc" "$out/test.log" || fault "the tests of $dir ended with $rc"
+  fi
+  [ $# = 0 ] || [ "$(jq -s 'map(.results.summary.tests) | add // 0' "$out"/ctrf/*.json 2> /dev/null)" != 0 ] \
+    || { find "$out/ctrf" -delete; test_project "$dir" "$out"; return; } # the filter matched nothing: run the whole project
   if [ -n "$names" ]; then printf '%s\n' "$names"; elif [ "$rc" != 0 ]; then echo "(the run ended with $rc)"; fi
 }
 
 # a field of a part of the tree's full-run.json, empty when it isn't set
 part_field() { jq -r --arg n "$1" --arg f "$2" '.parts[] | select(.name == $n) | .[$f] // empty' "$TREE/scripts/ci/full-run.json" 2> /dev/null; }
 
-# script_part <name> <outdir> [item...]: a part that is a command. Prints what failed, one a line.
+# script_part <name> <outdir> [item...]: a part that is a command. Prints what failed, one a line. Call it with a redirect.
 script_part() {
   local name=$1 out=$2 rc cmd slot failed s i=0; shift 2
   mkdir -p "$out"
@@ -176,7 +279,10 @@ script_part() {
     for s in "$@"; do # only the suites that failed, each in the runner's own sandbox
       i=$((i + 1))
       run "$out/$i.run" "$HEAVY" --light "${JOB[@]}" bash scripts/ci/bash-tests.sh --run-one ser "$s" "$out" "$i"
-      [ "$(cat "$out/$i.rc" 2> /dev/null)" = 0 ] || echo "$s"
+      rc=$(cat "$out/$i.rc" 2> /dev/null)
+      [ "$rc" = 0 ] && continue
+      ! machine_fault "${rc:-137}" "$out/$i.log" || fault "the suite $s ended with ${rc:-no result}"
+      echo "$s"
     done
     return
   fi
@@ -187,6 +293,7 @@ script_part() {
   if [ "$name" = format ] && [ "$rc" = 0 ] && grep -q ' error ' "$out/$name.log"; then rc=log; fi
   [ "$rc" != 0 ] || return 0
   failed=$(sed -n 's/^  failed: //p' "$out/$name.log")
+  [ -n "$failed" ] || ! machine_fault "$rc" "$out/$name.log" || fault "the part $name ended with $rc"
   echo "${failed:-(the run ended with $rc)}"
 }
 
@@ -227,38 +334,46 @@ reaches() { # project dir, " changed dirs ": it, or one it references, changed
   return 1
 }
 
-# look <sha> <part> <items file>: 0 the part fails there as it does at the newest commit, 1 it doesn't. Runs only that part.
-look() {
-  local out
-  out=$LOGS/look-${1:0:12}-$(basename "$2")
+# rerun <sha> <part> <items file> <outdir>: which of the items fail there, into <outdir>/failed. Runs only that part.
+# 1: the part doesn't build there, so nothing is known.
+rerun() {
+  local out=$4
   mkdir -p "$out"
+  : > "$out/failed"
   checkout "$1"
-  LOOKS=$((LOOKS + 1))
-  if [ "$2" = build ]; then ! build "$out/build.log"; return; fi
+  if [ "$2" = build ]; then build "$out/build.log" || cp "$3" "$out/failed"; return 0; fi
   if [[ $2 != tests/* ]]; then
     local wanted
     mapfile -t wanted < "$3"
-    script_part "$2" "$out" "${wanted[@]}" > "$out/failed"
-    grep -qxFf "$3" "$out/failed"; return
+    script_part "$2" "$out" "${wanted[@]}" > "$out/all"
+    grep -xFf "$3" "$out/all" > "$out/failed" || true
+    return 0
   fi
+  [ -d "$TREE/$2" ] || return 0
+  local rc
   if ! run "$out/build.log" "$HEAVY" --light "${JOB[@]}" dotnet build "$2" -c Release -warnaserror; then
-    NOTES+=("${1:0:12} did not build $2, so the cause can be older than the pull request named here")
+    rc=$?
+    ! machine_fault "$rc" "$out/build.log" || fault "the build of $2 ended with $rc"
     return 1
   fi
   local methods=() m
   if ! grep -q '^(' "$3"; then
     while IFS= read -r m; do methods+=("$m"); done < <(sed 's/(.*//' "$3" | sort -u)
   fi
-  test_project "$2" "$out" "${methods[@]}" > "$out/failed"
-  grep -qxFf "$3" "$out/failed"
+  test_project "$2" "$out" "${methods[@]}" > "$out/all"
+  grep -xFf "$3" "$out/all" > "$out/failed" || true
 }
+not_built() { NOTES+=("${1:0:12} did not build $2, so the cause can be older than what is named here"); }
 
 # culprit <part> <items file>: sets CULPRIT to the first commit of the batch where the part fails, by halves.
 culprit() {
-  local lo=-1 hi=$((${#BATCH[@]} - 1)) mid
+  local lo=-1 hi=$((${#BATCH[@]} - 1)) mid out
   while [ $((hi - lo)) -gt 1 ]; do
     mid=$(((lo + hi) / 2))
-    if look "${BATCH[$mid]}" "$1" "$2"; then hi=$mid; else lo=$mid; fi
+    out=$LOGS/look-${BATCH[$mid]:0:12}-$(basename "$2")
+    LOOKS=$((LOOKS + 1))
+    rerun "${BATCH[$mid]}" "$1" "$2" "$out" || not_built "${BATCH[$mid]}" "$1"
+    if [ -s "$out/failed" ]; then hi=$mid; else lo=$mid; fi
   done
   CULPRIT=${BATCH[$hi]}
 }
@@ -267,32 +382,33 @@ name_of() { # sha: "#12 (abc123def456)", or the sha alone
   local pr; pr=$(git -C "$REPO" log -1 --format=%s "$1" | sed -nE 's/.*\(#([0-9]+)\)$/\1/p')
   if [ -n "$pr" ]; then echo "#$pr (${1:0:12})"; else echo "${1:0:12}"; fi
 }
-# the repo is public: no path of this computer in anything posted
-scrub() { sed -e "s#$TREE#<tree>#g" -e "s#$W#<watch>#g" -e "s#$HOME#<home>#g" -e "s#$(hostname)#<host>#g"; }
 
-report() { # kind(broken|red) head body-file title
-  local body=$LOGS/post.md issue
-  { echo "Team: linux | $1"; echo; echo "Main at $2."; echo; cat "$3"; } | scrub > "$body"
-  issue=$(gh issue list -R "$GITHUB" --label main:red --state open --json number --jq '.[0].number // empty') \
-    || die "gh could not list the issues"
-  if [ -n "$issue" ]; then
-    gh issue comment "$issue" -R "$GITHUB" --body-file "$body" > /dev/null || die "gh could not comment on #$issue"
-  else
-    gh issue create -R "$GITHUB" --title "$(echo "$4" | scrub | cut -c1-200)" --label main:red --label team:linux \
-      --body-file "$body" > /dev/null || die "gh could not open the issue"
-  fi
-  gh issue comment "$STATE_ISSUE" -R "$GITHUB" --body-file "$body" > /dev/null || die "gh could not comment on State of main"
+# keep the 10 newest log folders of a kind. Only folders this script made, only inside its own state folder.
+prune_logs() { # kind
+  local dir=$W/logs/$1 entry old=() i
+  [ -n "$1" ] && [ -d "$dir" ] && [ ! -L "$W/logs" ] && [ ! -L "$dir" ] \
+    && [[ $(realpath -- "$dir") == "$(realpath -- "$W")"/logs/* ]] || { say "logs not pruned: $dir is not my own folder"; return 0; }
+  for entry in "$dir"/*; do # sorted by name, so by time
+    [[ ${entry##*/} =~ ^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}$ ]] && [ -d "$entry" ] && [ ! -L "$entry" ] && old+=("$entry")
+  done
+  for ((i = 0; i < ${#old[@]} - 10; i++)); do find "${old[$i]}" -delete; done
 }
 
 push_builds() { # sha: main-builds forward to it, never backwards and never forced
-  local now; now=$(git -C "$REPO" ls-remote origin refs/heads/main-builds | cut -f1)
+  local now; now=$(git -C "$REPO" ls-remote origin refs/heads/main-builds | cut -f1) || return 1
   if [ -n "$now" ]; then
     git -C "$REPO" fetch -q origin main-builds || return 1
     ! git -C "$REPO" merge-base --is-ancestor "$1" "$now" || return 0
     git -C "$REPO" merge-base --is-ancestor "$now" "$1" || { say "main-builds is not behind ${1:0:12}: left alone"; return 0; }
   fi
-  git -C "$REPO" push -q origin "$1:refs/heads/main-builds" 9>&-
+  git -C "$REPO" push -q origin "$1:refs/heads/main-builds"
 }
+publish() { # sha: push_builds, and remember a push that didn't go through
+  if push_builds "$1"; then rm -f "$W/unpushed"; else say "could not push main-builds" >&2; echo "$1" > "$W/unpushed"; return 1; fi
+}
+
+# names are data: in a code block no @name notifies anyone
+block() { echo '```'; sed "s/\`\`\`/'''/g"; echo '```'; }
 
 # --- shared by the pass and the full run ---
 newest_main() {
@@ -303,44 +419,78 @@ newest_main() {
 newest_good() { git -C "$REPO" tag --list 'good/*' --merged "$HEAD_SHA" | sort | tail -1; }
 good_here() { git -C "$REPO" tag --list 'good/*' --points-at "$HEAD_SHA" | head -1; }
 
-# start_run <log folder>: needs HEAD_SHA and BASE (empty: no commit known to be good, so nothing is searched)
+# start_run <log folder>: needs HEAD_SHA and BASE (empty: nothing to compare with, so nobody is named)
 start_run() {
+  [ -z "$BASE" ] || git -C "$REPO" merge-base --is-ancestor "$BASE" "$HEAD_SHA" || BASE=""
   BATCH=()
   [ -z "$BASE" ] || mapfile -t BATCH < <(git -C "$REPO" rev-list --reverse --first-parent "$BASE..$HEAD_SHA")
   LOGS=$W/logs/$1/$(date -u +%Y%m%dT%H%M%S)Z-${HEAD_SHA:0:12}
   mkdir -p "$LOGS" || die "can't make $LOGS"
-  find "$W/logs/$1" -mindepth 1 -maxdepth 1 -type d | sort | head -n -10 | xargs -r rm -rf
+  prune_logs "$1"
   touch "$W/failed.tsv"
   cp "$W/failed.tsv" "$LOGS/failed.before"
-  BODY=$LOGS/body.md FIRST="" LOOKS=0 NOTES=()
-  : > "$BODY"; : > "$LOGS/failed.now"
+  FIRST="" LOOKS=0 NOTES=()
+  : > "$LOGS/body.md"; : > "$LOGS/failed.now"; : > "$LOGS/flaky"
 }
 
-# what fails now and did not in the last run: each part is searched for in the batch and written into the report
-search_new() {
-  local part items who
-  grep -vxFf "$LOGS/failed.before" "$LOGS/failed.now" > "$LOGS/failed.new" || true
+# confirm <lines of part and name>: run them once more at the newest commit. What passes now is flaky and leaves failed.now.
+# The build was already built twice, and files left in the tree can't be run again.
+confirm() {
+  local part items again who
   # shellcheck disable=SC2013  # a part is one word
+  for part in $(cut -f1 "$1" | sort -u); do
+    [ "$part" != build ] && [ "$part" != tree ] || continue
+    items=$LOGS/items-$(basename "$part") again=$LOGS/again-$(basename "$part")
+    awk -F'\t' -v p="$part" '$1 == p { print $2 }' "$1" > "$items"
+    rerun "$HEAD_SHA" "$part" "$items" "$again" || continue
+    while IFS= read -r who; do
+      say "flaky: $part $who"
+      printf '%s\t%s\n' "$part" "$who" >> "$LOGS/flaky"
+      printf '%s %s %s %s\n' "$(date -u +%FT%TZ)" "$HEAD_SHA" "$part" "$who" >> "$W/flaky.log"
+      grep -vxF "$part"$'\t'"$who" "$LOGS/failed.now" > "$LOGS/kept" || true
+      cp "$LOGS/kept" "$LOGS/failed.now"
+    done < <(grep -vxFf "$again/failed" "$items")
+  done
+}
+
+# what is new and still fails: older than the batch, or searched for in it. Written into body.md.
+blame() {
+  local part items new old who body=$LOGS/body.md
+  grep -vxFf "$LOGS/failed.before" "$LOGS/failed.now" > "$LOGS/failed.new" || true
+  # shellcheck disable=SC2013
   for part in $(cut -f1 "$LOGS/failed.new" | sort -u); do
     items=$LOGS/items-$(basename "$part")
     awk -F'\t' -v p="$part" '$1 == p { print $2 }' "$LOGS/failed.new" > "$items"
-    who="at ${HEAD_SHA:0:12}"
-    if [ ${#BATCH[@]} -gt 0 ]; then culprit "$part" "$items"; who="since $(name_of "$CULPRIT")"; fi
-    [ -n "$FIRST" ] || FIRST="$(head -1 "$items") $who"
+    new=$items old=$LOGS/base-$(basename "$part")/failed
+    if [ -n "$BASE" ] && [ "$part" != tree ]; then
+      rerun "$BASE" "$part" "$items" "$LOGS/base-$(basename "$part")" || not_built "$BASE" "$part"
+      if [ -s "$old" ]; then
+        [ -n "$FIRST" ] || FIRST="$(head -1 "$old"), older than the batch"
+        { echo "**$part** already fails at ${BASE:0:12}, so it is older than the batch and names nobody:"; head -30 "$old" | sed 's/^/- /' | block; } >> "$body"
+        new=$LOGS/new-$(basename "$part")
+        grep -vxFf "$old" "$items" > "$new" || true
+      fi
+    fi
+    [ -s "$new" ] || continue
+    who="at ${HEAD_SHA:0:12}, with no earlier commit to compare with"
+    if [ ${#BATCH[@]} -gt 0 ] && [ "$part" != tree ]; then culprit "$part" "$new"; who="since $(name_of "$CULPRIT")"; fi
+    [ -n "$FIRST" ] || FIRST="$(head -1 "$new") $who"
     {
       echo "**$part** fails $who:"
-      sed 's/^/- /' "$items" | head -30
-      if [ "$part" = build ]; then echo; echo '```'; grep -E ': error ' "$LOGS/build.log" | sort -u | head -10; echo '```'; fi
-      echo
-    } >> "$BODY"
+      head -30 "$new" | sed 's/^/- /' | block
+      if [ "$part" = build ]; then grep -E ': error ' "$LOGS/build.log" | sort -u | head -10 | block; fi
+    } >> "$body"
   done
 }
 
 report_new() { # broken|red
-  local note
-  if [ -s "$BODY" ]; then
-    for note in "${NOTES[@]}"; do echo "$note" >> "$BODY"; done
-    report "$1" "$HEAD_SHA" "$BODY" "[main] $1: $FIRST"
+  if [ -s "$LOGS/body.md" ]; then
+    {
+      printf 'Team: linux | %s\n\nMain at %s.\n\n' "$1" "$HEAD_SHA"
+      cat "$LOGS/body.md"
+      [ ${#NOTES[@]} = 0 ] || printf '%s\n' "${NOTES[@]}"
+    } > "$LOGS/post.md"
+    queue "[main] $1: $FIRST" "$LOGS/post.md"
     say "$1 at ${HEAD_SHA:0:12}: reported ($LOOKS looks)"
   else
     say "${HEAD_SHA:0:12}: nothing new ($(wc -l < "$LOGS/failed.now") known failures)"
@@ -363,84 +513,120 @@ save_failed() { # broken|red|all [project...]
   ) 7> "$W/failed.lock"
 }
 
+# a tag that origin refused waits here; `good` is only said once it is there
+publish_tag() {
+  local tag sha
+  [ -f "$W/untagged" ] || return 0
+  read -r tag sha < "$W/untagged"
+  git -C "$REPO" tag -f "$tag" "$sha" > /dev/null || return 1
+  git -C "$REPO" push -q origin "refs/tags/$tag" || { say "could not push $tag" >&2; return 1; }
+  queue "" "$W/good.md"
+  rm -f "$W/untagged"
+  say "good: $tag on ${sha:0:12}"
+}
+
 # --- one pass ---
 pass() {
+  local unsent=0
   exec 9> "$W/loop.lock"
   flock -n 9 || { say "a pass is running"; exit 0; }
+  publish_tag || unsent=2
+  flush_outbox || unsent=2
   newest_main
-  [ "$HEAD_SHA" != "$(cat "$W/seen" 2> /dev/null)" ] || exit 0
+  if [ "$HEAD_SHA" = "$(cat "$W/seen" 2> /dev/null)" ]; then
+    [ ! -f "$W/unpushed" ] || publish "$(cat "$W/unpushed")" || unsent=2
+    exit "$unsent"
+  fi
+
+  # BASE is the last tested commit; without one (or after a rewritten main) there is no batch and nobody to name
   BASE=$(cat "$W/tested" 2> /dev/null)
   [ -n "$BASE" ] || BASE=$(newest_good)
-  [ -n "$BASE" ] && git -C "$REPO" merge-base --is-ancestor "$BASE" "$HEAD_SHA" || BASE=$HEAD_SHA
   start_run loop
-  [ ${#BATCH[@]} -gt 0 ] || BATCH=("$HEAD_SHA")
-  local pushed=0 ran=() dir sha pr said kind
+  local kind=red ran=() dir sha pr said viewed
   checkout "$HEAD_SHA"
 
-  if build "$LOGS/build.log"; then
-    kind=red
-    push_builds "$HEAD_SHA" || { say "could not push main-builds"; pushed=2; }
-    mapfile -t ran < <(affected "$BASE" "$HEAD_SHA")
+  if build "$LOGS/build.log" || build "$LOGS/build-again.log"; then
+    [ ! -f "$LOGS/build-again.log" ] || echo "$(date -u +%FT%TZ) $HEAD_SHA build the whole solution" >> "$W/flaky.log"
+    publish "$HEAD_SHA" || unsent=2
+    [ -z "$BASE" ] || mapfile -t ran < <(affected "$BASE" "$HEAD_SHA")
     for dir in "${ran[@]}"; do
       say "test $dir"
-      test_project "$dir" "$LOGS/$(basename "$dir")" | sed "s#^#$dir\t#" >> "$LOGS/failed.now" || exit $? # a stop inside the pipe must stop the run
+      test_project "$dir" "$LOGS/$(basename "$dir")" > "$LOGS/one"
+      sed "s#^#$dir\t#" "$LOGS/one" >> "$LOGS/failed.now"
     done
   else
     kind=broken
     printf 'build\tAgenticWorkflow.slnx does not build\n' > "$LOGS/failed.now"
   fi
-  search_new
 
-  # a raised view version must have been free on main before its merge
-  for sha in "${BATCH[@]}"; do
+  # what fails now and did not in the last pass
+  grep -vxFf "$LOGS/failed.before" "$LOGS/failed.now" > "$LOGS/failed.new" || true
+  confirm "$LOGS/failed.new"
+  blame
+
+  # a raised view version must have been free on main before its merge; each merge is asked once
+  viewed=$(cat "$W/viewed" 2> /dev/null)
+  [ -n "$viewed" ] && git -C "$REPO" merge-base --is-ancestor "$viewed" "$HEAD_SHA" || viewed=$BASE
+  while IFS= read -r sha; do
     pr=$(git -C "$REPO" log -1 --format=%s "$sha" | sed -nE 's/.*\(#([0-9]+)\)$/\1/p')
-    [ -n "$pr" ] && [ "$sha" != "$BASE" ] || continue
+    [ -n "$pr" ] || continue
     git -C "$REPO" fetch -q origin "refs/pull/$pr/head" 2> /dev/null || { say "no head of #$pr: view version not checked"; continue; }
-    said=$(cd "$REPO" && bash "$HERE/check-view-version.sh" --head FETCH_HEAD --against "$sha^" 2>&1)
-    [ $? = 1 ] || continue
+    said=$(cd "$REPO" && bash "$HERE/check-view-version.sh" --head FETCH_HEAD --against "$sha^" 2>&1 9>&-)
+    case $? in
+      0) continue ;;
+      1) ;;
+      *) say "view version of #$pr not checked: $said" >&2; continue ;;
+    esac
     [ -n "$FIRST" ] || FIRST="view version taken twice by #$pr"
-    { echo "**view version**, #$pr (${sha:0:12}):"; echo "$said"; echo; } >> "$BODY"
-  done
+    { echo "**view version**, #$pr (${sha:0:12}):"; echo "$said" | block; } >> "$LOGS/body.md"
+  done < <([ -z "$viewed" ] || git -C "$REPO" rev-list --reverse --first-parent "$viewed..$HEAD_SHA")
+
   report_new "$kind"
 
-  # Save only now: a pass that could not report or push runs again.
-  [ "$pushed" = 0 ] || exit 2
+  # Saved before anything is sent: what is in the outbox is sent again, never found again.
   save_failed "$kind" "${ran[@]}"
   [ "$kind" = broken ] || echo "$HEAD_SHA" > "$W/tested"
+  echo "$HEAD_SHA" > "$W/viewed"
   echo "$HEAD_SHA" > "$W/seen"
+  no_fault pass
+  flush_outbox || unsent=2
+  exit "$unsent"
 }
 
 # --- the full run ---
 total() { jq -s "map(.results.summary | $1) | add // 0" "$LOGS"/tests.*/ctrf/*.json 2> /dev/null || echo 0; }
 
-good() { # one tag on HEAD_SHA, then `good` on State of main. $W/unsaid stays while the comment is still owed.
-  local tag counts
-  : > "$W/unsaid"
-  tag=$(good_here)
-  if [ -z "$tag" ]; then
-    tag=good/$(date -u +%Y%m%dT%H%MZ)
-    git -C "$REPO" tag "$tag" "$HEAD_SHA" || die "can't make the tag $tag"
-    git -C "$REPO" push -q origin "refs/tags/$tag" 9>&- || { git -C "$REPO" tag -d "$tag" > /dev/null; die "could not push $tag"; }
-  fi
-  counts="passed $(total .passed), skipped $(total '(.skipped // 0) + (.pending // 0)'), failed 0"
-  printf 'Team: linux | good\n\nMain at %s passed the full run: %s.\nTag: %s\n' "$HEAD_SHA" "$counts" "$tag" > "$LOGS/good.md"
-  gh issue comment "$STATE_ISSUE" -R "$GITHUB" --body-file "$LOGS/good.md" > /dev/null || die "gh could not comment on State of main"
-  rm -f "$W/unsaid"
-  say "good: $tag on ${HEAD_SHA:0:12}, $counts"
+good() { # one tag on HEAD_SHA, then `good` on State of main
+  local tag counts flaky
+  tag=good/$(date -u +%Y%m%dT%H%MZ)
+  flaky=$(wc -l < "$LOGS/flaky")
+  # a test that passed on the second run counts as passed, and is named
+  counts="passed $(($(total .passed) + flaky)), skipped $(total '(.skipped // 0) + (.pending // 0)'), failed 0"
+  {
+    printf 'Team: linux | good\n\nMain at %s passed the full run: %s.\nTag: %s\n' "$HEAD_SHA" "$counts" "$tag"
+    if [ "$flaky" -gt 0 ]; then
+      printf '\nFlaky, failed once and passed on a second run:\n'
+      sed 's/^/- /; s/\t/ /' "$LOGS/flaky" | block
+    fi
+  } > "$W/good.md"
+  echo "$tag $HEAD_SHA" > "$W/untagged"
+  publish_tag
 }
 
 full_run() {
+  local unsent=0 parts part dir t kind=red
   TREE=$W/full
   exec 9> "$W/full.lock"
   flock -n 9 || { say "a full run is running"; exit 0; }
+  publish_tag || exit 2
+  flush_outbox || unsent=2
   newest_main
-  if [ ! -f "$W/unsaid" ] && [ -n "$(good_here)" ]; then say "${HEAD_SHA:0:12} is good already"; exit 0; fi
+  if [ -n "$(good_here)" ]; then say "${HEAD_SHA:0:12} is good already"; exit "$unsent"; fi
   date +%s > "$W/full.started"
   BASE=$(newest_good)
   start_run full
   checkout "$HEAD_SHA"
   [ -f "$TREE/scripts/ci/full-run.json" ] || die "no scripts/ci/full-run.json at ${HEAD_SHA:0:12}"
-  local parts part dir t kind=red
   mapfile -t parts < <(jq -r '.parts[].name' "$TREE/scripts/ci/full-run.json")
   # a test project that nobody listed still runs
   for t in "$TREE"/tests/*.Tests; do
@@ -453,35 +639,46 @@ full_run() {
     [[ $part != tests/* ]] || dir=$part
     if [ "$part" = build ]; then
       build "$LOGS/build.log" && continue
+      if build "$LOGS/build-again.log"; then
+        printf 'build\tthe whole solution\n' >> "$LOGS/flaky"
+        continue
+      fi
       kind=broken
       printf 'build\tAgenticWorkflow.slnx does not build\n' > "$LOGS/failed.now"
       break
     elif [ -n "$dir" ]; then
-      test_project "$dir" "$LOGS/tests.$(basename "$dir")" | sed "s#^#$dir\t#" >> "$LOGS/failed.now" || exit $? # a stop inside the pipe must stop the run
+      test_project "$dir" "$LOGS/tests.$(basename "$dir")" > "$LOGS/one"
+      sed "s#^#$dir\t#" "$LOGS/one" >> "$LOGS/failed.now"
     else
-      script_part "$part" "$LOGS/$part" | sed "s#^#$part\t#" >> "$LOGS/failed.now"
+      script_part "$part" "$LOGS/$part" > "$LOGS/one"
+      sed "s#^#$part\t#" "$LOGS/one" >> "$LOGS/failed.now"
     fi
   done
   [ -z "$(git -C "$TREE" status --porcelain)" ] || printf 'tree\tthe run left files in the tree\n' >> "$LOGS/failed.now"
 
+  # everything that failed is run again, known or new: a good version must not hang on a flaky test
+  cp "$LOGS/failed.now" "$LOGS/failed.all"
+  confirm "$LOGS/failed.all"
   if [ -s "$LOGS/failed.now" ]; then
-    search_new
+    blame
     report_new "$kind"
-    rm -f "$W/unsaid"
+    if [ "$kind" = broken ]; then save_failed broken; else save_failed all; fi
   else
-    good
+    save_failed all
+    good || unsent=2
   fi
-  if [ "$kind" = broken ]; then save_failed broken; else save_failed all; fi
   echo "$HEAD_SHA" > "$W/full.sha"
+  no_fault full
+  flush_outbox || unsent=2
   checkout "$HEAD_SHA"
   (cd "$TREE" && "$HEAVY" --light dotnet clean AgenticWorkflow.slnx -c Release > "$LOGS/clean.log" 2>&1 9>&-)
+  exit "$unsent"
 }
 
 # --- the timer's tick ---
 full_due() {
   [ $(($(date +%s) - $(cat "$W/full.started" 2> /dev/null || echo 0))) -ge $FULL_EVERY ] || return 1
-  [ ! -f "$W/unsaid" ] || return 0
-  [ -z "$(good_here)" ] && [ "$HEAD_SHA" != "$(cat "$W/full.sha" 2> /dev/null)" ]
+  [ ! -f "$W/untagged" ] && [ -z "$(good_here)" ] && [ "$HEAD_SHA" != "$(cat "$W/full.sha" 2> /dev/null)" ]
 }
 
 no_good_version() { # one issue when the newest good version is over 24 hours old
@@ -493,11 +690,11 @@ no_good_version() { # one issue when the newest good version is over 24 hours ol
     last=$(date -u -d "${BASH_REMATCH[1]} ${BASH_REMATCH[2]}:${BASH_REMATCH[3]}" +%s)
   fi
   hours=$((($(date +%s) - last) / 3600))
-  [ "$hours" -ge 24 ] || return 0
+  [ "$hours" -ge 24 ] && [ "$(cat "$W/no-good.told" 2> /dev/null)" != "${tag:-none}" ] || return 0
   open=$(gh issue list -R "$GITHUB" --label team:linux --state open --search "no good version in:title" --json number --jq '.[0].number // empty') || return 0
   [ -z "$open" ] || return 0
   printf 'Team: linux | news\n\nNo full run passed for %s hours.\n' "$hours" > "$W/no-good.md"
-  gh issue create -R "$GITHUB" --title "[main] no good version for $hours h" --label team:linux --body-file "$W/no-good.md" > /dev/null
+  gh issue create -R "$GITHUB" --title "[main] no good version for $hours h" --label team:linux --body-file "$W/no-good.md" > /dev/null && echo "${tag:-none}" > "$W/no-good.told"
 }
 
 tick() {

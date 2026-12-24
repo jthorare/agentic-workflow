@@ -23,10 +23,15 @@ mkdir -p "$WORK/bin"
 cat > "$WORK/bin/dotnet" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >> "$CALLS"
+echo "tmux=${TMUX:-} home=${AW_SINDRI_HOME:-} claude=$(command -v claude)" >> "$GH/env"
+# $GH/nuget: restore can't reach the feed. $GH/kill: the test run is killed. $GH/crash: it dies without naming a test.
 case "$1" in
   clean) exit 0 ;;
   build)
+    if [ -f "$GH/nuget" ]; then echo "error NU1301: Unable to load the service index"; exit 1; fi
+    if [ -f "$GH/build-once" ]; then mv "$GH/build-once" "$GH/build-did"; echo "x.cs(1,1): error CS1: once"; exit 1; fi
     if [ -f BREAKBUILD ] && [ "$2" = AgenticWorkflow.slnx ]; then echo "$PWD/x.cs(1,1): error CS1: broken"; exit 1; fi
+    [ ! -f "$2/nobuild" ] || exit 1
     exit 0 ;;
 esac
 dir="" out=""
@@ -34,7 +39,11 @@ while [ $# -gt 0 ]; do
   case "$1" in --project) dir=$2 ;; --results-directory) out=$2 ;; esac
   shift
 done
+[ ! -f "$GH/kill" ] || exit 137
+[ ! -f "$GH/crash" ] || exit 134
 failed=$(cat "$dir/fail" 2> /dev/null)
+# $GH/flaky names a test that fails once
+if [ "$dir" = tests/A.Tests ] && [ -f "$GH/flaky" ]; then failed=$(cat "$GH/flaky"); mv "$GH/flaky" "$GH/flaked"; fi
 if [ "$dir" = tests/A.Tests ] && [ -f together.a ] && [ -f together.b ]; then failed="N.A.Together"; fi
 jq -n --arg f "$failed" '($f | split("\n") | map(select(. != ""))) as $f |
   {results: {summary: {tests: (($f | length) + 1)}, tests: ([{name: "N.A.Ok", status: "passed"}] + ($f | map({name: ., status: "failed"})))}}' \
@@ -46,6 +55,8 @@ cat > "$WORK/bin/gh" <<'STUB'
 n=$(($(wc -l < "$GH/log" 2> /dev/null || echo 0) + 1))
 echo "$*" >> "$GH/log"
 prev=""
+# $GH/no-<verb> fails that call, such as no-create or no-comment-6031
+[ ! -f "$GH/no-$2" ] && [ ! -f "$GH/no-$2-$3" ] || exit 1
 for a in "$@"; do [ "$prev" != --body-file ] || cp "$a" "$GH/body.$n"; prev=$a; done
 case "$1 $2" in
   "issue list") cat "$GH/open" 2> /dev/null ;;
@@ -137,6 +148,139 @@ commit "half two (#22)" together.b
 commit "after (#23)" src/Lib/a.cs
 pass > /dev/null
 check "two pull requests that only break together: the second one is named" "$(grep -c 'since #22 ' "$GH/body.3")" "1"
+
+# --- which pull request is to blame, if any ---
+new flaky
+echo "N.A.Sometimes" > "$GH/flaky"
+commit "innocent (#71)" src/Lib/a.cs
+out=$(pass)
+check "a test that fails once and then passes opens no issue and blames nobody" "$(asked 'issue')" "0"
+check "and is logged as flaky with its name" "$(grep -c 'N.A.Sometimes' "$AW_STATE_DIR/main-watch/flaky.log")" "1"
+check "and its commit is not called red" "$(echo "$out" | grep -c ': reported')" "0"
+
+new old
+commit "B fails, untested (#72)" tests/B.Tests/fail N.B.Old
+rm "$AW_STATE_DIR/main-watch/tested" "$AW_STATE_DIR/main-watch/failed.tsv"; git -C "$R/clone" rev-parse HEAD > "$AW_STATE_DIR/main-watch/tested"
+commit "lib and B (#73)" tests/B.Tests/b.cs; pass > /dev/null
+check "a test that already failed at the last base names nobody" \
+  "$(grep -c 'older than' "$GH/body.3") $(grep -c 'since #73' "$GH/body.3")" "1 0"
+
+new mention
+commit "at (#74)" tests/A.Tests/fail 'N.A.T(who: "@someone")'; pass > /dev/null
+check "test names are posted inside a code block, so nobody is notified" \
+  "$(awk '/^```/ { inside = !inside; next } /@someone/ && !inside' "$GH/body.3" | wc -l | tr -d ' ')" "0"
+
+new unbuildable
+commit "one (#91)" src/Lib/a.cs
+commit "two (#92)" tests/A.Tests/nobuild
+rm "$R/clone/tests/A.Tests/nobuild"; commit "three (#93)" tests/A.Tests/fail N.A.Bad
+pass > /dev/null
+check "a commit in the batch that doesn't build the project is said in the issue" "$(grep -c 'did not build tests/A.Tests' "$GH/body.3")" "1"
+
+# --- faults of the computer are not a red main ---
+new nuget
+touch "$GH/nuget"; commit "x (#75)" src/Lib/a.cs
+pass > /dev/null; rc=$?
+check "a restore that can't reach the feed is no broken main" "$rc $(asked 'issue')" "75 0"
+pass > /dev/null; check "nor the second time" "$(asked 'issue')" "0"
+pass > /dev/null; pass > /dev/null
+check "after 3 in a row, one comment on State of main" "$(asked 'issue comment 6031') $(asked 'issue create')" "1 0"
+check "that says the loop can't run, without broken or red" \
+  "$(grep -c "can't run" "$GH"/body.1) $(head -1 "$GH/body.1")" "1 Team: linux | news"
+rm "$GH/nuget"; : > "$CALLS"; pass > /dev/null
+check "and the batch is tested once the fault is gone" "$(ran A)" "1"
+
+new killed
+touch "$GH/kill"; commit "x (#76)" src/Lib/a.cs
+pass > /dev/null; rc=$?
+check "a test run that is killed is no red main" "$rc $(asked 'issue')" "75 0"
+
+new crash
+touch "$GH/crash"; commit "x (#77)" src/Lib/a.cs; pass > /dev/null
+check "a run that dies without a test name, twice, is reported" "$(grep -c 'the run ended with 134' "$GH/body.3")" "1"
+
+new once
+touch "$GH/build-once"; commit "x (#78)" src/Lib/a.cs; : > "$CALLS"; pass > /dev/null
+check "a build that fails once is built again before it is called broken" \
+  "$(asked 'issue') $(remote main-builds)" "0 $(remote main)"
+
+# --- nothing is posted twice ---
+new refused
+commit "bad test (#81)" tests/A.Tests/fail N.A.Bad
+# shellcheck disable=SC2016
+printf '#!/bin/sh\n[ "$1" != refs/heads/main-builds ]\n' > "$R/origin.git/hooks/update"; chmod +x "$R/origin.git/hooks/update"
+pass > /dev/null; pass > /dev/null; pass > /dev/null
+check "a refused push posts once, not at every pass" "$(asked 'issue create') $(asked 'issue comment')" "1 1"
+: > "$CALLS"; pass > /dev/null; rc=$?
+check "and only the push is tried again" "$rc $(wc -l < "$CALLS" | tr -d ' ')" "2 0"
+rm "$R/origin.git/hooks/update"; pass > /dev/null
+check "until it goes through" "$(remote main-builds)" "$(remote main)"
+
+new no-create
+touch "$GH/no-create"; commit "bad test (#82)" tests/A.Tests/fail N.A.Bad
+pass > /dev/null; rc=$?
+check "an issue that can't be opened ends with 2" "$rc" "2"
+rm "$GH/no-create"; : > "$CALLS"; pass > /dev/null
+check "and is opened at the next pass without testing again" "$(cat "$GH/open") $(wc -l < "$CALLS" | tr -d ' ') $(asked 'issue comment 6031')" "7001 0 1"
+
+new no-comment
+touch "$GH/no-comment-6031"; commit "bad test (#83)" tests/A.Tests/fail N.A.Bad
+pass > /dev/null; pass > /dev/null; pass > /dev/null
+rm "$GH/no-comment-6031"; pass > /dev/null
+check "a comment that fails is the only step tried again" "$(asked 'issue create') $(asked 'issue comment 7001')" "1 0"
+
+# --- main-builds ---
+new diverged
+git -C "$R/clone" switch -qc side; git -C "$R/clone" commit -q --allow-empty -m side
+git -C "$R/clone" push -q origin HEAD:main-builds; side=$(remote main-builds)
+git -C "$R/clone" switch -q main 2> /dev/null || git -C "$R/clone" switch -qc main origin/main
+commit "x (#84)" src/Lib/a.cs; out=$(pass); rc=$?
+check "a main-builds that is not behind main is left alone" "$rc $(remote main-builds) $(echo "$out" | grep -c 'left alone')" "0 $side 1"
+
+new raced
+git -C "$R/clone" switch -qc side; git -C "$R/clone" commit -q --allow-empty -m side
+git -C "$R/clone" push -q origin HEAD:refs/heads/kept; side=$(remote kept)
+git -C "$R/clone" switch -q main 2> /dev/null || git -C "$R/clone" switch -qc main origin/main
+commit "x (#85)" src/Lib/a.cs
+# someone moves main-builds between the look and the push: only a forced push could overwrite it
+real_git=$(command -v git)
+mkdir -p "$R/bin"
+cat > "$R/bin/git" <<STUB
+#!/usr/bin/env bash
+case "\$*" in *push*refs/heads/main-builds*) "$real_git" -C "$R/origin.git" update-ref refs/heads/main-builds $side ;; esac
+exec "$real_git" "\$@"
+STUB
+chmod +x "$R/bin/git"
+PATH="$R/bin:$PATH" pass > /dev/null; rc=$?
+check "a push that would overwrite is refused: never forced" "$rc $(remote main-builds)" "2 $side"
+
+# --- what the tests run with, and the worktree ---
+new quiet
+: > "$GH/env"; commit "x (#86)" src/Lib/a.cs
+TMUX=owner AW_SINDRI_HOME=/owner pass > /dev/null
+check "tests see no terminal and no Sindri of the owner, and a claude that is off" \
+  "$(sort -u "$GH/env" | sed "s#$AW_STATE_DIR#S#")" "tmux= home= claude=S/main-watch/stubs/claude"
+check "heavy tests are left out" "$(grep -c 'test --project .* --filter-not-trait Lane=heavy' "$CALLS")" "1"
+rm -r "$AW_STATE_DIR/main-watch/loop"; commit "y (#87)" src/Lib/a.cs; pass > /dev/null; rc=$?
+check "a deleted worktree folder doesn't stop the next passes" "$rc" "0"
+
+# --- old logs ---
+new "odd path"
+odd="$R/e x
+y"
+mkdir -p "$odd" "$R/e"; touch "$R/e/mine"
+find "$AW_STATE_DIR/main-watch/loop" -delete
+mv "$AW_STATE_DIR" "$odd/state"; export AW_STATE_DIR="$odd/state"
+git -C "$R/clone" worktree prune
+logs="$AW_STATE_DIR/main-watch/logs/loop"
+mkdir -p "$logs/not-mine" "$R/outside"; touch "$R/outside/mine"
+for i in $(seq 10 21); do mkdir -p "$logs/202001${i}T000000Z-0123456789ab"; done
+ln -s "$R/outside" "$logs/20190101T000000Z-0123456789ab"
+commit "x (#88)" src/Lib/a.cs; (cd "$R" && pass > "$R/odd.log"); rc=$?; [ "$rc" = 0 ] || cat "$R/odd.log"
+check "with a space and a newline in the state folder, the pass works" "$rc" "0"
+check "it keeps 10 log folders of its own" "$(find "$logs" -mindepth 1 -maxdepth 1 -type d -name '2*' -printf x | wc -c | tr -d ' ')" "10"
+check "and deletes nothing else" \
+  "$([ -f "$R/e/mine" ] && [ -f "$R/outside/mine" ] && [ -d "$logs/not-mine" ] && [ -L "$logs/20190101T000000Z-0123456789ab" ] && echo kept)" "kept"
 
 new backwards
 commit "later (#31)" src/Lib/a.cs
