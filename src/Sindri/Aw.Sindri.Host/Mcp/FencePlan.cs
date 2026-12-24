@@ -134,7 +134,7 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>POST /sindri/linear/issues/{key}/change for a session: the re-read issue, fenced as GET serves it.</summary>
     internal static FencePlan LinearIssueChanged { get; } = new("sindri:linear", [.. LinearIssue.Fields.Select(static f => f with { Path = "issue." + f.Path })]);
 
-    /// <summary>A live Linear project for a session (#5489): its name and description.</summary>
+    /// <summary>A live Linear project for a caller that asked for the fence (#5489): its name and description. A session's has none to fence.</summary>
     internal static FencePlan LinearProject { get; } = new("sindri:linear", [new("name"), new("description")]);
 
     /// <summary>One differing title or description of the change route's 409 for a session. The opened value is fenced too: the route compares the text inside the fence the session sent back (#5340).</summary>

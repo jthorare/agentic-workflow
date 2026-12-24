@@ -5,8 +5,8 @@ using Aw.Sindri.Features.LinearIssues;
 namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>
-/// GET /sindri/linear/projects/{project} (#5489; query): one project as Linear has it now, for the values 'sindri linear project edit' opens with. A person gets Linear's own name and description, not the cleaned copy Sindri stores;
-/// a session, and any caller that sends fence=1, gets them inside the untrusted fence, and the change route compares the text inside.
+/// GET /sindri/linear/projects/{project} (#5489; query): one project as Linear has it now, for the values 'sindri linear project edit' opens with. A person gets Linear's own name and description, not the cleaned copy Sindri stores,
+/// inside the untrusted fence when they send fence=1. A session gets null for the name, the description and the url, and a SHA-256 of the name and of the description, which the change route compares.
 /// </summary>
 internal static class GetLiveLinearProjectEndpoint
 {
