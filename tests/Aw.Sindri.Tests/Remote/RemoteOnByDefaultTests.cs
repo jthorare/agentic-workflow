@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
@@ -113,7 +114,7 @@ public sealed class RemoteOnByDefaultTests
         using var remote = new HttpClient { BaseAddress = Local(port), Timeout = TimeSpan.FromSeconds(15) };
 
         Assert.NotEqual(taken, port);
-        Assert.Equal((true, true, JsonValueKind.Null), (status.GetProperty("enabled").GetBoolean(), status.GetProperty("listening").GetBoolean(), status.GetProperty("closedReason").ValueKind));
+        AssertListening(status);
         Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"-L {port}:127.0.0.1:{port} "), status.GetProperty("tunnel").GetString(), StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.OK, (await remote.Ask(CallerRequests.Get("/app/ready"))).Status);
         Assert.Equal(port, RemoteListenerOptions.Recorded(Path.Combine(home.Path, RemoteListenerOptions.PortFileName), fallback: -1));   // what 'sindri doctor' probes
@@ -128,16 +129,20 @@ public sealed class RemoteOnByDefaultTests
         var taken = ((IPEndPoint)other.LocalEndpoint).Port;
 
         // the look says the port is free; the bind then meets the other program
-        await using var app = await Start(home.Path, taken, new RemoteListenerOptions(taken, Named: false, Taken: static _ => false));
+        var opening = new Stopwatch();
+        await using var app = await Start(home.Path, taken, new RemoteListenerOptions(taken, Named: false, Taken: static _ => false), opening);
+        opening.Stop();
         using var owner = Owner(app);
         var status = await Status(owner);
 
         Assert.NotEqual(taken, status.GetProperty("remotePort").GetInt32());
-        Assert.Equal((true, true), (status.GetProperty("enabled").GetBoolean(), status.GetProperty("listening").GetBoolean()));
+        AssertListening(status);
+        // why: the listener waits 6 s for an address to show up (#6234); a refused one must not cost that wait. 5 s leaves room for a loaded machine
+        Assert.True(opening.Elapsed < TimeSpan.FromSeconds(5), string.Create(CultureInfo.InvariantCulture, $"the port took {opening.Elapsed.TotalSeconds:0.0} s to open"));
     }
 
     // The host the API tests use, plus the service 'sindri serve' adds to open the remote port; it answers once that one attempt is over.
-    private static async Task<WebApplication> Start(string home, int port, RemoteListenerOptions? listener = null)
+    private static async Task<WebApplication> Start(string home, int port, RemoteListenerOptions? listener = null, Stopwatch? opening = null)
     {
         var app = await CallerHost.Start(n => n switch { "AW_SINDRI_HOME" => home, RemotePorts.Variable => port.ToString(CultureInfo.InvariantCulture), _ => null }, _token,
             more: services =>
@@ -149,6 +154,7 @@ public sealed class RemoteOnByDefaultTests
                     _ = services.AddSingleton<IRemoteListener>(sp => new RemoteListener(sp.GetRequiredService<RemoteEndpointSource>(), sp, sp.GetRequiredService<TimeProvider>(), listener));
                 }
             });
+        opening?.Start();   // from here the host only has the port left to open
         await app.Services.GetServices<IHostedService>().OfType<RemoteStart>().Single().Opened;
         return app;
     }
@@ -179,6 +185,13 @@ public sealed class RemoteOnByDefaultTests
         public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task StoppedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    // why: the failure names closedReason, so a red run on a CI machine says why the port stayed closed (#6234)
+    private static void AssertListening(JsonElement status)
+    {
+        var (enabled, listening, reason) = (status.GetProperty("enabled").GetBoolean(), status.GetProperty("listening").GetBoolean(), status.GetProperty("closedReason").GetString());
+        Assert.True(enabled && listening && reason is null, $"enabled {enabled}, listening {listening}, closedReason: {reason ?? "none"}");
     }
 
     private static async Task<JsonElement> Status(HttpClient owner) =>

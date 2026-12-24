@@ -113,7 +113,8 @@ only what belongs to the slice:
   lacks one;
 - new ports with their fake and contract base;
 - the slice's own lines in three shared files: `A.cs` (its factory method), `IdsJsonContext.cs` (one line per new id)
-  and each project's `PublicAPI.Unshipped.txt` (from the build's `RS0016` output, as above).
+  and each project's `PublicAPI.Unshipped.txt` (from the build's `RS0016` output, as above; `Aw.Sindri.Core` and
+  `Aw.Sindri.Features` take the lines in `PublicAPI.Unshipped.Engine.txt`).
 
 Parallel branches append at the same anchors in those three files, so merging them gives adjacent-line conflicts. The
 integrator resolves them by keeping both sides (the spec's "Parallel delivery"), deduplicating a line both branches

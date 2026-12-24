@@ -63,7 +63,7 @@ internal sealed class WriteMemoryFactService(IMemoryStore store, IMemoryEmbedder
     private static MemoryProvenance Origin(MemoryProvenance? requested) =>
         requested is null ? MemoryProvenance.None : new MemoryProvenance(requested.Workflow, requested.Run, requested.Item, requested.Session);
 
-    // the name must parse, and an owner-only memory takes a write from the owner alone
+    // the name must parse, and a reserved memory takes a write from a person or an agent session only
     private Result<MemoryName> AllowedName(string text)
     {
         var name = MemoryName.Parse(text);

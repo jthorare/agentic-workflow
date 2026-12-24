@@ -10,7 +10,7 @@ public enum TriageState
     [JsonStringEnumMemberName("open")]
     Open,
 
-    /// <summary>A high-risk question, or one the owner took back: only the owner answers it.</summary>
+    /// <summary>A high-risk question, or one the owner took back: the triage workflow never answers it.</summary>
     [JsonStringEnumMemberName("held")]
     Held,
 
