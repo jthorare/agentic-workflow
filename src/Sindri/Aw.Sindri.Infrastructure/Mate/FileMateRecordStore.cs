@@ -27,7 +27,7 @@ internal sealed class FileMateRecordStore(string folder) : IMateRecordStore
         {
             if (!File.Exists(_path))
             {
-                return Results.Success<MateRecord?>(File.Exists(Path.Combine(folder, "mcp.json")) ? new MateRecord(Wanted: true) : null);
+                return Results.Success(File.Exists(Path.Combine(folder, "mcp.json")) ? new MateRecord(Wanted: true) : null);
             }
 
             using var document = JsonDocument.Parse(File.ReadAllBytes(_path));
