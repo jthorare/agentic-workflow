@@ -110,7 +110,7 @@ public sealed class BoardFinishedTests
         answered.SetResult();
         await first;
 
-        Assert.Single(_server.BoardCallLog, static c => string.Equals(c, "restore crd_f1", StringComparison.Ordinal));
+        _ = Assert.Single(_server.BoardCallLog, static c => string.Equals(c, "restore crd_f1", StringComparison.Ordinal));
     }
 
     [Fact]
