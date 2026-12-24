@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Text;
 using Avalonia.Automation;
@@ -171,8 +170,10 @@ public sealed class TerminalMovedLinkTests
     [InlineData("Mate")]
     public Task Every_place_with_a_terminal_dials_the_new_port(string place) => OnUi(async () =>
     {
-        using var old = Listen(out var before);
-        using var moved = Listen(out var after);
+        var (oldListener, before) = Loopback.Listen();
+        var (movedListener, after) = Loopback.Listen();
+        using var old = oldListener;
+        using var moved = movedListener;
         var address = before;
         using var sindri = new CannedSindri();
         sindri.On("GET /sindri/mate", """{"state":"running","session":"snd-mate"}""");
@@ -211,19 +212,6 @@ public sealed class TerminalMovedLinkTests
             default:
                 return PhoneTerminal.For(context)(new WallTarget("claude-code", "s1"));
         }
-    }
-
-    private static HttpListener Listen(out Uri api)
-    {
-        var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        var port = ((IPEndPoint)probe.LocalEndpoint).Port;
-        probe.Stop();
-        var listener = new HttpListener();
-        api = RemoteSindri.Address(port);
-        listener.Prefixes.Add(api.AbsoluteUri);
-        listener.Start();
-        return listener;
     }
 
     // Takes the dial and its hello.
