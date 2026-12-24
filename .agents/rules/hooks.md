@@ -292,8 +292,9 @@ works in every repo you clone, so a session there may merge and comment in that 
 **Cost:** the check runs only for a gh command that is about to be refused. It adds about 15 ms there, and nothing measurable to
 other calls.
 
-**Install:** the installed hook is a copy. On each computer the owner runs `bash scripts/install-external-write-guard.sh` from a
-checkout on current `main`. Add `--provider codex`, `cursor` or `antigravity` for each of the other tools in use there.
+**Install:** the installed hook is a copy. On each computer the owner runs `bash scripts/install-external-write-guard.sh --provider all`
+from a checkout on current `main`. That covers each of Claude Code, Codex, Cursor and Antigravity whose CLI is on PATH. Codex runs a
+new or changed hook only after you trust it with `/hooks`.
 
 **Fetch:** the hook never fetches. After every change to the file, fetch the remote that has the repo's address, in each repo the
 sessions use. A plain `git fetch` may fetch another remote, and then an entry that was taken out still counts. Worktrees of one
