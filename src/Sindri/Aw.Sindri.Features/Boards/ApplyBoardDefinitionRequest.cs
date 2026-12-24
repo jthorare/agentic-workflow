@@ -1,5 +1,5 @@
-using Aw.Sindri.Core.Commands;
 using System.Text.Json;
+using Aw.Sindri.Core.Commands;
 
 namespace Aw.Sindri.Features.Boards;
 
