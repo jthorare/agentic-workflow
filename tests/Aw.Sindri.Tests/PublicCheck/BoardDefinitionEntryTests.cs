@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Sindri.Core.Boards.Definitions;
 using Aw.Sindri.Infrastructure.Profile;
 
@@ -18,7 +19,7 @@ public sealed class BoardDefinitionEntryTests
         "  repo: { type: repo, required: true }\n" +
         "  budget: { type: number, default: 5 }";
 
-    private static Aw.Kernel.Result<BoardDefinition> Parsed(string from, string to)
+    private static Result<BoardDefinition> Parsed(string from, string to)
     {
         Assert.Contains(from, Board, StringComparison.Ordinal);
         return BoardDefinition.Parse(new YamlToJsonConverter().Convert(Board.Replace(from, to, StringComparison.Ordinal)).Value);
@@ -28,7 +29,7 @@ public sealed class BoardDefinitionEntryTests
     [InlineData("then: Done", "then:", "stage 2, 'then'")]
     [InlineData("id: build,", "id: build, zz-planted-name: x,", "stage 2:")]
     [InlineData("id: build, title: Build,", "id: build,", "stage 2:")]
-    [InlineData("on: exit", "on: [x]", "binding 1, ")]
+    [InlineData("on: exit", "on: [x]", "binding 1, 'on'")]
     [InlineData("type: number, default: 5", "type: number, required: maybe", "setting 2, 'required'")]
     [InlineData("budget: { type: number, default: 5 }", "zz-planted-name: { type: number, zz-planted-name: 5 }", "setting 2:")]
     [InlineData("version: 1", "version: one", "'version'")]
@@ -44,7 +45,7 @@ public sealed class BoardDefinitionEntryTests
 
     [Theory, Trait("Lane", "unit")]
     [InlineData("workflow: build, then: Done", "workflow: build, then: To Do", "stage 1 and stage 2")]
-    [InlineData("on: exit, workflow: leave", "on: exit, workflow: leave, then: To Do", "send a card round")]
+    [InlineData("column: Done, on: exit, workflow: leave", "column: In Progress, on: exit, workflow: leave, then: To Do", "send a card round")]
     [InlineData("on: exit, workflow: leave", "on: enter, workflow: leave, then: To Do, filter: { hasPr: true }", "send a card round")]
     [InlineData("workflow: build, then: Done", "workflow: build, then: In Progress", "stage 2: 'then' is its own 'column'")]
     [InlineData("workflow: build, then: Done", "workflow: build, then: In Progress, paused: true", "stage 2: 'then' is its own 'column'")]

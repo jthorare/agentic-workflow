@@ -116,6 +116,7 @@ public sealed class BoardDefinitionTests
     [InlineData("not json")]
     [InlineData("null")]
     [InlineData("[]")]
+    [InlineData("""{"\uD800":null}""")]
     [InlineData("{}")]
     [InlineData("""{"definition":1,"id":"b","version":1,"columns":["\uD800"]}""")]
     [InlineData("""{"definition":1,"id":"b","version":1,"columns":["A"],"settings":{"a":{"type":"agent","default":"\uD800"}}}""")]

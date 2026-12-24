@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "board.yaml of a shared board",
-  "$comment": "The reader also refuses what a schema can't say: a 'column' or 'then' that 'columns' doesn't have, two columns that differ only in case, two stages or two events with one id, and a choice whose default is not among its options.",
+  "$comment": "The reader also refuses what a schema can't say: a 'column' or 'then' that 'columns' doesn't have, two columns that differ only in case, two stages or two events with one id, a choice whose default is not among its options, a stage or enter binding whose 'then' is its own 'column', stages and bindings that send a card round in a circle, and two of them with the same column, event, workflow and action. Its lengths count characters; the reader counts UTF-16 units.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -19,7 +19,8 @@
     },
     "version": {
       "type": "integer",
-      "minimum": 1
+      "minimum": 1,
+      "maximum": 2147483647
     },
     "columns": {
       "type": "array",
@@ -69,11 +70,15 @@
       "maxLength": 63,
       "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
     },
+    "workflow": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+    },
     "name": {
       "type": "string",
       "minLength": 1,
       "maxLength": 80,
-      "pattern": "^(?!\\s)(?![\\s\\S]*\\s$)[^\\u0000-\\u001f\\u007f-\\u009f]+$"
+      "pattern": "^(?!\\s)(?![\\s\\S]*\\s$)[^\\u0000-\\u001f\\u007f-\\u009f\\ufeff]+$"
     },
     "filter": {
       "type": "object",
@@ -120,7 +125,7 @@
           "$ref": "#/$defs/name"
         },
         "workflow": {
-          "$ref": "#/$defs/slug"
+          "$ref": "#/$defs/workflow"
         },
         "then": {
           "$ref": "#/$defs/name"
@@ -178,7 +183,7 @@
           ]
         },
         "workflow": {
-          "$ref": "#/$defs/slug"
+          "$ref": "#/$defs/workflow"
         },
         "action": {
           "$ref": "#/$defs/name"
@@ -237,7 +242,7 @@
           "$ref": "#/$defs/slug"
         },
         "workflow": {
-          "$ref": "#/$defs/slug"
+          "$ref": "#/$defs/workflow"
         },
         "paused": {
           "type": "boolean"

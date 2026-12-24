@@ -1,23 +1,25 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
 
 namespace Aw.Sindri.Core.Boards.Definitions;
 
 /// <summary>What a board file must hold beyond its shape. A finding names fields and positions, never a text of the file.</summary>
 internal static partial class BoardDefinitionRules
 {
-    private const int MaxSlug = 63;   // why: WorkflowSlug's limit; the board, stage and event ids follow it
+    private const int MaxSlug = 63;   // why: the board's own ids are new names, so they are stricter than a workflow's: no '-' at an end and none doubled
 
     public static string? Wrong(BoardDefinition board) =>
         Head(board) ?? Columns(board.Columns)
         ?? Stages(board) ?? Bindings(board) ?? Events(board.Events ?? [])
+        ?? BoardDefinitionFlowRules.Wrong(board)
         ?? BoardSettingRules.Wrong(board.Settings);
 
     public static bool IsSlug(string text) => text.Length <= MaxSlug && SlugPattern.IsMatch(text);
 
     // why: one line of at most DefaultBoard.MaxName characters with no outer spaces, as a board's own name
-    public static bool IsName(string text) => string.Equals(DefaultBoard.Name(text), text, StringComparison.Ordinal);
+    public static bool IsName(string text) => string.Equals(DefaultBoard.Name(text), text, StringComparison.Ordinal) && !text.Contains('\uFEFF', StringComparison.Ordinal);
 
     private static string? Head(BoardDefinition board)
     {
@@ -72,7 +74,7 @@ internal static partial class BoardDefinitionRules
     }
 
     private static string? Events(IReadOnlyList<BoardEvent> events) =>
-        Each(events, "event", static e => IsSlug(e.Key) && IsSlug(e.Workflow) ? null : "'id' and 'workflow' are lower-case words with '-', at most 63 characters")
+        Each(events, "event", static e => IsSlug(e.Key) && IsWorkflow(e.Workflow) ? null : "'id' is lower-case words with '-' and 'workflow' a workflow's name, at most 63 characters")
             ?? (Doubled(events.Select(static e => e.Key)) ? "two events have the same 'id'" : null);
 
     private static string? Card(string column, string? then, string workflow, IReadOnlyList<string> columns)
@@ -82,8 +84,10 @@ internal static partial class BoardDefinitionRules
             return "'column' or 'then' names a column that 'columns' doesn't have";
         }
 
-        return IsSlug(workflow) ? null : "'workflow' is lower-case words with '-', at most 63 characters";
+        return IsWorkflow(workflow) ? null : "'workflow' is lower-case letters, digits and '-', starting with a letter or digit, at most 63";
     }
+
+    private static bool IsWorkflow(string name) => WorkflowSlug.TryFrom(name, out _);
 
     private static string? Carried(IReadOnlyDictionary<string, string>? inputs, BoardBindingFilter? filter)
     {

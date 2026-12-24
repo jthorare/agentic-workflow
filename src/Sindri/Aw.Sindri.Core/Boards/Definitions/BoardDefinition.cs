@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -52,29 +51,30 @@ public sealed partial record BoardDefinition(
 
     /// <summary>
     /// Reads a board file's JSON form. It refuses a field the format doesn't know, a field written twice and every 'null', and it never throws on any text.
-    /// The refusal says the rule and the line of <paramref name="json"/> or the entry's position, and repeats no name or value of the file.
+    /// The refusal says the rule and the entry by its position, and repeats no name or value of the file.
     /// </summary>
     /// <param name="json">The JSON.</param>
     /// <returns>The board, or SND-BOARD-011 saying what is wrong.</returns>
     public static Result<BoardDefinition> Parse(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
+        byte[] utf8 = [];
         try
         {
-            var utf8 = StrictUtf8.GetBytes(json);
-            if (NullLine(utf8) is { } line)
+            utf8 = StrictUtf8.GetBytes(json);
+            if (NullAt(utf8) is { } at)
             {
-                return Refused(string.Create(CultureInfo.InvariantCulture, $"line {line}: no value may be null"));
+                return Refused(BoardDefinitionPlace.Of(utf8, at + 1) + ": no value may be null");
             }
 
-            // why: only the text 'null' reads as no board, and NullLine refused it
+            // why: only the text 'null' reads as no board, and NullAt refused it
             var board = JsonSerializer.Deserialize(utf8, BoardDefinitionJsonContext.Default.BoardDefinition)!;
             return BoardDefinitionRules.Wrong(board) is { } wrong ? Refused(wrong) : board;
         }
         catch (JsonException ex)
         {
-            // why: ex.Message and ex.Path hold field names and keys of the file, which may be private; only the line leaves this method.
-            return Refused(string.Create(CultureInfo.InvariantCulture, $"line {(ex.LineNumber ?? 0) + 1}: not JSON, a missing, unknown or doubled field, or a value of the wrong type"));
+            // why: ex.Message and ex.Path hold field names and keys of the file, which may be private; only the place made from the position leaves this method.
+            return Refused(BoardDefinitionPlace.Of(utf8, Offset(utf8, ex)) + ": not JSON, a missing, unknown or doubled field, or a value of the wrong type");
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
@@ -98,18 +98,30 @@ public sealed partial record BoardDefinition(
     private static Result<BoardDefinition> Refused(string what) => SindriErrors.BoardDefinitionInvalid.With(what);
 
     // why: the typed read lets a null into a list or a map, and into every optional field; the format has no null anywhere.
-    private static int? NullLine(ReadOnlySpan<byte> utf8)
+    private static long? NullAt(ReadOnlySpan<byte> utf8)
     {
         var reader = new Utf8JsonReader(utf8);
         while (reader.Read())
         {
             if (reader.TokenType == JsonTokenType.Null)
             {
-                return utf8[..(int)reader.TokenStartIndex].Count((byte)'\n') + 1;
+                return reader.TokenStartIndex;
             }
         }
 
         return null;
+    }
+
+    // why: the exception counts lines and the bytes in a line; the place is found by the byte in the whole text
+    private static long Offset(ReadOnlySpan<byte> utf8, JsonException ex)
+    {
+        var start = 0;
+        for (var line = 0L; line < ex.LineNumber; line++)
+        {
+            start += utf8[start..].IndexOf((byte)'\n') + 1;
+        }
+
+        return start + (ex.BytePositionInLine ?? 0);
     }
 
     [GeneratedRegex(@"@board\.(?<name>[a-z][a-zA-Z0-9.-]*)@", RegexOptions.ExplicitCapture, 1000)]

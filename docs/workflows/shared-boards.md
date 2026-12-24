@@ -47,11 +47,28 @@ settings:
 
 `paused: true` puts the workflow on the board but does not start it. The default is `false`.
 
-Ids and workflow names are lower-case words with `-`, at most 63 characters. Column names, titles and action names are
-one line of at most 80 characters. An input value and a filter text are at most 300 characters. A list or a map holds at
-most 200 entries. Column names differ in more than case. Stage ids differ from each other, and so do event ids.
+Board, stage and event ids and choice options are lower-case words with single `-`, at most 63 characters. A workflow
+name follows the workflow rule: lower-case letters, digits and `-`, starting with a letter or digit, at most 63. Column
+names, titles and action names are one line of at most 80 characters, with no U+FEFF. An input value and a filter text
+are at most 300 characters. A list or a map holds at most 200 entries. Column names differ in more than case. Stage ids
+differ from each other, and so do event ids.
 
-An error names the rule and the line or the entry. It never repeats a name or a value from the file.
+The reader refuses what a live board would refuse:
+
+- an entry that starts on entering a column and whose `then` is that column, paused or not;
+- stages and bindings that send a card round in a circle (a paused one does not count, a filtered one does);
+- two stages or `enter` bindings with the same column and workflow, or two bindings with the same column, `on`,
+  workflow and action.
+
+The reader and the schema differ in two places. A character outside the basic plane, such as an emoji, counts as two
+against the reader's limits and as one against the schema's. Write numbers as plain digits: the reader refuses `1.0`
+for `definition` or `version`, and an exponent such as `1e6`.
+
+An error names the rule and the entry by its position, such as `stage 2, 'then'`. It never gives a line, and it never
+repeats a name or a value from the file.
+
+The reader takes JSON. The step that turns `board.yaml` into JSON comes with the loader, in a later pull request. The
+YAML parser's own message can hold a name from the file, so the loader must replace it.
 
 ## Settings
 
