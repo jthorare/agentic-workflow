@@ -11944,6 +11944,8 @@ Aw.Sindri.Core.Sandbox.Plan.PlanMount.Path.init -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanMount.PlanMount(string! Path, Aw.Sindri.Core.Sandbox.Plan.PlanMountKind Kind, string? Source = null, long? Size = null, string! Reason = "", bool Optional = false, bool PrivateScratch = false) -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanMount.PrivateScratch.get -> bool
 Aw.Sindri.Core.Sandbox.Plan.PlanMount.PrivateScratch.init -> void
+Aw.Sindri.Core.Sandbox.Plan.PlanMount.ResolveRealPath.get -> bool
+Aw.Sindri.Core.Sandbox.Plan.PlanMount.ResolveRealPath.init -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanMount.Reason.get -> string!
 Aw.Sindri.Core.Sandbox.Plan.PlanMount.Reason.init -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanMount.Size.get -> long?

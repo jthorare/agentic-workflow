@@ -35,6 +35,18 @@ public sealed class StoredSeatbeltPlanTests
     public void Exec_from_the_stored_plan_renders_what_it_renders_from_the_steps_plan() => Assert.Equal(Exec(Step()), Exec(Stored(Step())));
 
     [Fact, Trait("Lane", "unit")]
+    public void Exec_looks_at_the_same_folders_as_the_step_and_opens_nothing_the_step_did_not()
+    {
+        var step = Render(Step()).Split('\n').ToHashSet(StringComparer.Ordinal);
+        var exec = Exec(Stored(Step())).Replace(Req.RunArea + "-exec", Req.RunArea, StringComparison.Ordinal).Replace("aw-eeeeeeee", "aw-aaaaaaaa", StringComparison.Ordinal).Split('\n');
+
+        Assert.All(step.Where(static l => l.StartsWith("(allow file-read-metadata", StringComparison.Ordinal)), line => Assert.Contains(line, exec, StringComparer.Ordinal));
+        Assert.All(
+            exec.Where(static l => l.StartsWith("(allow ", StringComparison.Ordinal)),
+            line => Assert.True(step.Contains(line) || step.Contains(line.Replace("(allow file-read* ", "(allow file-read* file-write* ", StringComparison.Ordinal)), line));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void A_plan_stored_before_the_field_still_reads_and_opens_nothing_more()
     {
         var json = JsonNode.Parse(AwJson.Serialize(Step(), SandboxFilesJson.Options))!;

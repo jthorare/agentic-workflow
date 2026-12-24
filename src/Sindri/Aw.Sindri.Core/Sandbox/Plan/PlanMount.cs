@@ -10,5 +10,6 @@ namespace Aw.Sindri.Core.Sandbox.Plan;
 /// <param name="PrivateScratch">True for the .NET runtime's private scratch directory: on Seatbelt it becomes a write allowance on its real path, since Seatbelt has no tmpfs (#2089).</param>
 public sealed record PlanMount(string Path, PlanMountKind Kind, string? Source = null, long? Size = null, string Reason = "", bool Optional = false, bool PrivateScratch = false)
 {
-    internal bool ResolveRealPath { get; init; }
+    /// <summary>On Seatbelt, allows a look at each denied folder above the entry, so 'getcwd' and 'realpath' work under it. Stored with the plan: 'sandbox exec' renders its profile from the file (#6170).</summary>
+    public bool ResolveRealPath { get; init; }
 }
