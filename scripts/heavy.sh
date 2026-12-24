@@ -228,6 +228,7 @@ release() {
   rm_wait
   rm -f "$WAITFILE.tmp.$$" 2>/dev/null
   for d in "${held[@]+"${held[@]}"}"; do
+    unlink "$d/job" 2>/dev/null
     unlink "$d/owner" 2>/dev/null
     rmdir "$d" 2>/dev/null || true
   done
@@ -245,8 +246,9 @@ job_reap_if_zombie() {
 }
 stop_job() {
   if [ -n "$dog" ]; then
+    # No wait for it (#6285): a unit's stop TERMs the watchdog too, and `wait` on one this trap finds already reaped can
+    # block until the job ends, so the job never got its signal. This wrapper exits below, so nothing needs the reap.
     kill "$dog" 2>/dev/null || true
-    wait "$dog" 2>/dev/null || true
     dog=""
   fi
   if [ -n "$job" ]; then
@@ -282,6 +284,15 @@ trap 'trap "" INT TERM; stop_job; release; exit 130' INT TERM
 # writes meanwhile.
 reclaim_slot() {
   local d="$1" line pid f n hf m left=() aged=""
+  # <dir>/job names the job's process group (#6285). A holder killed with KILL leaves its job running, and the slot stays
+  # held for as long as that group does. Past 6 h the number is taken for a reused one (no job runs that long).
+  if [ -f "$d/job" ]; then
+    n="$(cat "$d/job" 2>/dev/null)"
+    case $n in
+      ""|*[!0-9]*) ;;
+      *) kill -0 -- "-$n" 2>/dev/null && [ -z "$(find "$d/job" -mmin +360 2>/dev/null)" ] && return 1 ;;
+    esac
+  fi
   hf="$d/owner"; [ -f "$hf" ] || hf="$d/pid"
   if [ -f "$hf" ]; then
     m="$hf.reclaim.$$"
@@ -290,8 +301,10 @@ reclaim_slot() {
     kill -0 "$pid" 2>/dev/null && return 1
     mv "$hf" "$m" 2>/dev/null || return 1
     if [ "$(cat "$m" 2>/dev/null)" != "$line" ]; then mv "$m" "$hf" 2>/dev/null; return 1; fi
-    rm -f "$m"; rmdir "$d" 2>/dev/null; return 0
+    rm -f "$m" "$d/job"; rmdir "$d" 2>/dev/null; return 0
   fi
+  # only the job record left (another reclaimer took the owner file and could not remove the folder), and its group is gone
+  if [ -f "$d/job" ] && [ "$(ls -A "$d" 2>/dev/null)" = job ]; then rm -f "$d/job"; rmdir "$d" 2>/dev/null; return; fi
   m="$d/owner.reclaim.$$"
   if [ -z "$(ls -A "$d" 2>/dev/null)" ]; then
     [ -n "$(find "$d" -maxdepth 0 -mmin +1 2>/dev/null)" ] && rmdir "$d" 2>/dev/null
@@ -565,6 +578,7 @@ else
   ( close_status_fd; exec perl -e 'setpgrp(0, 0); exec @ARGV or exit 127' -- "${scope[@]+"${scope[@]}"}" "$@" ) &
 fi
 job=$!
+for d in "${HELD[@]+"${HELD[@]}"}"; do echo "$job" > "$d/job" 2>/dev/null || true; done
 reason="$(mktemp "${TMPDIR:-/tmp}/heavy-reason.XXXXXX")"
 (
   close_status_fd
