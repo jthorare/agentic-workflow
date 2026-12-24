@@ -7,7 +7,7 @@ using Aw.Sindri.Core.Setup;
 namespace Aw.Sindri.Features.RestartProcess;
 
 /// <summary>
-/// Restarts Sindri's first half (first-run spec decision 11): the owner's (SND-AUTH-002 for anyone else). It reads the open set and, with anything open,
+/// Restarts Sindri's first half (first-run spec decision 11): for a person or an agent session (SND-AUTH-002 otherwise). It reads the open set and, with anything open,
 /// refuses with SND-SETUP-009 naming each run and stops nothing; an installed build without 'build-info' is SND-SETUP-011. With none open it stops serve the way POST /sindri/stop does and answers the old pid;
 /// the caller waits for that pid and the port, then starts the installed build. It runs behind the command gate (AddRestartCommand), so no command
 /// starts a run or a job between the check and the stop. Serve keeps no restart state.

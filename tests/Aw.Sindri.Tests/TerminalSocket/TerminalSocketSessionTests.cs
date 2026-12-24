@@ -45,6 +45,24 @@ public sealed class TerminalSocketSessionTests
         Assert.Equal(1, frame.RootElement.GetProperty("seq").GetInt64());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task First_message_says_who_started_the_session(bool startedBySindri)
+    {
+        var (session, source, _) = Build();
+        source.StartedBySindri = startedBySindri;
+        var channel = new FakeTerminalChannel(Hello());
+
+        var run = session.Run(new SessionRef(AgentId.From("claude-code"), SessionId.From("live")), channel, Cancel).AsTask();
+        await channel.WaitForSent(1, Cancel);
+        channel.End();
+        await run;
+
+        using var ready = JsonDocument.Parse(channel.Sent[0]);
+        Assert.Equal(startedBySindri, ready.RootElement.GetProperty("startedBySindri").GetBoolean());
+    }
+
     [Fact]
     public async Task A_bad_token_closes_1008_with_SND_AUTH_002()
     {
@@ -115,7 +133,7 @@ public sealed class TerminalSocketSessionTests
         using var ready = JsonDocument.Parse(channel.Sent[0]);
         Assert.True(ready.RootElement.GetProperty("readOnly").GetBoolean());
         Assert.Empty(source.Sent);   // the key and the paste were refused by the pane
-        Assert.DoesNotContain("readOnly", TerminalSocketText.Ready(source.Host), StringComparison.Ordinal);
+        Assert.DoesNotContain("readOnly", TerminalSocketText.Ready(source.Host, startedBySindri: false), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -144,7 +144,7 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
         // why: with no turn end handled yet, the seed's own prompt is no news. After one, the owner's prompt says the file may be stale; a notice's does not, or a turn it started would hide a new file (issue 5956)
         var prompt = handled is null ? null : seen.OwnerPrompted;
         var file = SkillResultFiles.Read(resultFile);
-        var decision = Decide(Input(watch, file, handled, prompt), seen.OwnerPrompted);
+        var decision = SkillBackgroundWork.Own(files, id, Decide(Input(watch, file, handled, prompt), seen.OwnerPrompted));
         if (decision.Kind is SkillResultKind.Complete or SkillResultKind.StepFailed)
         {
             files.MarkOwnerWaiting(id, waiting: false);

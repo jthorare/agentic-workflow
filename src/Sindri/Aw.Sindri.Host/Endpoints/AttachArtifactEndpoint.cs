@@ -3,7 +3,7 @@ using Aw.Sindri.Features.AttachArtifact;
 
 namespace Aw.Sindri.Host.Endpoints;
 
-/// <summary>POST /sindri/artifacts/attach (control plane hardening PR 6): the owner or a workflow posts sanitized visual proofs to a pull request; a session gets SND-AUTH-002.</summary>
+/// <summary>POST /sindri/artifacts/attach (control plane hardening PR 6): a person, an agent session or a workflow posts sanitized visual proofs to a pull request.</summary>
 internal static class AttachArtifactEndpoint
 {
     internal static RouteGroupBuilder MapAttachArtifact(this RouteGroupBuilder group)

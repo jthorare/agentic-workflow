@@ -14,6 +14,9 @@ public interface IOpenTerminalPane : IAsyncDisposable
     /// </summary>
     public bool ReadOnly { get; }
 
+    /// <summary>True when Sindri launched the session that runs in the pane, false for one the owner opened: the 'ready' message's 'startedBySindri' (teams seam 7).</summary>
+    public bool StartedBySindri { get; }
+
     /// <summary>
     /// The frames, at most 15 a second (<see cref="TerminalPoll"/>: fewer without focus, none off screen) and none while the screen is unchanged. A key sent through <see cref="SendKey"/> or <see cref="SendText"/>
     /// makes one capture at once instead of waiting for the next tick, and that tick is skipped so the cap holds (perf D14).

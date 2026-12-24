@@ -167,7 +167,7 @@ const needsRs0041 = (journal, s) => s.ids.some((i) => i.isNew && i.prim !== "str
 
 /** --slice-only: the shared files the slice may still edit (its own lines only): A.cs, IdsJsonContext, PublicAPI. */
 const sliceOwned = (s, rel) =>
-  rel === `${s.dirs.testing}/A.cs` || rel === `${s.dirs.tests}/Ids/IdsJsonContext.cs` || (rel.startsWith(`src/${s.pkg}/`) && path.basename(rel) === "PublicAPI.Unshipped.txt");
+  rel === `${s.dirs.testing}/A.cs` || rel === `${s.dirs.tests}/Ids/IdsJsonContext.cs` || (rel.startsWith(`src/${s.pkg}/`) && /^PublicAPI\.Unshipped(\.Engine)?\.txt$/.test(path.basename(rel)));
 
 /** --slice-only: the new files that belong to the slice alone; any other new file is a shared one it doesn't create. */
 const sliceCreatable = (s, rel) => {

@@ -41,6 +41,17 @@ public abstract class ControlPlaneLauncherContract
         Expect.True(!child.LastError().StartsWith("SND-", StringComparison.Ordinal));
     }
 
+    /// <summary>Neither a process at normal priority nor one that isn't there is in the background class.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task This_process_and_a_missing_one_are_not_in_the_background()
+    {
+        var launcher = ExitingWith("hello");
+
+        Expect.True(!await launcher.InBackground(Environment.ProcessId, TestContext.Current.CancellationToken));
+        Expect.True(!await launcher.InBackground(int.MaxValue, TestContext.Current.CancellationToken));
+    }
+
     /// <summary>Waits up to 5 s for <paramref name="child"/> to exit.</summary>
     /// <param name="child">The child.</param>
     /// <returns>The wait.</returns>
