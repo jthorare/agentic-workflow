@@ -159,8 +159,12 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
         }
 
         next = frames.MoveNextAsync().AsTask();
-        await Task.Delay(TimeSpan.FromSeconds(2), Token);
-        Assert.InRange(Captures() - before, 1, 20);   // 31 keys
+        // one capture queued for each of the 31 keys would take over 9 s at 300 ms each; one schedule is done in about 2 s
+        await Task.Delay(TimeSpan.FromSeconds(4), Token);
+        var settled = Captures();
+        await Task.Delay(TimeSpan.FromSeconds(1), Token);
+        Assert.Equal(settled, Captures());
+        Assert.True(settled > before);
         Assert.False(File.Exists(Path.Combine(_bin, "overlap")));
         await stop.CancelAsync();
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => next);
@@ -185,30 +189,43 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
         while (!string.Equals(frames.Current.Rows[0], "claude> echoed", StringComparison.Ordinal));
     }
 
+    // The most that six panes cost while somebody types as fast as the calls go: the typed pane starts a capture at most each 20 ms (50 a
+    // second), and each of the five others on screen one each 1.5 s. That is 54 captures a second.
     [Fact]
-    public async Task Thirty_keys_in_a_second_capture_at_most_once_in_20_ms()
+    public async Task Six_panes_with_fast_typing_start_at_most_54_captures_a_second()
     {
-        await using var pane = (await OnlyKeysCapture()).Value;
+        const double TypedPerSecond = 50;
+        const double RestingPerSecond = 1 / 1.5;
+        var panes = new List<IOpenTerminalPane>();
         using var stop = Limit();
-        var pump = Task.Run(async () => { await foreach (var _ in pane.Frames(stop.Token)) { } }, Token);
-        while (Captures() < 1)
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(20), stop.Token);
-        }
-
-        var before = Captures();
+        var pumps = new List<Task>();
         var started = TimeProvider.System.GetTimestamp();
-        for (var i = 0; i < 30; i++)
+        for (var i = 0; i < 6; i++)
         {
-            Assert.True((await pane.SendKey("Enter", Token)).IsSuccess);
-            await Task.Delay(TimeSpan.FromMilliseconds(33), Token);
+            var pane = (await Rex().Open(Ref("blk_" + i.ToString(System.Globalization.CultureInfo.InvariantCulture)), size: null, Token)).Value;
+            pane.Attend(i == 0 ? PaneAttention.Focused : PaneAttention.Visible);
+            panes.Add(pane);
+            pumps.Add(Task.Run(async () => { await foreach (var _ in pane.Frames(stop.Token)) { } }, Token));
         }
 
-        var captured = Captures() - before;
-        var most = (int)(TimeProvider.System.GetElapsedTime(started).TotalMilliseconds / 20) + 1;
-        Assert.InRange(captured, 1, most);
+        var typing = TimeProvider.System.GetTimestamp();
+        var keys = 0;
+        while (TimeProvider.System.GetElapsedTime(typing) < TimeSpan.FromSeconds(1))
+        {
+            Assert.True((await panes[0].SendKey("Enter", Token)).IsSuccess);
+            keys++;
+        }
+
+        var captured = Calls.Count(static c => c.StartsWith("capture ", StringComparison.Ordinal));
+        var seconds = TimeProvider.System.GetElapsedTime(started).TotalSeconds;
+        var most = (seconds * TypedPerSecond) + 1 + (5 * ((seconds * RestingPerSecond) + 1));
+        Assert.True(captured <= most, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{captured} captures in {seconds:0.00} s with {keys} keys"));
         await stop.CancelAsync();
-        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pump);
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Task.WhenAll(pumps));
+        foreach (var pane in panes)
+        {
+            await pane.DisposeAsync();
+        }
     }
 
     [Fact]
