@@ -1,0 +1,1 @@
+-- Issue 6030: a card has one seat, whatever stage holds it.

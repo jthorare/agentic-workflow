@@ -49,6 +49,43 @@ public sealed class CardStageLaunchTests
         await CheckOwners(home.Path, connection, host, new Launcher(parts, stages), stages);
     }
 
+    [Theory]
+    [InlineData("starting")]
+    [InlineData("live")]
+    [InlineData("paused")]
+    [InlineData("stopping")]
+    public async Task One_card_never_gets_two_agents_also_not_while_a_row_is_paused(string first)
+    {
+        using var home = new TempHome();
+        var clock = new FakeTimeProvider(KnownInstants.Epoch);
+        var settings = new SindriSettings(home.Path, Path.Combine(home.Path, "profile.yaml"));
+        using var database = new LedgerDatabase(settings, clock);
+        var cancellation = TestContext.Current.CancellationToken;
+        Assert.True((await database.Writable(cancellation)).IsSuccess);
+        using var connection = new SqliteConnection($"Data Source={settings.LedgerPath};Pooling=False");
+        connection.Open();
+        Seed(connection);
+        var host = new FakeSessionHost();
+        var parts = new LauncherParts(new AgentCatalog([AgentEntries.ClaudeCode]), _ => host, new FakeTerminalViewer(), new LauncherOptions(home.Path), clock)
+        {
+            ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null),
+        };
+        var launcher = new Launcher(parts, new CardStageLaunches(database));
+        _ = Assert.IsType<StartedLaunch>(await launcher.Launch(Request(home.Path, "flow@1:1"), cancellation));
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "UPDATE card_stage_session SET state=$state";
+            _ = command.Parameters.AddWithValue("$state", first);
+            Assert.Equal(1, command.ExecuteNonQuery());
+        }
+
+        // Another stage of the same card: a slot of its own, but not a seat of its own.
+        var second = await launcher.Launch(Request(home.Path, "flow@1:2"), cancellation);
+
+        Assert.Equal("SND-LAUNCH-020", Assert.IsType<FailedLaunch>(second).Error.Code);
+        _ = Assert.Single(host.Started);
+    }
+
     // Why the product launcher gets no CardStageLaunches yet: nothing sends a later turn to the stage's session, so a second
     // agent node of one bound run waits on a slot that never frees, even after the first agent exited. The follow-up that
     // delivers turns changes this expectation and wires the check in.
@@ -94,10 +131,11 @@ public sealed class CardStageLaunchTests
         var exit = Request(home, "flow@1:1");
         var enter = Request(home, "flow@1:2");
         _ = Assert.IsType<StartedLaunch>(await launcher.Launch(exit, cancellation));
+        CheckLifecycle(connection, exit);
+        Append(connection, "ended", "session.ended", "json_object('launchId',$launch,'reason','exit')", exit);
         _ = Assert.IsType<StartedLaunch>(await launcher.Launch(enter, cancellation));
         Assert.Equal("SND-LAUNCH-020", Assert.IsType<FailedLaunch>(await launcher.Launch(Request(home, "flow@1:3"), cancellation)).Error.Code);
         Assert.Equal(2, host.Started.Count);
-        CheckLifecycle(connection, exit);
         Move(connection, 4, "In Progress");
         await Refused(launcher, exit);
         Move(connection, 5, "In Review");
