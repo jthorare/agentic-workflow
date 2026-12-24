@@ -138,6 +138,23 @@ public sealed class ListWorktreeFieldsTests
         Assert.Equal((CanonicalPath.Of(tree), false, "side"), (row.Path, row.Tracked, row.Branch));
     }
 
+    // issue 6199: a workflow's trees are in no record, so a person who names no repo must still be shown them
+    [Fact]
+    public async Task A_person_with_no_repo_named_sees_the_untracked_trees_of_every_profile_repo()
+    {
+        using var rig = await WorktreeRig.Create();
+        var demo = Path.Combine(rig.Repo.Path, ".claude", "worktrees", "wf-demo");
+        var other = Path.Combine(rig.Other.Path, ".claude", "worktrees", "wf-other");
+        _ = await rig.Repo.Git("worktree", "add", "-q", "-b", "wf/demo", demo);
+        _ = await rig.Other.Git("worktree", "add", "-q", "-b", "wf/other", other);
+
+        var listed = await rig.List(new CallerContextBuilder().Human().Build());
+
+        Assert.Equal(
+            [(CanonicalPath.Of(demo), "demo", false), (CanonicalPath.Of(other), "other", false)],
+            listed.Value.Worktrees.OrderBy(static w => w.Repo, StringComparer.Ordinal).Select(static w => (w.Path, w.Repo, w.Tracked)));
+    }
+
     // issue 5446, case 1 with every repo listed: the records of one repo name its checkout by two paths (made before and after the profile's path became a link), so the repo is scanned twice
     [Fact]
     public async Task An_untracked_tree_is_listed_once_when_the_records_of_its_repo_name_the_checkout_by_two_paths()
