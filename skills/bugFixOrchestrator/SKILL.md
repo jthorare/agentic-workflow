@@ -128,7 +128,7 @@ contain explicit `Goal:`, `Acceptance criteria:` and `Proof command:` lines.
 
 ## Phase 2 — Investigate
 
-1. **Spawn a subagent** (tier: default) whose brief is **Invoke skill `rootCause`** with args `--investigate-only --depth 1 "<symptom from the brief>"`. The brief asks for this answer only: rootCause's `handoff_path`, its `status`, and a summary of at most 3 lines. Stack traces, logs and `git blame` output stay in the subagent. A host with no subagent tool runs rootCause in this session.
+1. **The input can already be the handoff.** When the input is the path of a file you can read and its `status:` line is `diagnosed`, don't run `rootCause` again: take that path as `handoff_path`, go to step 2, and steps 3-7 apply to it as to any handoff. With any other status, or a file you can't read, **spawn a subagent** (tier: default) whose brief is **Invoke skill `rootCause`** with args `--investigate-only --depth 1 "<symptom from the brief>"`. The brief asks for this answer only: rootCause's `handoff_path`, its `status`, and a summary of at most 3 lines. Stack traces, logs and `git blame` output stay in the subagent. A host with no subagent tool runs rootCause in this session.
 2. Take `handoff_path` from the subagent's answer, then
    `bugfix-state advance investigate --state "$STATE" --evidence <handoff_path>`.
    `handoff_path` is `null` (rootCause stopped before it wrote a handoff) → stop as unresolved with
