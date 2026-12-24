@@ -62,6 +62,7 @@ public sealed class ComputerLinks(LinkPorts ports, LinkEnvironment environment) 
 
         var fresh = new ComputerLink(computer, ports, environment);
         _links[computer.Id] = fresh;
+        _ = link.Disconnect().AsTask();   // the replaced link is idle or failed: a dial it still has in mind would go to the old address
         return Told(fresh);
     }
 

@@ -127,6 +127,12 @@ internal sealed partial class LinkSession
     internal async Task StopAll()
     {
         ForgetPassword();
+        // why: a link that failed reads idle once closed, as one the lock closed does, so it stops being held first
+        if (Held is null)
+        {
+            _up = null;
+        }
+
         _wanted = Reached ?? _wanted;   // read before the links close: one may have connected since the app left
         foreach (var removal in _removals)
         {
@@ -200,6 +206,11 @@ internal sealed partial class LinkSession
         {
             // The person edited a computer whose old link still runs: close that one first.
             await Disconnect(computer.Id).ConfigureAwait(true);
+            if (_away)
+            {
+                return;   // the app left while the old link closed: nothing new is dialled
+            }
+
             link = _links.For(computer);
         }
 

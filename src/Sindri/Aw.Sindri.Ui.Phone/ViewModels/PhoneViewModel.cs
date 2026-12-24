@@ -49,8 +49,9 @@ internal sealed class PhoneViewModel : ObservableObject
         _gate.Leave(_ports.Clock.GetUtcNow());
         Changed();
         Session.Suspend();
-        _left = _screens.Leave();
-        return _left;
+        var left = _screens.Leave();
+        _left = Task.WhenAll(_left, left);   // a close that still runs is waited for too
+        return left;
     }
 
     /// <summary>The app is back on the screen.</summary>
@@ -68,20 +69,23 @@ internal sealed class PhoneViewModel : ObservableObject
         {
             _screens.Returned();
         }
-        await _left.ConfigureAwait(true);
         if (locked)
         {
-            _left = Close();
+            _left = Close(_left);   // set before any wait, so that an unlock waits for this close
             await _left.ConfigureAwait(true);
+            return;
         }
-        else if (OnScreenAndOpen)
+
+        await _left.ConfigureAwait(true);
+        if (OnScreenAndOpen)
         {
             Session.Resume();
         }
     }
 
-    private async Task Close()
+    private async Task Close(Task before)
     {
+        await before.ConfigureAwait(true);
         await Session.StopAll().ConfigureAwait(true);
         _screens.Locked();
     }
