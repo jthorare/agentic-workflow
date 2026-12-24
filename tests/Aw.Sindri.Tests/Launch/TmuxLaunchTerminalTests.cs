@@ -39,5 +39,27 @@ public sealed class TmuxLaunchTerminalTests : IAsyncDisposable
     }
 
     [Fact, Trait("Lane", "integration")]
+    public async Task A_secret_wrapped_across_the_edge_of_what_is_read_never_shows_its_tail()
+    {
+        // At 80 by 24, a capture of the last 40 rows of history starts at the second row of the first line: inside the token, past the prefix the redactor knows it by.
+        var token = "ghp_" + new string('b', 36);
+        var script = $"printf '%070d{token}\\n' 0; i=0; while [ $i -lt 20 ]; do printf '%0200d\\n' $i; i=$((i+1)); done; printf 'one\\nEND\\n'; sleep 30";
+        var started = await _host.Start(new HostSession(Name, Path.GetTempPath(), ["sh", "-c", script], new Dictionary<string, string>(StringComparer.Ordinal)) { Size = new HostSize(80, 24) },
+            TimeSpan.FromSeconds(10), Token);
+        Assert.True(started.IsSuccess, started.IsError ? started.Error.Message : null);
+        var terminal = new TmuxLaunchTerminal(_host);
+
+        string? tail = null;
+        for (var i = 0; i < 100 && tail?.EndsWith("END", StringComparison.Ordinal) != true; i++)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(100), Token);
+            tail = await terminal.Tail(_launch, Token);
+        }
+
+        Assert.EndsWith("END", tail, StringComparison.Ordinal);
+        Assert.DoesNotContain("bbbbbbbbbb", tail, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "integration")]
     public async Task A_launch_with_no_session_has_no_tail() => Assert.Null(await new TmuxLaunchTerminal(_host).Tail(_launch, Token));
 }
