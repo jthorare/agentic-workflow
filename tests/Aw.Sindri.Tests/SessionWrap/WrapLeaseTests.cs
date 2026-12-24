@@ -65,6 +65,13 @@ public sealed class WrapLeaseTests
         Expect.True(expired);
     }
 
+    [Theory]
+    [InlineData("/s/sessions/L/secret", "/s/sessions/L", true)]
+    [InlineData("/s/launches/L.secret", "/s", false)]
+    [InlineData(null, "/s", false)]
+    public void A_session_whose_secret_lies_in_its_home_is_confined(string? secretFile, string home, bool confined) =>
+        Expect.Equal(confined, WrapLease.Confined(secretFile, home));
+
     [Fact]
     public void A_machine_that_slept_does_not_end_the_agent()
     {

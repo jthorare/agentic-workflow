@@ -33,10 +33,10 @@ public sealed class SessionWrapLeaseTests : IDisposable
 
     private string EndFile => LaunchEndFile.PathFor(_home.Path, A.FirstLaunchId);
 
-    private Task<int> Start(TextWriter? errors = null)
+    private Task<int> Start(TextWriter? errors = null, bool confined = false)
     {
         var env = new Dictionary<string, string?>(StringComparer.Ordinal) { ["PATH"] = "/usr/bin:/bin", ["AW_SINDRI_LAUNCH_SECRET"] = "wrap-proof" };
-        var command = new SessionWrapCommand(_calls, _children, name => env.GetValueOrDefault(name), _clock, errors ?? _errors, new FakeIds(), new WrapExtras(SindriHome: _home.Path));
+        var command = new SessionWrapCommand(_calls, _children, name => env.GetValueOrDefault(name), _clock, errors ?? _errors, new FakeIds(), new WrapExtras(SindriHome: _home.Path, Confined: confined));
         return command.Run(["--launch", A.FirstLaunchId.Value, "--", "/bin/sh", "-c", "agent"], TestContext.Current.CancellationToken);
     }
 
@@ -95,6 +95,37 @@ public sealed class SessionWrapLeaseTests : IDisposable
         _ = await Ended(run);
 
         Expect.Equal(2, _errors.ToString().Split("heartbeat refused: ").Length);
+    }
+
+    // why: after a pause of over 120 s serve has recorded the session lost and refuses every beat, but it runs and the agent works
+    [Fact]
+    public async Task A_refusal_from_a_control_plane_that_answers_is_contact()
+    {
+        _calls.Refuse = SindriErrors.NotRunning.With("the launch secret is not valid");
+        _calls.ServeUp = true;
+        var run = Start();
+
+        await Pass(TimeSpan.FromMinutes(32));
+
+        Expect.True(!_children.Child!.Killed);
+        _calls.Refuse = null;
+        _children.Child.Exit(0);
+        Expect.Equal(0, await Ended(run));
+    }
+
+    // why: a sandboxed wrap holds a copy of the control record, so it never finds a restarted control plane
+    [Fact]
+    public async Task A_confined_session_has_no_lease()
+    {
+        _calls.Refuse = SindriErrors.NotRunning.With("the control plane went away");
+        var run = Start(confined: true);
+
+        await Pass(TimeSpan.FromMinutes(32));
+
+        Expect.True(!_children.Child!.Killed);
+        _calls.Refuse = null;
+        _children.Child.Exit(0);
+        Expect.Equal(0, await Ended(run));
     }
 
     // why: serve counts such a beat (SND-LAUNCH-030 says only that the id pattern timed out), and wrap carries the id on every later one

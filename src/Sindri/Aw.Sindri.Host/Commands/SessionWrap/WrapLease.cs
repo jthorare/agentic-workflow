@@ -12,6 +12,12 @@ internal sealed class WrapLease(TimeProvider clock)
     private DateTimeOffset _last = clock.GetUtcNow();
     private TimeSpan _silent;
 
+    /// <summary>Whether this wrap runs in a sandbox: there the launcher puts the secret file into the session home, which is the wrap's Sindri home.</summary>
+    /// <param name="secretFile">AW_SINDRI_LAUNCH_SECRET_FILE, when set.</param>
+    /// <param name="home">The wrap's Sindri home.</param>
+    /// <returns>True for a confined session.</returns>
+    internal static bool Confined(string? secretFile, string home) => false;
+
     /// <summary>Notes one heartbeat.</summary>
     /// <param name="answered">Whether the control plane answered it.</param>
     /// <returns>True when the lease has run out.</returns>

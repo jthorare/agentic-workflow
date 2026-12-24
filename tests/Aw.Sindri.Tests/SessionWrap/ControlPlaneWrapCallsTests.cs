@@ -1,4 +1,5 @@
 using System.Net;
+using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Events;
@@ -9,6 +10,7 @@ using Aw.Sindri.Features.RecordLimitHit;
 using Aw.Sindri.Features.SessionExit;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Host.Commands.SessionWrap;
+using Aw.Sindri.Infrastructure.Control;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Commands;
 
@@ -30,6 +32,35 @@ public sealed class ControlPlaneWrapCallsTests
         var client = new ControlPlaneClient(_probe, SliceHarness.Json,
             CallerHeaders.For(new AgentSession(Terminal: true, Prover: false), InMemoryHumanTokenStore.WithToken(), _ => ValueTask.FromResult((RepoName?)null)), handler: handler);
         return new ControlPlaneWrapCalls(client);
+    }
+
+    [Fact]
+    public async Task A_restarted_control_plane_answers_and_another_program_on_its_port_does_not()
+    {
+        var record = new InMemoryEndpointFile();
+        var serve = new PingAnswer { Ping = new Ping(42, 3) };
+        using var probe = new HttpControlPlaneProbe(record, SliceHarness.Json, handler: serve);
+        using var client = new ControlPlaneClient(probe, SliceHarness.Json, handler: serve);
+        var calls = new ControlPlaneWrapCalls(client);
+        _ = await record.Write(new ControlEndpoint(new Uri("http://127.0.0.1:7410"), 42, 3), Token);
+        var first = await calls.ServeAnswers(Token);
+
+        serve.Ping = new Ping(43, 4);   // an update: serve starts again and writes its record
+        _ = await record.Write(new ControlEndpoint(new Uri("http://127.0.0.1:7411"), 43, 4), Token);
+        var restarted = await calls.ServeAnswers(Token);
+
+        serve.Ping = new Ping(99, 9);
+        var stranger = await calls.ServeAnswers(Token);
+
+        Expect.Equal((true, true, false), (first, restarted, stranger));
+    }
+
+    private sealed class PingAnswer : HttpMessageHandler
+    {
+        public Ping Ping { get; set; } = new(0, 0);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(AwJson.Serialize(Ping, SliceHarness.Json)) });
     }
 
     [Theory]
