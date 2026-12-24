@@ -5,6 +5,7 @@ namespace Aw.Context.Testing.Fakes;
 /// <summary>
 /// What a query costs as Linear counts it (linear.app/developers/rate-limiting): 0.1 a property, 1 an object, and a list (a field with 'nodes')
 /// multiplies what one node costs by its 'first', 50 when none is given; the sum is rounded up. Linear refuses a query over <see cref="Max"/>.
+/// This is an estimate from the published rule, and it counts some queries higher than Linear does: a refusal here is caution, not proof.
 /// </summary>
 public static class LinearComplexity
 {
