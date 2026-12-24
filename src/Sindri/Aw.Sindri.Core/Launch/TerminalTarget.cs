@@ -27,5 +27,5 @@ public sealed class TerminalTarget(string Socket, bool SocketIsPath, string Sess
     public bool IsRex { get; init; }
 
     /// <summary>True when Sindri launched the session in the pane. Left out, it is every pane that is not on a foreign server.</summary>
-    public bool StartedBySindri { get; init; }
+    public bool StartedBySindri { get; init; } = !Foreign;
 }

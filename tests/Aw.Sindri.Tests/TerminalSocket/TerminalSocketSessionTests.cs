@@ -133,7 +133,7 @@ public sealed class TerminalSocketSessionTests
         using var ready = JsonDocument.Parse(channel.Sent[0]);
         Assert.True(ready.RootElement.GetProperty("readOnly").GetBoolean());
         Assert.Empty(source.Sent);   // the key and the paste were refused by the pane
-        Assert.DoesNotContain("readOnly", TerminalSocketText.Ready(source.Host), StringComparison.Ordinal);
+        Assert.DoesNotContain("readOnly", TerminalSocketText.Ready(source.Host, startedBySindri: false), StringComparison.Ordinal);
     }
 
     [Fact]

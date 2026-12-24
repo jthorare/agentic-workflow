@@ -78,7 +78,7 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
 
         public bool ReadOnly => false;
 
-        public bool StartedBySindri => false;
+        public bool StartedBySindri => target.StartedBySindri;
 
         public void Attend(PaneAttention attention)
         {
