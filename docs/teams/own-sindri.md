@@ -33,18 +33,27 @@ export DOTNET_ROOT="<the folder of dotnet, often $HOME/.dotnet>"
 export AW_SINDRI_HOME="$HOME/.agentic-workflow/sindri-team" AW_SINDRI_PORT=7491 AW_SINDRI_REMOTE_PORT=7492
 export AW_TOOLKIT="$HOME/sindri-<team>" AW_SINDRI_APP_NO_MCP=1
 export AW_SINDRI_JUDGE="$B/judge" AW_PACKETS_BIN="$B/aw-packets" AW_UI_EVIDENCE_BIN="$B/ui-evidence"
+export GIT_CONFIG_GLOBAL="$HOME/.agentic-workflow/teams/<team>/gitconfig"
+unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL
 exec "$B/sindri" "$@"
 END
 chmod 700 "$HOME/.agentic-workflow/teams/<team>/sindri"
+F="$HOME/.agentic-workflow/teams/<team>/gitconfig"
+git config --file "$F" user.name jthorare
+git config --file "$F" user.email 60298547+jthorare@users.noreply.github.com
+git config --file "$F" commit.gpgsign false
+git config --file "$F" tag.gpgsign false
+git config --file "$F" credential.https://github.com.helper '!gh auth git-credential'
 ```
 
 - **Every `sindri` command of the team goes through this file**, also `status`, `stop` and those of your helpers. Without an argument it starts Sindri and opens the app. With `--headless` it opens no app.
 - `AW_TOOLKIT` gives the team's Sindri the skills and scripts of your clone.
-- `AW_SINDRI_APP_NO_MCP=1` keeps it from writing into the owner's agent settings.
+- `AW_SINDRI_APP_NO_MCP=1` keeps it from registering itself in the owner's agents. It may still mark a worktree of a step as trusted in Claude Code's settings.
+- `GIT_CONFIG_GLOBAL` names the team's own git settings. Sindri takes the author of its commits from the global settings and not from the clone, so without this line they would carry the owner's address.
 - Its terminals have a server of their own, because Sindri names that server after its home.
 - After a start, `~/.agentic-workflow/sindri-team/control.json` names port 7491. If it doesn't, stop and look at the file above.
 
-For a quick look, `dotnet run --project src/Sindri/Aw.Sindri.Host -- --headless` starts Sindri from a worktree, and `dotnet run --project src/Sindri/Aw.Sindri.Ui.Desktop` opens the app. Both need the three variables `AW_SINDRI_HOME`, `AW_SINDRI_PORT` and `AW_SINDRI_REMOTE_PORT` of that file in front. Steps with C# code don't run that way.
+For a quick look, `dotnet run --project src/Sindri/Aw.Sindri.Host -- --headless` starts Sindri from a worktree, and `dotnet run --project src/Sindri/Aw.Sindri.Ui.Desktop` opens the app. Put them into a copy of that file, in place of its last line. Without its lines Sindri would use the owner's home, tools and git settings. Steps with C# code don't run that way.
 
 ## The first time: repo, GitHub and board
 

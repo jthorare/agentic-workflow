@@ -102,9 +102,10 @@ Merge fast, fix after: a review and a build come before the merge, the full test
 2. Fetch main and merge it into the branch. Take the next free ledger migration number and view version only now.
 3. Build the whole solution with warnings as errors.
 4. If you resolved a conflict, the reviewer reads the merge too.
-5. Push. Comment `proof`: head sha, main's sha, the build's result, the reviewer's verdict, and what you did with it in the running app.
+5. Run `bash docs/teams/check-commits.sh` in the worktree. Only exit 0 lets you push. Then push. Comment `proof`: head sha, main's sha, the build's result, the reviewer's verdict, and what you did with it in the running app.
 6. Fetch main again. If a project changed on both sides, or one that uses the other, go back to step 2. Otherwise merge with `gh pr merge <number> -R jthorare/agentic-workflow --squash --match-head-commit <head sha>`.
 
+- **Who made a commit is public too.** `check-commits.sh` looks at author, committer, signature and each "...-by:" line of all commits that go out. It holds before every push, not only the last one, and it never prints what it found. Two places bring in another name: `GIT_AUTHOR_*` and `GIT_COMMITTER_*` in the environment, and commits made outside the clone. A step in Sindri's sandbox commits as "Sindri Step", so its commits stop here as well. Repair commits that are not pushed yet: `git reset --soft <last pushed commit, or git merge-base origin/main HEAD>`, then commit again in the clone's worktree.
 - **Tests run alongside.** Start the tests of the projects you touched with the build. They don't hold the merge. Add their counts (passed, skipped, failed) to the proof, and repair what they show in the next PR.
 - **Tests do hold the merge** for a ledger migration, and for code that publishes, merges, spends or deletes.
 - **The format check** runs with the full test run on main, not before a merge.

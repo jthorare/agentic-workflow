@@ -29,9 +29,11 @@ Also after a compacted session and after your usage came back. You are one long 
 
    Then read this page again if it changed. The main folder of the clone only follows main, and nobody edits in it. Run the two commands again at each start and after each merge. The merge hook reads its exception from `origin/main` as it was fetched last. `<remote>` on these pages is `origin`. If a push asks for a sign-in, run this in the clone: `git config credential.https://github.com.helper '!gh auth git-credential'`.
 
+   **Every commit here is public, with its author.** The clone has the public name and GitHub's no-reply address, and its worktrees use the same. Commit only in them. Before each push, run `bash docs/teams/check-commits.sh` in the worktree ([the protocol](../protocol.md), section 5).
+
    Helpers work in worktrees. `worktree-path.sh` puts them into `~/repos/aw-wt/sindri-work/`, named after the clone, so they never meet the trees of another clone. A path such as `scripts/…` or `docs/…` starts in the clone, and `prs/…` and `mockups/…` are in its `docs/teams/work/`.
 
-   **Started in another folder?** Do all work in the clone, with full paths; if it is missing, make it: `git clone https://github.com/jthorare/agentic-workflow ~/sindri-work`. The merge hook looks at the folder of the session, so run there `git remote add jthorare https://github.com/jthorare/agentic-workflow` and, before each merge, `git fetch jthorare`. Change nothing else there.
+   **Started in another folder?** Do all work in the clone, with full paths; if it is missing, run the block of [owner-once.md](../owner-once.md) up to `git checkout`. The merge hook looks at the folder of the session, so run there `git remote add jthorare https://github.com/jthorare/agentic-workflow` and, before each merge, `git fetch jthorare`. Change nothing else there.
 1. Look whether `~/.agentic-workflow/teams/work/names.txt` exists. If not, make it first, as "The list of work names" below says. Until then push nothing and post nothing, not even your sign of life or a claim. Reading is fine.
 2. Read `~/.agentic-workflow/teams/work/handoff.md` and check it, as [handoff.md](../handoff.md) says. No file yet: make it from the template.
 3. Update your sign of life ([the protocol](../protocol.md), section 9), or make it. Look which helpers and background commands still run. A new session always starts the watcher: `bash ~/sindri-work/docs/teams/news.sh work`, in the background. One that an old session left behind wakes nobody, and it ends by itself then. In the same session, start it only when it does not run, and again each time it ends.
@@ -85,18 +87,33 @@ A new name goes in as soon as it turns up. Neither the names nor how many there 
 
 ## Read the owner's board without touching it
 
-You need the real board for the list of names, W1 and W2. **Never start, stop or ask the owner's Sindri for it.** `sindri board list` and `sindri board show` can write there: when a repo has no board yet, the read makes one. Copy the two database files and read the copy:
+You need the real board for the list of names, W1 and W2. **Never start, stop or ask the owner's Sindri for it.** `sindri board list` and `sindri board show` can write there: when a repo has no board yet, the read makes one. Make a copy of its two databases and read the copy:
 
 ```bash
 D=$(mktemp -d "$HOME/.agentic-workflow/teams/work/owner-board.XXXXXX")
-for f in ledger.db ledger.db-wal views.db views.db-wal; do
-  [ ! -e "$HOME/.agentic-workflow/sindri-app/$f" ] || cp "$HOME/.agentic-workflow/sindri-app/$f" "$D/"
-done
-python3 -I - "$D" <<'END'
-import json, os, sqlite3, sys
-d = sys.argv[1]
-ledger, views = (sqlite3.connect(os.path.join(d, n)) for n in ("ledger.db", "views.db"))
-print([db.execute("pragma quick_check").fetchone()[0] for db in (ledger, views)])
+python3 -I - "$HOME/.agentic-workflow/sindri-app" "$D" <<'END'
+import json, os, shutil, sqlite3, sys, urllib.parse
+os.umask(0o077)
+home, d = sys.argv[1:]
+def copy(name):
+    a, b = os.path.join(home, name), os.path.join(d, name)
+    for _ in range(5):
+        for end in ("", "-wal", "-shm"):
+            if os.path.exists(b + end): os.remove(b + end)
+        with open(a, "rb") as f: wal = f.read(20)[18] == 2
+        try:
+            if wal and not os.path.exists(a + "-shm"):   # nobody has it open, and SQLite would make a file beside it
+                for end in ("", "-wal"):
+                    if os.path.exists(a + end): shutil.copyfile(a + end, b + end)
+            else:
+                live, new = sqlite3.connect("file:" + urllib.parse.quote(a) + "?mode=ro", uri=True), sqlite3.connect(b)
+                live.backup(new); live.close(); new.close()
+            db = sqlite3.connect(b)
+            if db.execute("pragma integrity_check").fetchone()[0] == "ok": return db
+            db.close()
+        except (OSError, sqlite3.Error): pass
+    sys.exit(name + ": no good copy after 5 tries")
+ledger, views = copy("ledger.db"), copy("views.db")
 def save(name, text):
     with open(os.path.join(d, name), "w") as out: out.write(text)
 for table in ("view_boards", "view_board_bindings", "view_board_cards"):
@@ -104,10 +121,11 @@ for table in ("view_boards", "view_board_bindings", "view_board_cards"):
 for slug, spec in ledger.execute("select w.slug, r.spec from workflow w join workflow_revision r"
                                  " on r.workflow_id = w.id and r.revision = w.active_revision where w.archived_at is null"):
     save("workflow-" + slug + ".json", spec)
+print("ok")
 END
 ```
 
-- It must print `['ok', 'ok']`. Anything else means that Sindri wrote during the copy: copy again into a new folder.
+- It opens the owner's files read only and copies them with SQLite's own backup, which is right while Sindri writes. It checks each copy and tries again up to five times. Only `ok` at the end counts.
 - The folder then holds the boards, which workflow hangs on which column, the cards, and each workflow that is switched on.
 - The owner's Sindri has its home in `~/.agentic-workflow/sindri-app`, unless the owner set `AW_SINDRI_HOME`. Its settings are in `profile/profile.yaml` there. Read that file and never write it.
 - The folder is only for you (`mktemp` makes it so). It holds names of the owner's work. Nothing of it goes into this repo, a brief or a note. Delete its files when W2 is done.
@@ -124,6 +142,7 @@ END
 - **Nothing about the owner's work gets into this repo**, its issues or its pull requests: no name, link, ticket key, path, prompt text or picture. This repo is public, and a push can't be taken back.
 - The first cleaned board is not pushed before the owner has read it, in your session. Tell the owner there when it is ready, and build other cards meanwhile.
 - Until `sindri public check` exists (`prs/pr-01.md`), two checks come before everything that goes out, from the first comment on. Write the commit message, branch name, title, comment and `git diff` to files. Run the check on them as "The list of work names" shows: only exit 0 with 0 hits passes. Then a second agent reads them, because the list can miss something. Only the sign of life needs no second agent, because its text is fixed ([protocol](../protocol.md), section 9). Exit 2 means that the check could not run: push and post nothing until it does.
+- **Before each push you also look at who made the commits.** Neither of the two checks sees that. Run `bash docs/teams/check-commits.sh` in the worktree, on all commits that go out, also those of a helper or a step. Anything but exit 0 stops the push ([protocol](../protocol.md), section 5).
 - **Only you push and post, until W1 is on main and installed here.** A step on a board and a helper of yours only build and commit. They push nothing, open no issue or pull request, comment nothing and merge nothing, also not through a skill, a `gh` command or a connection. Their prompt or brief says so. A step on a board is an agent of its own and doesn't read this page, so `allowPush` stays off too. You run both checks on their commits and texts, then you push and post. "Installed" means: the push hook of W1 is in every clone that a helper or a step uses, and each text goes out through `sindri public gh`.
 - **No branch that Sindri mined from local sessions goes out.** Don't switch on the stock workflow "Weekly prompt convergence" here, and never push a branch that it made. Those sessions are about the owner's work.
 - A fault you first see on a work repo is made to happen again with made-up data before it becomes an issue.

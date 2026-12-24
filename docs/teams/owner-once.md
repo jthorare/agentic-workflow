@@ -5,22 +5,35 @@ After this list the teams run on their own. It takes one sitting per computer, i
 ## On each of the three computers
 
 1. Sign in: `gh auth login` with the login that owns this repo, and Claude Code with this computer's account.
-2. Make the team's own clone and install the merge hook from it. Write `linux`, `mac` or `work` for `<team>`:
-
-   ```bash
-   git clone https://github.com/jthorare/agentic-workflow ~/sindri-<team> && cd ~/sindri-<team> && bash scripts/install-external-write-guard.sh
-   ```
-
-   Do this only after the hook's exception for this repo is on main. The script brings the hook that lets a team merge and comment in this repo when nobody typed. Everywhere else it still refuses, and Linear and Slack stay blocked. Only a computer that never had the toolkit needs `./setup.sh` before the script, because `./setup.sh` changes much more than this one hook. The clone takes about 1 GB. Your own checkout stays as it is.
+2. Only on a computer that never had the toolkit: run `./setup.sh` in a checkout of this repo.
 3. Turn off sleep, for the lid too.
 4. Do the part for this computer below. It says when something comes after the start.
-5. In a terminal, start the team inside its clone:
+5. Start the team. Open a terminal, write `linux`, `mac` or `work` into the first line, and paste the block. Do this only after the merge hook's exception for this repo is on main.
 
 ```bash
-cd ~/sindri-<team>
-tmux new -s <team>
-claude --permission-mode bypassPermissions "Read docs/teams/<team>/start.md and go."
+T=linux
+D="$HOME/sindri-$T"
+[ "$(gh api user --jq .login)" = jthorare ] &&
+{ [ -e "$D/.git" ] || git clone https://github.com/jthorare/agentic-workflow "$D"; } &&
+cd "$D" &&
+git config user.name jthorare &&
+git config user.email 60298547+jthorare@users.noreply.github.com &&
+git config commit.gpgsign false &&
+git config tag.gpgsign false &&
+git fetch origin &&
+git checkout --detach origin/main &&
+bash scripts/install-external-write-guard.sh &&
+tmux new -A -s "$T" "claude --permission-mode bypassPermissions 'Read docs/teams/$T/start.md and go.'" ||
+echo "Stopped. The last message above says why."
 ```
+
+What it does, in this order:
+
+- It stops when `gh` is signed in with another login.
+- It makes the team's own clone, `~/sindri-<team>`, about 1 GB. If the clone is there, it keeps it. Your own checkout stays as it is.
+- It gives the commits of this clone your public name and GitHub's no-reply address, and no signature. Your settings for other repos stay as they are.
+- It installs the hook that lets a team merge and comment in this repo when nobody typed. Everywhere else it still refuses, and Linear and Slack stay blocked.
+- It starts the team. If the session still runs, it only shows it.
 
 `tmux` keeps the session alive when the window closes. The session asks no permission questions, or it would stop at the first one at night (owner decision). The hooks still hold. On the first start, Claude Code may ask you once to accept this mode.
 
@@ -28,7 +41,7 @@ Ctrl-B, then D, leaves the screen, and `tmux attach -t <team>` brings it back.
 
 **Why Claude Code for the lead, on all three:** a team sleeps until a command in the background ends, and only of Claude Code do we know that this wakes the session. The order Gemini Neon, Claude Opus, Codex Astra holds for the steps and helpers that work's session starts.
 
-**After a restart of the computer, or when the session is gone:** step 5 again, without a new clone. The handoff note brings the work back. Nothing else starts a team again.
+**After a restart of the computer, or when the session is gone:** paste the same block again. The handoff note brings the work back. Nothing else starts a team again.
 
 **After a usage limit:** nobody has tried whether a team goes on by itself. Look once after the first reset. If the session stands still, choose "wait" if a menu is open, and type `go on`.
 

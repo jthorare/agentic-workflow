@@ -29,9 +29,11 @@ Also after a compacted session and after your usage came back. You are one long 
 
    Then read this page again if it changed. The main folder of the clone only follows main, and nobody edits in it. Run the two commands again at each start and after each merge. The merge hook reads its exception from `origin/main` as it was fetched last. `<remote>` on these pages is `origin`. If a push asks for a sign-in, run this in the clone: `git config credential.https://github.com.helper '!gh auth git-credential'`.
 
+   **Every commit here is public, with its author.** The clone has the public name and GitHub's no-reply address, and its worktrees use the same. Commit only in them. Before each push, run `bash docs/teams/check-commits.sh` in the worktree ([the protocol](../protocol.md), section 5).
+
    Helpers work in worktrees. `worktree-path.sh` puts them into `~/repos/aw-wt/sindri-mac/`, named after the clone, so they never meet the trees of another clone. A path such as `scripts/…` or `docs/…` starts in the clone, and `prs/…` and `mockups/…` are in its `docs/teams/mac/`.
 
-   **Started in another folder?** Do all work in the clone, with full paths; if it is missing, make it: `git clone https://github.com/jthorare/agentic-workflow ~/sindri-mac`. The merge hook looks at the folder of the session, so run there `git remote add jthorare https://github.com/jthorare/agentic-workflow` and, before each merge, `git fetch jthorare`. Change nothing else there.
+   **Started in another folder?** Do all work in the clone, with full paths; if it is missing, run the block of [owner-once.md](../owner-once.md) up to `git checkout`. The merge hook looks at the folder of the session, so run there `git remote add jthorare https://github.com/jthorare/agentic-workflow` and, before each merge, `git fetch jthorare`. Change nothing else there.
 1. Read `~/.agentic-workflow/teams/mac/handoff.md` and check it, as [handoff.md](../handoff.md) says. No file yet: make it from the template.
 2. Update your sign of life ([the protocol](../protocol.md), section 9), or make it. Look which helpers and background commands still run. A new session always starts the watcher: `bash ~/sindri-mac/docs/teams/news.sh mac`, in the background. One that an old session left behind wakes nobody, and it ends by itself then. In the same session, start it only when it does not run, and again each time it ends.
 3. Set one repeating prompt, if this session has none. In Claude Code that is the tool `CronCreate`: cron `7,37 * * * *`, recurring, with this text:
