@@ -91,7 +91,7 @@ public sealed class CardStatusReadTests
             ],
             Edges: [new GraphEdge(NodeId.From("start"), Output: null, NodeId.From("build"))]);
         Assert.True((await _workflows.Create(_workflow, WorkflowSlug.From("build"), spec, "owner", Token)).IsSuccess);
-        var trigger = $$"""{"kind":"board_binding","payload":{"cardId":"{{_card.Value}}"}}""";
+        var trigger = $$$"""{"kind":"board_binding","payload":{"cardId":"{{{_card.Value}}}"}}""";
         var ended = status is WorkflowRunStatus.Running ? (DateTimeOffset?)null : Now;
         _ = await _runs.Insert(new WorkflowRun(_run, _workflow, Revision: 1, trigger, status, Outputs: null, Error: null, ItemId: null, Now, ended), Token);
         _ = await _runs.RecordNodeRun(new NodeRun(_run, NodeId.From(node), 0, step, Input: null, Output: null, Truncated: false, Error: null, Usage: null, StartedAt: Now, EndedAt: ended), Token);
