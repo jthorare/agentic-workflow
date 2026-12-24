@@ -31,7 +31,7 @@ internal sealed partial class LinearWorkViewModel
         {
             ReadProblem = problem;
             SindriOlder();
-            UnreadWhereNoRow();
+            UnreadWhereNoRow(line: string.Empty);   // its own line says why: no second one, and no "none assigned" or count beside it
         }
         else
         {
@@ -75,16 +75,16 @@ internal sealed partial class LinearWorkViewModel
         ReadProblemText = problem == LinearReadProblem.Unreachable ? Labels.LinearSindriDown : Labels.LinearReadRefused(Labels.LinearReadReason(error));
         ShowsReadProblem = true;
         AsOfText = _list is not null && _lastGood is { } at ? Labels.LinearAsOf(Clock(at)) : string.Empty;
-        UnreadWhereNoRow();
+        UnreadWhereNoRow(Labels.LinearListUnread);
         OnChanged(nameof(IsLoading));
     }
 
-    // With no row, a line stands where the rows go. A failed "Show more" leaves a good read's words.
-    private void UnreadWhereNoRow()
+    // With no row, the failed read's line (or none) takes the place of what stood there. A failed "Show more" leaves a good read's words.
+    private void UnreadWhereNoRow(string line)
     {
         if (Mine.Rows.Count == 0 && !_onlyMoreFailed)
         {
-            Mine.Unread(Labels.LinearListUnread);
+            Mine.Unread(line);
         }
     }
 }

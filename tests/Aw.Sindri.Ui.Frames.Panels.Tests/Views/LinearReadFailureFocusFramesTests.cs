@@ -61,9 +61,11 @@ public sealed class LinearReadFailureFocusFramesTests : FrameHost
         var first = JsonNode.Parse(GoldenFiles.Api("linear-issues", "mine"))!; // why: the golden is a JSON document
         (first["next"], first["total"]) = ("cursor-1", 60);
         var page = new RouteAnswer(HttpStatusCode.OK, first.ToJsonString());
+        first["next"] = null;
+        var last = new RouteAnswer(HttpStatusCode.OK, first.ToJsonString());
         var teams = RouteAnswer.Api("linear-issues", "teams-page2");
         var down = false;
-        Server.LinearIssuesFor = query => down ? _failed : string.Equals(query.Group, "teams", StringComparison.Ordinal) ? teams : page;
+        Server.LinearIssuesFor = query => down ? _failed : string.Equals(query.Group, "teams", StringComparison.Ordinal) ? teams : query.After is null ? page : last;
         var (window, shell) = await Connected(width: 1280, height: 500);
         shell.GoTo(PageId.Work);
         shell.Linear.Choose(linear: true);
@@ -72,7 +74,7 @@ public sealed class LinearReadFailureFocusFramesTests : FrameHost
     }
 
     // Presses the button while the list read waits, moves focus elsewhere as somebody would, then lets the answer in.
-    private async Task PressThenLeave(Window window, ShellViewModel shell, string button)
+    private async Task PressThenLeave(Window window, ShellViewModel shell, string button, Func<bool> answered)
     {
         var gate = Server.LinearIssuesGate = new TaskCompletionSource();
         Press(window, button);
@@ -80,7 +82,7 @@ public sealed class LinearReadFailureFocusFramesTests : FrameHost
         _ = elsewhere.Focus(NavigationMethod.Tab);
         Server.LinearIssuesGate = null;
         gate.SetResult();
-        await shell.Linear.Reading;
+        await Until(window, answered, "the late answer never came");
         Settle(window);
         Assert.True(elsewhere.IsKeyboardFocusWithin, "the late answer took the focus");
     }
@@ -93,7 +95,7 @@ public sealed class LinearReadFailureFocusFramesTests : FrameHost
         var (window, shell, down) = await OpenPaged();
         down(fails);
 
-        await PressThenLeave(window, shell, "LinearShowMore");
+        await PressThenLeave(window, shell, "LinearShowMore", () => fails ? shell.Linear.ShowsReadProblem : !shell.Linear.HasMore);
     });
 
     [Fact]
@@ -105,9 +107,7 @@ public sealed class LinearReadFailureFocusFramesTests : FrameHost
         await Until(window, () => Named<Button>(window, "LinearReadRetry").IsFocused, "the line's Retry never got focus");
         down(false);
 
-        await PressThenLeave(window, shell, "LinearReadRetry");
-
-        await Until(window, () => !shell.Linear.ShowsReadProblem, "Retry did not work");
+        await PressThenLeave(window, shell, "LinearReadRetry", () => !shell.Linear.ShowsReadProblem);
     });
 
     [Fact]
@@ -120,10 +120,12 @@ public sealed class LinearReadFailureFocusFramesTests : FrameHost
         down(false);
         var older = Server.LinearIssuesGate = new TaskCompletionSource();
         Press(window, "LinearReadRetry");
+        var retry = shell.Linear.Reading;
         var newer = Server.LinearIssuesGate = new TaskCompletionSource();
         var refresh = shell.Linear.RetryStrip();
         Server.LinearIssuesGate = null;
         older.SetResult();
+        await retry;
         Settle(window);
 
         newer.SetResult();

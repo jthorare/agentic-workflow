@@ -36,7 +36,7 @@ public sealed class LinearWorkReadRepairTests
 
         await work.Refresh(LinearFixture.Url, Token);
 
-        Assert.Equal((true, "Couldn't load your issues", string.Empty), (work.IsSindriOlder, work.Mine.Empty, work.Mine.Count));
+        Assert.Equal((true, string.Empty, string.Empty), (work.IsSindriOlder, work.Mine.Empty, work.Mine.Count));
     }
 
     [Fact]
