@@ -315,7 +315,12 @@ need_disk() {
 # The name is none of those that the leak checks of other runs watch in /tmp. It is removed when the run ends.
 own_tmp() {
   RUN_TMP=$(mktemp -d "${AW_MAIN_WATCH_TMP:-/tmp}/mw.XXXX") || die "can't make a TMPDIR"
-  trap 'find "$RUN_TMP" -delete 2> /dev/null' EXIT
+  TEST_TMP=$RUN_TMP
+  # test runs make thousands of small files: in memory when there is room, with a path as short
+  if [ -z "${AW_MAIN_WATCH_TMP:-}" ] && [ "$(df -Pm /dev/shm 2> /dev/null | awk 'NR == 2 { print $4 }')" -ge 4096 ] 2> /dev/null; then
+    TEST_TMP=$(mktemp -d /dev/shm/mw.XXXX) || TEST_TMP=$RUN_TMP
+  fi
+  trap 'find "$RUN_TMP" "$TEST_TMP" -delete 2> /dev/null' EXIT
   [ ${#RUN_TMP} -le 20 ] || die "the TMPDIR $RUN_TMP is longer than 20 characters: a socket under it would not fit"
   export TMPDIR=$RUN_TMP
 }
@@ -395,17 +400,15 @@ ran_tests() { # dir of a test run: how many tests passed or failed in it, or "un
   [ -f "${files[0]}" ] || { echo 0; return; }
   jq -es 'map(.results.summary | .passed + .failed) | add' "${files[@]}" 2> /dev/null || echo unknown
 }
-# test_project <tests/dir> <outdir> [method...]: prints the names that failed, one a line. Nothing printed means green.
+# test_project <tests/dir> <outdir>: prints the names that failed, one a line. Nothing printed means green.
 # Call it with a redirect, never in a pipe: a fault has to end the pass.
 test_project() {
-  local dir=$1 out=$2 rc wrap=() filter=(); shift 2
+  local dir=$1 out=$2 rc wrap=()
   mkdir -p "$out/ctrf"
-  [ $# = 0 ] || filter=(--filter-method "$@")
-  if [ -f "$TREE/scripts/ci/shm-tmp.sh" ]; then
-    wrap=(bash scripts/ci/shm-tmp.sh -- bash scripts/ci/tmp-leak-check.sh --)
-  fi
+  # not through shm-tmp.sh: it sets a long TMPDIR of its own over ours
+  [ ! -f "$TREE/scripts/ci/tmp-leak-check.sh" ] || wrap=(env "TMPDIR=$TEST_TMP" bash scripts/ci/tmp-leak-check.sh --)
   run "$out/test.log" "$HEAVY" --light "${JOB[@]}" timeout 45m "${wrap[@]}" dotnet test --project "$dir" -c Release "$LOCKED" \
-    --filter-not-trait Lane=heavy "${filter[@]}" --ignore-exit-code 8 --results-directory "$out/ctrf" --report-xunit-ctrf
+    --filter-not-trait Lane=heavy --ignore-exit-code 8 --results-directory "$out/ctrf" --report-xunit-ctrf
   rc=$?
   echo "$rc" > "$out/rc"
   forgot "$dir"
@@ -416,8 +419,6 @@ test_project() {
   if [ -z "$names" ] && [ "$rc" != 0 ]; then
     ! machine_fault "$rc" "$out/test.log" || fault "the tests of $dir ended with $rc"
   fi
-  [ $# = 0 ] || [ "$(jq -s 'map(.results.summary.tests) | add // 0' "$out"/ctrf/*.ctrf 2> /dev/null)" != 0 ] \
-    || { find "$out/ctrf" -delete; test_project "$dir" "$out"; return; } # the filter matched nothing: run the whole project
   # 1 and 2 are failed tests; anything else with a failed test may have left tests unrun
   [ -z "$names" ] || case "$rc" in 0 | 1 | 2 | 124) ;; *) names="$names"$'\n'"(crashed with $rc)" ;; esac
   [ "$rc" = 0 ] || ! grep -q '^tmp-leak-check:' "$out/test.log" || names="${names:+$names$'\n'}(left temp files)"
@@ -428,6 +429,15 @@ test_project() {
 part_field() { jq -r --arg n "$1" --arg f "$2" '.parts[] | select(.name == $n) | .[$f] // empty' "$TREE/scripts/ci/full-run.json" 2> /dev/null; }
 
 # script_part <name> <outdir> [item...]: a part that is a command. Prints what failed, one a line. Call it with a redirect.
+# names of failed suites on stdin; one that did not end with 1 crashed, and gets a "(" so it is never excused
+name_crashes() { # log of the bash suites
+  local s code
+  while IFS= read -r s || [ -n "$s" ]; do
+    code=$(awk -v s="$s" '$1 == "FAIL" && $3 == s && $5 == "exit" { print $6; exit }' "$1")
+    if [ -z "$s" ] || [ "${s:0:1}" = "(" ] || [ -z "$code" ] || [ "$code" = 1 ]; then echo "$s"
+    else echo "($s ended with $code)"; fi
+  done
+}
 script_part() {
   local name=$1 out=$2 rc cmd slot failed s i=0; shift 2
   mkdir -p "$out"
@@ -452,6 +462,7 @@ script_part() {
   echo "$rc" > "$out/rc"
   [ "$rc" != 0 ] || return 0
   failed=$(sed -n 's/^  failed: //p' "$out/$name.log")
+  [ "$name" != bash-suites ] || failed=$(printf '%s' "$failed" | name_crashes "$out/$name.log")
   [ -n "$failed" ] || ! machine_fault "$rc" "$out/$name.log" || fault "the part $name ended with $rc"
   [ -n "$failed" ] || ! grep -q '^tmp-leak-check:' "$out/$name.log" || return 0
   echo "${failed:-(the run ended with $rc)}"
@@ -517,7 +528,8 @@ rerun() {
     done < "$3"
     [ ${#wanted[@]} -gt 0 ] || return 0
     : > "$out/suites-passed"
-    script_part "$2" "$out" "${wanted[@]}" > "$out/all"
+    # the whole part, as at first; only the search for the cause runs single suites
+    if [ -n "${SEARCH:-}" ]; then script_part "$2" "$out" "${wanted[@]}" > "$out/all"; else script_part "$2" "$out" > "$out/all"; fi
     grep -xFf "$3" "$out/all" > "$out/failed" || true
     pass_lines "$out/$2.log" | cut -f2 >> "$out/suites-passed"
     for item in "${wanted[@]}"; do
@@ -533,11 +545,8 @@ rerun() {
     ! machine_fault "$rc" "$out/build.log" || fault "the build of $2 ended with $rc"
     return 1
   fi
-  local methods=() m
-  if ! grep -q '^(' "$3"; then
-    while IFS= read -r m; do methods+=("$m"); done < <(sed 's/(.*//' "$3" | sort -u)
-  fi
-  test_project "$2" "$out" "${methods[@]}" > "$out/all"
+  # the whole project, never single tests: some checks only run when all of it runs
+  test_project "$2" "$out" > "$out/all"
   grep -xFf "$3" "$out/all" > "$out/failed" || true
   local whole=0
   rc=$(cat "$out/rc")
@@ -558,7 +567,7 @@ not_built() { NOTES+=("${1:0:12} did not build $2, so the cause can be older tha
 
 # culprit <part> <items file>: sets CULPRIT to the first commit of the batch where the part fails, by halves.
 culprit() {
-  local lo=-1 hi=$((${#BATCH[@]} - 1)) mid out
+  local lo=-1 hi=$((${#BATCH[@]} - 1)) mid out SEARCH=1
   while [ $((hi - lo)) -gt 1 ]; do
     mid=$(((lo + hi) / 2))
     out=$LOGS/look-${BATCH[$mid]:0:12}-$(basename "$2")
@@ -627,8 +636,8 @@ publish() { # sha: push_builds, and remember a push that didn't go through
   if push_builds "$1"; then rm -f "$W/unpushed"; else say "could not push main-builds" >&2; echo "$1" > "$W/unpushed"; return 1; fi
 }
 
-first_error() { # build log: the first error line, without the project in brackets
-  grep -m1 -E '(^|: |:)[[:space:]]*error( [A-Za-z]+[0-9]+)?[[:space:]]*:' "$1" | sed -E 's/ \[[^]]*\]$//'
+first_error() { # build log: the first of its error lines in sorted order, without the project in brackets
+  grep -E '(^|: |:)[[:space:]]*error( [A-Za-z]+[0-9]+)?[[:space:]]*:' "$1" | sed -E 's/ \[[^]]*\]$//' | LC_ALL=C sort -u | head -1
 }
 computer_error() { # exit code of a build, its log: the computer is the likelier cause
   local line
@@ -636,15 +645,18 @@ computer_error() { # exit code of a build, its log: the computer is the likelier
   [ "$1" -lt 128 ] || return 0
   line=$(first_error "$2")
   [ -n "$line" ] || return 0
+  # NETSDK by full code: target framework too new, targeting pack, SDK of global.json, workload, workload pack
   grep -qiE 'compatible( \.NET)? SDK (was )?not found|No space left on device' "$2" \
-    || grep -qE 'NU1101|NU1102|NU1301|MSB6006|MSB3073.*code 127|NETSDK(1045|1147|1141|1004)|NETSDK[0-9]+.*(SDK|workload)' <<< "$line"
+    || grep -qE 'NU1101|NU1102|NU1301|MSB6006|MSB3073.*code 127|NETSDK(1045|1127|1141|1147|1178)([^0-9]|$)' <<< "$line"
 }
 # a note, once per commit, when nothing can be said about main but main-builds stands still
 note_no_build() { # words, the line that shows why
-  [ "$(cat "$W/no-build.told" 2> /dev/null)" != "$HEAD_SHA" ] || return 0
+  local cause
+  cause=$(sha256sum <<< "$1 $2" | cut -c1-16) # once for each cause, until a build works again
+  [ "$(cat "$W/no-build.told" 2> /dev/null)" != "$cause" ] || return 0
   { printf 'Team: linux | news\n\n%s %s\n\n' "$1" "$HEAD_SHA"; echo "${2:-no error line}" | block; } > "$W/no-build.md"
   queue "" "$W/no-build.md"
-  echo "$HEAD_SHA" > "$W/no-build.told"
+  echo "$cause" > "$W/no-build.told"
   flush_outbox
 }
 
@@ -692,6 +704,8 @@ excused() { # part, item, folder of the second run
   [ "${2:0:1}" != "(" ] || return 1
   local first
   first=$(awk -F'\t' -v p="$1" '$1 == "done" && $2 == p { print $3 }' "$LOGS/result.tsv")
+  # a suite is flaky only when the whole shell part passes the second time
+  [ "$1" != bash-suites ] || [ "$(cat "$3/rc" 2> /dev/null)" = 0 ] || return 1
   if [[ $1 != tests/* ]]; then [ "$first" = 1 ]; return; fi
   [[ $first =~ ^[12]$ ]] && [ "$(cat "$3/rc" 2> /dev/null)" = 0 ]
 }
@@ -832,7 +846,17 @@ publish_tag() {
   local answer
   if ! answer=$(git -C "$REPO" push --porcelain -q origin "refs/tags/$tag"); then
     say "could not push $tag" >&2
-    grep -q '^!' <<< "$answer" || return 1 # the remote was not reached: it stays owed, however long
+    if ! grep -q '^!' <<< "$answer"; then # no refusal: it stays owed, however long, and is told once
+      local away=$(($(cat "$W/untagged.away" 2> /dev/null || echo 0) + 1))
+      echo "$away" > "$W/untagged.away"
+      if [ "$away" = 3 ]; then
+        printf 'Team: linux | news\n\nThe tag %s of a good version could not be pushed 3 times in a row, with no refusal. It is tried again each time.\n' \
+          "$tag" > "$W/away.md"
+        queue "" "$W/away.md"
+        flush_outbox
+      fi
+      return 1
+    fi
     local tries=$(($(cat "$W/untagged.tries" 2> /dev/null || echo 0) + 1))
     echo "$tries" > "$W/untagged.tries"
     [ "$tries" -ge 3 ] || return 1
@@ -842,7 +866,7 @@ publish_tag() {
     rm -f "$W/untagged" "$W/untagged.tries"
     return 0
   fi
-  rm -f "$W/untagged.tries"
+  rm -f "$W/untagged.tries" "$W/untagged.away"
   queue "" "$W/good.md"
   rm -f "$W/untagged"
   say "good: $tag on ${sha:0:12}"
@@ -884,6 +908,7 @@ pass() {
   fi
   if [ "$built" = 1 ]; then
     line=$(git -C "$TREE" status --porcelain)
+    [ -n "$line" ] || rm -f "$W/no-build.told"
     if [ -n "$line" ]; then
       say "the build changed files, so main-builds stays: $line" >&2
       note_no_build "The build changed files of the tree, so main-builds stays behind" "$line"

@@ -32,13 +32,16 @@ cat > "$WORK/bin/dotnet" <<'STUB'
 echo "${AW_HEAVY_SESSION_PID:-none}" >> "$GH/job"
 [ "$1" = test ] || exit 0
 [ ! -f "$GH/kill" ] || exit 137
+args="$*"
 while [ $# -gt 0 ]; do
   case "$1" in --project) dir=$2 ;; --results-directory) out=$2 ;; esac
   shift
 done
 failed=$(cat "$dir/fail" 2> /dev/null) passed=""
+# <project>/whole names a test that fails only when the whole project runs
+[ ! -f "$dir/whole" ] || case "$args" in *--filter-method*) passed=$(cat "$dir/whole") ;; *) failed=$(cat "$dir/whole") ;; esac
 echo "$dir" >> "$GH/job.projects"
-case "$dir" in tests/A.Tests) echo "$TMPDIR" >> "$GH/tmpdir" ;; esac
+case "$dir" in tests/A.Tests) echo "$TMPDIR" >> "$GH/tmpdir"; echo "$TMPDIR" >> "$GH/testtmp" ;; esac
 # $GH/flaky names tests that fail once; $GH/flaked keeps them, and a later run shows them passed
 if [ -f "$GH/flaky" ]; then failed=$(cat "$GH/flaky"); mv "$GH/flaky" "$GH/flaked"
 elif [ -f "$GH/flaked" ]; then
@@ -107,13 +110,15 @@ JSON
 case "${1:-}" in
   --list) [ ! -f "$GH/no-list" ] || exit 2; printf 's/a.test.sh\ns/b.test.sh\n'; exit 0 ;;
   --run-one)
-    rc=0; [ ! -f BADSUITE ] || rc=1
+    rc=0; [ ! -f BADSUITE ] || [ -f "$GH/whole-only" ] || rc=1
     echo "$rc" > "$4/$5.rc"; : > "$4/$5.log"; exit 0 ;;
 esac
 echo "$TMPDIR" >> "$GH/tmpdir"
 [ ! -f "$GH/beside" ] || mktemp -d "$(cat "$GH/beside")/tmp.XXXXXX" > /dev/null
 [ ! -f LEAK ] || mktemp -d > /dev/null
 echo "PASS  par  s/a.test.sh  0s"
+# $GH/crash-suite: s/b ends with that code once
+if [ -f "$GH/crash-suite" ]; then c=$(cat "$GH/crash-suite"); rm "$GH/crash-suite"; echo "FAIL  par  s/b.test.sh  0s  exit $c"; echo "bash suites: 2 run, 1 failed, 0 excluded"; echo "  failed: s/b.test.sh"; exit 1; fi
 [ -f "$GH/unsaid" ] || { if [ -f BADSUITE ] || [ -f "$GH/suite-once" ]; then rm -f "$GH/suite-once"; echo "FAIL  par  s/b.test.sh  0s  exit 1"; echo "bash suites: 2 run, 1 failed, 0 excluded"; echo "  failed: s/b.test.sh"; exit 1; fi; echo "PASS  par  s/b.test.sh  0s"; }
 echo "bash suites: 2 run, 0 failed, 0 excluded"
 SUITES
@@ -395,6 +400,43 @@ for _ in 1 2 3; do watch --full > /dev/null 2>&1; done
 mv "$R/away.git" "$R/origin.git"; : > "$GH/job"; watch --full > /dev/null
 check "a tag that could not be sent because the remote was away is still sent, without testing again" \
   "$(tags) $(wc -l < "$GH/job" | tr -d ' ')" "1 0"
+
+new whole-test
+project B.Tests x; commit "only whole (#7)" tests/B.Tests/whole N.B.Whole
+watch --full > /dev/null; notag "a test that fails only when the whole project runs tags nothing"
+
+new whole-suite
+touch "$GH/whole-only"; commit "bad suite (#8)" BADSUITE
+watch --full > /dev/null; notag "a suite that fails in the whole shell part and passes alone tags nothing"
+
+new suite-crash
+echo 139 > "$GH/crash-suite"; watch --full > /dev/null
+notag "a suite that ends with 139 and then passes is not flaky"
+check "and the crash is named" "$(why | grep -c 's/b.test.sh ended with 139')" "1"
+
+# the smoke loop of the real list: a smoke's own exit code is kept
+new smoke-loop
+for c in 1 134; do mkdir -p "$R/s$c/src/X.AotSmoke"; echo "exit $c" > "$R/s$c/src/X.AotSmoke/run.sh"; done
+loop=$(jq -r '.parts[] | select(.name == "aot-smokes") | .run' "$ROOT/scripts/ci/full-run.json")
+check "a smoke that fails with 1 is named, one that crashes gets a (" \
+  "$(cd "$R/s1" && bash -c "$loop") | $(cd "$R/s134" && bash -c "$loop")" \
+  "  failed: src/X.AotSmoke/run.sh |   failed: (src/X.AotSmoke/run.sh ended with 134)"
+
+new shm
+mkdir -p "$R/clone/scripts/ci"
+# shellcheck disable=SC2016
+printf '#!/bin/sh\nshift\nlong=$GH/a-folder-name-that-is-much-too-long-for-a-socket\nmkdir -p "$long"\nTMPDIR=$long exec "$@"\n' > "$R/clone/scripts/ci/shm-tmp.sh"
+commit "shm (#9)" x; watch --full > /dev/null
+check "the short TMPDIR reaches the tests" "$(sort -u "$GH/testtmp" 2> /dev/null | sed -E 's#^(/tmp|/dev/shm)/mw\.[A-Za-z0-9]{4}$#short#')" "short"
+check "and is gone after the run" "$(sort -u "$GH/testtmp" | while read -r d; do [ ! -e "$d" ] || echo "$d"; done | wc -l | tr -d ' ')" "0"
+
+new away-told
+# shellcheck disable=SC2016
+printf '#!/bin/sh\ncase "$1" in refs/tags/*) exit 1 ;; esac\n' > "$R/origin.git/hooks/update"; chmod +x "$R/origin.git/hooks/update"
+watch --full > /dev/null
+rm "$R/origin.git/hooks/update"; mv "$R/origin.git" "$R/away.git"
+for _ in 1 2 3 4 5; do watch --full > /dev/null 2>&1; done
+check "a tag push that fails 3 times without a refusal is told once" "$(cat "$GH"/body.* 2> /dev/null | grep -c 'could not be pushed 3 times')" "1"
 
 new tick
 watch --tick > /dev/null
