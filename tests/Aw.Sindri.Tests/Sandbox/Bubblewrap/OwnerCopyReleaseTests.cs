@@ -114,6 +114,23 @@ public sealed class OwnerCopyReleaseTests
         }
     }
 
+    [Fact]
+    public async Task A_Sindri_home_written_with_a_trailing_slash_is_still_cleaned()
+    {
+        using var home = new FakeOwnerHome(LoginState.Ready);
+        var source = new OwnerCopyCredentialSource(new OwnerCopyOptions(home.Root, home.SindriHome + "/"), home.Clock);
+        var released = (await source.Prepare(AgentId.From("claude-code"), _first, Token)).Value.Handle;
+        var swept = (await source.Prepare(AgentId.From("claude-code"), _second, Token)).Value.Handle;
+        home.Clock.Advance(TimeSpan.FromMinutes(3));
+
+        source.Release(released);
+        var removed = source.SweepStale(static _ => false);
+
+        Assert.False(File.Exists(released.Value + "/.credentials.json"));
+        Assert.False(File.Exists(swept.Value + "/.credentials.json"));
+        Assert.Equal(1, removed);
+    }
+
     private sealed class Lines : ILogger<OwnerCopyCredentialSource>
     {
         private readonly List<string> _all = [];

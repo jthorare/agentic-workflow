@@ -60,12 +60,13 @@ internal sealed partial class OwnerCopyCredentialSource
     // 'launches/<launch id>/login', each folder below 'launches' a real one.
     private bool IsLaunchCopy(string login)
     {
-        var launch = Path.GetDirectoryName(login);
+        var full = Path.GetFullPath(login);   // why: a home written with a trailing slash puts '//' in both paths
+        var launch = Path.GetDirectoryName(full);
         return launch is not null
-            && string.Equals(login, launch + LoginDirectory, StringComparison.Ordinal)
-            && string.Equals(Path.GetDirectoryName(launch), _launches, StringComparison.Ordinal)
+            && string.Equals(full, launch + LoginDirectory, StringComparison.Ordinal)
+            && string.Equals(Path.GetDirectoryName(launch), Path.GetFullPath(_launches), StringComparison.Ordinal)
             && LaunchId.TryParse(Path.GetFileName(launch), provider: null, out _)
-            && IsRealDirectory(launch) && IsRealDirectory(login);
+            && IsRealDirectory(launch) && IsRealDirectory(full);
     }
 
     private List<string> SignInFiles(string login)
