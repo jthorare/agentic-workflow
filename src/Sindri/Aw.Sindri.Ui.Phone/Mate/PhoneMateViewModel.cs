@@ -11,7 +11,7 @@ namespace Aw.Sindri.Ui.Phone.Mate;
 /// Where the Mate stands: its terminal while it runs, and Start or Restart. Both ask "are you sure" first. The terminal
 /// streams only while the tab shows and wants it; what was last drawn stays on screen, under the dimming of a lost link.
 /// </summary>
-internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposable
+internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposable
 {
     // the server's code for "Rex or tmux didn't answer, so nothing was started"
     private const string CantTell = "SND-MATE-008";
@@ -36,13 +36,15 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
     /// <param name="restart">Starts the Mate, or replaces it. Sent once.</param>
     /// <param name="start">Starts the Mate, and leaves one that is there alone. Sent once.</param>
     /// <param name="open">Opens a terminal of one session.</param>
+    /// <param name="clock">The clock.</param>
     internal PhoneMateViewModel(
         Func<CancellationToken, Task<Result<MateStatusView>>> read,
         Func<CancellationToken, Task<Result<MateStatusView>>> restart,
         Func<CancellationToken, Task<Result<MateStatusView>>> start,
-        Func<WallTarget, IWallTerminal> open)
+        Func<WallTarget, IWallTerminal> open,
+        TimeProvider clock)
     {
-        (_read, _restart, _start, _open) = (read, restart, start, open);
+        (_read, _restart, _start, _open, Clock) = (read, restart, start, open, clock);
         Reload = new PhoneCommand(() => Refresh(CancellationToken.None));
         Act = new PhoneCommand(Ask);
         Confirm = new PhoneCommand(() => IsAsking ? Restart() : Task.CompletedTask);
@@ -56,7 +58,8 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
         cancellationToken => context.Api.GetMate(context.Address(), cancellationToken),
         cancellationToken => context.Api.RestartMate(context.Address(), cancellationToken),
         cancellationToken => context.Api.StartMate(context.Address(), cancellationToken),
-        PhoneTerminal.For(context));
+        PhoneTerminal.For(context),
+        context.Clock);
 
     /// <summary>Gets the terminal's screen, or null before there was one.</summary>
     public Control? Pane { get; private set => Set(ref field, value); }
@@ -207,43 +210,6 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
 
         IsAsking = _shown && _status is not null;
         return Task.CompletedTask;
-    }
-
-    private async Task Restart()
-    {
-        IsAsking = false;
-        IsStarting = true;
-        Detach();
-        (_failed, _cantTell) = (null, false);
-        Message = MateWords.Starting;
-        try
-        {
-            // why: what the screen shows may be old; only the Restart question may stop a Mate
-            var answer = await (IsStopped ? _start : _restart)(CancellationToken.None).ConfigureAwait(true);
-            _answers++;
-            if (answer.IsError)
-            {
-                _cantTell = string.Equals(answer.Error.Code, CantTell, StringComparison.Ordinal);
-                _failed = Message = MateWords.NotStarted(answer.Error, _cantTell);
-            }
-            else
-            {
-                Take(answer.Value);
-            }
-        }
-        finally
-        {
-            IsStarting = false;
-        }
-
-        if (_failed is null)
-        {
-            Attach();
-            return;
-        }
-
-        // why: what the computer runs now is read, never guessed; the restart itself is not sent again
-        await Refresh(CancellationToken.None).ConfigureAwait(true);
     }
 
     private void Relabel()

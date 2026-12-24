@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Avalonia.Controls;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
@@ -42,7 +43,8 @@ public sealed class PhoneMateTests
             var terminal = new FakeTerminal(target);
             _opened.Add(terminal);
             return terminal;
-        });
+        },
+        new FakeTimeProvider(KnownInstants.Epoch));
 
     private IEnumerable<WallTarget> Streaming => _opened.Where(static t => !t.Closed).Select(static t => t.Target);
 

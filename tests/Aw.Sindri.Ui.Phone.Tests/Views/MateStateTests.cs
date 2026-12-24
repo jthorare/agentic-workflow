@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -28,6 +29,7 @@ public sealed class MateStateTests
     private TaskCompletionSource<Result<MateStatusView>> _start = new();
     private Error? _statusFails;
     private bool _statusHangs;
+    private int _starts;
     private string _state = "running";
     private string? _conversation = "a";
     private MateMessageView[] _messages = [];
@@ -58,7 +60,8 @@ public sealed class MateStateTests
         tab.Chat.Draft = "half a thought";
         _conversation = null;
         WaitForNoChat(tab);
-        Assert.False(HasBox(window));
+        Assert.Equal("half a thought", Box(window).Text);
+        Assert.Contains("Chat isn't available for this Mate. Use its terminal.", window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible).Select(static t => t.Text), StringComparer.Ordinal);
 
         _conversation = "a";
         Read(tab);
@@ -149,6 +152,40 @@ public sealed class MateStateTests
         tab.Mate.Act.Execute(parameter: null);
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(["Not now"], Filled(window), StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_start_shows_that_it_goes_on_and_after_half_a_minute_offers_to_try_again() => OnUi(() =>
+    {
+        _state = "stopped";
+        var (window, tab) = Show();
+        tab.Mate.Act.Execute(parameter: null);
+        _ = tab.Mate.Confirm.Run();
+        Dispatcher.UIThread.RunJobs();
+        _ = Assert.Single(Loading(window));
+
+        _clock.Advance(TimeSpan.FromSeconds(29));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["Starting the Mate…"], Texts(window), StringComparer.Ordinal);
+        Assert.Empty(Filled(window));
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["Starting the Mate…", "This takes longer than usual."], Texts(window), StringComparer.Ordinal);
+        Assert.Equal(["Try again"], Filled(window), StringComparer.Ordinal);
+
+        // why: trying again reads what runs, and sends no second start by itself
+        Tap(window, "Try again");
+        Assert.Empty(Loading(window));
+        Assert.Equal([NotRunning, "No answer from your computer. This is what runs now."], Texts(window), StringComparer.Ordinal);
+        Assert.Equal(["Start the Mate"], Filled(window), StringComparer.Ordinal);
+        Assert.Equal(1, _starts);
+
+        // the first start answers late: it changes nothing until a read says so
+        _start.SetResult(new Error("SND-MATE-002", ErrorKind.Unavailable, "no agent"));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal([NotRunning, "No answer from your computer. This is what runs now."], Texts(window), StringComparer.Ordinal);
         window.Close();
     });
 
@@ -299,6 +336,31 @@ public sealed class MateStateTests
         window.Close();
     });
 
+    // why: iOS takes a touch away and no release follows, so the page must not wait for one
+    [Fact]
+    public Task A_cancelled_touch_holds_the_page_no_longer() => OnUi(() =>
+    {
+        var (window, tab) = Show();
+        _ = Box(window).Focus();
+        tab.Chat.Draft = "a";
+        Become(tab, "stopped");
+        tab.Chat.Draft = string.Empty;
+        Dispatcher.UIThread.RunJobs();
+        IPointer? finger = null;
+        window.AddHandler(InputElement.PointerPressedEvent, (_, e) => finger = e.Pointer, RoutingStrategies.Tunnel, handledEventsToo: true);
+        var button = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && Equals(b.Content, "Start the Mate"));
+        window.MouseDown(button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        finger!.Capture(control: null);
+        _ = window.FocusManager!.Focus(element: null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(tab.IsTyping);
+        Assert.False(HasBox(window));
+        window.Close();
+    });
+
     // why: the old links still open, so they don't look switched off
     [Fact]
     public Task A_stopped_Mate_dims_its_old_words_and_not_their_links() => OnUi(() =>
@@ -340,8 +402,14 @@ public sealed class MateStateTests
             return Task.FromResult(_statusFails is { } failed ? failed : (Result<MateStatusView>)new MateStatusView(_state, "snd-mate"));
         }
 
+        Task<Result<MateStatusView>> Start()
+        {
+            _starts++;
+            return _start.Task;
+        }
+
         var tab = new MateTab(
-            new PhoneMateViewModel(Status, _ => _start.Task, _ => _start.Task, static _ => throw new NotSupportedException("No test here opens the terminal.")),
+            new PhoneMateViewModel(Status, _ => Start(), _ => Start(), static _ => throw new NotSupportedException("No test here opens the terminal."), _clock),
             new MateChat(
                 (_, _, _) => Task.FromResult(_readFails is { } failed ? failed : (Result<MateMessagesView>)new MateMessagesView(_conversation, "idle", _messages)),
                 (body, _) => Task.FromResult(_sendFails is { } refused ? refused : (Result<MateMessageResult>)new MateMessageResult(body.Id, "delivered")),
@@ -385,6 +453,8 @@ public sealed class MateStateTests
 
     private static List<string> Filled(Window window) =>
         [.. window.GetVisualDescendants().OfType<Button>().Where(static b => b is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } && b.Classes.Contains("primary")).Select(static b => b.Content as string ?? string.Empty)];
+
+    private static List<ProgressBar> Loading(Window window) => [.. window.GetVisualDescendants().OfType<ProgressBar>().Where(static b => b is { IsEffectivelyVisible: true, IsIndeterminate: true })];
 
     private static bool HasBox(Window window) => window.GetVisualDescendants().OfType<TextBox>().Any(static b => b.IsEffectivelyVisible);
 
