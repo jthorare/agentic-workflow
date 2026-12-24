@@ -17,7 +17,7 @@ namespace Aw.Sindri.Features.RerunWorkflowRun;
 /// Re-runs an ended run from one step (Workflows page spec §7.3, P7): a new run of the source run's revision that takes the stored node runs of every step the chosen step does not feed,
 /// runs the chosen step and everything after it again, and carries the source run's id in its trigger. Refuses an unknown run (SND-GRAPH-101), a deleted workflow (SND-GRAPH-008),
 /// a step the revision lacks or a loop body step (SND-GRAPH-001), a run that has not ended (SND-GRAPH-125), a step before the chosen one that did not succeed (SND-GRAPH-126),
-/// a step whose every parent was skipped on a branch nobody took (SND-GRAPH-127), an output the store cut at 64 KB (SND-GRAPH-108) and an input that is not a JSON object (SND-GRAPH-106).
+/// a step whose every parent was skipped on a branch nobody took (SND-GRAPH-127), an output the store cut at 64 KB (SND-GRAPH-108) and an input that is not a JSON object or is over 16,000 characters (SND-GRAPH-106).
 /// The new run keeps the source run's mode: a test run's re-run is a test run with the same test options. A person or an agent session may re-run it.
 /// </summary>
 /// <param name="workflows">The workflows and their revisions.</param>
@@ -30,6 +30,9 @@ namespace Aw.Sindri.Features.RerunWorkflowRun;
 internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflowRunStore runs, IGraphRunStarter starter, ICallerContextAccessor? callers = null, ISkillBlocks? skills = null, IGraphLaunchRuns? launches = null, RerunContinuation? continuation = null) : IService<RerunWorkflowRunRequest, RerunWorkflowRunResponse>
 {
     private const int Attempts = 50;
+
+    // why: steps put the input into an agent's prompt as '{{trigger.input}}', so it is limited here, where it enters
+    private const int MaxInput = 16_000;
 
     private readonly RerunContinuation _continuation = continuation ?? new RerunContinuation(runs);
 
@@ -186,6 +189,11 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         if (text is null)
         {
             return (JsonObject?)null;
+        }
+
+        if (text.Length > MaxInput)
+        {
+            return SindriErrors.GraphBadPayload.With($"the input is longer than {MaxInput.ToString(System.Globalization.CultureInfo.InvariantCulture)} characters; shorten it");
         }
 
         try
