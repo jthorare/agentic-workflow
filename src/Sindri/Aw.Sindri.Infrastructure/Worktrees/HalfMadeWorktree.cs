@@ -21,8 +21,20 @@ internal static class HalfMadeWorktree
         }
 
         var locked = Path.Combine(Path.GetFullPath(text[Pointer.Length..], worktree), "locked");
-        return File.Exists(locked) && string.Equals(File.ReadAllText(locked).Trim(), "initializing", StringComparison.Ordinal)
-            ? $"{worktree} is half made, so it is not used. A git may still be making this tree, so try again in a minute. If it stays half made: look into the folder, unlock the tree (git -C {worktree} worktree unlock {worktree}), move the folder aside, then run git worktree prune in the repo"
+        return string.Equals(Reason(locked), "initializing", StringComparison.Ordinal)
+            ? $"{worktree} is half made, so it is not used. A git may still be making this tree, so try again in a minute. If it stays half made, first see that no git is still working on it: ps -ax -o pid,args | grep -E '[w]orktree add|[r]eset --hard' . While a line names this folder, or shows a reset you can't place, wait until it has ended: git removes whatever is at this path when it fails. Only then: look into the folder, unlock the tree (git -C {worktree} worktree unlock {worktree}), move the folder aside, then run git worktree prune in the repo"
             : null;
+    }
+
+    private static string? Reason(string locked)
+    {
+        try
+        {
+            return File.ReadAllText(locked).Trim();
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;   // no lock, also when git finished a moment ago
+        }
     }
 }
