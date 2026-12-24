@@ -76,7 +76,7 @@ Where the two clash, Sindri's own rules and the pictures that the owner approved
 
 **Parity.** Sindri keeps feature parity with Clawban at all times. `docs/parity/clawban.md` lists what Clawban can do and where Sindri stands. The work team looks at Clawban's new merges once a day. It adds a row for each new feature and opens an issue for the team that owns that area. A changed look or flow counts too: where theirs is now better than ours, the team that owns the screen gets an issue. A row counts as kept up once it has an issue and a team. It is built in the normal order, never ahead of the short list below.
 
-**What comes first.** This short list is used for real before the later cards start: linux L1 to L4, L6, L13 and L16; work W1, W2, W6 and W8 to W11, with W15 and then W0 beside W1 and W2, because both are small and wait for nothing; mac M1, M2 and M6. Then agents survive a restart, main is known to be good, a board drives a card to its merge, and a phone shows it. Nothing else is cut. When the short list has no free card, a helper may take a later one that waits for nothing.
+**What comes first.** This short list is used for real before the later cards start: linux L1 to L4, L6, L13 and L16, with L17 beside L1; work W1, W2, W6 and W8 to W11, with W15 and then W0 beside W1 and W2, because both are small and wait for nothing; mac M1, M2 and M6. Then agents survive a restart, main is known to be good, a board drives a card to its merge, and a phone shows it. Nothing else is cut. When the short list has no free card, a helper may take a later one that waits for nothing.
 
 **Agents.** No limit on how many agents a team or Sindri runs. Only low memory or a nearly full disk makes a new workflow start wait.
 
@@ -117,7 +117,7 @@ Merge fast, fix after: a review and a build come before the merge, the full test
 ## 6. State of main
 
 - `broken`: main does not build. Give the sha, the error, and the PR if known. The repair comes first, because nobody else can build either. The team that merged the cause reverts or repairs it at once. In every other case `linux` repairs. No `claim` after 30 minutes: `work` does it, without asking (section 9).
-- `red`: main builds and tests fail. Name the tests. The others keep merging, and `linux` repairs with the team that owns the code.
+- `red`: main builds and tests fail. Name the tests. The others keep merging, and `linux` repairs with the team that owns the code. No `claim` after 1 hour: `work` does it (section 9).
 - `good`: the comment starts with `Team: linux | good` and gives the full sha and the counts (passed, skipped, failed). Only `linux` writes it, after its full test run. `linux` also pushes a plain git tag on that commit (`linux/seams.md`, seam 6). Only the desktop app's automatic updates use the tag. People read the comment, and the automatic update looks for its sha too (linux L10).
 - TestFlight waits for neither. The Mac publishes the newest main that builds there and passes the phone tests.
 - When a good version turns out bad, `linux` deletes its tag and says so here. After 24 hours without a new tag it opens `[main] no good version for <n> h`.
@@ -150,7 +150,7 @@ A repair that brings a screen back to its picture needs no new choice.
 ## 9. When a machine is off
 
 - Before you stop, push, and comment `away until <time, UTC>` on your claims. If that is more than 2 hours, `release` what others wait for.
-- **Out of usage** can come without a warning. So push after every commit, and keep the handoff note current. On `work`, a helper's commit waits for the lead until W1 is installed. The handoff note names each commit that is not pushed yet, with its worktree. If you see it coming, comment `away until <time, UTC>`, without a reason. **What is left of an account is private.** In public, say only `enough`, `low` or `out`. `low` means less than a quarter. Amounts, reset times and the state of a provider stay in the local handoff note.
+- **Out of usage** can come without a warning. So push after every commit, and keep the handoff note current. On `work`, a helper's commit waits for the lead until W1 is installed. The handoff note names each commit that is not pushed yet, with its worktree. If you see it coming, comment `away until <time, UTC>`, without a reason. **What is left of an account is private.** In public, say only `enough`, `low` or `out`. `low` means that less than a quarter is left. Claude Code shows it with `claude -p "/usage"`: take the line with the highest "% used", and above 75 is `low`. For Gemini and Codex look at their own usage screen, or write `unknown`. Amounts, reset times and the state of a provider stay in the local handoff note.
 - **Stuck.** The same thing stopped you three times: comment `stuck | for <team that can help>` with what you tried, push, and take the next card.
 - **Sign of life.** Each team has ONE comment of its own on State of main and edits it at least every hour, also at night and at weekends. An edit wakes nobody. It has four lines, and its id stands in the handoff note:
 
@@ -178,7 +178,7 @@ A repair that brings a screen back to its picture needs no new choice.
 A sleeping session wakes when a command that it runs in the background ends. So each team always has one watcher in the background:
 
 ```bash
-bash ~/.agentic-workflow/teams/linux/main/docs/teams/news.sh linux    # or mac, or work, in both places
+bash ~/sindri-linux/docs/teams/news.sh linux    # or mac, or work, in both places
 ```
 
 It looks at GitHub once a minute. It ends when there is news, and prints the numbers of the issues and comments. Read them, act, and start it again. Exit 3 means that GitHub failed three times: wait 5 minutes, then start it again. After the second exit 3 in a row, wait 30 minutes each time. Exit 4 means that a newer watcher of your team runs: don't start another. It reports:

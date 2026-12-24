@@ -23,6 +23,16 @@ Pick the path by the kind of work. The steps are skills that a team's session ru
 
 A **phone PR** takes the path of its kind. On the Mac the builder also runs `/verify-ios`, and `/design-verify-ios` when the screen has an approved picture. Another team writes "not seen on the Duo" in the PR and opens `[validate] main <sha>` for `mac` after the merge.
 
+## Which copy of a skill counts
+
+The skills of a session are links, often into a checkout of the owner that can be older than main. **Never change those links or that checkout.** Compare them with your clone at the start and after a merge that touched `skills/`:
+
+```bash
+diff -rq skills "$HOME/.agentic-workflow/toolkit/skills" | grep -v '^Only in'
+```
+
+No line means that they are the same. For each skill in the list, and for all skills when its `_shared` files differ, your clone wins. Read `skills/<name>/SKILL.md` there and follow it. Put `AW_TOOLKIT="$HOME/sindri-<team>"` in front of each script that it names. Write the same into the brief of a helper.
+
 ## The end of each path
 
 Every PR ends in these steps. A red or broken main goes first in line and skips none of them.
@@ -81,6 +91,7 @@ A card needs no line of its own. A file in `prs/` is a planned card, an issue th
 | Card | Path |
 |---|---|
 | linux `pr-00` | small fix: no behaviour changes, so there is nothing to try in the app |
+| linux `pr-06` | the planned path, and its tests hold the merge, because the script pushes tags |
 | linux `pr-19`, `pr-20`; work `pr-14`, `pr-18` | a bug for each issue, one commit each, one PR for the card |
 | work `pr-00` | open drafts |
 | work `pr-02` | planned card, and the owner reads the texts before the first push |
