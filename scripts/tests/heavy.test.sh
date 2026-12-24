@@ -585,12 +585,17 @@ check "no scope: no systemd-run call ends with the job" "$(grep -c -- '-- dotnet
 reset
 
 # --- #6285: the old and the new heavy.sh side by side, on one lock folder ---
-# For days both run on one computer (the installed copy, worktrees at older commits). The old side is the real script from
-# git: OLD6292 writes <slot>/job, OLDER (before #6292) writes no job record. CI's checkout has the history (fetch-depth 0).
+# For days both run on one computer (the installed copy, worktrees at older commits). The old side is main's real script,
+# frozen byte for byte under fixtures/heavy: 3eda2f6a98 writes <slot>/job, 16bff2b6d2 (the commit before it) writes no job
+# record. Never edit those files: the sums below fail. They go when no old copy is left.
+frozen() { # <commit> <sha256> <copy to>
+  local f="$DIR/tests/fixtures/heavy/heavy-$1.frozen"
+  check "the old heavy.sh of $1 is as on main" "$({ sha256sum "$f" 2> /dev/null || shasum -a 256 "$f"; } | cut -d' ' -f1)" "$2"
+  cp "$f" "$3"
+}
 OLD6292="$WORK/scripts/heavy-6292.sh"; OLDER="$WORK/scripts/heavy-older.sh"
-git -C "$DIR" show 3eda2f6a98:scripts/heavy.sh > "$OLD6292" 2> /dev/null
-git -C "$DIR" show 3eda2f6a98^:scripts/heavy.sh > "$OLDER" 2> /dev/null
-check "the two old copies come out of git" "$([ -s "$OLD6292" ] && [ -s "$OLDER" ] && echo yes || echo no)" "yes"
+frozen 3eda2f6a98 19b50fa7b64f35640b527543478e869759fb4a67d2ee4af555bfe8826941bb6d "$OLD6292"
+frozen 16bff2b6d2 1733262632177cb39b0bd23a3a8e8c5661421e981e61d1de31a9d88ee3a87e2a "$OLDER"
 # killed <script>: it takes the slot, its holder is killed with KILL, its job (pid jp) goes on
 killed() {
   reset; rm -f "$WORK/stop.pid"
