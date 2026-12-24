@@ -275,19 +275,32 @@ stop_job() {
 }
 trap 'trap "" INT TERM; stop_job; release; exit 130' INT TERM
 
-# job_holds <dir>: the job recorded in <dir>.job still runs (#6285). A holder killed with KILL leaves its job running, and the
-# slot stays taken for as long as the job's process group does. The record is beside the folder, so a reader that does not know
-# it can still remove the folder. It holds "<group> <start token of its leader>": a live process of that number with another
-# token took over a reused number. Past 6 h the number is taken for reused too (no job runs that long).
-job_holds() {
-  local n want
-  [ -f "$1.job" ] || return 1
-  { read -r n want < "$1.job"; } 2>/dev/null || return 1
+# job_holds <dir>: the slot's job still runs (#6285). A holder killed with KILL leaves its job running, and the slot stays
+# taken for as long as the job's process group does. The record is <dir>.job, beside the folder, so a reader that does not know
+# it can still remove the folder. An older heavy.sh writes <dir>/job instead, and both versions run on one computer: read both.
+job_holds() { record_lives "$1.job" || record_lives "$1/job"; }
+# record_lives <file>: "<group> [<start token of its leader>]". A live process of that number with another token took over a
+# reused number. Past 6 h the number is taken for reused too (no job runs that long).
+record_lives() {
+  local n="" want=""
+  [ -f "$1" ] || return 1
+  { read -r n want < "$1"; } 2>/dev/null || return 1
   case $n in ""|*[!0-9]*) return 1 ;; esac
   kill -0 -- "-$n" 2>/dev/null || return 1
-  [ -z "$(find "$1.job" -mmin +360 2>/dev/null)" ] || return 1
+  [ -z "$(find "$1" -mmin +360 2>/dev/null)" ] || return 1
   pid_start "$n"
   [ -z "$want" ] || [ -z "$START" ] || [ "$START" = "$want" ]
+}
+
+# stuck_note <dir>: no holder is alive and rmdir still fails: say which files are in the way, once per folder.
+STUCK_TOLD=" "
+stuck_note() {
+  local names
+  case $STUCK_TOLD in *" $1 "*) return 0 ;; esac
+  names="$(ls -A "$1" 2>/dev/null | tr '\n' ' ')"
+  [ -n "$names" ] || return 0
+  STUCK_TOLD="$STUCK_TOLD$1 "
+  status_say "heavy: can't free $1: no holder is alive and it holds ${names% } (remove the folder if no build runs)"
 }
 
 # reclaim_slot <dir>: free a slot whose holder pid is dead. The holder file is <dir>/owner (this wrapper, ui-evidence), else
@@ -299,6 +312,7 @@ job_holds() {
 # writes meanwhile.
 reclaim_slot() {
   local d="$1" line pid f n hf m left=() aged=""
+  job_holds "$d" && return 1
   hf="$d/owner"; [ -f "$hf" ] || hf="$d/pid"
   if [ -f "$hf" ]; then
     m="$hf.reclaim.$$"
@@ -307,8 +321,11 @@ reclaim_slot() {
     kill -0 "$pid" 2>/dev/null && return 1
     mv "$hf" "$m" 2>/dev/null || return 1
     if [ "$(cat "$m" 2>/dev/null)" != "$line" ]; then mv "$m" "$hf" 2>/dev/null; return 1; fi
-    rm -f "$m"; rmdir "$d" 2>/dev/null; return 0
+    rm -f "$m" "$d/job"; rmdir "$d" 2>/dev/null && return 0
+    stuck_note "$d"; return 1
   fi
+  # an older heavy.sh's record with no holder file (job_holds has just said its job is gone)
+  if [ -f "$d/job" ]; then rm -f "$d/job"; rmdir "$d" 2>/dev/null && return 0; fi
   m="$d/owner.reclaim.$$"
   if [ -z "$(ls -A "$d" 2>/dev/null)" ]; then
     [ -n "$(find "$d" -maxdepth 0 -mmin +1 2>/dev/null)" ] && rmdir "$d" 2>/dev/null
@@ -321,7 +338,7 @@ reclaim_slot() {
     [ -n "$aged" ] || { [ -n "$n" ] && ! kill -0 "$n" 2>/dev/null; } || return 1
     left+=("$f")
   done
-  [ "${#left[@]}" -gt 0 ] || return 1
+  [ "${#left[@]}" -gt 0 ] || { stuck_note "$d"; return 1; }
   for f in "${left[@]}"; do mv "$f" "$m" 2>/dev/null || return 1; rm -f "$m"; done
   rmdir "$d" 2>/dev/null; return 0
 }
@@ -495,6 +512,8 @@ acquire() {
         # Take-then-check (#2718): read the cap and reserve again now the slot is ours. Over the cap (box-wide or light), or
         # inside the reserve for a non-meta job: give the empty slot back (before the owner write) and keep waiting.
         if [ "$label" != session ] && ! slot_still_allowed "$k"; then rmdir "$d" 2>/dev/null; continue; fi
+        # a holder that wrote its record and was killed after the look above
+        if job_holds "$d"; then rmdir "$d" 2>/dev/null; continue; fi
         got="$d"; break
       fi
     done
