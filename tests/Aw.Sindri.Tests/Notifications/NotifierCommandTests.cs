@@ -29,6 +29,14 @@ public sealed class NotifierCommandTests
     }
 
     [Fact]
+    public void Notify_send_shows_a_backslash_as_it_is_written()
+    {
+        var command = NotifierCommand.ForNotifySend("Waiting for you", @"Something waits for you on the board \74b\76Sales\n.", "/usr/bin/notify-send");
+
+        Assert.Equal(@"Something waits for you on the board \\74b\\76Sales\\n.", command.Arguments[^1]);
+    }
+
+    [Fact]
     public void A_path_with_a_quote_is_quoted_for_the_shell()
     {
         var command = NotifierCommand.For("t", "x", "workflow/a", Notifier, "/Users/o'neil/sindri-ui");

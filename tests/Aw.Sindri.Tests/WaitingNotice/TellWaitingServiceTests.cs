@@ -112,6 +112,19 @@ public sealed class TellWaitingServiceTests
     }
 
     [Fact]
+    public async Task Banner_for_rows_partly_on_a_board_says_that_only_some_are_on_it()
+    {
+        await Ask(1);
+        await Ask(2);
+        await OnBoard(Run(1), "Atlas");
+        Advance(20);
+
+        _ = await Look();
+
+        Assert.Equal("2 things wait for you, some on the board Atlas.", Assert.Single(_banners.Sent).Text);
+    }
+
+    [Fact]
     public async Task The_banner_setting_off_shows_none()
     {
         await Ask(1);

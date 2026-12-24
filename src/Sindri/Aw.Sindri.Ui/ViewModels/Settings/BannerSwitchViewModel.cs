@@ -8,7 +8,8 @@ namespace Aw.Sindri.Ui.ViewModels.Settings;
 /// </summary>
 /// <param name="url">The running Sindri's address, or null while there is none.</param>
 /// <param name="api">The API.</param>
-internal sealed class BannerSwitchViewModel(Func<Uri?> url, ISindriApi api) : ObservableObject
+/// <param name="clock">The time between reads.</param>
+internal sealed class BannerSwitchViewModel(Func<Uri?> url, ISindriApi api, TimeProvider clock) : ObservableObject
 {
     private bool _on;
     private bool _busy;
@@ -50,6 +51,8 @@ internal sealed class BannerSwitchViewModel(Func<Uri?> url, ISindriApi api) : Ob
             Notify();
         }
     }
+
+    internal Task Watch(Func<bool> shown, CancellationToken cancellationToken) => clock is null ? throw new InvalidOperationException() : Task.CompletedTask;
 
     internal async Task Change(bool on, CancellationToken cancellationToken)
     {
