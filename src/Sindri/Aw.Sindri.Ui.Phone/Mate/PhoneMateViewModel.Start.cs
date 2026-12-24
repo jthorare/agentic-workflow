@@ -79,6 +79,7 @@ internal sealed partial class PhoneMateViewModel
     private void Settle(Result<MateStatusView> answer)
     {
         _answers++;
+        EndLook(); // why: the answer is here, so there is nothing left to look for
         var gaveUp = IsStillOpen;
         if (gaveUp)
         {

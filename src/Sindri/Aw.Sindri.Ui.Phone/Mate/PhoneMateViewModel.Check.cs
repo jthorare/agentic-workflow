@@ -4,7 +4,7 @@ using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.Phone.Mate;
 
-/// <summary>A tap that only reads what runs. It shows that it looks, and sends nothing.</summary>
+/// <summary>Reading what runs. A tap that only reads shows that it looks, and sends nothing.</summary>
 internal sealed partial class PhoneMateViewModel
 {
     // why: an answer that comes at once must not leave the screen as if the tap did nothing
@@ -32,6 +32,27 @@ internal sealed partial class PhoneMateViewModel
     /// <summary>Gets what a screen reader calls that movement.</summary>
     public string WaitingName => IsChecking ? "Checking" : "Starting";
 
+    /// <summary>Reads where the Mate stands. A failed read keeps the terminal and offers only "Try again".</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>When the answer is in.</returns>
+    internal async Task Refresh(CancellationToken cancellationToken)
+    {
+        if (IsStarting)
+        {
+            return;
+        }
+
+        var (asked, read) = (_answers, ++_reads);
+        var answer = await _read(cancellationToken).ConfigureAwait(true);
+        // why: a read that started before a restart would put the old session's state back
+        if (asked != _answers || IsStarting || !IsLatest(read))
+        {
+            return;
+        }
+
+        Hear(answer);
+    }
+
     private async Task Check()
     {
         var looking = _looking = new CancellationTokenSource();
@@ -40,11 +61,12 @@ internal sealed partial class PhoneMateViewModel
         try
         {
             var seen = Task.Delay(_shortestLook, Clock, ended);
-            var asked = _answers;
+            var read = ++_reads;
             var answer = await _read(ended).WaitAsync(ended).ConfigureAwait(true);
             await seen.ConfigureAwait(true);
-            // why: a start that answered meanwhile knows more than this read
-            if (asked == _answers && !IsStarting)
+            // why: a start that answered meanwhile ended the look and knows more than this read, also when both waits were already over
+            ended.ThrowIfCancellationRequested();
+            if (IsLatest(read))
             {
                 Hear(answer);
                 SayWhereToLook(answer);
@@ -52,7 +74,7 @@ internal sealed partial class PhoneMateViewModel
         }
         catch (OperationCanceledException)
         {
-            // why: the tab was left or the read was cancelled; what was on the page still stands
+            // why: the tab was left, the start answered or the read was cancelled; what was on the page still stands
         }
         finally
         {
@@ -61,6 +83,18 @@ internal sealed partial class PhoneMateViewModel
                 EndLook();
             }
         }
+    }
+
+    // why: reads can answer out of order, and what a later one showed must stay
+    private bool IsLatest(int read)
+    {
+        if (read < _latestShown)
+        {
+            return false;
+        }
+
+        _latestShown = read;
+        return true;
     }
 
     private void SayWhereToLook(Result<MateStatusView> answer)

@@ -27,6 +27,8 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
     private MateStatusView? _status;
     private bool _shown;
     private int _answers;
+    private int _reads;
+    private int _latestShown;
     private string? _failed;
     private bool _cantTell;
     private bool _unread;
@@ -179,27 +181,6 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
         IsAsking = false;
         EndLook();
         Detach();
-    }
-
-    /// <summary>Reads where the Mate stands. A failed read keeps the terminal and offers only "Try again".</summary>
-    /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>When the answer is in.</returns>
-    internal async Task Refresh(CancellationToken cancellationToken)
-    {
-        if (IsStarting)
-        {
-            return;
-        }
-
-        var asked = _answers;
-        var answer = await _read(cancellationToken).ConfigureAwait(true);
-        // why: a read that started before a restart would put the old session's state back
-        if (asked != _answers || IsStarting)
-        {
-            return;
-        }
-
-        Hear(answer);
     }
 
     public void Dispose()
