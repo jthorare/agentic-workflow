@@ -305,6 +305,22 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         Assert.Equal("{{route.result.reason}}", note.Config["body"]!.GetValue<string>());
     }
 
+    [Theory]
+    [InlineData("tell", null, "done", null)]
+    [InlineData("idle", null, "nothing", null)]
+    [InlineData("expired", null, "stopped", null)]
+    [InlineData("continue_plan", "false", "stopped", "{{decision.answeredBy}}")]
+    [InlineData("revised", null, "stopped", "{{decision.answeredBy}}")]
+    public void Every_way_the_plan_run_succeeds_says_how_it_ended(string from, string? output, string kind, string? by)
+    {
+        var spec = GraphTemplates.Find(Plan)!.Spec;
+
+        var edge = Assert.Single(spec.Edges, e => e.From.Value == from && (output is null || e.Output == output));
+        var node = spec.Nodes.Single(n => n.Id == edge.To);
+
+        Assert.Equal(("run_outcome", kind, by), (node.Type, node.Config["kind"]!.GetValue<string>(), node.Config["by"]?.GetValue<string>()));
+    }
+
     [Fact]
     public void Requires_a_human_and_the_same_card_after_the_wait()
     {
