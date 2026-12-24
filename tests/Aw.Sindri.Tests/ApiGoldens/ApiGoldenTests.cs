@@ -125,7 +125,14 @@ public sealed class ApiGoldenTests
     }
 
     // why: the profile and settings writes stay the owner's until the settings PR (#2374) removes that refusal; PR 5765 opened the rest to sessions
-    private static bool IsStillOwnerOnly(string slug) => slug.StartsWith("profile", StringComparison.Ordinal);
+    private static readonly HashSet<string> _refusedSlugs = new(StringComparer.Ordinal)
+    {
+        "remote-pair-codes",   // why: these sessions don't send this start's token, so they can't be told from a sandboxed one: SND-AUTH-002 (issue 5561)
+        "remote",   // why: the same for reading who may connect
+    };
+
+    private static bool IsStillOwnerOnly(string slug) =>
+        slug.StartsWith("profile", StringComparison.Ordinal) || _refusedSlugs.Contains(slug);
 
     private static string HumanGolden((string Slug, string Scenario) row) =>
         File.ReadAllText(Golden.SourcePath(typeof(ApiGoldenTests).Assembly, ApiGolden.PathOf(row.Slug, row.Scenario)));
