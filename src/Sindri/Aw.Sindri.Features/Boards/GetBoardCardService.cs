@@ -41,17 +41,14 @@ internal sealed class GetBoardCardService(IBoardCards cards, IProjectorStatus st
         }
 
         var board = await boards.Read(detail.Card.Board, detail.Card.Id, caller, cancellationToken).ConfigureAwait(false);
-        if (board.IsError)
-        {
-            return board.Error;
-        }
-
+        // why: the status is an extra; a board that can't be read must not take the card and its reply box away
+        var composed = board.IsError ? null : board.Value;
         var reply = await replies.Read(detail, request.BeforeSeq, request.Limit, cancellationToken).ConfigureAwait(false);
         return reply.IsError
             ? reply.Error
             : new GetBoardCardResponse(status.Current.AsOf, detail.Card, detail.Links, detail.History)
             {
-                Status = board.Value?.Cards.FirstOrDefault(c => c.Card.Id == detail.Card.Id)?.Status ?? CardStatuses.Of(detail.Card),
+                Status = composed?.Cards.FirstOrDefault(c => c.Card.Id == detail.Card.Id)?.Status ?? CardStatuses.Of(detail.Card, composed?.Board.Columns ?? []),
                 Replies = reply.Value.Page.Rows,
                 NextBeforeSeq = reply.Value.Page.Next,
                 Reply = reply.Value.State,

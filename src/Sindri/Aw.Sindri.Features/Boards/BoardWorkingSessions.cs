@@ -32,6 +32,18 @@ internal static class BoardWorkingSessions
         return running;
     }
 
+    /// <summary>When the first of <paramref name="sessions"/> that is in <paramref name="state"/> got there; null when none is, or no source says.</summary>
+    public static DateTimeOffset? Began(SessionState state, SessionSnapshot? snapshot, DateTimeOffset now, IReadOnlyList<string> sessions)
+    {
+        if (Fresh(snapshot, now) is not { } scan)
+        {
+            return null;
+        }
+
+        var linked = sessions.Select(BoardLiveSessionMetadata.BareId).ToHashSet(StringComparer.Ordinal);
+        return scan.Sessions.Where(s => s.State == state && s.Since != default && linked.Overlaps(Names(s))).Min(static s => (DateTimeOffset?)s.Since);
+    }
+
     /// <summary>The snapshot while it is fresh enough to say what the agents do now; else null.</summary>
     public static SessionSnapshot? Fresh(SessionSnapshot? snapshot, DateTimeOffset now) =>
         snapshot is not null && now - snapshot.ObservedAt <= _fresh ? snapshot : null;

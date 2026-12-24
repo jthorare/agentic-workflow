@@ -27,6 +27,10 @@ public sealed record BoardCardRunSummary(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool AsksOwner { get; init; }
 
+    /// <summary>True while every step the run is at only waits on a clock or on a pull request, so nothing works. The card's status says Waiting; no screen reads it.</summary>
+    [JsonIgnore]
+    public bool Parked { get; init; }
+
     /// <summary>True for a failed run of a card in a finished column that started before the card got there; a failure Done itself started stays false.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool BeforeDone { get; init; }
