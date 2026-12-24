@@ -59,9 +59,10 @@ public sealed class SandboxOffProofTests : IDisposable
         Assert.Equal(run["head"], (await _repo.Git("ls-remote", "origin", "refs/heads/" + run["branch"])).Split('\t')[0]);
         Assert.Equal(mainBefore, await _repo.Git("ls-remote", "origin", "refs/heads/main"));
 
-        // a relaunch of the live launch stays on the session it has
+        // a relaunch of the live launch stays on the session it has: the same process, not a new one
+        var pid = PanePid(started);
         _ = Assert.IsType<StartedLaunch>(await launcher.Launch(request, Token));
-        _ = Assert.Single(await File.ReadAllLinesAsync(Path.Combine(_scratch, "starts"), Token));
+        Assert.Equal(pid, PanePid(started));
 
         Assert.True((await launcher.Stop(request.Launch, Token)).IsSuccess);
         Assert.False(_tmux.HasSession(started.Host.Name));
@@ -75,6 +76,28 @@ public sealed class SandboxOffProofTests : IDisposable
         Assert.Equal(run["head"], again["before"]);   // the first launch's commit is still there
         Assert.True((await launcher.Stop(resume.Launch, Token)).IsSuccess);
     }
+
+    [Fact]
+    public async Task A_repos_own_pre_push_hook_is_left_as_it_is_and_the_push_guard_is_not_added()
+    {
+        var (launcher, request) = await Rig(SandboxMode.Off, perRepo: null);
+        var hooks = Directory.CreateDirectory(Path.Combine(_repo!.Path, ".git", "hooks")).FullName;
+        var hook = ExecutableScript.Write(Path.Combine(hooks, "pre-push"), "exit 0\n");
+        var own = await File.ReadAllTextAsync(hook, Token);
+
+        _ = Assert.IsType<StartedLaunch>(await launcher.Launch(request, Token));
+        var run = await Report(request.Launch);
+
+        Assert.Equal(own, await File.ReadAllTextAsync(hook, Token));
+        Assert.Equal("0", run["main"]);   // only the repo's own hook ran, and it lets main through
+        Assert.Equal(run["head"], (await _repo.Git("ls-remote", "origin", "refs/heads/main")).Split('\t')[0]);
+        Assert.True((await launcher.Stop(request.Launch, Token)).IsSuccess);
+    }
+
+    private string PanePid(StartedLaunch started) =>
+        PrivateTmux.Tmux(_tmux.TmuxTmpDir, _tmux.Socket, "display-message", "-p", "-t", started.Host.Name, "#{pane_pid}")?.Trim() is { Length: > 0 } pid
+            ? pid
+            : throw new InvalidOperationException("no pane for " + started.Host.Name);
 
     [Fact]
     public async Task A_repo_set_to_enforce_stays_sandboxed_while_the_global_mode_is_off()
@@ -148,10 +171,12 @@ public sealed class SandboxOffProofTests : IDisposable
     private async Task<Dictionary<string, string>> Report(LaunchId launch)
     {
         var path = Path.Combine(_scratch, "report." + launch.Value);
-        for (var tries = 0; !File.Exists(path) && tries < 600; tries++)
+        for (var tries = 0; !File.Exists(path) && tries < 2400; tries++)   // 120 s: a busy computer is slow to commit and push
         {
             await Task.Delay(50, Token);
         }
+
+        Assert.True(File.Exists(path), "the stand-in agent wrote no report within 120 s: " + path);
 
         return (await File.ReadAllLinesAsync(path, Token)).Select(static l => l.Split('=', 2)).ToDictionary(static p => p[0], static p => p[1], StringComparer.Ordinal);
     }
