@@ -548,3 +548,12 @@ issue	team	wave	size	in_flight	why	blocks_use
 6385	linux	2	M	-	a lost agent never comes back to live	-
 6386	linux	1	S	6030	contract change of seam 1 for work and mac	-
 6388	linux	3	S	-	the smoke run depends on how fast the computer is	-
+6358	linux	2	S	-	a stopped run shows as succeeded	-
+6359	linux	2	S	-	a card with no pull request shows PR and Merged as done	-
+6367	linux	3	S	-	a latency test fails under load, so its red says nothing	-
+6368	linux	2	M	-	two waiting items share one Needs you row	-
+6370	linux	2	S	-	revise takes no reason, so the next plan guesses	-
+6371	linux	3	S	-	the answer tool states one rule as if it held for every copy	-
+6373	linux	2	M	-	the plan after revise is asked of nobody	-
+6374	linux	2	M	-	a question of an ended step can neither be answered nor continued	yes
+6379	linux	2	M	-	a session is not told when its run asks or ends	-
