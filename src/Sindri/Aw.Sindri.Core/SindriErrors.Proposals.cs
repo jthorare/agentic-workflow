@@ -12,4 +12,5 @@ public static partial class SindriErrors
 
     /// <summary>SND-PROP-003: only a held proposal can be released.</summary>
     public static readonly ErrorDefinition ProposalNotReleasable = new("SND-PROP-003", ErrorKind.Conflict, "Only a held proposal can be released");
+
 }

@@ -14,7 +14,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <summary>
 /// 'sindri proposals [--state S]', 'sindri proposal show &lt;id&gt;', 'sindri proposal reject &lt;id&gt;' and 'sindri proposal release &lt;id&gt;' (issue 3787, piece 3), each with --json: clients of the proposal routes.
 /// The reads never start the control plane; reject and release are the owner's and may start it. A proposal's text is model output over transcript text, so it is fenced as untrusted
-/// when stdout isn't a terminal (an agent reading it) or with --fence.
+/// when stdout isn't a terminal (an agent reading it) or with --fence: the verb asks the route for fence=1, so --json carries the fence too (#4219). A session gets the fence whatever it asks.
 /// </summary>
 /// <param name="client">The API client.</param>
 /// <param name="output">Where the verbs write.</param>
@@ -40,12 +40,14 @@ internal sealed class ProposalVerbs(ControlPlaneClient client, Output output, Fu
 
         var fence = line.Fence ?? !(stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected);
         var path = Uri.EscapeDataString(line.Id ?? string.Empty);
+        var fenced = fence ? "1" : null;
+        var query = UrlQuery.Of([("fence", fenced)]);
         return line.Verb switch
         {
-            "list" => await Show(await client.Get<ListProposalsResponse>("/sindri/proposals" + UrlQuery.Of([("state", line.State)]), ct).ConfigureAwait(false), line.Json, l => ListText(l, fence)).ConfigureAwait(false),
-            "show" => await Show(await client.Get<GetProposalResponse>($"/sindri/proposals/{path}", ct).ConfigureAwait(false), line.Json, p => ShowText(p, fence)).ConfigureAwait(false),
-            "release" => await Show(await client.Post<object?, ReleaseProposalResponse>($"/sindri/proposals/{path}/release", body: null, ct).ConfigureAwait(false), line.Json, static r => $"{r.Proposal.Id.Value} released\n").ConfigureAwait(false),
-            _ => await Show(await client.Post<object?, RejectProposalResponse>($"/sindri/proposals/{path}/reject", body: null, ct).ConfigureAwait(false), line.Json, static r => $"{r.Proposal.Id.Value} rejected\n").ConfigureAwait(false),
+            "list" => await Show(await client.Get<ListProposalsResponse>("/sindri/proposals" + UrlQuery.Of([("state", line.State), ("fence", fenced)]), ct).ConfigureAwait(false), line.Json, l => ListText(l, fence)).ConfigureAwait(false),
+            "show" => await Show(await client.Get<GetProposalResponse>($"/sindri/proposals/{path}{query}", ct).ConfigureAwait(false), line.Json, p => ShowText(p, fence)).ConfigureAwait(false),
+            "release" => await Show(await client.Post<object?, ReleaseProposalResponse>($"/sindri/proposals/{path}/release{query}", body: null, ct).ConfigureAwait(false), line.Json, static r => $"{r.Proposal.Id.Value} released\n").ConfigureAwait(false),
+            _ => await Show(await client.Post<object?, RejectProposalResponse>($"/sindri/proposals/{path}/reject{query}", body: null, ct).ConfigureAwait(false), line.Json, static r => $"{r.Proposal.Id.Value} rejected\n").ConfigureAwait(false),
         };
     }
 
@@ -88,11 +90,13 @@ internal sealed class ProposalVerbs(ControlPlaneClient client, Output output, Fu
     private static string Word<TEnum>(TEnum value)
         where TEnum : struct, Enum => value.ToString().ToLowerInvariant();
 
-    // why: model output over transcript text; escaped always, fenced for a reader that may be an agent
+    // why: model output over transcript text; escaped always, fenced for a reader that may be an agent. A text the route already fenced is opened first, so it is cut
+    // inside its fence and fenced once, and it stays fenced whatever this line asked (--no-fence in a session).
     private static string Untrusted(string text, bool fence)
     {
-        var safe = SafeText.Line(SafeText.Escape(text), 2000);
-        return fence ? UntrustedFence.Wrap("proposal", author: null, safe) : safe;
+        var inner = UntrustedFence.Unwrap("sindri:proposal", text);
+        var safe = SafeText.Line(SafeText.Escape(inner ?? text), 2000);
+        return fence || inner is not null ? UntrustedFence.Wrap("proposal", author: null, safe) : safe;
     }
 
     private async Task<int> Show<T>(Result<ApiAnswer<T>> answer, bool json, Func<T, string> render)
