@@ -488,3 +488,14 @@ issue	team	wave	size	in_flight	why	blocks_use
 6242	work	2	S	-	Linear project writes miss the untrusted-text fence	-
 6245	linux	2	M	-	a step waiting on an endless command tells nobody	-
 6247	mac	3	S	-	test computer's Mate stays on Working; address shown	-
+6249	linux	1	S	-	the watcher never calls a main good: mods suite	-
+6254	linux	1	S	#6264	code style check holds the slot for big builds	yes
+6255	work	3	S	-	two removes skip the unfinished-work check	-
+6259	work	1	S	#6274	the hook denies harmless commands on macOS	yes
+6260	work	4	S	-	dead typed-confirmation code and words	-
+6261	linux	1	S	-	a live terminal reads as ended	yes
+6262	linux	3	S	-	a small YAML file keeps Sindri busy 16 s	-
+6266	linux	1	M	-	no card gets to its end alone: push is by hand	yes
+6267	mac	2	S	-	a test fails most full runs on a busy Mac	-
+6268	linux	2	S	#6270	a child outlives the job heavy ended	-
+6272	linux	1	S	-	work waits on the effect field for its workflow files	-
