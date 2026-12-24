@@ -1,6 +1,5 @@
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
-using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
