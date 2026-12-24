@@ -48,7 +48,7 @@ A dispose of a session or forward must return within a short limit even after th
 | `Disconnect` | Ends the link from any state with nothing left undisposed. |
 | `Suspend` | The app calls it when it leaves the screen. A connected link turns into `CheckingLink`. Nothing closes, and nothing is probed until `Resume`. |
 | `Resume` | The app calls it when it is back on the screen. A connected link reads `CheckingLink` until a new probe ends, and the probe starts at once. Idle, or failed with `ConnectionLost`: dials in the background with the stored credential, never pairing and never using a password. With no credential stored, idle stays idle. Any other failure: does nothing. |
-| `NetworkChanged` | The app calls it when the phone has another network. A connected link reads `CheckingLink` and is raced as after a return. A link that waits to try again tries at once. Off the screen, and with no link up, it dials nothing. |
+| `NetworkChanged` | The app calls it when the phone has another network. A connected link reads `CheckingLink` and is raced as after a return. A link that waits to try again tries at once, but no sooner than 2 s after the last dial. Off the screen, and with no link up, it dials nothing. |
 
 ## States
 
@@ -97,7 +97,7 @@ Every text that comes from the computer or the library goes through `LinkRules.C
 9. The phone reports a removed key only for `removed`. It signed in with that key, so `none` means that the computer takes the key from somewhere else, and that is a failure.
 10. Accepting a changed host key or another computer replaces the pin or the paired install and forgets the credential in the same store write.
 11. The remote port comes from `remotePort` in the status on every dial. No constant is used.
-12. Backoff is 1, 2, 4, 8, then 15 seconds. After `LinkEnvironment.ReconnectTries` tries (default 20) the link ends as `ConnectionLost` with the last cause. Right after a return or a changed network the first try has no wait and is not counted, and either one ends a wait that runs.
+12. Backoff is 1, 2, 4, 8, then 15 seconds. After `LinkEnvironment.ReconnectTries` tries (default 20) the link ends as `ConnectionLost` with the last cause. Right after a return or a changed network the first try has no wait, but starts no sooner than 2 s after the last dial, and is not counted, and either one ends a wait that runs.
 13. One call at a time per computer. A second call gets `AW-LINK-002`. `Connect` while connected is a no-op. `Disconnect` is always accepted.
 14. Sindri is found as `sindri` on the PATH, then `$HOME/.local/bin/sindri`, then `$HOME/.agentic-workflow/bin/cs/current/sindri`. None gives exit 127 and `SindriNotInstalled`.
 15. A failed `ComputerChanged` carries the old and the new install id in `LinkState.InstallChange`, and the detail names them.

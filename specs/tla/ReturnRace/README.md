@@ -8,5 +8,5 @@ The race after a return or a changed network, for one computer: the old tunnel i
 - `NothingOpenWhenLocked`, `NoRaceDialAway`: see the module.
 - `HungLeadsToDial`: an old tunnel that says nothing with the app on the screen gets a dial over the network as it is now. `gaps/NoDialForANewRound.cfg` is the first version of this card, which fails it.
 
-The waits between tries, the 2 s between dials that a return or a changed network asks for, and the host key and install id checks are not modelled. The checks are steps of the dial, and `ReturnRaceTests` covers them.
+The waits between tries, the 2 s between the starts of any two dials of a lost or raced link, and the host key and install id checks are not modelled. The checks are steps of the dial, and `ReturnRaceTests` covers them.
 The rest of the link (calls, pairing, scripts) is `specs/tla/PhoneLink`, which does not model this race.
