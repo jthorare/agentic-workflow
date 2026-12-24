@@ -1,0 +1,8 @@
+{
+  "$schema": "../schemas/repo-config/hooks.schema.json",
+  "version": 1,
+  "externalWriteGuard": {
+    "repo": "jthorare/agentic-workflow",
+    "allowUnattended": ["gh pr merge", "gh pr comment", "gh pr review"]
+  }
+}
