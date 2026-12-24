@@ -244,6 +244,7 @@ public sealed class BoardSettlerTests
         Assert.Equal("Done", await rig.Column(card));
     }
 
+    // why: the ignored files of a folder that is gone can't be listed by git, so this also holds the inspector's empty answer for it (issue 6047)
     [Fact]
     public async Task A_tree_whose_folder_is_gone_only_loses_its_record()
     {
