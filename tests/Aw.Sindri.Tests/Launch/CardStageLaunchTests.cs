@@ -136,9 +136,9 @@ public sealed class CardStageLaunchTests
         _ = Assert.IsType<StartedLaunch>(await launcher.Launch(enter, cancellation));
         Assert.Equal("SND-LAUNCH-020", Assert.IsType<FailedLaunch>(await launcher.Launch(Request(home, "flow@1:3"), cancellation)).Error.Code);
         Assert.Equal(2, host.Started.Count);
-        Move(connection, 4, "In Progress");
+        Move(connection, 10, "In Progress");
         await Refused(launcher, exit);
-        Move(connection, 5, "In Review");
+        Move(connection, 11, "In Review");
         await Refused(launcher, exit);
         await Refused(launcher, enter);
         Assert.True((await stages.ChatStage(card, "In Review", 2, cancellation)).IsError);
