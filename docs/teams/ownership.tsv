@@ -547,3 +547,4 @@ issue	team	wave	size	in_flight	why	blocks_use
 6384	linux	3	S	-	card link accepts a session that does not exist	-
 6385	linux	2	M	-	a lost agent never comes back to live	-
 6386	linux	1	S	6030	contract change of seam 1 for work and mac	-
+6388	linux	3	S	-	the smoke run depends on how fast the computer is	-
