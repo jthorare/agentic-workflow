@@ -35,14 +35,9 @@ internal sealed class ImportMapService(IMapFileReader reader, IGraphStore store,
             return map.Error;
         }
 
-        if (MapAccess.Maps(map.Value.Repo, request.Scope) is { } unmapped)
+        if ((MapAccess.Maps(map.Value.Repo, request.Scope) ?? MapKeyScreen.Refusal(map.Value, request.Scope, scrubbers)) is { } refused)
         {
-            return unmapped;
-        }
-
-        if (MapKeyScreen.Refusal(map.Value, request.Scope, scrubbers) is { } secret)
-        {
-            return secret;
+            return refused;
         }
 
         if (!string.Equals(file.Value.Hash, request.ConfirmedHash, StringComparison.OrdinalIgnoreCase))

@@ -1,6 +1,6 @@
+using System.Globalization;
 using Aw.Context.Core;
 using Aw.Context.Core.Graph;
-using Aw.Context.Core.Map;
 using Aw.Context.Core.Sources;
 using Aw.Context.Testing.Engine;
 using Aw.Context.Tests.Map;
@@ -81,9 +81,9 @@ public sealed class ImportMapKeySecretTests : IDisposable
         var key = Maps.Key($"code:src/{text}.ts");
         var (changed, path) = place switch
         {
-            "node" => (map with { Nodes = [.. map.Nodes, new GraphNode(key, "Planted")] }, $"nodes[{map.Nodes.Count}].key"),
-            "alias" => (map with { Aliases = [.. map.Aliases ?? [], new NodeAlias(key, Maps.Key("code:src/layout/PaneResize.ts"))] }, $"aliases[{map.Aliases?.Count ?? 0}].alias"),
-            "decision" => (map with { Decisions = [.. map.Decisions ?? [], new DecisionRow(RecordKey.From($"linear:issue/{text}"), "a quote", "A wording")] }, $"decisions[{map.Decisions?.Count ?? 0}].record"),
+            "node" => (map with { Nodes = [.. map.Nodes, new GraphNode(key, "Planted")] }, string.Create(CultureInfo.InvariantCulture, $"nodes[{map.Nodes.Count}].key")),
+            "alias" => (map with { Aliases = [.. map.Aliases ?? [], new NodeAlias(key, Maps.Key("code:src/layout/PaneResize.ts"))] }, string.Create(CultureInfo.InvariantCulture, $"aliases[{map.Aliases?.Count ?? 0}].alias")),
+            "decision" => (map with { Decisions = [.. map.Decisions ?? [], new DecisionRow(RecordKey.From($"linear:issue/{text}"), "a quote", "A wording")] }, string.Create(CultureInfo.InvariantCulture, $"decisions[{map.Decisions?.Count ?? 0}].record")),
             _ => throw new ArgumentOutOfRangeException(nameof(place)),
         };
         _world.Reader.Put(BadPath, changed, $"planted {place} {text}");

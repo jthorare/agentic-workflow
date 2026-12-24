@@ -23,14 +23,9 @@ internal sealed class PreviewMapService(IMapFileReader reader, IScrubberFactory 
             return map.Error;
         }
 
-        if (MapAccess.Maps(map.Value.Repo, request.Scope) is { } unmapped)
+        if ((MapAccess.Maps(map.Value.Repo, request.Scope) ?? MapKeyScreen.Refusal(map.Value, request.Scope, scrubbers)) is { } refused)
         {
-            return unmapped;
-        }
-
-        if (MapKeyScreen.Refusal(map.Value, request.Scope, scrubbers) is { } secret)
-        {
-            return secret;
+            return refused;
         }
 
         return new MapFilePreview(request.Path, map.Value.Repo, file.Value.Document.Kind, file.Value.Hash, map.Value.Counts);
