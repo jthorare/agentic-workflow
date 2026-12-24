@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Aw.Kernel;
 
 namespace Aw.Sindri.Core.Sandbox.Plan;
@@ -6,7 +7,7 @@ namespace Aw.Sindri.Core.Sandbox.Plan;
 /// The Seatbelt form of a plan (sandbox spec §3.1, SB-9): Seatbelt has no bind mounts, no tmpfs and no network namespace, so it can only allow or deny REAL paths.
 /// Every remapped entry names its host path, the empty home becomes a per-launch folder of links, and what a bind would have hidden is denied, with the allowed entries after the deny that covers them (the last matching rule wins).
 /// </summary>
-internal static class SeatbeltPlan
+internal static partial class SeatbeltPlan
 {
     internal static SandboxPlan Rewrite(SandboxPlan plan, PlanContext c)
     {
@@ -23,6 +24,27 @@ internal static class SeatbeltPlan
         };
     }
 
+    // An unusual place for Sindri's home.
+    [GeneratedRegex("^(/system/volumes/data)?(/private)?/tmp/(msbuild[^/]*|[0-9a-f]+)(/|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex UnusualPlace { get; }
+
+    /// <summary>An unusual place for Sindri's home, the state folder or the owner's home is refused.</summary>
+    /// <param name="unrewritten">The plan before <see cref="Rewrite"/>.</param>
+    /// <param name="c">The plan's context.</param>
+    /// <returns>SND-LAUNCH-015 for such a place, else null.</returns>
+    internal static Error? Places(SandboxPlan unrewritten, PlanContext c)
+    {
+        var host = c.Request.Host;
+        string[] own = [host.Home, host.StateDir, host.SindriHome, c.RunArea];
+        var sindris = own[1..];
+        var moved = unrewritten.Mounts.Where(m => m.Source is not null && !string.Equals(m.Path, "/tmp", StringComparison.Ordinal)).Select(m => m.Path);
+        var unusual = own.Any(UnusualPlace.IsMatch)
+            || sindris.Any(p => moved.Any(folder => Under(p, folder)) || (c.Worktree is { } worktree && Under(p, worktree)));
+        return unusual
+            ? SandboxRefusal.For(SindriErrors.LaunchUnconfinable, SandboxReasons.WorktreeOutsideRepo, "the sandbox can't protect this place: choose another place for Sindri's home and state folder (AW_SINDRI_HOME, AW_STATE_DIR)")
+            : null;
+    }
+
     /// <summary>The rule for a Seatbelt plan: a link sits inside the run area, the launch's own session home (where control.json is linked), or this launch's staged OwnerCopy login directory, and never on its own target, because the run-area preparer replaces whatever is at a link's path.</summary>
     /// <param name="plan">The rewritten plan.</param>
     /// <param name="runArea">The launch's run area.</param>
@@ -37,7 +59,16 @@ internal static class SeatbeltPlan
                 || !(Under(m.Path, runArea)
                     || Under(m.Path, sessionHome)
                     || (stagedLogin is { Length: > 0 } && Under(m.Path, stagedLogin)))));
-        return bad is null ? null : SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsDeny, $"the link '{bad.Path}' would replace a path outside the run area and the session home or point at itself");
+        if (bad is not null)
+        {
+            return SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsDeny, $"the link '{bad.Path}' would replace a path outside the run area and the session home or point at itself");
+        }
+
+        // why: the launcher writes the agent's files beside the plan file, and the profile protects the run area's folder: both must be one place
+        var planFile = plan.Environment.FirstOrDefault(e => string.Equals(e.Name, SandboxEnvironment.Plan, StringComparison.Ordinal))?.Value;
+        return planFile is null || string.Equals(planFile, runArea + "/sandbox-plan.json", StringComparison.Ordinal)
+            ? null
+            : SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsDeny, "the agent's files would not be written to the folder the sandbox protects");
     }
 
     private static bool Under(string path, string directory) =>
@@ -226,6 +257,11 @@ internal static class SeatbeltPlan
         // why: a value already under one of this computer's own folders moves only by an entry for a folder there (the hooks' folders under the state folder), never because that folder happens to lie under /tmp
         private string Rebase(string path)
         {
+            if (Under(path, c.RunArea))
+            {
+                return path;   // the run area never moves
+            }
+
             var own = OnThisComputer(path);
             foreach (var (from, to) in _rebase.OrderByDescending(r => r.From.Length))
             {
