@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Worktrees;
+using Aw.Sindri.Infrastructure.Worktrees;
 using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.Worktrees;
@@ -21,6 +22,7 @@ public sealed class WorktreeUnfinishedTests
     [InlineData("cherry-pick")]
     [InlineData("revert")]
     [InlineData("bisect")]
+    [InlineData("notes merge")]
     public async Task Remove_keeps_a_clean_tree_with_an_operation_under_way(string operation)
     {
         using var rig = await WorktreeRig.Create();
@@ -33,6 +35,55 @@ public sealed class WorktreeUnfinishedTests
         Assert.True(Directory.Exists(tree.Path), "the tree is gone");
         Assert.Equal(SindriErrors.WorktreeInUse.Code, removed.Error.Code);
         Assert.Contains("a " + operation + " is under way", removed.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Remove_takes_a_tree_whose_notes_merge_has_ended()
+    {
+        using var rig = await WorktreeRig.Create();
+        var tree = await Tree(rig);
+        await Start(rig, tree.Path, "notes merge");
+        await TempGitRepo.GitIn(tree.Path, "notes", "--ref=x", "merge", "--abort");
+
+        var removed = await rig.Remove(WorktreeRig.Human(), tree.WorktreeId!.Value.Value);
+
+        Assert.True(removed.IsSuccess, removed.IsError ? removed.Error.Message : null);
+    }
+
+    [Fact]
+    public async Task Remove_runs_no_fsmonitor_program_the_repos_config_names()
+    {
+        using var rig = await WorktreeRig.Create();
+        var tree = await Tree(rig);
+        await Mark(tree.Path, Assume, "hidden.txt");
+        var marker = Path.Combine(rig.Repo.Path, "..", "fsmonitor-ran");
+        var script = Path.Combine(rig.Repo.Path, "..", "fsmonitor.sh");
+        _ = ExecutableScript.Write(script, $"touch '{marker}'\n", "/usr/bin/env bash");
+        _ = await rig.Repo.Git("config", "core.fsmonitor", script);
+
+        var removed = await new GitWorktrees().Remove(tree.Path, Token);
+
+        Assert.False(File.Exists(marker), "the repo's fsmonitor program ran");
+        Assert.True(removed.IsSuccess, removed.IsError ? removed.Error.Message : null);
+    }
+
+    // why: the hidden-change check hashes through the clean filter, as git did when it added the file; a filter that is skipped must not make a change look clean
+    [Theory]
+    [InlineData("as committed\n", true)]
+    [InlineData("work nobody saved\n", false)]
+    public async Task A_marked_file_under_a_clean_filter_is_compared_through_it(string onDisk, bool removes)
+    {
+        using var rig = await WorktreeRig.Create();
+        var tree = await Tree(rig);
+        _ = Directory.CreateDirectory(Path.Combine(rig.Repo.Path, ".git", "info"));
+        await File.WriteAllTextAsync(Path.Combine(rig.Repo.Path, ".git", "info", "attributes"), "hidden.txt filter=strip\n", Token);
+        _ = await rig.Repo.Git("config", "filter.strip.clean", "grep -v '^local '");
+        await Mark(tree.Path, Assume, "hidden.txt");
+        await File.WriteAllTextAsync(Path.Combine(tree.Path, "hidden.txt"), "local only\n" + onDisk, Token);
+
+        var removed = await new GitWorktrees().Remove(tree.Path, Token);
+
+        Assert.Equal(removes, removed.IsSuccess);
     }
 
     [Theory]
@@ -143,12 +194,19 @@ public sealed class WorktreeUnfinishedTests
     {
         // a second commit on HEAD's change: merging or picking it changes nothing, so the tree stays clean
         var side = await rig.Repo.Git("-C", tree, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit-tree", "HEAD^{tree}", "-p", "HEAD~1", "-m", "side");
+        if (string.Equals(operation, "notes merge", StringComparison.Ordinal))
+        {
+            _ = await rig.Repo.Git("-C", tree, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "notes", "--ref=x", "add", "-m", "one");
+            _ = await rig.Repo.Git("-C", tree, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "notes", "--ref=y", "add", "-m", "two");
+        }
+
         string[] args = operation switch
         {
             "rebase" => ["rebase", "--exec", "false", "HEAD~1"],
             "merge" => ["merge", "--no-ff", "--no-commit", "-s", "ours", side],
             "cherry-pick" => ["cherry-pick", side],
             "revert" => ["revert", "--no-commit", "HEAD"],
+            "notes merge" => ["notes", "--ref=x", "merge", "y"],
             _ => ["bisect", "start"],
         };
         _ = await rig.Repo.Run(["-C", tree, "-c", "user.email=test@example.invalid", "-c", "user.name=test", .. args]);   // why: rebase and cherry-pick stop with an exit code, which is the state under test
