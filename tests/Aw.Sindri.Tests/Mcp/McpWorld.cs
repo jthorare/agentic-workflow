@@ -39,6 +39,16 @@ internal sealed class McpWorld : IAsyncDisposable
 
     public Task Settle(CancellationToken ct) => ViewScenarios.CatchUp(Host, ct);
 
+    /// <summary>Stops the pump: from here only the test runs the projector, so a rebuild it requests stays open until it calls <see cref="Settle"/>.</summary>
+    public async ValueTask StopPump()
+    {
+        if (_pump is not null)
+        {
+            await _pump.DisposeAsync();
+            _pump = null;
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (_pump is not null)
