@@ -18,4 +18,7 @@ public sealed record GetBoardCardResponse(AsOf AsOf, BoardCardRow Card, IReadOnl
 
     /// <summary>Where a new reply would go.</summary>
     public CardReplyState? Reply { get; init; }
+
+    /// <summary>The card's seat, as GET /sindri/boards/cards/{card}/agent answers it; null while that read is not built (issue 6030).</summary>
+    public CardAgentSeat? Agent { get; init; }
 }

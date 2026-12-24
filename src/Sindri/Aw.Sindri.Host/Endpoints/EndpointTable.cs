@@ -67,7 +67,7 @@ internal static class EndpointTable
         _ = queries.MapListLinearProjects();
         _ = queries.MapGetProject();
         _ = queries.MapTodoReads();
-        _ = queries.MapBoardReads().MapMateRead();
+        _ = queries.MapBoardReads().MapWakeRead().MapMateRead();
         _ = queries.MapHomeReads();
         _ = queries.MapUsageReads();
         _ = queries.MapWorkflowReads();
@@ -136,7 +136,7 @@ internal static class EndpointTable
         _ = commands.MapApproveProfile();
         _ = commands.MapCancelJob().MapRunWorkflow().MapCancelWorkflowRun().MapArmWorkflowTimer().MapRerunWorkflowRun().MapMarkWorkflowRunSeen().MapClearNotices().MapWorkflowWrites().MapAgentNodeControl().MapAnswerQuestion().MapResumeWorkflow().MapReopenTriage();
         _ = commands.MapResumeJob();
-        _ = commands.MapCloseItem().MapProjectWrites().MapConnectionWrites().MapMemoryWrites().MapResourceWrites().MapWorktreeWrites().MapToolkitWrites().MapProposalWrites().MapChangeLinearIssue().MapLinearTriageWrites().MapTodoWrites().MapBoardWrites().MapFocusRexSession().MapMintGatewayToken().MapMateWrites().MapBindAgent().MapHomeWrites();
+        _ = commands.MapCloseItem().MapProjectWrites().MapConnectionWrites().MapMemoryWrites().MapResourceWrites().MapWorktreeWrites().MapToolkitWrites().MapProposalWrites().MapChangeLinearIssue().MapLinearTriageWrites().MapTodoWrites().MapBoardWrites().MapFocusRexSession().MapMintGatewayToken().MapMateWrites().MapBindAgent().MapHomeWrites().MapWakeWrites();
         _ = commands.MapEndLearnMode().MapAllowDenial();
         _ = commands.MapOpenItem();
         _ = commands.MapPauseService();
