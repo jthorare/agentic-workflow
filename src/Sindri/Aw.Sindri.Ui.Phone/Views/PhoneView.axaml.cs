@@ -1,7 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Platform;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace Aw.Sindri.Ui.Phone.Views;
 
@@ -10,10 +13,16 @@ internal sealed partial class PhoneView : UserControl
 {
     private IInsetsManager? _insets;
     private IInputPane? _keyboard;
+    private bool _closed;
 
     public PhoneView()
     {
         InitializeComponent();
+        AddHandler(KeyDownEvent, OnReturn);
+        AddHandler(TappedEvent, OnTapped, handledEventsToo: true);
+        AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
+        // why: a box grows with its text, which pushes the button under it down behind the keyboard
+        AddHandler(TextBox.TextChangedEvent, (_, _) => KeepInView());
     }
 
     /// <inheritdoc />
@@ -43,6 +52,42 @@ internal sealed partial class PhoneView : UserControl
         Fit();
     }
 
+    // why: iOS closes the keyboard after Return, while a one-line box keeps its focus, and a tap opens the keyboard only when the focus
+    // changes. A box where Return does something (the Mate's, the terminal's) has marked the key as handled or accepts it.
+    private void OnReturn(object? sender, KeyEventArgs e)
+    {
+        if (e is { Key: Key.Enter, KeyModifiers: KeyModifiers.None, Source: TextBox { AcceptsReturn: false } })
+        {
+            _ = TopLevel.GetTopLevel(this)?.FocusManager?.Focus(element: null);
+        }
+    }
+
+    // why: an iPhone keyboard has no key that hides it, and the tab bar is away while it is up. As in iPhone apps, a tap beside the controls puts
+    // it away. A drag that scrolls raises no tap. The controls are looked for under the finger, so that a disabled one counts too.
+    private void OnTapped(object? sender, TappedEventArgs e)
+    {
+        // why: the source too, for a button that hid itself on this very tap, as the paste question's do
+        if (Classes.Contains("typing") && !IsControl(e.Source as Visual) && !this.GetVisualsAt(e.GetPosition(this)).Any(IsControl))
+        {
+            _ = TopLevel.GetTopLevel(this)?.FocusManager?.Focus(element: null);
+            _closed = true;
+        }
+    }
+
+    // why: the page moves as the keyboard goes, so the second tap of a double tap can find a button under the finger that was not there: it
+    // would send a half-typed reply. That press is nobody's; the platform says how close in time and place makes it the second.
+    private void OnPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_closed && e.ClickCount > 1)
+        {
+            e.Handled = true;
+        }
+
+        _closed = false;
+    }
+
+    private static bool IsControl(Visual? visual) => visual?.GetSelfAndVisualAncestors().Any(static v => v is Button or TextBox) == true;
+
     private void OnEdges(object? sender, SafeAreaChangedArgs e) => Fit();
 
     private void OnKeyboard(object? sender, InputPaneStateEventArgs e) => Fit();
@@ -69,11 +114,26 @@ internal sealed partial class PhoneView : UserControl
         Resources["Edge.Tabs.Bleed"] = new Thickness(-edges.Left, 0, -edges.Right, -below);
         Resources["Edge.Tabs.Inset"] = new Thickness(edges.Left, 0, edges.Right, below);
 
+        // HomeView hides its tab bar under this class, so it follows the keyboard alone and no touch.
+        Classes.Set("typing", keyboard > 0);
+
         // A screen scrolls to a box that takes the focus, not to one the keyboard comes up over.
-        if (keyboard > 0 && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control focused)
+        KeepInView();
+    }
+
+    // What is marked "keep" around the box, a button under it included, comes up first; the box itself has the last word.
+    private void KeepInView()
+    {
+        if (Classes.Contains("typing") && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control focused)
         {
             // why: the screen has its new height only after the next layout
-            Dispatcher.UIThread.Post(focused.BringIntoView, DispatcherPriority.Background);
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    focused.GetVisualAncestors().OfType<Control>().FirstOrDefault(static c => c.Classes.Contains("keep"))?.BringIntoView();
+                    focused.BringIntoView();
+                },
+                DispatcherPriority.Background);
         }
     }
 

@@ -67,7 +67,7 @@ public interface IWorktreeInspector
     /// <summary>What git ignores in the worktree and a remove would delete without a word: neither <see cref="Inspect"/> nor 'git worktree remove' counts these files.</summary>
     /// <param name="path">The worktree's folder.</param>
     /// <param name="cancellationToken">Cancels the git call.</param>
-    /// <returns>Paths relative to the worktree, a wholly ignored folder as one path that ends with '/'. Links and folders that hold no file are left out: nothing is lost with them. Null when git can't list them, or this inspector can't tell.</returns>
+    /// <returns>Paths relative to the worktree, a wholly ignored folder as one path that ends with '/'. Links and folders that hold no file are left out: nothing is lost with them. Empty when the folder is gone. Null when git can't list them, or this inspector can't tell.</returns>
     public ValueTask<IReadOnlyList<string>?> Ignored(string path, CancellationToken cancellationToken) => ValueTask.FromResult<IReadOnlyList<string>?>(null);
 
     /// <summary>The status lines of a dirty tree, for the SND-WT-004 message.</summary>
