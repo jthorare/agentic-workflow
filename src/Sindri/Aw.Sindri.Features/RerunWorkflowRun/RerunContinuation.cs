@@ -114,13 +114,13 @@ internal sealed class RerunContinuation(IWorkflowRunStore runs, IContinuationGua
         return launches;
     }
 
-    // Every session of the step that started must have a recorded end, and at least one must have started.
+    // Every session of the step must have a recorded end or a failed launch, and at least one must be recorded. The terminal and process checks still ask about a failed one.
     private async ValueTask<string?> Unended(IReadOnlyList<LaunchId> launches, CancellationToken cancellationToken)
     {
         var started = false;
         foreach (var launch in launches)
         {
-            if (sessions is null || await sessions.Get(launch, cancellationToken).ConfigureAwait(false) is not { IsSuccess: true } view || view.Value is { Ended: null })
+            if (sessions is null || await sessions.Get(launch, cancellationToken).ConfigureAwait(false) is not { IsSuccess: true } view || view.Value is { Ended: null, State: not LaunchState.Failed })
             {
                 return $"the end of {launch.Value} isn't recorded, so its agent may still run";
             }
