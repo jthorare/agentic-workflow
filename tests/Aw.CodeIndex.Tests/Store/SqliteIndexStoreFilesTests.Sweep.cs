@@ -5,7 +5,7 @@ namespace Aw.CodeIndex.Tests.Store;
 public sealed partial class SqliteIndexStoreFilesTests
 {
     private const string OldUlid = "01JC0000000000000000000000";
-    private const string OtherUlid = "01JC0000000000000000000001";
+    private const string NewerUlid = "7ZZZZZZZZZZZZZZZZZZZZZZZZZ";
 
     [Fact]
     public async Task Sweep_deletes_old_leftovers_with_their_sidecars_and_nothing_else()
@@ -15,7 +15,7 @@ public sealed partial class SqliteIndexStoreFilesTests
         var leftover = Leave($"fixture.{OldUlid}.db", old: true);
         var leftoverWal = Leave($"fixture.{OldUlid}.db-wal", old: true);
         var leftoverShm = Leave($"fixture.{OldUlid}.db-shm", old: true);
-        var young = Leave($"fixture.{OtherUlid}.db", old: false);
+        var young = Leave($"fixture.{NewerUlid}.db", old: false);
         var notAnIndex = Leave("fixture.notes.db", old: true);
         var otherRepo = Leave($"fixture.extra.{OldUlid}.db", old: true);
         var oldLive = LiveFile;
@@ -24,27 +24,79 @@ public sealed partial class SqliteIndexStoreFilesTests
         Assert.True((await store.Sweep(_repo, _none)).IsSuccess);
 
         Assert.False(File.Exists(leftover) || File.Exists(leftoverWal) || File.Exists(leftoverShm));
-        Assert.True(File.Exists(young), "a file younger than 10 minutes may still be open in a reader");
+        Assert.True(File.Exists(young), "a young file newer than the live one may be a build that is being made");
         Assert.True(File.Exists(notAnIndex), "the pattern is exact: a name that is not a ULID is not an index file");
         Assert.True(File.Exists(otherRepo), "another repo's files, even one whose name starts with this repo's, are not touched");
         Assert.True(File.Exists(oldLive), "the file the pointer names is never swept");
     }
 
     [Fact]
-    public async Task Sweep_keeps_the_running_builds_file_however_old_and_removes_superseded_ones()
+    public async Task Sweep_keeps_the_running_builds_file_however_old()
+    {
+        var store = Store();
+        await Publish(store);
+        var build = (await store.BeginBuild(_repo, incremental: true, _none)).Value;
+        await using (build)
+        {
+            var running = Assert.Single(Directory.GetFiles(Indexes, "fixture.*.db"), f => !string.Equals(f, LiveFile, StringComparison.Ordinal));
+            File.SetLastWriteTimeUtc(running, _now.UtcDateTime.AddHours(-1));
+
+            Assert.True((await store.Sweep(_repo, _none)).IsSuccess);
+
+            Assert.True(File.Exists(running));
+        }
+    }
+
+    [Fact]
+    public async Task Sweep_removes_a_superseded_file_at_once_when_no_reader_has_it_gh6149()
     {
         var store = Store();
         await Publish(store);
         var superseded = LiveFile;
         await Publish(store);
-        File.SetLastWriteTimeUtc(superseded, _now.UtcDateTime.AddHours(-1));
-        var running = Leave($"fixture.{OldUlid}.db", old: true);
-        await File.WriteAllTextAsync(Path.Combine(Indexes, "fixture.building"), OldUlid + "\n", _none);
+        File.SetLastWriteTimeUtc(superseded, _now.UtcDateTime);
 
         Assert.True((await store.Sweep(_repo, _none)).IsSuccess);
 
         Assert.False(File.Exists(superseded));
-        Assert.True(File.Exists(running));
+        Assert.Equal([LiveFile], Directory.GetFiles(Indexes, "fixture.*.db"));
+        Assert.DoesNotContain(Directory.GetFiles(Indexes), f => f.StartsWith(superseded, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Sweep_keeps_a_file_a_reader_has_open_and_removes_it_after_gh6149()
+    {
+        var store = Store();
+        await Publish(store);
+        var read = LiveFile;
+        var reader = (await store.OpenRead(_repo, _none)).Value;
+        await using (reader)
+        {
+            await Publish(store);
+            File.SetLastWriteTimeUtc(read, _now.UtcDateTime.AddHours(-1));
+
+            // Another store stands in for another process: what protects the file is on the disk, not in this object.
+            Assert.True((await Store().Sweep(_repo, _none)).IsSuccess);
+
+            Assert.True(File.Exists(read));
+        }
+
+        Assert.True((await store.Sweep(_repo, _none)).IsSuccess);
+
+        Assert.False(File.Exists(read));
+    }
+
+    [Fact]
+    public async Task Sweep_removes_the_file_of_a_build_that_died_gh6149()
+    {
+        var store = Store();
+        await Publish(store);
+        var dead = Leave($"fixture.{NewerUlid}.db", old: true);
+        await File.WriteAllTextAsync(Path.Combine(Indexes, "fixture.building"), NewerUlid + "\n", _none);
+
+        Assert.True((await Store().Sweep(_repo, _none)).IsSuccess);
+
+        Assert.False(File.Exists(dead));
     }
 
     [Fact]
