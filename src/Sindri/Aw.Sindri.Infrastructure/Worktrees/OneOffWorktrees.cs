@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Worktrees;
@@ -14,18 +15,58 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 /// The worktree of a one-off session (agents spec §15.4). The folder comes from the toolkit's 'skills/_shared/worktree-path.sh' (one root per repo), the base is the repo's remote default branch (the local copy of origin/HEAD, no fetch, so as fresh as the last fetch; then origin/main, origin/master, local main, master, and only then HEAD: a main checkout parked on someone's feature branch or a stale commit must not seed a new session, #5511 PR 3), and the checkout is made by
 /// <see cref="IWorktrees"/>, which never forces. A name whose folder or branch exists gets '-2', '-3'. Makes in one repo run one at a time (#3472): the lock is keyed by the repo's git common dir,
 /// which git gives as a real path, so two starts with the same name at once, through a symlink, or from a linked worktree of the same repo, can't both pass the name check and share one checkout.
-/// 'rev-parse --path-format=absolute' needs git 2.31 or later.
+/// 'rev-parse --path-format=absolute' needs git 2.31 or later. A make has no fixed time: it is given up when no file was written for <paramref name="quiet"/>, and then the half-made tree and its branch are removed.
 /// </summary>
 /// <param name="worktrees">Makes and removes the checkout.</param>
 /// <param name="environment">Reads one environment variable (AW_TOOLKIT, HOME).</param>
-internal sealed class OneOffWorktrees(IWorktrees worktrees, Func<string, string?> environment) : IOneOffWorktrees
+/// <param name="quiet">How long a make may go on without writing a file; null for 60 s.</param>
+internal sealed class OneOffWorktrees(IWorktrees worktrees, Func<string, string?> environment, TimeSpan? quiet = null) : IOneOffWorktrees
 {
     private const int Attempts = 20;
     private static readonly string[] _baseRefs = ["refs/remotes/origin/HEAD", "refs/remotes/origin/main", "refs/remotes/origin/master", "refs/heads/main", "refs/heads/master"];
     private static readonly TimeSpan _scriptBudget = TimeSpan.FromSeconds(10);
+    private readonly TimeSpan _quiet = quiet ?? TimeSpan.FromSeconds(60);
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _repoLocks = new(StringComparer.Ordinal);
 
     public async ValueTask<Result<OneOffWorktree>> Make(string repoPath, string name, CancellationToken cancellationToken)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var tree = new StrongBox<string?>();
+        var making = MakeOne(repoPath, name, tree, limit.Token);
+        try
+        {
+            await StopWhenQuiet(making, tree, limit).ConfigureAwait(false);
+            return await making.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return SindriErrors.WorktreeGitFailed.With(string.Create(CultureInfo.InvariantCulture, $"no file was written for {_quiet.TotalSeconds} s, so it was stopped and nothing was left behind (fix: start it again)"));
+        }
+    }
+
+    /// <summary>Waits for the make, and cancels it once the tree's files take no more bytes than a <see cref="_quiet"/> ago. One walk of the tree per <see cref="_quiet"/>.</summary>
+    private async Task StopWhenQuiet(Task making, StrongBox<string?> tree, CancellationTokenSource limit)
+    {
+        long? before = null;
+        while (await Task.WhenAny(making, Task.Delay(_quiet, limit.Token)).ConfigureAwait(false) != making)
+        {
+            if (limit.IsCancellationRequested)
+            {
+                return;   // the caller left: the make ends by itself
+            }
+
+            var now = tree.Value is { } path && Directory.Exists(path) ? WorktreeSizeCache.Walk(path, CancellationToken.None) ?? -1 : before;   // -1: files went away under the walk, so something works there
+            if (now == before)
+            {
+                await limit.CancelAsync().ConfigureAwait(false);
+                return;
+            }
+
+            before = now;
+        }
+    }
+
+    private async Task<Result<OneOffWorktree>> MakeOne(string repoPath, string name, StrongBox<string?> tree, CancellationToken cancellationToken)
     {
         var repo = await GitProcess.Run(repoPath, ["rev-parse", "--path-format=absolute", "--git-common-dir", "HEAD"], cancellationToken).ConfigureAwait(false);
         var lines = repo.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -38,7 +79,7 @@ internal sealed class OneOffWorktrees(IWorktrees worktrees, Func<string, string?
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return await MakeLocked(repoPath, await BaseFor(repoPath, lines[1], cancellationToken).ConfigureAwait(false), name, cancellationToken).ConfigureAwait(false);
+            return await MakeLocked(repoPath, await BaseFor(repoPath, lines[1], cancellationToken).ConfigureAwait(false), name, tree, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -61,7 +102,7 @@ internal sealed class OneOffWorktrees(IWorktrees worktrees, Func<string, string?
         return head;
     }
 
-    private async ValueTask<Result<OneOffWorktree>> MakeLocked(string repoPath, string head, string name, CancellationToken cancellationToken)
+    private async ValueTask<Result<OneOffWorktree>> MakeLocked(string repoPath, string head, string name, StrongBox<string?> tree, CancellationToken cancellationToken)
     {
         for (var attempt = 1; attempt <= Attempts; attempt++)
         {
@@ -78,6 +119,7 @@ internal sealed class OneOffWorktrees(IWorktrees worktrees, Func<string, string?
                 continue;
             }
 
+            tree.Value = path.Value;
             var made = await worktrees.Create(new WorktreeRequest(repoPath, head, candidate, path.Value), cancellationToken).ConfigureAwait(false);
             return made.IsError ? made.Error : new OneOffWorktree(made.Value.Path, made.Value.Branch);
         }
@@ -123,6 +165,10 @@ internal sealed class OneOffWorktrees(IWorktrees worktrees, Func<string, string?
             return process.ExitCode == 0 && path.StartsWith('/')
                 ? path
                 : SindriErrors.WorktreeInvalid.With($"worktree-path.sh refused: {(await error.ConfigureAwait(false)).Trim()}");
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return SindriErrors.WorktreeInvalid.With($"{script} didn't answer within 10 s (fix: start it again)");
         }
         catch (Win32Exception e)
         {

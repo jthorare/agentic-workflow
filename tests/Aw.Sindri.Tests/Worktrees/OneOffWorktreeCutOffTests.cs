@@ -69,6 +69,31 @@ public sealed class OneOffWorktreeCutOffTests : IDisposable
         Assert.Equal(commit, await repo.Git("rev-parse", "refs/heads/fix-login"), StringComparer.Ordinal);
     }
 
+    [Fact]
+    public async Task A_checkout_that_writes_no_file_for_the_quiet_time_is_given_up_and_says_how_to_go_on()
+    {
+        var repo = await SlowRepo("sleep 60");
+
+        var made = await Sut(TimeSpan.FromSeconds(3)).Make(repo.Path, "fix-login", Token);
+
+        Assert.True(made.IsError);
+        Assert.Contains("no file was written for 3 s", made.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("start it again", made.Error.Message, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(TreeOf("fix-login")), "the half-made tree is still there");
+        Assert.Empty(await repo.Git("branch", "--list", "fix-login*"));
+    }
+
+    [Fact]
+    public async Task A_checkout_that_takes_longer_than_the_quiet_time_but_still_writes_files_is_finished()
+    {
+        var repo = await SlowRepo("sleep 0.6", files: 10);
+
+        var made = await Sut(TimeSpan.FromSeconds(3)).Make(repo.Path, "fix-login", Token);
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : null);
+        Assert.Equal(10, Directory.GetFiles(made.Value.Path, "*.slow").Length);
+    }
+
     /// <summary>Makes the worktree and cancels while git's filter holds the checkout.</summary>
     private async Task CutOff(TempGitRepo repo, string name, Func<Task>? before = null)
     {
@@ -100,12 +125,12 @@ public sealed class OneOffWorktreeCutOffTests : IDisposable
         }
     }
 
-    private OneOffWorktrees Sut()
+    private OneOffWorktrees Sut(TimeSpan? quiet = null)
     {
         var toolkit = Path.Combine(_home.Path, "toolkit");
         var shared = Directory.CreateDirectory(Path.Combine(toolkit, "skills", "_shared")).FullName;
         File.WriteAllText(Path.Combine(shared, "worktree-path.sh"), $"#!/usr/bin/env bash\nprintf '%s\\n' \"{TreeOf("$1")}\"\n");
-        return new OneOffWorktrees(new GitWorktrees(), name => name == "AW_TOOLKIT" ? toolkit : null);
+        return new OneOffWorktrees(new GitWorktrees(), name => name == "AW_TOOLKIT" ? toolkit : null, quiet);
     }
 
     /// <summary>A repo with 'a.txt' and <paramref name="files"/> files '*.slow', each held by <paramref name="hold"/> while git checks it out.</summary>
