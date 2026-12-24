@@ -33175,3 +33175,6 @@ Aw.Sindri.Core.Graph.Blocks.BoardWoken.AskAgain.init -> void
 const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AskAgainField = "askAgain" -> string!
 const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AskEverySeconds = 300 -> int
 const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AskForSeconds = 43200 -> int
+Aw.Sindri.Core.Launch.IOpenTerminalPane.StartedBySindri.get -> bool
+Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.get -> bool
+Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.init -> void

@@ -1,3 +1,4 @@
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
@@ -34,4 +35,31 @@ public sealed class SnapshotTerminalPaneLocatorTests
         Assert.True(found.IsError);
         Assert.Equal("SND-AGENT-016", found.Error.Code);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_launch_is_started_by_Sindri_and_a_session_the_owner_opened_is_not()
+    {
+        var snapshot = new InMemorySessionSnapshot();
+        snapshot.Publish(new SessionSnapshot(
+        [
+            Observed("owners", new HostInfo("tmux", "tmux") { Tmux = new TmuxFacts("/tmp/tmux-1000/default", "default", "work", "%1") }),
+            Observed("launched", new HostInfo("tmux", "tmux") { Tmux = new TmuxFacts("/tmp/tmux-1000/" + TmuxHostOptions.DefaultSocket, "sindri", "snd-x", "%2") }),
+            Observed("owners-rex", new HostInfo("rex", "rex") { RexBlock = "blk_1" }),
+            Observed("launched-rex", new HostInfo("rex", "rex") { RexBlock = "blk_2" }) with { LaunchId = A.FirstLaunchId },
+        ], [], [], KnownInstants.Epoch));
+        var locator = new SnapshotTerminalPaneLocator(snapshot, new TmuxHostOptions());
+
+        var started = new Dictionary<string, bool>(StringComparer.Ordinal);
+        foreach (var id in (string[])[LaunchSessionName.For(A.FirstLaunchId), "owners", "launched", "owners-rex", "launched-rex"])
+        {
+            var found = await locator.Find(new SessionRef(AgentId.From("claude-code"), SessionId.From(id)), Token);
+            Assert.True(found.IsSuccess, found.IsError ? found.Error.Message : null);
+            started[id] = found.Value.StartedBySindri;
+        }
+
+        Assert.Equal([true, false, true, false, true], started.Values);
+    }
+
+    private static ObservedSession Observed(string id, HostInfo host) =>
+        new(new SessionRef(AgentId.From("claude-code"), SessionId.From(id)), 100, 1, SessionState.Idle, StateSource.Record, KnownInstants.Epoch) { Host = host };
 }
