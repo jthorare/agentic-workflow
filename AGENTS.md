@@ -234,6 +234,8 @@ Many agents share one computer. On 2026-12-23, nine agents compiled at once outs
 
 ## Merge Gate
 
+For the three teams, `docs/teams/protocol.md` section 5 decides which of these run before a merge and which run on main afterwards.
+
 Before merging any PR:
 1. `dotnet build -warnaserror` reports zero warnings; `dotnet test --solution AgenticWorkflow.slnx --filter-trait "Lane=unit" --ignore-exit-code 8` and `dotnet test --solution AgenticWorkflow.slnx --filter-trait "Lane=integration" --ignore-exit-code 8` pass within their budgets (`node scripts/ci/lane-budgets.mjs`, LANE-PKG-001; the heavy lane runs only by hand, by a lane or the owner on their own box, never on CI (owner, 2026-10-29)); `dotnet format --verify-no-changes` is clean, `scripts/dotnet-verify-packages.sh` passes, and the ratchet baseline block at the end of `.editorconfig` didn't grow
 2. Every bash suite passes (`bash scripts/ci/bash-tests.sh`; the list is in `docs/testing/bash-suites.md`)
