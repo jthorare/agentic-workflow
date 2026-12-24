@@ -11,7 +11,7 @@ namespace Aw.Sindri.Tests.Sandbox.Denials;
 /// <summary>The denial counters on disk: one file per launch under the launcher's 'denials' folder, where the counter writes it.</summary>
 public sealed class DiskDenialFilesTests : IDisposable
 {
-    private static readonly System.Text.Json.JsonSerializerOptions _json = AwJson.CreateOptions(SindriJsonContext.Default);
+    private static readonly System.Text.Json.JsonSerializerOptions _json = SindriJson.CreateOptions();
     private static readonly DateTimeOffset _at = new(2026, 10, 27, 9, 0, 0, TimeSpan.Zero);
 
     private readonly TempHome _home = new();

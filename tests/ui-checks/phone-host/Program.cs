@@ -86,6 +86,13 @@ internal sealed class Observer(Action<string> say) : ILinkObserver
 // Everything the iPhone would keep or ask: kept in memory for the life of the process.
 internal sealed class Memory(Action<string> say) : ILinkSecrets, ILinkKeys, IPhoneStore, IAppLock, IPhoneSystem, IClipboard, IIdGenerator
 {
+    // The pictures never change the network.
+    public event EventHandler? NetworkChanged
+    {
+        add { }
+        remove { }
+    }
+
     private readonly ConcurrentDictionary<ComputerId, StoredLink> _links = new();
     private readonly ConcurrentDictionary<ComputerId, SoftKey> _keys = new();
     private PhoneData _data = PhoneData.New;

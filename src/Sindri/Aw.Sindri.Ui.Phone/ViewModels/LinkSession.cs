@@ -149,6 +149,15 @@ internal sealed partial class LinkSession
     /// <param name="computer">Which computer.</param>
     internal void CheckNow(ComputerId computer) => _links.Find(computer)?.CheckNow();
 
+    /// <summary>The phone has another network: the connected computer's link is raced against a new one. Under the lock there is no link to tell.</summary>
+    internal void NetworkChanged()
+    {
+        if (_up is { } computer)
+        {
+            _ = _links.Find(computer.Id)?.NetworkChanged();
+        }
+    }
+
     /// <summary>The app is back: the connected computer is probed, or dialled again when the lock closed it. It never pairs and never asks for a password.</summary>
     internal void Resume()
     {
