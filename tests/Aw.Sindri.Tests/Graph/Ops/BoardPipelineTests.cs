@@ -189,7 +189,7 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         Assert.Equal(("revise", "work"), (question["rerunOn"]!.GetValue<string>(), question["rerunFrom"]!.GetValue<string>()));
         Assert.DoesNotContain(spec.Nodes, static n => n.Id.Value is "replan" or "revised");
         var outcome = spec.Nodes.Single(static n => n.Id.Value == "revised_outcome").Config["text"]!.GetValue<string>();
-        Assert.Contains("A new plan is being made", outcome, StringComparison.Ordinal);
+        Assert.Contains("Your changes are saved. A new plan starts when no other run of this workflow is running.", outcome, StringComparison.Ordinal);
     }
 
     [Theory]
