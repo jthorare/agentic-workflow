@@ -329,6 +329,53 @@ test_flags_around_the_merge_rules_are_refused() {
   echo "PASS: test_flags_around_the_merge_rules_are_refused"
 }
 
+# A `#` that only looks like a comment to a simple reader must not drop the rest of the line, with a second merge in it.
+test_a_hash_hides_no_second_command() {
+  local r c bad=""
+  r="$(make_repo "$FULL_CONFIG")"
+  # shellcheck disable=SC2016
+  for c in 'echo "$(echo "see #12")"' 'echo "${x:-"a #b"}"' 'echo `true # x`' 'echo ${x:-a #b}' 'echo "`echo "a #b"`"' 'echo $[ 1 #b ]' \
+           '(( 1 #b ))' 'echo @(a #b)' 'a=(x "y #z")'; do
+    (expect_in deny "$r" "gh pr merge 1 -R acme/app; $c; gh pr merge 2 -R other/app" "a hash hides a second merge") || bad=1
+  done
+  [ -z "$bad" ] || exit 1
+  echo "PASS: test_a_hash_hides_no_second_command"
+}
+
+# A redirect's target is dropped, so it must be a plain name. bash expands the word after >& again, even in single quotes. These rows
+# come from random command lines run against a real bash with a stub gh.
+test_a_redirect_hides_no_second_command() {
+  local r c bad=""
+  r="$(make_repo "$FULL_CONFIG")"
+  # shellcheck disable=SC2016
+  for c in ">&'o \$(gh pr merge 2 -R other/app)'" '> "$(gh pr merge 2 -R other/app)"' '> x`gh pr merge 2 -R other/app`' \
+           '>& `gh pr merge 2 -R other/app`' "> 'o \$(gh pr merge 2)'" '> $F' $'>\\\n# x; gh pr merge 2 -R other/app' '>&& gh pr merge 2 -R other/app' \
+           '; 2>&-gh "pr" merge 2 -R other/app'; do
+    (expect_in deny "$r" "gh pr merge 1 -R acme/app; echo hi $c" "a redirect hides a second merge") || bad=1
+    (expect_in deny "$r" "gh pr merge 1 -R acme/app $c" "a redirect of the command itself") || bad=1
+  done
+  [ -z "$bad" ] || exit 1
+  for c in '> /tmp/o.txt' '>> o' '2>/dev/null' '>/dev/null 2>&1' '&> ~/o' '>| "o"' '< /dev/null' '2>&-'; do
+    expect_in allow "$r" "gh pr merge 1 -R acme/app $c" "a plain redirect"
+  done
+  expect_reason "$r" 'gh pr merge 1 -R acme/app > $F' 'a redirect'
+  echo "PASS: test_a_redirect_hides_no_second_command"
+}
+
+# After an allowed command, a gh command whose verb the hook can't read is refused too.
+test_an_unreadable_second_gh_command_is_refused() {
+  local r c bad=""
+  r="$(make_repo "$FULL_CONFIG")"
+  # shellcheck disable=SC2016
+  for c in 'gh pr "$VERB" 2 -R other/app' 'gh $X 2' 'bash -c "gh -R other/app pr merge 2"' 'bash -c "gh pr -R other/app merge 2"'; do
+    (expect_in deny "$r" "gh pr merge 1 -R acme/app; $c" "an unreadable second command") || bad=1
+  done
+  [ -z "$bad" ] || exit 1
+  # Other gh commands beside it stay fine.
+  expect_in allow "$r" 'gh pr merge 1 -R acme/app; gh pr view 1 -R acme/app --json comments; gh issue comment 5 -b "$X"' "ordinary gh commands"
+  echo "PASS: test_an_unreadable_second_gh_command_is_refused"
+}
+
 # Ways to write a second repo or a second command that a reader could miss.
 test_hidden_targets_are_refused() {
   local r c
@@ -365,7 +412,8 @@ test_the_repos_config_allows_its_own_three_commands() {
            "gh pr comment 1 -R acme/app --body 'see https://github.com/other/app/pull/9; costs \$5 & \"more\"'" \
            "gh pr comment 1 -R acme/app -b 'I ran gh pr merge 2 -R other/app by hand'" 'gh pr comment 1 -R acme/app --body-file /tmp/b.md' \
            $'gh pr merge 1 \\\n  -R acme/app' $'gh pr merge 1 -R acme/app\ngh pr review 2 -c -b ok -R acme/app' \
-           'gh pr merge 1 --match-head-commit abc123 -R acme/app # gh pr merge 2' \
+           'gh pr merge 1 --match-head-commit abc123 -R acme/app' "gh pr comment 1 -R acme/app -b 'fixes #12, see \`foo\` and \${x}'" \
+           'gh pr comment 1 -R acme/app -b "fixes #12"' 'gh pr merge 1 -R acme/app; (cd /x && ls); echo $(date +%s)' \
            'gh pr merge 12 -R acme/app --squash --match-head-commit 0123456789abcdef0123456789abcdef01234567' \
            'gh pr review 12 -R acme/app --approve --body-file /tmp/f.md' 'gh pr merge 12 -R acme/app --squash --delete-branch=true' \
            'gh pr comment 12 -R acme/app --body ""' 'gh pr comment 12 -R acme/app --body-file /tmp/f.md --attach /tmp/a.png' \
@@ -468,6 +516,7 @@ test_the_refusal_names_the_cause() {
   expect_reason "$r" 'timeout 60 gh pr merge 1 -R acme/app' 'timeout'
   expect_reason "$r" 'gh pr merge 1 -R acme/app --admin' '--admin'
   expect_reason "$r" 'gh pr merge 1 -R acme/app --auto' '--auto'
+  expect_reason "$r" 'gh pr merge 1 -R acme/app # done' 'a # after a command'
   expect_reason "$r" 'gh pr merge 1 -R acme/app --nope' 'a flag'
   expect_reason "$r" 'gh pr merge 1 -R acme/app -R other/app' 'one repo'
   expect_reason "$r" "gh pr merge 1 -R acme/app -b 'open" 'quote'
@@ -592,6 +641,9 @@ test_several_remotes_for_the_same_repo
 test_a_command_without_a_repo_is_refused
 test_a_missing_folder_is_refused
 test_flags_around_the_merge_rules_are_refused
+test_a_hash_hides_no_second_command
+test_a_redirect_hides_no_second_command
+test_an_unreadable_second_gh_command_is_refused
 test_hidden_targets_are_refused
 test_a_tools_own_folder_is_never_guessed
 test_the_old_address_of_the_repo
