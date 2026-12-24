@@ -160,18 +160,22 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     internal static FencePlan MemoryStore { get; } = new("sindri:memory", [new("store.description")]);
 
     // why: one list for every place a card's row is answered (issue 6224), so the next list can't miss a field
-    private static IEnumerable<FenceField> CardTexts(string card) => new[]
-    {
+    private static readonly string[] _cardTexts =
+    [
         "title", "issueKey", "primaryPr", "source.workspace", "notes", "priority", "due", "labels", "autoMove.text",
         "reopened.reason", "reopened.revertPr", "conflicts[].target", "conflicts[].from",
-    }.Select(field => new FenceField(card + field));
+    ];
 
     // a run's texts are written by an agent, a tool or a workflow file
-    private static IEnumerable<FenceField> RunTexts(string run) => new[]
-    {
+    private static readonly string[] _runTexts =
+    [
         "error", "waitingQuestion", "currentStepTitle", "steps[].title",
         "recovery.reason", "recovery.check.what", "recovery.check.found", "recovery.check.question",
-    }.Select(field => new FenceField(run + field));
+    ];
+
+    private static IEnumerable<FenceField> CardTexts(string card) => _cardTexts.Select(field => new FenceField(card + field));
+
+    private static IEnumerable<FenceField> RunTexts(string run) => _runTexts.Select(field => new FenceField(run + field));
 
     /// <summary>GET /sindri/boards for a fenced caller: board and card names, the PR titles and authors Context stored from GitHub, the live session titles/issue keys/worktrees, and the issue keys, workspaces, reopen reasons, conflict notes/targets and PR refs of cards and session links.</summary>
     internal static FencePlan Boards { get; } = new("sindri:board",
