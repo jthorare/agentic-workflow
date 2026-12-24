@@ -38,7 +38,7 @@ internal static class SessionHookFiles
             var file = new FileInfo(path);
             var real = file.LinkTarget is null ? file : file.ResolveLinkTarget(returnFinalTarget: true) as FileInfo;
             const UnixFileMode Run = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
-            return real is { Exists: true } && (OperatingSystem.IsWindows() || (real.UnixFileMode & Run) != 0) ? real.FullName : null;
+            return real is { Exists: true } && (OperatingSystem.IsWindows() || (real.UnixFileMode & Run) != UnixFileMode.None) ? real.FullName : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
