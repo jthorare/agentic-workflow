@@ -22,6 +22,8 @@ internal sealed partial class PhoneView : UserControl
         _finger = new Finger(Composing);
         AddHandler(BoxRow.UnderChangedEvent, (_, _) => Composing());
         AddHandler(KeyDownEvent, OnReturn);
+        // why: a long press that began before the app left is still timed and would open its menu over the cover
+        AddHandler(ContextRequestedEvent, (_, e) => e.Handled |= Shade.IsVisible, RoutingStrategies.Tunnel);
         AddHandler(GotFocusEvent, (_, _) => Composing());
         AddHandler(LostFocusEvent, (_, _) => Composing());
         AddHandler(TappedEvent, OnTapped, handledEventsToo: true);
@@ -37,8 +39,8 @@ internal sealed partial class PhoneView : UserControl
         };
     }
 
-    // why: the phone takes its picture of the app as soon as it has left, so all of this is done at once, not at a later layout. A hidden page
-    // loses its focus by itself, and the keyboard goes with it.
+    // why: the phone takes its picture of the app soon after it has left. The properties change here and now, not after a layout or a post, so
+    // the next pass and render tick draw the cover. A hidden page loses its focus by itself, and the keyboard goes with it.
     private void Shut(bool covered)
     {
         // why: pop-ups lie beside the page, not in it, so hiding the page leaves them on the screen
@@ -49,6 +51,12 @@ internal sealed partial class PhoneView : UserControl
 
         Shade.IsVisible = covered;
         Slot.IsVisible = !covered;
+
+        // why: a page that stayed built isn't attached again, so a password form is told that it is back
+        if (!covered && Slot.Presenter?.Child is ComputerFormView form)
+        {
+            form.AskForPassword();
+        }
     }
 
     /// <inheritdoc />

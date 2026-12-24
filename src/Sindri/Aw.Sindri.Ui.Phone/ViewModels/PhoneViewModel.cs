@@ -30,7 +30,10 @@ internal sealed class PhoneViewModel : ObservableObject
         }
     }
 
-    /// <summary>Gets the screen that shows; while the app is locked or away it is the lock and nothing else.</summary>
+    /// <summary>
+    /// Gets the screen that shows; while the app is locked or away it is the lock and nothing else. It raises no change: the view follows
+    /// <see cref="Page"/> and <see cref="Cover"/>.
+    /// </summary>
     public ObservableObject Screen => Cover ?? Page;
 
     /// <summary>
@@ -146,7 +149,7 @@ internal sealed class PhoneViewModel : ObservableObject
     }
 
     // why: while the app is away the page isn't told of a new screen, so nothing is built or starts under the cover (a form would ask for its
-    // keyboard where it can't have one). On the way back the page is in place before the cover goes.
+    // keyboard where it can't have one). Both changes happen in this one call, so no frame falls between them.
     private void Changed()
     {
         if (!_gate.IsAway)
