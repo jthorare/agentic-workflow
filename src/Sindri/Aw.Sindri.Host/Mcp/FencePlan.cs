@@ -159,18 +159,26 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>memory_create: the new store's description.</summary>
     internal static FencePlan MemoryStore { get; } = new("sindri:memory", [new("store.description")]);
 
+    // why: one list for every place a card's row is answered (issue 6224), so the next list can't miss a field
+    private static IEnumerable<FenceField> CardTexts(string card) => new[]
+    {
+        "title", "issueKey", "primaryPr", "source.workspace", "notes", "priority", "due", "labels", "autoMove.text",
+        "reopened.reason", "reopened.revertPr", "conflicts[].target", "conflicts[].from",
+    }.Select(field => new FenceField(card + field));
+
+    // a run's texts are written by an agent, a tool or a workflow file
+    private static IEnumerable<FenceField> RunTexts(string run) => new[]
+    {
+        "error", "waitingQuestion", "currentStepTitle", "steps[].title",
+        "recovery.reason", "recovery.check.what", "recovery.check.found", "recovery.check.question",
+    }.Select(field => new FenceField(run + field));
+
     /// <summary>GET /sindri/boards for a fenced caller: board and card names, the PR titles and authors Context stored from GitHub, the live session titles/issue keys/worktrees, and the issue keys, workspaces, reopen reasons, conflict notes/targets and PR refs of cards and session links.</summary>
     internal static FencePlan Boards { get; } = new("sindri:board",
     [
-        new("boards[].name"), new("board.board.name"), new("board.cards[].card.title"), new("board.cards[].card.issueKey"), new("board.cards[].card.primaryPr"),
-        new("board.cards[].card.source.workspace"), new("board.cards[].card.notes"), new("board.cards[].card.priority"), new("board.cards[].card.due"), new("board.cards[].card.labels"), new("board.cards[].card.reopened.reason"), new("board.cards[].card.reopened.revertPr"),
-        new("board.cards[].card.conflicts[].target"), new("board.cards[].card.conflicts[].from"), new("board.cards[].pr.title"), new("board.cards[].pr.author"),
-        new("board.removed[].title"), new("board.removed[].issueKey"), new("board.removed[].primaryPr"), new("board.removed[].source.workspace"),
-        new("board.removed[].reopened.reason"), new("board.removed[].reopened.revertPr"), new("board.removed[].conflicts[].target"), new("board.removed[].conflicts[].from"),
-        new("board.finished[].title"), new("board.finished[].issueKey"), new("board.finished[].primaryPr"), new("board.finished[].source.workspace"), new("board.finished[].notes"),
-        new("board.finished[].reopened.reason"), new("board.finished[].reopened.revertPr"), new("board.finished[].conflicts[].target"), new("board.finished[].conflicts[].from"),
-        new("board.saved[].title"), new("board.saved[].issueKey"), new("board.saved[].primaryPr"), new("board.saved[].source.workspace"),
-        new("board.saved[].reopened.reason"), new("board.saved[].reopened.revertPr"), new("board.saved[].conflicts[].target"), new("board.saved[].conflicts[].from"),
+        new("boards[].name"), new("board.board.name"), new("board.cards[].pr.title"), new("board.cards[].pr.author"),
+        .. CardTexts("board.cards[].card."), .. CardTexts("board.removed[]."), .. CardTexts("board.finished[]."), .. CardTexts("board.saved[]."),
+        .. RunTexts("board.cards[].latestRun."),
         new("board.prOnly[].pr.title"), new("board.prOnly[].pr.author"),
         new("board.cards[].status.line"), new("board.cards[].status.stage"), new("board.prOnly[].status.line"), new("board.prOnly[].status.stage"), new("board.sessionOnly[].status.line"), new("board.sessionOnly[].status.stage"),
         new("board.sessionOnly[].title"), new("board.sessionOnly[].issueKey"), new("board.sessionOnly[].worktree"),
@@ -226,9 +234,7 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>GET /sindri/board-cards/{card} and board_card_* answers for a fenced caller (issue 5247): the card's title, issue key, workspace, PR refs and reopen reason, and the text of each link, conflict and history line.</summary>
     internal static FencePlan BoardCard { get; } = new("sindri:board",
     [
-        new("card.title"), new("card.issueKey"), new("card.primaryPr"), new("card.source.workspace"), new("card.reopened.reason"), new("card.reopened.revertPr"),
-        new("card.notes"), new("card.priority"), new("card.due"), new("card.labels"), new("status.line"), new("status.stage"),
-        new("card.conflicts[].target"), new("card.conflicts[].from"), new("links[].reference"), new("links[].from"),
+        .. CardTexts("card."), new("status.line"), new("status.stage"), new("links[].reference"), new("links[].from"),
         new("replies[].text"), new("replies[].caller"), new("reply.question"), new("reply.observed"), new("reply.choices[]"), new("reply.recommended"), new("reply.lastMessage"), new("history[].title"), new("history[].issueKey"), new("history[].reason"), new("history[].from"), new("history[].target"), new("history[].replaced"),
     ]);
 
