@@ -24,7 +24,7 @@ public sealed class McpCliTests
     public void The_json_answer_is_in_the_host_context()
     {
         var json = System.Text.Encoding.UTF8.GetString(AwJson.Serialize(
-            new RegisterMcpResponse(Core.Ids.RepoName.From("demo"), "/work/demo", ["mcp", "add"], Applied: false, [new ProviderResult(ProviderFile.Codex, ProviderOutcome.NeedsTrust, "x", Fix: null)]), AwJson.CreateOptions(SindriJsonContext.Default)));
+            new RegisterMcpResponse(Core.Ids.RepoName.From("demo"), "/work/demo", ["mcp", "add"], Applied: false, [new ProviderResult(ProviderFile.Codex, ProviderOutcome.NeedsTrust, "x", Fix: null)]), SindriJson.CreateOptions()));
 
         Assert.Equal("""{"repo":"demo","checkout":"/work/demo","arguments":["mcp","add"],"applied":false,"providers":[{"provider":"codex","outcome":"needsTrust","detail":"x","fix":null}]}""", json);
     }
@@ -41,7 +41,7 @@ public sealed class McpCliTests
         await using var services = new ServiceCollection().AddSingleton<IService<RegisterMcpRequest, RegisterMcpResponse>>(service).BuildServiceProvider();
         using var output = new StringWriter();
 
-        var code = await new McpVerbs(services, new Output(output, TextWriter.Null, AwJson.CreateOptions(SindriJsonContext.Default)))
+        var code = await new McpVerbs(services, new Output(output, TextWriter.Null, SindriJson.CreateOptions()))
             .Run(args, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, code);
@@ -59,7 +59,7 @@ public sealed class McpCliTests
     {
         using var error = new StringWriter();
         await using var services = new ServiceCollection().BuildServiceProvider();
-        var output = new Output(TextWriter.Null, error, AwJson.CreateOptions(SindriJsonContext.Default));
+        var output = new Output(TextWriter.Null, error, SindriJson.CreateOptions());
 
         var exit = await new McpVerbs(services, output).Run(args, TestContext.Current.CancellationToken);
 
@@ -82,7 +82,7 @@ public sealed class McpCliTests
         using var output = new StringWriter();
         using var error = new StringWriter();
 
-        var code = await new McpVerbs(services, new Output(output, error, AwJson.CreateOptions(SindriJsonContext.Default)))
+        var code = await new McpVerbs(services, new Output(output, error, SindriJson.CreateOptions()))
             .Run(args, TestContext.Current.CancellationToken);
 
         Assert.Equal(exit, code);

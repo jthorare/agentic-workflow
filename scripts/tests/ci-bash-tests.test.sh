@@ -157,7 +157,7 @@ test_every_suite_gets_its_own_fresh_home_and_state_dir_whatever_the_caller_expor
   d="$(mktemp -d)"; m="$(mktemp -d)"
   git -C "$d" init -q; mkdir -p "$d/t"
   for f in a b; do
-    printf '%s\n' 'echo "$HOME|$AW_STATE_DIR" >> "$MARK/seen"; [ "$HOME" != "$CALLER_HOME" ] && [ "$AW_STATE_DIR" != "$CALLER_STATE" ] && [ -d "$AW_STATE_DIR" ] && [ -d "$HOME" ] && [ -z "$(ls -A "$AW_STATE_DIR")" ]; rc=$?; echo x > "$AW_STATE_DIR/dirty"; exit $rc' > "$d/t/$f.test.sh"
+    printf '%s\n' 'echo "$HOME|$AW_STATE_DIR" >> "$MARK/seen"; [ "$HOME" != "$CALLER_HOME" ] && [ "$AW_STATE_DIR" != "$CALLER_STATE" ] && [ -d "$AW_STATE_DIR" ] && [ -d "$HOME" ] && [ -z "$(ls -A "$AW_STATE_DIR")" ]; rc=$?; mkdir -p "$AW_STATE_DIR/dirty"; exit $rc' > "$d/t/$f.test.sh"
   done
   git -C "$d" add t
   out="$(MARK="$m" CALLER_HOME=/caller/home CALLER_STATE=/caller/state HOME=/caller/home AW_STATE_DIR=/caller/state BASH_TESTS_ROOT="$d" \
@@ -210,6 +210,29 @@ test_a_suite_that_leaves_a_temp_dir_in_its_tmpdir_fails_with_the_names() {
 
 # #5600: a process that outlives its suite writes into the sandbox after the runner deleted it. The folder comes back in the runner's own
 # temp dir, where tmp-leak-check can only say "tmp.XXXXXXXXXX".
+# A suite run alone has the real HOME and state dir, so what it leaves in the runner's temp ones is what it writes there (#6143).
+test_a_suite_that_writes_into_home_or_the_state_dir_fails_with_the_paths() {
+  local d m out rc=0
+  d="$(mktemp -d)"; m="$(mktemp -d)"
+  git -C "$d" init -q; mkdir -p "$d/t"
+  printf '%s\n' 'mkdir -p "$HOME/.claude/hooks" && : > "$HOME/.claude/hooks/x.sh"' > "$d/t/a.test.sh"
+  printf '%s\n' 'mkdir -p "$AW_STATE_DIR/s" && : > "$AW_STATE_DIR/s/log"' > "$d/t/b.test.sh"
+  printf '%s\n' 'for f in .dotnet/s .nuget/NuGet/NuGet.Config .local/share/NuGet/http-cache/x .templateengine/s .aspnet/s .npm/s .cache/s Library/Caches/s; do mkdir -p "$HOME/$(dirname "$f")" && : > "$HOME/$f"; done; mkdir -p "$HOME/.config/vale"' > "$d/t/c.test.sh"
+  printf '%s\n' 'mkdir -p "$HOME/.local/share/other" && : > "$HOME/.local/share/other/f"' > "$d/t/d.test.sh"
+  printf '%s\n' 'mkdir -p "$HOME/sub/.cache" && : > "$HOME/sub/.cache/f"' > "$d/t/e.test.sh"
+  git -C "$d" add t
+  out="$(TMPDIR="$m" BASH_TESTS_ROOT="$d" BASH_TESTS_JOBS=1 BASH_TESTS_SERIAL="" BASH_TESTS_EXCLUDED="" bash "$RUNNER" 2>&1)" || rc=$?
+  [ "$rc" -eq 1 ] || fail "a suite that writes into HOME must fail the run (exit $rc): $out"
+  printf '%s\n' "$out" | has 'bash-tests: t/a.test.sh wrote into HOME or the state dir: home/.claude/hooks/x.sh' || fail "HOME write not named: $out"
+  printf '%s\n' "$out" | has 'bash-tests: t/b.test.sh wrote into HOME or the state dir: state/s/log' || fail "state write not named: $out"
+  printf '%s\n' "$out" | has 'FAIL  par  t/a.test.sh .*wrote into HOME' || fail "the summary does not mark it: $out"
+  printf '%s\n' "$out" | has 'PASS  par  t/c.test.sh' || fail "the listed tool folders and empty dirs are no write: $out"
+  printf '%s\n' "$out" | has 'bash-tests: t/d.test.sh wrote into HOME or the state dir: home/.local/share/other/f' || fail "only NuGet is listed under .local/share: $out"
+  printf '%s\n' "$out" | has 'FAIL  par  t/e.test.sh' || fail "a listed folder counts only at the top of HOME: $out"
+  rm -r "$d" "$m"
+  echo "PASS: test_a_suite_that_writes_into_home_or_the_state_dir_fails_with_the_paths"
+}
+
 test_a_sandbox_that_comes_back_after_its_suite_names_that_suite() {
   local d m out back rc=0
   d="$(mktemp -d)"; m="$(mktemp -d)"
@@ -588,6 +611,7 @@ test_a_failing_suite_fails_the_run_and_shows_its_log
 test_every_suite_gets_its_own_fresh_home_and_state_dir_whatever_the_caller_exported
 test_a_suites_temp_files_and_nuget_cache_stay_in_its_sandbox
 test_a_suite_that_leaves_a_temp_dir_in_its_tmpdir_fails_with_the_names
+test_a_suite_that_writes_into_home_or_the_state_dir_fails_with_the_paths
 test_a_sandbox_that_comes_back_after_its_suite_names_that_suite
 test_each_suites_start_and_end_go_to_the_leak_checks_file
 test_a_sandbox_that_cannot_be_deleted_is_not_blamed_on_a_process

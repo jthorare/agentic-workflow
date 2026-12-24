@@ -40,7 +40,8 @@ public sealed class LockedReconnectTests
         await f.Until(() => f.Rig.Observer.States.Count >= before + 4);
 
         var times = f.Rig.Observer.Times.Skip(before).Take(4).ToList();
-        Assert.Equal([1, 2, 4], times.Zip(times.Skip(1), static (a, b) => (b - a).TotalSeconds));
+        // The first wait is 2 s and not 1: a dial begins no sooner than 2 s after the try at the return.
+        Assert.Equal([2, 2, 4], times.Zip(times.Skip(1), static (a, b) => (b - a).TotalSeconds));
         _ = await f.Link.Disconnect();
     }
 

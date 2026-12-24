@@ -207,16 +207,16 @@ internal sealed class WfWriteVerbs(RecipeDesk desk, Output output, IYamlToJson? 
 
     private Result<string> MaybeConvertYaml(string? file, string text, string usage)
     {
-        if (yaml is null)
-        {
-            return text;
-        }
-
         var trimmed = text.TrimStart();
         var isYaml = file is not null && (file.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".yml", StringComparison.OrdinalIgnoreCase));
         if (!isYaml && (trimmed.StartsWith('{') || trimmed.StartsWith('[')))
         {
             return text;
+        }
+
+        if (yaml is null)
+        {
+            return SindriErrors.InvalidInput.With($"this command has no YAML reader; pass the file as JSON ({usage})");
         }
 
         var converted = yaml.Convert(text);
