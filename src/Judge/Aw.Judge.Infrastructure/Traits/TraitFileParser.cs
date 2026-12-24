@@ -1,7 +1,8 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Aw.Judge.Core.Traits;
-using Aw.Shared;
 using YamlDotNet.Core;
+using YamlDotNet.Core.Events;
 using YamlDotNet.RepresentationModel;
 
 namespace Aw.Judge.Infrastructure.Traits;
@@ -17,6 +18,7 @@ internal static partial class TraitFileParser
     internal const string Extension = ".yaml";
 
     private const int MaxNameLength = 80;
+    private const int MaxDepth = 32;
 
     private static readonly string[] _known = ["version", "name", "subject", "requirement", "applicability", "purpose", "guidance", "context", "paths", "severity", "trigger", "covered_by_linter"];
     private static readonly string[] _required = ["subject", "requirement", "purpose"];
@@ -58,18 +60,42 @@ internal static partial class TraitFileParser
         return (new Trait(name, Text(map, "subject") ?? "", Text(map, "requirement") ?? "", Text(map, "purpose") ?? "", severity, file, Text(map, "applicability"), Text(map, "guidance"), Text(map, "context"), Paths(map)) { Trigger = Text(map, "trigger"), CoveredByLinter = Text(map, "covered_by_linter") }, null);
     }
 
-    // What must not reach the tree builder. A file that isn't YAML at all is MappingProblem's to report.
+    // why: read as a flat run of events first. Building the tree recurses once per level and hashes each key with all its aliases expanded, so deep nesting crashed and a few hundred bytes of aliases ran for seconds (issue 6306).
+    // The same check, with the same limit, is in Aw.Context.Infrastructure/Map/YamlToJson.cs; change both.
     private static string? Refused(string source)
     {
         try
         {
-            return YamlGuard.Refused(source, "anchors, aliases and tags aren't allowed in a trait file");
+            var parser = new Parser(new StringReader(source));
+            var open = 0;
+            while (parser.MoveNext())
+            {
+                var read = parser.Current;
+                if (read is AnchorAlias or NodeEvent { Anchor.IsEmpty: false } or NodeEvent { Tag.IsEmpty: false })
+                {
+                    return At(read.Start, "anchors, aliases and tags aren't allowed in a trait file");
+                }
+
+                if (read is MappingStart or SequenceStart && ++open > MaxDepth)
+                {
+                    return At(read.Start, "nesting is too deep");
+                }
+
+                if (read is MappingEnd or SequenceEnd)
+                {
+                    open--;
+                }
+            }
+
+            return null;
         }
         catch (YamlException)
         {
-            return null;
+            return null;   // not YAML at all: MappingProblem says so
         }
     }
+
+    private static string At(Mark mark, string problem) => string.Create(CultureInfo.InvariantCulture, $"line {mark.Line}, column {mark.Column}: {problem}");
 
     private static YamlMappingNode? Mapping(string source)
     {

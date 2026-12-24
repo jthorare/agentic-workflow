@@ -36,7 +36,4 @@
     <InternalsVisibleTo Include="Aw.Judge.Tests" />
     <InternalsVisibleTo Include="Aw.Judge.Testing" />
   </ItemGroup>
-  <ItemGroup>
-    <Compile Include="../../Shared/YamlGuard.cs" Link="Shared/YamlGuard.cs" />
-  </ItemGroup>
 </Project>

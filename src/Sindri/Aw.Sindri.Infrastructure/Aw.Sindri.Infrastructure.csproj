@@ -60,7 +60,4 @@
     <InternalsVisibleTo Include="Aw.Sindri.Testing" />
     <InternalsVisibleTo Include="sindri" />   <!-- the Host (assembly name sindri): UiLauncher and the wrap launcher start their children through it -->
   </ItemGroup>
-  <ItemGroup>
-    <Compile Include="../../Shared/YamlGuard.cs" Link="Shared/YamlGuard.cs" />
-  </ItemGroup>
 </Project>
