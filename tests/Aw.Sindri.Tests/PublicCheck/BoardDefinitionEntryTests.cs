@@ -60,6 +60,17 @@ public sealed class BoardDefinitionEntryTests
     }
 
     [Theory, Trait("Lane", "unit")]
+    [InlineData("workflow: build, then: Done }", "workflow: build, then: Done }\n  - { id: design, title: D, column: Done, workflow: d }", "stage 1 and stage 3 have the same 'id'")]
+    [InlineData("settings:", "events:\n  - { id: zz-planted-name, workflow: a }\n  - { id: other, workflow: b }\n  - { id: zz-planted-name, workflow: c }\nsettings:", "event 1 and event 3 have the same 'id'")]
+    public void A_doubled_id_names_both_entries_and_not_the_id(string from, string to, string names)
+    {
+        var message = Parsed(from, to).Error.ToString();
+
+        Assert.Contains(names, message, StringComparison.Ordinal);
+        Assert.DoesNotContain("zz-planted-name", message, StringComparison.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
     [InlineData("workflow: build, then: Done", "workflow: build, then: To Do, paused: true")]
     [InlineData("on: exit, workflow: leave", "on: action, action: again, workflow: leave, then: Done")]
     [InlineData("column: Done, on: exit, workflow: leave", "column: To Do, on: enter, workflow: other")]

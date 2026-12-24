@@ -18,7 +18,7 @@ internal static class BoardDefinitionFlowRules
 
     // why: BoardBindingRules refuses it at every save, paused or not
     private static string? OwnColumn(Move[] moves) =>
-        Array.Find(moves, static m => string.Equals(m.Event, BoardBindingRules.EventEnter, StringComparison.Ordinal) && string.Equals(m.Column, m.Then, StringComparison.OrdinalIgnoreCase)) is { } move
+        Array.Find(moves, static m => BoardBindingRules.EntersItself(m.Event, m.Column, m.Then)) is { } move
             ? move.Place + ": 'then' is its own 'column', so entering it would start it again"
             : null;
 

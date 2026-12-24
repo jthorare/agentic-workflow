@@ -40,7 +40,7 @@ internal static partial class BoardDefinitionRules
     {
         var stages = board.Stages ?? [];
         return Each(stages, "stage", s => Stage(s, board.Columns))
-            ?? (Doubled(stages.Select(static s => s.Key)) ? "two stages have the same 'id'" : null);
+            ?? Doubled("stage", stages.Select(static s => s.Key));
     }
 
     private static string? Stage(BoardStage stage, IReadOnlyList<string> columns)
@@ -75,7 +75,7 @@ internal static partial class BoardDefinitionRules
 
     private static string? Events(IReadOnlyList<BoardEvent> events) =>
         Each(events, "event", static e => IsSlug(e.Key) && IsWorkflow(e.Workflow) ? null : "'id' is lower-case words with '-' and 'workflow' a workflow's name, at most 63 characters")
-            ?? (Doubled(events.Select(static e => e.Key)) ? "two events have the same 'id'" : null);
+            ?? Doubled("event", events.Select(static e => e.Key));
 
     private static string? Card(string column, string? then, string workflow, IReadOnlyList<string> columns)
     {
@@ -106,10 +106,21 @@ internal static partial class BoardDefinitionRules
     private static bool Values(IReadOnlyList<string>? names) =>
         names is null || (names.Count <= BoardDefinition.MaxEntries && names.All(IsName));
 
-    private static bool Doubled(IEnumerable<string> ids)
+    // why: positions only; the id is a text of the file
+    private static string? Doubled(string kind, IEnumerable<string> ids)
     {
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        return !ids.All(seen.Add);
+        var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+        var position = 0;
+        foreach (var id in ids)
+        {
+            position++;
+            if (!seen.TryAdd(id, position))
+            {
+                return string.Create(CultureInfo.InvariantCulture, $"{kind} {seen[id]} and {kind} {position} have the same 'id'");
+            }
+        }
+
+        return null;
     }
 
     private static string? Each<T>(IReadOnlyList<T> entries, string kind, Func<T, string?> rule)

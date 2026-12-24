@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Aw.Sindri.Core.Events;
 
 namespace Aw.Sindri.Core.Boards.Definitions;
 
@@ -9,11 +10,11 @@ namespace Aw.Sindri.Core.Boards.Definitions;
 /// </summary>
 internal static class BoardDefinitionPlace
 {
-    private static readonly HashSet<string> _fields = new(StringComparer.Ordinal)
-    {
-        "definition", "id", "version", "columns", "stages", "bindings", "events", "settings", "title", "column", "workflow", "then", "needs", "gives",
-        "filter", "inputs", "paused", "on", "action", "type", "required", "default", "options", "hasIssue", "hasPr", "issueKeyPrefix", "sourceKind", "titleContains",
-    };
+    // why: the JSON context has type info for every type of the format, so '!' holds and a new field is named without a second list
+    private static readonly HashSet<string> _fields = new(
+        new[] { typeof(BoardDefinition), typeof(BoardStage), typeof(BoardDefinitionBinding), typeof(BoardEvent), typeof(BoardSetting), typeof(BoardBindingFilter) }
+            .SelectMany(static type => BoardDefinitionJsonContext.Default.GetTypeInfo(type)!.Properties.Select(static p => p.Name)),
+        StringComparer.Ordinal);
 
     private static readonly Dictionary<string, string> _entries = new(StringComparer.Ordinal)
     {
@@ -73,7 +74,8 @@ internal static class BoardDefinitionPlace
     private static Level Opened(Level? parent, bool isList)
     {
         var isMap = !isList && parent is { IsMap: false } && (string.Equals(parent.Field, "settings", StringComparison.Ordinal) || string.Equals(parent.Field, "inputs", StringComparison.Ordinal));
-        return new Level(parent?.Field ?? parent?.Name, isList, isMap);
+        // why: only a known field names a list; a list under an unknown field or inside a list has no entry of its own
+        return new Level(parent?.Field, isList, isMap);
     }
 
     private static string Words(List<Level> open)

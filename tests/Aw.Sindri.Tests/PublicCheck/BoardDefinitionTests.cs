@@ -72,6 +72,9 @@ public sealed class BoardDefinitionTests
         "settings":{"a":{"type":"choice","options":[null]}}
         """, "setting 1, option 1")]
     [InlineData("""
+        "stages":[{},{"extra":[null]}]
+        """, "stage 2")]
+    [InlineData("""
         "stages":null
         """, "'stages'")]
     public void Parse_refuses_every_null_and_names_its_entry(string member, string place)
@@ -136,6 +139,7 @@ public sealed class BoardDefinitionTests
     [InlineData("then: In Progress", "then: Nowhere")]
     [InlineData("workflow: stage-todo-design", "workflow: Stage_Todo")]
     [InlineData("workflow: stage-todo-design", "workflow: w234567890123456789012345678901234567890123456789012345678901234")]
+    [InlineData("workflow: event-pr-ci-failed", "workflow: Event_Checks")]
     [InlineData("id: idea-to-shipped", "id: Idea")]
     [InlineData("id: design", "id: Design")]
     [InlineData("id: checks", "id: the checks")]
