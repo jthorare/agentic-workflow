@@ -180,7 +180,7 @@ internal sealed class Scenario(GoldenHost host)
         return await Fetch(route, ct);
     }
 
-    /// <summary>POST map/import as an agent session: still refused before it runs (a session can't import a map).</summary>
+    /// <summary>POST map/review accept as an agent session: a session may review, so the golden shows the decision written.</summary>
     public async Task<string> SessionReview(CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
