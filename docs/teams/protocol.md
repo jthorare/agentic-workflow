@@ -90,7 +90,7 @@ A fault first seen on a private repo is made to happen again with made-up data, 
 
 The owning team answers within 2 hours: `claim`, or a reason and a wave. A `daily: yes` fault goes to the top of its list. A fault closes when the fix is on main and the finder, or another team that uses that part, tried it. So its PR says "Part of #<issue>". A planned card closes at its last merge: that PR says "Fixes #<issue>", and the ones before say "Part of #<issue>". What the later try finds is a new fault.
 
-**Old worktrees.** A team removes only its own, with a plain `git worktree remove <path>`, and only when the PR is merged, nothing is uncommitted and nothing is unpushed. Never with force, and never another's.
+**Old worktrees.** A team removes only its own, with `git -c status.showUntrackedFiles=all worktree remove <path>`, and only when the PR is merged, nothing is uncommitted and nothing is unpushed. Never with force, and never another's.
 
 **A row for every issue.** Whoever opens an issue adds its row to `ownership.tsv` in the next PR: number, team, wave, size and why. `linux` runs `check-ownership.py` once a day and gives a row to each issue that has none. An issue without a row still belongs to the team of its label. A `[validate]` issue needs no row, because it closes after the look.
 
