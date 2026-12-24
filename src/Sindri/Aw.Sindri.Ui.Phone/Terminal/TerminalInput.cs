@@ -35,7 +35,7 @@ internal sealed class TerminalInput
         TextInputOptions.SetIsSensitive(Box, value: true);
         TextInputOptions.SetShowSuggestions(Box, value: false);
         TextInputOptions.SetAutoCapitalization(Box, value: false);
-        // why: after Done, Avalonia closes the keyboard and leaves the box its focus: a tap on the terminal then opens nothing, only the "Type" button does
+        // why: after Done, Avalonia closes the keyboard and leaves the box its focus, so each command would end with the keyboard gone
         TextInputOptions.SetReturnKeyType(Box, TextInputReturnKeyType.Return);
         Box.AddHandler(InputElement.TextInputEvent, (_, e) => Typed(e), RoutingStrategies.Tunnel);
         Box.AddHandler(InputElement.KeyDownEvent, (_, e) => Pressed(e, paste), RoutingStrategies.Tunnel);
