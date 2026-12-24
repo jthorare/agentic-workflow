@@ -32,7 +32,8 @@ public sealed partial class PhoneTerminalTypingTests
         var up = Named<TextBox>(terminal, "Terminal input").IsFocused;
         var words = up ? "Hide keyboard" : "Type";
         var button = Opener(terminal);
-        Assert.Equal((words, words), (button.Content as string, AutomationProperties.GetName(button)));
+        var seen = button.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.Opacity > 0).Text;
+        Assert.Equal((words, words), (seen, AutomationProperties.GetName(button)));
         return up;
     }
 
@@ -51,9 +52,11 @@ public sealed partial class PhoneTerminalTypingTests
         using var terminal = Open();
         var window = await Unopened(terminal, link);
         Assert.False(KeyboardUp(terminal));
+        var closed = Opener(terminal).Bounds.Width;
 
         Finger(window, Opener(terminal));
         Assert.True(KeyboardUp(terminal));
+        Assert.Equal(closed, Opener(terminal).Bounds.Width);   // why: a button that changes its width moves what stands beside it
         Finger(window, Opener(terminal));
         Assert.False(KeyboardUp(terminal));
         Finger(window, Opener(terminal));

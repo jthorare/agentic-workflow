@@ -22,6 +22,9 @@ internal sealed class PhoneTerminal : IWallTerminal
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(16, 0, 16, 8) };
     private readonly Button _retry = new() { Content = "Retry", Margin = new(0, 0, 16, 8), MinHeight = 44, IsVisible = false };
     private readonly ToggleButton _fit = new() { Content = "Fit to phone", Margin = new(0, 0, 16, 8), MinHeight = 44, IsEnabled = false };
+    private readonly TextBlock _open = new() { Text = "Type", HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly TextBlock _hide = new() { Text = "Hide keyboard", HorizontalAlignment = HorizontalAlignment.Center };
+
     // why: a button that took the focus would put the keyboard away before its tap asked which way to go
     private readonly Button _type = new() { Margin = new(0, 0, 8, 8), MinHeight = 44, IsEnabled = false, Focusable = false };
     private readonly CancellationTokenSource _closed = new();
@@ -43,6 +46,8 @@ internal sealed class PhoneTerminal : IWallTerminal
         (_connector, _address, _target, _clock) = (connector, address, target, clock ?? TimeProvider.System);
         _typing = new TerminalTyping(Say, GoLive, _closed.Token);
         AutomationProperties.SetName(_fit, "Fit to phone");
+        // why: both words lie in it and one is seen, so it is as wide either way and nothing beside it moves
+        _type.Content = new Panel { Children = { _open, _hide } };
         NameType(up: false);
         _type.Click += (_, _) => TypeTapped();
         _fit.Click += (_, _) => FitTapped();
@@ -167,9 +172,8 @@ internal sealed class PhoneTerminal : IWallTerminal
 
     private void NameType(bool up)
     {
-        var words = up ? "Hide keyboard" : "Type";
-        _type.Content = words;
-        AutomationProperties.SetName(_type, words);
+        (_open.Opacity, _hide.Opacity) = up ? (0, 1) : (1, 0);
+        AutomationProperties.SetName(_type, (up ? _hide : _open).Text);
     }
 
     // why: one button, two ways. Nothing else on a terminal takes the keyboard away

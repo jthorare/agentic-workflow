@@ -28,7 +28,7 @@ public sealed class PhoneTerminalBarTests
             _ = terminals.Add();   // a link that stays open: the buttons show only while the stream runs
             using var terminal = new PhoneTerminal(terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
             var window = Show(terminal);
-            var buttons = window.GetVisualDescendants().OfType<Button>().Where(static b => b.Content is string face && (string.Equals(face, "Type", StringComparison.Ordinal) || string.Equals(face, "Fit to phone", StringComparison.Ordinal))).ToList();
+            var buttons = window.GetVisualDescendants().OfType<Button>().Where(static b => Face(b) is { } face && (string.Equals(face, "Type", StringComparison.Ordinal) || string.Equals(face, "Fit to phone", StringComparison.Ordinal))).ToList();
             Assert.Equal(2, buttons.Count);
             foreach (var button in buttons)
             {
@@ -54,14 +54,14 @@ public sealed class PhoneTerminalBarTests
                 using var terminal = new PhoneTerminal(terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
                 var window = Show(terminal);
                 link.Say("""{"t":"frame","seq":1,"rows":["older"],"cursor":{"x":0,"y":0},"w":40,"h":1,"back":3,"hist":3,"inMode":0,"alt":0,"dead":0}""");
-                await Until(() => Words(window).Exists(static b => string.Equals((string)b.Content!, "Latest", StringComparison.Ordinal)));
+                await Until(() => Words(window).Exists(static b => string.Equals(Face(b), "Latest", StringComparison.Ordinal)));
                 _ = window.GetVisualDescendants().OfType<TextBox>().Single().Focus();
                 window.KeyTextInput("one\ntwo\n");   // two lines: the question's buttons show too
                 Dispatcher.UIThread.RunJobs();
 
                 var buttons = Words(window);
                 string[] all = ["Cancel", "Ctrl", "Esc", "Fit to phone", "Hide keyboard", "Latest", "Paste", "Paste", "Tab", "\u2190", "\u2191", "\u2192", "\u2193"];
-                Assert.Equal(all, buttons.Select(static b => (string)b.Content!).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+                Assert.Equal(all, buttons.Select(Face).Order(StringComparer.Ordinal), StringComparer.Ordinal);
                 Assert.All(buttons, static b => InTheMiddle(b, most: 2));
                 window.Close();
             }
@@ -92,18 +92,23 @@ public sealed class PhoneTerminalBarTests
         TestContext.Current.CancellationToken);
 
     private static List<Button> Words(Window window) =>
-        [.. window.GetVisualDescendants().OfType<Button>().Where(static b => b.Content is string && b.IsEffectivelyVisible)];
+        [.. window.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && (b.Content is string || b.Content is Panel))];
+
+    // The words a person reads on it: the keyboard's button holds both of its own and shows one.
+    private static string Face(Button button) => button.Content as string ?? Shown(button).Text!;
+
+    private static TextBlock Shown(Button button) => button.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.Opacity > 0);
 
     // Measures the text as it is drawn. The TextBlock's own box can fill the button, with the text at its top.
     private static void InTheMiddle(Button button, double most)
     {
-        var words = button.GetVisualDescendants().OfType<TextBlock>().Single();
-        var text = words.TextLayout.HitTestTextRange(0, ((string)button.Content!).Length).Aggregate(static (all, part) => all.Union(part));
+        var words = Shown(button);
+        var text = words.TextLayout.HitTestTextRange(0, Face(button).Length).Aggregate(static (all, part) => all.Union(part));
         var drawn = new Rect(words.TranslatePoint(text.Position + new Point(words.Padding.Left, words.Padding.Top), button)!.Value, text.Size);
         var (x, y) = (drawn.Center.X - (button.Bounds.Width / 2), drawn.Center.Y - (button.Bounds.Height / 2));
-        Assert.True(Math.Abs(x) <= most && Math.Abs(y) <= most, string.Create(CultureInfo.InvariantCulture, $"\"{button.Content}\" is {x:0.0} right of and {y:0.0} below the middle"));
-        Assert.True(text.Width <= words.Bounds.Width + 0.5 && text.Height <= words.Bounds.Height + 0.5, $"\"{button.Content}\" is cut off by its own box");
-        Assert.True(new Rect(button.Bounds.Size).Inflate(0.5).Contains(drawn), $"\"{button.Content}\" is cut off by the button");
+        Assert.True(Math.Abs(x) <= most && Math.Abs(y) <= most, string.Create(CultureInfo.InvariantCulture, $"\"{Face(button)}\" is {x:0.0} right of and {y:0.0} below the middle"));
+        Assert.True(text.Width <= words.Bounds.Width + 0.5 && text.Height <= words.Bounds.Height + 0.5, $"\"{Face(button)}\" is cut off by its own box");
+        Assert.True(new Rect(button.Bounds.Size).Inflate(0.5).Contains(drawn), $"\"{Face(button)}\" is cut off by the button");
     }
 
     private static async Task Until(Func<bool> seen)
