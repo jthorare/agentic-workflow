@@ -1,4 +1,8 @@
+using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Threading;
+using Aw.Sindri.Ui.Diagnostics;
+using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Shell;
@@ -22,6 +26,29 @@ public sealed partial class SindriApp
         lifetime.Start(desktop, shell);
         _listener?.Deliver(lifetime.Receive);
         desktop.Exit += (_, _) => lifetime.Dispose();
+        WatchForFreezes(desktop, window, shell, platform, clock);
+    }
+
+    private static void WatchForFreezes(IClassicDesktopStyleApplicationLifetime desktop, ShellWindow window, ShellViewModel shell, SindriPlatform platform, TimeProvider clock)
+    {
+        if (platform.FreezeLine is not { } write)
+        {
+            return;
+        }
+
+        var shown = window.IsVisible;
+        window.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Visual.IsVisibleProperty)
+            {
+                Volatile.Write(ref shown, window.IsVisible);
+            }
+        };
+#pragma warning disable CA2000 // disposed by the desktop's Exit handler
+        var watch = new FreezeWatch(step => Dispatcher.UIThread.Post(step, DispatcherPriority.Input), () => Volatile.Read(ref shown), () => (shell.CurrentPage.ToString(), shell.LastCommand), write, clock);
+#pragma warning restore CA2000
+        desktop.Exit += (_, _) => watch.Dispose();
+        watch.Start();
     }
 
     // Before the app ends: the window's bounds go into the preferences while the window is still open, and the writes

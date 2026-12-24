@@ -3,6 +3,9 @@ using Aw.Sindri.Ui.ViewModels.NeedsYou;
 
 namespace Aw.Sindri.Ui.ViewModels.Shell;
 
+    /// <summary>The catalog id of the last action picked on Home, for the freeze log: a name from the app's own list, never anything typed.</summary>
+    internal string? LastCommand { get; private set; }
+
 /// <summary>What happens when an action on a Home Needs-you row is pressed (<see cref="ShellViewModel"/>, continued): a decision option, Home's own sends, or the dispatcher.</summary>
 internal sealed partial class ShellViewModel
 {
@@ -10,6 +13,7 @@ internal sealed partial class ShellViewModel
     // Pause service is Home's own send; every other ready action goes to the dispatcher, and the row shows what became of it (never dropped silently).
     private void Decide(NeedsYouActionEventArgs request)
     {
+        LastCommand = request.Action.OptionId.Length > 0 ? "AnswerDecision" : request.Action.CatalogId;
         if (request.Action.OptionId.Length > 0)
         {
             _ = AnswerDecision(request.RowId, request.Action.OptionId, note: null);
