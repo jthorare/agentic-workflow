@@ -17,7 +17,6 @@ internal sealed partial class LinkKeeper(Computer computer, LinkPorts ports, Lin
     private int _refused;   // tries in a row the key was refused with the app on the screen; a locked phone has it off the screen
     private InstallChange? _change;
     private int _dialRound;   // the box's round that the last decision to dial looked at
-    private long? _dialled;   // when the last dial of a lost or raced link began
     private bool _fresh;      // the reconnect's next try follows such an event, so it doesn't count
 
     /// <summary>Asks for a probe now (the app came back from the background).</summary>
@@ -95,6 +94,9 @@ internal sealed partial class LinkKeeper(Computer computer, LinkPorts ports, Lin
         while (true)
         {
             var woke = await Wait(dropped, stop).ConfigureAwait(false);
+
+            // why: what this look finds is judged as of here. A return or a changed network after it ends the reconnect's next wait.
+            var round = _dialRound = box.Round;
             if (woke == Woke.Dropped)
             {
                 return new WatchEnd(Final: null, await dropped.ConfigureAwait(false), Returned: box.WantsProof);
@@ -112,7 +114,6 @@ internal sealed partial class LinkKeeper(Computer computer, LinkPorts ports, Lin
                 continue;
             }
 
-            var round = box.Round;
             var probe = await Probe(live, stop).ConfigureAwait(false);
             if (probe == ProbeResult.Good)
             {

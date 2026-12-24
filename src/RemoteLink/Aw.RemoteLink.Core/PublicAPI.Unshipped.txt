@@ -578,3 +578,7 @@ Aw.RemoteLink.Core.LinkFailure.SindriDataUnreadable = 18 -> Aw.RemoteLink.Core.L
 Aw.RemoteLink.Core.ComputerLink.NetworkChanged() -> Aw.RemoteLink.Core.LinkState!
 static readonly Aw.RemoteLink.Core.LinkRules.ReturnPatience -> System.TimeSpan
 static readonly Aw.RemoteLink.Core.LinkRules.DialGap -> System.TimeSpan
+Aw.RemoteLink.Core.ComputerLink.HadCredential.get -> bool
+Aw.RemoteLink.Core.ComputerLinks.DisconnectAll() -> System.Threading.Tasks.Task!
+Aw.RemoteLink.Core.ComputerLinks.Resume(Aw.RemoteLink.Core.ComputerId? dial) -> void
+Aw.RemoteLink.Core.ComputerLinks.Suspend() -> void
