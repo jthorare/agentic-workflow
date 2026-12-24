@@ -11,7 +11,7 @@ using Aw.Context.Tests.Map;
 
 namespace Aw.Context.Tests.ImportMap;
 
-/// <summary>#4840: the scrubbed string in any one text field of a map file is refused by import and preview, and never printed.</summary>
+/// <summary>#4840: the scrubbed string in any one field no answer cleans is refused by import and preview, and never printed.</summary>
 public sealed class ImportMapSecretFieldTests : IDisposable
 {
     private const string BadPath = "/maps/secret-field.yaml";
@@ -19,11 +19,11 @@ public sealed class ImportMapSecretFieldTests : IDisposable
 
     public static TheoryData<string> Places { get; } =
     [
-        "nodes.key", "nodes.label", "nodes.attributes.value", "nodes.attributes.name", "nodes.evidence[0].record", "nodes.evidence[0].span",
+        "nodes.key", "nodes.attributes.value", "nodes.attributes.name", "nodes.evidence[0].record", "nodes.evidence[0].span",
         "edges.from", "edges.to", "edges.evidence[0].record", "edges.evidence[0].span",
         "aliases.alias", "aliases.target",
-        "decisions.record", "decisions.quote", "decisions.wording",
-        "overrides.target", "overrides.other", "overrides.label", "overrides.rejection", "overrides.who",
+        "decisions.record",
+        "overrides.target", "overrides.other", "overrides.rejection", "overrides.who",
         "overrides.proposal.run", "overrides.proposal.repo", "overrides.proposal.parent", "overrides.proposal.quote",
         "overrides.proposal.evidence[0].record", "overrides.proposal.evidence[0].span",
         "orphaned.key",
@@ -60,10 +60,25 @@ public sealed class ImportMapSecretFieldTests : IDisposable
         Assert.DoesNotContain(FakeScrubber.Secret, preview.Error.Message, StringComparison.Ordinal);
     }
 
+    // why: the owner's labels, quotes and wording are stored as written and cleaned on every answer (spec, "Stored text")
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("nodes.label")]
+    [InlineData("decisions.quote")]
+    [InlineData("decisions.wording")]
+    [InlineData("overrides.label")]
+    public async Task A_secret_in_text_that_every_answer_cleans_is_not_refused(string place)
+    {
+        _ = Plant(place);
+
+        var preview = await _world.Map.PreviewMap(BadPath, MapWorld.Human, MapWorld.None);
+
+        Assert.True(preview.IsSuccess, preview.IsError ? preview.Error.Message : null);
+    }
+
     // why: a new property on one of these fails here until it has a place above (and a rule in the screen) or is listed as holding no text
     [Theory, Trait("Lane", "unit")]
-    [InlineData(typeof(GraphNode), "Key Label Provenance Confidence Evidence Attributes At EvidenceOrEmpty")]
-    [InlineData(typeof(GraphEdge), "From To Type Provenance Confidence Evidence Order At Count EvidenceOrEmpty")]
+    [InlineData(typeof(GraphNode), "Key Label Provenance Confidence Evidence Attributes At")]
+    [InlineData(typeof(GraphEdge), "From To Type Provenance Confidence Evidence Order At Count")]
     [InlineData(typeof(EvidenceRef), "Key Span")]
     [InlineData(typeof(MapDocument), "SchemaVersion Kind Repo Nodes Edges Aliases Decisions Overrides KeyVersion Commit MapVersion ExportedAt Orphaned")]
     [InlineData(typeof(NodeAlias), "Alias Target")]
@@ -73,7 +88,7 @@ public sealed class ImportMapSecretFieldTests : IDisposable
     public void Every_property_of_a_map_file_entry_is_accounted_for(Type type, string known) =>
         Assert.Equal(
             known.Split(' ').Order(StringComparer.Ordinal),
-            type.GetProperties().Select(static p => p.Name).Order(StringComparer.Ordinal));
+            type.GetProperties().Where(static p => p.CanWrite).Select(static p => p.Name).Order(StringComparer.Ordinal));
 
     /// <summary>Adds one entry that holds the scrubbed string in <paramref name="place"/> only; returns the field the refusal must name.</summary>
     private string Plant(string place)
