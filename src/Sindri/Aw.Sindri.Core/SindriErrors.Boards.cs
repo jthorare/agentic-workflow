@@ -40,5 +40,5 @@ public static partial class SindriErrors
     /// <summary>SND-BOARD-010: no board column binding has that id (issue 5248).</summary>
     public static readonly ErrorDefinition BoardBindingNotFound = new("SND-BOARD-010", ErrorKind.NotFound, "No such board binding");
 
-    private static ErrorDefinition[] EveryBoards() => [BoardNameTaken, RexWallPartialSync, CardNotFound, CardConflict, CardLinkConflict, CardHandsOff, BabysitterReviewerNotAllowed, BoardBindingLoop, BoardBindingStale, BoardBindingNotFound];
+    private static ErrorDefinition[] EveryBoards() => [BoardNameTaken, RexWallPartialSync, CardNotFound, CardConflict, CardLinkConflict, CardHandsOff, BabysitterReviewerNotAllowed, BoardBindingLoop, BoardBindingStale, BoardBindingNotFound, BoardDefinitionInvalid];
 }

@@ -14,6 +14,7 @@ internal static class TurnHookCommands
     private const string Ended = Prefix + LaunchFiles.TurnEndedSuffix + "\"";
     private const string Failed = Prefix + LaunchFiles.TurnFailedSuffix + "\"";
     private const string Tool = Prefix + LaunchFiles.ToolRunningSuffix + "\"";
+    private const string Background = Prefix + LaunchFiles.BackgroundWorkSuffix + "\"";
     private const string Prompted = Prefix + LaunchFiles.PromptedSuffix + "\"";
     private const string OwnerPrompted = Prefix + LaunchFiles.OwnerPromptedSuffix + "\"";
 
@@ -22,8 +23,12 @@ internal static class TurnHookCommands
     // why: inside macOS Seatbelt $AW_SINDRI_HOME/launches already exists as a symlink under a denied parent, so checking -d first avoids mkdir -p failing EPERM on the parent.
     private const string MakeDirectory = "[ -d \"$AW_SINDRI_HOME/" + LaunchFiles.Directory + "\" ] || mkdir -p \"$AW_SINDRI_HOME/" + LaunchFiles.Directory + "\"; ";
 
-    /// <summary>The turn ended: mark it, and no tool is running.</summary>
-    internal static string Stop => Run(MakeDirectory + "touch " + Ended + "; rm -f " + Tool);
+    // why: Claude Code puts 'background_tasks' on the Stop hook's stdin, the commands and agents that still run (issue 6198). The pattern is the bare JSON field with a first entry;
+    // the same text quoted inside a message is escaped and never matches. An agent that reads none (Codex) never gets the mark.
+    private const string MarkBackground = "case \"$(cat 2>/dev/null)\" in *'\"background_tasks\":[{'*|*'\"background_tasks\": [{'*) touch " + Background + " ;; *) rm -f " + Background + " ;; esac; ";
+
+    /// <summary>The turn ended: mark it, and no tool is running. Background work still running is marked first, so the idle sweep never sees the one without the other.</summary>
+    internal static string Stop => Run(MakeDirectory + MarkBackground + "touch " + Ended + "; rm -f " + Tool);
 
     /// <summary>
     /// Antigravity's Stop hook fires both when a turn truly finishes (fullyIdle=true) and when the parent pauses
@@ -49,7 +54,7 @@ internal static class TurnHookCommands
             + "case \"$(cat 2>/dev/null)\" in "
             + "*'\"error\":\"rate_limit\"'*|*'\"error\": \"rate_limit\"'*|*'\"error\":\"billing_error\"'*|*'\"error\": \"billing_error\"'*) printf " + LaunchFiles.TurnLimitMark + " > " + Failed + " ;; "
             + "*) : > " + Failed + "; touch " + Failed + " ;; "
-            + "esac; rm -f " + Tool);
+            + "esac; rm -f " + Tool + " " + Background);
 
     // why: Claude Code also runs the prompt hook for a background task's notice, another session's message and a notice about one, and neither answers the owner's question (issue 5956). The text is matched where the
     // hook's JSON starts it, so a prompt that quotes such a tag is still the owner's.
