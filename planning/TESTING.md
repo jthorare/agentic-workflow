@@ -24,7 +24,7 @@ The full list, with what each suite covers, is in `docs/testing/bash-suites.md`.
 
 `.github/workflows/ci.yml` runs the whole gate on every pull request and every push to main. On main one run works at a time and only the newest one waits, so a replaced commit shows `cancelled` and gets no verdict. Don't read "green" from one fixed commit: take the newest commit whose `CI result` passed. `.github/workflows/main-build.yml` runs only the restore and the `-warnaserror` build on each push to main, so a main that doesn't compile turns red soon.
 
-When you merge or close a pull request, GitHub starts one more `ci.yml` run for it. That run cancels the pull request's run in progress and skips every job of its own. It never cancels a run on main.
+When you merge or close a pull request, `.github/workflows/ci-cancel.yml` cancels its `ci.yml` run that is still going. The two files share one concurrency group. It never cancels a run on main.
 
 ## Skill evals
 
