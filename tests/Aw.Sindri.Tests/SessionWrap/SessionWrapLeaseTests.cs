@@ -16,6 +16,7 @@ public sealed class SessionWrapLeaseTests : IDisposable
     private readonly FakeChildren _children = new();
     private readonly StringWriter _errors = new();
     private readonly TempHome _home = new();
+    private readonly GoneTerminal _gone = new();
     private readonly FakeWrapCalls _calls;
 
     public SessionWrapLeaseTests()
@@ -26,6 +27,7 @@ public sealed class SessionWrapLeaseTests : IDisposable
     public void Dispose()
     {
         _errors.Dispose();
+        _gone.Dispose();
         _home.Dispose();
     }
 
@@ -73,8 +75,7 @@ public sealed class SessionWrapLeaseTests : IDisposable
     public async Task A_terminal_that_is_gone_does_not_keep_the_agent_alive()
     {
         _calls.Refuse = SindriErrors.NotRunning.With("the control plane went away");
-        using var gone = new GoneTerminal();
-        var run = Start(gone);
+        var run = Start(_gone);
 
         await Pass(TimeSpan.FromMinutes(32));
 
