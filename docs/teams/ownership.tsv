@@ -27,9 +27,7 @@ issue	team	wave	size	in_flight	why	blocks_use
 2776	linux	2	M	perf/gh-2776-queue-virtual clean +3 more	long lists build every row; partly done (#3929)	-
 2775	linux	2	M	-	each event re-reads about 10 views; parent of #5996	-
 6148	mac	1	S	-	phone terminal keyboard has no easy way to close	-
-6147	mac	1	S	mac/keyboard-after-return-forms	tap after Return opens no keyboard in one-line boxes	-
 6138	mac	1	S	-	phone Mate chat design notes; none blocks	-
-6137	mac	1	S	-	tap after Return opens no keyboard in Mate chat	-
 6045	mac	1	S	-	phone tab bar colour stops short of the edge; part of #5883	-
 6035	mac	1	?	-	design findings of the check at 4e27e631	-
 6008	mac	1	S	-	Fit to phone looks on for foreign sessions; needs a linux flag	-
@@ -443,5 +441,50 @@ issue	team	wave	size	in_flight	why	blocks_use
 6114	work	4	?	-	not public yet; look again each day	-
 6120	linux	1	S	linux/fix-6120-empty-hook-config	hook installers report success and write nothing	-
 6124	linux	1	S	linux/pr-description-team-line	every team PR has a red description check	-
+6143	linux	1	S	linux/test-suites-real-home	a suite run alone writes into the real home	-
 6133	linux	1	S	linux/fix-6133-config-writers	setup rewrites a config file with two JSON objects	-
 6134	linux	1	S	linux/fix-6133-config-writers	setup replaces a symlinked config file	-
+6158	mac	1	S	-	phone stays disconnected after an unlock without network	-
+6159	mac	1	S	-	flaky phone link test; first card run by our board	-
+6172	mac	1	S	-	first Hide keyboard tap after unfolding sometimes does nothing	-
+6192	mac	1	S	-	a bash suite waits for ever instead of failing	-
+6205	mac	1	S	-	a Wi-Fi switch goes unnoticed for about 50 s	-
+6167	linux	1	S	#6210	every Claude step fails at its start on a Mac	yes
+6168	linux	1	S	-	a failed run doesn't say why its agent died	-
+6169	linux	1	S	#6197	wf create refuses a YAML file that validate reads	-
+6170	linux	1	S	-	sandbox exec on a Mac can't enter the worktree	-
+6139	linux	1	M	-	queued messages stall or arrive under another helper's name	-
+6140	linux	1	M	#6196	a session's sweep deletes ignored files such as .env	-
+6145	work	3	S	-	session can't read Linear pickers or changes; tests say otherwise	-
+6149	linux	1	M	#6207	old 1.8 GB code index files pile up	-
+6160	linux	3	S	#6241	write attribution sweep fails on a busy computer	-
+6161	work	1	S	#6216	Linear refuses the lookup query; pickers stay empty	-
+6162	work	1	M	-	map refresh at its cap loses labels and pays again	-
+6171	work	1	S	#6222	Sindri started by a background job stays slow	-
+6175	work	1	M	-	a Linear description with a link can't be edited	-
+6178	linux	1	S	#6236	workflow plan shows as one paragraph, can't be reviewed	-
+6179	linux	1	M	-	Needs you can't show or answer a plan question	-
+6180	linux	1	S	-	Home says nothing runs while a workflow agent works	-
+6181	linux	2	M	-	starter needs a hand-made payload to run from a card	-
+6182	linux	2	M	-	Step agents run the user's personal hooks	-
+6183	linux	3	S	-	two layout faults in Workflows and on a card	-
+6185	linux	2	M	-	an agent's command is recorded as a person's	-
+6186	linux	3	S	-	idea: the starter names who may decide a plan	-
+6187	linux	2	S	-	key scan refuses good code and misses a replaced key	-
+6191	linux	1	S	-	secret hook refuses ordinary C# code	-
+6198	linux	1	M	#6244	an agent waiting for its command fails the run	yes
+6199	linux	1	M	-	workflow worktrees stay, about 3 GB each, unlisted	-
+6206	work	3	S	-	sweep question doesn't name the worktrees it keeps	-
+6209	linux	3	S	-	an odd YAML file crashes or hangs wf validate	-
+6218	linux	2	S	-	merged PRs go on testing and use up the Macs	-
+6224	work	2	S	-	run error and question reach agents unmarked	-
+6226	mac	3	S	-	phone shows an internal address when the computer is away	-
+6230	mac	1	S	#6239	a Claude step on a Mac can't run any command	yes
+6231	mac	1	S	-	a finished step leaves a copy of the sign-in	-
+6232	mac	1	S	-	phone lists jump to the top on return	-
+6233	mac	2	S	-	phone terminal dials the old port after reconnecting	-
+6234	linux	1	S	-	refused remote port noticed only after 6 s	-
+6240	mac	3	S	-	Mate text box at largest text: hint cut off	-
+6242	work	2	S	-	Linear project writes miss the untrusted-text fence	-
+6245	linux	2	M	-	a step waiting on an endless command tells nobody	-
+6247	mac	3	S	-	test computer's Mate stays on Working; address shown	-

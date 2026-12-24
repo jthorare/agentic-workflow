@@ -14,7 +14,8 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="output">Where the verbs write.</param>
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
 /// <param name="stdin">Where '--stdin' reads the text from; the default is the console.</param>
-internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Kernel.Error?>>? ensureRunning = null, Func<TextReader>? stdin = null)
+/// <param name="stdoutIsTerminal">Whether stdout is a terminal; the default asks the console. Piped, 'board card agent' asks for the fenced seat.</param>
+internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Kernel.Error?>>? ensureRunning = null, Func<TextReader>? stdin = null, Func<bool>? stdoutIsTerminal = null)
 {
     internal const string Usage = "board card wake (<card> | --pr <owner/name#n>) (--text <text> | --stdin) [--request-id <uuid>] [--json] [--no-start]"
         + " | board card wake --cancel <uuid> [--json] [--no-start]"
@@ -104,7 +105,8 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
 
     private async Task<int> Seat(BoardCardArgs parsed, CancellationToken ct)
     {
-        var answer = await client.GetView<CardAgentSeat>("/sindri/boards/cards/" + Uri.EscapeDataString(parsed.Words[0]) + "/agent", ct).ConfigureAwait(false);
+        var fenced = !(stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected);
+        var answer = await client.GetView<CardAgentSeat>("/sindri/boards/cards/" + Uri.EscapeDataString(parsed.Words[0]) + "/agent" + (fenced ? "?fence=1" : string.Empty), ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);

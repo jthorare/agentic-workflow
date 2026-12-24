@@ -4,6 +4,7 @@ namespace Aw.Sindri.Ui.ViewModels.Linear;
 internal sealed class LinearFilterViewModel : ChoiceFilter
 {
     private readonly Dictionary<string, int> _rank = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _served = new(StringComparer.Ordinal);   // the name as served: the choices sort by it, and draw it plain
 
     internal LinearFilterViewModel(string key)
         : base(Labels.LinearFilterAny(key), StringComparer.Ordinal)
@@ -38,7 +39,8 @@ internal sealed class LinearFilterViewModel : ChoiceFilter
     /// <param name="rank">Where the source puts it (a state's board position, a priority's order); null when it has none.</param>
     internal void Offer(string value, string text, int? rank = null)
     {
-        var known = TryAddChoice(value, text);
+        _ = _served.TryAdd(value, text);
+        var known = TryAddChoice(value, UntrustedText.Line(text));   // a name is Linear's text
         if (rank is { } r && !_rank.ContainsKey(value))
         {
             _rank[value] = r;
@@ -48,7 +50,7 @@ internal sealed class LinearFilterViewModel : ChoiceFilter
             return;
         }
 
-        Patch.To(Choices, [Off, .. KnownChoices.OrderBy(c => _rank.GetValueOrDefault(c.Value ?? string.Empty, int.MaxValue)).ThenBy(c => c.Text, StringComparer.OrdinalIgnoreCase)]);
+        Patch.To(Choices, [Off, .. KnownChoices.OrderBy(c => _rank.GetValueOrDefault(c.Value ?? string.Empty, int.MaxValue)).ThenBy(c => _served.GetValueOrDefault(c.Value ?? string.Empty, c.Text), StringComparer.OrdinalIgnoreCase)]);
     }
 
     /// <inheritdoc />

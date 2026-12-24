@@ -121,14 +121,14 @@ test_batch_records_the_recipient() {
   echo "PASS: test_batch_records_the_recipient"
 }
 
-test_a_malformed_queue_fails_open_and_is_left_intact() {
+test_a_malformed_queue_fails_open_and_the_broken_line_is_set_aside() {
   local bin_dir out outbox; bin_dir="$(setup_fake_judge send)"; outbox="$(mktemp -d)"
   printf 'not json\n' > "$outbox/s1.jsonl"
   out="$(run_hook '{"session_id":"s1","agent_type":"builder-a","tool_input":{"to":"main","message":"done"}}' "$bin_dir" "$outbox")"
   echo "$out" | jq -e '.hookSpecificOutput.permissionDecision == "allow" and (.hookSpecificOutput.updatedInput == null)' > /dev/null \
     || { echo "FAIL: malformed queue: expected the original send allowed unchanged, got $out"; exit 1; }
-  [ "$(cat "$outbox/s1.jsonl")" = "not json" ] || { echo "FAIL: a malformed queue must not be truncated"; exit 1; }
-  echo "PASS: test_a_malformed_queue_fails_open_and_is_left_intact"
+  [ "$(cat "$outbox/s1.jsonl.bad")" = "not json" ] || { echo "FAIL: the broken line must be set aside, not lost"; exit 1; }
+  echo "PASS: test_a_malformed_queue_fails_open_and_the_broken_line_is_set_aside"
 }
 
 test_concurrent_batch_appends_dont_lose_an_item_rf4() {
@@ -197,7 +197,7 @@ test_send_with_a_pending_digest_rewrites_updated_input_and_clears_the_queue
 test_the_rewrite_keeps_to_and_the_other_fields
 test_a_queued_item_for_another_recipient_is_not_merged_and_is_kept
 test_batch_records_the_recipient
-test_a_malformed_queue_fails_open_and_is_left_intact
+test_a_malformed_queue_fails_open_and_the_broken_line_is_set_aside
 test_concurrent_batch_appends_dont_lose_an_item_rf4
 test_aw_judge_child_guard
 test_control_messages_bypass_the_classifier_entirely_f6
@@ -448,6 +448,48 @@ test_another_senders_send_does_not_start_my_debounce() {
   echo "PASS: test_another_senders_send_does_not_start_my_debounce"
 }
 
+test_a_queue_that_cannot_be_written_lets_the_message_through() {
+  local bin_dir out outbox; bin_dir="$(setup_counting_judge)"; outbox="$(mktemp -d)"
+  if [ "$(id -u)" = 0 ]; then echo "SKIP: test_a_queue_that_cannot_be_written_lets_the_message_through (root writes anywhere)"; return 0; fi
+  : > "$outbox/s1.jsonl"; chmod 444 "$outbox/s1.jsonl"
+  out="$(run_hook "$(send_input "" "" build-l4 "reading the files of the parser")" "$bin_dir" "$outbox")"
+  [ "$(decision "$out")" = allow ] || { echo "FAIL: nothing was queued, so the message must go out, got $out"; exit 1; }
+  jq -e 'select(.cause == "outbox-unwritable")' "$AW_STATE_DIR/logs/failopen.log" > /dev/null || { echo "FAIL: the failed write must be logged"; exit 1; }
+  echo "PASS: test_a_queue_that_cannot_be_written_lets_the_message_through"
+}
+
+test_a_broken_queue_line_does_not_block_the_resend() {
+  local bin_dir out outbox in; bin_dir="$(setup_counting_judge)"; outbox="$(mktemp -d)"
+  { queued build-l1 "" main "kept progress of l1"; printf '{"ts":"2026-12-24T04:00:00Z","agentTy\n'; } > "$outbox/s1.jsonl"
+  in="$(send_input "" "" build-l4 "waiting on the build now")"
+  out="$(run_hook "$in" "$bin_dir" "$outbox")"
+  [ "$(decision "$out")" = deny ] || { echo "FAIL: first try is queued, got $out"; exit 1; }
+  out="$(run_hook "$in" "$bin_dir" "$outbox")"
+  [ "$(decision "$out")" = allow ] || { echo "FAIL: the resend must go out past a broken line, got $out"; exit 1; }
+  jq -e 'select(.text == "kept progress of l1")' "$outbox/s1.jsonl" > /dev/null || { echo "FAIL: the good line must stay queued"; exit 1; }
+  grep -q agentTy "$outbox/s1.jsonl.bad" || { echo "FAIL: the broken line must be set aside"; exit 1; }
+  echo "PASS: test_a_broken_queue_line_does_not_block_the_resend"
+}
+
+test_a_blocked_review_at_a_head_is_never_queued() {
+  local bin_dir out outbox word
+  for word in blocked BLOCKED; do
+    bin_dir="$(setup_counting_judge)"; outbox="$(mktemp -d)"
+    out="$(run_hook "$(send_input review-6121 a1 main "PR 6164 review: $word at c14251524a364f5a6f599735ccfb5d8e925cc25c")" "$bin_dir" "$outbox")"
+    [ "$(decision "$out")" = allow ] || { echo "FAIL: a '$word' result must go out, got $out"; exit 1; }
+    [ "$(calls "$bin_dir")" -eq 0 ] || { echo "FAIL: a review result needs no judge"; exit 1; }
+  done
+  echo "PASS: test_a_blocked_review_at_a_head_is_never_queued"
+}
+
+test_a_review_ok_at_a_head_is_never_queued() {
+  local bin_dir out outbox; bin_dir="$(setup_counting_judge)"; outbox="$(mktemp -d)"
+  out="$(run_hook "$(send_input review-6121 a1 main "PR 6142 review: OK at f9dbb383e283c117a2971fb6bbae0be30ca12e15")" "$bin_dir" "$outbox")"
+  [ "$(decision "$out")" = allow ] || { echo "FAIL: a review result must go out, got $out"; exit 1; }
+  [ "$(calls "$bin_dir")" -eq 0 ] || { echo "FAIL: a review result needs no judge"; exit 1; }
+  echo "PASS: test_a_review_ok_at_a_head_is_never_queued"
+}
+
 test_the_queued_answer_tells_each_sender_the_truth() {
   local bin_dir outbox names r
   bin_dir="$(setup_counting_judge)"; outbox="$(mktemp -d)"; names="$(mktemp)"
@@ -470,4 +512,8 @@ test_the_same_message_again_goes_out_and_is_not_judged_again
 test_after_a_hold_the_next_send_goes_out_with_the_queued_text
 test_a_message_that_asks_for_something_is_never_queued
 test_the_queued_answer_tells_each_sender_the_truth
+test_a_queue_that_cannot_be_written_lets_the_message_through
+test_a_broken_queue_line_does_not_block_the_resend
+test_a_review_ok_at_a_head_is_never_queued
+test_a_blocked_review_at_a_head_is_never_queued
 echo "All send-gate tests passed."

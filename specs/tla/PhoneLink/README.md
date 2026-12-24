@@ -6,6 +6,8 @@ The in-process ssh link from the phone to one computer's Sindri: the person's ca
 
 ## Models
 
+The race after a return or a changed network (a second dial beside the old link) is not here: see `specs/tla/ReturnRace`. This model keeps the older return, where the old link is judged first and the dial follows.
+
 - `PhoneLink.tla`: one dial machine per driver (`c1`, `c2` are call slots, `k` is the keeper's own dial). Steps: open session (pin decides), status (install id), forward, ready read, sign-in or pair, credential check, hand-over to the keeper, `SideDispose` (fire and forget; a dispose may hang and is then counted as abandoned).
 - The keeper: wait (dropped / 15 s tick / kick), probe (read the install id, then check the credential), judge (second miss or a kick ends the link), backoff, reconnect dial with `MayPair` false.
 - The host: the two scripts of `AuthorizedKeysCommands` as steps (install: grep, then append; remove: grep -v to a temp file, then mv over the target), a script kill.

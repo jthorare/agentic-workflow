@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.WakeCardAgent;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Tests.Commands;
 
 namespace Aw.Sindri.Tests.WakeCardAgent;
 
@@ -65,6 +66,22 @@ public sealed class WakeContractTests
         _ = await new CardWakeVerbs(client, output).Run(["card", "wake", "crd-1", "--text", "go on"], Token);
 
         Assert.Contains($"\"source\":\"{source}\"", api.Body, StringComparison.Ordinal);
+    }
+
+    // Piped, the seat goes to whoever reads the pipe: the verb asks the server to fence it.
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(true, "")]
+    [InlineData(false, "?fence=1")]
+    public async Task The_cli_asks_for_the_fenced_seat_when_its_output_is_piped(bool terminal, string query)
+    {
+        var api = new RoutedApi();
+        using var client = new ControlPlaneClient(FakeControlPlaneProbe.For(new ControlEndpoint(new Uri("http://127.0.0.1:7410"), 42, 3), new Ping(42, 3)), SliceHarness.Json,
+            CallerHeaders.For(new AgentSession(Terminal: false, Prover: false), InMemoryHumanTokenStore.WithToken(), static _ => ValueTask.FromResult((RepoName?)null)), handler: api);
+        var output = new Output(new StringWriter(), new StringWriter(), SliceHarness.Json);
+
+        _ = await new CardWakeVerbs(client, output, stdoutIsTerminal: () => terminal).Run(["card", "agent", "crd-1"], Token);
+
+        Assert.Equal(("/sindri/boards/cards/crd-1/agent", query), (api.Calls[^1].Path, api.Calls[^1].Query));
     }
 
     private sealed class Sent : HttpMessageHandler

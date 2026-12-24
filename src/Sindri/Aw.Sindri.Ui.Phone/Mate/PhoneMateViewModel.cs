@@ -11,7 +11,7 @@ namespace Aw.Sindri.Ui.Phone.Mate;
 /// Where the Mate stands: its terminal while it runs, and Start or Restart. Both ask "are you sure" first. The terminal
 /// streams only while the tab shows and wants it; what was last drawn stays on screen, under the dimming of a lost link.
 /// </summary>
-internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposable
+internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposable
 {
     // the server's code for "Rex or tmux didn't answer, so nothing was started"
     private const string CantTell = "SND-MATE-008";
@@ -27,6 +27,8 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
     private MateStatusView? _status;
     private bool _shown;
     private int _answers;
+    private int _reads;
+    private int _latestShown;
     private string? _failed;
     private bool _cantTell;
     private bool _unread;
@@ -36,13 +38,15 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
     /// <param name="restart">Starts the Mate, or replaces it. Sent once.</param>
     /// <param name="start">Starts the Mate, and leaves one that is there alone. Sent once.</param>
     /// <param name="open">Opens a terminal of one session.</param>
+    /// <param name="clock">The clock.</param>
     internal PhoneMateViewModel(
         Func<CancellationToken, Task<Result<MateStatusView>>> read,
         Func<CancellationToken, Task<Result<MateStatusView>>> restart,
         Func<CancellationToken, Task<Result<MateStatusView>>> start,
-        Func<WallTarget, IWallTerminal> open)
+        Func<WallTarget, IWallTerminal> open,
+        TimeProvider clock)
     {
-        (_read, _restart, _start, _open) = (read, restart, start, open);
+        (_read, _restart, _start, _open, Clock) = (read, restart, start, open, clock);
         Reload = new PhoneCommand(() => Refresh(CancellationToken.None));
         Act = new PhoneCommand(Ask);
         Confirm = new PhoneCommand(() => IsAsking ? Restart() : Task.CompletedTask);
@@ -56,7 +60,8 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
         cancellationToken => context.Api.GetMate(context.Address(), cancellationToken),
         cancellationToken => context.Api.RestartMate(context.Address(), cancellationToken),
         cancellationToken => context.Api.StartMate(context.Address(), cancellationToken),
-        PhoneTerminal.For(context));
+        PhoneTerminal.For(context),
+        context.Clock);
 
     /// <summary>Gets the terminal's screen, or null before there was one.</summary>
     public Control? Pane { get; private set => Set(ref field, value); }
@@ -81,6 +86,9 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
     /// <summary>Gets a value indicating whether the Mate runs and reaches its tools.</summary>
     public bool IsRunning => _status is not null && Is(_status, "running");
 
+    /// <summary>Gets a value indicating whether the Mate is known not to run, so that Start is the thing to do.</summary>
+    public bool IsKnownStopped => IsStopped && !_unread && !_cantTell;
+
     /// <summary>Gets or sets a value indicating whether the terminal is open.</summary>
     internal bool WantsTerminal
     {
@@ -92,6 +100,9 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
         }
     } = true;
 
+    /// <summary>Gets a value indicating whether nobody can say that the Mate runs: a read failed, or a start couldn't be judged.</summary>
+    public bool IsUnsure => !IsRunning && (_unread || _cantTell);
+
     private bool IsStopped => _status is not null && Is(_status, "stopped");
 
     /// <summary>Gets the button's words.</summary>
@@ -99,13 +110,25 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
     {
         get
         {
+            if (IsChecking)
+            {
+                return MateWords.Checking;
+            }
+
             var words = _status is null || IsStopped ? "Start the Mate" : "Restart";
-            return _unread || _cantTell ? "Try again" : words;
+            if (IsStillOpen)
+            {
+                return "Check again"; // it only reads: nothing is sent while the first start is open
+            }
+
+            return _unread || _cantTell || IsSlow ? "Try again" : words;
         }
     }
 
-    /// <summary>Gets a value indicating whether the button shows: the Mate's state was read or failed to read, and no start or question is up.</summary>
-    public bool ShowsAction => (_status is not null || _unread) && !IsStarting && !IsAsking;
+    /// <summary>Gets a value indicating whether the button shows: the Mate's state was read or failed to read, and no question or fresh start is up.</summary>
+    // A Mate that the open start made gets no button while a read finds it running: a restart would replace it.
+    public bool ShowsAction => IsChecking
+        || ((_status is not null || _unread) && (!IsStarting || IsSlow) && !IsAsking && !(IsStillOpen && _failed is null && IsRunning && !_unread));
 
     /// <summary>Gets a value indicating whether "are you sure" shows.</summary>
     public bool IsAsking
@@ -126,6 +149,7 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
         {
             Set(ref field, value);
             OnChanged(nameof(ShowsAction));
+            OnChanged(nameof(IsWaiting));
         }
     }
 
@@ -155,99 +179,43 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
         }
 
         IsAsking = false;
+        EndLook();
         Detach();
     }
 
-    /// <summary>Reads where the Mate stands. A failed read keeps the terminal and offers only "Try again".</summary>
-    /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>When the answer is in.</returns>
-    internal async Task Refresh(CancellationToken cancellationToken)
+    public void Dispose()
     {
-        if (IsStarting)
-        {
-            return;
-        }
-
-        var asked = _answers;
-        var answer = await _read(cancellationToken).ConfigureAwait(true);
-        // why: a read that started before a restart would put the old session's state back
-        if (asked != _answers || IsStarting)
-        {
-            return;
-        }
-
-        if (answer.IsError)
-        {
-            // why: a Start drawn from a state that couldn't be read would be a guess
-            (_unread, IsAsking) = (true, false);
-            Message = "Couldn't read the Mate: " + answer.Error.Message;
-            Relabel();
-            return;
-        }
-
-        Take(answer.Value);
+        EndWait();
+        _waiting?.Dispose();
+        Shown(on: false);
+        _looking?.Dispose();
     }
-
-    public void Dispose() => Shown(on: false);
 
     private static bool Is(MateStatusView status, string state) => string.Equals(status.State, state, StringComparison.Ordinal);
 
     private Task Ask()
     {
-        if (_unread)
+        if (IsSlow)
         {
-            return Refresh(CancellationToken.None);
+            return GiveUp();
+        }
+
+        // why: while the first start is open a second one could replace the Mate it makes, so this only reads
+        if (_unread || IsStillOpen)
+        {
+            return Check();
         }
 
         IsAsking = _shown && _status is not null;
         return Task.CompletedTask;
     }
 
-    private async Task Restart()
-    {
-        IsAsking = false;
-        IsStarting = true;
-        Detach();
-        (_failed, _cantTell) = (null, false);
-        Message = "Starting the Mate…";
-        try
-        {
-            // why: what the screen shows may be old; only the Restart question may stop a Mate
-            var answer = await (IsStopped ? _start : _restart)(CancellationToken.None).ConfigureAwait(true);
-            _answers++;
-            if (answer.IsError)
-            {
-                _cantTell = string.Equals(answer.Error.Code, CantTell, StringComparison.Ordinal);
-                _failed = Message = MateWords.NotStarted(answer.Error, _cantTell);
-            }
-            else
-            {
-                Take(answer.Value);
-            }
-        }
-        finally
-        {
-            IsStarting = false;
-        }
-
-        if (_failed is null)
-        {
-            Attach();
-            return;
-        }
-
-        // why: what the computer runs now is read, never guessed; the restart itself is not sent again
-        await Refresh(CancellationToken.None).ConfigureAwait(true);
-    }
-
     private void Relabel()
     {
-        foreach (var name in (string[])[nameof(ActionLabel), nameof(Question), nameof(Consequence), nameof(YesLabel), nameof(NoLabel), nameof(IsRunning)])
+        foreach (var name in (string[])[nameof(ActionLabel), nameof(Question), nameof(Consequence), nameof(YesLabel), nameof(NoLabel), nameof(IsRunning), nameof(IsKnownStopped), nameof(IsUnsure), nameof(ShowsAction)])
         {
             OnChanged(name);
         }
-
-        OnChanged(nameof(ShowsAction));
     }
 
     private void Take(MateStatusView status)
@@ -260,12 +228,7 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
             (_failed, _cantTell) = (null, false); // said until the Mate comes to run, "cannot tell" until it can, or the next try
         }
 
-        Message = _failed ?? status.State switch
-        {
-            "running" => string.Empty,
-            "stale" => MateWords.Stale,
-            _ => MateWords.Stopped,
-        };
+        Say(status);
         if (replaced)
         {
             IsAsking = false; // the question was about the state that just went
@@ -275,6 +238,22 @@ internal sealed class PhoneMateViewModel : ObservableObject, IPhoneTab, IDisposa
 
         Relabel();
         Attach();
+    }
+
+    private void Say(MateStatusView status)
+    {
+        // why: the open start may still be on its way, so "isn't running" would claim more than is known
+        if (IsStillOpen && !Is(status, "running"))
+        {
+            _failed ??= _stillOpen;
+        }
+
+        Message = _failed ?? status.State switch
+        {
+            "running" => string.Empty,
+            "stale" => MateWords.Stale,
+            _ => MateWords.Stopped,
+        };
     }
 
     private void Attach()
