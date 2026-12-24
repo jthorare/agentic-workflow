@@ -12,12 +12,14 @@ namespace Aw.Sindri.Infrastructure.Sessions;
 /// The Rex <see cref="ITerminalPaneSource"/> (boards spec PR 4, F6): shows one Rex block by polling `rex capture &lt;block&gt;` at the rate <see cref="TerminalPoll"/> gives, and types with
 /// `rex send` and `rex send-key` (<see cref="RexArgv"/>). The session's id is the Rex block id. Before it attaches it reads the block with `rex block inspect`
 /// (<see cref="RexBlockFacts"/>): only a live agent block takes keys; any other block opens as a read-only preview (<see cref="IOpenTerminalPane.ReadOnly"/>), and the view offers Open in Rex.
-/// It never starts a Rex server and logs no frame or key.
+/// It never starts a Rex server and logs no frame or key. A test gives a long tick in place of the poll rate's wait, so only a key can make the next capture.
 /// </summary>
 /// <param name="runner">Runs `rex`.</param>
 /// <param name="environment">Reads an environment variable (PATH).</param>
 /// <param name="systemFolders">The folders after the inherited PATH; null: <see cref="RexCli.SystemFolders"/> (a test passes none).</param>
-internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, string?> environment, IReadOnlyList<string>? systemFolders = null) : ITerminalPaneSource
+/// <param name="tick">The wait between two captures in place of the poll rate's; null outside tests.</param>
+/// <param name="clock">The clock every wait between captures runs on; null: the system's (a test moves its own).</param>
+internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, string?> environment, IReadOnlyList<string>? systemFolders = null, TimeSpan? tick = null, TimeProvider? clock = null) : ITerminalPaneSource
 {
     private readonly RexCli _cli = new(runner, environment, systemFolders);
 
@@ -46,16 +48,42 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
             return SindriErrors.AgentPaneGone.With("Rex did not answer, or it does not know that block");
         }
 
-        return new BlockStream(_cli, rex, block, facts, size?.Cols ?? 120, size?.Rows ?? 40) { StartedBySindri = startedBySindri };
+        return new BlockStream(_cli, rex, block, facts, size?.Cols ?? 120, size?.Rows ?? 40, tick, clock ?? TimeProvider.System) { StartedBySindri = startedBySindri };
     }
 
-    private sealed class BlockStream(RexCli cli, RexBinary rex, string block, RexBlockFacts facts, int cols, int visibleRows) : IOpenTerminalPane
+    // Rex says nothing when a block writes, and the capture right after a key often runs before the program drew the echo. So after a key the
+    // pane is captured again after these growing waits; without them the echo waits for the next tick (issue 5742). All of them run, also when
+    // the screen changed: a spinner or the echo of the key before changes it too. A new key starts them over, so a pane has one schedule.
+    private sealed class EchoChase
     {
-        private readonly SemaphoreSlim _kick = new(0);
+        private static readonly int[] _waits = [20, 40, 80, 160];   // milliseconds
+        private int _key;   // the key this chase is for
+        private int _step = _waits.Length;
+
+        /// <summary>The wait before the next close capture, or null for the calm rhythm.</summary>
+        /// <param name="key">The keys typed when the capture that just ended began.</param>
+        public TimeSpan? After(int key)
+        {
+            if (key != _key)
+            {
+                (_key, _step) = (key, 0);
+            }
+
+            return _step < _waits.Length ? TimeSpan.FromMilliseconds(_waits[_step++]) : null;
+        }
+    }
+
+    private sealed class BlockStream(RexCli cli, RexBinary rex, string block, RexBlockFacts facts, int cols, int visibleRows, TimeSpan? tick, TimeProvider clock) : IOpenTerminalPane
+    {
+        private static readonly TimeSpan _closest = TimeSpan.FromMilliseconds(20);   // between the starts of two captures, however fast the keys come
+        private readonly SemaphoreSlim _kick = new(0, 1);   // one capture pending at most, however many keys asked
+        private readonly Lock _waking = new();
         private int _attention = (int)PaneAttention.Focused;
         private int _cols = cols;
         private int _rows = visibleRows;
         private long _seq;
+        private int _keys;   // keys, texts and pastes typed: the pump chases the echo of the newest one
+        private long _began;   // when the last capture started (the pump only)
 
         public TerminalHost Host { get; } = new("rex", facts.Session, block);
 
@@ -67,15 +95,18 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
         {
             if (Interlocked.Exchange(ref _attention, (int)attention) != (int)attention)
             {
-                _ = _kick.Release();
+                Wake();
             }
         }
 
         public async IAsyncEnumerable<TerminalFrame> Frames([EnumeratorCancellation] CancellationToken cancellationToken)
         {
             string? last = null;   // a new reader gets the current screen at once
+            var chase = new EchoChase();
             while (!cancellationToken.IsCancellationRequested)
             {
+                await Spaced(cancellationToken).ConfigureAwait(false);
+                var keys = Volatile.Read(ref _keys);   // before the capture: only one that began after a key speaks for it
                 var captured = await Task.Run(() => cli.Call(rex, RexArgv.Capture(facts.Session, block), standardInput: null, cancellationToken), cancellationToken).ConfigureAwait(false);
                 if (captured is null)
                 {
@@ -94,8 +125,9 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
                 }
 
                 // Cap subprocess-based Rex polling (350ms focused, 1500ms visible) so a multi-pane wall doesn't fork 45+ rex processes/sec.
-                var wait = RexWait(attention, step.Wait);
-                _ = await _kick.WaitAsync(wait ?? Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
+                var close = chase.After(keys);
+                var wait = RexWait(attention, step.Wait) is { } rate ? close ?? tick ?? rate : (TimeSpan?)null;
+                await Rest(wait ?? Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -161,8 +193,47 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
                 return SindriErrors.AgentPaneGone.With("rex refused the call");
             }
 
-            _ = _kick.Release();   // capture right away instead of waiting for the next tick
+            _ = Interlocked.Increment(ref _keys);
+            Wake();   // capture right away instead of waiting for the next tick
             return Unit.Value;
+        }
+
+        // A held key wakes the pump faster than a capture is worth: the next one starts no sooner than the shortest wait after the last one.
+        private async ValueTask Spaced(CancellationToken cancellationToken)
+        {
+            var early = _closest - clock.GetElapsedTime(_began);
+            if (early > TimeSpan.Zero)
+            {
+                await Task.Delay(early, clock, cancellationToken).ConfigureAwait(false);
+            }
+
+            _began = clock.GetTimestamp();
+        }
+
+        // Until a key or a change of attention asks for a capture, or the wait is over.
+        private async ValueTask Rest(TimeSpan wait, CancellationToken cancellationToken)
+        {
+            using var due = new CancellationTokenSource(wait, clock);
+            using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, due.Token);
+            try
+            {
+                await _kick.WaitAsync(either.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                // the wait is over
+            }
+        }
+
+        private void Wake()
+        {
+            lock (_waking)
+            {
+                if (_kick.CurrentCount == 0)
+                {
+                    _ = _kick.Release();
+                }
+            }
         }
 
         private static TimeSpan? RexWait(PaneAttention attention, TimeSpan? baseWait) => (attention, baseWait) switch
