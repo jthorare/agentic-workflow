@@ -5,7 +5,7 @@ using Aw.Kernel.Services;
 
 namespace Aw.Context.Features.PreviewReviewFile;
 
-/// <summary>Reads a review file and answers its hash and counts, writing nothing (spec §8.7 'map review --apply' shows this before the typed confirmation). A session is refused (SND-CONTEXT-020).</summary>
+/// <summary>Reads a review file and answers its hash and counts, writing nothing (spec §8.7 'map review --apply' shows this before the typed confirmation). A session may run it too.</summary>
 internal sealed class PreviewReviewFileService(IReviewFileStore files) : IService<PreviewReviewFileRequest, ReviewFilePreview>
 {
     public async ValueTask<Result<ReviewFilePreview>> Handle(PreviewReviewFileRequest request, CancellationToken cancellationToken)

@@ -591,7 +591,10 @@ reason="$(mktemp "${TMPDIR:-/tmp}/heavy-reason.XXXXXX")"
 ) 2>/dev/null &
 dog=$!
 wait "$job"; rc=$?
-kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null
+# A watchdog that fired is let finish (#6268): the job's pid ends on TERM while a child that ignores it lives on in the group,
+# and only the watchdog's KILL ends that one. Up to 30 s; an empty reason file means it has nothing to finish.
+[ -s "$reason" ] || kill "$dog" 2>/dev/null
+wait "$dog" 2>/dev/null
 if [ -s "$reason" ]; then status_say "heavy: $(cat "$reason"), killed: $*"; rc=124; fi
 rm -f "$reason"
 exit $rc

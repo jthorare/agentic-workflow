@@ -6,7 +6,7 @@ using Aw.Sindri.Core.Commands;
 namespace Aw.Sindri.Features.LinearConnection;
 
 /// <summary>
-/// Lists the teams a pasted read key can see, so the owner can tick the ones to read. Owner only. The key lives in memory for this one call: Linear's refusal and silence are worded without it
+/// Lists the teams a pasted read key can see, so the owner can tick the ones to read. A person or an agent session. The key lives in memory for this one call: Linear's refusal and silence are worded without it
 /// (SND-LINEAR-004, SND-LINEAR-010), and nothing is stored.
 /// </summary>
 /// <param name="checks">Asks Linear.</param>

@@ -17,6 +17,9 @@ public sealed class FakeControlPlaneLauncher : IControlPlaneLauncher
     /// <summary>The last child it launched.</summary>
     public FakeLaunchedProcess? Child { get; private set; }
 
+    /// <summary>The pids macOS holds in its background class (a test fills it).</summary>
+    public ISet<int> Background { get; } = new HashSet<int>();
+
     /// <summary>Runs on each launch (a test makes the probe answer, as a concurrent start would).</summary>
     public Action? OnLaunch { get; set; }
 
@@ -34,4 +37,7 @@ public sealed class FakeControlPlaneLauncher : IControlPlaneLauncher
         OnLaunch?.Invoke();
         return Child;
     }
+
+    /// <inheritdoc/>
+    public ValueTask<bool> InBackground(int pid, CancellationToken cancellationToken) => ValueTask.FromResult(Background.Contains(pid));
 }
