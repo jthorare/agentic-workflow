@@ -20,8 +20,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-mkdir -p "$TMP/home/.agentic-workflow/sindri-app" "$TMP/home/.ssh" "$TMP/stubs" "$TMP/owner-bin"
-echo "the owner's" > "$TMP/home/.agentic-workflow/sindri-app/keep"
+mkdir -p "$TMP/owner/.agentic-workflow/sindri-app" "$TMP/owner/.ssh" "$TMP/stubs" "$TMP/owner-bin"
+echo "the owner's" > "$TMP/owner/.agentic-workflow/sindri-app/keep"
 # Model programs of the owner, on the caller's PATH.
 for p in claude codex ollama gemini; do printf '#!/bin/sh\necho OWNER\n' > "$TMP/owner-bin/$p"; chmod +x "$TMP/owner-bin/$p"; done
 
@@ -99,27 +99,27 @@ for f in sys.argv[1:]:
 # Every run is the owner's shell with secrets in it. The caller's state folders are not: the script looks in them for the
 # Temporal program, and scripts/ci/bash-tests.sh sets AW_STATE_DIR.
 run() {
-  (cd "$TMP" && env -u AW_STATE_DIR -u AW_SINDRI_HOME HOME="$TMP/home" PATH="$SAFE_PATH" GH_TOKEN=s1 ANTHROPIC_API_KEY=s2 OPENAI_API_KEY=s3 SSH_AUTH_SOCK=/s4 \
+  (cd "$TMP" && env -u AW_STATE_DIR -u AW_SINDRI_HOME HOME="$TMP/owner" PATH="$SAFE_PATH" GH_TOKEN=s1 ANTHROPIC_API_KEY=s2 OPENAI_API_KEY=s3 SSH_AUTH_SOCK=/s4 \
     TZ="${ZONE:-UTC}" AW_FLEET_DIR=/s5 CLAUDECODE=1 LINEAR_API_KEY=s6 AW_TEST_SECRET=s7 \
     IOS_TEST_DIR="${DIR:-$TMP/c}" IOS_TEST_SINDRI="${BUILD:-$TMP/stubs/sindri}" IOS_TEST_SSHD="$TMP/stubs/sshd" IOS_TEST_SSH="$TMP/stubs/ssh" \
     IOS_TEST_PORT="${P:-$PORT}" IOS_TEST_REMOTE_PORT="$REMOTE" IOS_TEST_SSH_PORT="$SSHPORT" bash "${UNDER_TEST:-$SCRIPT}" "$@") 2>&1
 }
 alive() { kill -0 "$1" 2> /dev/null && echo yes || echo no; }
-owner_files() { find "$TMP/home/.agentic-workflow/sindri-app" "$TMP/home/.ssh" | sort | tr '\n' ' '; }
+owner_files() { find "$TMP/owner/.agentic-workflow/sindri-app" "$TMP/owner/.ssh" | sort | tr '\n' ' '; }
 BEFORE="$(owner_files)"
 
 echo "Start_refuses_the_owners_home"
-H="$TMP/home/.agentic-workflow/sindri-app"
+H="$TMP/owner/.agentic-workflow/sindri-app"
 ln -s "$H" "$TMP/link"
-ln -s "$TMP/home/.agentic-workflow" "$TMP/parent-link"
-for d in "$H" "$H/inside" "$TMP/home/.agentic-workflow" "$TMP/link" "$TMP/link/x" "$TMP/parent-link/sindri-app" \
-  "home/.agentic-workflow/sindri-app" "c/../home/.agentic-workflow/sindri-app"; do
+ln -s "$TMP/owner/.agentic-workflow" "$TMP/parent-link"
+for d in "$H" "$H/inside" "$TMP/owner/.agentic-workflow" "$TMP/link" "$TMP/link/x" "$TMP/parent-link/sindri-app" \
+  "owner/.agentic-workflow/sindri-app" "c/../owner/.agentic-workflow/sindri-app"; do
   out="$(DIR="$d" run start)"; rc=$?
   ok "refused: ${d/#$TMP/T}" 2 "$rc"
 done
 has "it says why" "owner's" "$(DIR="$TMP/link" run start)"
 mkdir -p "$TMP/custom"
-out="$(cd "$TMP" && env -u AW_STATE_DIR HOME="$TMP/home" PATH="$SAFE_PATH" AW_SINDRI_HOME="$TMP/custom" IOS_TEST_DIR="$TMP/custom" bash "$SCRIPT" start 2>&1)"; ok "the caller's AW_SINDRI_HOME is refused too" 2 $?
+out="$(cd "$TMP" && env -u AW_STATE_DIR HOME="$TMP/owner" PATH="$SAFE_PATH" AW_SINDRI_HOME="$TMP/custom" IOS_TEST_DIR="$TMP/custom" bash "$SCRIPT" start 2>&1)"; ok "the caller's AW_SINDRI_HOME is refused too" 2 $?
 out="$(DIR="$TMP/stubs" run start)"; ok "a folder it did not make is refused" 2 $?
 out="$(DIR="$TMP/stubs" run stop)"; ok "and stop does not remove it" 2 $?
 ok "which is still there" yes "$([ -x "$TMP/stubs/sindri" ] && echo yes)"
@@ -141,7 +141,7 @@ CONF="$TMP/c/ssh/sshd_config"
 ok "one ListenAddress, loopback" "127.0.0.1" "$(awk '$1 == "ListenAddress" { print $2 }' "$CONF" 2> /dev/null)"
 ok "keys only" "no" "$(awk '$1 == "PasswordAuthentication" { print $2 }' "$CONF" 2> /dev/null)"
 ok "a tunnel reaches the test remote port only" "127.0.0.1:$REMOTE" "$(awk '$1 == "PermitOpen" { print $2 }' "$CONF" 2> /dev/null)"
-ok "the authorized_keys file is the test computer's own" "$TMP/c/home/.ssh/authorized_keys" "$(awk '$1 == "AuthorizedKeysFile" { print $2 }' "$CONF" 2> /dev/null)"
+ok "the authorized_keys file is the test computer's own" "$TMP/c/user/.ssh/authorized_keys" "$(awk '$1 == "AuthorizedKeysFile" { print $2 }' "$CONF" 2> /dev/null)"
 ok "no terminal" "no" "$(awk '$1 == "PermitTTY" { print $2 }' "$CONF" 2> /dev/null)"
 ok "no unix socket forwarding" "no" "$(awk '$1 == "AllowStreamLocalForwarding" { print $2 }' "$CONF" 2> /dev/null)"
 if [ -x /usr/sbin/sshd ]; then
@@ -149,7 +149,7 @@ if [ -x /usr/sbin/sshd ]; then
   # Some Linux sshd wants a folder that only root makes.
   case "$said" in *"privilege separation"*) echo "  skip sshd -t: $said" ;; *) ok "this sshd takes the config: $said" 0 "$rc" ;; esac
 fi
-ok "the check key is not left authorized" 0 "$(wc -c < "$TMP/c/home/.ssh/authorized_keys" 2> /dev/null | tr -d ' ')"
+ok "the check key is not left authorized" 0 "$(wc -c < "$TMP/c/user/.ssh/authorized_keys" 2> /dev/null | tr -d ' ')"
 
 echo "The_temporal_process_is_recorded"
 ok "by its own pid" "$(cat "$TMP/stubs/temporal" 2> /dev/null)" "$(awk -F'|' '$3 == "temporal" { print $1 }' "$TMP/c/pids" 2> /dev/null)"
@@ -204,12 +204,12 @@ kill "${serve:-}" "${sshd:-}" 2> /dev/null
 
 echo "A_delete_that_fails_can_be_run_again"
 run start > /dev/null
-mkdir -p "$TMP/c/home/work/kept/inner"; chmod 500 "$TMP/c/home/work/kept"
+mkdir -p "$TMP/c/user/work/kept/inner"; chmod 500 "$TMP/c/user/work/kept"
 out="$(run stop)"; rc=$?
 ok "stop fails" 1 "$rc"
 has "and says so" "could not delete" "$out"
 ok "the marker is kept" yes "$([ -f "$TMP/c/.ios-test-computer" ] && echo yes || echo no)"
-chmod 700 "$TMP/c/home/work/kept" 2> /dev/null
+chmod 700 "$TMP/c/user/work/kept" 2> /dev/null
 out="$(run stop)"; ok "a second stop works" 0 $?
 ok "the folder is gone" no "$([ -e "$TMP/c" ] && echo yes || echo no)"
 
@@ -251,7 +251,7 @@ before="$(state_of "$TMP"/outside/?)"
 plant() { rm -rf "${TMP:?}/c/$2"; ln -s "$TMP/outside/$1" "$TMP/c/$2"; }
 echo "$TMP/c" > "$TMP/outside/f"; chmod 644 "$TMP/outside/f"
 before="$(state_of "$TMP"/outside/?)"
-plant f .ios-test-computer; plant a bin/tmux; plant b bin/claude; plant c home/.gitconfig; plant d log/serve.log; plant e state/launcher.json; plant dir tmp
+plant f .ios-test-computer; plant a bin/tmux; plant b bin/claude; plant c user/.gitconfig; plant d log/serve.log; plant e state/launcher.json; plant dir tmp
 out="$(run start)"; ok "start over them" 0 $?
 ok "what they pointed at is as before" "$before" "$(state_of "$TMP"/outside/?)"
 plant a log/stop.log; plant b pids.kept
@@ -260,7 +260,7 @@ ok "and after stop" "$before" "$(state_of "$TMP"/outside/?)"
 ok "nothing was made outside" "" "$(ls -A "$TMP/outside/dir")"
 
 echo "A_start_that_is_refused_touches_nothing"
-mkdir -p "$TMP/home/.agentic-workflow/cache/bin/temporal-0.0.0"
+mkdir -p "$TMP/owner/.agentic-workflow/cache/bin/temporal-0.0.0"
 link="$TMP/c/state/cache/bin/temporal-0.0.0"
 : > "$TMP/stubs/slow"
 run start > "$TMP/first.log" & first=$!
