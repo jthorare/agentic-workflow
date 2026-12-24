@@ -17,6 +17,9 @@ internal sealed class McpVerbs(IServiceProvider services, Output output)
 {
     private const string Usage = "mcp register [--repo NAME] [--providers claude,codex,cursor|all] [--apply] [--json]";
 
+    /// <summary>What 'sindri mcp register --help' prints.</summary>
+    internal const string Help = "";
+
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
         if (args is not ["register", .. var rest] || Options(rest) is not { } options)
