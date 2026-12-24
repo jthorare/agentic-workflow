@@ -40,7 +40,7 @@ bash scripts/ios-test-computer.sh stop      # ends it and removes its folder, wi
 Connect the app:
 
 1. Run `bash scripts/ios-sim.sh`.
-2. In the app, add a computer with the host, port and user that `status` prints. Type any text as the password. The server takes keys only, so the app offers "Use a key".
+2. In the app, add a computer with the host, port and user that `status` prints. Type any text as the password. Compare the fingerprint with `ssh-keygen -lf <folder>/ssh/host_key.pub`, not with the file the app names. The server takes keys only, so the app offers "Use a key".
 3. Tap "Copy line". Add the line to the file that `status` names: `xcrun simctl pbpaste booted >> <that file>; echo >> <that file>`.
 4. Tap "Connect".
 
