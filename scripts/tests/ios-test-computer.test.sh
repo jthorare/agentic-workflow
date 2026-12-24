@@ -196,6 +196,7 @@ for n, line in enumerate(lines, 1):
     ok = until(lambda: seen.count(b" got: ") >= n, 20) and ok
 # macOS holds a killed program until its last output is read, so the terminal closes first.
 os.kill(pid, 9); os.close(fd); os.waitpid(pid, 0)
+sys.stdout.buffer.write(seen)
 sys.exit(0 if ok else 1)
 PY
 # talk <file of lines> <arguments of claude...>
@@ -214,9 +215,9 @@ TRANSCRIPT="$TMP/c/user/.claude/projects/stand-in/$ID.jsonl"
   printf 'bell \026\007 and tab \026\t end\n'
   printf '%01500d\n' 7
 } > "$TMP/typed"
-talk "$TMP/typed" --dangerously-skip-permissions --mcp-config x --session-id "$ID" "a first task"; ok "every line is answered" 0 $?
+talk "$TMP/typed" --dangerously-skip-permissions --mcp-config x --session-id "$ID" "a first task" > /dev/null; ok "every line is answered" 0 $?
 echo "after a restart" > "$TMP/again"
-talk "$TMP/again" --resume "$ID"; ok "and so is a line to the resumed conversation" 0 $?
+talk "$TMP/again" --resume "$ID" > /dev/null; ok "and so is a line to the resumed conversation" 0 $?
 # As Sindri reads a Claude Code transcript (ClaudeLineReader): type, timestamp and message.content.
 said="$(python3 - "$TRANSCRIPT" "$TMP/typed" "$TMP/again" <<'PY' 2>&1
 import datetime, json, sys
@@ -234,6 +235,25 @@ ok "its transcript holds each line as typed, each with an answer" "$(printf 'you
 ok "nothing typed was run" no "$([ -e "$TMP/ran" ] && echo yes || echo no)"
 has "the hook is told the conversation's id" "\"session_id\":\"$ID\"" "$(cat "$TMP/hook/payloads" 2> /dev/null)"
 has "and where its transcript is" "\"transcript_path\":\"$TRANSCRIPT\"" "$(cat "$TMP/hook/payloads" 2> /dev/null)"
+
+echo "A_stand_in_started_by_hand_writes_only_in_the_test_folder"
+# Another HOME, no AW_STATE_DIR and no TMPDIR. This jq answers, so the hook goes on to write its file.
+mkdir -p "$TMP/elsewhere" "$TMP/answers"
+printf '#!/bin/sh\necho "{}"\n' > "$TMP/answers/jq"; chmod 755 "$TMP/answers/jq"
+# by_hand <stand-in> <file of lines> <arguments...>
+by_hand() {
+  local p="$1" lines="$2"; shift 2
+  (cd "$TMP/c/user/work" && python3 "$TMP/type.py" "$lines" /usr/bin/env -i HOME="$TMP/elsewhere" \
+    PATH="$TMP/answers:$TMP/c/bin:/usr/bin:/bin" LANG=en_US.UTF-8 "$TMP/c/bin/$p" "$@")
+}
+by_hand claude "$TMP/again" --session-id by-hand > /dev/null; ok "claude answers" 0 $?
+# A Tab is part of the text for every other stand-in.
+printf 'a\tb\n' > "$TMP/tab"
+out="$(by_hand codex "$TMP/tab")"; ok "codex answers" 0 $?
+has "and gets a Tab as it is typed" "got: a"$'\t'"b" "$out"
+ok "nothing is written in that HOME" "" "$(find "$TMP/elsewhere" -mindepth 1 | sed "s|^$TMP/||" | tr '\n' ' ')"
+ok "the transcript is in the test home" yes "$([ -s "$TMP/c/user/.claude/projects/stand-in/by-hand.jsonl" ] && echo yes || echo no)"
+ok "and the hook's file in the test state" yes "$([ -f "$TMP/c/state/fleet/claude-code/by-hand.json" ] && echo yes || echo no)"
 
 echo "No_owner_token_is_in_its_environment"
 ALLOWED='^(HOME|PATH|SHELL|TERM|LANG|TMPDIR|USER|LOGNAME|DOTNET_ROOT|DOTNET_CLI_TELEMETRY_OPTOUT|AW_SINDRI_HOME|AW_SINDRI_PORT|AW_SINDRI_REMOTE_PORT|AW_STATE_DIR|AW_SINDRI_APP_NO_MCP|AW_TOOLKIT|TMUX_TMPDIR|GIT_CONFIG_GLOBAL|GIT_CONFIG_NOSYSTEM|GIT_SSH_COMMAND|GIT_TERMINAL_PROMPT|PWD|SHLVL|_|OLDPWD|__CF_USER_TEXT_ENCODING|SSH_CONNECTION)='
