@@ -111,6 +111,9 @@ internal sealed partial class BoardCardDetailPanel : UserControl
     /// <summary>The embedded live agent chat terminal inside the side rail.</summary>
     internal EmbeddedTerminalPane ChatTerminal => DetailChatTerminal;
 
+    /// <summary>The panel's quick action button, which takes the focus back when its question goes.</summary>
+    internal Button AdvanceButton => DetailQuickActionButton;
+
     private BoardHubViewModel? Hub => DataContext as BoardHubViewModel;
 
     private BoardCardViewModel? CurrentCard => Hub?.SelectedCard;

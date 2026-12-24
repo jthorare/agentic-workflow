@@ -177,7 +177,7 @@ internal sealed partial class BoardHubViewModel
             }
 
             card.FinishStarting();
-            if (NextColumnKey(card.Column) is { } nextColumn)
+            if (NextColumnKey(card.Column) is { } nextColumn && !card.AsksBeforeAdvance(nextColumn))
             {
                 return await MoveCardAsync(card, nextColumn, cancellationToken).ConfigureAwait(true);
             }

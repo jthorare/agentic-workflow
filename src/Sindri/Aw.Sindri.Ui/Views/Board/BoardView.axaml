@@ -358,7 +358,7 @@
                                   </ItemsControl.ItemsPanel>
                                   <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="board:BoardLifecycleStage">
-                                      <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,0,3,0">
+                                      <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,0,3,0" ToolTip.Tip="{Binding Tip}">
                                         <TextBlock Classes="eyebrow subtle" Text="·" IsVisible="{Binding ShowSeparator}" Margin="0,0,1,0" />
                                         <TextBlock Classes="board-rail-step" Classes.done="{Binding IsDone}" Classes.open="{Binding IsOpen}"
                                                    Classes.active="{Binding IsActive}" Classes.waiting="{Binding IsWaiting}" Classes.failed="{Binding IsFailed}"
@@ -461,6 +461,7 @@
                                           AutomationProperties.Name="{Binding MoveToName}" />
                                 </WrapPanel>
 
+                                <boardViews:BoardAdvanceQuestion />
                                 <TextBlock Classes="caption board-qa-feedback" Text="{Binding QuickActionStatusText}" IsVisible="{Binding HasQuickActionStatus}" TextWrapping="Wrap" />
                                 <TextBlock Classes="caption error" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
                               </StackPanel>
