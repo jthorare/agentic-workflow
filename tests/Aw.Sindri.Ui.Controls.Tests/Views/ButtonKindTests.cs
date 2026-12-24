@@ -76,7 +76,7 @@ public sealed class ButtonKindTests
 
             Assert.True(button.Bounds.Height >= 28, string.Create(CultureInfo.InvariantCulture, $"{kind} is {button.Bounds.Height} high"));
             Assert.True(button.Bounds.Height >= Words(button).Bounds.Height + 2, "the words are cut");
-                return true;
+            return true;
         }
         finally
         {
