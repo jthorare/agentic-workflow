@@ -3,7 +3,6 @@ using Aw.Judge.Core.Batching;
 using Aw.Judge.Core.Config;
 using Aw.Judge.Core.Ports;
 using Aw.Judge.Core.Providers;
-using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Reviews;
@@ -167,7 +166,7 @@ public sealed class ReviewGuideTests
     public async Task Jev_classifier_redacts_secrets_straddling_truncation_boundary_and_keeps_surrogate_pairs_intact()
     {
         using var home = new TempHome();
-        var catalog = new JudgeCatalog(name => name == "AW_STATE_DIR" ? home.Path : null, new FakeTimeProvider(KnownInstants.Epoch), AwJson.CreateOptions(SindriJsonContext.Default));
+        var catalog = new JudgeCatalog(name => name == "AW_STATE_DIR" ? home.Path : null, new FakeTimeProvider(KnownInstants.Epoch), SindriJson.CreateOptions());
         var fake = new FakeBatchClassifier(new ProviderUnavailable("no-api-key"));
         var classifier = new JevReviewGuideClassifier(() => fake, _ => ValueTask.FromResult<ProvidersConfig?>(null), catalog.Redactor);
 
@@ -201,7 +200,7 @@ public sealed class ReviewGuideTests
             Path.Combine(judgeDir, "config.json"),
             """{"questions":{},"providers":{"jev":false,"inputCapChars":300000}}""",
             TestContext.Current.CancellationToken);
-        var catalog = new JudgeCatalog(name => name == "AW_STATE_DIR" ? home.Path : null, new FakeTimeProvider(KnownInstants.Epoch), AwJson.CreateOptions(SindriJsonContext.Default));
+        var catalog = new JudgeCatalog(name => name == "AW_STATE_DIR" ? home.Path : null, new FakeTimeProvider(KnownInstants.Epoch), SindriJson.CreateOptions());
 
         var providers = await catalog.Providers(TestContext.Current.CancellationToken);
 

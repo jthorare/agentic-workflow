@@ -8,6 +8,8 @@ namespace Aw.Context.Core.Trust;
 /// </summary>
 public static class UntrustedFence
 {
+    private const string Close = "</untrusted>";
+
     /// <summary>The fence around <paramref name="body"/>.</summary>
     /// <param name="source">The source id.</param>
     /// <param name="author">The author, or null to leave the attribute out.</param>
@@ -23,7 +25,28 @@ public static class UntrustedFence
             _ = fenced.Append(" author=\"").Append(Escape(author)).Append('"');
         }
 
-        return fenced.Append('>').Append(Escape(body)).Append("</untrusted>").ToString();
+        return fenced.Append('>').Append(Escape(body)).Append(Close).ToString();
+    }
+
+    /// <summary>The text inside a fence <see cref="Wrap"/> made around it for <paramref name="source"/> with no author: what a caller that read it fenced means when it sends it back.</summary>
+    /// <param name="source">The source id.</param>
+    /// <param name="fenced">The text that may be one whole fence.</param>
+    /// <returns>The plain text, or null when <paramref name="fenced"/> isn't exactly what <see cref="Wrap"/> makes.</returns>
+    public static string? Unwrap(string source, string fenced)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(fenced);
+        var empty = Wrap(source, author: null, string.Empty);
+        var head = empty.Length - Close.Length;
+        if (fenced.Length < empty.Length)
+        {
+            return null;
+        }
+
+        // why: '&amp;' goes last, so an escaped '&lt;' a person typed comes back as they typed it; wrapping the result again proves the input was one whole fence
+        var plain = fenced[head..^Close.Length].Replace("&quot;", "\"", StringComparison.Ordinal).Replace("&gt;", ">", StringComparison.Ordinal)
+            .Replace("&lt;", "<", StringComparison.Ordinal).Replace("&amp;", "&", StringComparison.Ordinal);
+        return string.Equals(Wrap(source, author: null, plain), fenced, StringComparison.Ordinal) ? plain : null;
     }
 
     /// <summary>The longest title an item carries (spec §7: titles are collapsed to one line; this also bounds them).</summary>

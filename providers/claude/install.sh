@@ -20,13 +20,16 @@ claude_install_settings() {
   echo ""
   echo "Installing Claude Code settings..."
   local settings="$CLAUDE_DIR/settings.json"
-  if [ -f "$settings" ]; then
+  # shellcheck source=../../config/lib/merge-hook.sh
+  source "$TOOLKIT_DIR/config/lib/merge-hook.sh"
+  if [ -f "$settings" ] && ! aw_json_blank "$settings"; then
     echo "  settings.json already exists."
     echo "  Current file will NOT be overwritten."
     echo "  Compare manually: diff $settings $TOOLKIT_DIR/config/settings.json"
   else
     aw_run mkdir -p "$CLAUDE_DIR"
-    aw_run cp "$TOOLKIT_DIR/config/settings.json" "$settings"
+    if aw_dry; then aw_run cp "$TOOLKIT_DIR/config/settings.json" "$settings"
+    else aw_write_config "$settings" "$TOOLKIT_DIR/config/settings.json"; fi
     echo "  settings.json: copied"
   fi
 
@@ -36,13 +39,15 @@ claude_install_settings() {
   aw_run chmod +x "$CLAUDE_DIR/statusline.sh"
   echo "  statusline script installed"
 
-  [ -f "$settings" ] || return 0
+  { [ -f "$settings" ] && ! aw_json_blank "$settings"; } || return 0
+  if ! aw_dry && ! aw_json_object "$settings"; then
+    echo "  settings.json: $settings is not a JSON object; left it alone. Fix it, then run setup again" >&2
+    return 1
+  fi
   # Resize hooks are owned, tagged entries ("# aw:winch"): installed no matter what other
   # Stop/PreToolUse hooks exist, replaced in place on re-run, never touching other hooks.
   # Migration: the old untagged form read the global $HOME/.claude/shell_pid file, which the
   # shell integration no longer writes; those commands (and only those) are removed.
-  # shellcheck source=../../config/lib/merge-hook.sh
-  source "$TOOLKIT_DIR/config/lib/merge-hook.sh"
   # Per-window: walks up to this session's own tty and signals only the shell that wrote
   # ~/.claude/shell_pid.d/<tty>. No pid file is shared between windows.
   local WINCH_CMD='p=$PPID; for i in 1 2 3 4 5 6 7 8; do o=$(ps -o ppid=,tty= -p $p 2>/dev/null); set -- $o; t=$2; case $t in ""|"??"|-) p=$1;; *) f="$HOME/.claude/shell_pid.d/$t"; [ -f "$f" ] && kill -WINCH "$(cat "$f")" 2>/dev/null; break;; esac; done; '
@@ -133,7 +138,10 @@ SHELL_EOF
   if cmp -s "$si_tmp" "$si_file" 2>/dev/null; then
     echo "  shell-integration.sh: already up to date (skipped)"
   else
-    mv "$si_tmp" "$si_file"
+    if ! mv "$si_tmp" "$si_file"; then
+      echo "  WARN: could not write $si_file — leaving it alone" >&2
+      rm -f "$si_tmp"; config_refused=1; return 0
+    fi
     echo "  shell-integration.sh: written"
   fi
   rm -f "$si_tmp"
@@ -163,6 +171,17 @@ SHELL_EOF
 # older setup wrote is removed from ~/.claude/mcp.json; every other server in the file stays.
 claude_install_legacy_mcp_json() {
   local mcp_file="$CLAUDE_DIR/mcp.json" tmp
+  # Both branches below write the file when it lacks or holds our entry, so one that can't be read is refused first.
+  if [ -L "$mcp_file" ] && [ ! -e "$mcp_file" ] && aw_has_pack ios; then
+    aw_config_target "$mcp_file" > /dev/null || config_refused=1
+    return 0
+  fi
+  if [ -f "$mcp_file" ] && ! aw_json_blank "$mcp_file" && ! aw_json_object "$mcp_file" &&
+    { aw_has_pack ios || grep -q xcodebuildmcp "$mcp_file"; }; then
+    echo "  WARN: $mcp_file is not valid JSON (one object) — leaving it alone"
+    config_refused=1
+    return 0
+  fi
   if ! aw_has_pack ios; then
     [ -f "$mcp_file" ] && jq -e '(.mcpServers // {}) | has("xcodebuildmcp")' "$mcp_file" &>/dev/null || return 0
     echo ""
@@ -171,7 +190,9 @@ claude_install_legacy_mcp_json() {
       return 0
     fi
     tmp="$(mktemp)"
-    jq 'del(.mcpServers.xcodebuildmcp)' "$mcp_file" > "$tmp" && cat "$tmp" > "$mcp_file"
+    if ! { jq 'del(.mcpServers.xcodebuildmcp)' "$mcp_file" > "$tmp" && aw_replace_json "$mcp_file" "$tmp"; }; then
+      rm -f "$tmp"; config_refused=1; return 0
+    fi
     rm -f "$tmp"
     echo "  xcodebuildmcp: removed from $mcp_file (the ios pack is off; ./setup.sh --with-ios adds it back)"
     return 0
@@ -189,15 +210,19 @@ claude_install_legacy_mcp_json() {
       echo "  [dry-run] would add xcodebuildmcp to $mcp_file"
     else
       tmp="$(mktemp)"
-      jq --slurpfile ours "$TOOLKIT_DIR/config/mcp.json" '.mcpServers = ((.mcpServers // {}) + $ours[0].mcpServers)' "$mcp_file" > "$tmp" \
-        && cat "$tmp" > "$mcp_file"
+      if ! { jq --slurpfile ours "$TOOLKIT_DIR/config/mcp.json" '.mcpServers = ((.mcpServers // {}) + $ours[0].mcpServers)' "$mcp_file" > "$tmp" \
+        && aw_replace_json "$mcp_file" "$tmp"; }; then
+        rm -f "$tmp"; config_refused=1; return 0
+      fi
       rm -f "$tmp"
       echo "  mcp.json: xcodebuildmcp added"
     fi
-  elif [ -f "$mcp_file" ]; then
+  elif [ -f "$mcp_file" ] && ! aw_json_blank "$mcp_file"; then
     echo "  WARN: $mcp_file is not valid JSON — leaving it alone"
+    config_refused=1
   else
-    aw_run cp "$TOOLKIT_DIR/config/mcp.json" "$mcp_file"
+    if aw_dry; then aw_run cp "$TOOLKIT_DIR/config/mcp.json" "$mcp_file"
+    else aw_write_config "$mcp_file" "$TOOLKIT_DIR/config/mcp.json" || { config_refused=1; return 0; }; fi
     echo "  mcp.json: copied"
   fi
 }
@@ -362,7 +387,7 @@ claude_retire_plugins() {
         echo "  [dry-run] would remove $p from enabledPlugins in $settings"
       else
         tmp="$(mktemp)"
-        jq --arg p "$p" 'del(.enabledPlugins[$p])' "$settings" > "$tmp" && cat "$tmp" > "$settings"
+        jq --arg p "$p" 'del(.enabledPlugins[$p])' "$settings" > "$tmp" && aw_replace_json "$settings" "$tmp" || config_refused=1
         rm -f "$tmp"
         echo "  plugin $p: removed from enabledPlugins in $settings"
       fi
@@ -427,7 +452,7 @@ claude_retire_marketplaces() {
         echo "  [dry-run] would remove $m from extraKnownMarketplaces in $settings"
       else
         tmp="$(mktemp)"
-        jq --arg m "$m" 'del(.extraKnownMarketplaces[$m])' "$settings" > "$tmp" && cat "$tmp" > "$settings"
+        jq --arg m "$m" 'del(.extraKnownMarketplaces[$m])' "$settings" > "$tmp" && aw_replace_json "$settings" "$tmp" || config_refused=1
         rm -f "$tmp"
         echo "  marketplace $m: removed from extraKnownMarketplaces in $settings"
       fi

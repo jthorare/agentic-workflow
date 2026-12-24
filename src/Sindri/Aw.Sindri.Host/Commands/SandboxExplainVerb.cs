@@ -16,7 +16,7 @@ internal static class SandboxExplainVerb
 {
     internal const string Usage = "usage: sindri sandbox explain <path|host|command> [--plan <file>] [--json]";
 
-    private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(SindriJsonContext.Default);
+    private static readonly JsonSerializerOptions _json = SindriJson.CreateOptions();
 
     internal static async Task<int> Run(string[] args, Func<string, string?> environment, TextWriter stdout, TextWriter stderr, CancellationToken ct)
     {

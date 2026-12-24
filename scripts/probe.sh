@@ -85,8 +85,8 @@ backup_settings() {
 }
 restore_settings() {
   if [ -n "$BACKUP" ]; then
-    mv "$BACKUP" "$SETTINGS_FILE"
-  else
+    aw_write_config "$SETTINGS_FILE" "$BACKUP" && rm -f "$BACKUP"   # a failed write keeps the backup
+  elif [ ! -L "$SETTINGS_FILE" ]; then
     rm -f "$SETTINGS_FILE"
   fi
 }
