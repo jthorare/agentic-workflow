@@ -29,6 +29,12 @@ internal static partial class Libc
         NativeLibrary.SetDllImportResolver(typeof(Libc).Assembly, Resolve);
     }
 
+    /// <summary>Makes sure "libc" resolves for this assembly's other native calls.</summary>
+    internal static void EnsureResolver()
+    {
+        // the static constructor does the work
+    }
+
     /// <summary>errno for "function not implemented": this OS or file system has no atomic swap.</summary>
     internal const int NotImplemented = 38;   // Linux ENOSYS; macOS reports its own value (78), which only matters as "not zero"
 

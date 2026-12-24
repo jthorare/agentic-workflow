@@ -131,6 +131,63 @@ public sealed class OwnerCopyReleaseTests
         Assert.Equal(1, removed);
     }
 
+    [Fact]
+    public async Task A_delete_goes_to_the_opened_folder()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "needs openat");
+        using var home = new FakeOwnerHome(LoginState.Ready);
+        var source = home.Source();
+        var login = (await source.Prepare(AgentId.From("claude-code"), _first, Token)).Value.Handle.Value;
+        var outside = home.Root + "/outside";
+        Directory.CreateDirectory(outside);
+        await File.WriteAllTextAsync(outside + "/.credentials.json", "{}", Token);
+        var swapped = false;
+        source.BeforeDelete = _ =>
+        {
+            if (!swapped)
+            {
+                swapped = true;
+                Directory.Move(login, login + ".moved");
+                _ = Directory.CreateSymbolicLink(login, outside);
+            }
+        };
+
+        source.Release(new LoginHandle(login));
+
+        Assert.True(swapped);
+        Assert.True(File.Exists(outside + "/.credentials.json"));
+        Assert.False(File.Exists(login + ".moved/.credentials.json"));
+    }
+
+    [Fact]
+    public async Task The_listing_of_a_copy_folder_follows_no_link()
+    {
+        using var home = new FakeOwnerHome(LoginState.Ready);
+        var source = home.Source();
+        var login = (await source.Prepare(AgentId.From("claude-code"), _first, Token)).Value.Handle.Value;
+        var outside = home.Root + "/outside";
+        Directory.CreateDirectory(outside);
+        await File.WriteAllTextAsync(outside + "/notes.txt", "x", Token);
+        _ = Directory.CreateSymbolicLink(login + "/linked", outside);
+
+        source.Release(new LoginHandle(login));
+
+        Assert.False(Directory.Exists(login));
+        Assert.True(File.Exists(outside + "/notes.txt"));
+    }
+
+    [Fact]
+    public void A_copy_that_is_left_in_place_is_logged()
+    {
+        using var home = new FakeOwnerHome(LoginState.Ready);
+        var log = new Lines();
+        var source = new OwnerCopyCredentialSource(new OwnerCopyOptions(home.Root, home.SindriHome), home.Clock, log);
+
+        source.Release(new LoginHandle(home.Root + "/elsewhere/" + _first.Value + "/login"));
+
+        Assert.Contains(log.All, line => line.Contains("left in place", StringComparison.Ordinal));
+    }
+
     private sealed class Lines : ILogger<OwnerCopyCredentialSource>
     {
         private readonly List<string> _all = [];

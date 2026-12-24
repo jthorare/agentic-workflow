@@ -47,7 +47,7 @@ internal sealed partial class OwnerCopyCredentialSource : IModelCredentialSource
         _clock = clock;
         _claudeHome = options.Home + "/.claude";
         _codexHome = options.Home + "/.codex";
-        _launches = options.SindriHome + "/launches";
+        _launches = Path.GetFullPath(options.SindriHome + "/launches");
     }
 
     private enum AgentKind
