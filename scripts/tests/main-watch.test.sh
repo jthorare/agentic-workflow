@@ -18,6 +18,8 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
 
 mkdir -p "$WORK/bin"
+# stands for the claude that is installed
+printf '#!/bin/sh\necho "real claude: $*"\n' > "$WORK/bin/claude"; chmod +x "$WORK/bin/claude"
 # the stub dotnet. In the tree: BREAKBUILD breaks the solution; <project>/fail lists failing tests; together.a + together.b
 # fail tests/A.Tests only when both are there.
 cat > "$WORK/bin/dotnet" <<'STUB'
@@ -463,6 +465,12 @@ new quiet
 TMUX=owner AW_SINDRI_HOME=/owner AW_SINDRI_PORT=7410 pass > /dev/null # test-ports: ok: a value the script clears, nothing binds it
 check "tests see no terminal and no Sindri of the owner, and a claude that is off" \
   "$(sort -u "$GH/env" | sed "s#$AW_STATE_DIR#S#g")" "tmux= home=S/main-watch/sindri-home port=7499 claude=S/main-watch/stubs/claude" # test-ports: ok: the expected text, nothing binds it
+stub="$AW_STATE_DIR/main-watch/stubs/claude"
+check "claude plugin validate and test reach the real claude, with another HOME" \
+  "$(HOME=$WORK/other "$stub" plugin validate mods 2>&1; HOME=$WORK/other "$stub" plugin test mods/x 2>&1)" "$(printf 'real claude: plugin validate mods\nreal claude: plugin test mods/x')"
+check "but not with the owner's HOME" "$("$stub" plugin validate mods 2>&1; echo $?)" "$(printf 'main-watch stub: claude is off\n97')"
+check "and nothing else of claude does" \
+  "$(for a in "-p hi" "plugin install x" "plugin" "mcp list" ""; do HOME=$WORK/other "$stub" $a > /dev/null 2>&1; printf '%s ' $?; done)" "97 97 97 97 97 "
 check "heavy tests are left out" "$(grep -c 'test --project .* --filter-not-trait Lane=heavy' "$CALLS")" "1"
 rm -r "$AW_STATE_DIR/main-watch/loop"; commit "y (#87)" src/Lib/a.cs; pass > /dev/null; rc=$?
 check "a deleted worktree folder doesn't stop the next passes" "$rc" "0"

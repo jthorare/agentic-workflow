@@ -175,9 +175,17 @@ mkdir -p "$W/stubs" "$W/outbox" || die "can't make $W"
 # the clone's main folder, also when --repo is a worktree of it: only git's own commands run there, never a checkout
 REPO=$(dirname "$(git -C "$REPO" rev-parse --path-format=absolute --git-common-dir)") || die "$REPO is no git repository"
 # no model and no GitHub call can come from a test: these names fail at once
+real_claude=$(command -v claude) || real_claude=
 for c in claude codex cursor-agent agy gh; do
   printf '#!/bin/sh\necho "main-watch stub: %s is off" >&2\nexit 97\n' "$c" > "$W/stubs/$c" && chmod +x "$W/stubs/$c"
 done
+# why: mods.test.sh checks the mods with "claude plugin validate|test", which call no model. Only these two go through, and
+# only with a HOME that isn't the owner's
+if [ -n "$real_claude" ] && [ "$real_claude" != "$W/stubs/claude" ]; then
+  # shellcheck disable=SC2016  # the stub reads its own arguments
+  printf '#!/bin/sh\ncase "$1 $2" in\n  "plugin validate" | "plugin test") [ "$HOME" = %s ] || exec %s "$@" ;;\nesac\necho "main-watch stub: claude is off" >&2\nexit 97\n' \
+    "$(printf %q "$HOME")" "$(printf %q "$real_claude")" > "$W/stubs/claude"
+fi
 
 # --- what is posted: it waits in the outbox until both steps went through ---
 # the repo is public: no path of this computer in anything posted
