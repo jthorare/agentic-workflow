@@ -252,6 +252,44 @@ The non-Claude lane hooks are installed user-wide by `scripts/install-meta.sh --
 
 Contract: `docs/csharp/meta.md`. Tests: `config/hooks/tests/meta-hooks.test.sh` (a stub aw-meta, directly and through both adapters) and `failopen.test.sh`.
 
+## A repo's exception to the external-write guard (`.agentic-workflow/hooks.json`)
+
+`external-write-guard.sh` refuses `gh pr merge`, `gh pr comment` and `gh pr review` once a session continued without its user.
+A repo can keep some of the three open for itself, with a file it checks in (schema: `schemas/repo-config/hooks.schema.json`):
+
+```json
+{
+  "$schema": "../schemas/repo-config/hooks.schema.json",
+  "version": 1,
+  "externalWriteGuard": { "repo": "owner/name", "allowUnattended": ["gh pr merge", "gh pr comment", "gh pr review"] }
+}
+```
+
+The hook stays on. Linear and Slack writes, pushes to main and the destructive-command hooks don't read this file.
+
+- **Which version counts:** the one on the repo's default branch, as the checkout last fetched it (`refs/remotes/<remote>/HEAD`,
+  else `main`, else `master`). An edit in the working copy or on an unmerged branch changes nothing. After a merge, run `git fetch`.
+- **Which repo:** the gh command must target `repo`, and a remote of the session's checkout must point at it on github.com. The
+  copy of the file in a fork opens nothing there, because `repo` names the original.
+- **How to write the command:** `gh pr merge 123 --squash -R owner/name`, or with the link of the pull request. Without a repo
+  name it passes only as the first command of the call, in a checkout whose remotes all point at one repo.
+- **What it refuses:** a variable, `$(...)`, a backtick, a glob or a heredoc in the call's gh command, an unknown flag, and the
+  command inside `bash -c`, `eval` or `xargs`. Put a long comment in a file and pass `--body-file`. With several gh commands in
+  one call, each must pass.
+- **A bad file** (missing, broken JSON, another version, no `repo`) keeps the block. An unknown entry is ignored.
+
+The guard stops mistakes. It doesn't stop an agent that wants to get around it: that agent can use `gh api`, a script file, or
+write the session's mark (`auto_continued_at` under `$AW_STATE_DIR/judge/sessions/`) or the local git refs. The file also
+works in every repo you clone, so a session there may merge and comment in that repo when its base branch says so.
+
+**Cost:** the check runs only for a gh command that is about to be refused. It adds about 15 ms there, and nothing measurable to
+other calls.
+
+**Install:** the installed hook is a copy. On each computer the owner runs `bash scripts/install-external-write-guard.sh` from a
+checkout on current `main`. Add `--provider codex`, `cursor` or `antigravity` for each of the other tools in use there. The
+adapters pass the folder and the command on, so the same file counts for all four. That is tested with payloads in each tool's
+format, not in a live Codex, Cursor or Antigravity session.
+
 ## Limits removed in q93 (lane and meta hooks)
 
 - `external-write-guard.sh` never denies in a meta-harness lane or the meta itself (`AW_META_TEAM` and `AW_META_LANE` both set): they work unattended and never get a human turn to clear `auto_continued_at`. Interactive sessions keep the block.
