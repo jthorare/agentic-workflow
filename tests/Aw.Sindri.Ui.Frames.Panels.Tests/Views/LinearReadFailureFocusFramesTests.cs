@@ -74,7 +74,7 @@ public sealed class LinearReadFailureFocusFramesTests : FrameHost
     }
 
     // Presses the button while the list read waits, moves focus elsewhere as somebody would, then lets the answer in.
-    private async Task PressThenLeave(Window window, ShellViewModel shell, string button, Func<bool> answered)
+    private async Task PressThenLeave(Window window, string button, Func<bool> answered)
     {
         var gate = Server.LinearIssuesGate = new TaskCompletionSource();
         Press(window, button);
@@ -95,7 +95,7 @@ public sealed class LinearReadFailureFocusFramesTests : FrameHost
         var (window, shell, down) = await OpenPaged();
         down(fails);
 
-        await PressThenLeave(window, shell, "LinearShowMore", () => fails ? shell.Linear.ShowsReadProblem : !shell.Linear.HasMore);
+        await PressThenLeave(window, "LinearShowMore", () => fails ? shell.Linear.ShowsReadProblem : !shell.Linear.HasMore);
     });
 
     [Fact]
@@ -107,7 +107,7 @@ public sealed class LinearReadFailureFocusFramesTests : FrameHost
         await Until(window, () => Named<Button>(window, "LinearReadRetry").IsFocused, "the line's Retry never got focus");
         down(false);
 
-        await PressThenLeave(window, shell, "LinearReadRetry", () => !shell.Linear.ShowsReadProblem);
+        await PressThenLeave(window, "LinearReadRetry", () => !shell.Linear.ShowsReadProblem);
     });
 
     [Fact]
