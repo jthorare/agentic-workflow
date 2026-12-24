@@ -101,9 +101,10 @@ public sealed class TraitFileParserTests
     [Theory, Trait("Lane", "unit")]
     [InlineData(33)]   // one level more than is read: red without a crash
     [InlineData(200_000)]
-    public void Deep_nesting_is_refused_with_a_line(int levels)
+    [InlineData(200_000, false)]   // never closed: this one ended the installed judge (exit 134)
+    public void Deep_nesting_is_refused_with_a_line(int levels, bool closed = true)
     {
-        var (trait, error) = TraitFileParser.Parse(new string('[', levels) + new string(']', levels), "/r/x.yaml");
+        var (trait, error) = TraitFileParser.Parse(new string('[', levels) + new string(']', closed ? levels : 0), "/r/x.yaml");
 
         Assert.Null(trait);
         Assert.StartsWith("line 1", error, StringComparison.Ordinal);
