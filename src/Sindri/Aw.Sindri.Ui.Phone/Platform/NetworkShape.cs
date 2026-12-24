@@ -10,6 +10,9 @@ public sealed class NetworkShape
 {
     private string? _last;
 
+    /// <summary>Gets a value indicating whether the last update said that something can be reached. True before the first one.</summary>
+    public bool HasNetwork { get; private set; } = true;
+
     /// <summary>Takes one path update.</summary>
     /// <param name="usable">Whether anything can be reached over it.</param>
     /// <param name="interfaces">The interfaces it has, in the phone's order, each as its name and type.</param>
