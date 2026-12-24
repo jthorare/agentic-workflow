@@ -23,6 +23,7 @@ public sealed class LockAndNetworkFlowTests
         await _rig.App.Leave();
         await _rig.App.Return();
         await _rig.On<LockViewModel>().Unlock.Run();
+        await _rig.Until(() => _rig.LinkPhaseOf(0) == LinkPhase.Failed);   // the dial at the unlock
 
         _rig.Machine.Reachable = true;
         await _rig.Tap();
