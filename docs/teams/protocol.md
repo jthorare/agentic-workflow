@@ -79,7 +79,7 @@ Merge fast, fix after: a review and a build come before the merge, the full test
 
 - `broken`: main does not build. Give the sha, the error, and the PR if known. The repair comes first, because nobody else can build either. The team that merged the cause reverts or repairs it at once. In every other case `linux` repairs. No `claim` after 30 minutes: `work` does it, without asking (section 9).
 - `red`: main builds and tests fail. Name the tests. The others keep merging, and `linux` repairs with the team that owns the code.
-- `good`: the comment starts with `Team: linux | good` and gives the full sha and the counts (passed, skipped, failed). Only `linux` writes it, after its full test run. `linux` also pushes a plain git tag on that commit (`linux/seams.md`, seam 6). Only the desktop app's automatic updates use the tag. The comment is for people.
+- `good`: the comment starts with `Team: linux | good` and gives the full sha and the counts (passed, skipped, failed). Only `linux` writes it, after its full test run. `linux` also pushes a plain git tag on that commit (`linux/seams.md`, seam 6). Only the desktop app's automatic updates use the tag. People read the comment, and the automatic update looks for its sha too (linux L10).
 - TestFlight waits for neither. The Mac publishes the newest main that builds there and passes the phone tests.
 - When a good version turns out bad, `linux` deletes its tag and says so here. After 24 hours without a new tag it opens `[main] no good version for <n> h`.
 
@@ -140,7 +140,7 @@ A sleeping session wakes when a command that it runs in the background ends. So 
 bash docs/teams/news.sh linux    # or mac, or work
 ```
 
-It looks at GitHub once a minute. It ends when there is news, and prints the numbers of the issues and comments. Read them, act, and start it again. Exit 3 means that GitHub failed three times: wait 5 minutes, then start it again. After the second exit 3 in a row, wait 30 minutes each time. It reports:
+It looks at GitHub once a minute. It ends when there is news, and prints the numbers of the issues and comments. Read them, act, and start it again. Exit 3 means that GitHub failed three times: wait 5 minutes, then start it again. After the second exit 3 in a row, wait 30 minutes each time. Exit 4 means that a newer watcher of your team runs: don't start another. It reports:
 
 - a new issue or PR with your label;
 - another team's comment on State of main, Questions for the owner, the Main issue, or an issue with your label;

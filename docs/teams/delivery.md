@@ -36,9 +36,9 @@ Every PR ends in these steps. A red or broken main goes first in line and skips 
 | 5. Take it out of draft, then merge that exact head | `gh pr ready`, then `gh pr merge --squash --match-head-commit`. GitHub refuses to merge a draft. Do both only after the review is OK and the tests that hold this merge passed | **lead** | the commit on main | the tests hold it: ledger migration, or code that publishes, merges, spends or deletes |
 | 6. Use it for the real task | none | author, then the team named in the PR | `done`, then `tried` | it doesn't work: a `[fault]` |
 
-**Who merges.** By hand: the lead of the team, with no question to the owner. A card on a Sindri board: the board's setting decides, and its default is to ask the owner. No agent ever answers that question. The workflow `main-red` has no such question: it ends with a reviewed and built pull request and a note to the lead. The lead of the team that repairs merges it, like any other PR of the team.
+**Who merges.** By hand: the lead of the team, with no question to the owner. A card on a Sindri board: the board's setting decides, and its default is to ask the owner. No agent ever answers that question. A lead doesn't go around it either, by merging the pull request of such a card by hand. The workflow `main-red` has no such question: it ends with a reviewed and built pull request and a note to the lead. The lead of the team that repairs merges it, like any other PR of the team.
 
-**The three teams' own boards for this repo may merge alone** (owner decision, 2026-12-23). The owner switches it on once per computer, when work's W11 and the #1099 part of linux's L17 are on main. Until then these boards ask. Every other board keeps asking.
+**The three teams' own boards for this repo may merge alone** (owner decision, 2026-12-23). The owner switches it on once per computer, when work's W11 is on main and #1099 (in linux's L17) is closed by code, not only by a line in the docs. Until then these boards ask. Every other board keeps asking.
 
 ## When a skill and our rules disagree
 
