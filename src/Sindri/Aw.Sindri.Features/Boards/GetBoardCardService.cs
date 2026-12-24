@@ -40,18 +40,23 @@ internal sealed class GetBoardCardService(IBoardCards cards, IProjectorStatus st
             return SindriErrors.CardNotFound.With($"No card {card.Value.Value} (sindri board show <board> --json lists a board's cards)");
         }
 
-        var board = await boards.Read(detail.Card.Board, detail.Card.Id, caller, cancellationToken).ConfigureAwait(false);
-        // why: the status is an extra; a board that can't be read must not take the card and its reply box away
-        var composed = board.IsError ? null : board.Value;
+        var shown = await Status(detail.Card, caller, cancellationToken).ConfigureAwait(false);
         var reply = await replies.Read(detail, request.BeforeSeq, request.Limit, cancellationToken).ConfigureAwait(false);
         return reply.IsError
             ? reply.Error
             : new GetBoardCardResponse(status.Current.AsOf, detail.Card, detail.Links, detail.History)
             {
-                Status = composed?.Cards.FirstOrDefault(c => c.Card.Id == detail.Card.Id)?.Status ?? CardStatuses.Of(detail.Card, composed?.Board.Columns ?? []),
+                Status = shown,
                 Replies = reply.Value.Page.Rows,
                 NextBeforeSeq = reply.Value.Page.Next,
                 Reply = reply.Value.State,
             };
+    }
+    // why: the status is an extra; a board that can't be read must not take the card and its reply box away
+    private async ValueTask<CardStatus> Status(BoardCardRow card, CallerContext caller, CancellationToken cancellationToken)
+    {
+        var board = await boards.Read(card.Board, card.Id, caller, cancellationToken).ConfigureAwait(false);
+        var composed = board.IsError ? null : board.Value;
+        return composed?.Cards.FirstOrDefault(c => c.Card.Id == card.Id)?.Status ?? CardStatuses.Of(card, composed?.Board.Columns ?? []);
     }
 }
