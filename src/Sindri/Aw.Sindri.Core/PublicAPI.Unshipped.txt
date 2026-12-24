@@ -33279,3 +33279,4 @@ Aw.Sindri.Core.Boards.BoardPrOnlyCard.Status.get -> Aw.Sindri.Core.Boards.CardSt
 Aw.Sindri.Core.Boards.BoardPrOnlyCard.Status.init -> void
 Aw.Sindri.Core.Boards.BoardCardView.Status.init -> void
 Aw.Sindri.Core.Boards.BoardCardView.Status.get -> Aw.Sindri.Core.Boards.CardStatus?
+Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.RemoveKeepingIgnored(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, string? mergedHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>

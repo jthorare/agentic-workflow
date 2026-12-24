@@ -122,7 +122,7 @@ internal sealed partial class SweepWorktreesService(
             return null;
         }
 
-        var removed = await context.Removal.Remove(worktree, mergedHead, cancellationToken).ConfigureAwait(false);
+        var removed = await context.Removal.RemoveKeepingIgnored(worktree, mergedHead, cancellationToken).ConfigureAwait(false);
         if (removed.IsSuccess)
         {
             context.Reclaimed.Add(WorktreeAccess.View(worktree, state));
