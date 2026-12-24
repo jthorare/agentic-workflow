@@ -82,6 +82,9 @@ internal sealed class PhoneTerminal : IWallTerminal
 
     public Control View { get; }
 
+    /// <summary>Gets what knows whether the keyboard is up.</summary>
+    internal TerminalKeyboard Keyboard { get; } = new();
+
     /// <summary>Gets the running stream; a test waits on it.</summary>
     internal Task Streaming { get; private set; }
 

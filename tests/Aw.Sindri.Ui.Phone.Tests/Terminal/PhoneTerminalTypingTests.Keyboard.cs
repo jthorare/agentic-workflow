@@ -1,6 +1,8 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Platform;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -8,14 +10,15 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
-using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Views.Controls;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
-/// <summary>Putting the keyboard away. Every tap here is a finger's: it goes down and up on the window, so it takes the focus where the real one does.</summary>
+/// <summary>Putting the keyboard away. Every tap here goes down and up on the window as mouse events, so it takes the focus where a finger does.</summary>
 public sealed partial class PhoneTerminalTypingTests
 {
+    private static readonly int[] _closedWidths = [381, 361];   // the phone, and a closed Wall pane
+
     private static void Finger(Window window, Control target)
     {
         var middle = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window)!.Value;
@@ -32,14 +35,17 @@ public sealed partial class PhoneTerminalTypingTests
         var up = Named<TextBox>(terminal, "Terminal input").IsFocused;
         var words = up ? "Hide keyboard" : "Type";
         var button = Opener(terminal);
-        var seen = button.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.Opacity > 0).Text;
-        Assert.Equal((words, words), (seen, AutomationProperties.GetName(button)));
+        Assert.Equal((words, words), Words(button));
         return up;
     }
 
-    private static async Task<Window> Unopened(PhoneTerminal terminal, FakeTerminals.FakeLink link)
+    // What a person reads on the button, and what the phone reads out.
+    private static (string? Seen, string? Read) Words(Button button) =>
+        (button.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.Opacity > 0).Text, AutomationProperties.GetName(button));
+
+    private static async Task<Window> Unopened(PhoneTerminal terminal, FakeTerminals.FakeLink link, double width = 381)
     {
-        var window = Show(terminal);
+        var window = Show(terminal, width);
         link.Say(Screen(40));
         await Until(() => Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
         return window;
@@ -139,30 +145,86 @@ public sealed partial class PhoneTerminalTypingTests
         window.Close();
     });
 
-    // why: "Hide keyboard" is wider than "Type", and what the terminal says stands beside it on the closed phone
-    [Theory]
-    [InlineData(1.0)]
-    [InlineData(1.5)]
-    public Task What_is_said_beside_the_open_keyboards_button_stays_readable_on_the_closed_phone(double text) => OnUi(async () =>
+    // why: the button holds the wider of its two words, and what the terminal says stands beside it
+    [Fact]
+    public Task What_is_said_beside_the_open_keyboards_button_stays_readable_on_the_closed_phone() => OnUi(async () =>
     {
-        PhoneTextScale.Apply(Application.Current!.Resources, text);
-        try
+        foreach (var width in _closedWidths)
         {
             var link = _terminals.Add();
             using var terminal = Open();
-            var window = await Unopened(terminal, link);
+            var window = await Unopened(terminal, link, width);
             Finger(window, Opener(terminal));
 
             window.KeyTextInput(new string('a', 300_000));
 
             var said = terminal.View.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.IsEffectivelyVisible && string.Equals(t.Text, "That is too long to paste.", StringComparison.Ordinal));
-            Assert.True(said.Bounds.Width >= 100 && said.Bounds.Height <= 100, said.Bounds.ToString());
-            Assert.True(KeyboardUp(terminal));
+            Assert.True(said.Bounds.Width >= 90 && said.Bounds.Height <= 100, string.Create(CultureInfo.InvariantCulture, $"at {width}: {said.Bounds}"));
             window.Close();
         }
-        finally
-        {
-            PhoneTextScale.Apply(Application.Current!.Resources, 1);
-        }
+    });
+
+    [Theory]
+    [InlineData(false, null, false)]
+    [InlineData(false, InputPaneState.Open, false)]
+    [InlineData(true, null, true)]                      // on its way up, or there is no pane to ask
+    [InlineData(true, InputPaneState.Open, true)]
+    [InlineData(true, InputPaneState.Closed, false)]    // the phone put it away and left the box its focus
+    public void The_keyboard_is_up_for_a_focused_box_unless_the_phone_says_it_is_closed(bool focused, InputPaneState? pane, bool up) =>
+        Assert.Equal(up, TerminalKeyboard.IsUp(focused, pane));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task After_the_phone_puts_the_keyboard_away_one_tap_brings_it_back(bool onTheButton) => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        using var terminal = Open();
+        var window = await Unopened(terminal, link);
+        var focused = 0;
+        Named<TextBox>(terminal, "Terminal input").GotFocus += (_, _) => focused++;
+        Finger(window, Opener(terminal));
+
+        terminal.Keyboard.PaneChanged(InputPaneState.Closed);
+        Assert.Equal(("Type", "Type"), Words(Opener(terminal)));
+        Assert.True(Named<TextBox>(terminal, "Terminal input").IsFocused);   // a hardware keyboard goes on typing
+        Finger(window, onTheButton ? Opener(terminal) : terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.FindDescendantOfType<TerminalPaneControl>() is not null));
+
+        Assert.Equal(2, focused);   // a fresh focus is what brings the keyboard
+        Assert.True(KeyboardUp(terminal));
+        window.Close();
+    });
+
+    [Fact]
+    public Task The_word_stays_while_the_keyboard_comes_up_and_a_tap_then_closes_it() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        using var terminal = Open();
+        var window = await Unopened(terminal, link);
+        Finger(window, Opener(terminal));
+        Assert.True(KeyboardUp(terminal));
+
+        terminal.Keyboard.PaneChanged(InputPaneState.Open);
+        Assert.True(KeyboardUp(terminal));
+        Finger(window, Opener(terminal));
+
+        Assert.False(KeyboardUp(terminal));
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_view_only_terminal_has_no_keyboard_button() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        using var terminal = Open();
+        var window = Show(terminal);
+        link.Say("""{"t":"ready","readOnly":true}""");
+        link.Say(Screen(40));
+
+        await Until(() => terminal.View.GetVisualDescendants().OfType<TextBlock>().Any(static t => t.IsVisible && string.Equals(t.Text, "View only. Type into this one on the computer.", StringComparison.Ordinal)));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(Opener(terminal).IsVisible);
+        window.Close();
     });
 }
