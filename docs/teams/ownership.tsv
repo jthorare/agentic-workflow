@@ -502,3 +502,17 @@ issue	team	wave	size	in_flight	why	blocks_use
 6268	linux	1	S	-	heavy's time limit can leave a child running	-
 6280	linux	2	S	-	heavy: full disk or a child left behind can outlive the slot	-
 6285	linux	1	S	-	stopping a unit that runs heavy leaves the build running	-
+6282	work	2	S	-	a timed-out agent start leaves its worktree and branch	-
+6283	linux	3	S	-	mcp register --help ends in an error	-
+6284	work	3	S	-	the Linear list reads sign-ins and records twice	-
+6286	work	1	S	-	a hand-linked pull request is not on the card	yes
+6287	work	1	S	-	board and Reviews read no pull request	yes
+6288	linux	2	S	-	sindri doctor takes 25 s	-
+6289	work	2	S	-	a cancelled run leaves its builds running	-
+6293	linux	2	S	-	run-show does not say what a running node does	-
+6294	linux	1	S	-	a workflow run is not linked on its card	yes
+6295	linux	3	S	-	an MCP test fails on a busy computer	-
+6297	mac	2	S	-	the phone waits 20 s on a hanging connection check	-
+6301	work	3	S	-	context groups all records every 15 minutes	-
+6304	linux	3	S	-	build output holds native libraries of all platforms	-
+6306	linux	3	S	-	a small trait file keeps judge busy or crashes it	-
