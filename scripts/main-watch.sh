@@ -180,10 +180,10 @@ for c in claude codex cursor-agent agy gh; do
   printf '#!/bin/sh\necho "main-watch stub: %s is off" >&2\nexit 97\n' "$c" > "$W/stubs/$c" && chmod +x "$W/stubs/$c"
 done
 # why: mods.test.sh checks the mods with "claude plugin validate|test", which call no model. Only these two go through, and
-# only with a HOME that isn't the owner's
+# only with a HOME that exists and isn't the owner's, also not through a link
 if [ -n "$real_claude" ] && [ "$real_claude" != "$W/stubs/claude" ]; then
   # shellcheck disable=SC2016  # the stub reads its own arguments
-  printf '#!/bin/sh\ncase "$1 $2" in\n  "plugin validate" | "plugin test") [ "$HOME" = %s ] || exec %s "$@" ;;\nesac\necho "main-watch stub: claude is off" >&2\nexit 97\n' \
+  printf '#!/bin/sh\ncase "$1 $2" in\n  "plugin validate" | "plugin test") [ ! -d "$HOME" ] || [ "$HOME" -ef %s ] || exec env -u CLAUDE_CONFIG_DIR -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN %s "$@" ;;\nesac\necho "main-watch stub: claude is off" >&2\nexit 97\n' \
     "$(printf %q "$HOME")" "$(printf %q "$real_claude")" > "$W/stubs/claude"
 fi
 
