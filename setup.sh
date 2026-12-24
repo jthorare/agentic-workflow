@@ -626,7 +626,7 @@ fi
 if [[ " $PROVIDERS " == *" claude "* ]]; then
   # shellcheck source=config/lib/claude-bypass.sh
   source "$SCRIPT_DIR/config/lib/claude-bypass.sh"
-  aw_claude_bypass "$CLAUDE_DIR/settings.json" || AW_CONFIG_REFUSED=1
+  aw_claude_bypass "$CLAUDE_DIR/settings.json" || config_refused=1
 fi
 
 # --- Meta harness (opt-in: ./setup.sh --with-meta; owner decision 2026-10-14). After install-deps (its NativeAOT publish
@@ -812,10 +812,10 @@ echo "Custom agents:      run ./setup.sh --install-agents to install lean agent 
 # Every skill this run unlinked because its pack is off, with the flag that links it again. A box upgraded from the
 # 39-skill core loses planning, scaffolds, extra and two design skills on its first plain run; this says so last.
 aw_print_unlinked_skills
-if [ "${AW_CONFIG_REFUSED:-0}" != 0 ]; then
+if [ "${config_refused:-0}" != 0 ]; then
   echo ""
   echo "A config file was left alone (see the lines above that name it). Fix it, then run setup again."
 fi
 # The meta step's failure (if any) comes last, after everything else has been installed.
 if [ "$WITH_META" = "1" ]; then aw_setup_meta_finish "$META_RC" || exit "$?"; fi
-[ "${AW_CONFIG_REFUSED:-0}" = 0 ] || exit 1
+[ "${config_refused:-0}" = 0 ] || exit 1

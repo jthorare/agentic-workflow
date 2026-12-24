@@ -31,7 +31,7 @@ export AW_STATE_DIR="$AW_STATE_ROOT"   # so the install scripts setup.sh runs se
 source "$(dirname "${BASH_SOURCE[0]}")/../config/lib/merge-hook.sh"
 
 # A step that refuses a config file sets this and lets the rest of setup run; setup.sh exits 1 at its end.
-AW_CONFIG_REFUSED=0
+config_refused=0
 
 aw_dry() { [ "${AW_DRY_RUN:-0}" = "1" ]; }
 
@@ -331,7 +331,7 @@ aw_write_managed_block() {
       echo "$start"; cat "$src"; echo "$end"
     } > "$tmp" && aw_write_config "$file" "$tmp" || rc=1
     rm -f "$tmp"
-    [ "$rc" = 0 ] || AW_CONFIG_REFUSED=1
+    [ "$rc" = 0 ] || config_refused=1
     return "$rc"
   fi
   awk -v s="$start" -v e="$end" -v src="$src" '
@@ -346,7 +346,7 @@ aw_write_managed_block() {
   }
   aw_write_config "$file" "$tmp" || rc=1
   rm -f "$tmp"
-  [ "$rc" = 0 ] || AW_CONFIG_REFUSED=1
+  [ "$rc" = 0 ] || config_refused=1
   return "$rc"
 }
 
@@ -533,7 +533,7 @@ aw_retire_prism_block() {
     { drop_blank = 0; print }
     END { if (skip) exit 3 }
   ' "$file" > "$tmp" || { rm -f "$tmp"; echo "  WARN: $file has a prism connect start marker but no end marker; left it alone" >&2; return 0; }
-  if ! aw_write_config "$file" "$tmp"; then rm -f "$tmp"; AW_CONFIG_REFUSED=1; return 0; fi
+  if ! aw_write_config "$file" "$tmp"; then rm -f "$tmp"; config_refused=1; return 0; fi
   rm -f "$tmp"
   echo "  prism: removed the prism connect block from $file"
 }

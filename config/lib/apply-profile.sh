@@ -16,8 +16,8 @@ apply_profile() {
   local settings_file="$1" profile_file="$2" manifest_file="$3"
   aw_seed_config "$settings_file" || return 1
   aw_seed_config "$manifest_file" || return 1
-  aw_json_object "$settings_file" || { echo "apply-profile: $settings_file is not one JSON object; left it alone" >&2; return 1; }
-  aw_json_object "$manifest_file" || { echo "apply-profile: $manifest_file is not one JSON object; left it alone" >&2; return 1; }
+  aw_json_object "$settings_file" || { echo "apply-profile: $settings_file is not one JSON object; left it alone. Fix it, then run setup again" >&2; return 1; }
+  aw_json_object "$manifest_file" || { echo "apply-profile: $manifest_file is not one JSON object; left it alone. Fix it, then run setup again" >&2; return 1; }
 
   local keys
   keys="$(jq -r '.skillOverrides // {} | keys[]' "$profile_file")"

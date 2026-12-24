@@ -26,7 +26,7 @@ source "$ROOT/providers/cursor/install.sh"
 source "$ROOT/providers/antigravity/install.sh"
 AW_MCP_SERVERS="[{\"name\":\"serena\",\"command\":\"s\"}]" AW_MCP_RETIRED=""
 ENTRY="{\"hooks\":[{\"type\":\"command\",\"command\":\"x.sh # aw:x\"}]}"
-done_() { [ "${AW_CONFIG_REFUSED:-0}" = 0 ]; }'
+done_() { [ "${config_refused:-0}" = 0 ]; }'
 writer() { bash -c "$PRELUDE
 $2
 done_" _ "$1" > "$WORK/out" 2>&1; }
@@ -129,6 +129,27 @@ ln -sfn "$d/gone" "$HOME/.claude/settings.json"
 if ! bash "$ROOT/providers/claude/install-hooks.sh" > "$WORK/out" 2>&1 && [ -L "$HOME/.claude/settings.json" ] && [ ! -e "$d/gone" ]; then
   ok "claude install-hooks.sh refuses a link to a missing file"
 else bad "claude install-hooks.sh dangling: $(cat "$WORK/out")"; fi
+
+# A broken config stops these installers, so their last line names the file and what to do.
+for p in claude claude-settings codex cursor antigravity; do
+  h="$WORK/last-$p"; case "$p" in
+    claude | claude-settings) f="$h/.claude/settings.json" ;;
+    codex) f="$h/.codex/hooks.json" ;;
+    cursor) f="$h/.cursor/hooks.json" ;;
+    antigravity) f="$h/.gemini/config/hooks.json" ;;
+  esac
+  mkdir -p "$(dirname "$f")"; printf '{}\n{}\n' > "$f"
+  if [ "$p" = claude-settings ]; then
+    HOME="$h" CLAUDE_DIR="$h/.claude" writer "$f" 'claude_install_settings'; rc=$?
+  else
+    HOME="$h" bash "$ROOT/providers/$p/install-hooks.sh" > "$WORK/out" 2>&1; rc=$?
+  fi
+  last="$(tail -n 1 "$WORK/out")"
+  case "$last" in
+    *"$f"*"run setup again"*) if [ "$rc" != 0 ]; then ok "$p: the last line names the broken file and what to do"; else bad "$p: exit 0"; fi ;;
+    *) bad "$p: last line: $last" ;;
+  esac
+done
 
 # Antigravity's global instructions, written by install-clove.sh.
 i=0

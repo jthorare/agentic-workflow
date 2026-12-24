@@ -190,7 +190,7 @@ aw_hook_set() {
 aw_hook_named_set() {
   local config="$1" event="$2" id="$3" cmd="$4" matcher="${5:-}" timeout="${6:-}" tmp
   aw_seed_config "$config" || return 1
-  aw_json_object "$config" || { echo "  WARN: $config is not a JSON object; left it alone" >&2; return 1; }
+  aw_json_object "$config" || { echo "  WARN: $config is not a JSON object; left it alone. Fix it, then run setup again" >&2; return 1; }
   tmp="$(mktemp)" || return 1
   jq --arg ev "$event" --arg id "$id" --arg c "$cmd" --arg m "$matcher" --arg t "$timeout" '
     ({type: "command", command: $c} + (if $t == "" then {} else {timeout: ($t | tonumber)} end)) as $h
@@ -204,7 +204,7 @@ aw_hook_named_set() {
 aw_hook_named_unset() {
   local config="$1" tmp
   [ -s "$config" ] && ! aw_json_blank "$config" || return 0
-  aw_json_object "$config" || { echo "  WARN: $config is not a JSON object; left it alone" >&2; return 1; }
+  aw_json_object "$config" || { echo "  WARN: $config is not a JSON object; left it alone. Fix it, then run setup again" >&2; return 1; }
   tmp="$(mktemp)" || return 1
   jq --arg ev "$2" --arg id "$3" '
     if has($id) then (.[$id] |= del(.[$ev])) | (if (.[$id] | keys - ["enabled"] | length) == 0 then del(.[$id]) else . end)
@@ -241,7 +241,7 @@ aw_retire_prism_hooks() {
     return 0
   fi
   if [ -f "$config" ] && ! aw_json_blank "$config"; then
-    aw_json_object "$config" || { echo "Cannot remove Prism hooks from $config: it is not a JSON object" >&2; return 1; }
+    aw_json_object "$config" || { echo "Cannot remove Prism hooks from $config: it is not a JSON object. Fix it, then run setup again" >&2; return 1; }
     tmp="$(mktemp)" || return 1
     if jq '
       def prism:
@@ -264,7 +264,7 @@ aw_retire_prism_hooks() {
       rm -f "$tmp"
     else
       rm -f "$tmp"
-      echo "Cannot remove Prism hooks from $config: invalid hook configuration" >&2
+      echo "Cannot remove Prism hooks from $config: invalid hook configuration. Fix it, then run setup again" >&2
       return 1
     fi
   fi

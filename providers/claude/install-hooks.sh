@@ -73,7 +73,7 @@ if [ "$UNINSTALL" = 1 ]; then
   source "$SCRIPT_DIR/config/lib/merge-hook.sh"
   refuse_broken_link
   if [ -f "$SETTINGS_FILE" ] && ! aw_json_blank "$SETTINGS_FILE" && command -v jq &>/dev/null; then
-    aw_json_object "$SETTINGS_FILE" || { echo "  claude hooks: $SETTINGS_FILE is not a JSON object; left it alone" >&2; exit 1; }
+    aw_json_object "$SETTINGS_FILE" || { echo "  claude hooks: $SETTINGS_FILE is not a JSON object; left it alone. Fix it, then run setup again" >&2; exit 1; }
     jq --arg re "$HOOKS_PATH_RE" '
       def ours: test("/" + $re + "/(block-destructive|block-push-main|block-worktree-add|detect-secrets|rtk-rewrite|git-context|prism-context)\\.sh$");
       if .hooks then
