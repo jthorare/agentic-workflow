@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
@@ -54,18 +55,18 @@ public sealed class SandboxOffProofTests : IDisposable
         Assert.Empty(_sandbox.Prepared);
         Assert.Equal(request.Worktree, run["cwd"]);
         Assert.Equal("0", run["own"]);
-        Assert.NotEqual("0", run["main"]);
+        Assert.NotEqual("0", run["main"], StringComparer.Ordinal);
         Assert.Equal(run["head"], (await _repo.Git("ls-remote", "origin", "refs/heads/" + run["branch"])).Split('\t')[0]);
         Assert.Equal(mainBefore, await _repo.Git("ls-remote", "origin", "refs/heads/main"));
 
         // a relaunch of the live launch stays on the session it has
         _ = Assert.IsType<StartedLaunch>(await launcher.Launch(request, Token));
-        Assert.Single(await File.ReadAllLinesAsync(Path.Combine(_scratch, "starts"), Token));
+        _ = Assert.Single(await File.ReadAllLinesAsync(Path.Combine(_scratch, "starts"), Token));
 
         Assert.True((await launcher.Stop(request.Launch, Token)).IsSuccess);
         Assert.False(_tmux.HasSession(started.Host.Name));
 
-        var resume = request with { Launch = LaunchId.From("lch_resumed"), Mode = LaunchMode.Resume, Resume = SessionId.From(started.ChosenSession!) };
+        var resume = request with { Launch = LaunchId.From("LCH-" + new string('b', 32)), Mode = LaunchMode.Resume, Resume = SessionId.From(started.ChosenSession!) };
         _ = Assert.IsType<StartedLaunch>(await launcher.Launch(resume, Token));
         var again = await Report(resume.Launch);
 
@@ -83,7 +84,7 @@ public sealed class SandboxOffProofTests : IDisposable
         var failed = Assert.IsType<FailedLaunch>(await launcher.Launch(request, Token));
 
         Assert.Equal(SindriErrors.LaunchSandboxUnavailable.Code, failed.Error.Code);
-        Assert.Single(_sandbox.Prepared);
+        _ = Assert.Single(_sandbox.Prepared);
     }
 
     private async Task<(Launcher Launcher, LaunchRequest Request)> Rig(SandboxMode global, SandboxMode? perRepo)
@@ -112,7 +113,7 @@ public sealed class SandboxOffProofTests : IDisposable
         });
 
         var address = NodeRunAddress.Of(WorkflowRunId.From("fix@1:1"), NodeId.From("work"));
-        var config = new RunAgentConfig("web", [], null, "fix it", new Dictionary<string, string>(StringComparer.Ordinal), TimeSpan.FromHours(1), [], null);
+        var config = new RunAgentConfig("web", ReadOnlyRepos: [], Agent: null, "fix it", new Dictionary<string, string>(StringComparer.Ordinal), TimeSpan.FromHours(1), Connections: [], Wall: null);
         var target = new AgentStepTarget(A.LaunchRequest().Build().Item, agent.Id, _repo.Path, RepoName.From("web"));
         return (launcher, RunAgentLaunches.RequestFor(address, target, config, "fix it", ["github"]));
     }
@@ -123,22 +124,23 @@ public sealed class SandboxOffProofTests : IDisposable
         var bin = Path.Combine(_scratch, "bin");
         _ = Directory.CreateDirectory(bin);
         _ = ExecutableScript.Write(Path.Combine(bin, "sindri"), "exit 0\n");   // the pre-push hook's secret scan
-        return $$"""
-            export PATH='{{bin}}':"$PATH" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-            out='{{_scratch}}'/report.$AW_SINDRI_LAUNCH
-            echo "$AW_SINDRI_LAUNCH" >> '{{_scratch}}'/starts
-            branch=$(git branch --show-current)
-            { echo "args=$*"; echo "cwd=$(pwd)"; echo "branch=$branch"; echo "before=$(git rev-parse HEAD)"; } > "$out.part"
-            echo "$AW_SINDRI_LAUNCH" >> made.txt
-            git add made.txt
-            git -c user.name=agent -c user.email=agent@example.invalid commit -q -m made
-            echo "head=$(git rev-parse HEAD)" >> "$out.part"
-            git push -q origin "HEAD:refs/heads/$branch"; echo "own=$?" >> "$out.part"
-            git push -q origin HEAD:refs/heads/main; echo "main=$?" >> "$out.part"
-            mv "$out.part" "$out"
-            exec sleep 120
-
-            """;
+        string[] lines =
+        [
+            $"export PATH='{bin}':\"$PATH\" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1",
+            $"out='{_scratch}'/report.$AW_SINDRI_LAUNCH",
+            $"echo \"$AW_SINDRI_LAUNCH\" >> '{_scratch}'/starts",
+            "branch=$(git branch --show-current)",
+            "{ echo \"args=$*\"; echo \"cwd=$(pwd)\"; echo \"branch=$branch\"; echo \"before=$(git rev-parse HEAD)\"; } > \"$out.part\"",
+            "echo \"$AW_SINDRI_LAUNCH\" >> made.txt",
+            "git add made.txt",
+            "git -c user.name=agent -c user.email=agent@example.invalid commit -q -m made",
+            "echo \"head=$(git rev-parse HEAD)\" >> \"$out.part\"",
+            "git push -q origin \"HEAD:refs/heads/$branch\"; echo \"own=$?\" >> \"$out.part\"",
+            "git push -q origin HEAD:refs/heads/main; echo \"main=$?\" >> \"$out.part\"",
+            "mv \"$out.part\" \"$out\"",
+            "exec sleep 120",
+        ];
+        return string.Join('\n', lines) + "\n";
     }
 
     private string Script(string name, string body) => ExecutableScript.Write(Path.Combine(_scratch, name), body);
