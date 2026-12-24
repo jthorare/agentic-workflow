@@ -22,7 +22,15 @@ internal static class WorktreeUnfinished
         ("REVERT_HEAD", "a revert"),
         ("sequencer", "a cherry-pick or revert"),
         ("BISECT_LOG", "a bisect"),
-        ("NOTES_MERGE_REF", "a notes merge"),   // why not NOTES_MERGE_WORKTREE: git leaves that folder behind, empty, after the merge ends
+    ];
+
+    // the same for what git keeps as a ref, which a repo with reftables has no file for. Each exits 0 while it is there and 1 when it is not.
+    // why not the NOTES_MERGE_WORKTREE folder: git leaves it behind, empty, after the merge ends
+    private static readonly (string[] Query, string What)[] _underWayRefs =
+    [
+        (["rev-parse", "--verify", "--quiet", "CHERRY_PICK_HEAD"], "a cherry-pick"),
+        (["rev-parse", "--verify", "--quiet", "REVERT_HEAD"], "a revert"),
+        (["symbolic-ref", "--quiet", "NOTES_MERGE_REF"], "a notes merge"),
     ];
 
     /// <summary>Why the worktree must stay.</summary>
@@ -53,12 +61,33 @@ internal static class WorktreeUnfinished
         {
             if (Attributes(Path.Combine(folder.Output, name)) is not null)
             {
-                return SindriErrors.WorktreeInUse.With($"{path} was left as it is: {what} is under way in it; finish or abort it first");
+                return Busy(path, what);
+            }
+        }
+
+        return await UnderWayRef(path, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async ValueTask<Error?> UnderWayRef(string path, CancellationToken cancellationToken)
+    {
+        foreach (var (query, what) in _underWayRefs)
+        {
+            var found = await GitProcess.Run(path, query, cancellationToken, hardened: true).ConfigureAwait(false);
+            if (found.Exit == 0)
+            {
+                return Busy(path, what);
+            }
+
+            if (found.Exit != 1)
+            {
+                return Unknown(path, $"git {query[0]} failed: {found.Error.Trim()}");
             }
         }
 
         return null;
     }
+
+    private static Error Busy(string path, string what) => SindriErrors.WorktreeInUse.With($"{path} was left as it is: {what} is under way in it; finish or abort it first");
 
     private static async ValueTask<Error?> Hidden(string path, CancellationToken cancellationToken)
     {
@@ -88,7 +117,9 @@ internal static class WorktreeUnfinished
             }
         }
 
-        return await Differing(path, files, changed, cancellationToken).ConfigureAwait(false) ?? Changes(path, changed);
+        return await Differing(path, files, changed, cancellationToken).ConfigureAwait(false)
+            ?? await ModesDiffering(path, files, changed, cancellationToken).ConfigureAwait(false)
+            ?? Changes(path, changed);
     }
 
     // null: a file on disk, whose content has to be hashed
@@ -137,10 +168,41 @@ internal static class WorktreeUnfinished
         return null;
     }
 
+    // the executable bit counts unless the repo says it does not ('core.filemode'; git takes an unset one as true)
+    private static async ValueTask<Error?> ModesDiffering(string path, List<MarkedFile> files, List<string> changed, CancellationToken cancellationToken)
+    {
+        if (files.Count == 0 || OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
+        var counts = await GitProcess.Run(path, ["config", "--type=bool", "--get", "core.filemode"], cancellationToken, hardened: true).ConfigureAwait(false);
+        if (counts.Exit is not (0 or 1))
+        {
+            return Unknown(path, $"git config failed: {counts.Error.Trim()}");
+        }
+
+        if (string.Equals(counts.Output, "false", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        foreach (var file in files)
+        {
+            var runs = (File.GetUnixFileMode(Path.Combine(path, file.Name)) & UnixFileMode.UserExecute) != 0;
+            if (runs != string.Equals(file.Mode, "100755", StringComparison.Ordinal) && !changed.Contains(file.Name, StringComparer.Ordinal))
+            {
+                changed.Add(file.Name);
+            }
+        }
+
+        return null;
+    }
+
     private static Error? Changes(string path, List<string> changed) =>
         changed.Count == 0
             ? null
-            : SindriErrors.WorktreeDirty.With($"{path} was left as it is: files marked assume-unchanged or skip-worktree have changes that git status does not show: {string.Join(", ", changed.Order(StringComparer.Ordinal).Take(MaxNamed))}{(changed.Count > MaxNamed ? ", …" : string.Empty)}");
+            : SindriErrors.WorktreeDirty.With($"{path} was left as it is: files marked assume-unchanged or skip-worktree have changes that git status does not show: {string.Join(", ", changed.Order(StringComparer.Ordinal).Take(MaxNamed))}{(changed.Count > MaxNamed ? ", …" : string.Empty)} (a filter set only in the system git config is not applied to this comparison)");
 
     private static Error Unknown(string path, string why) => SindriErrors.WorktreeGitFailed.With($"{path} was left as it is: whether a remove would lose work can't be told: {why}");
 
