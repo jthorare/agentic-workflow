@@ -92,7 +92,8 @@ public static class Authorization
     public static IReadOnlyList<string> CallersFor(CommandRow row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return CallersFor(row.Class, row.ServiceGrants);
+        var callers = CallersFor(row.Class, row.ServiceGrants);
+        return row.OwnerOnly ? [.. callers.Where(static c => c is HumanAtTerminal or HumanInApp)] : callers;
     }
 
     private static Who Allowed(ActionClass actionClass) => _table.GetValueOrDefault(actionClass, Who.None);

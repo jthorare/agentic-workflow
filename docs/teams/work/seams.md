@@ -67,7 +67,7 @@ It merges when all of these hold at that moment. Otherwise it answers `409` with
 
 Each merge records who allowed it: the owner's press or drag, or the permission, its date and who gave it. The request says which in `how` (`press`, the default, or `drag`); it counts only on the owner's own call. Each entry of `reasons` holds `code`, `reason` and, for the review's own reasons, `details`.
 
-Who allowed it is stored before the forge call. Only a merge that happened is replayed for the same `requestId`; a refusal is checked again. The same request means the same `card` or `pull`, `head` and `how`.
+Who allowed it is stored before the forge call. Only a merge that happened is replayed for the same `requestId`; a refusal is checked again. The same request means the same `card` or `pull`, `head` and `how`. When the process died after the forge merged, a retry reads that the pull request merged and answers as a merge that happened.
 
 Owner decision: on a card of a mission, an agent session may set "on its own", but never on a card it worked on (D2 and D8 of the missions spec). The home Mate counts as an agent session and is named. Outside missions only the owner gives the permission.
 
