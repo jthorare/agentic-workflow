@@ -37,49 +37,49 @@ public sealed class BoardDefinitionTests
     [Theory, Trait("Lane", "unit")]
     [InlineData("""
         "stages":[null]
-        """)]
+        """, "stage 1")]
     [InlineData("""
         "bindings":[null]
-        """)]
+        """, "binding 1")]
     [InlineData("""
         "events":[null]
-        """)]
+        """, "event 1")]
     [InlineData("""
         "settings":{"repo":null}
-        """)]
+        """, "setting 1")]
     [InlineData("""
         "stages":[{"id":"s","title":"S","column":"A","workflow":"w","needs":[null]}]
-        """)]
+        """, "stage 1, need 1")]
     [InlineData("""
         "stages":[{"id":"s","title":"S","column":"A","workflow":"w","gives":[null]}]
-        """)]
+        """, "stage 1, give 1")]
     [InlineData("""
         "stages":[{"id":"s","title":"S","column":"A","workflow":"w","inputs":{"k":null}}]
-        """)]
+        """, "stage 1, input 1")]
     [InlineData("""
         "bindings":[{"column":"A","on":"enter","workflow":"w","inputs":{"k":null}}]
-        """)]
+        """, "binding 1, input 1")]
     [InlineData("""
         "bindings":[{"column":"A","on":"enter","workflow":"w","then":null}]
-        """)]
+        """, "binding 1, 'then'")]
     [InlineData("""
         "bindings":[{"column":"A","on":"enter","workflow":"w","filter":{"hasPr":null}}]
-        """)]
+        """, "binding 1, 'filter', 'hasPr'")]
     [InlineData("""
         "settings":{"a":{"type":"repo","default":null}}
-        """)]
+        """, "setting 1, 'default'")]
     [InlineData("""
         "settings":{"a":{"type":"choice","options":[null]}}
-        """)]
+        """, "setting 1, option 1")]
     [InlineData("""
         "stages":null
-        """)]
-    public void Parse_refuses_every_null_and_names_its_line(string member)
+        """, "'stages'")]
+    public void Parse_refuses_every_null_and_names_its_entry(string member, string place)
     {
-        var parsed = BoardDefinition.Parse(Head + "\n\"columns\":[\"A\"],\n" + member + "}");
+        var parsed = BoardDefinition.Parse(Head + "\"columns\":[\"A\"]," + member + "}");
 
         Assert.Equal("SND-BOARD-011", parsed.Error.Code);
-        Assert.Contains("line 3: no value may be null", parsed.Error.ToString(), StringComparison.Ordinal);
+        Assert.Contains(place + ": no value may be null", parsed.Error.ToString(), StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]

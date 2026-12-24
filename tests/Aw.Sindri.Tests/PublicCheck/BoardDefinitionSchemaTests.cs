@@ -13,8 +13,8 @@ public sealed class BoardDefinitionSchemaTests
 {
     private const string Filter = """{"hasIssue":true,"hasPr":false,"issueKeyPrefix":"BUG-","sourceKind":"pr","titleContains":"t"}""";
 
-    private const string Full = """{"definition":1,"id":"b","version":1,"columns":["A"],"""
-        + $$""" "stages":[{"id":"s","title":"S","column":"A","workflow":"w","then":"A","needs":["x"],"gives":["y"],"filter":{{Filter}},"inputs":{"k":"v"},"paused":true}],"""
+    private const string Full = """{"definition":1,"id":"b","version":1,"columns":["A","B"],"""
+        + $$""" "stages":[{"id":"s","title":"S","column":"A","workflow":"w","then":"B","needs":["x"],"gives":["y"],"filter":{{Filter}},"inputs":{"k":"v"},"paused":true}],"""
         + $$""" "bindings":[{"column":"A","on":"action","workflow":"w","action":"go","then":"A","inputs":{"k":"v"},"filter":{{Filter}},"paused":true}],"""
         + """ "events":[{"id":"e","workflow":"w","paused":true}],"""
         + """ "settings":{"c":{"type":"choice","required":true,"default":"a","options":["a"]}}}""";
@@ -65,6 +65,8 @@ public sealed class BoardDefinitionSchemaTests
         Assert.Equal(DefaultBoard.MaxName, defs["name"]!["maxLength"]!.GetValue<int>());
         Assert.Equal(BoardDefinition.MaxText, defs["stage"]!["properties"]!["inputs"]!["additionalProperties"]!["maxLength"]!.GetValue<int>());
         Assert.Equal(BoardDefinition.MaxEntries, Schema["properties"]!["stages"]!["maxItems"]!.GetValue<int>());
+        Assert.Equal(int.MaxValue, Schema["properties"]!["version"]!["maximum"]!.GetValue<int>());
+        Assert.Equal("^[a-z0-9][a-z0-9-]{0,62}$", defs["workflow"]!["pattern"]!.GetValue<string>());
     }
 
     [Fact, Trait("Lane", "unit")]
