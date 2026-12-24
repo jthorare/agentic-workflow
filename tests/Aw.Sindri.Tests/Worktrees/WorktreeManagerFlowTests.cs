@@ -562,8 +562,8 @@ public sealed class WorktreeManagerFlowTests
         using var rig = await WorktreeRig.Create();
         var tree = Path.Combine(rig.Repo.Path, ".claude", "worktrees", "wf-demo-1-1-build");
         _ = await rig.Repo.Git("worktree", "add", "-q", "-b", "wf/demo/1-1-build/work", tree);
-        _ = await rig.Repo.Git("-C", tree, "commit", "-q", "--allow-empty", "-m", "work");
-        _ = await rig.Repo.Git("merge", "-q", "--no-ff", "-m", "merge", "wf/demo/1-1-build/work");
+        _ = await rig.Repo.Git("-C", tree, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "--allow-empty", "-m", "work");
+        _ = await rig.Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "merge", "-q", "--no-ff", "-m", "merge", "wf/demo/1-1-build/work");
 
         var swept = await rig.Sweep(WorktreeRig.Human(), apply: true);
 

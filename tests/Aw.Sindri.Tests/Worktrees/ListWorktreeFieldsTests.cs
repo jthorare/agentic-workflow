@@ -159,7 +159,7 @@ public sealed class ListWorktreeFieldsTests
 
     [Theory]
     [InlineData("wf/card-plan-build/3-2-build/work", "workflow:card-plan-build@3:2/build")]
-    [InlineData("wf/fix-2/1-7-open-pr-1/work", "workflow:fix-2@1:7/open-pr-1")]
+    [InlineData("wf/fix-2/1-7-open_pr-1/work", "workflow:fix-2@1:7/open_pr-1")]
     [InlineData("wf/fix/2-1-build-3/work", "workflow:fix@2:1/build-3")]
     [InlineData("wf/demo", "")]
     [InlineData("wf/Fix/1-1-build/work", "")]
