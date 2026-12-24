@@ -1,11 +1,13 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.ListWorktrees;
 using Aw.Sindri.Infrastructure.Worktrees;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
@@ -136,6 +138,90 @@ public sealed class ListWorktreeFieldsTests
 
         var row = Assert.Single(listed.Value.Worktrees);
         Assert.Equal((CanonicalPath.Of(tree), false, "side"), (row.Path, row.Tracked, row.Branch));
+    }
+
+    // issue 6199: a workflow's trees are in no record, so a person who names no repo must still be shown them
+    [Fact]
+    public async Task A_person_with_no_repo_named_sees_the_untracked_trees_of_every_profile_repo()
+    {
+        using var rig = await WorktreeRig.Create();
+        var demo = Path.Combine(rig.Repo.Path, ".claude", "worktrees", "wf-demo");
+        var other = Path.Combine(rig.Other.Path, ".claude", "worktrees", "wf-other");
+        _ = await rig.Repo.Git("worktree", "add", "-q", "-b", "wf/demo", demo);
+        _ = await rig.Other.Git("worktree", "add", "-q", "-b", "wf/other", other);
+
+        var listed = await rig.List(new CallerContextBuilder().Human().Build());
+
+        Assert.Equal(
+            [(CanonicalPath.Of(demo), "demo", false), (CanonicalPath.Of(other), "other", false)],
+            listed.Value.Worktrees.OrderBy(static w => w.Repo, StringComparer.Ordinal).Select(static w => (w.Path, w.Repo, w.Tracked)));
+    }
+
+    [Theory]
+    [InlineData("wf/card-plan-build/3-2-build/work", "workflow:card-plan-build@3:2/build")]
+    [InlineData("wf/fix-2/1-7-open_pr-1/work", "workflow:fix-2@1:7/open_pr-1")]
+    [InlineData("wf/fix/2-1-build-3/work", "workflow:fix@2:1/build-3")]
+    [InlineData("wf/demo", "")]
+    [InlineData("wf/Fix/1-1-build/work", "")]
+    public async Task An_untracked_row_names_the_run_and_step_its_branch_was_made_for(string branch, string owner)
+    {
+        using var rig = await WorktreeRig.Create();
+        _ = await rig.Repo.Git("worktree", "add", "-q", "-b", branch, Path.Combine(rig.Repo.Path, ".claude", "worktrees", "step"));
+
+        var listed = await rig.List(WorktreeRig.Human());
+
+        Assert.Equal(owner, Assert.Single(listed.Value.Worktrees).Owner);
+    }
+
+    [Fact]
+    public async Task Two_runs_of_one_workflow_are_each_named()
+    {
+        using var rig = await WorktreeRig.Create();
+        _ = await rig.Repo.Git("worktree", "add", "-q", "-b", "wf/fix/1-1-build/work", Path.Combine(rig.Repo.Path, ".claude", "worktrees", "a"));
+        _ = await rig.Repo.Git("worktree", "add", "-q", "-b", "wf/fix/1-2-build/work", Path.Combine(rig.Repo.Path, ".claude", "worktrees", "b"));
+
+        var listed = await rig.List(WorktreeRig.Human());
+
+        Assert.Equal(["workflow:fix@1:1/build", "workflow:fix@1:2/build"], listed.Value.Worktrees.Select(static w => w.Owner).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("switch", "-c", "feat/other")]
+    [InlineData("switch", "--detach", "HEAD")]
+    public async Task A_step_tree_taken_off_its_branch_has_no_known_owner(string verb, string flag, string target)
+    {
+        using var rig = await WorktreeRig.Create();
+        var tree = Path.Combine(rig.Repo.Path, ".claude", "worktrees", "wf-fix-1-1-build");
+        _ = await rig.Repo.Git("worktree", "add", "-q", "-b", "wf/fix/1-1-build/work", tree);
+        _ = await rig.Repo.Git("-C", tree, verb, "-q", flag, target);
+
+        var listed = await rig.List(WorktreeRig.Human());
+
+        Assert.Empty(Assert.Single(listed.Value.Worktrees).Owner);
+    }
+
+    [Fact]
+    public async Task A_profile_repo_that_cannot_be_read_does_not_hide_the_trees_of_nine_others()
+    {
+        using var rig = await WorktreeRig.Create();
+        var made = new List<TempGitRepo>();
+        for (var i = 0; i < 8; i++)
+        {
+            var repo = await TempGitRepo.Create();
+            made.Add(repo);
+            rig.MoreRepos.Add(new RepoEntry(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"more{i}"), repo.Path));
+            _ = await repo.Git("worktree", "add", "-q", "-b", "wf/x", Path.Combine(repo.Path, ".claude", "worktrees", "wf-x"));
+        }
+
+        rig.MoreRepos.Add(new RepoEntry("gone", Path.Combine(rig.Root, "no-such-repo")));
+        _ = await rig.Repo.Git("worktree", "add", "-q", "-b", "wf/demo", Path.Combine(rig.Repo.Path, ".claude", "worktrees", "wf-demo"));
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+
+        var listed = await rig.List(new CallerContextBuilder().Human().Build());
+
+        TestContext.Current.TestOutputHelper!.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"listed eleven repos in {clock.ElapsedMilliseconds} ms"));
+        Assert.Equal(9, listed.Value.Worktrees.Count);
+        made.ForEach(static r => r.Dispose());
     }
 
     // issue 5446, case 1 with every repo listed: the records of one repo name its checkout by two paths (made before and after the profile's path became a link), so the repo is scanned twice

@@ -183,3 +183,11 @@ Aw.Sindri.Ui.Platform.SindriStartOutcome.Started = 0 -> Aw.Sindri.Ui.Platform.Si
 Aw.Sindri.Ui.Platform.ISindriStarter.Release() -> void
 Aw.Sindri.Ui.Platform.SindriPlatform.EvolutionReport.get -> string?
 Aw.Sindri.Ui.Platform.SindriPlatform.EvolutionReport.init -> void
+Aw.Sindri.Ui.Views.Controls.BusyButton
+Aw.Sindri.Ui.Views.Controls.BusyButton.BusyButton() -> void
+Aw.Sindri.Ui.Views.Controls.BusyButton.IsBusy.get -> bool
+Aw.Sindri.Ui.Views.Controls.BusyButton.IsBusy.set -> void
+static Aw.Sindri.Ui.Views.Controls.BusyButton.GetKeyHint(Avalonia.Controls.Button! button) -> string?
+static Aw.Sindri.Ui.Views.Controls.BusyButton.SetKeyHint(Avalonia.Controls.Button! button, string? value) -> void
+static readonly Aw.Sindri.Ui.Views.Controls.BusyButton.IsBusyProperty -> Avalonia.StyledProperty<bool>!
+static readonly Aw.Sindri.Ui.Views.Controls.BusyButton.KeyHintProperty -> Avalonia.AttachedProperty<string?>!

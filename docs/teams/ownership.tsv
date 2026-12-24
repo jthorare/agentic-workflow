@@ -488,6 +488,36 @@ issue	team	wave	size	in_flight	why	blocks_use
 6242	work	2	S	-	Linear project writes miss the untrusted-text fence	-
 6245	linux	2	M	-	a step waiting on an endless command tells nobody	-
 6247	mac	3	S	-	test computer's Mate stays on Working; address shown	-
+6249	linux	1	S	-	the watcher never calls a main good: mods suite	-
+6254	linux	1	S	#6264	code style check holds the slot for big builds	yes
+6255	work	3	S	-	two removes skip the unfinished-work check	-
+6259	work	1	S	#6274	the hook denies harmless commands on macOS	yes
+6260	work	4	S	-	dead typed-confirmation code and words	-
+6261	linux	1	S	-	a live terminal reads as ended	yes
+6262	linux	3	S	-	a small YAML file keeps Sindri busy 16 s	-
+6266	linux	1	M	-	no card gets to its end alone: push is by hand	yes
+6267	mac	2	S	-	a test fails most full runs on a busy Mac	-
+6272	linux	1	S	-	work waits on the effect field for its workflow files	-
+6275	work	2	S	-	linux waits for work to take the issueBody change	-
 6268	linux	1	S	-	heavy's time limit can leave a child running	-
 6280	linux	2	S	-	heavy: full disk or a child left behind can outlive the slot	-
 6285	linux	1	S	-	stopping a unit that runs heavy leaves the build running	-
+6282	work	2	S	-	a timed-out agent start leaves its worktree and branch	-
+6283	linux	3	S	-	mcp register --help ends in an error	-
+6284	work	3	S	-	the Linear list reads sign-ins and records twice	-
+6286	work	1	S	-	a hand-linked pull request is not on the card	yes
+6287	work	1	S	-	board and Reviews read no pull request	yes
+6288	linux	2	S	-	sindri doctor takes 25 s	-
+6289	work	2	S	-	a cancelled run leaves its builds running	-
+6293	linux	2	S	-	run-show does not say what a running node does	-
+6294	linux	1	S	-	a workflow run is not linked on its card	yes
+6295	linux	3	S	-	an MCP test fails on a busy computer	-
+6297	mac	2	S	-	the phone waits 20 s on a hanging connection check	-
+6301	work	3	S	-	context groups all records every 15 minutes	-
+6304	linux	3	S	-	build output holds native libraries of all platforms	-
+6306	linux	3	S	-	a small trait file keeps judge busy or crashes it	-
+6321	linux	2	S	-	a waiting job holds up sindri restart --wait	-
+6322	linux	2	S	-	an interrupted code index build reads as failed	-
+6323	linux	1	S	-	a step's time limit counts the build queue	-
+6324	linux	2	S	-	the board-plan-build starter omits the repo's build rules	-
+6325	linux	3	S	-	new-slice.md names the closed JSON file for Sindri	-
