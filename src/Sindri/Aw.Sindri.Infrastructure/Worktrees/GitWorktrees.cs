@@ -203,7 +203,7 @@ internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
         return new Planned(conflict is null ? null : Results.Failure<WorktreeCheckout>(conflict), branchExists);
     }
 
-    /// <summary>The main checkout a worktree belongs to, or why it can't be removed: not a worktree, unreadable, or dirty.</summary>
+    /// <summary>The main checkout a worktree belongs to, or why it can't be removed: not a worktree, unreadable, half-way through something (<see cref="WorktreeUnfinished"/>), or dirty.</summary>
     private static async Task<(string Repository, Error? Problem)> Inspect(string path, CancellationToken cancellationToken)
     {
         var common = await GitProcess.Run(path, ["rev-parse", "--path-format=absolute", "--git-common-dir"], cancellationToken).ConfigureAwait(false);
@@ -215,7 +215,7 @@ internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
             return (string.Empty, SindriErrors.WorktreeGitFailed.With($"{path} is not a git worktree, or its status can't be read: {Reason(changes ?? common)}"));
         }
 
-        return (Path.GetDirectoryName(common.Output.TrimEnd('/')) ?? "/", changes.Output.Length > 0 ? Dirty(path) : null);
+        return (Path.GetDirectoryName(common.Output.TrimEnd('/')) ?? "/", await WorktreeUnfinished.Why(path, cancellationToken).ConfigureAwait(false) ?? (changes.Output.Length > 0 ? Dirty(path) : null));
     }
 
     private static Error Dirty(string path) => SindriErrors.WorktreeDirty.With($"{path} has uncommitted or untracked files; it was left as it is");

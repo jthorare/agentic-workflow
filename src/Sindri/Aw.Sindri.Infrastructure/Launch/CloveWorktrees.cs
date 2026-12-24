@@ -7,6 +7,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Workflow;
+using Aw.Sindri.Infrastructure.Worktrees;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
@@ -95,6 +96,11 @@ internal sealed class CloveWorktrees(IWorktrees git, string clove = "clove") : I
         if (status.Exit != 0)
         {
             return SindriErrors.WorktreeGitFailed.With($"{path} is not a git worktree, or its status can't be read: {Reason(status)}");
+        }
+
+        if (await WorktreeUnfinished.Why(path, cancellationToken).ConfigureAwait(false) is { } unfinished)
+        {
+            return unfinished;
         }
 
         if (status.Output.Length > 0)
