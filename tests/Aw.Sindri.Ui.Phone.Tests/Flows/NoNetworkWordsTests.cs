@@ -32,9 +32,8 @@ public sealed class NoNetworkWordsTests
     {
         var home = await LockedAndUnlocked(reachable: false, hasNetwork: false);
 
-        await _rig.Until(() => _rig.LinkPhaseOf(0) == LinkPhase.Failed);
+        await _rig.Until(() => string.Equals(home().Banner, "No network on this phone", StringComparison.Ordinal));
 
-        Assert.Equal("No network on this phone", home().Banner);
         Assert.True(home().CanRetry);
     });
 
@@ -43,9 +42,8 @@ public sealed class NoNetworkWordsTests
     {
         var home = await LockedAndUnlocked(reachable: false, hasNetwork: true);
 
-        await _rig.Until(() => _rig.LinkPhaseOf(0) == LinkPhase.Failed);
-
-        Assert.Contains("asleep or off", home().Banner, StringComparison.Ordinal);
+        // why: the link is failed before the screen is told, so the wait is for the words
+        await _rig.Until(() => home().Banner?.Contains("asleep or off", StringComparison.Ordinal) == true);
     });
 
     [Fact]
