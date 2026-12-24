@@ -101,12 +101,12 @@ Merge fast, fix after. Before a merge come the review and the build of what you 
 1. Build the projects you touched, with warnings as errors, and run their new and changed tests, on your branch as it is. They must pass. Then push.
 2. A second agent reviews the exact head sha. Findings that block are fixed and read again. For a change of a screen, another fresh helper looks at it and uses it ([delivery.md](delivery.md), step 2). Each pull request gets its own reviewer as soon as it is pushed, also while tests still run. The builder takes the next card meanwhile. Only memory limits the number of reviewers.
 3. Comment `proof`, in the form of [delivery.md](delivery.md#the-proof).
-4. Merge with `gh pr merge <number> -R jthorare/agentic-workflow --squash --match-head-commit <head sha>`. Don't merge main in before, and don't go back because main moved.
+4. Merge with `gh pr merge <number> -R jthorare/agentic-workflow --squash --match-head-commit <head sha>`. Don't merge main in before, and don't go back because main moved. The next part has the only exceptions.
 
 **Merge the newest main in first only in three cases.** Then do steps 1 to 3 again on the new head:
 
 - Git reports a conflict. The reviewer reads the merge too.
-- You raise the view version. Take main's number plus 1. Git sees no conflict when two pull requests take the same one.
+- You raise the view version. Take main's number plus 1. Git sees no conflict when two pull requests take the same one. So fetch main right before the merge and read its number again. If it moved, start again.
 - The change is held, as the next part says.
 
 **Held: a ledger migration, and code that publishes, merges, spends or deletes.** Merge the newest main in, and take the next free migration number only now. Build the whole solution. Run all tests of the projects you touched and of those that use them: none may fail. The reviewer reads that exact head, as always until nothing blocks. Fetch main once more right before the merge. If a project changed on both sides, or one that uses the other, or main got another migration, start this part again. A migration that is on main can never be edited, only followed by a new one.
@@ -120,6 +120,7 @@ Merge fast, fix after. Before a merge come the review and the build of what you 
 
 **Each paper cut becomes a check** (owner decision). A fix, a blocking finding and a red main all end in one question: which check would have caught this? If a machine can tell, the check comes in the same pull request or in the next one. If not, the proof says why in one line. The same fault a second time, still without a check, blocks the merge. [delivery.md](delivery.md#each-paper-cut-becomes-a-check) says what a good check is.
 
+- **Who made a commit** is only a note: `bash docs/teams/check-commits.sh` prints it, and it stops no push.
 - **The merge hook.** On this computer a hook can refuse `gh pr merge`, `gh pr comment` and `gh pr review` when no person typed. This repo's own configuration lets them through, here only. So a team merges and comments in this repo and in no other. It lets only a plain command through: `gh pr merge`, `gh pr comment` or `gh pr review` alone in its call, with `-R jthorare/agentic-workflow`, without variables, `$(...)` or a heredoc. The text comes from a file, with `--body-file <file>`. A command that doesn't name the repo is refused, and so are `--admin` and `--auto`. If it refuses a plain command here, run `git fetch <remote>` for the remote with the address `github.com/jthorare/agentic-workflow`, and try once more. If it still refuses, the installed hook is old: say so in your session, and do other work until the owner refreshed it. Never work around it.
 - **A red GitHub check** blocks only when the build fails or a test that this PR changed fails. Write any other red on State of main. A missing check never blocks.
 - **A phone PR** merges like any other. Then open a `[validate] main <sha>` for `mac`. A fault it finds becomes an issue.

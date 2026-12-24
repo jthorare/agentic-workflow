@@ -17,14 +17,14 @@ Most cards that wait for another card need only its shape, not its code. So on d
 | linux | L9 and L11: the Start and Restart commands, and the state "going on" | work W16 |
 | linux | L10: the file with the state of an update | mac M11 |
 | linux | L16: `startedBySindri` in the terminal's first message | mac M7 |
-| linux | L21 and L22: the order of the agents, and the list of agents and models with their limits | linux L24, L25, L26, L27 |
+| linux | L21 and L22: the order of the agents, and the list of agents and models with their limits | linux L24, L25, L26, L27; mac M14 |
 | linux | L26: the question with its answers | mac M14 |
 | linux | L48 and L49: the list of stages, and the chat of a mission | work W26, W27 |
 | linux | L51: the format of a diagram | work W39 |
 | work | W3: the settings of a shared board | work W5, W12, W16, W25 |
-| work | W6: what a card needs next | work W10, W20, W24, W32, W33 |
+| work | W6: what a card needs next | mac M6; work W10, W20, W24, W32, W33 |
 | work | W9 and W10: the card's Mate, and the one place to type | work W11, W20, W23, W40; linux L24, L25 |
-| work | W11: the permission and the merge route (seam B) | work W29 |
+| work | W11: the permission and the merge route (seam B) | work W29; mac M6 |
 | work | W26: the rows and routes of a mission | work W27; linux L49 |
 | work | W39: the page and its two read routes | work W40, W41; mac M15; linux L52 |
 
