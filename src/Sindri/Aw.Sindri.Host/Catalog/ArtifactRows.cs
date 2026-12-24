@@ -4,7 +4,7 @@ using Aw.Sindri.Features.AttachArtifact;
 
 namespace Aw.Sindri.Host.Catalog;
 
-/// <summary>Attaching visual proofs to a pull request (control plane hardening PR 6): a desk command, refused to an agent session because the comment goes out under the owner's forge credential.</summary>
+/// <summary>Attaching visual proofs to a pull request (control plane hardening PR 6): a desk command for a person, an agent session or a workflow; the comment goes out under the owner's forge credential.</summary>
 internal static class ArtifactRows
 {
     internal static IReadOnlyList<CommandRow> All { get; } =

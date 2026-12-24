@@ -53,7 +53,7 @@ internal sealed partial class NewLinearIssueViewModel
     /// <summary>True while Create (and not Retry) is the button.</summary>
     public bool ShowsCreate => !IsUnknown;
 
-    /// <summary>True when a session may not write: Create is disabled and nothing else says so, the text is kept.</summary>
+    /// <summary>True when the write was refused (SND-AUTH-002): Create is disabled and nothing else says so, the text is kept.</summary>
     public bool IsOff
     {
         get;
@@ -225,7 +225,7 @@ internal sealed partial class NewLinearIssueViewModel
         IsLocked = false;
         if (string.Equals(error.Code, "SND-AUTH-002", StringComparison.Ordinal))
         {
-            IsOff = true;   // a session may not write: no banner, the text is kept
+            IsOff = true;   // the write was refused (SND-AUTH-002): no banner, the text is kept
             return;
         }
 

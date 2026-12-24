@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.SweepWorktrees;
 /// Reclaims worktrees that are done: tracked, the folder is there, nothing is uncommitted or untracked, and either the branch has commits of its own that came into the repo's main branch through a merge
 /// commit (a branch that only moved onto main has no work and is kept) or its bound PR is recorded as merged and HEAD sits on that PR's merged head commit (issue 5336; any commit added after the merge keeps it).
 /// Never by age, never forced: without Apply it only lists them; with Apply each goes through the same checks as 'sindri worktree remove', so a tree that turned dirty or holds unpushed commits is kept
-/// (SND-WT-004) and reported in Skipped. Untracked worktrees are listed by 'worktree list' and never swept. A person only. A tracked record whose folder is gone is dropped on Apply. The sweep holds no command gate (issue 5497): each remove takes it around its own two writes, and a tree another remove works on, or one made again since the sweep read it, is skipped (SND-WT-007).
+/// (SND-WT-004) and reported in Skipped. Untracked worktrees are listed by 'worktree list' and never swept. A person or an agent session. A tracked record whose folder is gone is dropped on Apply. The sweep holds no command gate (issue 5497): each remove takes it around its own two writes, and a tree another remove works on, or one made again since the sweep read it, is skipped (SND-WT-007).
 /// </summary>
 /// <param name="access">The caller and repo checks.</param>
 /// <param name="removal">Removes a tracked worktree through the strategy that made it, updates the registry and tells the boards.</param>
@@ -34,7 +34,7 @@ internal sealed partial class SweepWorktreesService(
 
         if (caller.Value.Class is not (CallerClass.Human or CallerClass.Session))
         {
-            return SindriErrors.AuthRefused.With("sweeping worktrees is for the person: run 'sindri worktree sweep' in a terminal");
+            return SindriErrors.AuthRefused.With("sweeping worktrees is for a person or an agent session: run 'sindri worktree sweep'");
         }
 
         var repo = request.Repo is null ? null : await access.Repo(request.Repo, caller.Value, cancellationToken).ConfigureAwait(false);
