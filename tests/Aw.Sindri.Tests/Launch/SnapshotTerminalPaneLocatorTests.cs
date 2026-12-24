@@ -70,7 +70,7 @@ public sealed class SnapshotTerminalPaneLocatorTests
         snapshot.Publish(new SessionSnapshot([Observed("agents-own", new HostInfo("rex", "rex") { RexBlock = block.Block })], [], [], KnownInstants.Epoch));
         var locator = new SnapshotTerminalPaneLocator(snapshot, new TmuxHostOptions(), rex);
 
-        var byName = await locator.Find(new SessionRef(AgentId.From("claude-code"), SessionId.From(Aw.Sindri.Core.Mate.MateSession.Name)), Token);
+        var byName = await locator.Find(new SessionRef(AgentId.From("claude-code"), SessionId.From(Core.Mate.MateSession.Name)), Token);
         var bySession = await locator.Find(new SessionRef(AgentId.From("claude-code"), SessionId.From("agents-own")), Token);
 
         Assert.Equal((true, true), (byName.Value.StartedBySindri, bySession.Value.StartedBySindri));
