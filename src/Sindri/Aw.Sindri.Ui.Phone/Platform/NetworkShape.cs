@@ -24,7 +24,7 @@ public sealed class NetworkShape
         // No network has no interfaces to keep, so whatever comes after it is told.
         var now = usable ? string.Join(' ', interfaces) : string.Empty;
         var changed = usable && _last is not null && !string.Equals(now, _last, StringComparison.Ordinal);
-        _last = now;
+        (_last, HasNetwork) = (now, usable);
         return changed;
     }
 }

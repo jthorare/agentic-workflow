@@ -120,6 +120,10 @@ internal static class FailureText
     /// <returns>The screen.</returns>
     internal static FailureCard NoKey(string why) => Card(PhoneTone.Error, "This phone couldn't read its key", $"Unlock the phone and try again. The phone said: {why}.", _again);
 
+    /// <summary>The screen of a computer that can't be reached because the phone itself has no network.</summary>
+    /// <returns>The screen.</returns>
+    internal static FailureCard NoNetwork() => Card(PhoneTone.Warning, "This phone has no network", "Connect to Wi-Fi or mobile data. Sindri connects when the network is back.", _again, "z");
+
     private static FailureCard AtHome(FailureCard card, string host, bool asksForLocalNetwork)
     {
         var away = $"Away from home? {host} only answers on your home network. Connect your VPN first.";
