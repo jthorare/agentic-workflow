@@ -365,7 +365,7 @@ L0
 - [L13 · Pages answer from what Sindri already knows](prs/pr-13.md): No page waits for git, GitHub or a model. Rollback: one commit per page
 - [L15 · The workflow editor can say what the engine can do](prs/pr-15.md): In the editor a step's named exits can be connected and a trigger can be changed. Rollback: one commit per issue
 - [L16 · A key shows on screen at once](prs/pr-16.md): Typing in an embedded terminal feels like a real one: 95 of 100 keys show within 50 ms. Rollback: the old way stays as the fallback when the connection is lost
-- [L44 · Three failed tries, then a person](prs/pr-44.md): After three different failed tries on one card, events stop waking its agent and one question asks you. Rollback: revert the PR; each red commit wakes the agent again
+- [L44 · Three failed tries, then a person](prs/pr-44.md): After three different failed tries on one card, failed checks stop waking its agent and one question asks you. Rollback: revert the PR; each red commit wakes the agent again
 - [L47 · The Mate hears events also when its watch stopped](prs/pr-47.md): Events reach the Mate even when it forgot to listen. Rollback: revert the PR; the Mate hears only what its own watch brings
 
 ### B · Main stays good

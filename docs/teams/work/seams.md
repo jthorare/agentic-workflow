@@ -1,6 +1,6 @@
 # Seams of the work team
 
-Version 3, 2026-12-23. Written against `main` at 451af9508d, with the merges up to fef41f835f worked in. `work` owns this file.
+Version 4, 2026-12-23. Written against `main` at 451af9508d, with the merges up to fef41f835f worked in. `work` owns this file.
 `linux/seams.md` comes first: it holds the wake contract, the seat of a card and the shared files table. This file adds only what `work` builds and others read.
 To change a seam here: open an issue titled `[seam] <name>` with the label `team:work`.
 Everything here is an agent default unless it says "owner decision".
@@ -52,7 +52,7 @@ The words of this table are settled by W6. What the panel shows for each state o
 Owner decision: a card's Mate merges on its own only where the owner allowed it for that board or card.
 
 - Board: `merge` is `ask` (default) or `alone`. Card: `inherit` (default), `ask` or `alone`. The card wins.
-- `POST /sindri/boards/{board}/merge-permission` and `POST /sindri/board-cards/merge-permission`. Class `owner`: an agent session gets `SND-AUTH-002`. A paired phone may read it, not change it.
+- `POST /sindri/boards/{board}/merge-permission` and `POST /sindri/board-cards/merge-permission`. Class `owner`: an agent session gets `SND-AUTH-002`, except on a mission's card, through the mission's own route. A paired phone may read it, not change it.
 - `POST /sindri/board-cards/merge` with `{card | pull, head, requestId}` is the only merge step in Sindri. A card, the review page and a mission (W29) use it. A pull request without a card always counts as `ask`. Effect `checked` (seam 5 of `linux/seams.md`): before it merges, it reads whether the pull request already merged.
 
 It merges when all of these hold at that moment. Otherwise it answers `409` with every reason, each with a plain sentence:

@@ -421,7 +421,7 @@ The design of each is in [clawban.md](../clawban.md), with the changes to W7, W1
 2. W26, W27, W28 and W29 are the missions, in that order. They start after linux L48.
 3. How it looks: first the shared buttons, chips and states (W30, W31). After W6 the calm card and the board's top line (W32, W33). Then W34, W36, W37 and W38. There is no W35.
 4. Pages that an agent draws: W39 after linux L51, then W40 and W41.
-5. **Pictures:** all are approved, except those of W36, W39 and W40. Build no screen of those three before the owner's yes. W30, W31, W37 and W38 follow the approved look and need none first.
+5. **Pictures:** all are approved, except those of W36, W39 and W40 and the row of a waiting message in W10. Build none of those before the owner's yes. W30, W31, W37 and W38 follow the approved look and need none first.
 
 ### Two sweeps at the end
 

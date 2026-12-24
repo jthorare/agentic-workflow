@@ -205,7 +205,7 @@ Clawban doesn't look at usage. Our L21, L26 and L27 do.
 
 **Our design**
 - The count comes from the ledger: different heads with red checks since the last green one or your last message. No new state to keep true.
-- At 3, `wake` with the source `pr-event`, `mate` or `workflow` gets a new refusal, `SND-WAKE-011`. The block leaves by `skip`. `owner` and `phone` pass and clear the count.
+- At 3, `wake` gets a new refusal, `SND-WAKE-011`, when it comes from `mate` or `workflow`, or from `pr-event` with failed checks. A comment or a conflict still reaches the agent. The block leaves by `skip`. `owner` and `phone` pass and clear the count.
 - One row in Needs You: "3 tries, still red: `test-linux`", with "Try again" and "I'll look".
 - The card's word is `Needs you` (W6).
 
@@ -223,10 +223,10 @@ Clawban doesn't look at usage. Our L21, L26 and L27 do.
 
 **Our design:** L4's request gets `when`: `turnEnd` (default), `now` or `interrupt`.
 - `now` types into the live terminal. `interrupt` stops the turn, waits for the proof, then sends.
-- Only `owner` and `phone` may use the last two. Everyone else waits.
+- Only the owner and the paired phone may use the last two. They name the seat they saw (`expectSeat`). Everyone else waits.
 - When `now` can't be done, the outcome is `queued`, with a `note`.
 - In the panel of W10, Enter waits. A second key sends now.
-- A message that still waits can be taken back, or sent now.
+- A message that still waits can be taken back, or sent now. It is delivered or taken back, never both. The row for it in W10 has no approved picture yet.
 
 **Tests:** `now` from a workflow: refused · `interrupt` while a tool runs: the text goes in once · an open question gets no `now` text from an agent · the same `requestId` sends once.
 
@@ -304,7 +304,7 @@ Clawban doesn't look at usage. Our L21, L26 and L27 do.
 
 **Sindri today:** paste takes text only (`Ui/Views/Agents/TerminalView.axaml.cs:136`).
 
-**Our design:** `POST /sindri/attachments` keeps the bytes under Sindri's home, mode 600. The answer is an id. `wake` and `reply` take ids and add the paths. The folder of one card is readable inside that card's sandbox, and no other. 20 MB per file. Files go when the card is finished for 30 days. In the terminal, paste types the path.
+**Our design:** `POST /sindri/attachments` takes the card and keeps the bytes under Sindri's home, mode 600. The answer is an id. `wake` and `reply` take ids and add the paths. An id of another card is refused. The folder of one card is readable inside that card's sandbox, and no other. 20 MB per file. Files go when the card is finished for 30 days. In the terminal, paste types the path.
 
 **Tests:** a sandboxed agent reads its file and not another card's · a name with spaces or a new line · 21 MB: refused, the text stays · an app on another computer sends the bytes, not a path · a text paste works as before.
 
