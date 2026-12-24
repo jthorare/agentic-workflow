@@ -1,1 +1,3 @@
 #nullable enable
+Aw.Sindri.Features.SweepLostSessions.IdleInputs.BackgroundRunning.get -> bool
+Aw.Sindri.Features.SweepLostSessions.IdleInputs.BackgroundRunning.init -> void
