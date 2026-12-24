@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Control;
+using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Infrastructure.Auth;
 using Aw.Sindri.Infrastructure.Control;
@@ -34,5 +35,6 @@ public static class SindriClientServiceCollectionExtensions
         .AddSingleton<IControlPlaneProbe>(static sp => new HttpControlPlaneProbe(sp.GetRequiredService<IEndpointFile>(), sp.GetRequiredService<JsonSerializerOptions>(), handler: sp.GetRequiredService<HttpMessageHandler>()))
         .AddSingleton<IControlPlaneLauncher, ServeLauncher>()
         .AddSingleton<IHumanTokenStore, FileHumanToken>()
-        .AddSingleton<IRepoLocator, GitRepoLocator>();
+        .AddSingleton<IRepoLocator, GitRepoLocator>()
+        .AddSingleton<IYamlToJson, YamlToJsonConverter>();   // behind the Core port (ARCH-PORT-002); 'wf create|edit --file x.yaml' runs in the client composition (#6169)
 }

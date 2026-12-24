@@ -2,7 +2,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Ids;
-using Aw.Kernel.Json;
 using Aw.Kernel.Services;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Commands;
@@ -106,7 +105,7 @@ public sealed class DriftCheckRunAcceptanceTests
             var held = new HeldLease();
             held.Hold(Ledger.Acquire(probe.Self(), Token).AsTask().GetAwaiter().GetResult().Value);
             _callers = new AsyncLocalCallerContextAccessor(_ids);
-            var events = new EventFactory(EventScope.ControlPlane, _clock, _ids, AwJson.CreateOptions(SindriJsonContext.Default), _callers);
+            var events = new EventFactory(EventScope.ControlPlane, _clock, _ids, SindriJson.CreateOptions(), _callers);
             _workflows = new InMemoryWorkflowStore(_clock);
             Runs = new InMemoryWorkflowRunStore(_clock);
             Notify = new RecordingNotify();
@@ -182,7 +181,7 @@ public sealed class DriftCheckRunAcceptanceTests
         {
             var checker = new Checker(_registry);
             return new ServiceCollection()
-                .AddSingleton(AwJson.CreateOptions(SindriJsonContext.Default))
+                .AddSingleton(SindriJson.CreateOptions())
                 .AddSingleton<ICallerContextAccessor>(_callers)
                 .AddSingleton<IService<CreateWorkflowRequest, CreateWorkflowResponse>>(new CreateWorkflowService(_workflows, checker, _ids, _log, new FakeCiSourceLookup(), new OpenGate()))
                 .AddSingleton<IService<ApplyWorkflowOpsRequest, ApplyWorkflowOpsResponse>>(new ApplyWorkflowOpsService(_workflows, checker, _log, new OpenGate()))

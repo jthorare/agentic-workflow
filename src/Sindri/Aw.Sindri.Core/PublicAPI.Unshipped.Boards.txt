@@ -1,0 +1,102 @@
+#nullable enable
+Aw.Sindri.Core.Missions.MissionRedMain
+Aw.Sindri.Core.Missions.MissionRedMain.<Clone>$() -> Aw.Sindri.Core.Missions.MissionRedMain!
+Aw.Sindri.Core.Missions.MissionRedMain.Check.get -> string!
+Aw.Sindri.Core.Missions.MissionRedMain.Check.init -> void
+Aw.Sindri.Core.Missions.MissionRedMain.Deconstruct(out string! Pull, out string! Check) -> void
+Aw.Sindri.Core.Missions.MissionRedMain.Equals(Aw.Sindri.Core.Missions.MissionRedMain? other) -> bool
+Aw.Sindri.Core.Missions.MissionRedMain.MissionRedMain(string! Pull, string! Check) -> void
+Aw.Sindri.Core.Missions.MissionRedMain.Pull.get -> string!
+Aw.Sindri.Core.Missions.MissionRedMain.Pull.init -> void
+Aw.Sindri.Core.Missions.MissionRow
+Aw.Sindri.Core.Missions.MissionRow.<Clone>$() -> Aw.Sindri.Core.Missions.MissionRow!
+Aw.Sindri.Core.Missions.MissionRow.Board.get -> Aw.Sindri.Core.Ids.BoardId?
+Aw.Sindri.Core.Missions.MissionRow.Board.init -> void
+Aw.Sindri.Core.Missions.MissionRow.Cap.get -> int?
+Aw.Sindri.Core.Missions.MissionRow.Cap.init -> void
+Aw.Sindri.Core.Missions.MissionRow.Deconstruct(out Aw.Sindri.Core.Ids.MissionId Id, out string! Repo, out string! Goal, out Aw.Sindri.Core.Missions.MissionState State, out int Revision, out long Version, out int Merged, out int Total, out int NeedsYou) -> void
+Aw.Sindri.Core.Missions.MissionRow.Equals(Aw.Sindri.Core.Missions.MissionRow? other) -> bool
+Aw.Sindri.Core.Missions.MissionRow.Goal.get -> string!
+Aw.Sindri.Core.Missions.MissionRow.Goal.init -> void
+Aw.Sindri.Core.Missions.MissionRow.Id.get -> Aw.Sindri.Core.Ids.MissionId
+Aw.Sindri.Core.Missions.MissionRow.Id.init -> void
+Aw.Sindri.Core.Missions.MissionRow.Merged.get -> int
+Aw.Sindri.Core.Missions.MissionRow.Merged.init -> void
+Aw.Sindri.Core.Missions.MissionRow.MissionRow(Aw.Sindri.Core.Ids.MissionId Id, string! Repo, string! Goal, Aw.Sindri.Core.Missions.MissionState State, int Revision, long Version, int Merged, int Total, int NeedsYou) -> void
+Aw.Sindri.Core.Missions.MissionRow.NeedsYou.get -> int
+Aw.Sindri.Core.Missions.MissionRow.NeedsYou.init -> void
+Aw.Sindri.Core.Missions.MissionRow.RedMain.get -> Aw.Sindri.Core.Missions.MissionRedMain?
+Aw.Sindri.Core.Missions.MissionRow.RedMain.init -> void
+Aw.Sindri.Core.Missions.MissionRow.Repo.get -> string!
+Aw.Sindri.Core.Missions.MissionRow.Repo.init -> void
+Aw.Sindri.Core.Missions.MissionRow.Revision.get -> int
+Aw.Sindri.Core.Missions.MissionRow.Revision.init -> void
+Aw.Sindri.Core.Missions.MissionRow.State.get -> Aw.Sindri.Core.Missions.MissionState
+Aw.Sindri.Core.Missions.MissionRow.State.init -> void
+Aw.Sindri.Core.Missions.MissionRow.Total.get -> int
+Aw.Sindri.Core.Missions.MissionRow.Total.init -> void
+Aw.Sindri.Core.Missions.MissionRow.Version.get -> long
+Aw.Sindri.Core.Missions.MissionRow.Version.init -> void
+Aw.Sindri.Core.Missions.MissionStageRow
+Aw.Sindri.Core.Missions.MissionStageRow.<Clone>$() -> Aw.Sindri.Core.Missions.MissionStageRow!
+Aw.Sindri.Core.Missions.MissionStageRow.Attempt.get -> int
+Aw.Sindri.Core.Missions.MissionStageRow.Attempt.init -> void
+Aw.Sindri.Core.Missions.MissionStageRow.Card.get -> Aw.Sindri.Core.Ids.BoardCardId?
+Aw.Sindri.Core.Missions.MissionStageRow.Card.init -> void
+Aw.Sindri.Core.Missions.MissionStageRow.Deconstruct(out Aw.Sindri.Core.Ids.StageId Stage, out string! Title, out int Wave, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.StageId>! Deps, out Aw.Sindri.Core.Missions.MissionStageState State, out int Attempt, out Aw.Sindri.Core.Missions.CardMerge Merge, out Aw.Sindri.Core.Missions.CardMerge Suggested) -> void
+Aw.Sindri.Core.Missions.MissionStageRow.Deps.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.StageId>!
+Aw.Sindri.Core.Missions.MissionStageRow.Deps.init -> void
+Aw.Sindri.Core.Missions.MissionStageRow.Equals(Aw.Sindri.Core.Missions.MissionStageRow? other) -> bool
+Aw.Sindri.Core.Missions.MissionStageRow.Merge.get -> Aw.Sindri.Core.Missions.CardMerge
+Aw.Sindri.Core.Missions.MissionStageRow.Merge.init -> void
+Aw.Sindri.Core.Missions.MissionStageRow.MergeSetBy.get -> string?
+Aw.Sindri.Core.Missions.MissionStageRow.MergeSetBy.init -> void
+Aw.Sindri.Core.Missions.MissionStageRow.MissionStageRow(Aw.Sindri.Core.Ids.StageId Stage, string! Title, int Wave, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.StageId>! Deps, Aw.Sindri.Core.Missions.MissionStageState State, int Attempt, Aw.Sindri.Core.Missions.CardMerge Merge, Aw.Sindri.Core.Missions.CardMerge Suggested) -> void
+Aw.Sindri.Core.Missions.MissionStageRow.Pull.get -> string?
+Aw.Sindri.Core.Missions.MissionStageRow.Pull.init -> void
+Aw.Sindri.Core.Missions.MissionStageRow.Stage.get -> Aw.Sindri.Core.Ids.StageId
+Aw.Sindri.Core.Missions.MissionStageRow.Stage.init -> void
+Aw.Sindri.Core.Missions.MissionStageRow.State.get -> Aw.Sindri.Core.Missions.MissionStageState
+Aw.Sindri.Core.Missions.MissionStageRow.State.init -> void
+Aw.Sindri.Core.Missions.MissionStageRow.Suggested.get -> Aw.Sindri.Core.Missions.CardMerge
+Aw.Sindri.Core.Missions.MissionStageRow.Suggested.init -> void
+Aw.Sindri.Core.Missions.MissionStageRow.Title.get -> string!
+Aw.Sindri.Core.Missions.MissionStageRow.Title.init -> void
+Aw.Sindri.Core.Missions.MissionStageRow.Wave.get -> int
+Aw.Sindri.Core.Missions.MissionStageRow.Wave.init -> void
+Aw.Sindri.Core.Missions.MissionStageRow.Why.get -> string?
+Aw.Sindri.Core.Missions.MissionStageRow.Why.init -> void
+Aw.Sindri.Core.Missions.MissionStageState
+Aw.Sindri.Core.Missions.MissionStageState.Failed = 6 -> Aw.Sindri.Core.Missions.MissionStageState
+Aw.Sindri.Core.Missions.MissionStageState.Held = 5 -> Aw.Sindri.Core.Missions.MissionStageState
+Aw.Sindri.Core.Missions.MissionStageState.Merged = 4 -> Aw.Sindri.Core.Missions.MissionStageState
+Aw.Sindri.Core.Missions.MissionStageState.PrOpen = 2 -> Aw.Sindri.Core.Missions.MissionStageState
+Aw.Sindri.Core.Missions.MissionStageState.Proven = 3 -> Aw.Sindri.Core.Missions.MissionStageState
+Aw.Sindri.Core.Missions.MissionStageState.Running = 1 -> Aw.Sindri.Core.Missions.MissionStageState
+Aw.Sindri.Core.Missions.MissionStageState.Waiting = 0 -> Aw.Sindri.Core.Missions.MissionStageState
+Aw.Sindri.Core.Missions.MissionState
+Aw.Sindri.Core.Missions.MissionState.Building = 2 -> Aw.Sindri.Core.Missions.MissionState
+Aw.Sindri.Core.Missions.MissionState.Cancelled = 7 -> Aw.Sindri.Core.Missions.MissionState
+Aw.Sindri.Core.Missions.MissionState.ClosingChecks = 5 -> Aw.Sindri.Core.Missions.MissionState
+Aw.Sindri.Core.Missions.MissionState.Done = 6 -> Aw.Sindri.Core.Missions.MissionState
+Aw.Sindri.Core.Missions.MissionState.Paused = 3 -> Aw.Sindri.Core.Missions.MissionState
+Aw.Sindri.Core.Missions.MissionState.Planning = 0 -> Aw.Sindri.Core.Missions.MissionState
+Aw.Sindri.Core.Missions.MissionState.Replanning = 4 -> Aw.Sindri.Core.Missions.MissionState
+Aw.Sindri.Core.Missions.MissionState.ToApprove = 1 -> Aw.Sindri.Core.Missions.MissionState
+override Aw.Sindri.Core.Missions.MissionRedMain.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Missions.MissionRedMain.GetHashCode() -> int
+override Aw.Sindri.Core.Missions.MissionRedMain.ToString() -> string!
+override Aw.Sindri.Core.Missions.MissionRow.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Missions.MissionRow.GetHashCode() -> int
+override Aw.Sindri.Core.Missions.MissionRow.ToString() -> string!
+override Aw.Sindri.Core.Missions.MissionStageRow.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Missions.MissionStageRow.GetHashCode() -> int
+override Aw.Sindri.Core.Missions.MissionStageRow.ToString() -> string!
+static Aw.Sindri.Core.Missions.MissionRedMain.operator !=(Aw.Sindri.Core.Missions.MissionRedMain? left, Aw.Sindri.Core.Missions.MissionRedMain? right) -> bool
+static Aw.Sindri.Core.Missions.MissionRedMain.operator ==(Aw.Sindri.Core.Missions.MissionRedMain? left, Aw.Sindri.Core.Missions.MissionRedMain? right) -> bool
+static Aw.Sindri.Core.Missions.MissionRow.operator !=(Aw.Sindri.Core.Missions.MissionRow? left, Aw.Sindri.Core.Missions.MissionRow? right) -> bool
+static Aw.Sindri.Core.Missions.MissionRow.operator ==(Aw.Sindri.Core.Missions.MissionRow? left, Aw.Sindri.Core.Missions.MissionRow? right) -> bool
+static Aw.Sindri.Core.Missions.MissionStageRow.operator !=(Aw.Sindri.Core.Missions.MissionStageRow? left, Aw.Sindri.Core.Missions.MissionStageRow? right) -> bool
+static Aw.Sindri.Core.Missions.MissionStageRow.operator ==(Aw.Sindri.Core.Missions.MissionStageRow? left, Aw.Sindri.Core.Missions.MissionStageRow? right) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.MissionsNotBuilt -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.MissionOwnersOnly -> Aw.Kernel.ErrorDefinition!
