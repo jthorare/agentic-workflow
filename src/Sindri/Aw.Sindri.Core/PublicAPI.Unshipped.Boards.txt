@@ -133,3 +133,4 @@ static Aw.Sindri.Core.Boards.BoardWait.operator ==(Aw.Sindri.Core.Boards.BoardWa
 Aw.Sindri.Core.Text.SinceText
 static Aw.Sindri.Core.Text.SinceText.Parse(string? text, System.DateTimeOffset now) -> System.DateTimeOffset?
 const Aw.Sindri.Core.Commands.CallerContext.MateActor = "human:mate" -> string!
+const Aw.Sindri.Core.Graph.NodeAgentStates.SlotWait = "launch slot (waiting)" -> string!

@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ledger;
 
@@ -8,9 +9,6 @@ namespace Aw.Sindri.Core.Boards;
 /// <summary>The step and question events: what ran again, and how long something waited.</summary>
 public sealed partial class BoardNumbersFold
 {
-    // why: the words the engine writes while a step waits for a free slot ('launch slot (waiting)', 'launch slot (3 ahead)')
-    private const string SlotWait = "launch slot";
-
     private readonly HashSet<(BoardNumbersCard Card, string Workflow, NodeId Node, int Item)> _ran = [];
     private readonly Dictionary<(string Workflow, string Step), int> _repeated = [];
     private readonly Dictionary<BoardNumbersStep, DateTimeOffset> _asked = [];
@@ -76,7 +74,7 @@ public sealed partial class BoardNumbersFold
             return;
         }
 
-        if (waitingOn?.StartsWith(SlotWait, StringComparison.Ordinal) == true)
+        if (string.Equals(waitingOn, NodeAgentStates.SlotWait, StringComparison.Ordinal))
         {
             _ = _slot.TryAdd(step, at);
         }
