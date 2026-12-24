@@ -49,4 +49,19 @@ internal interface ILinearIssueFencing
     /// <param name="location">The 201 Location header URI.</param>
     /// <returns>The 201's JSON body with the title and the names fenced.</returns>
     public IResult Created(CreateLinearIssueResponse created, string location);
+
+    /// <summary>A live project as a session reads it (#5489).</summary>
+    /// <param name="project">The project.</param>
+    /// <returns>The JSON answer with the name and description fenced.</returns>
+    public IResult Project(LinearProjectWriteView project);
+
+    /// <summary>A session's project edit with its opened values out of the fence, as <see cref="Opened(ChangeLinearIssueBody)"/> does for an issue.</summary>
+    /// <param name="body">The edit as the session sent it.</param>
+    /// <returns>The edit; an opened value that isn't one whole fence, and every new value, stays as sent.</returns>
+    public ChangeLinearProjectBody Opened(ChangeLinearProjectBody body);
+
+    /// <summary>The members of a project edit's 409 as a session reads them.</summary>
+    /// <param name="conflict">The conflict.</param>
+    /// <returns>The differing fields with a name's and a description's values fenced, and the project with its name and description fenced.</returns>
+    public (JsonElement Fields, JsonElement Project) Conflict(LinearProjectChangeConflict conflict);
 }

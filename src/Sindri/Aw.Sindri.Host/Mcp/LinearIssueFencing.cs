@@ -24,6 +24,22 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
         return body.Opened is { } opened ? body with { Opened = opened.ToDictionary(static f => f.Key, static f => Unfenced(f.Value), StringComparer.Ordinal) } : body;
     }
 
+    public IResult Project(LinearProjectWriteView project) => Fenced(project, FencePlan.LinearProject);
+
+    public ChangeLinearProjectBody Opened(ChangeLinearProjectBody body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        return body.Opened is { } opened ? body with { Opened = opened.ToDictionary(static f => f.Key, static f => Unfenced(f.Value), StringComparer.Ordinal) } : body;
+    }
+
+    public (JsonElement Fields, JsonElement Project) Conflict(LinearProjectChangeConflict conflict)
+    {
+        ArgumentNullException.ThrowIfNull(conflict);
+        var fields = conflict.Fields.Select(f => f.Field is LinearProjectFields.Name or LinearProjectFields.Description ? Apply(f, FencePlan.LinearConflictField) : Plain(f));
+        using var list = JsonDocument.Parse("[" + string.Join(',', fields.Select(static f => f.GetRawText())) + "]");
+        return (list.RootElement.Clone(), Apply(conflict.Project, FencePlan.LinearProject));
+    }
+
     public IResult Triage(GetLinearTriageResponse triage) => Fenced(triage, FencePlan.LinearTriage);
 
     public IResult Changed(LinearChangeApplied change) => Fenced(change, FencePlan.LinearIssueChanged);

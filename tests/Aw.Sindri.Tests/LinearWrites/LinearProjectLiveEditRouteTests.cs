@@ -10,7 +10,7 @@ namespace Aw.Sindri.Tests.LinearWrites;
 
 /// <summary>
 /// 'sindri linear project edit' over HTTP as the verb does it (#5489): GET /sindri/linear/projects/{project} reads the project live, and the value it answers goes out as the opened one of POST …/change.
-/// The four 'Done when' lines of the issue, and the read itself: the owner gets Linear's own text, an agent session gets none of it. Sindri stores nothing of this project (it is on no Projects page), so every check here is against Linear.
+/// The four 'Done when' lines of the issue, and the read itself: the owner gets Linear's own text, an agent session gets it fenced and its edit is compared with the text inside. Sindri stores nothing of this project (it is on no Projects page), so every check here is against Linear.
 /// </summary>
 public sealed class LinearProjectLiveEditRouteTests
 {
@@ -93,41 +93,63 @@ public sealed class LinearProjectLiveEditRouteTests
     }
 
     [Fact(Timeout = 30_000), Trait("Lane", "integration")]
-    public async Task The_owner_reads_Linears_own_description_and_an_agent_session_gets_none_of_the_project()
+    public async Task The_owner_reads_Linears_own_description_and_an_agent_session_reads_it_fenced()
     {
         var writes = Writes(LinearProjectWriteScenarios.Live() with { Description = Linked });
         var ct = TestContext.Current.CancellationToken;
         await using var host = await Start(writes, ct);
 
-        var owner = await host.Http.Ask(Get(Route, ItemScenarios.Human(host)));
-        var read = writes.Calls.Count;
-        var session = await host.Http.Ask(Get(Route, ItemScenarios.Session("demo")));
-        var fenced = await host.Http.Ask(Get(Route + "?fence=1", ItemScenarios.Session("demo")));
+        var owner = await Live(host);
+        var session = await Read(host, ItemScenarios.Session("demo"));
 
-        Assert.Equal(HttpStatusCode.OK, owner.Status);
-        Assert.Contains("https://docs.example/plan", owner.Body, StringComparison.Ordinal);
-        foreach (var refused in new[] { session, fenced })
-        {
-            Assert.Equal(HttpStatusCode.Forbidden, refused.Status);
-            Assert.Contains("SND-AUTH-002", refused.Body, StringComparison.Ordinal);
-            Assert.DoesNotContain("plan", refused.Body, StringComparison.Ordinal);
-            Assert.DoesNotContain("Sync worker", refused.Body, StringComparison.Ordinal);
-        }
+        Assert.Equal(Linked, owner.GetProperty("description").GetString());
+        Assert.StartsWith("<untrusted source=\"sindri:linear\">", session.GetProperty("description").GetString(), StringComparison.Ordinal);
+        Assert.StartsWith("<untrusted source=\"sindri:linear\">", session.GetProperty("name").GetString(), StringComparison.Ordinal);
+    }
 
-        Assert.Equal(read, writes.Calls.Count);   // why: the session's two calls read nothing from Linear
+    [Theory(Timeout = 30_000), Trait("Lane", "integration")]
+    [InlineData("name", "\"Sync worker v2\"")]
+    [InlineData("description", "\"Mine.\"")]
+    public async Task A_sessions_edit_with_the_fenced_value_it_read_is_applied(string field, string value)
+    {
+        var writes = Writes(LinearProjectWriteScenarios.Live() with { Description = Linked });
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await Start(writes, ct);
+
+        var answer = await Edit(host, field, value, caller: ItemScenarios.Session("demo"));
+
+        Assert.Equal(HttpStatusCode.OK, answer.Status);
+        Assert.Contains(writes.Calls, static c => c.Method == "ChangeProject");
+    }
+
+    [Fact(Timeout = 30_000), Trait("Lane", "integration")]
+    public async Task A_sessions_conflict_is_fenced()
+    {
+        var writes = Writes(LinearProjectWriteScenarios.Live());
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await Start(writes, ct);
+
+        var answer = await Edit(host, "name", "\"Mine\"", meanwhile: () => writes.SetLive(LinearProjectWriteScenarios.Live() with { Name = "Theirs" }), caller: ItemScenarios.Session("demo"));
+
+        var (status, _, opened, linear) = Conflict(answer);
+        Assert.Equal((HttpStatusCode.Conflict, "<untrusted source=\"sindri:linear\">Sync worker</untrusted>", "<untrusted source=\"sindri:linear\">Theirs</untrusted>"), (status, opened, linear));
+        Assert.DoesNotContain(writes.Calls, static c => c.Method == "ChangeProject");
     }
 
     // one 'sindri linear project edit <project> --<field> <value>': the live read, what a teammate does meanwhile, then the send with the read's value as the opened one
-    private static async Task<Answer> Edit(GoldenHost host, string field, string value, Action? meanwhile = null)
+    private static async Task<Answer> Edit(GoldenHost host, string field, string value, Action? meanwhile = null, (string Name, string Value)[]? caller = null)
     {
-        var opened = (await Live(host)).GetProperty(field).GetRawText();
+        caller ??= ItemScenarios.Human(host);
+        var opened = (await Read(host, caller)).GetProperty(field).GetRawText();
         meanwhile?.Invoke();
-        return await host.Http.Ask(Post(Route + "/change", "{\"opened\":{\"" + field + "\":" + opened + "},\"set\":{\"" + field + "\":" + value + "}}", ItemScenarios.Human(host)));
+        return await host.Http.Ask(Post(Route + "/change", "{\"opened\":{\"" + field + "\":" + opened + "},\"set\":{\"" + field + "\":" + value + "}}", caller));
     }
 
-    private static async Task<JsonElement> Live(GoldenHost host)
+    private static Task<JsonElement> Live(GoldenHost host) => Read(host, ItemScenarios.Human(host));
+
+    private static async Task<JsonElement> Read(GoldenHost host, (string Name, string Value)[] caller)
     {
-        var read = await host.Http.Ask(Get(Route, ItemScenarios.Human(host)));
+        var read = await host.Http.Ask(Get(Route, caller));
         Assert.Equal(HttpStatusCode.OK, read.Status);
         using var json = JsonDocument.Parse(read.Body);
         return json.RootElement.Clone();
