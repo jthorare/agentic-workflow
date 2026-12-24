@@ -33202,12 +33202,12 @@ Aw.Sindri.Core.Boards.Definitions.BoardDefinitionBinding
 Aw.Sindri.Core.Boards.Definitions.BoardDefinitionBinding.<Clone>$() -> Aw.Sindri.Core.Boards.Definitions.BoardDefinitionBinding!
 Aw.Sindri.Core.Boards.Definitions.BoardDefinitionBinding.Action.get -> string?
 Aw.Sindri.Core.Boards.Definitions.BoardDefinitionBinding.Action.init -> void
-Aw.Sindri.Core.Boards.Definitions.BoardDefinitionBinding.BoardDefinitionBinding(string! Column, string! On, string! Workflow, string? Action = null, string? Then = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Inputs = null, System.Text.Json.Nodes.JsonObject? Filter = null) -> void
+Aw.Sindri.Core.Boards.Definitions.BoardDefinitionBinding.BoardDefinitionBinding(string! Column, string! On, string! Workflow, string? Action = null, string? Then = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Inputs = null, Aw.Sindri.Core.Events.BoardBindingFilter? Filter = null, bool Paused = false) -> void
 Aw.Sindri.Core.Boards.Definitions.BoardDefinitionBinding.Column.get -> string!
 Aw.Sindri.Core.Boards.Definitions.BoardDefinitionBinding.Column.init -> void
-Aw.Sindri.Core.Boards.Definitions.BoardDefinitionBinding.Deconstruct(out string! Column, out string! On, out string! Workflow, out string? Action, out string? Then, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Inputs, out System.Text.Json.Nodes.JsonObject? Filter) -> void
+Aw.Sindri.Core.Boards.Definitions.BoardDefinitionBinding.Deconstruct(out string! Column, out string! On, out string! Workflow, out string? Action, out string? Then, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Inputs, out Aw.Sindri.Core.Events.BoardBindingFilter? Filter, out bool Paused) -> void
 Aw.Sindri.Core.Boards.Definitions.BoardDefinitionBinding.Equals(Aw.Sindri.Core.Boards.Definitions.BoardDefinitionBinding? other) -> bool
-Aw.Sindri.Core.Boards.Definitions.BoardDefinitionBinding.Filter.get -> System.Text.Json.Nodes.JsonObject?
+Aw.Sindri.Core.Boards.Definitions.BoardDefinitionBinding.Filter.get -> Aw.Sindri.Core.Events.BoardBindingFilter?
 Aw.Sindri.Core.Boards.Definitions.BoardDefinitionBinding.Filter.init -> void
 Aw.Sindri.Core.Boards.Definitions.BoardDefinitionBinding.Inputs.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
 Aw.Sindri.Core.Boards.Definitions.BoardDefinitionBinding.Inputs.init -> void
@@ -33219,8 +33219,8 @@ Aw.Sindri.Core.Boards.Definitions.BoardDefinitionBinding.Workflow.get -> string!
 Aw.Sindri.Core.Boards.Definitions.BoardDefinitionBinding.Workflow.init -> void
 Aw.Sindri.Core.Boards.Definitions.BoardEvent
 Aw.Sindri.Core.Boards.Definitions.BoardEvent.<Clone>$() -> Aw.Sindri.Core.Boards.Definitions.BoardEvent!
-Aw.Sindri.Core.Boards.Definitions.BoardEvent.BoardEvent(string! Key, string! Workflow) -> void
-Aw.Sindri.Core.Boards.Definitions.BoardEvent.Deconstruct(out string! Key, out string! Workflow) -> void
+Aw.Sindri.Core.Boards.Definitions.BoardEvent.BoardEvent(string! Key, string! Workflow, bool Paused = false) -> void
+Aw.Sindri.Core.Boards.Definitions.BoardEvent.Deconstruct(out string! Key, out string! Workflow, out bool Paused) -> void
 Aw.Sindri.Core.Boards.Definitions.BoardEvent.Equals(Aw.Sindri.Core.Boards.Definitions.BoardEvent? other) -> bool
 Aw.Sindri.Core.Boards.Definitions.BoardEvent.Key.get -> string!
 Aw.Sindri.Core.Boards.Definitions.BoardEvent.Key.init -> void
@@ -33228,8 +33228,8 @@ Aw.Sindri.Core.Boards.Definitions.BoardEvent.Workflow.get -> string!
 Aw.Sindri.Core.Boards.Definitions.BoardEvent.Workflow.init -> void
 Aw.Sindri.Core.Boards.Definitions.BoardSetting
 Aw.Sindri.Core.Boards.Definitions.BoardSetting.<Clone>$() -> Aw.Sindri.Core.Boards.Definitions.BoardSetting!
-Aw.Sindri.Core.Boards.Definitions.BoardSetting.BoardSetting(string! Type, bool Required = false, System.Text.Json.Nodes.JsonNode? Default = null) -> void
-Aw.Sindri.Core.Boards.Definitions.BoardSetting.Deconstruct(out string! Type, out bool Required, out System.Text.Json.Nodes.JsonNode? Default) -> void
+Aw.Sindri.Core.Boards.Definitions.BoardSetting.BoardSetting(string! Type, bool Required = false, System.Text.Json.Nodes.JsonNode? Default = null, System.Collections.Generic.IReadOnlyList<string!>? Options = null) -> void
+Aw.Sindri.Core.Boards.Definitions.BoardSetting.Deconstruct(out string! Type, out bool Required, out System.Text.Json.Nodes.JsonNode? Default, out System.Collections.Generic.IReadOnlyList<string!>? Options) -> void
 Aw.Sindri.Core.Boards.Definitions.BoardSetting.Default.get -> System.Text.Json.Nodes.JsonNode?
 Aw.Sindri.Core.Boards.Definitions.BoardSetting.Default.init -> void
 Aw.Sindri.Core.Boards.Definitions.BoardSetting.Equals(Aw.Sindri.Core.Boards.Definitions.BoardSetting? other) -> bool
@@ -33240,10 +33240,10 @@ Aw.Sindri.Core.Boards.Definitions.BoardSetting.Type.init -> void
 Aw.Sindri.Core.Boards.Definitions.BoardSettingType
 Aw.Sindri.Core.Boards.Definitions.BoardStage
 Aw.Sindri.Core.Boards.Definitions.BoardStage.<Clone>$() -> Aw.Sindri.Core.Boards.Definitions.BoardStage!
-Aw.Sindri.Core.Boards.Definitions.BoardStage.BoardStage(string! Key, string! Title, string! Column, string! Workflow, string? Then = null, System.Collections.Generic.IReadOnlyList<string!>? Needs = null, System.Collections.Generic.IReadOnlyList<string!>? Gives = null) -> void
+Aw.Sindri.Core.Boards.Definitions.BoardStage.BoardStage(string! Key, string! Title, string! Column, string! Workflow, string? Then = null, System.Collections.Generic.IReadOnlyList<string!>? Needs = null, System.Collections.Generic.IReadOnlyList<string!>? Gives = null, Aw.Sindri.Core.Events.BoardBindingFilter? Filter = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Inputs = null, bool Paused = false) -> void
 Aw.Sindri.Core.Boards.Definitions.BoardStage.Column.get -> string!
 Aw.Sindri.Core.Boards.Definitions.BoardStage.Column.init -> void
-Aw.Sindri.Core.Boards.Definitions.BoardStage.Deconstruct(out string! Key, out string! Title, out string! Column, out string! Workflow, out string? Then, out System.Collections.Generic.IReadOnlyList<string!>? Needs, out System.Collections.Generic.IReadOnlyList<string!>? Gives) -> void
+Aw.Sindri.Core.Boards.Definitions.BoardStage.Deconstruct(out string! Key, out string! Title, out string! Column, out string! Workflow, out string? Then, out System.Collections.Generic.IReadOnlyList<string!>? Needs, out System.Collections.Generic.IReadOnlyList<string!>? Gives, out Aw.Sindri.Core.Events.BoardBindingFilter? Filter, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Inputs, out bool Paused) -> void
 Aw.Sindri.Core.Boards.Definitions.BoardStage.Equals(Aw.Sindri.Core.Boards.Definitions.BoardStage? other) -> bool
 Aw.Sindri.Core.Boards.Definitions.BoardStage.Gives.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Sindri.Core.Boards.Definitions.BoardStage.Gives.init -> void
@@ -33291,3 +33291,21 @@ static Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Names.get -> System.Co
 static Aw.Sindri.Core.Boards.Definitions.BoardStage.operator !=(Aw.Sindri.Core.Boards.Definitions.BoardStage? left, Aw.Sindri.Core.Boards.Definitions.BoardStage? right) -> bool
 static Aw.Sindri.Core.Boards.Definitions.BoardStage.operator ==(Aw.Sindri.Core.Boards.Definitions.BoardStage? left, Aw.Sindri.Core.Boards.Definitions.BoardStage? right) -> bool
 static readonly Aw.Sindri.Core.SindriErrors.BoardDefinitionInvalid -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Boards.Definitions.BoardDefinitionBinding.Paused.get -> bool
+Aw.Sindri.Core.Boards.Definitions.BoardDefinitionBinding.Paused.init -> void
+Aw.Sindri.Core.Boards.Definitions.BoardEvent.Paused.get -> bool
+Aw.Sindri.Core.Boards.Definitions.BoardEvent.Paused.init -> void
+Aw.Sindri.Core.Boards.Definitions.BoardSetting.Options.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Boards.Definitions.BoardSetting.Options.init -> void
+Aw.Sindri.Core.Boards.Definitions.BoardStage.Filter.get -> Aw.Sindri.Core.Events.BoardBindingFilter?
+Aw.Sindri.Core.Boards.Definitions.BoardStage.Filter.init -> void
+Aw.Sindri.Core.Boards.Definitions.BoardStage.Inputs.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+Aw.Sindri.Core.Boards.Definitions.BoardStage.Inputs.init -> void
+Aw.Sindri.Core.Boards.Definitions.BoardStage.Paused.get -> bool
+Aw.Sindri.Core.Boards.Definitions.BoardStage.Paused.init -> void
+const Aw.Sindri.Core.Boards.Definitions.BoardDefinition.MaxEntries = 200 -> int
+const Aw.Sindri.Core.Boards.Definitions.BoardDefinition.MaxText = 300 -> int
+const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Branch = "branch" -> string!
+const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Command = "command" -> string!
+const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Choice = "choice" -> string!
+const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Logins = "logins" -> string!

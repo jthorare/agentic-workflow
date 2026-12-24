@@ -7,8 +7,9 @@ namespace Aw.Sindri.Core.Boards.Definitions;
 /// <param name="Type">One of <see cref="BoardSettingType.All"/>.</param>
 /// <param name="Required">Whether the board can't be applied without it.</param>
 /// <param name="Default">The value when none is given.</param>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+/// <param name="Options">The values a 'choice' can have.</param>
 public sealed record BoardSetting(
     string Type,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Required = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonNode? Default = null);
+    JsonNode? Default = null,
+    IReadOnlyList<string>? Options = null);

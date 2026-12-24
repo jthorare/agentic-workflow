@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Aw.Sindri.Core.Events;
 
 namespace Aw.Sindri.Core.Boards.Definitions;
 
@@ -10,12 +11,17 @@ namespace Aw.Sindri.Core.Boards.Definitions;
 /// <param name="Then">The column a successful run moves the card to.</param>
 /// <param name="Needs">The values it needs from earlier stages.</param>
 /// <param name="Gives">The values it gives.</param>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+/// <param name="Filter">The cards it runs for.</param>
+/// <param name="Inputs">The map from workflow inputs to card values.</param>
+/// <param name="Paused">Whether the board starts with it paused.</param>
 public sealed record BoardStage(
     [property: JsonPropertyName("id")] string Key,
     string Title,
     string Column,
     string Workflow,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Then = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Needs = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Gives = null);
+    string? Then = null,
+    IReadOnlyList<string>? Needs = null,
+    IReadOnlyList<string>? Gives = null,
+    BoardBindingFilter? Filter = null,
+    IReadOnlyDictionary<string, string>? Inputs = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Paused = false);

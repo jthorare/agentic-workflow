@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+using System.Globalization;
 using Aw.Sindri.Core.Boards.Definitions;
 using Aw.Sindri.Infrastructure.Profile;
 
@@ -6,6 +6,10 @@ namespace Aw.Sindri.Tests.PublicCheck;
 
 public sealed class BoardDefinitionTests
 {
+    private const string Head = """{"definition":1,"id":"b","version":1,""";
+
+    private const string Planted = "zz-planted-name";
+
     private const string Yaml = "definition: 1\n" +
         "id: idea-to-shipped\n" +
         "version: 1\n" +
@@ -31,47 +35,139 @@ public sealed class BoardDefinitionTests
     }
 
     [Theory, Trait("Lane", "unit")]
-    [InlineData("version: 1", "version: 1\nowner: someone")]
-    [InlineData("then: In Progress", "then: Nowhere")]
-    [InlineData("type: repo", "type: secret")]
-    [InlineData("workflow: stage-todo-design", "workflow: Stage_Todo")]
-    [InlineData("definition: 1", "definition: 2")]
-    public void Parse_refuses_what_the_format_does_not_have(string from, string to)
+    [InlineData("""
+        "stages":[null]
+        """)]
+    [InlineData("""
+        "bindings":[null]
+        """)]
+    [InlineData("""
+        "events":[null]
+        """)]
+    [InlineData("""
+        "settings":{"repo":null}
+        """)]
+    [InlineData("""
+        "stages":[{"id":"s","title":"S","column":"A","workflow":"w","needs":[null]}]
+        """)]
+    [InlineData("""
+        "stages":[{"id":"s","title":"S","column":"A","workflow":"w","gives":[null]}]
+        """)]
+    [InlineData("""
+        "stages":[{"id":"s","title":"S","column":"A","workflow":"w","inputs":{"k":null}}]
+        """)]
+    [InlineData("""
+        "bindings":[{"column":"A","on":"enter","workflow":"w","inputs":{"k":null}}]
+        """)]
+    [InlineData("""
+        "bindings":[{"column":"A","on":"enter","workflow":"w","then":null}]
+        """)]
+    [InlineData("""
+        "bindings":[{"column":"A","on":"enter","workflow":"w","filter":{"hasPr":null}}]
+        """)]
+    [InlineData("""
+        "settings":{"a":{"type":"repo","default":null}}
+        """)]
+    [InlineData("""
+        "settings":{"a":{"type":"choice","options":[null]}}
+        """)]
+    [InlineData("""
+        "stages":null
+        """)]
+    public void Parse_refuses_every_null_and_names_its_line(string member)
     {
-        var parsed = BoardDefinition.Parse(Json(Yaml.Replace(from, to, StringComparison.Ordinal)));
+        var parsed = BoardDefinition.Parse(Head + "\n\"columns\":[\"A\"],\n" + member + "}");
 
         Assert.Equal("SND-BOARD-011", parsed.Error.Code);
+        Assert.Contains("line 3: no value may be null", parsed.Error.ToString(), StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void Parse_refuses_a_null_in_a_list_without_throwing()
-    {
-        var parsed = BoardDefinition.Parse("""{"definition":1,"id":"b","version":1,"columns":["A"],"stages":[null]}""");
-
-        Assert.Equal("SND-BOARD-011", parsed.Error.Code);
-    }
+    public void Parse_refuses_a_null_column() =>
+        Assert.Equal("SND-BOARD-011", BoardDefinition.Parse(Head + """ "columns":["A",null]}""").Error.Code);
 
     [Theory, Trait("Lane", "unit")]
     [InlineData("version: 1", "version: 1\nzz-planted-name: 1")]
     [InlineData("  repo: { type: repo, required: true }", "  zz-planted-name: { type: repo, unknown: 1 }")]
     [InlineData("events:", "bindings:\n  - { column: To Do, on: enter, workflow: w, inputs: { zz-planted-name: 5 } }\nevents:")]
+    [InlineData("then: In Progress", "then: zz-planted-name")]
+    [InlineData("id: design", "id: zz-planted-name_")]
+    [InlineData("type: repo", "type: zz-planted-name")]
+    [InlineData("type: repo, required: true", "type: repo, default: zz-planted-name")]
     public void Parse_error_repeats_nothing_of_the_file(string from, string to)
     {
         var parsed = BoardDefinition.Parse(Json(Yaml.Replace(from, to, StringComparison.Ordinal)));
 
         Assert.Equal("SND-BOARD-011", parsed.Error.Code);
-        Assert.DoesNotContain("zz-planted-name", parsed.Error.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(Planted, parsed.Error.ToString(), StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void The_schema_names_the_fields_the_reader_reads()
+    public void Parse_refuses_a_field_written_twice_without_naming_it()
     {
-        var path = Path.Combine(RepoRoot(), "schemas", "board-definition.schema.json");
-        var schema = JsonNode.Parse(File.ReadAllText(path))!;
-        var written = JsonNode.Parse(BoardDefinition.Parse(Json(Yaml)).Value.Write())!.AsObject();
+        var parsed = BoardDefinition.Parse(Head + """ "columns":["A"],"settings":{"zz-planted-name":{"type":"repo"},"zz-planted-name":{"type":"repo"}}}""");
 
-        Assert.All(written, pair => Assert.NotNull(schema["properties"]![pair.Key]));
-        Assert.Equal(BoardSettingType.All.Order(StringComparer.Ordinal), schema["$defs"]!["setting"]!["properties"]!["type"]!["enum"]!.AsArray().Select(n => n!.GetValue<string>()).Order(StringComparer.Ordinal));
+        Assert.Equal("SND-BOARD-011", parsed.Error.Code);
+        Assert.DoesNotContain(Planted, parsed.Error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("")]
+    [InlineData("not json")]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("""{"definition":1,"id":"b","version":1,"columns":["\uD800"]}""")]
+    [InlineData("""{"definition":1,"id":"b","version":1,"columns":["A"],"settings":{"a":{"type":"agent","default":"\uD800"}}}""")]
+    public void Parse_never_throws(string json) => Assert.Equal("SND-BOARD-011", BoardDefinition.Parse(json).Error.Code);
+
+    [Fact, Trait("Lane", "unit")]
+    public void Parse_never_throws_on_half_a_surrogate_pair_in_the_text() =>
+        Assert.Equal("SND-BOARD-011", BoardDefinition.Parse("{\"id\":\"" + '\uD800' + "\"}").Error.Code);
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("columns: [To Do, In Progress]", "columns: []")]
+    [InlineData("columns: [To Do, In Progress]", "columns: [To Do, In Progress, '']")]
+    [InlineData("columns: [To Do, In Progress]", "columns: [To Do, In Progress, to do]")]
+    [InlineData("definition: 1", "definition: 2")]
+    [InlineData("version: 1", "version: 0")]
+    [InlineData("version: 1", "version: 1\nowner: someone")]
+    [InlineData("then: In Progress", "then: Nowhere")]
+    [InlineData("workflow: stage-todo-design", "workflow: Stage_Todo")]
+    [InlineData("workflow: stage-todo-design", "workflow: w234567890123456789012345678901234567890123456789012345678901234")]
+    [InlineData("id: idea-to-shipped", "id: Idea")]
+    [InlineData("id: design", "id: Design")]
+    [InlineData("id: checks", "id: the checks")]
+    [InlineData("events:", "events:\n  - { id: checks, workflow: w }")]
+    [InlineData("stages:", "stages:\n  - { id: design, title: D, column: To Do, workflow: w }")]
+    [InlineData("events:", "bindings:\n  - { column: To Do, on: leave, workflow: w }\nevents:")]
+    [InlineData("events:", "bindings:\n  - { column: To Do, on: action, workflow: w }\nevents:")]
+    [InlineData("events:", "bindings:\n  - { column: To Do, on: enter, action: go, workflow: w }\nevents:")]
+    [InlineData("events:", "bindings:\n  - { column: To Do, on: enter, workflow: w, filter: { owner: sam } }\nevents:")]
+    [InlineData("budget.tokens:", "Budget:")]
+    [InlineData("type: repo", "type: secret")]
+    [InlineData("default: 3000000", "default: many")]
+    [InlineData("type: repo, required: true", "type: repo, default: acme/app")]
+    [InlineData("type: repo, required: true", "type: repo, options: [a]")]
+    [InlineData("type: repo, required: true", "type: logins, default: [sam]")]
+    [InlineData("type: repo, required: true", "type: choice")]
+    [InlineData("type: repo, required: true", "type: choice, options: [a, b], default: c")]
+    public void Parse_refuses_what_breaks_a_rule(string from, string to)
+    {
+        var parsed = BoardDefinition.Parse(Json(Yaml.Replace(from, to, StringComparison.Ordinal)));
+
+        Assert.Equal("SND-BOARD-011", parsed.Error.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_list_takes_200_entries_and_no_more()
+    {
+        static string Events(int count) => Head + "\"columns\":[\"A\"],\"events\":["
+            + string.Join(',', Enumerable.Range(0, count).Select(static i => string.Create(CultureInfo.InvariantCulture, $$"""{"id":"e{{i}}","workflow":"w"}""")))
+            + "]}";
+
+        Assert.True(BoardDefinition.Parse(Events(BoardDefinition.MaxEntries)).IsSuccess);
+        Assert.Equal("SND-BOARD-011", BoardDefinition.Parse(Events(BoardDefinition.MaxEntries + 1)).Error.Code);
     }
 
     [Theory, Trait("Lane", "unit")]
@@ -79,15 +175,4 @@ public sealed class BoardDefinitionTests
     [InlineData("see @board.repo@", null)]
     [InlineData("@board.@", null)]
     public void Setting_reads_a_place_that_is_exactly_one_setting(string text, string? setting) => Assert.Equal(setting, BoardDefinition.Setting(text));
-
-    private static string RepoRoot()
-    {
-        var folder = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(folder!.FullName, "AgenticWorkflow.slnx")))
-        {
-            folder = folder.Parent;
-        }
-
-        return folder.FullName;
-    }
 }

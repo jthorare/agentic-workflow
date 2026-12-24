@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
@@ -14,19 +16,24 @@ namespace Aw.Sindri.Core.Boards.Definitions;
 /// <param name="Bindings">The other column bindings.</param>
 /// <param name="Events">The workflows no column starts.</param>
 /// <param name="Settings">The values that differ per computer, by name.</param>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed partial record BoardDefinition(
     int Definition,
     [property: JsonPropertyName("id")] string Key,
     int Version,
     IReadOnlyList<string> Columns,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<BoardStage>? Stages = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<BoardDefinitionBinding>? Bindings = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<BoardEvent>? Events = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, BoardSetting>? Settings = null)
+    IReadOnlyList<BoardStage>? Stages = null,
+    IReadOnlyList<BoardDefinitionBinding>? Bindings = null,
+    IReadOnlyList<BoardEvent>? Events = null,
+    IReadOnlyDictionary<string, BoardSetting>? Settings = null)
 {
     /// <summary>The board file's name in its folder.</summary>
     public const string FileName = "board.yaml";
+
+    /// <summary>The most entries of one list or map of the file.</summary>
+    public const int MaxEntries = 200;
+
+    /// <summary>The longest value of an input or of a filter's text.</summary>
+    public const int MaxText = 300;
 
     /// <summary>The setting a place names, when the whole of <paramref name="text"/> is '@board.&lt;setting&gt;@'.</summary>
     /// <param name="text">The value.</param>
@@ -43,23 +50,37 @@ public sealed partial record BoardDefinition(
     /// <returns>'@board.&lt;setting&gt;@'.</returns>
     public static string PlaceOf(string setting) => "@board." + setting + "@";
 
-    /// <summary>Reads a board file's JSON form; any field the format doesn't know is refused.</summary>
+    /// <summary>
+    /// Reads a board file's JSON form. It refuses a field the format doesn't know, a field written twice and every 'null', and it never throws on any text.
+    /// The refusal says the rule and the line of <paramref name="json"/> or the entry's position, and repeats no name or value of the file.
+    /// </summary>
     /// <param name="json">The JSON.</param>
     /// <returns>The board, or SND-BOARD-011 saying what is wrong.</returns>
     public static Result<BoardDefinition> Parse(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
-        BoardDefinition? board;
         try
         {
-            board = JsonSerializer.Deserialize(json, BoardDefinitionJsonContext.Default.BoardDefinition);
+            var utf8 = StrictUtf8.GetBytes(json);
+            if (NullLine(utf8) is { } line)
+            {
+                return Refused(string.Create(CultureInfo.InvariantCulture, $"line {line}: no value may be null"));
+            }
+
+            // why: only the text 'null' reads as no board, and NullLine refused it
+            var board = JsonSerializer.Deserialize(utf8, BoardDefinitionJsonContext.Default.BoardDefinition)!;
+            return BoardDefinitionRules.Wrong(board) is { } wrong ? Refused(wrong) : board;
         }
         catch (JsonException ex)
         {
-            return SindriErrors.BoardDefinitionInvalid.With(ex.Message);
+            // why: ex.Message and ex.Path hold field names and keys of the file, which may be private; only the line leaves this method.
+            return Refused(string.Create(CultureInfo.InvariantCulture, $"line {(ex.LineNumber ?? 0) + 1}: not JSON, a missing, unknown or doubled field, or a value of the wrong type"));
         }
-
-        return board is null ? SindriErrors.BoardDefinitionInvalid.With("the board file is empty") : board.Checked();
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            // why: half of a surrogate pair throws these, from the encoder or from the first read of a string.
+            return Refused("the text holds a character that is not valid");
+        }
     }
 
     /// <summary>The board's JSON form.</summary>
@@ -72,47 +93,25 @@ public sealed partial record BoardDefinition(
         .Concat((Bindings ?? []).Select(static b => b.Workflow))
         .Concat((Events ?? []).Select(static e => e.Workflow));
 
-    private Result<BoardDefinition> Checked() =>
-        (Shape() ?? Columned() ?? Set()) is { } wrong ? SindriErrors.BoardDefinitionInvalid.With(wrong) : this;
+    private static UTF8Encoding StrictUtf8 { get; } = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
-    private string? Shape()
+    private static Result<BoardDefinition> Refused(string what) => SindriErrors.BoardDefinitionInvalid.With(what);
+
+    // why: the typed read lets a null into a list or a map, and into every optional field; the format has no null anywhere.
+    private static int? NullLine(ReadOnlySpan<byte> utf8)
     {
-        if (Definition != 1 || Version < 1)
+        var reader = new Utf8JsonReader(utf8);
+        while (reader.Read())
         {
-            return "'definition' must be 1 and 'version' a whole number above 0";
+            if (reader.TokenType == JsonTokenType.Null)
+            {
+                return utf8[..(int)reader.TokenStartIndex].Count((byte)'\n') + 1;
+            }
         }
 
-        return Columns is not { Count: > 0 } || Workflows().Prepend(Key).Any(static slug => !SlugPattern.IsMatch(slug))
-            ? "'columns' needs one column at least; ids and workflows are lower-case words with '-'"
-            : null;
+        return null;
     }
 
-    private string? Columned()
-    {
-        var known = new HashSet<string>(Columns, StringComparer.Ordinal);
-        var used = (Stages ?? []).SelectMany(static s => new[] { s.Column, s.Then })
-            .Concat((Bindings ?? []).SelectMany(static b => new[] { b.Column, b.Then }));
-        if (used.Any(c => c is not null && !known.Contains(c)))
-        {
-            return "a stage or binding names a column that 'columns' doesn't have";
-        }
-
-        return (Bindings ?? []).Any(static b => b.On is not ("enter" or "exit" or "action"))
-            ? "a binding's 'on' is 'enter', 'exit' or 'action'"
-            : null;
-    }
-
-    private string? Set() =>
-        (Settings ?? new Dictionary<string, BoardSetting>(StringComparer.Ordinal)).Any(static s => !SettingNamePattern.IsMatch(s.Key) || !BoardSettingType.All.Contains(s.Value.Type, StringComparer.Ordinal))
-            ? $"a setting's name is lower-case words with '.' or '-', and its type one of {string.Join(", ", BoardSettingType.All)}"
-            : null;
-
-    [GeneratedRegex(@"@board\.(?<name>[a-z][a-z0-9.-]*)@", RegexOptions.ExplicitCapture, 1000)]
+    [GeneratedRegex(@"@board\.(?<name>[a-z][a-zA-Z0-9.-]*)@", RegexOptions.ExplicitCapture, 1000)]
     private static partial Regex PlacePattern { get; }
-
-    [GeneratedRegex(@"\A[a-z0-9]+(?:-[a-z0-9]+)*\z", RegexOptions.None, 1000)]
-    private static partial Regex SlugPattern { get; }
-
-    [GeneratedRegex(@"\A[a-z][a-z0-9.-]*\z", RegexOptions.None, 1000)]
-    private static partial Regex SettingNamePattern { get; }
 }

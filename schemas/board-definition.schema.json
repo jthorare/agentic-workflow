@@ -1,64 +1,418 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "board.yaml of a shared board",
+  "$comment": "The reader also refuses what a schema can't say: a 'column' or 'then' that 'columns' doesn't have, two columns that differ only in case, two stages or two events with one id, and a choice whose default is not among its options.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["definition", "id", "version", "columns"],
+  "required": [
+    "definition",
+    "id",
+    "version",
+    "columns"
+  ],
   "properties": {
-    "definition": { "const": 1 },
-    "id": { "$ref": "#/$defs/slug" },
-    "version": { "type": "integer", "minimum": 1 },
-    "columns": { "type": "array", "minItems": 1, "items": { "type": "string" } },
-    "stages": { "type": "array", "items": { "$ref": "#/$defs/stage" } },
-    "bindings": { "type": "array", "items": { "$ref": "#/$defs/binding" } },
-    "events": { "type": "array", "items": { "$ref": "#/$defs/event" } },
-    "settings": { "type": "object", "propertyNames": { "pattern": "^[a-z][a-z0-9.-]*$" }, "additionalProperties": { "$ref": "#/$defs/setting" } }
+    "definition": {
+      "const": 1
+    },
+    "id": {
+      "$ref": "#/$defs/slug"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "columns": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/name"
+      }
+    },
+    "stages": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "$ref": "#/$defs/stage"
+      }
+    },
+    "bindings": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "$ref": "#/$defs/binding"
+      }
+    },
+    "events": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "$ref": "#/$defs/event"
+      }
+    },
+    "settings": {
+      "type": "object",
+      "maxProperties": 200,
+      "propertyNames": {
+        "maxLength": 80,
+        "pattern": "^[a-z][a-zA-Z0-9.-]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/setting"
+      }
+    }
   },
   "$defs": {
-    "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "slug": {
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^(?!\\s)(?![\\s\\S]*\\s$)[^\\u0000-\\u001f\\u007f-\\u009f]+$"
+    },
+    "filter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "hasIssue": {
+          "type": "boolean"
+        },
+        "hasPr": {
+          "type": "boolean"
+        },
+        "issueKeyPrefix": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "sourceKind": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "titleContains": {
+          "type": "string",
+          "maxLength": 300
+        }
+      }
+    },
     "stage": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "title", "column", "workflow"],
+      "required": [
+        "id",
+        "title",
+        "column",
+        "workflow"
+      ],
       "properties": {
-        "id": { "type": "string" },
-        "title": { "type": "string" },
-        "column": { "type": "string" },
-        "workflow": { "$ref": "#/$defs/slug" },
-        "then": { "type": "string" },
-        "needs": { "type": "array", "items": { "type": "string" } },
-        "gives": { "type": "array", "items": { "type": "string" } }
+        "id": {
+          "$ref": "#/$defs/slug"
+        },
+        "title": {
+          "$ref": "#/$defs/name"
+        },
+        "column": {
+          "$ref": "#/$defs/name"
+        },
+        "workflow": {
+          "$ref": "#/$defs/slug"
+        },
+        "then": {
+          "$ref": "#/$defs/name"
+        },
+        "needs": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/name"
+          }
+        },
+        "gives": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/name"
+          }
+        },
+        "filter": {
+          "$ref": "#/$defs/filter"
+        },
+        "inputs": {
+          "type": "object",
+          "maxProperties": 200,
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "paused": {
+          "type": "boolean"
+        }
       }
     },
     "binding": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["column", "on", "workflow"],
+      "required": [
+        "column",
+        "on",
+        "workflow"
+      ],
       "properties": {
-        "column": { "type": "string" },
-        "on": { "enum": ["enter", "exit", "action"] },
-        "workflow": { "$ref": "#/$defs/slug" },
-        "action": { "type": "string" },
-        "then": { "type": "string" },
-        "inputs": { "type": "object", "additionalProperties": { "type": "string" } },
-        "filter": { "type": "object" }
+        "column": {
+          "$ref": "#/$defs/name"
+        },
+        "on": {
+          "enum": [
+            "enter",
+            "exit",
+            "action"
+          ]
+        },
+        "workflow": {
+          "$ref": "#/$defs/slug"
+        },
+        "action": {
+          "$ref": "#/$defs/name"
+        },
+        "then": {
+          "$ref": "#/$defs/name"
+        },
+        "inputs": {
+          "type": "object",
+          "maxProperties": 200,
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "filter": {
+          "$ref": "#/$defs/filter"
+        },
+        "paused": {
+          "type": "boolean"
+        }
+      },
+      "if": {
+        "required": [
+          "on"
+        ],
+        "properties": {
+          "on": {
+            "const": "action"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "action"
+        ]
+      },
+      "else": {
+        "properties": {
+          "action": false
+        }
       }
     },
     "event": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "workflow"],
-      "properties": { "id": { "type": "string" }, "workflow": { "$ref": "#/$defs/slug" } }
+      "required": [
+        "id",
+        "workflow"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/slug"
+        },
+        "workflow": {
+          "$ref": "#/$defs/slug"
+        },
+        "paused": {
+          "type": "boolean"
+        }
+      }
     },
     "setting": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["type"],
+      "required": [
+        "type"
+      ],
       "properties": {
-        "type": { "enum": ["repo", "connection", "logins", "team", "state", "label", "path", "link", "text", "number", "agent"] },
-        "required": { "type": "boolean" },
-        "default": {}
-      }
+        "type": {
+          "enum": [
+            "repo",
+            "connection",
+            "logins",
+            "team",
+            "state",
+            "label",
+            "path",
+            "link",
+            "text",
+            "branch",
+            "command",
+            "number",
+            "agent",
+            "choice"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "default": {
+          "type": [
+            "string",
+            "number",
+            "array"
+          ]
+        },
+        "options": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/slug"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "repo",
+                  "connection",
+                  "team",
+                  "state",
+                  "label",
+                  "path",
+                  "link",
+                  "text",
+                  "branch",
+                  "command"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "const": "none"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "logins"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "anyOf": [
+                  {
+                    "const": "none"
+                  },
+                  {
+                    "type": "array",
+                    "maxItems": 0
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "number"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "agent"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "$ref": "#/$defs/slug"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "choice"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "options"
+            ],
+            "properties": {
+              "default": {
+                "$ref": "#/$defs/slug"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "options": false
+            }
+          }
+        }
+      ]
     }
   }
 }
