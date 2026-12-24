@@ -122,11 +122,13 @@ case "$DECISION" in
     fi
     # Only what is true for this sender: outbox-flush.sh runs when the main session's turn ends and when a teammate goes
     # idle. Nothing runs it for an unnamed subagent.
+    RECIPIENT="$TO"
+    [ -n "$RECIPIENT" ] || RECIPIENT="that recipient"
     case "$SENDER_KIND" in
       main) LATER=", and you're asked once to send it when your turn ends" ;;
       teammate) LATER=", and you're asked once to send it before you go idle" ;;
       *) LATER="; nothing else sends it" ;;
     esac
-    deny "Queued, not sent: the send gate holds it back as progress, or as a quick follow-up. To send it now, send the same message again. Otherwise it's attached to your next message to ${TO:-that recipient}$LATER."
+    deny "Queued, not sent: the send gate holds it back as progress, or as a quick follow-up. To send it now, send the same message again. Otherwise it's attached to your next message to $RECIPIENT$LATER."
     ;;
 esac

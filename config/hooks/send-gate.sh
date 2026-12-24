@@ -199,9 +199,11 @@ case "$DECISION" in
             # A queued text that this message already carries is not repeated.
             DIGEST="$(printf '%s\n' "$FRESH" | jq -rs --rawfile m <(printf '%s' "$MESSAGE") \
               '[.[].text | . as $t | select($t != $m and (($t | length) < 40 or ($m | contains($t) | not)))] | unique_by(.) | map("- " + .) | join("\n")')"
+            SENDER_NAME="$AGENT_TYPE"
+            [ -n "$SENDER_NAME" ] || SENDER_NAME="the main session"
             [ -z "$DIGEST" ] || allow "$MESSAGE
 
-[queued progress, now attached] from ${AGENT_TYPE:-the main session}:
+[queued progress, now attached] from $SENDER_NAME:
 $DIGEST"
           fi
         else
@@ -230,11 +232,13 @@ $DIGEST"
     fi
     # Only what is true for this sender: outbox-flush.sh runs when the main session's turn ends and when a teammate goes
     # idle. Nothing runs it for an unnamed subagent.
+    RECIPIENT="$TO"
+    [ -n "$RECIPIENT" ] || RECIPIENT="that recipient"
     case "$SENDER_KIND" in
       main) LATER=", and you're asked once to send it when your turn ends" ;;
       teammate) LATER=", and you're asked once to send it before you go idle" ;;
       *) LATER="; nothing else sends it" ;;
     esac
-    deny "Queued, not sent: the send gate holds it back as progress, or as a quick follow-up. To send it now, send the same message again. Otherwise it's attached to your next message to ${TO:-that recipient}$LATER."
+    deny "Queued, not sent: the send gate holds it back as progress, or as a quick follow-up. To send it now, send the same message again. Otherwise it's attached to your next message to $RECIPIENT$LATER."
     ;;
 esac
