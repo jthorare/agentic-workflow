@@ -33,6 +33,14 @@ public sealed class StaleSandboxFilesSweepTests : IDisposable
 
     private string AgentFilesOf(LaunchId launch) => Path.Combine(new LauncherOptions(_home).LaunchDirectory, "areas", launch.Value, "agent-files");
 
+    private string MakeAgentFiles(LaunchId launch)
+    {
+        var folder = AgentFilesOf(launch);
+        _ = Directory.CreateDirectory(folder);
+        Directory.SetLastWriteTimeUtc(folder, KnownInstants.Epoch.UtcDateTime);
+        return folder;
+    }
+
     private string MakeTemp(LaunchId launch)
     {
         var folder = TempOf(launch);
@@ -141,7 +149,7 @@ public sealed class StaleSandboxFilesSweepTests : IDisposable
             _ = Directory.CreateDirectory(sessionHome);
             Directory.SetLastWriteTimeUtc(sessionHome, KnownInstants.Epoch.UtcDateTime);
             _ = MakeTemp(launch);
-            _ = Directory.CreateDirectory(AgentFilesOf(launch));
+            _ = MakeAgentFiles(launch);
         }
 
         var store = new LaunchFileStore(new LauncherOptions(_home) { SindriHome = sindriHome }, new StaleSweepSeams(Mac: true, TempRoot: _tmp, Owned: static _ => true, Alive: static _ => false));
@@ -154,6 +162,30 @@ public sealed class StaleSandboxFilesSweepTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(SessionHomePaths.Sessions(sindriHome), Dead.Value)) || Directory.Exists(TempOf(Dead)));
         Assert.True(Directory.Exists(AgentFilesOf(Alive)));
         Assert.False(Directory.Exists(AgentFilesOf(Dead)));
+    }
+
+    // #6167: a crash between the release's two deletes leaves the agent's files with no session home to find them by.
+    [Fact]
+    public void Agent_files_left_without_a_session_home_are_removed_once_old_and_their_launch_is_dead()
+    {
+        var store = new LaunchFileStore(new LauncherOptions(_home) { SindriHome = Path.Combine(_home, "sindri") }, new StaleSweepSeams(Mac: true, TempRoot: _tmp, Owned: static _ => true, Alive: static _ => false));
+        var (live, dead) = (MakeAgentFiles(Alive), MakeAgentFiles(Dead));
+
+        _ = Sweep(store, Alive);
+
+        Assert.True(Directory.Exists(live));
+        Assert.False(Directory.Exists(dead));
+    }
+
+    [Fact]
+    public void Fresh_agent_files_without_a_session_home_stay()
+    {
+        var fresh = MakeAgentFiles(Dead);
+        Directory.SetLastWriteTimeUtc(fresh, KnownInstants.Epoch.AddHours(1).AddSeconds(-10).UtcDateTime);
+
+        _ = Sweep(Store());
+
+        Assert.True(Directory.Exists(fresh));
     }
 
     [Fact]

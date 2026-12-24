@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.Versioning;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Infrastructure.Sandbox;
 using Aw.Sindri.Testing.Sandbox;
@@ -252,7 +253,8 @@ public sealed class SeatbeltMacOsRealExecTests : IDisposable
             var check = await sandbox.SelfCheck(built.Value, TestContext.Current.CancellationToken);
             Assert.True(check.IsSuccess, check.IsError ? check.Error.Message : string.Empty);
 
-            var canary = SandboxCanaries.PathLook(sessionHome);
+            var movedBack = built.Value with { AgentFiles = [sessionHome + "/moved-back.settings.json"] };
+            var canary = SandboxCanaries.For(movedBack, seatbelt: true).Single(c => string.Equals(c.Reason, SandboxReasons.PathLook, StringComparison.Ordinal));
             var wrapped = sandbox.Wrap(built.Value, ["/bin/sh", "-c", canary.Script]);
             Assert.True(wrapped.IsSuccess, wrapped.IsError ? wrapped.Error.Message : string.Empty);
 

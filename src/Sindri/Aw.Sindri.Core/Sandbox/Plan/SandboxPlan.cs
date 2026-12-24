@@ -48,6 +48,10 @@ public sealed record SandboxPlan(
     /// <summary>Null, or one non-protected branch name (a PR's head branch) allowed by the pre-push hook in addition to <see cref="RunNamespace"/>.</summary>
     public string? AllowedPushBranch { get; init; }
 
+    /// <summary>The files the agent's command line names ('--settings', '--mcp-config'), set for the self-check only and never stored: it looks at every folder above each (issue 6167).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? AgentFiles { get; init; }
+
     /// <summary>The paths the session can write: every read-write bind and per-launch directory.</summary>
     public IReadOnlyList<string> Writable =>
         [.. Mounts.Where(m => m.Kind is PlanMountKind.ReadWrite or PlanMountKind.PerLaunchDir or PlanMountKind.State).Select(m => m.Path).Distinct(StringComparer.Ordinal)];

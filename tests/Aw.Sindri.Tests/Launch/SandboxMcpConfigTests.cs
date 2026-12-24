@@ -141,6 +141,26 @@ public sealed class SandboxMcpConfigTests : IDisposable
         Assert.False(Directory.Exists(request.Paths.RunArea + "/agent-files"));
     }
 
+    // Issue 6167: the self-check follows the real arguments, so a file moved back to the session home is looked at where it is.
+    [Fact]
+    public async Task The_self_check_looks_above_the_files_the_agents_arguments_name()
+    {
+        var sandbox = new SeatbeltPlanning();
+        var (launch, request, staged) = MakeSandboxLaunch(sandbox);
+        await File.WriteAllTextAsync(staged, "{\"mcpServers\":{}}", TestContext.Current.CancellationToken);
+        var sessionHome = SessionHomePaths.For(SindriHome, request.Launch);
+        var named = McpLaunchConfig.PathFor(sessionHome, request.Launch);
+        var settings = sessionHome + "/moved-back.settings.json";
+
+        var prepared = await launch.Prepare(Step(), ["claude", "--settings", settings, "--mcp-config", named], chosenSession: null, TestContext.Current.CancellationToken);
+
+        Assert.True(prepared.IsSuccess, prepared.IsError ? prepared.Error.Message : null);
+        var moved = McpLaunchConfig.PathFor(request.Paths.RunArea + "/agent-files", request.Launch);
+        Assert.Equal([settings, moved], sandbox.Checked!.AgentFiles!);
+        var looks = SandboxCanaries.For(sandbox.Checked, seatbelt: true).Where(c => string.Equals(c.Reason, SandboxReasons.PathLook, StringComparison.Ordinal)).Select(c => c.Script).ToList();
+        Assert.Equal([SandboxCanaries.PathLook(sessionHome).Script, SandboxCanaries.PathLook(request.Paths.RunArea + "/agent-files").Script], looks);
+    }
+
     // The pass-through sandbox with a Seatbelt plan: what a Mac launch plans, without running sandbox-exec.
     private sealed class SeatbeltPlanning : ISandbox
     {
@@ -154,7 +174,13 @@ public sealed class SandboxMcpConfigTests : IDisposable
 
         public Result<IReadOnlyList<string>> WrapProcess(SandboxPlan plan, IReadOnlyList<string> argv) => _inner.WrapProcess(plan, argv);
 
-        public Task<Result<Unit>> SelfCheck(SandboxPlan plan, CancellationToken ct) => _inner.SelfCheck(plan, ct);
+        public SandboxPlan? Checked { get; private set; }
+
+        public Task<Result<Unit>> SelfCheck(SandboxPlan plan, CancellationToken ct)
+        {
+            Checked = plan;
+            return _inner.SelfCheck(plan, ct);
+        }
 
         public Result<IReadOnlyList<string>> Wrap(SandboxPlan plan, IReadOnlyList<string> argv) => _inner.Wrap(plan, argv);
 
