@@ -140,8 +140,9 @@ for p in $PROVIDERS; do
         mkdir -p "$(dirname "$rules")"
         tmp="$(mktemp)"
         { printf -- '---\ndescription: Index of Claude Code memories (read the linked file when one matches)\nalwaysApply: true\n---\n\n'; cat "$body"; } > "$tmp"
-        if [ -f "$rules" ] && cmp -s "$tmp" "$rules"; then echo "  cursor: $rules up to date"; else cat "$tmp" > "$rules"; echo "  cursor: wrote $rules"; fi
+        if [ -f "$rules" ] && cmp -s "$tmp" "$rules"; then echo "  cursor: $rules up to date"; elif aw_write_config "$rules" "$tmp"; then echo "  cursor: wrote $rules"; else AW_CONFIG_REFUSED=1; fi
         rm -f "$tmp"
       fi ;;
   esac
 done
+[ "${AW_CONFIG_REFUSED:-0}" = 0 ] || exit 1

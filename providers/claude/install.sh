@@ -28,7 +28,8 @@ claude_install_settings() {
     echo "  Compare manually: diff $settings $TOOLKIT_DIR/config/settings.json"
   else
     aw_run mkdir -p "$CLAUDE_DIR"
-    aw_run cp "$TOOLKIT_DIR/config/settings.json" "$settings"
+    if aw_dry; then aw_run cp "$TOOLKIT_DIR/config/settings.json" "$settings"
+    else aw_write_config "$settings" "$TOOLKIT_DIR/config/settings.json"; fi
     echo "  settings.json: copied"
   fi
 
@@ -167,6 +168,17 @@ SHELL_EOF
 # older setup wrote is removed from ~/.claude/mcp.json; every other server in the file stays.
 claude_install_legacy_mcp_json() {
   local mcp_file="$CLAUDE_DIR/mcp.json" tmp
+  # Both branches below write the file when it lacks or holds our entry, so one that can't be read is refused first.
+  if [ -L "$mcp_file" ] && [ ! -e "$mcp_file" ] && aw_has_pack ios; then
+    aw_config_target "$mcp_file" > /dev/null || AW_CONFIG_REFUSED=1
+    return 0
+  fi
+  if [ -f "$mcp_file" ] && ! aw_json_blank "$mcp_file" && ! aw_json_object "$mcp_file" &&
+    { aw_has_pack ios || grep -q xcodebuildmcp "$mcp_file"; }; then
+    echo "  WARN: $mcp_file is not valid JSON (one object) — leaving it alone"
+    AW_CONFIG_REFUSED=1
+    return 0
+  fi
   if ! aw_has_pack ios; then
     [ -f "$mcp_file" ] && jq -e '(.mcpServers // {}) | has("xcodebuildmcp")' "$mcp_file" &>/dev/null || return 0
     echo ""
@@ -175,7 +187,9 @@ claude_install_legacy_mcp_json() {
       return 0
     fi
     tmp="$(mktemp)"
-    jq 'del(.mcpServers.xcodebuildmcp)' "$mcp_file" > "$tmp" && cat "$tmp" > "$mcp_file"
+    if ! { jq 'del(.mcpServers.xcodebuildmcp)' "$mcp_file" > "$tmp" && aw_replace_json "$mcp_file" "$tmp"; }; then
+      rm -f "$tmp"; AW_CONFIG_REFUSED=1; return 0
+    fi
     rm -f "$tmp"
     echo "  xcodebuildmcp: removed from $mcp_file (the ios pack is off; ./setup.sh --with-ios adds it back)"
     return 0
@@ -193,15 +207,19 @@ claude_install_legacy_mcp_json() {
       echo "  [dry-run] would add xcodebuildmcp to $mcp_file"
     else
       tmp="$(mktemp)"
-      jq --slurpfile ours "$TOOLKIT_DIR/config/mcp.json" '.mcpServers = ((.mcpServers // {}) + $ours[0].mcpServers)' "$mcp_file" > "$tmp" \
-        && cat "$tmp" > "$mcp_file"
+      if ! { jq --slurpfile ours "$TOOLKIT_DIR/config/mcp.json" '.mcpServers = ((.mcpServers // {}) + $ours[0].mcpServers)' "$mcp_file" > "$tmp" \
+        && aw_replace_json "$mcp_file" "$tmp"; }; then
+        rm -f "$tmp"; AW_CONFIG_REFUSED=1; return 0
+      fi
       rm -f "$tmp"
       echo "  mcp.json: xcodebuildmcp added"
     fi
-  elif [ -f "$mcp_file" ]; then
+  elif [ -f "$mcp_file" ] && ! aw_json_blank "$mcp_file"; then
     echo "  WARN: $mcp_file is not valid JSON — leaving it alone"
+    AW_CONFIG_REFUSED=1
   else
-    aw_run cp "$TOOLKIT_DIR/config/mcp.json" "$mcp_file"
+    if aw_dry; then aw_run cp "$TOOLKIT_DIR/config/mcp.json" "$mcp_file"
+    else aw_write_config "$mcp_file" "$TOOLKIT_DIR/config/mcp.json" || { AW_CONFIG_REFUSED=1; return 0; }; fi
     echo "  mcp.json: copied"
   fi
 }
@@ -366,7 +384,7 @@ claude_retire_plugins() {
         echo "  [dry-run] would remove $p from enabledPlugins in $settings"
       else
         tmp="$(mktemp)"
-        jq --arg p "$p" 'del(.enabledPlugins[$p])' "$settings" > "$tmp" && cat "$tmp" > "$settings"
+        jq --arg p "$p" 'del(.enabledPlugins[$p])' "$settings" > "$tmp" && aw_replace_json "$settings" "$tmp" || AW_CONFIG_REFUSED=1
         rm -f "$tmp"
         echo "  plugin $p: removed from enabledPlugins in $settings"
       fi
@@ -431,7 +449,7 @@ claude_retire_marketplaces() {
         echo "  [dry-run] would remove $m from extraKnownMarketplaces in $settings"
       else
         tmp="$(mktemp)"
-        jq --arg m "$m" 'del(.extraKnownMarketplaces[$m])' "$settings" > "$tmp" && cat "$tmp" > "$settings"
+        jq --arg m "$m" 'del(.extraKnownMarketplaces[$m])' "$settings" > "$tmp" && aw_replace_json "$settings" "$tmp" || AW_CONFIG_REFUSED=1
         rm -f "$tmp"
         echo "  marketplace $m: removed from extraKnownMarketplaces in $settings"
       fi

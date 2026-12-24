@@ -51,6 +51,18 @@ if [ "${AW_DRY_RUN:-0}" = "1" ]; then
   exit 0
 fi
 
+# The merged settings in $SETTINGS_FILE.tmp become the settings file (a symlink stays one, #6134).
+put_settings() {
+  local rc=0
+  aw_replace_json "$SETTINGS_FILE" "$SETTINGS_FILE.tmp" || rc=1
+  rm -f "$SETTINGS_FILE.tmp"
+  return "$rc"
+}
+# A link to a missing file would read as "no settings file" below and be skipped without a word.
+refuse_broken_link() {
+  if [ -L "$SETTINGS_FILE" ] && [ ! -e "$SETTINGS_FILE" ]; then aw_config_target "$SETTINGS_FILE" > /dev/null; exit 1; fi
+}
+
 if [ "$UNINSTALL" = 1 ]; then
   # Remove exactly the entries this installer writes (the canonical Bash
   # safety group, the EnterWorktree|Agent worktree guard and the
@@ -59,6 +71,7 @@ if [ "$UNINSTALL" = 1 ]; then
   # reference the same copies.
   # shellcheck source=../../config/lib/merge-hook.sh
   source "$SCRIPT_DIR/config/lib/merge-hook.sh"
+  refuse_broken_link
   if [ -f "$SETTINGS_FILE" ] && ! aw_json_blank "$SETTINGS_FILE" && command -v jq &>/dev/null; then
     aw_json_object "$SETTINGS_FILE" || { echo "  claude hooks: $SETTINGS_FILE is not a JSON object; left it alone" >&2; exit 1; }
     jq --arg re "$HOOKS_PATH_RE" '
@@ -68,7 +81,7 @@ if [ "$UNINSTALL" = 1 ]; then
         | .hooks.SessionStart = [ .hooks.SessionStart[]? | .hooks = [ .hooks[]? | select((.command // "") | ours | not) ] | select(.hooks | length > 0) ]
         | if (.hooks.PreToolUse | length) == 0 then .hooks |= del(.PreToolUse) else . end
         | if (.hooks.SessionStart | length) == 0 then .hooks |= del(.SessionStart) else . end
-      else . end' "$SETTINGS_FILE" > "$SETTINGS_FILE.tmp" && mv "$SETTINGS_FILE.tmp" "$SETTINGS_FILE"
+      else . end' "$SETTINGS_FILE" > "$SETTINGS_FILE.tmp" && put_settings
     echo "  claude hooks: safety + SessionStart entries removed from $SETTINGS_FILE"
   fi
   exit 0
@@ -76,6 +89,7 @@ fi
 
 # shellcheck source=../../config/hooks/adapters/install-lib.sh
 source "$SCRIPT_DIR/config/hooks/adapters/install-lib.sh"
+refuse_broken_link
 aw_retire_prism_hooks "$SETTINGS_FILE" "$HOOKS_DIR"
 
 # --- Safety Hooks ---
@@ -86,7 +100,7 @@ mkdir -p "$HOOKS_DIR"
 # A fresh agent home has no settings.json yet; the default install leaves a missing one alone.
 # An empty one is seeded in both cases (#6120).
 if { [ -n "$TARGET_DIR" ] && [ ! -f "$SETTINGS_FILE" ]; } || { [ -f "$SETTINGS_FILE" ] && aw_json_blank "$SETTINGS_FILE"; }; then
-  echo '{}' > "$SETTINGS_FILE"
+  aw_seed_config "$SETTINGS_FILE"
 fi
 
 for hook_file in "$SCRIPT_DIR/config/hooks/"*.sh; do
@@ -119,7 +133,7 @@ if [ -f "$SETTINGS_FILE" ] && command -v jq &>/dev/null; then
   jq --argjson entry "$HOOK_BASH_ENTRY" --argjson wt "$HOOK_WT_ENTRY" \
     '.hooks.PreToolUse = ([.hooks.PreToolUse[]? | select(.matcher != "Bash" and .matcher != "EnterWorktree|Agent")] + [$entry, $wt])' \
     "$SETTINGS_FILE" > "$SETTINGS_FILE.tmp" \
-    && mv "$SETTINGS_FILE.tmp" "$SETTINGS_FILE"
+    && put_settings
   echo "  hooks.PreToolUse: Bash safety hooks and the EnterWorktree|Agent worktree guard installed (idempotent replace)"
 
   # Add git-context SessionStart hook if not already present
@@ -128,11 +142,11 @@ if [ -f "$SETTINGS_FILE" ] && command -v jq &>/dev/null; then
     if jq -e 'has("hooks") and (.hooks | has("SessionStart"))' "$SETTINGS_FILE" &>/dev/null; then
       jq --argjson entry '{"hooks":[{"type":"command","command":"'"$CMD_DIR"'/git-context.sh"}]}' '.hooks.SessionStart += [$entry]' \
         "$SETTINGS_FILE" > "$SETTINGS_FILE.tmp" \
-        && mv "$SETTINGS_FILE.tmp" "$SETTINGS_FILE"
+        && put_settings
     else
       jq --argjson entries "$HOOK_ENTRY" '.hooks.SessionStart = $entries' \
         "$SETTINGS_FILE" > "$SETTINGS_FILE.tmp" \
-        && mv "$SETTINGS_FILE.tmp" "$SETTINGS_FILE"
+        && put_settings
     fi
     echo "  hooks.SessionStart: git-context added"
   fi
@@ -144,7 +158,7 @@ if [ -f "$SETTINGS_FILE" ] && command -v jq &>/dev/null; then
     jq '.hooks.SessionStart = [ .hooks.SessionStart[]?
           | .hooks = [ .hooks[]? | select((.command // "") | test("bridge-context\\.sh") | not) ]
           | select(.hooks | length > 0) ]' \
-      "$SETTINGS_FILE" > "$SETTINGS_FILE.tmp" && mv "$SETTINGS_FILE.tmp" "$SETTINGS_FILE"
+      "$SETTINGS_FILE" > "$SETTINGS_FILE.tmp" && put_settings
     echo "  hooks.SessionStart: removed legacy bridge-context hook"
   fi
   if [ -f "$HOOKS_DIR/bridge-context.sh" ]; then
