@@ -9,3 +9,5 @@ Aw.Sindri.Core.Launches.ILaunchFiles.MarkReminded(Aw.Sindri.Core.Launch.LaunchId
 Aw.Sindri.Core.Launch.IOpenTerminalPane.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.init -> void
+Aw.Sindri.Core.Connections.GitHubHosts
+static Aw.Sindri.Core.Connections.GitHubHosts.IsGitHubCom(string? host) -> bool

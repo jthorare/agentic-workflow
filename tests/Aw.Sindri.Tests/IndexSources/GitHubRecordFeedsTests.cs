@@ -26,7 +26,7 @@ public sealed class GitHubRecordFeedsTests
 
     private static ContextSettings Settings(string json) => SettingsReader.Read(JsonDocument.Parse(json).RootElement.Clone()).Value;
 
-    private GitHubRecordFeeds Feeds(List<string> made) => new(new ConnectionCredentials(_connections, _connectionSecrets, _pointers, _gh), new Factory(), (_, _, token) =>
+    private GitHubRecordFeeds Feeds(List<string> made) => new(new ConnectionCredentials(_connections, _connectionSecrets, _pointers, _gh), _pointers, new Factory(), (_, _, token) =>
     {
         made.Add(token);
         return new NoReader();
