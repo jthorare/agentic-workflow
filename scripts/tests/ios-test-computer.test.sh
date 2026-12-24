@@ -55,8 +55,8 @@ case "$1 ${2:-}" in
     # As Sindri: it refuses when a profile exists.
     [ ! -e "$AW_SINDRI_HOME/profile/profile.yaml" ] || { echo "SND-PROFILE-002 a profile already exists" >&2; exit 2; }
     mkdir -p "$AW_SINDRI_HOME/profile" && : > "$AW_SINDRI_HOME/profile/profile.yaml"
-    # Holds a start in the middle while the file `slow` is there.
-    [ ! -e "$here/slow" ] || { : > "$here/inside"; while [ -e "$here/slow" ]; do sleep 0.2; done; } ;;
+    # Holds a start in the middle while the file `slow` is there and the suite, whose pid it holds, is alive.
+    [ ! -e "$here/slow" ] || { : > "$here/inside"; while [ -e "$here/slow" ] && kill -0 "$(cat "$here/slow")" 2> /dev/null; do sleep 0.2; done; } ;;
   *) : ;;
 esac
 STUB
@@ -262,16 +262,18 @@ ok "nothing was made outside" "" "$(ls -A "$TMP/outside/dir")"
 echo "A_start_that_is_refused_touches_nothing"
 mkdir -p "$TMP/owner/.agentic-workflow/cache/bin/temporal-0.0.0"
 link="$TMP/c/state/cache/bin/temporal-0.0.0"
-: > "$TMP/stubs/slow"
+echo "$$" > "$TMP/stubs/slow"
 run start > "$TMP/first.log" & first=$!
 # Until it is in the middle, or has ended: no time limit, a busy computer is slow.
 while [ ! -e "$TMP/stubs/inside" ] && kill -0 "$first" 2> /dev/null; do sleep 0.1; done
 ok "the first start is in the middle" yes "$([ -e "$TMP/stubs/inside" ] && echo yes || cat "$TMP/first.log")"
+# A first start that never got inside: the second one must not wait there in its place.
+[ -e "$TMP/stubs/inside" ] || rm "$TMP/stubs/slow"
 ok "the first start has its Temporal link" yes "$([ -L "$link" ] && echo yes || echo no)"
 out="$(run start)"; ok "a second, overlapping start is refused" 2 $?
 has "and says why" "another start runs" "$out"
 ok "the first one's link is still there" yes "$([ -L "$link" ] && echo yes || echo no)"
-rm "$TMP/stubs/slow"; wait "$first"; ok "the first start finishes" 0 $?
+rm -f "$TMP/stubs/slow"; wait "$first"; ok "the first start finishes" 0 $?
 run stop > /dev/null
 
 echo "A_path_with_a_space_and_an_apostrophe"
