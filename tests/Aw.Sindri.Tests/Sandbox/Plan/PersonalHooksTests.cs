@@ -92,6 +92,20 @@ public sealed class PersonalHooksTests
         Assert.Same(once, DroppedHooks.WithoutDroppedHooks(once));
     }
 
+    // why: with 'args' there is no shell to run the check, and 'onFailure' can make a missing program block: rewriting either would switch a guard off
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("args", """["--strict"]""")]
+    [InlineData("onFailure", "\"block\"")]
+    [InlineData("shell", "\"powershell\"")]
+    public void An_entry_that_says_how_it_runs_stays_as_written(string key, string value)
+    {
+        var settings = JsonNode.Parse(Settings("PreToolUse", "guard"))!;
+        settings["hooks"]!["PreToolUse"]![0]!["hooks"]![0]![key] = JsonNode.Parse(value);
+        var written = settings.ToJsonString();
+
+        Assert.Same(written, DroppedHooks.WithoutDroppedHooks(written));
+    }
+
     [Fact, Trait("Lane", "unit")]
     public void The_launch_names_each_missing_program_once_and_no_command_line()
     {
