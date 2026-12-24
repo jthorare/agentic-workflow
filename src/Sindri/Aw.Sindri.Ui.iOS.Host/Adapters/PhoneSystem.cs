@@ -38,7 +38,11 @@ internal sealed class PhoneSystem : IPhoneSystem
     private void Changed(NWPath path)
     {
         var interfaces = new List<string>();
-        path.EnumerateInterfaces(one => interfaces.Add($"{one.Name}/{one.InterfaceType}"));
+        path.EnumerateInterfaces(one =>
+        {
+            interfaces.Add($"{one.Name}/{one.InterfaceType}");
+            return true; // go on to the next one
+        });
         if (_shape.Changed(path.Status == NWPathStatus.Satisfied, interfaces))
         {
             NetworkChanged?.Invoke(this, EventArgs.Empty);
