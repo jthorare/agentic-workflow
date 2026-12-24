@@ -175,17 +175,17 @@ public sealed class MateStateTests
         Assert.Equal(["Starting the Mate…", "This takes longer than usual."], Texts(window), StringComparer.Ordinal);
         Assert.Equal(["Try again"], Filled(window), StringComparer.Ordinal);
 
-        // why: trying again reads what runs, and sends no second start by itself
+        // why: trying again reads what runs, and offers no second start while the first is open
         Tap(window, "Try again");
         Assert.Empty(Loading(window));
-        Assert.Equal([NotRunning, "No answer from your computer. This is what runs now."], Texts(window), StringComparer.Ordinal);
-        Assert.Equal(["Start the Mate"], Filled(window), StringComparer.Ordinal);
+        Assert.Equal([NotRunning, "The first start is still open on your computer."], Texts(window), StringComparer.Ordinal);
+        Assert.Equal(["Try again"], Filled(window), StringComparer.Ordinal);
         Assert.Equal(1, _starts);
 
-        // the first start answers late: it changes nothing until a read says so
         _start.SetResult(new Error("SND-MATE-002", ErrorKind.Unavailable, "no agent"));
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal([NotRunning, "No answer from your computer. This is what runs now."], Texts(window), StringComparer.Ordinal);
+        Assert.Equal([NotRunning, "Couldn't start the Mate: no agent"], Texts(window), StringComparer.Ordinal);
+        Assert.Equal(["Start the Mate"], Filled(window), StringComparer.Ordinal);
         window.Close();
     });
 

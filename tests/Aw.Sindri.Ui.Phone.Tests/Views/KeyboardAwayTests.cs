@@ -1,0 +1,195 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Theme;
+using Aw.Sindri.Ui.Phone.Views;
+
+namespace Aw.Sindri.Ui.Phone.Tests.Views;
+
+/// <summary>
+/// The way back to the tabs while the keyboard is up (issue 6138): an iPhone keyboard has no key that hides it, so a touch on anything that is
+/// not a button or a box puts it away.
+/// </summary>
+[Trait("Lane", "integration")]
+public sealed class KeyboardAwayTests
+{
+    private const string Typed = "half a thought";
+
+    public static MatrixTheoryData<string, bool> Spots => new(["empty", "title", "bubble", "letters", "empty chat"], [false, true]);
+
+    [Theory]
+    [MemberData(nameof(Spots))]
+    public Task A_touch_beside_the_controls_puts_the_keyboard_away(string spot, bool open) => OnUi(1, () =>
+    {
+        var (window, view, box) = Typing("9-mate", open);
+        if (string.Equals(spot, "empty chat", StringComparison.Ordinal))
+        {
+            ((MateTab)window.GetVisualDescendants().OfType<PhoneMateView>().Single().DataContext!).Chat.Lines.Clear();
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Touch(window, Spot(window, view, spot));
+
+        Assert.False(box.IsFocused);
+        Assert.Equal(Typed, box.Text);
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData("empty", false)]
+    [InlineData("empty", true)]
+    [InlineData("title", false)]
+    [InlineData("title", true)]
+    public Task So_it_does_on_Needs_You(string spot, bool open) => OnUi(1, () =>
+    {
+        var (window, view, box) = Typing("7b-needs-you-choices", open);
+
+        Touch(window, Spot(window, view, spot));
+
+        Assert.False(box.IsFocused);
+        Assert.Equal(Typed, box.Text);
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_drag_that_scrolls_keeps_the_keyboard(bool open) => OnUi(1, () =>
+    {
+        var (window, view, box) = Typing("9k-mate-long-message", open);
+        var scroll = view.GetVisualDescendants().OfType<MateChatView>().Single().GetVisualDescendants().OfType<ScrollViewer>().First(static s => string.Equals(s.Name, "Scroll", StringComparison.Ordinal));
+        var from = scroll.TranslatePoint(new Point(40, 30), window)!.Value;
+        var before = scroll.Offset.Y;
+
+        var finger = window.TouchBegin(from);
+        for (var step = 1; step <= 6; step++)
+        {
+            window.TouchMove(finger, from + new Point(0, 20 * step));
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        window.TouchEnd(finger, from + new Point(0, 120));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(scroll.Offset.Y < before, "the chat did not scroll");
+        Assert.True(box.IsFocused);
+        Assert.Equal(Typed, box.Text);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_touch_in_the_box_keeps_the_keyboard() => OnUi(1, () =>
+    {
+        var (window, _, box) = Typing("9-mate", open: false);
+
+        Touch(window, box.TranslatePoint(new Point(20, box.Bounds.Height / 2), window)!.Value);
+
+        Assert.True(box.IsFocused);
+        window.Close();
+    });
+
+    [Fact]
+    public Task Three_hundred_typed_letters_leave_Send_answer_in_view_at_large_text() => OnUi(1.5, () =>
+    {
+        var (window, _, box) = Typing("7b-needs-you-choices", open: false);
+
+        box.Text = string.Concat(Enumerable.Repeat("Retry three times and then stop. ", 10));
+        Dispatcher.UIThread.RunJobs();
+        Dispatcher.UIThread.RunJobs();
+
+        var send = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && Equals(b.Content, "Send answer"));
+        var top = send.TranslatePoint(default, window)!.Value.Y;
+        var list = send.FindAncestorOfType<ScrollViewer>()!;
+        Assert.True(top >= list.TranslatePoint(default, window)!.Value.Y && top + send.Bounds.Height <= (678 * 0.6) + 0.5, "Send answer is out of view");
+        window.Close();
+    });
+
+    // why: the box of another page is no typing of this tab
+    [Fact]
+    public Task The_Mate_tab_counts_only_a_box_of_its_own() => OnUi(1, () =>
+    {
+        var home = (ViewModels.HomeViewModel)PhoneFixtures.Make("9-mate");
+        var tab = (MateTab)home.Pages.Single(static p => string.Equals(p.Label, "Mate", StringComparison.Ordinal)).Model;
+        var other = new TextBox();
+        DockPanel.SetDock(other, Dock.Top);
+        var mate = new PhoneMateView { DataContext = tab };
+        var window = new Window { Width = 381, Height = 678, Content = new DockPanel { Children = { other, mate } } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(other.Focus());
+        Touch(window, other.TranslatePoint(new Point(10, 10), window)!.Value);
+
+        Assert.False(tab.IsTyping);
+        window.Close();
+    });
+
+    private static Point Spot(Window window, PhoneView view, string spot)
+    {
+        var chat = view.GetVisualDescendants().OfType<MateChatView>().SingleOrDefault();
+        var title = view.GetVisualDescendants().OfType<TextBlock>().First(static t => t.IsEffectivelyVisible && t.Classes.Contains("phone-title"));
+        switch (spot)
+        {
+            case "title":
+                return title.TranslatePoint(new Point(title.Bounds.Width / 2, title.Bounds.Height / 2), window)!.Value;
+            case "empty":
+                // left of the title, where nothing is
+                return new Point(20, title.TranslatePoint(new Point(0, title.Bounds.Height / 2), window)!.Value.Y);
+            case "letters":
+                var words = chat!.GetVisualDescendants().OfType<SelectableTextBlock>().Last(static t => t.IsEffectivelyVisible);
+                return words.TranslatePoint(new Point(12, words.Bounds.Height - 8), window)!.Value;
+            case "bubble":
+                var bubble = chat!.GetVisualDescendants().OfType<Border>().Last(static b => b.IsEffectivelyVisible && b.Classes.Contains("bubble"));
+                return bubble.TranslatePoint(new Point(4, bubble.Bounds.Height / 2), window)!.Value;
+            default:
+                return chat!.TranslatePoint(new Point(chat!.Bounds.Width / 2, 80), window)!.Value;
+        }
+    }
+
+    private static void Touch(Window window, Point spot)
+    {
+        var finger = window.TouchBegin(spot);
+        Dispatcher.UIThread.RunJobs();
+        window.TouchEnd(finger, spot);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    // A screen with its box focused, typed in, and the keyboard up.
+    private static (Window Window, PhoneView View, TextBox Box) Typing(string fixture, bool open)
+    {
+        var (width, height) = open ? (866.0, 669.0) : (381.0, 678.0);
+        var view = new PhoneView();
+        view.Slot.Content = PhoneFixtures.Make(fixture);
+        var window = new Window { Width = width, Height = height, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var box = window.GetVisualDescendants().OfType<TextBox>().First(static b => b.IsEffectivelyVisible);
+        Assert.True(box.Focus());
+        box.Text = Typed;
+        view.Fit(default, height * 0.4);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(box.IsFocused);
+        return (window, view, box);
+    }
+
+    private static Task OnUi(double text, Action body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(KeyboardAwayTests).Assembly).Dispatch(
+        () =>
+        {
+            // why: the session's app is PhoneApp, set by TestAppBuilder
+            var resources = Application.Current!.Resources;
+            PhoneTextScale.Apply(resources, text);
+            try
+            {
+                body();
+            }
+            finally
+            {
+                PhoneTextScale.Apply(resources, 1);
+            }
+        },
+        TestContext.Current.CancellationToken);
+}

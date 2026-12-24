@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -161,6 +162,7 @@ public sealed class MateRoomTests
             Dispatcher.UIThread.RunJobs();
 
             var back = Assert.Single(Buttons(window), b => Equals(b.Content, words));
+            Assert.Equal(string.Equals(words, "Chat", StringComparison.Ordinal) ? "Back to the chat" : words, ControlAutomationPeer.CreatePeerForElement(back).GetName());
             Assert.InRange(Area(back, window).Right, 0, width - 15.5);
             Assert.DoesNotContain(Buttons(window), b => Equals(b.Content, other));
         }
