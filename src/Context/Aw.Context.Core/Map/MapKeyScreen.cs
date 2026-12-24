@@ -58,62 +58,50 @@ internal static class MapKeyScreen
     /// <returns>Each field's name in the file and its text.</returns>
     public static IEnumerable<(string Field, string? Text)> Fields(EvidenceRef evidence) => [("record", evidence.Key.Value), ("span", evidence.Span)];
 
-    // why: the validator reports a null entry, so this screen only has to step over one
     private static void Graph(MapDocument document, Hits hits)
     {
-        for (var i = 0; i < (document.Nodes?.Count ?? 0); i++)
+        foreach (var (node, at) in Entries("nodes", document.Nodes))
         {
-            if (document.Nodes![i] is { } node)
-            {
-                var at = Name($"nodes[{i}]");
-                hits.Screen(at, Fields(node));
-                hits.Screen(at, node.Evidence);
-            }
+            hits.Screen(at, Fields(node));
+            hits.Screen(at, node.Evidence);
         }
 
-        for (var i = 0; i < (document.Edges?.Count ?? 0); i++)
+        foreach (var (edge, at) in Entries("edges", document.Edges))
         {
-            if (document.Edges![i] is { } edge)
-            {
-                var at = Name($"edges[{i}]");
-                hits.Screen(at, Fields(edge));
-                hits.Screen(at, edge.Evidence);
-            }
+            hits.Screen(at, Fields(edge));
+            hits.Screen(at, edge.Evidence);
         }
     }
 
     private static void Others(MapDocument document, Hits hits)
     {
-        for (var i = 0; i < (document.Aliases?.Count ?? 0); i++)
+        foreach (var (alias, at) in Entries("aliases", document.Aliases))
         {
-            var a = document.Aliases![i];
-            hits.Screen(Name($"aliases[{i}]"), [("alias", a?.Alias.Value), ("target", a?.Target.Value)]);
+            hits.Screen(at, [("alias", alias.Alias.Value), ("target", alias.Target.Value)]);
         }
 
-        for (var i = 0; i < (document.Decisions?.Count ?? 0); i++)
+        foreach (var (d, at) in Entries("decisions", document.Decisions))
         {
-            var d = document.Decisions![i];
-            hits.Screen(Name($"decisions[{i}]"), [("record", d?.Record.Value), ("quote", d?.Quote), ("wording", d?.Wording)]);
+            hits.Screen(at, [("record", d.Record.Value), ("quote", d.Quote), ("wording", d.Wording)]);
         }
 
-        for (var i = 0; i < (document.Overrides?.Count ?? 0); i++)
+        foreach (var (row, at) in Entries("overrides", document.Overrides))
         {
-            Override(document.Overrides![i], Name($"overrides[{i}]"), hits);
+            Override(row, at, hits);
         }
 
-        for (var i = 0; i < (document.Orphaned?.Count ?? 0); i++)
+        foreach (var (key, at) in Entries("orphaned", document.Orphaned))
         {
-            hits.Screen("orphaned", [(Name($"[{i}]"), document.Orphaned![i]?.Value)], separator: string.Empty);
+            hits.Screen(at, [("key", key.Value)]);
         }
     }
 
-    private static void Override(MapOverride? row, string at, Hits hits)
-    {
-        if (row is null)
-        {
-            return;
-        }
+    // why: the validator reports a null entry, so the screen only has to step over one
+    private static IEnumerable<(T Item, string At)> Entries<T>(string list, IReadOnlyList<T>? items) =>
+        (items ?? []).Select((item, i) => (Item: item, At: Name($"{list}[{i}]"))).Where(static entry => entry.Item is not null);
 
+    private static void Override(MapOverride row, string at, Hits hits)
+    {
         hits.Screen(at, [("target", row.Target.Value), ("other", row.Other?.Value), ("label", row.Label), ("rejection", row.Rejection), ("who", row.Who)]);
         if (row.Proposal is { } proposal)
         {
@@ -123,15 +111,13 @@ internal static class MapKeyScreen
     }
 
     // why: a property name is as much stored text as a value is; neither is named in a message
-    private static IEnumerable<string> Strings(JsonElement? element) => element is not { } value
-        ? []
-        : value.ValueKind switch
-        {
-            JsonValueKind.String => [value.GetString()!],
-            JsonValueKind.Array => value.EnumerateArray().SelectMany(static item => Strings(item)),
-            JsonValueKind.Object => value.EnumerateObject().SelectMany(static p => Strings(p.Value).Prepend(p.Name)),
-            _ => [],
-        };
+    private static IEnumerable<string> Strings(JsonElement? element) => element switch
+    {
+        { ValueKind: JsonValueKind.String } text => [text.GetString() ?? string.Empty],
+        { ValueKind: JsonValueKind.Array } array => array.EnumerateArray().SelectMany(static item => Strings(item)),
+        { ValueKind: JsonValueKind.Object } members => members.EnumerateObject().SelectMany(static p => Strings(p.Value).Prepend(p.Name)),
+        _ => [],
+    };
 
     // The rule id is in the first '[REDACTED:<id>]' of the scrubbed text; the key itself is never repeated.
     private static string RuleId(string scrubbed)
@@ -156,16 +142,13 @@ internal static class MapKeyScreen
 
         public void Screen(string at, IReadOnlyList<EvidenceRef>? evidence)
         {
-            for (var i = 0; i < (evidence?.Count ?? 0); i++)
+            foreach (var (item, path) in Entries($"{at}.evidence", evidence))
             {
-                if (evidence![i] is { } item)
-                {
-                    Screen(Name($"{at}.evidence[{i}]"), Fields(item));
-                }
+                Screen(path, Fields(item));
             }
         }
 
-        public void Screen(string at, IEnumerable<(string Field, string? Text)> fields, string separator = ".")
+        public void Screen(string at, IEnumerable<(string Field, string? Text)> fields)
         {
             foreach (var (field, text) in fields)
             {
@@ -177,7 +160,7 @@ internal static class MapKeyScreen
                 var scrubbed = egress.Scrub(text);
                 if (scrubbed.Blocked || scrubbed.Redacted)
                 {
-                    Found.Add($"{at}{separator}{field} matches a scrub rule ({(scrubbed.Blocked ? "blocked" : RuleId(scrubbed.Text))})");
+                    Found.Add($"{at}.{field} matches a scrub rule ({(scrubbed.Blocked ? "blocked" : RuleId(scrubbed.Text))})");
                 }
             }
         }
