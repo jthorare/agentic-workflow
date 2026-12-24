@@ -15,6 +15,7 @@ internal sealed partial class BoardCardViewModel
         PrimaryPr = BoardText.Clean(card.Card.PrimaryPr ?? card.Pr?.Pr);
         _decisions = card.Decisions ?? [];
         _latestRun = card.LatestRun;
+        _status = card.Status;
         AutoMoveNote = BoardText.Clean(card.Card.AutoMove?.Text);
         _sessions = card.Sessions ?? [];
         _worktrees = card.Worktrees ?? [];
@@ -27,6 +28,7 @@ internal sealed partial class BoardCardViewModel
     internal void Update(BoardPrOnlyCardView card)
     {
         PrimaryPr = BoardText.Clean(card.Pr.Pr);
+        _status = card.Status;
         _sessions = card.Sessions ?? [];
         _worktrees = card.Worktrees ?? [];
         _working = card.WorkingSessions;
@@ -293,5 +295,5 @@ internal sealed partial class BoardCardViewModel
         }
     }
 
-    private string BuildName() => string.Join(", ", new[] { Title, PrText, LatestRunText }.Concat(Chips.Select(static c => c.Text)).Concat([WorkText, AutoMoveNote]).Where(static t => t.Length > 0));
+    private string BuildName() => string.Join(", ", new[] { Title, _status is null ? string.Empty : BoardText.Clean(_status.Line), PrText, ShowsRunChip ? LatestRunText : string.Empty }.Concat(Chips.Select(static c => c.Text)).Concat([WorkText, AutoMoveNote]).Where(static t => t.Length > 0));
 }

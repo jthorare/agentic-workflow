@@ -90,7 +90,7 @@ internal sealed partial class BoardHubViewModel
     /// <summary>Selects the first card needing the owner (waiting or failed or left behind) and opens its Detail Panel.</summary>
     internal void JumpToFirstNeedsYou()
     {
-        var target = Columns.SelectMany(static c => c.All).FirstOrDefault(static c => c.IsWaiting || c.IsFailed || c.IsLeftBehind);
+        var target = Columns.SelectMany(static c => c.All).FirstOrDefault(static c => c.WantsYou);
         if (target is not null)
         {
             SelectCard(target);
@@ -204,10 +204,10 @@ internal sealed partial class BoardHubViewModel
         var all = Columns.SelectMany(static c => c.All).ToList();
         RunningCount = all.Count(static c => c.IsActive && !c.IsDoneColumn);
         HasActiveWorkflowRun = all.Exists(static c => c.HasActiveRun);
-        NeedsYouCount = all.Count(static c => !c.IsDoneColumn && (c.IsWaiting || c.IsFailed || c.IsLeftBehind));
+        NeedsYouCount = all.Count(static c => !c.IsDoneColumn && c.WantsYou);
         OpenCount = all.Count(static c => !c.IsDoneColumn);
         OpenPrCount = all.Count(static c => c.HasPr && !c.IsDoneColumn);
-        FailingPrCount = all.Count(static c => c.HasPr && !c.IsDoneColumn && c.IsFailed);
+        FailingPrCount = all.Count(static c => c.IsPrBroken);
         CardsText = Labels.BoardCards(all.Count);
         PrOnlyText = Labels.BoardPrOnlyCount(all.Count(static c => c.IsPrOnly));
         RebuildSidebarAgents(all);

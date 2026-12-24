@@ -15,6 +15,7 @@ internal sealed partial class BoardCardViewModel
         nameof(CanRerun), nameof(CanContinue), nameof(RerunText), nameof(RerunName), nameof(RerunTip), nameof(ContinueName), nameof(RerunStatusText), nameof(IsRerunning), nameof(CanPressRerun),
         nameof(HasRunSteps), nameof(RunProgressHeader),
         nameof(RunActivityText), nameof(HasRunActivity), nameof(IsRunActivityStale),
+        nameof(CardLine), nameof(ShowsRunChip),
     ];
 
     private BoardCardRunSummaryView? _latestRun;
@@ -29,6 +30,9 @@ internal sealed partial class BoardCardViewModel
 
     /// <summary>True when the card has a linked or bound workflow run summary.</summary>
     public bool HasLatestRun => _latestRun is not null;
+
+    /// <summary>The card's long run chip: only for what the served line can't say, a quiet agent or a queued test lock.</summary>
+    public bool ShowsRunChip => HasLatestRun && (!HasServedStatus || IsRunChipStale || _latestRun?.LockWait is not null);
 
     /// <summary>True when the card's latest workflow run is currently queued or running.</summary>
     private bool IsRunRunning => _latestRun is not null

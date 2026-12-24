@@ -205,8 +205,10 @@ internal sealed partial class BoardHubViewModel
     // No GitHub source, or one that can't be used: the call to action, with why when there is a source. It takes the place of the pill, the only control that turns the filter off, so the filter goes off.
     private void ShowSource(BoardSourceView? github)
     {
-        ShowsConnect = github is not { Usable: true };
-        SourceText = github is { Usable: false } ? Labels.BoardGithubStale(github.LastCode) : string.Empty;
+        // why: a source that synced once stays "usable" after a later sync fails (#5972); the time cap is not a failure
+        var fresh = github is { Usable: true } && (github.LastCode is null || string.Equals(github.LastCode, "SND-CONTEXT-059", StringComparison.Ordinal));
+        ShowsConnect = !fresh;
+        SourceText = github is null || fresh ? string.Empty : Labels.BoardGithubStale(github.LastCode);
         if (ShowsConnect)
         {
             SetRadar(on: false);

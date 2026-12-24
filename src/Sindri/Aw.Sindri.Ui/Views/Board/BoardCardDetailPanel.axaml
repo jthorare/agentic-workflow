@@ -21,6 +21,13 @@
                   AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailCloseName}" />
         </Grid>
 
+        <!-- The status the server made: the same line as the card's -->
+        <Border x:Name="DetailCardLine" Classes="status-chip board-card-line" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel"
+                Classes.neutral="{Binding IsLineQuiet}" Classes.running="{Binding IsStatusActive}" Classes.waiting="{Binding IsStatusWaiting}"
+                Classes.error="{Binding IsStatusFailed}" Classes.ok="{Binding IsStatusOk}" IsVisible="{Binding HasServedStatus}">
+          <TextBlock Text="{Binding CardLine, StringFormat='● {0}'}" TextWrapping="Wrap" />
+        </Border>
+
         <!-- Workflow Run Status Chip, One-Click Run Link, and Compact Step Progress Strip -->
         <StackPanel Spacing="6" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" IsVisible="{Binding HasLatestRun}">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
