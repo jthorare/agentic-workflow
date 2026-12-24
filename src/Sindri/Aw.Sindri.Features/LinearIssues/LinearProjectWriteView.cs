@@ -2,7 +2,7 @@ using Aw.Context.Core.Linear;
 
 namespace Aw.Sindri.Features.LinearIssues;
 
-/// <summary>A project as Linear answered a write (#4980). The name and description are Linear text; the routes that answer with one are the owner's only, so it is never fenced.</summary>
+/// <summary>A project as Linear answered a write (#4980). The name and description are Linear text.</summary>
 /// <param name="Project">The project's key, 'linear:project/&lt;id&gt;', as the project verbs take it.</param>
 /// <param name="Name">The name.</param>
 /// <param name="Description">The short summary; empty when it has none.</param>
