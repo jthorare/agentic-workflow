@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Credentials;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Infrastructure.Sandbox.Launch;
@@ -17,7 +18,7 @@ public sealed class PersonalHookNotesTests : IDisposable
     {
         File.WriteAllText(
             _config + "/settings.json",
-            DroppedHooks.WithoutDroppedHooks("""{ "hooks": { "PostToolUse": [ { "hooks": [ { "type": "command", "command": "aw-no-such-program hook attention" }, { "type": "command", "command": "aw-no-such-program other" } ] } ] } }"""));
+            DroppedHooks.WithoutDroppedHooks("""{ "hooks": { "PostToolUse": [ { "hooks": [ { "type": "command", "command": "aw-no-such-program hook attention" }, { "type": "command", "command": "aw-no-such-program other" } ] } ] } }""")!);
         var plan = SandboxPlanner.Build(SandboxMechanism.Bubblewrap, SandboxRequests.WriteScope).Value;
         var request = SandboxRequests.WriteScope with
         {

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json.Nodes;
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Sandbox.Plan;
 
 namespace Aw.Sindri.Tests.Sandbox.Plan;
@@ -27,7 +28,7 @@ public sealed class PersonalHooksTests
 
     private static async Task<(int Exit, string Output)> RunAsync(string command)
     {
-        using var shell = Process.Start(new ProcessStartInfo("/bin/sh", ["-c", command]) { RedirectStandardOutput = true, RedirectStandardError = true })!;
+        using var shell = Process.Start(new ProcessStartInfo("/bin/sh", ["-c", command]) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false })!;
         var error = shell.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
         var output = await shell.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
         await shell.WaitForExitAsync(TestContext.Current.CancellationToken);
@@ -48,17 +49,18 @@ public sealed class PersonalHooksTests
     [Theory, Trait("Lane", "unit")]
     [InlineData("2")]
     [InlineData("127")]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public async Task A_personal_hook_that_is_there_keeps_its_own_exit_code(string code)
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "needs /bin/sh");
-        var guard = Path.Combine(Path.GetTempPath(), "aw-guard-" + Guid.NewGuid().ToString("N") + ".sh");
+        var guard = Path.Combine(Path.GetTempPath(), "aw-guard-" + RealTime.NewGuid().ToString("N") + ".sh");
         await File.WriteAllTextAsync(guard, $"#!/bin/sh\nexit {code}\n", TestContext.Current.CancellationToken);
         File.SetUnixFileMode(guard, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         try
         {
             var command = CommandAfterFiltering(guard, "PreToolUse");
 
-            Assert.NotEqual(guard, command);
+            Assert.StartsWith("command -v ", command, StringComparison.Ordinal);
             Assert.Equal(int.Parse(code, System.Globalization.CultureInfo.InvariantCulture), (await RunAsync(command)).Exit);
         }
         finally
@@ -96,7 +98,7 @@ public sealed class PersonalHooksTests
         // The home is an empty tmpfs with one folder bound back into it, as in a real plan.
         IReadOnlyList<PlanMount> mounts = [new("/home/o", PlanMountKind.Tmpfs), new("/home/o/.local/bin", PlanMountKind.ReadOnly)];
         var copy = DroppedHooks.WithoutDroppedHooks(Settings("PostToolUse", "clove hook attention", "clove hook other", "here --flag", "/home/o/.nvm/bin/gone --secret=abc", "linked"))!;
-        string? OnHost(string path) => path switch
+        static string? OnHost(string path) => path switch
         {
             "/home/o/.nvm/bin/clove" or "/home/o/.local/bin/here" or "/home/o/.nvm/bin/gone" => path,
             "/home/o/.local/bin/linked" => "/home/o/.nvm/lib/linked.js",   // a link whose target the plan hides
@@ -105,7 +107,7 @@ public sealed class PersonalHooksTests
 
         var notes = PersonalHooks.Notes(copy, mounts, "/home/o/.nvm/bin:/home/o/.local/bin:/usr/bin", "/home/o", OnHost);
 
-        Assert.Equal(["clove", "gone", "linked"], notes.Select(n => n.Split('\'')[1]));
+        Assert.Equal(["clove", "gone", "linked"], notes.Select(n => n.Split('\'')[1]), StringComparer.Ordinal);
         Assert.DoesNotContain(notes, n => n.Contains("secret", StringComparison.Ordinal) || n.Contains("attention", StringComparison.Ordinal) || n.Contains("/home", StringComparison.Ordinal));
     }
 }
