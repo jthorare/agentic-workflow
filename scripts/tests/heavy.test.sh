@@ -584,4 +584,69 @@ check "no scope: exit 0" "$rc" "0"
 check "no scope: no systemd-run call ends with the job" "$(grep -c -- '-- dotnet build x$' "$SCOPE_LOG")" "0"
 reset
 
+# --- #6285: the old and the new heavy.sh side by side, on one lock folder ---
+# For days both run on one computer (the installed copy, worktrees at older commits). The old side is the real script from
+# git: OLD6292 writes <slot>/job, OLDER (before #6292) writes no job record. CI's checkout has the history (fetch-depth 0).
+OLD6292="$WORK/scripts/heavy-6292.sh"; OLDER="$WORK/scripts/heavy-older.sh"
+git -C "$DIR" show 3eda2f6a98:scripts/heavy.sh > "$OLD6292" 2> /dev/null
+git -C "$DIR" show 3eda2f6a98^:scripts/heavy.sh > "$OLDER" 2> /dev/null
+check "the two old copies come out of git" "$([ -s "$OLD6292" ] && [ -s "$OLDER" ] && echo yes || echo no)" "yes"
+# killed <script>: it takes the slot, its holder is killed with KILL, its job (pid jp) goes on
+killed() {
+  reset; rm -f "$WORK/stop.pid"
+  bash "$1" --expensive bash "$WORK/stop-job.sh" "$WORK/stop.pid" > /dev/null 2>&1 &
+  hp=$!; bgpids+=("$hp")
+  wait_file "$WORK/stop.pid" || echo "  (job did not start)"
+  jp="$(cat "$WORK/stop.pid" 2> /dev/null)"; [ -z "$jp" ] || bgpids+=("$jp")
+  sleep 0.3; kill -KILL "$hp"; wait "$hp" 2> /dev/null
+}
+jobdone() { kill "$jp" 2> /dev/null; gone "${jp:-0}"; }
+# takes <script> [seconds]: "ran" when it gets the slot in time
+takes() { AW_HEAVY_MIN_FREE_MB=0 timeout "${2:-30}" bash "$1" --expensive echo ran 2> /dev/null; }
+left() { echo $(($(find "$LOCKS" -name '*.lock*' -type d | wc -l) + $(find "$LOCKS" -name '*.job' | wc -l))); }
+
+killed "$OLD6292"
+check "old holder killed: the new one waits while its job runs" "$(takes "$HEAVY" 6)" ""
+jobdone
+check "old holder killed: the new one takes the slot once the job is gone" "$(takes "$HEAVY")" "ran"
+check "...and leaves nothing behind" "$(left)" "0"
+
+killed "$OLD6292"; jobdone
+find "$LOCKS" -name job -type f -delete
+check "old holder killed, its job record gone: the new one takes the slot" "$(takes "$HEAVY")" "ran"
+check "...and leaves nothing behind" "$(left)" "0"
+killed "$OLDER"; jobdone
+check "a holder from before the job record is killed: the new one takes the slot" "$(takes "$HEAVY")" "ran"
+check "...and leaves nothing behind" "$(left)" "0"
+
+# an older reader took the owner file and could not remove the folder
+killed "$OLD6292"; rm -f "$LOCKS"/heavy-job.lock/owner "$LOCKS"/heavy-session/*.lock/owner
+check "only the old job record is left: the slot is held while the job runs" "$(takes "$HEAVY" 6)" ""
+jobdone
+check "only the old job record is left: freed once the job is gone" "$(takes "$HEAVY")" "ran"
+check "...and leaves nothing behind" "$(left)" "0"
+
+for old in "$OLD6292" "$OLDER"; do
+  name=${old##*/heavy-}; name=${name%.sh}
+  for record in with without; do
+    killed "$HEAVY"; jobdone
+    [ "$record" = with ] || find "$LOCKS" -name '*.job' -delete
+    check "new holder killed, $record its job file: the old one ($name) takes the slot" "$(takes "$old")" "ran"
+    check "...and the new one after it, leaving nothing behind" "$(takes "$HEAVY")$(left)" "ran0"
+  done
+done
+
+# a file neither side knows: say so, don't wait without a word
+for record in with without; do
+  killed "$OLD6292"; jobdone
+  [ "$record" = with ] || find "$LOCKS" -name job -type f -delete
+  : > "$LOCKS/heavy-job.lock/notes.txt"
+  out="$(F --expensive echo ran)"; rc=$?
+  check "unknown file in a dead holder's folder, $record a job record: no slot, exit 75" "$rc" "75"
+  has "...it says which folder and which file" "$out" "can't free $LOCKS/heavy-job.lock: no holder is alive and it holds notes.txt"
+  check "...only the unknown file stays" "$(ls -A "$LOCKS/heavy-job.lock")" "notes.txt"
+  has "...and the next try says it too" "$(F --expensive echo ran)" "it holds notes.txt"
+done
+reset
+
 [ "$fail" = 0 ] && echo "all heavy tests passed" || { echo "heavy tests FAILED"; exit 1; }

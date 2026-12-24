@@ -79,6 +79,8 @@ jobs:
         if: env.CHANGED == 'true'
         with:
           persist-credentials: false
+          # heavy.test.sh runs older copies of heavy.sh from history (#6285).
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: env.CHANGED == 'true'
         with:
