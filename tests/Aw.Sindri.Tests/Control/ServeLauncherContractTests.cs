@@ -115,6 +115,29 @@ public sealed class ServeLauncherContractTests : ControlPlaneLauncherContract, I
     }
 
     [Fact]
+    public async Task A_process_in_the_background_class_is_read_as_held_back()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "the background class is macOS's");
+        using var child = Process.Start("/usr/sbin/taskpolicy", ["-b", "/bin/sleep", "60"]);
+        try
+        {
+            var launcher = Over("/bin/sleep");
+            var held = false;
+            for (var waited = 0; waited < 5000 && !held; waited += 20)   // taskpolicy takes a moment to apply before it becomes sleep
+            {
+                RealTime.Sleep(TimeSpan.FromMilliseconds(20));
+                held = await launcher.InBackground(child.Id, TestContext.Current.CancellationToken);
+            }
+
+            Assert.True(held, "ps didn't show the background priority");
+        }
+        finally
+        {
+            child.Kill();
+        }
+    }
+
+    [Fact]
     public async Task An_exec_that_fails_leaves_an_error_line_in_the_log()
     {
         Assert.SkipUnless(File.Exists(Perl), "without /usr/bin/perl the exec error is the shell's own text");
