@@ -53,9 +53,17 @@ internal sealed partial class GraphEditSession(GraphSpec spec, Func<string, bool
         }
 
         var old = _nodes[index];
-        _nodes[index] = old with { Type = replace.Type, Title = replace.Title ?? old.Title, Config = CloneConfig(replace.Config) };
+        if (replace.Effect is null && old.Effect is { } lost)
+        {
+            return EffectNotNamed(old.Id.Value, lost, "replace_node");
+        }
+
+        _nodes[index] = old with { Type = replace.Type, Title = replace.Title ?? old.Title, Config = CloneConfig(replace.Config), Effect = replace.Effect };
         return null;
     }
+
+    private static string EffectNotNamed(string node, string lost, string op) =>
+        $"'{node}' has effect '{lost}', so {op} must say 'effect': write '{lost}' again, or write the new block's own word ('once' unless the block declares another)";
 
     private static JsonObject CloneConfig(JsonObject? config)
     {
@@ -84,7 +92,7 @@ internal sealed partial class GraphEditSession(GraphSpec spec, Func<string, bool
 
         if (add.Effect is null && _removedEffects.TryGetValue(add.Id.Value, out var lost))
         {
-            return $"'{add.Id.Value}' was removed with effect '{lost}', so add_node must say 'effect': write '{lost}', or the word you want instead";
+            return EffectNotNamed(add.Id.Value, lost, "add_node");
         }
 
         _nodes.Add(new GraphNode(add.Id, add.Type, add.Title, CloneConfig(add.Config), add.OnFailure, add.Effect));

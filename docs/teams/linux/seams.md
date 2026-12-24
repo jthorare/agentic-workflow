@@ -211,7 +211,7 @@ Default for a block without the field: `once`. A shell command (`command_gate`) 
 
 A step may only be stricter than its block, never weaker: `read`, `keyed`, `checked`, `once`, from least to most strict. The validator refuses a weaker word (`GRAPH-NODE-007`). The one exception is `command_gate`, whose step may say any of the four. A block that declares nothing is `once`, so until the engine PR gives it its word a step can only write `once` there. Declared so far: `prompt` is `read`, `notify` is `keyed`, `meta_gate_run` and `linear_move_state` are `checked`.
 
-The edit operations set it too: `add_node` takes `effect`, `set_effect` changes it, and one batch that removes a node with an `effect` and adds the same id without one is refused.
+The edit operations set it too: `add_node` takes `effect`, `set_effect` changes it, and one batch that removes a node with an `effect` and adds the same id without one is refused. So is a `replace_node` that names no `effect` for a node that has one.
 
 The field and these rules come first. The word of every other block and the `effect` of each step in a shipped template come with L3's engine PR. Until that PR nothing acts on `effect`. The default `once` for every block is not yet a statement about that block: no page may say that a block asks the owner after a cut.
 

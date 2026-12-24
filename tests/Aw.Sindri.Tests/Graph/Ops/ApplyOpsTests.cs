@@ -47,6 +47,20 @@ public sealed class ApplyOpsTests
     }
 
     [Fact]
+    public void Replacing_a_trigger_that_has_an_effect_must_name_one()
+    {
+        var spec = Apply(Base(), new SetEffectOp(Id("daily"), "once")).Value;
+        var replace = new ReplaceNodeOp(Id("daily"), "schedule", Title: null, new JsonObject { ["cron"] = "0 8 * * *" });
+
+        var silently = Apply(spec, replace);
+        var said = Apply(spec, replace with { Effect = "once" });
+
+        Assert.True(silently.IsError);
+        Assert.Contains("replace_node must say 'effect'", silently.Error.Message, StringComparison.Ordinal);
+        Assert.Equal("once", said.Value.Nodes.Single(n => n.Id == Id("daily")).Effect);
+    }
+
+    [Fact]
     public void A_stale_base_revision_returns_a_conflict_with_the_current_revision()
     {
         var result = GraphOps.Apply(Base(), baseRevision: 3, currentRevision: 5, [new RemoveNodeOp(Id("tell"))], Validator());

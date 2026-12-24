@@ -45,3 +45,5 @@ static Aw.Sindri.Core.Graph.Ops.SetEffectOp.operator !=(Aw.Sindri.Core.Graph.Ops
 static Aw.Sindri.Core.Graph.Ops.SetEffectOp.operator ==(Aw.Sindri.Core.Graph.Ops.SetEffectOp? left, Aw.Sindri.Core.Graph.Ops.SetEffectOp? right) -> bool
 Aw.Sindri.Core.Graph.Ops.SetEffectOp.Effect.get -> string?
 Aw.Sindri.Core.Graph.Ops.SetEffectOp.Effect.init -> void
+Aw.Sindri.Core.Graph.Ops.ReplaceNodeOp.Effect.get -> string?
+Aw.Sindri.Core.Graph.Ops.ReplaceNodeOp.Effect.init -> void
