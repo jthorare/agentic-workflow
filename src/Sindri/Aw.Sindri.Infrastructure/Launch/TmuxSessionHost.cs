@@ -199,12 +199,22 @@ internal sealed partial class TmuxSessionHost(TmuxHostOptions options, TimeProvi
     [GeneratedRegex("^[A-Za-z_][A-Za-z0-9_]*\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ShellName { get; }
 
-    /// <summary>The last 40 rows and the screen of a session's pane, wrapped lines joined; null when there is no such session.</summary>
+    /// <summary>All of a session's pane, history and screen, wrapped lines joined; null when there is no such session.</summary>
+    /// <remarks>
+    /// The caller scrubs and then cuts. A read that starts inside a wrapped line would keep a token's tail without the prefix the redactor knows it by, so the whole
+    /// history is read, and when there is one its first line is dropped: tmux trims a full history by rows, which can leave that line without its start.
+    /// </remarks>
     internal async Task<string?> Capture(string session, CancellationToken cancellationToken)
     {
-        // the plain name: '=name' is no pane target; a launch's name is never the start of another's
-        var shown = await Run(["capture-pane", "-p", "-J", "-S", "-40", "-t", session], cancellationToken, _callBudget).ConfigureAwait(false);
-        return shown.ExitCode == 0 ? shown.Output : null;
+        // the plain name: '=name' is no pane target; a launch's name is never the start of another's. One tmux call, so nothing scrolls between the two.
+        var shown = await Run(["display-message", "-p", "-t", session, "#{history_size}", ";", "capture-pane", "-p", "-J", "-S", "-", "-t", session], cancellationToken, _callBudget)
+            .ConfigureAwait(false);
+        if (shown.ExitCode != 0 || shown.Output.Split('\n', 2) is not [var history, var text])
+        {
+            return null;
+        }
+
+        return string.Equals(history.Trim(), "0", StringComparison.Ordinal) ? text : text[(text.IndexOf('\n', StringComparison.Ordinal) + 1)..];
     }
 
     private static string Target(HostRef host) => "=" + host.Name;   // '=' : this exact name, never a prefix
