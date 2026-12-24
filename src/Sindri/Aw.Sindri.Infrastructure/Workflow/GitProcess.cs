@@ -12,8 +12,9 @@ internal static class GitProcess
     /// <summary>
     /// Runs git in <paramref name="repository"/>. <paramref name="hardened"/> is for a folder the owner just picked and Sindri has not trusted: no fsmonitor and no hooks path ('-c core.fsmonitor= -c core.hooksPath=/dev/null') and no
     /// system config, so reading it runs nothing the folder brings. <paramref name="budget"/> replaces the 30 s bound (<see cref="Timeout.InfiniteTimeSpan"/> for a checkout that must never be cut off half-made).
+    /// <paramref name="keepSystemConfig"/> keeps the system config on a hardened call, for a read that must apply its content filters and ignore rules.
     /// </summary>
-    internal static async Task<GitRun> Run(string repository, string[] args, CancellationToken cancellationToken, bool hardened = false, TimeSpan? budget = null)
+    internal static async Task<GitRun> Run(string repository, string[] args, CancellationToken cancellationToken, bool hardened = false, TimeSpan? budget = null, bool keepSystemConfig = false)
     {
         string[] guard = hardened ? ["-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null"] : [];
         var start = ChildEnvironment.Start("git", ["-C", repository, .. guard, .. args]);
@@ -21,7 +22,7 @@ internal static class GitProcess
         start.RedirectStandardError = true;
         start.Environment["LC_ALL"] = "C";   // git's messages are matched in English
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";   // never wait for a credential
-        if (hardened)
+        if (hardened && !keepSystemConfig)
         {
             start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
         }
