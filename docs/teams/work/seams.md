@@ -67,7 +67,7 @@ It merges when all of these hold at that moment. Otherwise it answers `409` with
 
 Owner decision: the owner's drag to Done merges, without another question. It calls this route with the head on the screen. If a check fails, the card stays in its column with every reason, and nothing merges later by itself. A move by an agent or a workflow is never a yes.
 
-Owner decision: where the permission is `alone`, the route takes a pull request out of draft itself, after all checks passed. A pull request marked as partly proven stays a draft.
+Owner decision: where the permission is `alone`, the route takes a pull request out of draft itself, after all checks passed. Where it is `ask`, the route does that only after the owner's press or drag, right before the merge. A pull request marked as partly proven stays a draft.
 
 Owner decision: a card's Mate may answer review comments on its own pull request, about any change in it.
 

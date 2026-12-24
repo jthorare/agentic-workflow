@@ -33,6 +33,7 @@ The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8e
 - A red main takes the path "Main is `red`" and goes before your cards.
 - You build the engine and the workflow `main-red` (`prs/pr-06.md`). Move your own small fixes to the board once work's `prs/pr-03.md` is on main, and big cards after `prs/pr-02.md` and `prs/pr-03.md`.
 - **Look at `in_flight` in `../ownership.tsv` before you build a card:** the code may exist on a branch. `clean` merges into main without a conflict, `rebase` does not. Nothing there was built, tested or reviewed on today's main, so it needs all three.
+- **Agents:** the order is Gemini Neon, Claude Opus, Codex Astra. Gemini exists only on the work computer, so your team runs only Claude.
 - **Clawban parity can bring you issues.** work looks at Clawban's new merges once a day and opens an issue for the team that owns the area ([protocol](../protocol.md), section 3). It comes after a broken main and faults, and before your own new ideas.
 - **Use the app first.** Start each day with real work on your own board, on the newest main. What gets in the way becomes an issue and goes to the top.
 - Work in worktrees, never in the main checkout. Give parts that don't depend on each other to teammates.

@@ -134,7 +134,7 @@ wave 3
 - [M11 An update of the computer doesn't end the phone's work](prs/pr-11.md): While Sindri updates itself, the phone waits and says why Rollback: revert the PR; the phone shows 'Sindri isn't running' after about 30 seconds, as today
 - [M12 Phone tests that tell the truth](prs/pr-12.md): A change that breaks the phone turns red on Linux, and a shaky test holds Rollback: revert the PR; the extra build step in CI comes back with it
 - [M13 The browser page looks right in Safari on the Duo](prs/pr-13.md): The page at /app uses the Duo's two screens and stays clear of the clock column and the keyboard Rollback: revert the PR; the page keeps its plain layout
-- [M14 Out of usage: decide from the phone](prs/pr-14.md): Wait or pause from the phone when every agent is out of usage, or switch when one has room Rollback: revert the PR; the phone shows usage and offers no action
+- [M14 Out of usage: decide from the phone](prs/pr-14.md): Answer from the phone when an agent is out of usage and Sindri can't switch by itself Rollback: revert the PR; the phone shows usage and offers no action
 
 ### Roadmap (#5261)
 

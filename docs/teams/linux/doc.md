@@ -393,7 +393,7 @@ L17 first; waves 2 and 3
 
 #5696, wave 2, after the restart cards
 
-- [L21 · A step goes to an agent that has room](prs/pr-21.md): A step that hits its limit continues on an agent that still has usage left, and you can say which one. Rollback: revert the PR; a step continues once, on the fixed other agent, as today
+- [L21 · The next agent: Gemini Neon, Claude Opus, Codex Astra](prs/pr-21.md): A new start and a switch at a limit take the first agent of one fixed order that has usage left. Rollback: revert the PR; a step continues once, on the fixed other agent, as today
 - [L22 · One list of agents, models and what is left](prs/pr-22.md): One route says which agents and models are there, and how much usage each has left. Rollback: revert the PR; the usage page keeps its own route
 - [L23 · The Mate goes on with another agent](prs/pr-23.md): When the Mate's agent is out of usage, the Mate goes on with another one and knows what you were doing. Rollback: revert the PR; the Mate stays on the agent of the profile
 - [L24 · A card's chat goes on with another agent](prs/pr-24.md): The agent you talk to on a card can change, and the card, branch and worktree stay the same. Rollback: revert the PR; a card's agent stays the one it started with
@@ -403,7 +403,7 @@ L17 first; waves 2 and 3
 
 #4920; L26 and L27 right after L25, the rest in wave 3
 
-- [L26 · Every agent out of usage is one question](prs/pr-26.md): When every agent is out of usage, Sindri asks once: wait for the reset, or pause. With automatic switching off it also offers another agent. Rollback: revert the PR; a step at its limit ends with the reason, as today
+- [L26 · Out of usage is one question](prs/pr-26.md): When Sindri can't go on by itself, it asks once: wait for the reset, pause, or another agent if one has room. Rollback: revert the PR; a step at its limit ends with the reason, as today
 - [L27 · Extra usage is a one-hour timer](prs/pr-27.md): A person at the computer says yes to work that costs extra. The yes holds one hour, then Sindri asks again. Rollback: revert the PR; Sindri starts no turn on extra usage
 - [L28 · Say "stronger model" in the chat](prs/pr-28.md): Type `::up` in an agent's chat for a stronger model, or `::wrong` when it chose badly. Rollback: revert the PR; the words are plain text again
 - [L29 · The same permissions in every agent](prs/pr-29.md): One command shows where the agents' permissions differ from Sindri's rules, and fixes them if you say so. Rollback: put back the backup the command made
@@ -446,10 +446,10 @@ Several issues name the same piece. It is built once, in the card of this table.
 
 | Piece | Named in | Built in |
 |---|---|---|
-| Which agent has room | #5696, #4920 | L21 |
+| The order of the agents, and which one is next | #5696, #4920 | L21 |
 | Models and usage in one route | #5696, #4920, #5953 | L22 |
 | Don't throw away a warm cache | #5511, #5696 | L21 |
-| Out of usage: wait, pause, or switch | #5696, #4920, mac's M14 | L26 (linux asks, mac shows it on the phone) |
+| Out of usage: wait, pause, or another agent | #5696, #4920, mac's M14 | L26 (linux asks, mac shows it on the phone) |
 | Extra money | #5696, #4920 | L27 |
 | How many agents run: no limit, only memory | #5511 | L31 |
 | Short notes index | #4920, #5510 | L33 |
@@ -519,13 +519,14 @@ The owner answered on 23 December. No card waits for a yes.
 | Question | The answer | Card |
 |---|---|---|
 | What does "extra usage" mean, and how long does a yes last? | What the subscription itself charges past its limit. One hour, as a countdown. Then Sindri asks again. Only at the computer | L26, L27 |
-| Does an agent switch by itself at a limit? | Yes, without asking, also the Mate and a card's agent. Who wants to be asked sets `workflow.agent.switchOnLimit` to `ask` | L21, L23, L24 |
+| Does an agent switch by itself at a limit? | Yes, without asking, also the Mate and a card's agent. The setting that main has, `workflow.agent.switchOnLimit`, can turn it off | L21, L23, L24 |
+| Which agent comes first? | Gemini Neon, then Claude Opus, then Codex Astra, for a new start and for a switch. Gemini exists only on the work computer; the Linux computer and the Mac use only Claude. A person sets that once per computer, with `workflow.agent.use` | L21 to L23 |
 | Which gateway, and what may it do? | The product from executor.sh, reading and writing. On by default as soon as it is built and its faults are fixed | L34 to L37 |
-| How many agents may run? | No limit, on either computer. Only low memory makes a new start by a workflow wait: under 2 GB available. It is a setting, and 0 turns it off | L31 |
+| How many agents may run? | No limit, on either computer. Only low memory makes a new start by a workflow wait. The number is the lead's: under 2 GB available, a setting, 0 turns it off | L31 |
 
 Four pictures are approved: [the model picker](mockups/model-picker.png) (L25), [the hour of extra usage](mockups/extra-usage.png) (L27), [a question with its picture](mockups/question-preview.png) (L32) and [a step you run again](mockups/run-step-again.png) (L19). The one of extra usage was corrected the same day to match the automatic switch.
 
-The team decides the small things itself: a step goes to each agent once, then L26 asks. One account per provider. The notes index of L33 is made by a command that shows the difference first. L28 waits until the picker was used for a week.
+The team decides the small things itself: a step goes to each agent once, then it counts as out (L26). One account per provider. The notes index of L33 is made by a command that shows the difference first. L28 waits until the picker was used for a week.
 
 ## Decisions
 

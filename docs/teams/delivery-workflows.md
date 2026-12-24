@@ -43,7 +43,7 @@ The spend is a suggestion and not a measurement. Correct it after the first ten 
 
 **The board and these files.** The shared board has one workflow for each column. So W2 cuts `deliver-card` and `fix-bug` along the columns and keeps the steps: build, then review, then merge. It compares them with the owner's real board first. Where the real board does it better, the real board wins. No second set of workflows stays beside it.
 
-**What the drafts leave out, on purpose.** They post no review, and they don't look again whether main moved while the question was open. W11 repairs the second one. Until then: answer `hold`, and run the step `prepare` again.
+**What the drafts leave out, on purpose.** A pull request stays a draft until your yes; the step `end_draft` ends that, right before the merge. They post no review, and they don't look again whether main moved while the question was open. W11 repairs the second one. Until then: answer `hold`, and run the step `prepare` again.
 
 ## What a restart does
 

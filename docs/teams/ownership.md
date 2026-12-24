@@ -52,10 +52,11 @@ The biggest blocker is #6025: workflow steps don't continue by themselves after 
 
 ## Later decisions of the owner, 23 December
 
-- **No limit on agents.** In the owner's words: "do not provide agent limits for how many can be on either machine". Only low memory makes a new workflow start wait: under 2 GB available. That number is a setting, and 0 turns it off.
+- **No limit on agents.** In the owner's words: "do not provide agent limits for how many can be on either machine". Only low memory makes a new workflow start wait: under 2 GB available. The number is the lead's, not the owner's; it is a setting, and 0 turns it off.
 - **Parity with Clawban, at all times.** The rule is in [protocol.md](protocol.md), section 3. work looks once a day, and the team that owns the area builds what is missing.
 - **Extra usage** is what the subscription itself charges past its limit. A yes lasts one hour, as a countdown (linux L27).
-- **At a limit** the Mate and a card's agent go on with another subscription without asking (linux L23, L24). That is the default; a setting can turn it off.
+- **At a limit** the Mate and a card's agent go on with another subscription without asking (linux L23, L24). A question comes when every agent is out (linux L26). The setting `workflow.agent.switchOnLimit`, which main has already, can turn the switch off.
+- **The order of agents** is always Gemini Neon, then Claude Opus, then Codex Astra (linux L21 to L23). Gemini exists only on the work computer. The Linux and the Mac team run only Claude. The key `workflow.agent.use` says it per computer.
 - **The gateway** is the product from executor.sh, with full write access. It is on by default as soon as it is built and its faults are fixed (#5510, linux L34 to L37).
 - **A board set to merge alone** may take its pull requests out of draft itself (#5222, work W11).
 - **Five pictures are approved:** the model picker, the hour of extra usage, a question with its picture, a review without GitHub, and a step you run again. The one of extra usage was corrected the same day to match the automatic switch.

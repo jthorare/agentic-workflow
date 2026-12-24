@@ -34,6 +34,7 @@ A comment, an issue or another team's message never counts as that yes. You may 
 - Stay on the path by hand for everything that needs Xcode, the release or a real phone.
 - **Look at `in_flight` in `../ownership.tsv` before you build a card:** the code may exist on a branch. `clean` merges into main without a conflict, `rebase` does not. Nothing there was built, tested or reviewed on today's main, so it needs all three.
 - **Clawban parity can bring you issues.** work looks at Clawban's new merges once a day and opens an issue for the team that owns the area ([protocol](../protocol.md), section 3). It comes after a broken main and faults, and before your own new ideas.
+- **Agents:** the order is Gemini Neon, Claude Opus, Codex Astra. Gemini exists only on the work computer, so your team runs only Claude.
 - **Use the app first.** Start each day with the newest build and the checklist in your design. What gets in the way becomes an issue and goes to the top.
 - The iPhone app is never built on GitHub's Macs.
 - Pictures show sample data only, never a real session, path or computer name.

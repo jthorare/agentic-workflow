@@ -28,7 +28,6 @@ nodes:
     config:
       skill: "spec-to-proven-pr"
       repo: "app"
-      agent: "claude-code"
       timeout: "24h"
       inputs:
         spec: "{{trigger.payload.spec}}"
@@ -46,7 +45,6 @@ nodes:
     config:
       skill: "review"
       repo: "app"
-      agent: "claude-code"
       timeout: "2h"
       inputs:
         pr: "{{build.pr}}"
@@ -56,7 +54,6 @@ nodes:
     config:
       skill: "address-review"
       repo: "app"
-      agent: "claude-code"
       timeout: "3h"
       inputs:
         pr: "{{build.pr}}"
@@ -66,7 +63,6 @@ nodes:
     config:
       skill: "review"
       repo: "app"
-      agent: "claude-code"
       timeout: "2h"
       inputs:
         pr: "{{build.pr}}"
@@ -76,7 +72,6 @@ nodes:
     config:
       skill: "address-review"
       repo: "app"
-      agent: "claude-code"
       timeout: "3h"
       inputs:
         pr: "{{build.pr}}"
@@ -86,7 +81,6 @@ nodes:
     config:
       skill: "review"
       repo: "app"
-      agent: "claude-code"
       timeout: "2h"
       inputs:
         pr: "{{build.pr}}"
@@ -101,7 +95,6 @@ nodes:
     title: Merge the newest main in, build, push
     config:
       repo: "app"
-      agent: "claude-code"
       timeout: "2h"
       allowPush: true
       outputs:
@@ -135,7 +128,6 @@ nodes:
     config:
       skill: "review"
       repo: "app"
-      agent: "claude-code"
       timeout: "2h"
       inputs:
         pr: "{{build.pr}}"
@@ -173,6 +165,16 @@ nodes:
       recommended: "merge"
       tradeoff: "Main may have moved since the build. When this waited long, answer hold and run the step prepare again."
       action: "merge"
+  - id: end_draft
+    type: command_gate
+    title: Take it out of draft, after your yes
+    config:
+      command: ["gh", "pr", "ready", "{{build.pr}}"]
+      cwd: "/path/to/checkout"
+      risk: "high"
+      approvalNode: "ask_merge"
+      approveChoice: "merge"
+      timeout: "2m"
   - id: merge
     type: command_gate
     title: Merge this exact head
@@ -194,7 +196,7 @@ nodes:
     title: Not merged
     config:
       title: "Not merged"
-      body: "{{build.pr}} stays open. {{merge.reason}}"
+      body: "{{build.pr}} stays open. The run page shows which step stopped, and why."
 edges:
   - from: start
     to: read_card
@@ -267,8 +269,17 @@ edges:
     to: ask_merge
     output: "true"
   - from: ask_merge
-    to: merge
+    to: end_draft
     output: "answered"
+  - from: end_draft
+    to: merge
+    output: "succeeded"
+  - from: end_draft
+    to: not_merged
+    output: "failed"
+  - from: end_draft
+    to: not_merged
+    output: "refused"
   - from: merge
     to: merged
     output: "succeeded"
