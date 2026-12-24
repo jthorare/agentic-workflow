@@ -156,7 +156,7 @@ internal static class JobHost
 
     private static void Register(IServiceCollection services)
     {
-        var options = AwJson.CreateOptions(JsonTypeInfoResolver.Combine(SindriJsonContext.Default, EchoJsonContext.Default));
+        var options = AwJson.CreateOptions(JsonTypeInfoResolver.Combine(SindriJson.Resolver, EchoJsonContext.Default));
         var echo = Rows.Of(ActionClass.Job, "EchoJob", typeof(EchoJobRequest));
         _ = services
             .AddSingleton<BlockedService>()

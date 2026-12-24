@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
-using Aw.Kernel.Json;
 using Aw.Kernel.Services;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
@@ -29,7 +28,7 @@ public sealed class WorkflowRevisionArgumentTests
     private static JsonNode Structured(CallToolResult result) => JsonNode.Parse(result.StructuredContent!.Value.GetRawText())!;   // why: every tool result carries structuredContent
 
     private static ServiceProvider Services(Reads reads) =>
-        new ServiceCollection().AddSingleton(AwJson.CreateOptions(SindriJsonContext.Default)).AddSingleton<IService<GetWorkflowRequest, GetWorkflowResponse>>(reads).BuildServiceProvider();
+        new ServiceCollection().AddSingleton(SindriJson.CreateOptions()).AddSingleton<IService<GetWorkflowRequest, GetWorkflowResponse>>(reads).BuildServiceProvider();
 
     [Fact]
     public async Task A_number_reads_that_revision()
@@ -165,7 +164,7 @@ public sealed class WorkflowRevisionArgumentTests
     }
 
     private static ServiceProvider RunServices(Runs runs) =>
-        new ServiceCollection().AddSingleton(AwJson.CreateOptions(SindriJsonContext.Default))
+        new ServiceCollection().AddSingleton(SindriJson.CreateOptions())
             .AddSingleton<ICallerContextAccessor>(new AsyncLocalCallerContextAccessor(new SequentialIdGenerator()))
             .AddSingleton<IService<RunWorkflowRequest, RunWorkflowResponse>>(runs).BuildServiceProvider();
 
