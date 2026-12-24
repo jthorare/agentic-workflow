@@ -10,6 +10,8 @@ internal sealed class BoardFencing(JsonSerializerOptions json) : IBoardFencing
 {
     public IResult Boards(GetBoardsResponse boards) => McpFencing.JsonResult(boards, json, FencePlan.Boards);
 
+    public IResult Numbers(GetBoardNumbersResponse numbers) => McpFencing.JsonResult(numbers, json, FencePlan.BoardNumbers);
+
     public IResult Card(GetBoardCardResponse card) => McpFencing.JsonResult(card, json, FencePlan.BoardCard);
 
     public IResult BoardCreated(CreateBoardResponse board) => McpFencing.JsonResult(board, json, FencePlan.BoardCreated);

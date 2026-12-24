@@ -10,6 +10,11 @@ internal interface IBoardFencing
     /// <returns>The JSON answer with board and card names, PR titles and authors, issue keys and PR refs fenced.</returns>
     public IResult Boards(GetBoardsResponse boards);
 
+    /// <summary>A board's numbers as a fenced caller reads them.</summary>
+    /// <param name="numbers">The numbers.</param>
+    /// <returns>The JSON answer with the board's name, card titles and step names fenced.</returns>
+    public IResult Numbers(GetBoardNumbersResponse numbers);
+
     /// <summary>One card's answer as a fenced caller reads it.</summary>
     /// <param name="card">The card answer.</param>
     /// <returns>The JSON answer with the card's title, issue key, reopen reason and conflict notes, and each link's and history line's text, fenced.</returns>
