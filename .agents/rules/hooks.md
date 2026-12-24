@@ -272,12 +272,16 @@ The hook stays on. Linear and Slack writes, pushes to main and the destructive-c
   When several remotes point at the repo, each one that was ever fetched must allow the command.
 - **Which repo:** the gh command must target `repo`, and a remote of the session's checkout must point at it on github.com. The
   copy of the file in a fork opens nothing there, because `repo` names the original.
-- **How to write the command:** `gh pr merge 123 --squash -R owner/name`, or with the link of the pull request. Without a repo
-  name it passes only as the first command of the call, in a checkout whose remotes all point at one repo.
-- **What it refuses:** a variable, `$(...)`, a backtick, a glob or a heredoc in the call's gh command, an unknown flag, and the
-  command inside `bash -c`, `eval` or `xargs`. Put a long comment in a file and pass `--body-file`. With several gh commands in
-  one call, each must pass.
-- **A bad file** (missing, broken JSON, another version, no `repo`) keeps the block. An unknown entry is ignored.
+- **How to write the command:** `gh pr merge 123 --squash -R owner/name`, or with the link of the pull request. A command that
+  names no repo is always refused: the hook doesn't guess it from the folder or the remotes.
+- **What it refuses:** a variable, `$(...)`, a backtick or a glob in the gh command, a flag it doesn't know, and a gh command in a
+  loop, an `if`, `timeout`, `bash -c`, `eval` or `xargs`. A heredoc anywhere in the call refuses too. Write a long comment to a
+  file in an earlier call and pass `--body-file`. With several gh commands in one call, each must pass, all for one repo.
+- **Never open:** `--admin`, `--auto` and `--disable-auto`.
+- **A bad file** (missing, broken JSON, another version, no `repo`) keeps the block. So does a payload without the session's
+  folder. An unknown entry is ignored.
+
+The refusal names the cause and the right form.
 
 The guard stops mistakes. It doesn't stop an agent that wants to get around it: that agent can use `gh api`, a script file, or
 write the session's mark (`auto_continued_at` under `$AW_STATE_DIR/judge/sessions/`) or the local git refs. The file also
@@ -287,9 +291,19 @@ works in every repo you clone, so a session there may merge and comment in that 
 other calls.
 
 **Install:** the installed hook is a copy. On each computer the owner runs `bash scripts/install-external-write-guard.sh` from a
-checkout on current `main`. Add `--provider codex`, `cursor` or `antigravity` for each of the other tools in use there. Then run
-`git fetch --all` once in each repo the sessions use, now and after every change to the file: the hook never fetches. Worktrees
-of one repo share the fetch.
+checkout on current `main`. Add `--provider codex`, `cursor` or `antigravity` for each of the other tools in use there.
+
+**Fetch:** the hook never fetches. After every change to the file, fetch the remote that has the repo's address, in each repo the
+sessions use. A plain `git fetch` may fetch another remote, and then an entry that was taken out still counts. Worktrees of one
+repo share the fetch. In this repo the remote is the one for `jthorare/agentic-workflow`. A clone from before the move has only
+the old address, which doesn't count. There, run this once:
+
+```bash
+git remote add jthorare https://github.com/jthorare/agentic-workflow.git
+git fetch jthorare
+```
+
+An address with an SSH host alias (`git@github-work:owner/name`) doesn't count either. Add the https one beside it.
 
 The adapters pass the folder and the command on, so the same file counts for all four. That is tested with payloads in each tool's
 format, not in a live Codex, Cursor or Antigravity session.

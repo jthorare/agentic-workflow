@@ -105,4 +105,3 @@ ZSH_EVAL_CONTEXT # zsh sets it; lease.sh checks for a sourced file with it
 BRIEF_JSON # a shell variable in config/hooks/done-gate.sh holding the `judge brief get` output
 UNTRACKED_LINES # a shell variable in config/hooks/done-gate.sh holding the line count of untracked files
 GH_HOST # gh's own variable (the default GitHub host); config/hooks/external-write-guard.sh refuses when it names another host
-GH_REPO # gh's own variable (the default repo); config/hooks/external-write-guard.sh refuses a gh command without a repo when it is set

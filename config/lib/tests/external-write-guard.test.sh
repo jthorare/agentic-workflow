@@ -281,21 +281,77 @@ test_a_target_that_cannot_be_told_is_refused() {
   # shellcheck disable=SC2016
   for c in 'gh pr merge "$PR" -R acme/app' 'gh pr merge 1 -R "$REPO"' 'gh pr merge 1 -R $(cat repo)' 'gh pr merge `cat pr` -R acme/app' \
            'gh pr merge 1 {-R,other/app}' 'gh pr merge 1 -R acme/app --unknown other/app' 'gh pr merge 1 2 -R acme/app' 'gh pr merge 1 -R' \
-           'GH_REPO=other/app gh pr merge 1' 'export GH_HOST=ghe.example.com; gh pr merge 1 -R acme/app' 'cd /elsewhere && gh pr merge 1' \
-           'gh repo set-default other/app; gh pr merge 1' 'xargs gh pr merge < prs' 'eval "gh pr merge 1 -R acme/app"' \
+           'export GH_HOST=ghe.example.com; gh pr merge 1 -R acme/app' 'xargs gh pr merge < prs' 'eval "gh pr merge 1 -R acme/app"' \
            "gh pr merge 1 -R acme/app -b 'open" $'gh pr comment 1 -R acme/app -F - <<EOF\nhi\nEOF' 'echo "gh pr merge"' \
            "gh pr merge 1 -R 'acme/app other/app'" 'gh pr merge "1" -R "acme/app;x"'; do
     expect_in deny "$r" "$c" "a target the hook can't read is refused"
   done
-  # No repo named, and the checkout has two: gh's own choice can't be read from here.
-  git -C "$r" remote add fork https://github.com/someone/app.git
-  expect_in deny "$r" 'gh pr merge 1' "no repo named and two remotes"
-  git -C "$r" remote remove fork
-  git -C "$r" config remote.up.gh-resolved other/app
-  expect_in deny "$r" 'gh pr merge 1' "gh's default repo is another one"
-  (export GH_REPO=other/app; expect_in deny "$(make_repo "$FULL_CONFIG")" 'gh pr merge 1' "GH_REPO names another repo") || exit 1
-  (export GH_HOST=ghe.example.com; expect_in deny "$(make_repo "$FULL_CONFIG")" 'gh pr merge 1 -R acme/app' "GH_HOST names another host") || exit 1
+  (export GH_HOST=ghe.example.com; expect_in deny "$r" 'gh pr merge 1 -R acme/app' "GH_HOST names another host") || exit 1
   echo "PASS: test_a_target_that_cannot_be_told_is_refused"
+}
+
+# No guess from the remotes, gh's default repo or an earlier `cd`: the command names its repo, or it is refused.
+test_a_command_without_a_repo_is_refused() {
+  local r c
+  r="$(make_repo "$FULL_CONFIG")"
+  for c in 'gh pr merge 1' 'gh pr merge' 'gh pr merge --squash' 'gh pr comment 1 -b hi' 'gh pr review 1 --approve' 'cd /x; gh pr merge 1' \
+           'cd /elsewhere && gh pr merge 1' 'gh repo set-default other/app; gh pr merge 1' 'GH_REPO=acme/app gh pr merge 1' \
+           'gh pr merge 1 -R acme/app --squash && cd /x && gh pr merge 2' $'gh pr comment 1 -R acme/app -b \'x\' &&\ngh pr merge 2'; do
+    expect_in deny "$r" "$c" "no repo named"
+  done
+  (export GH_REPO=acme/app; expect_in deny "$r" 'gh pr merge 1' "GH_REPO in the environment doesn't name it") || exit 1
+  echo "PASS: test_a_command_without_a_repo_is_refused"
+}
+
+# The hook stands inside an allowed checkout here: with the folder missing it must refuse, not look at its own.
+test_a_missing_folder_is_refused() {
+  local r sessions_dir out c edit
+  r="$(make_repo "$FULL_CONFIG")"
+  sessions_dir="$(mktemp -d)"
+  write_session_with_auto_continue "$sessions_dir" "s1"
+  for c in 'gh pr merge 1' 'gh pr merge 1 -R acme/app'; do
+    for edit in 'del(.cwd)' '.cwd = ""' '.cwd = null' '.cwd = "."'; do
+      out="$(cd "$r" && AW_JUDGE_SESSIONS_DIR="$sessions_dir" bash "$HOOK" <<< "$(jq -nc --arg c "$c" --arg d "$r" '{session_id:"s1",cwd:$d,tool_name:"Bash",tool_input:{command:$c}}' | jq -c "$edit")")"
+      [ "$(printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecision')" = deny ] \
+        || { echo "FAIL: '$edit' must refuse: $c -- got $out"; exit 1; }
+    done
+  done
+  echo "PASS: test_a_missing_folder_is_refused"
+}
+
+test_flags_around_the_merge_rules_are_refused() {
+  local r c
+  r="$(make_repo "$FULL_CONFIG")"
+  for c in --admin --admin=true --auto --auto=true --disable-auto --disable-auto=true; do
+    expect_in deny "$r" "gh pr merge 1 -R acme/app $c" "$c goes around the repo's merge rules or merges later"
+    expect_in deny "$r" "gh pr merge 1 $c --squash -R acme/app" "$c in front"
+  done
+  echo "PASS: test_flags_around_the_merge_rules_are_refused"
+}
+
+# Ways to write a second repo or a second command that a reader could miss.
+test_hidden_targets_are_refused() {
+  local r c
+  r="$(make_repo "$FULL_CONFIG")"
+  # shellcheck disable=SC2016
+  for c in 'gh pr merge 1 -R acme/app > o -R other/app' 'gh pr merge 1 -R acme/app 2>&1 -R other/app' 'gh pr merge 1 -R acme/app >&2 -R other/app' \
+           'gh pr merge 1 -R acme/app -dR other/app' 'gh pr merge 1 -R acme/app -- https://github.com/other/app/pull/3' \
+           "gh pr merge 1 -R acme/app; 'gh' \"pr\" me''rge 2 -R other/app" $'gh pr merge 1 -R acme/app; gh \\\n pr merge 2 -R other/app' \
+           'gh pr comment 1 -R acme/app -b x#y; gh pr merge 2 -R other/app' 'gh pr comment 1 -R acme/app -b a\ ; gh pr merge 2 -R other/app' \
+           'gh pr comment 1 -R acme/app -b ok; echo "$(gh pr merge 2 -R other/app)"' \
+           "gh pr merge 1 -R acme/app; echo \$'\\'' ; gh pr merge 2 -R other/app; echo ''" \
+           "gh pr merge 1 -R acme/app; echo \$'\\'' ; gh \"pr\" merge 2 -R other/app; echo '" \
+           "gh pr merge 1 -R acme/app; bash -c 'gh  pr  merge 2 -R other/app'" "gh pr merge 1 -R acme/app; bash -c \$'gh\\tpr merge 2 -R other/app'" \
+           'GH_TOKEN=x gh pr merge 1 -R acme/app' 'if gh pr merge 1 -R acme/app; then echo ok; fi' \
+           "gh pr merge 1 -R acme/app && echo 'done: gh pr merge 1'" 'gh pr comment 1 -R acme/app --body "uses `foo`"' \
+           'gh pr comment 1 -R acme/app -b "$(gh pr merge 2 -R other/app)"' 'gh pr merge 1 -R acme/app; /usr/bin/gh  pr  merge 2 -R other/app' \
+           'gh pr merge 1 -R acme/app; env X=1 gh  pr merge 2 -R other/app' 'gh pr merge 1 -R acme/app >x gh pr merge 2 -R other/app' \
+           'gh pr merge 1 -R acme/app --subject x -R other/app' 'gh pr merge 1 -R acme/app --repo=' 'gh pr merge 1 -R acme/app -t' \
+           'gh pr merge http://github.com/other/app/pull/3' 'gh pr merge HTTPS://github.com/other/app/pull/3 -R acme/app' 'gh pr merge 1 -R acme/app.git' \
+           'gh pr merge 1 -R www.github.com/acme/app' 'gh pr merge 1 -R acme/app; gh pr merge 2 -R other/app # x' $'gh pr merge 1 -R acme/app\r'; do
+    expect_in deny "$r" "$c" "a hidden target or command"
+  done
+  echo "PASS: test_hidden_targets_are_refused"
 }
 
 test_the_repos_config_allows_its_own_three_commands() {
@@ -303,13 +359,20 @@ test_the_repos_config_allows_its_own_three_commands() {
   r="$(make_repo "$FULL_CONFIG")"
   # shellcheck disable=SC2016
   for c in 'gh pr merge 123 --squash --delete-branch -R acme/app' 'gh pr comment 1 -b hi -R acme/app' 'gh pr review 1 --approve --repo acme/app' \
-           'gh pr merge 1' 'gh pr merge' 'gh pr merge 1 -sd -R Acme/App' 'gh pr merge 1 -Racme/app' 'gh pr merge 1 --repo=github.com/acme/app' \
+           'gh pr merge -R acme/app' 'gh pr merge 1 -sd -R Acme/App' 'gh pr merge 1 -Racme/app' 'gh pr merge 1 --repo=github.com/acme/app' \
            'gh pr merge https://github.com/acme/app/pull/1 --squash' 'gh pr merge https://github.com/acme/app/pull/1#issuecomment-2' \
            'cd /elsewhere && gh pr merge 1 -R acme/app' 'gh pr merge 1 -R acme/app 2>&1 | tail -3' 'gh pr merge 1 -R acme/app > out.txt; echo $?' \
            "gh pr comment 1 -R acme/app --body 'see https://github.com/other/app/pull/9; costs \$5 & \"more\"'" \
            "gh pr comment 1 -R acme/app -b 'I ran gh pr merge 2 -R other/app by hand'" 'gh pr comment 1 -R acme/app --body-file /tmp/b.md' \
            $'gh pr merge 1 \\\n  -R acme/app' $'gh pr merge 1 -R acme/app\ngh pr review 2 -c -b ok -R acme/app' \
-           'gh pr merge 1 --match-head-commit abc123 -R acme/app # gh pr merge 2'; do
+           'gh pr merge 1 --match-head-commit abc123 -R acme/app # gh pr merge 2' \
+           'gh pr merge 12 -R acme/app --squash --match-head-commit 0123456789abcdef0123456789abcdef01234567' \
+           'gh pr review 12 -R acme/app --approve --body-file /tmp/f.md' 'gh pr merge 12 -R acme/app --squash --delete-branch=true' \
+           'gh pr comment 12 -R acme/app --body ""' 'gh pr comment 12 -R acme/app --body-file /tmp/f.md --attach /tmp/a.png' \
+           'gh pr view 1 -R acme/app --json state && gh pr merge 1 -R acme/app --squash 2>&1 | tail -5 || true' \
+           'gh pr merge 1 -R acme/app &> /tmp/o' $'gh pr merge 1 -R acme/app\t--squash\t-d' $'# don\'t stop\ngh pr merge 1 -R acme/app' \
+           $'gh pr comment 1 -R acme/app --body \'a\n# don\'\\\'\'t\nb\'' 'unset GH_TOKEN; gh pr merge 1 -R acme/app' \
+           'gh pr merge 1 -R acme/app; gh api -X PUT repos/other/app/pulls/2/merge' 'gh pr merge other:branch -R acme/app'; do
     expect_in allow "$r" "$c" "the repo's own config opens it"
   done
   for url in git@github.com:acme/app.git ssh://git@github.com/acme/app https://github.com/acme/app/; do
@@ -343,7 +406,6 @@ test_several_remotes_for_the_same_repo() {
   r="$(make_repo "$FULL_CONFIG")"
   git -C "$r" remote add a-ssh git@github.com:acme/app.git
   expect_in allow "$r" 'gh pr merge 1 -R acme/app' "a second remote that was never fetched is skipped"
-  expect_in allow "$r" 'gh pr merge 1' "two remotes, one repo: no -R needed"
   git -C "$r" update-ref refs/remotes/a-ssh/main HEAD
   expect_in allow "$r" 'gh pr merge 1 -R acme/app' "both remotes know the file"
   # They disagree: which one is newer can't be told without the network, so both must allow. Either one can be first.
@@ -360,6 +422,62 @@ test_several_remotes_for_the_same_repo() {
   echo "PASS: test_several_remotes_for_the_same_repo"
 }
 
+# The repo moved: the clone has its old address as `origin`, and maybe the new one beside it.
+test_the_old_address_of_the_repo() {
+  local r
+  r="$(make_repo "$FULL_CONFIG")"
+  git -C "$r" remote add origin https://github.com/old/app.git
+  expect_in allow "$r" 'gh pr merge 1 -R acme/app' "the new address has the file, the old one was never fetched"
+  git -C "$r" update-ref refs/remotes/origin/main HEAD
+  git -C "$r" update-ref -d refs/remotes/up/main
+  expect_in deny "$r" 'gh pr merge 1 -R acme/app' "only the old address has the file"
+  expect_reason "$r" 'gh pr merge 1 -R acme/app' 'git fetch up'
+  git -C "$r" remote remove up
+  expect_in deny "$r" 'gh pr merge 1 -R acme/app' "only the old address is a remote"
+  expect_reason "$r" 'gh pr merge 1 -R acme/app' 'git remote add acme https://github.com/acme/app.git' 'git fetch acme'
+  echo "PASS: test_the_old_address_of_the_repo"
+}
+
+# $1 checkout, $2 command, then the texts the refusal must hold.
+expect_reason() {
+  local sessions_dir out r="$1" c="$2" want
+  shift 2
+  sessions_dir="$(mktemp -d)"
+  write_session_with_auto_continue "$sessions_dir" "s1"
+  out="$(AW_JUDGE_SESSIONS_DIR="$sessions_dir" bash "$HOOK" <<< "$(jq -nc --arg c "$c" --arg d "$r" '{session_id:"s1",cwd:$d,tool_name:"Bash",tool_input:{command:$c}}')" | jq -r '.hookSpecificOutput.permissionDecisionReason // "allowed"')"
+  for want in 'gh pr merge 123 --squash -R owner/name' "$@"; do
+    case "$out" in
+      *"$want"*) ;;
+      *) echo "FAIL: the refusal of '$c' must say '$want', got: $out"; exit 1 ;;
+    esac
+  done
+}
+
+# An unattended session reads only the refusal: it names the real cause, not advice the command already follows.
+test_the_refusal_names_the_cause() {
+  local r
+  r="$(make_repo '{"version":1,"externalWriteGuard":{"repo":"acme/app","allowUnattended":["gh pr merge","gh pr comment"]}}')"
+  expect_reason "$r" 'gh pr merge 1' 'names no repo'
+  # shellcheck disable=SC2016
+  expect_reason "$r" 'gh pr merge 1 -R acme/app --match-head-commit "$SHA"' 'a variable'
+  # shellcheck disable=SC2016
+  expect_reason "$r" $'gh pr comment 1 -R acme/app --body "$(cat <<\'EOF\'\nhi\nEOF\n)"' '$(...)' '--body-file'
+  expect_reason "$r" $'cat > /tmp/b.md <<\'EOF\'\nhi\nEOF\ngh pr comment 1 -R acme/app --body-file /tmp/b.md' 'a heredoc' 'an earlier call'
+  # shellcheck disable=SC2016
+  expect_reason "$r" 'for n in 1 2; do gh pr merge $n -R acme/app; done' 'a loop'
+  expect_reason "$r" 'timeout 60 gh pr merge 1 -R acme/app' 'timeout'
+  expect_reason "$r" 'gh pr merge 1 -R acme/app --admin' '--admin'
+  expect_reason "$r" 'gh pr merge 1 -R acme/app --auto' '--auto'
+  expect_reason "$r" 'gh pr merge 1 -R acme/app --nope' 'a flag'
+  expect_reason "$r" 'gh pr merge 1 -R acme/app -R other/app' 'one repo'
+  expect_reason "$r" "gh pr merge 1 -R acme/app -b 'open" 'quote'
+  expect_reason "$r" 'gh pr merge 1 -R other/app' 'no remote' 'other/app'
+  expect_reason "$r" 'gh pr review 1 --approve -R acme/app' 'up/main' 'git fetch up'
+  expect_reason "$(make_repo '')" 'gh pr merge 1 -R acme/app' 'up/main' 'git fetch up'
+  expect_reason '' 'gh pr merge 1 -R acme/app' 'folder'
+  echo "PASS: test_the_refusal_names_the_cause"
+}
+
 test_gh_deny_reason_names_the_config_file() {
   local sessions_dir out
   sessions_dir="$(mktemp -d)"
@@ -367,9 +485,6 @@ test_gh_deny_reason_names_the_config_file() {
   out="$(run_guard "$sessions_dir" 'gh pr merge 123')"
   echo "$out" | jq -e '.hookSpecificOutput.permissionDecisionReason | contains(".agentic-workflow/hooks.json")' > /dev/null \
     || { echo "FAIL: the gh deny reason must name the config file, got $out"; exit 1; }
-  # An unattended session reads only this text: it must say how to write the command.
-  echo "$out" | jq -e '.hookSpecificOutput.permissionDecisionReason | contains("-R owner/name") and contains("no variables") and contains("--body-file")' > /dev/null \
-    || { echo "FAIL: the gh deny reason must say what a plain command is, got $out"; exit 1; }
   # The config can't open Linear or Slack, so their reason must not name it.
   out="$(AW_JUDGE_SESSIONS_DIR="$sessions_dir" bash "$HOOK" <<< '{"session_id":"s1","tool_name":"mcp__claude_ai_Linear__save_issue","tool_input":{}}')"
   echo "$out" | jq -e '.hookSpecificOutput.permissionDecisionReason | contains("hooks.json") | not' > /dev/null \
@@ -398,6 +513,27 @@ test_the_config_works_through_the_adapters() {
     done
   done
   echo "PASS: test_the_config_works_through_the_adapters"
+}
+
+# The tool may run the command in a folder of its own, which the adapters don't pass on: without a named repo it is refused.
+test_a_tools_own_folder_is_never_guessed() {
+  local r o sessions_dir a payload out
+  r="$(make_repo "$FULL_CONFIG")"
+  o="$(make_repo "$FULL_CONFIG")"
+  git -C "$o" remote set-url up https://github.com/other/app.git
+  sessions_dir="$(mktemp -d)"
+  write_session_with_auto_continue "$sessions_dir" "s1"
+  for a in codex cursor antigravity; do
+    case "$a" in
+      codex) payload="$(jq -nc --arg d "$r" --arg o "$o" '{session_id:"s1",cwd:$d,hook_event_name:"PreToolUse",tool_name:"exec_command",tool_input:{cmd:"gh pr merge 1",workdir:$o}}')" ;;
+      cursor) payload="$(jq -nc --arg d "$r" '{conversation_id:"s1",hook_event_name:"beforeShellExecution",cwd:"",workspace_roots:[$d],command:"gh pr merge 1"}')" ;;
+      antigravity) payload="$(jq -nc --arg d "$r" --arg o "$o" '{conversationId:"s1",hookEventName:"PreToolUse",workspacePaths:[$d],toolCall:{name:"run_command",args:{CommandLine:"gh pr merge 1",Cwd:$o},id:"1"}}')" ;;
+    esac
+    out="$(cd "$r" && AW_HOOK_COST_DISABLE=1 AW_JUDGE_SESSIONS_DIR="$sessions_dir" bash "$ROOT/config/hooks/adapters/$a.sh" "$HOOK" <<< "$payload" 2> /dev/null)" || true
+    [ "$(printf '%s' "${out:-null}" | jq -r '.hookSpecificOutput.permissionDecision? // .permission? // .decision? // "allow"')" = deny ] \
+      || { echo "FAIL: $a: a command without a repo must be refused, got '$out'"; exit 1; }
+  done
+  echo "PASS: test_a_tools_own_folder_is_never_guessed"
 }
 
 # This repo's own file, against the JSON Schema: it is valid, and an entry the hook ignores is a finding.
@@ -453,6 +589,13 @@ test_changed_working_copy_does_not_count
 test_the_config_works_through_the_adapters
 test_a_fork_remote_beside_the_repo_changes_nothing
 test_several_remotes_for_the_same_repo
+test_a_command_without_a_repo_is_refused
+test_a_missing_folder_is_refused
+test_flags_around_the_merge_rules_are_refused
+test_hidden_targets_are_refused
+test_a_tools_own_folder_is_never_guessed
+test_the_old_address_of_the_repo
+test_the_refusal_names_the_cause
 test_gh_deny_reason_names_the_config_file
 test_this_repos_config_matches_its_schema
 echo "All external-write-guard tests passed."

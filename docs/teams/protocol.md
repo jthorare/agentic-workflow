@@ -60,7 +60,7 @@ Merge fast, fix after: a review and a build come before the merge, the full test
 3. Build the whole solution with warnings as errors.
 4. If you resolved a conflict, the reviewer reads the merge too.
 5. Push. Comment `proof`: head sha, main's sha, the build's result, the reviewer's verdict, and what you did with it in the running app.
-6. Fetch main again. If a project changed on both sides, or one that uses the other, go back to step 2. Otherwise merge with `gh pr merge --squash --match-head-commit <head sha>`.
+6. Fetch main again. If a project changed on both sides, or one that uses the other, go back to step 2. Otherwise merge with `gh pr merge <number> -R jthorare/agentic-workflow --squash --match-head-commit <head sha>`. Write the values out: a hook refuses variables, and a command without `-R`.
 
 - **Tests run alongside.** Start the tests of the projects you touched with the build. They don't hold the merge. Add their counts (passed, skipped, failed) to the proof, and repair what they show in the next PR.
 - **Tests do hold the merge** for a ledger migration, and for code that publishes, merges, spends or deletes.

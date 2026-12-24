@@ -33,7 +33,7 @@ Every PR ends in these steps. A red or broken main goes first in line and skips 
 | 2. Repair what blocks | `/addressReview` | builder | commits, and an answer in each thread | a blocking finding is open after 3 rounds: the lead changes the plan |
 | 3. Merge newest main in, build, push, `proof` | none, protocol section 5 | builder | the proof comment with both shas | the build fails |
 | 4. Read a merge that had a conflict | `/review` | reviewer | a verdict | a new blocking finding |
-| 5. Take it out of draft, then merge that exact head | `gh pr ready`, then `gh pr merge --squash --match-head-commit`. GitHub refuses to merge a draft. Do both only after the review is OK and the tests that hold this merge passed | **lead** | the commit on main | the tests hold it: ledger migration, or code that publishes, merges, spends or deletes |
+| 5. Take it out of draft, then merge that exact head | `gh pr ready`, then `gh pr merge <number> -R jthorare/agentic-workflow --squash --match-head-commit <head sha>`. GitHub refuses to merge a draft. Do both only after the review is OK and the tests that hold this merge passed | **lead** | the commit on main | the tests hold it: ledger migration, or code that publishes, merges, spends or deletes |
 | 6. Use it for the real task | none | author, then the team named in the PR | `done`, then `tried` | it doesn't work: a `[fault]` |
 
 **Who merges.** By hand: the lead of the team, with no question to the owner. A card on a Sindri board: the board's setting decides, and its default is to ask the owner.
