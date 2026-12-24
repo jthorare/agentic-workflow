@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/ios-test-computer.sh with a stub sindri, sshd and ssh in a temp HOME: the owner's home is refused, stop ends only its
 # own processes, two starts make one computer, ssh is loopback only, and no model program or owner token reaches it.
-# No real Sindri, sshd or ~/.ssh is touched. Needs python3, perl and jq. Run: bash scripts/tests/ios-test-computer.test.sh
+# No real Sindri, sshd, tmux, jq or ~/.ssh is used, and Homebrew is not on the PATH. Needs python3 and perl. Run: bash scripts/tests/ios-test-computer.test.sh
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 SCRIPT="$ROOT/scripts/ios-test-computer.sh"
@@ -46,9 +46,9 @@ case "$1 ${2:-}" in
     [ ! -e "$here/detach" ] || (cd "$HOME/work" && exec sh -c 'exec nohup sleep 300 > /dev/null 2>&1 & echo $!') > "$here/detached"
     printf '{"pid":%s,"temporal":{"pid":%s},"token":"t"}\n' "$$" "$temporal" > "$AW_SINDRI_HOME/control.json"
     exec sleep 300 ;;
-  "stop "*) pid="$(jq -r .pid "$AW_SINDRI_HOME/control.json" 2> /dev/null)"; [ -z "$pid" ] || kill "$pid" 2> /dev/null; rm -f "$AW_SINDRI_HOME/control.json" ;;
+  "stop "*) pid="$(sed -n 's/^{"pid":\([0-9]*\).*/\1/p' "$AW_SINDRI_HOME/control.json" 2> /dev/null)"; [ -z "$pid" ] || kill "$pid" 2> /dev/null; rm -f "$AW_SINDRI_HOME/control.json" ;;
   "remote status")
-    pid="$(jq -r .pid "$AW_SINDRI_HOME/control.json" 2> /dev/null)"
+    pid="$(sed -n 's/^{"pid":\([0-9]*\).*/\1/p' "$AW_SINDRI_HOME/control.json" 2> /dev/null)"
     [ -n "$pid" ] && kill -0 "$pid" 2> /dev/null && { echo '{"listening":true}'; exit 0; }
     echo '{"listening":false}'; exit 1 ;;
   *) : ;;
@@ -80,9 +80,19 @@ chmod +x "$TMP/stubs/"*
 
 free_port() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])'; }
 PORT="$(free_port)"; REMOTE="$(free_port)"; SSHPORT="$(free_port)"
+# The owner's tmux and jq are stand-ins. The script must never reach the real ones: they are not on this PATH.
+printf '#!/bin/sh\necho "$@" >> "$(dirname "$0")/tmux.calls"\n' > "$TMP/owner-bin/tmux"
+printf '#!/bin/sh\nexit 1\n' > "$TMP/owner-bin/jq"
+chmod 755 "$TMP/owner-bin/tmux" "$TMP/owner-bin/jq"
+SAFE_PATH="$TMP/owner-bin:/usr/bin:/bin:/usr/sbin:/sbin"
+# Mode, content, write time and change time of files that must stay as they are.
+state_of() { python3 -c 'import hashlib,os,sys
+for f in sys.argv[1:]:
+    s=os.stat(f); print(oct(s.st_mode), s.st_mtime_ns, s.st_ctime_ns, hashlib.md5(open(f,"rb").read()).hexdigest())' "$@"; }
+
 # Every run is the owner's shell with secrets in it.
 run() {
-  (cd "$TMP" && env HOME="$TMP/home" PATH="$TMP/owner-bin:$PATH" GH_TOKEN=s1 ANTHROPIC_API_KEY=s2 OPENAI_API_KEY=s3 SSH_AUTH_SOCK=/s4 \
+  (cd "$TMP" && env HOME="$TMP/home" PATH="$SAFE_PATH" GH_TOKEN=s1 ANTHROPIC_API_KEY=s2 OPENAI_API_KEY=s3 SSH_AUTH_SOCK=/s4 \
     TZ="${ZONE:-UTC}" AW_FLEET_DIR=/s5 CLAUDECODE=1 LINEAR_API_KEY=s6 AW_TEST_SECRET=s7 \
     IOS_TEST_DIR="${DIR:-$TMP/c}" IOS_TEST_SINDRI="$TMP/stubs/sindri" IOS_TEST_SSHD="$TMP/stubs/sshd" IOS_TEST_SSH="$TMP/stubs/ssh" \
     IOS_TEST_PORT="${P:-$PORT}" IOS_TEST_REMOTE_PORT="$REMOTE" IOS_TEST_SSH_PORT="$SSHPORT" bash "$SCRIPT" "$@") 2>&1
@@ -102,7 +112,7 @@ for d in "$H" "$H/inside" "$TMP/home/.agentic-workflow" "$TMP/link" "$TMP/link/x
 done
 has "it says why" "owner's" "$(DIR="$TMP/link" run start)"
 mkdir -p "$TMP/custom"
-out="$(cd "$TMP" && env HOME="$TMP/home" AW_SINDRI_HOME="$TMP/custom" IOS_TEST_DIR="$TMP/custom" bash "$SCRIPT" start 2>&1)"; ok "the caller's AW_SINDRI_HOME is refused too" 2 $?
+out="$(cd "$TMP" && env HOME="$TMP/home" PATH="$SAFE_PATH" AW_SINDRI_HOME="$TMP/custom" IOS_TEST_DIR="$TMP/custom" bash "$SCRIPT" start 2>&1)"; ok "the caller's AW_SINDRI_HOME is refused too" 2 $?
 out="$(DIR="$TMP/stubs" run start)"; ok "a folder it did not make is refused" 2 $?
 out="$(DIR="$TMP/stubs" run stop)"; ok "and stop does not remove it" 2 $?
 ok "which is still there" yes "$([ -x "$TMP/stubs/sindri" ] && echo yes)"
@@ -145,10 +155,7 @@ ok "every refusing stub is found in the test folder" "" "$(awk -v d="$TMP/c/bin/
 ok "all eight" 8 "$(wc -l < "$TMP/c/s/refusing.txt" 2> /dev/null | tr -d ' ')"
 ok "PATH is the test bin and the system's" "$TMP/c/bin:/usr/bin:/bin:/usr/sbin:/sbin" "$(sed -n 's/^PATH=//p' "$ENVF" 2> /dev/null)"
 
-if command -v tmux > /dev/null; then
-  n=0; while [ "$n" -lt 50 ] && ! ls "$TMP"/c/state/fleet/*/*.json > /dev/null 2>&1; do sleep 0.2; n=$((n + 1)); done
-  ok "the stand-in terminal reports itself to the Wall" 1 "$(ls "$TMP"/c/state/fleet/*/*.json 2> /dev/null | wc -l | tr -d ' ')"
-fi
+has "a terminal with the stand-in claude is asked for" "-L stand-in new-session -d -s stand-in" "$(cat "$TMP/owner-bin/tmux.calls" 2> /dev/null)"
 
 echo "No_owner_token_is_in_its_environment"
 ALLOWED='^(HOME|PATH|SHELL|TERM|LANG|TMPDIR|USER|LOGNAME|DOTNET_ROOT|DOTNET_CLI_TELEMETRY_OPTOUT|AW_SINDRI_HOME|AW_SINDRI_PORT|AW_SINDRI_REMOTE_PORT|AW_STATE_DIR|AW_SINDRI_APP_NO_MCP|AW_TOOLKIT|TMUX_TMPDIR|GIT_CONFIG_GLOBAL|GIT_CONFIG_NOSYSTEM|GIT_SSH_COMMAND|GIT_TERMINAL_PROMPT|PWD|SHLVL|_|OLDPWD|__CF_USER_TEXT_ENCODING|SSH_CONNECTION)='
@@ -221,6 +228,27 @@ rm "$TMP/stubs/nologin"
 run stop > /dev/null
 ok "and a later stop ends it" no "$(alive "${sshd:-0.0}")"
 kill "${sshd:-}" 2> /dev/null
+
+echo "A_start_over_a_kept_folder_changes_nothing_outside_it"
+: > "$TMP/stubs/nologin"
+run start > /dev/null
+before="$(state_of "$TMP/owner-bin/tmux" "$TMP/owner-bin/jq")"
+run start > /dev/null
+ok "the programs behind tmux and jq are as before" "$before" "$(state_of "$TMP/owner-bin/tmux" "$TMP/owner-bin/jq")"
+ok "no link leads to them" "" "$(find "$TMP/c/bin" -type l | tr '\n' ' ')"
+rm "$TMP/stubs/nologin"
+# Links that something left in the folder, where start and stop write.
+mkdir -p "$TMP/outside/dir"
+for f in a b c d e; do echo "outside $f" > "$TMP/outside/$f"; chmod 644 "$TMP/outside/$f"; done
+before="$(state_of "$TMP"/outside/?)"
+plant() { rm -rf "${TMP:?}/c/$2"; ln -s "$TMP/outside/$1" "$TMP/c/$2"; }
+plant a bin/tmux; plant b bin/claude; plant c home/.gitconfig; plant d log/serve.log; plant e state/launcher.json; plant dir tmp
+out="$(run start)"; ok "start over them" 0 $?
+ok "what they pointed at is as before" "$before" "$(state_of "$TMP"/outside/?)"
+plant a log/stop.log; plant b pids.kept
+run stop > /dev/null
+ok "and after stop" "$before" "$(state_of "$TMP"/outside/?)"
+ok "nothing was made outside" "" "$(ls -A "$TMP/outside/dir")"
 
 echo "macOS refuses a user's sshd"
 : > "$TMP/stubs/refuse"
