@@ -15,7 +15,7 @@ namespace Aw.Sindri.Tests.Sandbox.Seatbelt;
 /// passes <see cref="SeatbeltSandbox.SelfCheck"/> (including <c lang="text">getcwd()</c> inside the worktree) while keeping sibling private files strictly unreadable.
 /// </summary>
 [Lane(TestLane.Integration)]
-public sealed class SeatbeltMacOsRealExecTests : IDisposable
+public sealed partial class SeatbeltMacOsRealExecTests : IDisposable
 {
     private readonly string _temp;
     private readonly string _root;
