@@ -81,4 +81,14 @@ public sealed class SecretScanKeyGuardTests
         var finding = Assert.Single(found);
         Assert.Equal(1, finding.Line);
     }
+
+    [Fact]
+    public void A_header_mentioned_at_the_top_of_a_big_new_file_gives_nothing()
+    {
+        IReadOnlyList<string> texts = [MadeUpKey.Begin("RSA") + " is the header line", .. Enumerable.Repeat("An ordinary line of a long document that says nothing about keys.", 100_000)];
+
+        var found = SecretScan.Findings(Rule, MadeUpKey.Added("docs/long.md", 1, texts), _finder);
+
+        Assert.Empty(found);   // a scan of the joined text that ran out of time would be a finding
+    }
 }
