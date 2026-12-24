@@ -363,4 +363,34 @@ for cmd in "cd \"$PROFILED\" && git worktree add ../wt" "git -C \"$MANAGED\" wor
 done
 check "slowest run under the ${BUDGET_MS} ms budget (was ${worst} ms)" "$([ "$worst" -lt "$BUDGET_MS" ] && echo yes || echo no)" "yes"
 
+# 22. Text that is not ASCII, in a UTF-8 locale. The macOS awk reads byte by byte, met half a character and stopped, so
+# the hook denied the call with an awk error. Each deny row asks for the hook's own BLOCKED line, not only exit 2.
+if locale -a 2>/dev/null | grep -Ei '^en_US\.utf-?8$' >/dev/null; then # no -q: it would end the pipe early under pipefail
+  A=$'\xe2\x86\x92'; E=$'\xc3\xa9'
+  utf8() { # utf8 <cwd> <command> [env assignments...]
+    local cwd="$1" payload; payload="$(jq -nc --arg c "$2" '{tool_name:"Bash",tool_input:{command:$c}}')"; shift 2
+    ERR="$(cd "$cwd" && printf '%s' "$payload" | env LC_ALL=en_US.UTF-8 "$@" bash "$HOOK" 2>&1 >/dev/null)"
+    RC=$?
+  }
+  for cmd in "echo \"a $A b\"" "echo 'a $A b'" "echo a $A b" "echo \"$E\" && git status" "echo \"$A git worktree add ../wt\""; do
+    utf8 "$MANAGED" "$cmd"
+    check "UTF-8 locale: $cmd allowed" "$RC" "0"
+    check "UTF-8 locale: $cmd says nothing" "$ERR" ""
+  done
+  for cmd in "echo \"a $A b\" && git worktree add ../wt" "git worktree add ../wt # it's $A" "git worktree add \"../w${A}t\"" \
+    "git worktree add ../w${E}t feat/x" "git commit -m '$A' ; git worktree add -b x ../wt" "echo \\$A && git worktree add ../wt"; do
+    utf8 "$MANAGED" "$cmd"
+    check "UTF-8 locale: $cmd denied" "$RC" "2"
+    check "UTF-8 locale: $cmd denied by the hook" "$(printf '%s' "$ERR" | grep -c '^BLOCKED:')" "1"
+  done
+  # A profiled repo whose path is not ASCII, in a flow item whose name is not ASCII either.
+  UNI="$WORK/pro${E}-$A"; mkdir -p "$UNI"
+  printf 'version: 1\nrepos:\n  - { name: "%s", path: "%s" }\n' "$A$E" "$UNI" > "$WORK/uni.yaml"
+  utf8 "$OUTSIDE" "git -C \"$UNI\" worktree add ../wt" "AW_SINDRI_PROFILE=$WORK/uni.yaml"
+  check "UTF-8 locale: profiled repo with a non-ASCII path denied" "$RC" "2"
+  check "UTF-8 locale: profiled repo with a non-ASCII path names sindri" "$(printf '%s' "$ERR" | grep -c 'sindri worktree create')" "1"
+else
+  echo "ok - UTF-8 locale rows skipped: en_US.UTF-8 is not installed"
+fi
+
 exit "$fail"
