@@ -19,6 +19,7 @@ namespace Aw.Sindri.Tests.Control;
 public sealed class ServeLauncherContractTests : ControlPlaneLauncherContract, IDisposable
 {
     private const string Perl = "/usr/bin/perl";
+    private const int BackgroundPriority = 4;   // what 'ps -o pri' shows for macOS's background class
     private const UnixFileMode OwnerFile = UnixFileMode.UserRead | UnixFileMode.UserWrite;
     private readonly TempHome _home = new();
 
@@ -92,6 +93,28 @@ public sealed class ServeLauncherContractTests : ControlPlaneLauncherContract, I
     }
 
     [Fact]
+    public void The_child_of_a_background_parent_runs_at_normal_priority()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "the background class that children inherit is macOS's");
+        // 'sleep' stands for serve, and the process it starts for serve's own children (Temporal)
+        var path = Stub("sleep 60 &\necho \"grandchild $!\"\nwait");
+        using var child = new ServeLauncher(Settings, path, ["/usr/sbin/taskpolicy", "-b"]).Launch().Value;
+        var grandchild = 0;
+        try
+        {
+            WaitFor(() => (grandchild = Grandchild(child.LogPath)) != 0, TimeSpan.FromSeconds(60));
+
+            Assert.True(Priority(child.Pid) > BackgroundPriority, "serve is in the background class");
+            Assert.True(Priority(grandchild) > BackgroundPriority, "serve's child is in the background class");
+        }
+        finally
+        {
+            using var running = Process.GetProcessById(child.Pid);
+            running.Kill(entireProcessTree: true);
+        }
+    }
+
+    [Fact]
     public async Task An_exec_that_fails_leaves_an_error_line_in_the_log()
     {
         Assert.SkipUnless(File.Exists(Perl), "without /usr/bin/perl the exec error is the shell's own text");
@@ -103,7 +126,17 @@ public sealed class ServeLauncherContractTests : ControlPlaneLauncherContract, I
         Assert.StartsWith($"SND-CLI-002 exec {missing}: ", child.LastError(), StringComparison.Ordinal);
     }
 
-    private ServeLauncher Over(string executable) => new(new SindriSettings(SindriHome, Path.Combine(_home.Path, "profile.yaml")), executable);
+    private SindriSettings Settings => new(SindriHome, Path.Combine(_home.Path, "profile.yaml"));
+
+    private ServeLauncher Over(string executable) => new(Settings, executable);
+
+    private static int Priority(int pid) => int.Parse(Ps("pri", pid), CultureInfo.InvariantCulture);
+
+    private static int Grandchild(string log)
+    {
+        var line = File.Exists(log) ? File.ReadAllLines(log).LastOrDefault(l => l.StartsWith("grandchild ", StringComparison.Ordinal)) : null;
+        return line is null ? 0 : int.Parse(line.AsSpan("grandchild ".Length), CultureInfo.InvariantCulture);
+    }
 
     private string Stub(string body)
     {
@@ -123,11 +156,12 @@ public sealed class ServeLauncherContractTests : ControlPlaneLauncherContract, I
         return text;
     }
 
-    private static void WaitFor(Func<bool> condition)
+    private static void WaitFor(Func<bool> condition, TimeSpan? within = null)
     {
+        var limit = within ?? TimeSpan.FromSeconds(5);
         for (var waited = 0; !condition(); waited += 20)
         {
-            Assert.True(waited < 5000, "the condition didn't hold within 5 s");
+            Assert.True(waited < limit.TotalMilliseconds, "the condition didn't hold in time");
             RealTime.Sleep(TimeSpan.FromMilliseconds(20));
         }
     }

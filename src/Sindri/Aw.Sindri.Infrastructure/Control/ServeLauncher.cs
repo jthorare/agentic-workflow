@@ -21,6 +21,7 @@ internal sealed class ServeLauncher : IControlPlaneLauncher
     private const string Perl = "/usr/bin/perl";
     private readonly SindriSettings _settings;
     private readonly string? _executable;
+    private readonly IReadOnlyList<string> _parent;
 
     /// <summary>The launcher of this binary's own 'serve'.</summary>
     /// <param name="settings">Where the logs go.</param>
@@ -32,10 +33,12 @@ internal sealed class ServeLauncher : IControlPlaneLauncher
     /// <summary>The launcher of <paramref name="executable"/>'s 'serve' (a stub in the contract tests).</summary>
     /// <param name="settings">Where the logs go.</param>
     /// <param name="executable">The executable, or null when unknown.</param>
-    internal ServeLauncher(SindriSettings settings, string? executable)
+    /// <param name="parent">The command that starts the shell, so a test can start it from a background parent.</param>
+    internal ServeLauncher(SindriSettings settings, string? executable, IReadOnlyList<string>? parent = null)
     {
         _settings = settings;
         _executable = executable;
+        _parent = parent ?? [];
     }
 
     public Result<ILaunchedProcess> Launch()
@@ -54,7 +57,8 @@ internal sealed class ServeLauncher : IControlPlaneLauncher
         var detach = File.Exists(Perl)
             ? $"exec {Perl} -MPOSIX -e 'POSIX::setsid() == -1 and die \"SND-CLI-002 setsid: $!\\n\"; exec @ARGV or die \"SND-CLI-002 exec $ARGV[0]: $!\\n\"'"
             : "echo \"sindri: /usr/bin/perl not found, so serve runs in this terminal's session (not detached)\" >>\"$1\"; exec";
-        var process = Process.Start(ChildEnvironment.Start("/bin/sh", ["-c", $"umask 077; {detach} \"$0\" serve </dev/null >>\"$1\" 2>&1", self, log]));
+        string[] command = [.. _parent, "/bin/sh", "-c", $"umask 077; {detach} \"$0\" serve </dev/null >>\"$1\" 2>&1", self, log];
+        var process = Process.Start(ChildEnvironment.Start(command[0], command[1..]));
         if (process is null)
         {
             return SindriErrors.StartFailed.With("/bin/sh didn't start");
