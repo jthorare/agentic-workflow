@@ -10,6 +10,7 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 internal static class BoardText
 {
     private const int Joiner = 0x200D;
+    private const int MaxIndent = 16;
 
     /// <summary>
     /// The text without ANSI escape sequences, control characters and Unicode format characters (direction controls, zero-width characters, tag characters); runs of white space
@@ -53,7 +54,7 @@ internal static class BoardText
     }
 
     /// <summary>
-    /// <see cref="Clean"/> for text of several lines, such as a question that holds a whole plan: each line is cleaned on its own and keeps its leading spaces, and empty lines in a row become one.
+    /// <see cref="Clean"/> for text of several lines, such as a question that holds a whole plan: each line is cleaned on its own and keeps its leading spaces (at most sixteen, so none can push the text out of sight), and empty lines in a row become one.
     /// </summary>
     /// <param name="text">The text as served.</param>
     /// <returns>The text to draw; empty for null and for text with nothing visible in it.</returns>
@@ -65,7 +66,7 @@ internal static class BoardText
             var clean = Clean(line);
             if (clean.Length > 0)
             {
-                lines.Add(new string(' ', line.Length - line.TrimStart(' ').Length) + clean);
+                lines.Add(new string(' ', Math.Min(line.Length - line.TrimStart(' ').Length, MaxIndent)) + clean);
             }
             else if (lines is [.., { Length: > 0 }])
             {
