@@ -79,7 +79,7 @@ internal sealed class SandboxLaunch(ISandbox sandbox, ISessionCap cap, ISandboxL
             return planned.Error;
         }
 
-        var plan = planned.Value;
+        var plan = NamingPersonalHooks(request, planned.Value);
         _plans[plan.Launch] = plan;
         var staged = await Stage(request, plan, argv, cancellationToken).ConfigureAwait(false);
         if (staged.IsError)
@@ -108,6 +108,40 @@ internal sealed class SandboxLaunch(ISandbox sandbox, ISessionCap cap, ISandboxL
 
         var scoped = options.Scope is { } scope ? scope(plan.Launch, limits, wrapped.Value) : SystemdScopeArgv.Start(options.SystemdRun, plan.Launch, limits, wrapped.Value);
         return new PreparedSandbox(plan.ToSummary(), scoped, staged.Value.Home, plan.RunDirectory);
+    }
+
+    // #6182: the stored plan names the personal hooks the session can't run, so 'sandbox show' says why one does nothing. Advisory: it never refuses a launch.
+    internal static SandboxPlan NamingPersonalHooks(SandboxRequest request, SandboxPlan plan)
+    {
+        var path = plan.Environment.FirstOrDefault(static v => string.Equals(v.Name, "PATH", StringComparison.Ordinal))?.Value;
+        if (request.Login is not { } login || path is null)
+        {
+            return plan;
+        }
+
+        List<string> notes = [];
+        foreach (var (variable, file) in (ReadOnlySpan<(string, string)>)[("CLAUDE_CONFIG_DIR", SessionHookFiles.ClaudeFile), ("CODEX_HOME", SessionHookFiles.CodexFile)])
+        {
+            if (!login.Environment.TryGetValue(variable, out var config))
+            {
+                continue;
+            }
+
+            var host = login.Mounts.FirstOrDefault(m => string.Equals(m.SandboxPath, config, StringComparison.Ordinal))?.HostPath ?? config;
+            try
+            {
+                if (File.Exists(host + "/" + file))
+                {
+                    notes.AddRange(PersonalHooks.Notes(File.ReadAllText(host + "/" + file), plan.Mounts, path, request.Host.Home, SessionHookFiles.Executable));
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                notes.Add("the personal hooks could not be checked: the session's hook file can't be read");
+            }
+        }
+
+        return notes.Count == 0 ? plan : plan with { Hooks = plan.Hooks with { Notes = [.. plan.Hooks.Notes, .. notes] } };
     }
 
     // #2151: a path on the agent's command line that the sandbox hides would start the agent on a missing file, so the launch is refused before it starts.

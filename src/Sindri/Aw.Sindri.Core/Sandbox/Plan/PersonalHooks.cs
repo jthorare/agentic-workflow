@@ -1,0 +1,147 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+namespace Aw.Sindri.Core.Sandbox.Plan;
+
+/// <summary>
+/// A person's own hooks in a sandboxed session (#6182): the ones <see cref="HookInventory"/> doesn't list. None is removed, because one may be a guard.
+/// A hook that is one plain command gets a presence check in the session's copy, so a program the sandbox lacks no longer errors on every tool call,
+/// and the launch names that program once (<see cref="Notes"/>).
+/// </summary>
+public static partial class PersonalHooks
+{
+    private const string Prefix = "command -v ";
+    private const string Middle = " >/dev/null 2>&1 || exit 0; ";
+
+    // The shell has these itself, so no file says whether they run.
+    private static readonly string[] _builtins = [".", ":", "cd", "command", "echo", "eval", "exec", "exit", "false", "printf", "source", "test", "true"];
+
+    /// <summary>
+    /// The command with its presence check, or the command itself: only one plain command (words, no quotes, variables, pipes or separators) is changed.
+    /// A program that is there runs as before, with its own exit code. 'WorktreeCreate' is left alone: there an exit 0 without a path is a failure too.
+    /// </summary>
+    /// <param name="command">The command text of one settings hook entry.</param>
+    /// <param name="eventName">The hook event the entry is registered for.</param>
+    /// <returns>The command the session's copy holds.</returns>
+    public static string Guard(string command, string eventName)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        ArgumentNullException.ThrowIfNull(eventName);
+        if (string.Equals(eventName, "WorktreeCreate", StringComparison.Ordinal) || !PlainCommand.IsMatch(command))
+        {
+            return command;
+        }
+
+        var space = command.IndexOf(' ', StringComparison.Ordinal);
+        var program = space < 0 ? command : command[..space];
+        return _builtins.Contains(program, StringComparer.Ordinal) || HookInventory.Scripts.Any(s => DroppedHooks.Names(command, s.Name))
+            ? command
+            : Prefix + program + Middle + command;
+    }
+
+    /// <summary>One line for each program that a checked hook needs and the session can't run. The line holds the program's name, never the command.</summary>
+    /// <param name="settingsJson">The session's copy of the hook file.</param>
+    /// <param name="mounts">The plan's mount stack.</param>
+    /// <param name="searchPath">The session's PATH.</param>
+    /// <param name="home">The session's HOME, for a leading '~/'.</param>
+    /// <param name="executable">The real path of an executable file on the host, or null when there is none.</param>
+    /// <returns>The notes; empty when every program is there or the text is not JSON.</returns>
+    public static IReadOnlyList<string> Notes(string settingsJson, IReadOnlyList<PlanMount> mounts, string searchPath, string home, Func<string, string?> executable)
+    {
+        ArgumentNullException.ThrowIfNull(searchPath);
+        ArgumentNullException.ThrowIfNull(executable);
+        var directories = searchPath.Split(':', StringSplitOptions.RemoveEmptyEntries);
+        bool Runs(string program)
+        {
+            var candidates = program.StartsWith("~/", StringComparison.Ordinal) ? [home + program[1..]]
+                : program.Contains('/', StringComparison.Ordinal) ? [program]
+                : directories.Select(d => d + "/" + program);
+            return candidates.Any(c => !PlanArgvPaths.Hidden(mounts, c) && executable(c) is { } real && !PlanArgvPaths.Hidden(mounts, real));
+        }
+
+        return [.. CheckedPrograms(settingsJson).Where(p => !Runs(p))
+            .Select(p => p[(p.LastIndexOf('/') + 1)..])
+            .Distinct(StringComparer.Ordinal)
+            .Select(static name => $"a personal hook can't run in this session: '{name}' is not there (the hook does nothing)")];
+    }
+
+    // The programs named by the presence checks in a filtered copy.
+    private static List<string> CheckedPrograms(string settingsJson)
+    {
+        ArgumentNullException.ThrowIfNull(settingsJson);
+        List<string> programs = [];
+        try
+        {
+            using var document = JsonDocument.Parse(settingsJson, DroppedHooks.Lenient);
+            Collect(document.RootElement, programs);
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+
+        return programs;
+    }
+
+    private static void Collect(JsonElement element, List<string> programs)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in element.EnumerateObject())
+            {
+                Collect(property.Value, programs);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in element.EnumerateArray())
+            {
+                Collect(item, programs);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.String && element.GetString() is { } text && text.StartsWith(Prefix, StringComparison.Ordinal))
+        {
+            var end = text.IndexOf(Middle, StringComparison.Ordinal);
+            if (end > 0)
+            {
+                programs.Add(text[Prefix.Length..end]);
+            }
+        }
+    }
+
+    /// <summary>Guards every personal command under the 'hooks' object; true when one changed.</summary>
+    internal static bool GuardAll(JsonObject events)
+    {
+        var changed = false;
+        foreach (var (eventName, value) in events)
+        {
+            foreach (var group in value as JsonArray ?? [])
+            {
+                changed |= GuardGroup((group as JsonObject)?["hooks"] as JsonArray, eventName);
+            }
+        }
+
+        return changed;
+    }
+
+    private static bool GuardGroup(JsonArray? entries, string eventName)
+    {
+        var changed = false;
+        foreach (var hook in (entries ?? []).OfType<JsonObject>())
+        {
+            if (hook["command"] is JsonValue node && node.TryGetValue<string>(out var command)
+                && Guard(command, eventName) is var guarded && !string.Equals(guarded, command, StringComparison.Ordinal))
+            {
+                hook["command"] = guarded;
+                changed = true;
+            }
+        }
+
+        return changed;
+    }
+
+    // The first word has no '=', so a variable in front is not plain.
+    [GeneratedRegex(@"\A[A-Za-z0-9_./~-]+( +[A-Za-z0-9_./=:@,+-]+)*\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex PlainCommand { get; }
+}
