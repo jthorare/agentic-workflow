@@ -18,7 +18,7 @@ internal sealed partial class BoardCardViewModel
     /// <summary>The word of the card: in the sidebar and on top of the panel.</summary>
     public string StatusWord => _status is not { } served ? DerivedWord : IsStarting ? Labels.BoardStarting : BoardText.Clean(served.Word);
 
-    /// <summary>The one line, with how long it has been so while a run runs or waits.</summary>
+    /// <summary>The one line, with how long it has been so while something runs or waits.</summary>
     public string CardLine
     {
         get
@@ -34,17 +34,22 @@ internal sealed partial class BoardCardViewModel
             }
 
             var line = BoardText.Clean(served.Line);
-
-            // why: only a run has a start. Without one the server's "since" is when the card was last edited.
-            if (!HasActiveRun || !(Says(served.Tone, "active") || Says(served.Tone, "waiting") || Says(served.Word, "Waiting")))
+            if (Since is not { } since)
             {
                 return line;
             }
 
-            var age = RunClockNow - (served.Since ?? RunClockNow);
+            var age = RunClockNow - since;
             return age.TotalMinutes < 1 ? line : $"{line} · {Labels.Age(age)}";
         }
     }
+
+    /// <summary>True when the line counts minutes, so the clock changes it.</summary>
+    public bool LineCounts => Since is not null;
+
+    // when the line's count began: only the server says it, and only for something that runs or waits
+    private DateTimeOffset? Since =>
+        !IsStarting && _status is { } served && (Says(served.Tone, "active") || Says(served.Tone, "waiting") || Says(served.Word, "Waiting")) ? served.Since : null;
 
     /// <summary>The line's colour is that of a card with nothing to do.</summary>
     public bool IsLineQuiet => ToneIs("quiet") is true;

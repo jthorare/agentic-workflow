@@ -27,6 +27,10 @@ internal sealed partial class BoardHubViewModel
             if (card.HasActiveRun)
             {
                 card.RefreshRunProgress();
+            }
+
+            if (card.LineCounts)
+            {
                 card.RefreshLine();
             }
         }
