@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
-using Aw.Kernel.Json;
 using Aw.Kernel.Services;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
@@ -30,7 +29,7 @@ public sealed class WorkflowTestToolTests
     private static JsonNode Structured(CallToolResult result) => JsonNode.Parse(result.StructuredContent!.Value.GetRawText())!;   // why: every tool result carries structuredContent
 
     private static ServiceProvider Services(Tests tests) =>
-        new ServiceCollection().AddSingleton(AwJson.CreateOptions(SindriJsonContext.Default))
+        new ServiceCollection().AddSingleton(SindriJson.CreateOptions())
             .AddSingleton<ICallerContextAccessor>(new AsyncLocalCallerContextAccessor(new SequentialIdGenerator()))
             .AddSingleton<IService<TestWorkflowRequest, TestWorkflowResponse>>(tests).BuildServiceProvider();
 

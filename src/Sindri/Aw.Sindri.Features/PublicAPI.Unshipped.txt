@@ -6282,9 +6282,11 @@ Aw.Sindri.Features.Boards.GetBoardsRequest
 Aw.Sindri.Features.Boards.GetBoardsRequest.Board.get -> string?
 Aw.Sindri.Features.Boards.GetBoardsRequest.Board.init -> void
 Aw.Sindri.Features.Boards.GetBoardsRequest.<Clone>$() -> Aw.Sindri.Features.Boards.GetBoardsRequest!
-Aw.Sindri.Features.Boards.GetBoardsRequest.Deconstruct(out string? Board) -> void
+Aw.Sindri.Features.Boards.GetBoardsRequest.Deconstruct(out string? Board, out int? Finished) -> void
 Aw.Sindri.Features.Boards.GetBoardsRequest.Equals(Aw.Sindri.Features.Boards.GetBoardsRequest? other) -> bool
-Aw.Sindri.Features.Boards.GetBoardsRequest.GetBoardsRequest(string? Board = null) -> void
+Aw.Sindri.Features.Boards.GetBoardsRequest.GetBoardsRequest(string? Board = null, int? Finished = null) -> void
+Aw.Sindri.Features.Boards.GetBoardsRequest.Finished.get -> int?
+Aw.Sindri.Features.Boards.GetBoardsRequest.Finished.init -> void
 Aw.Sindri.Features.Boards.GetBoardsResponse
 Aw.Sindri.Features.Boards.GetBoardsResponse.AsOf.get -> Aw.Sindri.Core.Views.AsOf!
 Aw.Sindri.Features.Boards.GetBoardsResponse.AsOf.init -> void
@@ -7128,3 +7130,5 @@ Aw.Sindri.Features.Boards.UpsertBoardCardRequest.TitleMayNameIssue.get -> bool
 Aw.Sindri.Features.Boards.UpsertBoardCardRequest.TitleMayNameIssue.init -> void
 Aw.Sindri.Features.Boards.CardReplyState.InTerminal.get -> bool
 Aw.Sindri.Features.Boards.CardReplyState.InTerminal.init -> void
+Aw.Sindri.Features.Boards.GetBoardCardResponse.Status.get -> Aw.Sindri.Core.Boards.CardStatus?
+Aw.Sindri.Features.Boards.GetBoardCardResponse.Status.init -> void

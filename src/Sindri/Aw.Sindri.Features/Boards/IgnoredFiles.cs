@@ -1,6 +1,6 @@
 namespace Aw.Sindri.Features.Boards;
 
-/// <summary>Which files git ignores in a run's worktree are worth more than the folder they are in (issue 5849). Neither 'git status' nor 'git worktree remove' says anything about them, so a remove would delete an agent's report or a '.env' without a word.</summary>
+/// <summary>Which files git ignores in a card's worktree are worth more than the folder they are in (issue 5849). Neither 'git status' nor 'git worktree remove' says anything about them, so a remove would delete an agent's report or a '.env' without a word.</summary>
 internal static class IgnoredFiles
 {
     // what a build, an install or a test run makes again

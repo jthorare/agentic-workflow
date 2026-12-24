@@ -92,13 +92,11 @@ internal sealed class OpenPrBoardComposer(
         var (cards, handsOff) = await Cards(bound, local, (inputs.Sync, now, live, running), statuses, cancellationToken).ConfigureAwait(false);
         var prOnly = await PrOnly(unbound, local, (inputs.Sync, now, live, running), statuses, cancellationToken).ConfigureAwait(false);
         var leftBehind = statuses.Values.Count(s => s.Radar is not null && !handsOff.Contains(s.Pr));
-        var removed = Removed(local, board.Id);
-        return new ComposedBoard(board, cards, prOnly, leftBehind, inputs.Snapshot.Github)
+        return WithOffBoard(new ComposedBoard(board, cards, prOnly, leftBehind, inputs.Snapshot.Github)
         {
-            Removed = removed.Count > 0 ? removed : null,
             SessionOnly = board.Assignee is null && live.SessionOnly.Count > 0 ? live.SessionOnly : null,
             Saved = stored.Count > boardCards.Count ? [.. stored.Where(c => !board.Shows(c.Id))] : null,
-        };
+        }, local);
     }
 
     private static Dictionary<string, ReviewPull> OpenPulls(BoardRow board, ReviewFactsSnapshot snapshot) =>
@@ -107,8 +105,17 @@ internal sealed class OpenPrBoardComposer(
             .GroupBy(static p => BoardPr.Format(p.Repo, p.Number), StringComparer.Ordinal)
             .ToDictionary(static g => g.Key, static g => g.First(), StringComparer.Ordinal);
 
-    private static List<BoardCardRow> Removed(LocalWork local, BoardId board) =>
-        [.. local.Cards.Where(c => c.Board == board && c.Removed).OrderByDescending(static c => c.UpdatedAt).ThenBy(static c => c.Id.Value, StringComparer.Ordinal)];
+    // why: a card a person removed is on its own list; the other cards off the board are the ones cleanup archived (issue 5999). An assigned-to-me board draws members only, so a restore brings back nothing else
+    private static ComposedBoard WithOffBoard(ComposedBoard composed, LocalWork local)
+    {
+        var off = local.Cards.Where(c => c.Board == composed.Board.Id && (c.Archived || c.Removed)).ToList();
+        var removed = NewestFirst(off.Where(static c => c.Removed));
+        var finished = NewestFirst(off.Where(c => !c.Removed && composed.Board.Shows(c.Id)));
+        return composed with { Removed = removed.Count > 0 ? removed : null, Finished = finished.Count > 0 ? finished : null, FinishedCount = finished.Count };
+    }
+
+    private static List<BoardCardRow> NewestFirst(IEnumerable<BoardCardRow> cards) =>
+        [.. cards.OrderByDescending(static c => c.UpdatedAt).ThenBy(static c => c.Id.Value, StringComparer.Ordinal)];
 
     // the board's own cards, each with its open PR's state; also the PRs a hands-off card holds, which don't count as left behind
     private async ValueTask<(List<BoardCardView> Cards, HashSet<string> HandsOff)> Cards(

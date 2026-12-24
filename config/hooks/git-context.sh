@@ -27,4 +27,26 @@ if [ -n "$AW_CATALOG_TOP" ] && [ -f "$AW_CATALOG_TOP/.agentic-workflow/commands.
     *) echo ""; echo "Commands: $AW_CATALOG_N in .agentic-workflow/commands.json; find one with: aw-commands search <words>" ;;
   esac
 fi
+
+# A team's handoff note (#6077): after a compaction nothing else points the session to it. Only where teams work (the
+# checkout has docs/teams/handoff.md). The path and the age, never the text: old text must not look like an order.
+if [ -n "$AW_CATALOG_TOP" ] && [ -f "$AW_CATALOG_TOP/docs/teams/handoff.md" ]; then
+  for TEAM in linux mac work; do
+    NOTE="${AW_STATE_DIR:-$HOME/.agentic-workflow}/teams/$TEAM/handoff.md"
+    [ -f "$NOTE" ] || continue
+    CHANGED=$(stat -c %Y "$NOTE" 2>/dev/null || stat -f %m "$NOTE" 2>/dev/null)   # GNU first, then macOS
+    case "$CHANGED" in
+      "" | *[!0-9]*) AGE="age unknown" ;;
+      *)
+        MIN=$((($(date +%s) - CHANGED) / 60))
+        if [ "$MIN" -lt 60 ]; then AGE="changed $MIN min ago"
+        elif [ "$MIN" -lt 1440 ]; then AGE="changed $((MIN / 60)) h $((MIN % 60)) min ago"
+        else AGE="changed $((MIN / 1440)) d ago"
+        fi ;;
+    esac
+    echo ""
+    echo "Team handoff note: $NOTE ($AGE)"
+    echo "If you lead this team, read it first and check it against git and GitHub."
+  done
+fi
 exit 0

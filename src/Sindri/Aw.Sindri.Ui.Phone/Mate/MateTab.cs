@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.ComponentModel;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.ViewModels;
@@ -10,8 +11,12 @@ namespace Aw.Sindri.Ui.Phone.Mate;
 /// </summary>
 internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
 {
+    // what of the chat decides how the page looks
+    private static readonly string[] _retold = [nameof(MateChat.HasNoChat), nameof(MateChat.Draft), nameof(MateChat.Note)];
+
     private bool _on;
     private bool _opened;
+    private bool _starting;
 
     /// <summary>The tab over its two parts.</summary>
     /// <param name="mate">Where the Mate stands, Start and Restart, and its terminal.</param>
@@ -24,6 +29,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
         Back = new PhoneCommand(() => Open(on: false));
         Mate.PropertyChanged += OnMate;
         Chat.PropertyChanged += OnChat;
+        Chat.Lines.CollectionChanged += OnLines;
         Follow();
     }
 
@@ -59,8 +65,74 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
     /// <summary>Gets a value indicating whether the chat shows.</summary>
     public bool ShowsChat => IsWide || !ShowsTerminal;
 
+    /// <summary>Gets or sets a value indicating whether the message box has the focus; the view sets it.</summary>
+    public bool IsTyping
+    {
+        get;
+        set
+        {
+            field = value;
+            Retell();
+        }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether there is nothing to read or lose here: the Mate is stopped, can't be told or has no chat, no text waits,
+    /// and nobody is typing.
+    /// </summary>
+    public bool IsEmpty => (Mate.IsKnownStopped || Mate.IsUnsure || Chat.HasNoChat) && !ShowsTerminal && Chat.Lines.Count == 0 && Chat.Draft.Length == 0 && Chat.Note is null && !IsTyping;
+
+    /// <summary>Gets a value indicating whether the button that starts the Mate, or reads it again, is the one to tap.</summary>
+    public bool ActionIsMain => Mate.IsKnownStopped || Mate.IsUnsure;
+
+    /// <summary>Gets the title of the empty page.</summary>
+    public string Title
+    {
+        get
+        {
+            if (Mate.IsStarting)
+            {
+                return MateWords.Starting;
+            }
+
+            if (Mate.IsUnsure)
+            {
+                return MateWords.UnsureTitle;
+            }
+
+            return Mate.IsKnownStopped ? MateWords.StoppedTitle : MateWords.NoChatTitle;
+        }
+    }
+
+    /// <summary>Gets the line about the Mate. On the empty page it is the sentence under the title, and a question or a start takes its place.</summary>
+    public string Line
+    {
+        get
+        {
+            if (!IsEmpty)
+            {
+                return Mate.Message;
+            }
+
+            if (Mate.IsAsking || Mate.IsStarting)
+            {
+                return string.Empty;
+            }
+
+            if (Mate.Message.Length > 0 && !string.Equals(Mate.Message, MateWords.Stopped, StringComparison.Ordinal))
+            {
+                return Mate.Message;
+            }
+
+            return Mate.IsKnownStopped ? MateWords.StartToChat : MateChatWords.NoChat;
+        }
+    }
+
+    /// <summary>Gets a value indicating whether the terminal's button is the one to tap: there is no chat, and no question is up.</summary>
+    public bool TerminalIsMain => Chat.HasNoChat && !Mate.IsAsking;
+
     /// <summary>Gets a value indicating whether the button that opens the terminal shows.</summary>
-    public bool OffersTerminal => Mate.IsRunning && !_opened;
+    public bool OffersTerminal => Mate.IsRunning && !Mate.IsStarting && !_opened;
 
     /// <summary>The tab of one computer.</summary>
     /// <param name="context">What it is made from.</param>
@@ -96,6 +168,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
         Shown(on: false);
         Mate.PropertyChanged -= OnMate;
         Chat.PropertyChanged -= OnChat;
+        Chat.Lines.CollectionChanged -= OnLines;
         Mate.Dispose();
     }
 
@@ -107,11 +180,24 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
 
     private void OnMate(object? sender, PropertyChangedEventArgs e)
     {
-        if (string.Equals(e.PropertyName, nameof(PhoneMateViewModel.IsRunning), StringComparison.Ordinal))
+        // why: the Mate after a restart gets its own time to bring a chat
+        if (_starting && !Mate.IsStarting)
         {
-            Follow();
+            Chat.WaitAgain();
+        }
+
+        _starting = Mate.IsStarting;
+        if (string.Equals(e.PropertyName, nameof(PhoneMateViewModel.IsRunning), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(PhoneMateViewModel.IsKnownStopped), StringComparison.Ordinal))
+        {
+            Follow();   // why: it tells too
+        }
+        else
+        {
+            Retell();
         }
     }
+
+    private void OnLines(object? sender, NotifyCollectionChangedEventArgs e) => Retell();
 
     // why: a chat that went away may mean that the Mate stopped
     private void OnChat(object? sender, PropertyChangedEventArgs e)
@@ -120,6 +206,11 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
         {
             Mate.Reload.Execute(parameter: null);
         }
+
+        if (e.PropertyName is { } name && _retold.Contains(name))
+        {
+            Retell();
+        }
     }
 
     private void Follow()
@@ -127,7 +218,12 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
         Mate.WantsTerminal = _opened;
         Chat.IsOff = !Mate.IsRunning;
         Chat.Shown(_on && Mate.IsRunning && ShowsChat);
-        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(ShowsChat), nameof(OffersTerminal)])
+        Retell();
+    }
+
+    private void Retell()
+    {
+        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(ShowsChat), nameof(OffersTerminal), nameof(IsEmpty), nameof(Title), nameof(Line), nameof(TerminalIsMain), nameof(ActionIsMain)])
         {
             OnChanged(name);
         }

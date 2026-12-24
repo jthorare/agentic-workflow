@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Aw.Kernel.Json;
 using Aw.Kernel.Services;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Graph;
@@ -116,7 +115,7 @@ public sealed class ResourceToolsTests : IDisposable
     {
         var files = new ResourceFiles(Root);
         return new ServiceCollection()
-            .AddSingleton(AwJson.CreateOptions(SindriJsonContext.Default))
+            .AddSingleton(SindriJson.CreateOptions())
             .AddSingleton<IService<ListResourcesRequest, ListResourcesResponse>>(new ListResourcesService(files))
             .AddSingleton<IService<PurgeResourcesRequest, PurgeResourcesResponse>>(new PurgeResourcesService(files, _workflows, _runs))
             .BuildServiceProvider();
