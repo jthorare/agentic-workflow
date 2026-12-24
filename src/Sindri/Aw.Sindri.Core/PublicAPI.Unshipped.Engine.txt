@@ -1,1 +1,9 @@
 #nullable enable
+Aw.Sindri.Core.Graph.GraphNode.Effect.get -> string?
+Aw.Sindri.Core.Graph.GraphNode.Effect.init -> void
+Aw.Sindri.Core.Graph.GraphEffect
+static Aw.Sindri.Core.Graph.GraphEffect.IsKnown(string! value) -> bool
+const Aw.Sindri.Core.Graph.GraphEffect.Read = "read" -> string!
+const Aw.Sindri.Core.Graph.GraphEffect.Keyed = "keyed" -> string!
+const Aw.Sindri.Core.Graph.GraphEffect.Checked = "checked" -> string!
+const Aw.Sindri.Core.Graph.GraphEffect.Once = "once" -> string!
