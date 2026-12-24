@@ -21,6 +21,7 @@ public sealed record GetBoardCardResponse(AsOf AsOf, BoardCardRow Card, IReadOnl
     public CardReplyState? Reply { get; init; }
 
     /// <summary>The card's seat, as GET /sindri/boards/cards/{card}/agent answers it; null while that read is not built (issue 6030).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CardAgentSeat? Agent { get; init; }
 
     /// <summary>The card's status line (seam A), the same as on the board; null, and left out, until W6 fills it.</summary>

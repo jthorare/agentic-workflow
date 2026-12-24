@@ -226,6 +226,8 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     [
         new("card.title"), new("card.issueKey"), new("card.primaryPr"), new("card.source.workspace"), new("card.reopened.reason"), new("card.reopened.revertPr"),
         new("card.notes"), new("card.priority"), new("card.due"), new("card.labels"), new("status.line"), new("status.stage"),
+        // the seat (issue 6030): alone as the seat read answers it, and in the card's 'agent'
+        new("waiting[].text"), new("lastTerminal"), new("question.choices[]"), new("agent.waiting[].text"), new("agent.lastTerminal"), new("agent.question.choices[]"),
         new("card.conflicts[].target"), new("card.conflicts[].from"), new("links[].reference"), new("links[].from"),
         new("replies[].text"), new("replies[].caller"), new("reply.question"), new("reply.observed"), new("reply.choices[]"), new("reply.recommended"), new("reply.lastMessage"), new("history[].title"), new("history[].issueKey"), new("history[].reason"), new("history[].from"), new("history[].target"), new("history[].replaced"),
     ]);
