@@ -33175,3 +33175,56 @@ Aw.Sindri.Core.Graph.Blocks.BoardWoken.AskAgain.init -> void
 const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AskAgainField = "askAgain" -> string!
 const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AskEverySeconds = 300 -> int
 const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AskForSeconds = 43200 -> int
+Aw.Sindri.Core.Graph.Runs.StepRecovery
+Aw.Sindri.Core.Graph.Runs.StepRecovery.<Clone>$() -> Aw.Sindri.Core.Graph.Runs.StepRecovery!
+Aw.Sindri.Core.Graph.Runs.StepRecovery.StepRecovery(Aw.Sindri.Core.Graph.Runs.StepRecoveryState State, int Try, int Tries, Aw.Sindri.Core.Graph.Runs.StepRecoveryConversation? Conversation, System.DateTimeOffset Since, System.DateTimeOffset? NextAt, string! Reason, Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck? Check) -> void
+Aw.Sindri.Core.Graph.Runs.StepRecovery.Deconstruct(out Aw.Sindri.Core.Graph.Runs.StepRecoveryState State, out int Try, out int Tries, out Aw.Sindri.Core.Graph.Runs.StepRecoveryConversation? Conversation, out System.DateTimeOffset Since, out System.DateTimeOffset? NextAt, out string! Reason, out Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck? Check) -> void
+Aw.Sindri.Core.Graph.Runs.StepRecovery.Equals(Aw.Sindri.Core.Graph.Runs.StepRecovery? other) -> bool
+Aw.Sindri.Core.Graph.Runs.StepRecovery.State.get -> Aw.Sindri.Core.Graph.Runs.StepRecoveryState
+Aw.Sindri.Core.Graph.Runs.StepRecovery.State.init -> void
+Aw.Sindri.Core.Graph.Runs.StepRecovery.Try.get -> int
+Aw.Sindri.Core.Graph.Runs.StepRecovery.Try.init -> void
+Aw.Sindri.Core.Graph.Runs.StepRecovery.Tries.get -> int
+Aw.Sindri.Core.Graph.Runs.StepRecovery.Tries.init -> void
+Aw.Sindri.Core.Graph.Runs.StepRecovery.Conversation.get -> Aw.Sindri.Core.Graph.Runs.StepRecoveryConversation?
+Aw.Sindri.Core.Graph.Runs.StepRecovery.Conversation.init -> void
+Aw.Sindri.Core.Graph.Runs.StepRecovery.Since.get -> System.DateTimeOffset
+Aw.Sindri.Core.Graph.Runs.StepRecovery.Since.init -> void
+Aw.Sindri.Core.Graph.Runs.StepRecovery.NextAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Graph.Runs.StepRecovery.NextAt.init -> void
+Aw.Sindri.Core.Graph.Runs.StepRecovery.Reason.get -> string!
+Aw.Sindri.Core.Graph.Runs.StepRecovery.Reason.init -> void
+Aw.Sindri.Core.Graph.Runs.StepRecovery.Check.get -> Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck?
+Aw.Sindri.Core.Graph.Runs.StepRecovery.Check.init -> void
+override Aw.Sindri.Core.Graph.Runs.StepRecovery.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Runs.StepRecovery.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Runs.StepRecovery.ToString() -> string!
+static Aw.Sindri.Core.Graph.Runs.StepRecovery.operator !=(Aw.Sindri.Core.Graph.Runs.StepRecovery? left, Aw.Sindri.Core.Graph.Runs.StepRecovery? right) -> bool
+static Aw.Sindri.Core.Graph.Runs.StepRecovery.operator ==(Aw.Sindri.Core.Graph.Runs.StepRecovery? left, Aw.Sindri.Core.Graph.Runs.StepRecovery? right) -> bool
+Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck
+Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck.<Clone>$() -> Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck!
+Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck.StepRecoveryCheck(string! What, string! Found, string! Question) -> void
+Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck.Deconstruct(out string! What, out string! Found, out string! Question) -> void
+Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck.Equals(Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck? other) -> bool
+Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck.What.get -> string!
+Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck.What.init -> void
+Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck.Found.get -> string!
+Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck.Found.init -> void
+Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck.Question.get -> string!
+Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck.Question.init -> void
+override Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck.ToString() -> string!
+static Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck.operator !=(Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck? left, Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck? right) -> bool
+static Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck.operator ==(Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck? left, Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck? right) -> bool
+Aw.Sindri.Core.Graph.Runs.StepRecoveryState
+Aw.Sindri.Core.Graph.Runs.StepRecoveryState.Reconnecting = 0 -> Aw.Sindri.Core.Graph.Runs.StepRecoveryState
+Aw.Sindri.Core.Graph.Runs.StepRecoveryState.Continuing = 1 -> Aw.Sindri.Core.Graph.Runs.StepRecoveryState
+Aw.Sindri.Core.Graph.Runs.StepRecoveryState.WaitingOwner = 2 -> Aw.Sindri.Core.Graph.Runs.StepRecoveryState
+Aw.Sindri.Core.Graph.Runs.StepRecoveryState.NeedsCheck = 3 -> Aw.Sindri.Core.Graph.Runs.StepRecoveryState
+Aw.Sindri.Core.Graph.Runs.StepRecoveryState.Failed = 4 -> Aw.Sindri.Core.Graph.Runs.StepRecoveryState
+Aw.Sindri.Core.Graph.Runs.StepRecoveryConversation
+Aw.Sindri.Core.Graph.Runs.StepRecoveryConversation.Same = 0 -> Aw.Sindri.Core.Graph.Runs.StepRecoveryConversation
+Aw.Sindri.Core.Graph.Runs.StepRecoveryConversation.New = 1 -> Aw.Sindri.Core.Graph.Runs.StepRecoveryConversation
+Aw.Sindri.Core.Boards.BoardCardRunSummary.Recovery.get -> Aw.Sindri.Core.Graph.Runs.StepRecovery?
+Aw.Sindri.Core.Boards.BoardCardRunSummary.Recovery.init -> void
