@@ -172,6 +172,14 @@ rm "$WORK/bin/df"
 check "under 10 GB free it stops before it builds, with 75" "$rc $(echo "$out" | grep -c 'GB free') $(grep -c '^build' "$CALLS")" "75 1 0"
 check "and the next pass does that batch" "$(pass > /dev/null; ran A)" "1"
 
+new no-slot
+printf '#!/bin/sh\nshift\ncase "$*" in *"dotnet test"*) exit 75 ;; esac\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
+commit "x (#55)" src/Lib/a.cs
+pass > /dev/null; rc=$?
+printf '#!/bin/sh\nshift\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"; : > "$CALLS"
+check "no heavy slot for the tests ends with 75, not as a green pass" "$rc" "75"
+check "and the next pass runs them" "$(pass > /dev/null; ran A)" "1"
+
 new locked
 exec 8> "$AW_STATE_DIR/main-watch/loop.lock"; flock 8
 commit "x (#61)" src/Lib/a.cs

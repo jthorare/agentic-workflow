@@ -145,7 +145,7 @@ test_project() {
   if [ -f "$TREE/scripts/ci/shm-tmp.sh" ]; then
     wrap=(bash scripts/ci/shm-tmp.sh -- bash scripts/ci/tmp-leak-check.sh --)
   fi
-  run "$out/test.log" timeout 45m "${wrap[@]}" "$HEAVY" --light dotnet test --project "$dir" -c Release \
+  run "$out/test.log" "$HEAVY" --light timeout 45m "${wrap[@]}" dotnet test --project "$dir" -c Release \
     --filter-not-trait Lane=heavy "${filter[@]}" --ignore-exit-code 8 --results-directory "$out/ctrf" --report-xunit-ctrf
   rc=$?
   [ $# = 0 ] || [ "$(jq -s 'map(.results.summary.tests) | add // 0' "$out"/ctrf/*.json 2> /dev/null)" != 0 ] \
@@ -374,7 +374,7 @@ pass() {
     mapfile -t ran < <(affected "$BASE" "$HEAD_SHA")
     for dir in "${ran[@]}"; do
       say "test $dir"
-      test_project "$dir" "$LOGS/$(basename "$dir")" | sed "s#^#$dir\t#" >> "$LOGS/failed.now"
+      test_project "$dir" "$LOGS/$(basename "$dir")" | sed "s#^#$dir\t#" >> "$LOGS/failed.now" || exit $? # a stop inside the pipe must stop the run
     done
   else
     kind=broken
@@ -448,7 +448,7 @@ full_run() {
       printf 'build\tAgenticWorkflow.slnx does not build\n' > "$LOGS/failed.now"
       break
     elif [ -n "$dir" ]; then
-      test_project "$dir" "$LOGS/tests.$(basename "$dir")" | sed "s#^#$dir\t#" >> "$LOGS/failed.now"
+      test_project "$dir" "$LOGS/tests.$(basename "$dir")" | sed "s#^#$dir\t#" >> "$LOGS/failed.now" || exit $? # a stop inside the pipe must stop the run
     else
       script_part "$part" "$LOGS/$part" | sed "s#^#$part\t#" >> "$LOGS/failed.now"
     fi

@@ -93,6 +93,11 @@ check "a red run pushes no tag" "$(tags)" "1"
 check "it searches since the last tag and names the pull request" "$(grep -h -c 'extra\*\* fails since #2 ' "$GH"/body.* | sort -u | tail -1)" "1"
 check "it opens one main:red issue" "$(grep -c '^issue create .*--label main:red' "$GH/log")" "1"
 
+new no-slot
+printf '#!/bin/sh\nshift\ncase "$*" in *"dotnet test"*) exit 75 ;; esac\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
+watch --full > /dev/null; rc=$?
+check "a full run that gets no slot for its tests ends with 75 and tags nothing" "$rc $(tags)" "75 0"
+
 new owed
 touch "$GH/down"
 watch --full > /dev/null; rc=$?
