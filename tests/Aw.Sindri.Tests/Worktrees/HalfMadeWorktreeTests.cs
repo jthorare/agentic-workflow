@@ -62,4 +62,53 @@ public sealed class HalfMadeWorktreeTests
 
         Assert.True((await git.Create(request, Token)).IsSuccess);
     }
+
+    // why: a create the caller tracks already answers from the record, and a git that a stop left running may still be writing that tree
+    [Fact]
+    public async Task A_tracked_tree_asked_for_again_while_half_made_is_not_handed_out()
+    {
+        using var rig = await WorktreeRig.Create();
+        var tree = (await rig.Create(WorktreeRig.Human(), "feat/gone")).Value;
+        Directory.Delete(tree.Path, recursive: true);
+        _ = await rig.Repo.Git("worktree", "prune");
+        Assert.True((await rig.Create(WorktreeRig.Human(), "feat/gone")).IsSuccess);   // git makes the folder again
+        await CutOff(rig.Repo.Path, tree.Path);                                       // ...and has not finished its checkout
+
+        var third = await rig.Create(WorktreeRig.Human(), "feat/gone");
+
+        Assert.True(third.IsError);
+        Assert.Contains("half made", third.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_reused_tree_asked_for_again_while_half_made_is_not_handed_out()
+    {
+        using var rig = await WorktreeRig.Create();
+        Assert.True((await rig.Create(WorktreeRig.Human(), "feat/idle")).IsSuccess);
+        var reused = (await rig.Create(WorktreeRig.Human(), "feat/next", reuseClean: true)).Value;
+        await CutOff(rig.Repo.Path, reused.Path);
+
+        var again = await rig.Create(WorktreeRig.Human(), "feat/next", reuseClean: true);
+
+        Assert.True(again.IsError);
+        Assert.Contains("half made", again.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_refusal_says_to_wait_first_and_names_nothing_that_deletes_work()
+    {
+        using var rig = await WorktreeRig.Create();
+        var tree = (await rig.Create(WorktreeRig.Human(), "feat/words")).Value;
+        await CutOff(rig.Repo.Path, tree.Path);
+
+        var why = HalfMadeWorktree.Why(tree.Path);
+
+        Assert.NotNull(why);
+        Assert.DoesNotContain("--force", why, StringComparison.Ordinal);
+        Assert.DoesNotContain("worktree remove", why, StringComparison.Ordinal);
+        var steps = new[] { "try again in a minute", "look into the folder", "worktree unlock", "move the folder aside", "git worktree prune" };
+        var places = steps.Select(step => why.IndexOf(step, StringComparison.Ordinal)).ToList();
+        Assert.DoesNotContain(-1, places);
+        Assert.Equal(places.Order(), places);
+    }
 }
