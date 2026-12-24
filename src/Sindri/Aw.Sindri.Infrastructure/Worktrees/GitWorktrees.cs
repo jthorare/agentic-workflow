@@ -124,7 +124,7 @@ internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
         }
 
         // why: git deletes '.git' first and the files after; killed part-way it leaves a folder git no longer knows, that nothing can check and that keeps its quota place (issue 5497). So no time bound, and the removes of sindri give it no token at all (WorktreeRemovals.UntilStop): a stop leaves git running to its end. The -c is there because git's own clean check obeys the config, which can hide untracked files and let it delete them.
-        var removed = await GitProcess.Run(repository, ["-c", "status.showUntrackedFiles=all", "worktree", "remove", path], cancellationToken, budget: Timeout.InfiniteTimeSpan).ConfigureAwait(false);
+        var removed = await GitProcess.RunKeepingSystemConfig(repository, ["-c", "status.showUntrackedFiles=all", "worktree", "remove", path], cancellationToken, Timeout.InfiniteTimeSpan).ConfigureAwait(false);
         if (removed.Exit != 0)
         {
             return removed.Error.Contains("modified or untracked", StringComparison.Ordinal)
@@ -203,19 +203,19 @@ internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
         return new Planned(conflict is null ? null : Results.Failure<WorktreeCheckout>(conflict), branchExists);
     }
 
-    /// <summary>The main checkout a worktree belongs to, or why it can't be removed: not a worktree, unreadable, or dirty.</summary>
+    /// <summary>The main checkout a worktree belongs to, or why it can't be removed: not a worktree, unreadable, half-way through something (<see cref="WorktreeUnfinished"/>), or dirty.</summary>
     private static async Task<(string Repository, Error? Problem)> Inspect(string path, CancellationToken cancellationToken)
     {
-        var common = await GitProcess.Run(path, ["rev-parse", "--path-format=absolute", "--git-common-dir"], cancellationToken).ConfigureAwait(false);
+        var common = await GitProcess.RunKeepingSystemConfig(path, ["rev-parse", "--path-format=absolute", "--git-common-dir"], cancellationToken).ConfigureAwait(false);
         var changes = common.Exit == 0 && common.Output.Length > 0
-            ? await GitProcess.Run(path, ["--no-optional-locks", "status", "--porcelain", "--untracked-files=all"], cancellationToken).ConfigureAwait(false)
+            ? await GitProcess.RunKeepingSystemConfig(path, ["--no-optional-locks", "status", "--porcelain", "--untracked-files=all"], cancellationToken).ConfigureAwait(false)
             : null;
         if (changes is not { Exit: 0 })
         {
             return (string.Empty, SindriErrors.WorktreeGitFailed.With($"{path} is not a git worktree, or its status can't be read: {Reason(changes ?? common)}"));
         }
 
-        return (Path.GetDirectoryName(common.Output.TrimEnd('/')) ?? "/", changes.Output.Length > 0 ? Dirty(path) : null);
+        return (Path.GetDirectoryName(common.Output.TrimEnd('/')) ?? "/", await WorktreeUnfinished.Judge(path, changes.Output.Length > 0 ? Dirty(path) : null, cancellationToken).ConfigureAwait(false));
     }
 
     private static Error Dirty(string path) => SindriErrors.WorktreeDirty.With($"{path} has uncommitted or untracked files; it was left as it is");

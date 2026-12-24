@@ -49,6 +49,17 @@ public static class UntrustedFence
         return string.Equals(Wrap(source, author: null, plain), fenced, StringComparison.Ordinal) ? plain : null;
     }
 
+    /// <summary>Whether <paramref name="text"/> holds a fence of <paramref name="source"/>: its opening tag anywhere (a whole or an edited fence), or the closing tag at the end (a fence whose head was cut off).</summary>
+    /// <param name="source">The source id.</param>
+    /// <param name="text">Text somebody is about to send on.</param>
+    /// <returns>True when it does.</returns>
+    public static bool Holds(string source, string text)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(text);
+        return text.Contains(Wrap(source, author: null, string.Empty)[..^(Close.Length + 1)], StringComparison.Ordinal) || text.TrimEnd().EndsWith(Close, StringComparison.Ordinal);
+    }
+
     /// <summary>The longest title an item carries (spec §7: titles are collapsed to one line; this also bounds them).</summary>
     public const int MaxTitle = 200;
 

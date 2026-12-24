@@ -11,7 +11,7 @@
       </Grid>
       <ScrollViewer>
         <StackPanel Margin="16,8,16,16" Spacing="16">
-          <TextBlock Classes="phone-large" Text="Computers" />
+          <v:TitleText Classes="phone-large" Text="Computers" />
           <Border Classes="phone-card" IsVisible="{Binding HasSetAside}">
             <StackPanel Spacing="8">
               <TextBlock Classes="phone-text" Text="{Binding SetAsideLine}" />
@@ -59,7 +59,7 @@
           </StackPanel>
         </Border>
         <Border Classes="glyph primary"><TextBlock Text="S" /></Border>
-        <TextBlock Classes="phone-heading" Text="Add your computer" />
+        <v:TitleText Classes="phone-heading" Text="Add your computer" />
         <TextBlock Classes="phone-text" Text="Sindri runs on your computer. This phone connects to it over ssh." />
         <TextBlock Classes="phone-text" Text="On the computer: open the Sindri app, and turn on Remote Login (Mac) or sshd (Linux)." />
         <Button Classes="phone primary" Content="Add computer" Command="{Binding Add}" />

@@ -19,7 +19,12 @@ internal static class LaunchPaths
     /// <param name="launchDirectory">The launcher's directory.</param>
     /// <param name="launch">The launch.</param>
     /// <returns>The folder.</returns>
-    internal static string RunArea(string launchDirectory, LaunchId launch) => Path.Combine(launchDirectory, "areas", launch.Value);
+    internal static string RunArea(string launchDirectory, LaunchId launch) => Path.Combine(Areas(launchDirectory), launch.Value);
+
+    /// <summary>The folder of every launch's run area.</summary>
+    /// <param name="launchDirectory">The launcher's directory.</param>
+    /// <returns>The folder.</returns>
+    internal static string Areas(string launchDirectory) => Path.Combine(launchDirectory, "areas");
 
     /// <summary>The stored plan of a launch.</summary>
     /// <param name="launchDirectory">The launcher's directory.</param>
