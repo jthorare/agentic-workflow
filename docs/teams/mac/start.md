@@ -14,7 +14,7 @@ The lists here and in the design match main `fef41f835f99f785896a47ad431bfb6b14b
 
 ## What to build, in this order
 
-1. The Mate chat. The server's part is on main (#6053). The phone's part is on the branch `team5/phone-mate-chat-next`: merge main into it, test it and bring it in. Linux handed all phone files over to you.
+1. The check #6073: build main at 3b62b73528 and look at the Mate chat, with sample data only. The chat is on main (#6053, #6072). Linux handed all phone files over to you.
 2. The dry run of the release: `ios-release.sh --dry-run`. It uploads nothing. #5993 and #6006, which it needs, are on main.
 3. `prs/pr-01.md`: the release publishes the newest main that builds on the Mac and passes the phone tests. It waits for no other team.
 4. The other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one, and a yes, before you build it.

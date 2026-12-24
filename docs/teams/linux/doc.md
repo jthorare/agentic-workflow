@@ -259,7 +259,7 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 | [#5770](https://github.com/jthorare/agentic-workflow/issues/5770) | cleanup deletes untracked files; data loss, small fix |  | first: small fix |
 | [#5664](https://github.com/jthorare/agentic-workflow/issues/5664) | full JSON context file blocks every team's new route |  | L0 |
 | [#5593](https://github.com/jthorare/agentic-workflow/issues/5593) | validate passes graphs that fail when run |  | L15 |
-| [#5561](https://github.com/jthorare/agentic-workflow/issues/5561) | team 5 handoff; the Mate chat passes to mac |  | its PRs are on main; read what is left, then close |
+| [#5561](https://github.com/jthorare/agentic-workflow/issues/5561) | team 5 handoff; the Mate chat is on main |  | its PRs are on main; read what is left, then close |
 | [#4363](https://github.com/jthorare/agentic-workflow/issues/4363) | fix merged (#4433); needs the big-map check on work's Mac |  | first: check only |
 | [#4050](https://github.com/jthorare/agentic-workflow/issues/4050) | shared PublicAPI files make every team's PRs conflict |  | L0 |
 | [#3802](https://github.com/jthorare/agentic-workflow/issues/3802) | Reviews page parses every patch on the UI thread |  | L13 |

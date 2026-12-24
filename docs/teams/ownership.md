@@ -7,20 +7,20 @@ Every open issue has one row in `ownership.tsv`: 398 issues, read on 2026-12-23 
 | Team | Wave 1, daily annoyances | Wave 2, updates and their base | Wave 3, projects and next repairs | Wave 4, later | All |
 |---|---|---|---|---|---|
 | linux | 23 | 30 | 17 | 168 | 238 |
-| mac | 10 | 2 | 0 | 6 | 18 |
+| mac | 9 | 2 | 0 | 7 | 18 |
 | work | 22 | 8 | 9 | 93 | 132 |
 | parked | 0 | 0 | 0 | 10 | 10 |
 
-**Balance:** linux has the most wave 1 work, 23 issues against 22 for work and 10 for mac. On 23 December every open issue was read against main, and 266 left the list: done, outdated, duplicates, or not worth building. Each has its reason in its last comment. The setup screens (#3019, #3049, #3050, #3054, #3115) are work's.
+**Balance:** linux has the most wave 1 work, 23 issues against 22 for work and 9 for mac. On 23 December every open issue was read against main, and 266 left the list: done, outdated, duplicates, or not worth building. Each has its reason in its last comment. The setup screens (#3019, #3049, #3050, #3054, #3115) are work's.
 
 ## What blocks daily use
 
-The last column, `blocks_use`, is `yes` for 17 issues that stop or badly slow a team doing its real work in the app: 9 for linux, 2 for mac, 6 for work. They are all wave 1. It is my judgment from the issue text, not a measurement.
+The last column, `blocks_use`, is `yes` for 16 issues that stop or badly slow a team doing its real work in the app: 9 for linux, 1 for mac, 6 for work. They are all wave 1. It is my judgment from the issue text, not a measurement.
 
 | Team | Issues |
 |---|---|
 | linux | #6025 (steps end at a restart), #6030 (reach a card's agent), #5994 (Rex Mate), #5960 (bug-fix tool), #5852, #5981 (memory, index), #5742 (typing), #6004, #6005 (slow pages) |
-| mac | #4921 (no TestFlight build yet), #5668 (the Mate chat on the phone) |
+| mac | #4921 (no TestFlight build yet) |
 | work | #6029 (the card's Mate), #5741, #5942 (the card's agent), #6003, #5974, #5849 (board workflows) |
 
 The code for #5960 is on main. It stays open until somebody tried it. #5742 has draft PR #5750, which holds only tests. #5981 has the branch `perf/5981-graph-scope`.
@@ -40,7 +40,7 @@ The biggest blocker is #6025: workflow steps don't continue by themselves after 
 4. **#5849 (cleanup after a merge) goes to work.** The fix is the board's settle step and its workflow definition, although step code is linux's area.
 5. **#5960 (a working fix leaves no PR) goes to linux.** The fault shows on a card, but the fix is in the bug-fix tool.
 6. **#5843, #3075 (workflow editor) go to linux.** The plan gives work the definitions, and the editor belongs to the engine. Work needs #5843 for its definitions.
-7. **#5668, #4921 (Mate on the phone, phone epic) go to mac.** The phone ships what the user sees last. Only the phone's side of the Mate chat is still open, on the branch `team5/phone-mate-chat-next`. mac finishes it. The server's part is on main (#6053).
+7. **#5668, #4921 (Mate on the phone, phone epic) go to mac.** The phone ships what the user sees last. The Mate chat is on main (#6053, #6072). Of #5668 only the usage questions are left, in M14.
 8. **#6050 (a burst of conflict agents) goes to work.** It is the board's conflict workflow. The limit is on main (#6052).
 9. **#6047 (deleted ignored files) goes to linux.** The code sits beside work's #6021 and #6023, so work reads the PR.
 10. **#4019, #5453 (Home) go to work.** The plan names no owner for Home. I read "everyday use" as Home, Agents, Worktrees and Notes.

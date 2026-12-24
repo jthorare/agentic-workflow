@@ -35,7 +35,7 @@ issue	team	wave	size	in_flight	why	blocks_use
 5935	mac	1	S	-	phone design findings, second check	-
 5883	mac	1	S	-	phone design findings, first check	-
 5866	mac	1	S	-	flaky phone test on macOS	-
-5668	mac	1	M	team5/phone-mate-chat-next rebase	Mate chat on the phone; the server part is on main (#6053)	yes
+5668	mac	4	M	-	Mate chat is done; left: usage questions from the phone (M14)	-
 4921	mac	1	L	-	phone and TestFlight are what is left; remote PRs: linux	yes
 6050	work	1	M	-	many conflict agents start at once; box runs out of memory	-
 6029	work	1	L	-	the card's own Mate and its merge setting; needs #6030	yes
@@ -291,7 +291,7 @@ issue	team	wave	size	in_flight	why	blocks_use
 1428	linux	4	?	-	launches, sessions and terminals	-
 1099	linux	2	?	-	sandbox and permissions	-
 6068	mac	4	S	-	small design findings of the check at fef41f83; none blocks	-
-6039	mac	4	M	-	phone chat lays out every message; after the chat PR merges	-
+6039	mac	4	M	-	phone chat lays out every message, also those off the screen	-
 5953	mac	4	M	-	phone Usage tab misses Sindri's own sessions; needs linux route	-
 5944	mac	4	S	-	phone reads refusal words; needs an error code from work	-
 5879	mac	4	S	-	green validate issues have no taker; new protocol replaces it	-

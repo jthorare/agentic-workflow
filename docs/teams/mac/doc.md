@@ -1,11 +1,11 @@
 # The iPhone app becomes a tool for every day
 
-The phone app runs on the owner's iPhone, and no newer build gets there by itself. The mac team sees only sample data, and 11 daily annoyances are open.
+The phone app runs on the owner's iPhone, and no newer build gets there by itself. The mac team sees only sample data, and 9 daily annoyances are open.
 
 We use it for our own work, fix what stops us, and let the Mac publish the newest main by itself.
 
-- **13** new PRs, after the Mate chat
-- **16** issues we own, each with a PR
+- **13** new PRs, after the check #6073
+- **18** issues we own, sixteen with a PR
 - **11 s** of waits today before the phone dials again on a new network
 - **4 s** from unlock to live content (agent default)
 
@@ -25,7 +25,7 @@ One worked example. On Tuesday we claim an issue on its card in the simulator. T
 |---|---|---|---|---|
 | Look at each phone change after its merge | Every tab, in the simulator with sample data | Now | newest main | Nothing |
 | Claim, news and done for each of our issues | Boards and the card page, in the simulator | The day M2 is merged | newest main | The simulator app knows only sample data |
-| Tell an agent what to do next | Card page, on the iPhone | The TestFlight build with M6 | TestFlight | Typing works only while an agent waits (#5668) |
+| Tell an agent what to do next | Card page, on the iPhone | The TestFlight build with M6 | TestFlight | Typing works only while an agent waits (#6030) |
 | Watch an agent work | Wall, on the iPhone | Now; readable after M7 | the build on the owner's phone | Text is fixed at size 11 (#5946, #5962) |
 | Answer a question away from the desk | Needs You, on the iPhone | Now | the build on the owner's phone | A fix reaches the phone only by hand (#6027) |
 | Notice a question with the phone in the pocket | Lock screen | The build with M10 | TestFlight | Nothing is sent while the app is closed |
@@ -55,14 +55,13 @@ gh issue list -R jthorare/agentic-workflow --state all --limit 200 \
   --json number,title,createdAt,closedAt
 ```
 
-## Six gaps between a demo and a daily tool
+## Five gaps between a demo and a daily tool
 
 The app has five tabs on main: Boards, Needs You, Wall, Mate and Usage. It connects to a computer through ssh. These gaps are what a day of real use hits.
 
 | Gap | Today | Closed by |
 |---|---|---|
 | Card's own Mate | Replies only while an agent waits | M6 |
-| Mate chat | The tab with the Mate's terminal is on main. The server's part of the chat is on main too (#6053), and the phone's part is on a branch | PR 0 |
 | Usage | On main, with what is left of Codex. What is left of Claude (linux, #6056) and Sindri's own sessions are missing | M14 |
 | Notifications when closed | Nothing exists | M8, M9, M10 |
 | Reconnect after a lock | Works. Up to 11 s before it even dials | M5 |
@@ -70,12 +69,12 @@ The app has five tabs on main: Boards, Needs You, Wall, Mate and Usage. It conne
 
 ## Eighteen issues, sixteen of them with a PR
 
-Ten are daily annoyances (wave 1), and two are wave 2: the release itself, and the port that is still opening. We own nothing in wave 3. Six are later (wave 4), and two of those have no PR here yet: [#6039](https://github.com/jthorare/agentic-workflow/issues/6039) and [#6068](https://github.com/jthorare/agentic-workflow/issues/6068). Check requests come on top, and a Mac session answers them. For linux we also run the Mac proof of #5620. #5972 is work's, and M6 repairs its phone half.
+Nine are daily annoyances (wave 1), and two are wave 2: the release itself, and the port that is still opening. We own nothing in wave 3. Seven are later (wave 4), and two of those have no PR here yet: [#6039](https://github.com/jthorare/agentic-workflow/issues/6039) and [#6068](https://github.com/jthorare/agentic-workflow/issues/6068). Check requests come on top, and a Mac session answers them. For linux we also run the Mac proof of #5620. #5972 is work's, and M6 repairs its phone half.
 
 | Issue | What | Where it goes |
 |---|---|---|
 | #4921 | The phone epic | the M PRs up to M13 |
-| #5668 | The Mate on the phone | PR 0s, M6, M14 |
+| #5668 (wave 4) | The Mate on the phone | The Mate and its chat are on main. Left: usage questions, M14 |
 | #5946 | Terminal buttons ignore the text size | M7 |
 | #5962 | Design findings, third check | M7 |
 | #5935 | Design findings, second check | M7 |
@@ -93,19 +92,15 @@ Ten are daily annoyances (wave 1), and two are wave 2: the release itself, and t
 
 ## First what stops daily use, then the rest
 
-### PR 0: finish the Mate chat first
+### First job: the check [#6073](https://github.com/jthorare/agentic-workflow/issues/6073)
 
-One piece of work exists and is not merged. It is the first job of this team. The server's part (#6053) and all other phone PRs are on main.
-
-| PR | What | Finished by | Order |
-|---|---|---|---|
-| branch `team5/phone-mate-chat-next` | The phone's part: the chat itself. A second agent read it at 86a00969ff and found nothing that blocks; its last fix is not tested yet | mac | Now. Merge main into it first: `MateFixtures.cs`, `PhoneFixtures.cs` and `PhoneTabs.cs` meet. Then #6039 can start. |
+The Mate chat is on main, the server's part (#6053) and the phone's part (#6072). Nobody has seen it on a Mac yet. The check asks for a build of 3b62b73528 and a look at the Mate screens, with sample data only. A fault it finds becomes an issue.
 
 ### When the phone code changes hands
 
-That moment has come: linux's phone PRs are on main. Every phone file is ours now, and so are `scripts/ios-*` and `scripts/mac/`. The two pieces of work above come over with their branches.
+That moment has come: linux's phone PRs are on main. Every phone file is ours now, and so are `scripts/ios-*` and `scripts/mac/`.
 
-![Order of the PRs: M1, then M8 to M10; the Mate chat first, then M6, M7 and M13; M6 also waits for linux's routes](diagrams/pr-dag.svg)
+![Order of the PRs: M1, then M8 to M10; the check #6073 first, then M6, M7 and M13; M6 also waits for linux's routes](diagrams/pr-dag.svg)
 
 *M2, M3, M5, M12 and M14 wait for nobody. M11 waits for linux L10.*
 
@@ -379,7 +374,7 @@ D11 All 13 pictures are approved. The owner's words: 'yes that looks good to me'
 2. It joins an existing PR when it changes the same file and the same screen. Otherwise it gets the next key, M15 and up, as a new file in `prs/`.
 3. Faults from daily use go before everything that isn't built yet.
 4. A seam changes only in its own file: `linux/seams.md` or `work/seams.md`. We ask with an issue titled `[seam] <name>`.
-5. The 4 issues of wave 4 that this design covers are placed above. #6039 came later: the Mate chat lays out messages that are off the screen. It has no PR here yet and starts after the Mate chat is merged. #6068 holds small design findings of the last check on the phone; none of them blocks.
+5. The 5 issues of wave 4 that this design covers are placed above. #6039 came later: the Mate chat lays out messages that are off the screen. It has no PR here yet and can start now. #6068 holds small design findings of the last check on the phone; none of them blocks.
 
 ### The two sweeps at the end
 

@@ -207,9 +207,9 @@ How often: up to 4 times a day. After 24 hours without a new tag, `linux` opens 
 
 ## 7. The Mate drawer's server routes, and the terminal's first message
 
-Routes: `GET /sindri/mate`, `POST /sindri/mate/restart?onlyIfStopped=&fresh=`, and the terminal route. `GET` and `POST /sindri/mate/messages` read the chat and send a message (#6053). All of it is on main: #5873, #5874, #6001 and #6053.
+Routes: `GET /sindri/mate`, `POST /sindri/mate/restart?onlyIfStopped=&fresh=`, and the terminal route. `GET` and `POST /sindri/mate/messages` read the chat and send a message. All of it is on main: #5873, #5874, #6001 and #6053. The phone's chat is on main too (#6072).
 
-The phone's side of the chat is still open, and `mac` finishes it on `team5/phone-mate-chat-next`. All phone files are `mac`'s now.
+All phone files are `mac`'s now.
 
 These rules hold for every change of the Mate's routes:
 
