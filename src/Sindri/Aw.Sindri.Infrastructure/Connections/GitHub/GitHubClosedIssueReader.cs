@@ -75,13 +75,13 @@ internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient
             return new IssueBodyRead(IssueBodyStatus.NoAccount);
         }
 
-        var answer = await Ask(IssueUri(owner, repo, number), token, "body", cancellationToken).ConfigureAwait(false);
-        return answer.Code switch
+        var (code, text) = await Ask(IssueUri(owner, repo, number), token, "body", cancellationToken).ConfigureAwait(false);
+        if (code is HttpStatusCode.OK)
         {
-            HttpStatusCode.OK => new IssueBodyRead(IssueBodyStatus.Read, answer.Value ?? string.Empty),
-            HttpStatusCode.NotFound or HttpStatusCode.Gone => new IssueBodyRead(IssueBodyStatus.Missing),
-            _ => new IssueBodyRead(IssueBodyStatus.Unreachable),
-        };
+            return new IssueBodyRead(IssueBodyStatus.Read, text ?? string.Empty);
+        }
+
+        return new IssueBodyRead(code is HttpStatusCode.NotFound or HttpStatusCode.Gone ? IssueBodyStatus.Missing : IssueBodyStatus.Unreachable);
     }
 
     private async Task<bool> IsClosedAsync(Uri uri, string token, CancellationToken cancellationToken) =>

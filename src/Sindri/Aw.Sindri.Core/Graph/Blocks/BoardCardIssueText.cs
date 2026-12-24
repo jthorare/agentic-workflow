@@ -36,6 +36,7 @@ internal static class BoardCardIssueText
             IssueBodyStatus.NoIssue => (string.Empty, "no-issue"),
             IssueBodyStatus.NoAccount => (string.Empty, "no-account"),
             IssueBodyStatus.Missing => (string.Empty, "missing"),
+            IssueBodyStatus.Unreachable => (string.Empty, "unreachable"),
             _ => (string.Empty, "unreachable"),
         };
     }

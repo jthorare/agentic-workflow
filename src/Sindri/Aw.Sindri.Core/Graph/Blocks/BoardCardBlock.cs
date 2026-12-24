@@ -183,15 +183,20 @@ public sealed class BoardCardBlock(
             ["links"] = LinksJson(card, lines.Value),
         };
         outputs["snapshot"] = new JsonObject(outputs.Select(static pair => KeyValuePair.Create(pair.Key, pair.Value?.DeepClone())));
-        // why: added after the snapshot, so an issue edited between two reads, or GitHub being away, is not "the card changed"
-        var (body, state) = issueText ? await IssueText(card, board.Value.Repo, cancellationToken).ConfigureAwait(false) : (string.Empty, "not-asked");
-        outputs["issueBody"] = body;
-        outputs["issueBodyState"] = state;
+        await AddIssueText(outputs, card, board.Value.Repo, issueText, cancellationToken).ConfigureAwait(false);
         return new BlockResult(outputs);
     }
 
-    private ValueTask<(string Body, string State)> IssueText(BoardCardRow card, string? repo, CancellationToken cancellationToken) =>
-        BoardCardIssueText.Read(issues, untrusted, card.IssueKey is { Length: > 0 } key && repo is { Length: > 0 } ? new BoardIssueRef(key, repo) : null, cancellationToken);
+    // why: added after the snapshot, so an issue edited between two reads, or GitHub being away, is not "the card changed"
+    private async ValueTask AddIssueText(Dictionary<string, JsonNode?> outputs, BoardCardRow card, string? repo, bool asked, CancellationToken cancellationToken)
+    {
+        var issue = card.IssueKey is { } key && key.StartsWith("GH-", StringComparison.OrdinalIgnoreCase) && repo is { Length: > 0 } ? new BoardIssueRef(key, repo) : null;
+        var (body, state) = asked
+            ? await BoardCardIssueText.Read(issues, untrusted, issue, cancellationToken).ConfigureAwait(false)
+            : (string.Empty, "not-asked");
+        outputs["issueBody"] = body;
+        outputs["issueBodyState"] = state;
+    }
 
     private static JsonArray LinksJson(BoardCardRow card, IReadOnlyList<BoardCardHistoryRow> lines) =>
         [
