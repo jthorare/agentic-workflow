@@ -64,6 +64,17 @@ public sealed class RerunPlanStepTests
         Assert.Empty(_starter.Requests);
     }
 
+    [Fact]
+    public async Task The_length_is_counted_on_the_text_not_on_its_escapes()
+    {
+        await RevisedRun();
+        var escaped = string.Concat(Enumerable.Repeat("\\u00e9", 10_000));
+
+        var result = await _service.Handle(new RerunWorkflowRunRequest(_source, "work", "{\"reason\":\"" + escaped + "\"}", "owner"), Token);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : null);
+    }
+
     private async Task RevisedRun()
     {
         _ = (await _workflows.Create(_id, _slug, GraphTemplates.Find("board-plan-build")!.Spec, "owner", Token)).Value;
