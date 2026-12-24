@@ -311,7 +311,7 @@ test_a_pre_rule_send_bypasses_the_debounce_and_flushes_the_queue() {
 
 test_the_debounce_expires_after_the_window() {
   local bin_dir out outbox; bin_dir="$(setup_fake_judge send)"; outbox="$(mktemp -d)"
-  printf '{"main":%s}' "$(( $(date +%s) - 100 ))" > "$outbox/s1.debounce.json"
+  printf '{"builder-a/>main":%s}' "$(( $(date +%s) - 100 ))" > "$outbox/s1.debounce.json"
   out="$(run_hook "$SEND_B" "$bin_dir" "$outbox")"
   echo "$out" | jq -e '.hookSpecificOutput.permissionDecision == "allow"' > /dev/null || { echo "FAIL: a send 100s after the last one must be allowed, got $out"; exit 1; }
   echo "PASS: test_the_debounce_expires_after_the_window"
@@ -435,6 +435,19 @@ test_a_message_that_asks_for_something_is_never_queued() {
   echo "PASS: test_a_message_that_asks_for_something_is_never_queued"
 }
 
+test_another_senders_send_does_not_start_my_debounce() {
+  local bin_dir out outbox; bin_dir="$(setup_fake_judge send)"; outbox="$(mktemp -d)"
+  run_hook "$(send_input build-l1 a1 review-6128 "the diff is ready to read")" "$bin_dir" "$outbox" > /dev/null
+  out="$(run_hook "$(send_input "" "" review-6128 "main is red until this merges")" "$bin_dir" "$outbox")"
+  [ "$(decision "$out")" = allow ] || { echo "FAIL: another sender's send must not delay the lead's, got $out"; exit 1; }
+  run_hook "$(send_input general-purpose a1 review-6128 "the first unnamed one is done")" "$bin_dir" "$outbox" > /dev/null
+  out="$(run_hook "$(send_input general-purpose a2 review-6128 "the second unnamed one is done")" "$bin_dir" "$outbox")"
+  [ "$(decision "$out")" = allow ] || { echo "FAIL: unnamed helpers must not share a debounce, got $out"; exit 1; }
+  out="$(run_hook "$(send_input build-l1 a1 review-6128 "a second note from the same sender")" "$bin_dir" "$outbox")"
+  [ "$(decision "$out")" = deny ] || { echo "FAIL: the same sender to the same receiver is still debounced, got $out"; exit 1; }
+  echo "PASS: test_another_senders_send_does_not_start_my_debounce"
+}
+
 test_the_queued_answer_tells_each_sender_the_truth() {
   local bin_dir outbox names r
   bin_dir="$(setup_counting_judge)"; outbox="$(mktemp -d)"; names="$(mktemp)"
@@ -451,6 +464,7 @@ test_the_queued_answer_tells_each_sender_the_truth() {
 }
 
 test_one_helpers_text_never_travels_under_another_name
+test_another_senders_send_does_not_start_my_debounce
 test_two_unnamed_helpers_of_one_type_do_not_share_a_queue
 test_the_same_message_again_goes_out_and_is_not_judged_again
 test_after_a_hold_the_next_send_goes_out_with_the_queued_text
