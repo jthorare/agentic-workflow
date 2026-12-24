@@ -543,7 +543,7 @@ issue	team	wave	size	in_flight	why	blocks_use
 6351	work	2	S	-	a card with a question offers Advance as main button	-
 6354	linux	2	S	-	worktree create can take over a running step's worktree	-
 6382	linux	2	S	-	a claude-code: session link never matches the running agent	-
-6383	linux	2	S	-	card reply does not say that an agent started by hand cannot be reached	-
+6383	linux	2	S	-	card reply hides why a hand-started agent cannot be reached	-
 6384	linux	3	S	-	card link accepts a session that does not exist	-
 6385	linux	2	M	-	a lost agent never comes back to live	-
 6386	linux	1	S	6030	contract change of seam 1 for work and mac	-
@@ -553,7 +553,9 @@ issue	team	wave	size	in_flight	why	blocks_use
 6367	linux	3	S	-	a latency test fails under load, so its red says nothing	-
 6368	linux	2	M	-	two waiting items share one Needs you row	-
 6370	linux	2	S	-	revise takes no reason, so the next plan guesses	-
-6371	linux	3	S	-	the answer tool states one rule as if it held for every copy	-
+6371	linux	3	S	-	answer tool states one rule as if every copy had it	-
 6373	linux	2	M	-	the plan after revise is asked of nobody	-
-6374	linux	2	M	-	a question of an ended step can neither be answered nor continued	yes
+6374	linux	2	M	-	a question of an ended step can neither be answered nor continued	-
 6379	linux	2	M	-	a session is not told when its run asks or ends	-
+6366	work	2	S	-	labels stopped at the token cap are never picked later	-
+6389	linux	2	S	-	wf validate passes a workflow that starts itself	-
