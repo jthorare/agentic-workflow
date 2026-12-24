@@ -7803,6 +7803,7 @@ const Aw.Sindri.Core.Sandbox.SandboxReasons.LockfileMissing = "lockfile-missing"
 const Aw.Sindri.Core.Sandbox.SandboxReasons.Login = "login" -> string!
 const Aw.Sindri.Core.Sandbox.SandboxReasons.Memory = "memory" -> string!
 const Aw.Sindri.Core.Sandbox.SandboxReasons.NetDeny = "net-deny" -> string!
+const Aw.Sindri.Core.Sandbox.SandboxReasons.PathLook = "path-look" -> string!
 const Aw.Sindri.Core.Sandbox.SandboxReasons.NetForward = "net-forward" -> string!
 const Aw.Sindri.Core.Sandbox.SandboxReasons.NoBwrap = "no-bwrap" -> string!
 const Aw.Sindri.Core.Sandbox.SandboxReasons.NoSeatbelt = "no-seatbelt" -> string!
@@ -12026,6 +12027,7 @@ Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.Repo.get -> string!
 Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.Repo.init -> void
 Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.RunArea.get -> string!
 Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.RunArea.init -> void
+static Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.SeatbeltAgentFiles(string! runArea) -> string!
 static Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.SeatbeltTemp(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
 Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.RunDirectory.get -> string!
 Aw.Sindri.Core.Sandbox.Plan.SandboxPaths.RunDirectory.init -> void
@@ -12075,6 +12077,8 @@ Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.SandboxPlan(int PlanVersion, Aw.Sindri.C
 Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.ToSummary() -> Aw.Sindri.Core.Sandbox.SandboxSummary!
 Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.Worktree.get -> string?
 Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.Worktree.init -> void
+Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.AgentFiles.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.AgentFiles.init -> void
 Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.AllowedPushBranch.get -> string?
 Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.AllowedPushBranch.init -> void
 Aw.Sindri.Core.Sandbox.Plan.SandboxPlan.Writable.get -> System.Collections.Generic.IReadOnlyList<string!>!
