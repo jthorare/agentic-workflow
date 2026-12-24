@@ -42,7 +42,7 @@ internal sealed class IdleSessions(LaunchLiveness liveness, LaunchSessionEvents 
             if (action == IdleAction.Nudge)
             {
                 _ = await nudges.Send(launch, inputs.BackgroundRunning ? Reminder : Reprompt, cancellationToken).ConfigureAwait(false);   // a host that can't type still counts as nudged: the session then ends StalledAfter later
-                reads.Nudged(launch, now);
+                reads.Nudged(launch, now, inputs.BackgroundRunning);
             }
             else if ((await session.End(launch, SessionEndReason.Idle, exitCode: null, cancellationToken).ConfigureAwait(false)).IsSuccess)
             {

@@ -58,6 +58,14 @@ public static class LaunchFiles
     /// <returns>'&lt;id&gt;.background-work'.</returns>
     public static string BackgroundWorkName(LaunchId launch) => launch.Value + BackgroundWorkSuffix;
 
+    /// <summary>The end of the name of the file the idle sweep touches when it reminded a session that waits for background work to report; its own file, so the API-error re-prompt stays due.</summary>
+    public const string RemindedSuffix = ".reminded";
+
+    /// <summary>The file the idle sweep touches for <paramref name="launch"/> after that reminder.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>'&lt;id&gt;.reminded'.</returns>
+    public static string RemindedName(LaunchId launch) => launch.Value + RemindedSuffix;
+
     /// <summary>The end of the name of the file the idle sweep touches when it sent a stalled session its one re-prompt.</summary>
     public const string NudgedSuffix = ".nudged";
 

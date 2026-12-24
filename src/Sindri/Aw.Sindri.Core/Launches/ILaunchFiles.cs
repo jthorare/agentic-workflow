@@ -120,6 +120,16 @@ public interface ILaunchFiles
     /// <param name="at">When it was sent.</param>
     public void MarkNudged(LaunchId launch, DateTimeOffset at);
 
+    /// <summary>When the idle sweep reminded the session that waits for background work, or null.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>The time.</returns>
+    public DateTimeOffset? RemindedAt(LaunchId launch);
+
+    /// <summary>Records that reminder.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="at">When.</param>
+    public void MarkReminded(LaunchId launch, DateTimeOffset at);
+
     /// <summary>Deletes the launch's hash, capture rule and reported-id files; whatever is already gone is fine.</summary>
     /// <param name="launch">The launch.</param>
     public void Forget(LaunchId launch);

@@ -265,6 +265,12 @@ public sealed class SkillSessionSourceTests
         {
         }
 
+        public DateTimeOffset? RemindedAt(LaunchId launch) => null;
+
+        public void MarkReminded(LaunchId launch, DateTimeOffset at)
+        {
+        }
+
         public void Forget(LaunchId launch)
         {
         }

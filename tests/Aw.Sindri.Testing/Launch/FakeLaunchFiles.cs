@@ -15,6 +15,7 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     private readonly Dictionary<LaunchId, DateTimeOffset> _turns = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _failed = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _nudged = [];
+    private readonly Dictionary<LaunchId, DateTimeOffset> _reminded = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _prompts = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _ownerPrompts = [];
     private readonly HashSet<LaunchId> _tools = [];
@@ -128,6 +129,12 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     public void MarkNudged(LaunchId launch, DateTimeOffset at) => _nudged[launch] = at;
 
     /// <inheritdoc/>
+    public DateTimeOffset? RemindedAt(LaunchId launch) => _reminded.TryGetValue(launch, out var at) ? at : null;
+
+    /// <inheritdoc/>
+    public void MarkReminded(LaunchId launch, DateTimeOffset at) => _reminded[launch] = at;
+
+    /// <inheritdoc/>
     public bool TakenOver(LaunchId launch) => _held.Contains(launch);
 
     /// <inheritdoc/>
@@ -155,6 +162,7 @@ public sealed class FakeLaunchFiles : ILaunchFiles
         _ = _held.Remove(launch);
         _ = _tools.Remove(launch);
         _ = _background.Remove(launch);
+        _ = _reminded.Remove(launch);
         _forgotten.Add(launch);
     }
 
