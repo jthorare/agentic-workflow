@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text.Json;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Kernel.Testing;
@@ -7,8 +9,6 @@ using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.Jobs;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using System.Net;
-using System.Text.Json;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
 
 namespace Aw.Sindri.Tests.WakeCardAgent;
