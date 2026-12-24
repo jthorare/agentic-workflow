@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Features.AddConnection;
 using Aw.Sindri.Features.TestConnection;
 using Aw.Sindri.Infrastructure.Connections;
+using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing.Connections;
 
 namespace Aw.Sindri.Tests.Connections;
@@ -29,17 +30,54 @@ public sealed class McpConnectionClientTests
         Assert.Equal(["initialize", "notifications/initialized", "tools/list"], server.Methods);
     }
 
-    // The SDK's own limit on its first question is 5 s.
-    [Fact(Timeout = 60_000)]
-    public async Task A_server_that_answers_the_first_question_after_6_s_connects_gh6341()
+    [Fact]
+    public void The_limit_for_the_first_answer_is_under_the_total_gh6341()
     {
-        using var server = new FakeMcpServer(Key, _tools) { DiscoverDelay = TimeSpan.FromSeconds(6) };
+        Assert.True(McpConnectionClient.DiscoverLimit < McpConnectionClient.Limit);
+        Assert.True(T3Options.DiscoverLimit < new T3Options("map", "home", "t3").CallBudget);
+    }
+
+    [Theory(Timeout = 60_000)]
+    [InlineData(0)]
+    [InlineData(500)]
+    public async Task A_server_that_answers_the_first_question_in_time_gets_no_initialize_gh6341(int delayMs)
+    {
+        using var server = new FakeMcpServer(Key, _tools) { Discovers = true, DiscoverDelay = TimeSpan.FromMilliseconds(delayMs) };
+
+        var tools = await List(server, TimeSpan.FromSeconds(3));
+
+        Assert.Equal(_tools, tools);
+        Assert.DoesNotContain("initialize", server.Methods);
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task A_server_that_never_answers_the_first_question_is_initialized_after_the_limit_gh6341()
+    {
+        using var server = new FakeMcpServer(Key, _tools) { DiscoverDelay = Timeout.InfiniteTimeSpan };
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+
+        var tools = await List(server, TimeSpan.FromMilliseconds(200));
+
+        Assert.Equal(_tools, tools);
+        Assert.Contains("initialize", server.Methods);
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(4), "the given limit, not the SDK's 5 s or ours");
+    }
+
+    // A pinned protocol version would be the minimum too, and refuse this one.
+    [Fact(Timeout = 60_000)]
+    public async Task A_server_that_only_speaks_an_older_version_connects_gh6341()
+    {
+        using var server = new FakeMcpServer(Key, _tools) { OnlyVersion = "2025-06-18" };
+
+        Assert.Equal(_tools, await List(server, TimeSpan.FromSeconds(3)));
+    }
+
+    private static async Task<IReadOnlyList<string>> List(FakeMcpServer server, TimeSpan discoverLimit)
+    {
         using var http = new HttpClient();
-
-        var tools = await new McpConnectionClient(http).ListTools(server.Endpoint, new TokenSet(Key, RefreshToken: null, ExpiresAt: null), TestContext.Current.CancellationToken);
-
+        var tools = await new McpConnectionClient(http, discoverLimit).ListTools(server.Endpoint, new TokenSet(Key, RefreshToken: null, ExpiresAt: null), TestContext.Current.CancellationToken);
         Assert.True(tools.IsSuccess, tools.IsError ? tools.Error.Message : null);
-        Assert.Equal(_tools, tools.Value);
+        return tools.Value;
     }
 
     [Fact(Timeout = 60_000)]
