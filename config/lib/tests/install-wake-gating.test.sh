@@ -141,6 +141,8 @@ test_installs_lib_locks_alongside_send_gate() {
   PATH="$bin_dir:$PATH" CLAUDE_SETTINGS_FILE="$settings" HOME="$home" bash "$ROOT/scripts/install-wake-gating.sh" > /dev/null
   [ -f "$home/.claude/hooks/lib/locks.sh" ] \
     || { echo "FAIL: expected lib/locks.sh installed alongside send-gate.sh"; exit 1; }
+  [ -f "$(dirname "$settings")/hooks/lib/outbox.sh" ] || [ -f "$home/.claude/hooks/lib/outbox.sh" ] \
+    || { echo "FAIL: expected lib/outbox.sh installed alongside the hooks"; exit 1; }
   diff "$home/.claude/hooks/lib/locks.sh" "$ROOT/config/lib/locks.sh" > /dev/null \
     || { echo "FAIL: installed lib/locks.sh doesn't match the repo's"; exit 1; }
   echo "PASS: test_installs_lib_locks_alongside_send_gate"
