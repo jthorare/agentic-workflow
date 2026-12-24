@@ -17,7 +17,11 @@ internal sealed partial class ControlPlaneClient
     internal async Task<bool> Answers(CancellationToken ct)
     {
         var found = await probe.Check(ct).ConfigureAwait(false);
-        _found = found.IsSuccess ? found : null;
+        if (found.IsSuccess)
+        {
+            _found = found;   // only on success: a stale record must not take away the control plane this client has
+        }
+
         return found.IsSuccess;
     }
 

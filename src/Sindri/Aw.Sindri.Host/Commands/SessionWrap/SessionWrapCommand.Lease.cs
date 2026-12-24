@@ -17,8 +17,8 @@ internal sealed partial class SessionWrapCommand
             while (!token.IsCancellationRequested)
             {
                 // why: a control plane that answers is somebody who can see and stop the agent, even when it refuses the beat
-                var contact = await Beat(launch, proof, token).ConfigureAwait(false) || await ServeAnswers(token).ConfigureAwait(false);
-                if (extras?.Confined is not true && lease.Expired(contact))
+                var beat = await Beat(launch, proof, token).ConfigureAwait(false);
+                if (extras?.Confined is not true && lease.Expired(beat || await ServeAnswers(token).ConfigureAwait(false)))
                 {
                     await EndUnsupervised(launch, end).ConfigureAwait(false);
                     return;
