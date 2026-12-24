@@ -66,6 +66,9 @@ internal static class SeatbeltPlan
                 Add(body[i], i);
             }
 
+            var session = _out.FindIndex(m => m.Kind == PlanMountKind.ReadOnly && string.Equals(m.Path, c.SessionHome, StringComparison.Ordinal));
+            _out[session] = _out[session] with { Reason = "this launch's session home; the agent can't change it" };   // the shared reason names files a Mac keeps elsewhere
+            _out.Add(new PlanMount(SandboxPaths.SeatbeltAgentFiles(c.RunArea), PlanMountKind.ReadOnly, Reason: "the Step's settings file and MCP config; the agent can't change them", Optional: true) { ResolveRealPath = true });
             _out.AddRange(all.Skip(all.Count - ownerCount));   // the owner's denies stay the last word
             return _out;
         }
@@ -220,17 +223,25 @@ internal static class SeatbeltPlan
             }
         }
 
+        // why: a value already under one of this computer's own folders moves only by an entry for a folder there (the hooks' folders under the state folder), never because that folder happens to lie under /tmp
         private string Rebase(string path)
         {
+            var own = OnThisComputer(path);
             foreach (var (from, to) in _rebase.OrderByDescending(r => r.From.Length))
             {
-                if (Under(path, from))
+                if (Under(path, from) && (!own || OnThisComputer(from)))
                 {
                     return to + path[from.Length..];
                 }
             }
 
             return path;
+        }
+
+        private bool OnThisComputer(string path)
+        {
+            string?[] folders = [c.RunArea, c.StateDir, c.Request.Host.SindriHome, SessionHomePaths.Sessions(c.Request.Host.SindriHome), c.Worktree];
+            return folders.Any(f => f is not null && Under(path, f));
         }
     }
 }
