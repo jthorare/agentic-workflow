@@ -17,7 +17,7 @@ namespace Aw.Sindri.Features.CodeIndexJobs;
 /// The 'code-index-embed' background service (code index spec §6.3): for each repo of the profile whose index has its embeddings layer pending, it starts an 'EmbedCodeIndex' job of key 'embed:&lt;repo&gt;'
 /// as itself, through the command chain, and keeps doing so until the layer is ok, so a repo is fully embedded without any HEAD move (a move leaves only the changed files' symbols pending). The job takes no heavy-job slot.
 /// Each repo is decided on its own by <see cref="EmbedDecision"/>. A repo whose last jobs failed is named in the summary, and the run stays ok: a model that is not there is a layer state, not a needs-you item.
-/// A tick reads the index status and the jobs once.
+/// A tick first deletes the index files nothing uses, then reads the index status and the jobs once.
 /// </summary>
 /// <param name="scopes">The profile's scope and the caller.</param>
 /// <param name="index">The code index: its status.</param>
@@ -34,7 +34,7 @@ internal sealed partial class CodeIndexEmbedService(CodeIndexJobScopes scopes, I
     /// <summary>What the service does, as GET /sindri/services says it.</summary>
     public const string Description = "Embeds the code-index chunks that are not embedded yet.";
 
-    /// <summary>Runs without a profile entry, every minute: a tick is one status read and one jobs read.</summary>
+    /// <summary>Runs without a profile entry, every minute: a tick is one sweep of old index files, one status read and one jobs read.</summary>
     internal static BuiltInService BuiltIn { get; } = new(ServiceId, new Cadence(TimeSpan.FromMinutes(1)), Description);
 
     public ServiceName Identity() => ServiceId;
@@ -47,6 +47,13 @@ internal sealed partial class CodeIndexEmbedService(CodeIndexJobScopes scopes, I
         {
             // no profile, or no repo, is nothing to embed, not a failed run (a failed run would land in needs-you every tick)
             return scope.IsError && scope.Error.Code != SindriErrors.ProfileMissing.Code ? scope.Error : ScheduledResult.Quiet;
+        }
+
+        // here, and not only after a publish: a file a reader held then, or one a crash or a restart left, goes on a later tick (issue 6149)
+        var removed = await index.SweepFiles(scope.Value, cancellationToken).ConfigureAwait(false);
+        if (removed.IsError)
+        {
+            return removed.Error;
         }
 
         var status = await index.Status(scope.Value, cancellationToken).ConfigureAwait(false);
