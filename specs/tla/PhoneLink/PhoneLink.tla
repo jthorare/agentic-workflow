@@ -22,6 +22,7 @@ CONSTANTS MaxDrops, MaxFaults, MaxFlips, MaxAband, MaxTries, MaxKills,
           NoDoubt,             \* gap: the link goes on reading Connected while the app sleeps and until the probe after Resume ends
           InPlaceWrite,        \* gap: the remove script writes over authorized_keys in place instead of renaming a finished file over it
           RemoveOneCopy,       \* gap: the remove script takes one copy of the phone's line and not every copy
+          LookLate,            \* gap: the reconnect reads which return it has seen only as it starts, after the drop was found
           RefusalAllowed       \* the computer may refuse the port forward (ForwardingRefused)
 
 Calls == {"c1", "c2"}
@@ -72,7 +73,7 @@ Init ==
     /\ kpc = "none" /\ kick = FALSE /\ kicked = FALSE /\ kfail = 0 /\ kat = 0 /\ kidr = FALSE /\ kcancel = FALSE
     /\ dcs = "idle" /\ ak = 0 /\ partial = FALSE /\ sp = [i \in 1..2 |-> "none"] /\ spk = [i \in 1..2 |-> "none"] /\ spf = [i \in 1..2 |-> FALSE] /\ ovl = FALSE /\ kills = 0 /\ fnd = [i \in 1..2 |-> FALSE]
     /\ drops = 0 /\ faults = 0 /\ flips = 0 /\ aband = 0
-    /\ gh = [secret |-> FALSE, pw |-> FALSE, hk |-> FALSE, pair |-> FALSE, pwTwice |-> FALSE, left |-> FALSE, cred |-> FALSE, retriedRef |-> FALSE, trustBad |-> FALSE, copyLeft |-> FALSE]
+    /\ gh = [secret |-> FALSE, pw |-> FALSE, hk |-> FALSE, pair |-> FALSE, pwTwice |-> FALSE, left |-> FALSE, cred |-> FALSE, retriedRef |-> FALSE, trustBad |-> FALSE, copyLeft |-> FALSE, moved |-> FALSE, owed |-> FALSE, waitedOwed |-> FALSE]
 
 \* ===================== person's calls =====================
 \* Operate: one call at a time (the busy flag); NoBusy is the gap.
@@ -265,12 +266,13 @@ DEnd(d, hang) ==
                           /\ UNCHANGED <<kpc, kat, kcancel, gh>>
                      ELSE IF (fl[d] = "retry" /\ kat < MaxTries) \/ (fl[d] = "refused" /\ RetryRefused)
                              THEN /\ kpc' = "backoff" /\ st' = "Reconnecting" /\ kat' = kat + 1 /\ kcancel' = kcancel
-                                  /\ gh' = [gh EXCEPT !.retriedRef = gh.retriedRef \/ fl[d] = "refused"]
+                                  /\ gh' = [gh EXCEPT !.retriedRef = gh.retriedRef \/ fl[d] = "refused", !.moved = gh.moved /\ ~LookLate]
                                   /\ UNCHANGED <<busy, pwHeld, pend, cancelC, lastFail>>
                              ELSE /\ kpc' = "none" /\ kcancel' = FALSE
                                   /\ st' = IF fl[d] = "cancel" THEN st ELSE "Failed"
                                   /\ lastFail' = IF fl[d] = "cc" THEN "cc" ELSE IF fl[d] = "retry" THEN "lost" ELSE IF fl[d] = "cancel" THEN lastFail ELSE "fail"
-                                  /\ UNCHANGED <<busy, pwHeld, pend, cancelC, kat, gh>>
+                                  /\ gh' = [gh EXCEPT !.moved = FALSE, !.owed = FALSE]
+                                  /\ UNCHANGED <<busy, pwHeld, pend, cancelC, kat>>
 
 
     \* what this dial knew is over: forget it, so that two states that differ only in it are one
@@ -349,17 +351,20 @@ KWaitDropped ==
     /\ kpc = "wait" /\ ~bg /\ dpc["k"] = "live" /\ kn["k"] /\ ~kcancel
     /\ dpc' = Set(dpc, "k", "end") /\ fl' = Set(fl, "k", "retry")
 
-    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, lastFail, sshdRej, real, far, bg, sus, old, st, hkChg, pend, busy, pwHeld, pwN, hasS, dd, kn, idr, ins, pMay, pForce, pAfter, pPw, dkind, cancelC, sown, kpc, kick, kicked, kfail, kat, kidr, kcancel, dcs, ak, partial, sp, spk, spf, ovl, kills, fnd, drops, faults, flips, aband, gh>>
+    /\ gh' = [gh EXCEPT !.moved = (st = "Checking"), !.owed = (st = "Checking")]
+    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, lastFail, sshdRej, real, far, bg, sus, old, st, hkChg, pend, busy, pwHeld, pwN, hasS, dd, kn, idr, ins, pMay, pForce, pAfter, pPw, dkind, cancelC, sown, kpc, kick, kicked, kfail, kat, kidr, kcancel, dcs, ak, partial, sp, spk, spf, ovl, kills, fnd, drops, faults, flips, aband>>
 KWaitTick ==
     /\ kpc = "wait" /\ ~bg /\ dpc["k"] = "live" /\ ~kn["k"] /\ ~kcancel /\ ~(sus /\ ~NoDoubt)
     /\ kpc' = "probeRead" /\ kicked' = (st = "Checking") /\ old' = Set(old, "k", FALSE)
 
-    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, lastFail, sshdRej, real, far, bg, sus, st, hkChg, pend, busy, pwHeld, pwN, dpc, hasS, dd, kn, idr, ins, pMay, pForce, pAfter, pPw, dkind, fl, cancelC, sown, kick, kfail, kat, kidr, kcancel, dcs, ak, partial, sp, spk, spf, ovl, kills, fnd, drops, faults, flips, aband, gh>>
+    /\ gh' = [gh EXCEPT !.moved = FALSE, !.owed = FALSE]
+    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, lastFail, sshdRej, real, far, bg, sus, st, hkChg, pend, busy, pwHeld, pwN, dpc, hasS, dd, kn, idr, ins, pMay, pForce, pAfter, pPw, dkind, fl, cancelC, sown, kick, kfail, kat, kidr, kcancel, dcs, ak, partial, sp, spk, spf, ovl, kills, fnd, drops, faults, flips, aband>>
 KWaitKick ==
     /\ kpc = "wait" /\ ~bg /\ dpc["k"] = "live" /\ ~kn["k"] /\ ~kcancel /\ kick
     /\ kpc' = "probeRead" /\ kicked' = TRUE /\ kick' = FALSE /\ old' = Set(old, "k", FALSE)
 
-    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, lastFail, sshdRej, real, far, bg, sus, st, hkChg, pend, busy, pwHeld, pwN, dpc, hasS, dd, kn, idr, ins, pMay, pForce, pAfter, pPw, dkind, fl, cancelC, sown, kfail, kat, kidr, kcancel, dcs, ak, partial, sp, spk, spf, ovl, kills, fnd, drops, faults, flips, aband, gh>>
+    /\ gh' = [gh EXCEPT !.moved = FALSE, !.owed = FALSE]
+    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, lastFail, sshdRej, real, far, bg, sus, st, hkChg, pend, busy, pwHeld, pwN, dpc, hasS, dd, kn, idr, ins, pMay, pForce, pAfter, pPw, dkind, fl, cancelC, sown, kfail, kat, kidr, kcancel, dcs, ak, partial, sp, spk, spf, ovl, kills, fnd, drops, faults, flips, aband>>
 KStop ==    \* StopKeeper: cancel is seen at the next await
     /\ kpc \in {"wait", "probeRead", "probeCheck"} /\ ~bg /\ dpc["k"] = "live" /\ kcancel
     /\ dpc' = Set(dpc, "k", "end") /\ fl' = Set(fl, "k", "cancel")
@@ -394,7 +399,8 @@ KBackoff ==
             /\ pForce' = Set(pForce, "k", FALSE) /\ pPw' = Set(pPw, "k", FALSE) /\ pAfter' = Set(pAfter, "k", FALSE) /\ old' = Set(old, "k", FALSE) /\ UNCHANGED <<kcancel, st>>
 
 
-    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, lastFail, sshdRej, real, far, bg, sus, hkChg, pend, busy, pwHeld, pwN, hasS, dd, kn, idr, ins, fl, cancelC, sown, kick, kicked, kfail, kat, kidr, dcs, ak, partial, sp, spk, spf, ovl, kills, fnd, drops, faults, flips, aband, gh>>
+    /\ gh' = [gh EXCEPT !.waitedOwed = gh.waitedOwed \/ (~kcancel /\ gh.owed /\ ~gh.moved), !.moved = FALSE, !.owed = FALSE]
+    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, lastFail, sshdRej, real, far, bg, sus, hkChg, pend, busy, pwHeld, pwN, hasS, dd, kn, idr, ins, fl, cancelC, sown, kick, kicked, kfail, kat, kidr, dcs, ak, partial, sp, spk, spf, ovl, kills, fnd, drops, faults, flips, aband>>
 
 \* ===================== the app: Background, Return, Resume =====================
 Suspend ==    \* ComputerLink.Suspend, called when the app leaves the screen: a live link is no longer shown as live
@@ -424,7 +430,8 @@ ResumeCall ==
                  /\ busy' = TRUE /\ st' = "Reaching" /\ kick' = kick
             ELSE UNCHANGED <<kick, st, dpc, dkind, pMay, pForce, pPw, pAfter, busy>>
 
-    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, lastFail, sshdRej, real, far, bg, hkChg, pend, pwHeld, pwN, hasS, dd, kn, idr, ins, fl, cancelC, sown, kpc, kicked, kfail, kat, kidr, kcancel, dcs, ak, partial, sp, spk, spf, ovl, kills, fnd, drops, faults, flips, aband, gh>>
+    /\ gh' = [gh EXCEPT !.moved = gh.moved \/ kpc # "none", !.owed = gh.owed \/ kpc # "none"]
+    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, lastFail, sshdRej, real, far, bg, hkChg, pend, pwHeld, pwN, hasS, dd, kn, idr, ins, fl, cancelC, sown, kpc, kicked, kfail, kat, kidr, kcancel, dcs, ak, partial, sp, spk, spf, ovl, kills, fnd, drops, faults, flips, aband>>
 
 
 \* ComputerLink.NetworkChanged with no keeper and the app on the screen: only a link that failed as unreachable dials, as after a return.
@@ -521,6 +528,8 @@ OneDialAtATime == Cardinality({d \in Ds : dpc[d] \in DialPcs}) <= 1
 OneCallAtATime == Cardinality({c \in Calls : dpc[c] # "idle"}) <= 1
 OldCredentialNeverToNewComputer == ~gh.cred
 RefusedForwardNeverRetried == ~gh.retriedRef
+\* A return after the keeper's last look at the link: the reconnect's next try has no wait.
+NoReturnWaitedOut == ~gh.waitedOwed
 \* One InstallKey at a time leaves one line; two overlapping runs on the computer can leave two (gaps/InstallTwoRuns.cfg).
 KeyLineOnceWhenSequential == ~ovl => ak <= 1
 KeyLineAtMostOnce == ak <= 1

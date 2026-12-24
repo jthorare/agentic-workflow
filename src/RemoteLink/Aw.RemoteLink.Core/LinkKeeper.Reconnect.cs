@@ -11,7 +11,6 @@ internal sealed partial class LinkKeeper
     private async ValueTask<LiveLink?> Reconnect(WatchEnd end, CancellationToken stop)
     {
         var (why, dial, atOnce) = (end.Detail, end.Dial, end.Returned);
-        _dialRound = dial is null ? box.Round : _dialRound;
         _fresh = false;
         while (true)
         {

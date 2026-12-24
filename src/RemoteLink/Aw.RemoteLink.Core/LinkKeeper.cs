@@ -94,6 +94,9 @@ internal sealed partial class LinkKeeper(Computer computer, LinkPorts ports, Lin
         while (true)
         {
             var woke = await Wait(dropped, stop).ConfigureAwait(false);
+
+            // why: what this look finds is judged as of here. A return or a changed network after it ends the reconnect's next wait.
+            var round = _dialRound = box.Round;
             if (woke == Woke.Dropped)
             {
                 return new WatchEnd(Final: null, await dropped.ConfigureAwait(false), Returned: box.WantsProof);
@@ -111,7 +114,6 @@ internal sealed partial class LinkKeeper(Computer computer, LinkPorts ports, Lin
                 continue;
             }
 
-            var round = box.Round;
             var probe = await Probe(live, stop).ConfigureAwait(false);
             if (probe == ProbeResult.Good)
             {
