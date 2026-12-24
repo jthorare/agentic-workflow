@@ -64,6 +64,24 @@ public sealed class QueueConditionalReadTests
         Assert.Equal([null, null], script.IfNoneMatch);
     }
 
+    // The tag leaves the cursor out, so a 304 would freeze "Rebuilding views 3 of 9" and the footer's time at the kept view's.
+    [Theory]
+    [InlineData(1, 2, false)]
+    [InlineData(1, 1, true)]
+    public async Task A_view_that_is_behind_or_rebuilding_is_not_kept(long cursor, long head, bool rebuilding)
+    {
+        var moving = Ok("t1");
+        moving.Body = moving.Body.Replace("\"cursor\":1,\"ledgerHead\":1", $"\"cursor\":{cursor},\"ledgerHead\":{head}", StringComparison.Ordinal)
+            .Replace("\"rebuilding\":false", rebuilding ? "\"rebuilding\":true" : "\"rebuilding\":false", StringComparison.Ordinal);
+        var script = new Script(moving, Ok("t1"));
+        var client = Client(script);
+
+        _ = await client.Queue(_api, Token);
+        _ = await client.Queue(_api, Token);
+
+        Assert.Equal([null, null], script.IfNoneMatch);
+    }
+
     private sealed class Script((HttpStatusCode Code, string Body, string? ETag) first, params (HttpStatusCode Code, string Body, string? ETag)[] rest) : HttpMessageHandler
     {
         private readonly Queue<(HttpStatusCode Code, string Body, string? ETag)> _answers = new([first, .. rest]);

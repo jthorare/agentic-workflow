@@ -45,4 +45,26 @@ public sealed class QueueConditionalRefreshTests
         Assert.All(rows.Zip(again), pair => Assert.Same(pair.First, pair.Second));
         Assert.Equal(listed, _server.ListedStates.Count);
     }
+
+    [Fact]
+    public async Task A_read_of_the_same_view_still_ages_the_rows()
+    {
+        _server.QueueSame = new QueueView(
+            [new QueueGroupView("queued", [Item("ITM-1")], "Nothing is queued.")],
+            Empty: null,
+            new AsOfView(1, 1, A.Noon, Rebuilding: false, Stalled: false),
+            Tag: "t1");
+        var catalog = new CatalogViewModel(new FakeClipboard(), _clock);
+        catalog.Show(_api, _server, (await _server.Commands(_api, Token)).Value);
+        var queue = new QueueViewModel(_server, catalog, _clock);
+
+        await queue.Refresh(_api, Token);
+        var row = queue.Groups.Single().Rows.Single();
+        Assert.Equal("5m", row.Age);
+        _clock.Advance(TimeSpan.FromMinutes(10));
+        await queue.Refresh(_api, Token);
+
+        Assert.Same(row, queue.Groups.Single().Rows.Single());
+        Assert.Equal("15m", row.Age);
+    }
 }
