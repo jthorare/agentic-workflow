@@ -426,7 +426,7 @@ public sealed class BoardNumbersTests
         {
             var trigger = Inv($$"""{"kind":"connection_event","event":"{{kind}}","by":"service:poll","repo":"acme/app","number":{{number}},"headSha":"abc"}""");
             return Record(EventTypes.WorkflowRunStarted,
-                new WorkflowRunStartedPayload(Id(Inv($"pr{number}"), "settle"), Workflow("settle"), 1, trigger, "service:workflow", WorkflowRunMode.Live));
+                new WorkflowRunStartedPayload(Id(Inv($"{number}"), "settle"), Workflow("settle"), 1, trigger, "service:workflow", WorkflowRunMode.Live));
         }
 
         public Task HandsOff(int card) => Record(EventTypes.BoardCardFlagsSet, new BoardCardFlagsSet(Card(card), HandsOff: true, 4));
