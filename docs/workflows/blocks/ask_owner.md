@@ -16,6 +16,8 @@ Asks a question and waits for the answer. The question is a row on the Needs-you
 | `tradeoff` | text, optional | What the recommended answer costs. |
 | `action` | text, optional | The verb the node takes once answered, such as `comment` or `push`. The inbox triage answers only harmless verbs (`comment`, `label`, `note`, `record`, `report`, `read`, `review`, `answer`, `triage`, `retry`, `rerun`, `continue`, `skip`) and holds every other one for you. |
 | `proof` | list of text, optional | Links and references that back the question up. |
+| `rerunOn` | text, optional | The answer after which Sindri re-runs the run. It must be one of the choices and not the `default`. Set it with `rerunFrom`. |
+| `rerunFrom` | text, optional | The id of the step that re-run starts from. It must run before the question. Neither can be in a `for_each`. |
 
 ## Outputs
 
@@ -41,6 +43,14 @@ A note goes beside a text or a choice, and it is not an answer by itself. A blan
 Some routes keep no note. A question that an agent asked is typed into its terminal, so an answer with a note is refused (`SND-CLI-003`). The Home route and the resume route refuse a `note` field too.
 
 The owner can also settle the question on its Home row (`POST /sindri/home/rows/{id}/act`, see `docs/csharp/sindri.md`). Home shows `observed`, `recommended`, `tradeoff` and `proof` with the question. The body of the answer route takes an optional `ask`, the version of the question you saw (`ask.expect.ask` of the Home row). With it, Sindri refuses an answer to a question that was answered (`SND-HOME-017`) or replaced (`SND-HOME-018`) since.
+
+## Re-run on an answer
+
+With `rerunOn` and `rerunFrom`, the answer alone starts the [re-run](../../csharp/sindri-graph.md). Sindri starts it once the run has succeeded. A run that failed or was cancelled after the answer starts nothing. A timeout never starts one, and neither does a test run.
+
+The new run walks the same revision and keeps the same card. It runs as whoever answered, so a session gets the refusals of its own `sindri wf rerun`. Its input is `{"plan": "<the question as shown>", "reason": "<the note>"}`, within 16,000 characters. A cut text says so.
+
+Sindri starts nothing when the run already has a re-run from that step, by hand or not. A start that is refused leaves one note on Needs you, with the command to run by hand. Sindri does not try it again. While another run of the workflow holds its place, Sindri tries again each minute. It stops looking at a run seven days after its end.
 
 ## Example
 

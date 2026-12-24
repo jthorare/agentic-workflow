@@ -2666,6 +2666,20 @@
               "required": false,
               "caption": "Links that back it up",
               "advanced": false
+            },
+            {
+              "name": "rerunOn",
+              "type": "text",
+              "required": false,
+              "caption": "Answer that starts a re-run",
+              "advanced": false
+            },
+            {
+              "name": "rerunFrom",
+              "type": "text",
+              "required": false,
+              "caption": "Step the re-run starts from",
+              "advanced": false
             }
           ],
           "outputs": {

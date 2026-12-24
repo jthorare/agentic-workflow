@@ -7,7 +7,7 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <summary>
 /// The 'ask_owner' block: posts a question as a Needs-you row. The node leaves by 'answered' when someone answers ('answeredBy' is the caller's actor: 'human:&lt;client&gt;', 'session:launch:&lt;launch id&gt;' or 'session:&lt;client&gt;') and by 'timeout'
 /// when its 'timeout' passes first, handing on the 'default' (empty text when there is none) as 'answer' and 'timeout' as 'answeredBy'. Without a 'timeout' it waits for an answer for ever, until its run is cancelled.
-/// The workflow does the waiting; this block writes the question and holds the rules the workflow applies.
+/// The workflow does the waiting; this block writes the question and holds the rules the workflow applies. With 'rerunOn' and 'rerunFrom' set, serve re-runs a run that ended from that step once the question was answered with that choice.
 /// </summary>
 /// <param name="questions">Where the question is written.</param>
 /// <param name="clock">The clock.</param>
@@ -44,6 +44,8 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
         new("tradeoff", BlockFieldType.Text, Required: false, Caption: "What that answer costs"),
         new("action", BlockFieldType.Text, Required: false, Caption: "What the node does once answered"),
         new("proof", BlockFieldType.TextList, Required: false, Caption: "Links that back it up"),
+        new("rerunOn", BlockFieldType.Text, Required: false, Caption: "Answer that starts a re-run"),
+        new("rerunFrom", BlockFieldType.Text, Required: false, Caption: "Step the re-run starts from"),
     ]);
 
     /// <inheritdoc />
@@ -71,7 +73,50 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
             }
         }
 
+        problems.AddRange(RerunProblems(config, choices));
         return problems;
+    }
+
+    // why: a timeout never starts a re-run, so a 'rerunOn' equal to the 'default' would look as if it did
+    private static IEnumerable<(string Field, string Problem)> RerunProblems(JsonObject config, IReadOnlyList<string> choices)
+    {
+        var (on, from) = (RerunOn(config), RerunFrom(config));
+        if (on is null != from is null)
+        {
+            yield return (on is null ? "rerunOn" : "rerunFrom", "is missing; set both 'rerunOn' and 'rerunFrom', or neither");
+        }
+
+        if (on is null)
+        {
+            yield break;
+        }
+
+        if (!choices.Contains(on, StringComparer.Ordinal))
+        {
+            yield return ("rerunOn", $"must be one of the choices ({string.Join(", ", choices)}); change it");
+        }
+        else if (string.Equals(on, Text(config["default"]), StringComparison.Ordinal))
+        {
+            yield return ("rerunOn", "must not be the 'default': a timeout never starts a re-run; change one of them");
+        }
+    }
+
+    /// <summary>The answer after which the run is re-run.</summary>
+    /// <param name="config">The node's config.</param>
+    /// <returns>The node's 'rerunOn', or null when it sets none.</returns>
+    public static string? RerunOn(JsonObject config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        return Text(config["rerunOn"]);
+    }
+
+    /// <summary>The step that re-run starts from.</summary>
+    /// <param name="config">The node's config.</param>
+    /// <returns>The node's 'rerunFrom', or null when it sets none.</returns>
+    public static string? RerunFrom(JsonObject config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        return Text(config["rerunFrom"]);
     }
 
     /// <summary>How long the node waits for an answer.</summary>

@@ -33,8 +33,11 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
     private const int Attempts = 50;
 
     // why: steps put the input into an agent's prompt as '{{trigger.input}}', so it is limited here, where it enters
-    private const int MaxInput = 16_000;
-    private static readonly JsonSerializerOptions _asRead = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    /// <summary>The most characters a re-run's input can have.</summary>
+    internal const int MaxInput = 16_000;
+
+    /// <summary>How the input's length is counted: as the prompt reads it, without the escapes a client's encoder added.</summary>
+    internal static JsonSerializerOptions AsRead { get; } = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private readonly RerunContinuation _continuation = continuation ?? new RerunContinuation(runs);
 
@@ -201,7 +204,7 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
             }
 
             // why: the HTTP route hands over text with every non-ASCII letter and quote as '\uXXXX', so the length is counted as the prompt reads it
-            return input.ToJsonString(_asRead).Length > MaxInput
+            return input.ToJsonString(AsRead).Length > MaxInput
                 ? SindriErrors.GraphBadPayload.With($"the input is longer than {MaxInput.ToString(System.Globalization.CultureInfo.InvariantCulture)} characters; shorten it")
                 : input;
         }
