@@ -17,8 +17,8 @@ internal static class GitProcess
         Execute(Start(repository, args, guarded: hardened, systemConfig: !hardened), budget ?? _budget, cancellationToken);
 
     /// <summary>A hardened <see cref="Run"/> that keeps the system config, for a read that must apply its content filters and ignore rules.</summary>
-    internal static Task<GitRun> RunKeepingSystemConfig(string repository, string[] args, CancellationToken cancellationToken) =>
-        Execute(Start(repository, args, guarded: true, systemConfig: true), _budget, cancellationToken);
+    internal static Task<GitRun> RunKeepingSystemConfig(string repository, string[] args, CancellationToken cancellationToken, TimeSpan? budget = null) =>
+        Execute(Start(repository, args, guarded: true, systemConfig: true), budget ?? _budget, cancellationToken);
 
     private static ProcessStartInfo Start(string repository, string[] args, bool guarded, bool systemConfig)
     {

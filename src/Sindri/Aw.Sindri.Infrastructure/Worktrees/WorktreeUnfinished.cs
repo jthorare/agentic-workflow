@@ -49,9 +49,27 @@ internal static class WorktreeUnfinished
         }
     }
 
+    /// <summary>Why a remove must leave the worktree, for a caller that has read its status: a tree with changes is refused as such, naming an operation under way too.</summary>
+    /// <param name="path">The worktree's folder.</param>
+    /// <param name="dirty">The refusal for the changes 'git status' shows, or null when it shows none.</param>
+    /// <param name="cancellationToken">Cancels the git calls.</param>
+    /// <returns>The refusal, or null when nothing speaks against a remove.</returns>
+    internal static async ValueTask<Error?> Judge(string path, Error? dirty, CancellationToken cancellationToken)
+    {
+        var why = await Why(path, cancellationToken).ConfigureAwait(false);
+        if (dirty is null)
+        {
+            return why;
+        }
+
+        return why is { } found && string.Equals(found.Code, SindriErrors.WorktreeInUse.Code, StringComparison.Ordinal)
+            ? SindriErrors.WorktreeDirty.With($"{dirty.Message}. {found.Message}")
+            : dirty;
+    }
+
     private static async ValueTask<Error?> UnderWay(string path, CancellationToken cancellationToken)
     {
-        var folder = await GitProcess.Run(path, ["rev-parse", "--path-format=absolute", "--git-dir"], cancellationToken, hardened: true).ConfigureAwait(false);
+        var folder = await GitProcess.RunKeepingSystemConfig(path, ["rev-parse", "--path-format=absolute", "--git-dir"], cancellationToken).ConfigureAwait(false);
         if (folder.Exit != 0 || !Directory.Exists(folder.Output))
         {
             return Unknown(path, $"its git folder wasn't found: {folder.Error.Trim()}");
@@ -72,7 +90,7 @@ internal static class WorktreeUnfinished
     {
         foreach (var (query, what) in _underWayRefs)
         {
-            var found = await GitProcess.Run(path, query, cancellationToken, hardened: true).ConfigureAwait(false);
+            var found = await GitProcess.RunKeepingSystemConfig(path, query, cancellationToken).ConfigureAwait(false);
             if (found.Exit == 0)
             {
                 return Busy(path, what);
@@ -91,7 +109,7 @@ internal static class WorktreeUnfinished
 
     private static async ValueTask<Error?> Hidden(string path, CancellationToken cancellationToken)
     {
-        var listed = await GitProcess.Run(path, ["ls-files", "-v", "--stage", "-z"], cancellationToken, hardened: true).ConfigureAwait(false);
+        var listed = await GitProcess.RunKeepingSystemConfig(path, ["ls-files", "-v", "--stage", "-z"], cancellationToken).ConfigureAwait(false);
         if (listed.Exit != 0)
         {
             return Unknown(path, $"git ls-files failed: {listed.Error.Trim()}");
@@ -146,7 +164,7 @@ internal static class WorktreeUnfinished
             return false;
         }
 
-        var stored = await GitProcess.Run(path, ["cat-file", "blob", file.ObjectId], cancellationToken, hardened: true).ConfigureAwait(false);
+        var stored = await GitProcess.RunKeepingSystemConfig(path, ["cat-file", "blob", file.ObjectId], cancellationToken).ConfigureAwait(false);
         return stored.Exit == 0 && string.Equals(stored.Output, target.Trim(), StringComparison.Ordinal);
     }
 
@@ -155,7 +173,7 @@ internal static class WorktreeUnfinished
     {
         foreach (var batch in files.Chunk(100))
         {
-            var hashed = await GitProcess.Run(path, ["hash-object", "--", .. batch.Select(static f => f.Name)], cancellationToken, hardened: true).ConfigureAwait(false);
+            var hashed = await GitProcess.RunKeepingSystemConfig(path, ["hash-object", "--", .. batch.Select(static f => f.Name)], cancellationToken).ConfigureAwait(false);
             var ids = hashed.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
             if (hashed.Exit != 0 || ids.Length != batch.Length)
             {
@@ -176,7 +194,7 @@ internal static class WorktreeUnfinished
             return null;
         }
 
-        var counts = await GitProcess.Run(path, ["config", "--type=bool", "--get", "core.filemode"], cancellationToken, hardened: true).ConfigureAwait(false);
+        var counts = await GitProcess.RunKeepingSystemConfig(path, ["config", "--type=bool", "--get", "core.filemode"], cancellationToken).ConfigureAwait(false);
         if (counts.Exit is not (0 or 1))
         {
             return Unknown(path, $"git config failed: {counts.Error.Trim()}");
@@ -202,7 +220,7 @@ internal static class WorktreeUnfinished
     private static Error? Changes(string path, List<string> changed) =>
         changed.Count == 0
             ? null
-            : SindriErrors.WorktreeDirty.With($"{path} was left as it is: files marked assume-unchanged or skip-worktree have changes that git status does not show: {string.Join(", ", changed.Order(StringComparer.Ordinal).Take(MaxNamed))}{(changed.Count > MaxNamed ? ", …" : string.Empty)} (a filter set only in the system git config is not applied to this comparison)");
+            : SindriErrors.WorktreeDirty.With($"{path} was left as it is: files marked assume-unchanged or skip-worktree have changes that git status does not show: {string.Join(", ", changed.Order(StringComparer.Ordinal).Take(MaxNamed))}{(changed.Count > MaxNamed ? ", …" : string.Empty)}");
 
     private static Error Unknown(string path, string why) => SindriErrors.WorktreeGitFailed.With($"{path} was left as it is: whether a remove would lose work can't be told: {why}");
 

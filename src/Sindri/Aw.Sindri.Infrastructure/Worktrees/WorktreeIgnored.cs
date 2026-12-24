@@ -17,7 +17,7 @@ internal static class WorktreeIgnored
         }
 
         // why 'matching': git then names the folder an ignore rule names (node_modules/), not every file in it
-        var status = await GitProcess.Run(path, ["--no-optional-locks", "status", "--porcelain", "-z", "--ignored=matching", "--untracked-files=all"], cancellationToken, hardened: true).ConfigureAwait(false);
+        var status = await GitProcess.RunKeepingSystemConfig(path, ["--no-optional-locks", "status", "--porcelain", "-z", "--ignored=matching", "--untracked-files=all"], cancellationToken).ConfigureAwait(false);
         return status.Exit == 0
             ? [.. status.Output.Split('\0').Where(static line => line.StartsWith("!! ", StringComparison.Ordinal)).Select(static line => line[3..]).Where(name => HoldsFile(Path.Combine(path, name.TrimEnd('/'))))]
             : null;
