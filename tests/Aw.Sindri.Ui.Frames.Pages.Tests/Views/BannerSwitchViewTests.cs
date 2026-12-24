@@ -22,7 +22,7 @@ public sealed class BannerSwitchViewTests
             .Dispatch(async () =>
             {
                 var server = new FakeSindriApi { BannersAnswer = new(HttpStatusCode.OK, """{"banners":true}""") };
-                var banners = new BannerSwitchViewModel(static () => new Uri("http://127.0.0.1:7410/"), server);
+                var banners = new BannerSwitchViewModel(static () => new Uri("http://127.0.0.1:7410/"), server, TimeProvider.System);
                 var settings = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), new FakeMotionPreference(), static _ => { }) { Banners = banners };
                 var window = new Window { Width = 900, Height = 600, Content = new SettingsView { DataContext = settings } };
                 window.Show();
