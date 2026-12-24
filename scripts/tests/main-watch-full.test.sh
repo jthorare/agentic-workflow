@@ -34,12 +34,24 @@ while [ $# -gt 0 ]; do
   case "$1" in --project) dir=$2 ;; --results-directory) out=$2 ;; esac
   shift
 done
-failed=$(cat "$dir/fail" 2> /dev/null)
-# $GH/flaky names a test that fails once
-if [ -f "$GH/flaky" ]; then failed=$(cat "$GH/flaky"); mv "$GH/flaky" "$GH/flaked"; fi
-jq -n --arg f "$failed" '($f | split("\n") | map(select(. != ""))) as $f |
-  {results: {summary: {tests: 3, passed: (2 - ($f | length)), skipped: 1}, tests: ($f | map({name: ., status: "failed"}))}}' > "$out/r.json"
-[ -z "$failed" ]
+failed=$(cat "$dir/fail" 2> /dev/null) passed=""
+case "$dir" in tests/A.Tests) echo "$TMPDIR" >> "$GH/tmpdir" ;; esac
+# $GH/flaky names tests that fail once; $GH/flaked keeps them, and a later run shows them passed
+if [ -f "$GH/flaky" ]; then failed=$(cat "$GH/flaky"); mv "$GH/flaky" "$GH/flaked"
+elif [ -f "$GH/flaked" ]; then
+  [ ! -f "$GH/then-crash" ] || exit 134
+  passed=$(cat "$GH/flaked")
+  [ ! -f "$GH/then-one" ] || passed=$(head -1 "$GH/flaked")
+fi
+# a project with no result file, or half of one
+[ ! -f "$dir/silent" ] || exit 0
+[ ! -f "$dir/truncated" ] || { printf '{"results": {"summ' > "$out/r.json"; exit 0; }
+ran=2; [ ! -f "$dir/zero" ] || ran=0
+jq -n --arg f "$failed" --arg p "$passed" --argjson ran "$ran" '($f | split("\n") | map(select(. != ""))) as $f |
+  ($p | split("\n") | map(select(. != ""))) as $p |
+  {results: {summary: {tests: ($ran + 1), passed: (if $ran == 0 then 0 else $ran - ($f | length) end), failed: ($f | length), skipped: 1},
+    tests: (($f | map({name: ., status: "failed"})) + ($p | map({name: ., status: "passed"})))}}' > "$out/r.json"
+[ -z "$failed" ] || { [ ! -f "$dir/crashes" ] || exit 134; exit 1; }
 STUB
 cat > "$WORK/bin/gh" <<'STUB'
 #!/usr/bin/env bash
@@ -48,12 +60,15 @@ echo "$*" >> "$GH/log"
 [ ! -f "$GH/down" ] || exit 1
 prev=""
 for a in "$@"; do [ "$prev" != --body-file ] || cp "$a" "$GH/body.$n"; prev=$a; done
+case "$*" in "issue list"*"no good version"*) cat "$GH/open" 2> /dev/null ;; esac
 exit 0
 STUB
 # shellcheck disable=SC2016  # the stubs expand these when they run
 printf '#!/bin/sh\necho "$*" >> "$GH/systemd"\n' > "$WORK/bin/systemctl"
 # shellcheck disable=SC2016
 printf '#!/bin/sh\necho "$*" >> "$GH/run"\n' > "$WORK/bin/systemd-run"
+# shellcheck disable=SC2016
+printf '#!/bin/sh\ncat "$GH/linger" 2> /dev/null || echo yes\n' > "$WORK/bin/loginctl"
 chmod +x "$WORK"/bin/*
 export PATH="$WORK/bin:$PATH"
 
@@ -67,8 +82,31 @@ new() {
   mkdir -p "$R/clone/scripts/ci" "$R/clone/tests/A.Tests"
   echo '<Project />' > "$R/clone/tests/A.Tests/A.Tests.csproj"
   cat > "$R/clone/scripts/ci/full-run.json" <<'JSON'
-{"parts": [{"name": "build"}, {"name": "A.Tests", "project": "tests/A.Tests"}, {"name": "extra", "run": "if [ -f \"$GH/nuget\" ]; then echo NU1301; exit 1; fi; test ! -f BADEXTRA"}]}
+{"parts": [
+  {"name": "packages", "run": "if [ -f \"$GH/nuget\" ]; then echo NU1301; exit 1; fi; if [ -f \"$GH/twice\" ]; then c=$(cat \"$GH/twice\"); echo 2 > \"$GH/twice\"; exit $c; fi; test ! -f BADEXTRA"},
+  {"name": "build"},
+  {"name": "A.Tests", "project": "tests/A.Tests"},
+  {"name": "bash-suites", "run": "bash scripts/ci/tmp-leak-check.sh -- bash scripts/ci/bash-tests.sh"},
+  {"name": "hook-contract-judge", "run": "true"},
+  {"name": "hook-contract-sindri", "run": "true"},
+  {"name": "format", "run": "cat \"$GH/format\" 2> /dev/null; true"}
+]}
 JSON
+  cp "$ROOT/scripts/ci/tmp-leak-check.sh" "$R/clone/scripts/ci/"
+  cat > "$R/clone/scripts/ci/bash-tests.sh" <<'SUITES'
+#!/usr/bin/env bash
+case "${1:-}" in
+  --list) [ ! -f "$GH/no-list" ] || exit 2; printf 's/a.test.sh\ns/b.test.sh\n'; exit 0 ;;
+  --run-one)
+    rc=0; [ ! -f BADSUITE ] || rc=1
+    echo "$rc" > "$4/$5.rc"; : > "$4/$5.log"; exit 0 ;;
+esac
+echo "$TMPDIR" >> "$GH/tmpdir"
+[ ! -f "$GH/beside" ] || mktemp -d "$(cat "$GH/beside")/tmp.XXXXXX" > /dev/null
+[ ! -f LEAK ] || mktemp -d > /dev/null
+echo "PASS  par  s/a.test.sh  0s"
+[ -f "$GH/unsaid" ] || { if [ -f BADSUITE ] || [ -f "$GH/suite-once" ]; then rm -f "$GH/suite-once"; echo "FAIL  par  s/b.test.sh  0s  exit 1"; echo "  failed: s/b.test.sh"; exit 1; fi; echo "PASS  par  s/b.test.sh  0s"; }
+SUITES
   cp "$SCRIPT" "$R/clone/scripts/main-watch.sh"
   commit base x
 }
@@ -95,7 +133,7 @@ commit "extra breaks (#2)" BADEXTRA
 commit "more (#3)" x
 : > "$GH/log"; watch --full > /dev/null
 check "a red run pushes no tag" "$(tags)" "1"
-check "it searches since the last tag and names the pull request" "$(grep -h -c 'extra\*\* fails since #2 ' "$GH"/body.* | sort -u | tail -1)" "1"
+check "it searches since the last tag and names the pull request" "$(grep -h -c 'packages\*\* fails since #2 ' "$GH"/body.* | sort -u | tail -1)" "1"
 check "it opens one main:red issue" "$(grep -c '^issue create .*--label main:red' "$GH/log")" "1"
 
 new no-slot
@@ -136,6 +174,116 @@ find "$GH/down" -delete
 watch --full > /dev/null
 check "and the next run sends it, with still one tag" "$(tags) $(cat "$GH"/body.* | grep -c '^Team: linux | good')" "1 1"
 
+# good <name of the case> <what the check says>: no tag, and no `good`
+notag() { check "$1" "$(tags) $(cat "$GH"/body.* 2> /dev/null | grep -c '^Team: linux | good')" "0 0"; }
+project() { mkdir -p "$R/clone/tests/$1"; echo '<Project />' > "$R/clone/tests/$1/$1.csproj"; commit "add $1" "tests/$1/$2"; }
+
+# the check decides from the result file alone
+new verdict
+full() { # a complete file of a green run
+  printf 'run\tabc\n'
+  printf 'expect\t%s\t%s\n' build build packages run tests/A tests bash-suites run hook-contract-judge run hook-contract-sindri run format run
+  printf 'suite\ts/a\npass\ts/a\n'
+  printf 'done\t%s\t%s\t%s\n' build 0 - packages 0 - tests/A 0 3 bash-suites 0 - hook-contract-judge 0 - hook-contract-sindri 0 - format 0 -
+}
+says() { bash "$SCRIPT" --verdict "$1" abc; echo "rc $?"; }
+full > "$R/f"; check "a complete result file is good" "$(says "$R/f")" "rc 0"
+way() { # name, sed program, expected line
+  full | sed "$2" > "$R/f"; check "$1" "$(says "$R/f" | grep -c -e "$3" -e '^rc 1$')" "2"
+}
+way "another commit's file" '1s/abc/def/' 'not of this run'
+way "no run line" '1d' 'not of this run'
+way "a fixed part that isn't listed" '/format/d' 'part format is not in the list'
+way "a part with no result" '/^done\tpackages/d' 'packages has no result'
+way "a part with two results" 's/^done\tpackages.*/&\n&/' 'two result lines'
+way "a part that was not expected" 's/^done\tbuild.*/&\ndone\tother\t0\t-/' 'other was not expected'
+way "a part that failed with nothing named" 's/^done\tpackages\t0/done\tpackages\t1/' 'packages ended with 1'
+way "a failed item with no second pass" 's/^done\tpackages\t0\t-/done\tpackages\t1\t-\nfail\tpackages\tx/' 'failed: packages x'
+way "a project that ran no test" 's/^\(done\ttests\/A\t0\t\)3/\10/' 'ran no test'
+way "a project whose count is unknown" 's/^\(done\ttests\/A\t0\t\)3/\1unknown/' 'ran no test'
+way "no test project at all" '/tests\/A/d' 'no test project'
+way "a suite with no pass" '/^pass/d' 'no pass of the suite s/a'
+way "no suite at all" '/s\/a/d' 'no bash suite'
+way "a line it does not know" '2s/.*/&\nunreadable\tfull-run.json/' 'not understood'
+: > "$R/f"; check "an empty file is not good" "$(says "$R/f" | grep -c -e 'no bash suite' -e '^rc 1$')" "2"
+check "nor a missing one" "$(says "$R/none" | grep -c -e 'no result file' -e '^rc 1$')" "2"
+
+new broken-list
+commit "conflict (#2)" scripts/ci/full-run.json '<<<<<<< HEAD'
+watch --full > /dev/null; notag "a full-run.json that can't be read tags nothing"
+check "and is reported" "$(asked_issue)" "1"
+
+new empty-list
+echo '{"parts": []}' > "$R/clone/scripts/ci/full-run.json"; commit "no parts (#2)" x
+watch --full > /dev/null; notag "an empty list of parts tags nothing"
+
+new no-list
+touch "$GH/no-list"; watch --full > /dev/null; notag "a list of suites that can't be read tags nothing"
+
+new unsaid
+touch "$GH/unsaid"; watch --full > /dev/null; notag "a suite that says nothing tags nothing"
+
+for how in silent truncated zero; do
+  new "$how"
+  project B.Tests "$how"
+  watch --full > /dev/null; notag "a project with a $how result tags nothing"
+  check "and it is named" "$(grep -h -c 'tests/B.Tests ran no test' "$GH"/body.* | sort -u | tail -1)" "1"
+done
+
+new unlisted
+project C.Tests fail
+watch --full > /dev/null; notag "a test project that nobody listed still runs"
+
+new then-crash
+echo "N.A.Sometimes" > "$GH/flaky"; touch "$GH/then-crash"
+watch --full > /dev/null; notag "a second run that crashes proves no flaky test"
+
+new then-one
+printf 'N.A.One\nN.A.Two\n' > "$GH/flaky"; touch "$GH/then-one"
+watch --full > /dev/null; notag "a second run that leaves a test out proves nothing for it"
+
+new twice
+echo 1 > "$GH/twice"; watch --full > /dev/null; notag "a part that ends with 1 and then 2 is not flaky"
+
+new crashed
+project D.Tests crashes; echo N.D.x > "$R/clone/tests/D.Tests/fail"; commit "D fails (#3)" x
+rm "$R/clone/tests/D.Tests/fail"
+watch --full > /dev/null; notag "a crash with a failed test is not only that test"
+check "and the crash is named" "$(grep -h -c '(the run ended with 134)' "$GH"/body.* | sort -u | tail -1)" "1"
+
+new suite-flaky
+touch "$GH/suite-once"; watch --full > /dev/null
+check "a suite that passes alone on the second run is flaky" "$(tags) $(grep -c -e '- bash-suites s/b.test.sh' "$GH/body.1")" "1 1"
+
+new format-error
+echo "a.cs(1,1): error IDE0005: x" > "$GH/format"
+watch --full > /dev/null; notag "a format run that prints an error and ends with 0 tags nothing"
+
+new dirty
+commit "run writes a file (#2)" scripts/ci/bash-tests.sh ': > left-behind'
+sed -i 's/^\[ ! -f LEAK \].*/: > left-behind\n&/' "$R/clone/scripts/ci/bash-tests.sh"; commit "writes (#3)" x
+watch --full > /dev/null; notag "a run that leaves files in the tree tags nothing"
+check "and says so" "$(grep -h -c 'the run left files in the tree' "$GH"/body.* | sort -u | tail -1)" "1"
+
+new tmpdir
+mkdir -p "$R/other"; echo "$R/other" > "$GH/beside"
+watch --full > /dev/null
+check "what another one leaves in another temp folder is not the run's leak" "$(tags)" "1"
+check "the run has a TMPDIR of its own in the state folder" "$(sort -u "$GH/tmpdir" | tail -1)" "$AW_STATE_DIR/main-watch/tf"
+
+new leak
+commit "a suite leaks (#2)" LEAK
+watch --full > /dev/null; notag "a real leak of a suite still fails the run"
+
+new leak-and-flaky
+commit "a suite leaks (#2)" LEAK
+touch "$GH/suite-once"; watch --full > /dev/null; notag "a leak is not hidden by a flaky suite that passes alone"
+
+new skipped
+project E.Tests x
+watch --full > /dev/null
+check "the counts add up over the projects" "$(grep -c 'passed 4, skipped 2, failed 0' "$GH/body.1")" "1"
+
 new tick
 watch --tick > /dev/null
 check "the tick starts the full run in its own unit" "$(grep -c -- '--unit=sindri-main-watch-full .*main-watch.sh --full' "$GH/run")" "1"
@@ -143,6 +291,15 @@ date +%s > "$AW_STATE_DIR/main-watch/full.started"; commit "x (#4)" x; watch --t
 check "at most one full run in 6 hours" "$(wc -l < "$GH/run" | tr -d ' ')" "1"
 echo $(($(date +%s) - 25 * 3600)) > "$AW_STATE_DIR/main-watch/since"; : > "$GH/log"; watch --tick > /dev/null
 check "25 hours without a good version opens the issue" "$(grep -c 'issue create .*\[main\] no good version for 25 h --label team:linux' "$GH/log")" "1"
+
+watch --tick > /dev/null
+check "the same news is opened once" "$(asked_issue)" "1"
+
+new open-issue
+watch --tick > /dev/null
+echo $(($(date +%s) - 25 * 3600)) > "$AW_STATE_DIR/main-watch/since"; : > "$GH/log"
+echo 7 > "$GH/open"; watch --tick > /dev/null
+check "no second issue while one is open" "$(asked_issue)" "0"
 
 new session
 # shellcheck disable=SC2016
@@ -153,7 +310,11 @@ check "and what it builds does not inherit it" "$(sort -u "$GH/job")" "none"
 check "--help says how it waits" "$(bash "$SCRIPT" --help | grep -c 'exit 75')" "1"
 
 new timer
-watch --install-timer > /dev/null
+said=$(watch --install-timer)
+check "with linger on, install says nothing about it" "$(grep -c linger <<< "$said")" "0"
+echo no > "$GH/linger"
+check "with linger off, install says so" "$(watch --install-timer | grep -c 'loginctl enable-linger')" "1"
+check "--help says the timer needs linger" "$(bash "$SCRIPT" --help | grep -c 'enable-linger')" "1"
 U="$XDG_CONFIG_HOME/systemd/user"
 echo keep > "$U/other.timer"
 check "install writes the two units" "$(cd "$U" && find . -name 'sindri-main-watch.*' | sort | tr '\n' ' ')" "./sindri-main-watch.service ./sindri-main-watch.timer "
@@ -161,5 +322,6 @@ check "the service runs the tick from a worktree of its own" \
   "$(grep -c "ExecStart=.*$AW_STATE_DIR/main-watch/self/scripts/main-watch.sh\" --tick --repo \"$R/clone\"" "$U/sindri-main-watch.service")" "1"
 watch --uninstall-timer > /dev/null
 check "uninstall leaves no file and touches no other timer" "$(ls "$U")" "other.timer"
+check "it stops a run that is on its way" "$(grep -c -x -- '--user stop sindri-main-watch.service sindri-main-watch-full.service' "$GH/systemd")" "1"
 check "and stops only its own" "$(grep disable "$GH/systemd")" "--user disable --now sindri-main-watch.timer"
 exit $fail

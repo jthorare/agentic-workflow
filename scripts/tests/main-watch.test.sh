@@ -46,8 +46,13 @@ failed=$(cat "$dir/fail" 2> /dev/null)
 # $GH/flaky names a test that fails once
 if [ "$dir" = tests/A.Tests ] && [ -f "$GH/flaky" ]; then failed=$(cat "$GH/flaky"); mv "$GH/flaky" "$GH/flaked"; fi
 if [ "$dir" = tests/A.Tests ] && [ -f together.a ] && [ -f together.b ]; then failed="N.A.Together"; fi
-jq -n --arg f "$failed" '($f | split("\n") | map(select(. != ""))) as $f |
-  {results: {summary: {tests: (($f | length) + 1)}, tests: ([{name: "N.A.Ok", status: "passed"}] + ($f | map({name: ., status: "failed"})))}}' \
+# a test that failed once is in the next report as passed, as a real one lists every test it ran
+passed=N.A.Ok
+[ "$dir" != tests/A.Tests ] || passed=$(printf '%s\n%s' "$passed" "$(cat "$GH/flaked" 2> /dev/null)")
+jq -n --arg f "$failed" --arg p "$passed" '($f | split("\n") | map(select(. != ""))) as $f |
+  ($p | split("\n") | map(select(. != "" and ([.] - $f != [])))) as $p |
+  {results: {summary: {tests: (($f | length) + 1), passed: 1, failed: ($f | length)},
+    tests: (($p | map({name: ., status: "passed"})) + ($f | map({name: ., status: "failed"})))}}' \
   > "$out/r.json"
 [ -z "$failed" ]
 STUB

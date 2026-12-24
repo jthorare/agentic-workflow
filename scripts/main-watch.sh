@@ -6,12 +6,17 @@
 #   scripts/main-watch.sh --full           the full run on the newest main: every part of scripts/ci/full-run.json
 #   scripts/main-watch.sh --tick           what the timer runs: starts the full run when it is due, then a pass
 #   scripts/main-watch.sh --install-timer      a systemd timer of the user, every 5 minutes, running in its own worktree
-#   scripts/main-watch.sh --uninstall-timer    stops the timer and deletes its two files
+#   scripts/main-watch.sh --uninstall-timer    stops the timer and a run it started, and deletes its two files
+#   scripts/main-watch.sh --verdict FILE SHA   says whether a full run's result file proves that commit good (writes nothing)
 #
 # The full run is due every 6 hours when main moved. Green: it pushes the tag good/<yyyymmdd>T<hhmm>Z (seam 6) and writes
-# `good` with the full sha and the counts on State of main. Red: no tag; what is new is searched for since the last tag.
+# `good` with the full sha and the counts on State of main. Green needs proof: the run writes result.tsv in its log folder
+# (the parts, test projects and bash suites it must run, then what each did), and only a complete file is good. A part with
+# no result, a project that ran no test or a line that can't be read is not. Red: no tag; what is new is searched for since the last tag.
 # After 24 hours without a good version --tick opens the issue `[main] no good version for <n> h`. The full run has its own
 # worktree and lock, so it doesn't stop the passes.
+#
+# The timer is a timer of the user: without linger (loginctl enable-linger) it runs only while the user is logged in.
 #
 # How it waits: every build and test goes through heavy. The timer's tick and each full run are a heavy session of their
 # own, so they don't queue behind the builds of an agent session. A pass run by hand in a session does: one heavy job at a
@@ -59,11 +64,44 @@ UNIT=sindri-main-watch
 
 say() { echo "main-watch: $*"; }
 die() { say "$1" >&2; exit "${2:-2}"; }
-usage() { echo "usage: scripts/main-watch.sh [--full|--tick|--install-timer|--uninstall-timer] [--repo DIR] [--github OWNER/REPO] [--state-issue N]" >&2; exit 2; }
+usage() { echo "usage: scripts/main-watch.sh [--full|--tick|--install-timer|--uninstall-timer|--verdict FILE SHA] [--repo DIR] [--github OWNER/REPO] [--state-issue N]" >&2; exit 2; }
+# verdict <result file> <sha>: 0 only when the file proves that commit good. Else it prints why, one reason a line. It reads
+# nothing but the file.
+verdict() {
+  [ -r "$1" ] || { echo "no result file"; return 1; }
+  awk -F'\t' -v sha="$2" '
+    function no(why) { print why; bad = 1 }
+    NR == 1 { if ($1 != "run" || $2 != sha) no("the file is not of this run of " sha); next }
+    $1 == "expect" && NF == 3 && ($3 == "build" || $3 == "tests" || $3 == "run") { kind[$2] = $3; next }
+    $1 == "suite" && NF == 2 && $2 != "" { suite[$2] = 1; next }
+    $1 == "done" && NF == 4 { if ($2 in rc) no($2 " has two result lines"); rc[$2] = $3; tests[$2] = $4; next }
+    $1 == "pass" && NF == 2 { passed[$2] = 1; next }
+    $1 == "fail" && NF == 3 { failed[$2 FS $3] = 1; failures[$2]++; next }
+    $1 == "again" && NF == 3 { proven[$2 FS $3] = 1; next }
+    { no("a line that is not understood: " $0) }
+    END {
+      n = split("build packages bash-suites hook-contract-judge hook-contract-sindri format", fixed, " ")
+      for (i = 1; i <= n; i++) if (!(fixed[i] in kind)) no("the part " fixed[i] " is not in the list")
+      for (p in kind) {
+        if (kind[p] == "tests") projects++
+        if (!(p in rc)) { no(p " has no result"); continue }
+        if (rc[p] != "0" && !(p in failures)) no(p " ended with " rc[p])
+        if (kind[p] == "tests" && tests[p] !~ /^[1-9][0-9]*$/) no(p " ran no test that can be counted")
+      }
+      for (p in rc) if (!(p in kind)) no(p " was not expected")
+      if (!projects) no("no test project is in the list")
+      for (s in suite) { suites++; if (!(s in passed) && !(("bash-suites" FS s) in proven)) no("no pass of the suite " s) }
+      if (!suites) no("no bash suite is in the list")
+      for (k in failed) if (!(k in proven)) { w = k; sub(FS, " ", w); no("failed: " w) }
+      exit bad
+    }' "$1"
+}
+
 MODE=pass
 while [ $# -gt 0 ]; do
   case "$1" in
     --full | --tick | --install-timer | --uninstall-timer) MODE=${1#--}; shift; continue ;;
+    --verdict) [ $# = 3 ] || usage; verdict "$2" "$3"; exit ;;
     -h | --help) sed -n '2,/^# The whole script/{/^# The whole script/d;s/^# \{0,1\}//;p;}' "${BASH_SOURCE[0]}"; exit 0 ;;
     --repo | --github | --state-issue) [ $# -ge 2 ] || usage ;;
     *) usage ;;
@@ -73,6 +111,8 @@ while [ $# -gt 0 ]; do
 done
 if [ "$MODE" = uninstall-timer ]; then
   systemctl --user disable --now "$UNIT.timer" > /dev/null 2>&1
+  # a run that is on its way could still push a tag
+  systemctl --user stop "$UNIT.service" "$UNIT-full.service" > /dev/null 2>&1
   rm -f "$UNITS/$UNIT.service" "$UNITS/$UNIT.timer"
   systemctl --user daemon-reload || die "systemctl --user daemon-reload failed"
   say "the timer is gone"; exit 0
@@ -212,6 +252,14 @@ need_disk() {
   local free; free=$(free_gb)
   [ "$free" -ge "$MIN_FREE_GB" ] || fault "$free GB free on the disk, $MIN_FREE_GB needed"
 }
+# A TMPDIR of the run's own, so the leak check sees only its own suites. Its path is short: a unix socket under it must stay
+# within about 107 bytes. What an earlier run left there goes.
+own_tmp() { # t|tf
+  local dir=$W/$1
+  mkdir -p "$dir" && [ ! -L "$dir" ] || die "can't use $dir as TMPDIR"
+  find "$dir" -mindepth 1 -delete 2> /dev/null
+  export TMPDIR=$dir
+}
 own_worktree() { # dir sha: a worktree of the script's own, clean at that commit
   if [ ! -e "$1/.git" ]; then
     git -C "$REPO" worktree prune
@@ -248,6 +296,8 @@ WantedBy=timers.target
 UNIT_END
   { systemctl --user daemon-reload && systemctl --user enable --now "$UNIT.timer"; } || die "could not start $UNIT.timer"
   say "installed $UNIT.timer. Remove it with: scripts/main-watch.sh --uninstall-timer"
+  [ "$(loginctl show-user "$(id -un)" -p Linger --value 2> /dev/null)" = yes ] \
+    || say "linger is off or unknown: the timer stops when you log out. Turn it on with: loginctl enable-linger" >&2
 }
 if [ "$MODE" = install-timer ]; then install_timer; exit 0; fi
 
@@ -278,6 +328,7 @@ test_project() {
   run "$out/test.log" "$HEAVY" --light "${JOB[@]}" timeout 45m "${wrap[@]}" dotnet test --project "$dir" -c Release \
     --filter-not-trait Lane=heavy "${filter[@]}" --ignore-exit-code 8 --results-directory "$out/ctrf" --report-xunit-ctrf
   rc=$?
+  echo "$rc" > "$out/rc"
   local names
   names=$(jq -r '.results.tests[] | select(.status == "failed") | .name' "$out"/ctrf/*.json 2> /dev/null)
   if [ -z "$names" ] && [ "$rc" != 0 ]; then
@@ -285,6 +336,8 @@ test_project() {
   fi
   [ $# = 0 ] || [ "$(jq -s 'map(.results.summary.tests) | add // 0' "$out"/ctrf/*.json 2> /dev/null)" != 0 ] \
     || { find "$out/ctrf" -delete; test_project "$dir" "$out"; return; } # the filter matched nothing: run the whole project
+  # 1 and 2 are failed tests; anything else with a failed test may have left tests unrun
+  [ -z "$names" ] || case "$rc" in 0 | 1 | 2) ;; *) names="$names"$'\n'"(the run ended with $rc)" ;; esac
   if [ -n "$names" ]; then printf '%s\n' "$names"; elif [ "$rc" != 0 ]; then echo "(the run ended with $rc)"; fi
 }
 
@@ -301,7 +354,7 @@ script_part() {
       i=$((i + 1))
       run "$out/$i.run" "$HEAVY" --light "${JOB[@]}" bash scripts/ci/bash-tests.sh --run-one ser "$s" "$out" "$i"
       rc=$(cat "$out/$i.rc" 2> /dev/null)
-      [ "$rc" = 0 ] && continue
+      [ "$rc" != 0 ] || { echo "$s" >> "$out/passed"; continue; }
       ! machine_fault "${rc:-137}" "$out/$i.log" || fault "the suite $s ended with ${rc:-no result}"
       echo "$s"
     done
@@ -312,10 +365,13 @@ script_part() {
   rc=$?
   # a format run that printed errors and left with 0 has happened
   if [ "$name" = format ] && [ "$rc" = 0 ] && grep -q ' error ' "$out/$name.log"; then rc=log; fi
+  echo "$rc" > "$out/rc"
   [ "$rc" != 0 ] || return 0
   failed=$(sed -n 's/^  failed: //p' "$out/$name.log")
   [ -n "$failed" ] || ! machine_fault "$rc" "$out/$name.log" || fault "the part $name ended with $rc"
   echo "${failed:-(the run ended with $rc)}"
+  # the leak check only prints its finding when a suite failed too: it must not pass with that suite's second run
+  [ -z "$failed" ] || ! grep -q '^tmp-leak-check:' "$out/$name.log" || echo "(the run left temp files)"
 }
 
 # The test projects that the changes between two commits can reach, one directory a line. The tree stands at the newer one.
@@ -371,9 +427,9 @@ rerun() {
     return 0
   fi
   [ -d "$TREE/$2" ] || return 0
-  local rc
-  if ! run "$out/build.log" "$HEAVY" --light "${JOB[@]}" dotnet build "$2" -c Release -warnaserror; then
-    rc=$?
+  local rc=0
+  run "$out/build.log" "$HEAVY" --light "${JOB[@]}" dotnet build "$2" -c Release -warnaserror || rc=$?
+  if [ "$rc" != 0 ]; then
     ! machine_fault "$rc" "$out/build.log" || fault "the build of $2 ended with $rc"
     return 1
   fi
@@ -451,7 +507,23 @@ start_run() {
   touch "$W/failed.tsv"
   cp "$W/failed.tsv" "$LOGS/failed.before"
   FIRST="" LOOKS=0 NOTES=()
-  : > "$LOGS/body.md"; : > "$LOGS/failed.now"; : > "$LOGS/flaky"
+  : > "$LOGS/body.md"; : > "$LOGS/failed.now"; : > "$LOGS/flaky"; printf 'run\t%s\n' "$HEAD_SHA" > "$LOGS/result.tsv"
+}
+
+ran_tests() { # dir of a test run: how many tests passed or failed in it, or "unknown"
+  local files=("$1"/ctrf/*.json)
+  [ -f "${files[0]}" ] || { echo 0; return; }
+  jq -es 'map(.results.summary | .passed + .failed) | add' "${files[@]}" 2> /dev/null || echo unknown
+}
+pass_lines() { sed -nE 's/^PASS  (par|ser)  ([^ ]+)  .*/pass\t\2/p' "$1" 2> /dev/null; } # log of the bash suites
+# proven <part> <item> <dir of the second run>: it shows that very item as passed
+proven() {
+  if [ "$1" = bash-suites ] && [ "${2:0:1}" != "(" ]; then grep -qxF -- "$2" "$3/passed" 2> /dev/null; return; fi
+  [ "$(cat "$3/rc" 2> /dev/null)" = 0 ] || return 1
+  [[ $1 == tests/* ]] || return 0
+  if [ "${2:0:1}" = "(" ]; then [[ $(ran_tests "$3") =~ ^[1-9][0-9]*$ ]]; return; fi
+  jq -es --arg n "$2" '[.[].results.tests[] | select(.name == $n) | .status] | length > 0 and all(. == "passed")' \
+    "$3"/ctrf/*.json > /dev/null 2>&1
 }
 
 # confirm <lines of part and name>: run them once more at the newest commit. What passes now is flaky and leaves failed.now.
@@ -465,6 +537,9 @@ confirm() {
     awk -F'\t' -v p="$part" '$1 == p { print $2 }' "$1" > "$items"
     rerun "$HEAD_SHA" "$part" "$items" "$again" || continue
     while IFS= read -r who; do
+      proven "$part" "$who" "$again" || continue
+      printf 'again\t%s\t%s\n' "$part" "$who" >> "$LOGS/result.tsv"
+      [ "$part" != bash-suites ] || pass_lines "$again/bash-suites.log" >> "$LOGS/result.tsv"
       say "flaky: $part $who"
       printf '%s\t%s\n' "$part" "$who" >> "$LOGS/flaky"
       printf '%s %s %s %s\n' "$(date -u +%FT%TZ)" "$HEAD_SHA" "$part" "$who" >> "$W/flaky.log"
@@ -483,7 +558,7 @@ blame() {
     items=$LOGS/items-$(basename "$part")
     awk -F'\t' -v p="$part" '$1 == p { print $2 }' "$LOGS/failed.new" > "$items"
     new=$items old=$LOGS/base-$(basename "$part")/failed
-    if [ -n "$BASE" ] && [ "$part" != tree ]; then
+    if [ -n "$BASE" ] && [ "$part" != tree ] && [ "$part" != proof ]; then
       rerun "$BASE" "$part" "$items" "$LOGS/base-$(basename "$part")" || not_built "$BASE" "$part"
       if [ -s "$old" ]; then
         [ -n "$FIRST" ] || FIRST="$(head -1 "$old"), older than the batch"
@@ -494,7 +569,7 @@ blame() {
     fi
     [ -s "$new" ] || continue
     who="at ${HEAD_SHA:0:12}, with no earlier commit to compare with"
-    if [ ${#BATCH[@]} -gt 0 ] && [ "$part" != tree ]; then culprit "$part" "$new"; who="since $(name_of "$CULPRIT")"; fi
+    if [ ${#BATCH[@]} -gt 0 ] && [ "$part" != tree ] && [ "$part" != proof ]; then culprit "$part" "$new"; who="since $(name_of "$CULPRIT")"; fi
     [ -n "$FIRST" ] || FIRST="$(head -1 "$new") $who"
     {
       echo "**$part** fails $who:"
@@ -551,6 +626,7 @@ pass() {
   local unsent=0
   exec 9> "$W/loop.lock"
   flock -n 9 || { say "a pass is running"; exit 0; }
+  own_tmp t
   publish_tag || unsent=2
   flush_outbox || unsent=2
   newest_main
@@ -633,11 +709,36 @@ good() { # one tag on HEAD_SHA, then `good` on State of main
   publish_tag
 }
 
+# what a full run of this commit has to show, into result.tsv: every part of full-run.json, every test project, every suite
+expect_parts() {
+  local json=$TREE/scripts/ci/full-run.json part dir t listed suites
+  listed=$(jq -er '.parts[] | [.name, .project // ""] | @tsv' "$json") || { echo "unreadable"$'\t'"full-run.json"; listed=""; }
+  PARTS=()
+  while IFS=$'\t' read -r part dir; do
+    [ -n "$part" ] || continue
+    PARTS+=("${dir:-$part}")
+  done <<< "$listed"
+  # a test project that nobody listed still runs
+  for t in "$TREE"/tests/*.Tests; do
+    [ -d "$t" ] || continue
+    dir=${t#"$TREE"/}
+    printf '%s\n' "${PARTS[@]}" | grep -qxF -- "$dir" || PARTS+=("$dir")
+  done
+  for part in "${PARTS[@]}"; do
+    case "$part" in build) t=build ;; tests/*) t=tests ;; *) t=run ;; esac
+    printf 'expect\t%s\t%s\n' "$part" "$t"
+  done
+  suites=$(cd "$TREE" && bash scripts/ci/bash-tests.sh --list) || { echo "unreadable"$'\t'"the list of bash suites"; return; }
+  while IFS= read -r t; do [ -z "$t" ] || printf 'suite\t%s\n' "$t"; done <<< "$suites"
+}
+done_line() { printf 'done\t%s\t%s\t%s\n' "$1" "$2" "$3" >> "$LOGS/result.tsv"; } # part, exit code, tests
+
 full_run() {
-  local unsent=0 parts part dir t kind=red
+  local unsent=0 part out kind=red why
   TREE=$W/full
   exec 9> "$W/full.lock"
   flock -n 9 || { say "a full run is running"; exit 0; }
+  own_tmp tf
   publish_tag || exit 2
   flush_outbox || unsent=2
   newest_main
@@ -647,45 +748,51 @@ full_run() {
   start_run full
   checkout "$HEAD_SHA"
   [ -f "$TREE/scripts/ci/full-run.json" ] || die "no scripts/ci/full-run.json at ${HEAD_SHA:0:12}"
-  mapfile -t parts < <(jq -r '.parts[].name' "$TREE/scripts/ci/full-run.json")
-  # a test project that nobody listed still runs
-  for t in "$TREE"/tests/*.Tests; do
-    dir=${t#"$TREE"/}
-    jq -e --arg d "$dir" 'any(.parts[]; .project == $d)' "$TREE/scripts/ci/full-run.json" > /dev/null || parts+=("$dir")
-  done
-  for part in "${parts[@]}"; do
+  expect_parts >> "$LOGS/result.tsv" # not in a subshell: it sets PARTS
+  for part in "${PARTS[@]}"; do
     say "full run: $part"
-    dir=$(part_field "$part" project)
-    [[ $part != tests/* ]] || dir=$part
     if [ "$part" = build ]; then
-      build "$LOGS/build.log" && continue
-      if build "$LOGS/build-again.log"; then
+      if ! build "$LOGS/build.log"; then
+        if ! build "$LOGS/build-again.log"; then
+          kind=broken
+          printf 'build\tAgenticWorkflow.slnx does not build\n' > "$LOGS/failed.now"
+          done_line build 1 -
+          break
+        fi
         printf 'build\tthe whole solution\n' >> "$LOGS/flaky"
-        continue
       fi
-      kind=broken
-      printf 'build\tAgenticWorkflow.slnx does not build\n' > "$LOGS/failed.now"
-      break
-    elif [ -n "$dir" ]; then
-      test_project "$dir" "$LOGS/tests.$(basename "$dir")" > "$LOGS/one"
-      sed "s#^#$dir\t#" "$LOGS/one" >> "$LOGS/failed.now"
-    else
-      script_part "$part" "$LOGS/$part" > "$LOGS/one"
+      done_line build 0 -
+    elif [[ $part == tests/* ]]; then
+      out=$LOGS/tests.$(basename "$part")
+      test_project "$part" "$out" > "$LOGS/one"
       sed "s#^#$part\t#" "$LOGS/one" >> "$LOGS/failed.now"
+      done_line "$part" "$(cat "$out/rc" 2> /dev/null || echo missing)" "$(ran_tests "$out")"
+    else
+      out=$LOGS/$part
+      script_part "$part" "$out" > "$LOGS/one"
+      sed "s#^#$part\t#" "$LOGS/one" >> "$LOGS/failed.now"
+      [ "$part" != bash-suites ] || pass_lines "$out/$part.log" >> "$LOGS/result.tsv"
+      done_line "$part" "$(cat "$out/rc" 2> /dev/null || echo missing)" -
     fi
   done
-  [ -z "$(git -C "$TREE" status --porcelain)" ] || printf 'tree\tthe run left files in the tree\n' >> "$LOGS/failed.now"
+  [ -z "$(git -C "$TREE" status --porcelain || echo unknown)" ] || printf 'tree\tthe run left files in the tree\n' >> "$LOGS/failed.now"
+  sed 's/^/fail\t/' "$LOGS/failed.now" >> "$LOGS/result.tsv"
 
   # everything that failed is run again, known or new: a good version must not hang on a flaky test
   cp "$LOGS/failed.now" "$LOGS/failed.all"
   confirm "$LOGS/failed.all"
-  if [ -s "$LOGS/failed.now" ]; then
+  # the tag hangs on the proof alone
+  if why=$(verdict "$LOGS/result.tsv" "$HEAD_SHA"); then
+    save_failed all
+    good || unsent=2
+  else
+    echo "$why" > "$LOGS/verdict"
+    say "not good: $(head -1 "$LOGS/verdict")" >&2
+    # nothing failed and still no proof: that is reported too
+    [ -s "$LOGS/failed.now" ] || sed 's/^/proof\t/' "$LOGS/verdict" > "$LOGS/failed.now"
     blame
     report_new "$kind"
     if [ "$kind" = broken ]; then save_failed broken; else save_failed all; fi
-  else
-    save_failed all
-    good || unsent=2
   fi
   echo "$HEAD_SHA" > "$W/full.sha"
   no_fault full
