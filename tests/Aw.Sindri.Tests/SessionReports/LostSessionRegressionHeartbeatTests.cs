@@ -103,7 +103,7 @@ public sealed class LostSessionRegressionHeartbeatTests
         var ct = TestContext.Current.CancellationToken;
         var harness = new SessionHarness();
         await harness.Started();
-        var exit = new SessionExitService(harness.Events(), new RecordingUsageSampler(harness));
+        var exit = new SessionExitService(harness.Events(), new RecordingUsageSampler(harness), new NoTerminal());
         var beat = new SessionHeartbeatService(harness.Events());
         var turn = await harness.Liveness.Sessions.Turn(A.FirstLaunchId, ct);
         var ending = exit.Handle(A.SessionExitRequest().Build(), ct).AsTask();

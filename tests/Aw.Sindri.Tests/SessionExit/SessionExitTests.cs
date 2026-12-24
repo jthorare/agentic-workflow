@@ -23,7 +23,27 @@ public sealed class SessionExitTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private SessionExitService Service() => new(_s.Events(), _sampler);
+    private readonly Terminal _terminal = new();
+
+    private SessionExitService Service() => new(_s.Events(), _sampler, _terminal);
+
+    [Theory]
+    [InlineData(1, "boom")]
+    [InlineData(0, null)]
+    public async Task A_failed_agent_leaves_its_terminal_lines_on_session_ended(int code, string? expected)
+    {
+        await _s.Started();
+
+        _ = await Service().Handle(A.SessionExitRequest().WithExitCode(code).Build(), Token);
+
+        var recorded = Assert.Single(_s.Views.Slice.Store.Events);
+        Assert.Equal(expected, _s.Views.Slice.Events.Payload<SessionEnded>(recorded).Value.Terminal);
+    }
+
+    private sealed class Terminal : ILaunchTerminal
+    {
+        public ValueTask<string?> Tail(Core.Launch.LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult<string?>("boom");
+    }
 
     [Fact]
     public async Task SessionExit_records_session_ended_with_the_exit_code()

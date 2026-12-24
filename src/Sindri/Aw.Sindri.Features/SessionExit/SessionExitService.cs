@@ -11,11 +11,13 @@ namespace Aw.Sindri.Features.SessionExit;
 /// </summary>
 /// <param name="session">The session events and the secret check.</param>
 /// <param name="sampler">Takes the final usage sample.</param>
-internal sealed class SessionExitService(LaunchSessionEvents session, ISessionUsageSampler sampler) : IService<SessionExitRequest, SessionExitResponse>
+/// <param name="terminal">Reads the terminal of an agent that failed, while its wrapper still waits for this answer.</param>
+internal sealed class SessionExitService(LaunchSessionEvents session, ISessionUsageSampler sampler, ILaunchTerminal terminal) : IService<SessionExitRequest, SessionExitResponse>
 {
     public async ValueTask<Result<SessionExitResponse>> Handle(SessionExitRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        _ = terminal;   // red stub: read in the next commit
         var ended = request.Limit is { } limit
             ? SessionEnded.Limited(request.LaunchId, limit)
             : new SessionEnded(request.LaunchId, SessionEndReason.Exit, request.ExitCode);
