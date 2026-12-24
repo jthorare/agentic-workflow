@@ -31,4 +31,16 @@ public sealed class FreezeLogTests : IDisposable
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
         }
     }
+
+    [Fact]
+    public void Lines_written_at_the_same_moment_are_all_kept_whole()
+    {
+        var path = Path.Combine(_dir, "ui", "freezes.log");
+        var log = new FreezeLog(path);
+        string[] written = [.. Enumerable.Range(0, 100).Select(static i => new string('x', 500) + i.ToString(CultureInfo.InvariantCulture))];
+
+        _ = Parallel.ForEach(written, new ParallelOptions { MaxDegreeOfParallelism = 8 }, log.Write);
+
+        Assert.Equal(written.Order(StringComparer.Ordinal), File.ReadAllLines(path).Order(StringComparer.Ordinal));
+    }
 }
