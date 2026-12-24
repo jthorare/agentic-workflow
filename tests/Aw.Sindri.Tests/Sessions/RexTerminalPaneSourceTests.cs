@@ -171,6 +171,57 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
     }
 
     [Fact]
+    public void After_a_key_the_pane_waits_20_40_80_160_ms_and_then_takes_the_calm_rhythm()
+    {
+        var chase = new RexTerminalPaneSource.EchoChase();
+        int?[] Waits(int key, int count) => [.. Enumerable.Range(0, count).Select(_ => (int?)chase.After(key)?.TotalMilliseconds)];
+        int?[] calm = [null];
+        int?[] row = [20, 40, 80, 160, null, null];
+        int?[] begun = [20, 40];
+
+        Assert.Equal(calm, Waits(0, 1));      // nothing typed yet
+        Assert.Equal(begun, Waits(1, 2));
+        Assert.Equal(row, Waits(2, 6));       // a new key starts the row again
+        Assert.Equal(row, Waits(3, 6));
+    }
+
+    [Fact]
+    public async Task Ten_keys_in_a_row_leave_one_row_of_looks_and_show_the_last_echo()
+    {
+        await using var pane = (await OnlyKeysCapture()).Value;
+        using var stop = Limit();
+        await using var frames = pane.Frames(stop.Token).GetAsyncEnumerator(stop.Token);
+        Assert.True(await frames.MoveNextAsync());
+        var next = frames.MoveNextAsync().AsTask();
+        var before = Captures();
+        var started = TimeProvider.System.GetTimestamp();
+
+        for (var i = 0; i < 9; i++)
+        {
+            Assert.True((await pane.SendKey("Enter", Token)).IsSuccess);
+        }
+
+        Echo("claude> after the tenth key\n", "0.08");
+        Assert.True((await pane.SendKey("Enter", Token)).IsSuccess);
+        var sent = Captures();
+        Assert.True(await next);
+        while (!frames.Current.Rows.SequenceEqual(["claude> after the tenth key"], StringComparer.Ordinal))
+        {
+            Assert.True(await frames.MoveNextAsync());
+        }
+
+        next = frames.MoveNextAsync().AsTask();
+        await Task.Delay(TimeSpan.FromSeconds(1), Token);
+        var captured = Captures();
+        var mostByTheSpacing = (int)(TimeProvider.System.GetElapsedTime(started).TotalMilliseconds / 20) + 1;
+        Assert.InRange(captured - before, 1, mostByTheSpacing);
+        // after the tenth key: the capture being read, the one the key asks for and four looks
+        Assert.InRange(captured - sent, 1, 6);
+        await stop.CancelAsync();
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => next);
+    }
+
+    [Fact]
     public async Task A_screen_that_a_spinner_keeps_changing_still_shows_a_late_echo_without_waiting_for_the_next_tick()
     {
         await File.WriteAllTextAsync(Path.Combine(_bin, "spin"), string.Empty, Token);

@@ -53,7 +53,7 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
     // Rex says nothing when a block writes, and the capture right after a key often runs before the program drew the echo. So after a key the
     // pane is captured again after these growing waits; without them the echo waits for the next tick (issue 5742). All of them run, also when
     // the screen changed: a spinner or the echo of the key before changes it too. A new key starts them over, so a pane has one schedule.
-    private sealed class EchoChase
+    internal sealed class EchoChase
     {
         private static readonly int[] _waits = [20, 40, 80, 160];   // milliseconds
         private int _key;   // the key this chase is for
