@@ -80,7 +80,7 @@ public sealed class ContextCliTests
     public async Task An_over_long_question_exits_1_as_attention_without_calling_the_api()
     {
         using var error = new StringWriter();
-        var output = new Output(TextWriter.Null, error, AwJson.CreateOptions(SindriJsonContext.Default));
+        var output = new Output(TextWriter.Null, error, SindriJson.CreateOptions());
         var verbs = new ContextVerbs(null!, output);   // why: the argument error returns before the client is touched
 
         var exit = await verbs.Run(["query", new string('\u6f22', 900)], TestContext.Current.CancellationToken);

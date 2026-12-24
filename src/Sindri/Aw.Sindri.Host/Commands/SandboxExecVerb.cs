@@ -20,7 +20,7 @@ internal sealed class SandboxExecVerb(Output output, IServiceProvider services)
 
     private const string PlanFile = "sandbox-plan.json";
 
-    private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(SindriJsonContext.Default);
+    private static readonly JsonSerializerOptions _json = SindriJson.CreateOptions();
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
