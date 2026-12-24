@@ -300,7 +300,7 @@ From the shared list, where each open issue has one team. Wave 1 is what annoys 
 | [#4842](https://github.com/jthorare/agentic-workflow/issues/4842) | a map build can store a secret |  | L17 |
 | [#5283](https://github.com/jthorare/agentic-workflow/issues/5283) | a normal private key passes the check before a commit |  | L17 |
 | [#4219](https://github.com/jthorare/agentic-workflow/issues/4219) | text of a model reaches an agent unmarked |  | L17 |
-| [#1099](https://github.com/jthorare/agentic-workflow/issues/1099) | without the sandbox an agent can read the owner's token |  | L17 |
+| [#1099](https://github.com/jthorare/agentic-workflow/issues/1099) | an agent session never has the owner's rights, also without the sandbox; goes beside L4 |  | L17 |
 | [#5121](https://github.com/jthorare/agentic-workflow/issues/5121) | setup can delete files behind a linked folder |  | L18 |
 
 ### Wave 3, projects and next repairs
@@ -386,7 +386,7 @@ L9
 
 ### D · Safe and honest
 
-L17 first; waves 2 and 3
+L17 first, its part for #1099 beside L4; waves 2 and 3
 
 - [L17 · Secrets stay inside](prs/pr-17.md): No secret gets into the context map, a commit or an answer to an agent. Rollback: one commit per issue
 - [L18 · Our own tools leave a person's work alone](prs/pr-18.md): Setup, the review skills and the team tool never delete, commit or merge what they should not touch. Rollback: one commit per issue
@@ -419,7 +419,7 @@ L17 first; waves 2 and 3
 
 #5511; L31 at once, L32 in wave 3
 
-- [L31 · No limit on how many agents run](prs/pr-31.md): Sindri starts as many agents as there is work for. Only low memory makes a new start wait. Rollback: revert the PR; three agents in the sandbox at a time, as today
+- [L31 · No limit on how many agents run](prs/pr-31.md): Sindri starts as many agents as there is work for. Only low memory or a nearly full disk makes a new start wait. Rollback: revert the PR; three agents in the sandbox at a time, as today
 - [L32 · See the picture before you decide](prs/pr-32.md): A question that comes with a picture or a plan shows it above the answers. Rollback: revert the PR; questions show text only, as today
 
 ### H · Tools for agents
@@ -555,7 +555,7 @@ The owner answered on 23 December. No card waits for a yes.
 | Does an agent switch by itself at a limit? | Yes, without asking, also the Mate and a card's agent. The setting that main has, `workflow.agent.switchOnLimit`, can turn it off | L21, L23, L24 |
 | Which agent comes first? | Gemini Neon, then Claude Opus, then Codex Astra, for a new start and for a switch. Gemini exists only on the work computer; the Linux computer and the Mac use only Claude. A person sets that once per computer, with `workflow.agent.use` | L21 to L23 |
 | Which gateway, and what may it do? | The product from executor.sh, reading and writing. On by default as soon as it is built and its faults are fixed | L34 to L37 |
-| How many agents may run? | No limit, on either computer. Only low memory makes a new start by a workflow wait. The number is the lead's: under 2 GB available, a setting, 0 turns it off | L31 |
+| How many agents may run? | No limit, on either computer. Only low memory or a nearly full disk makes a new start by a workflow wait. The numbers are the lead's: under 2 GB of memory or 10 GB of disk, two settings, 0 turns each off | L31 |
 
 Four pictures are approved: [the model picker](mockups/model-picker.png) (L25), [the hour of extra usage](mockups/extra-usage.png) (L27), [a question with its picture](mockups/question-preview.png) (L32) and [a step you run again](mockups/run-step-again.png) (L19). The one of extra usage was corrected the same day to match the automatic switch.
 

@@ -130,7 +130,7 @@ The card then moves forward only: In Progress at the start, Review with a pull r
 
 **Sindri today:** import, waves, rules and tables are on main (#5846): `Core/Missions/WaveRules.cs`, `Features/Missions/ImportMissionService.cs`, migration `0032_missions.sql`. Nothing starts a stage yet. The spec has the rest.
 
-**Our design:** the spec stands, with one exception. Its cap of 2 running stages for the whole computer is not built, because the owner wants no limit on agents. Only low memory holds a start (L31). A person may give one mission a number; it is empty by default.
+**Our design:** the spec stands, with one exception. Its cap of 2 running stages for the whole computer is not built, because the owner wants no limit on agents. Only low memory or a nearly full disk holds a start (L31). A person may give one mission a number; it is empty by default.
 
 Three things from Clawban are added to the spec's PRs:
 - PR 3: the refusal names the stage and the reason, such as "S4 waits: it writes `Core/Boards` and S2 does too".
@@ -392,7 +392,7 @@ Clawban's phone app has screens with sample data and no connection (`docs/ios.md
 
 **You get:** an agent draws a page or a sketch, and you see it in the app beside its chat. Our diagrams need no other app any more.
 
-**The owner decided** (2026-12-23): we take Clawban's canvas as the model and build it into our app. It replaces tldraw, also in our skills and rules. The packet of formats stays. A page is made of blocks only: text, tables, checklists and diagrams. There is no HTML with scripts for now.
+**The owner decided** (2026-12-23): we take Clawban's canvas as the model and build it into our app. It replaces tldraw, also in our skills and rules. The packet of formats stays. A page is made of blocks only: text, tables, checklists and diagrams. There is no HTML with scripts for now. The lead added three kinds of block to the first version: charts, a diagram with numbered steps, and a cleaned SVG.
 
 **Clawban**
 - A page belongs to a board, and has a title, one line about it, a version and a favourite mark (`crates/clawban-domain/src/board/canvas.rs`). It has 2 MB at most (`crates/clawban-engine/src/command/canvas.rs`).

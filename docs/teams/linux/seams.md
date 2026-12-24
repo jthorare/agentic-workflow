@@ -47,7 +47,7 @@ Answer `200` (repeated requests too) or `202` while the agent starts:
 | `launch`, `run`, `node` | the launch; run and node only for a step |
 | `conversation` | `same` or `new` |
 | `note` | why the conversation is new, else null |
-| `warning` | text or null, from L31 on: a start by the owner or the phone goes on with low memory and says so here |
+| `warning` | text or null, from L31 on: a start by the owner or the phone goes on with low memory or a nearly full disk and says so here |
 | `generation` | the seat's number after this call; it grows with each new session |
 
 **Take a message back.** `POST /sindri/agents/wake/cancel` with `{requestId}`. Only the owner and the paired phone may call it. It works while the message waits, and answers `200` with `requestId`, `card` and the outcome `cancelled`.
@@ -92,7 +92,7 @@ Refusals. Each is a problem body with `code`, `detail` and a `fix` line:
 | `SND-WAKE-015` | 409 | From L24 on: the model doesn't offer this `effort`. Holds the values it offers. |
 | `SND-WAKE-016` | 404 | From L46 on: an attachment is unknown or belongs to another card. |
 | `SND-BOARD-003` | 409 | Hands-off or removed (exists today). |
-| `SND-LAUNCH-020` | 503 | Not enough memory (L31). The message is kept and the agent starts by itself when there is enough memory. The answer has `Retry-After`. |
+| `SND-LAUNCH-020` | 503 | Not enough memory, or the disk is nearly full (L31). The message is kept and the agent starts by itself when there is enough again. The answer has `Retry-After`. |
 | `SND-API-010`, `SND-API-011` | 503 | The views rebuild or lag (exist today). Try again. |
 
 ### The block `board_card_wake`
@@ -227,7 +227,7 @@ A good version is a commit of `main` that passed the full run on the Linux box. 
 - **Newest good version:** the last name in `git ls-remote --tags origin 'good/*'`. Always ask the remote, because a tag can be deleted.
 - **Does a good version hold my merge?** `git fetch --prune origin '+refs/tags/good/*:refs/tags/good/*'`, then `git tag --list 'good/*' --contains <merge commit>`. No output means not yet.
 - **A version turns out bad:** `linux` deletes the tag and says so on State of main. A Sindri that already runs it stays there until the next good version. An update never goes to an older one.
-- **On State of main**, `linux` writes `good` with the full sha and the counts (passed, skipped, failed). That is for people. No program reads it.
+- **On State of main**, `linux` writes `good` with the full sha and the counts (passed, skipped, failed). People read it, and so does the automatic update (L10): it takes a tag only when its commit is on `main` and its full sha is in such a comment.
 
 The desktop app's automatic update (L10) takes the newest tag. The TestFlight release does not wait for a tag: the Mac publishes the newest main that builds there and passes the phone tests (owner decision).
 How often: up to 4 times a day. After 24 hours without a new tag, `linux` opens an issue `[main] no good version for <n> h`.
@@ -287,6 +287,6 @@ When two PRs meet in a file of this table, the one that is merged second does th
 |---|---|
 | Who records | Each team, for its own board. The session that picks the team's next work does it each Monday. |
 | Where | The comment `week` on the Main issue (protocol, section 7). Numbers only, no titles. `linux` then copies the numbers of all teams into the table at the end of that issue, with "?" for not measured. |
-| With what | `sindri board numbers <board> --since 7d --public` (work, its PR 15). Until that is on main: `sindri wf runs`, `sindri ledger` and `gh issue list`, by hand. |
+| With what | `sindri board numbers <board> --since 7d --public` (work, its PR 15). Until that is on main: `sindri wf runs`, `sindri ledger` and `gh issue list`, by hand. Finished cards and rescues say "not measured" until then. |
 | What linux adds | The event `workflow.run.continued` with `by: person` or `by: sindri` (L2). A step that Sindri continued by itself is not a rescue. |
 | Not known | Write "not measured". Never a guess. |

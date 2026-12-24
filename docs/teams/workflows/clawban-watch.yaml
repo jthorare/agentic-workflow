@@ -1,5 +1,7 @@
 # DRAFT. Checked only with `sindri wf validate`. Never created, activated or run.
 # `app` is a placeholder for this repo in your profile. The page is docs/parity/clawban-watch.md.
+# No step names an agent, so the order of the computer decides once linux L21 is on main. Until then a step runs on
+# `workflow.agent.target` of the profile: read it before you switch this on. Without that key the run does not start.
 version: 1
 name: "Look at Clawban"
 description: "Each morning, reads what is new on Clawban's main, adds a row for each new function, opens the issues and a draft pull request."
@@ -18,7 +20,6 @@ nodes:
     title: What is new since the last look?
     config:
       repo: "app"
-      agent: "claude-code"
       timeout: "1h"
       outputs:
         found: "string"
@@ -35,7 +36,6 @@ nodes:
     title: Rows, issues and a draft pull request
     config:
       repo: "app"
-      agent: "claude-code"
       timeout: "2h"
       allowPush: true
       outputs:
