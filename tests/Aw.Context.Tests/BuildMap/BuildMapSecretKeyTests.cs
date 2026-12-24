@@ -111,7 +111,7 @@ public sealed class BuildMapSecretKeyTests : IDisposable
         var secret = Maps.Key($"code:src/{FakeScrubber.Secret}.ts");
         var node = Node(place, place == "node.key" ? secret : planted);
         var edge = Edge(place, planted, current.Graph.Nodes[0].Key, secret);
-        IReadOnlyList<GraphNode> added = place is "edge.from" or "edge.to" ? [node, new GraphNode(secret, "Planted")] : [node];
+        IReadOnlyList<GraphNode> added = string.Equals(place, "edge.from", StringComparison.Ordinal) || string.Equals(place, "edge.to", StringComparison.Ordinal) ? [node, new GraphNode(secret, "Planted")] : [node];
         var graph = current.Graph with { Nodes = [.. current.Graph.Nodes, .. added], Edges = [.. current.Graph.Edges, edge] };
         _ = (await world.Store.SaveCurrent(current with { Graph = graph }, DateTimeOffset.UnixEpoch, MapWorld.None)).Value;
 
