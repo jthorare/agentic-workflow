@@ -189,6 +189,66 @@ public sealed class SeatbeltMacOsRealExecTests : IDisposable
         }
     }
 
+    [Fact]
+    [SupportedOSPlatform("macos")]
+    public async Task Real_sandbox_exec_opens_every_folder_above_the_agents_files_and_refuses_to_change_them()
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return;
+        }
+
+        var processes = new SandboxProcesses();
+        var options = new SeatbeltOptions("/usr/bin/sandbox-exec", "/usr/bin/git", TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30));
+        var secrets = new LaunchSecretRegistry();
+        var sandbox = new SeatbeltSandbox(options, processes, secrets, new FakeTimeProvider(), _ => 51234, SandboxPaths.SeatbeltTemp);
+        var fixture = await CreateFixtureAsync(processes, TestContext.Current.CancellationToken);
+        var built = sandbox.Plan(fixture.Request);
+        Assert.True(built.IsSuccess, built.IsError ? built.Error.Message : string.Empty);
+        secrets.Put(built.Value.Launch, new Dictionary<string, string>(StringComparer.Ordinal) { ["AW_SINDRI_LAUNCH_SECRET"] = "test-launch-secret-value" });
+        var area = fixture.Request.Paths.RunArea;
+        var files = area + "/agent-files";
+        var settings = files + "/x.settings.json";
+        _ = Directory.CreateDirectory(files);
+        await File.WriteAllTextAsync(settings, "{}", TestContext.Current.CancellationToken);
+
+        try
+        {
+            var wrapped = sandbox.Wrap(built.Value, ["/bin/sh", "-c", AgentFilesScript(area, files, settings)]);
+            Assert.True(wrapped.IsSuccess, wrapped.IsError ? wrapped.Error.Message : string.Empty);
+
+            var run = processes.Run(wrapped.Value[0], [.. wrapped.Value.Skip(1)], TimeSpan.FromSeconds(15));
+            Assert.True(run.Succeeded, string.Create(CultureInfo.InvariantCulture, $"agent files check failed (exit {run.ExitCode}): stdout={run.Output} stderr={run.Error}"));
+        }
+        finally
+        {
+            sandbox.Discard(built.Value);
+        }
+    }
+
+    private static string AgentFilesScript(string area, string files, string settings)
+    {
+        var q = SandboxCanaries.Quote;
+        List<string> lines = ["fail() { echo \"$1\"; exit 1; }"];
+        for (var folder = files; folder.Length > 1; folder = folder[..folder.LastIndexOf('/')])
+        {
+            lines.Add($"/usr/bin/stat {q(folder)} >/dev/null || fail {q("cannot examine " + folder)}");
+        }
+
+        lines.Add($"[ \"$(cat {q(settings)})\" = '{{}}' ] || fail 'cannot read the settings file'");
+        lines.Add($"( echo x > {q(settings)} ) 2>/dev/null && fail 'wrote the settings file'");
+        lines.Add($"( : > {q(files + "/new")} ) 2>/dev/null && fail 'made a file beside it'");
+        lines.Add($"rm -f {q(settings)} 2>/dev/null; [ -f {q(settings)} ] || fail 'deleted the settings file'");
+        lines.Add($"mv {q(settings)} {q(settings + ".bak")} 2>/dev/null && fail 'renamed the settings file'");
+        for (var folder = files; folder.Length > area.LastIndexOf("/workflow/", StringComparison.Ordinal); folder = folder[..folder.LastIndexOf('/')])
+        {
+            lines.Add($"mv {q(folder)} {q(folder + ".bak")} 2>/dev/null && fail {q("renamed " + folder)}");
+        }
+
+        lines.Add("exit 0");
+        return string.Join('\n', lines);
+    }
+
     private static string DotnetPipeAndNugetScript(string home, string analyzerDll)
     {
         var guid = RealTime.NewGuid().ToString("N");

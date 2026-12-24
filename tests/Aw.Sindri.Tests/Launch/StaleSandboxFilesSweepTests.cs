@@ -31,6 +31,8 @@ public sealed class StaleSandboxFilesSweepTests : IDisposable
 
     private string TempOf(LaunchId launch) => Path.Combine(_tmp, Path.GetFileName(SandboxPaths.SeatbeltTemp(launch)));
 
+    private string AgentFilesOf(LaunchId launch) => Path.Combine(new LauncherOptions(_home).LaunchDirectory, "areas", launch.Value, "agent-files");
+
     private string MakeTemp(LaunchId launch)
     {
         var folder = TempOf(launch);
@@ -139,6 +141,7 @@ public sealed class StaleSandboxFilesSweepTests : IDisposable
             _ = Directory.CreateDirectory(sessionHome);
             Directory.SetLastWriteTimeUtc(sessionHome, KnownInstants.Epoch.UtcDateTime);
             _ = MakeTemp(launch);
+            _ = Directory.CreateDirectory(AgentFilesOf(launch));
         }
 
         var store = new LaunchFileStore(new LauncherOptions(_home) { SindriHome = sindriHome }, new StaleSweepSeams(Mac: true, TempRoot: _tmp, Owned: static _ => true, Alive: static _ => false));
@@ -149,6 +152,8 @@ public sealed class StaleSandboxFilesSweepTests : IDisposable
 
         Assert.True(Directory.Exists(Path.Combine(SessionHomePaths.Sessions(sindriHome), Alive.Value)) && Directory.Exists(TempOf(Alive)));
         Assert.False(Directory.Exists(Path.Combine(SessionHomePaths.Sessions(sindriHome), Dead.Value)) || Directory.Exists(TempOf(Dead)));
+        Assert.True(Directory.Exists(AgentFilesOf(Alive)));
+        Assert.False(Directory.Exists(AgentFilesOf(Dead)));
     }
 
     [Fact]

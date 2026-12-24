@@ -186,6 +186,15 @@ public sealed class SandboxPlanSeatbeltTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void Only_a_seatbelt_plan_has_the_agents_files_folder()
+    {
+        var folder = Req.RunArea + "/agent-files";
+
+        Assert.Equal(PlanMountKind.ReadOnly, Assert.Single(Build(Req.WriteScope).Mounts, m => m.Path == folder).Kind);
+        Assert.DoesNotContain(Build(Req.WriteScope, SandboxMechanism.Bubblewrap).Mounts, m => m.Path == folder);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void The_owners_denies_stay_the_last_entries()
     {
         var plan = Build(Req.WriteScope with { ExtraDeny = [Req.Worktree + "/secrets"] });

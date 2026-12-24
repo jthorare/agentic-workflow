@@ -227,6 +227,34 @@ public sealed class SandboxLaunchStagesTests : IDisposable
         await stages.Release(plan.Launch, CancellationToken.None);
     }
 
+    // Issue 6167: on macOS Claude can't be given a settings file in the session home, whose parent folder it may not examine.
+    [Theory]
+    [InlineData(SandboxMechanism.Seatbelt)]
+    [InlineData(SandboxMechanism.Bubblewrap)]
+    public async Task WritePolicy_puts_the_claude_settings_file_where_the_mechanism_lets_the_agent_reach_it(SandboxMechanism mechanism)
+    {
+        _inputs.Form = PolicyForm.ClaudeSettingsFile;
+        var sindriHome = Path.Combine(_temp.Path, "sindri");
+        _inputs.HostOverride = SandboxRequests.Host with { SindriHome = sindriHome };
+        var stages = Make();
+        var asked = (await stages.Request(PlannedStep(), chosenSession: null, CancellationToken.None)).Value;
+        asked = asked with
+        {
+            Paths = asked.Paths with { RunArea = Path.Combine(sindriHome, "launch", "areas", asked.Launch.Value) },   // a folder this test can write
+            Policy = new StepPolicy([], StepPermissionMode.Default, asked.Paths.Worktree),
+        };
+        _ = StepPolicyFile.Write(_inputs.PolicyDirectory(), asked.Launch, asked.Policy);   // the launcher's own copy, which the stages replace
+        var plan = SandboxPlanner.Build(mechanism, asked).Value;
+
+        var written = await stages.WritePolicy(asked, plan, Home, CancellationToken.None);
+
+        Expect.True(written.IsSuccess);
+        var folder = mechanism == SandboxMechanism.Seatbelt ? asked.Paths.RunArea + "/agent-files" : Home;
+        Expect.Equal(Path.Combine(folder, plan.Launch.Value + ".settings.json"), written.Value.To!);
+        Expect.True(File.Exists(written.Value.To));
+        await stages.Release(plan.Launch, CancellationToken.None);
+    }
+
     [Fact]
     public async Task The_token_is_renewed_every_45_minutes_by_renaming_a_new_file_in()
     {

@@ -85,7 +85,7 @@ public sealed class SandboxMcpConfigTests : IDisposable
         Assert.True(File.Exists(file));
     }
 
-    private (SandboxLaunch Launch, SandboxRequest Request, string Staged) MakeSandboxLaunch()
+    private (SandboxLaunch Launch, SandboxRequest Request, string Staged) MakeSandboxLaunch(ISandbox? sandbox = null)
     {
         var runArea = Directory.CreateDirectory(Path.Combine(SindriHome, "workflow", "areas", "run-1")).FullName;   // the plan refuses a run area outside the Sindri home
         var runDirectory = Directory.CreateDirectory(Path.Combine(SindriHome, "workflow", "runs", "1")).FullName;
@@ -99,7 +99,7 @@ public sealed class SandboxMcpConfigTests : IDisposable
         File.WriteAllText(LaunchSecrets.SecretPathFor(secrets, request.Launch), "secret");
         var control = new ControlEndpoint(new Uri("http://127.0.0.1:7480"), Environment.ProcessId, Epoch: 0);
         var launch = new SandboxLaunch(
-            new PassThroughSandbox(), new FileSessionCap(Path.Combine(_dir, "sessions.lock"), new FakeSliceScopes()), new FixedStages(request),
+            sandbox ?? new PassThroughSandbox(), new FileSessionCap(Path.Combine(_dir, "sessions.lock"), new FakeSliceScopes()), new FixedStages(request),
             new SandboxLaunchOptions("systemd-run", new BoxFacts(32L * 1024 * 1024 * 1024, 8), SindriHome, secrets, () => control), new LaunchSecretRegistry());
         return (launch, request, McpLaunchConfig.PathFor(launchDirectory, request.Launch));
     }
@@ -118,6 +118,47 @@ public sealed class SandboxMcpConfigTests : IDisposable
         var moved = McpLaunchConfig.PathFor(SessionHomePaths.For(SindriHome, request.Launch), request.Launch);
         Assert.Equal("{\"mcpServers\":{}}", await File.ReadAllTextAsync(moved, TestContext.Current.CancellationToken));
         Assert.False(File.Exists(staged), "the staged copy under launch/ is gone");
+    }
+
+    // Issue 6167: on macOS the config goes beside the settings file, in the run area, and leaves with the launch.
+    [Fact]
+    public async Task On_seatbelt_the_config_goes_to_the_agents_files_folder_and_is_removed_on_release()
+    {
+        var (launch, request, staged) = MakeSandboxLaunch(new SeatbeltPlanning());
+        await File.WriteAllTextAsync(staged, "{\"mcpServers\":{}}", TestContext.Current.CancellationToken);
+        var named = McpLaunchConfig.PathFor(SessionHomePaths.For(SindriHome, request.Launch), request.Launch);
+        var moved = McpLaunchConfig.PathFor(request.Paths.RunArea + "/agent-files", request.Launch);
+
+        var prepared = await launch.Prepare(Step(), ["claude", "--mcp-config", named], chosenSession: null, TestContext.Current.CancellationToken);
+
+        Assert.True(prepared.IsSuccess, prepared.IsError ? prepared.Error.Message : null);
+        Assert.Contains(moved, prepared.Value.Argv, StringComparer.Ordinal);
+        Assert.DoesNotContain(named, prepared.Value.Argv, StringComparer.Ordinal);
+        Assert.Equal("{\"mcpServers\":{}}", await File.ReadAllTextAsync(moved, TestContext.Current.CancellationToken));
+
+        await launch.Release(request.Launch, TestContext.Current.CancellationToken);
+
+        Assert.False(Directory.Exists(request.Paths.RunArea + "/agent-files"));
+    }
+
+    // The pass-through sandbox with a Seatbelt plan: what a Mac launch plans, without running sandbox-exec.
+    private sealed class SeatbeltPlanning : ISandbox
+    {
+        private readonly PassThroughSandbox _inner = new();
+
+        public Result<SandboxCapabilities> Probe() => _inner.Probe();
+
+        public Result<SandboxPlan> Plan(SandboxRequest request) => SandboxPlanner.Build(SandboxMechanism.Seatbelt, request with { Login = null });   // the fixture login names folders of another run area
+
+        public Result<SandboxPlan> PlanProcess(ProcessSandboxRequest request) => _inner.PlanProcess(request);
+
+        public Result<IReadOnlyList<string>> WrapProcess(SandboxPlan plan, IReadOnlyList<string> argv) => _inner.WrapProcess(plan, argv);
+
+        public Task<Result<Unit>> SelfCheck(SandboxPlan plan, CancellationToken ct) => _inner.SelfCheck(plan, ct);
+
+        public Result<IReadOnlyList<string>> Wrap(SandboxPlan plan, IReadOnlyList<string> argv) => _inner.Wrap(plan, argv);
+
+        public void Discard(SandboxPlan plan) => _inner.Discard(plan);
     }
 
     [Fact]
