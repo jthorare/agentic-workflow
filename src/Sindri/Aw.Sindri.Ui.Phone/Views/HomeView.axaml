@@ -9,6 +9,17 @@
     <Style Selector="v|PhoneView.typing Panel.tabs">
       <Setter Property="IsVisible" Value="False" />
     </Style>
+    <!-- Return makes a new line in such a box, and a screen reader finds no other way out of it. -->
+    <Style Selector="Button.hide-keyboard">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="v|PhoneView.composing Button.hide-keyboard">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <!-- At the largest text the row is as tall as what the keyboard leaves to type in, and it can wait until the keyboard closes. -->
+    <Style Selector="v|PhoneView.cramped v|NameRow">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
   </UserControl.Styles>
   <DockPanel>
     <Border DockPanel.Dock="Top" Classes="banner" Classes.error="{Binding CanRetry}" IsVisible="{Binding !IsLive}" Margin="{DynamicResource Edge.Banner.Bleed}">
@@ -84,6 +95,11 @@
         <ContentControl.ContentTemplate><v:PhonePageTemplate /></ContentControl.ContentTemplate>
       </ContentControl>
     </DockPanel>
+    <!-- In the title's row, which is free on the right, so it takes no room. Not focusable: the focus would leave the box before the click. -->
+    <Button Classes="phone nav hide-keyboard" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,8,0" Focusable="False" Click="OnHideKeyboard" AutomationProperties.Name="Hide keyboard">
+      <Path Width="24" Height="20" Stretch="Uniform" Stroke="{DynamicResource Brush.Link}" StrokeThickness="1.8" StrokeJoin="Round" StrokeLineCap="Round"
+            Data="M2,3 H22 V15 H2 Z M6,7 H7 M11,7 H13 M17,7 H18 M8,11 H16 M9,19 L12,22 L15,19" />
+    </Button>
     </Panel>
   </DockPanel>
 </UserControl>

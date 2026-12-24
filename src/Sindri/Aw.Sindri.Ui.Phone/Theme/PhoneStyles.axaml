@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="using:Aw.Sindri.Ui.Phone.Views">
   <!-- The phone's look (proof: the approved mockups). Every touch target is 44 or taller. Colours are the desktop's Brush.* tokens. -->
   <Style Selector="TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
@@ -7,10 +8,16 @@
   </Style>
   <Style Selector="TextBlock.phone-large">
     <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Large}" />
+    <!-- A v:TitleText shrinks from this until its longest word fits. -->
+    <Setter Property="v:TitleText.WantedSize" Value="{DynamicResource Phone.Size.Large}" />
+    <Setter Property="v:TitleText.LeastSize" Value="{DynamicResource Phone.Size.Text}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector="TextBlock.phone-heading">
     <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Heading}" />
+    <!-- A v:TitleText shrinks from this until its longest word fits. -->
+    <Setter Property="v:TitleText.WantedSize" Value="{DynamicResource Phone.Size.Heading}" />
+    <Setter Property="v:TitleText.LeastSize" Value="{DynamicResource Phone.Size.Text}" />
     <Setter Property="FontWeight" Value="Bold" />
   </Style>
   <Style Selector="TextBlock.phone-title">

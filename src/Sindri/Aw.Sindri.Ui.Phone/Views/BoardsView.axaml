@@ -60,7 +60,7 @@
       <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />
       <StackPanel Margin="8,24,8,0" Spacing="10" IsVisible="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}">
         <Border Classes="glyph" Opacity="0" />
-        <TextBlock Classes="phone-heading" Text="{Binding Empty}" />
+        <v:TitleText Classes="phone-heading" Text="{Binding Empty}" />
         <TextBlock Classes="phone-text" Text="{Binding EmptyHint}" IsVisible="{Binding EmptyHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </StackPanel>
       <v:PickList x:Name="Rows" DataContext="{Binding Panes}" x:DataType="vm:ListDetail" />
