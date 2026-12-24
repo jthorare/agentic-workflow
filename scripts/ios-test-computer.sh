@@ -144,6 +144,15 @@ remove_folder() {
   find "${folder:?}" -mindepth 1 -maxdepth 1 ! -name "$MARK" -exec rm -rf {} + && rm -f "${folder:?}/$MARK" && rmdir "${folder:?}"
 }
 
+# A write, a chmod or a copy goes through a link to what it points at. So before anything is written, every link in the folders
+# this script writes to is removed: the link itself, never its target. find doesn't go into a folder that is a link.
+drop_links() {
+  local folder="$DIR" sub
+  for sub in "" /bin /home /home/.ssh /home/work /ssh /log /tmp /s /s/tmux /state /state/cache /state/cache/bin; do
+    [ ! -e "${folder:?}$sub" ] && [ ! -L "${folder:?}$sub" ] || find "${folder:?}$sub" -maxdepth 1 -type l -exec rm -f {} +
+  done
+}
+
 # The fixed environment of every process of the test computer, as NAME=value lines.
 environment() {
   local dotnet="" d
@@ -214,8 +223,12 @@ echo "stand-in $p: type a line"
 while IFS= read -r line; do echo "stand-in $p got: \$line"; done
 STUB
   done
-  chmod 700 "$DIR/bin"/*
-  for p in tmux jq; do f="$(command -v "$p")" && ln -sf "$f" "$DIR/bin/$p"; done
+  # A small script and not a link: nothing done to the folder can then reach the owner's program.
+  for p in tmux jq; do
+    f="$(command -v "$p")" || continue
+    printf '#!/bin/sh\nexec%s "$@"\n' "$(quoted <<< "$f")" > "$DIR/bin/$p"
+  done
+  find "$DIR/bin" -type f -exec chmod 700 {} +
   script "$DIR/bin/sindri" "'$SINDRI' \"\$@\""
   # What sshd runs for every command of a connection. $SSH_ORIGINAL_COMMAND is what the client asked for.
   script "$DIR/ssh/command" 'SSH_CONNECTION="$SSH_CONNECTION" /bin/sh -c "$SSH_ORIGINAL_COMMAND"'
@@ -306,6 +319,7 @@ start() {
     ! answers "$p" || refuse "port $p is in use"
   done
   [ -x "$SINDRI" ] || refuse "no build at $SINDRI: run  heavy --light dotnet build src/Sindri/Aw.Sindri.Host  in $ROOT"
+  drop_links
   # One start at a time.
   mkdir -p "$DIR" && chmod 700 "$DIR" && echo "$DIR" > "$DIR/$MARK" && mkdir "$DIR/starting" 2> /dev/null || refuse "another start runs (or remove $DIR/starting)"
   trap 'rmdir "$DIR/starting" 2> /dev/null' EXIT
@@ -344,6 +358,7 @@ INFO
 
 stop() {
   [ -f "$DIR/$MARK" ] || { say "nothing to stop"; return 0; }
+  drop_links
   mkdir -p "$DIR/log"
   end_all || { say "the folder stays: $DIR" >&2; return 1; }
   local left

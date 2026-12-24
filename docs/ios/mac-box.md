@@ -55,7 +55,7 @@ S=~/.agentic-workflow/teams/mac/test-computer/bin/sindri
 {"version":1,"name":"ask","nodes":[{"id":"start","type":"manual","config":{}},{"id":"ask","type":"ask_owner","config":{"question":"Ship it?","choices":["yes","no"]}}],"edges":[{"from":"start","to":"ask"}]}
 ```
 
-`stop` names a program that still uses the folder and that `start` did not record. End it yourself, then run `stop` again.
+`stop` names the programs it can see that still use the folder and that `start` did not record. It can miss a detached one. End what it names yourself, then run `stop` again.
 
 It is not a sandbox. Whoever holds a key in its `authorized_keys` file has a shell as your user, so add only the key of the simulator. sshd starts the forced command through your login shell, so zsh reads your real `~/.zshenv` before the clean environment begins. The user name shows on the app's screens: keep it out of pictures that leave the Mac.
 
