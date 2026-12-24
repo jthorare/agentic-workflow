@@ -5,6 +5,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
@@ -126,6 +127,10 @@ public sealed class AwayKeepsPlaceTests
         await left;
         Draw(window);
 
+        // why: without pixels too, the shade is opaque and keeps no edge free, whatever the insets and the keyboard take
+        Assert.Equal(new Rect(0, 0, width, window.Height), view.Shade.Bounds);
+        var shade = Assert.IsType<ISolidColorBrush>(view.Shade.Background, exactMatch: false);
+        Assert.Equal((255, 1.0, 1.0), (shade.Color.A, shade.Opacity, view.Shade.Opacity));
         Assert.False(box.Focus());
         window.KeyTextInput("typed under the cover");
         window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
@@ -165,6 +170,45 @@ public sealed class AwayKeepsPlaceTests
         await _rig.App.Return();
         Draw(window);
         Assert.False(flyout.IsOpen);
+    });
+
+    // why: a finger that went down before the app left is still timed, and the box it is on is still in the tree
+    [Fact]
+    public Task A_long_press_that_ends_under_the_cover_opens_no_menu() => OnUi(Closed, async window =>
+    {
+        Pick(window, "Chat");
+        var box = Assert.Single(Shown<TextBox>(window));
+        box.Text = "secret";
+        Draw(window);
+        _ = window.TouchBegin(box.TranslatePoint(new Point(40, box.Bounds.Height / 2), window)!.Value);
+        Dispatcher.UIThread.RunJobs();
+
+        await _rig.App.Leave();
+        var from = TimeProvider.System.GetTimestamp();
+        while (TimeProvider.System.GetElapsedTime(from) < TimeSpan.FromSeconds(2))
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(100), TimeProvider.System, TestContext.Current.CancellationToken);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.Empty(window.OpenedPopups);
+    });
+
+    // why: a button that stays in the tree could still take the release of a finger that was on it
+    [Fact]
+    public Task A_finger_lifted_under_the_cover_presses_nothing() => OnUi(Closed, async window =>
+    {
+        var pill = Shown<Button>(window).Single(static b => string.Equals(AutomationProperties.GetName(b), "studio-mac, computers", StringComparison.Ordinal));
+        var spot = pill.TranslatePoint(new Point(pill.Bounds.Width / 2, pill.Bounds.Height / 2), window)!.Value;
+        var finger = window.TouchBegin(spot);
+        Dispatcher.UIThread.RunJobs();
+
+        await _rig.App.Leave();
+        window.TouchEnd(finger, spot);
+        Dispatcher.UIThread.RunJobs();
+        await _rig.App.Return();
+
+        _ = Assert.IsType<HomeViewModel>(_rig.App.Screen);
     });
 
     [Theory]
@@ -232,7 +276,6 @@ public sealed class AwayKeepsPlaceTests
     [Fact]
     public Task A_screen_locked_while_away_stays_under_the_lock_only() => OnUi(Closed, async window =>
     {
-        _rig.Clock.Advance(TimeSpan.Zero);
         await _rig.App.Leave();
         _rig.Clock.Advance(_day);
         await _rig.App.Return();
@@ -323,14 +366,40 @@ public sealed class AwayKeepsPlaceTests
         Assert.True(Box(window, "The computer's password").IsFocused);
     });
 
+    [Fact]
+    public Task Coming_back_to_the_password_form_asks_for_the_keyboard_again() => OnUi(
+        async (rig, window) =>
+        {
+            await rig.Tap();
+            Draw(window);
+            var box = Box(window, "The computer's password");
+            Assert.True(box.IsFocused);
+
+            await rig.App.Leave();
+            await rig.App.Return();
+            Draw(window);
+
+            Assert.Same(box, Box(window, "The computer's password"));
+            Assert.True(box.IsFocused);
+        },
+        new PhoneRig(new SavedComputer(PhoneRig.Studio)));
+
     private static TextBox Box(Window window, string name) =>
         Shown<TextBox>(window).Single(b => string.Equals(AutomationProperties.GetName(b), name, StringComparison.Ordinal));
 
     // The app with no computer yet, on the form that is filled in.
-    private static Task<bool> OnForm(Func<PhoneRig, Window, Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(AwayKeepsPlaceTests).Assembly).Dispatch(
+    private static Task<bool> OnForm(Func<PhoneRig, Window, Task> body) => OnUi(
+        async (rig, window) =>
+        {
+            _ = await rig.Form();
+            Draw(window);
+            await body(rig, window);
+        },
+        new PhoneRig());
+
+    private static Task<bool> OnUi(Func<PhoneRig, Window, Task> body, PhoneRig rig) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(AwayKeepsPlaceTests).Assembly).Dispatch(
         async () =>
         {
-            var rig = new PhoneRig();
             var window = new Window { Width = Closed, Height = 678, Content = new PhoneView { DataContext = rig.App } };
             window.Show();
             if (rig.App.Screen is LockViewModel locked)
@@ -338,7 +407,6 @@ public sealed class AwayKeepsPlaceTests
                 await locked.Unlock.Run();
             }
 
-            _ = await rig.Form();
             Draw(window);
             try
             {
