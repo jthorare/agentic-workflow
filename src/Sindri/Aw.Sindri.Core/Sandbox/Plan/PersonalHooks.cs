@@ -14,12 +14,15 @@ public static partial class PersonalHooks
     private const string Prefix = "command -v ";
     private const string Middle = " >/dev/null 2>&1 || exit 0; ";
 
+    // An entry with one of these says how it runs or what a failure means: with 'args' no shell reads the command, and a check would turn a block into a pass.
+    private static readonly string[] _runSettings = ["args", "onFailure", "shell"];
+
     // The shell has these itself, so no file says whether they run.
     private static readonly string[] _builtins = [".", ":", "cd", "command", "echo", "eval", "exec", "exit", "false", "printf", "source", "test", "true"];
 
     /// <summary>
     /// The command with its presence check, or the command itself: only one plain command (words, no quotes, variables, pipes or separators) is changed.
-    /// A program that is there runs as before, with its own exit code. 'WorktreeCreate' is left alone: there an exit 0 without a path is a failure too.
+    /// A program that is there runs as before, with its own exit code. An entry with 'args', 'onFailure' or 'shell' stays as written. 'WorktreeCreate' is left alone: there an exit 0 without a path is a failure too.
     /// </summary>
     /// <param name="command">The command text of one settings hook entry.</param>
     /// <param name="eventName">The hook event the entry is registered for.</param>
@@ -130,7 +133,7 @@ public static partial class PersonalHooks
         var changed = false;
         foreach (var hook in (entries ?? []).OfType<JsonObject>())
         {
-            if (hook["command"] is JsonValue node && node.TryGetValue<string>(out var command)
+            if (!_runSettings.Any(hook.ContainsKey) && hook["command"] is JsonValue node && node.TryGetValue<string>(out var command)
                 && Guard(command, eventName) is var guarded && !string.Equals(guarded, command, StringComparison.Ordinal))
             {
                 hook["command"] = guarded;
