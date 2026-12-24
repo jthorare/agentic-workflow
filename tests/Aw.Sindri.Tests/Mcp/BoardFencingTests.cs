@@ -24,9 +24,10 @@ public sealed class BoardFencingTests
         var card = SampleRow(board.Id, at);
         var pr = new BoardPrStatus("a/b#7", Attack, Attack, Url: null, Draft: false, default, Ci: null, Conflict: null, at, Radar: null);
         var sessionCard = new BoardSessionOnlyCard("sess:claude-code/s1", "In Progress", Attack, "FRN-8943", "claude-code", Core.Sessions.SessionState.Running, ["claude-code/s1"], ["block:01a285c6-dc87-7b00-937d-435834b3d14d"], TmuxBacked: false, Worktree: Attack);
-        var composed = new ComposedBoard(board, [new BoardCardView(card, pr, [], [])], [new BoardPrOnlyCard(pr, "In Review", [], [])], 1, Github: null)
+        var status = new CardStatus(CardStatusWord.NeedsYou, CardStatusTone.Waiting, Attack, at, NeedsYou: true, Stage: Attack);
+        var composed = new ComposedBoard(board, [new BoardCardView(card, pr, [], []) { Status = status }], [new BoardPrOnlyCard(pr, "In Review", [], []) { Status = status }], 1, Github: null)
         {
-            SessionOnly = [sessionCard],
+            SessionOnly = [sessionCard with { Status = status }],
         };
         var answer = new GetBoardsResponse(new AsOf(0, 0, ProjectedAt: null, Rebuilding: false, Stalled: false), [board], composed, []);
 
@@ -55,14 +56,29 @@ public sealed class BoardFencingTests
         Assert.Equal("sess:claude-code/s1", sess.GetProperty("id").GetString());
         Assert.Equal("claude-code", sess.GetProperty("provider").GetString());
         Assert.Equal("block:01a285c6-dc87-7b00-937d-435834b3d14d", sess.GetProperty("rexBlocks")[0].GetString());
+        AssertStatusFenced(shown.GetProperty("cards")[0], shown.GetProperty("prOnly")[0], sess);
         Assert.Equal(1, shown.GetProperty("leftBehind").GetInt32());
+    }
+
+    private static void AssertStatusFenced(params JsonElement[] cards)
+    {
+        foreach (var card in cards)
+        {
+            var status = card.GetProperty("status");
+            AssertFenced(status.GetProperty("line").GetString());
+            AssertFenced(status.GetProperty("stage").GetString());
+            Assert.Equal("Needs you", status.GetProperty("word").GetString());
+        }
     }
 
     [Fact, Trait("Lane", "unit")]
     public async Task BoardCard_wraps_every_free_text_field_and_leaves_ids_and_metadata_plain()
     {
-        using var read = await Render(new BoardFencing(SliceHarness.Json).Card(SampleCard()));
+        var status = new CardStatus(CardStatusWord.Running, CardStatusTone.Active, Attack, DateTimeOffset.UnixEpoch, NeedsYou: false, Stage: Attack, Step: 3, Steps: 6);
+        using var read = await Render(new BoardFencing(SliceHarness.Json).Card(SampleCard() with { Status = status }));
         var root = read.RootElement;
+        AssertFenced(root.GetProperty("status").GetProperty("line").GetString());
+        AssertFenced(root.GetProperty("status").GetProperty("stage").GetString());
         var card = root.GetProperty("card");
         AssertFenced(card.GetProperty("title").GetString());
         AssertFenced(card.GetProperty("issueKey").GetString());

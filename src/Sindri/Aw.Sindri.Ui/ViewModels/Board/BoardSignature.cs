@@ -47,7 +47,7 @@ internal static class BoardSignature
     /// <param name="card">The card as served.</param>
     /// <returns>The signature.</returns>
     internal static string Of(BoardSessionOnlyCardView card) =>
-        $"s\t{card.Id}\t{card.Column}\t{card.Title}\t{card.IssueKey}\t{card.Provider}\t{card.State}\t{card.TmuxBacked}\t{card.Worktree}\t{Joined(card.Sessions)}\t{Joined(card.RexBlocks)}\n";
+        $"s\t{card.Id}\t{card.Column}\t{card.Title}\t{card.IssueKey}\t{card.Provider}\t{card.State}\t{card.TmuxBacked}\t{card.Worktree}\t{Joined(card.Sessions)}\t{Joined(card.RexBlocks)}\t{card.Status}\n";
 
     private static void Cards(StringBuilder text, ComposedBoardView board)
     {
@@ -61,14 +61,14 @@ internal static class BoardSignature
     {
         var row = card.Card;
         _ = text.Append(CultureInfo.InvariantCulture, $"c\t{row.Id}\t{row.Column}\t{row.Title}\t{row.IssueKey}\t{row.PrimaryPr}\t{row.HandsOff}\t{row.Version}\t{row.AutoMove?.Text}\t{row.Notes}\t{row.Priority}\t{row.Due}\t{row.Labels}\t");
-        _ = text.Append(CultureInfo.InvariantCulture, $"{Joined(card.Sessions)}\t{card.WorkingSessions}\t{Joined(card.Worktrees)}\t{Joined(card.RexBlocks)}\t{Joined(card.Decisions)}\t");
+        _ = text.Append(CultureInfo.InvariantCulture, $"{Joined(card.Sessions)}\t{card.WorkingSessions}\t{Joined(card.Worktrees)}\t{Joined(card.RexBlocks)}\t{Joined(card.Decisions)}\t{card.Status}\t");
         Run(text, card.LatestRun);
         Pr(text, card.Pr);
     }
 
     private static void Card(StringBuilder text, BoardPrOnlyCardView card)
     {
-        _ = text.Append(CultureInfo.InvariantCulture, $"p\t{card.Column}\t{Joined(card.Sessions)}\t{card.WorkingSessions}\t{Joined(card.Worktrees)}\t{Joined(card.RexBlocks)}\t");
+        _ = text.Append(CultureInfo.InvariantCulture, $"p\t{card.Column}\t{Joined(card.Sessions)}\t{card.WorkingSessions}\t{Joined(card.Worktrees)}\t{Joined(card.RexBlocks)}\t{card.Status}\t");
         Pr(text, card.Pr);
     }
 
@@ -108,7 +108,7 @@ internal static class BoardSignature
             return;
         }
 
-        _ = text.Append(CultureInfo.InvariantCulture, $"{run.RunId}\t{run.Workflow}\t{run.Status}\t{run.Error}\t{run.StartedAt}\t{run.EndedAt}\t{run.WaitingQuestion}\t{run.LaunchSession}\t{run.CurrentStepId}\t{run.CurrentStepTitle}\t{run.CurrentStepStartedAt}\t{run.CompletedSteps}\t{run.TotalSteps}\t{run.LastActivityAt}\t{run.StaleAfterSeconds}\t{run.LockWait?.Lock}\t{run.LockWait?.Since}\t{run.BeforeDone}\t");
+        _ = text.Append(CultureInfo.InvariantCulture, $"{run.RunId}\t{run.Workflow}\t{run.Status}\t{run.Error}\t{run.StartedAt}\t{run.EndedAt}\t{run.WaitingQuestion}\t{run.LaunchSession}\t{run.CurrentStepId}\t{run.CurrentStepTitle}\t{run.CurrentStepStartedAt}\t{run.CompletedSteps}\t{run.TotalSteps}\t{run.LastActivityAt}\t{run.StaleAfterSeconds}\t{run.LockWait?.Lock}\t{run.LockWait?.Since}\t{run.BeforeDone}\t{run.Recovery}\t");
         if (run.Steps is { Count: > 0 } steps)
         {
             foreach (var step in steps)

@@ -13,7 +13,7 @@ internal sealed class LinearTeamTickViewModel : ObservableObject
     internal LinearTeamTickViewModel(LinearTeam team, Action ticked)
     {
         ArgumentNullException.ThrowIfNull(team);
-        (Key, Name, _ticked) = (team.Key, team.DisplayName, ticked);
+        (Key, Name, _ticked) = (team.Key, UntrustedText.Line(team.DisplayName), ticked);
     }
 
     /// <summary>The team key, such as ENG.</summary>

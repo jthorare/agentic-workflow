@@ -24,7 +24,7 @@ internal sealed class LinkStateBox(ComputerId computer, ILinkObserver observer)
         }
     }
 
-    /// <summary>Gets the number a proof remembers when it begins and hands to <see cref="Prove"/> when it ends; every resume makes a new one.</summary>
+    /// <summary>Gets the number a proof remembers when it begins and hands to <see cref="Prove"/> when it ends; every resume and every changed network makes a new one.</summary>
     internal int Round
     {
         get
@@ -99,6 +99,23 @@ internal sealed class LinkStateBox(ComputerId computer, ILinkObserver observer)
             _suspended = false;
             _round++;
             Doubt();
+        }
+    }
+
+    /// <summary>The phone has another network: what was proven before now is old. With the app off the screen nothing changes.</summary>
+    /// <returns>True when the app is on the screen.</returns>
+    internal bool Moved()
+    {
+        lock (_lock)
+        {
+            if (_suspended)
+            {
+                return false;
+            }
+
+            _round++;
+            Doubt();
+            return true;
         }
     }
 

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net;
 using System.Text.Json;
 using Aw.Context.Testing.Map;
 
@@ -59,7 +60,13 @@ internal static class CallerRequests
     /// <param name="Method">The HTTP method.</param>
     /// <param name="Path">The path, no query string.</param>
     /// <param name="HeadBefore">The ledger head as the request was built.</param>
-    internal sealed record SentRequest(string Method, string Path, Task<long> HeadBefore);
+    internal sealed record SentRequest(string Method, string Path, Task<long> HeadBefore)
+    {
+        /// <summary>The status it answered; null when <see cref="Ask"/> didn't send it.</summary>
+        public HttpStatusCode? Status { get; set; }
+    }
+
+    private static readonly HttpRequestOptionsKey<SentRequest> _recorded = new("sent-request");
 
     private static readonly AsyncLocal<ConcurrentQueue<SentRequest>?> _sent = new();
     private static readonly AsyncLocal<Func<Task<long>>?> _head = new();
@@ -114,6 +121,11 @@ internal static class CallerRequests
         using (request)
         {
             using var response = await http.SendAsync(request, ct);
+            if (request.Options.TryGetValue(_recorded, out var sent))
+            {
+                sent.Status = response.StatusCode;
+            }
+
             var text = await response.Content.ReadAsStringAsync(ct);
             var version = response.Headers.TryGetValues(SindriHeaders.ApiVersion, out var values) ? string.Join(',', values) : null;
             return new Answer(response.StatusCode, Title(text), version, text);
@@ -159,7 +171,9 @@ internal static class CallerRequests
     {
         if (_launch.Value is { } sentAs && request.Headers.TryGetValues(SindriHeaders.Launch, out var launches) && launches.Contains(sentAs, StringComparer.Ordinal))
         {
-            _sent.Value?.Enqueue(new SentRequest(request.Method.Method, PathOf(request.RequestUri), _head.Value?.Invoke() ?? Task.FromResult(0L)));
+            var sent = new SentRequest(request.Method.Method, PathOf(request.RequestUri), _head.Value?.Invoke() ?? Task.FromResult(0L));
+            request.Options.Set(_recorded, sent);
+            _sent.Value?.Enqueue(sent);
         }
     }
 
