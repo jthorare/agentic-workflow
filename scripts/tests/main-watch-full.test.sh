@@ -463,6 +463,20 @@ watch --full > /dev/null; rc=$?
 check "a test that only prints the disk text is a red like any other" \
   "$rc $(tags) $(why | grep -c 'failed: tests/B.Tests N.B.x')" "0 0 1"
 
+new slow-part
+jq '(.parts[] | select(.name == "format")) += {run: "echo \"  failed: x\"; sleep 30", minutes: 0.02}' "$R/clone/scripts/ci/full-run.json" > "$R/json"
+cp "$R/json" "$R/clone/scripts/ci/full-run.json"; commit "slow format (#12)" x
+watch --full > /dev/null; rc=$?
+check "a part that runs into its time limit is a fault of the computer, never of main and never a pass" \
+  "$rc $(tags) $(asked_issue)" "75 0 0"
+
+new limits
+# shellcheck disable=SC2016
+printf '#!/bin/sh\nshift\necho "$*" >> "$GH/heavy"\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
+watch --full > /dev/null
+check "every build and command part has its limit inside the heavy entry" \
+  "$(grep -E 'bash -c|dotnet build AgenticWorkflow' "$GH/heavy" | grep -vcE 'timeout [0-9.]+m ')" "0"
+
 new tick
 watch --tick > /dev/null
 check "the tick starts the full run in its own unit" "$(grep -c -- '--unit=sindri-main-watch-full .*main-watch.sh --full' "$GH/run")" "1"

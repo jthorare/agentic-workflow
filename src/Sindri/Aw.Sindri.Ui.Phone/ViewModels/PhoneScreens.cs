@@ -50,7 +50,7 @@ internal sealed partial class PhoneScreens
     {
         var context = new PhoneTabContext(
             computer, Sindri(computer.Id), address, _ports.Lock, _ports.Link.Secrets, _ports.Clock, show);
-        List<PhonePage> pages = [.. _tabs.Select(kind => new PhonePage(kind.Label, kind.Make(context), kind.View) { Icon = kind.Icon })];
+        List<PhonePage> pages = [.. _tabs.Select(kind => new PhonePage(kind.Label, kind.Make(context), kind.View) { Icon = kind.Icon, Beside = kind.Beside })];
         context.NeedsYou.Show = () => pages.Where(p => ReferenceEquals(p.Model, context.NeedsYou.Tab)).ToList().ForEach(show);
         return pages;
     }
