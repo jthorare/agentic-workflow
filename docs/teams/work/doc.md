@@ -21,7 +21,7 @@ The bet: when a card goes from idea to shipped by itself, the work team does its
 
 | Our real work | Screen | From | What stops it today |
 |---|---|---|---|
-| Take an issue of this repo to a merged PR | our live board for this repo | small fixes from day 1; all work once linux L2 is in | events start a second agent ([#6003](https://github.com/jthorare/agentic-workflow/issues/6003)), the Merge step always fails ([#5849](https://github.com/jthorare/agentic-workflow/issues/5849)) |
+| Take an issue of this repo to a merged PR | our live board for this repo | small fixes from day 1, and the lead pushes them until W1 is in; all work once linux L2 is in | events start a second agent ([#6003](https://github.com/jthorare/agentic-workflow/issues/6003)), the Merge step always fails ([#5849](https://github.com/jthorare/agentic-workflow/issues/5849)) |
 | Add the day's issues | the add box of the board | day 1 | nothing known: it takes a key or a link since 23 December |
 | Answer an agent, repair a stuck card | the card's panel | day 1; fully after W10 | a reply can reach the wrong agent ([#5942](https://github.com/jthorare/agentic-workflow/issues/5942)) |
 | See what needs us | Home and the board | day 1 | no place in the workflow ([#5741](https://github.com/jthorare/agentic-workflow/issues/5741)) |

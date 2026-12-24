@@ -7,8 +7,8 @@ The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8e
 ## How you run your team
 
 - You are the lead. You pick the cards, brief your helpers, read the proof and merge. Builders and reviewers do the rest.
-- A helper is a named subagent in the background, with its own worktree. In the team's tree (step 0 below): `git worktree add "$(bash skills/_shared/worktree-path.sh <name>)" --no-track -b <branch> origin/main`. Start as many as memory allows. There is no other limit.
-- Its brief holds the card file, the branch, the worktree, what it may push and post, and "run to the end, ask nobody". Builds and tests go through the lock `heavy` ([AGENTS.md](../../../AGENTS.md), "Builds and tests go through the heavy lock").
+- A helper is a named subagent in the background, with its own worktree. In the team's tree (step 0 below): `git worktree add "$(bash skills/_shared/worktree-path.sh <name>)" --no-track -b <branch> <remote>/main`. Start as many as memory allows. There is no other limit.
+- Its brief holds the card file, the branch, the worktree, what it may push and post, the command of the check, and "run to the end, ask nobody". Builds and tests go through the lock `heavy` ([AGENTS.md](../../../AGENTS.md), "Builds and tests go through the heavy lock").
 - [delivery.md](../delivery.md) names the skill for each kind of work. A builder pushes after every built piece, once both checks of the public text passed.
 - A new helper that wrote none of the code reviews the exact head. The builder repairs what blocks, merges the newest main in and builds.
 - Only you merge, and only that exact head ([the protocol](../protocol.md), section 5). Then comment `done` on the issue and take the next card.
@@ -22,14 +22,19 @@ Also after a compacted session and after your usage came back. You are one long 
 0. Stand on the newest main. The checkout where your session started can be old, and it may hold somebody's files. Never change or clean it. Run there:
 
    ```bash
+   R=$(git remote -v | awk 'tolower($2) ~ /github\.com[:\/]jthorare\/agentic-workflow(\.git)?\/?$/ { print $1; exit }')
+   [ -n "$R" ] || { R=jthorare; git remote add "$R" https://github.com/jthorare/agentic-workflow.git; }
    T=~/.agentic-workflow/teams/work/main
-   git fetch origin
-   git show origin/main:docs/teams/work/start.md    # this page, as it is now
-   [ -e "$T/.git" ] || git worktree add -f --detach "$T" origin/main
-   git -C "$T" checkout --detach origin/main
+   git fetch "$R"
+   git show "$R/main:docs/teams/work/start.md"    # this page, as it is now
+   [ -e "$T/.git" ] || git worktree add -f --detach "$T" "$R/main"
+   git -C "$T" checkout --detach "$R/main"
+   echo "remote: $R"
    ```
 
-   This is the team's tree. A path such as `scripts/…` or `docs/…` starts there, and `prs/…` and `mockups/…` are in its `docs/teams/work/`. Go there, or write the full path in each command. It only follows main, and nobody edits in it. Run the `fetch` and the last line again at each start and after each merge.
+   The first two lines look for a remote with this repo's address and add it when it is missing. An older clone has only the earlier address. Fetching works there, but the merge hook refuses. Write the remote's name in your note. `<remote>` on these pages is that name, and `origin/main` means its main.
+
+   This is the team's tree. A path such as `scripts/…` or `docs/…` starts there, and `prs/…` and `mockups/…` are in its `docs/teams/work/`. Go there, or write the full path in each command. It only follows main, and nobody edits in it. Run the `fetch` and the `checkout` again at each start and after each merge. Fetch before your first merge too, because the merge hook reads its exception from the main that was fetched last.
 1. Look whether `~/.agentic-workflow/teams/work/names.txt` exists. If not, make it first, as "The list of work names" below says. Until then push nothing and post nothing, not even your sign of life or a claim. Reading is fine.
 2. Read `~/.agentic-workflow/teams/work/handoff.md` and check it, as [handoff.md](../handoff.md) says. No file yet: make it from the template.
 3. Update your sign of life ([the protocol](../protocol.md), section 9), or make it. Look which helpers and background commands still run. A new session always starts the watcher: `bash ~/.agentic-workflow/teams/work/main/docs/teams/news.sh work`, in the background. One that an old session left behind wakes nobody, and it ends by itself then. In the same session, start it only when it does not run, and again each time it ends.
@@ -109,7 +114,7 @@ For a quick look, `dotnet run --project src/Sindri/Aw.Sindri.Host -- --headless`
 ## What to build, in this order
 
 1. `prs/pr-01.md` and `prs/pr-02.md`: the real board comes into this repo, cleaned. **This is your first step.**
-2. In the team's own Sindri, try what merged on 23 December: add a card by link, answer in its terminal, Run again and Continue, a finished card. Then look at the changed workflows in `docs/sindri/workflows/pr-event-filters/`: red checks wake the card's agent, and a comment on a closed PR starts nothing. Ask the owner once, in your session: may the team switch them on for the owner's board, and is `event-pr-conflict` paused there? Don't wait. Leave both as they are until an answer comes, and go on with step 3. Don't offer `event-pr-conflict-limit.ops.json`: the owner wants no limit on how many agents run. In the team's own Sindri, `event-pr-conflict` stays off until `prs/pr-08.md` is on main (#6050).
+2. In the team's own Sindri, try what merged on 23 December: add a card by link, answer in its terminal, Run again and Continue, a finished card. Then look at the changed workflows in `docs/sindri/workflows/pr-event-filters/`: red checks wake the card's agent, and a comment on a closed PR starts nothing. They wake agents that push, so on your board for this repo they wait for W1 too. Ask the owner once, in your session: may the team switch them on for the owner's board, and is `event-pr-conflict` paused there? Don't wait. Leave both as they are until an answer comes, and go on with step 3. Don't offer `event-pr-conflict-limit.ops.json`: the owner wants no limit on how many agents run. In the team's own Sindri, `event-pr-conflict` stays off until `prs/pr-08.md` is on main (#6050).
 3. `prs/pr-00.md`: five open drafts for the Linear page. Read the head on GitHub first: the owner's Sindri also pushes to them.
 4. The other cards in the order of your design. `prs/pr-15.md` comes first, because it counts the first two weekly numbers. `prs/pr-21.md` and `prs/pr-30.md` wait for nothing. The first part of `prs/pr-11.md` waits for nothing either, and comes before you switch on a workflow that merges. The look of the app is approved too (#6076). The owner approved every picture in `mockups/` on 2026-12-23. Where two differ, the plain columns of 17 win. `prs/pr-28.md`, `prs/pr-36.md`, `prs/pr-39.md` and `prs/pr-40.md` still need a picture. The row of a waiting message in `prs/pr-10.md` does too. So does any other new screen without a picture there. Draw it, post it, then build. Nobody waits for a yes ([protocol](../protocol.md), section 8). Take `prs/pr-08.md` as soon as linux's `prs/pr-04.md` is on main, before any other new card: it switches the conflict workflow on again.
 
@@ -118,6 +123,7 @@ For a quick look, `dotnet run --project src/Sindri/Aw.Sindri.Host -- --headless`
 - **Nothing about the owner's work gets into this repo**, its issues or its pull requests: no name, link, ticket key, path, prompt text or picture. This repo is public, and a push can't be taken back.
 - The first cleaned board is not pushed before the owner has read it, in your session. Tell the owner there when it is ready, and build other cards meanwhile.
 - Until `sindri public check` exists (`prs/pr-01.md`), two checks come before everything that goes out, from the first comment on. Write the commit message, branch name, title, comment and `git diff` to files. Run the check on them as "The list of work names" shows: only exit 0 with 0 hits passes. Then a second agent reads them, because the list can miss something. Exit 2 means that the check could not run: push and post nothing until it does.
+- **A step on a board only builds and commits here.** It is an agent of its own: it doesn't read this page, and no check stands between it and GitHub. So it pushes nothing, opens no issue or pull request, comments nothing and merges nothing. `allowPush` stays off, and its prompt says all this. You run both checks on its commits and texts, then you push and post. That holds for each step that writes to GitHub, also one with a skill, a `gh` command or a connection. It ends when W1 is on main, its push hook is installed in the clone that the steps use, and each text goes out through `sindri public gh`.
 - **No branch that Sindri mined from local sessions goes out.** Don't switch on the stock workflow "Weekly prompt convergence" here, and never push a branch that it made. Those sessions are about the owner's work.
 - A fault you first see on a work repo is made to happen again with made-up data before it becomes an issue.
 - Never copy code from the work repo. Never write about this repo in the work repo's issues.
@@ -127,12 +133,12 @@ For a quick look, `dotnet run --project src/Sindri/Aw.Sindri.Host -- --headless`
 
 - **[delivery.md](../delivery.md) says how each kind of work gets to main:** which skill, who runs it, what stops it. Pass `--no-champion`, because GitHub's checks don't hold a merge here. You merge as the lead, after a second agent's review and a build with the newest main. The public check comes before each push and post.
 - You own the boards' workflows. `prs/pr-02.md` brings in `deliver-card` and `fix-bug`, see [delivery-workflows.md](../delivery-workflows.md).
-- Small fixes run through your board from day one. Big cards wait for linux's `prs/pr-02.md` and `prs/pr-03.md`.
+- Small fixes run through your board from day one. A step builds and commits, and you check, push and post (see above). Big cards wait for linux's `prs/pr-02.md` and `prs/pr-03.md`.
 - **Look at `in_flight` in `../ownership.tsv` before you build a card:** the code may exist on a branch. `clean` merges into main without a conflict, `rebase` does not. Nothing there was built, tested or reviewed on today's main, so it needs all three.
 - **Agents:** the order is Gemini Neon, Claude Opus, Codex Astra. Gemini exists only on this computer, so only you can use all of them. Start with the first agent in the owner's order that has room; when an earlier one has room again, it comes first again.
 - **One check for linux (`linux/prs/pr-21.md`, "First check"):** how does Gemini say that it is out of usage? When its limit comes in your daily work, look at what the hook, the screen and the conversation file hold. Post only the shape of that sign on [#5696](https://github.com/jthorare/agentic-workflow/issues/5696): the names of the fields, which value means "out of usage", and whether a reset time is there. Use made-up values, and no account, project, path or text of a conversation. Keep the originals on this computer. The code of linux does not wait for it. After L21 is built, check that a step at Gemini's real limit goes on with Claude, and write yes or no on #5696.
 - **Once a day, look at Clawban's new merges** (the parity rule in [the protocol](../protocol.md), section 3). Add a row for each new feature to `docs/parity/clawban.md`, and open an issue for the team that owns that area.
-- **Use the app first.** Start each day with real work on your own board, on the newest main. What gets in the way becomes an issue and goes to the top. Small fixes run through the board from day one. Bigger work follows once cards survive a restart.
+- **Use the app first.** Start each day with real work on your own board, on the newest main. What gets in the way becomes an issue and goes to the top. Small fixes run through the board from day one, up to the commit. Bigger work follows once cards survive a restart.
 - Work in worktrees, never in the owner's checkout or the team's tree. Give parts that don't depend on each other to helpers, at the same time.
 - Don't sit idle while you wait. Take the next card, or use the app and look for faults.
 - Keep your handoff note current, in the one format of [handoff.md](../handoff.md).

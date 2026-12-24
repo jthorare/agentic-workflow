@@ -7,7 +7,7 @@ The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8e
 ## How you run your team
 
 - You are the lead. You pick the cards, brief your helpers, read the proof and merge. Builders and reviewers do the rest.
-- A helper is a named subagent in the background, with its own worktree. In the team's tree (step 0 below): `git worktree add "$(bash skills/_shared/worktree-path.sh <name>)" --no-track -b <branch> origin/main`. Start as many as memory allows. There is no other limit.
+- A helper is a named subagent in the background, with its own worktree. In the team's tree (step 0 below): `git worktree add "$(bash skills/_shared/worktree-path.sh <name>)" --no-track -b <branch> <remote>/main`. Start as many as memory allows. There is no other limit.
 - Its brief holds the card file, the branch, the worktree, what it may push and post, and "run to the end, ask nobody". Builds and tests go through the lock `heavy` ([AGENTS.md](../../../AGENTS.md), "Builds and tests go through the heavy lock").
 - [delivery.md](../delivery.md) names the skill for each kind of work. A builder pushes after every built piece.
 - A new helper that wrote none of the code reviews the exact head. The builder repairs what blocks, merges the newest main in and builds.
@@ -22,14 +22,19 @@ Also after a compacted session and after your usage came back. You are one long 
 0. Stand on the newest main. The checkout where your session started can be old, and it may hold somebody's files. Never change or clean it. Run there:
 
    ```bash
+   R=$(git remote -v | awk 'tolower($2) ~ /github\.com[:\/]jthorare\/agentic-workflow(\.git)?\/?$/ { print $1; exit }')
+   [ -n "$R" ] || { R=jthorare; git remote add "$R" https://github.com/jthorare/agentic-workflow.git; }
    T=~/.agentic-workflow/teams/linux/main
-   git fetch origin
-   git show origin/main:docs/teams/linux/start.md    # this page, as it is now
-   [ -e "$T/.git" ] || git worktree add -f --detach "$T" origin/main
-   git -C "$T" checkout --detach origin/main
+   git fetch "$R"
+   git show "$R/main:docs/teams/linux/start.md"    # this page, as it is now
+   [ -e "$T/.git" ] || git worktree add -f --detach "$T" "$R/main"
+   git -C "$T" checkout --detach "$R/main"
+   echo "remote: $R"
    ```
 
-   This is the team's tree. A path such as `scripts/…` or `docs/…` starts there, and `prs/…` and `mockups/…` are in its `docs/teams/linux/`. Go there, or write the full path in each command. It only follows main, and nobody edits in it. Run the `fetch` and the last line again at each start and after each merge.
+   The first two lines look for a remote with this repo's address and add it when it is missing. An older clone has only the earlier address. Fetching works there, but the merge hook refuses. Write the remote's name in your note. `<remote>` on these pages is that name, and `origin/main` means its main.
+
+   This is the team's tree. A path such as `scripts/…` or `docs/…` starts there, and `prs/…` and `mockups/…` are in its `docs/teams/linux/`. Go there, or write the full path in each command. It only follows main, and nobody edits in it. Run the `fetch` and the `checkout` again at each start and after each merge. Fetch before your first merge too, because the merge hook reads its exception from the main that was fetched last.
 1. Read `~/.agentic-workflow/teams/linux/handoff.md` and check it, as [handoff.md](../handoff.md) says. No file yet: make it from the template.
 2. Update your sign of life ([the protocol](../protocol.md), section 9), or make it. Look which helpers and background commands still run. A new session always starts the watcher: `bash ~/.agentic-workflow/teams/linux/main/docs/teams/news.sh linux`, in the background. One that an old session left behind wakes nobody, and it ends by itself then. In the same session, start it only when it does not run, and again each time it ends.
 3. Set one repeating prompt, if this session has none. In Claude Code that is the tool `CronCreate`: cron `7,37 * * * *`, recurring, with this text:

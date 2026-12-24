@@ -1,4 +1,6 @@
 # DRAFT. Checked only with `sindri wf validate`. Never created, activated or run.
+# On the work computer, don't activate it before work W1 is on main, its push hook is installed in the clone that the steps
+# use, and each text goes out through `sindri public gh`. Its steps push and post, and nothing checks that before W1.
 # `app` is a placeholder for this repo in your profile. The page is docs/parity/clawban-watch.md.
 # No step names an agent, so the order of the computer decides once linux L21 is on main. Until then a step runs on
 # `workflow.agent.target` of the profile: read it before you switch this on. Without that key the run does not start.

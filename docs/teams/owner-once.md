@@ -8,7 +8,7 @@ After this list the teams run on their own. It takes one sitting per computer, i
 2. In the checkout, on the newest main, run `bash scripts/install-external-write-guard.sh`. Only a computer that never had the toolkit needs `./setup.sh` before it, because `./setup.sh` changes much more than this one hook. Do this only after the hook's exception for this repo is on main. The script brings the hook that lets a team merge and comment in this repo when nobody typed. Everywhere else it still refuses, and Linear and Slack stay blocked.
 3. Turn off sleep, for the lid too.
 4. Do the part for this computer below. It says when something comes after the start.
-5. In a terminal, in the checkout, start the team. The line is the same everywhere, with `linux`, `mac` or `work` as the team. The checkout may be old: the team gets the newest main itself and changes nothing in it.
+5. In a terminal, in the checkout, start the team. The line is the same everywhere, with `linux`, `mac` or `work` as the team. The checkout may be old: the team gets the newest main itself and changes no file in it. If this repo's address is missing among its remotes, the team adds it.
 
 ```bash
 tmux new -s <team>
@@ -55,5 +55,5 @@ The team runs its own Sindri here, with its own home and port. Yours, with your 
 - On the Mac, after M1 is on main: start the first release and install its hourly run. From then on, new versions go to TestFlight by themselves. Until then nothing is uploaded, and the team goes on.
 - On linux and mac, after L21 is on main: `sindri profile set workflow.agent.use claude-code`.
 - For notifications (M10): make the key at Apple and put it on each computer that should send.
-- For each computer whose Sindri takes over cards: allow its agents to push (`sandbox.repos.<repo>.allowPush` in the profile).
+- For each computer whose Sindri takes over cards: allow its agents to push (`sandbox.repos.<repo>.allowPush` in the profile). On the work computer, only after W1 is on main and the team says that its push hook is installed. Until then the agents there build and commit, and the lead checks and pushes.
 - On each computer, once, when work's W11 is on main: set the team's own board for this repo to merge alone, in the board's settings. You decided that on 2026-12-23. Until then the lead merges the team's pull requests for this repo by hand, after a review by an agent that wrote none of the code. That covers cards on the team's own board and work outside a board. Every other board keeps asking.

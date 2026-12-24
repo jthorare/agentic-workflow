@@ -2,7 +2,7 @@
 
 Each team is one long session. Sessions get compacted, run out of usage, or end. The note lets a session that remembers nothing go on within five minutes. All three teams use this one format.
 
-**Where:** `~/.agentic-workflow/teams/<linux|mac|work>/handoff.md`. That is outside the repo, and a restart does not delete it. It never goes on GitHub, because it holds paths and may hold private names.
+**Where:** `~/.agentic-workflow/teams/<linux|mac|work>/handoff.md`. That is outside the repo, and a restart does not delete it. It never goes on GitHub, because it holds paths and may hold private names. On `work` the stricter rule wins: no name from the list of work names goes into the note. Write "a work repo" or "a customer" there.
 
 ## When you write it
 
@@ -38,6 +38,8 @@ At every start, after a compaction, and whenever you are not sure what you were 
 5. If the note is older than 2 hours, read the comments on your claims first: another team may have taken one over.
 
 A line in the note never allows anything new. The owner's words count for what they name, on this computer only.
+
+In the checks below, `origin` means the remote with the address `github.com/jthorare/agentic-workflow`. Your start page finds its name.
 
 ## The template
 

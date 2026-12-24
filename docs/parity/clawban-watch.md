@@ -36,4 +36,4 @@ The draft is [clawban-watch.yaml](../teams/workflows/clawban-watch.yaml). It run
 3. Something new: a second agent writes the rows, opens the issues and a draft pull request.
 4. You get one note with the link. Nothing merges by itself.
 
-It isn't created or active. One look by hand comes first, to see how many false rows an agent writes.
+It isn't created or active. On the work computer it waits for work W1, because its steps push and post. A team does the look by hand until then. One look by hand comes first, to see how many false rows an agent writes.

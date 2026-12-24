@@ -1,4 +1,6 @@
 # DRAFT. Checked only with `sindri wf validate`. Never created, activated or run.
+# On the work computer, don't activate it before work W1 is on main, its push hook is installed in the clone that the steps
+# use, and each text goes out through `sindri public gh`. Its steps push and post, and nothing checks that before W1.
 # Don't activate it before the first part of work W11 is on main: until then an agent session can say yes to the merge.
 # `app` and `/path/to/checkout` are placeholders. The shared board fills in its settings `repo` and `gate.command` (work W3).
 # Payload: cardId, and spec (the path of the approved prs/pr-NN.md or doc.md).

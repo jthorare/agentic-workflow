@@ -147,6 +147,8 @@ It looks at GitHub once a minute. It ends when there is news, and prints the num
 - another team's comment with `for <your team>` in its first line, anywhere;
 - a comment without a team line on Questions for the owner, which may be an objection.
 
+On the first start on a computer it looks back 24 hours and once prints a few hundred lines "is new for you", because all issues got their labels on one day. That is no work list: the order of work is on your start page. Start the watcher again and go on.
+
 It does not see edits, closed issues, or comments on a line of code. Once a day, read the list of section 9 by hand.
 
 `scripts/team-watch.sh` (mac M3) replaces it. That one must:

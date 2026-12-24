@@ -61,12 +61,14 @@ L1 alone is not enough here. It keeps agents without a sandbox, and the agent of
 
 | When | What moves | Ready when |
 |---|---|---|
-| Now | by hand, as in `delivery.md`. The work team's board already takes small fixes | - |
+| Now | by hand, as in `delivery.md`. The work team's board already takes small fixes. Its steps build and commit, and the lead checks, pushes and posts | - |
 | W2 is on main; for linux W3 too | `fix-bug` for small fixes and bugs. A cut run is started again by hand | ten real fixes, none of the last five rescued by hand |
 | L6 is on main | `main-red` on the linux computer | it brings one repair of a real red main to the point where the lead merges it |
 | L2 and L3 are on main, and the ten fixes are done | `deliver-card` for planned cards | ten real cards, none of the last five rescued by hand |
 | W11 is on main | merging alone, on the three teams' own boards for this repo. Every other board keeps asking | the owner switched it on, once per computer |
 
 **`deliver-card` and `fix-bug` are not switched on before the first part of work W11 is on main:** for their merge only the owner's own yes counts, in the app or on the paired phone. `main-red` merges nothing, so it waits only for L6.
+
+**On the work computer, `deliver-card`, `fix-bug` and `clawban-watch` also wait for work W1.** Their steps push and post by themselves, and the check of the public text comes with W1. Before that, a board step there only builds and commits.
 
 Before the first run, the team updates the toolkit folder of that computer to a main with #5992. Sindri reads the skills from there, and with older ones `fix-bug` does not validate. Then the owner allows agents to push on that computer (`sandbox.repos.<repo>.allowPush` in the profile). The team activates the workflow itself after that, when the line above allows it. Until the owner did their part, the team goes on by hand. `mac` keeps the path by hand for what needs Xcode, the release or a real phone.
