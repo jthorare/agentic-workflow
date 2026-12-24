@@ -33183,6 +33183,7 @@ Aw.Sindri.Core.Boards.ComposedBoard.Finished.get -> System.Collections.Generic.I
 Aw.Sindri.Core.Boards.ComposedBoard.Finished.init -> void
 Aw.Sindri.Core.Boards.ComposedBoard.FinishedCount.get -> int
 Aw.Sindri.Core.Boards.ComposedBoard.FinishedCount.init -> void
+Aw.Sindri.Core.Control.IControlPlaneLauncher.InBackground(int pid, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 Aw.Sindri.Core.Graph.Runs.StepRecovery
 Aw.Sindri.Core.Graph.Runs.StepRecovery.<Clone>$() -> Aw.Sindri.Core.Graph.Runs.StepRecovery!
 Aw.Sindri.Core.Graph.Runs.StepRecovery.StepRecovery(Aw.Sindri.Core.Graph.Runs.StepRecoveryState State, int Try, int Tries, Aw.Sindri.Core.Graph.Runs.StepRecoveryConversation? Conversation, System.DateTimeOffset Since, System.DateTimeOffset? NextAt, string! Reason, Aw.Sindri.Core.Graph.Runs.StepRecoveryCheck? Check) -> void
