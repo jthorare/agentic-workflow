@@ -99,6 +99,8 @@ internal static class SandboxCanaries
     {
         ArgumentNullException.ThrowIfNull(plan);
         List<SandboxCanary> canaries = seatbelt ? [FsDenySeatbelt(plan), FsWrite(plan, SandboxPaths.SeatbeltTemp(plan.Launch)), Env(), LoginSeatbelt(plan)] : [FsDeny(plan), FsWrite(plan, "/tmp"), Env(), Login(plan)];
+        canaries.AddRange(PathLooks(plan, seatbelt));
+
         // why: the hooks live in the agent home a login binds; a plan without one (Check again's fixture when no agent is picked for Steps) has none to run, and every launch's plan has one
         if (plan.Environment.Any(static e => e.Value is not null && (string.Equals(e.Name, "CLAUDE_CONFIG_DIR", StringComparison.Ordinal) || string.Equals(e.Name, "CODEX_HOME", StringComparison.Ordinal))))
         {
@@ -172,6 +174,15 @@ internal static class SandboxCanaries
         script.Append("exit 0\n");
         return new SandboxCanary(SandboxReasons.Login, script.ToString());
     }
+
+    private static IEnumerable<SandboxCanary> PathLooks(SandboxPlan plan, bool seatbelt) =>
+        seatbelt && RunAreaPreparer.RunAreaOf(plan) is { } area ? [PathLook(SandboxPaths.SeatbeltAgentFiles(area))] : [];
+
+    /// <summary>Claude Code examines every folder above its '--settings' file and won't read one under a folder it can't (issue 6167): a stat of each, from <paramref name="folder"/> up to the root.</summary>
+    /// <param name="folder">The folder of the agent's files.</param>
+    /// <returns>The canary.</returns>
+    internal static SandboxCanary PathLook(string folder) =>
+        new(SandboxReasons.PathLook, Prelude + $"d={Quote(folder)}\nwhile :; do stat \"$d\" >/dev/null 2>&1 || fail \"cannot examine $d, a folder above the agent's settings file\"; [ \"$d\" = / ] && break; d=$(dirname \"$d\"); done\nexit 0\n");
 
     // No network at all but the two loopback ports: a direct connection fails at once, and macOS has no timeout(1).
     private static SandboxCanary NetDenySeatbelt() =>

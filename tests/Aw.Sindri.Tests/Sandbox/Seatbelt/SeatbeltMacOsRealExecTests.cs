@@ -226,6 +226,46 @@ public sealed class SeatbeltMacOsRealExecTests : IDisposable
         }
     }
 
+    // Issue 6167: the check that would have caught it. The session home is where the settings file was: a folder above it is closed to a look.
+    [Fact]
+    [SupportedOSPlatform("macos")]
+    public async Task Real_sandbox_exec_path_look_canary_fails_on_a_folder_under_one_it_cannot_examine()
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return;
+        }
+
+        var processes = new SandboxProcesses();
+        var options = new SeatbeltOptions("/usr/bin/sandbox-exec", "/usr/bin/git", TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30));
+        var secrets = new LaunchSecretRegistry();
+        var sandbox = new SeatbeltSandbox(options, processes, secrets, new FakeTimeProvider(), _ => 51234, SandboxPaths.SeatbeltTemp);
+        var fixture = await CreateFixtureAsync(processes, TestContext.Current.CancellationToken);
+        var built = sandbox.Plan(fixture.Request);
+        Assert.True(built.IsSuccess, built.IsError ? built.Error.Message : string.Empty);
+        secrets.Put(built.Value.Launch, new Dictionary<string, string>(StringComparer.Ordinal) { ["AW_SINDRI_LAUNCH_SECRET"] = "test-launch-secret-value" });
+        var sessionHome = SessionHomePaths.For(fixture.SindriHome, built.Value.Launch);
+        _ = Directory.CreateDirectory(sessionHome);
+
+        try
+        {
+            var check = await sandbox.SelfCheck(built.Value, TestContext.Current.CancellationToken);
+            Assert.True(check.IsSuccess, check.IsError ? check.Error.Message : string.Empty);
+
+            var canary = SandboxCanaries.PathLook(sessionHome);
+            var wrapped = sandbox.Wrap(built.Value, ["/bin/sh", "-c", canary.Script]);
+            Assert.True(wrapped.IsSuccess, wrapped.IsError ? wrapped.Error.Message : string.Empty);
+
+            var run = processes.Run(wrapped.Value[0], [.. wrapped.Value.Skip(1)], TimeSpan.FromSeconds(15));
+            Assert.False(run.Succeeded);
+            Assert.Contains($"cannot examine {SessionHomePaths.Sessions(fixture.SindriHome)},", run.Output, StringComparison.Ordinal);
+        }
+        finally
+        {
+            sandbox.Discard(built.Value);
+        }
+    }
+
     private static string AgentFilesScript(string area, string files, string settings)
     {
         var q = SandboxCanaries.Quote;
