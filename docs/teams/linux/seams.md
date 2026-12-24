@@ -180,6 +180,8 @@ A new step agent has priority: when a workflow step starts on the card, the card
 | `reason` | one line in plain words |
 | `check` | for `needs-check`: `{what, found, question}` |
 
+A missing `recovery` and `null` both mean: no recovery. A reader accepts both. `conversation`, `nextAt` and `check` are written as `null` when they are empty.
+
 Words to show. All screens use these words:
 
 | `state` | Text |
@@ -248,7 +250,7 @@ These rules hold for every change of the Mate's routes:
 6. The Rex session is looked up with the label of its own home, or the build breaks.
 
 New later, additive: `POST /sindri/mate/stop` (L5). A stopped Mate stays stopped.
-The first message of every terminal stream gets `startedBySindri` (boolean), in the first commit of L16. `mac` needs it for #6008. A client that does not find the field treats it as unknown.
+The first message of every terminal stream gets `startedBySindri` (boolean), in the first commit of L16. `mac` needs it for #6008. A client that does not find the field treats it as unknown. It says who started the session, nothing else: `true` does not mean that the size can change. A Rex block never changes its size.
 
 ## 8. Shared files
 
