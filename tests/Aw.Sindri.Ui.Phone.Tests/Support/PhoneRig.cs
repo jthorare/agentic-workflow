@@ -102,6 +102,15 @@ internal sealed class PhoneRig
         await Secrets.Save(computer.Id, new StoredLink(new HostKeyPin(Machine.HostKey.Type, Machine.HostKey.Sha256)), CancellationToken.None);
     }
 
+    /// <summary>The computer knows this phone and the phone is paired with it, as after an earlier run of the app.</summary>
+    internal async Task Paired(Computer computer)
+    {
+        await Known(computer);
+        await using var earlier = new ComputerLink(computer, _link.Ports, new LinkEnvironment(_link.Observer, Clock, "joi-phone"));
+        var connected = await earlier.Connect(CancellationToken.None);
+        Assert.Equal(LinkPhase.Connected, connected.Value.Phase);
+    }
+
     /// <summary>Opens the form and fills it in as a person would, with the password the fake computer takes.</summary>
     internal async Task<ComputerFormViewModel> Form()
     {
