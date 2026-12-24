@@ -268,7 +268,8 @@ A repo can keep some of the three open for itself, with a file it checks in (sch
 The hook stays on. Linear and Slack writes, pushes to main and the destructive-command hooks don't read this file.
 
 - **Which version counts:** the one on the repo's default branch, as the checkout last fetched it (`refs/remotes/<remote>/HEAD`,
-  else `main`, else `master`). An edit in the working copy or on an unmerged branch changes nothing. After a merge, run `git fetch`.
+  else `main`, else `master`). An edit in the working copy or on an unmerged branch changes nothing.
+  When several remotes point at the repo, each one that was ever fetched must allow the command.
 - **Which repo:** the gh command must target `repo`, and a remote of the session's checkout must point at it on github.com. The
   copy of the file in a fork opens nothing there, because `repo` names the original.
 - **How to write the command:** `gh pr merge 123 --squash -R owner/name`, or with the link of the pull request. Without a repo
@@ -286,8 +287,11 @@ works in every repo you clone, so a session there may merge and comment in that 
 other calls.
 
 **Install:** the installed hook is a copy. On each computer the owner runs `bash scripts/install-external-write-guard.sh` from a
-checkout on current `main`. Add `--provider codex`, `cursor` or `antigravity` for each of the other tools in use there. The
-adapters pass the folder and the command on, so the same file counts for all four. That is tested with payloads in each tool's
+checkout on current `main`. Add `--provider codex`, `cursor` or `antigravity` for each of the other tools in use there. Then run
+`git fetch --all` once in each repo the sessions use, now and after every change to the file: the hook never fetches. Worktrees
+of one repo share the fetch.
+
+The adapters pass the folder and the command on, so the same file counts for all four. That is tested with payloads in each tool's
 format, not in a live Codex, Cursor or Antigravity session.
 
 ## Limits removed in q93 (lane and meta hooks)

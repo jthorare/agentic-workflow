@@ -327,6 +327,39 @@ test_the_repos_config_allows_its_own_three_commands() {
   echo "PASS: test_the_repos_config_allows_its_own_three_commands"
 }
 
+test_a_fork_remote_beside_the_repo_changes_nothing() {
+  local r
+  r="$(make_repo "$FULL_CONFIG")"
+  # `fork` sorts before `up`, so git lists it first.
+  git -C "$r" remote add fork git@github.com:someone/app.git
+  git -C "$r" update-ref refs/remotes/fork/main HEAD
+  expect_in allow "$r" 'gh pr merge 1 -R acme/app' "the repo itself, with a fork remote beside it"
+  expect_in deny "$r" 'gh pr merge 1 -R someone/app' "the fork"
+  echo "PASS: test_a_fork_remote_beside_the_repo_changes_nothing"
+}
+
+test_several_remotes_for_the_same_repo() {
+  local r
+  r="$(make_repo "$FULL_CONFIG")"
+  git -C "$r" remote add a-ssh git@github.com:acme/app.git
+  expect_in allow "$r" 'gh pr merge 1 -R acme/app' "a second remote that was never fetched is skipped"
+  expect_in allow "$r" 'gh pr merge 1' "two remotes, one repo: no -R needed"
+  git -C "$r" update-ref refs/remotes/a-ssh/main HEAD
+  expect_in allow "$r" 'gh pr merge 1 -R acme/app' "both remotes know the file"
+  # They disagree: which one is newer can't be told without the network, so both must allow. Either one can be first.
+  git -C "$r" rm -q --cached .agentic-workflow/hooks.json
+  git -C "$r" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false commit -qm gone
+  git -C "$r" update-ref refs/remotes/a-ssh/main HEAD
+  expect_in deny "$r" 'gh pr merge 1 -R acme/app' "the first remote has no file"
+  git -C "$r" update-ref refs/remotes/a-ssh/main HEAD~1
+  git -C "$r" update-ref refs/remotes/up/main HEAD
+  expect_in deny "$r" 'gh pr merge 1 -R acme/app' "the second remote has no file"
+  git -C "$r" update-ref -d refs/remotes/a-ssh/main
+  git -C "$r" update-ref -d refs/remotes/up/main
+  expect_in deny "$r" 'gh pr merge 1 -R acme/app' "no remote was ever fetched"
+  echo "PASS: test_several_remotes_for_the_same_repo"
+}
+
 test_gh_deny_reason_names_the_config_file() {
   local sessions_dir out
   sessions_dir="$(mktemp -d)"
@@ -334,6 +367,9 @@ test_gh_deny_reason_names_the_config_file() {
   out="$(run_guard "$sessions_dir" 'gh pr merge 123')"
   echo "$out" | jq -e '.hookSpecificOutput.permissionDecisionReason | contains(".agentic-workflow/hooks.json")' > /dev/null \
     || { echo "FAIL: the gh deny reason must name the config file, got $out"; exit 1; }
+  # An unattended session reads only this text: it must say how to write the command.
+  echo "$out" | jq -e '.hookSpecificOutput.permissionDecisionReason | contains("-R owner/name") and contains("no variables") and contains("--body-file")' > /dev/null \
+    || { echo "FAIL: the gh deny reason must say what a plain command is, got $out"; exit 1; }
   # The config can't open Linear or Slack, so their reason must not name it.
   out="$(AW_JUDGE_SESSIONS_DIR="$sessions_dir" bash "$HOOK" <<< '{"session_id":"s1","tool_name":"mcp__claude_ai_Linear__save_issue","tool_input":{}}')"
   echo "$out" | jq -e '.hookSpecificOutput.permissionDecisionReason | contains("hooks.json") | not' > /dev/null \
@@ -415,6 +451,8 @@ test_a_target_that_cannot_be_told_is_refused
 test_the_repos_config_allows_its_own_three_commands
 test_changed_working_copy_does_not_count
 test_the_config_works_through_the_adapters
+test_a_fork_remote_beside_the_repo_changes_nothing
+test_several_remotes_for_the_same_repo
 test_gh_deny_reason_names_the_config_file
 test_this_repos_config_matches_its_schema
 echo "All external-write-guard tests passed."

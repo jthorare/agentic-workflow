@@ -197,22 +197,33 @@ remote_slug() {
   printf '%s' "$u" | tr '[:upper:]' '[:lower:]'
 }
 
-# base_config <remote>: hooks.json on that remote's default branch as this checkout last fetched it. Never the working copy: an
-# unmerged edit must not open the hook.
-base_config() {
+# base_ref <remote>: that remote's default branch as this checkout last fetched it; 1 when it never was.
+base_ref() {
   local ref
   ref="$(git -C "$SESSION_CWD" symbolic-ref -q "refs/remotes/$1/HEAD" 2> /dev/null)" || ref=""
-  if [ -z "$ref" ]; then
-    for ref in "refs/remotes/$1/main" "refs/remotes/$1/master"; do
-      git -C "$SESSION_CWD" show-ref --verify -q "$ref" 2> /dev/null && break
-    done
-  fi
-  GIT_NO_LAZY_FETCH=1 git -C "$SESSION_CWD" show "$ref:.agentic-workflow/hooks.json" 2> /dev/null
+  for ref in ${ref:+"$ref"} "refs/remotes/$1/main" "refs/remotes/$1/master"; do
+    git -C "$SESSION_CWD" show-ref --verify -q "$ref" 2> /dev/null && { printf '%s' "$ref"; return 0; }
+  done
+  return 1
+}
+
+# ref_allows <ref> <owner/name> <calls>: hooks.json on that ref allows every one of the calls for that repo. Read from the ref, never
+# from the working copy: an unmerged edit must not open the hook.
+ref_allows() {
+  local config verb _
+  config="$(GIT_NO_LAZY_FETCH=1 git -C "$SESSION_CWD" show "$1:.agentic-workflow/hooks.json" 2> /dev/null)" || return 1
+  while read -r verb _; do
+    # `repo` keeps the exception at home: a fork's main carries the same file.
+    printf '%s' "$config" | jq -e --arg c "gh pr $verb" --arg t "$2" '
+      .version == 1 and (.externalWriteGuard | (.repo | ascii_downcase) == $t
+        and (.allowUnattended | type == "array" and any(.[]; . == $c)))' > /dev/null 2>&1 || return 1
+  done <<< "$3"
+  return 0
 }
 
 # 0 only when every gated gh command of the call targets one repo of this checkout, and that repo's base branch allows it.
 repo_allows_unattended() {
-  local calls verb want target="" remote="" r s only="" config="" resolved
+  local calls want target="" ref found=1 r s only="" resolved
   # These two change what gh takes for a repo or a host. Named in the command, the hook can't follow them.
   case "$COMMAND" in *GH_REPO*|*GH_HOST*) return 1 ;; esac
   case "${GH_HOST:-github.com}" in github.com) ;; *) return 1 ;; esac
@@ -227,7 +238,7 @@ repo_allows_unattended() {
     s="$(remote_slug "$(git -C "$SESSION_CWD" remote get-url "$r" 2> /dev/null)")"
     if [ -z "$s" ] || { [ -n "$only" ] && [ "$only" != "$s" ]; }; then only="?"; else only="$s"; fi
   done <<< "$(git -C "$SESSION_CWD" remote 2> /dev/null)"
-  while read -r verb want; do
+  while read -r _ want; do
     if [ "$want" = - ]; then
       # gh picks the repo itself here: from GH_REPO, `gh repo set-default`, or the remotes.
       resolved="$(git -C "$SESSION_CWD" config --get-regexp '^remote\..*\.gh-resolved$' 2> /dev/null | awk '$2 != "base"')"
@@ -237,19 +248,15 @@ repo_allows_unattended() {
     if [ -n "$target" ] && [ "$target" != "$want" ]; then return 1; fi
     target="$want"
   done <<< "$calls"
+  # Several remotes may point at the repo. One that was never fetched says nothing; every other one must allow the calls.
   while IFS= read -r r; do
     [ -n "$r" ] || continue
-    if [ "$(remote_slug "$(git -C "$SESSION_CWD" remote get-url "$r" 2> /dev/null)")" = "$target" ]; then remote="$r"; break; fi
+    [ "$(remote_slug "$(git -C "$SESSION_CWD" remote get-url "$r" 2> /dev/null)")" = "$target" ] || continue
+    ref="$(base_ref "$r")" || continue
+    ref_allows "$ref" "$target" "$calls" || return 1
+    found=0
   done <<< "$(git -C "$SESSION_CWD" remote 2> /dev/null)"
-  [ -n "$remote" ] || return 1
-  config="$(base_config "$remote")" || return 1
-  while read -r verb want; do
-    # `repo` keeps the exception at home: a fork's main carries the same file.
-    printf '%s' "$config" | jq -e --arg c "gh pr $verb" --arg t "$target" '
-      .version == 1 and (.externalWriteGuard | (.repo | ascii_downcase) == $t
-        and (.allowUnattended | type == "array" and any(.[]; . == $c)))' > /dev/null 2>&1 || return 1
-  done <<< "$calls"
-  return 0
+  return "$found"
 }
 
 SESSION_ID="$(printf '%s' "$INPUT" | jq -r '.session_id // empty')"
@@ -266,7 +273,7 @@ elif [ -f "$SESSION_FILE" ]; then
     REASON="This turn auto-continued without the user — external writes (merge/PR comments/reviews/Linear/Slack) need the user's own turn first"
     if [ "$TOOL_NAME" = Bash ]; then
       repo_allows_unattended && allow
-      REASON="$REASON, unless .agentic-workflow/hooks.json on the repo's base branch allows a plain gh command that names that repo (-R owner/name)"
+      REASON="$REASON, unless .agentic-workflow/hooks.json on the repo's base branch allows it for that repo; then write a plain command: gh with -R owner/name, no variables, \$(...) or heredoc, long text through --body-file"
     fi
     deny "$REASON."
   fi
