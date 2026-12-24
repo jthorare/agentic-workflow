@@ -141,11 +141,15 @@ fi
 case "$MODE" in tick | full) export AW_HEAVY_SESSION_PID=$$ ;; esac
 JOB=(env -u AW_HEAVY_SESSION_PID)
 # "${LIMITED[@]}" <minutes>m <command>: the time limit of a step, inside its heavy entry so that waiting doesn't count.
-# 124: it ran into the limit. timeout alone answers 137 when it had to KILL, and leaves a child that ignores TERM running
-# once its parent is gone: whatever is left of the step's process group is killed. set -m: else the step can't be interrupted.
+# 124: it ran into the limit; timeout alone answers 137 when it had to KILL. The step has a process group of its own, so
+# that all of it can be stopped without stopping this shell (set -m, which also keeps the step open to interrupts).
+# The whole group goes at the limit, and when heavy ends the job: heavy signals only its own group, and it KILLs that
+# 5 s after TERM, so end() has less than that.
 # shellcheck disable=SC2016
-LIMITED=(bash -c 'set -m; timeout -k 30 "$0" "$@" & p=$!; set +m; trap "kill -TERM $p 2> /dev/null" TERM INT HUP
-while :; do wait $p; rc=$?; kill -0 $p 2> /dev/null || break; done
+LIMITED=(bash -c 'set -m; timeout -k 30 "$0" "$@" & p=$!; set +m
+end() { trap "" TERM INT HUP; kill -TERM -- -$p; for i in {1..15}; do kill -0 -- -$p || break; sleep 0.1; done; kill -KILL -- -$p; exit 143; }
+trap "end 2> /dev/null" TERM INT HUP
+wait $p; rc=$?
 [ $rc != 137 ] || ! awk -v s=$SECONDS -v m="${0%m}" "BEGIN { exit !(s >= m * 60) }" || rc=124
 [ $rc != 124 ] || kill -KILL -- -$p 2> /dev/null
 exit $rc')
