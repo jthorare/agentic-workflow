@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Net;
 using Aw.Kernel.Events;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
@@ -231,6 +232,20 @@ public sealed class WriteAttributionTests
         Assert.False(sweep.Covered.ContainsKey("POST /sindri/things/{id}"), "an audit row alone covered the route");
         Assert.Equal("things/refused (item.created)", sweep.Covered["POST /sindri/other"]);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public void An_uncovered_route_says_what_each_scenario_got_back()
+    {
+        var sweep = new Sweep([new Template("POST", "/sindri/things/{id}"), new Template("POST", "/sindri/other")]);
+        Callers.CallerRequests.SentRequest busy = new("POST", "/sindri/things/a", Task.FromResult(0L)) { Status = HttpStatusCode.ServiceUnavailable };
+
+        Cover(sweep, ("things", "busy"), [busy], [0L], []);
+
+        Assert.Equal("POST /sindri/things/{id}: things/busy answered 503", Uncovered(sweep, "POST /sindri/things/{id}"));
+        Assert.Equal("POST /sindri/other: no scenario sent it", Uncovered(sweep, "POST /sindri/other"));
+    }
+
+    private static string Uncovered(Sweep sweep, string key) => string.Concat(key, sweep.Templates[0].Method);
 
     private static LedgerEvent Event(long sequence, string type)
     {
