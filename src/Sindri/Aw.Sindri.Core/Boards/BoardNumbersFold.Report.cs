@@ -9,6 +9,11 @@ public sealed partial class BoardNumbersFold
     public BoardNumbers Numbers(bool named)
     {
         PairCancels();
+        foreach (var step in _asked.Keys.Concat(_slot.Keys))
+        {
+            Waited(step);
+        }
+
         var cards = _cards.Values.Where(static c => c.Active).ToList();
         var finished = cards.Count(c => c.EnteredDone && c.Prs.Overlaps(_merged));
         var open = _asked.Values.Select(from => _now - from);

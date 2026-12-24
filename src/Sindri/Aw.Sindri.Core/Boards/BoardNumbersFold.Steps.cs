@@ -97,6 +97,16 @@ public sealed partial class BoardNumbersFold
         if (open.Remove(step, out var from) && at >= _since)
         {
             closed.Add(at - from);
+            Waited(step);
+        }
+    }
+
+    // a wait that reaches into the period is something that happened to the card in it
+    private void Waited(BoardNumbersStep step)
+    {
+        if (CardOf(step.Run) is { } card)
+        {
+            card.Active = true;
         }
     }
 
