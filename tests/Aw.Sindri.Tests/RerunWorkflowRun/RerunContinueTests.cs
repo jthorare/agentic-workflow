@@ -117,6 +117,44 @@ public sealed class RerunContinueTests
     }
 
     [Fact]
+    public async Task The_new_run_is_told_every_session_of_the_step_to_ask_about_again()
+    {
+        await EndedRun("idle: the agent sat idle at its prompt with no report");
+
+        Assert.True((await Continue(_guard)).IsSuccess);
+
+        var saved = JsonNode.Parse(Assert.Single(_starter.Requests).Trigger)!["continue"]!["sessions"]!.AsArray().Select(s => s!.ToString()).ToList();
+        Assert.Contains(NodeRunAddress.Of(_source, N("b")).Launch().Value, saved);
+        Assert.Contains(NodeRunAddress.Of(_source, N("b")).PivotLaunch().Value, saved);
+    }
+
+    // why: an earlier continuation had a terminal of its own on the same worktree
+    [Fact]
+    public async Task A_second_continue_asks_about_the_first_ones_sessions()
+    {
+        await EndedRun("idle: the agent sat idle at its prompt with no report");
+        var first = (await Continue(_guard)).Value;
+        _ = (await _runs.SetStatus(first.Run, WorkflowRunStatus.Failed, outputs: null, error: null, Token)).Value;
+        _guard.Running = NodeRunAddress.Of(first.Run, N("b")).Launch();
+
+        var second = await Continue(_guard);
+
+        Assert.Equal(SindriErrors.GraphContinueRefused.Code, second.Error.Code);
+        _ = Assert.Single(_starter.Requests);
+    }
+
+    [Fact]
+    public async Task A_step_stopped_on_a_question_is_told_to_answer_it()
+    {
+        await EndedRun("waiting: Which base branch?");
+
+        var result = await Continue(_guard);
+
+        Assert.Equal(SindriErrors.GraphContinueRefused.Code, result.Error.Code);
+        Assert.Contains("answer what it asks, then run the step again", result.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_step_that_failed_another_way_is_refused()
     {
         await EndedRun("exit: the agent exited without a finished result");

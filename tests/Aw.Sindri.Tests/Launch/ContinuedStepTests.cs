@@ -98,6 +98,17 @@ public sealed class ContinuedStepTests : IDisposable
         Assert.DoesNotContain("interrupted step", brief, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void The_launch_carries_the_earlier_sessions_to_ask_about()
+    {
+        var first = _old.Launch();
+        var trigger = $$$"""{"kind":"rerun","fromNode":"bugfix","continue":{"origin":"triage@1:1","previous":"x","sessions":["{{{first.Value}}}"]}}""";
+
+        var request = ContinuedStep.Of(trigger, _node, 0)!.Apply(A.LaunchRequest().Build() with { RepoPath = "/tmp/repo", Node = _new });
+
+        Assert.Equal([first], request.EarlierSessions);
+    }
+
     [Theory]
     [InlineData("""{"kind":"rerun","fromNode":"bugfix","continue":{"origin":"triage@1:1","previous":"x"}}""", "bugfix", 0, true)]
     [InlineData("""{"kind":"rerun","fromNode":"bugfix","continue":{"origin":"triage@1:1","previous":"x"}}""", "review", 0, false)]

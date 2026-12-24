@@ -1,4 +1,5 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Launch;
@@ -24,12 +25,14 @@ public sealed class LauncherContinuationTests : IDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private ValueTask<string?> Refusal(IProcessTable? processes) =>
-        new Launcher(new LauncherParts(new AgentCatalog([AgentEntries.ClaudeCode]), _ => _tmux, new FakeTerminalViewer(), new LauncherOptions(_home), new FakeTimeProvider(KnownInstants.Epoch))
+    private ValueTask<string?> Refusal(IProcessTable? processes) => Make(processes).Refusal(_origin.Launch(), _origin, Token);
+
+    private Launcher Make(IProcessTable? processes) =>
+        new(new LauncherParts(new AgentCatalog([AgentEntries.ClaudeCode]), _ => _tmux, new FakeTerminalViewer(), new LauncherOptions(_home), new FakeTimeProvider(KnownInstants.Epoch))
         {
             ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null),
             Processes = processes,
-        }).Refusal(_origin.Launch(), _origin, Token);
+        });
 
     [Fact]
     public async Task A_terminal_that_is_still_there_refuses()
@@ -57,6 +60,21 @@ public sealed class LauncherContinuationTests : IDisposable
 
     [Fact]
     public async Task Without_a_process_table_it_refuses() => Assert.NotNull(await Refusal(processes: null));
+
+    // why: the rerun is accepted, waits in the queue, and by the time it starts the old terminal is there again
+    [Fact]
+    public async Task A_terminal_that_came_back_before_the_new_agent_starts_refuses_the_launch()
+    {
+        _ = await _tmux.Start(new HostSession(LaunchSessionName.For(_origin.Launch()), _home, ["sh"], new Dictionary<string, string>(StringComparer.Ordinal)), TimeSpan.FromSeconds(1), Token);
+        var request = A.LaunchRequest().Build() with { Continues = _origin, EarlierSessions = [_origin.Launch()] };
+
+        var result = await Make(_processes).Launch(request, Token);
+
+        var failed = Assert.IsType<FailedLaunch>(result);
+        Assert.Equal(SindriErrors.GraphContinueRefused.Code, failed.Error.Code);
+        Assert.Contains("still running", failed.Error.Message, StringComparison.Ordinal);
+        _ = Assert.Single(_tmux.Started);
+    }
 
     [Fact]
     public async Task A_closed_terminal_with_no_process_left_is_accepted() => Assert.Null(await Refusal(_processes));
