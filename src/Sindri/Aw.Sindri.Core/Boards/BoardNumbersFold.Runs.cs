@@ -17,6 +17,7 @@ public sealed partial class BoardNumbersFold
     private readonly Dictionary<WorkflowRunId, BoardNumbersRun> _runs = [];
     private readonly List<DateTimeOffset> _cancelCommands = [];
     private readonly List<(WorkflowRunId Run, DateTimeOffset At)> _cancelledRuns = [];
+    private readonly List<DateTimeOffset> _cancelledByPerson = [];
     private int _continuedBySindri;
     private bool _continuedRecorded;
 
@@ -87,6 +88,7 @@ public sealed partial class BoardNumbersFold
         CloseRun(cancelled.RunId, at);
         if (ByPerson(cancelled.By))
         {
+            _cancelledByPerson.Add(at);
             if (CardOf(cancelled.RunId) is { } card)
             {
                 Rescue(card, BoardRescue.Cancelled, cancelled.By, at);
@@ -106,32 +108,49 @@ public sealed partial class BoardNumbersFold
         }
     }
 
-    // each command cancels the one run that ended closest to it; a run of another board takes its command away, so it isn't laid on this board
+    // a queued cancel names its person, so it uses up its own command. Each command left cancels the one run that ended closest to it; one given before the last such run had ended
+    // asked for that run again and takes no other. A run of another board takes its command away, so it isn't laid on this board.
     private void PairCancels()
     {
+        foreach (var at in _cancelledByPerson)
+        {
+            if (Closest(_cancelCommands, static c => c, at) is { } own)
+            {
+                _cancelCommands.RemoveAt(own);
+            }
+        }
+
+        var ended = DateTimeOffset.MinValue;
         foreach (var command in _cancelCommands)
         {
-            var best = -1;
-            for (var i = 0; i < _cancelledRuns.Count; i++)
-            {
-                if ((_cancelledRuns[i].At - command).Duration() <= (best < 0 ? _cancelWindow : (_cancelledRuns[best].At - command).Duration()))
-                {
-                    best = i;
-                }
-            }
-
-            if (best < 0)
+            if (command < ended || Closest(_cancelledRuns, static r => r.At, command) is not { } best)
             {
                 continue;
             }
 
-            if (CardOf(_cancelledRuns[best].Run) is { } card)
+            var (run, at) = _cancelledRuns[best];
+            ended = at;
+            if (CardOf(run) is { } card)
             {
-                Rescue(card, BoardRescue.Cancelled, Person, _cancelledRuns[best].At);
+                Rescue(card, BoardRescue.Cancelled, Person, at);
             }
 
             _cancelledRuns.RemoveAt(best);
         }
+    }
+
+    private static int? Closest<T>(List<T> items, Func<T, DateTimeOffset> at, DateTimeOffset to)
+    {
+        int? best = null;
+        for (var i = 0; i < items.Count; i++)
+        {
+            if ((at(items[i]) - to).Duration() <= (best is { } held ? (at(items[held]) - to).Duration() : _cancelWindow))
+            {
+                best = i;
+            }
+        }
+
+        return best;
     }
 
     private void Continued(BoardRunContinued continued, LedgerEvent recorded)

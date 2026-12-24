@@ -27,7 +27,7 @@ A person is one at the computer (`human:`) or on a paired device (`remote:dev_`)
 neither is the Mate (`human:mate`), so the command ignores their actions. An answer to a question is no rescue.
 
 The end of a running run doesn't say who cancelled it. So a person's cancel command takes the run that ended closest
-to it, within 2 minutes.
+to it, within 2 minutes. A command given before that run had ended counts as the same request.
 
 Not measured: commits by hand on a card's branch and waits for the views. No event records them.
 
