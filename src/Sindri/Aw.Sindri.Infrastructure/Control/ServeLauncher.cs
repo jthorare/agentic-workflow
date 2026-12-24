@@ -23,10 +23,12 @@ namespace Aw.Sindri.Infrastructure.Control;
 internal sealed class ServeLauncher : IControlPlaneLauncher
 {
     private const string Perl = "/usr/bin/perl";
+    private const string TaskPolicy = "/usr/sbin/taskpolicy";
     private const int BackgroundPriority = 4;   // macOS holds its background class at 4 or below; a normal process has 31
     private readonly SindriSettings _settings;
     private readonly string? _executable;
     private readonly IReadOnlyList<string> _parent;
+    private readonly string _taskPolicy;
 
     /// <summary>The launcher of this binary's own 'serve'.</summary>
     /// <param name="settings">Where the logs go.</param>
@@ -39,8 +41,10 @@ internal sealed class ServeLauncher : IControlPlaneLauncher
     /// <param name="settings">Where the logs go.</param>
     /// <param name="executable">The executable, or null when unknown.</param>
     /// <param name="parent">The command that starts the shell, so a test can start it from a background parent.</param>
-    internal ServeLauncher(SindriSettings settings, string? executable, IReadOnlyList<string>? parent = null)
+    /// <param name="taskPolicy">The program that gives serve the app policy, so a test can name one that isn't there.</param>
+    internal ServeLauncher(SindriSettings settings, string? executable, IReadOnlyList<string>? parent = null, string taskPolicy = TaskPolicy)
     {
+        _taskPolicy = taskPolicy;
         _settings = settings;
         _executable = executable;
         _parent = parent ?? [];
@@ -59,7 +63,7 @@ internal sealed class ServeLauncher : IControlPlaneLauncher
         }
 
         var start = File.Exists(log) ? new FileInfo(log).Length : 0;
-        var lift = OperatingSystem.IsMacOS() ? "setpriority(4, 0, 0); unshift @ARGV, \"/usr/sbin/taskpolicy\", \"-a\" if -x $ARGV[0]; " : string.Empty;
+        var lift = OperatingSystem.IsMacOS() ? $"setpriority(4, 0, 0); unshift @ARGV, \"{_taskPolicy}\", \"-a\" if -x $ARGV[0]; " : string.Empty;
         var detach = File.Exists(Perl)
             ? $"exec {Perl} -MPOSIX -e 'POSIX::setsid() == -1 and die \"SND-CLI-002 setsid: $!\\n\"; {lift}exec @ARGV or die \"SND-CLI-002 exec $ARGV[0]: $!\\n\"'"
             : "echo \"sindri: /usr/bin/perl not found, so serve runs in this terminal's session (not detached)\" >>\"$1\"; exec";

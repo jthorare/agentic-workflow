@@ -20,6 +20,7 @@ public sealed class ServeLauncherContractTests : ControlPlaneLauncherContract, I
 {
     private const string Perl = "/usr/bin/perl";
     private const int BackgroundPriority = 4;   // what 'ps -o pri' shows for macOS's background class
+    private const int AppPriority = 46;          // and for a process with the application policy
     private const UnixFileMode OwnerFile = UnixFileMode.UserRead | UnixFileMode.UserWrite;
     private readonly TempHome _home = new();
 
@@ -104,7 +105,7 @@ public sealed class ServeLauncherContractTests : ControlPlaneLauncherContract, I
         {
             WaitFor(() => (grandchild = Grandchild(child.LogPath)) != 0, TimeSpan.FromSeconds(60));
 
-            Assert.True(Priority(child.Pid) > BackgroundPriority, "serve is in the background class");
+            Assert.Equal(AppPriority, Priority(child.Pid));   // without 'taskpolicy -a' it is 31, and a launchd Background job stays at 4
             Assert.True(Priority(grandchild) > BackgroundPriority, "serve's child is in the background class");
         }
         finally
@@ -135,6 +136,32 @@ public sealed class ServeLauncherContractTests : ControlPlaneLauncherContract, I
         {
             child.Kill();
         }
+    }
+
+    [Fact]
+    public async Task A_mac_without_taskpolicy_still_starts_serve()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS() && File.Exists(Perl), "taskpolicy is only put in front on macOS");
+        var missing = Path.Combine(_home.Path, "no-taskpolicy");
+
+        using var child = new ServeLauncher(Settings, Stub("echo started"), taskPolicy: missing).Launch().Value;
+        await Exited(child);
+
+        Assert.Contains("started", await File.ReadAllTextAsync(child.LogPath, TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_executable_that_cannot_be_spawned_is_the_reason_the_start_reports()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS() && File.Exists(Perl), "taskpolicy is only put in front on macOS");
+        var broken = Path.Combine(_home.Path, "no-interpreter");
+        await File.WriteAllTextAsync(broken, "#!/no/such/interpreter\n", TestContext.Current.CancellationToken);
+        File.SetUnixFileMode(broken, OwnerFile | UnixFileMode.UserExecute);
+
+        using var child = Over(broken).Launch().Value;
+        await Exited(child);
+
+        Assert.StartsWith("taskpolicy: posix_spawn: ", child.LastError(), StringComparison.Ordinal);
     }
 
     [Fact]
