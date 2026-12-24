@@ -1,15 +1,68 @@
+using System.Collections.Concurrent;
+using System.Threading.Channels;
 using Aw.Sindri.Core.Worktrees;
 
 namespace Aw.Sindri.Infrastructure.Worktrees;
 
-/// <summary>The worktree states in memory (issue 6005). Stub: nothing is read yet.</summary>
+/// <summary>The worktree states in memory (issue 6005). Each tree and each repo's listing is queued at most once at a time.</summary>
 /// <param name="inspector">The disk and git reads.</param>
 /// <param name="clock">The time of a read.</param>
 internal sealed class WorktreeStateCache(IWorktreeInspector inspector, TimeProvider clock) : IWorktreeStates
 {
-    public WorktreeStateRead? Read(ManagedWorktree worktree, string? mergedHead) => throw new NotSupportedException($"{inspector} {clock}");
+    /// <summary>How long a read is served before the tree is read again.</summary>
+    internal static readonly TimeSpan Fresh = TimeSpan.FromSeconds(30);
 
-    public IReadOnlyList<UntrackedWorktree>? Untracked(string repoRoot, IReadOnlySet<string> tracked) => throw new NotSupportedException();
+    private readonly ConcurrentDictionary<string, (string Ref, WorktreeStateRead Read)> _states = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, (IReadOnlyList<UntrackedWorktree> Trees, DateTimeOffset At)> _untracked = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, bool> _queued = new(StringComparer.Ordinal);
+    private readonly Channel<(string Key, Func<CancellationToken, ValueTask> Read)> _wanted = Channel.CreateUnbounded<(string, Func<CancellationToken, ValueTask>)>();
 
-    public ValueTask ReadNext(CancellationToken cancellationToken) => throw new NotSupportedException();
+    public WorktreeStateRead? Read(ManagedWorktree worktree, string? mergedHead)
+    {
+        ArgumentNullException.ThrowIfNull(worktree);
+        var held = _states.TryGetValue(worktree.Path, out var entry) && string.Equals(entry.Ref, worktree.Ref, StringComparison.Ordinal) ? entry.Read : null;   // a new tree in an old folder starts unread
+        if (held is null || clock.GetUtcNow() - held.At >= Fresh)
+        {
+            Want("tree:" + worktree.Path, async token =>
+            {
+                var state = await WorktreeMergedHead.Inspect(inspector, worktree, mergedHead, token).ConfigureAwait(false);
+                _states[worktree.Path] = (worktree.Ref, new WorktreeStateRead(state, clock.GetUtcNow()));
+            });
+        }
+
+        return held;
+    }
+
+    public IReadOnlyList<UntrackedWorktree>? Untracked(string repoRoot, IReadOnlySet<string> tracked)
+    {
+        ArgumentNullException.ThrowIfNull(tracked);
+        var found = _untracked.TryGetValue(repoRoot, out var held);
+        if (!found || clock.GetUtcNow() - held.At >= Fresh)
+        {
+            Want("repo:" + repoRoot, async token => _untracked[repoRoot] = (await inspector.Untracked(repoRoot, tracked, token).ConfigureAwait(false), clock.GetUtcNow()));
+        }
+
+        return found ? [.. held.Trees.Where(t => !tracked.Contains(t.Path) && inspector.FolderExists(t.Path))] : null;
+    }
+
+    public async ValueTask ReadNext(CancellationToken cancellationToken)
+    {
+        var (key, read) = await _wanted.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await read(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = _queued.TryRemove(key, out _);
+        }
+    }
+
+    private void Want(string key, Func<CancellationToken, ValueTask> read)
+    {
+        if (_queued.TryAdd(key, value: true))
+        {
+            _ = _wanted.Writer.TryWrite((key, read));
+        }
+    }
 }
