@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
+using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Theme;
@@ -53,19 +54,18 @@ public sealed class PhoneApp : Application
     public Task Return() => _phone?.Return() ?? Task.CompletedTask;
 
     /// <summary>Gets the colour behind every screen, for what a head draws itself.</summary>
-    internal Color Canvas
-    {
-        get
-        {
-            _ = _ports;
-            throw new NotSupportedException();
-        }
-    }
+    internal Color Canvas => TryGetResource("Color.Canvas", ActualThemeVariant, out var found) && found is Color color ? color : Colors.Black;
+
+    /// <summary>Asks for a frame of what the app shows now.</summary>
+    /// <returns>Ends when that frame has been drawn. It fails when there is no view to draw.</returns>
+    internal Task Drawn() => ApplicationLifetime is ISingleViewApplicationLifetime { MainView: { } view } ? Drawn(view) : NotShown();
 
     /// <summary>Asks for a frame of the window that holds the view.</summary>
     /// <param name="view">The view.</param>
-    /// <returns>Ends when that frame has been drawn.</returns>
-    internal static Task Drawn(Visual view) => throw new NotSupportedException();
+    /// <returns>Ends when that frame has been drawn. It fails when the view is in no window.</returns>
+    internal static Task Drawn(Visual view) => ElementComposition.GetElementVisual(view) is { } visual ? visual.Compositor.RequestCompositionBatchCommitAsync().Rendered : NotShown();
+
+    private static Task NotShown() => Task.FromException(new InvalidOperationException("the app has no view on a screen"));
 
     /// <summary>Sizes the text for the phone's setting.</summary>
     /// <param name="scale">1 for the default.</param>
