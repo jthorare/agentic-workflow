@@ -53,7 +53,7 @@ public sealed class LinearReadFailureFocusFramesTests : FrameHost
         await Until(window, () => !shell.Linear.ShowsReadProblem && Named<Button>(window, "LinearRowTitle").IsFocused, "focus was dropped after Retry");
     });
 
-    private static Control Elsewhere(Window window) => Named<Control>(window, "LinearFilterBar").GetVisualDescendants().OfType<ComboBox>().First();
+    private static ComboBox Elsewhere(Window window) => Named<Control>(window, "LinearFilterBar").GetVisualDescendants().OfType<ComboBox>().First();
 
     // A list of 60 with three rows loaded; the returned action says whether the next list reads fail.
     private async Task<(ShellWindow, ShellViewModel, Action<bool>)> OpenPaged()
