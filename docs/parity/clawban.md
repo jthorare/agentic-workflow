@@ -137,3 +137,4 @@ A tool's name is written without the `clawban_` in front.
 | 112 | Diagnostics, and a trace of each freeze | `sindri doctor` checks health. Freezes are L16. Clawban: `rust/apps/mac/src/screens/diagnostics/watchdog.rs` at `aba9edb` | partial, planned L16 | `src/Sindri/Aw.Sindri.Features/RunDoctor/RunDoctorService.cs:8` |
 | 113 | Ask in words where a setting is | The palette finds settings by name, without a model. Clawban: `rust/apps/mac/src/screens/settings/ask.rs` at `aba9edb` | partial, missing #NEW-K | `src/Sindri/Aw.Sindri.Ui/ViewModels/Palette/CommandPaletteViewModel.cs:186` |
 | 114 | iPhone app | Theirs shows sample data. Ours has the Mate's chat and a live terminal. Clawban: `docs/ios.md` at `aba9edb` | done | `src/Sindri/Aw.Sindri.Ui.Phone/ViewModels/PhoneViewModel.cs:7` |
+| 115 | The Workshop | Not public yet: no branch, pull request or file names it. Look again when it appears. Its issue stays open for that. | missing #NEW-W |  |

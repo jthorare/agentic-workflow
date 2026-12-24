@@ -34,7 +34,7 @@ Request:
 | `expectSeat` | integer | Optional. The `generation` the caller saw. If it differs, nothing is sent. Required with `provider`, `model` or `effort`, and with `when: now` or `interrupt`. |
 | `provider`, `model`, `effort` | as in seam 2 | Optional, from L24 on. Left out, everything stays as it is. New values switch the agent on the seat; the same values are a normal wake. Only the owner and the paired phone may send them; the server looks at the caller, not at `source`. |
 | `when` | `turnEnd`, `now`, `interrupt` | Optional; `turnEnd` when left out. `now` types into the running turn. `interrupt` stops the turn, waits for the proof that it ended, then sends. The step stays the same running step: the stopped turn is not its end and not its failure. Only the owner and the paired phone may send the last two; the server looks at the caller, not at `source`. |
-| `attachments` | list of ids | Optional, from L46. Files kept with `POST /sindri/attachments`, which takes the card. The agent gets their paths. An unknown id, or one of another card, is refused and nothing is sent. |
+| `attachments` | list of ids | Optional, from L46. Files kept with `POST /sindri/attachments`, which takes the card. Without a card the file is for the home Mate. The agent gets their paths. An unknown id, or one of another card, is refused and nothing is sent. |
 
 Answer `200` (repeated requests too) or `202` while the agent starts:
 
@@ -115,7 +115,7 @@ Promises:
 - At most one agent per card is starting, live or stopping. A database constraint holds this, not only the lock: a partial unique index on `card_stage_session(card_id)` for the states `starting`, `live` and `stopping`. A card's Mate uses the reserved stage `@mate` in the same table. No new table.
 - The parts of a run that work on one card at the same time (a `for_each` body, a reviewer beside a builder) belong to the run, not to the seat. Only the run's newest writing step holds the seat. Reviewers are never woken.
 - One event key wakes at most one agent, also when two workflows see the same event and across a restart.
-- `POST /sindri/boards/cards/{card}/reply` stays as it is for a question and a live terminal. It never starts an agent. The card panel uses `reply` while `GET .../agent` says `route: reply`, and `wake` when it says `route: wake`.
+- `POST /sindri/boards/cards/{card}/reply` stays as it is for a question and a live terminal. It never starts an agent. The card panel uses `reply` while `GET .../agent` says `route: reply`, and `wake` when it says `route: wake`. From L46 on `reply` takes `attachments` too, by the same rules.
 
 ## 2. Read the seat of a card
 

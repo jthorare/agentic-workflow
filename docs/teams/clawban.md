@@ -207,7 +207,7 @@ Clawban doesn't look at usage. Our L21, L26 and L27 do.
 
 **Our design**
 - The count comes from the ledger: different heads with red checks since the last green one or your last message. No new state to keep true.
-- At 3, `wake` gets a new refusal, `SND-WAKE-011`, when it comes from `mate` or `workflow`, or from `pr-event` with failed checks. A comment or a conflict still reaches the agent. The block leaves by `skip`. `owner` and `phone` pass and clear the count.
+- When three failed commits were told to the agent already, `wake` gets a new refusal, `SND-WAKE-011`, when it comes from `mate` or `workflow`, or from `pr-event` with failed checks. A comment or a conflict still reaches the agent. The block leaves by `skip`. `owner` and `phone` pass and clear the count.
 - One row in Needs You: "3 tries, still red: `test-linux`", with "Try again" and "I'll look".
 - The card's word is `Needs you` (W6).
 
@@ -306,7 +306,7 @@ Clawban doesn't look at usage. Our L21, L26 and L27 do.
 
 **Sindri today:** paste takes text only (`Ui/Views/Agents/TerminalView.axaml.cs:136`).
 
-**Our design:** `POST /sindri/attachments` takes the card and keeps the bytes under Sindri's home, mode 600. The answer is an id. `wake` and `reply` take ids and add the paths. An id of another card is refused. The folder of one card is readable inside that card's sandbox, and no other. 20 MB per file. Files go when the card is finished for 30 days. In the terminal, paste types the path.
+**Our design:** `POST /sindri/attachments` takes the card and keeps the bytes under Sindri's home, mode 600. Without a card the file is for the home Mate. The answer is an id. `wake` and `reply` take ids and add the paths. An id of another card is refused. The folder of one card is readable inside that card's sandbox, and no other. 20 MB per file. Files go when the card is finished for 30 days. In the terminal, paste types the path.
 
 **Tests:** a sandboxed agent reads its file and not another card's · a name with spaces or a new line · 21 MB: refused, the text stays · an app on another computer sends the bytes, not a path · a text paste works as before.
 
