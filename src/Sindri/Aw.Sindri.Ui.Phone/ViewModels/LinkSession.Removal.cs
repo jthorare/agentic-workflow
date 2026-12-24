@@ -34,7 +34,18 @@ internal sealed partial class LinkSession
             }
 
             var done = await link.Value.RemoveKeyFromComputer(CancellationToken.None).ConfigureAwait(true);
-            return removal.Stopped ? KeyRemovalText.Stopped : done.Match(state => KeyRemovalText.WhyNot(computer, state), static error => error.Message);
+            if (removal.Stopped)
+            {
+                return KeyRemovalText.Stopped;
+            }
+
+            var why = done.Match(state => KeyRemovalText.WhyNot(computer, state), static error => error.Message);
+            if (why is not null)
+            {
+                await Close(computer.Id).ConfigureAwait(true);   // a link left failed would be dialled by the next change of network
+            }
+
+            return why;
         }
         finally
         {

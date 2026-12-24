@@ -21,6 +21,9 @@ internal sealed class PhoneSystem : IPhoneSystem
     }
 
     /// <inheritdoc />
+    public bool HasNetwork => _shape.HasNetwork;
+
+    /// <inheritdoc />
     public event EventHandler? NetworkChanged;
 
     /// <inheritdoc />

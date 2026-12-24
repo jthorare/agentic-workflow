@@ -413,6 +413,23 @@ has "...with the reason and the command" "$out" "heavy: session $DEAD ended, kil
 check "...within seconds" "$([ $((SECONDS - t0)) -lt 15 ] && echo fast || echo slow)" "fast"
 check "...locks released" "$(find "$LOCKS" -name '*.lock*' -type d | wc -l | tr -d ' ')" "0"
 
+# #6268: the job's own pid ends on TERM, a child of it ignores TERM: the watchdog's KILL must still reach the child
+reset
+cat > "$WORK/deaf-job.sh" <<'EOF'
+bash -c 'trap "" TERM; echo $$ > "$1"; exec sleep 90' _ "$1" &
+sleep 90
+EOF
+sleep 600 & sp=$!; bgpids+=("$sp")
+AW_HEAVY_SESSION_PID="$sp" bash "$HEAVY" --light bash "$WORK/deaf-job.sh" "$WORK/deaf.pid" > /dev/null 2>&1 &
+hp=$!; bgpids+=("$hp")
+wait_file "$WORK/deaf.pid" || echo "  (job did not start)"
+jp="$(cat "$WORK/deaf.pid" 2> /dev/null)"; [ -z "$jp" ] || bgpids+=("$jp")
+kill "$sp"; wait "$sp" 2> /dev/null
+wait "$hp"; rc=$?
+check "a child that ignores TERM: exit 124" "$rc" "124"
+check "...it is gone when the wrapper gives the slot back" "$(kill -0 "${jp:-0}" 2> /dev/null && echo alive || echo gone)" "gone"
+check "...locks released" "$(find "$LOCKS" -name '*.lock*' -type d | wc -l | tr -d ' ')" "0"
+
 # --- INT and TERM: the job's group is stopped, locks released, exit 130 ---
 cat > "$WORK/job.sh" <<'EOF'
 echo $$ > "$1"; exec sleep 60
@@ -432,6 +449,38 @@ for sig in INT TERM; do
   check "$sig: locks released" "$(find "$LOCKS" -name '*.lock*' -type d | wc -l | tr -d ' ')" "0"
   rm -f "$WORK/job.pid"
 done
+
+# --- #6285: a unit's stop TERMs heavy and its watchdog at once. heavy's trap then waited for the watchdog it had just
+# reaped, and that wait lasted as long as the job: the job got no signal. One TERM to both hits it most of the time, not always
+echo 'echo $$ > "$1"; exec sleep 20' > "$WORK/stop-job.sh"
+hung=0
+for _try in 1 2 3 4 5 6 7 8; do
+  reset; rm -f "$WORK/stop.pid"
+  perl -e '$SIG{INT}="DEFAULT"; $SIG{TERM}="DEFAULT"; exec @ARGV' bash "$HEAVY" --expensive bash "$WORK/stop-job.sh" "$WORK/stop.pid" > /dev/null 2>&1 &
+  hp=$!; bgpids+=("$hp")
+  wait_file "$WORK/stop.pid" || echo "  (job did not start)"
+  jp="$(cat "$WORK/stop.pid" 2> /dev/null)"; [ -z "$jp" ] || bgpids+=("$jp")
+  sleep 0.2
+  dogp="$(ps -ax -o pid= -o ppid= | awk -v h="$hp" -v j="$jp" '$2 == h && $1 != j { print $1 }')"
+  t0=$SECONDS
+  kill -TERM "$hp" $dogp 2> /dev/null; wait "$hp" 2> /dev/null
+  if [ $((SECONDS - t0)) -ge 10 ] || ! gone "${jp:-0}" || [ -z "$dogp" ]; then hung=1; break; fi
+done
+check "a stop that reaches heavy and its watchdog ends the job at once, 8 times in a row" "$hung" "0"
+check "...locks released" "$(find "$LOCKS" -name '*.lock*' -type d | wc -l | tr -d ' ')" "0"
+
+# --- #6285: heavy killed with KILL leaves its job running: the slot stays held until the job's group is gone ---
+reset; rm -f "$WORK/stop.pid"
+bash "$HEAVY" --expensive bash "$WORK/stop-job.sh" "$WORK/stop.pid" > /dev/null 2>&1 &
+hp=$!; bgpids+=("$hp")
+wait_file "$WORK/stop.pid" || echo "  (job did not start)"
+jp="$(cat "$WORK/stop.pid" 2> /dev/null)"; [ -z "$jp" ] || bgpids+=("$jp")
+kill -KILL "$hp"; wait "$hp" 2> /dev/null
+out="$(AW_HEAVY_MIN_FREE_MB=0 timeout 6 bash "$HEAVY" --expensive echo ran 2> /dev/null)"
+check "holder killed: its slot is not free while its job runs" "$out" ""
+kill "$jp" 2> /dev/null; gone "${jp:-0}"
+out="$(AW_HEAVY_MIN_FREE_MB=0 timeout 30 bash "$HEAVY" --expensive echo ran 2> /dev/null)"
+check "...and it is free once the job is gone" "$out" "ran"
 
 # --- the reason file (heavy-reason.*) is gone on every way out (#3699) ---
 # A private TMPDIR, so only this wrapper's files count. Passing, failing and watchdog-killed jobs, then INT and TERM.

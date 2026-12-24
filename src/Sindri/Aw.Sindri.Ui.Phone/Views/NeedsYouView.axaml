@@ -50,7 +50,7 @@
       <Panel MinHeight="120" IsVisible="{Binding IsEmpty}" />
       <StackPanel Margin="8,24,8,0" Spacing="10" IsVisible="{Binding IsEmpty}">
         <Border Classes="glyph ok"><Path Data="M 0,6 L 5,11 L 15,0" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
-        <TextBlock Classes="phone-heading" Text="Nothing needs you" />
+        <v:TitleText Classes="phone-heading" Text="Nothing needs you" />
         <TextBlock Classes="phone-text" Text="Decisions and approvals from your agents show here." />
       </StackPanel>
       <v:PickList DataContext="{Binding Panes}" x:DataType="vm:ListDetail" IsVisible="{Binding IsSplit}" />

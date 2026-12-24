@@ -124,6 +124,12 @@
     },
     {
       "code": "SND-LAUNCH-016",
+      "reason": "path-look",
+      "text": "The sandbox hides a folder above the Step's settings file, so the agent can't start. This is a Sindri fault: press Copy details and report it, then Resume.",
+      "attendedText": "The sandbox hides a folder above this session's settings file, so the agent can't start. This is a Sindri fault: press Copy details and report it, then open again."
+    },
+    {
+      "code": "SND-LAUNCH-016",
       "reason": "git-ref",
       "text": "The sandbox could not let the Step commit on its own branch only.",
       "attendedText": "The sandbox could not let this session commit on its own branch only."
