@@ -228,7 +228,7 @@ release() {
   rm_wait
   rm -f "$WAITFILE.tmp.$$" 2>/dev/null
   for d in "${held[@]+"${held[@]}"}"; do
-    unlink "$d/job" 2>/dev/null
+    unlink "$d.job" 2>/dev/null
     unlink "$d/owner" 2>/dev/null
     rmdir "$d" 2>/dev/null || true
   done
@@ -275,6 +275,21 @@ stop_job() {
 }
 trap 'trap "" INT TERM; stop_job; release; exit 130' INT TERM
 
+# job_holds <dir>: the job recorded in <dir>.job still runs (#6285). A holder killed with KILL leaves its job running, and the
+# slot stays taken for as long as the job's process group does. The record is beside the folder, so a reader that does not know
+# it can still remove the folder. It holds "<group> <start token of its leader>": a live process of that number with another
+# token took over a reused number. Past 6 h the number is taken for reused too (no job runs that long).
+job_holds() {
+  local n want
+  [ -f "$1.job" ] || return 1
+  { read -r n want < "$1.job"; } 2>/dev/null || return 1
+  case $n in ""|*[!0-9]*) return 1 ;; esac
+  kill -0 -- "-$n" 2>/dev/null || return 1
+  [ -z "$(find "$1.job" -mmin +360 2>/dev/null)" ] || return 1
+  pid_start "$n"
+  [ -z "$want" ] || [ -z "$START" ] || [ "$START" = "$want" ]
+}
+
 # reclaim_slot <dir>: free a slot whose holder pid is dead. The holder file is <dir>/owner (this wrapper, ui-evidence), else
 # <dir>/pid (config/lib/locks.sh); the first word of the line is the pid in both. The file is moved aside first (only one
 # waiter's mv wins); if what moved is not the dead line read, the slot changed hands and it goes back. With neither file, leftover
@@ -284,15 +299,6 @@ trap 'trap "" INT TERM; stop_job; release; exit 130' INT TERM
 # writes meanwhile.
 reclaim_slot() {
   local d="$1" line pid f n hf m left=() aged=""
-  # <dir>/job names the job's process group (#6285). A holder killed with KILL leaves its job running, and the slot stays
-  # held for as long as that group does. Past 6 h the number is taken for a reused one (no job runs that long).
-  if [ -f "$d/job" ]; then
-    n="$(cat "$d/job" 2>/dev/null)"
-    case $n in
-      ""|*[!0-9]*) ;;
-      *) kill -0 -- "-$n" 2>/dev/null && [ -z "$(find "$d/job" -mmin +360 2>/dev/null)" ] && return 1 ;;
-    esac
-  fi
   hf="$d/owner"; [ -f "$hf" ] || hf="$d/pid"
   if [ -f "$hf" ]; then
     m="$hf.reclaim.$$"
@@ -301,10 +307,8 @@ reclaim_slot() {
     kill -0 "$pid" 2>/dev/null && return 1
     mv "$hf" "$m" 2>/dev/null || return 1
     if [ "$(cat "$m" 2>/dev/null)" != "$line" ]; then mv "$m" "$hf" 2>/dev/null; return 1; fi
-    rm -f "$m" "$d/job"; rmdir "$d" 2>/dev/null; return 0
+    rm -f "$m"; rmdir "$d" 2>/dev/null; return 0
   fi
-  # only the job record left (another reclaimer took the owner file and could not remove the folder), and its group is gone
-  if [ -f "$d/job" ] && [ "$(ls -A "$d" 2>/dev/null)" = job ]; then rm -f "$d/job"; rmdir "$d" 2>/dev/null; return; fi
   m="$d/owner.reclaim.$$"
   if [ -z "$(ls -A "$d" 2>/dev/null)" ]; then
     [ -n "$(find "$d" -maxdepth 0 -mmin +1 2>/dev/null)" ] && rmdir "$d" 2>/dev/null
@@ -473,6 +477,7 @@ acquire() {
       # Box-wide slots above 1 need the memory guard; the per-session and light pools don't.
       if [ "$label" = box-wide ] && [ "$PRIORITY" != meta ] && [ "$k" -le "$RESERVE" ]; then [ -d "$d" ] || free_wait=1; continue; fi
       if [ "$k" -gt 1 ] && [ "$label" = box-wide ] && ! mem_ok "$k"; then continue; fi
+      if job_holds "$d"; then continue; fi
       # Rule 4: stand back while an older waiter of this pool that could take slot k is queued. One lookup covers every slot that
       # waiter could take; a slot above its count needs another (#5786), and once none is found no higher slot has one either.
       # No head-of-line deadlock while both jobs run with the same AW_HEAVY_MIN_FREE_MB and AW_HEAVY_MIN_FREE_HIGH_MB: the older
@@ -578,7 +583,8 @@ else
   ( close_status_fd; exec perl -e 'setpgrp(0, 0); exec @ARGV or exit 127' -- "${scope[@]+"${scope[@]}"}" "$@" ) &
 fi
 job=$!
-for d in "${HELD[@]+"${HELD[@]}"}"; do echo "$job" > "$d/job" 2>/dev/null || true; done
+pid_start "$job"
+for d in "${HELD[@]+"${HELD[@]}"}"; do echo "$job $START" > "$d.job" 2>/dev/null || true; done
 reason="$(mktemp "${TMPDIR:-/tmp}/heavy-reason.XXXXXX")"
 (
   close_status_fd

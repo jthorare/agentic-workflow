@@ -158,7 +158,7 @@ has "expensive: the box-wide owner line carries the box-wide label (pinned as is
 check "expensive: both locks released" "$(find "$LOCKS" -name '*.lock*' -type d | wc -l | tr -d ' ')" "0"
 out="$(AW_HEAVY_CPUS=2 H --light bash -c 'echo $DOTNET_PROCESSOR_COUNT')"; check "AW_HEAVY_CPUS sets DOTNET_PROCESSOR_COUNT" "$out" "2"
 JL="$WORK/other/job.lock"
-out="$(AW_HEAVY_JOB_LOCK="$JL" H --expensive bash -c 'ls "$1"' _ "$WORK/other")"
+out="$(AW_HEAVY_JOB_LOCK="$JL" H --expensive bash -c 'ls "$1" | grep -v "\.job$"' _ "$WORK/other")"
 check "AW_HEAVY_JOB_LOCK moves the box-wide lock" "$out" "job.lock"
 check "...and the default one is not created" "$(ls "$LOCKS" | grep -c 'heavy-job')" "0"
 
@@ -181,7 +181,7 @@ has "a node process running claude-code counts too" "$out" "$me.lock"
 out="$(sess_of PS_COMM=bash)"; me="$(printf '%s\n' "$out" | sed -n 's/^me=//p')"
 has "no claude ancestor: falls back to the parent pid" "$out" "$me.lock"
 sleep 300 & livep=$!; bgpids+=("$livep")
-out="$(AW_HEAVY_SESSION_PID="$livep" H --light bash -c 'ls "$1/heavy-session"' _ "$LOCKS")"
+out="$(AW_HEAVY_SESSION_PID="$livep" H --light bash -c 'ls "$1/heavy-session" | grep -v "\.job$"' _ "$LOCKS")"
 check "AW_HEAVY_SESSION_PID wins" "$out" "$livep.lock"
 rm -f "$STUB/ps"
 reset
@@ -400,7 +400,7 @@ check "nested: held locks are not waited on" "$(AW_HEAVY_LOCK_HELD=1 F --expensi
 reset
 out="$(H --light bash "$HEAVY" --expensive bash -c 'ls "$1" "$1/heavy-session"' _ "$LOCKS" 2>&1)"
 lacks "heavy run inside heavy: the inner one takes no box-wide slot" "$out" "heavy-job"
-check "heavy run inside heavy: and one session lock only" "$(printf '%s\n' "$out" | grep -c '\.lock')" "1"
+check "heavy run inside heavy: and one session lock only" "$(printf '%s\n' "$out" | grep -c '\.lock$')" "1"
 check "AW_HEAVY_LOCK_HELD=2 is not nested (pinned as is): it takes the locks" \
   "$(AW_HEAVY_LOCK_HELD=2 H --expensive bash -c 'echo mode=$AW_HEAVY_MODE')" "mode=expensive"
 
@@ -478,9 +478,26 @@ jp="$(cat "$WORK/stop.pid" 2> /dev/null)"; [ -z "$jp" ] || bgpids+=("$jp")
 kill -KILL "$hp"; wait "$hp" 2> /dev/null
 out="$(AW_HEAVY_MIN_FREE_MB=0 timeout 6 bash "$HEAVY" --expensive echo ran 2> /dev/null)"
 check "holder killed: its slot is not free while its job runs" "$out" ""
+# the record is beside the folder (<slot>.job): an older heavy, locks.sh and ui-evidence can remove the folder as before
+check "...the slot folder holds only the owner file" "$(ls -A "$LOCKS/heavy-job.lock")" "owner"
+rm -f "$LOCKS/heavy-job.lock/owner"; rmdir "$LOCKS/heavy-job.lock"
+out="$(AW_HEAVY_MIN_FREE_MB=0 timeout 6 bash "$HEAVY" --expensive echo ran 2> /dev/null)"
+check "...also when an older reader removed the folder" "$out" ""
 kill "$jp" 2> /dev/null; gone "${jp:-0}"
 out="$(AW_HEAVY_MIN_FREE_MB=0 timeout 30 bash "$HEAVY" --expensive echo ran 2> /dev/null)"
 check "...and it is free once the job is gone" "$out" "ran"
+check "...with no record left beside it" "$(find "$LOCKS" -name '*.job' | wc -l | tr -d ' ')" "0"
+
+# the recorded number now belongs to another process: its start time differs, so it holds nothing
+for ps_start in "" 1; do
+  reset; mkdir -p "$LOCKS"
+  perl -e 'setpgrp(0, 0); exec "sleep", "60"' & op=$!; bgpids+=("$op"); sleep 0.3
+  echo "$op 1" > "$LOCKS/heavy-job.lock.job"
+  out="$(AW_HEAVY_TEST_PS_START="$ps_start" AW_HEAVY_MIN_FREE_MB=0 timeout 30 bash "$HEAVY" --expensive echo ran 2> /dev/null)"
+  check "a reused job number does not hold the slot (ps start tokens: ${ps_start:-0})" "$out" "ran"
+  kill "$op" 2> /dev/null; wait "$op" 2> /dev/null
+done
+reset
 
 # --- the reason file (heavy-reason.*) is gone on every way out (#3699) ---
 # A private TMPDIR, so only this wrapper's files count. Passing, failing and watchdog-killed jobs, then INT and TERM.
