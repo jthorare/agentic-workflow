@@ -36,19 +36,30 @@ public sealed partial class SindriApp
             return;
         }
 
-        var shown = window.IsVisible;
+#pragma warning disable CA2000 // disposed by the desktop's Exit handler
+        var watch = new FreezeWatch(step => Dispatcher.UIThread.Post(step, DispatcherPriority.Input), () => (shell.CurrentPage.ToString(), shell.LastCommand), write, clock);
+#pragma warning restore CA2000
         window.PropertyChanged += (_, e) =>
         {
             if (e.Property == Visual.IsVisibleProperty)
             {
-                Volatile.Write(ref shown, window.IsVisible);
+                Follow(watch, window.IsVisible);
             }
         };
-#pragma warning disable CA2000 // disposed by the desktop's Exit handler
-        var watch = new FreezeWatch(step => Dispatcher.UIThread.Post(step, DispatcherPriority.Input), () => Volatile.Read(ref shown), () => (shell.CurrentPage.ToString(), shell.LastCommand), write, clock);
-#pragma warning restore CA2000
         desktop.Exit += (_, _) => watch.Dispose();
-        watch.Start();
+        Follow(watch, window.IsVisible);
+    }
+
+    private static void Follow(FreezeWatch watch, bool shown)
+    {
+        if (shown)
+        {
+            watch.Show();
+        }
+        else
+        {
+            watch.Hide();
+        }
     }
 
     // Before the app ends: the window's bounds go into the preferences while the window is still open, and the writes

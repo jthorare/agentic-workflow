@@ -16,7 +16,8 @@ internal sealed class FreezeLog(string path)
             OwnerOnly.CreateDirectory(Path.GetDirectoryName(path)!); // why: the log is built over a file path, never a root
             var lines = File.Exists(path) ? File.ReadAllLines(path) : [];
             var temp = path + ".tmp";
-            using (var stream = OwnerOnly.Open(temp, FileMode.Create, FileShare.None))
+            File.Delete(temp);   // a leftover or a link is never written through
+            using (var stream = OwnerOnly.Open(temp, FileMode.CreateNew, FileShare.None))
             using (var writer = new StreamWriter(stream))
             {
                 foreach (var kept in lines.TakeLast(Lines - 1).Append(line))
