@@ -51,6 +51,10 @@ case "$1 ${2:-}" in
     pid="$(sed -n 's/^{"pid":\([0-9]*\).*/\1/p' "$AW_SINDRI_HOME/control.json" 2> /dev/null)"
     [ -n "$pid" ] && kill -0 "$pid" 2> /dev/null && { echo '{"listening":true}'; exit 0; }
     echo '{"listening":false}'; exit 1 ;;
+  "profile init")
+    # As Sindri: it refuses when a profile exists.
+    [ ! -e "$AW_SINDRI_HOME/profile/profile.yaml" ] || { echo "SND-PROFILE-002 a profile already exists" >&2; exit 2; }
+    mkdir -p "$AW_SINDRI_HOME/profile" && : > "$AW_SINDRI_HOME/profile/profile.yaml" ;;
   *) : ;;
 esac
 STUB
