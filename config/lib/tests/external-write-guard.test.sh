@@ -232,7 +232,7 @@ test_changed_working_copy_does_not_count() {
 
 test_missing_or_broken_config_is_refused() {
   local r cfg
-  for cfg in '' '{not json' '[]' '"gh pr merge"' '{}' '{"version":1}' \
+  for cfg in '' '{not json' '[]' '"gh pr merge"' '{}' '{"version":1}' $'{}\n'"$FULL_CONFIG" \
              '{"version":2,"externalWriteGuard":{"repo":"acme/app","allowUnattended":["gh pr merge"]}}' \
              '{"version":1,"externalWriteGuard":{"allowUnattended":["gh pr merge"]}}' \
              '{"version":1,"externalWriteGuard":{"repo":"acme/app","allowUnattended":"gh pr merge"}}' \
@@ -333,6 +333,8 @@ test_flags_around_the_merge_rules_are_refused() {
 test_hidden_targets_are_refused() {
   local r c
   r="$(make_repo "$FULL_CONFIG")"
+  expect_in deny "$r" $'for run in 1 2; do\n  gh pr comment 1 -b ok -R acme/app\ndone' "a multiline loop"
+  expect_in deny "$r" $'if true; then\n  gh pr merge 1 -R acme/app\nfi' "a multiline conditional"
   # shellcheck disable=SC2016
   for c in 'gh pr merge 1 -R acme/app > o -R other/app' 'gh pr merge 1 -R acme/app 2>&1 -R other/app' 'gh pr merge 1 -R acme/app >&2 -R other/app' \
            'gh pr merge 1 -R acme/app -dR other/app' 'gh pr merge 1 -R acme/app -- https://github.com/other/app/pull/3' \
@@ -478,6 +480,20 @@ test_the_refusal_names_the_cause() {
   echo "PASS: test_the_refusal_names_the_cause"
 }
 
+test_oversized_repo_gets_a_short_refusal() {
+  local r sessions_dir out
+  r="$(make_repo "$FULL_CONFIG")"
+  sessions_dir="$(mktemp -d)"
+  write_session_with_auto_continue "$sessions_dir" "s1"
+  out="$(jq -nc --arg d "$r" '{session_id:"s1",cwd:$d,tool_name:"Bash",
+    tool_input:{command:("gh pr comment 1 -b ok -R acme/" + ("x" * 204800))}}' |
+    AW_JUDGE_SESSIONS_DIR="$sessions_dir" bash "$HOOK")"
+  printf '%s' "$out" | jq -e '.hookSpecificOutput | .permissionDecision == "deny"
+    and (.permissionDecisionReason | contains("owner/name") and length < 1024)' > /dev/null \
+    || { echo "FAIL: a 200 KB repo argument must get a short denial"; exit 1; }
+  echo "PASS: test_oversized_repo_gets_a_short_refusal"
+}
+
 test_gh_deny_reason_names_the_config_file() {
   local sessions_dir out
   sessions_dir="$(mktemp -d)"
@@ -538,24 +554,18 @@ test_a_tools_own_folder_is_never_guessed() {
 
 # This repo's own file, against the JSON Schema: it is valid, and an entry the hook ignores is a finding.
 test_this_repos_config_matches_its_schema() {
-  local d ajv="" cfg="$ROOT/.agentic-workflow/hooks.json" res
+  local ajv cfg="$ROOT/.agentic-workflow/hooks.json" res
   jq -e '.version == 1 and (.externalWriteGuard.allowUnattended | length) > 0' "$cfg" > /dev/null \
     || { echo "FAIL: $cfg is missing or not in the shape the hook reads"; exit 1; }
-  for d in "$ROOT/scripts/node_modules" "$(git -C "$ROOT" worktree list --porcelain 2> /dev/null | sed -n '1s/^worktree //p')/scripts/node_modules"; do
-    if [ -d "$d/ajv" ]; then ajv="$d"; break; fi
-  done
-  if [ -z "$ajv" ] || ! command -v node > /dev/null 2>&1; then
+  source "$ROOT/scripts/tests/repo-config-schema.sh"
+  if ! ajv="$(repo_config_ajv_dir "$ROOT")"; then
     echo "ok - skip: the JSON Schema check needs node and Ajv (npm ci --prefix scripts)"; return 0
   fi
-  res="$(node -e '
-    const { createRequire } = require("module"); const req = createRequire(process.argv[1] + "/");
-    const Ajv = req("ajv/dist/2020").default; const fs = require("fs");
-    const check = new Ajv({ allErrors: true }).compile(JSON.parse(fs.readFileSync(process.argv[2])));
-    const good = JSON.parse(fs.readFileSync(process.argv[3]));
+  res="$(repo_config_schema_check "$ajv" "$ROOT/schemas/repo-config/hooks.schema.json" "$cfg" '
     const change = (f) => { const c = JSON.parse(JSON.stringify(good)); f(c); return check(c); };
     console.log([check(good), change((c) => c.externalWriteGuard.allowUnattended.push("gh pr close")),
       change((c) => { delete c.externalWriteGuard.repo; }), change((c) => { c.version = 2; }), change((c) => { c.other = 1; })].join(","));
-  ' "$ajv" "$ROOT/schemas/repo-config/hooks.schema.json" "$cfg" 2>&1)" || true
+  ' 2>&1)" || true
   [ "$res" = "true,false,false,false,false" ] || { echo "FAIL: schema check: expected true,false,false,false,false, got $res"; exit 1; }
   echo "PASS: test_this_repos_config_matches_its_schema"
 }
@@ -596,6 +606,7 @@ test_hidden_targets_are_refused
 test_a_tools_own_folder_is_never_guessed
 test_the_old_address_of_the_repo
 test_the_refusal_names_the_cause
+test_oversized_repo_gets_a_short_refusal
 test_gh_deny_reason_names_the_config_file
 test_this_repos_config_matches_its_schema
 echo "All external-write-guard tests passed."

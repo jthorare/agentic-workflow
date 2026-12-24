@@ -92,7 +92,8 @@ parse_gh_calls() {
   LC_ALL=C awk '
 function slug(s) {
   sub(/^https?:\/\//, "", s); sub(/^github\.com\//, "", s)
-  if (s !~ /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/) return ""
+  # Keep both the jq argument and the refusal bounded, even for a payload-sized -R or PR link.
+  if (length(s) > 256 || s !~ /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/) return ""
   return tolower(s)
 }
 function refuse(cause) { print "refuse " cause }
@@ -147,7 +148,9 @@ function endcmd(   i, text) {
   if (nw > 0) {
     text = W[1]
     for (i = 2; i <= nw; i++) text = text " " W[i]
-    if (W[1] == "gh" && W[2] == "pr" && W[3] ~ /^(merge|comment|review)$/) judge(W[3])
+    # A separator can put the body on a line of its own. Refuse the compound call before clearing its header.
+    if (W[1] ~ /^(for|select|while|until|do|if|then|elif|else|case)$/) refuse("wrapped")
+    else if (W[1] == "gh" && W[2] == "pr" && W[3] ~ /^(merge|comment|review)$/) judge(W[3])
     else if (text ~ /gh[ \t\n]+pr[ \t\n]+(merge|comment|review)/ || (W[1] == "gh" && (W[2] ~ /^-/ || (W[2] == "pr" && W[3] ~ /^-/)))) refuse("wrapped")
   }
   nw = 0; dyn = 0
@@ -159,6 +162,12 @@ BEGIN { SQ = "\047"; DQ = "\042"; st = "n"; nw = 0 }
   line = $0; n = length(line); joined = 0
   for (i = 1; i <= n; i++) {
     c = substr(line, i, 1); nx = substr(line, i + 1, 1)
+    # Appending one byte at a time copies a long repo name on every iteration.
+    if (c ~ /[A-Za-z0-9._-]/) {
+      start = i
+      while (i < n && substr(line, i + 1, 1) ~ /[A-Za-z0-9._-]/) i++
+      add(substr(line, start, i - start + 1)); continue
+    }
     if (st == "s") { if (c == SQ) st = "n"; else add(c); continue }
     if (st == "d") {
       if (c == DQ) st = "n"
@@ -220,9 +229,9 @@ ref_allows() {
   config="$(GIT_NO_LAZY_FETCH=1 git -C "$SESSION_CWD" show "$1:.agentic-workflow/hooks.json" 2> /dev/null)" || return 1
   while read -r verb _; do
     # `repo` keeps the exception at home: a fork's main carries the same file.
-    printf '%s' "$config" | jq -e --arg c "gh pr $verb" --arg t "$2" '
-      .version == 1 and (.externalWriteGuard | (.repo | ascii_downcase) == $t
-        and (.allowUnattended | type == "array" and any(.[]; . == $c)))' > /dev/null 2>&1 || return 1
+    printf '%s' "$config" | jq -es --arg c "gh pr $verb" --arg t "$2" '
+      length == 1 and (.[0] | .version == 1 and (.externalWriteGuard | (.repo | ascii_downcase) == $t
+        and (.allowUnattended | type == "array" and any(.[]; . == $c))))' > /dev/null 2>&1 || return 1
   done <<< "$3"
   return 0
 }
