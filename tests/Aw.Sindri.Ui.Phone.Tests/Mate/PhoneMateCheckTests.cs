@@ -21,6 +21,7 @@ public sealed class PhoneMateCheckTests
     private Func<Task<Result<MateStatusView>>> _read = static () => Task.FromResult<Result<MateStatusView>>(SindriUiErrors.Unreachable.With("the link dropped"));
     private int _reads;
     private int _starts;
+    private readonly TaskCompletionSource<Result<MateStatusView>> _started = new();
 
     [Fact]
     public void The_tap_shows_at_once_that_it_looks_and_a_second_one_does_nothing() => UiPump.Run(async () =>
@@ -119,7 +120,87 @@ public sealed class PhoneMateCheckTests
         Assert.False(start.IsCompleted);
     });
 
+    [Fact]
+    public void A_look_answered_late_does_not_replace_what_a_newer_read_showed() => UiPump.Run(async () =>
+    {
+        using var mate = await GivenUp();
+        _read = static () => Task.FromResult<Result<MateStatusView>>(Stopped());
+        var look = mate.Act.Run();
+        _clock.Advance(TimeSpan.FromMilliseconds(400));
+
+        _read = static () => Task.FromResult<Result<MateStatusView>>(Running());
+        await mate.Refresh(TestContext.Current.CancellationToken);
+        _clock.Advance(_seen);
+        await look.WaitAsync(_patience, TimeProvider.System, TestContext.Current.CancellationToken);
+
+        Assert.Equal((true, string.Empty, false), (mate.IsRunning, mate.Message, mate.IsChecking));
+    });
+
+    [Fact]
+    public void A_failed_look_says_nothing_after_a_newer_read_found_the_Mate() => UiPump.Run(async () =>
+    {
+        using var mate = await Unread();
+        var look = mate.Act.Run();
+        _clock.Advance(TimeSpan.FromMilliseconds(400));
+
+        _read = static () => Task.FromResult<Result<MateStatusView>>(Running());
+        await mate.Refresh(TestContext.Current.CancellationToken);
+        _clock.Advance(_seen);
+        await look.WaitAsync(_patience, TimeProvider.System, TestContext.Current.CancellationToken);
+
+        Assert.Equal((true, string.Empty, "Restart"), (mate.IsRunning, mate.Message, mate.ActionLabel));
+    });
+
+    [Fact]
+    public void The_start_that_answers_ends_a_look_whose_read_hangs() => UiPump.Run(async () =>
+    {
+        using var mate = await GivenUp();
+        var answer = Held();
+        var look = mate.Act.Run();
+
+        _started.SetResult(Running());
+        await look.WaitAsync(_patience, TimeProvider.System, TestContext.Current.CancellationToken);
+
+        Assert.Equal((false, "Restart", true), (mate.IsChecking, mate.ActionLabel, mate.IsRunning));
+        Assert.False(answer.Task.IsCompleted);
+    });
+
+    [Fact]
+    public void The_answer_of_the_start_beats_what_the_look_read_before_it() => UiPump.Run(async () =>
+    {
+        using var mate = await GivenUp();
+        _read = static () => Task.FromResult<Result<MateStatusView>>(Stopped());
+        var look = mate.Act.Run();
+        _clock.Advance(TimeSpan.FromMilliseconds(400));
+
+        _started.SetResult(Running());
+        await Task.Yield();
+        _clock.Advance(_seen);
+        await look.WaitAsync(_patience, TimeProvider.System, TestContext.Current.CancellationToken);
+
+        Assert.Equal((true, string.Empty), (mate.IsRunning, mate.Message));
+    });
+
     private static MateStatusView Running() => new("running", "snd-mate");
+
+    private static MateStatusView Stopped() => new("stopped", "snd-mate");
+
+    // A tab whose start was sent, given up on and looked after once.
+    private async Task<PhoneMateViewModel> GivenUp()
+    {
+        _read = static () => Task.FromResult<Result<MateStatusView>>(Stopped());
+        var mate = Mate();
+        await mate.Refresh(TestContext.Current.CancellationToken);
+        mate.Shown(on: true);
+        await mate.Act.Run();
+        _ = mate.Confirm.Run();
+        _clock.Advance(TimeSpan.FromSeconds(30));
+        await Task.Yield();
+        var look = mate.Act.Run();
+        _clock.Advance(_seen);
+        await look.WaitAsync(_patience, TimeProvider.System, TestContext.Current.CancellationToken);
+        return mate;
+    }
 
     private TaskCompletionSource<Result<MateStatusView>> Held()
     {
@@ -133,7 +214,7 @@ public sealed class PhoneMateCheckTests
         Task<Result<MateStatusView>> Send()
         {
             _starts++;
-            return new TaskCompletionSource<Result<MateStatusView>>().Task;
+            return _started.Task;
         }
 
         return new PhoneMateViewModel(
