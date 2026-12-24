@@ -23,7 +23,7 @@ import { Journal, ScaffoldError, UsageError, trapSignals, camel, kebab, list, pa
 import { builderRoot, byNamespace, usingsBlock } from "./lib/package-templates.mjs";
 import { nodeOf, packageShape, readDeps } from "./lib/repo.mjs";
 import * as T from "./lib/slice-templates.mjs";
-import { build, checkScope, declarePublicApi, expectOnlyRed, formatClean, noStrayChanges, strayChanges } from "./lib/checks.mjs";
+import { build, checkScope, declarePublicApi, expectOnlyRed, formatClean, jsonFile, noStrayChanges, strayChanges } from "./lib/checks.mjs";
 
 const PRIMS = ["string", "Guid", "int"];
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
@@ -137,7 +137,7 @@ export function resolveSlice(journal, input) {
       registration: small ? `${app}/Features/${pkg}FeaturesServiceCollectionExtensions.cs` : `src/${pkg}/Aw.${pkg}.Features/${pkg}FeaturesServiceCollectionExtensions.cs`,
       commands: small ? `${app}/Commands` : `src/${pkg}/Aw.${pkg}.Host/Commands`,
       endpoints: `src/${pkg}/Aw.${pkg}.Host/Endpoints`,
-      json: small ? `${app}/${pkg}JsonContext.cs` : `src/${pkg}/Aw.${pkg}.Host/${pkg}JsonContext.cs`,
+      json: jsonFile(pkg, small ? app : `src/${pkg}/Aw.${pkg}.Host`),
       tests: `tests/Aw.${pkg}.Tests`,
       testing: `tests/Aw.${pkg}.Testing`,
       featuresProject: small ? null : `src/${pkg}/Aw.${pkg}.Features/Aw.${pkg}.Features.csproj`,
