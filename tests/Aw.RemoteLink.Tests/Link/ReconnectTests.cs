@@ -242,7 +242,7 @@ public sealed class ReconnectTests
 
         Assert.Equal((LinkPhase.Reconnecting, opens), (state.Phase, f.Transport.Opens));
         f.Rig.Gate.Release(FakeStep.Open);
-        await f.Until(() => f.Transport.Opens > opens);
+        await LinkFixture.Eventually(() => f.Transport.Opens > opens);   // no step: one too many runs a second try
         await f.Clock.Armed();   // that dial failed and the one reconnect waits again
         Assert.Equal((LinkPhase.Reconnecting, opens + 1), (f.Link.State.Phase, f.Transport.Opens));
         _ = await f.Link.Disconnect();
@@ -262,7 +262,7 @@ public sealed class ReconnectTests
 
         await f.Rig.Gate.Reached(FakeStep.Open);   // the clock was not stepped, so nothing was waited out
         f.Rig.Gate.Release(FakeStep.Open);
-        await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
+        await LinkFixture.Eventually(() => f.Link.State.Phase == LinkPhase.Connected);   // no step: it would fire a wait
         Assert.Equal(opens + 1, f.Transport.Opens);
         _ = await f.Link.Disconnect();
     }
@@ -275,6 +275,7 @@ public sealed class ReconnectTests
         _ = await f.Connected();
         f.Http.Up = false;
         await f.Clock.Step(LinkRules.ProbeEvery);   // the first miss
+        await f.Clock.Armed();   // that probe is over: the gate below holds the second one, not this
         f.Rig.Gate.PauseAt(FakeStep.HttpReached);
         await f.Clock.Step(LinkRules.ProbeEvery);
         await f.Rig.Gate.Reached(FakeStep.HttpReached);   // the second probe is out
@@ -288,7 +289,7 @@ public sealed class ReconnectTests
         Assert.Equal(opens, f.Transport.Opens);
         f.Http.Up = true;
         f.Rig.Gate.Release(FakeStep.Open);
-        await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
+        await LinkFixture.Eventually(() => f.Link.State.Phase == LinkPhase.Connected);   // no step: it would fire a wait
         Assert.Equal(opens + 1, f.Transport.Opens);
         _ = await f.Link.Disconnect();
     }
@@ -314,7 +315,7 @@ public sealed class ReconnectTests
 
         await f.Rig.Gate.Reached(FakeStep.Open);   // the clock was not stepped
         f.Rig.Gate.Release(FakeStep.Open);
-        await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
+        await LinkFixture.Eventually(() => f.Link.State.Phase == LinkPhase.Connected);   // no step: it would fire a wait
         Assert.Equal(opens + 1, f.Transport.Opens);
         _ = await f.Link.Disconnect();
     }
