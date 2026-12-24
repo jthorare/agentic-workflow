@@ -33179,10 +33179,6 @@ Aw.Sindri.Core.Graph.Blocks.BoardWoken.AskAgain.init -> void
 const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AskAgainField = "askAgain" -> string!
 const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AskEverySeconds = 300 -> int
 const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AskForSeconds = 43200 -> int
-Aw.Sindri.Core.Launches.LaunchEndFile
-const Aw.Sindri.Core.Launches.LaunchEndFile.Unsupervised = "unsupervised" -> string!
-static Aw.Sindri.Core.Launches.LaunchEndFile.PathFor(string! sindriHome, Aw.Sindri.Core.Launch.LaunchId launch) -> string!
-static Aw.Sindri.Core.Launches.LaunchRules.Lease.get -> System.TimeSpan
 Aw.Sindri.Core.Control.IControlPlaneLauncher.InBackground(int pid, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 Aw.Sindri.Core.Graph.Runs.StepRecovery
 Aw.Sindri.Core.Graph.Runs.StepRecovery.<Clone>$() -> Aw.Sindri.Core.Graph.Runs.StepRecovery!
