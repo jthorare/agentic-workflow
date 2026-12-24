@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>
-/// The Linear project writes (boards spec D5, #4980; commands, the owner or an agent session): POST /sindri/linear/projects (201), POST /sindri/linear/projects/{project}/change and POST /sindri/linear/projects/{project}/updates. Each binds, calls one service and
+/// The Linear project writes (boards spec D5, #4980; commands, a person or an agent session): POST /sindri/linear/projects (201), POST /sindri/linear/projects/{project}/change and POST /sindri/linear/projects/{project}/updates. Each binds, calls one service and
 /// maps the result. An edit whose opened value Linear changed since is 409 SND-LINEAR-409 with the differing fields and Linear's project, and nothing was sent.
 /// A session has no name or description of Linear's: it opens with their hashes, its answers carry hashes in place of the text, and a 409 shows it the cleaned copy, fenced (#5489). A new name or description that holds the fence is refused.
 /// </summary>

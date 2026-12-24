@@ -18,7 +18,7 @@ namespace Aw.Sindri.Features.RerunWorkflowRun;
 /// runs the chosen step and everything after it again, and carries the source run's id in its trigger. Refuses an unknown run (SND-GRAPH-101), a deleted workflow (SND-GRAPH-008),
 /// a step the revision lacks or a loop body step (SND-GRAPH-001), a run that has not ended (SND-GRAPH-125), a step before the chosen one that did not succeed (SND-GRAPH-126),
 /// a step whose every parent was skipped on a branch nobody took (SND-GRAPH-127), an output the store cut at 64 KB (SND-GRAPH-108) and an input that is not a JSON object (SND-GRAPH-106).
-/// The new run keeps the source run's mode: a test run's re-run is a test run with the same test options. A session may not re-run a test that ran the model or agents (SND-AUTH-002).
+/// The new run keeps the source run's mode: a test run's re-run is a test run with the same test options. A person or an agent session may re-run it.
 /// </summary>
 /// <param name="workflows">The workflows and their revisions.</param>
 /// <param name="runs">The source run and its node runs; the next occurrence comes from them.</param>

@@ -11,7 +11,7 @@ using Aw.Sindri.Core.Events;
 namespace Aw.Sindri.Features.LinearIssues;
 
 /// <summary>
-/// Posts a status update on a Linear project as the owner (boards spec D5, #4980), in this order: the owner check (SND-AUTH-002 for a session); the client id and the project (SND-CLI-003); a url's id is read as the project's own id
+/// Posts a status update on a Linear project as the owner (boards spec D5, #4980), in this order: the caller check (SND-AUTH-002 for neither a person nor an agent session); the client id and the project (SND-CLI-003); a url's id is read as the project's own id
 /// (SND-LINEAR-005); then Context posts it with the client id and stores the row Linear answered with. An update Linear took is 'applied' even when its ledger event failed: the answer then carries that error's code as its warning. A write Linear never confirmed is SND-LINEAR-011 with the client id to retry with.
 /// </summary>
 /// <param name="callers">The current caller.</param>

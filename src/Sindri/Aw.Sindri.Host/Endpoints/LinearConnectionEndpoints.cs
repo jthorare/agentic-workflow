@@ -5,7 +5,7 @@ using Aw.Sindri.Features.LinearConnection;
 namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>
-/// Settings, Connections, Linear (Linear hub spec 2026-11-04 §3): the connection read, the team list for a pasted key, the key save and the write key's removal. Every route is the owner's: a session is SND-AUTH-002 (403).
+/// Settings, Connections, Linear (Linear hub spec 2026-11-04 §3): the connection read, the team list for a pasted key, the key save and the write key's removal. A person and an agent session may call every route.
 /// A key refused by Linear answers 502 (Linear's answer, not ours), a keychain that took nothing 422.
 /// </summary>
 internal static class LinearConnectionEndpoints

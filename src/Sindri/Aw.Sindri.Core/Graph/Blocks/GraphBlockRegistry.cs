@@ -121,7 +121,7 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     /// <returns>The block.</returns>
     public static IReadOnlyList<IGraphBlock> MetaGateBlocks(IMetaGatePort gates) => [new MetaGateRunBlock(gates)];
 
-    /// <summary>The deterministic gate and timer blocks: invariant_gate (assertions on a command's output), command_gate (one command, once, behind a person's yes when risky) and schedule_once (one durable timer).</summary>
+    /// <summary>The deterministic gate and timer blocks: invariant_gate (assertions on a command's output), command_gate (one command, once, behind a yes when risky) and schedule_once (one durable timer).</summary>
     /// <param name="commands">Where 'command_gate' runs its command (fenced by <see cref="GraphFence.CommandGate"/> during test runs).</param>
     /// <param name="devices">Looks up the paired device that approved a high-risk command; read-only, so no fence.</param>
     /// <param name="clock">The clock 'schedule_once' reads.</param>

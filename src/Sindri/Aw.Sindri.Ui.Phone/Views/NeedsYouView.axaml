@@ -16,8 +16,8 @@
                   <TextBlock Classes="phone-problem" Margin="0" VerticalAlignment="Center" Text="{Binding Why.Text}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
                   <Button Grid.Column="1" Classes="phone small" VerticalAlignment="Center" Content="Close" Command="{Binding Why.Close}" />
                 </Grid>
-                <StackPanel Spacing="6" IsVisible="{Binding TakesReply}">
-                  <TextBox Classes="phone" Padding="12,8" Text="{Binding Draft.Text}" PlaceholderText="Your answer" TextWrapping="Wrap" AutomationProperties.Name="{Binding BoxName}" />
+                <StackPanel Classes="keep" Spacing="6" IsVisible="{Binding TakesReply}">
+                  <TextBox Classes="phone" Padding="12,8" MaxHeight="120" Text="{Binding Draft.Text}" PlaceholderText="Your answer" TextWrapping="Wrap" AutomationProperties.Name="{Binding BoxName}" />
                   <TextBlock Classes="phone-problem" Margin="0" Text="{Binding Draft.Note}" TextWrapping="Wrap" IsVisible="{Binding Draft.Changed}" AutomationProperties.LiveSetting="Assertive" />
                   <Button Classes="phone small primary" HorizontalAlignment="Stretch" Content="Send answer" Command="{Binding SendReply}" IsEnabled="{Binding Draft.CanSend}" />
                 </StackPanel>
