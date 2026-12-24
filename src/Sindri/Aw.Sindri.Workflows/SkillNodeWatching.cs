@@ -137,10 +137,20 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
     }
 
     // why: an agent that waits for its own background work has not stopped without a result, so the owner isn't asked; its next turn end is read as any other (issue 6198)
-    private SkillResultDecision Own(LaunchId launch, SkillResultDecision decision) =>
-        files.BackgroundRunning(launch) && (decision.Kind == SkillResultKind.Working || decision.Reason == SkillWaitReason.NoResult)
-            ? decision with { Kind = SkillResultKind.StillWaiting, Reason = null }
-            : decision;
+    private SkillResultDecision Own(LaunchId launch, SkillResultDecision decision)
+    {
+        if (!files.BackgroundRunning(launch) || (decision.Kind != SkillResultKind.Working && decision.Reason != SkillWaitReason.NoResult))
+        {
+            return decision;
+        }
+
+        if (decision.Kind == SkillResultKind.Working)
+        {
+            files.MarkOwnerWaiting(launch, waiting: false);   // the owner's prompt answered what the session had asked
+        }
+
+        return decision with { Kind = SkillResultKind.StillWaiting, Reason = null };
+    }
 
     // One settled turn end: a finished result or a block-author bug ends the watch; a question or no result records 'launch.owner-waiting' once (redacted) and marks the launch waiting.
     private async Task<SkillResultDecision?> TurnEnded(Seen seen, DateTimeOffset turn, CancellationToken cancellationToken)
