@@ -157,6 +157,7 @@ public sealed class GoldenContractTests
         ["resources"] = As<ResourceList>,   // GET /sindri/resources: the Resources page's rows (#2258 PR18b); bad-owner is a ProblemDetails
         ["resources-purge"] = As<PurgeResourcesResult>,   // POST /sindri/resources/purge: the purged count; the 409 SND-RES-003 and 400 SND-RES-006 bodies are ProblemDetails
         ["worktrees"] = As<Ui.Api.Worktrees.WorktreeList>,   // GET /sindri/worktrees: the Worktrees page's rows and cap (#5042)
+        ["usage-limits"] = As<UsageLimitsView>,   // GET /sindri/usage-limits: what is left of each provider, on the phone's usage cards (#6062)
     };
 
     // A scenario of a slug that holds files of another shape than the rest of its folder (todos-note/conflict.json is the TodoItem GET /todos/{id} serves).
@@ -442,6 +443,24 @@ public sealed class GoldenContractTests
         Assert.Equal((long?[])[4_294_967_296L, null, null], list.Worktrees.Select(static w => w.DiskBytes));
         Assert.Equal(["open", null, null], list.Worktrees.Select(static w => w.PrState), StringComparer.Ordinal);
         Assert.Equal(["claude-code/s-1", null, null], list.Worktrees.Select(static w => w.Session), StringComparer.Ordinal);
+    }
+
+    // why: State is a string in the app, so a renamed state word still reads; the words are pinned here
+    [Fact]
+    public void The_usage_limits_goldens_carry_every_field_and_state_word_the_phone_reads()
+    {
+        static DateTimeOffset At(string time) => DateTimeOffset.Parse(time, CultureInfo.InvariantCulture);
+
+        var figure = Assert.Single(Read<UsageLimitsView>("usage-limits", "figure").Providers);
+        Assert.Equal(("codex", "ok", At("2025-12-31T23:50:00Z")), (figure.Provider, figure.State, figure.ObservedAt));
+        Assert.Equal([new UsageWindowView("5h", UsedPct: null, At("2025-12-31T23:00:00Z")), new UsageWindowView("weekly", 12.5, At("2026-01-04T00:00:00Z"))], figure.Windows);
+
+        foreach (var state in (string[])["missing", "unreadable"])
+        {
+            var none = Assert.Single(Read<UsageLimitsView>("usage-limits", state).Providers);
+            Assert.Equal(("codex", state, null), (none.Provider, none.State, none.ObservedAt));
+            Assert.Empty(none.Windows);
+        }
     }
 
     // A refusal's ProblemDetails names its SND code in title; any other body has none.
