@@ -23,10 +23,7 @@ public sealed partial class SeatbeltMacOsRealExecTests
     [SupportedOSPlatform("macos")]
     public async Task Real_sandbox_exec_refuses_every_link_from_a_writable_folder_to_the_agents_files()
     {
-        if (!OperatingSystem.IsMacOS())
-        {
-            return;
-        }
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "needs sandbox-exec, which only a Mac has");
 
         var ct = TestContext.Current.CancellationToken;
         var processes = new SandboxProcesses();
