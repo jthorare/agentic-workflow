@@ -51,7 +51,7 @@ elif [ -f "$GH/flaked" ]; then
 fi
 # a project with no result file, or half of one
 [ ! -f "$dir/silent" ] || exit 0
-[ ! -f "$dir/full-disk" ] || echo "System.IO.IOException: No space left on device"
+[ ! -f "$dir/full-disk" ] || { echo "System.IO.IOException: No space left on device"; [ ! -f "$GH/fills" ] || : > "$GH/disk-full"; }
 [ ! -f "$dir/truncated" ] || { printf '{"results": {"summ' > "$out/r.ctrf"; exit 0; }
 ran=2; [ ! -f "$dir/zero" ] || ran=0
 # a second result file that says nothing
@@ -80,6 +80,9 @@ printf '#!/bin/sh\necho "$*" >> "$GH/systemd"\n' > "$WORK/bin/systemctl"
 printf '#!/bin/sh\necho "$*" >> "$GH/run"\n' > "$WORK/bin/systemd-run"
 # shellcheck disable=SC2016
 printf '#!/bin/sh\ncat "$GH/linger" 2> /dev/null || echo yes\n' > "$WORK/bin/loginctl"
+# $GH/disk-full: the two places look full to the script's own question; $GH/no-shm-room: /dev/shm has too little for a run
+# shellcheck disable=SC2016
+printf '#!/bin/sh\nif [ "$1" = -Pm ]; then\n  if [ $# = 3 ] && [ -f "$GH/disk-full" ]; then printf "h\\nx 9 9 10 99%% /\\n"; exit 0; fi\n  if [ $# = 2 ] && [ -f "$GH/no-shm-room" ]; then printf "h\\nx 9 9 10 99%% /dev/shm\\n"; exit 0; fi\nfi\nexec %s "$@"\n' "$(command -v df)" > "$WORK/bin/df"
 chmod +x "$WORK"/bin/*
 export PATH="$WORK/bin:$PATH"
 
@@ -443,7 +446,7 @@ if [ -w /dev/shm ]; then
   new swept
   dead=$(mktemp -d /dev/shm/mw.XXXX); live=$(mktemp -d /dev/shm/mw.XXXX)
   sh -c 'echo $$' > "$dead/.owner"; echo $$ > "$live/.owner"
-  watch --full > /dev/null
+  : > "$GH/no-shm-room"; watch --full > /dev/null
   check "a folder in memory of a dead run is swept, one of a live run stays" \
     "$([ -e "$dead" ] || echo gone) $([ -e "$live" ] && echo stays)" "gone stays"
   find "$live" -delete; [ ! -e "$dead" ] || find "$dead" -delete
@@ -451,8 +454,75 @@ fi
 
 new full-disk
 project B.Tests x; echo N.B.x > "$R/clone/tests/B.Tests/fail"; echo x > "$R/clone/tests/B.Tests/full-disk"; commit "disk (#10)" x
-watch --full > /dev/null; rc=$?
+touch "$GH/fills"; watch --full > /dev/null; rc=$?
 check "a full disk that fails a named test is no result" "$rc $(tags) $(asked_issue)" "75 0 0"
+
+new prints-disk
+project B.Tests x; echo N.B.x > "$R/clone/tests/B.Tests/fail"; echo x > "$R/clone/tests/B.Tests/full-disk"; commit "prints (#11)" x
+watch --full > /dev/null; rc=$?
+check "a test that only prints the disk text is a red like any other" \
+  "$rc $(tags) $(why | grep -c 'failed: tests/B.Tests N.B.x')" "0 0 1"
+
+new slow-part
+jq '(.parts[] | select(.name == "format")) += {run: "echo \"  failed: x\"; sleep 30", minutes: 0.02}' "$R/clone/scripts/ci/full-run.json" > "$R/json"
+cp "$R/json" "$R/clone/scripts/ci/full-run.json"; commit "slow format (#12)" x
+watch --full > /dev/null; rc=$?
+check "a part that runs into its time limit is a fault of the computer, never of main and never a pass" \
+  "$rc $(tags) $(asked_issue)" "75 0 0"
+
+new stubborn-child
+# the command dies from TERM, the child it started ignores it
+jq '(.parts[] | select(.name == "format")) += {run: "bash -c '"'"'trap \"\" TERM; exec sleep 60'"'"' & echo $! > \"$GH/child\"; wait", minutes: 0.02}' \
+  "$R/clone/scripts/ci/full-run.json" > "$R/json"
+cp "$R/json" "$R/clone/scripts/ci/full-run.json"; commit "stubborn child (#13)" x
+watch --full > /dev/null; rc=$?
+child=$(cat "$GH/child" 2> /dev/null)
+check "after the limit nothing of the part stays running, a child that ignores TERM too" \
+  "$rc ${child:+started} $(kill -0 "$child" 2> /dev/null && echo running || echo gone)" "75 started gone"
+[ -z "$child" ] || kill -KILL "$child" 2> /dev/null
+
+new stubborn-part
+jq '(.parts[] | select(.name == "format")) += {run: "trap \"\" TERM; echo \"  failed: x\"; sleep 50", minutes: 0.02}' \
+  "$R/clone/scripts/ci/full-run.json" > "$R/json"
+cp "$R/json" "$R/clone/scripts/ci/full-run.json"; commit "stubborn part (#14)" x
+watch --full > /dev/null; rc=$?
+check "a part that had to be killed at its limit counts like one that stopped at it" "$rc $(tags) $(asked_issue)" "75 0 0"
+
+new heavy-ends
+# heavy ends a job as here: TERM to the job's process group, a short grace, then KILL to it
+jq '(.parts[] | select(.name == "format")) += {run: "bash -c '"'"'trap \"\" TERM; exec sleep 60'"'"' & echo $! > \"$GH/child\"; wait # stubborn"}' \
+  "$R/clone/scripts/ci/full-run.json" > "$R/json"
+cp "$R/json" "$R/clone/scripts/ci/full-run.json"; commit "heavy ends the job (#16)" x
+cat > "$AW_STATE_DIR/bin-r1b/heavy" <<'STUB'
+#!/usr/bin/env bash
+shift
+case "$*" in *"# stubborn"*) ;; *) exec "$@" ;; esac
+setsid "$@" & job=$!
+for _ in $(seq 1 200); do [ ! -s "$GH/child" ] || break; sleep 0.1; done
+kill -TERM -- "-$job" 2> /dev/null
+for _ in $(seq 1 50); do kill -0 -- "-$job" 2> /dev/null || break; sleep 0.1; done
+kill -KILL -- "-$job" 2> /dev/null
+exit 124
+STUB
+watch --full > /dev/null; rc=$?
+child=$(cat "$GH/child" 2> /dev/null)
+check "when heavy ends the job, nothing of the step stays running" \
+  "$rc ${child:+started} $(kill -0 "$child" 2> /dev/null && echo running || echo gone)" "75 started gone"
+[ -z "$child" ] || kill -KILL "$child" 2> /dev/null
+
+new interrupt
+jq '(.parts[] | select(.name == "format")) += {run: "trap \"exit 0\" INT; kill -INT $$; sleep 1; echo \"  failed: deaf to INT\"; exit 1"}' \
+  "$R/clone/scripts/ci/full-run.json" > "$R/json"
+cp "$R/json" "$R/clone/scripts/ci/full-run.json"; commit "int (#15)" x
+watch --full > /dev/null
+check "a part under its limit can still be interrupted" "$(why | grep -c 'deaf to INT')" "0"
+
+new limits
+# read from the script: the reruns and the clean-ups only run after a red
+# shellcheck disable=SC2016
+steps=$(grep -oE '"\$HEAVY" "?--.*' "$SCRIPT")
+check "every step behind the heavy entry has a limit inside it" \
+  "$([ -n "$steps" ] && echo found) $(grep -vc 'LIMITED\[@\]}" ' <<< "$steps")" "found 0"
 
 new tick
 watch --tick > /dev/null

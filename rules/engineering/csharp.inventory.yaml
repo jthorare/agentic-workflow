@@ -85,6 +85,8 @@ records:
     section: "4b.3"
   - id: engineering.csharp.public-api-tracked
     section: "4b.3"
+  - id: engineering.csharp.sindri-json-context-closed
+    section: "4b.3"
   - id: engineering.csharp.source-generated-json
     section: "4b.3"
   - id: engineering.csharp.explicit-di-registration
