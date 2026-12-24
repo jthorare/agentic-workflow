@@ -137,7 +137,7 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>A live Linear project for a session (#5489): its name and description.</summary>
     internal static FencePlan LinearProject { get; } = new("sindri:linear", [new("name"), new("description")]);
 
-    /// <summary>One differing title, name or description of a change route's 409 for a session. The opened value is fenced too: the route compares the text inside the fence the session sent back (#5340).</summary>
+    /// <summary>One differing title or description of the change route's 409 for a session. The opened value is fenced too: the route compares the text inside the fence the session sent back (#5340).</summary>
     internal static FencePlan LinearConflictField { get; } = new("sindri:linear", [new("opened"), new("linear")]);
 
     /// <summary>One differing name or description of a project edit's 409 for a session: only Linear's value is text, the opened one is the hash the session sent (#5489).</summary>
@@ -176,6 +176,7 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
         new("board.saved[].title"), new("board.saved[].issueKey"), new("board.saved[].primaryPr"), new("board.saved[].source.workspace"),
         new("board.saved[].reopened.reason"), new("board.saved[].reopened.revertPr"), new("board.saved[].conflicts[].target"), new("board.saved[].conflicts[].from"),
         new("board.prOnly[].pr.title"), new("board.prOnly[].pr.author"),
+        new("board.cards[].status.line"), new("board.cards[].status.stage"), new("board.prOnly[].status.line"), new("board.prOnly[].status.stage"), new("board.sessionOnly[].status.line"), new("board.sessionOnly[].status.stage"),
         new("board.sessionOnly[].title"), new("board.sessionOnly[].issueKey"), new("board.sessionOnly[].worktree"),
         new("sessions[].issueKey"), new("sessions[].primaryPr"),
     ]);
@@ -230,7 +231,7 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     internal static FencePlan BoardCard { get; } = new("sindri:board",
     [
         new("card.title"), new("card.issueKey"), new("card.primaryPr"), new("card.source.workspace"), new("card.reopened.reason"), new("card.reopened.revertPr"),
-        new("card.notes"), new("card.priority"), new("card.due"), new("card.labels"),
+        new("card.notes"), new("card.priority"), new("card.due"), new("card.labels"), new("status.line"), new("status.stage"),
         new("card.conflicts[].target"), new("card.conflicts[].from"), new("links[].reference"), new("links[].from"),
         new("replies[].text"), new("replies[].caller"), new("reply.question"), new("reply.observed"), new("reply.choices[]"), new("reply.recommended"), new("reply.lastMessage"), new("history[].title"), new("history[].issueKey"), new("history[].reason"), new("history[].from"), new("history[].target"), new("history[].replaced"),
     ]);

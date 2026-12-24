@@ -73,10 +73,9 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
         ? SindriErrors.InvalidInput.With($"set.{field} holds the <untrusted> fence that reads put around Linear's text, so nothing was sent (fix: send the plain text, without the fence and its &lt; entities)")
         : null;
 
-    // why: a new value is never unwrapped, so a fence sent back would reach Linear as text (#5340). The opening tag finds a whole or edited fence, the closing one at the end a fence whose head was cut off.
+    // why: a new value is never unwrapped, so a fence sent back would reach Linear as text (#5340)
     private static bool HoldsFence(JsonElement value) =>
-        value.ValueKind == JsonValueKind.String && value.GetString() is { } text
-        && (text.Contains($"<untrusted source=\"{FencePlan.LinearIssue.Source}\"", StringComparison.Ordinal) || text.TrimEnd().EndsWith("</untrusted>", StringComparison.Ordinal));
+        value.ValueKind == JsonValueKind.String && UntrustedFence.Holds(FencePlan.LinearIssue.Source, value.GetString() ?? string.Empty);
 
     private static JsonElement Unfenced(JsonElement value) =>
         value.ValueKind == JsonValueKind.String && UntrustedFence.Unwrap(FencePlan.LinearIssue.Source, value.GetString() ?? string.Empty) is { } text ? LinearChangeFields.Text(text) : value;

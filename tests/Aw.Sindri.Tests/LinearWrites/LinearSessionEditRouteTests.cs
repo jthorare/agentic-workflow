@@ -110,6 +110,7 @@ public sealed class LinearSessionEditRouteTests
 
         Assert.Equal((HttpStatusCode.Conflict, "SND-LINEAR-409"), (answer.Status, answer.Code));
         Assert.Equal((Fenced(Title), Fenced(Title), Fenced(Description), Fenced(Comment)), LinearText(answer.Body));
+        Assert.Equal(Fenced("An older title"), Opened(answer.Body));
         Assert.DoesNotContain(writes.Calls, static c => c.Method == "Change");
     }
 
@@ -123,6 +124,7 @@ public sealed class LinearSessionEditRouteTests
 
         Assert.Equal((HttpStatusCode.Conflict, "SND-LINEAR-409"), (answer.Status, answer.Code));
         Assert.Equal((Title, Title, Description, Comment), LinearText(answer.Body));
+        Assert.Equal("An older title", Opened(answer.Body));
         Assert.DoesNotContain(writes.Calls, static c => c.Method == "Change");
     }
 
@@ -135,6 +137,13 @@ public sealed class LinearSessionEditRouteTests
         var field = Assert.Single(document.RootElement.GetProperty("fields").EnumerateArray().ToArray());
         var issue = document.RootElement.GetProperty("issue");
         return (Text(field, "linear"), Text(issue, "title"), Text(issue, "description"), Text(issue.GetProperty("comments")[0], "body"));
+    }
+
+    // the 409 also gives back the value the edit opened with, which a session read from Linear
+    private static string Opened(string body)
+    {
+        using var document = JsonDocument.Parse(body);
+        return Text(Assert.Single(document.RootElement.GetProperty("fields").EnumerateArray().ToArray()), "opened");
     }
 
     private static string Text(JsonElement owner, string member) => owner.GetProperty(member).GetString()!;   // why: every member read here is a string in the route's 409
@@ -188,7 +197,7 @@ public sealed class LinearSessionEditRouteTests
     private static (string Title, string Description) Ingested(Scrubbers scrubbers, string description)
     {
         var fields = new LinearIssueFields(TeamId: null, "ENG-12", ExternalId.From(Todo), "unstarted", AssigneeId: null, Priority: 1, Estimate: null, CycleId: null, ProjectId: null, ParentId: null, [], DueDate: null, SortOrder: null, _updated);
-        var item = new RecordItem(Aw.Context.Core.Sources.RecordKey.From("linear:issue/" + Issue), RecordKind.Issue, Title, description, Author: null, Url: null, State: null, StateRaw: null, _updated, _updated, ClosedAt: null,
+        var item = new RecordItem(Context.Core.Sources.RecordKey.From("linear:issue/" + Issue), RecordKind.Issue, Title, description, Author: null, Url: null, State: null, StateRaw: null, _updated, _updated, ClosedAt: null,
             SourceVersion.From("1"), [], Repo: null, Audience: null, Side: new LinearSideRows(new LinearIssueSide(fields, [], description)));
         var write = Assert.Single(RecordBatches.From(LinearSourceIds.Issues, new RecordPage([item], [], SourceCursor.From("test"), CursorReset: false), scrubbers, _updated).Records);
         var stored = Assert.IsType<LinearSideRows>(write.Side);
