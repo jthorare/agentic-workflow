@@ -136,7 +136,7 @@ public sealed class TerminalConnectionTests
 
         f.View.SocketClosed(4017);
 
-        Assert.Equal(TerminalState.Reconnecting, f.View.State);
+        Assert.Equal((TerminalState.CantTell, "Can't tell yet", "Sindri can't tell yet whether the session is there. Trying again."), (f.View.State, f.View.StateWord, f.View.CardReason));
     }
 
     [Fact]

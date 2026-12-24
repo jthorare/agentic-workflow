@@ -31,6 +31,16 @@ public sealed class TmuxTerminalPaneSourceTimeoutTests : IDisposable
         Assert.Equal("SND-AGENT-020", opened.Match(static _ => string.Empty, static error => error.Code));
     }
 
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_tmux_that_could_not_be_started_does_not_say_the_session_is_gone()
+    {
+        using var source = new TmuxTerminalPaneSource(new TmuxHostOptions(Path.Combine(_directory, "no-such-tmux")), new Target(), clients: 0);
+
+        var opened = await source.Open(new SessionRef(AgentId.From("claude-code"), SessionId.From("work")), size: null, TestContext.Current.CancellationToken);
+
+        Assert.Equal("SND-AGENT-020", opened.Match(static _ => string.Empty, static error => error.Code));
+    }
+
     private sealed class Target : ITerminalPaneLocator
     {
         public ValueTask<Result<TerminalTarget>> Find(SessionRef session, CancellationToken cancellationToken) =>
