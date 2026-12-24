@@ -2,7 +2,7 @@
 
 Clawban at `aba9edb`, Sindri at main `aaf11dccb1`. Both were read, nothing was run.
 Paths: `crates/` is `rust/crates/`, `mac/` is `rust/apps/mac/src/` in Clawban. `Core/`, `Features/`, `Infrastructure/`, `Host/`, `Ui/` are `src/Sindri/Aw.Sindri.<name>/` in ours.
-Clawban's license is PolyForm Noncommercial. Take the behaviour, write our own code and our own words.
+We port from Clawban by [the porting rule](protocol.md#porting-from-clawban): the same behaviour, written new in our C#, with no copied file, line, text, icon or picture.
 The cards are in `linux/prs/`, `work/prs/` and `mac/prs/`. Every function of Clawban, also those without a card, is in [the parity list](../parity/clawban.md).
 
 **Three differences that hold everywhere**

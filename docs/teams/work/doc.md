@@ -57,7 +57,7 @@ Example. A card of the work repo says Running for two hours with no agent. We ma
 | Turn | PRs | Which daily stop it removes |
 |---|---|---|
 | 1 | W1, W2 | the real board can be used and repaired here: [#5974](https://github.com/jthorare/agentic-workflow/issues/5974), [#5849](https://github.com/jthorare/agentic-workflow/issues/5849) |
-| beside it | W0, W15 | none: five open drafts for the Linear page, and the command that counts the week. The rest of W0 is on main |
+| beside it | W15, then W0 | none: the command that counts the week, and five open drafts for the Linear page. The rest of W0 is on main |
 | 2 | W8 as soon as linux L4 is on main, W6, then W9 to W11 | place in the workflow ([#5741](https://github.com/jthorare/agentic-workflow/issues/5741)), events ([#6003](https://github.com/jthorare/agentic-workflow/issues/6003)), wrong agent ([#5942](https://github.com/jthorare/agentic-workflow/issues/5942)), the card's Mate ([#6029](https://github.com/jthorare/agentic-workflow/issues/6029)) |
 | 3 | W3, W4, W5, W7, W12 | settings per repo ([#6028](https://github.com/jthorare/agentic-workflow/issues/6028)), one card per issue, Shipped |
 | 4 | W13, W14, W16 | small faults, numbers, setup |
@@ -215,7 +215,7 @@ A board says Ask me, which is the default, or Merge alone. One card can differ. 
 
 *Approved by the owner. Made-up data.*
 
-One server step merges, whoever asks. It looks first whether the pull request already merged. Then it checks the permission, the exact version, the review, open questions and Hands-off. It builds the branch together with the newest main. If anything changed in between, it starts over.
+One server step merges, whoever asks. It looks first whether the pull request already merged. Then it checks the permission, the exact version, the review, open questions and Hands-off. It runs the board's build and tests. For a ledger migration, and for code that publishes, merges, spends or deletes, it does that together with the newest main, and starts over if main changed in between.
 
 A drag to Done by the owner is the yes, and no question follows. The checks still apply. Example: you drag a card whose tests are red. Nothing merges, the card stays in In Review and says "The tests are red". It does not merge later by itself, so you drag again. A move by an agent never counts as a yes. (owner decision, answer 10)
 
@@ -305,7 +305,7 @@ Wave 4 is 93 issues in the shared list: [all open issues of the work team](https
 
 ## Forty-one cards; the real board comes first, then what stops daily use
 
-The order to take them in is under [Every day](#we-build-this-repo-with-our-own-board-and-that-is-the-return). W1 is the owner's first step, and W0 (open work: review, build, merge) runs beside it. So does W15, because it counts the first two weekly numbers and waits for nothing. W1 to W4, W6, W7 and W13 to W15 wait for no other team, so there is always something to take. W19 to W41 are in the second picture, without W21, W24 and W25. W17 and W18 are in none. Keys: card 1 is W1, and so on.
+The order to take them in is under [Every day](#we-build-this-repo-with-our-own-board-and-that-is-the-return). W1 is the owner's first step. Beside it runs W15, because it counts the first two weekly numbers and waits for nothing, and then W0 (open work: review, build, merge). W1 to W4, W6, W7 and W13 to W15 wait for no other team, so there is always something to take. W19 to W41 are in the second picture, without W21, W24 and W25. W17 and W18 are in none. Keys: card 1 is W1, and so on.
 
 ![The order of the PRs and what waits for the linux team](diagrams/pr-dag.svg)
 
@@ -481,7 +481,7 @@ The slow server reads belong to linux. We must not make them worse, and we revie
 | Linux L4 is late | W1 to W7 and W13 to W15 go on; red checks are covered by the pushed branch |
 | Two teams change board files at once | linux touches them only for its seams, and we review those PRs |
 | The Mate takes a sentence for an answer | the choice must exist, approvals need the button, and the card keeps the sentence |
-| A merge alone breaks main | the exact version is built with the newest main; after a break the board asks again |
+| A merge alone breaks main | the exact version is reviewed, built and tested; the loop on linux names a break; then the board asks again |
 
 ## No open question for the owner
 

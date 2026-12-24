@@ -5,7 +5,7 @@ Today each install ends every agent, and the owner continues the cards by hand. 
 Agents outlive a restart, lost ones are continued, and nothing is done twice. The Linux box tests main and tags what passes. Then Sindri can update itself.
 
 - **62** issues of waves 1 and 2 are ours
-- **47** new PRs, after the open ones
+- **49** new PRs, after the open ones
 - **6.9 GB** held by Sindri after some hours
 - **0** cards red because of a restart
 
@@ -28,7 +28,7 @@ The bet: when a restart stops nothing, the linux team does its own work through 
 | Change our own workflow | the workflow editor | after L15 | named exits can't be connected [#5843](https://github.com/jthorare/agentic-workflow/issues/5843) |
 | Remove finished trees | Worktrees | day 1 | the list takes 27 s [#6005](https://github.com/jthorare/agentic-workflow/issues/6005) |
 
-The team drives the desktop app on a virtual screen on the Linux box, never on the owner's screen. This Sindri has its own home, its own port and its own folder for terminal sockets (`AW_SINDRI_HOME`, `AW_SINDRI_PORT`, `TMUX_TMPDIR`). So it never touches the owner's agents, and no test touches it.
+The team drives the desktop app on a virtual screen on the Linux box, never on the owner's screen. This Sindri has its own home, its own ports and its own terminal server (see `docs/teams/own-sindri.md`). So it never touches the owner's agents, and no test touches it.
 
 Until L6 it runs a build of the newest main made that morning. After L6 it runs the newest good version, and after L10 it updates itself. (agent default)
 
@@ -172,20 +172,21 @@ One thing is left. That PR replaces a live Mate at each start, because its tool 
 
 ![From a merge through the full run to a git tag, or to an issue and a repair](diagrams/good-version.svg)
 
-A merge builds and runs the tests it touches, nothing more. (owner decision 5) The Linux box then runs everything on the newest main, up to four times a day. It starts a run when main moved and the last run ended, so runs never pile up. (agent default)
+A merge builds and tests what it touches, nothing more. The Linux box builds and tests main for all merges of that time together, and faults are repaired forward. (owner decision) Up to four times a day it also runs everything. A pass starts when main moved and the last one ended, so passes never pile up. (agent default)
 
 | When | What runs | Who acts |
 |---|---|---|
-| each merge | whole build, tests of touched projects, format of touched files, a second reviewer | the author |
+| before each merge | the build of the touched projects, their new and changed tests, a second reviewer | the author |
+| each pass of the loop, when main moved | the whole build, then the tests of all projects changed since the last pass; `main-builds` moves to a commit that built | linux, by itself |
 | up to 4 times a day | all C# lanes, all bash suites, the engine replay, the sandbox tests, UI checks (L14) | linux, by itself |
-| a run is red | find the first bad commit, three looks for eight commits | linux |
-| the cause is known | repair within 60 minutes, else revert; at once when main does not build or loses data (agent default) | the team that merged it; linux if it is silent for 60 minutes |
+| something fails | split the batch in halves until one pull request is left | linux, by itself |
+| the cause is known | repair within 60 minutes, else revert; at once when data gets lost (agent default) | one helper on linux; work when nobody claimed it: `broken` after 30 minutes, `red` after 1 hour |
 
 A good version is a plain git tag on the commit. No GitHub check is asked. If a tagged version turns out bad, linux deletes the tag and writes it on State of main. The iPhone app does not wait for a tag: the Mac publishes the newest main that builds there and passes the phone tests. (owner decisions 5 and 10)
 
-How long does a full run take? On GitHub the jobs add up to about 135 machine minutes, with 9 to 10 for the build and 41 to 51 for the .NET job. On the Linux box it is not measured. L6 measures it first. The target is 60 minutes. (agent default)
+How long does a full run take? On GitHub the jobs add up to about 135 machine minutes, with 9 to 10 for the build and 41 to 51 for the .NET job. On the Linux box one run took about 65 minutes. L6 measures it again. The target is 60 minutes. (agent default)
 
-Three ways to cut it, in this order: build once and share it with every suite; run suites side by side as far as the box's build slots allow; look at the five slowest suites. Skipping tests of untouched projects is for merges, never for a good version.
+How we cut it (L14): build once and share it with every suite; split the run into parts that go side by side as far as memory allows, the bash suites first, because they take 21 of the 65 minutes; give parts that need no Linux to work or mac when linux is busy. Skipping tests of untouched projects is for merges, never for a good version.
 
 ![Health with the good version, main, memory, typing and restarts](mockups/health.png)
 
@@ -388,7 +389,7 @@ L9
 
 ### D · Safe and honest
 
-L17 first; waves 2 and 3
+L17 beside L1; waves 2 and 3
 
 - [L17 · Secrets stay inside](prs/pr-17.md): No secret gets into the context map, a commit or an answer to an agent. Rollback: one commit per issue
 - [L18 · Our own tools leave a person's work alone](prs/pr-18.md): Setup, the review skills and the team tool never delete, commit or merge what they should not touch. Rollback: one commit per issue
@@ -597,7 +598,7 @@ All thirteen are the owner's, shortened. D1 to D9 come from the confirmed plan, 
 ## How this packet grows
 
 1. **A new issue** gets one team label. If it stops daily use it goes in wave 1 and to the top. Otherwise it waits in wave 4.
-2. **A new PR** takes the next free key, L53 on. Add `prs/pr-NN.md` with the same rows as the others, then build the pages again.
+2. **A new PR** takes the next free key, L55 on. Add `prs/pr-NN.md` with the same rows as the others, then build the pages again.
 3. **A seam** changes only in `seams.md`, in a PR that the teams named there have answered.
 4. **A done card** keeps its file. The line "Used for real" gets a link to the comment that shows it.
 5. **Each Monday** the team reads its five numbers and moves what hurts most to the top.

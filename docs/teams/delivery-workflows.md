@@ -26,7 +26,7 @@
 | | `deliver-card` | `fix-bug` | `main-red` |
 |---|---|---|---|
 | Starts | the card enters In Progress, with `spec` | the card enters In Progress, with `bug` | linux's full run opens an issue with the label `main:red` |
-| Steps | card free? · build and prove · put the PR on the card · review, three rounds · merge main in and build · read the head from GitHub · your yes · merge | the same, with the bug skill in place of the build | look at the newest main again · revert or repair · review, two rounds · merge main in and build · read the head from GitHub · a note to the lead |
+| Steps | card free? · build and prove · put the PR on the card · review, three rounds · build and test · read the head from GitHub · your yes · merge | the same, with the bug skill in place of the build | look at the newest main again · repair or revert · review, two rounds · build and test · read the head from GitHub · a note to the lead |
 | Agents on one card | 1 | 1 | no card: 1 for each issue |
 | Cards side by side | no limit | no limit | no limit |
 | Spend, for each run | 6 million tokens | 4 million | 4 million |
@@ -45,7 +45,7 @@ The spend is a suggestion and not a measurement. Correct it after the first ten 
 
 **The look at a screen is not in the drafts yet.** `deliver-card` and `fix-bug` review the code only. For a card with a screen, the lead has step 2 of [delivery.md](delivery.md) done before anybody says yes to the merge. W2 adds the step.
 
-**What the drafts leave out, on purpose.** A pull request stays a draft until your yes; the step `end_draft` ends that, right before the merge. They post no review, and they don't look again whether main moved while the question was open. W11 repairs the second one. Until then: answer `hold`, and run the step `prepare` again.
+**What the drafts leave out, on purpose.** A pull request stays a draft until your yes; the step `end_draft` ends that, right before the merge. They post no review, and for a held change they don't look again whether main moved while the question was open. W11 repairs the second one. Until then: answer `hold`, and run the step `prepare` again.
 
 **Two steps after one yes.** `end_draft` and `merge` use the same answer. If the merge fails after `end_draft`, the pull request stays open and is no longer a draft. The note at the end says so. Main allows one answer for two steps today, but the page of `command_gate` announces that an answer will count only once. Then the merge would be refused. W11's one server step replaces both. Nobody has tried `gh pr ready` on a pull request that a person already took out of draft; the first real run has to show it.
 
@@ -73,4 +73,4 @@ L1 alone is not enough here. It keeps agents without a sandbox, and the agent of
 
 **On the work computer, `deliver-card`, `fix-bug` and `clawban-watch` also wait for work W1.** Their steps push and post by themselves, and the check of the public text comes with W1. Before that, a board step there only builds and commits, and only the lead pushes and posts.
 
-Before the first run, the team updates the toolkit folder of that computer to a main with #5992. Sindri reads the skills from there, and with older ones `fix-bug` does not validate. Then the owner allows agents to push on that computer (`sandbox.repos.<repo>.allowPush` in the profile). The team activates the workflow itself after that, when the line above allows it. Until the owner did their part, the team goes on by hand. `mac` keeps the path by hand for what needs Xcode, the release or a real phone.
+Sindri reads the skills through `AW_TOOLKIT`, which points to the team's clone ([own-sindri.md](own-sindri.md)). An agent of a step may still find older skills that are installed on the computer. Nobody has checked that, so look at it at the first run. Then the owner allows agents to push on that computer (`sandbox.repos.<repo>.allowPush` in the profile of the team's Sindri). The team activates the workflow itself after that, when the line above allows it. Until the owner did their part, the team goes on by hand. `mac` keeps the path by hand for what needs Xcode, the release or a real phone.
