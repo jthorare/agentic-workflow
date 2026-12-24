@@ -1,7 +1,7 @@
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Features.Banners;
 using Aw.Sindri.Features.AddRepo;
+using Aw.Sindri.Features.Banners;
 using Aw.Sindri.Features.ConnectAccount;
 using Aw.Sindri.Features.OnboardRepo;
 using Aw.Sindri.Features.RegisterMcp;
