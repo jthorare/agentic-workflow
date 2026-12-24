@@ -28,5 +28,5 @@ public static class WaitingRule
     }
 
     // work stands still until the person answers these; a failed run or a note blocks nothing
-    private static bool Blocks(NeedsYouKind kind) => kind is NeedsYouKind.Question or NeedsYouKind.Decision or NeedsYouKind.Park;
+    private static bool Blocks(NeedsYouKind kind) => kind is NeedsYouKind.Question or NeedsYouKind.Decision;
 }

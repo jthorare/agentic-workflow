@@ -20,13 +20,15 @@ Aw.Sindri.Core.WaitingNotices.WaitingBatch.Boards.get -> System.Collections.Gene
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.Boards.init -> void
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.Count.get -> int
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.Count.init -> void
-Aw.Sindri.Core.WaitingNotices.WaitingBatch.Deconstruct(out string! Identity, out int Count, out System.Collections.Generic.IReadOnlyList<string!>! Boards, out string! DeepLink, out System.DateTimeOffset At) -> void
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.Deconstruct(out string! Identity, out int Count, out System.Collections.Generic.IReadOnlyList<string!>! Boards, out int Unboarded, out string! DeepLink, out System.DateTimeOffset At) -> void
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.DeepLink.get -> string!
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.DeepLink.init -> void
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.Equals(Aw.Sindri.Core.WaitingNotices.WaitingBatch? other) -> bool
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.Identity.get -> string!
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.Identity.init -> void
-Aw.Sindri.Core.WaitingNotices.WaitingBatch.WaitingBatch(string! Identity, int Count, System.Collections.Generic.IReadOnlyList<string!>! Boards, string! DeepLink, System.DateTimeOffset At) -> void
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.Unboarded.get -> int
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.Unboarded.init -> void
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.WaitingBatch(string! Identity, int Count, System.Collections.Generic.IReadOnlyList<string!>! Boards, int Unboarded, string! DeepLink, System.DateTimeOffset At) -> void
 Aw.Sindri.Core.WaitingNotices.WaitingRule
 const Aw.Sindri.Core.Profile.NotificationSettings.BannersKey = "notifications.banners" -> string!
 override Aw.Sindri.Core.Profile.NotificationSettings.Equals(object? obj) -> bool

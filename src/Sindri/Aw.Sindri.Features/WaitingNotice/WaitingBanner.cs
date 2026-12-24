@@ -31,7 +31,7 @@ internal sealed class WaitingBanner(IDeskNotices notices, IApprovedProfile profi
 
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(batch.Identity)), 0, 8);
         var item = ItemKey.From("WAIT-" + hash);
-        var notice = new DeskNotice(batch.Identity, InstanceAddress.From(item.Value + "/waiting/1"), item, NoticeClass.Interrupt, Text(batch.Count, [.. batch.Boards.Select(Name)]),
+        var notice = new DeskNotice(batch.Identity, InstanceAddress.From(item.Value + "/waiting/1"), item, NoticeClass.Interrupt, Text(batch.Count, [.. batch.Boards.Select(Name)], batch.Unboarded),
             batch.At, DeepLink: batch.DeepLink, ItemTitle: "Waiting for you");
         try
         {
@@ -46,8 +46,9 @@ internal sealed class WaitingBanner(IDeskNotices notices, IApprovedProfile profi
     /// <summary>The banner's sentence.</summary>
     /// <param name="count">How many rows wait.</param>
     /// <param name="boards">The names of their boards.</param>
+    /// <param name="unboarded">How many rows are on none of them.</param>
     /// <returns>The sentence.</returns>
-    internal static string Text(int count, IReadOnlyList<string> boards)
+    internal static string Text(int count, IReadOnlyList<string> boards, int unboarded)
     {
         var what = count == 1 ? "Something waits for you" : string.Create(CultureInfo.InvariantCulture, $"{count} things wait for you");
         if (boards.Count == 0)
@@ -55,13 +56,14 @@ internal sealed class WaitingBanner(IDeskNotices notices, IApprovedProfile profi
             return what + ".";
         }
 
+        var where = unboarded > 0 ? ", some on the" : " on the";
         if (boards.Count == 1)
         {
-            return $"{what} on the board {boards[0]}.";
+            return $"{what}{where} board {boards[0]}.";
         }
 
         var more = boards.Count > MaxNames ? string.Create(CultureInfo.InvariantCulture, $" and {boards.Count - MaxNames} more") : string.Empty;
-        return $"{what} on the boards {string.Join(", ", boards.Take(MaxNames))}{more}.";
+        return $"{what}{where} boards {string.Join(", ", boards.Take(MaxNames))}{more}.";
     }
 
     private string Name(string board) => SafeText.Clean(scrubber, board, MaxName);

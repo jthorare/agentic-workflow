@@ -697,11 +697,11 @@ wrapper's modes are in the header of `scripts/sindri-prove.sh`, and the API gold
 
 ## A banner when something waits
 
-A Needs You row that blocks work (a workflow's question, a decision or a parked run) and has waited 20 seconds is told once (issue 3026). Serve looks every 5 seconds, so the banner comes 20 to 25 seconds after the row. Rows that are due at the same look make one banner. The banner names the board of the row's run, never the question; a row on no board names none. A click opens the run or the decision on macOS, and the list when there are several. On Linux the banner has no click.
+A Needs You row that blocks work (a workflow's question or a decision) and has waited 20 seconds is told once (issue 3026). Serve looks every 5 seconds, so the banner comes 20 to 25 seconds after the row. Rows that are due at the same look make one banner. The banner names the board of the row's run, never the question; a row on no board names none, and a banner for several rows then says that only some are on the board. A click opens the run or the decision on macOS, and the list when there are several. On Linux the banner has no click.
 
 The rule (`Core/WaitingNotices/WaitingRule.cs`) stands apart from the banner: the banner is one `IWaitingTeller`, and the phone is meant to be the second. What was told is kept in `$AW_SINDRI_HOME/waiting-told.txt`, so a restart tells nothing twice.
 
-The banner needs `terminal-notifier` on macOS and `notify-send` on Linux; `sindri doctor` says when it is missing. Turn it off in Settings, or with `sindri profile set notifications.banners false`. The row is told all the same, only no banner shows.
+The banner needs `terminal-notifier` on macOS and `notify-send` on Linux; `sindri doctor` says when it is missing. Turn it off in Settings, or with `sindri profile set notifications.banners false`. The row is told all the same, only no banner shows. On Linux `notify-send` also shows the other desk notices that interrupt, and the switch does not turn those off.
 
 ## Event stream
 

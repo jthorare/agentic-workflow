@@ -77,11 +77,16 @@ internal sealed class TellWaitingService(IViewReader views, IProjectorStatus sta
     private async ValueTask<WaitingBatch> Batch(IReadOnlyList<NeedsYouRow> rows, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var names = new SortedSet<string>(StringComparer.Ordinal);
+        var unboarded = 0;
         foreach (var row in rows)
         {
             if (await boards.Of(row, cancellationToken).ConfigureAwait(false) is { } name)
             {
                 _ = names.Add(name);
+            }
+            else
+            {
+                unboarded++;
             }
         }
 
@@ -90,6 +95,6 @@ internal sealed class TellWaitingService(IViewReader views, IProjectorStatus sta
             ? one.Open.Route
             : "home/needs-you";
         var identity = "waiting:" + string.Join(',', rows.Select(WaitingRule.Mark).Order(StringComparer.Ordinal));
-        return new WaitingBatch(identity, rows.Count, [.. names], link, now);
+        return new WaitingBatch(identity, rows.Count, [.. names], unboarded, link, now);
     }
 }

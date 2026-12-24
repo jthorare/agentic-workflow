@@ -2,6 +2,7 @@ using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.ViewModels.Components;
 using Aw.Sindri.Ui.ViewModels.Linear;
+using Aw.Sindri.Ui.ViewModels.Settings;
 
 namespace Aw.Sindri.Ui.ViewModels.Remote;
 
@@ -17,11 +18,10 @@ namespace Aw.Sindri.Ui.ViewModels.Remote;
 /// <param name="mac">Whether this computer is a Mac, where ssh is off until a person turns it on.</param>
 internal sealed partial class RemoteAccessViewModel(Func<Uri?> url, ISindriApi api, TimeProvider clock, IClipboard clipboard, bool mac) : ObservableObject
 {
-    private static readonly TimeSpan _every = TimeSpan.FromSeconds(5);
 
+    private readonly PageWatch _watch = new(clock);
     private RemoteStatusView? _status;
     private string? _removed;
-    private bool _watching;
     private string? _asked;
     private int _reads;
 
@@ -92,30 +92,7 @@ internal sealed partial class RemoteAccessViewModel(Func<Uri?> url, ISindriApi a
         Show(status.Value);
     }
 
-    internal async Task Watch(Func<bool> shown, CancellationToken cancellationToken)
-    {
-        if (_watching)
-        {
-            return;
-        }
-
-        _watching = true;
-        try
-        {
-            while (shown())
-            {
-                await Task.Delay(_every, clock, cancellationToken).ConfigureAwait(true);
-                if (shown())
-                {
-                    await Refresh(cancellationToken).ConfigureAwait(true);
-                }
-            }
-        }
-        finally
-        {
-            _watching = false;
-        }
-    }
+    internal Task Watch(Func<bool> shown, CancellationToken cancellationToken) => _watch.Run(shown, Refresh, cancellationToken);
 
     internal Task Toggle(CancellationToken cancellationToken) => Write(
         async address =>

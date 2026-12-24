@@ -11,8 +11,10 @@ namespace Aw.Sindri.Ui.ViewModels.Settings;
 /// <param name="clock">The time between reads.</param>
 internal sealed class BannerSwitchViewModel(Func<Uri?> url, ISindriApi api, TimeProvider clock) : ObservableObject
 {
+    private readonly PageWatch _watch = new(clock);
     private bool _on;
     private bool _busy;
+    private int _reads;
 
     public string Label { get; } = Labels.Banners;
 
@@ -43,16 +45,17 @@ internal sealed class BannerSwitchViewModel(Func<Uri?> url, ISindriApi api, Time
             return;
         }
 
-        var read = await api.Banners(address, cancellationToken).ConfigureAwait(true);
-        if (read.IsSuccess && !_busy)
+        var read = ++_reads;
+        var answer = await api.Banners(address, cancellationToken).ConfigureAwait(true);
+        if (read == _reads && answer.IsSuccess)
         {
-            _on = read.Value.Banners;
+            _on = answer.Value.Banners;
             IsAvailable = true;
             Notify();
         }
     }
 
-    internal Task Watch(Func<bool> shown, CancellationToken cancellationToken) => clock is null ? throw new InvalidOperationException() : Task.CompletedTask;
+    internal Task Watch(Func<bool> shown, CancellationToken cancellationToken) => _watch.Run(shown, Refresh, cancellationToken);
 
     internal async Task Change(bool on, CancellationToken cancellationToken)
     {
@@ -62,6 +65,7 @@ internal sealed class BannerSwitchViewModel(Func<Uri?> url, ISindriApi api, Time
             return;
         }
 
+        _reads++;   // a read that is under way holds the old value
         (_busy, _on, ErrorText) = (true, on, string.Empty);
         Notify();
         var written = await api.SetBanners(address, on, cancellationToken).ConfigureAwait(true);
