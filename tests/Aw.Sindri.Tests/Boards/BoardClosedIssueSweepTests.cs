@@ -272,6 +272,45 @@ public sealed class BoardClosedIssueSweepTests
         Assert.InRange(GitHubClosedIssueReader.AnswerLimit, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5));
     }
 
+    [Theory]   // issue 6181
+    [InlineData(HttpStatusCode.OK, "{\"body\":\"Steps\"}", IssueBodyStatus.Read, "Steps")]
+    [InlineData(HttpStatusCode.OK, "{\"body\":null}", IssueBodyStatus.Read, "")]
+    [InlineData(HttpStatusCode.NotFound, "{}", IssueBodyStatus.Missing, "")]
+    [InlineData(HttpStatusCode.Gone, "{}", IssueBodyStatus.Missing, "")]
+    [InlineData(HttpStatusCode.Forbidden, "{}", IssueBodyStatus.Unreachable, "")]
+    [InlineData(HttpStatusCode.BadGateway, "{}", IssueBodyStatus.Unreachable, "")]
+    [InlineData(HttpStatusCode.OK, "not json", IssueBodyStatus.Unreachable, "")]
+    public async Task GitHubClosedIssueReader_reads_an_issues_text_or_says_why_not(HttpStatusCode code, string json, IssueBodyStatus status, string text)
+    {
+        using var handler = new StubHttpHandler(_ => JsonResponse(code, json));
+        using var http = new HttpClient(handler);
+        var reader = new GitHubClosedIssueReader(new FakeConnectionStore([ConnectedGitHub()]), http, new FakeConnectionCredentials("ghp_test_token"), TimeProvider.System);
+
+        var read = await reader.Body(new BoardIssueRef("GH-34", "acme/app"), Token);
+
+        Assert.Equal(new IssueBodyRead(status, text), read);
+    }
+
+    [Fact]   // issue 6181
+    public async Task GitHubClosedIssueReader_tells_no_account_no_issue_and_no_answer_apart()
+    {
+        var clock = new FakeTimeProvider(KnownInstants.Epoch);
+        using var handler = new SilentHttpHandler();
+        using var http = new HttpClient(handler);
+        var signedOut = new GitHubClosedIssueReader(new FakeConnectionStore([]), http, new FakeConnectionCredentials("ghp_test_token"), clock);
+        var reader = new GitHubClosedIssueReader(new FakeConnectionStore([ConnectedGitHub()]), http, new FakeConnectionCredentials("ghp_test_token"), clock);
+
+        var noAccount = await signedOut.Body(new BoardIssueRef("GH-34", "acme/app"), Token);
+        var noIssue = await reader.Body(new BoardIssueRef("GH-34", Repo: null), Token);
+        var silent = reader.Body(new BoardIssueRef("GH-34", "acme/app"), Token).AsTask();
+        await handler.Asked.Task.WaitAsync(Token);
+        clock.Advance(GitHubClosedIssueReader.AnswerLimit);
+
+        Assert.Equal(
+            (IssueBodyStatus.NoAccount, IssueBodyStatus.NoIssue, IssueBodyStatus.Unreachable),
+            (noAccount.Status, noIssue.Status, (await silent.WaitAsync(Token)).Status));
+    }
+
     private static BoardCardRow Card(string id, string column, string? issueKey) =>
         new(BoardCardId.From(id), _board, column, $"Title {id}", issueKey, PrimaryPr: null, HandsOff: false, Version: 1, _enteredDone, BoardCardIds.Local(id));
 

@@ -11,7 +11,10 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <param name="views">The board and card projections.</param>
 /// <param name="ledger">The durable head, including changes the projector has not seen.</param>
 /// <param name="progress">Waits for the projector to reach that head.</param>
-public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IProjectorStatus progress) : IGraphBlock
+/// <param name="issues">Reads the card's issue text for a node with 'issueText'; null reads as no connected account.</param>
+/// <param name="untrusted">Fences that text (source, text); needed with <paramref name="issues"/>.</param>
+public sealed class BoardCardBlock(
+    IViewReader views, ILedgerReader ledger, IProjectorStatus progress, IGitHubIssueBodyReader? issues = null, Func<string, string, string>? untrusted = null) : IGraphBlock
 {
     private static readonly BlockOutputs _outputs = new(new Dictionary<string, string>(StringComparer.Ordinal)
     {
@@ -84,6 +87,7 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
     public async ValueTask<Result<BlockResult>> Execute(BlockContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
+        _ = (issues, untrusted);
         var lookup = ParseLookup(context.Config);
         if (lookup.IsError)
         {

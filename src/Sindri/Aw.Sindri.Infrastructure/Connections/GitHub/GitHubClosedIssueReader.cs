@@ -13,8 +13,10 @@ namespace Aw.Sindri.Infrastructure.Connections.GitHub;
 /// returning only keys whose JSON payload explicitly reports <c lang="text">"state": "closed"</c>. Unauthenticated, unreachable,
 /// or non-200 responses, and one that takes longer than <see cref="AnswerLimit"/>, are treated as unknown (fail-open: never archives a card on doubt).
 /// </summary>
-internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient http, IConnectionCredentials credentials, TimeProvider clock) : IGitHubIssueStateReader, IGitHubIssueTitleReader
+internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient http, IConnectionCredentials credentials, TimeProvider clock) : IGitHubIssueStateReader, IGitHubIssueTitleReader, IGitHubIssueBodyReader
 {
+    public ValueTask<IssueBodyRead> Body(BoardIssueRef issue, CancellationToken cancellationToken) => ValueTask.FromResult(new IssueBodyRead(IssueBodyStatus.Read));
+
     private const string Preset = "github";
     private const int MaxConcurrency = 4;
 
