@@ -18,7 +18,7 @@ internal sealed class IdleReads(ILaunchFiles files, ISessionSnapshot snapshot, I
     /// <param name="now">The time now.</param>
     /// <returns>The inputs of <see cref="IdleRules.Decide"/>.</returns>
     public IdleInputs Read(LaunchId launch, DateTimeOffset now) =>
-        new(now, files.TurnEndedAt(launch), files.TurnFailedAt(launch), SnapshotIdleSince(launch, now), files.ToolRunning(launch), files.NudgedAt(launch));
+        new(now, files.TurnEndedAt(launch), files.TurnFailedAt(launch), SnapshotIdleSince(launch, now), files.ToolRunning(launch), files.NudgedAt(launch), files.BackgroundRunning(launch));
 
     /// <summary>Whether the launch's session waits on an armed timer of its own.</summary>
     /// <param name="launch">The launch.</param>

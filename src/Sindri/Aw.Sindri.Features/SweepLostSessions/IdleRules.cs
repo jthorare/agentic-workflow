@@ -6,7 +6,7 @@ namespace Aw.Sindri.Features.SweepLostSessions;
 public static class IdleRules
 {
     /// <summary>
-    /// Decides what to do with the session. A tool call in flight is never touched. A turn that ended with a report missing (Stop) ends the session after <see cref="LaunchRules.IdleAfter"/>. A turn an API error
+    /// Decides what to do with the session. A tool call in flight is never touched. One that waits for its own background work is reminded once after <paramref name="stalledAfter"/> and never ended. A turn that ended with a report missing (Stop) ends the session after <see cref="LaunchRules.IdleAfter"/>. A turn an API error
     /// ended (StopFailure) is nudged once after <see cref="LaunchRules.IdleAfter"/>; a session with no hook marker that the collector's snapshot sees idle is nudged once after <paramref name="stalledAfter"/>. A nudged session
     /// that is still idle <paramref name="stalledAfter"/> after the nudge (or after a newer idle, if it worked and went idle again) ends. A session that works again has no idle-since, so its clock starts over.
     /// </summary>
@@ -19,6 +19,12 @@ public static class IdleRules
         if (inputs.ToolRunning)
         {
             return IdleAction.None;
+        }
+
+        if (inputs.BackgroundRunning)
+        {
+            // why: it waits for its own work (issue 6198), so it is never ended here; a forgotten server would keep it waiting, so it is reminded once
+            return inputs.Nudged is null && inputs.TurnEnded is { } waiting && inputs.Now - waiting >= stalledAfter ? IdleAction.Nudge : IdleAction.None;
         }
 
         if (inputs.TurnFailed is null && inputs.TurnEnded is { } ended)

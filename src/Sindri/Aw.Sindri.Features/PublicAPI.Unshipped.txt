@@ -3196,12 +3196,14 @@ Aw.Sindri.Features.SweepLostSessions.IdleAction
 Aw.Sindri.Features.SweepLostSessions.IdleAction.None = 0 -> Aw.Sindri.Features.SweepLostSessions.IdleAction
 Aw.Sindri.Features.SweepLostSessions.IdleAction.Nudge = 1 -> Aw.Sindri.Features.SweepLostSessions.IdleAction
 Aw.Sindri.Features.SweepLostSessions.IdleInputs.<Clone>$() -> Aw.Sindri.Features.SweepLostSessions.IdleInputs!
-Aw.Sindri.Features.SweepLostSessions.IdleInputs.Deconstruct(out System.DateTimeOffset Now, out System.DateTimeOffset? TurnEnded, out System.DateTimeOffset? TurnFailed, out System.DateTimeOffset? SnapshotIdleSince, out bool ToolRunning, out System.DateTimeOffset? Nudged) -> void
+Aw.Sindri.Features.SweepLostSessions.IdleInputs.Deconstruct(out System.DateTimeOffset Now, out System.DateTimeOffset? TurnEnded, out System.DateTimeOffset? TurnFailed, out System.DateTimeOffset? SnapshotIdleSince, out bool ToolRunning, out System.DateTimeOffset? Nudged, out bool BackgroundRunning) -> void
 Aw.Sindri.Features.SweepLostSessions.IdleInputs.Equals(Aw.Sindri.Features.SweepLostSessions.IdleInputs? other) -> bool
-Aw.Sindri.Features.SweepLostSessions.IdleInputs.IdleInputs(System.DateTimeOffset Now, System.DateTimeOffset? TurnEnded, System.DateTimeOffset? TurnFailed, System.DateTimeOffset? SnapshotIdleSince, bool ToolRunning, System.DateTimeOffset? Nudged) -> void
+Aw.Sindri.Features.SweepLostSessions.IdleInputs.IdleInputs(System.DateTimeOffset Now, System.DateTimeOffset? TurnEnded, System.DateTimeOffset? TurnFailed, System.DateTimeOffset? SnapshotIdleSince, bool ToolRunning, System.DateTimeOffset? Nudged, bool BackgroundRunning = false) -> void
 Aw.Sindri.Features.SweepLostSessions.IdleInputs
 Aw.Sindri.Features.SweepLostSessions.IdleInputs.Now.get -> System.DateTimeOffset
 Aw.Sindri.Features.SweepLostSessions.IdleInputs.Now.init -> void
+Aw.Sindri.Features.SweepLostSessions.IdleInputs.BackgroundRunning.get -> bool
+Aw.Sindri.Features.SweepLostSessions.IdleInputs.BackgroundRunning.init -> void
 Aw.Sindri.Features.SweepLostSessions.IdleInputs.Nudged.get -> System.DateTimeOffset?
 Aw.Sindri.Features.SweepLostSessions.IdleInputs.Nudged.init -> void
 Aw.Sindri.Features.SweepLostSessions.IdleInputs.SnapshotIdleSince.get -> System.DateTimeOffset?

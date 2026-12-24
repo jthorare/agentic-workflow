@@ -151,6 +151,12 @@ internal sealed class SkillNodeWatching(IAgentSessions sessions, ILaunchFiles fi
             return decision;
         }
 
+        // why: an agent that waits for its own background work has not stopped without a result, so the owner isn't asked; its next turn end is read as any other (issue 6198)
+        if (files.BackgroundRunning(id) && (decision.Kind == SkillResultKind.Working || decision.Reason == SkillWaitReason.NoResult))
+        {
+            return null;
+        }
+
         // why: StillWaiting and Working leave the marker as it is: no finished result yet, and a session that asked still waits on its owner (#5028)
         if (decision.Kind != SkillResultKind.OwnerWaiting)
         {
