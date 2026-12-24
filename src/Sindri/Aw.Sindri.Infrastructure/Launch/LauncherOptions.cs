@@ -30,10 +30,7 @@ internal sealed record LauncherOptions(string Home)
     public string LaunchesDirectory => Path.Combine(Home, Core.Launch.LaunchFiles.Directory);
 
     /// <summary>The launcher's own directory: the per-launch MCP config files (<c lang="text">mcp-&lt;id&gt;.json</c>, 0600, no token) sit in it beside the secrets and policy folders.</summary>
-    public string LaunchDirectory => LaunchDirectoryOf(Home);
-
-    /// <summary>The launcher's directory under a home, for 'session wrap', which has the home and no launcher.</summary>
-    internal static string LaunchDirectoryOf(string home) => Path.Combine(home, "launch");
+    public string LaunchDirectory => Path.Combine(Home, "launch");
 
     /// <summary>The holdout evaluator's scratch checkouts (<c lang="text">eval-&lt;id&gt;</c>), removed with the launch (LN-LCH2).</summary>
     public string ScratchDirectory => Path.Combine(Home, "launch", "scratch");

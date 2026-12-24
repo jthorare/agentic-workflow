@@ -51,9 +51,9 @@ internal sealed partial class SessionWrapCommand
     private async Task EndUnsupervised(LaunchId launch, Action end)
     {
         await errors.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"no heartbeat was answered for {LaunchRules.Lease.TotalMinutes:0} minutes: the agent is ended")).ConfigureAwait(false);
-        if (extras?.LaunchDirectory is { Length: > 0 } directory)
+        if (extras?.SindriHome is { Length: > 0 } home)
         {
-            var file = LaunchEndFile.PathFor(directory, launch);
+            var file = LaunchEndFile.PathFor(home, launch);
             try
             {
                 _ = Directory.CreateDirectory(Path.GetDirectoryName(file)!);   // why: the path has a folder

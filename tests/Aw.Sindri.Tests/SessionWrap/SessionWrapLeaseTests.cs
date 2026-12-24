@@ -34,7 +34,7 @@ public sealed class SessionWrapLeaseTests : IDisposable
     private Task<int> Start()
     {
         var env = new Dictionary<string, string?>(StringComparer.Ordinal) { ["PATH"] = "/usr/bin:/bin", ["AW_SINDRI_LAUNCH_SECRET"] = "wrap-proof" };
-        var command = new SessionWrapCommand(_calls, _children, name => env.GetValueOrDefault(name), _clock, _errors, new FakeIds(), new WrapExtras(LaunchDirectory: _home.Path));
+        var command = new SessionWrapCommand(_calls, _children, name => env.GetValueOrDefault(name), _clock, _errors, new FakeIds(), new WrapExtras(SindriHome: _home.Path));
         return command.Run(["--launch", A.FirstLaunchId.Value, "--", "/bin/sh", "-c", "agent"], TestContext.Current.CancellationToken);
     }
 

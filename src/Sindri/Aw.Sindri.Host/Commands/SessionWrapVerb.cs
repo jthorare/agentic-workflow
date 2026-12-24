@@ -2,7 +2,6 @@ using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Locks;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Host.Commands.SessionWrap;
-using Aw.Sindri.Infrastructure.Launch;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -20,7 +19,7 @@ internal static class SessionWrapVerb
     {
         using var held = WrapSignals.Hold();
         var home = services.GetRequiredService<ISindriHome>().Path;
-        var extras = new WrapExtras(held.Hangup, Ports(services, OperatingSystem.IsMacOS()), services.GetRequiredService<IHeavyLockSweep>(), LocksDir(environment), LauncherOptions.LaunchDirectoryOf(home));
+        var extras = new WrapExtras(held.Hangup, Ports(services, OperatingSystem.IsMacOS()), services.GetRequiredService<IHeavyLockSweep>(), LocksDir(environment), home);
         var command = new SessionWrapCommand(new ControlPlaneWrapCalls(client), new ProcessChildLauncher(), environment, TimeProvider.System, Console.Error, new SessionIdFiles(home), extras);
         return await command.Run(args, ct).ConfigureAwait(false);
     }
