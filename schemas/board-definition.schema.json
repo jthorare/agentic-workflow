@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "board.yaml of a shared board",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["definition", "id", "version", "columns"],
+  "properties": {
+    "definition": { "const": 1 },
+    "id": { "$ref": "#/$defs/slug" },
+    "version": { "type": "integer", "minimum": 1 },
+    "columns": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "stages": { "type": "array", "items": { "$ref": "#/$defs/stage" } },
+    "bindings": { "type": "array", "items": { "$ref": "#/$defs/binding" } },
+    "events": { "type": "array", "items": { "$ref": "#/$defs/event" } },
+    "settings": { "type": "object", "propertyNames": { "pattern": "^[a-z][a-z0-9.-]*$" }, "additionalProperties": { "$ref": "#/$defs/setting" } }
+  },
+  "$defs": {
+    "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "column", "workflow"],
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "column": { "type": "string" },
+        "workflow": { "$ref": "#/$defs/slug" },
+        "then": { "type": "string" },
+        "needs": { "type": "array", "items": { "type": "string" } },
+        "gives": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["column", "on", "workflow"],
+      "properties": {
+        "column": { "type": "string" },
+        "on": { "enum": ["enter", "exit", "action"] },
+        "workflow": { "$ref": "#/$defs/slug" },
+        "action": { "type": "string" },
+        "then": { "type": "string" },
+        "inputs": { "type": "object", "additionalProperties": { "type": "string" } },
+        "filter": { "type": "object" }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "workflow"],
+      "properties": { "id": { "type": "string" }, "workflow": { "$ref": "#/$defs/slug" } }
+    },
+    "setting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["repo", "connection", "logins", "team", "state", "label", "path", "link", "text", "number", "agent"] },
+        "required": { "type": "boolean" },
+        "default": {}
+      }
+    }
+  }
+}
