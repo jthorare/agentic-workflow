@@ -57,6 +57,20 @@ public sealed partial class SqliteIndexStoreFilesTests
         Assert.False(File.Exists(older + ".lock"));
     }
 
+    // A dead build holds no lease, so only .interrupted keeps what may be hours of work (issue 5680).
+    [Fact]
+    public async Task The_file_of_an_interrupted_build_that_nobody_holds_stays_gh6149()
+    {
+        var store = Store();
+        await Publish(store);
+        var interrupted = Leave($"fixture.{OldUlid}.db", old: true);
+        await File.WriteAllTextAsync(Path.Combine(Indexes, "fixture.interrupted"), OldUlid + "\n", _none);
+
+        Assert.True((await store.Sweep(_repo, _none)).IsSuccess);
+
+        Assert.True(File.Exists(interrupted));
+    }
+
     [Fact]
     public async Task Sweep_deletes_nothing_when_the_pointer_cannot_be_read_gh6149()
     {
