@@ -30,10 +30,10 @@ antigravity_register_mcp() {
     map({key: .name, value: ({command: .command, args: (.args // [])}
       + (if (.env // {}) == {} then {} else {env: .env} end))}) | from_entries')"
   tmp="$(mktemp)"
-  if [ -s "$mcp_file" ]; then
-    if ! jq -e 'type == "object"' "$mcp_file" &>/dev/null; then
-      echo "  WARN: $mcp_file is not valid JSON — leaving it alone"
-      rm -f "$tmp"; return 0
+  if [ -f "$mcp_file" ] && ! aw_json_blank "$mcp_file"; then
+    if ! aw_json_object "$mcp_file"; then
+      echo "  WARN: $mcp_file is not valid JSON (one object) — leaving it alone"
+      rm -f "$tmp"; config_refused=1; return 0
     fi
     cp "$mcp_file" "$tmp"
   else
@@ -62,7 +62,7 @@ antigravity_register_mcp() {
     mkdir -p "$ANTIGRAVITY_CONFIG_DIR"
     if ! aw_replace_json "$mcp_file" "$tmp"; then
       echo "  WARN: could not write $mcp_file — leaving it alone"
-      rm -f "$tmp"; return 0
+      rm -f "$tmp"; config_refused=1; return 0
     fi
     chmod 600 "$mcp_file"
     echo "  mcp_config.json: upserted $(printf '%s' "$servers" | jq -r 'keys | join(", ")')"

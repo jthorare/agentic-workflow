@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Platform;
+using Avalonia.Input;
 using Avalonia.Threading;
 
 namespace Aw.Sindri.Ui.Phone.Views;
@@ -14,6 +15,7 @@ internal sealed partial class PhoneView : UserControl
     public PhoneView()
     {
         InitializeComponent();
+        AddHandler(KeyDownEvent, OnReturn);
     }
 
     /// <inheritdoc />
@@ -41,6 +43,16 @@ internal sealed partial class PhoneView : UserControl
 
         // why: folding the phone changes the height that the keyboard's place is measured against
         Fit();
+    }
+
+    // why: iOS closes the keyboard after Return, while a one-line box keeps its focus, and a tap opens the keyboard only when the focus
+    // changes. A box where Return does something (the Mate's, the terminal's) has marked the key as handled or accepts it.
+    private void OnReturn(object? sender, KeyEventArgs e)
+    {
+        if (e is { Key: Key.Enter, KeyModifiers: KeyModifiers.None, Handled: false, Source: TextBox { AcceptsReturn: false } })
+        {
+            _ = TopLevel.GetTopLevel(this)?.FocusManager?.Focus(element: null);
+        }
     }
 
     private void OnEdges(object? sender, SafeAreaChangedArgs e) => Fit();
