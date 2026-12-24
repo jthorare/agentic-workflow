@@ -26,13 +26,23 @@ public sealed class RunDetailAnswerTests
 
     private static NodeRunViewModel Row(WorkflowsPageViewModel page) => Assert.Single(page.Run.Questions);
 
-    private void Serve(int ask, bool freeText = false)
+    private void Serve(int ask, bool freeText = false, string question = "Ship?")
     {
         var run = JsonNode.Parse(RouteAnswer.Api("workflow-runs-run", "finished").Body)!;
         var row = run["nodes"]!.AsArray().First(n => string.Equals(n!["node"]!.GetValue<string>(), "agent", StringComparison.Ordinal))!;
         row["status"] = "running";
-        row["question"] = new JsonObject { ["question"] = "Ship?", ["choices"] = new JsonArray("yes", "no"), ["observed"] = "Green.", ["recommended"] = "yes", ["ask"] = ask, ["freeText"] = freeText };
+        row["question"] = new JsonObject { ["question"] = question, ["choices"] = new JsonArray("yes", "no"), ["observed"] = "Green.", ["recommended"] = "yes", ["ask"] = ask, ["freeText"] = freeText };
         _f.ServeRun(run);
+    }
+
+    [Fact]
+    public async Task A_question_keeps_its_lines_and_indents()
+    {
+        var (page, _) = await Opened();
+        Serve(8, question: "# Plan\r\n\r\n\r\n- one\u001b[31m  item\r   - two\n\n");
+        await page.OpenRun(RunId, Token);
+
+        Assert.Equal("# Plan\n\n- one item\n   - two", Row(page).QuestionText);
     }
 
     [Fact]
