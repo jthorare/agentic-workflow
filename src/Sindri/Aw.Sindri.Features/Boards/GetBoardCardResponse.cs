@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Views;
 
@@ -18,4 +19,8 @@ public sealed record GetBoardCardResponse(AsOf AsOf, BoardCardRow Card, IReadOnl
 
     /// <summary>Where a new reply would go.</summary>
     public CardReplyState? Reply { get; init; }
+
+    /// <summary>The card's status line (seam A), the same as on the board; null, and left out, until W6 fills it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardStatus? Status { get; init; }
 }
