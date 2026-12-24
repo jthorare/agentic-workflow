@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Threading;
@@ -17,6 +18,7 @@ using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Theme;
+using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 using Microsoft.Extensions.Time.Testing;
 
@@ -34,6 +36,8 @@ public sealed class MateLargestTextTests
     public static MatrixTheoryData<string, bool, double> Questions => new(["9b-mate-restart", "9q-mate-start-with-chat"], [false, true], [1, Largest]);
 
     public static MatrixTheoryData<bool, double> Poses => new([false, true], [1, Largest]);
+
+    public static MatrixTheoryData<string, double> ChatButtons => new(["9-mate", "9f-mate-not-arrived", "9k-mate-long-message"], [1, 1.8, 2.4, Largest]);
 
     public static MatrixTheoryData<string, double> Titled => new(PhoneFixtures.Names, [1, 1.5, 2.4, Largest]);
 
@@ -158,7 +162,11 @@ public sealed class MateLargestTextTests
 
         foreach (var title in window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text) && (t.Classes.Contains("phone-large") || t.Classes.Contains("phone-heading"))))
         {
-            Whole(title.Text!, title.TextLayout.TextLines);
+            if (title.FontSize > BodySize(text))
+            {
+                Whole(title.Text!, title.TextLayout.TextLines);
+            }
+
             Assert.True(title.TextLayout.Width <= title.Bounds.Width + 0.5, $"'{title.Text}' is cut at the side");
         }
 
@@ -204,6 +212,159 @@ public sealed class MateLargestTextTests
         Assert.Equal(closed, Area(box, window));
         window.Close();
     });
+
+    [Theory]
+    [MemberData(nameof(ChatButtons))]
+    public Task A_button_in_the_chat_stays_under_the_finger_with_the_keyboard_up(string fixture, double text) => OnUi(text, () =>
+    {
+        var (window, view) = Open(fixture, open: false);
+        Assert.True(Box(window).Focus());
+        Keys(view, open: true);
+
+        AssertPressClicks(window, ChatButton(window, fixture));
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData("9-mate")]
+    [InlineData("9f-mate-not-arrived")]
+    [InlineData("9k-mate-long-message")]
+    public Task A_button_in_the_chat_clicks_at_the_largest_text_with_no_keyboard(string fixture) => OnUi(Largest, () =>
+    {
+        var (window, _) = Open(fixture, open: false);
+
+        AssertPressClicks(window, ChatButton(window, fixture));
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task The_page_lets_go_of_a_touch_that_ends_without_a_release(bool gone) => OnUi(Largest, () =>
+    {
+        var (window, view) = Open("9-mate", open: false);
+        Assert.True(Box(window).Focus());
+        Keys(view, open: true);
+        var button = ChatButton(window, "9-mate");
+        var spot = Spot(window, button);
+        IPointer? finger = null;
+        window.AddHandler(InputElement.PointerPressedEvent, (_, e) => finger = e.Pointer, RoutingStrategies.Tunnel);
+
+        window.MouseDown(spot, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("cramped", view.Classes, StringComparer.Ordinal);
+
+        if (gone)
+        {
+            button.IsVisible = false;
+        }
+        else
+        {
+            finger!.Capture(control: null);
+        }
+
+        Dispatcher.UIThread.RunJobs();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotContain("cramped", view.Classes, StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(1, Largest)]
+    [InlineData(Largest, 1)]
+    public Task A_new_text_size_under_the_keyboard_makes_or_takes_the_room(double from, double to) => OnUi(from, () =>
+    {
+        var (window, view) = Open("9-mate", open: false);
+        Assert.True(Box(window).Focus());
+        Keys(view, open: true);
+        Assert.Equal(from > 1, view.Classes.Contains("cramped"));
+
+        PhoneTextScale.Apply(Application.Current!.Resources, to);
+        Dispatcher.UIThread.RunJobs();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(to > 1, view.Classes.Contains("cramped"));
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData("Joris-Werkstation-Kantoor-Verdieping-2.internal.example.com refused the connection", 1)]
+    [InlineData("Joris-Werkstation-Kantoor-Verdieping-2.internal.example.com refused the connection", Largest)]
+    [InlineData("joris-macbook-pro-16.local", 1)]
+    [InlineData("joris-macbook-pro-16.local", Largest)]
+    public Task A_title_with_a_long_name_stays_as_large_as_the_body_text(string words, double text) => OnUi(text, () =>
+    {
+        var title = new TitleText { Text = words, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16) };
+        title.Classes.Add("phone-heading");
+        var window = new Window { Width = 381, Height = 678, Content = new StackPanel { Children = { title } } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(title.FontSize >= BodySize(text), string.Create(CultureInfo.InvariantCulture, $"the title is {title.FontSize} points, the body text {BodySize(text)}"));
+        if (title.FontSize > BodySize(text))
+        {
+            Whole(words, title.TextLayout.TextLines);
+        }
+
+        window.Close();
+    });
+
+    // PhoneTextScale's body size is 17 points at the default text size
+    private static double BodySize(double text) => 17 * text;
+
+    private static Button ChatButton(Window window, string fixture)
+    {
+        var shown = window.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible);
+        return fixture switch
+        {
+            "9-mate" => shown.Last(static b => b.DataContext is CardLink),
+            "9f-mate-not-arrived" => shown.Last(static b => string.Equals(b.Content as string, "Try again", StringComparison.Ordinal)),
+            _ => shown.Last(static b => string.Equals(b.Content as string, "Show all", StringComparison.Ordinal)),
+        };
+    }
+
+    private static Point Spot(Window window, Button button)
+    {
+        var page = button.FindAncestorOfType<ScrollViewer>()!;
+        button.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+        // why: as somebody reading further up has it, where the chat holds the line at its top still, not its end
+        page.Offset = new Vector(page.Offset.X, Math.Max(0, page.Offset.Y + Area(button, window).Top - Area(page, window).Top));
+        // why: a hit test reads the last frame drawn, and the chat may move the page once more after a layout
+        for (var frame = 0; frame < 2; frame++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        }
+
+        var area = Area(button, window);
+        // why: a large button may be taller than what shows of the chat, so the finger takes the part that shows
+        var seen = area.Intersect(Area(page, window));
+        var spot = seen.Center;
+        var hit = window.InputHitTest(spot) as Visual;
+        Assert.True(seen.Height > 0 && hit is not null && (hit == button || button.IsVisualAncestorOf(hit)), $"the button is at {area}, showing {seen}, and a finger there finds {hit} in {string.Join(" < ", hit?.GetVisualAncestors().Take(8).Select(static v => v.ToString()) ?? [])}");
+        return spot;
+    }
+
+    private static void AssertPressClicks(Window window, Button button)
+    {
+        var clicked = false;
+        button.AddHandler(Button.ClickEvent, (_, _) => clicked = true);
+        var spot = Spot(window, button);
+        var before = Area(button, window);
+
+        window.MouseDown(spot, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Dispatcher.UIThread.RunJobs();
+        // why: a pressed button draws itself a little smaller, so its corner moves under a point
+        var held = Area(button, window);
+        Assert.True(Math.Abs(held.Top - before.Top) <= 1 && Math.Abs(held.Left - before.Left) <= 1, $"the button was at {before}, and under the finger it is at {held}");
+
+        window.MouseUp(spot, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(clicked, "the button was not clicked");
+    }
 
     private static void AssertHint(Window window, bool open, double text)
     {
