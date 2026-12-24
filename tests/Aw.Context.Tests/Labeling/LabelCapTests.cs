@@ -85,7 +85,7 @@ public sealed class LabelCapTests
 
         Assert.True(pass.IsError);
         Assert.Equal("SND-CONTEXT-042", pass.Error.Code);
-        Assert.DoesNotContain("first pack", pass.Error.Message, StringComparison.Ordinal);
+        Assert.StartsWith("the model answered and named no cluster", pass.Error.Message, StringComparison.Ordinal);
     }
 
     private static List<FileCluster> Clusters(int count) =>
