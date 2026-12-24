@@ -12,7 +12,8 @@ namespace Aw.Sindri.Features.ListWorktrees;
 /// <param name="sessions">The collector's snapshot of the live sessions.</param>
 /// <param name="tree">Resolves a folder's real path.</param>
 /// <param name="removals">The trees a remove is deleting right now.</param>
-internal sealed class WorktreeFolders(ISessionSnapshot sessions, IRepoScanTree tree, WorktreeRemovals removals)
+/// <param name="kept">Why the cleanup of ended runs left a tree, or null when there is no cleanup.</param>
+internal sealed class WorktreeFolders(ISessionSnapshot sessions, IRepoScanTree tree, WorktreeRemovals removals, EndedRunKept? kept = null)
 {
     private readonly Dictionary<string, string> _real = new(StringComparer.Ordinal);
 
@@ -36,6 +37,11 @@ internal sealed class WorktreeFolders(ISessionSnapshot sessions, IRepoScanTree t
     /// <summary>Since when a remove of the tree runs (git is deleting it, issue 5497).</summary>
     /// <param name="view">The row.</param>
     /// <returns>The time, or null when no remove of it runs or nobody tracks it.</returns>
+    /// <summary>Why the cleanup of ended runs left the tree at a path, or null.</summary>
+    /// <param name="path">The tree's real path.</param>
+    /// <returns>The reason.</returns>
+    internal string? Kept(string path) => kept?.For(path);
+
     internal DateTimeOffset? RemovingSince(WorktreeView view) => view.WorktreeId is { } id ? removals.Since(id) : null;
 
     /// <summary>The same for a tracked record, before its row is built.</summary>

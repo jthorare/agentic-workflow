@@ -82,7 +82,8 @@ internal sealed class BoardSettleRig : IDisposable
         var repos = new BoardRepos(slice.Profiles, folders, slice.Clock, new DefaultBoardsSeen());
         var inspector = inspect(Trees.Inspector);
         var runTrees = new CardRunWorktrees(views, repos, inspector, Trees.Launch, folders);
-        return new EndedRunTrees(views, repos, runTrees, Trees.Registry, inspector, Trees.Removal, new WorktreeAgents(Sessions, folders, slice.Clock), Trees.Launch, kept, folders, slice.Clock);
+        var checks = new EndedRunChecks(views, inspector, new WorktreeAgents(Sessions, folders, slice.Clock), slice.Clock);
+        return new EndedRunTrees(new EndedRunList(views, repos, runTrees, Trees.Registry, folders), checks, Trees.Removal, Trees.Launch, kept);
     }
 
     /// <summary>The settler of one process.</summary>
