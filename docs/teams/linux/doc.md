@@ -207,7 +207,7 @@ The steps: look for a newer tag, build beside the running version, wait for a mo
 
 ## The first start tells the truth, and the editor shows every exit
 
-The setup screens are owned by work. We give them honest states: a first index build that a restart cut reads "going on", and normal first work shows no warning (L11). The workflow editor is ours. A step's named exits can't be connected today, and work needs that for its board workflows, so L15 goes early.
+The setup screens are owned by work. We give them honest states: a first index build that a restart cut reads "going on", and a stop that somebody asked for no longer reads as a failed build (L11). The workflow editor is ours. A step's named exits can't be connected today, and work needs that for its board workflows, so L15 goes early.
 
 ![The workflow editor with named exits and a changeable start](mockups/editor.png)
 
@@ -328,11 +328,11 @@ Wave 4: 168 issues with the label `team:linux` and no wave label. We take one on
 
 ## What is left of the open work, then 21 new PRs
 
-Read at main `fef41f835f`, 23 December. Every other open PR of the first list is merged. These are left. They waited while main moved a lot, so compare each with main before you build it.
+Read at main `fef41f835f`, 23 December, and brought up to `aaf11dccb1`. Every other open PR of the first list is merged. These are left. They waited while main moved a lot, so compare each with main before you build it.
 
 | Group | PRs and branches | Closes | Watch out |
 |---|---|---|---|
-| Open drafts | #5655, then #5806 | [#5650](https://github.com/jthorare/agentic-workflow/issues/5650), part of [#5677](https://github.com/jthorare/agentic-workflow/issues/5677) | #5806 waits for #5655. Do not merge #5888: the cause of the flaky test (#5660) is not proven. #5569 was compared with main: nothing of it is needed except one test, which has an issue now |
+| Open drafts | #5655, then #5806 | [#5650](https://github.com/jthorare/agentic-workflow/issues/5650), part of [#5677](https://github.com/jthorare/agentic-workflow/issues/5677) | #5806 waits for #5655. Do not merge #5888: the cause of the flaky test (#5660) is not proven. #5569 was compared with main: nothing of it is needed except one test, which is in [#6069](https://github.com/jthorare/agentic-workflow/issues/6069) |
 | On main, not tried yet | #5992 | [#5960](https://github.com/jthorare/agentic-workflow/issues/5960) | Try it once in the app. Then close the issue, or write on it what is left. The speed of #6019 is measured in L13, and the speed of #5988 with [#5981](https://github.com/jthorare/agentic-workflow/issues/5981), see Speed. For [#5981](https://github.com/jthorare/agentic-workflow/issues/5981) see the warning under Speed |
 | Small fixes without a card | [#5770](https://github.com/jthorare/agentic-workflow/issues/5770) (cleanup deletes untracked files), [#6069](https://github.com/jthorare/agentic-workflow/issues/6069) (rare ways to lose work or money) and [#6047](https://github.com/jthorare/agentic-workflow/issues/6047) (a merged card's clean-up deletes ignored files) | themselves | #5770 and #6047 lose data, so they go first. The check for ignored files that #6047 needs is on main (`IgnoredFiles.Worth`) |
 | Leftovers of the merges, wave 4 | [#6057](https://github.com/jthorare/agentic-workflow/issues/6057) (a PR can stay red after a green rerun; three old texts), [#6058](https://github.com/jthorare/agentic-workflow/issues/6058) (three Mate texts), [#6062](https://github.com/jthorare/agentic-workflow/issues/6062) (no test calls the usage route), [#6056](https://github.com/jthorare/agentic-workflow/issues/6056) (how much Claude usage is left) | themselves | Take one when you touch its file. #6058 fits L5 |

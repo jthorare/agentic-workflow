@@ -1,6 +1,6 @@
 # Who owns which issue
 
-Every open issue has one row in `ownership.tsv`: 398 issues, read on 2026-12-23 at main `fef41f835f`. `python3 -I check-ownership.py` compares it with the open issues on GitHub. Whoever opens an issue adds its row, or the check fails. `[validate]` issues need none.
+Every open issue has one row in `ownership.tsv`: 398 issues, read on 2026-12-23 at main `fef41f835f` and brought up to `aaf11dccb1`. `python3 -I check-ownership.py` compares it with the open issues on GitHub. Whoever opens an issue adds its row, or the check fails. `[validate]` issues need none.
 
 ## Counts
 

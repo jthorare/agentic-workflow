@@ -94,7 +94,7 @@ Nine are daily annoyances (wave 1), and two are wave 2: the release itself, and 
 
 ### First job: the check [#6073](https://github.com/jthorare/agentic-workflow/issues/6073)
 
-The Mate chat is on main, the server's part (#6053) and the phone's part (#6072). Nobody has seen it on a Mac yet. The check asks for a build of 3b62b73528 and a look at the Mate screens, with sample data only. A fault it finds becomes an issue.
+The Mate chat is on main, the server's part (#6053) and the phone's part (#6072). Nobody has seen it on a Mac yet. The check asks for a build of 3b62b73528 and a look at the Mate screens, with sample data only. A fault it finds becomes an issue. Then comes the open draft on top of #6072: it repairs two small flaws of the chat.
 
 ### When the phone code changes hands
 

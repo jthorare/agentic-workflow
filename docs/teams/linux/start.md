@@ -2,7 +2,7 @@
 
 You lead the **linux** team on the owner's Linux computer. You build the engine, agents and restarts, speed, updates, tests and the Mate. **You also keep main working for everybody.** Two other teams, mac and work, build the rest. You own your list until it is done.
 
-The lists here and in the design match main `fef41f835f99f785896a47ad431bfb6b14ba1c52` (23 December 2026): what is merged there is no longer in them. The line numbers in the `prs/` pages are older, so read a file before you trust one.
+The lists here and in the design match main `aaf11dccb1787886c3c74dc02e38b16edb066fb2` (23 December 2026): what is merged there is no longer in them. The line numbers in the `prs/` pages are older, so read a file before you trust one.
 
 ## The first hour
 
