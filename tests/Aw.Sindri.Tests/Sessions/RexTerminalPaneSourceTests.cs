@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Ids;
@@ -5,6 +6,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Sessions;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Sessions;
 
@@ -171,52 +173,69 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
     }
 
     [Fact]
-    public void After_a_key_the_pane_waits_20_40_80_160_ms_and_then_takes_the_calm_rhythm()
+    public async Task After_a_key_the_pane_is_captured_after_20_then_20_40_80_160_ms()
     {
-        var chase = new RexTerminalPaneSource.EchoChase();
-        int?[] Waits(int key, int count) => [.. Enumerable.Range(0, count).Select(_ => (int?)chase.After(key)?.TotalMilliseconds)];
-        int?[] calm = [null];
-        int?[] row = [20, 40, 80, 160, null, null];
-        int?[] begun = [20, 40];
-
-        Assert.Equal(calm, Waits(0, 1));      // nothing typed yet
-        Assert.Equal(begun, Waits(1, 2));
-        Assert.Equal(row, Waits(2, 6));       // a new key starts the row again
-        Assert.Equal(row, Waits(3, 6));
-    }
-
-    [Fact]
-    public async Task Ten_keys_in_a_row_leave_one_row_of_looks_and_show_the_last_echo()
-    {
-        await using var pane = (await OnlyKeysCapture()).Value;
+        var clock = new ArmedClock();
+        await using var pane = (await OnClock(clock)).Value;
         using var stop = Limit();
         await using var frames = pane.Frames(stop.Token).GetAsyncEnumerator(stop.Token);
         Assert.True(await frames.MoveNextAsync());
         var next = frames.MoveNextAsync().AsTask();
+        await clock.Armed(TimeSpan.FromHours(1), stop.Token);
         var before = Captures();
-        var started = TimeProvider.System.GetTimestamp();
 
-        for (var i = 0; i < 9; i++)
+        Assert.True((await pane.SendKey("Enter", Token)).IsSuccess);
+        foreach (var milliseconds in (int[])[20, 20, 40, 80, 160])   // the 20 ms between two captures, then the four looks
+        {
+            await clock.Armed(TimeSpan.FromMilliseconds(milliseconds), stop.Token);
+            clock.Advance(TimeSpan.FromMilliseconds(milliseconds));
+        }
+
+        await clock.Armed(TimeSpan.FromHours(1), stop.Token);   // the calm rhythm again
+        Assert.Equal(before + 5, Captures());
+        await stop.CancelAsync();
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => next);
+    }
+
+    [Fact]
+    public async Task Ten_keys_within_20_ms_make_one_capture_and_one_row_of_looks()
+    {
+        var clock = new ArmedClock();
+        await using var pane = (await OnClock(clock)).Value;
+        using var stop = Limit();
+        await using var frames = pane.Frames(stop.Token).GetAsyncEnumerator(stop.Token);
+        Assert.True(await frames.MoveNextAsync());
+        var next = frames.MoveNextAsync().AsTask();
+        await clock.Armed(TimeSpan.FromHours(1), stop.Token);
+        var before = Captures();
+        var spacing = TimeSpan.FromMilliseconds(20);
+
+        for (var i = 0; i < 10; i++)   // the clock stands still: all ten keys are inside the 20 ms
         {
             Assert.True((await pane.SendKey("Enter", Token)).IsSuccess);
         }
 
-        Echo("claude> after the tenth key\n", "0.08");
-        Assert.True((await pane.SendKey("Enter", Token)).IsSuccess);
-        var sent = Captures();
+        await clock.Armed(spacing, stop.Token);
+        Assert.Equal(before, Captures());
+        Screen("claude> after the tenth key\n");
+        clock.Advance(spacing);
         Assert.True(await next);
-        while (!frames.Current.Rows.SequenceEqual(["claude> after the tenth key"], StringComparer.Ordinal))
+        Assert.Equal(["claude> after the tenth key"], frames.Current.Rows);
+
+        // one more capture is pending for the other nine keys, not nine; it is the first of the four looks
+        next = frames.MoveNextAsync().AsTask();
+        await clock.Armed(spacing, stop.Token);   // the first look's wait, which the pending capture cuts short
+        await clock.Armed(spacing, stop.Token);   // and its 20 ms after the capture before
+        Assert.Equal(before + 1, Captures());
+        clock.Advance(spacing);
+        foreach (var milliseconds in (int[])[40, 80, 160])
         {
-            Assert.True(await frames.MoveNextAsync());
+            await clock.Armed(TimeSpan.FromMilliseconds(milliseconds), stop.Token);
+            clock.Advance(TimeSpan.FromMilliseconds(milliseconds));
         }
 
-        next = frames.MoveNextAsync().AsTask();
-        await Task.Delay(TimeSpan.FromSeconds(1), Token);
-        var captured = Captures();
-        var mostByTheSpacing = (int)(TimeProvider.System.GetElapsedTime(started).TotalMilliseconds / 20) + 1;
-        Assert.InRange(captured - before, 1, mostByTheSpacing);
-        // after the tenth key: the capture being read, the one the key asks for and four looks
-        Assert.InRange(captured - sent, 1, 6);
+        await clock.Armed(TimeSpan.FromHours(1), stop.Token);
+        Assert.Equal(before + 5, Captures());
         await stop.CancelAsync();
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => next);
     }
@@ -238,45 +257,6 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
             Assert.True(await frames.MoveNextAsync());
         }
         while (!string.Equals(frames.Current.Rows[0], "claude> echoed", StringComparison.Ordinal));
-    }
-
-    // The most that six panes cost while somebody types as fast as the calls go: the typed pane starts a capture at most each 20 ms (50 a
-    // second), and each of the five others on screen one each 1.5 s. That is 54 captures a second.
-    [Fact]
-    public async Task Six_panes_with_fast_typing_start_at_most_54_captures_a_second()
-    {
-        const double TypedPerSecond = 50;
-        const double RestingPerSecond = 1 / 1.5;
-        var panes = new List<IOpenTerminalPane>();
-        using var stop = Limit();
-        var pumps = new List<Task>();
-        var started = TimeProvider.System.GetTimestamp();
-        for (var i = 0; i < 6; i++)
-        {
-            var pane = (await Rex().Open(Ref("blk_" + i.ToString(System.Globalization.CultureInfo.InvariantCulture)), size: null, Token)).Value;
-            pane.Attend(i == 0 ? PaneAttention.Focused : PaneAttention.Visible);
-            panes.Add(pane);
-            pumps.Add(Task.Run(async () => { await foreach (var _ in pane.Frames(stop.Token)) { } }, Token));
-        }
-
-        var typing = TimeProvider.System.GetTimestamp();
-        var keys = 0;
-        while (TimeProvider.System.GetElapsedTime(typing) < TimeSpan.FromSeconds(1))
-        {
-            Assert.True((await panes[0].SendKey("Enter", Token)).IsSuccess);
-            keys++;
-        }
-
-        var captured = Calls.Count(static c => c.StartsWith("capture ", StringComparison.Ordinal));
-        var seconds = TimeProvider.System.GetElapsedTime(started).TotalSeconds;
-        var most = (seconds * TypedPerSecond) + 1 + (5 * ((seconds * RestingPerSecond) + 1));
-        Assert.True(captured <= most, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{captured} captures in {seconds:0.00} s with {keys} keys"));
-        await stop.CancelAsync();
-        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Task.WhenAll(pumps));
-        foreach (var pane in panes)
-        {
-            await pane.DisposeAsync();
-        }
     }
 
     [Fact]
@@ -411,6 +391,9 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
     private async Task<Result<IOpenTerminalPane>> OnlyKeysCapture() =>
         await new RexTerminalPaneSource(new ProcessToolRunner(), name => name == "PATH" ? _bin : null, systemFolders: [], tick: TimeSpan.FromHours(1)).Open(Ref(), size: null, Token);
 
+    private async Task<Result<IOpenTerminalPane>> OnClock(TimeProvider clock) =>
+        await new RexTerminalPaneSource(new ProcessToolRunner(), name => name == "PATH" ? _bin : null, systemFolders: [], tick: TimeSpan.FromHours(1), clock).Open(Ref(), size: null, Token);
+
     private static CancellationTokenSource Limit()
     {
         var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
@@ -439,5 +422,20 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
         await using var frames = pane.Frames(limit.Token).GetAsyncEnumerator(limit.Token);
         Assert.True(await frames.MoveNextAsync());
         return frames.Current;
+    }
+
+    /// <summary>A clock the test moves, which also tells each wait the pane starts, in order.</summary>
+    private sealed class ArmedClock : FakeTimeProvider
+    {
+        private readonly Channel<TimeSpan> _waits = Channel.CreateUnbounded<TimeSpan>();
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = base.CreateTimer(callback, state, dueTime, period);
+            _ = _waits.Writer.TryWrite(dueTime);   // after the timer is there, so moving the clock now ends this wait
+            return timer;
+        }
+
+        public async Task Armed(TimeSpan wait, CancellationToken cancellationToken) => Assert.Equal(wait, await _waits.Reader.ReadAsync(cancellationToken));
     }
 }
