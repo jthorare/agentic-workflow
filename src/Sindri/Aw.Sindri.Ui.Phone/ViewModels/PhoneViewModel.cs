@@ -50,7 +50,7 @@ internal sealed class PhoneViewModel : ObservableObject
         Changed();
         Session.Suspend();
         var left = _screens.Leave();
-        _left = Task.WhenAll(_left, left);   // a close that still runs is waited for too
+        _left = Both(_left, left);   // a close that still runs is waited for too
         return left;
     }
 
@@ -83,9 +83,16 @@ internal sealed class PhoneViewModel : ObservableObject
         }
     }
 
+    // why: what failed before was thrown to whoever waited for it then; kept, it would fail every later return and unlock
+    private static async Task Both(Task before, Task next)
+    {
+        await before.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await next.ConfigureAwait(false);
+    }
+
     private async Task Close(Task before)
     {
-        await before.ConfigureAwait(true);
+        await before.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         await Session.StopAll().ConfigureAwait(true);
         _screens.Locked();
     }
