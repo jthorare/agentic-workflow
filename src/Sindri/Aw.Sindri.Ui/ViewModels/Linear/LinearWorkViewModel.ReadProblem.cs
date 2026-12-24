@@ -63,7 +63,8 @@ internal sealed partial class LinearWorkViewModel
         OnChanged(nameof(OlderText));
     }
 
-    // The last read failed: the rows and the filters stay, marked with the time of the last good read. With no good read yet, a line stands where the rows go.
+    // The last read failed: the rows and the filters stay, marked with the time of the last good read. With no row to keep, a line stands where the rows go,
+    // so neither "none assigned" nor an empty panel stands beside the failure. A failed "Show more" leaves a good full read's words as they are.
     private void ReadFailed(LinearReadProblem problem, Error error)
     {
         IsLoading = false;
@@ -73,7 +74,7 @@ internal sealed partial class LinearWorkViewModel
         ReadProblemText = problem == LinearReadProblem.Unreachable ? Labels.LinearSindriDown : Labels.LinearReadRefused(Labels.LinearReadReason(error));
         ShowsReadProblem = true;
         AsOfText = _list is not null && _lastGood is { } at ? Labels.LinearAsOf(Clock(at)) : string.Empty;
-        if (_list is null)
+        if (Mine.Rows.Count == 0 && !_onlyMoreFailed)
         {
             Mine.Unread(Labels.LinearListUnread);
         }

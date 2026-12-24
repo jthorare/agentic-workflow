@@ -85,7 +85,39 @@ public sealed class LinearWorkReadProblemTests
 
         await work.Refresh(LinearFixture.Url, Token);
 
-        Assert.False(work.ShowsNoMatch);
+        Assert.Equal((false, "Couldn't load your issues"), (work.ShowsNoMatch, work.Mine.Empty));
+    }
+
+    [Theory]
+    [InlineData(true)]    // no team issue either
+    [InlineData(false)]   // the team rows stay beside the empty "Assigned to you"
+    public async Task After_a_failed_read_an_empty_list_does_not_still_say_that_none_is_assigned(bool noTeamIssue)
+    {
+        _f.Mine = LinearFixture.Nothing("mine");
+        _f.Teams = noTeamIssue ? LinearFixture.Nothing("teams") : _f.Teams;
+        var work = await _f.Shown(Token);
+        Assert.Equal("No open issues assigned to you", work.Mine.Empty);
+        var teamRows = work.Teams.Rows.Count;
+        ListAnswers(Refusal("SND-LEDGER-002", "the ledger is busy"));
+
+        await work.Refresh(LinearFixture.Url, Token);
+
+        Assert.Equal(("Couldn't load your issues", string.Empty, teamRows), (work.Mine.Empty, work.Mine.Count, work.Teams.Rows.Count));
+    }
+
+    [Fact]
+    public async Task A_failed_Show_more_keeps_the_true_none_assigned_line_of_the_good_read_above_it()
+    {
+        _f.Mine = LinearFixture.Nothing("mine");
+        var teams = LinearFixture.Golden("teams-page2");
+        (teams["next"], teams["total"]) = ("cursor-1", 60);
+        _f.Teams = LinearFixture.Served(teams);
+        var work = await _f.Shown(Token);
+        ListAnswers(Refusal("SND-LEDGER-002", "the ledger is busy"));
+
+        await work.ShowMore();
+
+        Assert.Equal((true, "No open issues assigned to you"), (work.ShowsReadProblem, work.Mine.Empty));
     }
 
     [Fact]

@@ -159,6 +159,51 @@ internal sealed partial class LinearWorkView : UserControl
 
     private void OnClearFilters(object? sender, RoutedEventArgs e) => Work?.ClearFilters();
 
-    private void OnShowMore(object? sender, RoutedEventArgs e) => _ = Work?.ShowMore();
+    private void OnShowMore(object? sender, RoutedEventArgs e) => _ = ShowMore();
+
+    private void OnRetryList(object? sender, RoutedEventArgs e) => _ = RetryList();
+
+    // A failed "Show more" says why at the top of the page: focus on the line's Retry brings it into view (#5259).
+    private async Task ShowMore()
+    {
+        if (Work is not { } work)
+        {
+            return;
+        }
+
+        var rows = Shown(work);
+        await work.ShowMore().ConfigureAwait(true);
+        if (work.ShowsReadProblem && Shown(work) == rows)
+        {
+            Dispatcher.UIThread.Post(() => LinearReadRetry.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
+        }
+    }
+
+    // A Retry that works takes its own button away: the focus it held goes to the first row, or to the first filter when there is no row.
+    private async Task RetryList()
+    {
+        if (Work is not { } work)
+        {
+            return;
+        }
+
+        var held = LinearReadRetry.IsFocused;
+        await work.RetryStrip().ConfigureAwait(true);
+        if (!held || work.ShowsReadProblem)
+        {
+            return;
+        }
+
+        if (work.Mine.Rows.Concat(work.Teams.Rows).FirstOrDefault() is { } first)
+        {
+            OnFocusRequested(this, new FocusRequestedEventArgs(first.Key, onlyIfLost: false));
+        }
+        else
+        {
+            OnFilterFocusRequested(this, EventArgs.Empty);
+        }
+    }
+
+    private static int Shown(LinearWorkViewModel work) => work.Mine.Rows.Count + work.Teams.Rows.Count;
 }
 #pragma warning restore MA0182

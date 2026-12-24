@@ -6,7 +6,7 @@ internal enum LinearReadProblem
     /// <summary>The last read answered.</summary>
     None,
 
-    /// <summary>Nothing answered (SND-UI-001, SND-UI-002): "Sindri isn't answering".</summary>
+    /// <summary>Nothing answered (SND-UI-001, or SND-UI-002 that is not a passed deadline): "Sindri isn't answering".</summary>
     Unreachable,
 
     /// <summary>The running Sindri has no Linear routes (a bare 404): an older build than the app.</summary>

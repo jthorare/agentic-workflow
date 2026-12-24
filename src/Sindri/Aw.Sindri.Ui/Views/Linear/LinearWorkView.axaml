@@ -196,7 +196,7 @@
       <WrapPanel Grid.Column="1" ItemSpacing="6" LineSpacing="6">
         <TextBlock x:Name="LinearReadLine" Classes="caption subtle" Text="{Binding ReadProblemText}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.Name="{Binding ReadProblemText}" />
         <TextBlock x:Name="LinearAsOf" Classes="caption subtle" Text="{Binding AsOfText}" VerticalAlignment="Center" AutomationProperties.Name="{Binding AsOfText}" />
-        <Button x:Name="LinearReadRetry" Content="{Binding RetryText}" Click="OnRetryStrip" VerticalAlignment="Center" AutomationProperties.Name="{Binding RetryText}" />
+        <Button x:Name="LinearReadRetry" Content="{Binding RetryText}" Click="OnRetryList" VerticalAlignment="Center" AutomationProperties.Name="{Binding RetryText}" />
       </WrapPanel>
     </Grid>
 
