@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Interpolation;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Graph.Expressions;
 using Aw.Sindri.Core.Graph.Templates;
 using Aw.Sindri.Core.NeedsYou;
 using Aw.Sindri.Core.Views;
@@ -306,7 +307,8 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
     }
 
     [Theory]
-    [InlineData("finished", "true", "done", null)]
+    [InlineData("reviewed", "true", "done", null)]
+    [InlineData("reviewed", "false", "stopped", null)]
     [InlineData("finished", "false", "stopped", null)]
     [InlineData("idle", null, "nothing", null)]
     [InlineData("expired", null, "stopped", null)]
@@ -323,13 +325,25 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
     }
 
     // why: an agent that stops on unclear scope still ends its step well, so only what it reports tells the run from a built one
-    [Fact]
-    public void A_build_or_review_that_reports_it_is_blocked_is_not_done()
+    [Theory]
+    [InlineData(false, false, "done", "Built on {{build.branch}} and reviewed.")]
+    [InlineData(true, false, "stopped", "The build step stopped: {{build.summary}}")]
+    [InlineData(false, true, "stopped", "The review step stopped: {{review.summary}}")]
+    public void A_build_or_review_that_reports_it_is_blocked_is_not_done(bool build, bool review, string kind, string text)
     {
         var spec = GraphTemplates.Find(Plan)!.Spec;
-
         Assert.All(["build", "review"], id => Assert.Equal("boolean", spec.Nodes.Single(n => n.Id.Value == id).Config["outputs"]!["blocked"]!.GetValue<string>()));
-        Assert.Equal("build.blocked == false and review.blocked == false", spec.Nodes.Single(static n => n.Id.Value == "finished").Config["when"]!.GetValue<string>());
+
+        var node = spec.Nodes.Single(static n => n.Id.Value == "finished");
+        while (node.Type == "condition")
+        {
+            Assert.True(ConditionExpression.TryParse(node.Config["when"]!.GetValue<string>(), out var when, out var error), error);
+            var taken = when!.Evaluate(reference => JsonValue.Create(reference == "build.blocked" ? build : review)) ? "true" : "false";
+            var from = node.Id;
+            node = spec.Nodes.Single(n => n.Id == spec.Edges.Single(e => e.From == from && e.Output == taken).To);
+        }
+
+        Assert.Equal(("run_outcome", kind, text), (node.Type, node.Config["kind"]!.GetValue<string>(), node.Config["text"]!.GetValue<string>()));
     }
 
     [Fact]
