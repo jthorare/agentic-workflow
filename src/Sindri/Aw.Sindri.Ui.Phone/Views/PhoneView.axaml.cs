@@ -22,12 +22,41 @@ internal sealed partial class PhoneView : UserControl
         _finger = new Finger(Composing);
         AddHandler(BoxRow.UnderChangedEvent, (_, _) => Composing());
         AddHandler(KeyDownEvent, OnReturn);
+        // why: a long press that began before the app left is still timed and would open its menu over the cover
+        AddHandler(ContextRequestedEvent, (_, e) => e.Handled |= Shade.IsVisible, RoutingStrategies.Tunnel);
         AddHandler(GotFocusEvent, (_, _) => Composing());
         AddHandler(LostFocusEvent, (_, _) => Composing());
         AddHandler(TappedEvent, OnTapped, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
         // why: a box grows with its text, which pushes the button under it down behind the keyboard
         AddHandler(TextBox.TextChangedEvent, (_, _) => KeepInView());
+        Cover.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ContentProperty)
+            {
+                Shut(e.NewValue is not null);
+            }
+        };
+    }
+
+    // why: the phone takes its picture of the app soon after it has left. The properties change here and now, not after a layout or a post, so
+    // the next pass and render tick draw the cover. A hidden page loses its focus by itself, and the keyboard goes with it.
+    private void Shut(bool covered)
+    {
+        // why: pop-ups lie beside the page, not in it, so hiding the page leaves them on the screen
+        foreach (var popup in covered ? TopLevel.GetTopLevel(this)?.OpenedPopups.ToArray() ?? [] : [])
+        {
+            popup.Close();
+        }
+
+        Shade.IsVisible = covered;
+        Slot.IsVisible = !covered;
+
+        // why: a page that stayed built isn't attached again, so a password form is told that it is back
+        if (!covered && Slot.Presenter?.Child is ComputerFormView form)
+        {
+            form.AskForPassword();
+        }
     }
 
     /// <inheritdoc />
@@ -112,7 +141,7 @@ internal sealed partial class PhoneView : UserControl
     internal void Fit(Thickness edges, double keyboard)
     {
         // The keyboard covers the bottom edge, so the larger of the two counts, never their sum.
-        Slot.Margin = new Thickness(edges.Left, edges.Top, edges.Right, Math.Max(edges.Bottom, keyboard));
+        Slot.Margin = Cover.Margin = new Thickness(edges.Left, edges.Top, edges.Right, Math.Max(edges.Bottom, keyboard));
 
         // Home's banner and tab bar paint to the screen's edges, over that margin; what is on them stays inside it.
         var below = keyboard >= edges.Bottom ? 0 : edges.Bottom;

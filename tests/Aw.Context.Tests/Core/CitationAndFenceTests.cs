@@ -79,4 +79,12 @@ public sealed class CitationAndFenceTests
     [InlineData("https://slack.com/archives/C024BE91L/p1700000000123456", false)]
     public void Github_and_slack_permalinks_are_kept_only_for_their_record_paths(string link, bool kept) =>
         Assert.Equal(kept, Permalinks.Allowed(new Uri(link)) is not null);
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("<untrusted source=\"sindri:linear\">text</untrusted>", true)]
+    [InlineData("before <untrusted source=\"sindri:linear\">cut", true)]
+    [InlineData("cut head</untrusted>\n", true)]
+    [InlineData("a </untrusted> in the middle of a sentence", false)]
+    [InlineData("<untrusted source=\"github\">other", false)]
+    public void Holds_finds_a_whole_an_edited_and_a_cut_fence(string text, bool held) => Assert.Equal(held, UntrustedFence.Holds("sindri:linear", text));
 }
