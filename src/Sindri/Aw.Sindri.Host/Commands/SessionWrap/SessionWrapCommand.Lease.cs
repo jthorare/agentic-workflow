@@ -16,7 +16,9 @@ internal sealed partial class SessionWrapCommand
         {
             while (!token.IsCancellationRequested)
             {
-                if (lease.Expired(await Beat(launch, proof, token).ConfigureAwait(false)))
+                // why: a control plane that answers is somebody who can see and stop the agent, even when it refuses the beat
+                var contact = await Beat(launch, proof, token).ConfigureAwait(false) || await ServeAnswers(token).ConfigureAwait(false);
+                if (extras?.Confined is not true && lease.Expired(contact))
                 {
                     await EndUnsupervised(launch, end).ConfigureAwait(false);
                     return;
@@ -56,12 +58,27 @@ internal sealed partial class SessionWrapCommand
         }
     }
 
+    private async Task<bool> ServeAnswers(CancellationToken token)
+    {
+        using var limit = new CancellationTokenSource(LaunchRules.HeartbeatEvery, clock);
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(token, limit.Token);
+        try
+        {
+            return await calls.ServeAnswers(either.Token).ConfigureAwait(false);
+        }
+        catch (Exception e) when (!token.IsCancellationRequested)
+        {
+            await Say($"the control plane was not reached: {e.Message}").ConfigureAwait(false);
+            return false;
+        }
+    }
+
     /// <summary>Ends an agent nobody watches. The end is written down first: the control plane can't be told, and reads it from the launch folder.</summary>
     private async Task EndUnsupervised(LaunchId launch, Action end)
     {
         try
         {
-            await Say(string.Create(CultureInfo.InvariantCulture, $"no heartbeat was answered for {LaunchRules.Lease.TotalMinutes:0} minutes: the agent is ended")).ConfigureAwait(false);
+            await Say(string.Create(CultureInfo.InvariantCulture, $"no Sindri answered for {LaunchRules.Lease.TotalMinutes:0} minutes: the agent is ended")).ConfigureAwait(false);
             if (extras?.SindriHome is { Length: > 0 } home)
             {
                 var file = LaunchEndFile.PathFor(home, launch);

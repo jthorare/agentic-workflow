@@ -11,6 +11,16 @@ internal sealed partial class ControlPlaneClient
     /// <param name="found">The probe's successful answer.</param>
     internal void Remember((ControlEndpoint Endpoint, Ping Ping) found) => _found = found;
 
+    /// <summary>Pings the control plane this home records, reading the record now and not the one an earlier call found: it may have restarted.</summary>
+    /// <param name="ct">Cancels the ping.</param>
+    /// <returns>True when it answers with the recorded pid and epoch.</returns>
+    internal async Task<bool> Answers(CancellationToken ct)
+    {
+        var found = await probe.Check(ct).ConfigureAwait(false);
+        _found = found.IsSuccess ? found : null;
+        return found.IsSuccess;
+    }
+
     /// <summary>The control plane: the answer of an earlier successful ping of this process, else a ping now. A failed call forgets it.</summary>
     private async ValueTask<Result<(ControlEndpoint Endpoint, Ping Ping)>> Find(CancellationToken ct)
     {
