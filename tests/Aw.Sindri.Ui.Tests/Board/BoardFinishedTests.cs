@@ -72,6 +72,20 @@ public sealed class BoardFinishedTests
     }
 
     [Fact]
+    public async Task A_closed_fold_asks_for_no_more_than_the_usual_rows()
+    {
+        var hub = await Shown(sent: 30, count: 30);
+        await hub.Finished.ToggleAsync(Token);
+        await hub.Finished.MoreAsync(Token);
+
+        await hub.Finished.ToggleAsync(Token);
+        await hub.Refresh(_url, Token);
+
+        Assert.Equal("get brd_1", _server.BoardCallLog.Last(static c => c.StartsWith("get", StringComparison.Ordinal)));
+        Assert.Equal((2, "Show all 30"), (hub.Finished.Rows.Count, hub.Finished.MoreText));
+    }
+
+    [Fact]
     public async Task The_filter_box_filters_the_open_fold_through_every_card()
     {
         var hub = await Shown(sent: 30, count: 30);

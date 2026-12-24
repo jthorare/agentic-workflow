@@ -72,6 +72,13 @@ internal sealed class BoardFinishedViewModel(Func<BoardFinishedCard, Cancellatio
     {
         IsOpen = !IsOpen;
         OnChanged(nameof(Chevron));
+        if (!IsOpen)
+        {
+            // why: a closed fold draws nothing, so the board's later reads ask for no more than the usual rows
+            (Take, _read) = (Shown, [.. _read.Take(Shown)]);
+            Draw();
+        }
+
         return ReadForFilterAsync(cancellationToken);
     }
 
