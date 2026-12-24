@@ -9,7 +9,7 @@ namespace Aw.Context.Infrastructure.Labeling;
 
 /// <summary>
 /// The generate step of a labeling pass (spec §6.1 step 1, §6.2): clusters in packs sized by their real scrubbed text against the smallest prompt budget of the labeling route, asking for a number of candidate labels per cluster.
-/// A model error or the token cap after some packs answered keeps their labels and marks the pass incomplete; before any answer it is the error (SND-CONTEXT-042 for a first pack over the cap), or a note naming the fix when the model is simply not there.
+/// A model error or the token cap after some packs answered keeps their labels and marks the pass incomplete; before any answer it is the error; the cap before any cluster is named is SND-CONTEXT-042, or a note naming the fix when the model is simply not there.
 /// </summary>
 /// <param name="model">The model port.</param>
 /// <param name="egress">Scrubs every path (and, with <paramref name="scrubLabels"/>, every label).</param>

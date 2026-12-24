@@ -6,7 +6,7 @@ using Aw.Kernel;
 namespace Aw.Context.Infrastructure.Labeling;
 
 /// <summary>
-/// Names clusters with a model through <see cref="IModelPort"/>, within a token cap (SND-CONTEXT-042 when not even the first pack fits). It sends file paths only, scrubbed, in packs sized for the smallest prompt budget of the labeling route
+/// Names clusters with a model through <see cref="IModelPort"/>, within a token cap (SND-CONTEXT-042 when the cap is reached before any cluster is named). It sends file paths only, scrubbed, in packs sized for the smallest prompt budget of the labeling route
 /// (<see cref="LabelGenerator"/>); what comes back is untrusted text, so a label is cleaned (control characters, runs of spaces, 60 characters) and only an id that was asked about is kept. A model error or the cap after some packs answered keeps their labels and
 /// marks the pass incomplete; before any answer it is the error.
 /// </summary>
