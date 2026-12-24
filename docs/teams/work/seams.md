@@ -1,6 +1,6 @@
 # Seams of the work team
 
-Version 3, 2026-12-23. Written against `main` at 451af9508d, with the merges up to fef41f835f worked in. `work` owns this file.
+Version 4, 2026-12-23. Written against `main` at 451af9508d, with the merges up to fef41f835f worked in. `work` owns this file.
 `linux/seams.md` comes first: it holds the wake contract, the seat of a card and the shared files table. This file adds only what `work` builds and others read.
 To change a seam here: open an issue titled `[seam] <name>` with the label `team:work`.
 Everything here is an agent default unless it says "owner decision".
@@ -52,8 +52,8 @@ The words of this table are settled by W6. What the panel shows for each state o
 Owner decision: a card's Mate merges on its own only where the owner allowed it for that board or card.
 
 - Board: `merge` is `ask` (default) or `alone`. Card: `inherit` (default), `ask` or `alone`. The card wins.
-- `POST /sindri/boards/{board}/merge-permission` and `POST /sindri/board-cards/merge-permission`. Class `owner`: an agent session gets `SND-AUTH-002`. A paired phone may read it, not change it.
-- `POST /sindri/board-cards/merge` with `{card, head, requestId}` is the only way a Sindri agent merges from a card. Effect `checked` (seam 5 of `linux/seams.md`): before it merges, it reads whether the pull request already merged.
+- `POST /sindri/boards/{board}/merge-permission` and `POST /sindri/board-cards/merge-permission`. Class `owner`: an agent session gets `SND-AUTH-002`, except on a mission's card, through the mission's own route. A paired phone may read it, not change it.
+- `POST /sindri/board-cards/merge` with `{card | pull, head, requestId}` is the only merge step in Sindri. A card, the review page and a mission (W29) use it. A pull request without a card always counts as `ask`. Effect `checked` (seam 5 of `linux/seams.md`): before it merges, it reads whether the pull request already merged.
 
 It merges when all of these hold at that moment. Otherwise it answers `409` with every reason, each with a plain sentence:
 
@@ -65,7 +65,11 @@ It merges when all of these hold at that moment. Otherwise it answers `409` with
 | `SND-MERGE-004` | The card has an open question. |
 | `SND-BOARD-003` | Hands-off or removed (exists today). |
 
-Owner decision: the owner's drag to Done merges, without another question. It calls this route with the head on the screen. If a check fails, the card stays in its column with every reason, and nothing merges later by itself. A move by an agent or a workflow is never a yes.
+Each merge records who allowed it: the owner's press or drag, or the permission, its date and who gave it.
+
+Owner decision: on a card of a mission, an agent session may set "on its own", but never on a card it worked on (D2 and D8 of the missions spec). The home Mate counts as an agent session and is named. Outside missions only the owner gives the permission.
+
+Owner decision: the owner's drag to Done merges, without another question. It calls this route with the head on the screen. If a check fails, the card stays in its column with every reason, and nothing merges later by itself. A move by an agent or a workflow is never a yes. Neither is the answer of an agent session to the question before a merge: only the owner's own answer counts, in the app or on the paired phone.
 
 Owner decision: where the permission is `alone`, the route takes a pull request out of draft itself, after all checks passed. Where it is `ask`, the route does that only after the owner's press or drag, right before the merge. A pull request marked as partly proven stays a draft.
 

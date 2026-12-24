@@ -1,6 +1,7 @@
 # Seams of the linux team
 
-Version 5, 2026-12-23. Written against `main` at fef41f835f. `linux` owns this file. `work` and `mac` build on it.
+Version 8, 2026-12-23. Written against `main` at fef41f835f. `linux` owns this file. `work` and `mac` build on it.
+**New in version 8, for work and mac:** 1 - `POST /sindri/attachments` takes a file without a card too. Then it is for the home Mate, and only the Mate may read it. 2 - From L46 on `POST /sindri/boards/cards/{card}/reply` takes `attachments`, by the same rules as the wake call.
 To change a seam: open an issue titled `[seam] <name>` with the label of the linux team. A seam changes only in this file, and only after the teams named in it have answered.
 Words: a **seat** is the one place on a card where an agent may work. A **step agent** is the agent a workflow step started. A **card's Mate** is the agent that takes typing when no step agent runs. A **launch** is one started agent session, with an id `LCH-...`.
 Everything here is an agent default unless it says "owner decision".
@@ -25,39 +26,50 @@ Request:
 
 | Field | Type | Rule |
 |---|---|---|
-| `requestId` | lower-case UUID | Required. The same request again gives the first answer again and sends nothing. "The same" means the same `text`, `provider`, `model` and `expectSeat`. This is looked at before `expectSeat`. A field that is left out and a field that is null count as the same value. |
+| `requestId` | lower-case UUID | Required. The same request again gives the first answer again and sends nothing. "The same" means the same `text`, `provider`, `model`, `effort`, `expectSeat`, `when` and `attachments`. This is looked at before `expectSeat`. A field that is left out and a field that is null count as the same value. |
 | `card` | card id | Exactly one of `card` and `pull` |
 | `pull` | `owner/name#N` | The server finds the card. No card, or more than one, is a refusal, never a guess. |
-| `text` | 1 to 4,000 characters | Required. May be empty when `provider` or `model` is sent (L24). What the agent is told. Stored redacted. Text from a PR or an issue is fenced as untrusted by the server. |
-| `source` | `owner`, `phone`, `pr-event`, `mate`, `workflow` | Required. Decides the fence and the wording. It grants nothing: rights come from the caller. |
+| `text` | 1 to 4,000 characters | Required. May be empty when `provider`, `model` or `effort` is sent (L24), or when there are `attachments` (L46). What the agent is told. Stored redacted. Text from a PR or an issue is fenced as untrusted by the server. |
+| `source` | `owner`, `phone`, `pr-event`, `mate`, `workflow` | Required. Decides the fence and the wording. It grants nothing: rights come from the caller. An agent session that writes `owner` or `phone` gets `SND-WAKE-012`. So does the home Mate: it arrives as `human:mate`, so the server also looks at `IsMate`. The home Mate can still write to a card's agent: with `source: mate` and `when` as `turnEnd`, its text goes in at the end of the turn or waits in the queue. |
 | `eventKey` | text, 200 characters at most | Required for `pr-event`: for example `ci_failed:<head sha>` or `conflict:<head sha>:<base sha>`. One wake per card and key, whoever asks. |
-| `expectSeat` | integer | Optional. The `generation` the caller saw. If it differs, nothing is sent. Required with `provider` or `model`. |
-| `provider`, `model` | as in seam 2 | Optional, from L24 on. Left out, everything stays as it is. New values switch the agent on the seat; the same values are a normal wake. Only `owner` and `phone` may send them. |
+| `expectSeat` | integer | Optional. The `generation` the caller saw. If it differs, nothing is sent. Required with `provider`, `model` or `effort`, and with `when: now` or `interrupt`. |
+| `provider`, `model`, `effort` | as in seam 2 | Optional, from L24 on. Left out, everything stays as it is. New values switch the agent on the seat; the same values are a normal wake. Only the owner and the paired phone may send them; the server looks at the caller, not at `source`. |
+| `when` | `turnEnd`, `now`, `interrupt` | Optional; `turnEnd` when left out. `now` types into the running turn. `interrupt` stops the turn, waits for the proof that it ended, then sends. The step stays the same running step: the stopped turn is not its end and not its failure. Only the owner and the paired phone may send the last two; the server looks at the caller, not at `source`. |
+| `attachments` | list of ids | Optional, from L46. Files kept with `POST /sindri/attachments`, which takes the card. Without a card the file is for the home Mate. The agent gets their paths. An unknown id, or one of another card, is refused and nothing is sent. |
 
 Answer `200` (repeated requests too) or `202` while the agent starts:
 
 | Field | Values |
 |---|---|
 | `requestId`, `card` | as sent or found |
-| `outcome` | `delivered` (typed into the live agent), `queued` (kept in order; goes in at the end of the turn, or when the agent is back), `resumed` (the old conversation goes on in a new session), `started` (a new agent began), `answered` (the text answered the question the agent waits on), `uncertain` (sent, arrival not proven; nothing else is sent until someone looks) |
+| `outcome` | `delivered` (typed into the live agent), `queued` (kept in order; goes in at the end of the turn, or when the agent is back), `resumed` (the old conversation goes on in a new session), `started` (a new agent began), `answered` (the text answered the question the agent waits on), `uncertain` (sent, arrival not proven; nothing else is sent until someone looks), `cancelled` (taken back before it was sent) |
 | `occupant` | `step` or `mate` |
 | `launch`, `run`, `node` | the launch; run and node only for a step |
 | `conversation` | `same` or `new` |
 | `note` | why the conversation is new, else null |
-| `warning` | text or null, from L31 on: a start by the owner or the phone goes on with low memory and says so here |
+| `warning` | text or null, from L31 on: a start by the owner or the phone goes on with low memory or a nearly full disk and says so here |
 | `generation` | the seat's number after this call; it grows with each new session |
+
+**Take a message back.** `POST /sindri/agents/wake/cancel` with `{requestId}`. Only the owner and the paired phone may call it. It works while the message waits, and answers `200` with `requestId`, `card` and the outcome `cancelled`.
+
+- It takes the same card lock as the delivery. So a message is delivered or taken back, never both.
+- The same call again gives the first answer again.
+- A wake that comes again with the `requestId` of a message taken back sends nothing. It answers `cancelled`.
+- "Send now" on a waiting message is this call, then a wake with `when: now`, `expectSeat` and a new id. The app keeps the text until the second call has answered.
+
+The phone may make these calls. It has no button for `now`, `interrupt`, taking back or `effort` today. Who adds one posts its picture first.
 
 What the server does, in this order, under the card's lock (`CardAutomationGate`):
 
 1. The card is hands-off or removed: refuse.
-2. The request id or the event key is known: give the first answer again.
-3. The step agent lives and waits on a question, and `source` is `owner` or `phone`: the text answers it (`answered`). Any other source: `queued`.
-4. The step agent lives: type the text at the end of its turn (`delivered` or `queued`).
+2. The request id or the event key is known: give the first answer again, or `cancelled` when the message was taken back.
+3. The step agent lives and waits on a question, and `source` is `owner` or `phone`: the text answers it (`answered`), whatever `when` says. With `now` or `interrupt`, `note` says so. Any other source: `queued`.
+4. The step agent lives: type the text at the end of its turn (`delivered` or `queued`), or at once with `when`. If `now` or `interrupt` can't be done, the outcome is `queued` and `note` says why. The same holds for a live card's Mate.
 5. The step is being continued after a restart: `queued`. The text goes in with the continuation.
 6. The run waits with no agent (an `ask_owner` question, a PR wait): the card's Mate gets it. The question stays open. For `pr-event`, a PR wait that waits on this same event keeps it, and the answer is `queued` with the run's id.
 7. Nothing runs: the card's Mate takes it. It resumes the Mate's own conversation (`resumed`); without one, the last step agent's conversation on the card's saved branch (`resumed`); without that, it starts new with the branch, the PR and the last step's end (`started`).
 
-**A switch of the agent (L24).** When a step holds the seat, its own switch (L21) does it and the text waits for it. An open question stays open. The switch at a limit happens inside Sindri and does not use this call. L24 adds two refusals, `SND-WAKE-009` and `SND-WAKE-010`. Nothing is closed then. An agent whose usage Sindri cannot read is not refused. linux, work and mac agreed on 23 December.
+**A switch of the agent (L24).** When a step holds the seat, its own switch (L21) does it and the text waits for it. An open question stays open. The switch at a limit happens inside Sindri and does not use this call. L24 adds three refusals, `SND-WAKE-009`, `SND-WAKE-010` and `SND-WAKE-015`. Nothing is closed then. An agent whose usage Sindri cannot read is not refused. linux, work and mac agreed on 23 December.
 
 Refusals. Each is a problem body with `code`, `detail` and a `fix` line:
 
@@ -73,8 +85,14 @@ Refusals. Each is a problem body with `code`, `detail` and a `fix` line:
 | `SND-WAKE-008` | 409 | An earlier message to this card is `uncertain`. Look at the terminal, then release it. |
 | `SND-WAKE-009` | 409 | From L24 on: the agent is not installed or not signed in. |
 | `SND-WAKE-010` | 409 | From L24 on: the agent is out of usage. Holds the reset time when Sindri knows it. |
+| `SND-WAKE-011` | 409 | Three different failed tries on this card (L44). For `pr-event` only failed checks (`ci_failed:`) are refused; a comment or a conflict still reaches the agent. `mate` and `workflow` are refused. A message of the owner starts the count again. |
+| `SND-WAKE-012` | 403 | The caller is not the owner or the paired phone, and wants one of these: `when` as `now` or `interrupt`, another `provider`, `model` or `effort`, a message taken back, or `source` as `owner` or `phone`. |
+| `SND-WAKE-013` | 409 | The message to take back is delivered already, or `uncertain`. |
+| `SND-WAKE-014` | 404 | No message with this `requestId` to take back. |
+| `SND-WAKE-015` | 409 | From L24 on: the model doesn't offer this `effort`. Holds the values it offers. |
+| `SND-WAKE-016` | 404 | From L46 on: an attachment is unknown or belongs to another card. |
 | `SND-BOARD-003` | 409 | Hands-off or removed (exists today). |
-| `SND-LAUNCH-020` | 503 | Not enough memory (L31). The message is kept and the agent starts by itself when there is enough memory. The answer has `Retry-After`. |
+| `SND-LAUNCH-020` | 503 | Not enough memory, or the disk is nearly full (L31). The message is kept and the agent starts by itself when there is enough again. The answer has `Retry-After`. |
 | `SND-API-010`, `SND-API-011` | 503 | The views rebuild or lag (exist today). Try again. |
 
 ### The block `board_card_wake`
@@ -90,7 +108,7 @@ L4 then adds to it. A graph written for the first form keeps its meaning:
 | config `whenNone` | `leave` (default): leave by `start`, and the workflow starts the agent, as today. `wake`: the server resumes or starts the card's Mate itself and the block leaves by `told`. |
 | output `launch`, `conversation` | as in the answer above |
 
-The block turns three refusals into the branch `skip` with a reason: no card, more than one card, hands-off. The HTTP route refuses instead, because a person asked. While a step is being continued (seam 4), the block leaves by `told`, because the text is queued. The same holds for `SND-LAUNCH-020`: the workflow neither fails nor asks again, and one event key still means one wake.
+The block turns four refusals into the branch `skip` with a reason: no card, more than one card, hands-off, and three failed tries (`SND-WAKE-011`, from L44 on). The HTTP route refuses instead, because a person asked. While a step is being continued (seam 4), the block leaves by `told`, because the text is queued. The same holds for `SND-LAUNCH-020`: the workflow neither fails nor asks again, and one event key still means one wake.
 `linux` changes the block, `work` changes the workflows that use it.
 
 Promises:
@@ -98,7 +116,7 @@ Promises:
 - At most one agent per card is starting, live or stopping. A database constraint holds this, not only the lock: a partial unique index on `card_stage_session(card_id)` for the states `starting`, `live` and `stopping`. A card's Mate uses the reserved stage `@mate` in the same table. No new table.
 - The parts of a run that work on one card at the same time (a `for_each` body, a reviewer beside a builder) belong to the run, not to the seat. Only the run's newest writing step holds the seat. Reviewers are never woken.
 - One event key wakes at most one agent, also when two workflows see the same event and across a restart.
-- `POST /sindri/boards/cards/{card}/reply` stays as it is for a question and a live terminal. It never starts an agent. The card panel uses `reply` while `GET .../agent` says `route: reply`, and `wake` when it says `route: wake`.
+- `POST /sindri/boards/cards/{card}/reply` stays as it is for a question and a live terminal. It never starts an agent. The card panel uses `reply` while `GET .../agent` says `route: reply`, and `wake` when it says `route: wake`. From L46 on `reply` takes `attachments` too, by the same rules.
 
 ## 2. Read the seat of a card
 
@@ -113,6 +131,7 @@ Promises:
 | `refusal` | `{code, detail, fix}` when `route` is `none` |
 | `provider` | `claude-code`, `codex`, `cursor`, `antigravity` or null |
 | `model` | the model, from L24 on; null when nobody sits there or Sindri does not know |
+| `effort` | how hard the model thinks, from L24 on; null when nobody sits there or the model has no such choice |
 | `launch`, `run`, `node` | as in seam 1 |
 | `terminal` | the path of the live terminal route, or null |
 | `lastTerminal` | the last output of an ended session, or null |
@@ -121,6 +140,7 @@ Promises:
 | `ownerPrompt` | `{id, at}` of the owner's last own prompt in this session, or null |
 | `recovery` | the object of seam 4, or null |
 | `queued` | how many messages wait |
+| `waiting` | the messages that wait, oldest first: a list of `{requestId, text, source, at}`. The text is redacted, as stored. "Take back" shows only on rows whose `source` is `owner` or `phone` |
 
 A question is open and no agent runs (an `ask_owner` step): `route` is `wake` and `question` is set. The buttons call `reply` with the question's id. Typed text goes to `wake`, so the card's Mate gets it and the question stays open.
 
@@ -128,7 +148,7 @@ A question is open and no agent runs (an `ask_owner` step): `route` is `wake` an
 
 Event: `card.agent.changed` (public: `card`, `generation`, `occupant`, `state`). It invalidates the `card` view. Text is never in it.
 
-The paired phone may call both routes. `linux` adds them to `RemoteScope` and to the golden file `allowed-routes.txt` in the same PR.
+The paired phone may call three routes: wake, take back and this read. `linux` adds them to `RemoteScope` and to the golden file `allowed-routes.txt` in the same PR (L4). `POST /sindri/attachments` stays closed to the phone.
 
 ## 3. The card's Mate
 
@@ -207,7 +227,7 @@ A good version is a commit of `main` that passed the full run on the Linux box. 
 - **Newest good version:** the last name in `git ls-remote --tags origin 'good/*'`. Always ask the remote, because a tag can be deleted.
 - **Does a good version hold my merge?** `git fetch --prune origin '+refs/tags/good/*:refs/tags/good/*'`, then `git tag --list 'good/*' --contains <merge commit>`. No output means not yet.
 - **A version turns out bad:** `linux` deletes the tag and says so on State of main. A Sindri that already runs it stays there until the next good version. An update never goes to an older one.
-- **On State of main**, `linux` writes `good` with the full sha and the counts (passed, skipped, failed). That is for people. No program reads it.
+- **On State of main**, `linux` writes `good` with the full sha and the counts (passed, skipped, failed). People read it, and so does the automatic update (L10): it takes a tag only when its commit is on `main` and its full sha is in such a comment.
 
 The desktop app's automatic update (L10) takes the newest tag. The TestFlight release does not wait for a tag: the Mac publishes the newest main that builds there and passes the phone tests (owner decision).
 How often: up to 4 times a day. After 24 hours without a new tag, `linux` opens an issue `[main] no good version for <n> h`.
@@ -267,6 +287,6 @@ When two PRs meet in a file of this table, the one that is merged second does th
 |---|---|
 | Who records | Each team, for its own board. The session that picks the team's next work does it each Monday. |
 | Where | The comment `week` on the Main issue (protocol, section 7). Numbers only, no titles. `linux` then copies the numbers of all teams into the table at the end of that issue, with "?" for not measured. |
-| With what | `sindri board numbers <board> --since 7d --public` (work, its PR 15). Until that is on main: `sindri wf runs`, `sindri ledger` and `gh issue list`, by hand. |
+| With what | `sindri board numbers <board> --since 7d --public` (work, its PR 15). Until that is on main: `sindri wf runs`, `sindri ledger` and `gh issue list`, by hand. Finished cards and rescues say "not measured" until then. |
 | What linux adds | The event `workflow.run.continued` with `by: person` or `by: sindri` (L2). A step that Sindri continued by itself is not a rescue. |
 | Not known | Write "not measured". Never a guess. |

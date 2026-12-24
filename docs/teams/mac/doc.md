@@ -4,8 +4,8 @@ The phone app runs on the owner's iPhone, and no newer build gets there by itsel
 
 We use it for our own work, fix what stops us, and let the Mac publish the newest main by itself.
 
-- **13** new PRs, after the check #6073
-- **18** issues we own, sixteen with a PR
+- **14** new PRs, after the check #6073
+- **19** issues we own, sixteen with a PR
 - **11 s** of waits today before the phone dials again on a new network
 - **4 s** from unlock to live content (agent default)
 
@@ -100,11 +100,11 @@ The Mate chat is on main, the server's part (#6053) and the phone's part (#6072)
 
 That moment has come: linux's phone PRs are on main. Every phone file is ours now, and so are `scripts/ios-*` and `scripts/mac/`.
 
-![Order of the PRs: M1, then M8 to M10; the check #6073 first, then M6, M7 and M13; M6 also waits for linux's routes](diagrams/pr-dag.svg)
+![Order of the PRs: M1, then M8 to M10; the check #6073 first, then M6, M7 and M13; M6 also waits for linux's routes; M14 waits for linux L26 and M15 for work W39](diagrams/pr-dag.svg)
 
-*M2, M3, M5 and M12 wait for nobody. M11 waits for linux L10, and M14 for linux L26.*
+*M2, M3, M5 and M12 wait for nobody. M11 waits for linux L10, and M14 for linux L26. M15 waits for work W39.*
 
-### Thirteen new PRs
+### Fourteen new PRs
 
 There is no M4. Its work is part of M1, and the other PRs kept their numbers.
 
@@ -135,14 +135,15 @@ wave 3
 - [M12 Phone tests that tell the truth](prs/pr-12.md): A change that breaks the phone turns red on Linux, and a shaky test holds Rollback: revert the PR; the extra build step in CI comes back with it
 - [M13 The browser page looks right in Safari on the Duo](prs/pr-13.md): The page at /app uses the Duo's two screens and stays clear of the clock column and the keyboard Rollback: revert the PR; the page keeps its plain layout
 - [M14 Out of usage: decide from the phone](prs/pr-14.md): Answer from the phone when an agent is out of usage and Sindri can't switch by itself Rollback: revert the PR; the phone shows usage and offers no action
+- [M15 Read an agent's page on the phone](prs/pr-15.md): A page that an agent drew opens on the phone, to read only Rollback: revert the PR; pages show on the computer only
 
 ### Roadmap (#5261)
 
-We own no PR of the roadmap. When linux or work ships one with a screen, we add one M PR for the phone, after the owner's yes to its picture.
+We own no PR of the roadmap. When linux or work ships one with a screen, we add one M PR for the phone, after its picture is posted. Nobody waits for a yes.
 
 ### Look and layout, the phone's side
 
-work builds a shared base for the look of Sindri in wave 2: type scale, spacing, chips, and the empty, loading and error states. We take the phone's side of it. The cards follow after the owner's yes to the pictures. Pictures before and after, at the same size, prove each PR.
+work builds a shared base for the look of Sindri in wave 2: type scale, spacing, chips, and the empty, loading and error states. We take the phone's side of it. The owner approved the look (#6076). Our cards follow when work's W30 and W31 are on main. Pictures before and after, at the same size, prove each PR.
 
 ## The app is on the owner's phone; the next build should come by itself
 
@@ -215,7 +216,7 @@ The key from Apple is a file only the owner's user can read, in Sindri's home on
 
 ## A routine with fifteen lines, not a list to forget
 
-Some things a simulator can't show: Touch ID, a sleeping app, a real network, the fold and a finger. The owner does five checks on each build in about 3 minutes, and ten more once a week or after an iOS update. All counts are agent defaults.
+Some things a simulator can't show: Touch ID, a sleeping app, a real network, the fold and a finger. The owner does five checks in about 3 minutes on the build that they install, at most once a day, and ten more once a week or after an iOS update. All counts are agent defaults.
 
 ![Who checks what: each build, each day, each week, after an iOS update](diagrams/routine.svg)
 
@@ -250,9 +251,9 @@ We open one issue per build with these lines. A line that fails becomes a `[faul
 
 They stay in `docs/ios/setup.md`. Run them after a macOS update and after each change of `scripts/mac/` or `scripts/ios-*`.
 
-## The owner approved all thirteen pictures
+## The owner approved all pictures
 
-A screen that is built differently needs a new yes. The rest of the pictures are on the product page.
+A screen that is built differently gets a new picture, posted first. Nobody waits for a yes. The rest of the pictures are on the product page.
 
 ![Terminal, larger text](mockups/B1-terminal.png)
 
@@ -358,7 +359,7 @@ D3 The Mac just publishes: the newest main that builds there and passes the phon
 
 D4 A card's chat goes to the step's agent while it runs, otherwise to the card's own Mate, which is always there.
 
-D5 The owner sees a picture of every new or changed screen before it is built.
+D5 Every new or changed screen gets a picture that is posted before it is built. Nobody waits for a yes, and the owner can object at any time (replaced on 2026-12-23).
 
 D6 Signing, uploading, keys and settings need the owner in that machine's session.
 
@@ -370,7 +371,7 @@ D9 Notifications may go through Apple, only from computers the owner chooses. Th
 
 D10 The browser page is for laptops. Nothing is added for the iPhone. M13 therefore changes only its style, as in picture E1.
 
-D11 All 13 pictures are approved. The owner's words: 'yes that looks good to me'.
+D11 All 13 pictures are approved. The owner's words: 'yes that looks good to me'. In the evening a new picture of "Out of usage" replaced F1, also approved. A second one shows the same page while one agent has room. The owner saw that one and didn't answer. Post it with the choice, then build it.
 
 ## New work finds its place without a meeting
 
@@ -382,4 +383,4 @@ D11 All 13 pictures are approved. The owner's words: 'yes that looks good to me'
 
 ### The two sweeps at the end
 
-After M14 comes the performance sweep: each number above is measured in the real app and holds. Then the bug sweep: we walk every screen on the phone, and each finding is an issue with a merged fix or a written reason. The packet is done when a second walk finds nothing new.
+After M15 comes the performance sweep: each number above is measured in the real app and holds. Then the bug sweep: we walk every screen on the phone, and each finding is an issue with a merged fix or a written reason. The packet is done when a second walk finds nothing new.

@@ -1,10 +1,11 @@
 # DRAFT. Checked only with `sindri wf validate`. Never created, activated or run.
+# It merges nothing and asks nobody. It ends with a reviewed and built pull request, and the lead of the team merges it.
 # `app` and `/path/to/checkout` are placeholders. The shared board fills in its settings `repo` and `gate.command` (work W3).
 # Runs on the linux computer only. The label `main:red` exists. The full run that sets it on an issue comes with linux L6.
 # OWNER/REPO, OWNER_LOGIN and the connection github:work are placeholders.
 version: 1
 name: "Repair main"
-description: "Repairs main when the full run opens its issue: look again, revert or repair, review, newest main, build, your yes, merge."
+description: "Repairs main when the full run opens its issue: look again, revert or repair, review, newest main, build, a note to the lead."
 concurrency: unlimited
 budget:
   tokens: 4000000
@@ -148,48 +149,12 @@ nodes:
     config:
       title: "A pull request changed after its build"
       body: "{{repair.pr}} is {{forge.state}} at {{forge.headSha}}. The build was of {{prepare.headSha}}. Run the step prepare again."
-  - id: ask_merge
-    type: ask_owner
-    title: May it merge?
-    config:
-      question: "Merge {{repair.pr}} at {{prepare.headSha}}?"
-      observed: "Review passed. Built together with main {{prepare.mainSha}}. {{prepare.summary}}"
-      choices: ["merge", "hold"]
-      recommended: "merge"
-      tradeoff: "Main may have moved since the build. When this waited long, answer hold and run the step prepare again."
-      action: "merge"
-  - id: end_draft
-    type: command_gate
-    title: Take it out of draft, after your yes
-    config:
-      command: ["gh", "pr", "ready", "{{repair.pr}}"]
-      cwd: "/path/to/checkout"
-      risk: "high"
-      approvalNode: "ask_merge"
-      approveChoice: "merge"
-      timeout: "2m"
-  - id: merge
-    type: command_gate
-    title: Merge this exact head
-    config:
-      command: ["gh", "pr", "merge", "{{repair.pr}}", "--squash", "--match-head-commit", "{{prepare.headSha}}"]
-      cwd: "/path/to/checkout"
-      risk: "high"
-      approvalNode: "ask_merge"
-      approveChoice: "merge"
-      timeout: "5m"
-  - id: merged
+  - id: ready
     type: notify
-    title: Merged
+    title: Ready for the lead to merge
     config:
-      title: "Merged"
-      body: "{{repair.pr}} at {{prepare.headSha}}. Try it in the app, then comment tried."
-  - id: not_merged
-    type: notify
-    title: Not merged
-    config:
-      title: "Not merged"
-      body: "{{repair.pr}} stays open. The run page shows which step stopped, and why."
+      title: "A repair of main is ready to merge"
+      body: "{{repair.pr}} at {{prepare.headSha}}: reviewed, and built with main {{prepare.mainSha}}. The lead of the team merges it by hand (docs/teams/protocol.md, section 5). {{prepare.summary}}"
 edges:
   - from: opened
     to: look
@@ -247,26 +212,5 @@ edges:
     to: moved
     output: "false"
   - from: same_head
-    to: ask_merge
+    to: ready
     output: "true"
-  - from: ask_merge
-    to: end_draft
-    output: "answered"
-  - from: end_draft
-    to: merge
-    output: "succeeded"
-  - from: end_draft
-    to: not_merged
-    output: "failed"
-  - from: end_draft
-    to: not_merged
-    output: "refused"
-  - from: merge
-    to: merged
-    output: "succeeded"
-  - from: merge
-    to: not_merged
-    output: "failed"
-  - from: merge
-    to: not_merged
-    output: "refused"
