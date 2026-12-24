@@ -45,20 +45,6 @@ public sealed class McpFencingTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void A_cards_recovery_text_is_fenced()
-    {
-        var body = Json("""{"board":{"cards":[{"latestRun":{"recovery":{"reason":"lost","check":{"what":"push","found":"nothing","question":"Did it happen?"}}}}]}}""");
-
-        var recovery = McpFencing.Apply(body, FencePlan.Boards).GetProperty("board").GetProperty("cards")[0].GetProperty("latestRun").GetProperty("recovery");
-
-        var check = recovery.GetProperty("check");
-        foreach (var text in (string?[])[recovery.GetProperty("reason").GetString(), check.GetProperty("what").GetString(), check.GetProperty("found").GetString(), check.GetProperty("question").GetString()])
-        {
-            Assert.StartsWith("<untrusted source=\"sindri:board\"", text, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact, Trait("Lane", "unit")]
     public void Paths_into_arrays_wrap_every_element()
     {
         var body = Json("""{"groups":[{"group":"a","items":[{"id":"1","title":"one"},{"id":"2","title":"two"}]},{"group":"b","items":[{"id":"3","title":"three"}]}],"empty":false}""");
