@@ -942,7 +942,7 @@ These cards stay on the board:
 
 Without a session scan from the last minute, no card is archived in that pass.
 
-The board lists the archived cards, newest first: **Finished (N)** under the Done column, the `Finished` block of `sindri board show`, and `board.finished` in the API (50 at a time, `?finished=<n>` for more). **Reopen** there is `sindri board card restore <card>`: the card comes back in its column, and hands-off goes on when its issue is closed.
+The board lists the archived cards, newest first: **Finished (N)** under the Done column, the `Finished` block of `sindri board show`, and `board.finished` in the API. A read sends the newest 2, without notes; `?finished=<n>` asks for up to 200, and older ones are not listed. An assigned-to-me board lists only the cards of its last sync. **Reopen** there is `sindri board card restore <card>`: the card comes back in its column, and hands-off goes on when its issue is closed.
 
 Archiving deletes nothing and stops nothing. Linear sync leaves an archived card alone, and `sindri board card restore` brings it back.
 

@@ -20,14 +20,6 @@ internal static partial class Labels
     /// <summary>The link that reads the next page of finished cards.</summary>
     internal static string BoardShowMoreFinished(int page) => string.Create(CultureInfo.InvariantCulture, $"Show {page} more");
 
-    /// <summary>How long ago a finished card left the board.</summary>
-    internal static string BoardFinishedAge(TimeSpan age) => (int)age.TotalDays switch
-    {
-        <= 0 => "today",
-        1 => "1 day ago",
-        var days => string.Create(CultureInfo.InvariantCulture, $"{days} days ago"),
-    };
-
     /// <summary>Accessible name of one Reopen button.</summary>
     internal static string BoardReopenName(string title) => $"Reopen {title}";
 }

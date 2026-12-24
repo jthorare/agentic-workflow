@@ -10,7 +10,7 @@ internal sealed partial class BoardHubViewModel
     internal BoardFinishedViewModel Finished => field ??= new BoardFinishedViewModel(ReopenFinishedAsync, ReadMoreFinishedAsync);
 
     private Task<Result<BoardsView>> ReadBoard(Uri url, string board, CancellationToken cancellationToken) =>
-        Finished.Take == BoardFinishedViewModel.Page ? _api.GetBoard(url, board, cancellationToken) : _api.GetBoard(url, board, Finished.Take, cancellationToken);
+        Finished.Take == BoardFinishedViewModel.Shown ? _api.GetBoard(url, board, cancellationToken) : _api.GetBoard(url, board, Finished.Take, cancellationToken);
 
     // the fold sits under the cards of the column where finished work ends up: the last Done column, else the last column
     private void ShowFinished(ComposedBoardView composed)
@@ -34,9 +34,13 @@ internal sealed partial class BoardHubViewModel
         }
 
         // why: the restore write puts the card back in its column, and turns hands-off on when its issue is closed, so cleanup doesn't take it straight off again
+        var board = _board;
         var reopened = await _api.SetBoardCardArchived(url, card.Id, archived: false, card.Version > 0 ? card.Version : null, cancellationToken).ConfigureAwait(true);
-        Finished.FailedText = reopened.IsError ? Labels.BoardActionFailed("reopen the card", reopened.Error) : string.Empty;
         await Refresh(url, cancellationToken).ConfigureAwait(true);
+        if (reopened.IsError && string.Equals(board, _board, StringComparison.Ordinal))
+        {
+            Finished.Refused(card.Id, Labels.BoardActionFailed("reopen the card", reopened.Error));
+        }
     }
 
     private Task ReadMoreFinishedAsync(CancellationToken cancellationToken) => _url is { } url ? Refresh(url, cancellationToken) : Task.CompletedTask;

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
@@ -17,11 +18,16 @@ public sealed class BoardFinishedTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private async Task<BoardHubViewModel> Shown(int sent, int count)
+    private void Seed(int sent, int count)
     {
         var rows = Enumerable.Range(1, sent).Select(static i => new BoardCardRowView(
             string.Create(CultureInfo.InvariantCulture, $"crd_f{i}"), "Done", string.Create(CultureInfo.InvariantCulture, $"Old work {i}"), "ENG-1", Version: 3, UpdatedAt: BoardSamples.Noon)).ToList();
         _server.SeedBoards(BoardSamples.Typical with { Finished = rows, FinishedCount = count });
+    }
+
+    private async Task<BoardHubViewModel> Shown(int sent, int count)
+    {
+        Seed(sent, count);
         var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), clock: new FakeTimeProvider(BoardSamples.Noon.AddDays(2)));
         await hub.Refresh(_url, Token);
         return hub;
@@ -35,7 +41,7 @@ public sealed class BoardFinishedTests
         var fold = column.Finished!;
 
         Assert.Equal(("Done", false, "5", 2, "Show all 5"), (column.Name, fold.IsOpen, fold.CountText, fold.Rows.Count, fold.MoreText));
-        Assert.Equal("ENG-1 · 2 days ago", fold.Rows[0].Line);
+        Assert.Equal("ENG-1 · 2d ago", fold.Rows[0].Line);
 
         await fold.MoreAsync(Token);
 
@@ -51,26 +57,74 @@ public sealed class BoardFinishedTests
     }
 
     [Fact]
-    public async Task Past_the_first_fifty_it_reads_fifty_more()
+    public async Task With_many_each_click_names_and_reads_what_it_draws()
     {
-        var hub = await Shown(sent: 50, count: 60);
+        var hub = await Shown(sent: 120, count: 120);
         var fold = hub.Finished;
+        Assert.Equal("Show 50 more", fold.MoreText);
+
         await fold.MoreAsync(Token);
 
-        Assert.Equal((true, "Show 50 more"), (fold.HasMore, fold.MoreText));
+        Assert.Equal((52, "Show 50 more"), (fold.Rows.Count, fold.MoreText));
         await fold.MoreAsync(Token);
-
-        Assert.Contains("get brd_1 finished 100", _server.BoardCallLog, StringComparer.Ordinal);
+        Assert.Equal((102, "Show all 120"), (fold.Rows.Count, fold.MoreText));
+        Assert.Contains("get brd_1 finished 102", _server.BoardCallLog, StringComparer.Ordinal);
     }
 
     [Fact]
-    public async Task Reopen_calls_the_server_and_reads_the_board_again()
+    public async Task The_filter_box_filters_the_open_fold_through_every_card()
+    {
+        var hub = await Shown(sent: 30, count: 30);
+        await hub.Finished.ToggleAsync(Token);
+
+        hub.FilterQuery = "work 17";
+        await hub.Refresh(_url, Token);
+
+        Assert.Equal("Old work 17", Assert.Single(hub.Finished.Rows).Title);
+        Assert.False(hub.Finished.HasMore);
+    }
+
+    [Fact]
+    public async Task A_redraw_keeps_the_rows_that_read_the_same()
+    {
+        var hub = await Shown(sent: 2, count: 2);
+        var first = hub.Finished.Rows[0];
+
+        Seed(sent: 3, count: 3);
+        await hub.Refresh(_url, Token);
+
+        Assert.Same(first, hub.Finished.Rows[0]);
+        Assert.Equal("3", hub.Finished.CountText);
+    }
+
+    [Fact]
+    public async Task A_second_click_while_a_reopen_runs_does_nothing()
     {
         var hub = await Shown(sent: 1, count: 1);
+        var answered = new TaskCompletionSource();
+        _server.HoldBoardCall("restore crd_f1", answered.Task);
+        var row = hub.Finished.Rows[0];
 
-        await hub.Finished.ReopenAsync(hub.Finished.Rows[0], Token);
+        var first = hub.Finished.ReopenAsync(row, Token);
+        await hub.Finished.ReopenAsync(row, Token);
+        answered.SetResult();
+        await first;
 
-        Assert.Contains("restore crd_f1", _server.BoardCallLog, StringComparer.Ordinal);
-        Assert.Equal(string.Empty, hub.Finished.FailedText);
+        Assert.Single(_server.BoardCallLog, static c => string.Equals(c, "restore crd_f1", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_refusal_shows_on_the_cards_row_and_the_next_success_clears_it()
+    {
+        var hub = await Shown(sent: 1, count: 1);
+        var row = hub.Finished.Rows[0];
+        _server.BoardWriteError = new Error("SND-CARD-409", ErrorKind.Conflict, "the card moved");
+
+        await hub.Finished.ReopenAsync(row, Token);
+
+        Assert.Contains("the card moved", row.FailedText, StringComparison.Ordinal);
+        _server.BoardWriteError = null;
+        await hub.Finished.ReopenAsync(row, Token);
+        Assert.Equal((string.Empty, string.Empty), (row.FailedText, hub.Finished.FailedText));
     }
 }

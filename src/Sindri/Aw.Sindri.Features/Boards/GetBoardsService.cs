@@ -30,7 +30,9 @@ internal sealed class GetBoardsService(
     ILaunchFiles? launchFiles = null,
     CardRunProgressReader? runProgress = null) : IService<GetBoardsRequest, GetBoardsResponse>
 {
-    private const int FinishedPage = 50;
+    // what the closed fold needs; "Show all" asks for more, up to the cap
+    private const int FinishedShown = 2;
+    private const int FinishedMost = 200;
 
     public async ValueTask<Result<GetBoardsResponse>> Handle(GetBoardsRequest request, CancellationToken cancellationToken)
     {
@@ -89,9 +91,10 @@ internal sealed class GetBoardsService(
         }
 
         var withRuns = await CardRuns.Join(joined.Value, views, launchFiles, cancellationToken, runProgress).ConfigureAwait(false);
-        return withRuns.IsError ? withRuns.Error : list with { Board = FirstFinished(withRuns.Value, request.Finished ?? FinishedPage) };
+        return withRuns.IsError ? withRuns.Error : list with { Board = FirstFinished(withRuns.Value, Math.Clamp(request.Finished ?? FinishedShown, 0, FinishedMost)) };
     }
 
+    // why: no notes; the fold doesn't draw them, a restore doesn't need them, and every board read would carry them
     private static ComposedBoard FirstFinished(ComposedBoard board, int take) =>
-        board.Finished is { } finished && finished.Count > take ? board with { Finished = [.. finished.Take(Math.Max(take, 0))] } : board;
+        board.Finished is { } finished ? board with { Finished = [.. finished.Take(take).Select(static card => card with { Notes = null })] } : board;
 }

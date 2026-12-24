@@ -105,12 +105,12 @@ internal sealed class OpenPrBoardComposer(
             .GroupBy(static p => BoardPr.Format(p.Repo, p.Number), StringComparer.Ordinal)
             .ToDictionary(static g => g.Key, static g => g.First(), StringComparer.Ordinal);
 
-    // why: a card a person removed is on its own list; the other cards off the board are the ones cleanup archived (issue 5999)
+    // why: a card a person removed is on its own list; the other cards off the board are the ones cleanup archived (issue 5999). An assigned-to-me board draws members only, so a restore brings back nothing else
     private static ComposedBoard WithOffBoard(ComposedBoard composed, LocalWork local)
     {
         var off = local.Cards.Where(c => c.Board == composed.Board.Id && (c.Archived || c.Removed)).ToList();
         var removed = NewestFirst(off.Where(static c => c.Removed));
-        var finished = NewestFirst(off.Where(static c => !c.Removed));
+        var finished = NewestFirst(off.Where(c => !c.Removed && composed.Board.Shows(c.Id)));
         return composed with { Removed = removed.Count > 0 ? removed : null, Finished = finished.Count > 0 ? finished : null, FinishedCount = finished.Count };
     }
 

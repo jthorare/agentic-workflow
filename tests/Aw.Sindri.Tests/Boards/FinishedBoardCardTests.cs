@@ -29,19 +29,36 @@ public sealed class FinishedBoardCardTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_read_sends_fifty_unless_it_asks_for_more_and_counts_them_all()
+    public async Task A_read_sends_two_unless_it_asks_for_more_never_over_two_hundred_and_counts_them_all()
     {
         var h = await BoardCardsHarness.Start();
         using var human = h.Boards.Human();
-        for (var i = 0; i < 51; i++)
+        for (var i = 0; i < 201; i++)
         {
             _ = await Finish(h, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"card {i}"));
         }
 
         var first = await Read(h, finished: null);
-        var all = await Read(h, finished: 100);
+        var most = await Read(h, finished: 1000);
 
-        Assert.Equal((50, 51, 51), (first.Finished!.Count, first.FinishedCount, all.Finished!.Count));
+        Assert.Equal((2, 201, 200), (first.Finished!.Count, first.FinishedCount, most.Finished!.Count));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_listed_finished_card_carries_no_notes()
+    {
+        var h = await BoardCardsHarness.Start();
+        using var human = h.Boards.Human();
+        var card = await Add(h, "noted");
+        _ = (await h.Cards().SetDetails(new BoardCardDetailing(card.Id, "a made-up note"), Token)).Value;
+        await h.Boards.CatchUp();
+        var noted = Assert.Single(await h.AllCards());
+        Assert.Equal("a made-up note", noted.Notes);
+        _ = (await h.Cards().Move(new BoardCardMoving(card.Id, "Done", noted.Version, Automated: true) { Archive = true }, Token)).Value;
+
+        var board = await Read(h, finished: null);
+
+        Assert.Null(Assert.Single(board.Finished!).Notes);
     }
 
     [Fact, Trait("Lane", "unit")]
