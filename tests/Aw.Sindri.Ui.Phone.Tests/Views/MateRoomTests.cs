@@ -124,19 +124,59 @@ public sealed class MateRoomTests
         window.Close();
     });
 
-    [Fact]
-    public Task The_open_phone_offers_no_way_back_to_a_chat_that_shows() => OnUi(1, () =>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public Task The_open_phone_puts_the_terminal_away_with_one_tap(double text) => OnUi(text, () =>
     {
-        var (window, _) = Open("9c-mate-terminal", 381, 678);
-        Assert.Contains(Buttons(window), static b => Equals(b.Content, "Chat"));
+        var (window, _) = Open("9-mate", 866, 669);
+        var box = Assert.Single(window.GetVisualDescendants().OfType<TextBox>(), static b => b.IsEffectivelyVisible);
+        box.Text = "half a thought";
+        var whole = box.Bounds.Width;
+        Tap(window, "Terminal");
+        Assert.True(box.Bounds.Width < whole);
 
-        (window.Width, window.Height) = (866, 669);
-        Dispatcher.UIThread.RunJobs();
+        Tap(window, "Hide terminal");
 
-        Assert.Contains(window.GetVisualDescendants().OfType<TextBox>(), static b => b.IsEffectivelyVisible);
-        Assert.DoesNotContain(Buttons(window), static b => Equals(b.Content, "Chat"));
+        Assert.Equal((whole, "half a thought"), (box.Bounds.Width, box.Text));
+        _ = Assert.Single(Buttons(window), static b => Equals(b.Content, "Terminal"));
+        Assert.DoesNotContain(Buttons(window), static b => Equals(b.Content, "Hide terminal"));
         window.Close();
     });
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public Task The_way_out_of_the_terminal_says_what_the_layout_does(double text) => OnUi(text, () =>
+    {
+        var (window, _) = Open("9c-mate-terminal", 381, 678);
+        foreach (var (width, height, words, other) in new[]
+        {
+            (381.0, 678.0, "Chat", "Hide terminal"),
+            (866.0, 669.0, "Hide terminal", "Chat"),
+            (381.0, 678.0, "Chat", "Hide terminal"),
+        })
+        {
+            (window.Width, window.Height) = (width, height);
+            Dispatcher.UIThread.RunJobs();
+
+            var back = Assert.Single(Buttons(window), b => Equals(b.Content, words));
+            Assert.InRange(Area(back, window).Right, 0, width - 15.5);
+            Assert.DoesNotContain(Buttons(window), b => Equals(b.Content, other));
+        }
+
+        window.Close();
+    });
+
+    private static void Tap(Window window, string words)
+    {
+        var button = Assert.Single(Buttons(window), b => Equals(b.Content, words));
+        var spot = Area(button, window).Center;
+        window.MouseDown(spot, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        window.MouseUp(spot, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
 
     [Theory]
     [InlineData(1)]
