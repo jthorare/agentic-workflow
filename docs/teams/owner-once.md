@@ -45,10 +45,11 @@ Turn off the change to another agent at a limit, because this computer has only 
 ## work
 
 1. Sign in the other agents of this computer: Gemini and Codex.
-2. Write the list of names that must never reach this repo: one per line, such as the company, products, customers, people, ticket prefixes and the chat workspace. Save it outside every repo with `chmod 600`, and put `export AW_DENYLIST=file:/<full path of the list>` into your shell's profile. Without it the team pushes nothing.
-3. After step 5, say in the session, yes or no: may the team switch on the changed workflows of `docs/sindri/workflows/pr-event-filters/` on your board?
-4. Say there whether `event-pr-conflict` is paused. It stays paused until W8 is on main.
-5. **On the first day:** read the first cleaned board and its texts. The team makes them first, so this can't be done before the start. Nothing of it is pushed before your yes, and the team builds other cards meanwhile.
+2. After step 5, say in the session, yes or no: may the team switch on the changed workflows of `docs/sindri/workflows/pr-event-filters/` on your board?
+3. Say there whether `event-pr-conflict` is paused. It stays paused until W8 is on main.
+4. **On the first day:** read the first cleaned board and its texts. The team makes them first, so this can't be done before the start. Nothing of it is pushed before your yes, and the team builds other cards meanwhile.
+
+The team makes the list of work names that must never reach this repo. That is its first task, and you write nothing for it.
 
 The gateway (L35) is on by default here too, and the team's agents work on this repo only. In the team's Sindri, connect only the services that this repo needs.
 
@@ -61,4 +62,4 @@ The team runs its own Sindri here, with its own home and port. Yours, with your 
 - On linux and mac, after L21 is on main: `sindri profile set workflow.agent.use claude-code`.
 - For notifications (M10): make the key at Apple and put it on each computer that should send.
 - For each computer whose Sindri takes over cards: allow its agents to push (`sandbox.repos.<repo>.allowPush` in the profile).
-- On each computer, once, when work's W11 is on main: set the team's own board for this repo to merge alone, in the board's settings. You decided that on 2026-12-23. Until then the lead merges the team's reviewed pull requests for this repo by hand, also those of cards on that board. Every other board keeps asking.
+- On each computer, once, when work's W11 is on main: set the team's own board for this repo to merge alone, in the board's settings. You decided that on 2026-12-23. Until then the lead merges the team's pull requests for this repo by hand, after a review by an agent that wrote none of the code. That covers cards on the team's own board and work outside a board. Every other board keeps asking.

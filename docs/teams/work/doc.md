@@ -47,7 +47,7 @@ The owner uses the last board every day, so we expect many faults to show up the
 2. **Make it happen again** on our board for this repo, or on a scratch home with `acme/app`. The issue is written from that second time, never from the first.
 3. **If it does not happen again,** describe only Sindri: the kind of step, the state, the error code, the build. No title, no text of a card, no log line.
 4. **Take the picture** from the made-up board. A picture of the real one is never cut or blurred for use.
-5. **Check the text** with `sindri public check`. Until W1 is merged, a second agent on that computer reads it against the private names, and a doubt stops it.
+5. **Check the text** with `sindri public check`. Until W1 is merged, `scripts/denylist-check.sh` checks it against the team's list of work names. A second agent on that computer reads it too, and a doubt stops it.
 6. **Open `[fault]`** with `daily: yes` if it stops daily use. Fix it as a card on our board.
 
 Example. A card of the work repo says Running for two hours with no agent. We make a card "Retry a failed payout" on the scratch home, end its agent, and see the same. The issue holds those steps and that picture. Nobody can tell where it was first seen.

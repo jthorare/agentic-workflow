@@ -8,6 +8,7 @@ The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8e
 
 Also after a compacted session and after your usage came back. You are one long session, with your own helpers.
 
+0. Look whether `~/.agentic-workflow/teams/work/names.txt` exists. If not, make it first, as "The list of work names" below says. Until then push nothing and post nothing, not even your sign of life or a claim. Reading is fine.
 1. Read `~/.agentic-workflow/teams/work/handoff.md` and check it, as [handoff.md](../handoff.md) says. No file yet: make it from the template.
 2. Update your sign of life ([the protocol](../protocol.md), section 9), or make it. Look which helpers and background commands still run. A new session always starts the watcher: `bash docs/teams/news.sh work`, in the background. One that an old session left behind wakes nobody, and it ends by itself then. In the same session, start it only when it does not run, and again each time it ends.
 3. Set one repeating prompt, if this session has none. In Claude Code that is the tool `CronCreate`: cron `7,37 * * * *`, recurring, with this text:
@@ -16,6 +17,39 @@ Also after a compacted session and after your usage came back. You are one long 
 
    It comes only while the session is idle, and up to 15 minutes late. It ends with the session and after 30 days, so set it anew in each new session. It is meant to start you again after a limit too, but nobody has tried that.
 4. Read the list in [the protocol](../protocol.md), section 9, and go on with your claims.
+
+## The list of work names
+
+This is the team's first task. The owner does not write the list. You make it on this computer, and it stays here.
+
+1. Make the two files, outside every repo and readable only for you:
+
+   ```bash
+   mkdir -p ~/.agentic-workflow/teams/work
+   (umask 077; touch ~/.agentic-workflow/teams/work/names.part.txt ~/.agentic-workflow/teams/work/names-to-read.txt)
+   chmod 600 ~/.agentic-workflow/teams/work/names*.txt
+   ```
+
+2. Collect the names from what this computer already has. Read only, and change nothing there:
+   - the git remotes of the other checkouts, with their organization and repo names
+   - the package names and domains in those checkouts
+   - the ticket prefixes and the people on the owner's board
+   - the chat workspace and channel names in the settings
+   - the company, products and customers that show up on the way
+3. Write one name per line into `names.part.txt`. Capital letters don't matter. The check also finds a name inside a longer word, so write a ticket prefix with its dash. Leave out this repo, its owner's login and the public tools it uses.
+4. A name that is also a normal word, or only two or three letters long, would stop nearly every text. Put it into `names-to-read.txt` instead. The script does not read that file. The second agent does, and looks at each such word in what goes out.
+5. A second agent goes through the same places and looks for what is missing. Then rename `names.part.txt` to `names.txt`. So `names.txt` exists only when the list is done.
+6. Try the check on a file with a name from the list, outside every repo. It must end with exit 1. Then delete that file.
+
+Run the check like this, each time. The pointer to the list stands in the command itself, so nothing in the owner's shell profile changes:
+
+```bash
+AW_DENYLIST="file:$HOME/.agentic-workflow/teams/work/names.txt" scripts/denylist-check.sh <file>...
+```
+
+It prints the file and line of each hit, never the name. Change the text there and run it again. An empty list, a missing one or one that others can read ends with exit 2.
+
+A new name goes in as soon as it turns up. Neither the names nor how many there are ever go into this repo, a comment, a log or the handoff note.
 
 ## The first hour
 
@@ -57,7 +91,7 @@ For a quick look, `dotnet run --project src/Sindri/Aw.Sindri.Host -- --headless`
 
 - **Nothing about the owner's work gets into this repo**, its issues or its pull requests: no name, link, ticket key, path, prompt text or picture. This repo is public, and a push can't be taken back.
 - The first cleaned board is not pushed before the owner has read it, in your session. Tell the owner there when it is ready, and build other cards meanwhile.
-- Until `sindri public check` exists (`prs/pr-01.md`), two checks come before everything that goes out, from the first hour. Write the commit message, branch name, title, comment and `git diff` to files and run `scripts/denylist-check.sh <files>`: only exit 0 passes. Then a second agent reads them. The owner gives the list through `AW_DENYLIST`. Exit 2 means that it is missing: push and post nothing, and tell the owner. Never open the list.
+- Until `sindri public check` exists (`prs/pr-01.md`), two checks come before everything that goes out, from the first comment on. Write the commit message, branch name, title, comment and `git diff` to files. Run the check on them as "The list of work names" shows: only exit 0 with 0 hits passes. Then a second agent reads them, because the list can miss something. Exit 2 means that the check could not run: push and post nothing until it does.
 - **No branch that Sindri mined from local sessions goes out.** Don't switch on the stock workflow "Weekly prompt convergence" here, and never push a branch that it made. Those sessions are about the owner's work.
 - A fault you first see on a work repo is made to happen again with made-up data before it becomes an issue.
 - Never copy code from the work repo. Never write about this repo in the work repo's issues.
