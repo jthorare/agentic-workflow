@@ -33175,3 +33175,7 @@ Aw.Sindri.Core.Graph.Blocks.BoardWoken.AskAgain.init -> void
 const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AskAgainField = "askAgain" -> string!
 const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AskEverySeconds = 300 -> int
 const Aw.Sindri.Core.Graph.Blocks.BoardCardWakeBlock.AskForSeconds = 43200 -> int
+const Aw.Sindri.Core.Boards.BoardCardTarget.SourceWord = "source" -> string!
+static Aw.Sindri.Core.Boards.BoardCardTarget.OfSource(string! issue) -> string!
+static Aw.Sindri.Core.Boards.BoardLinearColumnMap.Finished(string? stateType) -> bool
+Aw.Sindri.Core.Events.BoardCardLinkKind.Source = 5 -> Aw.Sindri.Core.Events.BoardCardLinkKind

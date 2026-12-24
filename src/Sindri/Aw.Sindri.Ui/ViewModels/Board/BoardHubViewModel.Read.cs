@@ -155,6 +155,7 @@ internal sealed partial class BoardHubViewModel
         var prOnly = (composed.PrOnly ?? []).Select(Card).ToList();
         var sessionOnly = (composed.SessionOnly ?? []).Select(Card).ToList();
         List<BoardCardViewModel> cards = [.. (composed.Cards ?? []).Select(Card), .. prOnly, .. sessionOnly];
+        NameTwins(cards);
         PruneRemovedCards(cards);
         ShowRemoved(composed.Removed);
         ShowSource(composed.Github);

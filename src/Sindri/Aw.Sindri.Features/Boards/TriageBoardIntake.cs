@@ -83,14 +83,13 @@ internal sealed class TriageBoardIntake(
     {
         var column = PickColumn(board.Columns);
         var source = BoardCardIds.Linear(issue.Record, WorkspaceFromUrl(issue.Url)) ?? BoardCardIds.Local(issue.Record);
-        var cardId = BoardCardIds.For(board.Id, source);
-        var existing = await bindings.Views.Get<BoardCardRow>(ViewNames.BoardCards, cardId.Value, cancellationToken).ConfigureAwait(false);
-        if (existing.IsError)
+        var found = await Existing(board.Id, source, CleanKey(issue.Key), cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
         {
-            return existing.Error;
+            return found.Error;
         }
 
-        var removed = await RemovedFor(board.Id, existing.Value, CleanKey(issue.Key), cancellationToken).ConfigureAwait(false);
+        var removed = await RemovedFor(board.Id, found.Value, CleanKey(issue.Key), cancellationToken).ConfigureAwait(false);
         if (removed.IsError)
         {
             return removed.Error;
@@ -113,7 +112,7 @@ internal sealed class TriageBoardIntake(
             return linked.Error;
         }
 
-        var dispatched = existing.Value is null
+        var dispatched = found.Value is null
             ? await DispatchEnter(upserted.Value.Card, cancellationToken).ConfigureAwait(false)
             : Results.Success<WorkflowRunId?>(value: null);
         return dispatched.IsError
@@ -121,10 +120,19 @@ internal sealed class TriageBoardIntake(
             : new TriageBoardCardAdded(board.Id, board.Name, upserted.Value.Card.Id, upserted.Value.Card.Column, dispatched.Value);
     }
 
+    // the board's card the issue's write lands on, or null when it adds one
+    private async ValueTask<Result<BoardCardRow?>> Existing(BoardId board, BoardCardSource source, string? issueKey, CancellationToken cancellationToken)
+    {
+        var standing = await BoardCardStanding.Of(bindings.Views, board, source, issueKey, cancellationToken).ConfigureAwait(false);
+        return standing.IsError
+            ? standing.Error
+            : await bindings.Views.Get<BoardCardRow>(ViewNames.BoardCards, standing.Value.Value, cancellationToken).ConfigureAwait(false);
+    }
+
     // why: a removed card for the same issue under another source (added by hand) must not come back as a new card
     private async ValueTask<Result<BoardCardRow?>> RemovedFor(BoardId board, BoardCardRow? existing, string? issueKey, CancellationToken cancellationToken)
     {
-        if (existing is not null || issueKey is null)
+        if (existing is { Removed: false } || issueKey is null)
         {
             return Results.Success<BoardCardRow?>(value: null);
         }

@@ -47,6 +47,8 @@ internal sealed class PastedIssueCard(PastedIssue pasted, IBoardCards cards, ICa
             {
                 return await Hold(added.Value, named.Hold, cancellationToken).ConfigureAwait(false);
             }
+
+            named = named with { Card = added.Value.Card.Id };
         }
 
         return await BringBack(named, column, cancellationToken).ConfigureAwait(false);

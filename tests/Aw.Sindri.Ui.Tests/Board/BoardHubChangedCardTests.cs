@@ -93,6 +93,18 @@ public sealed class BoardHubChangedCardTests
     }
 
     [Fact]
+    public async Task Two_cards_of_one_issue_each_name_the_other()
+    {
+        var hub = await Shown();
+
+        _server.SeedBoards(BoardSamples.Board([BoardSamples.Card("crd_1", "Backlog", "My plan", issue: "ENG-1"), BoardSamples.Card("crd_2", "Done", "Build checkout", issue: "ENG-1")], [], 0, BoardSamples.Github));
+        await hub.Refresh(_url, Token);
+
+        Assert.Equal("Same issue as \"Build checkout\" in Done", Card(hub, "crd_1").TwinNote);
+        Assert.Equal("Same issue as \"My plan\" in Backlog", Card(hub, "crd_2").TwinNote);
+    }
+
+    [Fact]
     public async Task A_note_saved_elsewhere_shows_on_the_card()
     {
         var hub = await Shown();
