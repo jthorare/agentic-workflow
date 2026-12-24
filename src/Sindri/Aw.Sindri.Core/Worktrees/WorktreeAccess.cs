@@ -38,6 +38,15 @@ public sealed class WorktreeAccess(ICallerContextAccessor callers, IApprovedProf
         return entry is null ? SindriErrors.InvalidInput.With($"{name} is not a repo of the profile") : (entry.Name, entry.Path);
     }
 
+    /// <summary>Every repo of the profile: a tree nobody recorded, such as one a workflow's step made, is found only by looking in its repo (issue 6199).</summary>
+    /// <param name="cancellationToken">Cancels the profile read.</param>
+    /// <returns>Each repo's name and main checkout; none when there is no profile.</returns>
+    public async ValueTask<IReadOnlyList<(string Name, string Root)>> Repos(CancellationToken cancellationToken)
+    {
+        var profile = await approvals.Latest(cancellationToken).ConfigureAwait(false);
+        return profile.IsSuccess ? [.. (profile.Value?.Profile.Repos ?? []).Select(static r => (r.Name, r.Path))] : [];
+    }
+
     private async ValueTask<RepoEntry?> Entry(string name, CancellationToken cancellationToken)
     {
         var profile = await approvals.Latest(cancellationToken).ConfigureAwait(false);

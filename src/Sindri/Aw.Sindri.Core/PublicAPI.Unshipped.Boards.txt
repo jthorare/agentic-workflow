@@ -56,6 +56,7 @@ Aw.Sindri.Core.Boards.MergeReason.Details.init -> void
 Aw.Sindri.Core.Boards.MergeReason.MergeReason(string! Code, string! Reason, System.Collections.Generic.IReadOnlyList<string!>? Details = null) -> void
 Aw.Sindri.Core.Boards.MergeReason.Deconstruct(out string! Code, out string! Reason, out System.Collections.Generic.IReadOnlyList<string!>? Details) -> void
 static Aw.Sindri.Core.Commands.OwnerCaller.RefusalUnlessOwner(Aw.Sindri.Core.Commands.ICallerContextAccessor! callers, string! what) -> Aw.Kernel.Error?
+static Aw.Sindri.Core.Boards.WorktreeTrackingRules.IsBranchHead(string! prRepo, string? headRepo, string? headRef, string! repo, string! branch) -> bool
 Aw.Sindri.Core.Boards.Definitions.BoardDefinition
 Aw.Sindri.Core.Boards.Definitions.BoardDefinition.<Clone>$() -> Aw.Sindri.Core.Boards.Definitions.BoardDefinition!
 Aw.Sindri.Core.Boards.Definitions.BoardDefinition.Bindings.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.Definitions.BoardDefinitionBinding!>?

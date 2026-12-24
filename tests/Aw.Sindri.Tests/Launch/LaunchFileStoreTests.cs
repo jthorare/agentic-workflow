@@ -89,7 +89,7 @@ public sealed class LaunchFileStoreTests : LaunchFilesContract, IDisposable
     public void Forget_deletes_the_turn_failed_tool_running_and_nudged_files()
     {
         var files = Create();
-        var paths = new[] { LaunchFiles.TurnFailedName(A.FirstLaunchId), LaunchFiles.ToolRunningName(A.FirstLaunchId), LaunchFiles.NudgedName(A.FirstLaunchId) }.Select(name => Seed(name, KnownInstants.Epoch)).ToList();
+        var paths = new[] { LaunchFiles.TurnFailedName(A.FirstLaunchId), LaunchFiles.ToolRunningName(A.FirstLaunchId), LaunchFiles.BackgroundWorkName(A.FirstLaunchId), LaunchFiles.NudgedName(A.FirstLaunchId) }.Select(name => Seed(name, KnownInstants.Epoch)).ToList();
 
         files.Forget(A.FirstLaunchId);
 
