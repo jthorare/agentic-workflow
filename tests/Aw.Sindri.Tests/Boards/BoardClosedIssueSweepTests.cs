@@ -9,6 +9,7 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
@@ -273,16 +274,16 @@ public sealed class BoardClosedIssueSweepTests
     }
 
     [Theory]   // issue 6181
-    [InlineData(HttpStatusCode.OK, "{\"body\":\"Steps\"}", IssueBodyStatus.Read, "Steps")]
-    [InlineData(HttpStatusCode.OK, "{\"body\":null}", IssueBodyStatus.Read, "")]
-    [InlineData(HttpStatusCode.NotFound, "{}", IssueBodyStatus.Missing, "")]
-    [InlineData(HttpStatusCode.Gone, "{}", IssueBodyStatus.Missing, "")]
+    [InlineData(HttpStatusCode.OK, "{\"data\":{\"repository\":{\"issue\":{\"body\":\"Steps\",\"lastEditedAt\":null,\"author\":{\"__typename\":\"User\",\"login\":\"writer\"},\"editor\":null}}}}", IssueBodyStatus.Read, "Steps")]
+    [InlineData(HttpStatusCode.OK, "{\"data\":{\"repository\":{\"issue\":{\"body\":\"\",\"lastEditedAt\":null,\"author\":{\"__typename\":\"User\",\"login\":\"writer\"},\"editor\":null}}}}", IssueBodyStatus.Read, "")]
+    [InlineData(HttpStatusCode.OK, "{\"data\":{\"repository\":{\"issue\":null}},\"errors\":[{\"type\":\"NOT_FOUND\"}]}", IssueBodyStatus.Missing, "")]
+    [InlineData(HttpStatusCode.OK, "{\"errors\":[{\"type\":\"RATE_LIMITED\"}]}", IssueBodyStatus.Unreachable, "")]
     [InlineData(HttpStatusCode.Forbidden, "{}", IssueBodyStatus.Unreachable, "")]
     [InlineData(HttpStatusCode.BadGateway, "{}", IssueBodyStatus.Unreachable, "")]
     [InlineData(HttpStatusCode.OK, "not json", IssueBodyStatus.Unreachable, "")]
     public async Task GitHubClosedIssueReader_reads_an_issues_text_or_says_why_not(HttpStatusCode code, string json, IssueBodyStatus status, string text)
     {
-        using var handler = new StubHttpHandler(_ => JsonResponse(code, json));
+        using var handler = new StubHttpHandler(req => req.RequestUri!.AbsolutePath == "/graphql" ? JsonResponse(code, json) : Permission(req));
         using var http = new HttpClient(handler);
         var reader = new GitHubClosedIssueReader(new FakeConnectionStore([ConnectedGitHub()]), http, new FakeConnectionCredentials("ghp_test_token"), TimeProvider.System);
 
@@ -290,6 +291,44 @@ public sealed class BoardClosedIssueSweepTests
 
         Assert.Equal(new IssueBodyRead(status, text), read);
     }
+
+    [Theory]   // issue 6181: the text reaches a workflow only from a writer of the repo or a login the profile names
+    [InlineData("User:writer", null, false, IssueBodyStatus.Read)]
+    [InlineData("User:stranger", null, false, IssueBodyStatus.UntrustedAuthor)]
+    [InlineData(null, null, false, IssueBodyStatus.UntrustedAuthor)]
+    [InlineData("User:unknown", null, false, IssueBodyStatus.UntrustedAuthor)]
+    [InlineData("User:Named", null, false, IssueBodyStatus.Read)]
+    [InlineData("Bot:helper", null, false, IssueBodyStatus.Read)]
+    [InlineData("Bot:writer", null, false, IssueBodyStatus.UntrustedAuthor)]
+    [InlineData("User:writer", "User:stranger", true, IssueBodyStatus.UntrustedAuthor)]
+    [InlineData("User:writer", "User:maintainer", true, IssueBodyStatus.Read)]
+    [InlineData("User:writer", null, true, IssueBodyStatus.UntrustedAuthor)]
+    public async Task GitHubClosedIssueReader_gives_the_text_only_when_its_author_and_last_editor_are_trusted(string? author, string? editor, bool edited, IssueBodyStatus status)
+    {
+        var issue = "{\"data\":{\"repository\":{\"issue\":{\"body\":\"Steps\",\"lastEditedAt\":" + (edited ? "\"2026-01-02T00:00:00Z\"" : "null")
+            + ",\"author\":" + Actor(author) + ",\"editor\":" + Actor(editor) + "}}}}";
+        using var handler = new StubHttpHandler(req => req.RequestUri!.AbsolutePath == "/graphql" ? JsonResponse(HttpStatusCode.OK, issue) : Permission(req));
+        using var http = new HttpClient(handler);
+        var profile = new SindriProfile(1, "t", Boards: new BoardSettings { TrustedIssueAuthors = ["named", "helper[bot]"] });
+        var profiles = new InMemoryProfiles { Live = new LoadedProfile(profile, ProfileHash.From(new string('a', 64)), "/p.yaml") };
+        var reader = new GitHubClosedIssueReader(new FakeConnectionStore([ConnectedGitHub()]), http, new FakeConnectionCredentials("ghp_test_token"), TimeProvider.System, profiles);
+
+        var read = await reader.Body(new BoardIssueRef("GH-34", "acme/app"), Token);
+
+        Assert.Equal(new IssueBodyRead(status, status == IssueBodyStatus.Read ? "Steps" : string.Empty), read);
+    }
+
+    private static string Actor(string? actor) =>
+        actor is null ? "null" : "{\"__typename\":\"" + actor[..actor.IndexOf(':', StringComparison.Ordinal)] + "\",\"login\":\"" + actor[(actor.IndexOf(':', StringComparison.Ordinal) + 1)..] + "\"}";
+
+    // what GitHub answers about a login's access to acme/app; a login it doesn't know about is a 404
+    private static HttpResponseMessage Permission(HttpRequestMessage request) => request.RequestUri!.AbsolutePath switch
+    {
+        "/repos/acme/app/collaborators/writer/permission" => JsonResponse(HttpStatusCode.OK, "{\"permission\":\"write\"}"),
+        "/repos/acme/app/collaborators/maintainer/permission" => JsonResponse(HttpStatusCode.OK, "{\"permission\":\"admin\"}"),
+        "/repos/acme/app/collaborators/stranger/permission" => JsonResponse(HttpStatusCode.OK, "{\"permission\":\"read\"}"),
+        _ => JsonResponse(HttpStatusCode.NotFound, "{}"),
+    };
 
     [Fact]   // issue 6181
     public async Task GitHubClosedIssueReader_tells_no_account_no_issue_and_no_answer_apart()

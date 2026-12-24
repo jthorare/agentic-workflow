@@ -5,6 +5,7 @@ using System.Text.Json;
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Connections;
+using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Infrastructure.Connections.GitHub;
 
@@ -14,10 +15,11 @@ namespace Aw.Sindri.Infrastructure.Connections.GitHub;
 /// returning only keys whose JSON payload explicitly reports <c lang="text">"state": "closed"</c>. Unauthenticated, unreachable,
 /// or non-200 responses, and one that takes longer than <see cref="AnswerLimit"/>, are treated as unknown (fail-open: never archives a card on doubt).
 /// </summary>
-internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient http, IConnectionCredentials credentials, TimeProvider clock) : IGitHubIssueStateReader, IGitHubIssueTitleReader, IGitHubIssueBodyReader
+internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient http, IConnectionCredentials credentials, TimeProvider clock, IProfileSource? profiles = null) : IGitHubIssueStateReader, IGitHubIssueTitleReader, IGitHubIssueBodyReader
 {
 
     private const string Preset = "github";
+    private IProfileSource? Profiles => profiles;
     private const int MaxConcurrency = 4;
 
     /// <summary>How long one issue's answer may take: a person waits for it in the add box, and a restore holds the card's lock (issue 5952).</summary>

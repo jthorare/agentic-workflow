@@ -10,4 +10,10 @@ namespace Aw.Sindri.Core.Profile;
 public sealed record BoardSettings(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BoardPrSyncSettings? PrSync = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BoardTriageSettings? Triage = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BoardBabysitterSettings? Babysitter = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BoardBabysitterSettings? Babysitter = null)
+{
+    /// <summary>GitHub logins, besides the repo's writers, whose issue text a workflow may read (issue 6181); a GitHub App is named as <c>name[bot]</c>. Case is ignored.</summary>
+    // why a property: a new positional member changes the public constructor
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? TrustedIssueAuthors { get; init; }
+}

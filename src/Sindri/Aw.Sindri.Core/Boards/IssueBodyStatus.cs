@@ -17,4 +17,6 @@ public enum IssueBodyStatus
 
     /// <summary>GitHub did not answer, or answered with another error.</summary>
     Unreachable,
+
+    UntrustedAuthor,
 }

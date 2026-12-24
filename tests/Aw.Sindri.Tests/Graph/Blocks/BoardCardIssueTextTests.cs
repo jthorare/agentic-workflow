@@ -70,6 +70,7 @@ public sealed class BoardCardIssueTextTests
     [InlineData(IssueBodyStatus.NoAccount, "no-account")]
     [InlineData(IssueBodyStatus.Missing, "missing")]
     [InlineData(IssueBodyStatus.Unreachable, "unreachable")]
+    [InlineData(IssueBodyStatus.UntrustedAuthor, "untrusted-author")]
     public async Task No_text_is_empty_with_its_reason_and_the_step_still_succeeds(IssueBodyStatus status, string state)
     {
         var fields = await Read(new Reader(new IssueBodyRead(status)), "GH-34");
@@ -78,15 +79,15 @@ public sealed class BoardCardIssueTextTests
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData("ENG-123")]
-    public async Task A_card_without_a_github_issue_asks_nothing(string? issueKey)
+    [InlineData(null, "no-issue")]
+    [InlineData("ENG-123", "not-github")]
+    public async Task A_card_without_a_github_issue_asks_nothing(string? issueKey, string state)
     {
         var reader = new Reader(new IssueBodyRead(IssueBodyStatus.Read, "text"));
 
         var fields = await Read(reader, issueKey);
 
-        Assert.Equal((string.Empty, "no-issue"), (Text(fields, "issueBody"), Text(fields, "issueBodyState")));
+        Assert.Equal((string.Empty, state), (Text(fields, "issueBody"), Text(fields, "issueBodyState")));
         Assert.Empty(reader.Asked);
     }
 
