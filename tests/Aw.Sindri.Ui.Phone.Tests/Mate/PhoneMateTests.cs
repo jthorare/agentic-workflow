@@ -79,6 +79,19 @@ public sealed class PhoneMateTests
         Assert.NotEmpty(mate.Message);
     }
 
+    // why: since issue 5966 Sindri starts such a Mate again without a tap
+    [Fact]
+    public async Task A_mate_from_before_a_restart_says_that_it_comes_back_by_itself()
+    {
+        _status = Status("stale");
+        using var mate = Mate();
+        mate.Shown(on: true);
+
+        await mate.Refresh(Cancel);
+
+        Assert.Contains("brings it back by itself", mate.Message, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("running", "Restart the Mate?")]
     [InlineData("stale", "Restart the Mate?")]

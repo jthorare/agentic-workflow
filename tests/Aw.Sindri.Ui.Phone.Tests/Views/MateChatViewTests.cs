@@ -108,6 +108,25 @@ public sealed class MateChatViewTests
         window.Close();
     });
 
+    // why: the phone keeps 100 messages, so the one being read can leave too; the next one takes its place
+    [Fact]
+    public Task When_the_message_being_read_leaves_the_next_one_stays() => OnUi(() =>
+    {
+        var (window, chat) = Show(Closed, [.. Enumerable.Range(1, 20).SelectMany(Long)]);
+        var scroll = Scroll(window);
+        scroll.Offset = new Vector(0, scroll.Extent.Height / 2);
+        Dispatcher.UIThread.RunJobs();
+        _ = chat.Lines.Remove(AtTop(window)!);   // why: 20 messages fill the screen, so one is at the top
+        Dispatcher.UIThread.RunJobs();
+        var top = AtTop(window);
+
+        chat.Lines.RemoveAt(0);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Same(top, AtTop(window));
+        window.Close();
+    });
+
     // why: open, the whole chat fits, and being at the end there is not the person's doing
     [Fact]
     public Task Opening_and_closing_again_comes_back_to_the_message() => OnUi(() =>
