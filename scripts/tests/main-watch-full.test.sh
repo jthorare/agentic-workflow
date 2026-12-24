@@ -27,6 +27,7 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t
 mkdir -p "$WORK/bin"
 cat > "$WORK/bin/dotnet" <<'STUB'
 #!/usr/bin/env bash
+echo "${AW_HEAVY_SESSION_PID:-none}" >> "$GH/job"
 [ "$1" = test ] || exit 0
 while [ $# -gt 0 ]; do
   case "$1" in --project) dir=$2 ;; --results-directory) out=$2 ;; esac
@@ -113,6 +114,14 @@ date +%s > "$AW_STATE_DIR/main-watch/full.started"; commit "x (#4)" x; watch --t
 check "at most one full run in 6 hours" "$(wc -l < "$GH/run" | tr -d ' ')" "1"
 echo $(($(date +%s) - 25 * 3600)) > "$AW_STATE_DIR/main-watch/since"; : > "$GH/log"; watch --tick > /dev/null
 check "25 hours without a good version opens the issue" "$(grep -c 'issue create .*\[main\] no good version for 25 h --label team:linux' "$GH/log")" "1"
+
+new session
+# shellcheck disable=SC2016
+printf '#!/bin/sh\nshift\necho "${AW_HEAVY_SESSION_PID:-none}" >> "$GH/heavy"\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
+AW_HEAVY_SESSION_PID=111 watch --tick > /dev/null
+check "the timer's run is its own heavy session, not the caller's" "$(sort -u "$GH/heavy" | grep -cvx -e 111 -e none) $(sort -u "$GH/heavy" | wc -l | tr -d ' ')" "1 1"
+check "and what it builds does not inherit it" "$(sort -u "$GH/job")" "none"
+check "--help says how it waits" "$(bash "$SCRIPT" --help | grep -c 'exit 75')" "1"
 
 new timer
 watch --install-timer > /dev/null

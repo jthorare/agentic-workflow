@@ -13,6 +13,11 @@
 # After 24 hours without a good version --tick opens the issue `[main] no good version for <n> h`. The full run has its own
 # worktree and lock, so it doesn't stop the passes.
 #
+# How it waits: every build and test goes through heavy. The timer's tick and each full run are a heavy session of their
+# own, so they don't queue behind the builds of an agent session. A pass run by hand in a session does: one heavy job at a
+# time per session. All still share the computer's slots (one for the whole-solution build, the light ones for a test
+# project). heavy gives up after 90 minutes, then this ends with exit 75 and the next run tries again.
+#
 # One pass builds the newest origin/main. It built: main-builds moves to it, forward only and never forced. Then it runs the
 # tests of the projects that changed (with all that reference them; a change to a shared build file runs all). What fails now
 # and did not in the last pass is searched for in the batch by halves, running only what failed, and reported: one open issue
@@ -48,6 +53,7 @@ MODE=pass
 while [ $# -gt 0 ]; do
   case "$1" in
     --full | --tick | --install-timer | --uninstall-timer) MODE=${1#--}; shift; continue ;;
+    -h | --help) sed -n '2,/^# The whole script/{/^# The whole script/d;s/^# \{0,1\}//;p;}' "${BASH_SOURCE[0]}"; exit 0 ;;
     --repo | --github | --state-issue) [ $# -ge 2 ] || usage ;;
     *) usage ;;
   esac
@@ -60,6 +66,9 @@ if [ "$MODE" = uninstall-timer ]; then
   systemctl --user daemon-reload || die "systemctl --user daemon-reload failed"
   say "the timer is gone"; exit 0
 fi
+# the timer's runs are heavy sessions of their own, however they were started. The jobs they start don't inherit it.
+case "$MODE" in tick | full) export AW_HEAVY_SESSION_PID=$$ ;; esac
+JOB=(env -u AW_HEAVY_SESSION_PID)
 for c in git jq gh flock; do command -v "$c" > /dev/null || die "$c is missing"; done
 if [ -z "$GITHUB" ]; then
   GITHUB=$(git -C "$REPO" remote get-url origin 2> /dev/null | sed -nE 's#.*github\.com[:/]([^/]+/[^/]+)$#\1#p' | sed 's/\.git$//')
@@ -135,7 +144,7 @@ run() {
   [ "$rc" != 75 ] || die "heavy gave up waiting for a slot" 75
   return "$rc"
 }
-build() { run "$1" "$HEAVY" --expensive dotnet build AgenticWorkflow.slnx -c Release -warnaserror; }
+build() { run "$1" "$HEAVY" --expensive "${JOB[@]}" dotnet build AgenticWorkflow.slnx -c Release -warnaserror; }
 
 # test_project <tests/dir> <outdir> [method...]: prints the names that failed, one a line. Nothing printed means green.
 test_project() {
@@ -145,7 +154,7 @@ test_project() {
   if [ -f "$TREE/scripts/ci/shm-tmp.sh" ]; then
     wrap=(bash scripts/ci/shm-tmp.sh -- bash scripts/ci/tmp-leak-check.sh --)
   fi
-  run "$out/test.log" "$HEAVY" --light timeout 45m "${wrap[@]}" dotnet test --project "$dir" -c Release \
+  run "$out/test.log" "$HEAVY" --light "${JOB[@]}" timeout 45m "${wrap[@]}" dotnet test --project "$dir" -c Release \
     --filter-not-trait Lane=heavy "${filter[@]}" --ignore-exit-code 8 --results-directory "$out/ctrf" --report-xunit-ctrf
   rc=$?
   [ $# = 0 ] || [ "$(jq -s 'map(.results.summary.tests) | add // 0' "$out"/ctrf/*.json 2> /dev/null)" != 0 ] \
@@ -166,13 +175,13 @@ script_part() {
   if [ "$name" = bash-suites ] && [ $# -gt 0 ] && [ "${1:0:1}" != "(" ]; then
     for s in "$@"; do # only the suites that failed, each in the runner's own sandbox
       i=$((i + 1))
-      run "$out/$i.run" "$HEAVY" --light bash scripts/ci/bash-tests.sh --run-one ser "$s" "$out" "$i"
+      run "$out/$i.run" "$HEAVY" --light "${JOB[@]}" bash scripts/ci/bash-tests.sh --run-one ser "$s" "$out" "$i"
       [ "$(cat "$out/$i.rc" 2> /dev/null)" = 0 ] || echo "$s"
     done
     return
   fi
   [ -n "$cmd" ] || { echo "(no such part in full-run.json)"; return; }
-  run "$out/$name.log" "$HEAVY" "--${slot:-light}" bash -c "$cmd"
+  run "$out/$name.log" "$HEAVY" "--${slot:-light}" "${JOB[@]}" bash -c "$cmd"
   rc=$?
   # a format run that printed errors and left with 0 has happened
   if [ "$name" = format ] && [ "$rc" = 0 ] && grep -q ' error ' "$out/$name.log"; then rc=log; fi
@@ -232,7 +241,7 @@ look() {
     script_part "$2" "$out" "${wanted[@]}" > "$out/failed"
     grep -qxFf "$3" "$out/failed"; return
   fi
-  if ! run "$out/build.log" "$HEAVY" --light dotnet build "$2" -c Release -warnaserror; then
+  if ! run "$out/build.log" "$HEAVY" --light "${JOB[@]}" dotnet build "$2" -c Release -warnaserror; then
     NOTES+=("${1:0:12} did not build $2, so the cause can be older than the pull request named here")
     return 1
   fi
