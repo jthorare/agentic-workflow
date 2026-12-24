@@ -19,16 +19,30 @@ internal sealed partial class SqliteIndexStore
             return null;
         }
 
-        var opened = await OpenInterrupted(repo, _files.DbPath(repo, ulid), stamp, cancellationToken).ConfigureAwait(false);
-        if (opened.IsError)
+        // Held before the file is looked at, so that no sweep drops it as expired in between.
+        var lease = IndexFiles.Lease(_files.DbPath(repo, ulid));
+        var resumed = false;
+        try
         {
-            return opened.Error;
-        }
+            var opened = await OpenInterrupted(repo, _files.DbPath(repo, ulid), stamp, cancellationToken).ConfigureAwait(false);
+            if (opened.IsError)
+            {
+                return opened.Error;
+            }
 
-        if (opened.Value is { } connection)
+            if (opened.Value is { } connection)
+            {
+                _files.RecordBuild(repo, ulid);
+                resumed = true;
+                return new SqliteIndexBuild(new BuildTarget(_files, repo, ulid, hold, lease), connection, previous: null, resumed: true);
+            }
+        }
+        finally
         {
-            _files.RecordBuild(repo, ulid);
-            return new SqliteIndexBuild(new BuildTarget(_files, repo, ulid, hold, IndexFiles.Lease(_files.DbPath(repo, ulid))), connection, previous: null, resumed: true);
+            if (!resumed)
+            {
+                await lease.DisposeAsync().ConfigureAwait(false);
+            }
         }
 
         _files.DropInterrupted(repo, ulid);

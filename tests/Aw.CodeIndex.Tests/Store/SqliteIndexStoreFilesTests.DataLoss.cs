@@ -6,57 +6,95 @@ namespace Aw.CodeIndex.Tests.Store;
 public sealed partial class SqliteIndexStoreFilesTests
 {
     [Fact]
-    public async Task A_publish_between_the_sweeps_pointer_read_and_its_lock_keeps_the_new_live_file_gh6149()
+    public async Task A_file_that_becomes_live_between_the_sweeps_pointer_read_and_its_lock_stays_gh6149()
     {
         var store = Store();
         await Publish(store);
-        var earlier = new SqliteIndexStore(Indexes, new FakeTimeProvider(_now.AddHours(-1)), new InProcessRepoIndexLock());
+        var older = Leave($"fixture.{OldUlid}.db", old: true);
         var sweeper = Store();
-        sweeper.LiveRead = () =>
+        sweeper.LiveRead = ulid =>
         {
-            sweeper.LiveRead = null;
-            Publish(earlier).GetAwaiter().GetResult();
+            if (string.Equals(ulid, OldUlid, StringComparison.Ordinal))
+            {
+                sweeper.LiveRead = null;
+                File.WriteAllText(Pointer, OldUlid + "\n");
+            }
         };
 
         Assert.True((await sweeper.Sweep(_repo, _none)).IsSuccess);
 
+        Assert.True(File.Exists(older));
+    }
+
+    [Theory]
+    [InlineData(-60, 0)]
+    [InlineData(0, 20)]
+    public async Task A_build_keeps_its_file_while_it_copies_gh6149(int builderClockMinutes, int sweeperClockMinutes)
+    {
+        await Publish(Store());
+        var builder = new SqliteIndexStore(Indexes, new FakeTimeProvider(_now.AddMinutes(builderClockMinutes)), new InProcessRepoIndexLock());
+        var sweeper = new SqliteIndexStore(Indexes, new FakeTimeProvider(_now.AddMinutes(sweeperClockMinutes)), new InProcessRepoIndexLock());
+        builder.BuildFileCreated = async () => Assert.True((await sweeper.Sweep(_repo, _none)).IsSuccess);
+
+        await using var build = (await builder.BeginBuild(_repo, incremental: true, _none)).Value;
+
+        Assert.True((await build.Publish(build.Previous!.Meta, _none)).IsSuccess);
         Assert.True(File.Exists(LiveFile));
     }
 
+    // An older Sindri takes no lease: .building is all that says its file is being made.
     [Fact]
-    public async Task A_build_keeps_its_file_while_it_copies_after_the_clock_stepped_back_gh6149()
+    public async Task The_file_of_a_build_that_takes_no_lease_stays_gh6149()
     {
         var store = Store();
         await Publish(store);
-        await using (var pad = new FileStream(LiveFile, FileMode.Append))
+        var older = Leave($"fixture.{OldUlid}.db", old: true);
+        await File.WriteAllTextAsync(Path.Combine(Indexes, "fixture.building"), OldUlid + "\n", _none);
+
+        Assert.True((await store.Sweep(_repo, _none)).IsSuccess);
+
+        Assert.True(File.Exists(older));
+        Assert.False(File.Exists(older + ".lock"));
+    }
+
+    [Fact]
+    public async Task Sweep_deletes_nothing_when_the_pointer_cannot_be_read_gh6149()
+    {
+        var store = Store();
+        await Publish(store);
+        var older = Leave($"fixture.{OldUlid}.db", old: true);
+        await File.WriteAllTextAsync(Pointer, "not a ulid", _none);
+
+        Assert.True((await store.Sweep(_repo, _none)).IsSuccess);
+
+        Assert.True(File.Exists(older));
+    }
+
+    [Fact]
+    public async Task A_folder_that_cannot_be_written_is_read_and_swept_without_a_failure_gh6149()
+    {
+        if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess)
         {
-            var block = new byte[1024 * 1024];
-            for (var i = 0; i < 600; i++)
-            {
-                await pad.WriteAsync(block, _none);
-            }
+            Assert.Skip("needs a folder the test can't write");
+            return;
         }
 
-        var back = new SqliteIndexStore(Indexes, new FakeTimeProvider(_now.AddHours(-1)), new InProcessRepoIndexLock());
-        var sweeper = Store();
-        using var stop = new CancellationTokenSource();
-        var sweeping = Task.Run(async () =>
-        {
-            while (!stop.IsCancellationRequested)
-            {
-                _ = await sweeper.Sweep(_repo, _none);
-                await Task.Delay(20, _none);
-            }
-        }, _none);
+        var store = Store();
+        await Publish(store);
+        var older = Leave($"fixture.{OldUlid}.db", old: true);
+        File.Delete(LiveFile + ".lock");
+        File.SetUnixFileMode(Indexes, UnixFileMode.UserRead | UnixFileMode.UserExecute);
         try
         {
-            await using var build = (await back.BeginBuild(_repo, incremental: true, _none)).Value;
-            Assert.True((await build.Publish(build.Previous!.Meta, _none)).IsSuccess);
+            var opened = await store.OpenRead(_repo, _none);
+            Assert.True(opened.IsSuccess);
+            await opened.Value.DisposeAsync();
+            Assert.True((await store.Sweep(_repo, _none)).IsSuccess);
+            Assert.True(File.Exists(older));
         }
         finally
         {
-            await stop.CancelAsync();
-            await sweeping;
+            File.SetUnixFileMode(Indexes, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
     }
 }

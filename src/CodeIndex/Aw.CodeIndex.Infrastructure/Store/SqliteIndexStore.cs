@@ -17,11 +17,14 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
 {
     private readonly IndexFiles _files = new(directory);
 
+    /// <summary>For tests: runs when the file of a new build is there and before the live index is copied into it.</summary>
+    internal Func<ValueTask> BuildFileCreated { get; set; } = static () => ValueTask.CompletedTask;
+
     /// <summary>For tests: see <see cref="IndexFiles.PointerRead"/>.</summary>
     internal Func<ValueTask> PointerRead { set => _files.PointerRead = value; }
 
     /// <summary>For tests: see <see cref="IndexFiles.LiveRead"/>.</summary>
-    internal Action? LiveRead { set => _files.LiveRead = value; }
+    internal Action<string>? LiveRead { set => _files.LiveRead = value; }
 
     public async ValueTask<Result<IndexHeader?>> ReadHeader(RepoName repo, CancellationToken cancellationToken)
     {
@@ -119,9 +122,12 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
         var ulid = Ulid.New(time);
         var path = _files.DbPath(repo, ulid);
         _files.RecordBuild(repo, ulid);
+        IAsyncDisposable? lease = null;
         var started = false;
         try
         {
+            // Before the file is there: a sweep never sees a build's file that nobody holds.
+            lease = IndexFiles.Lease(path);
             await CreateBuildFile(previous?.Path, path, cancellationToken).ConfigureAwait(false);
             var connection = await new SqliteConnectionFactory(new SqliteOptions(path)).Open(cancellationToken).ConfigureAwait(false);
             if (connection.IsError)
@@ -135,16 +141,27 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
             }
 
             started = true;
-            return new SqliteIndexBuild(new BuildTarget(_files, repo, ulid, hold, IndexFiles.Lease(path)), connection.Value, previous?.Header);
+            return new SqliteIndexBuild(new BuildTarget(_files, repo, ulid, hold, lease), connection.Value, previous?.Header);
         }
         finally
         {
             if (!started)
             {
-                IndexFiles.DeleteWithSidecars(path);
-                _files.ClearBuild(repo, ulid);
+                await Discard(repo, ulid, lease).ConfigureAwait(false);
             }
         }
+    }
+
+    // What a build that never started leaves behind.
+    private async ValueTask Discard(RepoName repo, string ulid, IAsyncDisposable? lease)
+    {
+        if (lease is not null)
+        {
+            await lease.DisposeAsync().ConfigureAwait(false);
+        }
+
+        IndexFiles.DeleteWithSidecars(_files.DbPath(repo, ulid));
+        _files.ClearBuild(repo, ulid);
     }
 
     /// <summary>The live index, when it can be copied: it opens, has this schema and passes a quick integrity check. Anything else starts the build over.</summary>
@@ -176,11 +193,12 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
         }
     }
 
-    private static async Task CreateBuildFile(string? copyFrom, string path, CancellationToken cancellationToken)
+    private async Task CreateBuildFile(string? copyFrom, string path, CancellationToken cancellationToken)
     {
         var target = IndexFiles.CreatePrivate(path);
         await using (target.ConfigureAwait(false))
         {
+            await BuildFileCreated().ConfigureAwait(false);
             if (copyFrom is not null)
             {
                 var source = new FileStream(copyFrom, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
