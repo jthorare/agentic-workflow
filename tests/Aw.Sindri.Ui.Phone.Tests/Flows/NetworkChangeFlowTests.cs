@@ -28,20 +28,19 @@ public sealed class NetworkChangeFlowTests
     });
 
     [Fact]
-    public void Another_network_under_the_lock_dials_nothing() => _rig.Run(async () =>
+    public void Another_network_while_the_app_is_away_dials_nothing() => _rig.Run(async () =>
     {
         await _rig.Known(PhoneRig.Studio);
         await _rig.Tap();
         _ = await _rig.Until<HomeViewModel>();
         await _rig.App.Leave();
-        _rig.Clock.Advance(TimeSpan.FromMinutes(5));
-        await _rig.App.Return();
-        _ = _rig.On<LockViewModel>();
+        var old = _rig.Http.Hang(50001);
 
         _rig.System.ChangeNetwork();
         _rig.Clock.Advance(TimeSpan.FromSeconds(20));
         await Task.Delay(100, TestContext.Current.CancellationToken);
 
+        Assert.False(old.Asked.IsCompleted);
         Assert.Equal(1, _rig.Transport.Opens);
     });
 }

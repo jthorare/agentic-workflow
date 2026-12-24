@@ -577,3 +577,4 @@ Aw.RemoteLink.Core.ComputerLink.CheckNow() -> void
 Aw.RemoteLink.Core.LinkFailure.SindriDataUnreadable = 18 -> Aw.RemoteLink.Core.LinkFailure
 Aw.RemoteLink.Core.ComputerLink.NetworkChanged() -> Aw.RemoteLink.Core.LinkState!
 static readonly Aw.RemoteLink.Core.LinkRules.ReturnPatience -> System.TimeSpan
+static readonly Aw.RemoteLink.Core.LinkRules.DialGap -> System.TimeSpan

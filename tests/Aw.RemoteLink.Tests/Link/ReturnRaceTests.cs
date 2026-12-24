@@ -102,7 +102,7 @@ public sealed class ReturnRaceTests
         await LinkFixture.Eventually(() => f.Transport.Opens == 2);
 
         old.Silent();
-        await LinkFixture.Eventually(() => f.Link.State == LinkState.Connected(NewPort));
+        await f.Until(() => f.Link.State == LinkState.Connected(NewPort));
 
         Assert.Equal(3, f.Transport.Opens);
         OneTunnel(f);
@@ -158,7 +158,7 @@ public sealed class ReturnRaceTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_changed_network_dials_within_1_5_s_and_a_tap_waits_for_the_winner()
+    public async Task A_changed_network_dials_within_1_5_s_and_is_connected_once()
     {
         var f = new LinkFixture();
         _ = await f.Connected();
@@ -276,6 +276,136 @@ public sealed class ReturnRaceTests
         Assert.Equal(signIns + 1, f.Transport.SignIns.Count);
         Assert.Equal(0, f.Transport.PasswordUses);
         Assert.Equal(pairs, f.Machine.PairsMinted);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Patience_that_runs_out_off_the_screen_dials_at_the_next_return()
+    {
+        var (f, _) = await Returned();
+        await using var link = f.Link;
+        _ = f.Link.Suspend();
+        await f.Clock.Step(LinkRules.ReturnPatience);
+        await Task.Delay(100, LinkFixture.Ct);
+        Assert.Equal(1, f.Transport.Opens);
+
+        _ = f.Link.Resume();
+        await LinkFixture.Eventually(() => f.Link.State == LinkState.Connected(NewPort));
+
+        OneTunnel(f);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_new_network_during_the_race_replaces_the_dial(bool theDialStillRuns)
+    {
+        var (f, old) = await Returned();
+        await using var link = f.Link;
+        if (theDialStillRuns)
+        {
+            f.Rig.Gate.PauseAt(FakeStep.Forward, skip: 1, once: true);
+            await f.Clock.Step(LinkRules.ReturnPatience);
+            await f.Rig.Gate.Reached(FakeStep.Forward);
+        }
+        else
+        {
+            f.Transport.FailNextOpen(new SshOpenFailure(SshOpenFailureKind.Unreachable, "no route"));
+            await f.Clock.Step(LinkRules.ReturnPatience);
+            await LinkFixture.Eventually(() => f.Transport.Opens == 2);
+        }
+
+        _ = f.Link.NetworkChanged();
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
+
+        Assert.True(old.Cancelled);
+        Assert.Equal(3, f.Transport.Opens);
+        OneTunnel(f);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_new_network_during_a_reconnect_dial_dials_again_and_counts_the_tries_anew()
+    {
+        var (f, dialling) = await Reconnecting();
+        await using var link = f.Link;
+
+        f.Machine.Reachable = true;
+        _ = f.Link.NetworkChanged();
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
+
+        Assert.Equal(dialling + 1, f.Transport.Opens);
+        OneTunnel(f);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_network_that_keeps_changing_neither_uses_up_the_tries_nor_dials_more_than_30_times_a_minute()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        await using var link = f.Link;
+        f.Machine.Reachable = false;
+        f.Transport.Drop();
+        await LinkFixture.Eventually(() => f.Link.State.Phase == LinkPhase.Reconnecting);
+        var opens = f.Transport.Opens;
+
+        for (var tick = 0; tick < 600; tick++)
+        {
+            _ = f.Link.NetworkChanged();
+            await Task.Delay(1, LinkFixture.Ct);
+            f.Clock.Advance(TimeSpan.FromMilliseconds(100));
+        }
+
+        Assert.Equal(LinkPhase.Reconnecting, f.Link.State.Phase);
+        Assert.InRange(f.Transport.Opens - opens, 10, 31);
+        f.Machine.Reachable = true;
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_new_tunnel_from_before_the_latest_change_is_not_shown_as_connected()
+    {
+        var (f, _) = await Returned();
+        await using var link = f.Link;
+        FakeHang? next = null;
+        f.Transport.Current.OnDispose = () =>
+        {
+            next = f.Http.Hang(NewPort);
+            _ = f.Link.NetworkChanged();
+        };
+
+        await f.Clock.Step(LinkRules.ReturnPatience);
+        await LinkFixture.Eventually(() => next?.Asked.IsCompleted == true);
+
+        Assert.Equal(LinkPhase.CheckingLink, f.Link.State.Phase);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_old_answer_from_before_the_latest_change_is_asked_again()
+    {
+        var (f, old) = await Returned();
+        await using var link = f.Link;
+        var again = f.Http.Hang(OldPort);
+
+        _ = f.Link.NetworkChanged();
+        old.Answers();
+        await again.Asked;
+
+        Assert.Equal(LinkPhase.CheckingLink, f.Link.State.Phase);
+    }
+
+    // The computer is out of reach, the fifth try's dial stands still, and the number of opens before it went out is given back.
+    private static async Task<(LinkFixture Fixture, int Opens)> Reconnecting()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        f.Machine.Reachable = false;
+        f.Transport.Drop();
+        await f.Until(() => f.Link.State.Attempt == 5);
+        await f.Clock.Armed();
+        var opens = f.Transport.Opens;
+        f.Rig.Gate.PauseAt(FakeStep.Open, once: true, skip: opens);
+        await f.Clock.Step(TimeSpan.FromSeconds(15));
+        await f.Rig.Gate.Reached(FakeStep.Open);
+        return (f, opens);
     }
 
     private static async Task<(LinkFixture Fixture, FakeHang Old)> Returned()
