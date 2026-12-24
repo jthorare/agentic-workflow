@@ -87,7 +87,7 @@ internal static class MateFixtures
     {
         var first = Stands(Is(sample, "stopped") || Is(sample, "starting") ? "stopped" : "running");
         var later = Is(sample, "stops") ? Stands("stopped") : first;
-        var start = Is(sample, "starting") ? new TaskCompletionSource<Result<MateStatusView>>().Task : first;   // why: a start that never ends
+        var start = Is(sample, "starting") ? new TaskCompletionSource<Result<MateStatusView>>(TaskCreationOptions.RunContinuationsAsynchronously).Task : first;   // why: a start that never ends
         var read = 0;
         return new PhoneMateViewModel(_ => read++ > 0 ? later : first, _ => start, _ => start, static target => new PhoneTerminal(new OneFrame(), static () => new Uri("http://127.0.0.1:7415"), target));
     }
