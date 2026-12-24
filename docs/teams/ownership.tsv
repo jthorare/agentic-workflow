@@ -491,3 +491,4 @@ issue	team	wave	size	in_flight	why	blocks_use
 6268	linux	1	S	-	heavy's time limit can leave a child running	-
 6280	linux	2	S	-	heavy: full disk or a child left behind can outlive the slot	-
 6285	linux	1	S	-	stopping a unit that runs heavy leaves the build running	-
+6304	linux	1	M	-	every build folder holds native files of all platforms; the disk runs full	yes
