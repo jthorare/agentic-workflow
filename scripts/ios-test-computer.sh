@@ -10,7 +10,8 @@
 # IOS_TEST_REMOTE_PORT 7521, IOS_TEST_SSH_PORT 7522. The build: IOS_TEST_SINDRI (default this checkout's debug build).
 # It never uses the owner's Sindri home or ports, ~/.ssh, Remote Login or sudo. Every process gets an environment built from
 # nothing (env -i): no token, key or ssh agent of the owner, and no model program on its PATH.
-# It is not a sandbox: whoever holds a key in the folder's authorized_keys has a shell as this user.
+# It is not a sandbox: whoever holds a key in the folder's authorized_keys has a shell as this user. sshd starts the forced
+# command through this user's login shell, so zsh reads the real ~/.zshenv before the clean environment begins.
 # Exit: 0 ok, 1 it could not start or stop, or (status) does not run, 2 refused or bad arguments.
 # Test hooks (scripts/tests/ios-test-computer.test.sh): IOS_TEST_SSHD, IOS_TEST_SSH. macOS bash 3.2.
 set -uo pipefail
@@ -80,7 +81,8 @@ folder() {
   fi
 }
 
-started_at() { LC_ALL=C ps -o lstart= -p "$1" 2> /dev/null | sed 's/ *$//'; }
+# In UTC: a change of time zone between start and stop must not make a process a stranger.
+started_at() { TZ=UTC LC_ALL=C ps -o lstart= -p "$1" 2> /dev/null | sed 's/ *$//'; }
 record() { local at; at="$(started_at "$1")"; [ -z "$at" ] || echo "$1|$at|$2" >> "$DIR/pids"; }
 # 0 when the recorded process is still the one that was started: same pid and same start time.
 ours() { [ -n "$1" ] && [ -n "$2" ] && [ "$(started_at "$1")" = "$2" ]; }
@@ -117,6 +119,28 @@ end_all() {
     sleep 2
   done
   while IFS='|' read -r pid at; do ! ours "$pid" "$at" || { say "process $pid did not end" >&2; return 1; }; done <<< "$all"
+}
+
+# The processes that still name the folder or work in it, without this shell and the ones above it.
+naming() {
+  local skip=" " p=$$ all pid
+  while [ "${p:-0}" -gt 1 ]; do skip="$skip$p "; p="$(ps -o ppid= -p "$p" | tr -d ' ')"; done
+  # "axeww" shows the environment too; lsof finds a program whose only tie is its working folder.
+  all="$( { ps axeww -o pid=,command= | F="$1/" awk 'index($0, ENVIRON["F"]) { print $1 }'
+    p="$(command -v lsof || echo /usr/sbin/lsof)"
+    [ ! -x "$p" ] || "$p" -a -u "$(id -u)" -d cwd -Fpn 2> /dev/null |
+      F="$1" awk '/^p/ { pid = substr($0, 2) } /^n/ { d = substr($0, 2); if (d == ENVIRON["F"] || index(d, ENVIRON["F"] "/") == 1) print pid }'
+  } | sort -un)"
+  for pid in $all; do
+    case "$skip" in *" $pid "*) continue ;; esac
+    # What only served this look is gone by now.
+    kill -0 "$pid" 2> /dev/null && echo "$pid"
+  done
+}
+
+# Deletes the folder. The mark goes last, so that a delete that fails can be run again.
+remove_folder() {
+  find "${DIR:?}" -mindepth 1 -maxdepth 1 ! -name "$MARK" -exec rm -rf {} + && rm -f "${DIR:?}/$MARK" && rmdir "${DIR:?}"
 }
 
 # The fixed environment of every process of the test computer, as NAME=value lines.
@@ -167,7 +191,8 @@ prepare() {
   done
   printf '[user]\n\tname = Test\n\temail = test@example.invalid\n[credential]\n\thelper =\n' > "$DIR/home/.gitconfig"
   # Programs that would reach the owner: the keychain, the browser, notifications, other computers, GitHub, the Mac's sleep.
-  for p in security open osascript ssh gh caffeinate terminal-notifier; do
+  # rex: Sindri looks for it on PATH first, so this one is found before the system folders it also searches.
+  for p in security open osascript ssh gh caffeinate terminal-notifier rex; do
     printf '#!/bin/sh\necho "%s: not on the test computer" >&2\nexit 1\n' "$p" > "$DIR/bin/$p"
   done
   for p in $STANDINS; do
@@ -238,7 +263,7 @@ background() { # <role> <log> <command...>
 }
 
 # Fails the start: what it started is ended, the folder stays for its logs.
-fail() { say "$*" >&2; end_all; : > "$DIR/pids"; say "logs are in $DIR/log; 'stop' removes the folder" >&2; exit 1; }
+fail() { say "$*" >&2; end_all && : > "$DIR/pids"; say "logs are in $DIR/log; 'stop' removes the folder" >&2; exit 1; }
 
 check_ssh() {
   local lsof sshd="$1" wide
@@ -320,7 +345,16 @@ stop() {
   [ -f "$DIR/$MARK" ] || { say "nothing to stop"; return 0; }
   mkdir -p "$DIR/log"
   end_all || { say "the folder stays: $DIR" >&2; return 1; }
-  rm -rf "$DIR" || return 1
+  local left
+  left="$(naming "$DIR")"
+  if [ -n "$left" ]; then
+    say "not stopped: these still use the folder, and start did not record them:" >&2
+    # shellcheck disable=SC2086 # one pid a word
+    for p in $left; do ps -o pid=,command= -p "$p" | cut -c1-200 >&2; done
+    say "end them yourself, then run 'stop' again. The folder stays: $DIR" >&2
+    return 1
+  fi
+  remove_folder || { say "could not delete all of $DIR: fix what is named above, then run 'stop' again" >&2; return 1; }
   say "stopped, and removed $DIR"
 }
 
