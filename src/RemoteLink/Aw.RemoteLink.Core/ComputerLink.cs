@@ -103,6 +103,10 @@ public sealed partial class ComputerLink : IAsyncDisposable
         keeper?.Wake();
     }
 
+    /// <summary>Tells the link that the phone has another network. A live link is in doubt from here on, as after a return.</summary>
+    /// <returns>The state now.</returns>
+    public LinkState NetworkChanged() => throw new NotSupportedException();
+
     /// <summary>
     /// Tells the link the app is back on the screen. What was proven before this call is old, so a connected link reads <see cref="LinkPhase.CheckingLink"/> until a
     /// new probe ends. The probe starts at once. When the session died while the phone slept, the link goes the same way as a drop: reconnecting, then

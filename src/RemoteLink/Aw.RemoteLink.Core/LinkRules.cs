@@ -9,6 +9,9 @@ public static class LinkRules
     /// <summary>How often a connected link is probed.</summary>
     public static readonly TimeSpan ProbeEvery = TimeSpan.FromSeconds(15);
 
+    /// <summary>How long the old link has to answer after a return or a changed network before a new tunnel is dialled beside it.</summary>
+    public static readonly TimeSpan ReturnPatience = TimeSpan.FromSeconds(1.5);
+
     /// <summary>How long a new forward has to answer.</summary>
     public static readonly TimeSpan ReadyWithin = TimeSpan.FromSeconds(20);
 
