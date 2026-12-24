@@ -107,7 +107,7 @@ public sealed class PersonalHooksTests
 
         var notes = PersonalHooks.Notes(copy, mounts, "/home/o/.nvm/bin:/home/o/.local/bin:/usr/bin", "/home/o", OnHost);
 
-        Assert.Equal(["clove", "gone", "linked"], notes.Select(n => n.Split('\'')[1]), StringComparer.Ordinal);
+        Assert.Equal(["clove", "gone", "linked"], notes.Select(n => n.Split('\'')[2]), StringComparer.Ordinal);
         Assert.DoesNotContain(notes, n => n.Contains("secret", StringComparison.Ordinal) || n.Contains("attention", StringComparison.Ordinal) || n.Contains("/home", StringComparison.Ordinal));
     }
 }
