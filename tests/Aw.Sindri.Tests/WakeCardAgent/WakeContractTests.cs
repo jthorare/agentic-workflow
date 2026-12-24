@@ -1,9 +1,14 @@
+using System.Net;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.WakeCardAgent;
+using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.WakeCardAgent;
 
@@ -44,6 +49,34 @@ public sealed class WakeContractTests
         var brief = await new DefaultCardMateBrief(new OneCard(title: null)).For(_card, new CardWakeCause("owner", EventKey: null, "hello"), Token);
 
         Assert.Equal(SindriErrors.CardNotFound.Code, brief.Error.Code);
+    }
+
+    // The CLI says what its headers say: without a readable token it is an agent session, whatever its environment holds.
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(true, "owner")]
+    [InlineData(false, "mate")]
+    public async Task The_cli_speaks_as_the_caller_its_headers_name(bool readableToken, string source)
+    {
+        using var api = new Sent();
+        var tokens = readableToken ? InMemoryHumanTokenStore.WithToken() : new InMemoryHumanTokenStore();
+        using var client = new ControlPlaneClient(FakeControlPlaneProbe.For(new ControlEndpoint(new Uri("http://127.0.0.1:7410"), 42, 3), new Ping(42, 3)), SliceHarness.Json,
+            CallerHeaders.For(new AgentSession(Terminal: false, Prover: false), tokens, static _ => ValueTask.FromResult((RepoName?)null)), handler: api);
+        var output = new Output(new StringWriter(), new StringWriter(), SliceHarness.Json, json: false);
+
+        _ = await new CardWakeVerbs(client, output).Run(["card", "wake", "crd-1", "--text", "go on"], Token);
+
+        Assert.Contains($"\"source\":\"{source}\"", api.Body, StringComparison.Ordinal);
+    }
+
+    private sealed class Sent : HttpMessageHandler
+    {
+        public string Body { get; private set; } = string.Empty;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json") };
+        }
     }
 
     private sealed class OneCard(string? title) : IBoardCards
