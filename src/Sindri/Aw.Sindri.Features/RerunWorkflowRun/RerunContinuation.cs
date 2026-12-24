@@ -4,6 +4,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Graph.Timers;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 
@@ -12,8 +13,9 @@ namespace Aw.Sindri.Features.RerunWorkflowRun;
 /// <summary>Says whether an interrupted, lost or idle agent step may continue in its earlier worktree, and what the new run is told about it.</summary>
 /// <param name="runs">The source run's node runs and the runs in flight.</param>
 /// <param name="guard">Says whether a step's earlier session and worktree are free; without it a continue is refused.</param>
-/// <param name="sessions">The launches view, to see that the earlier launch ended.</param>
-internal sealed class RerunContinuation(IWorkflowRunStore runs, IContinuationGuard? guard = null, ILaunchViews? sessions = null)
+/// <param name="sessions">The launches view, to see that the earlier launches ended.</param>
+/// <param name="timers">The source run's timers: a fired one started a session of its own.</param>
+internal sealed class RerunContinuation(IWorkflowRunStore runs, IContinuationGuard? guard = null, ILaunchViews? sessions = null, IWorkflowTimers? timers = null)
 {
     private static readonly string[] _continuable = ["interrupted:", "lost:", "idle:"];
 
@@ -32,22 +34,27 @@ internal sealed class RerunContinuation(IWorkflowRunStore runs, IContinuationGua
             return stopped.Error;
         }
 
-        var launch = NodeRunAddress.Of(source.Id, from).Launch();
-        if (sessions is null || await sessions.Get(launch, cancellationToken).ConfigureAwait(false) is not { IsSuccess: true } view || view.Value?.Ended is null)
+        var launches = await Launches(source.Id, from, cancellationToken).ConfigureAwait(false);
+        if (launches.IsError)
         {
-            return SindriErrors.GraphContinueRefused.With($"the end of {launch.Value} isn't recorded, so its agent may still run");
+            return launches.Error;
+        }
+
+        if (await Unended(launches.Value, cancellationToken).ConfigureAwait(false) is { } unended)
+        {
+            return SindriErrors.GraphContinueRefused.With(unended);
         }
 
         var origin = WorkflowRunId.From(RerunTrigger.OriginOf(source, fromNode));
-        return await Occupied(source, origin, fromNode, cancellationToken).ConfigureAwait(false) is { } refused
+        return await Occupied(source.WorkflowId, origin, fromNode, launches.Value, cancellationToken).ConfigureAwait(false) is { } refused
             ? refused
             : new JsonObject { ["origin"] = origin.Value, ["previous"] = stopped.Value };
     }
 
     // why: another run that continues the step, or the earlier session itself, may still hold the worktree
-    private async ValueTask<Error?> Occupied(WorkflowRun source, WorkflowRunId origin, string fromNode, CancellationToken cancellationToken)
+    private async ValueTask<Error?> Occupied(WorkflowId workflow, WorkflowRunId origin, string fromNode, IReadOnlyList<LaunchId> launches, CancellationToken cancellationToken)
     {
-        var inFlight = await runs.InFlight(source.WorkflowId, cancellationToken).ConfigureAwait(false);
+        var inFlight = await runs.InFlight(workflow, cancellationToken).ConfigureAwait(false);
         if (inFlight.IsError)
         {
             return inFlight.Error;
@@ -58,9 +65,58 @@ internal sealed class RerunContinuation(IWorkflowRunStore runs, IContinuationGua
             return SindriErrors.GraphContinueRefused.With($"'{other.Id.Value}' already continues '{fromNode}'");
         }
 
-        var from = NodeId.From(fromNode);
-        var busy = guard is null ? "this build can't check for the earlier session" : await guard.Refusal(NodeRunAddress.Of(source.Id, from).Launch(), NodeRunAddress.Of(origin, from), cancellationToken).ConfigureAwait(false);
-        return busy is null ? null : SindriErrors.GraphContinueRefused.With(busy);
+        if (guard is null)
+        {
+            return SindriErrors.GraphContinueRefused.With("this build can't check for the earlier session");
+        }
+
+        var worktree = NodeRunAddress.Of(origin, NodeId.From(fromNode));
+        foreach (var launch in launches)
+        {
+            if (await guard.Refusal(launch, worktree, cancellationToken).ConfigureAwait(false) is { } busy)
+            {
+                return SindriErrors.GraphContinueRefused.With(busy);
+            }
+        }
+
+        return null;
+    }
+
+    // why: a step may have finished under another session than its first: after a switch to another agent, or after a timer fired
+    private async ValueTask<Result<IReadOnlyList<LaunchId>>> Launches(WorkflowRunId run, NodeId node, CancellationToken cancellationToken)
+    {
+        var address = NodeRunAddress.Of(run, node);
+        List<LaunchId> launches = [address.Launch(), address.PivotLaunch()];
+        if (timers is null)
+        {
+            return launches;
+        }
+
+        var armed = await timers.OfRun(run, cancellationToken).ConfigureAwait(false);
+        if (armed.IsError)
+        {
+            return armed.Error;
+        }
+
+        launches.AddRange(armed.Value.Where(t => t.Node == node && t.ItemIndex == 0).Select(t => address.FollowUp(t.Id)));
+        return launches;
+    }
+
+    // Every session of the step that started must have a recorded end, and at least one must have started.
+    private async ValueTask<string?> Unended(IReadOnlyList<LaunchId> launches, CancellationToken cancellationToken)
+    {
+        var started = false;
+        foreach (var launch in launches)
+        {
+            if (sessions is null || await sessions.Get(launch, cancellationToken).ConfigureAwait(false) is not { IsSuccess: true } view || view.Value is { Ended: null })
+            {
+                return $"the end of {launch.Value} isn't recorded, so its agent may still run";
+            }
+
+            started |= view.Value is not null;
+        }
+
+        return started ? null : $"the end of {launches[0].Value} isn't recorded, so its agent may still run";
     }
 
     // the step's error, when Sindri or the computer stopped it, or its agent sat idle and never reported
