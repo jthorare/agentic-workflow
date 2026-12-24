@@ -158,6 +158,20 @@ public sealed class BoardNumbersTests
     }
 
     [Theory]
+    [InlineData("github.pr.merged", 1, 1)]
+    [InlineData("github.pr.closed", 1, 0)]
+    [InlineData("github.pr.merged", 99, 0)]
+    public async Task A_run_started_by_the_cards_own_merge_event_is_a_merge_record(string kind, int number, int finished)
+    {
+        var w = await Week.Start();
+        await w.Add(1);
+        await w.Move(1, Done);
+        await w.PrEvent(kind, number);
+
+        Assert.Equal(finished, (await w.Read()).Numbers.Finished);
+    }
+
+    [Theory]
     [InlineData("remote:dev_01", 1)]
     [InlineData("human:mate", 0)]
     [InlineData("session:mcp", 0)]
@@ -406,6 +420,14 @@ public sealed class BoardNumbersTests
         public Task Move(int card, string column) => Record(EventTypes.BoardCardMoved, new BoardCardMoved(Card(card), column, 3));
 
         public Task Archive(int card, string column) => Record(EventTypes.BoardCardMoved, new BoardCardMoved(Card(card), column, 4) { Archived = true });
+
+        // the trigger of a run that a connection's pull request event started, as Sindri writes it; the pull request is acme/app#{number}
+        public Task PrEvent(string kind, int number)
+        {
+            var trigger = Inv($$"""{"kind":"connection_event","event":"{{kind}}","by":"service:poll","repo":"acme/app","number":{{number}},"headSha":"abc"}""");
+            return Record(EventTypes.WorkflowRunStarted,
+                new WorkflowRunStartedPayload(Id(Inv($"pr{number}"), "settle"), Workflow("settle"), 1, trigger, "service:workflow", WorkflowRunMode.Live));
+        }
 
         public Task HandsOff(int card) => Record(EventTypes.BoardCardFlagsSet, new BoardCardFlagsSet(Card(card), HandsOff: true, 4));
 
