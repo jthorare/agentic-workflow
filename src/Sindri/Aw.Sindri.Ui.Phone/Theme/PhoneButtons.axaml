@@ -61,6 +61,13 @@
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="FontWeight" Value="Normal" />
   </Style>
+  <!-- A button that is looking still has something to say: the theme's disabled ink on a surface, not half of a filled button. -->
+  <Style Selector="Button.phone.looking:disabled">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkTertiary}" />
+  </Style>
   <Style Selector="Button.phone.small">
     <Setter Property="MinHeight" Value="44" />
     <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Text}" />

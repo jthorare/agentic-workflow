@@ -2,7 +2,7 @@ using Aw.Sindri.Core.Commands;
 
 namespace Aw.Sindri.Features.SendReviewFix;
 
-/// <summary>Send a finding of a PR as a fix task (POST /sindri/reviews/{owner}/{repo}/{number}/fix; PR review page spec §8.2): an item in Work, a thread on the PR when it is the owner's or an agent's, and the lane that owns the branch. Human only.</summary>
+/// <summary>Send a finding of a PR as a fix task (POST /sindri/reviews/{owner}/{repo}/{number}/fix; PR review page spec §8.2): an item in Work, a thread on the PR when it is the owner's or an agent's, and the lane that owns the branch. A person or an agent session.</summary>
 /// <param name="Owner">The PR's repository owner.</param>
 /// <param name="Repo">The PR's repository name.</param>
 /// <param name="Number">The PR number.</param>

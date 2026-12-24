@@ -168,3 +168,13 @@ Aw.Sindri.Core.Boards.CardSeatQuestion.CardSeatQuestion(string! Question, System
 Aw.Sindri.Core.Boards.CardOwnerPrompt.CardOwnerPrompt(string! Prompt, System.DateTimeOffset At) -> void
 Aw.Sindri.Core.Boards.CardMateBrief.CardMateBrief(string! Instructions, string! FirstLine, System.Collections.Generic.IReadOnlyList<string!>! Tools, string? Worktree, bool AllowPush, string? Provider, string? Model) -> void
 Aw.Sindri.Core.Boards.CardAgentSeat.CardAgentSeat(long Generation, string! Occupant, string! State, string! Route, bool Resumable, int Queued, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.CardWaitingMessage!>! Waiting, Aw.Sindri.Core.Boards.CardSeatRefusal? Refusal = null, string? Provider = null, string? Model = null, string? Effort = null, string? Launch = null, string? Run = null, string? Node = null, string? Terminal = null, string? LastTerminal = null, Aw.Sindri.Core.Boards.CardSeatQuestion? Question = null, Aw.Sindri.Core.Boards.CardOwnerPrompt? OwnerPrompt = null, System.Text.Json.JsonElement? Recovery = null) -> void
+const Aw.Sindri.Core.Launch.LaunchFiles.BackgroundWorkSuffix = ".background-work" -> string!
+static Aw.Sindri.Core.Launch.LaunchFiles.BackgroundWorkName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+Aw.Sindri.Core.Launches.ILaunchFiles.BackgroundRunning(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
+const Aw.Sindri.Core.Launch.LaunchFiles.RemindedSuffix = ".reminded" -> string!
+static Aw.Sindri.Core.Launch.LaunchFiles.RemindedName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+Aw.Sindri.Core.Launches.ILaunchFiles.RemindedAt(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
+Aw.Sindri.Core.Launches.ILaunchFiles.MarkReminded(Aw.Sindri.Core.Launch.LaunchId launch, System.DateTimeOffset at) -> void
+Aw.Sindri.Core.Launch.IOpenTerminalPane.StartedBySindri.get -> bool
+Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.get -> bool
+Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.init -> void

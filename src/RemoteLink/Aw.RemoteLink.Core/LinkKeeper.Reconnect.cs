@@ -11,7 +11,6 @@ internal sealed partial class LinkKeeper
     private async ValueTask<LiveLink?> Reconnect(WatchEnd end, CancellationToken stop)
     {
         var (why, dial, atOnce) = (end.Detail, end.Dial, end.Returned);
-        _dialRound = dial is null ? box.Round : _dialRound;
         _fresh = false;
         while (true)
         {
@@ -119,13 +118,13 @@ internal sealed partial class LinkKeeper
     private async ValueTask<DialOutcome> Redial(CancellationToken stop)
     {
         _dialRound = box.Round;
-        await Gap(stop).ConfigureAwait(false);
+        await dialer.Pace.Wait(stop).ConfigureAwait(false);
         try
         {
             var stored = await ports.Secrets.Load(computer.Id, stop).ConfigureAwait(false);
             var signer = await ports.Keys.KeyFor(computer.Id, stop).ConfigureAwait(false);
             _refused = 0;
-            _dialled = environment.Clock.GetTimestamp();
+            dialer.Pace.Began();
             return await dialer.Dial(new DialPlan(SshSignIn.WithKey(signer), MayPair: false, Quiet: true), stored, stop).ConfigureAwait(false);
         }
         catch (CryptographicException refused)
@@ -153,15 +152,6 @@ internal sealed partial class LinkKeeper
 
             await kick.Task.WaitAsync(stop).ConfigureAwait(false);
             _ = Interlocked.Exchange(ref _kick, NewKick());
-        }
-    }
-
-    // However often returns and changes come, no dial begins sooner than the gap after the last one began. After a quiet time there is no wait.
-    private async ValueTask Gap(CancellationToken stop)
-    {
-        if (_dialled is { } last && LinkRules.DialGap - environment.Clock.GetElapsedTime(last) is var rest && rest > TimeSpan.Zero)
-        {
-            await Task.Delay(rest, environment.Clock, stop).ConfigureAwait(false);
         }
     }
 

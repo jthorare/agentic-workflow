@@ -7,7 +7,7 @@ using Aw.Sindri.Features.WorkflowResume;
 
 namespace Aw.Sindri.Host.Endpoints;
 
-/// <summary>POST /sindri/workflow-runs/{run}/nodes/{node}/resume (issue 5252): owner-only exact-once resume of a waiting 'ask_owner' node.</summary>
+/// <summary>POST /sindri/workflow-runs/{run}/nodes/{node}/resume (issue 5252): exact-once resume of a waiting 'ask_owner' node, by a person or an agent session.</summary>
 internal static class ResumeWorkflowEndpoint
 {
     internal static RouteGroupBuilder MapResumeWorkflow(this RouteGroupBuilder group)
