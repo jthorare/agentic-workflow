@@ -20,7 +20,7 @@ namespace Aw.Sindri.Ui.Controls.Tests.Views;
 public sealed class ButtonKindTests
 {
     // The surfaces a button sits on: what shows through a clear fill.
-    private static readonly string[] _surfaces = ["#08090a", "#141517", "#1c1d20", "#222326", "#26272a"];
+    private static readonly string[] _surfaces = [.. new[] { "Canvas", "Surface1", "Surface2", "Surface3", "Surface4" }.Select(TokenFile.Load().Color)];
 
     [Theory]
     [InlineData("main", "#5e6ad2", "#535fc6", "#4c57be", "#ffffff")]
@@ -29,7 +29,7 @@ public sealed class ButtonKindTests
     [InlineData("icon", "#001c1d20", "#222326", "#2c2d30", "#8a8f98")]
     public async Task Each_kind_has_its_fill_and_ink_in_each_state(string kind, string rest, string hover, string pressed, string ink) => await OnUi(() =>
     {
-        var (window, button) = Show(new Button { Content = "Save" }, kind);
+        var (_, button) = Show(new Button { Content = "Save" }, kind);
         var pseudo = (IPseudoClasses)button.Classes;
         var presenter = Part<ContentPresenter>(button, "PART_ContentPresenter");
 
@@ -56,7 +56,6 @@ public sealed class ButtonKindTests
         button.IsEnabled = true;
         Assert.True(button.Focus(NavigationMethod.Tab));
         Assert.NotNull(button.FocusAdorner);
-        window.Close();
         return true;
     });
 
@@ -73,12 +72,11 @@ public sealed class ButtonKindTests
         TextScale.Apply(resources, scale);
         try
         {
-            var (window, button) = Show(new Button { Content = "Save" }, kind);
+            var (_, button) = Show(new Button { Content = "Save" }, kind);
 
             Assert.True(button.Bounds.Height >= 28, string.Create(CultureInfo.InvariantCulture, $"{kind} is {button.Bounds.Height} high"));
             Assert.True(button.Bounds.Height >= Words(button).Bounds.Height + 2, "the words are cut");
-            window.Close();
-            return true;
+                return true;
         }
         finally
         {
@@ -95,7 +93,7 @@ public sealed class ButtonKindTests
     {
         var button = new BusyButton { Content = "Save" };
         BusyButton.SetKeyHint(button, "Enter");
-        var (window, _) = Show(button, kind);
+        _ = Show(button, kind);
         var pseudo = (IPseudoClasses)button.Classes;
 
         AssertReadable(button, "rest");
@@ -106,8 +104,10 @@ public sealed class ButtonKindTests
         pseudo.Set(":pressed", value: false);
         pseudo.Set(":pointerover", value: false);
         button.IsBusy = true;
+
+        // Only an icon button gives its mark's place to the spinner: a main or plain button keeps its words.
+        Assert.Equal(string.Equals(kind, "icon", StringComparison.Ordinal) ? 0.0 : 1.0, Part<StackPanel>(button, "PART_Words").Opacity);
         AssertReadable(button, "busy");
-        window.Close();
         return true;
     });
 
@@ -116,7 +116,7 @@ public sealed class ButtonKindTests
     {
         var button = new Button { Content = "Send" };
         BusyButton.SetKeyHint(button, "Enter");
-        var (window, _) = Show(button, "main");
+        _ = Show(button, "main");
         var keys = Part<TextBlock>(button, "PART_Keys");
 
         Assert.True(keys.IsVisible);
@@ -125,7 +125,6 @@ public sealed class ButtonKindTests
         Assert.Contains("JetBrains Mono", keys.FontFamily.ToString(), StringComparison.Ordinal);
         BusyButton.SetKeyHint(button, string.Empty);
         Assert.False(keys.IsVisible);
-        window.Close();
         return true;
     });
 
@@ -145,6 +144,13 @@ public sealed class ButtonKindTests
         AutomationProperties.SetHelpText(button, "Mine");
         BusyButton.SetKeyHint(button, "Enter");
         Assert.Equal("Mine", AutomationProperties.GetHelpText(button));
+        BusyButton.SetKeyHint(button, value: null);
+        Assert.True(string.IsNullOrEmpty(AutomationProperties.GetAcceleratorKey(button)));
+        AutomationProperties.SetAcceleratorKey(button, "Ctrl+Enter");
+        BusyButton.SetKeyHint(button, "Enter");
+        Assert.Equal("Ctrl+Enter", AutomationProperties.GetAcceleratorKey(button));
+        BusyButton.SetKeyHint(button, value: null);
+        Assert.Equal("Ctrl+Enter", AutomationProperties.GetAcceleratorKey(button));
         return true;
     });
 
@@ -154,10 +160,9 @@ public sealed class ButtonKindTests
     [InlineData("icon")]
     public async Task A_button_with_a_TextBlock_inside_is_read_by_its_words(string kind) => await OnUi(() =>
     {
-        var (window, button) = Show(new Button { Content = new TextBlock { Text = "Save" } }, kind);
+        var (_, button) = Show(new Button { Content = new TextBlock { Text = "Save" } }, kind);
 
         Assert.Equal("Save", Name(button));
-        window.Close();
         return true;
     });
 
