@@ -50,7 +50,7 @@ Put provider-specific parsing in the adapter, not the canonical hook. The one ex
 
 | Hook | Outputs |
 |------|---------|
-| `git-context.sh` | Current branch, last 5 commits, working tree status, and one `Commands: N in .agentic-workflow/commands.json; find one with: aw-commands search <words>` line when the repo has a command catalog (#4221; nothing without jq or for a file that isn't JSON) |
+| `git-context.sh` | Current branch, last 5 commits, working tree status, and one `Commands: N in .agentic-workflow/commands.json; find one with: aw-commands search <words>` line when the repo has a command catalog (#4221; nothing without jq or for a file that isn't JSON). In a checkout with `docs/teams/handoff.md`, also the path and age of each team's handoff note (`teams/<linux\|mac\|work>/handoff.md` under the state dir), never its text; `context-guard.sh` then names it to the lead (#6077). |
 | `sindri-nudge.sh` | One line when the session's repo is not in the approved sindri profile; silent otherwise; bounded by `AW_SINDRI_NUDGE_BUDGET_MS` |
 
 `providers/claude/install-hooks.sh` also removes the SessionStart entry and `~/.claude/hooks/` copy of the retired `bridge-context.sh` hook left by older installs.

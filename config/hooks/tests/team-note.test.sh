@@ -3,6 +3,7 @@
 set -uo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOOKS="$DIR/.."
+. "$DIR/../../../scripts/lib/test-portable.sh"
 TMP="$(mktemp -d)" || exit 2
 trap 'chmod -R u+rwX "$TMP" 2> /dev/null; rm -rf "$TMP"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
@@ -23,7 +24,7 @@ OTHER_REPO="$(repo other-repo)"
 
 Team_session_is_told_its_note_after_a_compaction() {
   local state="$TMP/s1" out rc; note "$state" linux
-  touch -t "$(date -d '90 minutes ago' +%Y%m%d%H%M 2> /dev/null || date -v-90M +%Y%m%d%H%M)" "$state/teams/linux/handoff.md"
+  touch_ago "$state/teams/linux/handoff.md" '90 minutes ago'
   out="$(cd "$TEAM_REPO" && AW_STATE_DIR="$state" bash "$HOOKS/git-context.sh" <<< '{"session_id":"s1","hook_event_name":"SessionStart","source":"compact"}' 2>&1)"; rc=$?
   [ "$rc" -eq 0 ] || fail "expected exit 0, got $rc"
   case "$out" in *"$state/teams/linux/handoff.md (changed 1 h 3"*) ;; *) fail "expected the path and the age, got: $out" ;; esac
