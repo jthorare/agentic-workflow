@@ -178,8 +178,8 @@ public sealed class MateStateTests
         // why: trying again reads what runs, and offers no second start while the first is open
         Tap(window, "Try again");
         Assert.Empty(Loading(window));
-        Assert.Equal([NotRunning, "The first start is still open on your computer."], Texts(window), StringComparer.Ordinal);
-        Assert.Equal(["Try again"], Filled(window), StringComparer.Ordinal);
+        Assert.Equal(["Waiting for your computer", "Your computer hasn't answered yet. It may still be starting the Mate."], Texts(window), StringComparer.Ordinal);
+        Assert.Equal(["Check again"], Filled(window), StringComparer.Ordinal);
         Assert.Equal(1, _starts);
 
         _start.SetResult(new Error("SND-MATE-002", ErrorKind.Unavailable, "no agent"));

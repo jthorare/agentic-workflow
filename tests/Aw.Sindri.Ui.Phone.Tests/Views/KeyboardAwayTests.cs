@@ -128,6 +128,42 @@ public sealed class KeyboardAwayTests
         window.Close();
     });
 
+    // why: the first tap puts the keyboard away and the page moves, so the second tap of a double tap meets something else
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_double_tap_on_a_word_puts_the_keyboard_away_and_presses_nothing(bool open) => OnUi(1, () =>
+    {
+        var (window, view, box) = Typing("9-mate", open);
+        var spot = Spot(window, view, "letters");
+        var pressed = 0;
+        view.AddHandler(Button.ClickEvent, (_, _) => pressed++);
+
+        Touch(window, spot);
+        view.Fit(default, 0);
+        Dispatcher.UIThread.RunJobs();
+        Touch(window, spot);
+
+        Assert.Equal((false, Typed, 0), (box.IsFocused, box.Text, pressed));
+        var selected = string.Join('|', view.GetVisualDescendants().OfType<SelectableTextBlock>().Select(static t => t.SelectedText).Where(static s => s.Length > 0));
+        Assert.Empty(selected);
+        window.Close();
+    });
+
+    // The sample app's "Send answer" asks for the owner, as the real one does.
+    [Fact]
+    public Task The_sample_app_sends_an_answer() => OnUi(1, () =>
+    {
+        var (window, _, _) = Typing("7b-needs-you-choices", open: false);
+
+        var send = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && Equals(b.Content, "Send answer"));
+        send.Command!.Execute(send.CommandParameter);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), static t => t.IsEffectivelyVisible && t.Text?.Contains("/answer", StringComparison.Ordinal) == true);
+        window.Close();
+    });
+
     private static Point Spot(Window window, PhoneView view, string spot)
     {
         var chat = view.GetVisualDescendants().OfType<MateChatView>().SingleOrDefault();

@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Terminal;
@@ -17,6 +18,7 @@ public sealed class PhoneMateSlowStartTests
     private readonly TaskCompletionSource<Result<MateStatusView>> _answer = new();
     private string _state = "running";
     private int _sent;
+    private Task? _first;
 
     [Fact]
     public void While_the_first_restart_is_open_no_second_one_is_offered_and_its_answer_clears_the_sentence() => UiPump.Run(async () =>
@@ -27,7 +29,7 @@ public sealed class PhoneMateSlowStartTests
         await Task.Yield();
 
         await mate.Act.Run();
-        Assert.Equal(("Try again", "The first start is still open on your computer."), (mate.ActionLabel, mate.Message));
+        Assert.Equal(("Check again", "Your computer hasn't answered yet. It may still be restarting the Mate."), (mate.ActionLabel, mate.Message));
         await mate.Act.Run();
         Assert.Equal((false, 1), (mate.IsAsking, _sent));
 
@@ -54,6 +56,50 @@ public sealed class PhoneMateSlowStartTests
         _answer.SetResult(new MateStatusView("running", "snd-mate"));
         await first;
         Assert.Equal((true, "Restart"), (mate.ShowsAction, mate.ActionLabel));
+    });
+
+    [Fact]
+    public void A_start_that_is_given_up_says_that_it_may_still_be_starting() => UiPump.Run(async () =>
+    {
+        _state = "stopped";
+        using var mate = await GivenUp();
+
+        Assert.Equal((true, "Check again", "Your computer hasn't answered yet. It may still be starting the Mate."), (mate.ShowsAction, mate.ActionLabel, mate.Message));
+    });
+
+    [Fact]
+    public void A_given_up_start_that_gets_no_answer_says_nothing_about_a_Mate_that_runs() => UiPump.Run(async () =>
+    {
+        _state = "stopped";
+        using var mate = await GivenUp();
+        _state = "running";
+        await mate.Refresh(TestContext.Current.CancellationToken);
+
+        _answer.SetResult(SindriUiErrors.Unreachable.With("the link dropped"));
+        await _first!;
+
+        Assert.Equal((string.Empty, "Restart"), (mate.Message, mate.ActionLabel));
+    });
+
+    [Theory]
+    [InlineData("unread")]
+    [InlineData("stopped")]
+    public void A_read_that_no_longer_finds_it_running_brings_the_button_back(string next) => UiPump.Run(async () =>
+    {
+        _state = "stopped";
+        using var mate = await GivenUp();
+        _state = "running";
+        await mate.Refresh(TestContext.Current.CancellationToken);
+        Assert.False(mate.ShowsAction);
+
+        _state = next;
+        await mate.Refresh(TestContext.Current.CancellationToken);
+
+        Assert.Equal((true, "Check again"), (mate.ShowsAction, mate.ActionLabel));
+        if (string.Equals(next, "stopped", StringComparison.Ordinal))
+        {
+            Assert.Equal("Your computer hasn't answered yet. It may still be starting the Mate.", mate.Message);
+        }
     });
 
     [Theory]
@@ -89,7 +135,7 @@ public sealed class PhoneMateSlowStartTests
     private async Task<PhoneMateViewModel> Asked()
     {
         var mate = new PhoneMateViewModel(
-            _ => Task.FromResult<Result<MateStatusView>>(new MateStatusView(_state, "snd-mate")),
+            _ => Task.FromResult(Read()),
             _ => Send(),
             _ => Send(),
             static target => new NoTerminal(),
@@ -100,10 +146,31 @@ public sealed class PhoneMateSlowStartTests
         return mate;
     }
 
+    // A tab whose start was sent and then given up on.
+    private async Task<PhoneMateViewModel> GivenUp()
+    {
+        var mate = await Asked();
+        _first = mate.Confirm.Run();
+        _clock.Advance(TimeSpan.FromSeconds(30));
+        await Task.Yield();
+        await mate.Act.Run();
+        return mate;
+    }
+
     private Task<Result<MateStatusView>> Send()
     {
         _sent++;
         return _answer.Task;
+    }
+
+    private Result<MateStatusView> Read()
+    {
+        if (string.Equals(_state, "unread", StringComparison.Ordinal))
+        {
+            return SindriUiErrors.Unreachable.With("the link dropped");
+        }
+
+        return new MateStatusView(_state, "snd-mate");
     }
 
     // Counts the timers that are still set.
