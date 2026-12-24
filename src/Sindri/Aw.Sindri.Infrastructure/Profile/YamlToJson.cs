@@ -62,7 +62,6 @@ internal static class YamlToJson
     }
 
     // why: read as a flat run of events first. Building the tree recurses once per level and hashes each key with all its aliases expanded, so 200 '[' crashed and a few hundred bytes of aliases never ended.
-    // The same check is in Aw.Judge.Infrastructure/Traits/TraitFileParser.cs (trait files); change both.
     private static string? Refused(string yaml)
     {
         var parser = new Parser(new StringReader(yaml));
