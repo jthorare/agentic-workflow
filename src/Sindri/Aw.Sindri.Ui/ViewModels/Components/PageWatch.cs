@@ -1,4 +1,4 @@
-namespace Aw.Sindri.Ui.ViewModels.Settings;
+namespace Aw.Sindri.Ui.ViewModels.Components;
 
 /// <summary>Reads something again every few seconds while its page is shown; a second watch of a running one does nothing.</summary>
 /// <param name="clock">The time between reads.</param>
