@@ -6,10 +6,12 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 
 import websockets
 
@@ -34,6 +36,12 @@ while True:
     n += 1
     print("line %d of a busy neighbour" % n, flush=True)
     time.sleep(0.2)
+'''
+# With --app the measured pane is a session the app lists: its program is named 'claude' and writes the fleet state file itself.
+LISTED = r'''
+import json, subprocess, sys
+subprocess.run(["bash", sys.argv[2]], input=json.dumps({"session_id": "typinglag", "hook_event_name": "SessionStart"}), text=True, check=True)
+exec(open(sys.argv[3]).read())
 '''
 LETTERS = "abcdefghijklmnopqrstuvwxyz0123456789"
 COUNT = re.compile(r"keys=(\d+);")
@@ -105,6 +113,68 @@ async def measure(url, token, args, log, counted):
     return keys, sent, arrived, seen, after - before
 
 
+def app(root, env, ui, args, log):
+    """Types Enter into the session's terminal in the app; the app's own probe writes the time from each key to its paint."""
+    probe, driver = os.path.join(root, "painted"), os.path.join(root, "driver")
+    os.makedirs(driver, mode=0o700)
+    env = dict(env, AW_UI_DRIVER="1", AW_UI_DRIVER_DIR=driver, AW_SINDRI_TERMINAL_LATENCY=probe)
+    env.pop("DISPLAY", None)
+    with open(os.path.join(root, "ui.log"), "w") as out:
+        window = subprocess.Popen(["xvfb-run", "-a", "-s", "-screen 0 1600x1000x24", ui], env=env, stdout=out, stderr=out, start_new_session=True)
+
+    def call(verb, body):
+        with open(os.path.join(driver, "driver.json")) as handle:
+            url = json.load(handle)["url"]
+        with open(os.path.join(driver, "driver.token")) as handle:
+            headers = {"X-Ui-Driver-Token": handle.read().strip()}
+        request = urllib.request.Request(url + "/v1/" + verb, json.dumps(body).encode(), headers)
+        with urllib.request.urlopen(request, timeout=60) as answer:
+            return json.load(answer)
+
+    def until(what, step):
+        deadline = time.monotonic() + 120
+        while True:
+            try:
+                found = step()
+                if found:
+                    return found
+            except (OSError, ValueError):
+                pass
+            if time.monotonic() > deadline or window.poll() is not None:
+                raise RuntimeError("the app never showed " + what)
+            time.sleep(0.5)
+
+    def row(node):
+        if node.get("type") == "Button" and (node.get("name") or "").startswith("Claude Code, typinglag "):
+            return node["name"]
+        return next(filter(None, map(row, node.get("children") or [])), None)
+
+    pane = {"type": "TerminalPaneControl"}
+    try:
+        until("the Agents page", lambda: call("click", {"selector": {"type": "ListBoxItem", "name": "Agents"}}))
+        name = until("the session", lambda: row(call("tree", {"depth": 64})["root"]))
+        call("click", {"selector": {"type": "Button", "name": name}})
+        call("wait-for", {"selector": pane, "timeoutMs": 30000})
+        time.sleep(3)
+        call("key", {"chord": "F6", "selector": pane})
+        start = time.monotonic()
+        for index in range(args.keys):
+            time.sleep(max(0, start + index / args.rate - time.monotonic()))
+            call("key", {"chord": "Enter", "selector": pane})
+        time.sleep(3)
+    finally:
+        os.killpg(window.pid, signal.SIGTERM)
+        window.wait(30)
+    with open(log) as entries:
+        arrived = sum(1 for _ in entries)
+    with open(probe) as entries:
+        painted = [float(entry.split()[2]) for entry in entries]
+    print("app, keys %d at %g a second, load %.0f" % (args.keys, args.rate, os.getloadavg()[0]))
+    line("key to paint", painted)
+    print("lost %d, paints timed %d" % (args.keys - arrived, len(painted)))
+    return 0 if arrived == args.keys else 1
+
+
 def main():
     options = argparse.ArgumentParser()
     options.add_argument("sindri")
@@ -112,6 +182,7 @@ def main():
     options.add_argument("--keys", type=int, default=200)
     options.add_argument("--rate", type=float, default=8)
     options.add_argument("--count-tmux", action="store_true")
+    options.add_argument("--app", action="store_true")
     args = options.parse_args()
 
     root = tempfile.mkdtemp(prefix="typing-lag-")
@@ -145,12 +216,18 @@ def main():
     log = os.path.join(root, "arrived")
     serve = None
     try:
-        for name, source in (("echo.py", ECHO), ("busy.py", BUSY)):
+        for name, source in (("echo.py", ECHO), ("busy.py", BUSY), ("listed.py", LISTED)):
             with open(os.path.join(root, name), "w") as out:
                 out.write(source)
         for i in range(args.panes):
             program = [sys.executable, os.path.join(root, "echo.py"), log] if i == 0 else [sys.executable, os.path.join(root, "busy.py")]
-            subprocess.run([*tmux, "-f", "/dev/null", "new-session", "-d", "-x", "120", "-y", "36", "-s", "sindri-typinglag%02d" % i, *program], env=env, check=True)
+            session = "sindri-typinglag%02d" % i
+            if i == 0 and args.app:
+                claude = os.path.join(root, "claude")
+                os.symlink(os.path.realpath(sys.executable), claude)
+                hook = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "config", "hooks", "fleet-state.sh")
+                program, session = [claude, os.path.join(root, "listed.py"), log, hook, os.path.join(root, "echo.py")], "typinglag"
+            subprocess.run([*tmux, "-f", "/dev/null", "new-session", "-d", "-x", "120", "-y", "36", "-s", session, *program], env=env, check=True)
         with open(os.path.join(root, "serve.log"), "w") as out:
             serve = subprocess.Popen([args.sindri, "serve"], env=env, stdout=out, stderr=out)
         control, token_file = os.path.join(home, "control.json"), os.path.join(home, "auth", "human.token")
@@ -166,6 +243,8 @@ def main():
             url = json.load(handle)["url"].rstrip("/").replace("http://", "ws://")
         with open(token_file) as handle:
             token = handle.read().strip()
+        if args.app:
+            return app(root, env, os.environ.get("AW_SINDRI_UI") or os.path.join(os.path.dirname(args.sindri), "sindri-ui"), args, log)
         keys, sent, arrived, seen, processes = asyncio.run(measure(url, token, args, log, counted))
     finally:
         if serve and serve.poll() is None:
