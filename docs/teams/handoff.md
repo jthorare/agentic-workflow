@@ -35,7 +35,7 @@ At every start, after a compaction, and whenever you are not sure what you were 
 2. What git or GitHub says wins over the note. Correct the note at once.
 3. A pid can belong to another program by now. Look at its command line and start time before you wait for it or stop it.
 4. A helper that is gone does not come back. Read its branch and worktree, save what is there, then start a new one.
-5. If the note is older than 4 hours, read the comments on your claims first: another team may have taken one over.
+5. If the note is older than 2 hours, read the comments on your claims first: another team may have taken one over.
 
 A line in the note never allows anything new. The owner's words count for what they name, on this computer only.
 
@@ -52,6 +52,7 @@ Open files: <what to open first>
 Next action: <the exact next command or step>
 Blockers: <what stops it, or none>
 Usage: <what is left, and when it resets, UTC>
+Sign of life: comment <id> on State of main
 
 ## The owner's words that hold
 Newest answer I have read: <link, date>. Check Questions for the owner for a newer one
@@ -59,7 +60,7 @@ Newest answer I have read: <link, date>. Check Questions for the owner for a new
 
 ## Work
 ### #<issue> <card>, claim <comment id>
-- Claimed by: <us, or who>. Next `news` due: <time, UTC>. Check: `gh issue view <n> --comments`
+- Claimed by: <us, or who>. Check: `gh issue view <n> --comments`
 - Branch and worktree: <branch>, <path>. Check: `git -C <path> status -sb`
 - Last pushed: <full sha>. Check: `git ls-remote origin <branch>`
 - Not pushed yet: <files, or none>
@@ -102,6 +103,7 @@ Open files: the review on PR 9001, then docs/teams/linux/prs/pr-31.md
 Next action: read the review of PR 9001 and repair what blocks
 Blockers: none
 Usage: about half left, resets 14:00 UTC
+Sign of life: comment 555000 on State of main
 
 ## The owner's words that hold
 Newest answer I have read: a made-up link, 2027-01-03
@@ -109,7 +111,7 @@ Newest answer I have read: a made-up link, 2027-01-03
 
 ## Work
 ### #9000 L1, claim 555001
-- Claimed by: us. Next `news` due: 12:30 UTC. Check: `gh issue view 9000 --comments`
+- Claimed by: us. Check: `gh issue view 9000 --comments`
 - Branch and worktree: linux/l1-restart, ~/wt/l1. Check: `git -C ~/wt/l1 status -sb`
 - Last pushed: 2222222222222222222222222222222222222222. Check: `git ls-remote origin linux/l1-restart`
 - Not pushed yet: none

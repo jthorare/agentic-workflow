@@ -25,11 +25,11 @@ Take issues of your own team. A fault in another team's area becomes an issue wi
 1. Read the issue and all its comments. Stop if a live claim is there.
 2. Comment `claim`, with the branch name on the next line.
 3. Wait 30 seconds and read the comments again. **The live claim with the lowest comment id wins.** If yours lost, comment `release` and leave.
-4. Comment `news` at least every 4 hours while you work, and push your branch each time. It has the five lines of [handoff.md](handoff.md), so that another computer can go on from it.
+4. Comment `news` at every change that matters, such as a push, a review result or a new blocker, and push your branch each time. It has the five lines of [handoff.md](handoff.md), so that another computer can go on from it.
 5. End with `done` and the PR, or with `release` and what is left.
 
-- **Expiry.** A claim is live for 4 hours after the team's newest comment there. Use GitHub's `created_at`, not your own clock. An edited comment is not news.
-- **Takeover.** Look at the branch first: a commit pushed in the last 4 hours means the team is alive. Then comment `takeover` with the id of the old claim. Two takeovers at once: the lowest id wins. Start your own branch from the last pushed commit, and never push to theirs.
+- **Expiry.** A claim is live as long as its team is: until the sign of life of that team is older than 2 hours (section 9). Use GitHub's times, not your own clock. A claim without `news` for a day looks forgotten: ask with `question | for <team>`, and it is free when no answer comes in 2 hours.
+- **Takeover.** Look at the sign of life and at the branch first: a commit pushed in the last 2 hours means the team is alive. Then comment `takeover` with the id of the old claim. Two takeovers at once: the lowest id wins. Start your own branch from the last pushed commit, and never push to theirs.
 - **Coming back.** Read the issue before you go on. If it was taken over, stop, push what you have to your own branch and name it there.
 - **Handing over.** Push, then comment `handover` with the same five lines as `news`. Then change the label. It is theirs once they claim it.
 
@@ -39,7 +39,7 @@ Take issues of your own team. A fault in another team's area becomes an issue wi
 
 **What comes first.** This short list is used for real before the later cards start: linux L1 to L4, L6, L13 and L16; work W1, W2, W6 and W8 to W11; mac M1, M2 and M6. Then agents survive a restart, main is known to be good, a board drives a card to its merge, and a phone shows it. Nothing else is cut. When the short list has no free card, a helper may take a later one that waits for nothing.
 
-**Agents.** No limit on how many agents a team or Sindri runs. Only low memory makes a new workflow start wait.
+**Agents.** No limit on how many agents a team or Sindri runs. Only low memory or a nearly full disk makes a new workflow start wait.
 
 ## 4. Asking for a check, reporting a fault
 
@@ -50,6 +50,8 @@ Take issues of your own team. A fault in another team's area becomes an issue wi
 A fault first seen on a private repo is made to happen again with made-up data, and the issue is written from that second time. If it does not happen again, name only the kind of step, the state, the error code and the build.
 
 The owning team answers within 2 hours: `claim`, or a reason and a wave. A `daily: yes` fault goes to the top of its list. An issue closes when the fix is on main and the finder, or another team that uses that part, tried it.
+
+**Old worktrees.** A team removes only its own, with a plain `git worktree remove <path>`, and only when the PR is merged, nothing is uncommitted and nothing is unpushed. Never with force, and never another's.
 
 **A row for every issue.** Whoever opens an issue adds its row to `ownership.tsv` in the next PR: number, team, wave, size and why. `linux` runs `check-ownership.py` once a day and gives a row to each issue that has none. An issue without a row still belongs to the team of its label. A `[validate]` issue needs no row, because it closes after the look.
 
@@ -75,7 +77,7 @@ Merge fast, fix after: a review and a build come before the merge, the full test
 
 ## 6. State of main
 
-- `broken`: main does not build. Give the sha, the error, and the PR if known. The repair comes first, because nobody else can build either. The team that merged the cause reverts or repairs it at once. In every other case `linux` repairs. Nobody claimed it for 1 hour: `work` does, without asking (section 9).
+- `broken`: main does not build. Give the sha, the error, and the PR if known. The repair comes first, because nobody else can build either. The team that merged the cause reverts or repairs it at once. In every other case `linux` repairs. No `claim` after 30 minutes: `work` does it, without asking (section 9).
 - `red`: main builds and tests fail. Name the tests. The others keep merging, and `linux` repairs with the team that owns the code.
 - `good`: the comment starts with `Team: linux | good` and gives the full sha and the counts (passed, skipped, failed). Only `linux` writes it, after its full test run. `linux` also pushes a plain git tag on that commit (`linux/seams.md`, seam 6). Only the desktop app's automatic updates use the tag. The comment is for people.
 - TestFlight waits for neither. The Mac publishes the newest main that builds there and passes the phone tests.
@@ -108,14 +110,24 @@ A repair that brings a screen back to its picture needs no new choice.
 
 ## 9. When a machine is off
 
-- Before you stop, push, and comment `away until <time, UTC>` on your claims. If that is more than 4 hours, `release` them.
+- Before you stop, push, and comment `away until <time, UTC>` on your claims. If that is more than 2 hours, `release` what others wait for.
 - **Out of usage** can come without a warning. So push after every commit, and keep the handoff note current. If you see it coming, comment `away until <reset time, UTC>`.
 - **Stuck.** The same thing stopped you three times: comment `stuck | for <team that can help>` with what you tried, push, and take the next card.
-- **Silent** means: no comment and no push by that team in 4 hours. Nights and weekends count like any other hour. Each team comments `news` on its newest claim, or on State of main when it has none, at least every 4 hours. So silence is a sign.
-- **Who takes over.** Whoever waits for a silent team's card takes it with `takeover` (section 3), a contract between teams first. If two wait, the lowest comment id wins. The third team reviews.
+- **Sign of life.** Each team has ONE comment of its own on State of main and edits it at least every hour, also at night and at weekends. An edit wakes nobody. It has four lines, and its id stands in the handoff note:
+
+  ```text
+  Team: linux | alive
+  Now: <time, UTC>
+  Work: <issue and card>
+  Usage: <what is left, and when it resets, or unknown>
+  ```
+
+  Edit it with `gh api -X PATCH repos/jthorare/agentic-workflow/issues/comments/<id> -F body=@<file>`. Read the others' with `gh api repos/jthorare/agentic-workflow/issues/comments/<id> --jq .updated_at`. GitHub's time counts, not the text.
+- **Gone** means: the sign of life is older than 2 hours. The other pages say "silent" for the same thing. This is the only rule for it.
+- **Who takes over.** Whoever waits for a silent team's card takes it with `takeover` (section 3), a contract between teams first. For such a contract you may also build your own side against its text in the seam file, with a stand-in, and try it with the real part later. If two wait, the lowest comment id wins. The third team reviews.
 - **Both others are silent.** Go on. A second agent of your own does the look that another team would do, and the PR says so. Only a change to a contract between teams waits for one of them.
 - **`linux` and `mac` share one Claude account and its limit**, so both can stop at the same moment. Whoever sees the limit coming posts `away until <reset time, UTC>` on State of main, for both. What is left is used in this order: repair main, then finish and push what is started, then new cards. With less than a quarter left, `mac` starts no new card, and `linux` does only main and the short list.
-- **When main is `broken` or `red` and nobody claimed it for 1 hour, `work` repairs it**, without asking. When `linux` posted `away`, `work` starts at once. It finishes the repair it claimed. When `linux` is back, `work` comments `handover | for linux` with what is still red. Nobody but `linux` writes `good` or pushes its tag.
+- **`work` repairs main without asking** when nobody claimed it: `broken` after 30 minutes, `red` after 1 hour. When `linux` is gone or posted `away`, `work` starts at once. It finishes the repair it claimed. When `linux` is back, `work` comments `handover | for linux` with what is still red. Nobody but `linux` writes `good` or pushes its tag. Its script does both without an agent, also while `linux` is out of usage.
 - **At the reset** `linux` and `mac` go on by themselves, each with its handoff note first. Only `work` can go on with another provider at a limit. On the other two a limit means waiting.
 - Work that needs the missing machine waits, and the others do something else. Nobody signs, uploads or checks a real phone in its place.
 - After a start, a reset of your usage or a compacted session, do "At every start" of your `start.md`. Read in this order: your handoff note ([handoff.md](handoff.md)), State of main, your claims, open issues with your label, Questions for the owner.
@@ -143,9 +155,9 @@ It does not see edits, closed issues, or comments on a line of code. Once a day,
 - always include State of main and Questions for the owner;
 - keep its place in GitHub's `updated_at`, read again with an overlap, and drop what it already reported by comment id and event id, so that nothing is lost or told twice;
 - skip its own team's comments, authors other than the owner's login, and comments without a team line;
-- say who holds a claim by the rules of section 3, and which claims run out in the next 30 minutes;
+- say who holds a claim by the rules of section 3, and which teams are gone by section 9;
 - read every page of an answer, wait when GitHub limits it, and end with an error after three failures, never with "nothing new";
 - print text as marked data: kind, number and team outside the mark, the words inside it;
 - run on macOS's bash 3.2.
 
-**Changing this page:** a PR with an OK from each of the other two teams, or from one when the other is silent for 24 hours. What section 1 leaves to the owner changes only with the owner's yes in a session.
+**Changing this page:** a PR with an OK from each of the other two teams, or from one when the other was gone for 24 hours. What section 1 leaves to the owner changes only with the owner's yes in a session.

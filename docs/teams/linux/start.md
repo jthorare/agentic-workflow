@@ -9,8 +9,8 @@ The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8e
 Also after a compacted session and after your usage came back. You are one long session, with your own helpers.
 
 1. Read `~/.agentic-workflow/teams/linux/handoff.md` and check it, as [handoff.md](../handoff.md) says. No file yet: make it from the template.
-2. Look which helpers and background commands still run. Start the watcher if it does not run: `bash docs/teams/news.sh linux`, in the background. Start it again each time it ends.
-3. Set one repeating prompt in this session, if there is none, every 30 minutes: "Read your handoff note if you don't remember your work. Is the watcher running? Then go on." It is meant to start you again after a limit too, but nobody has tried that. It ends with the session and after 30 days.
+2. Update your sign of life ([the protocol](../protocol.md), section 9), or make it. Look which helpers and background commands still run. Start the watcher if it does not run: `bash docs/teams/news.sh linux`, in the background. Start it again each time it ends.
+3. Set one repeating prompt in this session, if there is none, every 30 minutes: "Read your handoff note if you don't remember your work. Update the sign of life. Is the watcher running? Then go on." It is meant to start you again after a limit too, but nobody has tried that. It ends with the session and after 30 days.
 4. Read the list in [the protocol](../protocol.md), section 9, and go on with your claims.
 
 ## The first hour
@@ -23,7 +23,7 @@ Also after a compacted session and after your usage came back. You are one long 
 
 ## What to build, in this order
 
-1. **Your first PR is the script of the full test run**, `scripts/main-watch.sh`: the first half of `prs/pr-06.md`. Run it on the newest main and post the first `good` or `red` on State of main. The other teams install nothing before that.
+1. **Your first PR is the script of the full test run**, `scripts/main-watch.sh`: the first half of `prs/pr-06.md`. Run it on the newest main and post the first `good` or `red` on State of main. The other teams install nothing before that. The script needs no agent, so its timer goes on when you are out of usage.
 
    On the same day, go through the old drafts (`gh pr list --draft`). Each one gets a team label and a claim, or a comment with the reason and is closed. Ask first when its branch had a push in the last 4 hours. Keep the branches. The five for the Linear page belong to work (`work/prs/pr-00.md`).
 

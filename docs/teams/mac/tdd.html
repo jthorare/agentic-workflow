@@ -252,7 +252,7 @@ dialog.prd::backdrop { background: rgba(0, 0, 0, .45); }
 <h2>Graph context</h2>
 <p>Read only: it posts nothing. Callers are sessions of all three teams.</p>
 <h2>Tests</h2>
-<ul><li>Two_claims_the_lowest_id_wins: also when they arrive in the other order</li><li>Claim_without_news_for_4_hours_is_free: by GitHub's time</li><li>Edited_comment_is_no_news: created_at decides</li><li>Comment_during_a_poll_is_told_once: overlap and ids</li><li>Other_authors_are_skipped: a stranger's claim does not count</li><li>Three_failures_end_with_an_error: never 'nothing new'</li></ul></template>
+<ul><li>Two_claims_the_lowest_id_wins: also when they arrive in the other order</li><li>Claim_of_a_team_without_a_sign_of_life_for_2_hours_is_free: by GitHub's time</li><li>Edited_comment_is_no_news: created_at decides, and an edited sign of life wakes nobody</li><li>Comment_during_a_poll_is_told_once: overlap and ids</li><li>Other_authors_are_skipped: a stranger's claim does not count</li><li>Three_failures_end_with_an_error: never 'nothing new'</li></ul></template>
 <template id="pr-5" data-title="PR 5 · M5 Back at once after a lock or a new network"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
 <p>The phone already reconnects by itself. Two waits make it slow. After a return, the first question goes through the old tunnel and may take 10 seconds to fail (<code>ForwardedHttp</code>). Then the link waits 1 more second before it dials. The change: after a return, or when iOS reports another network, the link dials a new tunnel when the old one has not answered within 1.5 seconds. The first to answer wins and the other is closed. The first new dial has no wait. Rollback: revert the PR; the phone reconnects by the old waits.</p>
 <h2>At a glance</h2>

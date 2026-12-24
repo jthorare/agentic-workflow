@@ -9,8 +9,8 @@ The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8e
 Also after a compacted session and after your usage came back. You are one long session, with your own helpers.
 
 1. Read `~/.agentic-workflow/teams/work/handoff.md` and check it, as [handoff.md](../handoff.md) says. No file yet: make it from the template.
-2. Look which helpers and background commands still run. Start the watcher if it does not run: `bash docs/teams/news.sh work`, in the background. Start it again each time it ends.
-3. Set one repeating prompt in this session, if there is none, every 30 minutes: "Read your handoff note if you don't remember your work. Is the watcher running? Then go on." It is meant to start you again after a limit too, but nobody has tried that. It ends with the session and after 30 days.
+2. Update your sign of life ([the protocol](../protocol.md), section 9), or make it. Look which helpers and background commands still run. Start the watcher if it does not run: `bash docs/teams/news.sh work`, in the background. Start it again each time it ends.
+3. Set one repeating prompt in this session, if there is none, every 30 minutes: "Read your handoff note if you don't remember your work. Update the sign of life. Is the watcher running? Then go on." It is meant to start you again after a limit too, but nobody has tried that. It ends with the session and after 30 days.
 4. Read the list in [the protocol](../protocol.md), section 9, and go on with your claims.
 
 ## The first hour

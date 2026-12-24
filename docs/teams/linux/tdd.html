@@ -415,6 +415,7 @@ dialog.prd::backdrop { background: rgba(0, 0, 0, .45); }
 <p><b>Key L6.</b> Issues: #6026; needed by #5130.</p>
 <p>The Linux box runs all tests on the newest main up to four times a day and pushes a git tag on each commit that passes (seam 6). A red run names the commit that broke main, opens one issue and tells the team that merged it.</p>
 <p>That issue gets the label <code>main:red</code>. The label starts the workflow <code>main-red</code>: it looks at the newest main again, reverts or repairs, has the repair reviewed and built, and tells the lead. It asks nobody and merges nothing: the lead merges the pull request like any other, also at night. The draft is in <a href="../delivery-workflows.md">delivery-workflows.md</a>.</p>
+<p><b>The script half needs no agent.</b> The timer, the full run, the search for the bad commit, the tag, the issue and the <code>good</code> or <code>red</code> comment are plain <code>git</code>, <code>dotnet</code> and <code>gh</code>. So they go on when linux is out of usage. Only the repair needs an agent.</p>
 <p>Rollback: stop the timer; the last tag stays.</p>
 <h2>Code changes</h2>
 <table><thead><tr><th>path:line</th><th>change</th></tr></thead><tbody><tr><td>scripts/main-watch.sh (new)</td><td>fetch, build once, run the suites; push the tag, or look for the cause</td></tr><tr><td>scripts/ci/full-run.json (new)</td><td>the list of suites with their measured time, the phone app's and the remote link's tests too</td></tr><tr><td>src/Sindri/Aw.Sindri.Features/RunDoctor/**</td><td>a row: newest good version and its age</td></tr><tr><td>templates/workflows/stock/main-red.yaml (new)</td><td>the repair of a red main, from the draft. It runs on the linux computer only. <code>work</code> reads this file, because it owns the folder</td></tr><tr><td>.github/labels.yml</td><td>the label <code>main:red</code></td></tr></tbody></table>
@@ -1150,7 +1151,7 @@ dialog.prd::backdrop { background: rgba(0, 0, 0, .45); }
 <template id="pr-54" data-title="PR 54 · L54 · A team goes on after its usage limit"><p class="muted">Screenshots: none for this PR.</p><h2>Summary</h2>
 <p><b>Key L54.</b> Issue: to be opened (<code>ISSUE_L54</code>). Size S, or nothing to build.</p>
 <p>Each team is one Claude Code session in tmux. Two things may wake it after a reset: the repeating prompt of its start page, and the watcher that ends. <b>Not tested:</b> whether either works after a real limit, and what happens while the limit menu is open. linux and mac share one account, so both can stand still at the same time.</p>
-<p><b>First look, then build.</b> At the first real limit, note on the issue: was a menu open, did the repeating prompt come after the reset, did the session go on? If it did, close the issue with that proof.</p>
+<p><b>First look, then build.</b> Nobody uses up the account to try this. linux watches the first real limit and writes on State of main and on the issue: was a menu open, did the repeating prompt come after the reset, did the session go on? If it did, close the issue with that proof. Until then the takeover rules cover it.</p>
 <p>Rollback: revert the PR; the owner types <code>go on</code> after a reset.</p>
 <h2>Code changes</h2>
 <p>Only when the look shows a gap:</p>
@@ -1164,7 +1165,7 @@ dialog.prd::backdrop { background: rgba(0, 0, 0, .45); }
 <h2>Used for real</h2>
 <p>linux and mac both go on after one real reset, and nobody typed.</p>
 <h2>What can go wrong</h2>
-<p>Claude Code changes its words. Then the script types nothing, and the other teams see the silence after 4 hours.</p></template>
+<p>Claude Code changes its words. Then the script types nothing, and the other teams see after 2 hours that the sign of life is old.</p></template>
 <dialog class="prd" id="prd"><div class="prd-head"><b id="prd-title">PR</b><button type="button" id="prd-close">Close</button></div><div class="prd-body" id="prd-body"></div></dialog>
 <script>
 (function () {

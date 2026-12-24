@@ -25,7 +25,7 @@ while :; do
           | "i\($x.number)\t#\($x.number) is new for you"),
         ($comments[] | select(.user.login == $owner) | . as $x | head | . as $h
           | ($x.issue_url | split("/") | last | tonumber) as $n
-          | select($h.team != $me)
+          | select($h.team != $me and $h.kind != "alive")
           | select(if $h.team == "" then $n == 6032
                    else ($h.rest | test("\\| for ([a-z, ]*\\b)?\($me)\\b")) or ($n | IN(6031, 6032, 6033)) or ($mine | index($n) != null) end)
           | "c\($x.id)\t#\($n) \($h.team) \($h.kind), comment \($x.id)"),

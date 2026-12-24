@@ -5,7 +5,7 @@ After this list the teams run on their own. It takes one sitting per computer, i
 ## On each of the three computers
 
 1. Sign in: `gh auth login` with the login that owns this repo, and Claude Code with this computer's account.
-2. In the checkout, on the newest main, run `./setup.sh` if this computer never had it. Then run `bash scripts/install-external-write-guard.sh`. It brings the hook that lets a team merge and comment in this repo when nobody typed. Everywhere else it still refuses, and Linear and Slack stay blocked.
+2. In the checkout, on the newest main, run `bash scripts/install-external-write-guard.sh`. Only a computer that never had the toolkit needs `./setup.sh` before it, because `./setup.sh` changes much more than this one hook. The script brings the hook that lets a team merge and comment in this repo when nobody typed. Everywhere else it still refuses, and Linear and Slack stay blocked.
 3. Turn off sleep, for the lid too.
 4. Do the part for this computer below. It names what comes after step 5.
 5. In a terminal, in the checkout, start the team. `tmux` keeps it alive when the window closes:
@@ -48,6 +48,7 @@ The team runs its own Sindri here, with its own home and port. Yours, with your 
 
 ## Later, when the team says it is ready
 
+- If you ask for it: a small job of the system that starts a dead session again. Nobody installs one by themselves.
 - On the Mac, after M1 is on main: start the first release and install its hourly run. From then on, new versions go to TestFlight by themselves. Until then nothing is uploaded, and the team goes on.
 - On linux and mac, after L21 is on main: `sindri profile set workflow.agent.use claude-code`.
 - For notifications (M10): make the key at Apple and put it on each computer that should send.
