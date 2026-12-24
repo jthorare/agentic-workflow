@@ -96,9 +96,10 @@ state_of() { python3 -c 'import hashlib,os,sys
 for f in sys.argv[1:]:
     s=os.stat(f); print(oct(s.st_mode), s.st_mtime_ns, s.st_ctime_ns, hashlib.md5(open(f,"rb").read()).hexdigest())' "$@"; }
 
-# Every run is the owner's shell with secrets in it.
+# Every run is the owner's shell with secrets in it. The caller's state folders are not: the script looks in them for the
+# Temporal program, and scripts/ci/bash-tests.sh sets AW_STATE_DIR.
 run() {
-  (cd "$TMP" && env HOME="$TMP/home" PATH="$SAFE_PATH" GH_TOKEN=s1 ANTHROPIC_API_KEY=s2 OPENAI_API_KEY=s3 SSH_AUTH_SOCK=/s4 \
+  (cd "$TMP" && env -u AW_STATE_DIR -u AW_SINDRI_HOME HOME="$TMP/home" PATH="$SAFE_PATH" GH_TOKEN=s1 ANTHROPIC_API_KEY=s2 OPENAI_API_KEY=s3 SSH_AUTH_SOCK=/s4 \
     TZ="${ZONE:-UTC}" AW_FLEET_DIR=/s5 CLAUDECODE=1 LINEAR_API_KEY=s6 AW_TEST_SECRET=s7 \
     IOS_TEST_DIR="${DIR:-$TMP/c}" IOS_TEST_SINDRI="${BUILD:-$TMP/stubs/sindri}" IOS_TEST_SSHD="$TMP/stubs/sshd" IOS_TEST_SSH="$TMP/stubs/ssh" \
     IOS_TEST_PORT="${P:-$PORT}" IOS_TEST_REMOTE_PORT="$REMOTE" IOS_TEST_SSH_PORT="$SSHPORT" bash "${UNDER_TEST:-$SCRIPT}" "$@") 2>&1
@@ -118,7 +119,7 @@ for d in "$H" "$H/inside" "$TMP/home/.agentic-workflow" "$TMP/link" "$TMP/link/x
 done
 has "it says why" "owner's" "$(DIR="$TMP/link" run start)"
 mkdir -p "$TMP/custom"
-out="$(cd "$TMP" && env HOME="$TMP/home" PATH="$SAFE_PATH" AW_SINDRI_HOME="$TMP/custom" IOS_TEST_DIR="$TMP/custom" bash "$SCRIPT" start 2>&1)"; ok "the caller's AW_SINDRI_HOME is refused too" 2 $?
+out="$(cd "$TMP" && env -u AW_STATE_DIR HOME="$TMP/home" PATH="$SAFE_PATH" AW_SINDRI_HOME="$TMP/custom" IOS_TEST_DIR="$TMP/custom" bash "$SCRIPT" start 2>&1)"; ok "the caller's AW_SINDRI_HOME is refused too" 2 $?
 out="$(DIR="$TMP/stubs" run start)"; ok "a folder it did not make is refused" 2 $?
 out="$(DIR="$TMP/stubs" run stop)"; ok "and stop does not remove it" 2 $?
 ok "which is still there" yes "$([ -x "$TMP/stubs/sindri" ] && echo yes)"
@@ -263,7 +264,9 @@ mkdir -p "$TMP/home/.agentic-workflow/cache/bin/temporal-0.0.0"
 link="$TMP/c/state/cache/bin/temporal-0.0.0"
 : > "$TMP/stubs/slow"
 run start > "$TMP/first.log" & first=$!
-n=0; while [ "$n" -lt 100 ] && [ ! -e "$TMP/stubs/inside" ]; do sleep 0.1; n=$((n + 1)); done
+# Until it is in the middle, or has ended: no time limit, a busy computer is slow.
+while [ ! -e "$TMP/stubs/inside" ] && kill -0 "$first" 2> /dev/null; do sleep 0.1; done
+ok "the first start is in the middle" yes "$([ -e "$TMP/stubs/inside" ] && echo yes || cat "$TMP/first.log")"
 ok "the first start has its Temporal link" yes "$([ -L "$link" ] && echo yes || echo no)"
 out="$(run start)"; ok "a second, overlapping start is refused" 2 $?
 has "and says why" "another start runs" "$out"
