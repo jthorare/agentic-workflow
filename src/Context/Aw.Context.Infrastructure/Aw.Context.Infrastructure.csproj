@@ -32,4 +32,7 @@
     <InternalsVisibleTo Include="Aw.Context.Tests" />
     <InternalsVisibleTo Include="Aw.Context.Testing" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../Shared/YamlGuard.cs" Link="Shared/YamlGuard.cs" />
+  </ItemGroup>
 </Project>

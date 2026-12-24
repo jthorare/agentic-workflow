@@ -488,3 +488,4 @@ issue	team	wave	size	in_flight	why	blocks_use
 6242	work	2	S	-	Linear project writes miss the untrusted-text fence	-
 6245	linux	2	M	-	a step waiting on an endless command tells nobody	-
 6247	mac	3	S	-	test computer's Mate stays on Working; address shown	-
+6306	linux	1	S	linux/fix-6306-yaml-guard	skills, judge and agent cost	-

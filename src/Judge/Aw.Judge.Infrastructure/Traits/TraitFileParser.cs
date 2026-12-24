@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Aw.Judge.Core.Traits;
+using Aw.Shared;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
@@ -31,6 +32,11 @@ internal static partial class TraitFileParser
     /// <returns>The trait, or why not in one line.</returns>
     internal static (Trait? Trait, string? Error) Parse(string source, string file)
     {
+        if (Refused(source) is { } refused)
+        {
+            return (null, refused);
+        }
+
         if (Mapping(source) is not { } map)
         {
             return (null, MappingProblem(source));
@@ -50,6 +56,19 @@ internal static partial class TraitFileParser
 
         var severity = string.Equals(Text(map, "severity"), "block", StringComparison.Ordinal) ? TraitSeverity.Block : TraitSeverity.Warn;
         return (new Trait(name, Text(map, "subject") ?? "", Text(map, "requirement") ?? "", Text(map, "purpose") ?? "", severity, file, Text(map, "applicability"), Text(map, "guidance"), Text(map, "context"), Paths(map)) { Trigger = Text(map, "trigger"), CoveredByLinter = Text(map, "covered_by_linter") }, null);
+    }
+
+    // What must not reach the tree builder. A file that isn't YAML at all is MappingProblem's to report.
+    private static string? Refused(string source)
+    {
+        try
+        {
+            return YamlGuard.Refused(source, "anchors, aliases and tags aren't allowed in a trait file");
+        }
+        catch (YamlException)
+        {
+            return null;
+        }
     }
 
     private static YamlMappingNode? Mapping(string source)

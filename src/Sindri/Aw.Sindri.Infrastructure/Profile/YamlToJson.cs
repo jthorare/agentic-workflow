@@ -1,8 +1,8 @@
 using System.Buffers;
 using System.Globalization;
 using System.Text.Json;
+using Aw.Shared;
 using YamlDotNet.Core;
-using YamlDotNet.Core.Events;
 using YamlDotNet.RepresentationModel;
 
 namespace Aw.Sindri.Infrastructure.Profile;
@@ -16,8 +16,6 @@ namespace Aw.Sindri.Infrastructure.Profile;
 /// </summary>
 internal static class YamlToJson
 {
-    private const int MaxDepth = 32;
-    private const string TooDeep = "nesting is too deep";
     private const string NotPlain = "anchors, aliases and tags aren't allowed in a profile";
 
     /// <summary>The JSON for <paramref name="yaml"/>, or a message naming the line and column of the problem.</summary>
@@ -30,7 +28,7 @@ internal static class YamlToJson
         var stream = new YamlStream();
         try
         {
-            if (Refused(yaml) is { } refused)
+            if (YamlGuard.Refused(yaml, NotPlain, maxOpen: YamlGuard.MaxDepth + 1) is { } refused)
             {
                 return refused;
             }
@@ -61,42 +59,13 @@ internal static class YamlToJson
         return null;
     }
 
-    // why: read as a flat run of events first. Building the tree recurses once per level and hashes each key with all its aliases expanded, so 200 '[' crashed and a few hundred bytes of aliases never ended.
-    private static string? Refused(string yaml)
-    {
-        var parser = new Parser(new StringReader(yaml));
-        var open = 0;
-        while (parser.MoveNext())
-        {
-            var read = parser.Current;
-            if (read is AnchorAlias or NodeEvent { Anchor.IsEmpty: false } or NodeEvent { Tag.IsEmpty: false })
-            {
-                return At(read.Start, NotPlain);
-            }
-
-            if (read is MappingStart or SequenceStart && ++open > MaxDepth + 1)
-            {
-                return At(read.Start, TooDeep);
-            }
-
-            if (read is MappingEnd or SequenceEnd)
-            {
-                open--;
-            }
-        }
-
-        return null;
-    }
-
-    private static string At(Mark mark, string problem) => string.Create(CultureInfo.InvariantCulture, $"line {mark.Line}, column {mark.Column}: {problem}");
-
     private static Exception Inner(Exception e) => e.InnerException is { } inner ? Inner(inner) : e;
 
     private static string? Write(Utf8JsonWriter writer, YamlNode node, int depth)
     {
-        if (depth > MaxDepth)   // a scalar one level below the deepest container Refused lets through
+        if (depth > YamlGuard.MaxDepth)   // a scalar one level below the deepest container the guard lets through
         {
-            return At(node.Start, TooDeep);
+            return YamlGuard.At(node.Start, YamlGuard.TooDeep);
         }
 
         return node switch
@@ -115,7 +84,7 @@ internal static class YamlToJson
         {
             if (key is not YamlScalarNode { Value: { } name })
             {
-                return At(key.Start, "a key must be plain text");
+                return YamlGuard.At(key.Start, "a key must be plain text");
             }
 
             writer.WritePropertyName(name);
