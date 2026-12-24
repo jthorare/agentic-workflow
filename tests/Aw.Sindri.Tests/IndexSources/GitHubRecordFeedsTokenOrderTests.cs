@@ -99,6 +99,53 @@ public sealed class GitHubRecordFeedsTokenOrderTests
         Assert.Equal((0, 1), (askedByTheListing, _gh.Asked));
     }
 
+    // A connection's token goes only to the host it was made for: an Enterprise host reads with the profile's pointer or not at all
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task For_never_gives_another_host_the_connections_token(bool ghLogin)
+    {
+        await ConnectOne(ghLogin);
+        var made = new List<string>();
+
+        var withPointer = Assert.Single(Feeds(made).For(Settings("""{"sources":{"github":{"repos":["acme/api"],"host":"ghe.example.com","token":"keychain:aw/github"}}}"""), [], Scrub()));
+        var without = Assert.Single(Feeds(made).For(Settings("""{"sources":{"github":{"repos":["acme/api"],"host":"ghe.example.com"}}}"""), [], Scrub()));
+
+        Assert.True((await Read(withPointer)).IsSuccess);
+        var refused = (await Read(without)).Error;
+        Assert.Equal("ghp_profile", Assert.Single(made));
+        Assert.Equal("SND-INDEX-009", refused.Code);
+        Assert.Contains("ghe.example.com", refused.Message, StringComparison.Ordinal);
+        Assert.Equal(0, _gh.Asked);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(true, "github.com")]
+    [InlineData(true, "GitHub.COM")]
+    [InlineData(false, "api.github.com")]
+    public async Task For_gives_github_com_written_out_the_connections_token(bool ghLogin, string host)
+    {
+        await ConnectOne(ghLogin);
+        var made = new List<string>();
+
+        var feed = Assert.Single(Feeds(made).For(Settings("""{"sources":{"github":{"repos":["acme/api"],"host":"HOST"}}}""".Replace("HOST", host, StringComparison.Ordinal)), [], Scrub()));
+
+        Assert.True((await Read(feed)).IsSuccess);
+        Assert.Equal(ghLogin ? GhRows.Token : "gho_connection", Assert.Single(made));
+    }
+
+    private async Task ConnectOne(bool ghLogin)
+    {
+        if (ghLogin)
+        {
+            _ = (await _connections.Insert(GhRows.Row(), CancellationToken.None)).Value;
+        }
+        else
+        {
+            await Connect(ConnectionStatus.Connected);
+        }
+    }
+
     private static async Task<Result<RecordPage>> Read(RecordFeed feed) => await feed.Pull(new RecordPull(After: null, Limit: 10, NotBefore: null), CancellationToken.None);
 
     private sealed class CountedGh : ICommandCredentials
