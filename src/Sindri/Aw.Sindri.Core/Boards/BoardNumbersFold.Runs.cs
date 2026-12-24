@@ -1,7 +1,11 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
 using Aw.Kernel;
+using Aw.Sindri.Core.Connections.Polling;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Json;
 using Aw.Sindri.Core.Ledger;
 
 namespace Aw.Sindri.Core.Boards;
@@ -46,8 +50,14 @@ public sealed partial class BoardNumbersFold
 
     private void Started(WorkflowRunStartedPayload started, LedgerEvent recorded)
     {
-        var id = CardBoundRun.CardOf(started.Trigger) ?? BoardRunOrigin.Card(started.Trigger);
-        if (string.Equals(started.Mode, WorkflowRunMode.Test, StringComparison.Ordinal) || id is not { } card || !_cards.TryGetValue(card, out var state))
+        if (string.Equals(started.Mode, WorkflowRunMode.Test, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var trigger = JsonObjects.TryParse(started.Trigger);   // a trigger the redactor cut is not JSON and names nobody
+        MergeEvent(trigger);
+        if ((CardBoundRun.CardOf(started.Trigger) ?? BoardRunOrigin.Card(started.Trigger)) is not { } card || !_cards.TryGetValue(card, out var state))
         {
             return;
         }
@@ -58,28 +68,24 @@ public sealed partial class BoardNumbersFold
 
         // why: a 'wf rerun' is always a run again; a 'wf run' by hand is one when the workflow already ran for the card
         var again = !state.Workflows.Add(started.WorkflowId.Value);
-        var (kind, by) = Origin(started.Trigger);
+        var (kind, by) = (Text(trigger, "kind"), Text(trigger, "by"));
         if (string.Equals(kind, WorkflowRunNumbers.Rerun, StringComparison.Ordinal) || (again && string.Equals(kind, WorkflowRunNumbers.Manual, StringComparison.Ordinal)))
         {
             Rescue(state, BoardRescue.StartedAgain, by, at);
         }
     }
 
-    private static (string Kind, string By) Origin(string trigger)
+    // a connection's 'pull request merged' event that started a run is a merge record: a board learns of its merges this way with no 'board.pr' event
+    private void MergeEvent(JsonObject? trigger)
     {
-        try
+        if (string.Equals(Text(trigger, "kind"), "connection_event", StringComparison.Ordinal) && string.Equals(Text(trigger, "event"), EventKind.GitHubPrMerged.Key, StringComparison.Ordinal)
+            && trigger?["number"] is JsonValue value && value.TryGetValue<long>(out var number))
         {
-            var parsed = System.Text.Json.Nodes.JsonNode.Parse(trigger) as System.Text.Json.Nodes.JsonObject;
-            return (Text(parsed, "kind"), Text(parsed, "by"));
+            _ = _merged.Add(string.Create(CultureInfo.InvariantCulture, $"{Text(trigger, "repo")}#{number}"));
         }
-        catch (System.Text.Json.JsonException)   // boundary: a trigger the redactor cut is not JSON and names nobody
-        {
-            return (string.Empty, string.Empty);
-        }
-
-        static string Text(System.Text.Json.Nodes.JsonObject? holder, string field) =>
-            holder?[field] is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<string>(out var text) ? text : string.Empty;
     }
+
+    private static string Text(JsonObject? trigger, string field) => trigger is null ? string.Empty : JsonObjects.Text(trigger, field) ?? string.Empty;
 
     // a queued run is cancelled by the caller, whose name is on the event
     private void Cancelled(WorkflowRunCancelledPayload cancelled, LedgerEvent recorded)

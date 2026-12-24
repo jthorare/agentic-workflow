@@ -7,7 +7,7 @@ The route is `GET /sindri/boards/{board}/numbers?since=&public=1`. It reads only
 | Number | Rule |
 |---|---|
 | Cards | Cards of the board that something happened to in the period: added, moved, a step ran, a wait reached into the period, or a rescue. With none, the command prints `no cards` |
-| Finished | A card that entered the finished column (`Done`, else the last one) in the period, with a merged pull request |
+| Finished | A card that entered the finished column (`Done`, else the last one) in the period, with a merged pull request. A merge record is a `board.pr` event, or the merge event that started a run |
 | Rescued by hand | A card with one of the actions below by a person. Each card counts once |
 | Continued by itself | Runs that Sindri continued (`workflow.run.continued`, `by: sindri`). `not measured` until that event exists |
 | Waits for a person | How long a question was open: count, median and longest. A question that still waits counts up to now |
@@ -27,7 +27,10 @@ A person is one at the computer (`human:`) or on a paired device (`remote:dev_`)
 neither is the Mate (`human:mate`), so the command ignores their actions. An answer to a question is no rescue.
 
 The end of a running run doesn't say who cancelled it. So a person's cancel command takes the run that ended closest
-to it, within 2 minutes. A command given before that run had ended counts as the same request.
+to it, within 2 minutes. A command given before that run had ended counts as the same request. So two
+different runs that are cancelled before the first one ends count once.
+
+A merge known only from the stored GitHub record isn't counted, because the ledger has no event for it.
 
 Not measured: commits by hand on a card's branch and waits for the views. No event records them.
 
