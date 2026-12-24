@@ -91,7 +91,7 @@ internal static class MateFixtures
         var start = Is(sample, "starting") ? new TaskCompletionSource<Result<MateStatusView>>(TaskCreationOptions.RunContinuationsAsynchronously).Task : first;   // why: a start that never ends
         var unread = Is(sample, "unread") ? Task.FromResult<Result<MateStatusView>>(new Error("SND-UI-002", ErrorKind.Unavailable, "Sindri's API doesn't answer")) : null;
         var read = 0;
-        return new PhoneMateViewModel(_ => unread ?? (read++ > 0 ? later : first), _ => start, _ => start, static target => new PhoneTerminal(new OneFrame(), static () => new Uri("http://127.0.0.1:7415"), target));
+        return new PhoneMateViewModel(_ => unread ?? (read++ > 0 ? later : first), _ => start, _ => start, static target => new PhoneTerminal(new OneFrame(), static () => new Uri("http://127.0.0.1:7415"), target), TimeProvider.System);
     }
 
     private static Task<Result<MateStatusView>> Stands(string state) => Task.FromResult<Result<MateStatusView>>(new MateStatusView(state, "snd-mate"));

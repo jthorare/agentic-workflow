@@ -1,0 +1,37 @@
+using System.Text.Json.Serialization;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Features.ActivateWorkflow;
+using Aw.Sindri.Features.AgentNodeControl;
+using Aw.Sindri.Features.AnswerQuestion;
+using Aw.Sindri.Features.ApplyWorkflowOps;
+using Aw.Sindri.Features.ArmWorkflowTimer;
+using Aw.Sindri.Features.CancelWorkflowRun;
+using Aw.Sindri.Features.CompleteStep;
+using Aw.Sindri.Features.CreateWorkflow;
+using Aw.Sindri.Features.DeleteWorkflow;
+using Aw.Sindri.Features.GetWorkflow;
+using Aw.Sindri.Features.GetWorkflowRun;
+using Aw.Sindri.Features.ListWorkflowBlocks;
+using Aw.Sindri.Features.ListWorkflowRuns;
+using Aw.Sindri.Features.ListWorkflows;
+using Aw.Sindri.Features.PauseWorkflow;
+using Aw.Sindri.Features.ReplaceWorkflow;
+using Aw.Sindri.Features.RunWorkflow;
+using Aw.Sindri.Features.SearchWorkflowDocs;
+using Aw.Sindri.Features.ValidateWorkflow;
+using Aw.Sindri.Host.Endpoints;
+
+namespace Aw.Sindri.Host;
+
+/// <summary>The JSON types of the workflow engine and everything else linux owns. A new one of this area goes here (issue 5664); SindriJson lists the context.</summary>
+[JsonSerializable(typeof(CompleteStepRequest))]
+[JsonSerializable(typeof(ListWorkflowBlocksResponse)), JsonSerializable(typeof(SearchWorkflowDocsResponse))]   // #2258 PR 8b: workflow_blocks and workflow_docs
+[JsonSerializable(typeof(CreateWorkflowBody)), JsonSerializable(typeof(ApplyWorkflowOpsBody)), JsonSerializable(typeof(ReplaceWorkflowBody)), JsonSerializable(typeof(ValidateWorkflowBody)), JsonSerializable(typeof(ActivateWorkflowBody))]   // #2258 PR 8b: the workflow write bodies
+[JsonSerializable(typeof(CreateWorkflowResponse)), JsonSerializable(typeof(ApplyWorkflowOpsResponse)), JsonSerializable(typeof(ReplaceWorkflowResponse)), JsonSerializable(typeof(ValidateWorkflowResponse)), JsonSerializable(typeof(ActivateWorkflowResponse)), JsonSerializable(typeof(PauseWorkflowResponse)), JsonSerializable(typeof(DeleteWorkflowResponse))]
+[JsonSerializable(typeof(ListWorkflowsResponse)), JsonSerializable(typeof(GetWorkflowResponse)), JsonSerializable(typeof(ListWorkflowRunsResponse)), JsonSerializable(typeof(GetWorkflowRunResponse))]   // #2258 PR 8a: the workflow reads; GraphSpec and the node positions come with GetWorkflowResponse
+[JsonSerializable(typeof(ArmWorkflowTimerBody)), JsonSerializable(typeof(ArmWorkflowTimerRequest)), JsonSerializable(typeof(ArmWorkflowTimerResponse))]
+[JsonSerializable(typeof(WorkflowNotifyPayload)), JsonSerializable(typeof(WorkflowNotesClearedPayload)), JsonSerializable(typeof(WorkflowNotesClearedPublic)), JsonSerializable(typeof(RunWorkflowBody)), JsonSerializable(typeof(RerunWorkflowRunBody)), JsonSerializable(typeof(Features.RerunWorkflowRun.RerunWorkflowRunResponse)), JsonSerializable(typeof(RunWorkflowResponse)), JsonSerializable(typeof(CancelWorkflowRunResponse)), JsonSerializable(typeof(Features.MarkWorkflowRunSeen.ClearNoticesRequest)), JsonSerializable(typeof(Features.MarkWorkflowRunSeen.ClearNoticesResponse)), JsonSerializable(typeof(Features.MarkWorkflowRunSeen.MarkWorkflowRunSeenResponse)), JsonSerializable(typeof(AgentNodeBody)), JsonSerializable(typeof(AgentNodeControlled))]
+[JsonSerializable(typeof(TestWorkflowBody)), JsonSerializable(typeof(PinWorkflowOutputBody)), JsonSerializable(typeof(Features.TestWorkflow.TestWorkflowResponse)), JsonSerializable(typeof(Features.PinWorkflowOutput.PinWorkflowOutputResponse)), JsonSerializable(typeof(Features.PollConnections.ListTriggerEventsResponse)), JsonSerializable(typeof(Features.ListWorkflowTemplates.ListWorkflowTemplatesResponse))]   // Workflows page P0 (#3191): the test, pin, trigger-events and templates contracts
+[JsonSerializable(typeof(WorkflowChangedPublic)), JsonSerializable(typeof(WorkflowRunPublic)), JsonSerializable(typeof(WorkflowNodePublic))]   // issue 2823: the public forms of the workflow lifecycle, run and node events
+[JsonSerializable(typeof(WorkflowQuestionPayload)), JsonSerializable(typeof(WorkflowAnsweredPayload)), JsonSerializable(typeof(WorkflowQuestionPublic)), JsonSerializable(typeof(WorkflowAnsweredPublic)), JsonSerializable(typeof(AnswerQuestionBody)), JsonSerializable(typeof(AnswerQuestionResponse)), JsonSerializable(typeof(ActOnDecisionBody)), JsonSerializable(typeof(Features.HomeDecisions.ActOnDecisionResponse)), JsonSerializable(typeof(WorkflowResumeIntentPayload)), JsonSerializable(typeof(WorkflowResumeStoppedPayload)), JsonSerializable(typeof(ResumeWorkflowBody)), JsonSerializable(typeof(Features.WorkflowResume.ResumeWorkflowResponse))]   // agent-first PR 9: ask_owner and 'sindri answer'; issue 5251: Home decisions; issue 5252: exact-once workflow resume
+internal sealed partial class SindriEngineJsonContext : JsonSerializerContext;

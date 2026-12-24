@@ -270,6 +270,10 @@ An unknown slug is `SND-GRAPH-008` (404), an unknown run `SND-GRAPH-101`, a slug
 
 A failed node run of the run read carries `failure` (`code`, `step`, `sentence`, `fixLabel`, `fixCommand`, `secondaryLabel`, `detail`, `calledRun`). `calledRun` is the id of the run a `run_workflow` step called when the step failed because that run failed or was cancelled (`CalledRunFailures`), and null for any other failure. The app's "Open that run" button opens that id and reads no run id out of `detail` (#4672).
 
+### The recovery of a step (teams seam 4)
+
+A node run of `GET /sindri/workflow-runs/{run}` and the run summary of a board card (`latestRun`) can carry `recovery`: how Sindri brings a step back after it lost the step's session (issue 6025). **Nothing recovers yet, so no answer holds the field today.** A step without a recovery has no `recovery` field, and a client reads a missing field as no recovery, also from a Sindri that is older than the field. The fields, their words and the text the screens show are in [seam 4](../teams/linux/seams.md#4-what-a-step-shows-after-a-restart). When `recovery` is there, every one of its fields is written; `conversation`, `nextAt` and `check` may be null. The type is `StepRecovery` (`Core/Graph/Runs`). The seat of a card gets the field with seam 2.
+
 ### Filtering and paging the runs read (#4334)
 
 The runs read takes four optional values, the same on the route's query, the MCP arguments and the CLI flags. The store applies them in its SQL (`IWorkflowRunStore.Find`), before the page cap, so a filter reaches runs older than the newest 50.
