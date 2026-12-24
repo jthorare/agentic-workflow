@@ -132,3 +132,4 @@ static Aw.Sindri.Core.Boards.BoardWait.operator !=(Aw.Sindri.Core.Boards.BoardWa
 static Aw.Sindri.Core.Boards.BoardWait.operator ==(Aw.Sindri.Core.Boards.BoardWait? left, Aw.Sindri.Core.Boards.BoardWait? right) -> bool
 Aw.Sindri.Core.Text.SinceText
 static Aw.Sindri.Core.Text.SinceText.Parse(string? text, System.DateTimeOffset now) -> System.DateTimeOffset?
+const Aw.Sindri.Core.Commands.CallerContext.MateActor = "human:mate" -> string!

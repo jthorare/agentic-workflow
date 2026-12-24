@@ -8,7 +8,7 @@ The route is `GET /sindri/boards/{board}/numbers?since=&public=1`. It reads only
 |---|---|
 | Cards | Cards of the board that something happened to in the period: added, moved, a step ran, or a rescue. With none, the command prints `no cards` |
 | Finished | A card that entered the finished column (`Done`, else the last one) in the period, with a merged pull request |
-| Rescued by hand | A card with one of the actions below by a person (actor `human:`). Each card counts once |
+| Rescued by hand | A card with one of the actions below by a person. Each card counts once |
 | Continued by itself | Runs that Sindri continued (`workflow.run.continued`, `by: sindri`). `not measured` until that event exists |
 | Waits for a person | How long a question was open: count, median and longest. A question that still waits counts up to now |
 | Waits for a launch slot | How long a step said `launch slot` |
@@ -23,7 +23,8 @@ The rescues:
 - hands-off turned on
 - a step taken over
 
-An answer to a question is no rescue. An agent session is not a person, so the command ignores its actions.
+A person is one at the computer (`human:`) or on a paired device (`remote:dev_`). An agent session is not a person, and
+neither is the Mate (`human:mate`), so the command ignores their actions. An answer to a question is no rescue.
 
 The end of a running run doesn't say who cancelled it. So a person's cancel command takes the run that ended closest
 to it, within 2 minutes.

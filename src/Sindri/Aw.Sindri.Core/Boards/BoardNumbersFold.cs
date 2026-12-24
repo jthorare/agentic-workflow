@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Ledger;
@@ -7,11 +8,12 @@ namespace Aw.Sindri.Core.Boards;
 
 /// <summary>
 /// Folds the ledger, oldest first and from its start, into one board's numbers for the period from <c language="text">since</c> to <c language="text">now</c>. Events before the period only teach it what
-/// is what (which card is where, which step already ran); only what happened inside the period is counted. A person is an actor 'human:&lt;client&gt;'.
+/// is what (which card is where, which step already ran); only what happened inside the period is counted. A person is one at the computer or on a paired device, never the Mate.
 /// </summary>
 public sealed partial class BoardNumbersFold
 {
-    private const string Person = "human:";
+    // the actor of a rescue the event doesn't name a caller for, but says a person did
+    private const string Person = CallerContext.HumanPrefix;
 
     private readonly BoardId _board;
     private readonly IReadOnlyList<string> _columns;
@@ -76,7 +78,8 @@ public sealed partial class BoardNumbersFold
 
     private bool Inside(DateTimeOffset at) => at >= _since && at <= _now;
 
-    private static bool ByPerson(string actor) => actor.StartsWith(Person, StringComparison.Ordinal);
+    // why: the Mate acts as 'human:mate', but it is an agent
+    private static bool ByPerson(string actor) => BoardAutoChain.IsPerson(actor) && !string.Equals(actor, CallerContext.MateActor, StringComparison.Ordinal);
 
     // something happened to a card: inside the period it makes the card one of the period's cards
     private void Touch(BoardNumbersCard card, DateTimeOffset at) => card.Active |= Inside(at);
