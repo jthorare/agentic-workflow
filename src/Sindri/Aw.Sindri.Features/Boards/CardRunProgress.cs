@@ -1,6 +1,5 @@
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph;
-using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
@@ -42,15 +41,8 @@ internal static class CardRunProgress
             LastActivityAt = lastActivityAt,
             StaleAfterSeconds = staleAfterSeconds,
             Steps = steps,
-            Parked = input.Active && IsParked(input),
+            Parked = input.Active && input.OnlyWaits,
         };
-    }
-
-    // every step the run is at only waits on a clock or on a pull request
-    private static bool IsParked(CardRunProgressInput input)
-    {
-        var at = input.NodeRuns.Where(static r => r.Status is NodeRunStatus.Running or NodeRunStatus.Waiting).ToList();
-        return at.Count > 0 && at.TrueForAll(r => input.Spec?.Nodes.FirstOrDefault(n => n.Id == r.NodeId)?.Type is "wait" or PrWaitBlock.TypeName);
     }
 
     internal static DateTimeOffset? ValidTime(DateTimeOffset? time) =>

@@ -1,7 +1,8 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
-using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Text;
 
 namespace Aw.Sindri.Core.Boards;
 
@@ -41,16 +42,16 @@ public static class CardStatusRules
     private static BoardCardRunSummary? Live(BoardCardRunSummary? run) => run is not null && RunWords.IsActive(run.Status) ? run : null;
 
     // queued or running, at a step that does something
-    private static bool Works(BoardCardRunSummary? live) => live is { Parked: false } && !Is(live, WorkflowRunStatus.Waiting);
+    private static bool Works([NotNullWhen(true)] BoardCardRunSummary? live) => live is { Parked: false } && !Is(live, WorkflowRunStatus.Waiting);
 
     private static DateTimeOffset? Began(BoardCardRunSummary live) =>
         live.CurrentStepStartedAt ?? (live.StartedAt == default ? null : live.StartedAt);
 
-    private static bool Asks(BoardCardRunSummary? live) => live is not null && (live.AsksOwner || live.WaitingQuestion is not null);
+    private static bool Asks([NotNullWhen(true)] BoardCardRunSummary? live) => live is not null && (live.AsksOwner || live.WaitingQuestion is not null);
 
     private static CardStatus Running(CardFacts facts, BoardCardRunSummary? live)
     {
-        var at = At(CardStatusWord.Running, CardStatusTone.Active, "Running", live, Works(live) ? Began(live!) : facts.WorkingSince);
+        var at = At(CardStatusWord.Running, CardStatusTone.Active, "Running", live, Works(live) ? Began(live) : facts.WorkingSince);
         return at.Stage is { } stage ? at with { Line = Line(StepOf(at) is { } of ? $"{stage} · {of}" : stage) } : at;
     }
 
@@ -84,7 +85,7 @@ public static class CardStatusRules
     // why: the step says more on the card than the question, which the panel shows in full; with no step, the question is the line
     private static CardStatus NeedsYou(CardFacts facts, BoardCardRunSummary? live)
     {
-        var since = Asks(live) ? Began(live!) : facts.AskingSince;
+        var since = Asks(live) ? Began(live) : facts.AskingSince;
         var at = At(CardStatusWord.NeedsYou, CardStatusTone.Waiting, "Needs you", live, since) with { NeedsYou = true };
         if (StepOf(at) is { } of)
         {
