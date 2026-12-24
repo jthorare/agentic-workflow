@@ -175,9 +175,17 @@ mkdir -p "$W/stubs" "$W/outbox" || die "can't make $W"
 # the clone's main folder, also when --repo is a worktree of it: only git's own commands run there, never a checkout
 REPO=$(dirname "$(git -C "$REPO" rev-parse --path-format=absolute --git-common-dir)") || die "$REPO is no git repository"
 # no model and no GitHub call can come from a test: these names fail at once
+real_claude=$(command -v claude) || real_claude=
 for c in claude codex cursor-agent agy gh; do
   printf '#!/bin/sh\necho "main-watch stub: %s is off" >&2\nexit 97\n' "$c" > "$W/stubs/$c" && chmod +x "$W/stubs/$c"
 done
+# why: mods.test.sh checks the mods with "claude plugin validate|test", which call no model. Only these two go through, and
+# only with a HOME that exists and isn't the owner's, also not through a link
+if [ -n "$real_claude" ] && [ "$real_claude" != "$W/stubs/claude" ]; then
+  # shellcheck disable=SC2016  # the stub reads its own arguments
+  printf '#!/bin/sh\ncase "$1 $2" in\n  "plugin validate" | "plugin test") [ ! -d "$HOME" ] || [ "$HOME" -ef %s ] || exec env -u CLAUDE_CONFIG_DIR -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u CLAUDE_CODE_OAUTH_TOKEN %s "$@" ;;\nesac\necho "main-watch stub: claude is off" >&2\nexit 97\n' \
+    "$(printf %q "$HOME")" "$(printf %q "$real_claude")" > "$W/stubs/claude"
+fi
 
 # --- what is posted: it waits in the outbox until both steps went through ---
 # the repo is public: no path of this computer in anything posted
@@ -301,13 +309,18 @@ note_fault() {
 no_fault() { rm -f "$W/faults.$1" "$W/faults.$1.told"; }
 machine_fault() { # exit code, log
   case "$1" in 3 | 75 | 124 | 127 | 130 | 137 | 143) return 0 ;; esac
-  grep -qE 'NU1301|Unable to load the service index|No space left on device' "$2" 2> /dev/null
+  grep -qE 'NU1301|Unable to load the service index' "$2" 2> /dev/null || out_of_space "$2"
+}
+# the text alone proves nothing, a test can print it: the disk or /dev/shm has to be nearly full right now
+out_of_space() { # log
+  grep -q 'No space left on device' "$1" 2> /dev/null \
+    && df -Pm "$W" /dev/shm 2> /dev/null | awk 'NR > 1 && $4 < 512 { full = 1 } END { exit !full }'
 }
 
 free_gb() { df -Pk "$W" | awk 'NR == 2 { print int($4 / 1048576) }'; }
 need_disk() {
   [ "$(free_gb)" -ge "$MIN_FREE_GB" ] && return 0
-  [ ! -d "$TREE" ] || { say "low disk: cleaning the loop's own build" >&2; (cd "$TREE" && "$HEAVY" --light dotnet clean AgenticWorkflow.slnx -c Release > /dev/null 2>&1 9>&-); }
+  [ ! -d "$TREE" ] || { say "low disk: cleaning the loop's own build" >&2; (cd "$TREE" && AW_HEAVY_STATUS_FD=3 "$HEAVY" --light dotnet clean AgenticWorkflow.slnx -c Release 3>&2 > /dev/null 2>&1 9>&-); }
   local free; free=$(free_gb)
   [ "$free" -ge "$MIN_FREE_GB" ] || fault "$free GB free on the disk, $MIN_FREE_GB needed"
 }
@@ -325,8 +338,8 @@ own_tmp() {
   RUN_TMP=$(mktemp -d "${AW_MAIN_WATCH_TMP:-/tmp}/mw.XXXX") || die "can't make a TMPDIR"
   TEST_TMP=$RUN_TMP
   # test runs make thousands of small files: in memory when there is room, with a path as short
+  sweep_shm # before the look at the free room: what dead runs left takes some of it
   if [ -z "${AW_MAIN_WATCH_TMP:-}" ] && [ "$(df -Pm /dev/shm 2> /dev/null | awk 'NR == 2 { print $4 }')" -ge 4096 ] 2> /dev/null; then
-    sweep_shm
     if TEST_TMP=$(mktemp -d /dev/shm/mw.XXXX); then echo $$ > "$TEST_TMP/.owner"; else TEST_TMP=$RUN_TMP; fi
   fi
   trap 'find "$RUN_TMP" "$TEST_TMP" -delete 2> /dev/null' EXIT
@@ -384,11 +397,12 @@ run() {
   need_disk
   (cd "$TREE" && PATH="$W/stubs:$PATH" "$@") > "$log" 2>&1 < /dev/null 9>&-
 }
+BUILD_LIMIT=45m # of a build of the whole solution; counted inside heavy, so waiting for a slot doesn't count
 LOCKED=-p:RestoreLockedMode=true # else a stale packages.lock.json is rewritten and the build passes
 # build <log> [more arguments]: 0 built, 1 it did not build (BUILD_RC)
 build() {
   local rc
-  run "$1" "$HEAVY" --expensive "${JOB[@]}" dotnet build AgenticWorkflow.slnx -c Release -warnaserror "$LOCKED" "${@:2}" && return 0
+  run "$1" "$HEAVY" --expensive "${JOB[@]}" timeout "$BUILD_LIMIT" dotnet build AgenticWorkflow.slnx -c Release -warnaserror "$LOCKED" "${@:2}" && return 0
   rc=$?
   BUILD_RC=$rc
   ! machine_fault "$rc" "$1" || fault "the build of main ended with $rc"
@@ -426,7 +440,7 @@ test_project() {
   # a test that hangs is a failed test like any other; the "(" makes a rerun run the whole project
   [ "$rc" != 124 ] || names="${names:+$names$'\n'}(ran into the time limit)"
   # a full disk fails tests by name too, and that says nothing about them
-  if [ "$rc" != 0 ] && grep -q 'No space left on device' "$out/test.log"; then fault "no space left in the tests of $dir"; fi
+  if [ "$rc" != 0 ] && out_of_space "$out/test.log"; then fault "no space left in the tests of $dir"; fi
   if [ -z "$names" ] && [ "$rc" != 0 ]; then
     ! machine_fault "$rc" "$out/test.log" || fault "the tests of $dir ended with $rc"
   fi
@@ -450,7 +464,7 @@ name_crashes() { # log of the bash suites
   done
 }
 script_part() {
-  local name=$1 out=$2 rc cmd slot failed s i=0; shift 2
+  local name=$1 out=$2 rc cmd slot limit failed s i=0; shift 2
   mkdir -p "$out"
   cmd=$(part_field "$name" run) slot=$(part_field "$name" slot)
   if [ "$name" = bash-suites ] && [ $# -gt 0 ] && ! printf '%s\n' "$@" | grep -q '^('; then
@@ -465,8 +479,11 @@ script_part() {
     return
   fi
   [ -n "$cmd" ] || { echo "(no such part in full-run.json)"; return; }
-  run "$out/$name.log" "$HEAVY" "--${slot:-light}" "${JOB[@]}" bash -c "$cmd"
+  limit=$(part_field "$name" minutes)
+  run "$out/$name.log" "$HEAVY" "--${slot:-light}" "${JOB[@]}" timeout "${limit:-45}m" bash -c "$cmd"
   rc=$?
+  # out of time says nothing about main: neither a failure nor a pass
+  [ "$rc" != 124 ] || fault "the part $name ran into its time limit of ${limit:-45} minutes"
   forgot "$name"
   # a format run that printed errors and left with 0 has happened
   if [ "$name" = format ] && [ "$rc" = 0 ] && grep -q ' error ' "$out/$name.log"; then rc=log; fi
@@ -657,7 +674,8 @@ computer_error() { # exit code of a build, its log: the computer is the likelier
   line=$(first_error "$2")
   [ -n "$line" ] || return 0
   # NETSDK by full code: target framework too new, targeting pack, SDK of global.json, workload, workload pack
-  grep -qiE 'compatible( \.NET)? SDK (was )?not found|No space left on device' "$2" \
+  out_of_space "$2" && return 0
+  grep -qiE 'compatible( \.NET)? SDK (was )?not found' "$2" \
     || grep -qE 'NU1101|NU1102|NU1301|MSB6006|MSB3073.*code 127|NETSDK(1045|1127|1141|1147|1178)([^0-9]|$)' <<< "$line"
 }
 # a note, once per commit, when nothing can be said about main but main-builds stands still
@@ -1101,7 +1119,7 @@ full_run() {
   no_fault full
   flush_outbox || unsent=2
   checkout "$HEAD_SHA"
-  (cd "$TREE" && "$HEAVY" --light dotnet clean AgenticWorkflow.slnx -c Release > "$LOGS/clean.log" 2>&1 9>&-)
+  (cd "$TREE" && AW_HEAVY_STATUS_FD=3 "$HEAVY" --light dotnet clean AgenticWorkflow.slnx -c Release 3>&2 > "$LOGS/clean.log" 2>&1 9>&-)
   exit "$unsent"
 }
 
