@@ -2,6 +2,8 @@
 The reviewer reads What, Why and How first: 3-4 sentences in total, plain language,
 no Linear links or issue keys (those go under Links). Everything else goes in the
 collapsed Agent Notes block. CI checks this layout: scripts/ci/pr-description.mjs
+A team's PR puts one line above What: Team: <linux|mac|work> | <kind>, with an optional
+| for <team> (docs/teams/protocol.md section 2). Nothing else goes above What.
 -->
 
 ## What

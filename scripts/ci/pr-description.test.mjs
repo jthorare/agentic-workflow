@@ -332,3 +332,38 @@ describe("check-pr-description CLI", () => {
     }
   });
 });
+
+describe("the team line (docs/teams/protocol.md section 2)", () => {
+  const MUST_START = `The description must start with "## What".`;
+  const FOOTER =
+    "\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_abc\n";
+  const problems = (before) =>
+    checkPrDescription({ body: before + CONFORMING + FOOTER });
+
+  for (const before of [
+    "Team: linux | news\n\n",
+    "Team: mac | question | for work\n",
+    "\n\nTeam: work | goal  \n\n\n",
+    "Team: linux | news\r\n\r\n",
+  ]) {
+    it(`allows ${JSON.stringify(before)} before ## What`, () => {
+      assert.deepEqual(problems(before), []);
+    });
+  }
+
+  for (const before of [
+    "Team: linux | news\nTeam: linux | news\n\n",
+    "Team: linux | news\nSome words.\n\n",
+    "Some words.\nTeam: linux | news\n\n",
+    "Team: ios | news\n\n",
+    "Team: linux\n\n",
+    "Team: linux | news and more words\n\n",
+    "Team: linux | news | for nobody\n\n",
+    "Team: linux | news | extra\n\n",
+    "  Team: linux | news\n\n",
+  ]) {
+    it(`rejects ${JSON.stringify(before)} before ## What`, () => {
+      assert.deepEqual(problems(before), [MUST_START]);
+    });
+  }
+});
