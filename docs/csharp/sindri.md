@@ -1487,8 +1487,17 @@ The scheduler leaves the first two minutes free of scheduled index builds and ma
 ## Replying from a board card
 
 The box under a stored card's detail panel, `sindri board card reply <card> (--text <text> | --stdin) [--reply-id <uuid>]`, the MCP tool `board_card_reply` and
-`POST /sindri/boards/cards/{card}/reply` send one reply. It goes to the question the card's run is asking, else to the terminal of the run's live launch or of a
-launch linked to the card (tmux only, one line). Nothing is started or resumed. Exit 0 delivered, 3 delivery unknown, 2 refused and nothing sent.
+`POST /sindri/boards/cards/{card}/reply` send one reply. It goes to the question the card's run is asking, else to the terminal of one live launch (tmux only,
+one line). Nothing is started or resumed. Exit 0 delivered, 3 delivery unknown, 2 refused and nothing sent.
+
+A workflow step links its agent's session and branch on the run's card. Two kinds of message pick a launch differently:
+
+1. A person's reply goes to the agent that a person linked last. Without one, it goes to the open run's agent, then to any other linked agent.
+2. A message that Sindri sends by itself (red checks) goes to the run's own agent while it is live. Only when no run's agent is live does it go to the
+   agent that a person linked.
+
+To pick between two agents, link the one you want again. Sindri records the pick, also when the card holds that link already.
+An agent session that links a session the card holds already gets a success with `Changed: false`, and the replies don't move.
 
 A send is reserved in the ledger before it leaves and recorded once it arrived, so repeating a reply id never sends twice. An unknown delivery blocks the
 destination until someone checks the conversation and runs `sindri board card reply <card> --release <uuid>` (or presses "Release after checking").
