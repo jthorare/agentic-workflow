@@ -119,7 +119,30 @@ public sealed class TerminalSocketSessionTests
 
         await session.Run(new SessionRef(AgentId.From("claude-code"), SessionId.From("warp")), channel, Cancel);
 
-        Assert.Equal((closeCode, code), channel.Closed);
+        Assert.Equal((closeCode, closeCode == 4017 ? code + ": fake" : code), channel.Closed);
+    }
+
+    [Theory]
+    [InlineData("a")]
+    [InlineData("\u00e9")]         // 2 bytes each
+    [InlineData("\u20ac")]         // 3 bytes each
+    [InlineData("\ud83d\ude00")]   // 4 bytes each, two chars: the cut must not split them
+    public async Task A_long_4017_detail_is_cut_to_the_123_bytes_a_close_reason_holds(string unit)
+    {
+        var detail = string.Concat(Enumerable.Repeat(unit, 200));
+        var source = FakeTerminalPaneSource.FromFixture();
+        source.OpenFails = SindriErrors.AgentPaneUnknown.With(detail);
+        var (session, _, _) = Build(source);
+        var channel = new FakeTerminalChannel(Hello());
+
+        await session.Run(new SessionRef(AgentId.From("claude-code"), SessionId.From("warp")), channel, Cancel);
+
+        var reason = Assert.NotNull(channel.Closed).Reason;
+        const string Head = "SND-AGENT-020: ";
+        Assert.StartsWith(Head, reason, StringComparison.Ordinal);
+        Assert.StartsWith(reason[Head.Length..], detail, StringComparison.Ordinal);
+        Assert.InRange(System.Text.Encoding.UTF8.GetByteCount(reason), 123 - System.Text.Encoding.UTF8.GetByteCount(unit) + 1, 123);
+        Assert.Equal(0, (reason.Length - Head.Length) % unit.Length);   // whole characters only
     }
 
     [Fact]
