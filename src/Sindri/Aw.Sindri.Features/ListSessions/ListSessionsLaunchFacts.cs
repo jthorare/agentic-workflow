@@ -15,10 +15,6 @@ internal sealed class ListSessionsLaunchFacts(ILaunchViews launches, ISessionSan
     internal ValueTask<IReadOnlyDictionary<LaunchId, SessionSandbox>> Sandboxes(IEnumerable<LaunchId> ids, CancellationToken cancellationToken) =>
         LaunchSandboxes.Of(launches, sandboxes, ids, cancellationToken);
 
-    internal bool CanName()
-    {
-        ArgumentNullException.ThrowIfNull(views);
-        ArgumentNullException.ThrowIfNull(scrubber);
-        return true;
-    }
+    internal ValueTask<IReadOnlyDictionary<LaunchId, string>> Names(IReadOnlyDictionary<LaunchId, LaunchStep> steps, CancellationToken cancellationToken) =>
+        LaunchNames.Of(views, scrubber, steps, cancellationToken);
 }
