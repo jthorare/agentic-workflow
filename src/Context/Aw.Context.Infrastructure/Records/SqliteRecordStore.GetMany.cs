@@ -6,7 +6,7 @@ using Aw.Kernel.Data;
 
 namespace Aw.Context.Infrastructure.Records;
 
-/// <summary>Many records read in one session (<see cref="SqliteRecordStore"/>, continued).</summary>
+/// <summary>Many records read in one query (<see cref="SqliteRecordStore"/>, continued).</summary>
 internal sealed partial class SqliteRecordStore
 {
     public async ValueTask<Result<IReadOnlyList<StoredRecord>>> GetMany(IReadOnlyList<RecordKey> keys, CancellationToken cancellationToken)
@@ -26,19 +26,7 @@ internal sealed partial class SqliteRecordStore
                 return ContextDatabase.Translate(rows.Error);
             }
 
-            var records = new List<StoredRecord>(rows.Value.Count);
-            foreach (var row in rows.Value)
-            {
-                var full = await WithLinks(session, row, cancellationToken).ConfigureAwait(false);
-                if (full.IsError)
-                {
-                    return full.Error;
-                }
-
-                records.Add(full.Value);
-            }
-
-            return records;
+            return Results.Success(rows.Value);   // why: links are one query per record, and no caller of many records reads them
         }
     }
 }

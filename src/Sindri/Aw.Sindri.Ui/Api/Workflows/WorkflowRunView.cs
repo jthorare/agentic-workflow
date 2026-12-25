@@ -31,4 +31,8 @@ internal sealed record WorkflowRunView(
     IReadOnlyList<NodeRunView> Nodes,
     string? TriggerKind = null,
     WorkflowRunTokens? Tokens = null,
-    string? Subject = null);
+    string? Subject = null)
+{
+    /// <summary>How the run says it ended, or null when it doesn't say or the Sindri is older than the field.</summary>
+    public RunOutcomeView? Outcome { get; init; }
+}

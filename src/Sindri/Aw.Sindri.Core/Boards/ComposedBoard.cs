@@ -23,6 +23,14 @@ public sealed record ComposedBoard(BoardRow Board, IReadOnlyList<BoardCardView> 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ReadPulls { get; init; }
 
+    /// <summary>The cards cleanup took off this board once their work was finished, newest first, each reopenable; left out when empty. A read sends the first ones only.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<BoardCardRow>? Finished { get; init; }
+
+    /// <summary>How many finished cards the board has; left out when none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int FinishedCount { get; init; }
+
     /// <summary>Live agent sessions working on this board's repo that are not linked to any stored card or open PR (never stored; not draggable); left out when empty.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<BoardSessionOnlyCard>? SessionOnly { get; init; }

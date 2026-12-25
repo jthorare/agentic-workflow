@@ -2,8 +2,10 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Graph;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Graph.Schedule;
+using Aw.Sindri.Core.RunReads;
 
 namespace Aw.Sindri.Features.ListWorkflows;
 
@@ -62,22 +64,39 @@ internal sealed class ListWorkflowsService(IWorkflowStore workflows, IWorkflowRu
             return recent.Error;
         }
 
-        var waiting = await QuestionAsks.Waiting(asks, runs, recent.Value, cancellationToken).ConfigureAwait(false);
-        if (waiting.IsError)
+        var undone = await UndoneRuns.Of(workflows, runs, [newest, shown.Value], recent.Value, cancellationToken).ConfigureAwait(false);
+        if (undone.IsError)
         {
-            return waiting.Error;
+            return undone.Error;
+        }
+
+        var strip = await Strip(recent.Value, undone.Value, cancellationToken).ConfigureAwait(false);
+        if (strip.IsError)
+        {
+            return strip.Error;
         }
 
         var trigger = WorkflowNextRun.Trigger(shown.Value.Spec);
-        var strip = recent.Value.Select(r => new WorkflowRecentRun(r.Id, RunWords.Of(waiting.Value.Contains(r.Id) ? WorkflowRunStatus.Waiting : r.Status), r.StartedAt, RunWords.Seconds(r.StartedAt, r.EndedAt))).ToList();
         return new WorkflowSummary(record.Slug, record.Name, record.ActiveRevision, record.LatestRevision, newest.CreatedBy, newest.CreatedAt)
         {
             Archived = record.ArchivedAt is null ? null : true,
             Trigger = TriggerWords.Of(trigger, clock.LocalTimeZone, clock.GetUtcNow()),
             Paused = record.WasActivated && record.ActiveRevision is null,
             NextRunAt = WorkflowNextRun.Of(record, shown.Value.Spec, clock.GetUtcNow()),
-            LastRun = recent.Value.Count == 0 ? null : new WorkflowLastRun(recent.Value[0].Id, strip[0].Status, recent.Value[0].StartedAt),
-            Recent = strip,
+            LastRun = strip.Value is [var last, ..] ? new WorkflowLastRun(last.Run, last.Status, last.StartedAt) { Outcome = last.Outcome } : null,
+            Recent = strip.Value,
         };
+    }
+
+    // a running run that waits on an answer reads as waiting
+    private async ValueTask<Result<List<WorkflowRecentRun>>> Strip(IReadOnlyList<WorkflowRun> recent, Dictionary<WorkflowRunId, string> undone, CancellationToken cancellationToken)
+    {
+        var waiting = await QuestionAsks.Waiting(asks, runs, recent, cancellationToken).ConfigureAwait(false);
+        if (waiting.IsError)
+        {
+            return waiting.Error;
+        }
+
+        return recent.Select(r => new WorkflowRecentRun(r.Id, RunWords.Of(waiting.Value.Contains(r.Id) ? WorkflowRunStatus.Waiting : r.Status), r.StartedAt, RunWords.Seconds(r.StartedAt, r.EndedAt)) { Outcome = undone.GetValueOrDefault(r.Id) }).ToList();
     }
 }
