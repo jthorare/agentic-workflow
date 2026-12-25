@@ -11,6 +11,9 @@ check() {
   fi
 }
 command -v tmux > /dev/null || { echo "ok - skipped: tmux not installed"; exit 0; }
+# The golden and the dry-run rows read PATH unquoted, and a box's PATH can hold an entry the launcher quotes (macOS's .NET
+# installer adds a literal ~/.dotnet/tools). Such entries are dropped here; section 5a covers quoting with entries of its own.
+PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -v '[^A-Za-z0-9_/.,:=@%+-]' | paste -sd: -)"; export PATH
 # Every tmux in this file runs on a private server: scripts/test-tmux.sh unsets TMUX (a shell inside a tmux client would otherwise
 # send these calls to the box's own server, whatever TMUX_TMPDIR says), makes a temp TMUX_TMPDIR, and puts a `tmux` shim first on PATH
 # that adds `-L t1` and refuses to run with TMUX set. The team under test is t1, and meta-launch.sh runs `tmux -L t1` itself, so the
