@@ -55,18 +55,10 @@ internal sealed class FirstThenRest : Panel
     {
         var (first, rest, last) = Parts();
         var (width, page) = (availableSize.Width, PageHeight);
-        last?.Measure(new Size(width, page));
-        var under = last?.DesiredSize.Height ?? 0;
+        var under = Under(last, new Size(width, page));
         var space = Math.Max(0, page - under);
-        first.Measure(new Size(width, double.PositiveInfinity));
-        var high = first.DesiredSize.Height;
-        _long = MayScroll && rest.IsVisible && high > 0 && space - high < Least;
-        if (!_long && high > space)
-        {
-            first.Measure(new Size(width, space));   // why: a part that scrolls itself does so within the page
-        }
-
-        var left = _long ? Math.Max(Least, last is null ? page - Handle : space) : Math.Max(0, space - first.DesiredSize.Height);
+        var high = Lead(first, rest.IsVisible, new Size(width, space));
+        var left = _long ? TallRest(last is null, page, space) : Math.Max(0, space - high);
         rest.Measure(new Size(width, left));
         return new Size(width, _long ? high + left + under : page);
     }
@@ -96,6 +88,29 @@ internal sealed class FirstThenRest : Panel
         }
 
         return finalSize;
+    }
+
+    private static double Under(Control? last, Size page)
+    {
+        last?.Measure(page);
+        return last?.DesiredSize.Height ?? 0;
+    }
+
+    // why: a page of two keeps a handle of its first part in sight; with a third part, that one is what a finger finds
+    private static double TallRest(bool two, double page, double space) => Math.Max(Least, two ? page - Handle : space);
+
+    // the first part's height, and whether it leads a page that scrolls
+    private double Lead(Control first, bool more, Size space)
+    {
+        first.Measure(space.WithHeight(double.PositiveInfinity));
+        var high = first.DesiredSize.Height;
+        _long = MayScroll && more && high > 0 && space.Height - high < Least;
+        if (!_long && high > space.Height)
+        {
+            first.Measure(space);   // why: a part that scrolls itself does so within the page
+        }
+
+        return first.DesiredSize.Height;
     }
 
     private (Control, Control, Control?) Parts() => (Children[0], Children[1], Children.Count > 2 ? Children[2] : null);
