@@ -41,7 +41,7 @@ public sealed class NeedsYouFilterSelectionTests
 
         list.Update(new NeedsYouFeed([NeedsYouRows.Decision()], ""), e => e.Id.StartsWith("decision:", StringComparison.Ordinal));
 
-        Assert.Equal("ITM-01JC8 cleared", list.Announcement);
+        Assert.Equal("Retry storm in outbox dispatcher cleared", list.Announcement);
         Assert.True(list.SelectionMovedOnItsOwn);
     }
 }
