@@ -13,7 +13,7 @@ namespace Aw.Sindri.Features.LinearIssues;
 
 /// <summary>
 /// Edits a stored Linear issue (Linear hub spec 2026-11-04 §3, §5.3, D6), in this order: the write gate (the write key, a picked team); the set fields read and every id checked against the team's stored lookups
-/// (SND-LINEAR-006, nothing is sent); Linear's live read; a change Linear already holds is applied with nothing sent; a field Linear changed since the sheet opened is a conflict with nothing sent; then Context's Change.
+/// (SND-LINEAR-006, nothing is sent); Linear's live read; a change Linear already holds is applied with nothing sent; a field Linear changed since the sheet opened is a conflict with nothing sent (a title or description that is Sindri's own cleaned copy of an issue nobody edited since is not a change, <see cref="LinearStoredCopy"/>); then Context's Change.
 /// What Context answers is the ending: applied (the stored issue is re-read for the answer), applied but stored late (the same, with SND-LINEAR-013), unknown (SND-LINEAR-011, the one re-read already ran) or its error.
 /// An edit Linear took is 'applied' even when its ledger event failed: the answer then carries that error's code as its warning (#5485).
 /// </summary>
@@ -51,21 +51,37 @@ internal sealed class ChangeLinearIssueService(
             return prepared.Error;
         }
 
-        var (set, opened, parent, live, owner) = prepared.Value;
-        if (set.All(f => Holds(live, f, parent)))
+        var edit = prepared.Value;
+        if (edit.Set.All(f => Holds(edit.Live, f, edit.Parent)))
         {
             return await Applied(key, warning: null, alreadyApplied: true, cancellationToken).ConfigureAwait(false);
         }
 
-        var differing = Conflicts(live, opened);
+        var differing = Conflicts(edit.Live, edit.Opened);
         return differing.Count > 0
-            ? await Conflict(key, live, differing, cancellationToken).ConfigureAwait(false)
-            : await Send(key, LinearChangeFields.ToChange(set, parent), string.Join(',', set.Select(static f => f.Key)), owner, cancellationToken).ConfigureAwait(false);
+            ? await Differing(key, edit, differing, cancellationToken).ConfigureAwait(false)
+            : await Send(key, edit, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<LinearChangeResult>> Send(LinearIssueKey key, LinearIssueChange change, string fields, ContextScope owner, CancellationToken cancellationToken)
+    // why: what was opened may differ from Linear's text only because the store keeps a cleaned copy, so the stored issue decides which differences are real
+    private async ValueTask<Result<LinearChangeResult>> Differing(LinearIssueKey key, Edit edit, List<LinearFieldConflict> differing, CancellationToken cancellationToken)
     {
-        var outcome = await writes.Change(key, change, owner, cancellationToken).ConfigureAwait(false);
+        var stored = await reread.Handle(new GetLinearIssueRequest(key.ToString()), cancellationToken).ConfigureAwait(false);
+        if (stored.IsError)
+        {
+            return stored.Error;
+        }
+
+        var changed = differing.Where(d => !LinearStoredCopy.Unedited(d.Field, edit.Opened.First(o => o.Key == d.Field).Value, stored.Value, edit.Live)).ToList();
+        return changed.Count > 0
+            ? await Conflict(key, edit.Live, changed, stored.Value, cancellationToken).ConfigureAwait(false)
+            : await Send(key, edit, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<LinearChangeResult>> Send(LinearIssueKey key, Edit edit, CancellationToken cancellationToken)
+    {
+        var fields = string.Join(',', edit.Set.Select(static f => f.Key));
+        var outcome = await writes.Change(key, LinearChangeFields.ToChange(edit.Set, edit.Parent), edit.Owner, cancellationToken).ConfigureAwait(false);
         if (outcome.IsError)
         {
             return RateLimit(outcome.Error);
@@ -205,16 +221,15 @@ internal sealed class ChangeLinearIssueService(
     }
 
     // why: the stored copy may be older than Linear's, so the conflict carries the stored issue with the fields Linear has now laid over it (names from the team's lookups)
-    private async ValueTask<Result<LinearChangeResult>> Conflict(LinearIssueKey key, LinearIssueView live, List<LinearFieldConflict> fields, CancellationToken cancellationToken)
+    private async ValueTask<Result<LinearChangeResult>> Conflict(LinearIssueKey key, LinearIssueView live, List<LinearFieldConflict> fields, GetLinearIssueResponse stored, CancellationToken cancellationToken)
     {
-        var stored = await reread.Handle(new GetLinearIssueRequest(key.ToString()), cancellationToken).ConfigureAwait(false);
         var team = await lookups.LookupsForWrite(key.Team, cancellationToken).ConfigureAwait(false);
-        if (stored.IsError || team.IsError)
+        if (team.IsError)
         {
-            return stored.IsError ? stored.Error : team.Error;
+            return team.Error;
         }
 
-        return new LinearChangeResult(Applied: null, new LinearChangeConflict(live.UpdatedAt, fields, Overlay(stored.Value, live, team.Value)));
+        return new LinearChangeResult(Applied: null, new LinearChangeConflict(live.UpdatedAt, fields, Overlay(stored, live, team.Value)));
     }
 
     private static GetLinearIssueResponse Overlay(GetLinearIssueResponse stored, LinearIssueView live, LinearLookupsResponse? team) => stored with
