@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
              xmlns:rs="using:Aw.Sindri.Ui.ViewModels.Resources"
              x:Class="Aw.Sindri.Ui.Views.Resources.ResourcesPage"
              x:DataType="rs:ResourcesPageViewModel">
@@ -54,8 +55,8 @@
                     <Border AutomationProperties.Name="{Binding ConfirmText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
                       <TextBlock x:Name="ResourceConfirmText" Classes="body" Text="{Binding ConfirmText}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                     </Border>
-                    <Button x:Name="ResourcePurgeConfirm" Classes="main danger" Content="{Binding ConfirmButtonText}" Click="OnConfirm" AutomationProperties.Name="{Binding ConfirmName}" />
-                    <Button x:Name="ResourcePurgeKeep" Classes="plain" Content="{Binding KeepText}" Click="OnKeep" AutomationProperties.Name="{Binding KeepName}" />
+                    <controls:BusyButton x:Name="ResourcePurgeConfirm" Classes="main danger" Content="{Binding ConfirmButtonText}" IsBusy="{Binding IsPurging}" Click="OnConfirm" AutomationProperties.Name="{Binding ConfirmName}" />
+                    <Button x:Name="ResourcePurgeKeep" Classes="plain" Content="{Binding KeepText}" IsEnabled="{Binding !IsPurging}" Click="OnKeep" AutomationProperties.Name="{Binding KeepName}" />
                   </StackPanel>
                 </StackPanel>
               </Border>
