@@ -12,4 +12,7 @@ internal sealed record TerminalServerMessage(TerminalServerKind Kind, IReadOnlyL
 
     /// <summary>On a `ready`: true when Sindri launched the session, false for one the owner opened; null when the message does not say (teams seam 7).</summary>
     public bool? StartedBySindri { get; init; }
+
+    /// <summary>On a `ready`: false when a `size` message never changes the session's size; null when the message does not say (teams seam 7).</summary>
+    public bool? Resizable { get; init; }
 }

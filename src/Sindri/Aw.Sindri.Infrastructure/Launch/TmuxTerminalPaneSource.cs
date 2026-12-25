@@ -80,6 +80,8 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
 
         public bool StartedBySindri => target.StartedBySindri;
 
+        public bool Resizable => !target.Foreign;
+
         public void Attend(PaneAttention attention)
         {
             if (Interlocked.Exchange(ref _attention, (int)attention) != (int)attention)

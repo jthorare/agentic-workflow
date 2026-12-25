@@ -87,6 +87,16 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
             return running;   // before Prepare can rewrite the hash the live wrap's heartbeats are checked against
         }
 
+        if (await EarlierStillThere(request, cancellationToken).ConfigureAwait(false) is { } busy)
+        {
+            return Fail(SindriErrors.GraphContinueRefused.With(busy));
+        }
+
+        return await PrepareAndDispatch(request, entry, host, sandboxEnabled, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<LaunchResult> PrepareAndDispatch(LaunchRequest request, AgentEntry entry, ISessionHost host, bool sandboxEnabled, CancellationToken cancellationToken)
+    {
         try
         {
             var prepared = await Prepare(request, entry, sandboxEnabled, cancellationToken).ConfigureAwait(false);
