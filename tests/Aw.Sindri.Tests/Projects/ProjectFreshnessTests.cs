@@ -3,6 +3,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Projects.Cards;
 using Aw.Sindri.Core.Projects.Facts;
+using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Projects;
 
