@@ -17,7 +17,7 @@ public sealed class RunResultTests
     [Fact]
     public async Task A_pull_request_an_agent_named_is_a_link_and_the_verdict_is_one_line()
     {
-        var run = await Opened($"Draft pull request: {Pr} (Fixes #6), head abc.\n\nMore.", null);
+        var run = await Opened($"Draft pull request: {Pr} (Fixes #6), head abc.\n\nMore.", status: null);
 
         Assert.Equal((true, "Pull request #48", Pr, "Draft pull request: " + Pr + " (Fixes #6), head abc."), (run.HasOutputs, run.PullRequestText, run.PullRequestUrl?.ToString(), run.VerdictText));
     }
@@ -29,7 +29,7 @@ public sealed class RunResultTests
     [InlineData("Compared with " + Pr + " and https://github.com/octo/repo/pull/7", "")]
     public async Task A_pull_request_the_answer_only_cites_is_not_linked_as_the_runs_own(string summary, string expected)
     {
-        var run = await Opened(summary, null);
+        var run = await Opened(summary, status: null);
 
         Assert.Equal(expected, run.PullRequestText);
     }
@@ -39,7 +39,7 @@ public sealed class RunResultTests
     [InlineData("## Verdict: two faults", "Verdict: two faults")]
     public async Task The_verdict_is_the_first_line_without_its_markdown(string summary, string expected)
     {
-        var run = await Opened(summary, null);
+        var run = await Opened(summary, status: null);
 
         Assert.Equal(expected, run.VerdictText);
     }
@@ -47,7 +47,7 @@ public sealed class RunResultTests
     [Fact]
     public async Task A_long_first_line_is_cut()
     {
-        var run = await Opened(new string('a', 400), null);
+        var run = await Opened(new string('a', 400), status: null);
 
         Assert.Equal(new string('a', 160) + "…", run.VerdictText);
     }
