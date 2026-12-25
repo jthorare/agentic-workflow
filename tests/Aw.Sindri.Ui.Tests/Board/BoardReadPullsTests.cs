@@ -69,7 +69,38 @@ public sealed class BoardReadPullsTests
 
         await Serve(hub, Board(new BoardSourceView("github", Usable: false, LastSync: null, "SND-INDEX-401")));
 
-        Assert.Equal((true, "Connect GitHub for PR Radar", "GitHub isn't syncing (SND-INDEX-401). The radar may be out of date."), (hub.ShowsConnect, hub.ConnectText, hub.SourceText));
+        // GitHub is connected: the repo was added with it
+        Assert.Equal((false, "GitHub isn't syncing (SND-INDEX-401). The radar may be out of date."), (hub.ShowsConnect, hub.SourceText));
+    }
+
+    [Fact]
+    public async Task A_refused_token_after_the_press_offers_to_connect_again()
+    {
+        var hub = await Shown(_unread);
+        await hub.PressConnect(Token);
+
+        await Serve(hub, Board(new BoardSourceView("github", Usable: false, LastSync: null, "AW-CONNECTORS-002")));
+
+        Assert.Equal((true, "Connect GitHub for PR Radar"), (hub.ShowsConnect, hub.ConnectText));
+    }
+
+    [Fact]
+    public async Task A_first_read_that_hits_the_time_cap_goes_on_and_asks_for_no_connection()
+    {
+        var hub = await Shown(_unread);
+        await hub.PressConnect(Token);
+
+        await Serve(hub, Board(new BoardSourceView("github", Usable: false, LastSync: null, "SND-CONTEXT-059")));
+
+        Assert.Equal((false, Reading), (hub.ShowsConnect, hub.SourceText));
+    }
+
+    [Fact]
+    public async Task A_board_opened_during_a_capped_read_does_not_ask_to_connect()
+    {
+        var hub = await Shown(Board(new BoardSourceView("github", Usable: false, LastSync: null, "SND-CONTEXT-059")));
+
+        Assert.False(hub.ShowsConnect);
     }
 
     [Fact]
