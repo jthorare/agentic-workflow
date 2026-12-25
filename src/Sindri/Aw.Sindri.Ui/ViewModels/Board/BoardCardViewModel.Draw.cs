@@ -18,7 +18,7 @@ internal sealed partial class BoardCardViewModel
         AutoMoveNote = BoardText.Clean(card.Card.AutoMove?.Text);
         _sessions = card.Sessions ?? [];
         _worktrees = card.Worktrees ?? [];
-        _working = card.WorkingSessions;
+        (_working, _statusWord) = (card.WorkingSessions, card.Status?.Word);
         Draw(card.Pr, card.Card.Column, card.Card.Title, (_sessions.Count, _worktrees.Count), card.RexBlocks);
     }
 
@@ -29,7 +29,7 @@ internal sealed partial class BoardCardViewModel
         PrimaryPr = BoardText.Clean(card.Pr.Pr);
         _sessions = card.Sessions ?? [];
         _worktrees = card.Worktrees ?? [];
-        _working = card.WorkingSessions;
+        (_working, _statusWord) = (card.WorkingSessions, card.Status?.Word);
         Draw(card.Pr, card.Column, card.Pr.Title, (_sessions.Count, _worktrees.Count), card.RexBlocks);
     }
 
@@ -164,7 +164,7 @@ internal sealed partial class BoardCardViewModel
 
     private string BuildIdleOrPrStatusLine()
     {
-        if (IsDoneColumn && _pr is not null)
+        if (IsPrMerged)
         {
             return $"Merged · PR {PrNumberText}";
         }
@@ -174,7 +174,7 @@ internal sealed partial class BoardCardViewModel
             return SessionStatusLine();
         }
 
-        if (SessionCount > 0)
+        if (SessionCount > 0 && !(IsDoneColumn && HasPr))
         {
             return IsAtWork ? $"Agent working · {Labels.BoardSessions(SessionCount)}" : Labels.BoardSessions(SessionCount);
         }
@@ -243,7 +243,7 @@ internal sealed partial class BoardCardViewModel
         AddPrChips(chips);
         if (IsDoneColumn)
         {
-            // why: merged work has nothing left to fix or review, so no red or amber chip says otherwise
+            // why: a done card has nothing left to fix or review, so no red or amber chip says otherwise
             var kept = chips[beforePr..].Where(static c => c.Tone is not (BoardTone.Error or BoardTone.Waiting)).ToList();
             chips.RemoveRange(beforePr, chips.Count - beforePr);
             chips.AddRange(kept);
