@@ -792,18 +792,26 @@ Issue 3787, piece 3. A proposal is a typed request to change the toolkit (a skil
 
 ## Standing instructions
 
-You write a text of up to 4,000 characters for every agent: `instructions/all.txt` under Sindri's home.
+You write two texts of up to 4,000 characters: one for every agent, and one for each board.
 
-Sindri adds it after its own words.
+```
+sindri instructions set --text "Write plain English."
+sindri instructions set --board <id> --stdin < board-rules.txt
+sindri instructions show [--board <id>]
+```
+
+An empty text removes it. The files are in `instructions/` under Sindri's home.
+
+Sindri adds the general text after its own words.
 
 | Who | Gets |
 |---|---|
 | The Mate | the general text, at its next start |
 | A workflow step | the general text |
 
-A board's text is `instructions/board-<id>.txt`. No agent gets it yet: nothing on main starts a card's Mate from the brief that adds it.
+A board's text is stored now, but no agent gets it yet: nothing on main starts a card's Mate from the brief that adds it.
 
-A text grants no permission: it changes what Sindri tells an agent, not what Sindri lets it do.
+Only you can write a text. Sindri refuses an agent session, the Mate and a paired phone (`SND-AUTH-002`). A text grants no permission: it changes what Sindri tells an agent, not what Sindri lets it do.
 
 A text file that can't be read, or that holds more than 4,000 characters, fails the start and names the folder.
 
