@@ -91,7 +91,35 @@ public sealed class LauncherStopEveryTests : IDisposable
 
         var left = await launcher.StopEvery([launch.Launch], Token);
 
-        Expect.Sequence([launch.Launch], left);
+        Expect.Sequence([(launch.Launch, true)], left);
         Expect.Equal(1, _host.LiveCount);
+    }
+
+    [Fact]
+    public async Task It_names_a_session_as_not_checked_when_the_host_does_not_answer()
+    {
+        var host = new BlockingHost(_host) { StopFails = true, NoAnswer = true };   // tmux times out on every call
+        host.Release.SetResult();
+        var launcher = Make(host);
+        var launch = Step();
+        Expect.True(await launcher.Launch(launch, Token) is StartedLaunch);
+
+        var left = await launcher.StopEvery([launch.Launch], Token);
+
+        Expect.Sequence([(launch.Launch, false)], left);   // not ended, and not called ended
+    }
+
+    [Fact]
+    public async Task It_ends_a_launch_that_is_recorded_as_lost_while_its_session_still_runs()
+    {
+        var launch = Step();
+        Expect.True(await Make().Launch(launch, Token) is StartedLaunch);
+        var secrets = new LauncherOptions(_home).SecretsDirectory;
+        File.Move(Path.Combine(secrets, launch.Launch.Value + ".hash"), Path.Combine(secrets, launch.Launch.Value + ".lost"));   // what recording it as lost does to its secret
+
+        var left = await Make().StopEvery([], Token);   // a new serve: nothing tracked, and the view no longer calls it live
+
+        Assert.Empty(left);
+        Expect.Equal(0, _host.LiveCount);
     }
 }

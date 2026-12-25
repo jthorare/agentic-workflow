@@ -3,6 +3,7 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
 
@@ -47,6 +48,9 @@ internal sealed class StopProcessService(HeldLease held, ILease lease, ILedgerSt
             : tokenRemoved.IsError ? tokenRemoved.Error
             : stopped.IsError ? stopped.Error
             : released.IsError ? released.Error
-            : new StopProcessResponse(grant.Holder.Pid, grant.Epoch, recorded.Value.Sequence) { AgentsLeft = left.Count == 0 ? null : [.. left.Select(static l => l.Value)], AgentsUnconfirmed = unconfirmed };
+            : new StopProcessResponse(grant.Holder.Pid, grant.Epoch, recorded.Value.Sequence) { AgentsLeft = Names(left, running: true), AgentsUnchecked = Names(left, running: false), AgentsUnconfirmed = unconfirmed };
     }
+
+    private static string[]? Names(IReadOnlyList<(LaunchId Launch, bool Running)> left, bool running) =>
+        left.Any(l => l.Running == running) ? [.. left.Where(l => l.Running == running).Select(static l => l.Launch.Value)] : null;
 }

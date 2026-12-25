@@ -7,7 +7,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 internal sealed partial class Launcher
 {
     /// <inheritdoc/>
-    public async ValueTask<IReadOnlyList<LaunchId>> StopEvery(IReadOnlyCollection<LaunchId> known, CancellationToken cancellationToken)
+    public async ValueTask<IReadOnlyList<(LaunchId Launch, bool Running)>> StopEvery(IReadOnlyCollection<LaunchId> known, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(known);
         var host = parts.HostFor(false);
@@ -21,19 +21,20 @@ internal sealed partial class Launcher
             next = [.. (await Here(host, cancellationToken).ConfigureAwait(false)).Where(launch => !asked.Contains(launch))];
         }
 
-        var left = new List<LaunchId>();
+        var left = new List<(LaunchId Launch, bool Running)>();
         foreach (var launch in asked.Concat(next))
         {
-            if (await host.PresenceOrNoHost(new HostRef(HostKind.Tmux, SessionName(launch)), cancellationToken).ConfigureAwait(false) == true)
+            // why: only the host's own "it is gone" counts as ended. No answer (a timeout, a refused socket) is named as not checked, never as ended
+            if (await host.PresenceOrNoHost(new HostRef(HostKind.Tmux, SessionName(launch)), cancellationToken).ConfigureAwait(false) is not false and var seen)
             {
-                left.Add(launch);
+                left.Add((launch, seen == true));
             }
         }
 
         return left;
     }
 
-    // The launches of this home that are there now, whatever a view says: started here, starting here, or with this home's secret file and a session on the host.
+    // The launches of this home that are there now, whatever a view says: started here, starting here, or with this home's secret file and a session that the host does not call gone.
     private async ValueTask<IReadOnlyList<LaunchId>> Here(ISessionHost host, CancellationToken cancellationToken)
     {
         var here = _started.Keys.Concat(_starting.Keys).ToHashSet();
@@ -43,10 +44,11 @@ internal sealed partial class Launcher
         }
 
         // why: the secret's hash file is written by this home's launcher for each launch and removed with it, so a session of another home, or one a person named like a launch, has none here
-        foreach (var file in Directory.EnumerateFiles(parts.Options.SecretsDirectory, "*.hash"))
+        // A launch recorded as lost has its file renamed to .lost and kept for as long as its wrap may still run its agent (the lease), so it counts like any other
+        foreach (var file in Directory.EnumerateFiles(parts.Options.SecretsDirectory).Where(static f => f.EndsWith(".hash", StringComparison.Ordinal) || f.EndsWith(".lost", StringComparison.Ordinal)))
         {
             if (LaunchId.TryFrom(Path.GetFileNameWithoutExtension(file), out var launch) && !here.Contains(launch)
-                && await host.PresenceOrNoHost(new HostRef(HostKind.Tmux, SessionName(launch)), cancellationToken).ConfigureAwait(false) == true)
+                && await host.PresenceOrNoHost(new HostRef(HostKind.Tmux, SessionName(launch)), cancellationToken).ConfigureAwait(false) != false)
             {
                 _ = here.Add(launch);
             }

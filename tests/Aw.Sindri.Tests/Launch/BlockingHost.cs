@@ -15,6 +15,9 @@ internal sealed class BlockingHost(FakeSessionHost inner) : ISessionHost
     /// <summary>True makes every stop fail and keep its session.</summary>
     public bool StopFails { get; set; }
 
+    /// <summary>True makes the host answer "can't tell" to every question about a session, as tmux does at a timeout.</summary>
+    public bool NoAnswer { get; set; }
+
     public HostKind Kind => inner.Kind;
 
     public async ValueTask<Kernel.Result<HostRef>> Start(HostSession session, TimeSpan timeout, CancellationToken cancellationToken)
@@ -35,7 +38,7 @@ internal sealed class BlockingHost(FakeSessionHost inner) : ISessionHost
 
     public ValueTask<bool?> Presence(HostRef host, CancellationToken cancellationToken) => inner.Presence(host, cancellationToken);
 
-    public ValueTask<bool?> PresenceOrNoHost(HostRef host, CancellationToken cancellationToken) => inner.PresenceOrNoHost(host, cancellationToken);
+    public ValueTask<bool?> PresenceOrNoHost(HostRef host, CancellationToken cancellationToken) => NoAnswer ? ValueTask.FromResult<bool?>(null) : inner.PresenceOrNoHost(host, cancellationToken);
 
     public ValueTask<int> AttachedClients(HostRef host, CancellationToken cancellationToken) => inner.AttachedClients(host, cancellationToken);
 

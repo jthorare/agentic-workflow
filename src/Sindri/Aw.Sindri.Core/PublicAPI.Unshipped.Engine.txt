@@ -433,4 +433,4 @@ const Aw.Sindri.Core.Launch.MemoryWaits.Sentence = "Waits for memory: " -> strin
 Aw.Sindri.Core.Profile.LaunchSettings.KeepOnStop.get -> bool?
 Aw.Sindri.Core.Profile.LaunchSettings.KeepOnStop.init -> void
 static Aw.Sindri.Core.Launches.LaunchRules.EndsOnStop(Aw.Sindri.Core.Launches.LaunchRow! row, bool agents, bool? keepOnStop) -> bool
-Aw.Sindri.Core.Launch.ILaunchShutdown.StopEvery(System.Collections.Generic.IReadOnlyCollection<Aw.Sindri.Core.Launch.LaunchId>! known, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.LaunchId>!>
+Aw.Sindri.Core.Launch.ILaunchShutdown.StopEvery(System.Collections.Generic.IReadOnlyCollection<Aw.Sindri.Core.Launch.LaunchId>! known, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<(Aw.Sindri.Core.Launch.LaunchId Launch, bool Running)>!>
