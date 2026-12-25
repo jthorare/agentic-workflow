@@ -17,7 +17,7 @@ internal sealed partial class BoardView
 
     private static readonly string?[] _lineWords =
     [
-        nameof(BoardHubViewModel.UrgentName), nameof(BoardHubViewModel.MoreText), nameof(BoardHubViewModel.FactsText), nameof(BoardHubViewModel.BoardName),
+        nameof(BoardHubViewModel.UrgentName), nameof(BoardHubViewModel.MoreText), nameof(BoardHubViewModel.FactsText), nameof(BoardHubViewModel.BoardName), nameof(BoardHubViewModel.BoardDisplayName),
         nameof(BoardHubViewModel.ShowsCompactPicker),
     ];
 

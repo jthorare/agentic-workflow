@@ -1462,6 +1462,33 @@
     }
   },
   {
+    "name": "board_set_icon",
+    "description": "Set or clear a Sindri board's icon (an emoji or short symbol, up to 16 characters; omit or pass empty string to clear).",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        },
+        "icon": {
+          "type": "string",
+          "description": "Emoji or short symbol up to 16 characters; omit or pass empty string to clear"
+        }
+      },
+      "required": [
+        "board"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "board_archive",
     "description": "Archive (hide from active views and stop stage workflows and Linear sync) or restore a Sindri board. Archiving a default repo board prevents it from being recreated automatically.",
     "inputSchema": {

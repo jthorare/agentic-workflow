@@ -105,6 +105,11 @@ internal static class BoardEndpoints
             var written = await service.Handle(new SetBoardSettingsRequest(board, body.AutoMove), ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.BoardSettings(written.Value) : written.ToHttpResult();
         });
+        _ = group.MapPost("/boards/{board}/layout", static async Task<IResult> (string board, SetBoardLayoutBody body, string? fence, IService<SetBoardLayoutRequest, BoardSettingsResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var written = await service.Handle(new SetBoardLayoutRequest(board, body.Icon, body.SetIcon, body.Columns, body.Renames), ct).ConfigureAwait(false);
+            return !written.IsError && Fenced(callers, fence) ? fencing.BoardSettings(written.Value) : written.ToHttpResult();
+        });
         return MapBoardArchiveWrites(group);
     }
 
@@ -177,6 +182,8 @@ internal static class BoardEndpoints
     internal sealed record SetBoardBindingStateBody(bool Paused = false, bool Disabled = false);
 
     internal sealed record SetBoardSettingsBody(bool AutoMove);
+
+    internal sealed record SetBoardLayoutBody(string? Icon = null, bool SetIcon = false, IReadOnlyList<string>? Columns = null, IReadOnlyDictionary<string, string>? Renames = null);
 
     internal sealed record ArchiveBoardBody(bool Archived = true);
 

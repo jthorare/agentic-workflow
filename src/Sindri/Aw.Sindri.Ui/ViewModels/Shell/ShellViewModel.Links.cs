@@ -83,6 +83,8 @@ internal sealed partial class ShellViewModel
             return true;
         }
 
+        if (link.Kind == DeepLinkKind.BoardAddCard) { OpenBoardAddCard(); return true; }
+
         if (PageOnly(link.Kind) is not { } only)
         {
             return false;

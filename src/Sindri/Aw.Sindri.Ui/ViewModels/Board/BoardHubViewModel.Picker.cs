@@ -115,6 +115,7 @@ internal sealed partial class BoardHubViewModel
         {
             var choice = Boards.FirstOrDefault(b => string.Equals(b.Id, board.Id, StringComparison.Ordinal)) ?? new BoardChoice(board.Id);
             choice.Name = ChoiceName(board, boards);
+            choice.Icon = BoardText.Clean(board.Icon);
             choice.Repo = BoardText.Clean(board.Repo);
             choices.Add(choice);
         }

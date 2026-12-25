@@ -148,6 +148,13 @@
       ]
     },
     {
+      "type": "board.layout.updated",
+      "keyShape": "board.layout.updated:<board>:<atTicks>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
       "type": "board.pr.closed",
       "keyShape": "board.pr.closed:<owner/name#number>:<slot>",
       "invalidates": [

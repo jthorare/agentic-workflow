@@ -1,11 +1,99 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Services;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Lease;
+using Aw.Sindri.Core.Text;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
-/// <summary>Updates a board's icon and/or columns (issue 6105).</summary>
-internal sealed class SetBoardLayoutService : IService<SetBoardLayoutRequest, BoardSettingsResponse>
+/// <summary>Updates a board's icon and/or columns and records renames so bindings and cards follow (issue 6105; desk, full human/agent parity).</summary>
+internal sealed class SetBoardLayoutService(BoardBindings bindings, ITextScrubber scrubber, ICallerContextAccessor callers, TimeProvider clock)
+    : IService<SetBoardLayoutRequest, BoardSettingsResponse>
 {
-    public ValueTask<Result<BoardSettingsResponse>> Handle(SetBoardLayoutRequest request, CancellationToken cancellationToken) =>
-        throw new NotSupportedException("red stub: SetBoardLayoutService");
+    private const int MaxIcon = 16;
+    private const int MaxColumns = 20;
+    private const int MaxColumnName = 40;
+
+    public async ValueTask<Result<BoardSettingsResponse>> Handle(SetBoardLayoutRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (BoardCardCalls.Caller(callers, "SetBoardLayout") is { IsError: true } refused) { return refused.Error; }
+        if (bindings.Held.Current is not { } grant) { return BoardBindings.NotRunning(); }
+        var parsed = Parse(request);
+        if (parsed.IsError) { return parsed.Error; }
+        var board = await bindings.LoadBoard(request.Board, cancellationToken).ConfigureAwait(false);
+        return board.IsError ? board.Error : await Apply(board.Value, request, parsed.Value, grant, cancellationToken).ConfigureAwait(false);
+    }
+
+    private Result<(string? Icon, IReadOnlyList<string>? Columns)> Parse(SetBoardLayoutRequest request)
+    {
+        if (!request.SetIcon && request.Columns is null) { return SindriErrors.InvalidInput.With("pass setIcon or columns"); }
+        var icon = request.SetIcon ? CleanIcon(request.Icon) : Results.Success<string?>(value: null);
+        if (icon.IsError) { return icon.Error; }
+        var columns = request.Columns is not null ? CleanColumns(request.Columns) : Results.Success<IReadOnlyList<string>?>(value: null);
+        return columns.IsError ? columns.Error : (icon.Value, columns.Value);
+    }
+
+    private async ValueTask<Result<BoardSettingsResponse>> Apply(BoardRow board, SetBoardLayoutRequest request, (string? Icon, IReadOnlyList<string>? Columns) parsed, LeaseGrant grant, CancellationToken cancellationToken)
+    {
+        var renames = parsed.Columns is not null ? CleanRenames(board.Columns, parsed.Columns, request.Renames) : Results.Success<Dictionary<string, string>?>(value: null);
+        if (renames.IsError) { return renames.Error; }
+        if (parsed.Columns is not null && await CheckEmptyRemoved(board, parsed.Columns, renames.Value, cancellationToken).ConfigureAwait(false) is { } blocked) { return blocked; }
+        var key = string.Create(CultureInfo.InvariantCulture, $"board.layout.updated:{board.Id.Value}:{clock.GetUtcNow().UtcTicks}");
+        var appended = await bindings.Ledger.Append(bindings.Events.Entry(EventTypes.BoardLayoutUpdated, new BoardLayoutUpdated(board.Id, parsed.Icon, request.SetIcon, parsed.Columns, renames.Value), key), grant, cancellationToken).ConfigureAwait(false);
+        return appended.IsError ? appended.Error : new BoardSettingsResponse(board with { Icon = request.SetIcon ? parsed.Icon : board.Icon, Columns = parsed.Columns ?? board.Columns }, appended.Value.Sequence);
+    }
+
+    private Result<string?> CleanIcon(string? raw)
+    {
+        var trimmed = raw?.Trim();
+        if (string.IsNullOrEmpty(trimmed)) { return Results.Success<string?>(value: null); }
+        var clean = scrubber.Scrub(trimmed).Trim();
+        return clean.Length is > 0 and <= MaxIcon && !clean.Any(char.IsControl) ? Results.Success<string?>(clean) : SindriErrors.InvalidInput.With(string.Create(CultureInfo.InvariantCulture, $"a board icon is at most {MaxIcon} characters on one line"));
+    }
+
+    private Result<IReadOnlyList<string>?> CleanColumns(IReadOnlyList<string> raw)
+    {
+        if (raw.Count is 0 or > MaxColumns) { return SindriErrors.InvalidInput.With(string.Create(CultureInfo.InvariantCulture, $"a board needs 1 to {MaxColumns} columns")); }
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var result = new List<string>(raw.Count);
+        foreach (var item in raw)
+        {
+            var clean = scrubber.Scrub(item.Trim()).Trim();
+            if (clean.Length is 0 or > MaxColumnName || clean.Any(char.IsControl)) { return SindriErrors.InvalidInput.With(string.Create(CultureInfo.InvariantCulture, $"a column name is 1 to {MaxColumnName} characters on one line")); }
+            if (!seen.Add(clean)) { return SindriErrors.InvalidInput.With($"duplicate column '{clean}'"); }
+            result.Add(clean);
+        }
+        return Results.Success<IReadOnlyList<string>?>(result);
+    }
+
+    private static Result<Dictionary<string, string>?> CleanRenames(IReadOnlyList<string> before, IReadOnlyList<string> after, IReadOnlyDictionary<string, string>? raw)
+    {
+        if (raw is not { Count: > 0 }) { return Results.Success<Dictionary<string, string>?>(value: null); }
+        var renames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (oldKey, newVal) in raw)
+        {
+            var oldExact = before.FirstOrDefault(c => string.Equals(c, oldKey.Trim(), StringComparison.OrdinalIgnoreCase));
+            var newExact = after.FirstOrDefault(c => string.Equals(c, newVal.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (oldExact is null || newExact is null) { return SindriErrors.InvalidInput.With($"column rename '{oldKey}' -> '{newVal}' does not match the board's columns"); }
+            if (string.Equals(oldExact, newExact, StringComparison.Ordinal)) { continue; }
+            if (!renames.TryAdd(oldExact, newExact) || !targets.Add(newExact)) { return SindriErrors.InvalidInput.With($"conflicting column rename for '{newExact}'"); }
+        }
+        return renames.Count > 0 ? renames : Results.Success<Dictionary<string, string>?>(value: null);
+    }
+
+    private async ValueTask<Error?> CheckEmptyRemoved(BoardRow board, IReadOnlyList<string> after, Dictionary<string, string>? renames, CancellationToken cancellationToken)
+    {
+        var cards = await bindings.Views.Where<BoardCardRow>(ViewNames.BoardCards, ViewColumn.Board, board.Id.Value, cancellationToken).ConfigureAwait(false);
+        if (cards.IsError) { return cards.Error; }
+        var kept = new HashSet<string>(after, StringComparer.OrdinalIgnoreCase);
+        var blocker = cards.Value.FirstOrDefault(c => !c.Archived && !kept.Contains(c.Column) && (renames is null || !renames.ContainsKey(c.Column)));
+        return blocker is null ? null : SindriErrors.InvalidInput.With($"Move cards out of '{blocker.Column}' before removing it");
+    }
 }

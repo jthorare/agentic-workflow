@@ -20,9 +20,21 @@ internal sealed partial class BoardSettingsPanel : UserControl
     private static BoardBindingItemViewModel? BindingItem(object? sender) =>
         sender is StyledElement { DataContext: BoardBindingItemViewModel item } ? item : null;
 
+    private static BoardColumnEditItem? ColumnItem(object? sender) => sender is StyledElement { DataContext: BoardColumnEditItem item } ? item : null;
+
     private void OnClose(object? sender, RoutedEventArgs e) => Hub?.CloseSettings();
 
     private void OnFollowAssignments(object? sender, RoutedEventArgs e) => _ = Hub?.FollowAssignments(CancellationToken.None);
+    private void OnPickIcon(object? sender, RoutedEventArgs e) { if (sender is StyledElement { DataContext: string icon }) { _ = Hub?.SetIconAsync(icon, CancellationToken.None); } }
+    private void OnSaveIcon(object? sender, RoutedEventArgs e) { if (Hub is { } hub) { _ = hub.SetIconAsync(hub.DraftIcon, CancellationToken.None); } }
+    private void OnClearIcon(object? sender, RoutedEventArgs e) => _ = Hub?.SetIconAsync(icon: null, CancellationToken.None);
+    private void OnIconKeyDown(object? sender, KeyEventArgs e) { if (e.Key == Key.Enter && Hub is { CanSaveLayout: true } hub) { e.Handled = true; _ = hub.SetIconAsync(hub.DraftIcon, CancellationToken.None); } }
+    private void OnAddColumn(object? sender, RoutedEventArgs e) => Hub?.AddDraftColumn();
+    private void OnNewColumnKeyDown(object? sender, KeyEventArgs e) { if (e.Key == Key.Enter && Hub is { } hub) { e.Handled = true; hub.AddDraftColumn(); } }
+    private void OnMoveColumnUp(object? sender, RoutedEventArgs e) { if (ColumnItem(sender) is { } item) { Hub?.MoveDraftColumn(item, -1); } }
+    private void OnMoveColumnDown(object? sender, RoutedEventArgs e) { if (ColumnItem(sender) is { } item) { Hub?.MoveDraftColumn(item, 1); } }
+    private void OnRemoveColumn(object? sender, RoutedEventArgs e) { if (ColumnItem(sender) is { } item) { Hub?.RemoveDraftColumn(item); } }
+    private void OnSaveColumns(object? sender, RoutedEventArgs e) => _ = Hub?.SaveColumnsAsync(CancellationToken.None);
 
 #pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
     private async void OnAutoMoveChanged(object? sender, RoutedEventArgs e)

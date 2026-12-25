@@ -20,7 +20,7 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
     [
         EventTypes.BoardCardAdded, EventTypes.BoardCardUpdated, EventTypes.BoardCardMoved, EventTypes.BoardCardPrBound, EventTypes.BoardCardFlagsSet, EventTypes.BoardCardRemoved, EventTypes.BoardCardDetailsSet,
         EventTypes.BoardCardArchiveSet, EventTypes.BoardCardLinked, EventTypes.BoardCardLinkConflicted, EventTypes.BoardCardReopened, EventTypes.BoardBindingSettled,
-        EventTypes.BoardCardReplied,
+        EventTypes.BoardCardReplied, EventTypes.BoardLayoutUpdated,
     ];
 
     public IReadOnlyList<string> Views => [ViewNames.BoardCards, ViewNames.BoardCardHistory, ViewNames.BoardCardReplies];
@@ -41,8 +41,23 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
             EventTypes.BoardCardReplied => Replied(fold),
             EventTypes.BoardCardRemoved => Removed(fold),
             EventTypes.BoardBindingSettled => Settled(fold),
+            EventTypes.BoardLayoutUpdated => LayoutUpdated(fold),
             _ => Field(fold),
         };
+    }
+
+    private async ValueTask<Result<Unit>> LayoutUpdated(Fold fold)
+    {
+        var payload = events.Payload<BoardLayoutUpdated>(fold.Recorded);
+        if (payload.IsError || payload.Value.Renames is not { Count: > 0 } renames) { return payload.IsError ? payload.Error : Unit.Value; }
+        var map = new Dictionary<string, string>(renames, StringComparer.OrdinalIgnoreCase);
+        var cards = await fold.Rows.Where<BoardCardRow>(ViewNames.BoardCards, ViewColumn.Board, payload.Value.Board.Value, fold.Cancellation).ConfigureAwait(false);
+        if (cards.IsError) { return cards.Error; }
+        foreach (var card in cards.Value)
+        {
+            if (map.TryGetValue(card.Column, out var next) && !string.Equals(next, card.Column, StringComparison.Ordinal) && (await fold.Rows.Put(ViewNames.BoardCards, card.Id.Value, card with { Column = next }, fold.Cancellation).ConfigureAwait(false)) is { IsError: true } failed) { return failed.Error; }
+        }
+        return Unit.Value;
     }
 
     private async ValueTask<Result<Unit>> Replied(Fold fold)

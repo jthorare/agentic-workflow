@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
@@ -6,20 +7,72 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 internal sealed partial class BoardHubViewModel
 {
     private static readonly IReadOnlyList<string> _iconChoices = ["📋", "🚀", "🐛", "⚡", "🎯", "🔧", "📦", "✨"];
+    private bool _savingLayout;
+    private bool _pendingAddCard;
 
-    public string BoardIcon { get; private set => Set(ref field, value); } = string.Empty;
+    public string BoardIcon { get; private set { if (!string.Equals(field, value, StringComparison.Ordinal)) { Set(ref field, value); OnChanged(nameof(BoardDisplayName)); } } } = string.Empty;
     public string BoardDisplayName => BoardIcon.Length > 0 ? $"{BoardIcon} {BoardName}" : BoardName;
     public string DraftIcon { get; set => Set(ref field, value); } = string.Empty;
     public ObservableCollection<BoardColumnEditItem> EditableColumns { get; } = [];
     public string NewColumnName { get; set => Set(ref field, value); } = string.Empty;
+    public bool CanSaveLayout => !_savingLayout && !string.IsNullOrWhiteSpace(_board);
 
-#pragma warning disable CA1822, MA0041 // fixed choices and red stubs
+#pragma warning disable CA1822, MA0041 // fixed choices are a property because the view binds them
     public IReadOnlyList<string> IconChoices => _iconChoices;
-    internal Task SetIconAsync(string? icon, CancellationToken cancellationToken) => throw new NotSupportedException("red stub: SetIconAsync");
-    internal void AddDraftColumn() => throw new NotSupportedException("red stub: AddDraftColumn");
-    internal void MoveDraftColumn(BoardColumnEditItem item, int delta) => throw new NotSupportedException("red stub: MoveDraftColumn");
-    internal void RemoveDraftColumn(BoardColumnEditItem item) => throw new NotSupportedException("red stub: RemoveDraftColumn");
-    internal Task SaveColumnsAsync(CancellationToken cancellationToken) => throw new NotSupportedException("red stub: SaveColumnsAsync");
-    internal void BeginAddCardFromMenu() => throw new NotSupportedException("red stub: BeginAddCardFromMenu");
 #pragma warning restore CA1822, MA0041
+
+    internal Task SetIconAsync(string? icon, CancellationToken cancellationToken)
+    {
+        var clean = BoardText.Clean(icon);
+        return RunLayoutWriteAsync(new SetBoardLayoutBody(Icon: clean.Length > 0 ? clean : null, SetIcon: true), "set the board icon",
+            updated => { DraftIcon = BoardText.Clean(updated.Icon); return DraftIcon.Length > 0 ? Labels.BoardSettingsIconSaved : Labels.BoardSettingsIconCleared; }, reloadBindings: false, cancellationToken);
+    }
+
+    internal Task SaveColumnsAsync(CancellationToken cancellationToken) =>
+        EditableColumns.Count == 0 ? Task.CompletedTask : RunLayoutWriteAsync(
+            new SetBoardLayoutBody(Columns: [.. EditableColumns.Select(static c => BoardText.Clean(c.Name))], Renames: BuildRenames()),
+            "update columns", static _ => Labels.BoardSettingsColumnsSaved, reloadBindings: true, cancellationToken);
+
+    internal void AddDraftColumn()
+    {
+        var name = BoardText.Clean(NewColumnName);
+        if (name.Length == 0) { return; }
+        EditableColumns.Add(new BoardColumnEditItem(originalName: null, name));
+        NewColumnName = string.Empty;
+        SyncColumnButtons();
+    }
+
+    internal void MoveDraftColumn(BoardColumnEditItem item, int delta)
+    {
+        var i = EditableColumns.IndexOf(item);
+        if (i < 0 || i + delta < 0 || i + delta >= EditableColumns.Count) { return; }
+        EditableColumns.Move(i, i + delta);
+        SyncColumnButtons();
+    }
+
+    internal void RemoveDraftColumn(BoardColumnEditItem item) { if (EditableColumns.Count > 1 && EditableColumns.Remove(item)) { SyncColumnButtons(); } }
+    internal void BeginAddCardFromMenu() { _pendingAddCard = true; ApplyPendingMenuAddCard(); }
+
+    private async Task RunLayoutWriteAsync(SetBoardLayoutBody body, string action, Func<BoardRowView, string> okText, bool reloadBindings, CancellationToken cancellationToken)
+    {
+        if (_savingLayout || _board is not { } boardId || _url is not { } url) { return; }
+        _savingLayout = true;
+        OnChanged(nameof(CanSaveLayout));
+        (SettingsError, SettingsStatus) = (string.Empty, string.Empty);
+        try
+        {
+            var updated = await _api.SetBoardLayout(url, boardId, body, cancellationToken).ConfigureAwait(true);
+            if (updated.IsError) { SettingsError = Labels.BoardActionFailed(action, updated.Error); return; }
+            SettingsStatus = updated.Value.Board is { } row ? okText(row) : string.Empty;
+            await Refresh(url, cancellationToken).ConfigureAwait(true);
+            if (reloadBindings) { await LoadBoardBindingsAsync(url, boardId, _asked, cancellationToken).ConfigureAwait(true); }
+        }
+        finally { _savingLayout = false; OnChanged(nameof(CanSaveLayout)); }
+    }
+
+    private void ApplyPendingMenuAddCard() { if (!_pendingAddCard || Columns.Count == 0) { return; } _pendingAddCard = false; (Columns.FirstOrDefault(static c => c.IsTodo) ?? Columns[0]).BeginAddCard(); }
+    private void SyncSettingsLayout() { (DraftIcon, NewColumnName) = (BoardIcon, string.Empty); EditableColumns.Clear(); foreach (var col in _boardColumns) { EditableColumns.Add(new BoardColumnEditItem(col, col)); } SyncColumnButtons(); OnChanged(nameof(CanSaveLayout)); }
+    private void ClearSettingsLayout() { (BoardIcon, DraftIcon, NewColumnName) = (string.Empty, string.Empty, string.Empty); EditableColumns.Clear(); OnChanged(nameof(BoardDisplayName)); }
+    private void SyncColumnButtons() { for (var i = 0; i < EditableColumns.Count; i++) { (EditableColumns[i].CanMoveUp, EditableColumns[i].CanMoveDown, EditableColumns[i].CanRemove) = (i > 0, i < EditableColumns.Count - 1, EditableColumns.Count > 1); } }
+    private Dictionary<string, string>? BuildRenames() => EditableColumns.Where(static c => c.OriginalName is not null && BoardText.Clean(c.Name) is { Length: > 0 } n && !string.Equals(c.OriginalName, n, StringComparison.Ordinal)).ToDictionary(static c => c.OriginalName!, static c => BoardText.Clean(c.Name), StringComparer.Ordinal) is { Count: > 0 } map ? map : null; // why: filtered to non-null OriginalName above
 }

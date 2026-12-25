@@ -16,7 +16,7 @@ internal sealed class BoardsProjection(EventFactory events) : IProjection
 {
     private static readonly HashSet<string> _types =
     [
-        EventTypes.BoardCreated, EventTypes.BoardSettingsUpdated, EventTypes.BoardArchived, EventTypes.BoardBindingSaved, EventTypes.BoardBindingStateSet,
+        EventTypes.BoardCreated, EventTypes.BoardSettingsUpdated, EventTypes.BoardLayoutUpdated, EventTypes.BoardArchived, EventTypes.BoardBindingSaved, EventTypes.BoardBindingStateSet,
         EventTypes.BoardPrClosed, EventTypes.BoardAssigneeSet, EventTypes.BoardAssigneeSynced, EventTypes.SessionLinked, EventTypes.SessionUnlinked, EventTypes.WorktreeTracked, EventTypes.WorktreePrBound, EventTypes.WorktreeReleased,
     ];
 
@@ -35,6 +35,7 @@ internal sealed class BoardsProjection(EventFactory events) : IProjection
             EventTypes.BoardAssigneeSet => Edit<BoardAssigneeSet, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), static (b, p) => b with { Assignee = p.Assignee }, cancellationToken),
             EventTypes.BoardAssigneeSynced => Edit<BoardAssigneeSynced, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), (b, p) => b with { Members = p.Members, Snapshot = p.Snapshot, SyncedAt = at }, cancellationToken),
             EventTypes.BoardSettingsUpdated => Edit<BoardSettingsUpdated, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), static (b, p) => b with { AutoMove = p.AutoMove }, cancellationToken),
+            EventTypes.BoardLayoutUpdated => LayoutUpdated(recorded, rows, cancellationToken),
             EventTypes.BoardArchived => Edit<BoardArchived, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), static (b, p) => b with { Archived = p.Archived }, cancellationToken),
             EventTypes.BoardBindingSaved => SavedBinding(recorded, rows, at, cancellationToken),
             EventTypes.BoardBindingStateSet => Edit<BoardBindingStateSet, BoardBindingRow>(recorded, rows, static p => (ViewNames.BoardBindings, p.Id.Value), (b, p) => b with { Paused = p.Paused, Disabled = p.Disabled, Revision = Math.Max(b.Revision, p.Revision), UpdatedAt = at }, cancellationToken),
@@ -52,6 +53,30 @@ internal sealed class BoardsProjection(EventFactory events) : IProjection
     }
 
     private static (string View, string Key) Worktree(WorktreeId worktree) => (ViewNames.Worktrees, worktree.Value);
+
+    private async ValueTask<Result<Unit>> LayoutUpdated(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
+    {
+        var payload = events.Payload<BoardLayoutUpdated>(recorded);
+        if (payload.IsError) { return payload.Error; }
+        var p = payload.Value;
+        var held = await rows.Get<BoardRow>(ViewNames.Boards, p.Board.Value, cancellationToken).ConfigureAwait(false);
+        if (held.IsError || held.Value is null) { return held.IsError ? held.Error : Unit.Value; }
+        var put = await rows.Put(ViewNames.Boards, p.Board.Value, held.Value with { Icon = p.SetIcon ? p.Icon : held.Value.Icon, Columns = p.Columns ?? held.Value.Columns }, cancellationToken).ConfigureAwait(false);
+        return put.IsError || p.Renames is not { Count: > 0 } ? put : await RenameBindings(p.Board, p.Renames, rows, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async ValueTask<Result<Unit>> RenameBindings(BoardId board, IReadOnlyDictionary<string, string> renames, IViewRows rows, CancellationToken cancellationToken)
+    {
+        var map = new Dictionary<string, string>(renames, StringComparer.OrdinalIgnoreCase);
+        var listed = await rows.Where<BoardBindingRow>(ViewNames.BoardBindings, ViewColumn.Board, board.Value, cancellationToken).ConfigureAwait(false);
+        if (listed.IsError) { return listed.Error; }
+        foreach (var b in listed.Value)
+        {
+            var next = b with { Column = map.GetValueOrDefault(b.Column, b.Column), OutcomeDestination = b.OutcomeDestination is { } d ? map.GetValueOrDefault(d, d) : null };
+            if (next != b && (await rows.Put(ViewNames.BoardBindings, b.Id.Value, next, cancellationToken).ConfigureAwait(false)) is { IsError: true } failed) { return failed.Error; }
+        }
+        return Unit.Value;
+    }
 
     private async ValueTask<Result<Unit>> SavedBinding(LedgerEvent recorded, IViewRows rows, DateTimeOffset at, CancellationToken cancellationToken)
     {

@@ -190,6 +190,7 @@ public static class EventCatalog
         new(EventTypes.BoardAssigneeSet, Public: true, typeof(BoardEventPublic), "board.assignee.set:<board>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardAssigneeSynced, Public: true, typeof(BoardEventPublic), "board.assignee.synced:<board>:<snapshot>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardSettingsUpdated, Public: true, typeof(BoardEventPublic), "board.settings.updated:<board>:<autoMove>:<atTicks>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardLayoutUpdated, Public: true, typeof(BoardEventPublic), "board.layout.updated:<board>:<atTicks>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardArchived, Public: true, typeof(BoardEventPublic), "board.archived:<board>:<archived>:<atTicks>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardBindingSaved, Public: true, typeof(BoardEventPublic), "board.binding.saved:<binding>:r<revision>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.TriageReopened, Public: false, PublicPayload: null, "triage.reopened:<command id>"),

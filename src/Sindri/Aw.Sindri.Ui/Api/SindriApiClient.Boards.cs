@@ -127,7 +127,7 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<BoardSettingsResult>> SetBoardLayout(Uri api, string board, SetBoardLayoutBody body, CancellationToken cancellationToken) =>
-        throw new NotSupportedException("red stub: SetBoardLayout");
+        Call<BoardSettingsResult>(api, HttpMethod.Post, BoardRoutes.Layout(board), cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
 
     /// <inheritdoc />
     public Task<Result<ArchiveBoardResult>> ArchiveBoard(Uri api, string board, bool archived, CancellationToken cancellationToken) =>

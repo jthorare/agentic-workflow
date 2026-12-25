@@ -48,6 +48,7 @@ internal sealed class AppLifetime : IDisposable
         (_window, _tray, _navigate, _shutdown, _settle, _clock) = (window, tray, navigate, shutdown, settle, clock);
         _window.Closing += OnClosing;
         _tray.OpenRequested += OnOpen;
+        _tray.AddCardRequested += OnAddCard;
         _tray.QuitRequested += OnQuit;
         _tray.RowRequested += OnRow;
     }
@@ -114,6 +115,7 @@ internal sealed class AppLifetime : IDisposable
         _desktop?.ShutdownRequested -= OnShutdownRequested;
         _window.Closing -= OnClosing;
         _tray.OpenRequested -= OnOpen;
+        _tray.AddCardRequested -= OnAddCard;
         _tray.QuitRequested -= OnQuit;
         _tray.RowRequested -= OnRow;
     }
@@ -142,6 +144,13 @@ internal sealed class AppLifetime : IDisposable
     }
 
     private void OnOpen(object? sender, EventArgs e) => BringForward();
+
+    private void OnAddCard(object? sender, EventArgs e)
+    {
+        if (_quitting) { return; }
+        BringForward();
+        _navigate(DeepLink.BoardAddCard);
+    }
 
     // A row picked in the tray's menu opens the app at needs-you/<rowId>: it navigates and runs nothing (UI spec §5).
     private void OnRow(object? sender, TrayRowEventArgs e)

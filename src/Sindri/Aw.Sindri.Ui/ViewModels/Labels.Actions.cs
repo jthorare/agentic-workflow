@@ -35,6 +35,7 @@ internal static partial class Labels
         ["SaveBoardBinding"] = "Save stage workflow binding",
         ["SetBoardBindingState"] = "Update stage workflow binding",
         ["SetBoardSettings"] = "Update board settings",
+        ["SetBoardLayout"] = "Update board icon or columns",
         ["ArchiveBoard"] = "Archive board",
         ["MoveBoardCard"] = "Move board card",
         ["SetBoardCardDetails"] = "Save card details",

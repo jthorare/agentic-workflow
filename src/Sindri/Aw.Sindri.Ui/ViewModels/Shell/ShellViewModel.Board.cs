@@ -70,6 +70,8 @@ internal sealed partial class ShellViewModel
         return true;
     }
 
+    internal void OpenBoardAddCard() { if (OpenBoard()) { Board.BeginAddCardFromMenu(); } }
+
     // the open board's repo, asked when the palette opens: the board's own view model is made after the palette
     private string? HeldBoardRepo() => Board.Repo;
 

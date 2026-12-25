@@ -119,6 +119,7 @@ internal sealed partial class BoardHubViewModel
         CloseDetail();
         ClosePeek();
         ClearSettings();
+        ClearSettingsLayout();
         _cards.Clear();
         ClearRemoved();
         Columns.Clear();
@@ -174,8 +175,11 @@ internal sealed partial class BoardHubViewModel
         ShowFinished(composed);
         ShowBuckets(cards);
         LeftBehind = _radarStale ? 0 : composed.LeftBehind;
+        BoardIcon = BoardText.Clean(composed.Board.Icon);
         (BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly));
         HasBoard = true;
+        if (IsSettingsOpen) { SyncSettingsLayout(); }
+        OnChanged(nameof(BoardDisplayName));
         RecomputeStripMetrics();
         SyncDetailChat(SelectedCard);
         _ = LoadReplies(CancellationToken.None);
@@ -207,6 +211,7 @@ internal sealed partial class BoardHubViewModel
         SyncOutcomeChoices();
         ApplyColumnBadges();
         RefreshCardQuickActions();
+        ApplyPendingMenuAddCard();
     }
 
     // The buckets that hold a PR the radar counts, in the buckets' own order; a bucket this build doesn't know comes last, named by its word.

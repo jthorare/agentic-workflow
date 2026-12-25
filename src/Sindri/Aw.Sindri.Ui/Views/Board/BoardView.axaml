@@ -24,7 +24,7 @@
                   <Button Classes="board-side-item" Classes.selected="{Binding IsSelected}" Click="OnSidebarBoard" Margin="0,0,0,2"
                           AutomationProperties.Name="{Binding AccessibleName}">
                     <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-                      <TextBlock Classes="body" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <TextBlock Classes="body" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                       <Border Grid.Column="1" Classes="board-badge-amber" IsVisible="{Binding HasNeedsYou}" VerticalAlignment="Center">
                         <TextBlock Classes="eyebrow" Foreground="{DynamicResource Brush.Attention}" Text="{Binding NeedsYouText}" />
                       </Border>
@@ -94,7 +94,7 @@
         <ComboBox x:Name="BoardPicker" ItemsSource="{Binding Boards}" SelectedItem="{Binding SelectedBoard, Mode=TwoWay}" IsVisible="{Binding ShowsCompactPicker}"
                   MinWidth="150" MaxWidth="240" Height="28" VerticalAlignment="Center" AutomationProperties.Name="{Binding PickerName}">
           <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="board:BoardChoice"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate>
+            <DataTemplate x:DataType="board:BoardChoice"><TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" /></DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>
 
@@ -102,7 +102,7 @@
                 AutomationProperties.Name="{Binding BoardName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
           <!-- One row at every width: a narrow line drops the facts and the name, then the filter, then Settings and the words of "n more", then trims the title and last the reason (FitTopLine) -->
           <Grid x:Name="BoardLine" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
-            <TextBlock x:Name="BoardName" Classes="body-strong" Text="{Binding BoardName}" MaxWidth="200" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <TextBlock x:Name="BoardName" Classes="body-strong" Text="{Binding BoardDisplayName}" MaxWidth="200" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
 
             <Grid Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="12" HorizontalAlignment="Left" IsVisible="{Binding NobodyWaits}">
               <TextBlock x:Name="BoardNothingWaits" Classes="caption subtle" Text="{x:Static vm:Labels.BoardTopNobody}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
