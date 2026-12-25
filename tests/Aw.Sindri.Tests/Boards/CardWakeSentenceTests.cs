@@ -27,7 +27,7 @@ public sealed class CardWakeSentenceTests
     {
         var state = CardWakeSentences.Add(new CardReplyState("ready"), [new CardWake(_card, Id, "h", "go on", CardWakeState.Waiting)], stranded: new HashSet<string>(StringComparer.Ordinal) { Id });
 
-        Assert.Equal("Another agent works on this card now. Send it to that one, or take it back.", Assert.Single(state.Waiting!).Note);
+        Assert.Equal("Another agent works on this card now, so this isn't sent to it. You can take it back.", Assert.Single(state.Waiting!).Note);
     }
 
     [Fact]

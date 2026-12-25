@@ -8,7 +8,7 @@ internal static class CardWakeSentences
 {
     internal const string Waiting = "Your message is waiting and goes in when the agent takes it.";
 
-    internal const string Stranded = "Another agent works on this card now. Send it to that one, or take it back.";
+    internal const string Stranded = "Another agent works on this card now, so this isn't sent to it. You can take it back.";
 
     /// <summary>Whether a person sent it: their words go only to the agent they saw.</summary>
     internal static bool IsPerson(string source) => string.Equals(source, "owner", StringComparison.Ordinal) || string.Equals(source, "phone", StringComparison.Ordinal);

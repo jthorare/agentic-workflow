@@ -18,7 +18,7 @@ internal static partial class BoardTools
     private static Tool AgentWakeTool { get; } = new()
     {
         Name = AgentWake,
-        Description = "Send text to the agent that belongs to a board card. An agent that runs, a workflow step's too, gets it now or when its turn ends; the answer says 'delivered' or 'queued'. It never starts a second agent. A card where no agent runs is refused with SND-WAKE-099 and nothing is sent: starting or resuming one is not built yet.",
+        Description = "Send text to the agent that belongs to a board card. An agent that runs, a workflow step's too, gets it now or when its turn ends; the answer says 'delivered', 'queued', or 'uncertain' when nobody can prove that it arrived: then a person looks at the terminal and releases it. It never starts a second agent. A card where no agent runs is refused with SND-WAKE-099 and nothing is sent: starting or resuming one is not built yet. SND-WAKE-001 refuses too, but keeps the message and sends it when the agent takes a line again.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["card"] = CardIdProp,
