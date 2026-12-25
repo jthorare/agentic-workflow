@@ -17,6 +17,8 @@ namespace Aw.Sindri.Ui.Api.Worktrees;
 /// <param name="Session">The ref of the agent session bound to it; null when none is.</param>
 /// <param name="RemovingSince">When a remove of it began that still runs; null when none runs or not served.</param>
 /// <param name="NotRead">The server could not read it within its time limit, so Dirty is true without anybody having seen a change; false when not served.</param>
+/// <param name="ReadAt">When the server read its state, in a list from memory; null otherwise and for a tree nobody read yet.</param>
+/// <param name="Pending">The server has not read it yet: a later list will have it; false when not served.</param>
 internal sealed record WorktreeView(
     string? WorktreeId,
     string Path,

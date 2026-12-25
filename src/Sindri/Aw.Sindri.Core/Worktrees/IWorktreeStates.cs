@@ -1,10 +1,5 @@
 namespace Aw.Sindri.Core.Worktrees;
 
-/// <summary>What the last background read of a tree found, and when.</summary>
-/// <param name="State">The tree's state.</param>
-/// <param name="At">When it was read.</param>
-public sealed record WorktreeStateRead(WorktreeState State, DateTimeOffset At);
-
 /// <summary>
 /// Port: the last read of each tree from memory, with git behind it (issue 6005). A read starts no git: it answers what the last <see cref="ReadNext"/> found and asks for a new one when
 /// there is none or it is old. Nothing is stored, so a restart reads again. A remove and a sweep don't use it: they read git fresh.
