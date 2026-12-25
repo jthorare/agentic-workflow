@@ -12,7 +12,11 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <param name="ledger">The durable head, including changes the projector has not seen.</param>
 /// <param name="progress">Waits for the projector to reach that head.</param>
 /// <param name="pulls">Says which pull requests merged or closed, or null when nothing can.</param>
-public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IProjectorStatus progress, IOpenPrIndex? pulls = null) : IGraphBlock
+/// <param name="issues">Reads the card's issue text for a node with 'issueText'; null reads as no connected account.</param>
+/// <param name="model">Fences that text; needed with <paramref name="issues"/>.</param>
+public sealed class BoardCardBlock(
+    IViewReader views, ILedgerReader ledger, IProjectorStatus progress, IOpenPrIndex? pulls = null,
+    IGitHubIssueBodyReader? issues = null, IGraphModelPort? model = null) : IGraphBlock
 {
     private static readonly BlockOutputs _outputs = new(new Dictionary<string, string>(StringComparer.Ordinal)
     {
@@ -32,6 +36,8 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
         ["column"] = "string",
         ["links"] = "array",
         ["snapshot"] = "object",
+        ["issueBody"] = "string",
+        ["issueBodyState"] = "string",
     });
 
     /// <inheritdoc />
@@ -50,6 +56,7 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
     public BlockSchema Config { get; } = new([
         new("cardId", BlockFieldType.Text, Required: false, Caption: "Card ID"),
         new("pr", BlockFieldType.Text, Required: false, Caption: "Pull request"),
+        new("issueText", BlockFieldType.Boolean, Required: false, Caption: "Read the issue's text"),
     ]);
 
     /// <inheritdoc />
@@ -93,7 +100,7 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
         }
 
         var ready = await Ready(cancellationToken).ConfigureAwait(false);
-        return ready.IsError ? ready.Error : await Read(lookup.Value, cancellationToken).ConfigureAwait(false);
+        return ready.IsError ? ready.Error : await Read(lookup.Value, BoardCardIssueText.Asked(context.Config), cancellationToken).ConfigureAwait(false);
     }
 
     private static Result<(BoardCardId? Id, string? Pr)> ParseLookup(JsonObject config)
@@ -140,7 +147,7 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
         };
     }
 
-    private async ValueTask<Result<BlockResult>> Read((BoardCardId? Id, string? Pr) lookup, CancellationToken cancellationToken)
+    private async ValueTask<Result<BlockResult>> Read((BoardCardId? Id, string? Pr) lookup, bool issueText, CancellationToken cancellationToken)
     {
         var found = await FindCard(lookup, cancellationToken).ConfigureAwait(false);
         if (found.IsError)
@@ -179,8 +186,19 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
             ["column"] = card.Column,
             ["links"] = LinksJson(card, lines.Value),
         };
-        outputs["snapshot"] = new JsonObject(outputs.Select(static pair => KeyValuePair.Create(pair.Key, pair.Value?.DeepClone())));
+        await AddSnapshotThenIssueText(outputs, card, board.Value.Repo, issueText, cancellationToken).ConfigureAwait(false);
         return new BlockResult(outputs);
+    }
+
+    // why: added after the snapshot, so an issue edited between two reads, or GitHub being away, is not "the card changed"
+    private async ValueTask AddSnapshotThenIssueText(Dictionary<string, JsonNode?> outputs, BoardCardRow card, string? repo, bool asked, CancellationToken cancellationToken)
+    {
+        outputs["snapshot"] = new JsonObject(outputs.Select(static pair => KeyValuePair.Create(pair.Key, pair.Value?.DeepClone())));
+        var (body, state) = asked
+            ? await BoardCardIssueText.ForCard(issues, model is null ? null : model.Untrusted, card.IssueKey, repo, cancellationToken).ConfigureAwait(false)
+            : (string.Empty, "not-asked");
+        outputs["issueBody"] = body;
+        outputs["issueBodyState"] = state;
     }
 
     // "merged", "closed", or null for open and for a pull request nothing can say anything about
