@@ -21,6 +21,9 @@ public sealed class ConceptAnswerKeepTests : IDisposable
 
     private static ConceptsQuery FirstPage => new(MapRead.Current, new ConceptPage());
 
+    // What the app asks for, and so what a publish prepares.
+    private static ConceptsQuery AppPage => FirstPage with { Links = false };
+
     private void CountLoads() => _world.Store.AfterSnapshot = _ => _loads++;
 
     private async Task<MapVersion> Saved(ConceptGraph graph) =>
@@ -38,12 +41,38 @@ public sealed class ConceptAnswerKeepTests : IDisposable
         _ = await _world.ImportFixture();
         CountLoads();
 
-        var concepts = await _world.Engine.Concepts(FirstPage, _app, MapWorld.None);
+        var concepts = await _world.Engine.Concepts(AppPage, _app, MapWorld.None);
         var glossary = await _world.Engine.ConceptGlossary(new ConceptGlossaryQuery(MapRead.Current), _app, MapWorld.None);
 
         Assert.True(concepts.IsSuccess, concepts.IsError ? concepts.Error.Message : null);
         Assert.True(glossary.IsSuccess, glossary.IsError ? glossary.Error.Message : null);
         Assert.Equal(0, _loads);
+    }
+
+    [Fact]
+    public async Task An_import_fills_every_page_so_no_later_page_loads_the_map()
+    {
+        _ = await _world.Store.SaveDraft(new MapImport(ContextRepoName.From(FixtureMap.Repo), "abc1234", ManyConcepts(150).Build(), []), DateTimeOffset.UnixEpoch, MapWorld.None);
+        _ = await _world.Map.Promote(MapWorld.Human, MapWorld.None);
+        CountLoads();
+
+        var first = await _world.Engine.Concepts(AppPage, _app, MapWorld.None);
+        var second = await _world.Engine.Concepts(AppPage with { Page = new ConceptPage(first.Value.Next) }, _app, MapWorld.None);
+
+        Assert.Equal((100, 50), (first.Value.Concepts.Count, second.Value.Concepts.Count));
+        Assert.Equal(0, _loads);
+    }
+
+    private static ConceptGraph ManyConcepts(int count)
+    {
+        var graph = new ConceptGraph();
+        for (var i = 0; i < count; i++)
+        {
+            var id = i.ToString("D3", System.Globalization.CultureInfo.InvariantCulture);
+            _ = graph.Concept("concept:" + id, "Concept " + id);
+        }
+
+        return graph;
     }
 
     [Fact]
@@ -53,7 +82,7 @@ public sealed class ConceptAnswerKeepTests : IDisposable
         var promoted = await _world.Map.Promote(MapWorld.Human, MapWorld.None);
         CountLoads();
 
-        var concepts = await _world.Engine.Concepts(FirstPage, _app, MapWorld.None);
+        var concepts = await _world.Engine.Concepts(AppPage, _app, MapWorld.None);
 
         Assert.True(promoted.IsSuccess, promoted.IsError ? promoted.Error.Message : null);
         Assert.Equal(MapVersionRef.Tag(promoted.Value.Version.Number), concepts.Value.MapVersion.Split('@')[0]);

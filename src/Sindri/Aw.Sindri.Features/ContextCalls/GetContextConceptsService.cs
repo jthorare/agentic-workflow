@@ -27,7 +27,7 @@ internal sealed class GetContextConceptsService(ContextScopes scopes, IContextEn
             return scope.Error;
         }
 
-        var query = new ConceptsQuery(read.Value, new ConceptPage(request.Cursor, request.Limit), request.Repo, request.Q);
+        var query = new ConceptsQuery(read.Value, new ConceptPage(request.Cursor, request.Limit), request.Repo, request.Q) { Links = request.Links };
         var answer = await engine.Concepts(query, scope.Value, cancellationToken).ConfigureAwait(false);
         return answer.IsError && !request.Draft && request.MapVersion is null && string.Equals(answer.Error.Code, ContextErrors.NoMap.Code, StringComparison.Ordinal)
             ? await notReady.Explain(answer.Error, scope.Value, cancellationToken).ConfigureAwait(false)

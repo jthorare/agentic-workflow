@@ -7674,6 +7674,8 @@ Aw.Context.Core.Concepts.ConceptsQuery.Repo.get -> string?
 Aw.Context.Core.Concepts.ConceptsQuery.Repo.init -> void
 Aw.Context.Core.Concepts.ConceptsQuery.Q.get -> string?
 Aw.Context.Core.Concepts.ConceptsQuery.Q.init -> void
+Aw.Context.Core.Concepts.ConceptsQuery.Links.get -> bool
+Aw.Context.Core.Concepts.ConceptsQuery.Links.init -> void
 Aw.Context.Core.Concepts.ConceptsQuery.Deconstruct(out Aw.Context.Core.Map.MapRead Read, out Aw.Context.Core.Concepts.ConceptPage! Page, out string? Repo, out string? Q) -> void
 Aw.Context.Core.Concepts.ConceptsQuery.Equals(Aw.Context.Core.Concepts.ConceptsQuery? other) -> bool
 Aw.Context.Core.Concepts.ConceptsQuery.ConceptsQuery(Aw.Context.Core.Map.MapRead Read, Aw.Context.Core.Concepts.ConceptPage! Page, string? Repo = null, string? Q = null) -> void

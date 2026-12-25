@@ -11,7 +11,7 @@ namespace Aw.Context.Core.Concepts;
 /// <param name="Code">The error code that makes the state 'unavailable', or null; left out when null.</param>
 /// <param name="Concepts">This page's concepts, by name.</param>
 /// <param name="Other">The reserved concept for what no concept takes.</param>
-/// <param name="Links">Links with an end among this page's concepts (a link between two pages arrives with both), by source, target.</param>
+/// <param name="Links">Links with an end among this page's concepts (a link between two pages arrives with both), by source, target; empty when asked without links.</param>
 /// <param name="Next">The cursor of the next page, or null on the last; left out when null.</param>
 public sealed record ConceptsView(
     int ApiVersion,

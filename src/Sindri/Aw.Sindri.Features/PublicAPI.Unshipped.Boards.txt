@@ -272,3 +272,5 @@ Aw.Sindri.Features.Boards.ListBoardDefinitionsResponse.ListBoardDefinitionsRespo
 Aw.Sindri.Features.Boards.ListBoardDefinitionsRequest.ListBoardDefinitionsRequest() -> void
 Aw.Sindri.Features.Boards.ApplyBoardDefinitionResponse.ApplyBoardDefinitionResponse(string! Board, Aw.Sindri.Core.Boards.BoardSetup! Setup, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.AppliedWorkflow!>! Workflows, bool DryRun) -> void
 Aw.Sindri.Features.Boards.ApplyBoardDefinitionRequest.ApplyBoardDefinitionRequest(string! Board, string! Definition, System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>! Settings, bool DryRun = false, bool Adopt = false) -> void
+Aw.Sindri.Features.ContextCalls.GetContextConceptsRequest.Links.get -> bool
+Aw.Sindri.Features.ContextCalls.GetContextConceptsRequest.Links.init -> void

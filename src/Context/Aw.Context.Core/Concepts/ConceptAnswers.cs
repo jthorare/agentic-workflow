@@ -73,9 +73,9 @@ public sealed class ConceptAnswers(ConceptReader reader, IConceptAnswerStore sto
     }
 
     /// <summary>
-    /// Builds and keeps the answers the app reads first, right after a map version became current: the first page of the concepts and the glossary, for the owner in the app
-    /// (a human over HTTP), of the whole map and, when the profile has several repos, of each. It never fails the publish: a read that is refused or a store that can't keep
-    /// leaves the read to build the answer itself.
+    /// Builds and keeps the answers the app reads, right after a map version became current: every page of the concepts, without links as the app asks for them, and the
+    /// glossary, for the owner in the app (a human over HTTP), of each repo when the profile has several and of the whole map. The whole map comes last, so that a store past
+    /// its bound drops a single repo's rows first. It never fails the publish: a read that is refused or a store that can't keep leaves the read to build the answer itself.
     /// </summary>
     /// <param name="scope">The publisher's scope: the profile's context section and repos.</param>
     /// <param name="cancellationToken">Cancels the fill (the version stays published).</param>
@@ -84,12 +84,12 @@ public sealed class ConceptAnswers(ConceptReader reader, IConceptAnswerStore sto
     {
         ArgumentNullException.ThrowIfNull(scope);
         var app = scope with { Caller = new ContextCaller(ContextCallerKind.Human, Repo: null, ContextClient.Http) };
-        IReadOnlyList<string?> repos = scope.Repos.Count > 1 ? [null, .. scope.Repos.Select(r => r.Name.Value)] : [null];
+        IReadOnlyList<string?> repos = scope.Repos.Count > 1 ? [.. scope.Repos.Select(r => r.Name.Value), null] : [null];
         try
         {
             foreach (var repo in repos)
             {
-                _ = await Concepts(app, new ConceptsQuery(MapRead.Current, new ConceptPage(), repo), cancellationToken).ConfigureAwait(false);
+                await FillPages(app, repo, cancellationToken).ConfigureAwait(false);
                 _ = await Glossary(app, new ConceptGlossaryQuery(MapRead.Current, repo), cancellationToken).ConfigureAwait(false);
             }
         }
@@ -97,6 +97,19 @@ public sealed class ConceptAnswers(ConceptReader reader, IConceptAnswerStore sto
         {
             // the version is published; the reads build what the fill didn't keep
         }
+    }
+
+    // Page after page until the last one, or until a read is refused (a newer version took the map over, and its own fill follows).
+    private async ValueTask FillPages(ContextScope app, string? repo, CancellationToken cancellationToken)
+    {
+        string? cursor = null;
+        do
+        {
+            var query = new ConceptsQuery(MapRead.Current, new ConceptPage(cursor), repo) { Links = false };
+            var page = await Concepts(app, query, cancellationToken).ConfigureAwait(false);
+            cursor = page.IsError ? null : page.Value.View.Next;
+        }
+        while (cursor is not null);
     }
 
     // The map-derived answer with the map's repos and its rows' code paths; the read's basis carries no change times, so no kept row holds one.

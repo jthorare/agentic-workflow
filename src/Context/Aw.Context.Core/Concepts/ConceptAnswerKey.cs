@@ -10,7 +10,7 @@ namespace Aw.Context.Core.Concepts;
 /// The key a stored concepts or glossary answer is kept under: a sha256 of everything the answer reads, so a changed input misses and builds a fresh answer, never a stale one.
 /// That is the map version (and the label it was asked by, so a version named with another commit is still refused), the override and intent layers, the profile's context
 /// section and every field of its repos (deny and demote globs, roles, pages, concept pins and their aliases), the repos left out, the caller (kind, repo and client: the client
-/// picks the fence policy) and the question (repo, cursor, limit). Each field is written with its length first, so two different inputs never join into one text.
+/// picks the fence policy) and the question (repo, cursor, limit, with or without links). Each field is written with its length first, so two different inputs never join into one text.
 /// </summary>
 internal static class ConceptAnswerKey
 {
@@ -26,6 +26,11 @@ internal static class ConceptAnswerKey
         Field(text, query.Repo);
         Field(text, query.Page.Cursor);
         Field(text, query.Page.Limit?.ToString(CultureInfo.InvariantCulture));
+        if (!query.Links)
+        {
+            Field(text, "no-links");   // only when asked without them: the keys of the answers with links stay what they were
+        }
+
         return Hash(text);
     }
 
