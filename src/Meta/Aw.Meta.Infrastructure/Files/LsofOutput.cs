@@ -2,7 +2,7 @@ using Aw.Meta.Core.Ports;
 
 namespace Aw.Meta.Infrastructure.Files;
 
-/// <summary>Reads the field output of "lsof -F pcnR" (the macOS process scan).</summary>
+/// <summary>Reads the field output of "lsof -F pcnRt", cut down by <see cref="LsofListing"/> (the macOS process scan).</summary>
 internal static class LsofOutput
 {
     /// <summary>One process lsof listed: its parent (R) and the location it holds.</summary>
@@ -18,7 +18,7 @@ internal static class LsofOutput
         ArgumentNullException.ThrowIfNull(output);
         List<Entry> found = [];
         var (pid, ppid, command, paths) = (0, 0, string.Empty, new List<string>());
-        foreach (var line in output.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
             switch (line[0])
             {
@@ -32,8 +32,8 @@ internal static class LsofOutput
                 case 'c':
                     command = line[1..];
                     break;
-                case 'n' when pid > 0 && line.Length > 1 && line[1] == '/':
-                    paths.Add(line[1..]);
+                case 'n' when pid > 0 && PathOf(line) is { } path:
+                    paths.Add(path);
                     break;
                 default:
                     break;
@@ -51,4 +51,7 @@ internal static class LsofOutput
             }
         }
     }
+
+    // The path of an n line; null for a socket's or pipe's name.
+    private static string? PathOf(string line) => line.Length > 1 && line[1] == '/' ? LsofListing.Decode(line[1..]) : null;
 }
