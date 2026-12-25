@@ -1010,7 +1010,7 @@ Opening a project row opens `ProjectSheetView` (`ViewModels/Projects/ProjectShee
 
 ## Projects: search (#2965)
 
-**Search (`/`).** `ProjectsPageViewModel.Search.cs` filters rows and folds by name, lead, state (display word and raw value), led Linear key (the suffix after `linear:project/`, never `prj_` ids), and note; rows matched only by note keep the `matched in note` marker. `ProjectFoldViewModel.SetSearchOpen` opens `Finished` and `Hidden` folds that have matches while filtering, keeps any fold the user toggles during search across refreshes and after clearing, and restores untouched folds once search clears. `Down` from the search box focuses the first matching row (`FocusFirstMatch`); `Esc` clears the query first and then returns focus to the row selected before filtering (`LeaveSearch`).
+**Search (`/`).** `ProjectsPageViewModel.Search.cs` filters rows and folds by name, lead, state (display word and raw value), led Linear key (the suffix after `linear:project/`, never `prj_` ids; only from 8 typed characters, because no row shows the key), and note; rows matched only by note keep the `matched in note` marker. `ProjectFoldViewModel.SetSearchOpen` opens `Finished` and `Hidden` folds that have matches while filtering, keeps a fold the person toggles as it is across refreshes, opens it again when the words change, and once search clears restores every fold not toggled since it was last opened by the search. The count's total on the Projects view is every row, the folds' included. `Down` from the search box focuses the first matching row (`FocusFirstMatch`); `Esc` clears the query first and then returns focus to the row selected before filtering (`LeaveSearch`).
 
 ## Phone: the screens over the ssh link
 
