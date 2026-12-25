@@ -33,7 +33,7 @@ internal sealed partial class BoardHubViewModel
     /// <summary>Links the selected card to the typed issue and reads the board again.</summary>
     internal async Task LinkIssue(CancellationToken cancellationToken)
     {
-        if (!CanLinkIssue || !ShowLinkIssue || _url is not { } url || SelectedCard?.Id is not { } card)
+        if (!CanLinkIssue || !ShowLinkIssue || SelectedCard?.Id is not { } card)
         {
             return;
         }
@@ -47,15 +47,7 @@ internal sealed partial class BoardHubViewModel
         }
 
         var reference = number.Success ? $"https://github.com/{Repo}/issues/{number.Groups["number"].Value}" : typed;
-        var linked = await _api.LinkBoardCard(url, new LinkBoardCardBody(card, "evidence", reference), cancellationToken).ConfigureAwait(true);
-        if (linked.IsError)
-        {
-            IssueNote = BoardText.Clean(linked.Error.Message);
-            return;
-        }
-
-        ClearIssueDraft();
-        await Refresh(url, cancellationToken).ConfigureAwait(true);
+        await SendLink(new LinkBoardCardBody(card, "evidence", reference), note => IssueNote = note, ClearIssueDraft, cancellationToken).ConfigureAwait(true);
         Changed(nameof(ShowLinkIssue));
     }
 
