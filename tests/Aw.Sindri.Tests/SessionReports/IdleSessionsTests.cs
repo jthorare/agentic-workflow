@@ -8,7 +8,6 @@ using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Workflow;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Core.Workflow.Ids;
-using Aw.Sindri.Features.Sessions;
 using Aw.Sindri.Features.SweepLostSessions;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;

@@ -44,7 +44,7 @@ internal sealed partial class CollectSessionsService(SessionDiscovery discovery,
         memory.Ended = ended;
         memory.History = StateHistoryRules.Next(memory.History, sessions);
         memory.ListedAt = now;
-        Publish(sessions, ended, found.Problems, now);
+        Publish(WithoutOldState(sessions, found.Unknown), ended, found.Problems, now);
         return new CollectSessionsResponse(memory.Pending, Good: true, sessions.Count, discovery.Prune([.. sessions.Select(static s => s.Ref)], now));
     }
 
@@ -109,8 +109,8 @@ internal sealed partial class CollectSessionsService(SessionDiscovery discovery,
     ];
 
     /// <summary>
-    /// A process that couldn't be classified this pass (its environment was unreadable) is shown exactly as last pass showed it, whichever path built it this time: no 'gone',
-    /// no 'appeared', no lost lane or launch. One never shown before stays out until a pass can read it. A reused pid (other start ticks) inherits nothing.
+    /// A process that couldn't be classified this pass (its environment was unreadable) keeps the row last pass showed, whichever path built it this time: no 'gone',
+    /// no 'appeared', no lost lane or launch. Its state is published as unknown. One never shown before stays out until a pass can read it. A reused pid (other start ticks) inherits nothing.
     /// </summary>
     private List<ObservedSession> KeepUnknown(List<ObservedSession> sessions, IReadOnlyCollection<(int Pid, long StartTicks)> unknown)
     {
@@ -122,6 +122,11 @@ internal sealed partial class CollectSessionsService(SessionDiscovery discovery,
         var kept = memory.Previous.Values.Where(p => unknown.Contains((p.Pid, p.StartTicks))).ToList();
         return [.. sessions.Where(s => !unknown.Contains((s.Pid, s.StartTicks))).Concat(kept).OrderBy(static s => s.Ref.ToString(), StringComparer.Ordinal)];
     }
+
+    // why: a state that was not read this pass is not a read one, and the idle sweep reminds and ends a session on it (issue 6649). Only the published
+    // snapshot forgets it: the ledger's changes and the next passes go on from the last read one, so a late read makes no new 'asking'.
+    private static List<ObservedSession> WithoutOldState(List<ObservedSession> sessions, IReadOnlyCollection<(int Pid, long StartTicks)> unknown) =>
+        [.. sessions.Select(s => unknown.Contains((s.Pid, s.StartTicks)) ? s with { State = SessionState.Unknown, Source = StateSource.None, Reason = null, Tool = null, Estimated = false } : s)];
 
     /// <summary>The overrun row; from the third overrun in a row it says how old the kept list is, since nothing else shows its age (#4244).</summary>
     private SessionProblem OverrunRow(DateTimeOffset now) =>
