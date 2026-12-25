@@ -4,8 +4,8 @@
              xmlns:cv="using:Aw.Sindri.Ui.Views.Connections"
              x:Class="Aw.Sindri.Ui.Views.Connections.ConnectionRow"
              x:DataType="cb:ConnectionRowViewModel">
-  <!-- One connection on the Connections page: its name (a button: it opens the sheet) and kind, the status as a word with its glyph, when its token was last refreshed, and its
-       actions. A second line says why it is not connected, and what the last action said. Every named line is a Border wrapper (a TextBlock's peer ignores AutomationProperties.Name). -->
+  <!-- One connection on the Connections page: its name (a button) and kind, the status as a word with its glyph, when its token was last refreshed, and its
+       actions; a click anywhere on the row outside its buttons opens the sheet (#2592). A second line says why it is not connected, and what the last action said. Every named line is a Border wrapper (a TextBlock's peer ignores AutomationProperties.Name). -->
   <UserControl.Styles>
     <Style Selector="TextBlock.conn-chip.ok"><Setter Property="Foreground" Value="{DynamicResource Brush.Success}" /></Style>
     <Style Selector="TextBlock.conn-chip.attention"><Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" /></Style>
