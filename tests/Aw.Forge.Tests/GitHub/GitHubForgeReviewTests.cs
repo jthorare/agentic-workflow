@@ -174,6 +174,29 @@ public sealed class GitHubForgeReviewTests
     }
 
     [Fact]
+    public async Task RerunChecks_reruns_the_failed_jobs_of_each_Actions_run_and_rerequests_other_checks()
+    {
+        const string runs = """
+            {"check_runs":[
+            {"id":1,"name":"lint","status":"completed","conclusion":"failure","app":{"slug":"github-actions"},"details_url":"https://github.com/acme/widgets/actions/runs/111/job/1"},
+            {"id":2,"name":"build","status":"completed","conclusion":"failure","app":{"slug":"github-actions"},"details_url":"https://github.com/acme/widgets/actions/runs/111/job/2"},
+            {"id":3,"name":"unit","status":"completed","conclusion":"success","app":{"slug":"github-actions"},"details_url":"https://github.com/acme/widgets/actions/runs/222/job/3"},
+            {"id":9,"name":"e2e","status":"completed","conclusion":"failure","app":{"slug":"circleci"},"details_url":"https://ci.example.test/9"}]}
+            """;
+        var http = new StubHandler()
+            .On(HttpMethod.Get, "/repos/acme/widgets/commits/abc123/check-runs", HttpStatusCode.OK, runs)
+            .On(HttpMethod.Post, "/repos/acme/widgets/actions/runs/111/rerun-failed-jobs", HttpStatusCode.Created)
+            .On(HttpMethod.Post, "/repos/acme/widgets/check-runs/9/rerequest", HttpStatusCode.Forbidden, """{"message":"not yours"}""");
+
+        var rerun = await Build(http).RerunChecks(_pull, Head, Ct);
+
+        Assert.Equal(2, rerun.Value);
+        Assert.Equal(
+            ["/repos/acme/widgets/actions/runs/111/rerun-failed-jobs", "/repos/acme/widgets/check-runs/9/rerequest"],
+            http.Sent.Where(static sent => sent.Method == HttpMethod.Post).Select(static sent => sent.PathAndQuery));
+    }
+
+    [Fact]
     public async Task SubmitReview_reads_the_head_first_and_posts_nothing_when_it_moved()
     {
         var http = ReviewStub();
