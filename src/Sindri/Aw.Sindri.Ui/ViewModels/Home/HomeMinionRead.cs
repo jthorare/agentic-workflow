@@ -1,4 +1,4 @@
-using Aw.Sindri.Ui.Api.Home;
+using Aw.Sindri.Ui.Api;
 
 namespace Aw.Sindri.Ui.ViewModels.Home;
 
