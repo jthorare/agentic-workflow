@@ -1383,7 +1383,7 @@
             "skill": "review",
             "repo": "web",
             "inputs": {
-              "pr": "{{trigger.number}}"
+              "pr": "{{trigger.url}}"
             },
             "timeout": "2h"
           },
