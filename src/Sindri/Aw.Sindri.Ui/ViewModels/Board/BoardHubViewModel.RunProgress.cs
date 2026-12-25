@@ -6,8 +6,8 @@ internal sealed partial class BoardHubViewModel
     /// <summary>A card's "Open run" link was pressed: navigates to 'workflow-run/&lt;runId&gt;' on the Workflows page.</summary>
     internal event EventHandler<BoardWorkflowRunEventArgs>? WorkflowRunRequested;
 
-    /// <summary>True when at least one card on the current board has an active (running, queued, or waiting) workflow run.</summary>
-    public bool HasActiveWorkflowRun { get; private set => Set(ref field, value); }
+    /// <summary>True when a card on the current board changes with the clock: a run is running, queued or waiting, or a line counts its minutes.</summary>
+    public bool NeedsTick { get; private set => Set(ref field, value); }
 
     /// <summary>Opens the workflow run detail page ('workflow-run/&lt;runId&gt;') for the given run id.</summary>
     /// <param name="runId">The run id to open.</param>
@@ -27,6 +27,11 @@ internal sealed partial class BoardHubViewModel
             if (card.HasActiveRun)
             {
                 card.RefreshRunProgress();
+            }
+
+            if (card.LineCounts)
+            {
+                card.RefreshLine();
             }
         }
     }
