@@ -70,16 +70,16 @@ public sealed class SessionProcessTreeTests
 
         public SessionProcess? Now { get; set; }
 
-        public List<int> Signalled { get; } = [];
+        public IList<int> Signalled { get; } = [];
 
-        public Dictionary<int, string> Commands { get; } = [];
+        public IDictionary<int, string> Commands { get; } = new Dictionary<int, string>();
 
         public IReadOnlyList<SessionProcess>? Table(CancellationToken cancellationToken) => Rows;
 
         public SessionProcess? One(int pid, CancellationToken cancellationToken) =>
             Now ?? Rows?.Where(row => row.Pid == pid).Select(static row => (SessionProcess?)row).FirstOrDefault();
 
-        public string? CommandLine(int pid, CancellationToken cancellationToken) => Commands.GetValueOrDefault(pid, "made-up");
+        public string? CommandLine(int pid, CancellationToken cancellationToken) => Commands.TryGetValue(pid, out var line) ? line : "made-up";
 
         public void Signal(int pid, int signal) => Signalled.Add(pid);
     }

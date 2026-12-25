@@ -39,7 +39,7 @@ internal sealed class OsSessionProcesses : ISessionProcesses
 
     private static string Text(int number) => number.ToString(CultureInfo.InvariantCulture);
 
-    private List<SessionProcess>? PsTable(IReadOnlyList<string> arguments, CancellationToken cancellationToken) =>
+    private List<SessionProcess>? PsTable(string[] arguments, CancellationToken cancellationToken) =>
         _tools.Run(MacProcessTable.Ps, arguments, cancellationToken) is { } output
             ? [.. PsOutput.Parse(output, _ownUid).Select(static row => new SessionProcess(row.Pid, row.ParentPid, row.StartTicks))]
             : null;
