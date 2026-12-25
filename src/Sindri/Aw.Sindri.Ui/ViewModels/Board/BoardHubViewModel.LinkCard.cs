@@ -58,7 +58,13 @@ internal sealed partial class BoardHubViewModel
             await Refresh(url, cancellationToken).ConfigureAwait(true);
         }
 
-        if (string.Equals(SelectedCard?.Id, link.Card, StringComparison.Ordinal) && (!changed || ShowLinkPr))
+        if (ShowsPullRequest(card, link.Reference))
+        {
+            return;   // the card shows what was asked for: a lost answer, or somebody else linked it first
+        }
+
+        var rowShows = !string.Equals(link.Kind, "pr", StringComparison.Ordinal) || ShowLinkPr;
+        if (rowShows && string.Equals(SelectedCard?.Id, link.Card, StringComparison.Ordinal))
         {
             atRow(changed ? Labels.BoardDetailPrChanged(link.Reference) : BoardText.Clean(error.Message));
             return;

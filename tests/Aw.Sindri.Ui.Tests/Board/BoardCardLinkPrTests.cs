@@ -309,6 +309,63 @@ public sealed class BoardCardLinkPrTests
         Assert.Equal(string.Empty, hub.SelectedCard?.NoteText);
     }
 
+    [Theory]
+    [InlineData("acme/api#41", Changed)]
+    [InlineData("acme/api#42", "")]
+    public async Task A_refusal_whose_row_a_later_read_takes_away_moves_to_the_card_unless_the_card_shows_that_pull_request(string drawn, string told)
+    {
+        var hub = await Opened(Board("acme/api", At(7, Plain("crd_1"))));
+        _server.BoardWriteError = new Error("SND-CARD-409", ErrorKind.Conflict, "the card moved on");
+        _server.SeedBoards(Board("acme/api", At(8, Linked("crd_1", drawn))));
+        var first = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var second = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.HoldBoardCall("list", first.Task);
+        hub.PrDraft = "42";
+
+        var sent = hub.LinkPr(Token);
+        _server.HoldBoardCall("list", second.Task);
+        var newer = hub.Refresh(_url, Token);
+        first.SetResult();   // the read after the refusal shows nothing: a newer one was asked for
+        await sent;
+        Assert.Equal((true, Changed), (hub.ShowLinkPr, hub.PrNote));
+        second.SetResult();
+        await newer;
+
+        Assert.Equal((false, told), (hub.ShowLinkPr, hub.SelectedCard?.NoteText));
+    }
+
+    [Fact]
+    public async Task Nothing_says_not_linked_when_the_card_shows_that_pull_request()
+    {
+        var hub = await Opened(Board("acme/api", At(7, Plain("crd_1"))));
+        _server.BoardWriteError = new Error("SND-CARD-409", ErrorKind.Conflict, "the card moved on");
+        _server.SeedBoards(Board("acme/api", At(8, Linked("crd_1", "acme/api#42"))));   // Sindri stores the name in lower case
+        hub.PrDraft = "Acme/API#42";
+
+        await hub.LinkPr(Token);
+
+        Assert.Equal((false, string.Empty, string.Empty), (hub.ShowLinkPr, hub.PrNote, hub.SelectedCard?.NoteText));
+    }
+
+    [Fact]
+    public async Task An_error_for_a_row_that_a_read_took_away_is_told_on_the_card()
+    {
+        var hub = await Opened(Board("acme/api", Plain("crd_1")));
+        var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.HoldBoardCall("link crd_1", answer.Task);
+        _server.BoardWriteError = new Error("SND-UI-002", ErrorKind.Unavailable, "Sindri did not answer");
+        hub.PrDraft = "42";
+
+        var sent = hub.LinkPr(Token);
+        _server.SeedBoards(Board("acme/api", Linked("crd_1", "acme/api#41")));
+        await hub.Refresh(_url, Token);
+        answer.SetResult();
+        await sent;
+
+        Assert.StartsWith("Couldn't link acme/api#42.", hub.SelectedCard?.NoteText, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, hub.PrNote);
+    }
+
     private static BoardCardView At(long version, BoardCardView card) => card with { Card = card.Card with { Version = version } };
 
     private static void Open(BoardHubViewModel hub, string card) =>

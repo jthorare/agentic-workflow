@@ -11,6 +11,8 @@ internal sealed partial class BoardHubViewModel
     private const string PrNumber = "(?<number>[1-9][0-9]{0,8})";
     private const RegexOptions PrOptions = RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture | RegexOptions.NonBacktracking;
 
+    private string _refusedPr = string.Empty;   // the pull request that the note says a send didn't link; empty for any other note
+
     /// <summary>What is typed or pasted. A change takes the note away.</summary>
     public string PrDraft
     {
@@ -81,7 +83,7 @@ internal sealed partial class BoardHubViewModel
 
         // the version makes Sindri refuse when somebody else changed the card, so their pull request is not replaced unseen
         var link = new LinkBoardCardBody(card.Id, "pr", reference, Primary: true, Version: card.Version > 0 ? card.Version : null);
-        await SendLink(link, note => SayAboutPr(note, refused: true), ShowPrLinked, cancellationToken).ConfigureAwait(true);
+        await SendLink(link, note => SayAboutPr(note, refused: true, sent: reference), ShowPrLinked, cancellationToken).ConfigureAwait(true);
     }
 
     // the note is seen until a read draws the pull request and the row goes; it stays when that read fails
@@ -94,7 +96,8 @@ internal sealed partial class BoardHubViewModel
         }
     }
 
-    // a read that draws the pull request empties the row, so nothing old stands there when the link is removed later
+    // a read that draws a pull request empties the row, so nothing old stands there when the link is removed later;
+    // a refusal in the row moves to the card first, or a newer read would take it away unread
     private void RefreshLinkPr()
     {
         if (ShowLinkPr)
@@ -103,11 +106,19 @@ internal sealed partial class BoardHubViewModel
         }
         else
         {
+            if (HasPrNote && _refusedPr.Length > 0 && SelectedCard is { } card && !ShowsPullRequest(card, _refusedPr))
+            {
+                card.ShowProblem(PrNote);
+            }
+
             ClearPrDraft();
         }
     }
 
-    private void SayAboutPr(string note, bool refused) => (IsPrRefused, PrNote) = (refused, note);
+    // Sindri stores the repository's name in lower case
+    private static bool ShowsPullRequest(BoardCardViewModel card, string reference) => string.Equals(card.PrimaryPr, reference, StringComparison.OrdinalIgnoreCase);
+
+    private void SayAboutPr(string note, bool refused, string sent = "") => (_refusedPr, IsPrRefused, PrNote) = (sent, refused, note);
 
     private void ClearPrDraft()
     {
