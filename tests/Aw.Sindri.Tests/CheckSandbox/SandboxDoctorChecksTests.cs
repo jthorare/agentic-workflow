@@ -24,8 +24,8 @@ public sealed class SandboxDoctorChecksTests
 
     private const long Gib = 1024L * 1024 * 1024;
 
-    private static Task<IReadOnlyList<DoctorCheck>> Run(ISandboxChecks checks, ISandbox? sandbox = null, SandboxSettings? settings = null, long ramGib = 62) =>
-        new SandboxDoctorChecks(checks, sandbox ?? new PassThroughSandbox(), TimeProvider.System, new Approved(settings), new Machine(ramGib * Gib)).Run(Token).AsTask();
+    private static Task<IReadOnlyList<DoctorCheck>> Run(ISandboxChecks checks, ISandbox? sandbox = null, SandboxSettings? settings = null, long ramGib = 62, params string[] repos) =>
+        new SandboxDoctorChecks(checks, sandbox ?? new PassThroughSandbox(), TimeProvider.System, new Approved(settings, repos), new Machine(ramGib * Gib)).Run(Token).AsTask();
 
     /// <summary>The rows the checks' blockers or ready line make: not the limits, hooks and inner rows.</summary>
     private static bool IsProbeRow(DoctorCheck row) => string.Equals(row.Name, "sandbox", StringComparison.Ordinal) || string.Equals(row.Name, "sandbox:login", StringComparison.Ordinal);
@@ -194,6 +194,34 @@ public sealed class SandboxDoctorChecksTests
         Assert.Contains("secure", mode.Detail, StringComparison.Ordinal);
     }
 
+    private static SandboxSettings OffFor(params string[] repos) =>
+        new(Repos: repos.ToDictionary(static r => r, static _ => new SandboxRepoSettings(Mode: SandboxMode.Off), StringComparer.Ordinal));
+
+    [Fact]
+    public async Task The_checks_are_not_run_when_the_sandbox_is_off_for_every_repo()
+    {
+        var checks = new Report();
+
+        var rows = await Run(checks, settings: OffFor("web", "api"), repos: ["web", "api"]);
+
+        Assert.Equal(0, checks.Runs);
+        var row = Assert.Single(rows, IsProbeRow);
+        Assert.Equal((CheckState.Ok, "sandbox not checked: off for every repo of the profile"), (row.State, row.Detail));
+        Assert.Equal(CheckState.Warn, Row(rows, "sandbox:mode").State);
+        Assert.DoesNotContain(rows, r => string.Equals(r.Name, "sandbox:attended", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task One_repo_that_uses_the_sandbox_keeps_the_checks()
+    {
+        var checks = new Report();
+
+        var rows = await Run(checks, settings: OffFor("web"), repos: ["web", "api"]);
+
+        Assert.Equal(1, checks.Runs);
+        Assert.StartsWith("sandbox ready: ", Row(rows, "sandbox").Detail, StringComparison.Ordinal);
+    }
+
     private sealed class Machine(long ram) : ISandboxMachine
     {
         public long RamBytes => ram;
@@ -201,7 +229,7 @@ public sealed class SandboxDoctorChecksTests
         public int Cores => 8;
     }
 
-    private sealed class Approved(SandboxSettings? settings) : IApprovedProfile
+    private sealed class Approved(SandboxSettings? settings, string[] repos) : IApprovedProfile
     {
         public ValueTask<Result<LoadedProfile?>> Latest(CancellationToken cancellationToken)
         {
@@ -210,7 +238,7 @@ public sealed class SandboxDoctorChecksTests
                 return ValueTask.FromResult(Results.Success<LoadedProfile?>(value: null));
             }
 
-            var profile = new SindriProfile(1, "thor", Sandbox: settings);
+            var profile = new SindriProfile(1, "thor", Repos: [.. repos.Select(static r => new RepoEntry(r, "/work/" + r))], Sandbox: settings);
             return ValueTask.FromResult(Results.Success<LoadedProfile?>(new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml")));
         }
     }
@@ -219,6 +247,12 @@ public sealed class SandboxDoctorChecksTests
 
     private sealed class Report(params SandboxBlocker[] blockers) : ISandboxChecks
     {
-        public ValueTask<SandboxCheckReport> Run(CancellationToken cancellationToken) => ValueTask.FromResult(new SandboxCheckReport(blockers, []));
+        public int Runs { get; private set; }
+
+        public ValueTask<SandboxCheckReport> Run(CancellationToken cancellationToken)
+        {
+            Runs++;
+            return ValueTask.FromResult(new SandboxCheckReport(blockers, []));
+        }
     }
 }
