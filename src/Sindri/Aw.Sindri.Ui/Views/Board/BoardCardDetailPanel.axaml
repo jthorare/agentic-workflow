@@ -8,7 +8,7 @@
   <!-- Right Card Detail & Live Chat Side Rail (Clawban parity):
        Clicking a card with a live session opens the interactive agent chat right in the side rail (with any waiting question highlighted above it),
        while keeping card actions in the header and full metadata/notes one click away via the Terminal | Details toggle. -->
-  <Border x:Name="BoardCardDetailRoot" Classes="board-detail-panel" Classes.chat-open="{Binding HasDetailChat}" IsVisible="{Binding HasSelectedCard}"
+  <Border x:Name="BoardCardDetailRoot" Classes="board-detail-panel" Classes.chat-open="{Binding HasDetailChat}" Classes.asking="{Binding SelectedCard.IsAskingAdvance}" IsVisible="{Binding HasSelectedCard}"
           AutomationProperties.Name="{Binding SelectedCard.Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Pane">
     <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
       <!-- Fixed Header: IssueKey + Title + Close + Workflow Run Chip + Action Bar + Terminal | Details Toggle -->

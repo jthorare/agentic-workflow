@@ -211,8 +211,8 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>True when the card draws the screen's own status text: it has no served line.</summary>
     public bool ShowsStatusText => !HasServedStatus && HasStatusLine;
 
-    // a finished card has no tone of its own: only the served status gives it one
-    private bool TonesStatus => _status is not null || !IsDoneColumn;
+    // a finished or merged card has no tone of its own: only the served status gives it one
+    private bool TonesStatus => _status is not null || (!IsDoneColumn && !IsPrMerged);
 
     /// <summary>True when the status line draws in blue (agent working).</summary>
     public bool IsStatusActive => IsActive && TonesStatus;
@@ -286,7 +286,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
         : IsWaiting ? "Waiting"
         : IsSessionOnly ? (IsActive ? "Running" : "Idle")
         : IsActive ? "Working"
-        : IsPrMerged ? MergedWord
+        : IsPrMerged ? "Merged"
         : IsDoneColumn ? "Done"
         : HasPr ? "PR open"
         : "Idle";

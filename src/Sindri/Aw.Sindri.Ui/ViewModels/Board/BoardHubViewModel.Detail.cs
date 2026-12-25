@@ -285,17 +285,4 @@ internal sealed partial class BoardHubViewModel
         _peekSessionEnds?.Dispose();
         _peekSessionEnds = null;
     }
-
-    /// <summary>Handles Escape on the board: closes Peek, Detail Panel, Settings Panel, or inline add forms.</summary>
-    /// <returns>True when Escape closed something on the board.</returns>
-    internal bool HandleEscape()
-    {
-        if (_cards.Values.FirstOrDefault(static c => c.IsAskingAdvance) is { } asking) { asking.KeepColumn(); return true; }
-        if (HasPeek) { ClosePeek(); return true; }
-        if (HasSelectedCard) { CloseDetail(); return true; }
-        if (IsSettingsOpen) { CloseSettings(); return true; }
-        if (IsAddingBoard) { CancelAddBoard(); return true; }
-        if (Columns.FirstOrDefault(static c => c.IsAddingCard) is { } adding) { adding.CancelAddCard(); return true; }
-        return false;
-    }
 }

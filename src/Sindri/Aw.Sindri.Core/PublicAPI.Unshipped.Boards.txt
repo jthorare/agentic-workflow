@@ -438,3 +438,7 @@ Aw.Sindri.Core.Boards.BoardCardRunSummary.Parked.get -> bool
 Aw.Sindri.Core.Boards.BoardCardRunSummary.Parked.init -> void
 Aw.Sindri.Core.Boards.BoardCardView.DecisionsSince.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Boards.BoardCardView.DecisionsSince.init -> void
+Aw.Sindri.Core.Boards.BoardCardView.HadAgent.get -> bool
+Aw.Sindri.Core.Boards.BoardCardView.HadAgent.init -> void
+Aw.Sindri.Core.Boards.BoardCardView.PrMerged.get -> bool?
+Aw.Sindri.Core.Boards.BoardCardView.PrMerged.init -> void
