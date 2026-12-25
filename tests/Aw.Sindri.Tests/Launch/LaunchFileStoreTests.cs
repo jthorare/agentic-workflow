@@ -89,11 +89,21 @@ public sealed class LaunchFileStoreTests : LaunchFilesContract, IDisposable
     public void Forget_deletes_the_turn_failed_tool_running_and_nudged_files()
     {
         var files = Create();
-        var paths = new[] { LaunchFiles.TurnFailedName(A.FirstLaunchId), LaunchFiles.ToolRunningName(A.FirstLaunchId), LaunchFiles.BackgroundWorkName(A.FirstLaunchId), LaunchFiles.NudgedName(A.FirstLaunchId) }.Select(name => Seed(name, KnownInstants.Epoch)).ToList();
+        var paths = new[] { LaunchFiles.TurnFailedName(A.FirstLaunchId), LaunchFiles.ToolRunningName(A.FirstLaunchId), LaunchFiles.BackgroundWorkName(A.FirstLaunchId), LaunchFiles.BackgroundSinceName(A.FirstLaunchId), LaunchFiles.WaitingNotedName(A.FirstLaunchId), LaunchFiles.NudgedName(A.FirstLaunchId) }.Select(name => Seed(name, KnownInstants.Epoch)).ToList();
 
         files.Forget(A.FirstLaunchId);
 
         Expect.True(paths.TrueForAll(static path => !File.Exists(path)));
+    }
+
+    [Fact]
+    public void BackgroundSince_is_when_the_stop_hook_wrote_its_file()
+    {
+        var files = Create();
+        Expect.True(files.BackgroundSince(A.FirstLaunchId) is null);
+        _ = Seed(LaunchFiles.BackgroundSinceName(A.FirstLaunchId), KnownInstants.Epoch);
+
+        Expect.Equal(KnownInstants.Epoch, files.BackgroundSince(A.FirstLaunchId)!.Value);
     }
 
     [Fact]

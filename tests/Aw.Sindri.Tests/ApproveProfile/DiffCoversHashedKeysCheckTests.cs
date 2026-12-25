@@ -78,6 +78,10 @@ public sealed class DiffCoversHashedKeysCheckTests
     }
 
     [Fact]
+    public void The_waiting_notice_minutes_show_in_the_diff() =>
+        AssertDiffSees("workflow.waitingNoticeMinutes", _approved with { Workflow = new WorkflowSettings { WaitingNoticeMinutes = 45 } });
+
+    [Fact]
     public void Every_boards_prSync_key_shows_in_the_diff()
     {
         (string Key, SindriProfile Live)[] changed =

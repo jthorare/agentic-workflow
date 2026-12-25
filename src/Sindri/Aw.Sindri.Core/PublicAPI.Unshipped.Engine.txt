@@ -200,3 +200,17 @@ Aw.Sindri.Core.Launch.ISlotWaits.Waited(string! worktree, System.DateTimeOffset 
 Aw.Sindri.Core.Launch.SlotWaits
 static Aw.Sindri.Core.Launch.SlotWaits.Waited(System.Collections.Generic.IEnumerable<string!>! finished, System.Collections.Generic.IEnumerable<(System.DateTimeOffset Since, string! Folder)>! waiting, string! worktree, System.DateTimeOffset since, System.DateTimeOffset now) -> System.TimeSpan
 static Aw.Sindri.Core.Launch.SlotWaits.Extra(System.TimeSpan waited, System.TimeSpan limit, System.TimeSpan added) -> System.TimeSpan
+const Aw.Sindri.Core.Launch.LaunchFiles.BackgroundSinceSuffix = ".background-since" -> string!
+const Aw.Sindri.Core.Launch.LaunchFiles.WaitingNotedSuffix = ".waiting-noted" -> string!
+static Aw.Sindri.Core.Launch.LaunchFiles.BackgroundSinceName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+static Aw.Sindri.Core.Launch.LaunchFiles.WaitingNotedName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+Aw.Sindri.Core.Launches.ILaunchFiles.BackgroundSince(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
+Aw.Sindri.Core.Launches.ILaunchFiles.WaitingNoted(Aw.Sindri.Core.Launch.LaunchId launch) -> long?
+Aw.Sindri.Core.Launches.ILaunchFiles.MarkWaitingNoted(Aw.Sindri.Core.Launch.LaunchId launch, long? sequence) -> void
+Aw.Sindri.Core.Launches.IWaitingSteps
+Aw.Sindri.Core.Launches.IWaitingSteps.Sweep(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Aw.Sindri.Core.Events.WorkflowNotifyPayload.Waiting.get -> bool
+Aw.Sindri.Core.Events.WorkflowNotifyPayload.Waiting.init -> void
+Aw.Sindri.Core.Profile.WorkflowSettings.WaitingNoticeMinutes.get -> int?
+Aw.Sindri.Core.Profile.WorkflowSettings.WaitingNoticeMinutes.init -> void
+static Aw.Sindri.Core.NeedsYou.NeedsYouRowIds.WorkflowWaiting(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node) -> Aw.Sindri.Core.Ids.NeedsYouRowId
