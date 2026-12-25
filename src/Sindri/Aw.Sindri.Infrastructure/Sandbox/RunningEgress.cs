@@ -53,9 +53,13 @@ internal sealed class RunningEgress : IAsyncDisposable
             await _stopFlushing.CancelAsync().ConfigureAwait(false);
             await _flushing.ConfigureAwait(false);
         }
+        catch (OperationCanceledException)
+        {
+            // Dispose came before the loop got a thread. Cleanup writes the last state, so nothing is lost.
+        }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
-            // The loop never started before dispose, or a warning callback threw; cleanup still runs and dispose does not throw.
+            // A warning callback threw; cleanup still runs and dispose does not throw.
             _warn("egress: the flush loop ended with " + e.GetType().Name);
         }
         finally
