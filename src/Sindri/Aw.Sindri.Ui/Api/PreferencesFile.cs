@@ -30,6 +30,7 @@ namespace Aw.Sindri.Ui.Api;
 /// <param name="ReviewsViewed">The files marked Viewed per PR, with their fingerprints.</param>
 /// <param name="ReviewsSeenHeads">The head each PR had when the viewer last opened it.</param>
 /// <param name="ReviewsChat">The review chat pane's width and the custom review buttons.</param>
+/// <param name="BoardGroups">The board's project grouping toggle and folded groups.</param>
 internal sealed record PreferencesFile(
     int Version,
     WindowBounds? Window = null,

@@ -12,6 +12,7 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="FinishedCount">How many finished cards the board has.</param>
 /// <param name="Saved">The saved board's cards, when served.</param>
 /// <param name="ReadPulls">The board's repo (owner/name) while GitHub is connected and Sindri doesn't read its pull requests; null otherwise.</param>
+/// <param name="ProjectGroups">The cards grouped under their Linear projects; null from an older Sindri.</param>
 internal sealed record ComposedBoardView(
     BoardRowView Board,
     IReadOnlyList<BoardCardView>? Cards,
