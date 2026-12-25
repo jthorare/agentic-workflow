@@ -11,6 +11,9 @@ public sealed class FakeLinearProjectUpdateStore : ILinearProjectUpdateStore
     private readonly Dictionary<ExternalId, LinearProjectUpdateRow> _updates = [];
     private int _puts;
 
+    /// <summary>An error every put fails with; null: puts work.</summary>
+    public Error? PutFails { get; set; }
+
     /// <summary>How many times an update was put.</summary>
     public int Puts => Volatile.Read(ref _puts);
 
@@ -18,6 +21,11 @@ public sealed class FakeLinearProjectUpdateStore : ILinearProjectUpdateStore
     public ValueTask<Result<Unit>> Put(LinearProjectUpdateRow update, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(update);
+        if (PutFails is { } failure)
+        {
+            return ValueTask.FromResult<Result<Unit>>(failure);
+        }
+
         lock (_gate)
         {
             _updates[update.Id] = update;

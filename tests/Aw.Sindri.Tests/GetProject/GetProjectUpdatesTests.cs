@@ -88,6 +88,22 @@ public sealed class GetProjectUpdatesTests
         Assert.Empty(_facts.UpdatesAsked);
     }
 
+    /// <summary>Guards the led-key branch of <c language="text">LinearKeyOf</c> in GetProjectService: a led card has no attached row, so only its own key can ask.</summary>
+    [Fact]
+    public async Task A_led_project_asks_for_its_updates_with_its_own_key()
+    {
+        var led = ProjectRows.Fact(leadIsOwner: true);
+        _ = _facts.With(new ProjectFactsSnapshot(Owner: null, [led], [led], [], FirstReadDone: true))
+            .WithUpdates(new ProjectUpdate("u-1", "onTrack", "Fine", "linear:user/usr1", _newer));
+        using var entered = _h.Human();
+
+        var result = await Get().Handle(new GetProjectRequest(ProjectRows.LinearKey), Token);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Expect.Sequence(["u-1"], [.. result.Value.Updates.Select(static u => u.Key)]);
+        Expect.Sequence([ProjectRows.LinearKey], [.. _facts.UpdatesAsked]);
+    }
+
     [Fact]
     public async Task A_failed_updates_read_serves_the_project_with_no_updates()
     {

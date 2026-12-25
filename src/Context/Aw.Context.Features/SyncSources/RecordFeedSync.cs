@@ -20,6 +20,9 @@ internal sealed class RecordFeedSync(IRecordFeedCatalog feeds, IRecordStore stor
 {
     private readonly SyncLocks _locks = new();
 
+    /// <summary>The longest one feed's tick, steps included, runs before its own cap stops it. Only a test sets another value.</summary>
+    internal TimeSpan TickCap { get; init; } = IndexSync.FeedCap;
+
     /// <summary>The record store the feeds commit into, for the decision pass that reads the stored records.</summary>
     public IRecordStore OwnedRecords() => store;
 

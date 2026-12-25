@@ -127,7 +127,7 @@ internal sealed class IndexSync(RecordFeedSync feeds, IRecordStore store, IScrub
         try
         {
             using var capped = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            capped.CancelAfter(FeedCap);
+            capped.CancelAfter(feeds.TickCap);
             var row = await feeds.Run(feed, (context.Scrubbers, context.Settings), steps?.For(feed, context.Settings, capped.Token), capped.Token).ConfigureAwait(false);
             return row.IsError ? Failed(feed.Source, row.Error.Code) : row.Value;
         }
