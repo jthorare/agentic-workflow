@@ -13,7 +13,10 @@ internal sealed partial record UiPreferences
     internal const string ThemeSystem = "system";
 
     /// <summary>Clamps a stored theme string to one of the three known picks, defaulting to <see cref="ThemeDark"/>.</summary>
-    /// <param name="_">The stored value.</param>
+    /// <param name="theme">The stored value.</param>
     /// <returns>The clamped theme key.</returns>
-    internal static string ClampTheme(string? _) => ThemeDark;
+    internal static string ClampTheme(string? theme) =>
+        string.Equals(theme, ThemeLight, StringComparison.Ordinal) ? ThemeLight
+        : string.Equals(theme, ThemeSystem, StringComparison.Ordinal) ? ThemeSystem
+        : ThemeDark;
 }

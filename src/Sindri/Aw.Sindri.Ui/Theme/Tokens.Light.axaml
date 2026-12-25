@@ -1,0 +1,166 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Light variant of Theme/Tokens.axaml (#6112): every Color.*, Brush.* and Shadow.Float key mirrored for
+       ThemeVariant.Light. Dark stays untouched in Tokens.axaml; LightThemeTokenTests checks key parity and WCAG AA. -->
+  <Color x:Key="Color.Canvas">#f7f8f9</Color>
+  <SolidColorBrush x:Key="Brush.Canvas" Color="{StaticResource Color.Canvas}" />
+  <Color x:Key="Color.Surface1">#ffffff</Color>
+  <SolidColorBrush x:Key="Brush.Surface1" Color="{StaticResource Color.Surface1}" />
+  <Color x:Key="Color.Surface2">#f0f1f4</Color>
+  <SolidColorBrush x:Key="Brush.Surface2" Color="{StaticResource Color.Surface2}" />
+  <Color x:Key="Color.Surface3">#e5e7ec</Color>
+  <SolidColorBrush x:Key="Brush.Surface3" Color="{StaticResource Color.Surface3}" />
+  <Color x:Key="Color.Surface4">#ffffff</Color>
+  <SolidColorBrush x:Key="Brush.Surface4" Color="{StaticResource Color.Surface4}" />
+  <Color x:Key="Color.Hairline">#14000000</Color>
+  <SolidColorBrush x:Key="Brush.Hairline" Color="{StaticResource Color.Hairline}" />
+  <Color x:Key="Color.HairlineStrong">#c5c8d0</Color>
+  <SolidColorBrush x:Key="Brush.HairlineStrong" Color="{StaticResource Color.HairlineStrong}" />
+  <Color x:Key="Color.HairlineTertiary">#b3b7c2</Color>
+  <SolidColorBrush x:Key="Brush.HairlineTertiary" Color="{StaticResource Color.HairlineTertiary}" />
+  <Color x:Key="Color.Outline">#5d626e</Color>
+  <Color x:Key="Color.Ink">#141518</Color>
+  <SolidColorBrush x:Key="Brush.Ink" Color="{StaticResource Color.Ink}" />
+  <Color x:Key="Color.InkMuted">#3d414a</Color>
+  <SolidColorBrush x:Key="Brush.InkMuted" Color="{StaticResource Color.InkMuted}" />
+  <Color x:Key="Color.InkSubtle">#555a66</Color>
+  <SolidColorBrush x:Key="Brush.InkSubtle" Color="{StaticResource Color.InkSubtle}" />
+  <Color x:Key="Color.InkTertiary">#767b87</Color>
+  <SolidColorBrush x:Key="Brush.InkTertiary" Color="{StaticResource Color.InkTertiary}" />
+  <Color x:Key="Color.Primary">#525ec7</Color>
+  <SolidColorBrush x:Key="Brush.Primary" Color="{StaticResource Color.Primary}" />
+  <Color x:Key="Color.Link">#4652bc</Color>
+  <SolidColorBrush x:Key="Brush.Link" Color="{StaticResource Color.Link}" />
+  <Color x:Key="Color.PrimaryHover">#3b46b0</Color>
+  <SolidColorBrush x:Key="Brush.PrimaryHover" Color="{StaticResource Color.PrimaryHover}" />
+  <Color x:Key="Color.PrimaryHoverFill">#4753bc</Color>
+  <SolidColorBrush x:Key="Brush.PrimaryHoverFill" Color="{StaticResource Color.PrimaryHoverFill}" />
+  <Color x:Key="Color.PrimaryPressed">#3d48ad</Color>
+  <SolidColorBrush x:Key="Brush.PrimaryPressed" Color="{StaticResource Color.PrimaryPressed}" />
+  <Color x:Key="Color.OnPrimary">#ffffff</Color>
+  <SolidColorBrush x:Key="Brush.OnPrimary" Color="{StaticResource Color.OnPrimary}" />
+  <Color x:Key="Color.ErrorFill">#c93434</Color>
+  <SolidColorBrush x:Key="Brush.ErrorFill" Color="{StaticResource Color.ErrorFill}" />
+  <Color x:Key="Color.ErrorFillHover">#b32a2a</Color>
+  <SolidColorBrush x:Key="Brush.ErrorFillHover" Color="{StaticResource Color.ErrorFillHover}" />
+  <Color x:Key="Color.ErrorFillPressed">#9c2222</Color>
+  <SolidColorBrush x:Key="Brush.ErrorFillPressed" Color="{StaticResource Color.ErrorFillPressed}" />
+  <Color x:Key="Color.Success">#126932</Color>
+  <SolidColorBrush x:Key="Brush.Success" Color="{StaticResource Color.Success}" />
+  <Color x:Key="Color.Overlay">#000000</Color>
+  <SolidColorBrush x:Key="Brush.Overlay" Color="{StaticResource Color.Overlay}" Opacity="0.4" />
+  <Color x:Key="Color.Attention">#944706</Color>
+  <SolidColorBrush x:Key="Brush.Attention" Color="{StaticResource Color.Attention}" />
+  <Color x:Key="Color.Error">#c42b2b</Color>
+  <SolidColorBrush x:Key="Brush.Error" Color="{StaticResource Color.Error}" />
+  <Color x:Key="Color.ErrorChipText">#b02222</Color>
+  <SolidColorBrush x:Key="Brush.ErrorChipText" Color="{StaticResource Color.ErrorChipText}" />
+  <Color x:Key="Color.AttentionSoft">#fdf0e1</Color>
+  <SolidColorBrush x:Key="Brush.AttentionSoft" Color="{StaticResource Color.AttentionSoft}" />
+  <Color x:Key="Color.AttentionSoft.Hover">#fae3c9</Color>
+  <SolidColorBrush x:Key="Brush.AttentionSoft.Hover" Color="{StaticResource Color.AttentionSoft.Hover}" />
+  <Color x:Key="Color.AttentionSoft.Pressed">#f5d4b0</Color>
+  <SolidColorBrush x:Key="Brush.AttentionSoft.Pressed" Color="{StaticResource Color.AttentionSoft.Pressed}" />
+  <Color x:Key="Color.AttentionFill">#efc391</Color>
+  <SolidColorBrush x:Key="Brush.AttentionFill" Color="{StaticResource Color.AttentionFill}" />
+  <Color x:Key="Color.ErrorSoft">#fcebeb</Color>
+  <SolidColorBrush x:Key="Brush.ErrorSoft" Color="{StaticResource Color.ErrorSoft}" />
+  <Color x:Key="Color.SuccessSoft">#e6f5ec</Color>
+  <SolidColorBrush x:Key="Brush.SuccessSoft" Color="{StaticResource Color.SuccessSoft}" />
+  <Color x:Key="Color.PrimarySoft">#e8eaf9</Color>
+  <SolidColorBrush x:Key="Brush.PrimarySoft" Color="{StaticResource Color.PrimarySoft}" />
+  <Color x:Key="Color.Wire">#6e737f</Color>
+  <SolidColorBrush x:Key="Brush.Wire" Color="{StaticResource Color.Wire}" />
+  <Color x:Key="Color.WireHi">#494e5a</Color>
+  <SolidColorBrush x:Key="Brush.WireHi" Color="{StaticResource Color.WireHi}" />
+  <Color x:Key="Color.LaneFill">#05000000</Color>
+  <SolidColorBrush x:Key="Brush.LaneFill" Color="{StaticResource Color.LaneFill}" />
+  <Color x:Key="Color.RingAnchor">#3d414a</Color>
+  <SolidColorBrush x:Key="Brush.RingAnchor" Color="{StaticResource Color.RingAnchor}" />
+  <Color x:Key="Color.Violet">#6d48c7</Color>
+  <SolidColorBrush x:Key="Brush.Violet" Color="{StaticResource Color.Violet}" />
+  <Color x:Key="Color.VioletSoft">#f0ebfc</Color>
+  <SolidColorBrush x:Key="Brush.VioletSoft" Color="{StaticResource Color.VioletSoft}" />
+  <Color x:Key="Color.Area1">#2558bd</Color>
+  <SolidColorBrush x:Key="Brush.Area1" Color="{StaticResource Color.Area1}" />
+  <Color x:Key="Color.Area2">#996008</Color>
+  <SolidColorBrush x:Key="Brush.Area2" Color="{StaticResource Color.Area2}" />
+  <Color x:Key="Color.Area3">#1d7a3f</Color>
+  <SolidColorBrush x:Key="Brush.Area3" Color="{StaticResource Color.Area3}" />
+  <Color x:Key="Color.Area4">#823eb5</Color>
+  <SolidColorBrush x:Key="Brush.Area4" Color="{StaticResource Color.Area4}" />
+  <Color x:Key="Color.Area5">#0e7482</Color>
+  <SolidColorBrush x:Key="Brush.Area5" Color="{StaticResource Color.Area5}" />
+  <Color x:Key="Color.Area6">#c24432</Color>
+  <SolidColorBrush x:Key="Brush.Area6" Color="{StaticResource Color.Area6}" />
+
+  <!-- Clickable surfaces: Hover matches Surface2; Rest is Hover at zero alpha; Lift is Surface3; Pressed steps >= 1.2:1 over Hover. -->
+  <SolidColorBrush x:Key="Brush.Clickable.Hover" Color="#f0f1f4" />
+  <SolidColorBrush x:Key="Brush.Clickable.Rest" Color="#00f0f1f4" />
+  <SolidColorBrush x:Key="Brush.Clickable.HoverBorder" Color="{StaticResource Color.HairlineStrong}" />
+  <SolidColorBrush x:Key="Brush.Clickable.Lift" Color="{StaticResource Color.Surface3}" />
+  <SolidColorBrush x:Key="Brush.Clickable.Pressed" Color="#d4d7df" />
+  <SolidColorBrush x:Key="Brush.Clickable.PressedBorder" Color="{StaticResource Color.Outline}" />
+
+  <!-- Status and toggle chips -->
+  <SolidColorBrush x:Key="Brush.Status.Ok.Fg" Color="{StaticResource Color.Success}" />
+  <SolidColorBrush x:Key="Brush.Status.Ok.Bg" Color="{StaticResource Color.Success}" Opacity="0.14" />
+  <SolidColorBrush x:Key="Brush.Status.Ok.Border" Color="{StaticResource Color.Success}" Opacity="0.3" />
+  <SolidColorBrush x:Key="Brush.Status.Running.Fg" Color="{StaticResource Color.Area1}" />
+  <SolidColorBrush x:Key="Brush.Status.Running.Bg" Color="{StaticResource Color.Primary}" Opacity="0.14" />
+  <SolidColorBrush x:Key="Brush.Status.Running.Border" Color="{StaticResource Color.Primary}" Opacity="0.3" />
+  <SolidColorBrush x:Key="Brush.Status.Waiting.Fg" Color="{StaticResource Color.Attention}" />
+  <SolidColorBrush x:Key="Brush.Status.Waiting.Bg" Color="Transparent" />
+  <SolidColorBrush x:Key="Brush.Status.Waiting.Border" Color="{StaticResource Color.Attention}" Opacity="0.6" />
+  <SolidColorBrush x:Key="Brush.Status.Attention.Fg" Color="{StaticResource Color.Attention}" />
+  <SolidColorBrush x:Key="Brush.Status.Attention.Bg" Color="{StaticResource Color.Attention}" Opacity="0.14" />
+  <SolidColorBrush x:Key="Brush.Status.Attention.Border" Color="{StaticResource Color.Attention}" Opacity="0.3" />
+  <SolidColorBrush x:Key="Brush.Status.Error.Fg" Color="{StaticResource Color.ErrorChipText}" />
+  <SolidColorBrush x:Key="Brush.Status.Error.Bg" Color="{StaticResource Color.Error}" Opacity="0.14" />
+  <SolidColorBrush x:Key="Brush.Status.Error.Border" Color="{StaticResource Color.Error}" Opacity="0.3" />
+  <SolidColorBrush x:Key="Brush.Status.Neutral.Fg" Color="{StaticResource Color.InkMuted}" />
+  <SolidColorBrush x:Key="Brush.Status.Neutral.Bg" Color="{StaticResource Color.LaneFill}" />
+  <SolidColorBrush x:Key="Brush.Status.Neutral.Border" Color="{StaticResource Color.Hairline}" />
+  <SolidColorBrush x:Key="Brush.Status.Draft.Fg" Color="{StaticResource Color.InkSubtle}" />
+  <SolidColorBrush x:Key="Brush.Status.Draft.Bg" Color="Transparent" />
+  <SolidColorBrush x:Key="Brush.Status.Draft.Border" Color="{StaticResource Color.HairlineStrong}" />
+  <SolidColorBrush x:Key="Brush.Status.Ok.On" Color="{StaticResource Color.Success}" Opacity="0.25" />
+  <SolidColorBrush x:Key="Brush.Status.Ok.OnHover" Color="{StaticResource Color.Success}" Opacity="0.3" />
+  <SolidColorBrush x:Key="Brush.Status.Ok.OnPressed" Color="{StaticResource Color.Success}" Opacity="0.35" />
+  <SolidColorBrush x:Key="Brush.Status.Running.On" Color="{StaticResource Color.Area1}" Opacity="0.25" />
+  <SolidColorBrush x:Key="Brush.Status.Running.OnHover" Color="{StaticResource Color.Area1}" Opacity="0.3" />
+  <SolidColorBrush x:Key="Brush.Status.Running.OnPressed" Color="{StaticResource Color.Area1}" Opacity="0.35" />
+  <SolidColorBrush x:Key="Brush.Status.Waiting.On" Color="{StaticResource Color.Attention}" Opacity="0.25" />
+  <SolidColorBrush x:Key="Brush.Status.Waiting.OnHover" Color="{StaticResource Color.Attention}" Opacity="0.3" />
+  <SolidColorBrush x:Key="Brush.Status.Waiting.OnPressed" Color="{StaticResource Color.Attention}" Opacity="0.35" />
+  <SolidColorBrush x:Key="Brush.Status.Attention.On" Color="{StaticResource Color.Attention}" Opacity="0.25" />
+  <SolidColorBrush x:Key="Brush.Status.Attention.OnHover" Color="{StaticResource Color.Attention}" Opacity="0.3" />
+  <SolidColorBrush x:Key="Brush.Status.Attention.OnPressed" Color="{StaticResource Color.Attention}" Opacity="0.35" />
+  <SolidColorBrush x:Key="Brush.Status.Error.On" Color="{StaticResource Color.Error}" Opacity="0.25" />
+  <SolidColorBrush x:Key="Brush.Status.Error.OnHover" Color="{StaticResource Color.Error}" Opacity="0.3" />
+  <SolidColorBrush x:Key="Brush.Status.Error.OnPressed" Color="{StaticResource Color.Error}" Opacity="0.35" />
+  <SolidColorBrush x:Key="Brush.Status.Neutral.On" Color="{StaticResource Color.InkMuted}" Opacity="0.25" />
+  <SolidColorBrush x:Key="Brush.Status.Neutral.OnHover" Color="{StaticResource Color.InkMuted}" Opacity="0.3" />
+  <SolidColorBrush x:Key="Brush.Status.Neutral.OnPressed" Color="{StaticResource Color.InkMuted}" Opacity="0.35" />
+  <SolidColorBrush x:Key="Brush.Status.Draft.On" Color="{StaticResource Color.InkSubtle}" Opacity="0.25" />
+  <SolidColorBrush x:Key="Brush.Status.Draft.OnHover" Color="{StaticResource Color.InkSubtle}" Opacity="0.3" />
+  <SolidColorBrush x:Key="Brush.Status.Draft.OnPressed" Color="{StaticResource Color.InkSubtle}" Opacity="0.35" />
+
+  <!-- Charts, floating shadow, and board accents -->
+  <SolidColorBrush x:Key="Brush.Chart.Inset" Color="{StaticResource Color.Surface2}" />
+  <SolidColorBrush x:Key="Brush.Chart.Tick" Color="{StaticResource Color.Success}" />
+  <SolidColorBrush x:Key="Brush.Chart.TickDim" Color="{StaticResource Color.Surface3}" />
+  <BoxShadows x:Key="Shadow.Float">0 8 24 0 #26000000</BoxShadows>
+  <SolidColorBrush x:Key="Brush.Board.Accent" Color="{StaticResource Color.HairlineTertiary}" />
+  <SolidColorBrush x:Key="Brush.Board.Accent.Todo" Color="{StaticResource Color.Area1}" />
+  <SolidColorBrush x:Key="Brush.Board.Accent.Progress" Color="{StaticResource Color.Attention}" />
+  <SolidColorBrush x:Key="Brush.Board.Accent.Review" Color="{StaticResource Color.Violet}" />
+  <SolidColorBrush x:Key="Brush.Board.Accent.Drafts" Color="{StaticResource Color.HairlineStrong}" />
+  <SolidColorBrush x:Key="Brush.Board.Accent.Done" Color="{StaticResource Color.Success}" />
+  <SolidColorBrush x:Key="Brush.Board.Card.Active" Color="{StaticResource Color.Area1}" />
+  <SolidColorBrush x:Key="Brush.Board.Card.ActiveBg" Color="{StaticResource Color.Primary}" Opacity="0.08" />
+  <SolidColorBrush x:Key="Brush.Board.Card.Waiting" Color="{StaticResource Color.Attention}" />
+  <SolidColorBrush x:Key="Brush.Board.Card.WaitingBg" Color="{StaticResource Color.Attention}" Opacity="0.07" />
+  <SolidColorBrush x:Key="Brush.Board.Card.Failed" Color="{StaticResource Color.Error}" />
+  <SolidColorBrush x:Key="Brush.Board.Card.FailedBg" Color="{StaticResource Color.Error}" Opacity="0.07" />
+</ResourceDictionary>

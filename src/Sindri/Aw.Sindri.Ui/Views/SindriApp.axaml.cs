@@ -221,7 +221,7 @@ public sealed partial class SindriApp : Application, IDisposable
     // can't be read leaves the theme's own values (the defaults) in place.
     private async Task<SettingsViewModel> Settings(ShellViewModel shell, Preferences preferences, SindriPlatform platform)
     {
-        var theme = SettingsTheme.For(Resources);
+        var theme = SettingsTheme.For(this);
         var settings = new SettingsViewModel(preferences, platform.Motion, appearance =>
         {
             theme(appearance);

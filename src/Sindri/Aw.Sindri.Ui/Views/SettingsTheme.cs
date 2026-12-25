@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Styling;
+using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Theme;
 using Aw.Sindri.Ui.ViewModels.Settings;
 
@@ -25,12 +26,23 @@ internal static class SettingsTheme
     /// <summary>The callback that applies an appearance to <paramref name="app"/> (its resources and its requested theme variant).</summary>
     /// <param name="app">The running app.</param>
     /// <returns>The callback.</returns>
-    internal static Action<AppearanceSettings> For(Application app) => For(app.Resources);
+    internal static Action<AppearanceSettings> For(Application app)
+    {
+        var apply = For(app.Resources);
+        return appearance =>
+        {
+            apply(appearance);
+            app.RequestedThemeVariant = Variant(appearance.Theme);
+        };
+    }
 
     /// <summary>The Avalonia theme variant for a stored theme choice: dark, light, or the computer's choice.</summary>
-    /// <param name="_">The stored value.</param>
+    /// <param name="theme">The stored value.</param>
     /// <returns>The matching <see cref="ThemeVariant"/>.</returns>
-    internal static ThemeVariant Variant(string _) => ThemeVariant.Dark;
+    internal static ThemeVariant Variant(string theme) =>
+        string.Equals(theme, UiPreferences.ThemeLight, StringComparison.Ordinal) ? ThemeVariant.Light
+        : string.Equals(theme, UiPreferences.ThemeSystem, StringComparison.Ordinal) ? ThemeVariant.Default
+        : ThemeVariant.Dark;
 
     /// <summary>The class, on the desktop's window or a phone's one view, under which Theme/FluentOverrides.axaml turns stock controls' own transitions off.</summary>
     internal const string ReducedMotionClass = "reduce-motion";

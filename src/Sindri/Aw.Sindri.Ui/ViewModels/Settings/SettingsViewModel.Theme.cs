@@ -20,9 +20,23 @@ internal sealed partial class SettingsViewModel
     /// <summary>The chosen colour theme (<see cref="UiPreferences.ThemeDark"/>, <see cref="UiPreferences.ThemeLight"/> or <see cref="UiPreferences.ThemeSystem"/>).</summary>
     public string Theme
     {
-        get => UiPreferences.ThemeDark;
-        set => _ = value;
-    }
+        get;
+        set
+        {
+            var clamped = UiPreferences.ClampTheme(value);
+            if (string.Equals(field, clamped, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            field = clamped;
+            OnChanged(nameof(Theme));
+            OnChanged(nameof(IsDarkTheme));
+            OnChanged(nameof(IsLightTheme));
+            OnChanged(nameof(IsSystemTheme));
+            Changed();
+        }
+    } = UiPreferences.Defaults.Theme;
 
     /// <summary>True when the dark look is selected.</summary>
     public bool IsDarkTheme => string.Equals(Theme, UiPreferences.ThemeDark, StringComparison.Ordinal);
