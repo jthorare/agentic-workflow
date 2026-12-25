@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Facade;
 using Aw.Context.Core.Linear;
@@ -91,22 +92,39 @@ public sealed class LinearSourceReadsTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_named_project_gives_its_title_and_one_that_is_unknown_withheld_removed_or_out_of_sight_is_left_out()
+    public async Task A_named_project_gives_its_title_and_one_that_is_unknown_withheld_or_removed_is_left_out()
     {
         Assert.Null((await _world.Tick(LinearSourceIds.Projects)).Code);
         var unknown = ExternalId.From("00000000-0000-4000-8000-0000000000ff");
 
         var titles = await Ask(e => e.ProjectTitles([Launch, Launch, unknown, ExternalId.From("not-a-uuid")], _world.Scope, Ct));
-        var session = _world.Scope with { Caller = new ContextCaller(ContextCallerKind.Session, ContextRepoName.From("other"), ContextClient.Mcp) };
-        var unseen = await Ask(e => e.ProjectTitles([Launch], session, Ct));
         _world.Sql("UPDATE source_record SET blocked = 1 WHERE kind = 'project'");
         var withheld = await Ask(e => e.ProjectTitles([Launch], _world.Scope, Ct));
         _world.Sql("UPDATE source_record SET blocked = 0, removed_at = synced_at WHERE kind = 'project'");
         var removed = await Ask(e => e.ProjectTitles([Launch], _world.Scope, Ct));
 
         Assert.Equal([KeyValuePair.Create(Launch, "Launch")], titles);
-        Assert.Empty(unseen);
         Assert.Empty(withheld);
         Assert.Empty(removed);
+    }
+
+    [Fact]
+    public async Task A_session_gets_no_title_it_may_not_see()
+    {
+        Assert.Null((await _world.Tick(LinearSourceIds.Projects)).Code);
+        var profile = JsonNode.Parse(_world.Scope.Settings!.Value.GetRawText())!;
+        profile["sources"]!["linear"]!["teams"] = new JsonArray("OPS");   // the project is ENG's
+        var mapped = _world.Scope with { Caller = new ContextCaller(ContextCallerKind.Session, ContextRepoName.From("split-panes"), ContextClient.Mcp) };
+        var unmapped = mapped with { Caller = new ContextCaller(ContextCallerKind.Session, ContextRepoName.From("other"), ContextClient.Mcp) };
+
+        var seen = await Ask(e => e.ProjectTitles([Launch], mapped, Ct));
+        var unseen = await Ask(e => e.ProjectTitles([Launch], mapped with { Settings = MapWorld.HumanWith(profile.ToJsonString()).Settings }, Ct));
+        await using var read = _world.Provider.CreateAsyncScope();
+        var refused = await read.ServiceProvider.GetRequiredService<IContextEngine>().ProjectTitles([Launch], unmapped, Ct);
+
+        Assert.Equal([KeyValuePair.Create(Launch, "Launch")], seen);
+        Assert.Empty(unseen);
+        Assert.True(refused.IsError);
+        Assert.Equal(ContextErrors.UnknownAnchor.Code, refused.Error.Code);
     }
 }
