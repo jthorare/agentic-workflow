@@ -41,6 +41,12 @@ internal sealed record BoardCardRunSummaryView(
     BoardCardLockWaitView? LockWait = null,
     bool BeforeDone = false)
 {
+    /// <summary>How the run says it ended, or null when it doesn't say or the Sindri is older than the field.</summary>
+    public RunOutcomeView? Outcome { get; init; }
+
+    /// <summary>True when the run did not do the work and the card has moved to another column since it started.</summary>
+    public bool MovedSince { get; init; }
+
     /// <summary>The current step's recovery, or null when there is none or the Sindri is older than the field.</summary>
     public StepRecoveryView? Recovery { get; init; }
 }

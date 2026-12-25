@@ -13,6 +13,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Forge;
+using Aw.Sindri.Testing.Launch;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -64,7 +65,7 @@ internal sealed class BoardWakeRig : IDisposable
             Forge,
             new BoardSettleLookup(views, slice.Store, Cards.H.Progress()),
             new BoardWakeRuns(Cards.Runs, Cards.Workflows),
-            new BoardWakeMessenger(Cards.H.Cards(), new CardReplyTargets(views, Cards.Runs, slice.Store, slice.Events, Terminal), Replies, slice.Callers));
+            new BoardWakeMessenger(Cards.H.Cards(), new CardReplyTargets(views, Cards.Runs, slice.Store, slice.Events, Terminal, new FakeLaunchFiles()), Replies, slice.Callers));
     }
 
     /// <summary>One event run of the workflow and what its wake node decides.</summary>
@@ -140,7 +141,7 @@ internal sealed class BoardWakeRig : IDisposable
     internal async Task<string> Destination(BoardCardId card, bool automatic)
     {
         var slice = Cards.H.Boards.Slice;
-        var targets = new CardReplyTargets(Cards.H.Boards.Views.Views, Cards.Runs, slice.Store, slice.Events, Terminal);
+        var targets = new CardReplyTargets(Cards.H.Boards.Views.Views, Cards.Runs, slice.Store, slice.Events, Terminal, new FakeLaunchFiles());
         return (await targets.Resolve(await Cards.H.Detail(card), automatic, Token)).Value.Token;
     }
 
