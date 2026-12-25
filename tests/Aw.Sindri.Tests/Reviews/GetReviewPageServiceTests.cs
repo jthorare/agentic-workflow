@@ -249,6 +249,22 @@ public sealed class GetReviewPageServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_read_by_a_caller_with_fewer_docs_leaves_the_owners_cached_page()
+    {
+        await Approve();
+        _ = (await Read()).Value;
+        _h.Clock.Advance(TimeSpan.FromMinutes(5));
+        _store.FullAudience = false;
+        _ = (await Read()).Value;
+        _store.FullAudience = true;
+        _forge.GetFailure = SindriErrors.ForgeUnavailable.With("github can't be reached");
+
+        var page = (await Read()).Value;
+
+        Assert.Equal(KnownInstants.Epoch, page.Offline?.CachedAt);
+    }
+
+    [Fact]
     public async Task When_the_forge_cannot_be_reached_the_newest_cached_page_answers_with_the_time_it_was_cached()
     {
         await Approve();
