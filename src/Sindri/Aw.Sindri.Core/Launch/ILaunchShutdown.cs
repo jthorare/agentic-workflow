@@ -19,6 +19,9 @@ public interface ILaunchShutdown
     /// </summary>
     /// <param name="known">The launches the caller knows to be live.</param>
     /// <param name="cancellationToken">Cancels the stops.</param>
-    /// <returns>The launches whose session the host still has afterwards; empty when all ended.</returns>
-    public ValueTask<IReadOnlyList<LaunchId>> StopEvery(IReadOnlyCollection<LaunchId> known, CancellationToken cancellationToken);
+    /// <returns>
+    /// The launches that nobody saw end, empty when all ended: Running is true when the host still has the session, and false when the host could not be asked, so nobody knows. A launch
+    /// recorded as lost counts like any other until the host says that its session is gone.
+    /// </returns>
+    public ValueTask<IReadOnlyList<(LaunchId Launch, bool Running)>> StopEvery(IReadOnlyCollection<LaunchId> known, CancellationToken cancellationToken);
 }

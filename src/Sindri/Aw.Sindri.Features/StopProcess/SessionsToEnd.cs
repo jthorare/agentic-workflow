@@ -43,7 +43,7 @@ internal sealed class SessionsToEnd(IViewReader reader, IApprovedProfile profile
     /// <param name="launches">Ends them.</param>
     /// <param name="cancellationToken">Cancels the stops.</param>
     /// <returns>When the stop ends every session: the launches whose session is still there. Otherwise empty.</returns>
-    public async ValueTask<IReadOnlyList<LaunchId>> End(bool agents, ILaunchShutdown launches, CancellationToken cancellationToken)
+    public async ValueTask<IReadOnlyList<(LaunchId Launch, bool Running)>> End(bool agents, ILaunchShutdown launches, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(launches);
         var (which, every) = await Pick(agents, cancellationToken).ConfigureAwait(false);

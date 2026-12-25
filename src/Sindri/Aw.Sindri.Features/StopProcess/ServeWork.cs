@@ -18,8 +18,8 @@ internal sealed partial class ServeWork(TemporalRuntime temporal, SessionsToEnd 
     /// held, or no end can be recorded and the sessions read as live until the silence sweep calls them lost. The worker stops first, so no workflow takes the next node on an end it sees here; the next serve reads the ends.
     /// </summary>
     /// <param name="agents">True ends every session (<c lang="bash">sindri stop --agents</c>).</param>
-    /// <returns>The launches whose session is still there after a stop of all of them, and whether the 20 seconds ran out or the stop threw before that was known.</returns>
-    public async ValueTask<(IReadOnlyList<LaunchId> Left, bool Unconfirmed)> EndSessions(bool agents)
+    /// <returns>The launches that nobody saw end after a stop of all of them (still there, or the host could not be asked), and whether the 20 seconds ran out or the stop threw before that was known.</returns>
+    public async ValueTask<(IReadOnlyList<(LaunchId Launch, bool Running)> Left, bool Unconfirmed)> EndSessions(bool agents)
     {
         if (launches is null)
         {

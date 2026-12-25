@@ -230,9 +230,9 @@ public sealed class StopProcessTests
             return ValueTask.FromResult(launches.Count);
         }
 
-        public IReadOnlyList<LaunchId> Left { get; init; } = [];
+        public IReadOnlyList<(LaunchId Launch, bool Running)> Left { get; init; } = [];
 
-        public ValueTask<IReadOnlyList<LaunchId>> StopEvery(IReadOnlyCollection<LaunchId> known, CancellationToken cancellationToken)
+        public ValueTask<IReadOnlyList<(LaunchId Launch, bool Running)>> StopEvery(IReadOnlyCollection<LaunchId> known, CancellationToken cancellationToken)
         {
             Asked = known;
             Seen = observe();
@@ -240,17 +240,20 @@ public sealed class StopProcessTests
         }
     }
 
+    private static readonly LaunchId _unasked = LaunchId.For(new Guid(2, 0, 0, new byte[8]));
+
     [Fact, Trait("Lane", "unit")]
     public async Task StopProcess_names_the_sessions_that_a_stop_of_all_agents_left()
     {
         _ = await _h.HoldLease();
         await _v.Start();
-        var launches = new ObservedShutdown(static () => (true, true, false)) { Left = [A.FirstLaunchId] };
+        var launches = new ObservedShutdown(static () => (true, true, false)) { Left = [(A.FirstLaunchId, true), (_unasked, false)] };
 
         var stopped = await new StopProcessService(_h.Held, _h.Store, _h.Store, _h.Events, _h.Shutdown, Records(new InMemoryEndpointFile()), new ServeWork(_runtime, Ending, launches))
             .Handle(new StopProcessRequest(StopReason.Stop, Agents: true), Token);
 
         Assert.Equal([A.FirstLaunchId.Value], stopped.Value.AgentsLeft);
+        Assert.Equal([_unasked.Value], stopped.Value.AgentsUnchecked);
         Assert.False(stopped.Value.AgentsUnconfirmed);
     }
 

@@ -197,7 +197,7 @@ internal static class ServeCommand
                 var left = await End(app, bound.Token).ConfigureAwait(false);
                 if (left.Count > 0)
                 {
-                    await Console.Error.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"sindri: {left.Count} launched session(s) could not be ended on stop: {string.Join(", ", left)}")).ConfigureAwait(false);
+                    await Console.Error.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"sindri: {left.Count} launched session(s) could not be ended on stop: {string.Join(", ", left.Select(static l => l.Launch))}")).ConfigureAwait(false);
                 }
             }
         }
@@ -207,7 +207,7 @@ internal static class ServeCommand
         }
     }
 
-    private static async Task<IReadOnlyList<LaunchId>> End(WebApplication app, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<(LaunchId Launch, bool Running)>> End(WebApplication app, CancellationToken cancellationToken)
     {
         var scope = app.Services.CreateAsyncScope();
         await using (scope.ConfigureAwait(false))

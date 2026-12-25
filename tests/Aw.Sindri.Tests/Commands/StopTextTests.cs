@@ -35,4 +35,13 @@ public sealed class StopTextTests
         Assert.DoesNotContain("are ended", text, StringComparison.Ordinal);
         Assert.Equal(1, code);
     }
+
+    [Fact]
+    public void A_session_that_tmux_could_not_be_asked_about_is_named_as_not_checked_and_never_as_ended()
+    {
+        var (text, code) = StopText.Sessions(agents: true, _clean with { AgentsUnchecked = ["LCH-a"] });
+
+        Assert.Equal("couldn't check 1 agent session(s), tmux did not answer, so they may still run: LCH-a", text);
+        Assert.Equal(1, code);
+    }
 }

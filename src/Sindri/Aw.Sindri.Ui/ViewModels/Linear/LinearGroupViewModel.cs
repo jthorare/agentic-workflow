@@ -57,6 +57,14 @@ internal sealed class LinearGroupViewModel(string heading) : ObservableObject
         OnChanged(nameof(IsVisible));
     }
 
+    /// <summary>Shows the group when no read has answered: the line and no count, because none is known (#5259).</summary>
+    /// <param name="line">Why there is no row.</param>
+    internal void Unread(string line)
+    {
+        Show([], total: 0, line);
+        Count = string.Empty;
+    }
+
     /// <summary>Leaves these issues out of what the list draws; they stay loaded and counted.</summary>
     /// <param name="keys">The issues the card shows.</param>
     internal void Hide(IEnumerable<string> keys)

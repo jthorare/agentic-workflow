@@ -177,6 +177,20 @@ public sealed class FakeContextEngine : IContextEngine
         ValueTask.FromResult<Result<LinearIssueDetail?>>(Down());
 
     /// <inheritdoc cref="IssueList"/>
+    public ValueTask<Result<IReadOnlyList<LinearSubtask>>> IssueSubtasks(IReadOnlyList<string> identifiers, ContextScope scope, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(Subtasks is { } answer ? answer(identifiers, scope) : Down());
+
+    /// <summary>Gets what <see cref="IssueSubtasks"/> answers; null keeps the unavailable answer.</summary>
+    public Func<IReadOnlyList<string>, ContextScope, Result<IReadOnlyList<LinearSubtask>>>? Subtasks { get; private init; }
+
+    /// <summary>Gets the one feed row <see cref="Progress"/> answers; null keeps the unavailable answer.</summary>
+    public SourceProgress? Feed { get; private init; }
+
+    /// <summary>An engine like <see cref="Instance"/> whose sub-issue read answers with <paramref name="subtasks"/> and whose progress is <paramref name="feed"/>.</summary>
+    public static FakeContextEngine WithSubtasks(Func<IReadOnlyList<string>, ContextScope, Result<IReadOnlyList<LinearSubtask>>> subtasks, SourceProgress feed) =>
+        new(probes: null) { Subtasks = subtasks, Feed = feed };
+
+    /// <inheritdoc cref="IssueList"/>
     public ValueTask<Result<LinearIssueCounts>> IssueCounts(LinearIssueFilter filter, ContextScope scope, CancellationToken cancellationToken) =>
         ValueTask.FromResult<Result<LinearIssueCounts>>(Down());
 
@@ -234,7 +248,7 @@ public sealed class FakeContextEngine : IContextEngine
 
     /// <summary>The fake keeps no record store.</summary>
     public ValueTask<Result<IReadOnlyList<SourceProgress>>> Progress(ContextScope scope, CancellationToken cancellationToken) =>
-        ValueTask.FromResult<Result<IReadOnlyList<SourceProgress>>>(Down());
+        ValueTask.FromResult(Feed is { } row ? Results.Success<IReadOnlyList<SourceProgress>>([row]) : Down());
 
     /// <summary>The fake keeps no record store.</summary>
     public ValueTask<Result<ConceptStatus>> ConceptStatus(ContextScope scope, CancellationToken cancellationToken) =>

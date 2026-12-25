@@ -12,9 +12,13 @@ internal static class StopText
     /// <returns>The text and the exit code.</returns>
     internal static (string Text, int Code) Sessions(bool agents, StopProcessResponse response)
     {
-        if (response.AgentsLeft is { Count: > 0 } left)
+        var left = response.AgentsLeft is { Count: > 0 } running
+            ? string.Create(CultureInfo.InvariantCulture, $"{running.Count} agent session(s) could NOT be ended and still run: {string.Join(", ", running)}") : null;
+        var unseen = response.AgentsUnchecked is { Count: > 0 } unknown
+            ? string.Create(CultureInfo.InvariantCulture, $"couldn't check {unknown.Count} agent session(s), tmux did not answer, so they may still run: {string.Join(", ", unknown)}") : null;
+        if (left is not null || unseen is not null)
         {
-            return (string.Create(CultureInfo.InvariantCulture, $"{left.Count} agent session(s) could NOT be ended and still run: {string.Join(", ", left)}"), 1);
+            return (string.Join("; ", new[] { left, unseen }.Where(static t => t is not null)), 1);
         }
 
         if (response.AgentsUnconfirmed)

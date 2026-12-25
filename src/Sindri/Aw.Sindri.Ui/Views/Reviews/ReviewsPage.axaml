@@ -84,13 +84,22 @@
     </Border>
 
     <Border x:Name="ReviewsEmpty" Classes="panel" IsVisible="{Binding EmptyLines, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <ItemsControl Margin="32" ItemsSource="{Binding EmptyLines}" HorizontalAlignment="Center">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="x:String">
-            <TextBlock Classes="body muted" Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,2" />
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+      <StackPanel Margin="32" HorizontalAlignment="Center">
+        <ItemsControl ItemsSource="{Binding EmptyLines}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <TextBlock Classes="body muted" Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,2" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl x:Name="ReviewsReadRepos" ItemsSource="{Binding Offers}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="rvm:ReadPullsOffer">
+              <Button Classes="command-control primary" HorizontalAlignment="Center" Margin="0,8,0,0" Content="{Binding Text}" Click="OnReadRepo" AutomationProperties.Name="{Binding Text}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
     </Border>
 
     <Grid x:Name="ReviewsQueueArea" ColumnDefinitions="200,*" ColumnSpacing="{StaticResource Space.LG}" IsVisible="{Binding ShowQueue}">
