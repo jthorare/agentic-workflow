@@ -24,6 +24,16 @@ public sealed class ProjectsPolishLinearTests
     }
 
     [Fact]
+    public async Task The_Triage_view_says_Linear_is_not_connected_once_in_its_own_panel()
+    {
+        var page = await ShownNotConnected();
+
+        page.SetView(ProjectView.Triage);
+
+        Assert.Equal((false, false), (page.ShowsLinearNote, page.IsBanner));
+    }
+
+    [Fact]
     public async Task Linear_not_connected_is_a_quiet_line_with_Connect_and_no_red_box()
     {
         var page = await ShownNotConnected();

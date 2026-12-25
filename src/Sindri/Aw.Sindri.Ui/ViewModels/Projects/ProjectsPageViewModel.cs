@@ -78,7 +78,7 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
     public bool BannerIsNote { get; private set => Set(ref field, value); }
 
     /// <summary>True when the quiet "Linear not connected" line shows instead of a red box (#3719).</summary>
-    public bool ShowsLinearNote { get; private set => Set(ref field, value); }
+    public bool ShowsLinearNote { get => field && !IsTriageView; private set => Set(ref field, value); }
 
     /// <summary>True when the served list says Linear is not set up.</summary>
     public bool IsLinearMissing { get; private set; }
@@ -253,8 +253,9 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
         IsEmptyBlock = list.Projects.Count == 0 && list.Empty is not null;
         // Linear not set up is not a failure: a quiet line with Connect, never the red box (#3719).
         IsLinearMissing = string.Equals(list.EmptyCode, "linear-missing", StringComparison.Ordinal);
-        ShowsLinearNote = list.Projects.Count > 0 && IsLinearMissing;
-        IsBanner = list.Projects.Count > 0 && list.Empty is not null && !ShowsLinearNote;
+        var linearNote = list.Projects.Count > 0 && IsLinearMissing;
+        ShowsLinearNote = linearNote;
+        IsBanner = list.Projects.Count > 0 && list.Empty is not null && !linearNote;
         BannerIsNote = string.Equals(list.EmptyTone, "note", StringComparison.Ordinal);
         FactsMissing = ProjectRows.FactsMissing(list);
         DefaultView(list);

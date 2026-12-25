@@ -69,7 +69,7 @@ internal sealed partial class ProjectsPageViewModel
     public bool ShowsFactsMissing { get; private set => Set(ref field, value); }
 
     /// <summary>The line drawn instead of health groups when the facts are missing, with "· grouped by state until then" while the owner's pick is Health or Repo.</summary>
-    public string FactsMissingText => Grouping is ProjectGrouping.Health or ProjectGrouping.Repo
+    public string FactsMissingText => ProjectRows.Shown(Grouping, factsMissing: true) != Grouping
         ? Labels.ProjectSindriFactsMissing + Labels.ProjectsGroupedByStateUntilThen
         : Labels.ProjectSindriFactsMissing;
 

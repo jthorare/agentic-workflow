@@ -22,8 +22,9 @@ internal sealed partial class ProjectsPageViewModel
         HasRows = rows.Count > 0;
         ShowsFactsMissing = FactsMissing && !IsTriageView;
         OnChanged(nameof(ShowsEmptyBlock));
+        OnChanged(nameof(ShowsLinearNote));
         OnChanged(nameof(HasNotices));
-        ShowEmptyView(empty: !IsEmptyBlock && !IsTriageView && View != ProjectView.All && inView.Count == 0);
+        ShowEmptyView(empty: !IsEmptyBlock && !IsTriageView && View != ProjectView.All && inView.Count == 0 && Query.Length == 0);
         var (searchable, searchTotal, searchFound) = SearchScope(list, inView, rows);
         ShowSearch(searchable, searchTotal, searchFound);
         Reselect();
@@ -43,18 +44,15 @@ internal sealed partial class ProjectsPageViewModel
         }
 
         ProjectCardView[] all = [.. inView, .. list.Finished, .. list.Hidden];
-        return (all, all.Count, rows.Count + Finished.Count + Hidden.Count);
+        return (all, all.Length, rows.Count + Finished.Count + Hidden.Count);
     }
-
-    private ProjectGrouping ShownGrouping =>
-        FactsMissing && Grouping is ProjectGrouping.Health or ProjectGrouping.Repo ? ProjectGrouping.State : Grouping;
 
     private IReadOnlyList<ProjectCardView> InViewSorted(ProjectList list) =>
         View == ProjectView.Triage ? [] : ProjectRows.Sorted(list.Projects.Where(c => ProjectRows.InView(View, c)), Sort);
 
     private List<ProjectGroupViewModel> BuildGroups(IReadOnlyList<ProjectCardView> rows)
     {
-        var grouping = ShownGrouping;
+        var grouping = ProjectRows.Shown(Grouping, FactsMissing);
         var groups = new List<ProjectGroupViewModel>();
         foreach (var planned in ProjectRows.Grouped(rows, Grouping, FactsMissing))
         {

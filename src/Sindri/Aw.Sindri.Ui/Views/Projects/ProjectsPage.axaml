@@ -174,13 +174,13 @@
           <Button x:Name="ProjectsConnectNote" Content="{Binding ConnectText}" Click="OnConnect" VerticalAlignment="Center" AutomationProperties.Name="{Binding ConnectText}" />
         </StackPanel>
         <Border x:Name="ProjectsBanner" Classes="card projects-banner" Classes.note="{Binding BannerIsNote}" BorderThickness="1" IsVisible="{Binding IsBanner}">
-          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.SM}">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.SM}">
             <Ellipse x:Name="ProjectsBannerDot" Classes="banner-dot" Width="8" Height="8" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-            <Border x:Name="ProjectsBannerName" VerticalAlignment="Center" AutomationProperties.Name="{Binding Sentence}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+            <Border x:Name="ProjectsBannerName" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="{Binding Sentence}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
               <TextBlock Classes="body" Foreground="{DynamicResource Brush.Ink}" Text="{Binding Sentence}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
             </Border>
-            <Button x:Name="ProjectsConnectBanner" Content="{Binding ConnectText}" Click="OnConnect" IsVisible="{Binding ShowsConnect}" VerticalAlignment="Center" AutomationProperties.Name="{Binding ConnectText}" />
-          </StackPanel>
+            <Button x:Name="ProjectsConnectBanner" Grid.Column="2" Content="{Binding ConnectText}" Click="OnConnect" IsVisible="{Binding ShowsConnect}" VerticalAlignment="Center" AutomationProperties.Name="{Binding ConnectText}" />
+          </Grid>
         </Border>
 
         <Border x:Name="ProjectsFactsMissing" IsVisible="{Binding ShowsFactsMissing}" Padding="{StaticResource Row.Inset.Thickness}"
@@ -259,7 +259,7 @@
           <TextBlock Classes="body-strong" Text="{Binding SearchEmptyTitle}" TextAlignment="Center" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
         </Border>
         <TextBlock Classes="body muted" Text="{Binding SearchEmptyBody}" TextWrapping="Wrap" TextAlignment="Center" />
-        <Button x:Name="ProjectsClearSearch" Classes="accent" Click="OnClearSearch" HorizontalAlignment="Center" Margin="0,8,0,0" AutomationProperties.Name="{Binding ClearSearchText}">
+        <Button x:Name="ProjectsClearSearch" Classes="accent" Click="OnClearSearch" KeyDown="OnClearSearchKey" HorizontalAlignment="Center" Margin="0,8,0,0" AutomationProperties.Name="{Binding ClearSearchText}">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <TextBlock Text="{Binding ClearSearchText}" VerticalAlignment="Center" />
             <Border Classes="kbd" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw"><TextBlock Text="{Binding ClearSearchKey}" /></Border>

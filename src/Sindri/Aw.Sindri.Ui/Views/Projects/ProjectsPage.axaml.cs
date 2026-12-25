@@ -156,6 +156,16 @@ internal sealed partial class ProjectsPage : UserControl
         }
     }
 
+    // Esc on "Clear search" clears it here: the button goes away with the search, so the focus has to move to the field.
+    private void OnClearSearchKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
+        {
+            OnClearSearch(sender, e);
+            e.Handled = true;
+        }
+    }
+
     private void OnGroupHead(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: ProjectGroupViewModel group } && DataContext is ProjectsPageViewModel page)

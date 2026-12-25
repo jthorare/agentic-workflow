@@ -169,6 +169,27 @@ public sealed class ProjectsPageSearchTests
     }
 
     [Fact]
+    public async Task A_search_in_a_view_with_no_row_shows_only_the_nothing_found_block()
+    {
+        var list = Golden("mixed");
+        foreach (var project in list["projects"]!.AsArray())
+        {
+            if (project!["truth"] is JsonObject truth)
+            {
+                truth["blockedOnYou"] = false;
+            }
+        }
+
+        _f.Serve(list);
+        var page = await _f.Shown(Token, ProjectGrouping.None);
+        page.SearchText = "kitchen";
+
+        page.SetView(ProjectView.NeedsMe);
+
+        Assert.Equal((false, true), (page.IsViewEmpty, page.IsSearchEmpty));
+    }
+
+    [Fact]
     public async Task A_folded_state_group_stays_folded_between_Health_and_State_while_facts_are_missing()
     {
         var list = Golden("mixed");

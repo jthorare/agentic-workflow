@@ -206,10 +206,40 @@ public sealed class ProjectsRowsFramesTests : FrameHost
     });
 
     [Fact]
+    public Task Escape_on_Clear_search_clears_and_moves_the_focus_to_the_search_box() => OnUi(async () =>
+    {
+        var (window, shell) = await OnProjects(1000, 700);
+        shell.Projects.SearchText = "no project has this name";
+        Settle(window);
+        _ = Named<Button>(window, "ProjectsClearSearch").Focus();
+        Settle(window);
+
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Settle(window);
+
+        Assert.Equal((string.Empty, true), (shell.Projects.SearchText, Named<TextBox>(window, "ProjectsSearch").IsFocused));
+    });
+
+    [Fact]
+    public Task Escape_with_a_sheet_open_closes_the_sheet_and_keeps_the_search() => OnUi(async () =>
+    {
+        var (window, shell) = await OnProjects(1000, 700);
+        shell.Projects.SearchText = "Kitchen";
+        _ = shell.Projects.Press("J") && shell.Projects.Press("Enter");
+        await Until(window, () => shell.IsSheetShown, "the project sheet never opened");
+        Settle(window);
+
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Settle(window);
+
+        Assert.Equal((false, "Kitchen"), (shell.IsSheetShown, shell.Projects.SearchText));
+    });
+
+    [Fact]
     public Task A_short_window_with_a_banner_and_missing_facts_scrolls_the_notices_and_keeps_the_rows_and_keys_on_screen() => OnUi(async () =>
     {
         var list = JsonNode.Parse(Served(factsMissing: true))!;   // why: Served builds a JSON document
-        list["empty"] = "Linear and GitHub data unavailable: " + string.Join(' ', Enumerable.Repeat("waiting for the store to recover", 12));
+        list["empty"] = "Linear and GitHub data unavailable: " + string.Join(' ', Enumerable.Repeat("waiting for the store to recover", 80));
         list["emptyTone"] = "error";
         Server.ProjectsAnswer = new RouteAnswer(HttpStatusCode.OK, list.ToJsonString());
         var (window, shell) = await Connected(width: 1000, height: 600);
@@ -223,6 +253,8 @@ public sealed class ProjectsRowsFramesTests : FrameHost
         var keys = Named<ItemsControl>(window, "ProjectsKeys");
 
         Assert.True(notices.IsEffectivelyVisible);
+        Assert.True(notices.Bounds.Height <= 180.5, "the notices grew past their cap");
+        Assert.True(notices.Extent.Height > notices.Viewport.Height, "the notices do not scroll: the banner does not wrap");
         Assert.Contains(Named<Border>(window, "ProjectsEmptyCard"), scroll.GetVisualDescendants().OfType<Border>());
         Assert.True(scroll.Bounds.Height > 0, "the rows scroller collapsed to zero height");
         Assert.True(Bottom(keys, window) <= window.Bounds.Height + 0.5, "the key hints were pushed past the bottom of the window");
