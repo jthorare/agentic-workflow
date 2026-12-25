@@ -67,10 +67,12 @@ internal static partial class Labels
 
     /// <summary>Who started a run or filed a request, in words.</summary>
     /// <param name="startedBy">The served value ("human:cli", "session:...", "service:host").</param>
-    /// <returns>"you", "an agent session", "Sindri", or the served value for any other.</returns>
+    /// <returns>"you", "the Mate", "a paired device", "an agent session", "Sindri", or the served value for any other.</returns>
     internal static string StartedByWords(string startedBy) => startedBy switch
     {
+        "human:mate" => "the Mate",
         _ when startedBy.StartsWith("human", StringComparison.Ordinal) => "you",
+        _ when startedBy.StartsWith("remote:", StringComparison.Ordinal) => "a paired device",
         "service:host" => "Sindri",
         _ when startedBy.StartsWith("service:", StringComparison.Ordinal) => "Sindri's " + startedBy["service:".Length..] + " service",
         _ when startedBy.StartsWith("session:", StringComparison.Ordinal) => "an agent session",

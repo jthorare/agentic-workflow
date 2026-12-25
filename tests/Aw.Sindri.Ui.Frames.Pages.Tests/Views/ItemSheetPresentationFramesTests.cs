@@ -68,6 +68,10 @@ public sealed class ItemSheetPresentationFramesTests : FrameHost
             Assert.Contains("Created by you", texts, StringComparer.Ordinal);
             Assert.DoesNotContain("item.created", texts, StringComparer.Ordinal);
             Assert.DoesNotContain("human:cli", texts, StringComparer.Ordinal);
+
+            header.Text = string.Join(' ', Enumerable.Repeat("a long item title", 12));
+            Settle(window);
+            Assert.True(header.TextLayout.TextLines.Count > 1, "a long title wraps instead of being cut");
         }
         finally
         {

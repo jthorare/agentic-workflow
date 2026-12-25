@@ -27,6 +27,21 @@ internal static partial class Labels
         ["session.ended"] = "Session ended",
         ["sandbox.denied"] = "Blocked in sandbox",
         ["sandbox.allowed"] = "Allowed in sandbox",
+        ["launch.waiting"] = "Session waiting for a slot",
+        ["launch.owner-waiting"] = "Session waiting on you",
+        ["launch.returned"] = "Session returned",
+        ["launch.revived"] = "Session brought back",
+        ["launch.session-reported"] = "Session connected",
+        ["launch.viewer-attached"] = "Viewer opened",
+        ["launch.takeover-opened"] = "Takeover opened",
+        ["session.usage"] = "Usage recorded",
+        ["sandbox.limit-hit"] = "Sandbox limit reached",
+        ["workflow.refused"] = "Workflow refused a trigger",
+        ["workflow.shifted"] = "Workflow timers moved",
+        ["workflow.notified"] = "Takeover notice sent",
+        ["workflow.expired"] = "Workflow event expired",
+        ["workflow.heavy"] = "Heavy job slot changed",
+        ["workflow.injection"] = "Step inputs prepared",
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>The item sheet's Decisions section when the item has none.</summary>

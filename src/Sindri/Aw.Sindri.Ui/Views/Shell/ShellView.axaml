@@ -34,6 +34,10 @@
     <StyleInclude Source="avares://Aw.Sindri.Ui/Views/Shell/ShellStyles.axaml" />
     <!-- The state live regions below are live only while their state holds, so their resting text, set once the gate is
          off, is never spoken (docs/csharp/sindri-ui.md "LiveSetting on macOS"). -->
+    <!-- why: the header holds the item sheet's only title, so a long one wraps instead of being cut -->
+    <Style Selector="TextBlock#SheetSubjectText.wraps">
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
     <Style Selector="TextBlock.live-region.live">
       <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
     </Style>
@@ -394,7 +398,7 @@
                 <Border x:Name="SheetTitle" Classes="sheet-title" Grid.Column="1" Focusable="True" VerticalAlignment="Center"
                         AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text"
                         AutomationProperties.Name="{Binding SheetName}">
-                  <TextBlock x:Name="SheetSubjectText" Classes="detail-title" Classes.mono="{Binding SheetTitleIsMono}" Text="{Binding SheetTitle}" TextTrimming="CharacterEllipsis"
+                  <TextBlock x:Name="SheetSubjectText" Classes="detail-title" Classes.mono="{Binding SheetTitleIsMono}" Classes.wraps="{Binding IsItemSheet}" Text="{Binding SheetTitle}" TextTrimming="CharacterEllipsis"
                              ToolTip.Tip="{Binding SheetSubject}" AutomationProperties.AccessibilityView="Raw" />
                 </Border>
                 <Button x:Name="SheetClose" Grid.Column="2" Click="OnCloseSheet" Margin="12,0,0,0"

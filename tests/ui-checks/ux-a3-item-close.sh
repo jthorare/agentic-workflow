@@ -51,6 +51,8 @@ bash "$FIXTURE" up >/dev/null 2>&1 || setup_fail "sindri-ui-fixture up"
 bash "$FIXTURE" items >/dev/null 2>&1 || setup_fail "sindri-ui-fixture items"
 item="$("$PROVE" human items --json 2>&1 | tr -d '\r' | grep -o 'ITM-[0-9a-f]*' | head -1)"
 [ -n "$item" ] || setup_fail "no item in the fixture"
+title="$("$PROVE" human items --json 2>/dev/null | tr -d '\r' | jq -r --arg id "$item" 'first(.. | objects | select(.id? == $id) | .title)')"
+[ -n "$title" ] || setup_fail "no title for $item"
 
 # 2. The real app, drivable, on the fixture's control plane: this checkout's debug build (sindri-app.sh's publish would
 #    make the build the owner's current one), unless AW_SINDRI_UI names a binary.
@@ -69,14 +71,14 @@ APP_WRAPPER_PID=$!
 "$DRIVER" ready --wait-ms 120000 >/dev/null 2>&1 || setup_fail "the app's driver never answered (see $OUT/app.log)"
 
 # 3. Work page: the top bar's page list is a ListBox whose items are named by their label ("Work", shell NavEntry); the page
-#    shows one row per item, each with a title button named "Open ITM-…" (ItemRowViewModel.OpenName).
+#    shows one row per item, each with a title button named "Open <title>" (ItemRowViewModel.OpenName).
 "$DRIVER" click --type ListBoxItem --name Work >"$OUT/nav.log" 2>&1 \
   || setup_fail "the Work nav item was not clicked (driver: $(tr -d '\n' <"$OUT/nav.log" | cut -c1-160))"
 # --contains matches the text an element shows (the row title), not its accessible name: wait for the exact name.
-open=(--type Button --name "Open $item")
+open=(--type Button --name "Open $title")
 "$DRIVER" wait-for "${open[@]}" --state visible --wait-ms 30000 >/dev/null 2>&1 \
-  || setup_fail "the Work page shows no \"Open $item\" button after the nav click"
-"$DRIVER" click "${open[@]}" >/dev/null 2>&1 || setup_fail "the Open $item click was not accepted"
+  || setup_fail "the Work page shows no \"Open $title\" button after the nav click"
+"$DRIVER" click "${open[@]}" >/dev/null 2>&1 || setup_fail "the Open $title click was not accepted"
 # The sheet is up when its Close item button is (a Button named "<label> <id>", ControlViewModel.Name): readiness is the button a user
 # and a screen reader see. The click below goes to the CommandControl itself, the first action of the sheet (CloseItem:done).
 ready=(--type Button --name "Close item $item")
