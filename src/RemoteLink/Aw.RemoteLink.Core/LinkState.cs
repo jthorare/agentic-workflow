@@ -47,6 +47,12 @@ public sealed record LinkState
     /// <summary>Gets why the link failed, in <see cref="LinkPhase.Failed"/>.</summary>
     public LinkFailure? Failure { get; private init; }
 
+    /// <summary>Gets what the last try met, in <see cref="LinkPhase.Reconnecting"/> and after <see cref="LinkFailure.ConnectionLost"/>; null before a try failed, and when the phone's own key was refused.</summary>
+    public LinkFailure? LastTry { get; internal init; }
+
+    /// <summary>Gets a value indicating whether this phone couldn't use its own saved key, so no try reached the computer: in <see cref="LinkPhase.Reconnecting"/> and <see cref="LinkPhase.Failed"/>.</summary>
+    public bool KeyUnusable { get; internal init; }
+
     /// <summary>Gets a cleaned line from the computer or the transport that says more, in <see cref="LinkPhase.Failed"/>; never a secret.</summary>
     public string? Detail { get; private init; }
 
@@ -66,8 +72,10 @@ public sealed record LinkState
     /// <summary>Makes the state of a link that dropped and is made again.</summary>
     /// <param name="attempt">The try, from 1.</param>
     /// <param name="detail">What ended the link, or what the last try met, or null.</param>
+    /// <param name="lastTry">Why the last try failed, or null.</param>
     /// <returns>The state.</returns>
-    public static LinkState Reconnecting(int attempt, string? detail = null) => new(LinkPhase.Reconnecting) { Attempt = attempt, Detail = detail is null ? null : LinkRules.Clean(detail) };
+    public static LinkState Reconnecting(int attempt, string? detail = null, LinkFailure? lastTry = null) =>
+        new(LinkPhase.Reconnecting) { Attempt = attempt, Detail = detail is null ? null : LinkRules.Clean(detail), LastTry = lastTry };
 
     /// <summary>Makes a failed state.</summary>
     /// <param name="failure">Why.</param>
