@@ -14,8 +14,6 @@ internal static class CardMateWords
 
     internal const string UnknownState = "This app doesn't know what the card's agent does now, so it sends nothing. Update the app.";
 
-    internal const string Kept = "The computer is short of memory or disk space. Sindri keeps your message and starts the agent when there is room.";
-
     internal const string Resumed = "Sindri woke the card's agent. It goes on with its conversation and has your text.";
 
     internal const string Started = "Sindri started a new agent for this card. It has your text.";
@@ -49,34 +47,44 @@ internal static class CardMateWords
         return first;
     }
 
-    /// <summary>Whether a refusal can come although an earlier try of the same request arrived. Sindri looks at these before it looks at the request's id.</summary>
-    /// <param name="code">The refusal's code.</param>
-    /// <returns>True when the request keeps its id.</returns>
-    internal static bool MayHaveLanded(string code) => code switch
-    {
-        "SND-BOARD-003" or "SND-API-010" or "SND-API-011" => true,
-        _ => false,
-    };
-
-    /// <summary>Why a text wasn't sent.</summary>
+    /// <summary>Why a text wasn't sent, when that is certain: Sindri never took it.</summary>
     /// <param name="code">The refusal's code.</param>
     /// <param name="detail">Sindri's words, cleaned: only for a code this app doesn't know.</param>
     /// <returns>A sentence.</returns>
-    internal static string NotSent(string code, string detail) => code switch
+    internal static string NotSent(string code, string detail) => string.Equals(code, "SND-WAKE-005", StringComparison.Ordinal) ? CardLabels.TakenId : "Nothing was sent" + Reason(code, detail);
+
+    /// <summary>What a refusal means for a text whose earlier try had no answer, when Sindri couldn't look whether it has the message.</summary>
+    /// <param name="code">The refusal's code.</param>
+    /// <param name="detail">Sindri's words, cleaned.</param>
+    /// <returns>A sentence that claims nothing about the earlier try.</returns>
+    internal static string Unsure(string code, string detail) =>
+        Ended("Sindri refused this try" + Reason(code, detail)) + " An earlier try may have arrived, so your text is still here. Sending it again never delivers it twice.";
+
+    /// <summary>Why Sindri holds a message instead of giving it to the agent now.</summary>
+    /// <param name="code">The refusal's code.</param>
+    /// <param name="detail">Sindri's words, cleaned.</param>
+    /// <returns>A sentence.</returns>
+    internal static string Held(string code, string detail) => string.Equals(code, "SND-WAKE-001", StringComparison.Ordinal)
+        ? "Sindri can't type into the agent that works on this card now. It keeps your message for the agent. Look at its terminal on the computer."
+        : Ended("Sindri keeps your message" + Reason(code, detail));
+
+    private static string Ended(string sentence) => sentence.EndsWith('.') ? sentence : sentence + ".";
+
+    private static string Reason(string code, string detail) => code switch
     {
-        "SND-WAKE-001" => "Nothing was sent, because " + Unreachable,
-        "SND-WAKE-004" => "Nothing was sent, because another agent took over on this card. Check your text and send it again.",
-        "SND-WAKE-005" => CardLabels.TakenId,
-        "SND-WAKE-006" => "Nothing was sent, because too many messages already wait for this card's agent. Send yours when they went in.",
-        "SND-WAKE-008" => "Nothing was sent, because Sindri can't tell whether an earlier message reached the agent. Look at the agent's terminal on the computer first.",
-        "SND-WAKE-009" => "Nothing was sent, because the card's agent is not installed or not signed in on the computer.",
-        "SND-WAKE-010" => "Nothing was sent, because the card's agent is out of usage.",
-        "SND-WAKE-011" => "Nothing was sent, because three tries on this card failed. Look at the card on the computer.",
-        "SND-WAKE-012" => "Nothing was sent, because Sindri doesn't take this phone as the owner's. Pair it again.",
-        NotBuilt => "Nothing was sent, because the Sindri on this computer can't wake a card's agent yet.",
-        "SND-BOARD-003" => "Nothing was sent, because the card is hands-off or was removed.",
-        "SND-API-010" or "SND-API-011" => "Nothing was sent, because Sindri is catching up. Try again in a moment.",
-        _ => "Nothing was sent: " + detail,
+        "SND-WAKE-001" => ", because " + Unreachable,
+        "SND-WAKE-004" => ", because another agent took over on this card. Check your text and send it again.",
+        "SND-WAKE-006" => ", because too many messages already wait for this card's agent. Send yours when they went in.",
+        "SND-WAKE-008" => ", because Sindri can't tell whether an earlier message reached the agent. Look at the agent's terminal on the computer first.",
+        "SND-WAKE-009" => ", because the card's agent is not installed or not signed in on the computer.",
+        "SND-WAKE-010" => ", because the card's agent is out of usage.",
+        "SND-WAKE-011" => ", because three tries on this card failed. Look at the card on the computer.",
+        "SND-WAKE-012" => ", because Sindri doesn't take this phone as the owner's. Pair it again.",
+        NotBuilt => ", because the Sindri on this computer can't wake a card's agent yet.",
+        NoRoom => ", because the computer is short of memory or disk space.",
+        "SND-BOARD-003" => ", because the card is hands-off or was removed.",
+        "SND-API-010" or "SND-API-011" => ", because Sindri is catching up. Try again in a moment.",
+        _ => ": " + detail,
     };
 
     /// <summary>Why a seat takes no text.</summary>
@@ -90,17 +98,21 @@ internal static class CardMateWords
         _ => BoardText.Clean($"{refusal.Detail} {refusal.Fix}".Trim()),
     };
 
-    /// <summary>The shared words of a recovery after a restart of Sindri, which every screen uses.</summary>
+    /// <summary>
+    /// What the card says while Sindri brings its agent back after it lost the agent's session. The first three are the shared words of every screen. The last
+    /// two say what happened and where to go, for a person who sees only the card: both are rows in Needs You.
+    /// </summary>
     /// <param name="recovery">The seat's recovery, or null.</param>
+    /// <param name="wakes">Whether Sindri takes a typed text for the card's agent now. Only then a sentence says so.</param>
     /// <returns>A sentence, or null when nothing recovers or this app doesn't know the state.</returns>
-    internal static string? Recovery(CardSeatRecoveryView? recovery) => recovery switch
+    internal static string? Recovery(CardSeatRecoveryView? recovery, bool wakes) => recovery switch
     {
-        { State: "reconnecting" } => Reconnecting + Waits,
-        { State: "continuing", Conversation: "new" } => "Continuing with a new agent. The old conversation could not be opened." + Waits,
-        { State: "continuing" } => Continuing + Waits,
+        { State: "reconnecting" } => Reconnecting + (wakes ? Waits : string.Empty),
+        { State: "continuing", Conversation: "new" } => "Continuing with a new agent. The old conversation could not be opened." + (wakes ? Waits : string.Empty),
+        { State: "continuing" } => Continuing + (wakes ? Waits : string.Empty),
         { State: "waiting-owner" } => "Waiting for your answer. The agent starts again when you answer.",
-        { State: "needs-check" } => "Sindri stopped in the middle of this step. Did it happen?",
-        { State: "failed" } => "Tried twice. Needs you.",
+        { State: "needs-check" } => "Sindri stopped in the middle of a step of this card and can't tell whether the step was done. Look in Needs You.",
+        { State: "failed" } => "Sindri tried twice to go on with this card and stopped." + (wakes ? " Write to the card's agent here, or look in Needs You." : " Look in Needs You."),
         _ => null,
     };
 

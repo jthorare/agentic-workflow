@@ -19,6 +19,9 @@ internal sealed record CardSeat(CardAgentSeatView? Seat)
     /// <summary>Gets a value indicating whether nothing may be sent: the seat takes no text, or this app doesn't know what it says.</summary>
     internal bool Blocks => There is { } seat && !(IsKnown && !Is(seat.Route, "none"));
 
+    /// <summary>Gets a value indicating whether the seat says something this app doesn't know.</summary>
+    internal bool IsUnknown => There is not null && !IsKnown;
+
     /// <summary>Gets the seat's number, which a wake names so that nothing goes to another agent.</summary>
     internal long Generation => There?.Generation ?? 0;
 
@@ -39,7 +42,7 @@ internal sealed record CardSeat(CardAgentSeatView? Seat)
         null => null,
         _ when !IsKnown => CardMateWords.UnknownState,
         { Route: "none" } closed => CardMateWords.Closed(closed.Refusal),
-        { Recovery: { } recovery } when CardMateWords.Recovery(recovery) is { } words => words,
+        { Recovery: { } recovery } when CardMateWords.Recovery(recovery, Wakes) is { } words => words,
         { Route: "wake" } wakes => CardMateWords.Wakes(wakes),
         _ => null,
     };
