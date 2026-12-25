@@ -6,7 +6,7 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 internal sealed partial class ReviewPageViewModel
 {
     // the answers after which the checks on the screen are old
-    private static readonly string[] Rereads = ["rerun", "partial", "partial-running", "moved"];
+    private static readonly string[] _rereads = ["rerun", "partial", "partial-running", "moved"];
 
     /// <summary>True when a GitHub Actions run of the head failed.</summary>
     public bool CanRerun { get; private set => Set(ref field, value); }
@@ -35,7 +35,7 @@ internal sealed partial class ReviewPageViewModel
             }
 
             RerunText = answer.IsError ? Labels.InstanceRefused(answer.Error) : Labels.ReviewRerun(answer.Value);
-            if (answer.IsSuccess && Rereads.Contains(answer.Value.Outcome, StringComparer.Ordinal))
+            if (answer.IsSuccess && _rereads.Contains(answer.Value.Outcome, StringComparer.Ordinal))
             {
                 await Read(cancellationToken).ConfigureAwait(true);
             }
