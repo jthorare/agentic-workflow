@@ -83,6 +83,24 @@ public sealed partial class CardReplyServiceTests
         Assert.Null((await w.Wakes.Find(Second, Token)).Value);
     }
 
+    [Fact]
+    public async Task A_message_of_a_person_goes_only_to_the_agent_that_person_saw()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var gone = "LCH-" + new string('c', 32);
+        _ = await w.Wakes.Add(new NewCardWake(_card, First, "hash", "for the agent before", "owner") { Launch = gone }, Token);
+
+        var next = await Waker(w).Handle(Wake(Second), Token);
+        Assert.True((await w.Delivery.Pass(Token)).IsSuccess);
+        var waiting = Assert.Single((await Seat(w)).Value.Waiting);
+
+        Assert.Equal("delivered", next.Value.Outcome);
+        Assert.Equal(_launch.Value, (await w.Wakes.Find(Second, Token)).Value!.Launch);
+        Assert.Equal([Line], w.Terminal.Sent);
+        Assert.Equal((First, true), (waiting.Request, waiting.Note is not null));
+    }
+
     private static bool? Kept(Error refusal) =>
         refusal.Extensions?.Where(static m => string.Equals(m.Key, "kept", StringComparison.Ordinal)).Select(static m => (bool?)(m.Value.ValueKind == JsonValueKind.True)).FirstOrDefault();
 
