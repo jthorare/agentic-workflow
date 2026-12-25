@@ -122,7 +122,7 @@ public sealed class BoardFinishedTests
 
         await hub.Finished.ReopenAsync(row, Token);
 
-        Assert.Contains("the card moved", row.FailedText, StringComparison.Ordinal);
+        Assert.Contains("The card moved", row.FailedText, StringComparison.Ordinal);
         _server.BoardWriteError = null;
         await hub.Finished.ReopenAsync(row, Token);
         Assert.Equal((string.Empty, string.Empty), (row.FailedText, hub.Finished.FailedText));
