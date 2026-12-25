@@ -97,6 +97,7 @@ public sealed class NeedsYouOneReadTests
         Assert.Equal("waiting 3m", shell.Inbox.FooterRight);
         Assert.Contains(nameof(row.Details), raised, StringComparer.Ordinal);
         Assert.Contains(row.Details, static d => string.Equals(d.Value, "3m", StringComparison.Ordinal));
+        Assert.NotEmpty(shell.Attention.Tray.Rows);
         Assert.All(shell.Attention.Tray.Rows, static r => Assert.Contains("3m", r.Label, StringComparison.Ordinal));
     }, Token);
 
