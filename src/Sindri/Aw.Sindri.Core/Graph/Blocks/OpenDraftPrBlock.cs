@@ -56,8 +56,8 @@ public sealed class OpenDraftPrBlock(IDraftPullPort pulls) : IGraphBlock
     /// <returns>The branch name.</returns>
     public static string BranchOf(BoardCardId card) => "sindri/" + card.Value;
 
-    /// <summary>A title as one line: line breaks and other control characters become spaces. It is not cut here, because the cut comes after the redaction (<see cref="Cut"/>).</summary>
-    /// <param name="text">The 'title' value.</param>
+    /// <summary>A title as one line: line breaks and other control characters become spaces. The port calls it after the redaction and before the cut (<see cref="Cut"/>).</summary>
+    /// <param name="text">The title, already redacted.</param>
     /// <returns>The line; empty when the text holds nothing to show.</returns>
     public static string OneLine(string text)
     {
@@ -145,10 +145,11 @@ public sealed class OpenDraftPrBlock(IDraftPullPort pulls) : IGraphBlock
             return SindriErrors.GraphBlockFailed.With($"{TypeName} needs a valid 'card'");
         }
 
-        var title = OneLine(ConfigValues.Text(context.Config["title"]) ?? string.Empty);
-        return title.Length == 0
+        // why the text as written: the port redacts it first and makes one line of it after, so a line break can't keep a secret from the redaction
+        var title = ConfigValues.Text(context.Config["title"]) ?? string.Empty;
+        return OneLine(title).Length == 0
             ? SindriErrors.GraphBlockFailed.With($"{TypeName} needs a 'title'")
-            : new DraftPullAsk(context.RunId, from, card, title, ConfigValues.Text(context.Config["body"]) ?? string.Empty);
+            : new DraftPullAsk(context.RunId, from, card, title, ConfigValues.Text(context.Config["body"]) ?? string.Empty) { Item = context.Item ?? 0 };
     }
 
     // why no reference: one would let an earlier step's text choose whose branch goes out

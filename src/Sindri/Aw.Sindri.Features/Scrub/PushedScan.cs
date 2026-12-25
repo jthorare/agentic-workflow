@@ -8,7 +8,7 @@ using Aw.Sindri.Core.Workflow.Engine.Runtime;
 namespace Aw.Sindri.Features.Scrub;
 
 /// <summary>
-/// The scan of 'scrub --pushed' (issue 5377): each commit the remote does not have, on its own, because a secret added in one commit and removed in the next still reaches the remote. It fails closed: a commit
+/// The scan of 'scrub --pushed' (issue 5377): each commit the remote does not have, its added lines and its message (issue 6266), on its own, because a secret added in one commit and removed in the next still reaches the remote. It fails closed: a commit
 /// it can't list or read in full is SND-SCRUB-008, never a pass.
 /// </summary>
 /// <param name="commits">The commits the remote does not have.</param>
@@ -21,16 +21,22 @@ internal sealed class PushedScan(IOutgoingCommits commits, IDiffContent diff, IS
     private const string EmptyTreeSha1 = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
     private const string EmptyTreeSha256 = "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321";
 
+    // why 'origin': Sindri's own push goes to the URL of the checkout's origin, so only what origin's branches hold is known to be there
+    private const string OwnRemote = "origin";
+
+    // The place a finding in a commit's message names, where a finding in a file names the file.
+    private const string MessagePath = "commit message";
+
     public async ValueTask<Result<Unit>> Outgoing(string checkout, string sha, string? remoteSha, CancellationToken cancellationToken)
     {
-        var scanned = await Run(checkout, [remoteSha is null ? sha : $"{sha}:{remoteSha}"], cancellationToken).ConfigureAwait(false);
+        var scanned = await Run(checkout, [remoteSha is null ? sha : $"{sha}:{remoteSha}"], OwnRemote, cancellationToken).ConfigureAwait(false);
         return scanned.IsError ? scanned.Error : Unit.Value;
     }
 
-    internal async ValueTask<Result<ScrubResponse>> Run(string? repo, IReadOnlyList<string> pushed, CancellationToken cancellationToken)
+    internal async ValueTask<Result<ScrubResponse>> Run(string? repo, IReadOnlyList<string> pushed, string? remote, CancellationToken cancellationToken)
     {
         var folder = repo ?? ".";
-        var outgoing = await Outgoing(folder, pushed, cancellationToken).ConfigureAwait(false);
+        var outgoing = await Outgoing(folder, pushed, remote, cancellationToken).ConfigureAwait(false);
         if (outgoing.IsError)
         {
             return outgoing.Error;
@@ -39,7 +45,7 @@ internal sealed class PushedScan(IOutgoingCommits commits, IDiffContent diff, IS
         List<string> found = [];
         foreach (var commit in outgoing.Value)
         {
-            var added = await OwnLines(folder, commit, cancellationToken).ConfigureAwait(false);
+            var added = await Published(folder, commit, cancellationToken).ConfigureAwait(false);
             if (added.IsError)
             {
                 return SindriErrors.ScrubPushUnreadable.With($"commit {Short(commit)} can't be scanned: {scrubber.Scrub(added.Error.Message)}");
@@ -55,7 +61,7 @@ internal sealed class PushedScan(IOutgoingCommits commits, IDiffContent diff, IS
     }
 
     // The commits of every pushed ref, each once.
-    private async ValueTask<Result<IReadOnlyList<OutgoingCommit>>> Outgoing(string folder, IReadOnlyList<string> pushed, CancellationToken cancellationToken)
+    private async ValueTask<Result<IReadOnlyList<OutgoingCommit>>> Outgoing(string folder, IReadOnlyList<string> pushed, string? remote, CancellationToken cancellationToken)
     {
         Dictionary<string, OutgoingCommit> all = new(StringComparer.Ordinal);
         foreach (var text in pushed)
@@ -65,7 +71,7 @@ internal sealed class PushedScan(IOutgoingCommits commits, IDiffContent diff, IS
                 return SindriErrors.ScrubPushUnreadable.With("a pushed ref is not <sha> or <sha>:<remote sha> with full commit ids");
             }
 
-            var missing = await commits.NotOnRemote(folder, reference.Sha, reference.RemoteSha, remote: null, cancellationToken).ConfigureAwait(false);
+            var missing = await commits.NotOnRemote(folder, reference.Sha, reference.RemoteSha, remote, cancellationToken).ConfigureAwait(false);
             if (missing.IsError)
             {
                 return missing.Error;
@@ -78,6 +84,25 @@ internal sealed class PushedScan(IOutgoingCommits commits, IDiffContent diff, IS
         }
 
         return Results.Success<IReadOnlyList<OutgoingCommit>>([.. all.Values]);
+    }
+
+    // What a push publishes of one commit: the lines it added, and its message.
+    private async ValueTask<Result<IReadOnlyList<AddedLine>>> Published(string folder, OutgoingCommit commit, CancellationToken cancellationToken)
+    {
+        var added = await OwnLines(folder, commit, cancellationToken).ConfigureAwait(false);
+        if (added.IsError)
+        {
+            return added.Error;
+        }
+
+        var message = await commits.Message(folder, commit.Sha, cancellationToken).ConfigureAwait(false);
+        if (message.IsError)
+        {
+            return message.Error;
+        }
+
+        IReadOnlyList<AddedLine> all = [.. added.Value, .. message.Value.Split('\n').Select(static (text, at) => new AddedLine(MessagePath, at + 1, text.TrimEnd('\r')))];
+        return Results.Success(all);
     }
 
     // The lines that are new against every parent: what a merge brings in from a parent belongs to that parent's commits, which are scanned themselves or are on the remote already.

@@ -24,7 +24,7 @@ internal sealed class ScrubService(ITextScrubber scrubber, ISecretFinder finder,
             ScrubMode.Stdin => new ScrubResponse(scrubber.Scrub(request.Text)),
             ScrubMode.Staged => await Staged(request, cancellationToken).ConfigureAwait(false),
             ScrubMode.InstallPreCommit => await Install(request, cancellationToken).ConfigureAwait(false),
-            ScrubMode.Pushed => await pushedScan.Run(request.Repo, request.Pushed ?? [], cancellationToken).ConfigureAwait(false),
+            ScrubMode.Pushed => await pushedScan.Run(request.Repo, request.Pushed ?? [], remote: null, cancellationToken).ConfigureAwait(false),
             _ => throw new ArgumentOutOfRangeException(nameof(request)),
         };
     }
