@@ -249,10 +249,7 @@ internal sealed partial class HomeRowsViewModel : ObservableObject
         }
 
         _emptyGroup = group;
-        if (_emptyGroup is not null)
-        {
-            _emptyGroup.PropertyChanged += OnEmptyGroupChanged;
-        }
+        _emptyGroup?.PropertyChanged += OnEmptyGroupChanged;
     }
 
     private void OnEmptyGroupChanged(object? sender, PropertyChangedEventArgs e)
