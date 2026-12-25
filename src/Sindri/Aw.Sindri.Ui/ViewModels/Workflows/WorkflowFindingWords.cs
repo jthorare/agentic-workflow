@@ -24,8 +24,6 @@ internal static class WorkflowFindingWords
         ["GRAPH-NODE-004"] = ("{T} cannot carry on after a failure, because it has two exits.", "Turn off carrying on after failure, or add a step after both exits."),
         ["GRAPH-NODE-005"] = ("{T} cannot skip an item: it is not inside a loop.", "Put it between a loop and its collect step, or choose stop or continue."),
         ["GRAPH-BLOCK-001"] = ("{T} is a kind of step this Sindri does not have.", "Replace it with another kind of step."),
-        ["GRAPH-CALL-001"] = ("{T} would start this same workflow again, so it could not finish.", "Choose a different workflow for this step to run."),
-        ["GRAPH-CALL-002"] = ("{T} runs a workflow with the same name as this one, so it may start itself.", "Choose a different workflow for this step to run."),
         ["GRAPH-EDGE-001"] = ("{T} has a connection to a step that is not there.", "Remove the connection, or add the step."),
         ["GRAPH-EDGE-002"] = ("{T} has a connection from an exit it does not have.", "Reconnect it from one of its own exits."),
         ["GRAPH-CODE-001"] = ("{T} has code that does not compile.", "Open the step and fix the code at the line it names."),
@@ -58,7 +56,7 @@ internal static class WorkflowFindingWords
     // The codes whose own words cannot say what is wrong: a compiler error with its line, a cron, a condition, a value, a setting, a repository or connection name. Their server message stays reachable under Details.
     private static readonly HashSet<string> _withDetails = new(StringComparer.Ordinal)
     {
-        "GRAPH-CALL-001", "GRAPH-CODE-001", "GRAPH-CRON-001", "GRAPH-COND-001", "GRAPH-REF-002", "GRAPH-CONFIG-001", "GRAPH-REPO-001", "GRAPH-REPO-002", "GRAPH-NAME-001", "GRAPH-NAME-002",
+        "GRAPH-CODE-001", "GRAPH-CRON-001", "GRAPH-COND-001", "GRAPH-REF-002", "GRAPH-CONFIG-001", "GRAPH-REPO-001", "GRAPH-REPO-002", "GRAPH-NAME-001", "GRAPH-NAME-002",
     };
 
     /// <summary>True when the server's message carries what the product words cannot, so the view keeps it under Details.</summary>

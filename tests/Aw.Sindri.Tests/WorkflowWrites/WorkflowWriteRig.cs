@@ -22,11 +22,11 @@ internal sealed class WorkflowWriteRig : IDisposable
 
     private readonly IDisposable _caller;
 
-    public WorkflowWriteRig(bool realBlocks = false, bool flowAndCodeBlocks = false, bool callBlocks = false)
+    public WorkflowWriteRig(bool realBlocks = false, bool flowAndCodeBlocks = false)
     {
         Harness = new SliceHarness();
         Workflows = new InMemoryWorkflowStore(Harness.Clock);
-        Checker = new FixedChecker(callBlocks ? CallValidator() : realBlocks ? RealValidator(flowAndCodeBlocks) : Validator());
+        Checker = new FixedChecker(realBlocks ? RealValidator(flowAndCodeBlocks) : Validator());
         Log = new WorkflowChangeLog(Harness.Store, Harness.Held, Harness.Events, Harness.Callers);
         _caller = Harness.Callers.EnterService("workflow-write-test");
     }
@@ -62,10 +62,6 @@ internal sealed class WorkflowWriteRig : IDisposable
         blocks: GraphBlockRegistry.Standard(new BlockFakes.RecordingNotifyPort(), new BlockFakes.ScriptedModelPort("{}"), more: flowAndCodeBlocks ? [CallTool(), new CreateItemBlock(new FlowFakes.RecordingItemPort()), new CodeBlock(runner: null!)] : [CallTool()]).Types,
         cron: (cron, zone) => CronExpression.TryParse(cron, zone, out _, out var problem) ? null : problem,
         condition: text => ConditionExpression.TryParse(text, out var expression, out var error) ? new ConditionParse(Error: null, expression!.References) : new ConditionParse(error, []));
-
-    // manual and run_workflow, which the fixture blocks lack and the standard set leaves to the host
-    private static GraphValidator CallValidator() => Validator(blocks: GraphBlockRegistry.Standard(new BlockFakes.RecordingNotifyPort(), new BlockFakes.ScriptedModelPort("{}"),
-        more: GraphBlockRegistry.FlowBlocks(new FlowFakes.MemorySeenStore(), new FlowFakes.RecordingItemPort(), new FlowFakes.ScriptedCallPort(), new FlowFakes.ScriptedHttpPort())).Types);
 
     private static CallToolBlock CallTool() => new(new FakeRunningToolkits([]), new NoConnections());
 
