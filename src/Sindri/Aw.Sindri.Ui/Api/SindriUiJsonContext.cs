@@ -200,6 +200,8 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Reviews.ReviewFixSent))]
 [JsonSerializable(typeof(Reviews.ReviewActionSend))]
 [JsonSerializable(typeof(Reviews.ReviewActionRan))]
+[JsonSerializable(typeof(Reviews.ReviewRerunSend))]
+[JsonSerializable(typeof(Reviews.ReviewRerun))]
 [JsonSerializable(typeof(Reviews.ReviewSend))]
 [JsonSerializable(typeof(Reviews.ReviewSent))]
 [JsonSerializable(typeof(Reviews.ReviewActionWorkflowPayload))]

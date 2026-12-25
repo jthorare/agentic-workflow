@@ -1,8 +1,6 @@
 using System.Diagnostics;
-using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Services;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Reviews;
@@ -28,7 +26,7 @@ internal sealed class SendReviewService(ICallerContextAccessor callers, IReviewR
             return refusal;
         }
 
-        var link = await Link(request, cancellationToken).ConfigureAwait(false);
+        var link = await ReviewPullLink.Find(repos, facts, $"{request.Owner}/{request.Repo}", request.Number, cancellationToken).ConfigureAwait(false);
         if (link.IsError)
         {
             return link.Error;
@@ -38,30 +36,6 @@ internal sealed class SendReviewService(ICallerContextAccessor callers, IReviewR
             [.. (request.Comments ?? []).Select(static c => new PullReviewComment(c.Path, c.Line, c.Body))], "sindri.review:" + request.Send);
         var outcome = await gate.Alone(() => pulls.SubmitReview(review, cancellationToken), cancellationToken).ConfigureAwait(false);
         return outcome.IsError ? outcome.Error : new SendReviewResponse(Word(outcome.Value));
-    }
-
-    private async ValueTask<Result<string>> Link(SendReviewRequest request, CancellationToken cancellationToken)
-    {
-        var slug = $"{request.Owner}/{request.Repo}";
-        var synced = await repos.Synced(cancellationToken).ConfigureAwait(false);
-        if (synced.IsError)
-        {
-            return synced.Error;
-        }
-
-        if (!synced.Value.Contains(slug, StringComparer.OrdinalIgnoreCase))
-        {
-            return SindriErrors.ReviewNotSynced.With($"Sindri doesn't sync {slug}. Add it to context.sources.github.repos.");
-        }
-
-        var read = await facts.ReadPulls(cancellationToken).ConfigureAwait(false);
-        if (read.IsError)
-        {
-            return read.Error;
-        }
-
-        var record = read.Value.Pulls.FirstOrDefault(p => string.Equals(p.Repo, slug, StringComparison.OrdinalIgnoreCase) && p.Number == request.Number);
-        return record?.Url is { } link ? link : SindriErrors.ReviewPrNotFound.With($"{slug}#{request.Number.ToString(CultureInfo.InvariantCulture)}: PR not found");
     }
 
     private static PullReviewVerdict VerdictOf(string verdict) => verdict switch

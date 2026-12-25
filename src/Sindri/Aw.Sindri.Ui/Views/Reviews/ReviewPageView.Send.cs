@@ -46,6 +46,8 @@ internal sealed partial class ReviewPageView
         }
     }
 
+    private void OnRerunChecks(object? sender, RoutedEventArgs e) => _ = Page?.RerunChecks(CancellationToken.None);
+
     private void OnSendReview(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { Tag: string verdict })

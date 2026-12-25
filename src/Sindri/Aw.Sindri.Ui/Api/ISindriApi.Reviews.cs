@@ -60,6 +60,15 @@ internal partial interface ISindriApi
     /// <returns>How it ended (sent, already-sent, moved or line-refused), the API's refusal, or SND-UI-002/003.</returns>
     public Task<Result<ReviewSent>> SendReview(Uri api, string repo, int number, ReviewSend send, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/reviews/{owner}/{repo}/{number}/rerun (issue 3099): run the failed checks of a head again. Only a person may.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="repo">owner/name.</param>
+    /// <param name="number">The PR number.</param>
+    /// <param name="send">The head on the screen.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>How it ended, the API's refusal, or SND-UI-002/003.</returns>
+    public Task<Result<ReviewRerun>> RerunReviewChecks(Uri api, string repo, int number, ReviewRerunSend send, CancellationToken cancellationToken);
+
     /// <summary>GET /sindri/reviews/settings?project= (review page spec §7, Ph9): one project's review settings, as written and as resolved.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="project">The project's id.</param>

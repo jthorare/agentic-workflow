@@ -15,7 +15,7 @@ internal static class ReviewSendScenarios
     private static readonly string _head = new('a', 40);
 
     /// <summary>The (slug, scenario) pairs of this class.</summary>
-    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [("reviews-send", "sent"), ("reviews-send", "moved"), ("reviews-send", "invalid")];
+    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [("reviews-send", "sent"), ("reviews-send", "moved"), ("reviews-send", "invalid"), ("reviews-rerun", "rerun-moved")];
 
     /// <summary>Whether <paramref name="slug"/> and <paramref name="scenario"/> belong to this class.</summary>
     public static bool Handles(string slug, string scenario) => All.Contains((slug, scenario));
@@ -34,6 +34,11 @@ internal static class ReviewSendScenarios
     /// <summary>Runs the scenario against <paramref name="host"/> and returns the body to compare.</summary>
     public static async Task<string> Body(GoldenHost host, string scenario, CancellationToken ct)
     {
+        if (string.Equals(scenario, "rerun-moved", StringComparison.Ordinal))
+        {
+            return (await host.Http.Ask(Post("/sindri/reviews/acme/api/1/rerun", $$"""{"head":"{{new string('b', 40)}}"}""", ItemScenarios.Human(host)))).Body;
+        }
+
         _ = ct;
         var head = string.Equals(scenario, "moved", StringComparison.Ordinal) ? new string('b', 40) : _head;
         var verdict = string.Equals(scenario, "invalid", StringComparison.Ordinal) ? "merge" : "approve";

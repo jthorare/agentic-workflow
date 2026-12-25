@@ -1,6 +1,7 @@
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.RecordReviewReceipt;
+using Aw.Sindri.Features.RerunReviewChecks;
 using Aw.Sindri.Features.RunReviewAction;
 using Aw.Sindri.Features.SendReview;
 using Aw.Sindri.Features.SendReviewFix;
@@ -19,6 +20,9 @@ internal static class ReviewRows
         new(ActionId.From("SendReview"), typeof(SendReviewRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/reviews/{owner}/{repo}/{number}/review", ShellRows.Form("sindri review send <pr>"), "ready"),
+        new(ActionId.From("RerunReviewChecks"), typeof(RerunReviewChecksRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
+            "POST", "/sindri/reviews/{owner}/{repo}/{number}/rerun", ShellRows.Form("sindri review rerun <pr>"), "ready"),
         new(ActionId.From("SendReviewFix"), typeof(SendReviewFixRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/reviews/{owner}/{repo}/{number}/fix", ShellRows.Form("sindri review fix <pr> <text>"), "ready"),

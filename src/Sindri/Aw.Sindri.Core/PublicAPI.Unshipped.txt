@@ -33338,3 +33338,5 @@ Aw.Sindri.Core.Graph.Runs.GraphAnswer.Note.init -> void
 Aw.Sindri.Core.Events.WorkflowAnsweredPayload.Note.get -> string?
 Aw.Sindri.Core.Events.WorkflowAnsweredPayload.Note.init -> void
 const Aw.Sindri.Core.Answers.QuestionDelivery.NoteMax = 16000 -> int
+Aw.Sindri.Core.Reviews.ReviewPullLink
+static Aw.Sindri.Core.Reviews.ReviewPullLink.Find(Aw.Sindri.Core.Reviews.IReviewRepos! repos, Aw.Sindri.Core.Reviews.IReviewFacts! facts, string! slug, int number, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>>

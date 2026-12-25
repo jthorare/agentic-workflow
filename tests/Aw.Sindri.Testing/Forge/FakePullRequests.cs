@@ -195,8 +195,11 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     {
         Calls.Add("RerunChecks");
         Reruns.Add((link, sha));
-        return Done(Locate(link).Map(_ => 0));
+        return Done(Locate(link).Map(_ => RerunCount));
     }
+
+    /// <summary>How many checks <see cref="RerunChecks"/> says it asked to run again.</summary>
+    public int RerunCount { get; set; }
 
     /// <summary>Plays the reviewer: adds an inline thread to the pull request at a link.</summary>
     /// <param name="link">The pull request's link.</param>

@@ -35,5 +35,8 @@ internal static class ReviewRoutes
     /// <summary>POST: send one review of one PR (issue 3099).</summary>
     internal static string Send(string repo, int number) => Page(repo, number) + "/review";
 
+    /// <summary>POST: run the failed checks again.</summary>
+    internal static string Rerun(string repo, int number) => Page(repo, number) + "/rerun";
+
     internal static string Action(string repo, int number) => Page(repo, number) + "/action";
 }
