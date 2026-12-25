@@ -4,7 +4,6 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Worktrees;
-using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Worktrees;
 
