@@ -351,7 +351,7 @@ public sealed class CardReplyWaitingTests : IDisposable
         await _talk.Read();
 
         Assert.Equal(typed.Length == 0 ? ("go on", null) : (typed, "go on"), (_talk.Draft, _talk.Kept));
-        Assert.Equal(CardLabels.Released, _talk.Note);
+        Assert.Equal("Sindri no longer lists your last reply, so it was released here or on the computer. Sindri has no proof that it arrived. Look at the agent's terminal before you send it again.", _talk.Note);
         Queues();
         _talk.Draft = "go on";
         await _talk.Send.Run();
@@ -469,7 +469,7 @@ public sealed class CardReplyWaitingTests : IDisposable
         Says(Ready);
         await _talk.Read();
 
-        Assert.Equal(("go on", CardLabels.Released), (_talk.Draft, _talk.Note));
+        Assert.Equal(("go on", "Sindri no longer lists your last reply, so it was released here or on the computer. Sindri has no proof that it arrived. Look at the agent's terminal before you send it again."), (_talk.Draft, _talk.Note));
     }
 
     // A reply that waited and then turned uncertain, while the box holds what was typed since.

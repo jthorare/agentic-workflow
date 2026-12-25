@@ -92,20 +92,76 @@ public sealed class CardReplyTakeBackTests : IDisposable
         Assert.True(_talk.ShowsBox);
     }
 
-    // why: a read tells only the start of a longer text, so a take back would destroy the rest
+    // why: the answer to a take back holds the whole message (CancelCardWakeResponse.Text), so the start a read tells is enough to offer it
     [Theory]
     [InlineData(79)]
     [InlineData(80)]
-    public async Task A_text_this_phone_holds_only_the_start_of_cannot_be_taken_back(int length)
+    public async Task A_text_this_phone_holds_only_the_start_of_comes_back_whole(int length)
     {
+        var whole = new string('x', 200);
         Says(Waits("a", new string('x', length), "owner"));
         await _talk.Read();
-        Answers("cancelled");
+        _sindri.On(Cancel, $$"""{"requestId":"a","card":"card_1","outcome":"cancelled","text":"{{whole}}"}""");
 
-        Assert.False(Assert.Single(_talk.Waiting).CanTakeBack);
+        Assert.True(Assert.Single(_talk.Waiting).CanTakeBack);
         await TakeBack();
 
-        Assert.Empty(_sindri.Sent);
+        _ = Assert.Single(_sindri.Sent);
+        Assert.Contains(whole, _talk.Kept, StringComparison.Ordinal);
+        Assert.Equal(CardLabels.TookBack, _talk.Note);
+    }
+
+    // why: what Sindri stored is what would have gone to the agent, so it wins over what this phone remembers
+    [Fact]
+    public async Task A_text_of_this_phone_comes_back_as_Sindri_stored_it()
+    {
+        await Waiting("go on with token abc");
+        _sindri.On(Cancel, """{"requestId":"a","card":"card_1","outcome":"cancelled","text":"go on with token [redacted]"}""");
+
+        await TakeBack();
+
+        Assert.Equal("go on with token [redacted]", _talk.Draft);
+    }
+
+    // The two refusals of SqliteCardWakes.Cancel, with Sindri's own sentences.
+    [Theory]
+    [InlineData("SND-WAKE-014", HttpStatusCode.NotFound, "No message with that request id", "Not taken back. No message with that request id")]
+    [InlineData("SND-WAKE-013", HttpStatusCode.Conflict, "That message is sent already", CardLabels.OnItsWay)]
+    public async Task A_refused_take_back_of_a_text_this_phone_does_not_hold_says_why_and_the_row_stays(string code, HttpStatusCode status, string detail, string words)
+    {
+        Says(Waits("a", new string('x', 80), "owner"));
+        await _talk.Read();
+        _sindri.On(Cancel, $$"""{"type":"about:blank","title":"{{code}}","status":{{(int)status}},"detail":"{{detail}}"}""", status);
+
+        await TakeBack();
+
+        Assert.Equal(words, _talk.Note);
+        Assert.Equal("a", Assert.Single(_talk.Waiting).Id);
+        Assert.Null(_talk.Kept);
+    }
+
+    // A reply waits for an agent that ended. Sindri says so in its own words; the reply can be taken back and a new one isn't blocked.
+    [Theory]
+    [InlineData("""{"availability":"ready","route":"terminal","target":"t2","waiting":[{"replyId":"a","note":"Another agent works on this card now. Send it to that one, or take it back.","text":"rebase first","from":"phone"}]}""", "Another agent works on this card now. Send it to that one, or take it back.", "t2")]
+    [InlineData("""{"availability":"unavailable","reason":"No agent of this card is running.","canWait":true,"target":"t9","waiting":[{"replyId":"a","note":"Waiting, no agent runs. You can take the message back.","text":"rebase first","from":"phone"}]}""", "Waiting, no agent runs. You can take the message back.", "t9")]
+    public async Task A_reply_whose_agent_ended_keeps_waiting_and_a_new_reply_goes_out(string state, string note, string target)
+    {
+        Says(state);
+        _sindri.On(Reply, $$"""{"replyId":"x","outcome":"queued","note":"{{Held}}"}""");
+
+        await _talk.Read();
+        var row = Assert.Single(_talk.Waiting);
+        Assert.Equal((note, true, true), (row.Note, row.CanTakeBack, _talk.ShowsBox));
+        _talk.Draft = "a new one";
+        Assert.True(_talk.CanSend);
+        await _talk.Send.Run().WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, TestContext.Current.CancellationToken);
+
+        using var body = JsonDocument.Parse(Assert.Single(_sindri.Sent));
+        Assert.Equal(target, body.RootElement.GetProperty("expectedTarget").GetString());
+        Assert.Contains(_talk.Waiting, static w => string.Equals(w.Id, "a", StringComparison.Ordinal));
+        Answers("cancelled");
+        await _talk.Waiting.First(static w => string.Equals(w.Id, "a", StringComparison.Ordinal)).TakeBack.Run().WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, TestContext.Current.CancellationToken);
+        Assert.Equal(CardLabels.TookBack, _talk.Note);
     }
 
     [Theory]
