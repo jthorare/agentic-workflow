@@ -39,9 +39,17 @@ internal sealed partial class BoardAdvanceQuestion : UserControl
 #pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
     private async void OnConfirm(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is BoardCardViewModel card)
+        if (DataContext is not BoardCardViewModel card)
         {
-            await card.ConfirmAdvanceAsync(CancellationToken.None).ConfigureAwait(true);
+            return;
+        }
+
+        // why: the move takes this control off the board, so both are looked up before it
+        var (board, panel) = (this.FindAncestorOfType<BoardView>(), this.FindAncestorOfType<BoardCardDetailPanel>());
+        await card.ConfirmAdvanceAsync(CancellationToken.None).ConfigureAwait(true);
+        if (board?.FocusCard(card) != true)
+        {
+            _ = panel?.DetailCloseButton.Focus(NavigationMethod.Tab);
         }
     }
 #pragma warning restore MA0155

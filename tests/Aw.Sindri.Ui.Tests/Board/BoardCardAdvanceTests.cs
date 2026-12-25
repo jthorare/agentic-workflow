@@ -169,7 +169,7 @@ public sealed class BoardCardAdvanceTests
         await card.RunPrimaryQuickActionAsync(Token);
         Assert.False(card.IsAskingAdvance);   // nor does it ask again
 
-        moving.SetResult(null);
+        moving.SetResult(result: null);
         await drag;
         await card.RunPrimaryQuickActionAsync(Token);
         Assert.True(card.IsAskingAdvance);

@@ -18,7 +18,7 @@ internal sealed partial class BoardCardViewModel
         AutoMoveNote = BoardText.Clean(card.Card.AutoMove?.Text);
         _sessions = card.Sessions ?? [];
         _worktrees = card.Worktrees ?? [];
-        (_working, _statusWord) = (card.WorkingSessions, card.Status?.Word);
+        (_working, _prMerged, _ranAgent) = (card.WorkingSessions, card.PrMerged, card.HadAgent);
         Draw(card.Pr, card.Card.Column, card.Card.Title, (_sessions.Count, _worktrees.Count), card.RexBlocks);
     }
 
@@ -29,7 +29,7 @@ internal sealed partial class BoardCardViewModel
         PrimaryPr = BoardText.Clean(card.Pr.Pr);
         _sessions = card.Sessions ?? [];
         _worktrees = card.Worktrees ?? [];
-        (_working, _statusWord) = (card.WorkingSessions, card.Status?.Word);
+        _working = card.WorkingSessions;
         Draw(card.Pr, card.Column, card.Pr.Title, (_sessions.Count, _worktrees.Count), card.RexBlocks);
     }
 
@@ -140,11 +140,11 @@ internal sealed partial class BoardCardViewModel
         return hash >= 0 ? pr[hash..] : pr;
     }
 
-    private string BuildStatusLine() =>
-        IsStarting ? "Starting agent…"
-        : IsFailed ? FailedStatusLine()
-        : IsWaiting ? WaitingStatusLine()
-        : BuildIdleOrPrStatusLine();
+    private string BuildStatusLine()
+    {
+        var line = IsStarting ? "Starting agent…" : IsFailed ? FailedStatusLine() : IsWaiting ? WaitingStatusLine() : BuildIdleOrPrStatusLine();
+        return line.Length == 0 ? MergedStatusLine : line;
+    }
 
     private string FailedStatusLine() =>
         _pr?.Conflict == true ? $"Conflicts · {PrNumberText}"
@@ -166,7 +166,7 @@ internal sealed partial class BoardCardViewModel
     {
         if (IsPrMerged)
         {
-            return $"Merged · PR {PrNumberText}";
+            return MergedStatusLine;
         }
 
         if (IsSessionOnly)
@@ -294,5 +294,5 @@ internal sealed partial class BoardCardViewModel
         }
     }
 
-    private string BuildName() => string.Join(", ", new[] { Title, PrText, LatestRunText }.Concat(Chips.Select(static c => c.Text)).Concat([WorkText, AutoMoveNote]).Where(static t => t.Length > 0));
+    private string BuildName() => string.Join(", ", new[] { Title, PrText, LatestRunText }.Concat(Chips.Select(static c => c.Text)).Concat([MergeNote, WorkText, AutoMoveNote]).Where(static t => t.Length > 0));
 }

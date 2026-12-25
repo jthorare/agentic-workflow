@@ -98,7 +98,8 @@ internal sealed class OpenPrBoardComposer(
         var prOnly = await PrOnly(unbound, local, (inputs.Sync, now, live, running), statuses, cancellationToken).ConfigureAwait(false);
         var leftBehind = statuses.Values.Count(s => s.Radar is not null && !handsOff.Contains(s.Pr));
         var removed = Removed(local, board.Id);
-        return new ComposedBoard(board, cards, prOnly, leftBehind, inputs.Snapshot.Github)
+        var known = await WithClosedPulls(cards, cancellationToken).ConfigureAwait(false);
+        return new ComposedBoard(board, known, prOnly, leftBehind, inputs.Snapshot.Github)
         {
             Removed = removed.Count > 0 ? removed : null,
             SessionOnly = board.Assignee is null && live.SessionOnly.Count > 0 ? live.SessionOnly : null,
@@ -135,6 +136,16 @@ internal sealed class OpenPrBoardComposer(
         }
 
         return (cards, handsOff);
+    }
+
+    // why: a bound PR that isn't open merged, was closed or has no record, and only the stored records tell which (issue 6340)
+    private async ValueTask<List<BoardCardView>> WithClosedPulls(List<BoardCardView> cards, CancellationToken cancellationToken)
+    {
+        var gone = cards.Where(static c => c.Pr is null).Select(static c => c.Card.PrimaryPr).OfType<string>().Select(Key).Distinct(StringComparer.Ordinal).ToList();
+        var closed = await pulls.Closed(gone, cancellationToken).ConfigureAwait(false);
+        return closed.Count == 0
+            ? cards
+            : [.. cards.Select(c => c is { Pr: null, Card.PrimaryPr: { } pr } && closed.TryGetValue(Key(pr), out var pull) ? c with { PrMerged = pull.Merged } : c)];
     }
 
     // open PRs no card is bound to, newest first: a draft parks in Drafts, the rest wait In Review

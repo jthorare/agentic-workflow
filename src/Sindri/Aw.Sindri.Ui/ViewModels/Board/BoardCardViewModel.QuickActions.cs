@@ -135,7 +135,7 @@ internal sealed partial class BoardCardViewModel
     internal async Task ExecuteQuickActionAsync(BoardCardQuickAction action, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(action);
-        if (_runningQuickAction || !IsDraggable || (IsHandsOff && action.IsAutomation))
+        if (IsBusyFor(action) || !IsDraggable || (IsHandsOff && action.IsAutomation))
         {
             return;
         }
@@ -145,6 +145,9 @@ internal sealed partial class BoardCardViewModel
             await RunQuickActionAsync(action, cancellationToken).ConfigureAwait(true);
         }
     }
+
+    // a second move waits for the first one, however that was started
+    private bool IsBusyFor(BoardCardQuickAction action) => _runningQuickAction || (_moving && action.Kind == BoardCardQuickActionKind.MoveToColumn);
 
     private async Task RunQuickActionAsync(BoardCardQuickAction action, CancellationToken cancellationToken)
     {

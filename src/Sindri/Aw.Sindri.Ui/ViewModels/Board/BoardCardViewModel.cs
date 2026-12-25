@@ -223,13 +223,13 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     public bool HasStatusLine => StatusLine.Length > 0;
 
     /// <summary>True when the status line draws in blue (agent working).</summary>
-    public bool IsStatusActive => IsActive && !IsDoneColumn;
+    public bool IsStatusActive => IsActive && !IsDoneColumn && !IsPrMerged;
 
     /// <summary>True when the status line draws in amber (waiting for you).</summary>
-    public bool IsStatusWaiting => IsWaiting && !IsDoneColumn;
+    public bool IsStatusWaiting => IsWaiting && !IsDoneColumn && !IsPrMerged;
 
     /// <summary>True when the status line draws in red (failing CI / conflicts).</summary>
-    public bool IsStatusFailed => IsFailed && !IsDoneColumn;
+    public bool IsStatusFailed => IsFailed && !IsDoneColumn && !IsPrMerged;
 
     /// <summary>True when the status line draws in green (PR open and healthy).</summary>
     public bool IsStatusOk => !IsStatusActive && !IsStatusWaiting && !IsStatusFailed && !IsDoneColumn && !IsPrMerged && HasPr;
@@ -293,7 +293,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
         : IsWaiting ? "Waiting"
         : IsSessionOnly ? (IsActive ? "Running" : "Idle")
         : IsActive ? "Working"
-        : IsPrMerged ? MergedWord
+        : IsPrMerged ? "Merged"
         : IsDoneColumn ? "Done"
         : HasPr ? "PR open"
         : "Idle";

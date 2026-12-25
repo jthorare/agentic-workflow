@@ -28,6 +28,9 @@ internal sealed record BoardLifecycleStage(string Label, string Glyph, BoardStag
     /// <summary>Why the step has no answer; null when it has one.</summary>
     public string? Tip => State == BoardStageState.Unknown ? Labels.BoardMergeNotKnown : null;
 
+    /// <summary>The step's accessible name: its label, then its state in words, or why it has none.</summary>
+    public string Name => $"{Label}: {Word(State)}";
+
     /// <summary>Computes the 4-stage lifecycle rail for a card from what is known about it. The column alone says only that the card left Todo (issue 6340).</summary>
     internal static IReadOnlyList<BoardLifecycleStage> Build(BoardCardViewModel card, bool isDraft)
     {
@@ -53,7 +56,11 @@ internal sealed record BoardLifecycleStage(string Label, string Glyph, BoardStag
             return BoardStageState.Done;
         }
 
-        return card.IsFailed ? BoardStageState.Failed : card.IsWaiting ? BoardStageState.Waiting : card.IsActive ? BoardStageState.Active : BoardStageState.Open;
+        return card.IsFailed ? BoardStageState.Failed
+            : card.IsWaiting ? BoardStageState.Waiting
+            : card.IsActive ? BoardStageState.Active
+            : card.IsAgentGone ? BoardStageState.Done
+            : BoardStageState.Open;
     }
 
     private static BoardStageState PrState(BoardCardViewModel card, bool isDraft)
@@ -81,11 +88,22 @@ internal sealed record BoardLifecycleStage(string Label, string Glyph, BoardStag
         return isDraft ? BoardStageState.Pending : BoardStageState.Open;
     }
 
-    // why: the server sends live state only for an open PR, so a linked one without it merged, closed or wasn't read
     private static BoardStageState MergedState(BoardCardViewModel card) =>
         card.IsPrMerged ? BoardStageState.Done
-        : card.ShowsPr && !card.HasPr ? BoardStageState.Unknown
+        : card.IsMergeNotKnown ? BoardStageState.Unknown
         : BoardStageState.Pending;
+
+    private static string Word(BoardStageState state) => state switch
+    {
+        BoardStageState.Done or BoardStageState.Merged => "done",
+        BoardStageState.Open => "open",
+        BoardStageState.Active => "running",
+        BoardStageState.Waiting => "waiting for you",
+        BoardStageState.Failed => "failed",
+        BoardStageState.Unknown => Labels.BoardMergeNotKnown,
+        BoardStageState.Pending => "not reached",
+        _ => "not reached",
+    };
 
     private static BoardLifecycleStage Stage(string label, BoardStageState state, bool sep) =>
         new(
