@@ -30,15 +30,17 @@ internal sealed partial class WorkflowsPage
         }
     }
 
-    private async void OnRunInputStartKey(object? sender, KeyEventArgs e)
+#pragma warning restore MA0155
+
+    // why not async: it is added in code, and MA0147 refuses an async void delegate; the start is the button's own
+    private void OnRunInputStartKey(object? sender, KeyEventArgs e)
     {
-        if (DataContext is WorkflowsPageViewModel page && e.Key == Key.Enter && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        if (e.Key == Key.Enter && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
             e.Handled = true;
-            await page.StartWithInput(CancellationToken.None).ConfigureAwait(true);
+            OnRunInputStart(sender, e);
         }
     }
-#pragma warning restore MA0155
 
     private void OnRunInputKey(object? sender, KeyEventArgs e)
     {
