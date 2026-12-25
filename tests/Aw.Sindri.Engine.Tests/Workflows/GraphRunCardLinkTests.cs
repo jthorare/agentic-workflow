@@ -84,7 +84,7 @@ public sealed class GraphRunCardLinkTests
         var run = WorkflowRunId.From("nightly@1:1");
         var row = new WorkflowRun(run, WorkflowId.From("WF-" + new string('1', 32)), 1, trigger, WorkflowRunStatus.Queued, Outputs: null, Error: null, ItemId: null, KnownInstants.Epoch, EndedAt: null) { Mode = mode };
         Assert.True((await _runs.Insert(row, Token)).IsSuccess);
-        var activities = new GraphRunActivities(_runs, workflows: null!, queue: null!, new GraphMirror(_harness.Store, _harness.Held, _harness.Events), cards: _cards);
+        var activities = new GraphRunActivities(_runs, workflows: null!, queue: null!, new GraphMirror(_harness.Store, _harness.Held, _harness.Events), new GraphRunAftermath(items: null!, boards: null!, _cards));
         await new ActivityEnvironment().RunAsync(() => activities.BeginAsync(run));
         return run;
     }

@@ -1,7 +1,6 @@
 using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
-using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Rerun;
 using Aw.Sindri.Core.Graph.Runs;
@@ -19,11 +18,10 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="workflows">Where the revisions live.</param>
 /// <param name="queue">Starts the next queued run when one ends.</param>
 /// <param name="mirror">Appends the events to the ledger.</param>
-/// <param name="aftermath">Repairs the item links of a run that ended (issue 2588) and moves the board card of one that succeeded (issue 5567); null does nothing.</param>
+/// <param name="aftermath">Repairs the item links of a run that ended (issue 2588) and moves the board card of one that succeeded (issue 5567), and links a run that starts on the card it names (issue 6294); null does nothing.</param>
 /// <param name="budget">Resolves the token budget a run walks with and keeps it; null takes the spec's alone.</param>
 /// <param name="receipts">Says a command of a failed node was interrupted; null adds nothing.</param>
-/// <param name="cards">Links a run that names a board card on that card (issue 6294); null links nothing.</param>
-internal sealed class GraphRunActivities(IWorkflowRunStore runs, IWorkflowStore workflows, IGraphQueueAdvance queue, GraphMirror mirror, GraphRunAftermath? aftermath = null, GraphRunBudget? budget = null, ICommandReceipts? receipts = null, IBoardWritePort? cards = null)
+internal sealed class GraphRunActivities(IWorkflowRunStore runs, IWorkflowStore workflows, IGraphQueueAdvance queue, GraphMirror mirror, GraphRunAftermath? aftermath = null, GraphRunBudget? budget = null, ICommandReceipts? receipts = null)
 {
     private readonly GraphRunBudget _budget = budget ?? new(budgets: null, frozen: null);
 
@@ -101,19 +99,10 @@ internal sealed class GraphRunActivities(IWorkflowRunStore runs, IWorkflowStore 
         }
 
         await mirror.AppendStarted(row, cancel).ConfigureAwait(false);
-        await LinkOnCard(row, cancel).ConfigureAwait(false);
-    }
-
-    // why: every start ends here (the app, the command line, MCP, a board rule, a re-run), and only a run that really starts. A test run writes nothing.
-    private async Task LinkOnCard(WorkflowRun run, CancellationToken cancellationToken)
-    {
-        if (cards is null || !string.Equals(run.Mode, WorkflowRunMode.Live, StringComparison.Ordinal) || CardBoundRun.CardOf(run.Trigger) is not { } card)
+        if (aftermath is not null)
         {
-            return;
+            await aftermath.AfterStart(row, cancel).ConfigureAwait(false);
         }
-
-        // a card that refuses (hands-off, removed) is no reason to fail the run; a board rule has linked its run already, and the second link is not recorded
-        _ = await cards.LinkCard(new BoardCardToLink(card, BoardCardLinkKind.Run, run.Id.Value, From: "run start"), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Writes one node run row and mirrors it as started, finished or failed ('skipped' and 'cancelled' are finished rows with that status).</summary>
