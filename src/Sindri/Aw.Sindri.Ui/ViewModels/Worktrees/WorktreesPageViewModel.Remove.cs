@@ -28,6 +28,37 @@ internal sealed partial class WorktreesPageViewModel
         return false;
     }
 
+    // Remove was pressed. The row may come from memory, so the question is asked on what git says now: a person must not delete on an old "clean".
+    private async Task Ask(WorktreeRowViewModel row, CancellationToken cancellationToken)
+    {
+        if (_url is not { } url)
+        {
+            return;
+        }
+
+        (NoteText, ErrorText, ErrorCode) = (string.Empty, string.Empty, string.Empty);
+        var read = await _api.ReadWorktrees(url, row.View.Repo, cancellationToken).ConfigureAwait(true);
+        if (read.IsError)
+        {
+            Fail(Labels.WorktreeRemoveFailed, read.Error);
+            return;
+        }
+
+        // why by id: a list read that ended meanwhile made new rows, and the question still belongs on this tree's row, where the person looks
+        var at = Rows.Select(static (r, i) => (r, i)).Where(p => string.Equals(p.r.View.WorktreeId, row.View.WorktreeId, StringComparison.Ordinal)).Select(static p => (int?)p.i).FirstOrDefault() ?? -1;
+        var now = read.Value.Worktrees.FirstOrDefault(w => string.Equals(w.WorktreeId, row.View.WorktreeId, StringComparison.Ordinal));
+        if (at < 0 || now is null)
+        {
+            await Refresh(url, cancellationToken).ConfigureAwait(true);   // the tree is gone
+            return;
+        }
+
+        var fresh = Row(now);
+        Rows[at] = fresh;
+        fresh.AskRemove();
+        Focus(fresh);
+    }
+
     // A remove: the API's refusal keeps the row and shows in the banner; one that worked reads the list again and moves focus to the row that took its place.
     private async Task Remove(WorktreeRowViewModel row, CancellationToken cancellationToken)
     {
