@@ -295,3 +295,12 @@ Aw.Sindri.Core.Launch.ISlotWaits.Waited(string! worktree, System.DateTimeOffset 
 Aw.Sindri.Core.Launch.SlotWaits
 static Aw.Sindri.Core.Launch.SlotWaits.Waited(System.Collections.Generic.IEnumerable<string!>! finished, System.Collections.Generic.IEnumerable<(System.DateTimeOffset Since, string! Folder)>! waiting, string! worktree, System.DateTimeOffset since, System.DateTimeOffset now) -> System.TimeSpan
 static Aw.Sindri.Core.Launch.SlotWaits.Extra(System.TimeSpan waited, System.TimeSpan limit, System.TimeSpan added) -> System.TimeSpan
+Aw.Sindri.Core.Launch.LaunchFolders
+static Aw.Sindri.Core.Launch.LaunchFolders.Of(string! repoPath, Aw.Sindri.Core.Launch.LaunchId launch, string? recorded, bool sandboxed) -> string!
+static Aw.Sindri.Core.Launch.LaunchFolders.Opened(string! repoPath, Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+Aw.Sindri.Core.Events.LaunchStarted.Folder.get -> string?
+Aw.Sindri.Core.Events.LaunchStarted.Folder.init -> void
+Aw.Sindri.Core.Launches.LaunchRow.Folder.get -> string?
+Aw.Sindri.Core.Launches.LaunchRow.Folder.init -> void
+Aw.Sindri.Core.Launch.StartedLaunch.Folder.get -> string?
+Aw.Sindri.Core.Launch.StartedLaunch.Folder.init -> void

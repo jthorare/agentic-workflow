@@ -44,4 +44,8 @@ public sealed record LaunchStarted(
     /// <summary>The node's id in that run, else null; left out when null.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Node { get; init; }
+
+    /// <summary>The folder a session the owner opened works in (a resume starts there); null for a Step's and for launches recorded before the field.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Folder { get; init; }
 }
