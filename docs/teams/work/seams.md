@@ -22,7 +22,7 @@ One field on every card of `GET /sindri/boards/{board}` and `GET /sindri/board-c
 | `word` | one of the words below | what the chip says |
 | `tone` | `quiet`, `active`, `waiting`, `failed`, `ok` | the colour |
 | `line` | text, 90 characters at most | the one small line, for example `Build · step 3 of 6 · 12 min` |
-| `since` | UTC time, or left out | when an agent began to work or ask, or the run ended; the screen counts the minutes from it |
+| `since` | UTC time, or null | when an agent began to work or ask, or the run ended; the screen counts the minutes from it |
 | `needsYou` | boolean | true only when a person must act |
 | `stage`, `step`, `steps` | text, number, number, or null | the place in the workflow |
 
