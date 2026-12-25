@@ -249,13 +249,6 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
         new("bindings[].filter.titleContains"), new("bindings[].inputMap", EveryString: true),
     ]);
 
-    /// <summary>POST /sindri/boards/{board}/bindings, state update and board_binding_* MCP writes for a fenced caller: action name, filter strings and input templates.</summary>
-    internal static FencePlan BoardBinding { get; } = new("sindri:board",
-    [
-        new("binding.actionName"), new("binding.filter.issueKeyPrefix"), new("binding.filter.sourceKind"),
-        new("binding.filter.titleContains"), new("binding.inputMap", EveryString: true),
-    ]);
-
     /// <summary>GET /sindri/home for a fenced caller: each row's title and fact texts. A lane's question or an alert's words came from another program, and an agent session reads them (issue 4918, aw-meta owner queue bridge).</summary>
     internal static FencePlan HomeRows { get; } = new("sindri:decision",
     [
