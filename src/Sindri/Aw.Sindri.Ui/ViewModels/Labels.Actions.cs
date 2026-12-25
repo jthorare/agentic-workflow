@@ -210,7 +210,7 @@ internal static partial class Labels
         ["SyncSources"] = "Sync context sources",
         ["AttachArtifact"] = "Attach artifact",
         ["ValidateProfile"] = "Validate profile",
-    }.ToFrozenDictionary(StringComparer.Ordinal);
+    }.Concat(WakeActions()).ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>The Health page's catalog section.</summary>
     internal const string ActionsCard = "Actions";
