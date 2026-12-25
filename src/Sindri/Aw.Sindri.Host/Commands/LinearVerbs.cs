@@ -87,25 +87,39 @@ internal sealed class LinearVerbs(ControlPlaneClient client, Output output, Func
         }
 
         var (opened, set) = Values(command, read.Value.Value);
-        var sent = await Send(command.Key, opened, set, ct).ConfigureAwait(false);
-        if (sent.IsError && command.Over is { } over && LinearEditConflict.Confirmed(sent.Error, over, opened) is { } confirmed)
+        var hidden = LinearEditConflict.Hidden(read.Value.Value, opened);
+
+        // why: with --over nothing may be written before Linear's text is checked against the code, so the first send is one Linear can't match
+        var probe = opened.Keys.ToDictionary(static k => k, static _ => Text(LinearEditConflict.Unmatchable), StringComparer.Ordinal);
+        var sent = await Send(command.Key, command.Over is null ? opened : probe, set, ct).ConfigureAwait(false);
+        if (sent.IsError && command.Over is { } over && LinearEditConflict.Confirmed(sent.Error, over, hidden) is { } confirmed)
         {
             sent = await Send(command.Key, confirmed, set, ct).ConfigureAwait(false);
         }
 
         if (sent.IsError)
         {
-            var exit = await Refused(output, sent.Error).ConfigureAwait(false);
-            if (LinearEditConflict.Help(sent.Error, opened) is { } help)
-            {
-                await output.Notice(help).ConfigureAwait(false);
-            }
-
-            return exit;
+            return await Conflicted(command.Key, sent.Error, probe, set, hidden, ct).ConfigureAwait(false);
         }
 
         await Warned(output, sent.Value.Value.Warning).ConfigureAwait(false);
         return command.Json ? await output.Raw(sent.Value.Body, 0).ConfigureAwait(false) : await output.Text($"edited {command.Key}\n", 0).ConfigureAwait(false);
+    }
+
+    // the refusal, then for a title or a description Linear's text as it is now and the way on
+    private async Task<int> Conflicted(string key, Error refusal, Dictionary<string, JsonElement> probe, Dictionary<string, JsonElement> set, bool hidden, CancellationToken ct)
+    {
+        var exit = await Refused(output, refusal).ConfigureAwait(false);
+        if (LinearEditConflict.Concerns(refusal))
+        {
+            var now = await Send(key, probe, set, ct).ConfigureAwait(false);
+            if (now.IsError && LinearEditConflict.Help(now.Error, hidden) is { } help)
+            {
+                await output.Notice(help).ConfigureAwait(false);
+            }
+        }
+
+        return exit;
     }
 
     // the values just read as the opened ones, and the given ones as the new
@@ -129,7 +143,7 @@ internal sealed class LinearVerbs(ControlPlaneClient client, Output output, Func
     }
 
     // The route answers 200 with the applied change (LinearChangeApplied, never the service's LinearChangeResult) and a conflict as the problem 409 SND-LINEAR-409.
-    private Task<Result<ApiAnswer<LinearChangeApplied>>> Send(string key, IReadOnlyDictionary<string, JsonElement> opened, IReadOnlyDictionary<string, JsonElement> set, CancellationToken ct) =>
+    private Task<Result<ApiAnswer<LinearChangeApplied>>> Send(string key, Dictionary<string, JsonElement> opened, Dictionary<string, JsonElement> set, CancellationToken ct) =>
         client.Post<ChangeLinearIssueBody, LinearChangeApplied>(Route(key) + "/change", new ChangeLinearIssueBody(opened, set), ct);
 
     /// <summary>Says on stderr that a write is in Linear although Sindri kept no copy (SND-LINEAR-013) or no event (any other code) of it, so nobody sends it again. Prints nothing without a warning.</summary>

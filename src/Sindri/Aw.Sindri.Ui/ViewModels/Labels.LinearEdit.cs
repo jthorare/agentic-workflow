@@ -119,7 +119,7 @@ internal static partial class Labels
     /// <param name="key">The issue.</param>
     /// <param name="fields">"title", "description" or both.</param>
     /// <returns>"Linear's description of ENG-12 holds more than the text you edited. Saving would delete that."</returns>
-    internal static string LinearLeftOutHeadline(string key, string fields) => $"Linear's {fields} of {key} holds more than the text you edited. Saving would delete that.";
+    internal static string LinearLeftOutHeadline(string key, string fields) => $"Linear's {fields} of {key} {(fields.Contains(" and ", StringComparison.Ordinal) ? "hold" : "holds")} more than the text you edited. Saving would delete that.";
 
     /// <summary>One conflicting field's values.</summary>
     /// <param name="linear">What Linear has.</param>

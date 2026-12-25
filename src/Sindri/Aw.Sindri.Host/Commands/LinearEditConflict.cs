@@ -3,42 +3,52 @@ using System.Text;
 using System.Text.Json;
 using Aw.Context.Core.Sync;
 using Aw.Kernel;
+using Aw.Redaction;
+using Aw.Sindri.Core.Text;
+using Aw.Sindri.Features.LinearIssues;
 
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
-/// The way on after 'linear edit' met a conflict (#6175): the verb prints Linear's own title or description as the 409 carries it (fenced for a session) and a code of exactly that text. The same edit with '--over &lt;code&gt;'
-/// sends that text as the opened value, so it replaces what was shown and nothing newer: a change in Linear since has another code.
+/// The way on after 'linear edit' met a conflict (#6175). The verb asks the route again with opened values Linear can't hold, so the refusal carries Linear's own title or description (fenced for a session) and nothing is
+/// written. It prints that text and a code of exactly that text. The same edit with '--over &lt;code&gt;' asks the same way first and writes only when Linear's text still has that code, with that text as the opened value.
 /// </summary>
 internal static class LinearEditConflict
 {
-    /// <summary>The opened values for the second send.</summary>
+    /// <summary>The opened value no text in Linear equals.</summary>
+    public const string Unmatchable = "\0";
+
+    /// <summary>True when the text read holds a part nobody was shown: the store withheld it, or redacted a secret from it.</summary>
+    /// <param name="read">The issue as the store serves it.</param>
+    /// <param name="opened">The stored values of the fields being edited.</param>
+    /// <returns>Whether Linear's text must be neither printed nor replaced.</returns>
+    public static bool Hidden(GetLinearIssueResponse read, IReadOnlyDictionary<string, JsonElement> opened) =>
+        read.Title.Contains(read.Record, StringComparison.Ordinal)   // why: a withheld record is stored with its key as the title
+        || opened.Values.Any(static v => v.GetString() is { } text && (text.Contains("[REDACTED:", StringComparison.Ordinal) || text.Contains(RecordBatches.WithheldComment, StringComparison.Ordinal)));
+
+    /// <summary>Whether a refusal carries a title or a description of Linear's.</summary>
     /// <param name="error">The route's refusal.</param>
+    /// <returns>True for a conflict in one of them.</returns>
+    public static bool Concerns(Error error) => Shown(error).Count > 0;
+
+    /// <summary>The opened values for the write.</summary>
+    /// <param name="error">The refusal of the values Linear can't hold.</param>
     /// <param name="code">The code given with '--over'.</param>
-    /// <param name="opened">The values of the first send, the stored copy's.</param>
-    /// <returns>The values with Linear's text in place of each differing one, or null when the code isn't that of the text the refusal shows.</returns>
-    public static IReadOnlyDictionary<string, JsonElement>? Confirmed(Error error, string code, IReadOnlyDictionary<string, JsonElement> opened)
+    /// <param name="hidden">What <see cref="Hidden"/> said.</param>
+    /// <returns>Linear's text of each field, or null when the code isn't that of this text or the text must not be replaced.</returns>
+    public static Dictionary<string, JsonElement>? Confirmed(Error error, string code, bool hidden)
     {
         var linear = Shown(error);
-        if (linear.Count == 0 || Hidden(opened) || !string.Equals(Code(linear), code, StringComparison.Ordinal))
-        {
-            return null;
-        }
-
-        var values = new Dictionary<string, JsonElement>(opened, StringComparer.Ordinal);
-        foreach (var (field, text) in linear)
-        {
-            values[field] = text;
-        }
-
-        return values;
+        return linear.Count == 0 || hidden || Secret(linear) || !string.Equals(Code(linear), code, StringComparison.Ordinal)
+            ? null
+            : linear.ToDictionary(static f => f.Field, static f => f.Text, StringComparer.Ordinal);
     }
 
     /// <summary>The lines to print under a conflict.</summary>
-    /// <param name="error">The route's refusal.</param>
-    /// <param name="opened">The values that were sent as opened.</param>
+    /// <param name="error">The refusal of the values Linear can't hold.</param>
+    /// <param name="hidden">What <see cref="Hidden"/> said.</param>
     /// <returns>Linear's text and the way on, or null when the refusal shows no title or description.</returns>
-    public static string? Help(Error error, IReadOnlyDictionary<string, JsonElement> opened)
+    public static string? Help(Error error, bool hidden)
     {
         var linear = Shown(error);
         if (linear.Count == 0)
@@ -46,15 +56,16 @@ internal static class LinearEditConflict
             return null;
         }
 
-        if (Hidden(opened))
+        if (hidden || Secret(linear))
         {
-            return "Sindri's copy has a redacted or withheld part, so this edit can't be sent from here (fix: edit it in Linear)";
+            return "Linear's text has a secret or a withheld part, so this edit can't be sent from here (fix: edit it in Linear)";
         }
 
         var help = new StringBuilder();
         foreach (var (field, text) in linear)
         {
-            _ = help.Append(field).Append(" in Linear now:\n").Append(Printable(text.GetString()!)).Append('\n');   // why: Shown keeps strings only
+            var shown = SafeText.Escape(text.GetString()!.Replace("\r\n", "\n", StringComparison.Ordinal)).Replace("\r", "\\x0D", StringComparison.Ordinal);   // why: Shown keeps strings only
+            _ = help.Append(field).Append(" in Linear now:\n").Append(shown).Append('\n');
         }
 
         return help.Append("to put yours in its place, run the same edit again with --over ").Append(Code(linear)).Append(" (what yours leaves out is deleted in Linear)").ToString();
@@ -70,13 +81,10 @@ internal static class LinearEditConflict
                 .Where(static f => f.Text.ValueKind == JsonValueKind.String && (string.Equals(f.Field, "title", StringComparison.Ordinal) || string.Equals(f.Field, "description", StringComparison.Ordinal)))];
     }
 
-    // why: a secret or a withheld text was never shown, so the verb neither prints Linear's own nor replaces it
-    private static bool Hidden(IReadOnlyDictionary<string, JsonElement> opened) =>
-        opened.Values.Any(static v => v.GetString() is { } text && (text.Contains("[REDACTED:", StringComparison.Ordinal) || text.Contains(RecordBatches.WithheldComment, StringComparison.Ordinal)));
+    // why: the clean drops link addresses and comments before it redacts, so a secret in one leaves no mark in the stored copy; Linear's own text is checked as it is
+    private static bool Secret(List<(string Field, JsonElement Text)> linear) =>
+        linear.Exists(static f => Redactor.Default.Scrub(f.Text.GetString()!).Outcome != ScrubOutcome.Clean);   // why: Shown keeps strings only
 
     private static string Code(List<(string Field, JsonElement Text)> linear) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\0', linear.Select(static f => f.Field + '\0' + f.Text.GetString())))))[..12];
-
-    // why: Linear's own text may hold terminal control characters
-    private static string Printable(string text) => new([.. text.Where(static c => c is '\n' or '\t' || !char.IsControl(c))]);
 }
