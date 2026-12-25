@@ -60,6 +60,25 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
+    public async Task A_waiting_wake_reaches_the_resumed_conversation_of_the_agent_its_sender_saw()
+    {
+        var w = await World.Start(_home.Path, session: "claude-code/talk-1");
+        using var caller = w.Slice.Callers.Enter(Caller("phone"));
+        w.Views.Session = SessionId.From("talk-1");
+        _ = w.Views.Unborn.Add(_runLaunch);
+        _ = w.Files.Reporting.Add(_launch);
+        var seen = (await Seat(w, session: "claude-code/talk-1")).Value.Generation;
+        var queued = await Waker(w, session: "claude-code/talk-1").Handle(Wake(First) with { ExpectSeat = seen }, Token);
+        _ = w.Views.Ended.Add(_launch);
+        w.Views.Unborn.Clear();
+
+        Assert.True((await w.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal("queued", queued.Value.Outcome);
+        Assert.Equal([Line], w.Terminal.Sent);
+    }
+
+    [Fact]
     public async Task A_resumed_conversation_raises_the_number_and_it_is_the_same_when_read_again()
     {
         var w = await World.Start(_home.Path, session: "claude-code/talk-1");

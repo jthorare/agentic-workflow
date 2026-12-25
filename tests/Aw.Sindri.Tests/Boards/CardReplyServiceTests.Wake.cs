@@ -254,12 +254,12 @@ public sealed partial class CardReplyServiceTests
     private static WakeCardAgentRequest Wake(string id, string source = "owner", string text = Line, string? key = null, string? when = null) =>
         new(id, source, text, _card.Value, EventKey: key, When: when);
 
-    private static WakeCardAgentService Waker(World w, bool handsOff = false)
+    private static WakeCardAgentService Waker(World w, bool handsOff = false, string? session = null)
     {
         var gate = new FakeCardAutomationGate();
         gate.Put(new BoardCardRow(_card, BoardId.From("brd-1"), "Todo", "Test", IssueKey: null, PrimaryPr: null, HandsOff: handsOff, Version: 1, KnownInstants.Epoch));
         var live = new CardLiveAgent(w.Targets, w.Wakes, w.Delivery, new OneLaunch(over: w.Views), w.Files, new PassThroughScrubber());
-        return new WakeCardAgentService(new OneCard(), gate, w.Wakes, new WakeRights(w.Slice.Callers, live), live);
+        return new WakeCardAgentService(new OneCard(session), gate, w.Wakes, new WakeRights(w.Slice.Callers, live), live);
     }
 
     /// <summary>The views of <see cref="LiveLaunch"/>, which also find its one launch by id.</summary>

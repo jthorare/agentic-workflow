@@ -32,7 +32,7 @@ Request:
 | `text` | 1 to 4,000 characters | Required. May be empty when `provider`, `model` or `effort` is sent (L24), or when there are `attachments` (L46). What the agent is told. Stored redacted. Text from a PR or an issue is fenced as untrusted by the server. |
 | `source` | `owner`, `phone`, `pr-event`, `mate`, `workflow` | Required. Decides the fence and the wording. It grants nothing: rights come from the caller. An agent session that writes `owner` or `phone` gets `SND-WAKE-012`. So does the home Mate: it arrives as `human:mate`, so the server also looks at `IsMate`. The home Mate can still write to a card's agent: with `source: mate` and `when` as `turnEnd`, its text goes in at the end of the turn or waits in the queue. |
 | `eventKey` | text, 200 characters at most | Required for `pr-event`: for example `ci_failed:<head sha>` or `conflict:<head sha>:<base sha>`. One wake per card and key, whoever asks. |
-| `expectSeat` | integer | Optional. The `generation` the caller saw. If it differs, nothing is sent. Required with `provider`, `model` or `effort`, and with `when: now` or `interrupt`. |
+| `expectSeat` | integer | Optional. The `generation` the caller saw. If it differs, nothing is sent. Required with `provider`, `model` or `effort`, and with `when: now` or `interrupt`. Only the owner and the paired phone may send it today. From `mate`, `workflow` or `pr-event` it answers `SND-WAKE-099`: their waiting message could reach a later agent. |
 | `provider`, `model`, `effort` | as in seam 2 | Optional, from L24 on. Left out, everything stays as it is. New values switch the agent on the seat; the same values are a normal wake. Only the owner and the paired phone may send them; the server looks at the caller, not at `source`. |
 | `when` | `turnEnd`, `now`, `interrupt` | Optional; `turnEnd` when left out. `now` types into the running turn. `interrupt` stops the turn, waits for the proof that it ended, then sends. The step stays the same running step: the stopped turn is not its end and not its failure. Only the owner and the paired phone may send the last two; the server looks at the caller, not at `source`. |
 | `attachments` | list of ids | Optional, from L46. Files kept with `POST /sindri/attachments`, which takes the card. Without a card the file is for the home Mate. The agent gets their paths. An unknown id, or one of another card, is refused and nothing is sent. |
@@ -53,6 +53,8 @@ Answer `200` (repeated requests too) or `202` while the agent starts:
 **A lost agent, and an uncertain message (#6386).** An agent that Sindri lost and whose session is still there keeps the seat: a wake answers `SND-WAKE-001` with the launch, says what the person can do, and keeps the message in the queue. The seat is free when a finished scan no longer has the session; no scan, a failed scan or a timeout means "can't tell". `POST /sindri/boards/cards/{card}/reply/release` also takes the `requestId` of an uncertain wake, from the owner or the paired phone only; that message is never sent again.
 
 **A reply that waits (POST .../reply and GET /sindri/board-cards/{card}).** `reply.waiting` lists the waiting replies in their order: `{replyId, note, text, from}`, with `text` the first 80 characters (fenced for an agent session) and `from` `owner`, `phone` or the caller's id. A person's waiting reply goes only to the agent that person saw, or to a launch that continues its conversation; while another agent has the card it keeps waiting, says so in `note`, and holds nothing back. `reply.canWait` is there when no agent runs and a Claude Code session of the card can be resumed; a reply then takes `reply.target` and `accepts:["queued"]`. The first version queues only for agents that report the end of their turn (Claude Code). A message taken back answers `cancelled`; a repeat of a released one says to send it again with a new id.
+
+**A message that waits, and a new session.** A resumed conversation gets the message that waited for it. A different agent does not get a message of the owner or the phone.
 
 **Take a message back.** `POST /sindri/agents/wake/cancel` with `{requestId}`. Only the owner and the paired phone may call it. It works while the message waits, and answers `200` with `requestId`, `card` and the outcome `cancelled`. The answer also has `text`, the whole message as stored (redacted), so the box can show it again; it is there only with `cancelled`, also on a repeated call.
 
@@ -128,7 +130,7 @@ Promises:
 
 | Field | Values |
 |---|---|
-| `generation` | integer, 0 when the card never had an agent |
+| `generation` | integer, 0 when the card never had an agent. It goes up with each new session, a resumed one too, and never falls. A session linked to the card by hand raises it too. |
 | `occupant` | `step`, `mate` or `none` |
 | `state` | `none`, `starting`, `working`, `asking`, `idle`, `reconnecting`, `continuing`, `paused` (needs a person), `ended`. During a switch: `starting` |
 | `route` | `reply`, `wake` or `none`: where typed text goes now |
@@ -152,7 +154,7 @@ A question is open and no agent runs (an `ask_owner` step): `route` is `wake` an
 
 `ownerPrompt` comes from the prompt hook of #5998, which writes `.owner-prompted` only for the owner's own prompt. L4 writes it for a Mate's launch too, with an id and a time. The card's Mate may pass on an answer only when `ownerPrompt.at` is later than the question. The file stops honest mistakes. It is no proof against an agent that wants to cheat, so it never allows a merge or spend by itself.
 
-Event: `card.agent.changed` (public: `card`, `generation`, `occupant`, `state`). It invalidates the `card` view. Text is never in it.
+Event: `card.agent.changed` (public: `card`, `generation`, `occupant`, `state`). It invalidates the `card` view. Text is never in it. It is not built yet (#6709): until it is, a client reads the seat again.
 
 The paired phone may call three routes: wake, take back and this read. `linux` adds them to `RemoteScope` and to the golden file `allowed-routes.txt` in the same PR (L4). `POST /sindri/attachments` stays closed to the phone.
 
