@@ -38,13 +38,22 @@ internal static partial class CommandTable
             ["index", "duplicates", .. var rest] => await DuplicatesCommand.Run(rest, host.Services, output, ct).ConfigureAwait(false),   // in process: reads the code index file and git, never starts or contacts serve (issue 4928)
             ["index", .. var rest] => await Index(client, output, host).Run(rest, ct, signals.Again).ConfigureAwait(false),
             ["library", .. var rest] => await new LibraryVerbs(Index(client, output, host), client, output).Run(rest, ct, signals.Again).ConfigureAwait(false),
-            ["review", "receipt", .. var rest] => await new ReviewReceiptVerbs(client, output, host.Start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),   // a Sindri-launched reviewer's receipt (issue 5222): never starts serve
+            ["review", .. var rest] => await Review(rest, api, host, ct).ConfigureAwait(false),   // review fix, action, receipt and readiness (#4859, #5222)
             ["artifact", .. var rest] => await new ArtifactVerbs(client, output, host.Start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),   // 'artifact attach': the owner's proofs to a PR; never starts serve
-            ["review", "readiness", .. var rest] => await ReviewReadinessCommand.Run(rest, host.Services, output, ct).ConfigureAwait(false),   // in process: reads the forge and the local records, never starts or contacts serve (issue 5222)
             ["transcripts", .. var rest] => await TranscriptsCommand.Run(rest, host.Services, output, fence: TranscriptsCommand.Fenced(session), ct).ConfigureAwait(false),   // in process: reads the transcript files, never starts or contacts serve; fenced unless a person is on a terminal
             _ => await UnknownVerb(args, output).ConfigureAwait(false),
         };
     }
+
+    /// <summary>'sindri review fix|action|receipt|readiness …'.</summary>
+    private static Task<int> Review(string[] rest, (ControlPlaneClient Client, Output Output) api, (IServiceProvider Services, StartCommand Start) host, CancellationToken ct) => rest switch
+    {
+        ["fix", .. var args] => new ReviewWriteVerbs(api.Client, api.Output, host.Start.EnsureRunning).Fix(args, ct),
+        ["action", .. var args] => new ReviewWriteVerbs(api.Client, api.Output, host.Start.EnsureRunning).Action(args, ct),
+        ["receipt", .. var args] => new ReviewReceiptVerbs(api.Client, api.Output, host.Start.EnsureRunning).Run(args, ct),
+        ["readiness", .. var args] => ReviewReadinessCommand.Run(args, host.Services, api.Output, ct),
+        _ => UnknownVerb(["review", .. rest], api.Output),
+    };
 
     private static IndexVerbs Index(ControlPlaneClient client, Output output, (IServiceProvider Services, StartCommand Start) host) =>
         new(client, output, new JobFollower(client, output, host.Services.GetRequiredService<TimeProvider>()), Interactive(), Console.In, host.Start.EnsureRunning);

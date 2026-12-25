@@ -26,6 +26,7 @@ internal static class CliCompositions
         ["setup", .. var rest] when AppliesSetup(rest) => CliComposition.Client,
         ["repo", "add" or "onboard", ..] => CliComposition.Client,
         ["launch", "probe" or "picks", ..] => CliComposition.Client,
+        ["review", "fix" or "action" or "receipt", ..] => CliComposition.Client,
         ["context", .. var rest] => Context(rest),
         ["wf", "validate", .. var rest] when !ValidatesStoredWorkflow(rest) => CliComposition.Full,   // a graph file is checked in process
         ["wf", "switch", ..] => CliComposition.Full,   // writes a launch's marker file in process
