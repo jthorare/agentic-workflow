@@ -136,6 +136,11 @@ public sealed class MemoryPageViewTests : FrameHost
             Assert.Empty(tag.GetVisualDescendants().OfType<AccessText>());
             var drawn = Assert.Single(tag.GetVisualDescendants().OfType<TextBlock>());
             Assert.Equal("release_notes", drawn.Text);
+
+            var ink = drawn.Foreground;
+            tag.IsEnabled = false;
+            Settle(window);
+            Assert.NotEqual(ink, drawn.Foreground);
         });
     }
 }
