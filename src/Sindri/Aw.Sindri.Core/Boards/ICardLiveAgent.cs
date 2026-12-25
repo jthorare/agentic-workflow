@@ -1,0 +1,31 @@
+using Aw.Kernel;
+using Aw.Sindri.Core.Launch;
+
+namespace Aw.Sindri.Core.Boards;
+
+/// <summary>The agent that runs for a card, as the wake call reaches it (issue 6030; docs/teams/linux/seams.md section 1). It never starts an agent.</summary>
+public interface ICardLiveAgent
+{
+    /// <summary>
+    /// Keeps the message in the card's queue and types it when the agent's turn has ended. An event key the card already has keeps nothing and
+    /// answers with the first message. Refuses a card whose agent takes no line (SND-WAKE-001) and what the queue refuses.
+    /// </summary>
+    /// <param name="card">The card, read under its lock.</param>
+    /// <param name="message">The message.</param>
+    /// <param name="cancellationToken">Cancels the reads; a message that is being typed is typed to its end.</param>
+    /// <returns>What became of it.</returns>
+    public ValueTask<Result<CardAgentTold>> Tell(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken);
+
+    /// <summary>What became of a message that was kept before. Nothing is sent.</summary>
+    /// <param name="wake">The message.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The message with its launch.</returns>
+    public ValueTask<Result<CardAgentTold>> Told(CardWake wake, CancellationToken cancellationToken);
+
+    /// <summary>Whether a launch belongs to the card: the card links its session, or a run of the card started it.</summary>
+    /// <param name="card">The card.</param>
+    /// <param name="launch">The launch.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>True when it is the card's.</returns>
+    public ValueTask<Result<bool>> Has(BoardCardDetail card, LaunchId launch, CancellationToken cancellationToken);
+}

@@ -22,6 +22,9 @@ public sealed record CardWake(BoardCardId Card, string Request, string Hash, str
     /// <summary>Who sent it.</summary>
     public string Actor { get; init; } = string.Empty;
 
+    /// <summary>When it was kept; null for a row from before the time was written.</summary>
+    public DateTimeOffset? At { get; init; }
+
     /// <summary>The launch it was last sent to, or null.</summary>
     public string? Launch { get; init; }
 }

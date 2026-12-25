@@ -38,6 +38,9 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
         return first;
     }
 
+    /// <summary>One card's oldest waiting message, right after a wake kept it, without the wait for the next pass.</summary>
+    internal ValueTask<Result<Unit>> Card(BoardCardId card, CancellationToken cancellationToken) => Deliver(card, cancellationToken);
+
     private async ValueTask<Result<Unit>> RecordDelivered(CancellationToken cancellationToken)
     {
         var missing = await ports.Wakes.Unrecorded(cancellationToken).ConfigureAwait(false);
@@ -90,22 +93,23 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
 
             if (ready.Value is { } at)
             {
-                return wake.Tries >= CardWake.MaxTries ? Unit.Value : await Send(detail.Card.Id, wake.Request, at, cancellationToken).ConfigureAwait(false);
+                return wake.Tries >= CardWake.MaxTries ? Unit.Value : await Send(detail.Card.Id, wake.Request, at).ConfigureAwait(false);
             }
         }
 
         return Unit.Value;
     }
 
-    private async ValueTask<Result<Unit>> Send(BoardCardId card, string request, (LaunchId Launch, DateTimeOffset Turn) at, CancellationToken cancellationToken)
+    private async ValueTask<Result<Unit>> Send(BoardCardId card, string request, (LaunchId Launch, DateTimeOffset Turn) at)
     {
-        var taken = await ports.Wakes.Next(card, request, cancellationToken).ConfigureAwait(false);
+        // why: no cancellation from the mark on: a caller that hangs up must not leave a message marked and never typed
+        var taken = await ports.Wakes.Next(card, request, CancellationToken.None).ConfigureAwait(false);
         if (taken.IsError || taken.Value is not { } wake)
         {
             return taken.IsError ? taken.Error : Unit.Value;
         }
 
-        var aimed = await ports.Wakes.Aim(wake.Request, at.Launch.Value, cancellationToken).ConfigureAwait(false);
+        var aimed = await ports.Wakes.Aim(wake.Request, at.Launch.Value, CancellationToken.None).ConfigureAwait(false);
         if (aimed.IsError)
         {
             // why: nothing was typed, so the message goes back to waiting and is not stuck as being sent
@@ -139,9 +143,16 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
     // the turn that takes a message now, or null: a session a person holds is left alone
     private DateTimeOffset? EndedTurn(LaunchId launch)
     {
-        if (!ports.Files.ReportsTurnEnds(launch) || ports.Files.TakenOver(launch))
+        if (ports.Files.TakenOver(launch))
         {
             return null;
+        }
+
+        // why: an agent that reports no turn ends gives no mark to wait for, so a wake's message goes in now; a refusal is tried again after the pause
+        if (!ports.Files.ReportsTurnEnds(launch))
+        {
+            var now = clock.GetUtcNow();
+            return turns.Due(launch, now, now) ? now : null;
         }
 
         return (ports.Files.TurnEndedAt(launch) ?? ports.Files.TurnFailedAt(launch)) is { } turn && turns.Due(launch, turn, clock.GetUtcNow()) ? turn : null;
