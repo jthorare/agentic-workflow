@@ -46,4 +46,8 @@ public sealed record ComposedBoard(BoardRow Board, IReadOnlyList<BoardCardView> 
     /// <summary>Cards already on this board grouped under their stable Linear project key (issue 5253); left out when absent.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public BoardProjectGrouping? ProjectGroups { get; init; }
+
+    /// <summary>The finished cards whose pull request a stored record says merged, for the project counts; never served.</summary>
+    [JsonIgnore]
+    public IReadOnlySet<BoardCardId>? FinishedMerged { get; init; }
 }

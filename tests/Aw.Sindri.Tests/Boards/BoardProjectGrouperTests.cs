@@ -144,7 +144,7 @@ public sealed class BoardProjectGrouperTests
         var archived = Card("crd-2", "Done", "Ship receipts", "ENG-2", primaryPr: "acme/app#7").Card;
         var cardProjects = new Dictionary<BoardCardId, string> { [open.Card.Id] = ProjectA, [archived.Id] = ProjectB };
         var facts = new Dictionary<string, LinearProjectFact>(StringComparer.Ordinal) { [ProjectB] = ProjectFact(ProjectB, "Billing", openIssues: 0) };
-        var composed = new ComposedBoard(_board, [open], [], LeftBehind: 0, Github: null) { Finished = [archived], FinishedCount = 1 };
+        var composed = new ComposedBoard(_board, [open], [], LeftBehind: 0, Github: null) { Finished = [archived], FinishedCount = 1, FinishedMerged = new HashSet<BoardCardId> { archived.Id } };
 
         var grouped = BoardProjectGrouper.Apply(composed, cardProjects, facts, _fresh, _now);
         var reopened = BoardProjectGrouper.Apply(
@@ -155,6 +155,22 @@ public sealed class BoardProjectGrouperTests
         Assert.Empty(done.Cards);
         var again = Assert.Single(reopened.ProjectGroups!.Groups, static g => string.Equals(g.Key, ProjectB, StringComparison.Ordinal));
         Assert.Equal((1, 0, 0), (again.OpenCards, again.DoneCards, again.MergedPrs));
+    }
+
+    [Fact]
+    public void Only_a_pull_request_that_merged_counts_as_merged()
+    {
+        var open = Card("crd-1", "Done", "Still open", "ENG-1", pr: Pr(9, ReviewCi.Pass));
+        var closed = Card("crd-2", "Done", "Closed unmerged", "ENG-2", primaryPr: "acme/app#10") with { PrMerged = false };
+        var merged = Card("crd-3", "Done", "Merged", "ENG-3", primaryPr: "acme/app#11") with { PrMerged = true };
+        var archived = Card("crd-4", "Done", "Archived, closed unmerged", "ENG-4", primaryPr: "acme/app#12").Card;
+        var cardProjects = new Dictionary<BoardCardId, string> { [open.Card.Id] = ProjectA, [closed.Card.Id] = ProjectA, [merged.Card.Id] = ProjectA, [archived.Id] = ProjectA };
+        var composed = new ComposedBoard(_board, [open, closed, merged], [], LeftBehind: 0, Github: null) { Finished = [archived], FinishedCount = 1 };
+
+        var grouped = BoardProjectGrouper.Apply(composed, cardProjects, new Dictionary<string, LinearProjectFact>(StringComparer.Ordinal), _fresh, _now);
+
+        var group = Assert.Single(grouped.ProjectGroups!.Groups);
+        Assert.Equal((4, 1), (group.DoneCards, group.MergedPrs));
     }
 
     private static void AssertCountsReconcile(ComposedBoard composed)

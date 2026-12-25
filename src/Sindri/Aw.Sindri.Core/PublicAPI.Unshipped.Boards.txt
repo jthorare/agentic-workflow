@@ -704,6 +704,8 @@ Aw.Sindri.Core.Setup.IProfileListWriter
 Aw.Sindri.Core.Setup.IProfileListWriter.PlanAdd(string! keyPath, string! item) -> Aw.Kernel.Result<Aw.Sindri.Core.Setup.ProfileKeyEdit!>!
 Aw.Sindri.Core.Boards.ComposedBoard.ProjectGroups.get -> Aw.Sindri.Core.Boards.BoardProjectGrouping?
 Aw.Sindri.Core.Boards.ComposedBoard.ProjectGroups.init -> void
+Aw.Sindri.Core.Boards.ComposedBoard.FinishedMerged.get -> System.Collections.Generic.IReadOnlySet<Aw.Sindri.Core.Ids.BoardCardId>?
+Aw.Sindri.Core.Boards.ComposedBoard.FinishedMerged.init -> void
 Aw.Sindri.Core.Boards.BoardProjectGroup
 Aw.Sindri.Core.Boards.BoardProjectGroup.<Clone>$() -> Aw.Sindri.Core.Boards.BoardProjectGroup!
 Aw.Sindri.Core.Boards.BoardProjectGroup.BlockedDecisions.get -> int

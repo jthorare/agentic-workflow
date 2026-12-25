@@ -66,6 +66,9 @@ public sealed class BoardProjectGroupsViewTests
         Assert.Equal((false, true), (flat.IsEffectivelyVisible, grouped.IsEffectivelyVisible));
         Assert.True(window.GetVisualDescendants().OfType<StackPanel>().Single(static p => string.Equals(p.Name, "BoardProjectStale", StringComparison.Ordinal)).IsEffectivelyVisible);
 
+        var served = grouped.GetVisualDescendants().OfType<BoardCardLine>().Where(static l => l.IsEffectivelyVisible);
+        Assert.Single(served);
+
         List<Button> headers = [.. window.GetVisualDescendants().OfType<Button>().Where(static b => b.Classes.Contains("board-project-head"))];
         Assert.Equal(2, headers.Count);
         headers[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -75,7 +78,7 @@ public sealed class BoardProjectGroupsViewTests
 
     private static ComposedBoardView SampleBoard() => new(
         BoardSamples.Row,
-        [BoardSamples.Card("crd_1", "In Progress", "Checkout API", issue: "ENG-1")],
+        [BoardSamples.Card("crd_1", "In Progress", "Checkout API", issue: "ENG-1") with { Status = new CardStatusView("Running", "active", "Build · step 3 of 6", BoardSamples.Noon) }],
         [BoardSamples.PrOnly(BoardSamples.Pr(42, "Unlinked PR"))],
         LeftBehind: 0,
         BoardSamples.Github,

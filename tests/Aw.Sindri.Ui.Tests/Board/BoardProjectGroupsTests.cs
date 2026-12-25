@@ -42,6 +42,18 @@ public sealed class BoardProjectGroupsTests
     }
 
     [Fact]
+    public async Task A_grouped_board_with_no_card_shows_its_columns()
+    {
+        _server.SeedBoards(new ComposedBoardView(BoardSamples.Row, [], [], LeftBehind: 0, BoardSamples.Github, ProjectGroups: new BoardProjectGroupingView([], Stale: false)));
+        using var hub = new BoardHubViewModel(_server, new Preferences(_store), _launcher);
+        await hub.Refresh(_url, Token);
+
+        hub.SetGroupByProject(on: true);
+
+        Assert.Equal((true, false), (hub.ShowsFlatColumns, hub.ShowsProjectGroups));
+    }
+
+    [Fact]
     public async Task Toggling_grouping_off_and_on_preserves_cards_selection_saved_filters_and_expansion_state()
     {
         _server.SeedBoards(GroupedBoard(stale: false));
