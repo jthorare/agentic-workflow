@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
+using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Rerun;
 using Aw.Sindri.Core.Graph.Runs;
@@ -100,6 +101,19 @@ internal sealed class GraphRunActivities(IWorkflowRunStore runs, IWorkflowStore 
         }
 
         await mirror.AppendStarted(row, cancel).ConfigureAwait(false);
+        await LinkOnCard(row, cancel).ConfigureAwait(false);
+    }
+
+    // why: every start ends here (the app, the command line, MCP, a board rule, a re-run), and only a run that really starts. A test run writes nothing.
+    private async Task LinkOnCard(WorkflowRun run, CancellationToken cancellationToken)
+    {
+        if (cards is null || !string.Equals(run.Mode, WorkflowRunMode.Live, StringComparison.Ordinal) || CardBoundRun.CardOf(run.Trigger) is not { } card)
+        {
+            return;
+        }
+
+        // a card that refuses (hands-off, removed) is no reason to fail the run; a board rule has linked its run already, and the second link is not recorded
+        _ = await cards.LinkCard(new BoardCardToLink(card, BoardCardLinkKind.Run, run.Id.Value, From: "run start"), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Writes one node run row and mirrors it as started, finished or failed ('skipped' and 'cancelled' are finished rows with that status).</summary>
