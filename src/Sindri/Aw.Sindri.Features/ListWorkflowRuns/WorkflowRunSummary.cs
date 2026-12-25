@@ -20,4 +20,7 @@ internal sealed record WorkflowRunSummary(WorkflowRunId Id, int Revision, string
 
     /// <summary>One line for the table: the first line of the error for a failed or cancelled run; for a succeeded run its outputs as compact JSON cut at 120 characters with a trailing '…'; null when there is nothing to say. Issue 3683.</summary>
     public string? Result { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Subject { get; init; }
 }

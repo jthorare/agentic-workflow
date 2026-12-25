@@ -34,7 +34,7 @@ internal sealed class ContextRecordFeedCatalog(IRecordStore store, GitCli git, L
             return feeds;   // Linear and the external feeds need a repo in scope
         }
 
-        if (settings.Linear is { } linearSettings)
+        if (settings.LinearFeeds(repos.Count) is { } linearSettings)
         {
             feeds.Add(linear.CreateFeed(linearSettings, settings.GitHub?.Repos));
             feeds.Add(linear.CreateProjectFeed(linearSettings));
