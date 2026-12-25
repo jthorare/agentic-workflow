@@ -17,6 +17,18 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
 {
     private readonly IndexFiles _files = new(directory);
 
+    /// <summary>For tests: runs when the file of a new build is there and before the live index is copied into it.</summary>
+    internal Func<ValueTask> BuildFileCreated { get; set; } = static () => ValueTask.CompletedTask;
+
+    /// <summary>For tests: runs before a build checks the whole live file.</summary>
+    internal Action Checking { get; set; } = static () => { };
+
+    /// <summary>For tests: see <see cref="IndexFiles.PointerRead"/>.</summary>
+    internal Func<ValueTask> PointerRead { set => _files.PointerRead = value; }
+
+    /// <summary>For tests: see <see cref="IndexFiles.LiveRead"/>.</summary>
+    internal Action<string>? LiveRead { set => _files.LiveRead = value; }
+
     public async ValueTask<Result<IndexHeader?>> ReadHeader(RepoName repo, CancellationToken cancellationToken)
     {
         var opened = await Open(repo, "Reading the index header", cancellationToken).ConfigureAwait(false);
@@ -91,18 +103,18 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
 
     private async ValueTask<Result<SqliteIndexReader?>> Open(RepoName repo, string what, CancellationToken cancellationToken)
     {
-        var path = _files.LivePath(repo);
-        if (path.IsError)
+        var live = await _files.LeaseLive(repo).ConfigureAwait(false);
+        if (live.IsError)
         {
-            return path.Error;
+            return live.Error;
         }
 
-        if (path.Value is not { } file)
+        if (live.Value is not { } file)
         {
             return (SqliteIndexReader?)null;
         }
 
-        var reader = await SqliteFailure.Guard(what, async () => await SqliteIndexReader.Open(file, cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
+        var reader = await SqliteFailure.Guard(what, async () => await SqliteIndexReader.Open(file.Path, file.Lease, cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
         return reader.IsError ? reader.Error : reader.Value;
     }
 
@@ -113,9 +125,12 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
         var ulid = Ulid.New(time);
         var path = _files.DbPath(repo, ulid);
         _files.RecordBuild(repo, ulid);
+        IAsyncDisposable? lease = null;
         var started = false;
         try
         {
+            // Before the file is there: a sweep never sees a build's file that nobody holds.
+            lease = IndexFiles.Lease(path);
             await CreateBuildFile(previous?.Path, path, cancellationToken).ConfigureAwait(false);
             var connection = await new SqliteConnectionFactory(new SqliteOptions(path)).Open(cancellationToken).ConfigureAwait(false);
             if (connection.IsError)
@@ -129,16 +144,27 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
             }
 
             started = true;
-            return new SqliteIndexBuild(new BuildTarget(_files, repo, ulid, hold), connection.Value, previous?.Header);
+            return new SqliteIndexBuild(new BuildTarget(_files, repo, ulid, hold, lease), connection.Value, previous?.Header);
         }
         finally
         {
             if (!started)
             {
-                IndexFiles.DeleteWithSidecars(path);
-                _files.ClearBuild(repo, ulid);
+                await Discard(repo, ulid, lease).ConfigureAwait(false);
             }
         }
+    }
+
+    // What a build that never started leaves behind.
+    private async ValueTask Discard(RepoName repo, string ulid, IAsyncDisposable? lease)
+    {
+        if (lease is not null)
+        {
+            await lease.DisposeAsync().ConfigureAwait(false);
+        }
+
+        IndexFiles.DeleteWithSidecars(_files.DbPath(repo, ulid));
+        _files.ClearBuild(repo, ulid);
     }
 
     /// <summary>The live index, when it can be copied: it opens, has this schema and passes a quick integrity check. Anything else starts the build over.</summary>
@@ -152,7 +178,7 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
 
         try
         {
-            var opened = await SqliteIndexReader.Open(path, cancellationToken).ConfigureAwait(false);
+            var opened = await SqliteIndexReader.Open(path, lease: null, cancellationToken).ConfigureAwait(false);
             if (opened.IsError)
             {
                 return null;
@@ -161,7 +187,7 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
             var reader = opened.Value;
             await using (reader.ConfigureAwait(false))
             {
-                return await reader.QuickCheck(cancellationToken).ConfigureAwait(false) ? new LiveIndex(path, reader.Header) : null;
+                return _files.TakePublished(path) || await Check(reader, cancellationToken).ConfigureAwait(false) ? new LiveIndex(path, reader.Header) : null;
             }
         }
         catch (Exception exception) when (exception is SqliteException or InvalidDataException)
@@ -170,11 +196,18 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
         }
     }
 
-    private static async Task CreateBuildFile(string? copyFrom, string path, CancellationToken cancellationToken)
+    private async Task<bool> Check(SqliteIndexReader reader, CancellationToken cancellationToken)
+    {
+        Checking();
+        return await reader.QuickCheck(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task CreateBuildFile(string? copyFrom, string path, CancellationToken cancellationToken)
     {
         var target = IndexFiles.CreatePrivate(path);
         await using (target.ConfigureAwait(false))
         {
+            await BuildFileCreated().ConfigureAwait(false);
             if (copyFrom is not null)
             {
                 var source = new FileStream(copyFrom, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
