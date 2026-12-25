@@ -12,7 +12,7 @@ internal sealed partial class NeedsYouRowViewModel
     public string OpenLabel => Entry.Open?.Label ?? "";
 
     /// <summary>True on a workflow's question, which is read in full and answered on the run that asks.</summary>
-    public bool AnswersOnRun => false;
+    public bool AnswersOnRun => RouteLink?.Kind == DeepLinkKind.WorkflowRun && string.Equals(Entry.Kind, NeedsYouKinds.Question, StringComparison.Ordinal);
 
     /// <summary>The pull request the row is about, as an http or https address; null when none is served or it is not one.</summary>
     public Uri? PrUri => Entry.Open?.Pr is { Url: { } url } && Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) ? uri : null;
