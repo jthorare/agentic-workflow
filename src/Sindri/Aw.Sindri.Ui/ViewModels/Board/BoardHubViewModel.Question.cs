@@ -45,7 +45,7 @@ internal sealed partial class BoardHubViewModel
         }
         else
         {
-            card.ShowQuestion(null, []);
+            card.ShowQuestion(question: null, []);
         }
     }
 
