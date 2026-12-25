@@ -22,7 +22,7 @@ public sealed class CardReplyDetailJsonTests
     {
         var read = Read("""{"card":{"version":4},"status":{"word":"Done","tone":"quiet","line":"Done","needsYou":false}}""");
 
-        DateTimeOffset? since = read.Status!.Since;
+        var since = read.Status!.Since;
         Assert.Null(since);
         Assert.Equal("Done", read.Status.Word);
     }
