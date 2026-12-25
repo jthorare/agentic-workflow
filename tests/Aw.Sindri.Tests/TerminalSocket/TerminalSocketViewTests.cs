@@ -41,12 +41,7 @@ public sealed class TerminalSocketViewTests
         await source.TextWaiting.WaitAsync(Cancel);
 
         one.End();
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
-        limit.CancelAfter(_within);   // a guard against a hang, not a race
-        while (sockets.Active > 0)
-        {
-            await Task.Delay(5, limit.Token);
-        }
+        await NoneLive(sockets);
 
         var two = new FakeTerminalChannel(Hello);
         var second = View(FakeTerminalPaneSource.FromFixture(), two, sockets);
@@ -58,6 +53,36 @@ public sealed class TerminalSocketViewTests
         two.End();
         await Task.WhenAll(running, second).WaitAsync(_within, TimeProvider.System, Cancel);
         Assert.Equal(["text:ls", "key:Enter"], source.Sent);
+        Assert.Equal((0, 0), (sockets.Active, sockets.Finishing));
+    }
+
+    [Fact]
+    public async Task A_revoke_after_the_clients_own_end_stops_the_typing_and_frees_the_view()
+    {
+        var sockets = new TerminalSocketLimiter(maxConcurrent: 1);
+        var (source, _) = Slow();
+        using var revoke = new CancellationTokenSource();
+        var channel = new FakeTerminalChannel(Hello, Text("ls"), Enter) { Cut = revoke.Token };
+        var running = View(source, channel, sockets);
+        await source.TextWaiting.WaitAsync(Cancel);
+        channel.End();
+        await NoneLive(sockets);
+
+        await revoke.CancelAsync();
+        await running.WaitAsync(_within, TimeProvider.System, Cancel);
+
+        Assert.Empty(source.Sent);
+        Assert.Equal((0, 0), (sockets.Active, sockets.Finishing));
+    }
+
+    private static async Task NoneLive(TerminalSocketLimiter sockets)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
+        limit.CancelAfter(_within);   // a guard against a hang, not a race
+        while (sockets.Active > 0)
+        {
+            await Task.Delay(5, limit.Token);
+        }
     }
 
     [Fact]
