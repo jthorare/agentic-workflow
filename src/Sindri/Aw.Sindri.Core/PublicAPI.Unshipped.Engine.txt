@@ -186,6 +186,14 @@ Aw.Sindri.Core.Launches.ILaunchFiles.MarkReminded(Aw.Sindri.Core.Launch.LaunchId
 Aw.Sindri.Core.Launch.IOpenTerminalPane.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.init -> void
+Aw.Sindri.Core.Events.SessionEnded.Terminal.get -> string?
+Aw.Sindri.Core.Events.SessionEnded.Terminal.init -> void
+Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionState.Terminal.get -> string?
+Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionState.Terminal.init -> void
+Aw.Sindri.Core.Launches.ILaunchTerminal
+Aw.Sindri.Core.Launches.ILaunchTerminal.Tail(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+Aw.Sindri.Core.Graph.Runs.AgentTerminalText
+const Aw.Sindri.Core.Graph.Runs.AgentTerminalText.Heading = "Last lines of the agent's terminal (untrusted text):" -> string!
 Aw.Sindri.Core.Sandbox.Plan.PersonalHooks
 static Aw.Sindri.Core.Sandbox.Plan.PersonalHooks.Guard(string! command, string! eventName) -> string!
 static Aw.Sindri.Core.Sandbox.Plan.PersonalHooks.Notes(string! settingsJson, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sandbox.Plan.PlanMount!>! mounts, string! searchPath, string! home, System.Func<string!, string?>! executable) -> System.Collections.Generic.IReadOnlyList<string!>!
