@@ -9,6 +9,7 @@ namespace Aw.Sindri.Features.SessionHeartbeat;
 /// session id, records it as 'launch.session-reported'.
 /// </summary>
 /// <param name="session">The session events and the secret check.</param>
+/// <param name="revival">Records that a lost launch still beats.</param>
 internal sealed class SessionHeartbeatService(LaunchSessionEvents session, LaunchRevival revival) : IService<SessionHeartbeatRequest, SessionHeartbeatResponse>
 {
     public async ValueTask<Result<SessionHeartbeatResponse>> Handle(SessionHeartbeatRequest request, CancellationToken cancellationToken)
