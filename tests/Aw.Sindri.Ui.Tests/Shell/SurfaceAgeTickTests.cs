@@ -181,6 +181,7 @@ public sealed class SurfaceAgeTickTests
         var shell = await Shell(clock);
         shell.Navigate(new DeepLink(DeepLinkKind.Issue, "ENG-12"));
         await Until(() => shell.IssueSheet.IsShown);
+        var (flat, head) = (shell.IssueSheet.Comments[0], shell.IssueSheet.Threads.Threads[0].Head);
         Assert.Equal("5m ago", shell.IssueSheet.Comments[0].When);
         Assert.Equal("5m ago", shell.IssueSheet.Threads.Threads[0].Head!.When);   // why: the golden's comment is a thread head
 
@@ -188,5 +189,7 @@ public sealed class SurfaceAgeTickTests
 
         await Until(() => string.Equals(shell.IssueSheet.Comments[0].When, "6m ago", StringComparison.Ordinal));
         Assert.Equal("6m ago", shell.IssueSheet.Threads.Threads[0].Head!.When);   // why: same thread head after tick
+        Assert.Same(flat, shell.IssueSheet.Comments[0]);   // why: a rebuilt comment loses the text selection and the focused link (#3347)
+        Assert.Same(head, shell.IssueSheet.Threads.Threads[0].Head);
     }, Token);
 }
