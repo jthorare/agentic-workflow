@@ -41,7 +41,7 @@ public sealed class ProfileDiffDriftGuardTests
         (typeof(PrReviewSettingsEntry), ["Extends", "Panels", "Groups", "Collapse", "Risky", "Checks"]),
         (typeof(TodoSettings), ["Obsidian"]),
         (typeof(TodoObsidianSettings), ["Vault", "Note"]),
-        (typeof(WorktreeSettings), ["Strategy", "Root"]),
+        (typeof(WorktreeSettings), ["Strategy", "Root", "KeepAfterRun"]),
         (typeof(BoardSettings), ["Babysitter", "PrSync", "Triage"]),
         (typeof(BoardBabysitterSettings), ["AllowedReviewers"]),
         (typeof(BoardPrSyncSettings), ["Filter", "Authors", "StaleHours", "Stale"]),
