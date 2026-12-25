@@ -80,7 +80,8 @@ internal sealed partial class CardTalk
     private void Hold(CardReplyDetailView read)
     {
         var place = new CardReplyPlace(read.Reply);
-        var waiting = read.Reply?.Waiting ?? [];
+        // why: a read that was asked before a take back can still list it, and a taken back reply never waits again
+        CardReplyWaitingView[] waiting = [.. (read.Reply?.Waiting ?? []).Where(w => !_back.Contains(w.ReplyId))];
         var arrived = (read.Replies ?? []).Select(static r => r.ReplyId).ToHashSet(StringComparer.Ordinal);
         string[] open = [.. waiting.Select(static w => w.ReplyId), .. place.Pending is { } pending ? [pending] : (string[])[]];
         LetGo(arrived, open, place);
@@ -166,19 +167,14 @@ internal sealed partial class CardTalk
     private void Draw()
     {
         var now = _clock.GetUtcNow();
-        _ = _answered.RemoveAll(a => a.Until <= now);
+        _ = _answered.RemoveAll(a => a.Until <= now && !StaysListed(a.Entry.ReplyId));
         var before = _waiting.Count;
-        _waiting.Follow([.. _held.Concat(_answered.Select(static a => a.Entry)).Select(Line)], static l => $"{l.Id}\n{l.Note}\n{l.Text}");
+        _waiting.Follow([.. Listed.Select(Line)], static l => $"{l.Id}\n{l.Note}\n{l.Text}\n{l.From}");
         if (_waiting.Count != before)
         {
             OnChanged(nameof(Waiting));
         }
     }
-
-    private CardWaitingLine Line(CardReplyWaitingView waiting) =>
-        new(waiting.ReplyId, CardLabels.Waits(BoardText.Clean(waiting.Note)), _queued.TryGetValue(waiting.ReplyId, out var text) ? FirstLine(text) : null);
-
-    private static string FirstLine(string text) => BoardText.Clean(text.Trim().Split('\n')[0]);
 
     // What was typed since is another reply, and stays.
     private void Arrived(string text, string? note)

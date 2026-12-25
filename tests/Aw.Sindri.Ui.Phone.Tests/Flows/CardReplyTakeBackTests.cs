@@ -1,0 +1,251 @@
+using System.Net;
+using System.Text.Json;
+using Aw.Kernel.Testing;
+using Aw.RemoteLink.Core;
+using Aw.RemoteLink.Testing;
+using Aw.Sindri.Ui.Phone.Sindri;
+using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.ViewModels;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Aw.Sindri.Ui.Phone.Tests.Flows;
+
+/// <summary>A waiting reply shows its text and sender and can be taken back; a reply can wait for an agent that can be resumed (#6386).</summary>
+[Trait("Lane", "unit")]
+public sealed class CardReplyTakeBackTests : IDisposable
+{
+    private const string Detail = "GET /sindri/board-cards/card_1";
+    private const string Reply = "POST /sindri/boards/cards/card_1/reply";
+    private const string Cancel = "POST /sindri/agents/wake/cancel";
+    private const string Ready = """{"availability":"ready","route":"terminal","target":"t1"}""";
+    private const string Held = "Your message is waiting and goes in when the agent takes it.";
+
+    private readonly CannedSindri _sindri = new();
+    private readonly HttpClient _http;
+    private readonly CardTalk _talk;
+    private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
+
+    public CardReplyTakeBackTests()
+    {
+        _http = new HttpClient(_sindri);
+        var api = RemoteSindri.Client(_http, new InMemoryLinkSecrets(new FakeStepGate()), ComputerId.Create("studio").Value, _clock);
+        _talk = new CardTalk(api, static () => RemoteSindri.Address(5000), "card_1", _clock);
+        Says(Ready);
+    }
+
+    public void Dispose() => _http.Dispose();
+
+    [Theory]
+    [InlineData("phone", null)]
+    [InlineData("", null)]
+    [InlineData("owner", CardLabels.FromComputer)]
+    [InlineData("session:claude-code/a\\u001b[31m\\nb", "From session:claude-code/a b")]
+    public async Task A_waiting_row_shows_the_computers_text_and_who_else_sent_it(string from, string? shown)
+    {
+        await Queue("typed here");
+
+        Says(Waits(IdOf(0), "Run\\u001b[31m\\nthe tests", from));
+        await _talk.Read();
+
+        var row = Assert.Single(_talk.Waiting);
+        Assert.Equal(("Run the tests", shown), (row.Text, row.From));
+    }
+
+    [Fact]
+    public async Task The_computers_text_wins_over_the_line_this_phone_remembers()
+    {
+        await Queue("typed here");
+
+        Says(Waits(IdOf(0), "what the computer holds", "phone"));
+        await _talk.Read();
+
+        Assert.Equal("what the computer holds", Assert.Single(_talk.Waiting).Text);
+    }
+
+    [Fact]
+    public async Task A_cut_text_says_that_it_goes_on()
+    {
+        Says(Waits("a", new string('x', 80), "owner"));
+
+        await _talk.Read();
+
+        Assert.Equal(new string('x', 80) + "…", Assert.Single(_talk.Waiting).Text);
+    }
+
+    [Theory]
+    [InlineData("", "go on\nand then push", null)]
+    [InlineData("something else", "something else", "go on\nand then push")]
+    public async Task Take_back_returns_the_whole_text(string typed, string box, string? beside)
+    {
+        await Waiting("go on\nand then push");
+        _talk.Draft = typed;
+        Answers("cancelled");
+
+        await TakeBack();
+
+        using var body = JsonDocument.Parse(_sindri.Sent[^1]);
+        Assert.Equal(IdOf(0), body.RootElement.GetProperty("requestId").GetString());
+        Assert.Equal((box, beside, CardLabels.TookBack, CardLabels.Earlier), (_talk.Draft, _talk.Kept, _talk.Note, _talk.KeptHead));
+        Assert.Empty(_talk.Waiting);
+        Assert.True(_talk.ShowsBox);
+    }
+
+    [Theory]
+    [InlineData(80, "owner", true, CardLabels.EarlierShortened)]
+    [InlineData(12, "phone", false, CardLabels.Earlier)]
+    [InlineData(80, "session:x", true, CardLabels.ForeignShortened)]
+    [InlineData(12, "session:x", false, CardLabels.Foreign)]
+    public async Task A_text_this_phone_no_longer_has_is_offered_beside_the_box(int length, string from, bool cut, string head)
+    {
+        var text = new string('x', length);
+        Says(Waits("a", text, from));
+        await _talk.Read();
+        Answers("cancelled");
+        Says(Ready);
+
+        await TakeBack();
+
+        Assert.Equal((string.Empty, cut ? text + "…" : text, head), (_talk.Draft, _talk.Kept, _talk.KeptHead));
+    }
+
+    [Fact]
+    public async Task A_message_already_on_its_way_stays_until_a_read_names_it()
+    {
+        await Waiting("go on");
+        Refuses("SND-WAKE-013");
+        Says(Ready);
+
+        await TakeBack();
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        await _talk.Read();
+
+        Assert.Equal((string.Empty, null, CardLabels.OnItsWay), (_talk.Draft, _talk.Kept, _talk.Note));
+        _ = Assert.Single(_talk.Waiting);
+        Says(Ready, Arrived(IdOf(0), "go on"));
+        await _talk.Read();
+        Assert.Empty(_talk.Waiting);
+        Assert.Empty(_talk.Draft);
+    }
+
+    [Fact]
+    public async Task Another_refusal_keeps_the_row_and_says_why()
+    {
+        await Waiting("go on");
+        Refuses("SND-WAKE-099");
+
+        await TakeBack();
+
+        Assert.StartsWith("Not taken back.", _talk.Note, StringComparison.Ordinal);
+        _ = Assert.Single(_talk.Waiting);
+        Assert.Empty(_talk.Draft);
+    }
+
+    [Theory]
+    [InlineData("waiting", CardLabels.StillWaits, 1)]
+    [InlineData("replies", CardLabels.OnItsWay, 0)]
+    public async Task A_lost_answer_is_decided_by_the_next_read(string names, string note, int rows)
+    {
+        await Waiting("go on");
+        _sindri.Drop(Detail);
+        await TakeBack();
+        Assert.Equal(CardLabels.TakeBackNoAnswer, _talk.Note);
+
+        Says(names == "waiting" ? Waits(IdOf(0), "go on", "phone") : Ready, names == "replies" ? [Arrived(IdOf(0), "go on")] : []);
+        await _talk.Read();
+
+        Assert.Equal((string.Empty, null, note, rows), (_talk.Draft, _talk.Kept, _talk.Note, _talk.Waiting.Count));
+        Assert.Equal(2, _sindri.Sent.Count);   // the reply and one take back
+    }
+
+    // why: a delivered reply leaves the list before the history names it, so a gap proves nothing: Sindri is asked again, which sends no message
+    [Theory]
+    [InlineData("cancelled", "go on", CardLabels.TookBack, 0)]
+    [InlineData("SND-WAKE-013", "", CardLabels.OnItsWay, 1)]
+    public async Task A_lost_answer_that_no_read_names_is_asked_again(string answer, string box, string note, int rows)
+    {
+        await Waiting("go on");
+        _sindri.Drop(Detail);
+        await TakeBack();
+        if (answer == "cancelled")
+        {
+            Answers(answer);
+        }
+        else
+        {
+            Refuses(answer);
+        }
+
+        Says(Ready);
+        await _talk.Read();
+
+        Assert.Equal((box, note, rows), (_talk.Draft, _talk.Note, _talk.Waiting.Count));
+    }
+
+    [Fact]
+    public async Task While_nothing_answers_the_row_and_the_text_stay()
+    {
+        await Waiting("go on");
+        Says(Ready);
+        await TakeBack();
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        await _talk.Read();
+
+        Assert.Equal((string.Empty, CardLabels.TakeBackNoAnswer, 1), (_talk.Draft, _talk.Note, _talk.Waiting.Count));
+        Answers("cancelled");
+        await _talk.Read();
+        Assert.Equal(("go on", 0), (_talk.Draft, _talk.Waiting.Count));
+    }
+
+    [Fact]
+    public async Task A_stopped_agent_that_can_be_resumed_takes_a_message_that_waits()
+    {
+        Says("""{"availability":"unavailable","reason":"No agent of this card is running.","canWait":true,"target":"t9"}""");
+        _sindri.On(Reply, $$"""{"replyId":"x","outcome":"queued","note":"{{Held}}"}""");
+
+        await _talk.Read();
+        Assert.Equal((true, CardLabels.CanWait), (_talk.ShowsBox, _talk.Status));
+        _talk.Draft = "go on";
+        Assert.True(_talk.CanSend);
+        await _talk.Send.Run();
+
+        using var body = JsonDocument.Parse(Assert.Single(_sindri.Sent));
+        Assert.Equal("t9", body.RootElement.GetProperty("expectedTarget").GetString());
+        Assert.Equal(["queued"], body.RootElement.GetProperty("accepts").EnumerateArray().Select(static a => a.GetString()), StringComparer.Ordinal);
+        Assert.Empty(_talk.Draft);
+    }
+
+    private static string Waits(string id, string text, string from) =>
+        $$"""{"availability":"unavailable","waiting":[{"replyId":"{{id}}","note":"{{Held}}","text":"{{text.Replace("\n", "\\n", StringComparison.Ordinal)}}","from":"{{from}}"}]}""";
+
+    private static string Arrived(string id, string text) => $$"""{"replyId":"{{id}}","caller":"human:app","text":"{{text}}","at":"{{KnownInstants.Epoch:O}}"}""";
+
+    private string IdOf(int sent)
+    {
+        using var body = JsonDocument.Parse(_sindri.Sent[sent]);
+        return body.RootElement.GetProperty("replyId").GetString()!;   // why: a missing id fails the assertion it is read for
+    }
+
+    private void Says(string reply, params string[] replies) => _sindri.On(Detail, $$"""{"card":{"version":7},"replies":[{{string.Join(',', replies)}}],"reply":{{reply}}}""");
+
+    private void Answers(string outcome) => _sindri.On(Cancel, $$"""{"requestId":"x","outcome":"{{outcome}}"}""");
+
+    private void Refuses(string code) => _sindri.On(Cancel, $$"""{"title":"{{code}}","detail":"refused"}""", HttpStatusCode.Conflict);
+
+    private async Task Queue(string text)
+    {
+        _sindri.On(Reply, $$"""{"replyId":"x","outcome":"queued","note":"{{Held}}"}""");
+        await _talk.Read();
+        _talk.Draft = text;
+        await _talk.Send.Run();
+    }
+
+    // A reply of this phone that the card's read lists as waiting.
+    private async Task Waiting(string text)
+    {
+        await Queue(text);
+        Says(Waits(IdOf(0), "go on", "phone"));
+        await _talk.Read();
+    }
+
+    private Task TakeBack() => _talk.Waiting[0].TakeBack.Run().WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, TestContext.Current.CancellationToken);
+}
