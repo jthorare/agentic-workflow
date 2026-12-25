@@ -5,7 +5,7 @@
              x:Class="Aw.Sindri.Ui.Views.Queue.ItemRow"
              x:DataType="queue:ItemRowViewModel">
   <!-- One item row (UI spec §4.5, queue.html): title, repo, the state as a word, step, since, and the row's
-       primary action from the catalog. A click on the title, or Enter, opens the sheet (§3.2); the row is named by its
+       primary action from the catalog. A click anywhere on the row outside its buttons, or Enter, opens the sheet (§3.2, #2592); the row is named by its
        id, title and state (the id is read out and shown as the title's tooltip, never drawn in the row). -->
   <UserControl.Styles>
     <Style Selector="TextBlock#AgeText">
