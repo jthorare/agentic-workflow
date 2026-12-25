@@ -83,7 +83,7 @@ internal sealed partial class BoardBindings
         return rev.IsError ? rev.Error : (activeRev, GraphJson.Hash(rev.Value.Spec));
     }
 
-    private async ValueTask<Result<BoardRow>> LoadBoard(string boardText, CancellationToken cancellationToken)
+    internal async ValueTask<Result<BoardRow>> LoadBoard(string boardText, CancellationToken cancellationToken)
     {
         if (!BoardId.TryFrom(boardText, out var boardId))
         {

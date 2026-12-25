@@ -22,12 +22,10 @@ internal sealed partial class BoardHubViewModel
         SettingsError = string.Empty;
         SettingsStatus = string.Empty;
         EnsureDraftDefaults();
+        SyncSettingsLayout();
         IsSettingsOpen = true;
         OnChanged(nameof(CanArchiveBoard));
-        if (_url is not { } url)
-        {
-            return;
-        }
+        if (_url is not { } url) { return; }
 
         if (_board is { Length: > 0 } boardId)
         {

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Aw.Context.Core;
 using Aw.Kernel;
 using Aw.Kernel.Services;
@@ -22,6 +23,16 @@ internal static partial class BoardTools
 
     /// <summary>board_settings_update's name.</summary>
     internal const string SettingsUpdate = "board_settings_update";
+
+    internal const string SetIcon = "board_set_icon";
+
+    private static Tool SetIconTool { get; } = new()
+    {
+        Name = SetIcon,
+        Description = "Set or clear a Sindri board's icon (an emoji or short symbol, up to 16 characters; omit or pass empty string to clear).",
+        InputSchema = ContextTools.Schema(new JsonObject { ["board"] = BoardIdProp, ["icon"] = ContextTools.Property("string", "Emoji or short symbol up to 16 characters; omit or pass empty string to clear") }, required: ["board"]),
+        Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = true, OpenWorldHint = false },
+    };
 
     /// <summary>board_archive's name.</summary>
     internal const string Archive = "board_archive";
@@ -144,6 +155,17 @@ internal static partial class BoardTools
         }
 
         return McpResults.From(services, updated, static r => string.Create(CultureInfo.InvariantCulture, $"board {r.Board.Id.Value} autoMove={(r.Board.AutoMove ? "on" : "off")} (seq {r.Sequence})"), FencePlan.BoardCreated);
+    }
+
+    private static async ValueTask<CallToolResult> CallSetIcon(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
+    {
+        var refused = McpArguments.Only(SetIcon, arguments, "board", "icon");
+        var board = McpArguments.RequiredString(SetIcon, arguments, "board", "brd_0123456789abcdef");
+        var icon = McpArguments.OptionalString(SetIcon, arguments, "icon");
+        if (McpArguments.FirstError(refused, McpArguments.Failed(board), McpArguments.Failed(icon)) is { } error) { return McpResults.Failure(services, error); }
+        var updated = await services.GetRequiredService<IService<SetBoardLayoutRequest, BoardSettingsResponse>>().Handle(new SetBoardLayoutRequest(board.Value, Icon: icon.Value, SetIcon: true), ct).ConfigureAwait(false);
+        if (updated.IsSuccess) { _ = await CatchUp(services, updated.Value.Sequence, ct).ConfigureAwait(false); }
+        return McpResults.From(services, updated, static r => string.Create(CultureInfo.InvariantCulture, $"board {r.Board.Id.Value} icon {(r.Board.Icon is null ? "cleared" : "updated")} (seq {r.Sequence})"), FencePlan.BoardCreated);
     }
 
     private static async ValueTask<CallToolResult> CallArchive(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)

@@ -121,6 +121,7 @@ public sealed class WriteAttributionTests
         ["POST /sindri/boards/{board}/bindings"] = "a launched session's binding save is proven by BoardCardAttributionTests.A_launched_session_writes_board_bindings_and_settings_and_keeps_its_actor (board.binding.saved actor is session:launch:<id>)",
         ["POST /sindri/boards/{board}/bindings/{binding}/state"] = "a launched session's binding state change is proven by BoardCardAttributionTests.A_launched_session_writes_board_bindings_and_settings_and_keeps_its_actor (board.binding.state.set actor is session:launch:<id>)",
         ["POST /sindri/boards/{board}/settings"] = "a launched session's board settings update is proven by BoardCardAttributionTests.A_launched_session_writes_board_bindings_and_settings_and_keeps_its_actor (board.settings.updated actor is session:launch:<id>)",
+        ["POST /sindri/boards/{board}/layout"] = "a launched session's board icon and column update is proven by BoardIconAndColumnsTests.Http_sets_board_icon_and_updates_columns_preserving_workflows_and_attribution (board.layout.updated actor is session:launch:<id>)",
     };
 
     private const string AuditOnlyReason = "only the command.handled audit row carries the caller; the store keeps no actor";

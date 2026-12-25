@@ -104,6 +104,7 @@ internal sealed record AttentionSummary(string Title, int Badge, TrayView Tray, 
         {
             Count = rows.Count,
             Rows = [.. rows.Take(TrayView.MaxRows).Select(r => new TrayRow(r.Id, Row(r, now)))],
+            AddCardLabel = Labels.TrayAddCard,
             RunningLabel = Labels.TrayRunningItem(feed.Counts.Running),
         };
     }

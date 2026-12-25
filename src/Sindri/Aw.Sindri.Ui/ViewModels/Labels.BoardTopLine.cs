@@ -37,4 +37,20 @@ internal static partial class Labels
 
     /// <summary>"2 running · 9 open".</summary>
     internal static string BoardTopFacts(int running, int open) => string.Create(CultureInfo.InvariantCulture, $"{running} running · {open} open");
+
+    public const string BoardSettingsIconTitle = "BOARD ICON";
+    public const string BoardSettingsIconPrompt = "Emoji or symbol";
+    public const string BoardSettingsIconSave = "Set icon";
+    public const string BoardSettingsIconClear = "Clear";
+    public const string BoardSettingsColumnsTitle = "COLUMNS";
+    public const string BoardSettingsNewColumnPrompt = "New column name";
+    public const string BoardSettingsAddColumn = "Add";
+    public const string BoardSettingsSaveColumns = "Save columns";
+    public const string BoardSettingsColumnName = "Column name";
+    public const string BoardSettingsColumnUp = "Move column up";
+    public const string BoardSettingsColumnDown = "Move column down";
+    public const string BoardSettingsColumnRemove = "Remove column";
+    internal const string BoardSettingsIconSaved = "Board icon updated.";
+    internal const string BoardSettingsIconCleared = "Board icon cleared.";
+    internal const string BoardSettingsColumnsSaved = "Columns updated.";
 }

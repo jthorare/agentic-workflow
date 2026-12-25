@@ -59,5 +59,7 @@ internal static class BoardRoutes
 
     internal static string Settings(string board) => $"{One(board)}/settings";
 
+    internal static string Layout(string board) => $"{One(board)}/layout";
+
     internal static string Archive(string board) => $"{One(board)}/archive";
 }

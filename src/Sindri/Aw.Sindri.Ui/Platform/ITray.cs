@@ -14,6 +14,9 @@ public interface ITray
     /// <summary>Raised when the user picks "Open Sindri" (or clicks the icon where the platform has no menu on click).</summary>
     public event EventHandler? OpenRequested;
 
+    /// <summary>Raised when the user picks "Add card…" in the menu; the app opens the board to add a card.</summary>
+    public event EventHandler? AddCardRequested;
+
     /// <summary>Raised when the user picks a needs-you row in the menu; the app opens it. No action runs from the tray.</summary>
     public event EventHandler<TrayRowEventArgs>? RowRequested;
 

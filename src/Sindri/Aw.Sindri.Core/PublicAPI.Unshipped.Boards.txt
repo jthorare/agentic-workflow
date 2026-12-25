@@ -837,3 +837,26 @@ Aw.Sindri.Core.Canvases.ICanvasStore.Remove(Aw.Sindri.Core.Ids.CanvasId id, Syst
 Aw.Sindri.Core.Canvases.ICanvasStore.Save(Aw.Sindri.Core.Canvases.CanvasPage! page, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Canvases.CanvasPage!>!>
 static readonly Aw.Sindri.Core.SindriErrors.MateAskNotFound -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.MateAskRefused -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Boards.BoardRow.Icon.get -> string?
+Aw.Sindri.Core.Boards.BoardRow.Icon.init -> void
+Aw.Sindri.Core.Events.BoardLayoutUpdated
+Aw.Sindri.Core.Events.BoardLayoutUpdated.<Clone>$() -> Aw.Sindri.Core.Events.BoardLayoutUpdated!
+Aw.Sindri.Core.Events.BoardLayoutUpdated.Board.get -> Aw.Sindri.Core.Ids.BoardId
+Aw.Sindri.Core.Events.BoardLayoutUpdated.Board.init -> void
+Aw.Sindri.Core.Events.BoardLayoutUpdated.BoardLayoutUpdated(Aw.Sindri.Core.Ids.BoardId Board, string? Icon = null, bool SetIcon = false, System.Collections.Generic.IReadOnlyList<string!>? Columns = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Renames = null) -> void
+Aw.Sindri.Core.Events.BoardLayoutUpdated.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Events.BoardLayoutUpdated.Columns.init -> void
+Aw.Sindri.Core.Events.BoardLayoutUpdated.Deconstruct(out Aw.Sindri.Core.Ids.BoardId Board, out string? Icon, out bool SetIcon, out System.Collections.Generic.IReadOnlyList<string!>? Columns, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Renames) -> void
+Aw.Sindri.Core.Events.BoardLayoutUpdated.Equals(Aw.Sindri.Core.Events.BoardLayoutUpdated? other) -> bool
+Aw.Sindri.Core.Events.BoardLayoutUpdated.Icon.get -> string?
+Aw.Sindri.Core.Events.BoardLayoutUpdated.Icon.init -> void
+Aw.Sindri.Core.Events.BoardLayoutUpdated.Renames.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+Aw.Sindri.Core.Events.BoardLayoutUpdated.Renames.init -> void
+Aw.Sindri.Core.Events.BoardLayoutUpdated.SetIcon.get -> bool
+Aw.Sindri.Core.Events.BoardLayoutUpdated.SetIcon.init -> void
+const Aw.Sindri.Core.Events.EventTypes.BoardLayoutUpdated = "board.layout.updated" -> string!
+override Aw.Sindri.Core.Events.BoardLayoutUpdated.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardLayoutUpdated.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardLayoutUpdated.ToString() -> string!
+static Aw.Sindri.Core.Events.BoardLayoutUpdated.operator !=(Aw.Sindri.Core.Events.BoardLayoutUpdated? left, Aw.Sindri.Core.Events.BoardLayoutUpdated? right) -> bool
+static Aw.Sindri.Core.Events.BoardLayoutUpdated.operator ==(Aw.Sindri.Core.Events.BoardLayoutUpdated? left, Aw.Sindri.Core.Events.BoardLayoutUpdated? right) -> bool

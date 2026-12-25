@@ -139,7 +139,13 @@ internal sealed partial class BoardBindings(
         }
 
         var r = resolved.Value;
-        var previewId = ParseOrDeriveId(request.Binding, r);
+        var derived = await IdOf(request.Binding, r, cancellationToken).ConfigureAwait(false);
+        if (derived.IsError)
+        {
+            return derived.Error;
+        }
+
+        var previewId = derived.Value;
         if (await ClosedCircle(previewId, r.Board.Id, (r.Column, r.Event, r.OutcomeDestination), cancellationToken).ConfigureAwait(false) is { } circle)
         {
             return new PreviewBoardBindingResponse(WouldDispatch: false, circle.Code, circle.Message, PinnedRevision: null, PinnedSpecHash: null, PinnedRepo: null, MappedInputs: null);
@@ -201,7 +207,13 @@ internal sealed partial class BoardBindings(
 
     private async ValueTask<Result<BoardBindingResponse>> WriteSaved(SaveBoardBindingRequest request, ResolvedBinding r, LeaseGrant grant, CancellationToken cancellationToken)
     {
-        var id = ParseOrDeriveId(request, r);
+        var derived = await IdOf(request, r, cancellationToken).ConfigureAwait(false);
+        if (derived.IsError)
+        {
+            return derived.Error;
+        }
+
+        var id = derived.Value;
         var existing = await Views.Get<BoardBindingRow>(ViewNames.BoardBindings, id.Value, cancellationToken).ConfigureAwait(false);
         if (existing.IsError)
         {
@@ -241,9 +253,6 @@ internal sealed partial class BoardBindings(
         SindriErrors.CardConflict.With(string.Create(CultureInfo.InvariantCulture, $"Binding '{id.Value}' changed concurrently at revision {revision}; retry"));
 
     private static string RevisionKey(BoardBindingId id, long revision) => string.Create(CultureInfo.InvariantCulture, $"board.binding:{id.Value}:r{revision}");
-    private static BoardBindingId ParseOrDeriveId(SaveBoardBindingRequest request, ResolvedBinding r) =>
-        !string.IsNullOrWhiteSpace(request.Id) && BoardBindingId.TryFrom(request.Id.Trim(), out var parsed)
-            ? parsed : BoardBindingRules.IdFor(r.Board.Id, r.Column, r.Event, r.Slug.Value, request.ActionName);
     private static string? NormalizedAction(string eventKind, string? actionName) => string.Equals(eventKind, BoardBindingRules.EventAction, StringComparison.Ordinal) ? actionName?.Trim() : null;
     private sealed record ResolvedBinding(BoardRow Board, WorkflowSlug Slug, int ActiveRevision, string SpecHash, string Column, string Event, string? OutcomeDestination);
     internal sealed record ActiveWorkflowInfo(WorkflowRecord? Record, WorkflowRevision? Revision, string? SpecHash);

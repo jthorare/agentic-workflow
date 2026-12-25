@@ -1,0 +1,104 @@
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.Tests.Views;
+using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Board;
+using Aw.Sindri.Ui.Views.Board;
+
+namespace Aw.Sindri.Ui.Tests.Board;
+
+/// <summary>
+/// Issue #6105 UI proof: setting and clearing a board's icon updates the top line and sidebar, and editing/reordering/adding/removing
+/// columns in Board Settings keeps renamed columns' workflow badges intact.
+/// </summary>
+[Lane(TestLane.Integration)]
+[Collection(HeadlessWindows.Name)]
+public sealed class BoardIconAndColumnsViewTests
+{
+    private static readonly Uri _url = new("http://127.0.0.1:7410/");
+
+    private readonly FakeSindriApi _server = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private async Task OnBoard(Func<Window, BoardHubViewModel, Task> body, params ComposedBoardView[] boards) =>
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardIconAndColumnsViewTests).Assembly).Dispatch(async () =>
+        {
+            _server.SeedBoards(boards);
+            var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+            await hub.Refresh(_url, Token);
+            var window = new Window { Content = new BoardView { DataContext = hub }, Width = 1440, Height = 860 };
+            try
+            {
+                window.Show();
+                Settle(window);
+                await body(window, hub);
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, Token);
+
+    private static void Settle(Window window)
+    {
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [Fact]
+    public Task Setting_and_clearing_board_icon_updates_header_and_sidebar() => OnBoard(async (window, hub) =>
+    {
+        await hub.OpenSettingsAsync(Token);
+        Settle(window);
+
+        await hub.SetIconAsync("🚀", Token);
+        Settle(window);
+
+        var header = window.GetVisualDescendants().OfType<TextBlock>().Single(t => string.Equals(t.Name, "BoardName", StringComparison.Ordinal));
+        Assert.Equal(("🚀", "🚀 Engineering", "🚀 Engineering", "🚀 Engineering"), (hub.BoardIcon, hub.BoardDisplayName, header.Text, hub.Boards[0].DisplayName));
+        Assert.Contains("board-icon brd_1|🚀", _server.BoardCallLog, StringComparer.Ordinal);
+
+        await hub.SetIconAsync(icon: null, Token);
+        Settle(window);
+        Assert.Equal((string.Empty, "Engineering", "Engineering", "Engineering"), (hub.BoardIcon, hub.BoardDisplayName, header.Text, hub.Boards[0].DisplayName));
+    }, BoardSamples.Typical);
+
+    [Fact]
+    public Task Editing_columns_in_settings_persists_renames_and_keeps_workflow_badge() => OnBoard(async (window, hub) =>
+    {
+        await hub.OpenSettingsAsync(Token);
+        hub.DraftColumn = "In Progress";
+        hub.DraftTrigger = Labels.BoardTriggerEnter;
+        hub.DraftWorkflowSlug = "bug-to-pr";
+        hub.DraftOutcomeColumn = "In Review";
+        await hub.SaveBindingAsync(Token);
+        Settle(window);
+
+        var inProgress = hub.EditableColumns.Single(c => string.Equals(c.Name, "In Progress", StringComparison.Ordinal));
+        inProgress.Name = "Building";
+        hub.MoveDraftColumn(inProgress, -1);
+        hub.NewColumnName = "QA";
+        hub.AddDraftColumn();
+        var done = hub.EditableColumns.Single(c => string.Equals(c.Name, "Done", StringComparison.Ordinal));
+        hub.RemoveDraftColumn(done);
+
+        await hub.SaveColumnsAsync(Token);
+        Settle(window);
+
+        var building = hub.Columns.Single(c => string.Equals(c.Key, "Building", StringComparison.Ordinal));
+        Assert.Equal("⚡ bug-to-pr", Assert.Single(building.WorkflowBadges).Label);
+        Assert.Contains(hub.Columns, c => string.Equals(c.Key, "QA", StringComparison.Ordinal));
+        Assert.DoesNotContain(hub.Columns, c => string.Equals(c.Key, "Done", StringComparison.Ordinal));
+        Assert.Equal("Building", Assert.Single(hub.Bindings).Column);
+    }, BoardSamples.Typical);
+}

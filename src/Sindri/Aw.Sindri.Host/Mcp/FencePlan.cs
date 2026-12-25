@@ -217,7 +217,7 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
     /// <summary>GET /sindri/boards for a fenced caller: board and card names, the PR titles and authors Context stored from GitHub, the live session titles/issue keys/worktrees, and the issue keys, workspaces, reopen reasons, conflict notes/targets and PR refs of cards and session links.</summary>
     internal static FencePlan Boards { get; } = new("sindri:board",
     [
-        new("boards[].name"), new("board.board.name"), new("board.cards[].pr.title"), new("board.cards[].pr.author"),
+        new("boards[].name"), new("boards[].icon"), new("board.board.name"), new("board.board.icon"), new("board.cards[].pr.title"), new("board.cards[].pr.author"),
         new("board.cards[].partOf"), new("board.cards[].subtasks.children[].issueKey"), new("board.cards[].subtasks.children[].title"), new("board.cards[].subtasks.children[].state"), new("board.cards[].subtasks.children[].board"),
         .. CardTexts("board.cards[].card."), .. CardTexts("board.removed[]."), .. CardTexts("board.finished[]."), .. CardTexts("board.saved[]."),
         .. RunTexts("board.cards[].latestRun."),
@@ -236,8 +236,8 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
     /// <summary>board_pr_radar for a fenced caller (Boards PR 8, D14): the forge text of each PR the radar flags (title, author, the PR reference and the board's name). The Mate reads this to answer "which open PRs are getting left behind?", so none of it may act as an instruction. Raw PR bodies and comments are never in the answer.</summary>
     internal static FencePlan BoardPrRadar { get; } = new("sindri:board", [new("prs[].title"), new("prs[].author"), new("prs[].pr"), new("prs[].board")]);
 
-    /// <summary>board_create and board_settings_update for a fenced caller: the board's name.</summary>
-    internal static FencePlan BoardCreated { get; } = new("sindri:board", [new("board.name")]);
+    /// <summary>board_create, board_settings_update and board_set_icon for a fenced caller: the board's name and icon.</summary>
+    internal static FencePlan BoardCreated { get; } = new("sindri:board", [new("board.name"), new("board.icon")]);
 
     /// <summary>POST /sindri/boards/{board}/sync-linear and board_sync_linear for a fenced caller (issue 5524): the project key.</summary>
     internal static FencePlan BoardLinearSynced { get; } = new("sindri:board", [new("projectKey")]);

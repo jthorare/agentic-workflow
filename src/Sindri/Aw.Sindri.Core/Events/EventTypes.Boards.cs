@@ -81,6 +81,9 @@ public static partial class EventTypes
     /// <summary>A board's settings changed (such as `auto_move`; issue 5248).</summary>
     public const string BoardSettingsUpdated = "board.settings.updated";
 
+    /// <summary>A board's icon or columns changed (issue 6105).</summary>
+    public const string BoardLayoutUpdated = "board.layout.updated";
+
     /// <summary>A manual board was set to follow the connected Linear user's assigned issues.</summary>
     public const string BoardAssigneeSet = "board.assignee.set";
 

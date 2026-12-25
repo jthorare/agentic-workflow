@@ -14,10 +14,13 @@ namespace Aw.Sindri.Ui.Desktop;
 internal sealed class AvaloniaTray : ITray
 {
     private NativeMenuItem? _open;
+    private NativeMenuItem? _addCard;
     private NativeMenuItem? _quit;
     private NativeMenuItem? _running;
 
     public event EventHandler? OpenRequested;
+
+    public event EventHandler? AddCardRequested;
 
     public event EventHandler? QuitRequested;
 
@@ -56,6 +59,7 @@ internal sealed class AvaloniaTray : ITray
     // show (their ids change); the other items persist. Picking a row only raises RowRequested: no action runs from the tray.
     private void Fill(TrayView view)
     {
+        _addCard!.Header = Escape(view.AddCardLabel); // why: Build sets it before the icon exists
         _running!.Header = Escape(view.RunningLabel); // why: Build sets it before the icon exists
         var items = new List<NativeMenuItemBase>();
         foreach (var row in view.MenuRows)
@@ -70,6 +74,7 @@ internal sealed class AvaloniaTray : ITray
         }
 
         items.Add(_open!); // why: Build sets it before the icon exists
+        if (view.AddCardLabel.Length > 0) { items.Add(_addCard); }
         if (view.RunningLabel.Length > 0)
         {
             items.Add(_running);
@@ -87,6 +92,7 @@ internal sealed class AvaloniaTray : ITray
     private TrayIcon Build()
     {
         _open = new NativeMenuItem { Command = new ActionCommand(() => OpenRequested?.Invoke(this, EventArgs.Empty)) };
+        _addCard = new NativeMenuItem { Command = new ActionCommand(() => AddCardRequested?.Invoke(this, EventArgs.Empty)) };
         _quit = new NativeMenuItem { Command = new ActionCommand(Quit) };
         _running = new NativeMenuItem { IsEnabled = false };
         Menu = [_open, new NativeMenuItemSeparator(), _quit];

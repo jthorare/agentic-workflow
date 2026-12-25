@@ -286,5 +286,5 @@ internal static partial class BoardTools
 
     /// <summary>Every board_* tool in registration order.</summary>
     internal static IReadOnlyList<Tool> All { get; } =
-        [ListTool, GetTool, PrRadarTool, CreateTool, SyncLinearTool, CardGetTool, CardUpsertTool, CardDetailsTool, CardLinkTool, CardMoveTool, CardReopenTool, CardRemoveTool, CardHandsOffTool, CardReplyTool, BindingsListTool, BindingSaveTool, BindingSetStateTool, SettingsUpdateTool, ArchiveTool, AgentWakeTool, AgentGetTool, RepoListTool, LinearTeamListTool];
+        [ListTool, GetTool, PrRadarTool, CreateTool, SyncLinearTool, CardGetTool, CardUpsertTool, CardDetailsTool, CardLinkTool, CardMoveTool, CardReopenTool, CardRemoveTool, CardHandsOffTool, CardReplyTool, BindingsListTool, BindingSaveTool, BindingSetStateTool, SettingsUpdateTool, SetIconTool, ArchiveTool, AgentWakeTool, AgentGetTool, RepoListTool, LinearTeamListTool];
 }
