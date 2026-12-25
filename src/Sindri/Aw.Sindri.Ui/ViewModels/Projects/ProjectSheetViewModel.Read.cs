@@ -97,7 +97,7 @@ internal sealed partial class ProjectSheetViewModel
     }
 
     private ProjectLinkItem Link(ProjectLinkView link) => new(
-        string.Equals(link.Label, "Linear", StringComparison.Ordinal) ? Labels.OpenIn("Linear") : link.Label,
+        string.Equals(link.Label, "Linear", StringComparison.Ordinal) ? Labels.OpenIn("Linear") : UntrustedText.Line(link.Label),
         link.Url,
         MayOpen(link.Label, link.Url),
         Open);
