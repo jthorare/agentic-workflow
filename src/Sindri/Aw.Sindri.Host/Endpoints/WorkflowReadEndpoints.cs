@@ -2,6 +2,7 @@ using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Features.GetWorkflow;
 using Aw.Sindri.Features.GetWorkflowRun;
@@ -46,10 +47,16 @@ internal static class WorkflowReadEndpoints
             var request = RunsPage(slug, http.Query);   // offset and limit (#3305), and the filter (#4334; #4466: a repeated ?status= adds to the list, like a comma list)
             return request.IsError ? ((Result<ListWorkflowRunsResponse>)request.Error).ToHttpResult() : (await service.Handle(request.Value, ct).ConfigureAwait(false)).ToHttpResult();
         });
-        _ = group.MapGet("/workflow-runs/{run}", static async (string run, IService<GetWorkflowRunRequest, GetWorkflowRunResponse> service, CancellationToken ct) =>
+        _ = group.MapGet("/workflow-runs/{run}", static async (string run, IService<GetWorkflowRunRequest, GetWorkflowRunResponse> service, ICallerContextAccessor callers, IRunFencing fencing, CancellationToken ct) =>
         {
             var parsed = Run(run);
-            return parsed.IsError ? ((Result<GetWorkflowRunResponse>)parsed.Error).ToHttpResult() : (await service.Handle(new GetWorkflowRunRequest(parsed.Value), ct).ConfigureAwait(false)).ToHttpResult();
+            if (parsed.IsError)
+            {
+                return ((Result<GetWorkflowRunResponse>)parsed.Error).ToHttpResult();
+            }
+
+            var answer = await service.Handle(new GetWorkflowRunRequest(parsed.Value), ct).ConfigureAwait(false);
+            return answer.IsError || callers.Current?.Class != CallerClass.Session ? answer.ToHttpResult() : fencing.Run(answer.Value);
         });
         return group;
     }
