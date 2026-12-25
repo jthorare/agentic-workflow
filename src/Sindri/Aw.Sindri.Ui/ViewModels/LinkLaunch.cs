@@ -21,6 +21,12 @@ internal sealed class LinkLaunch(Func<ILauncher> launcher) : ObservableObject
     /// <summary>The line to show (and copy from) after a refused launch; empty otherwise.</summary>
     public string FailedText { get; private set; } = string.Empty;
 
+    /// <summary>The web address that failed to open, for Copy link; empty otherwise.</summary>
+    public string FailedUrl { get; private set; } = string.Empty;
+
+    /// <summary>True when Copy link can copy the failed web address.</summary>
+    public bool HasFailedUrl => Failed && FailedUrl.Length > 0;
+
     /// <summary>Hands a web link to the system.</summary>
     /// <param name="uri">The link.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
@@ -28,7 +34,7 @@ internal sealed class LinkLaunch(Func<ILauncher> launcher) : ObservableObject
     public async Task<bool> Open(Uri uri, CancellationToken cancellationToken)
     {
         var opened = await launcher().OpenUri(uri, cancellationToken).ConfigureAwait(true);
-        Record(opened, Labels.LaunchFailed(uri.AbsoluteUri));
+        Record(opened, Labels.LaunchFailed(uri.AbsoluteUri), uri.AbsoluteUri);
         return opened;
     }
 
@@ -47,11 +53,14 @@ internal sealed class LinkLaunch(Func<ILauncher> launcher) : ObservableObject
     /// <summary>Records an answer the caller got without launching (a path the app refuses to open).</summary>
     /// <param name="opened">True when the file opened.</param>
     /// <param name="failedText">The line to show when it did not.</param>
-    public void Record(bool opened, string failedText)
+    /// <param name="failedUrl">The web address that failed to open; empty for non-URL launches.</param>
+    public void Record(bool opened, string failedText, string failedUrl = "")
     {
-        (Failed, FailedText) = opened ? (false, string.Empty) : (true, failedText);
+        (Failed, FailedText, FailedUrl) = opened ? (false, string.Empty, string.Empty) : (true, failedText, failedUrl);
         OnChanged(nameof(Failed));
         OnChanged(nameof(FailedText));
+        OnChanged(nameof(FailedUrl));
+        OnChanged(nameof(HasFailedUrl));
     }
 
     /// <summary>Makes an owner that exposes LaunchFailed and LaunchFailedText raise their change notifications when this helper's change.</summary>
