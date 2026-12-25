@@ -66,6 +66,7 @@ internal sealed partial class BoardHubViewModel
                 _answered = asked;
                 _boardCache[composed.Board.Id] = composed;
                 Show(composed);
+                LoadQuestions(url);
             }
 
             ApplyLoadedBindings(board, asked, await bindingsTask.ConfigureAwait(true));

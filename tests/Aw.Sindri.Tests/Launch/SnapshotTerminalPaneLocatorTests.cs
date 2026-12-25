@@ -52,6 +52,8 @@ public sealed class SnapshotTerminalPaneLocatorTests
     [Theory, Trait("Lane", "unit")]
     [InlineData("tmux", "SND-SESSION-003", "SND-AGENT-020")]
     [InlineData("processes", "SND-SESSION-003", "SND-AGENT-020")]
+    [InlineData("unix-sockets", "SND-SESSION-001", "SND-AGENT-020")]
+    [InlineData("open-files", "SND-SESSION-001", "SND-AGENT-020")]
     [InlineData("collector", "SND-SESSION-002", "SND-AGENT-020")]
     [InlineData("fleet-states", "SND-SESSION-003", "SND-AGENT-016")]
     public async Task A_scan_that_could_not_look_does_not_prove_a_session_gone(string source, string problem, string expected)
@@ -118,6 +120,20 @@ public sealed class SnapshotTerminalPaneLocatorTests
         var bySession = await locator.Find(new SessionRef(AgentId.From("claude-code"), SessionId.From("agents-own")), Token);
 
         Assert.Equal((true, true), (byName.Value.StartedBySindri, bySession.Value.StartedBySindri));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_target_names_the_server_that_has_the_pane()
+    {
+        var snapshot = new InMemorySessionSnapshot();
+        snapshot.Publish(new SessionSnapshot(
+            [Observed("owners", new HostInfo("tmux", "tmux") { Tmux = new TmuxFacts("/tmp/tmux-1000/default", "default", "work", "%0") { ServerPid = 400 } })],
+            [], [], KnownInstants.Epoch));
+        var locator = new SnapshotTerminalPaneLocator(snapshot, new TmuxHostOptions());
+
+        var found = await locator.Find(new SessionRef(AgentId.From("claude-code"), SessionId.From("owners")), Token);
+
+        Assert.Equal(400, found.Value?.ServerPid);
     }
 
     private static ObservedSession Observed(string id, HostInfo host) =>

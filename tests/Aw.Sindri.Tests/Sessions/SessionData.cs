@@ -11,7 +11,7 @@ internal static class SessionData
 
     public static AgentEntry Claude { get; } = new(AgentId.From("claude-code"), "Claude Code", "claude", ProcessName: "claude", Transcripts: "~/.claude/projects/*/{sessionId}.jsonl", Resume: ["{bin}", "--resume", "{sessionId}"]);
 
-    public static AgentEntry Codex { get; } = new(AgentId.From("codex"), "Codex", "codex", ProcessName: "codex", Transcripts: null, Resume: null);
+    public static AgentEntry Codex { get; } = new(AgentId.From("codex"), "Codex", "codex", ProcessName: "codex", Transcripts: null, Resume: null) { IdCapture = @"rollout-([0-9a-z-]+)\.jsonl" };
 
     public static AgentEntry Cursor { get; } = new(AgentId.From("cursor"), "Cursor", "agent", ProcessName: "agent", Transcripts: null, Resume: null);
 

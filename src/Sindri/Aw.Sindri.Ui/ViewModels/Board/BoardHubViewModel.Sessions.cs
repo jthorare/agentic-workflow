@@ -39,6 +39,11 @@ internal sealed partial class BoardHubViewModel
                 {
                     await ReadSessions(url, board, cancellationToken).ConfigureAwait(true);
                 }
+
+                if (HasWaitingReplies)
+                {
+                    await ReadWaiting(cancellationToken).ConfigureAwait(true);
+                }
             }
         }
         catch (OperationCanceledException)
@@ -57,6 +62,7 @@ internal sealed partial class BoardHubViewModel
             _answered = asked;   // an event's read asked for earlier holds older data
             _boardCache[composed.Board.Id] = composed;
             Show(composed);
+            LoadQuestions(url);
         }
     }
 }

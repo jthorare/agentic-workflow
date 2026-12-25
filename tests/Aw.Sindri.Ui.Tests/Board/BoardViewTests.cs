@@ -281,6 +281,7 @@ public sealed class BoardViewTests
 
         Assert.Equal("Advance → Done", promoted.PrimaryQuickActionLabel);
         await promoted.RunPrimaryQuickActionAsync(Token);
+        await promoted.ConfirmAdvanceAsync(Token);   // its PR is open, so it asks (#6340)
         Settle(window);
         Assert.Equal("Done", promoted.Column);
 
