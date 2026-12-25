@@ -1,11 +1,14 @@
 using System.Globalization;
 using Aw.Sindri.Core.Sessions;
 
-namespace Aw.Sindri.Infrastructure.Sessions;
+namespace Aw.Sindri.Infrastructure.Processes;
 
 /// <summary>Reads "ps -axww -o pid=,ppid=,uid=,stat=,tty=,lstart=,comm=" run with TZ=UTC.</summary>
 internal static class PsOutput
 {
+    /// <summary>Where macOS keeps ps.</summary>
+    internal const string Tool = "/bin/ps";
+
     /// <summary>The ps arguments the rows come from.</summary>
     internal static readonly string[] Arguments = ["-axww", "-o", "pid=,ppid=,uid=,stat=,tty=,lstart=,comm="];
 

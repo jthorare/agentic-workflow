@@ -24,6 +24,51 @@ public sealed class RunDetailViewModelTests
     }
 
     [Theory]
+    [InlineData("""{"tell":{},"build":{"pr":1}}""")]
+    [InlineData("""{"tell":null,"build":{"pr":1}}""")]
+    public async Task A_step_that_produced_nothing_is_not_listed_in_the_outputs(string outputs)
+    {
+        var run = await OpenedWithOutputs(outputs);
+
+        Assert.Equal((true, "{\n  \"build\": {\n    \"pr\": 1\n  }\n}"), (run.HasOutputs, run.OutputsText));
+    }
+
+    [Theory]
+    [InlineData("""{"tell":{}}""")]
+    [InlineData("""{"tell":null}""")]
+    [InlineData("""{"a":null,"b":{}}""")]
+    [InlineData("{}")]
+    public async Task A_run_whose_steps_produced_nothing_shows_no_outputs(string outputs)
+    {
+        var run = await OpenedWithOutputs(outputs);
+
+        Assert.Equal((false, string.Empty), (run.HasOutputs, run.OutputsText));
+    }
+
+    [Theory]
+    [InlineData("""{"a":"","b":[],"c":0,"d":false}""", "{\n  \"a\": \"\",\n  \"b\": [],\n  \"c\": 0,\n  \"d\": false\n}")]
+    [InlineData("""{"a":{"b":{}}}""", "{\n  \"a\": {\n    \"b\": {}\n  }\n}")]
+    [InlineData("""{"a":{"b":null}}""", "{\n  \"a\": {\n    \"b\": null\n  }\n}")]
+    public async Task Every_other_output_value_stays(string outputs, string expected)
+    {
+        var run = await OpenedWithOutputs(outputs);
+
+        Assert.Equal((true, expected), (run.HasOutputs, run.OutputsText));
+    }
+
+    [Theory]
+    [InlineData("[{}]", "[\n  {}\n]")]
+    [InlineData("[]", "[]")]
+    [InlineData("\"done\"", "done")]
+    [InlineData("0", "0")]
+    public async Task Outputs_that_are_not_an_object_stay_as_they_are(string outputs, string expected)
+    {
+        var run = await OpenedWithOutputs(outputs);
+
+        Assert.Equal((true, expected), (run.HasOutputs, run.OutputsText));
+    }
+
+    [Theory]
     [InlineData("manual", "Started by hand")]
     [InlineData("schedule", "Started on a schedule")]
     [InlineData("workflow_call", "Started by another workflow")]
@@ -289,4 +334,12 @@ public sealed class RunDetailViewModelTests
     private static JsonNode Node(JsonNode served, string node) => served["nodes"]!.AsArray().Single(n => n!["node"]!.GetValue<string>() == node)!;
 
     private static string[] Served(JsonNode served) => [.. served["nodes"]!.AsArray().Select(static n => n!["node"]!.GetValue<string>()).Distinct(StringComparer.Ordinal)];
+
+    private async Task<RunDetailViewModel> OpenedWithOutputs(string outputs)
+    {
+        var served = Golden("workflow-runs-run", "finished");
+        served["outputs"] = JsonNode.Parse(outputs);
+        _f.ServeRun(served);
+        return await _f.OpenedRun(Token);
+    }
 }
