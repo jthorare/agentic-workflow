@@ -175,7 +175,7 @@
                                     <Ellipse x:Name="ReviewRowUpdatedDot" Width="8" Height="8" Fill="{DynamicResource Brush.Primary}" IsVisible="{Binding IsUpdated}" VerticalAlignment="Center" ToolTip.Tip="{Binding UpdatedName}" />
                                     <TextBlock Classes="body-strong" Text="{Binding Title}" TextWrapping="Wrap" />
                                     <Border Classes="status-chip waiting" IsVisible="{Binding HasWaitingChip}">
-                                      <TextBlock Text="{Binding WaitingChip}" />
+                                      <TextBlock Text="{Binding WaitingChip}" TextWrapping="Wrap" />
                                     </Border>
                                     <Border Classes="status-chip draft" IsVisible="{Binding IsDraft}">
                                       <TextBlock Text="{Binding DraftText}" />
@@ -191,7 +191,7 @@
                                       </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                   </ItemsControl>
-                                  <TextBlock Classes="caption mono subtle" Text="{Binding Ref}" />
+                                  <TextBlock Classes="caption mono subtle" Text="{Binding Ref}" TextWrapping="Wrap" />
                                 </StackPanel>
                                 <TextBlock Grid.Column="1" Classes="body" VerticalAlignment="Center" Text="{Binding Author}" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Grid.Column="2" Classes="body muted" VerticalAlignment="Center" Text="{Binding Age}" />
@@ -200,7 +200,7 @@
                                   <TextBlock Classes="body" Text="{Binding Ci}" />
                                 </StackPanel>
                                 <Border Grid.Column="4" Classes="status-chip ok" Classes.error="{Binding IsChangesRequested}" IsVisible="{Binding HasDecision}">
-                                  <TextBlock Text="{Binding DecisionText}" />
+                                  <TextBlock Text="{Binding DecisionText}" TextWrapping="Wrap" />
                                 </Border>
                                 <TextBlock Grid.Column="5" Classes="body muted" VerticalAlignment="Center" Text="{Binding Comments}" IsVisible="{Binding HasComments}" />
                               </Grid>

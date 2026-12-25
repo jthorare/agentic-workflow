@@ -10,8 +10,8 @@ using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
-using Aw.Sindri.Ui.Theme;
 using Aw.Sindri.Ui.ViewModels;
+using static Aw.Sindri.Ui.Rendering.Tests.Views.RealFontFit;
 
 namespace Aw.Sindri.Ui.Rendering.Tests.Views;
 
@@ -23,30 +23,14 @@ namespace Aw.Sindri.Ui.Rendering.Tests.Views;
 [Collection(HeadlessWindows.Name)]
 public sealed class TextScaleFitTests : FrameHost
 {
-    private static Rect Box(Window window, Control control) =>
-        new(control.TranslatePoint(default, window)!.Value, control.Bounds.Size);   // why: the control is in the window
-
-    private static void Scaled(double scale, Action body)
-    {
-        var resources = Application.Current!.Resources;   // why: the headless app is running
-        TextScale.Apply(resources, scale);
-        try
-        {
-            body();
-        }
-        finally
-        {
-            TextScale.Apply(resources, 1.0);
-        }
-    }
-
     private static void AssertFitsHeight(TemplatedControl host, string label)
     {
         var text = host.GetVisualDescendants().OfType<TextBlock>().First(t => t.IsEffectivelyVisible);
-        var needed = text.TextLayout.Height + host.Padding.Top + host.Padding.Bottom + host.BorderThickness.Top + host.BorderThickness.Bottom;
+        var top = text.TranslatePoint(default, host)!.Value.Y;   // why: the text is inside its host
+        var needed = text.TextLayout.Height;
         Assert.True(
-            host.Bounds.Height >= needed - 0.5,
-            string.Create(CultureInfo.InvariantCulture, $"{label} is {host.Bounds.Height:F1} px tall, needs {needed:F1} px at scale 1.3"));
+            text.Bounds.Height >= needed - 0.5 && top >= host.BorderThickness.Top - 0.5 && top + needed <= host.Bounds.Height - host.BorderThickness.Bottom + 0.5,
+            string.Create(CultureInfo.InvariantCulture, $"{label}: a {needed:F1} px line at {top:F1} does not fit {host.Bounds.Height:F1} px at scale 1.3"));
     }
 
     [Fact]
@@ -126,6 +110,7 @@ public sealed class TextScaleFitTests : FrameHost
             Assert.Equal(6, cols.Length);
             foreach (var col in cols)
             {
+                Assert.DoesNotContain(col.TextLayout.TextLines, line => line.HasCollapsed);
                 Assert.True(
                     col.TextLayout.WidthIncludingTrailingWhitespace <= col.Bounds.Width + 0.5,
                     string.Create(CultureInfo.InvariantCulture, $"{col.Text} needs {col.TextLayout.WidthIncludingTrailingWhitespace:F1} px, got {col.Bounds.Width:F1} px"));
@@ -136,6 +121,29 @@ public sealed class TextScaleFitTests : FrameHost
                 var gap = Box(window, cols[i + 1]).Left - Box(window, cols[i]).Right;
                 Assert.True(gap >= 4, string.Create(CultureInfo.InvariantCulture, $"{cols[i].Text} and {cols[i + 1].Text} have {gap:F1} px gap"));
             }
+
+            AssertRowCellsStayInTheirColumns(window);
         });
     });
+
+    // Every word of every PR row ends before the next column starts.
+    private static void AssertRowCellsStayInTheirColumns(Window window)
+    {
+        var rows = window.GetVisualDescendants().OfType<Button>().Where(b => string.Equals(b.Name, "ReviewRowOpen", StringComparison.Ordinal) && b.IsEffectivelyVisible).ToList();
+        Assert.NotEmpty(rows);
+        foreach (var grid in rows.Select(row => row.GetVisualDescendants().OfType<Grid>().First(g => g.ColumnDefinitions.Count == 6)))
+        {
+            var left = Box(window, grid).Left;
+            foreach (var cell in grid.Children)
+            {
+                var column = Grid.GetColumn(cell);
+                var edge = left + grid.ColumnDefinitions.Take(column + 1).Sum(c => c.ActualWidth) + (column * grid.ColumnSpacing);
+                foreach (var text in cell.GetSelfAndVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible))
+                {
+                    var end = Box(window, text).Left + text.TextLayout.WidthIncludingTrailingWhitespace;
+                    Assert.True(end <= edge + 0.5, string.Create(CultureInfo.InvariantCulture, $"'{text.Text}' ends at {end:F1} px, its column at {edge:F1} px"));
+                }
+            }
+        }
+    }
 }
