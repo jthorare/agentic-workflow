@@ -51,6 +51,7 @@ public sealed class GoldenContractTests
         ["board-cards-card"] = As<CardReplyStateView>,
         ["boards-cards-card-reply"] = As<CardReplyResult>,
         ["boards-cards-card-reply-release"] = As<CardReplyResult>,
+        ["boards-id"] = As<BoardsView>,   // GET /sindri/boards/{board}: the board list and the picked board with its cards and radar
         ["code-index-status"] = As<CodeIndexStatusView>,   // the Health card's Code index lines (CI-10b)
         ["needs-you"] = As<NeedsYouList>,
         ["decisions"] = As<DecisionList>,

@@ -354,6 +354,7 @@ Home G H, Work G Q, Context G C, Agents G A, System G ., Settings ⌘, (G D is a
 appears once. Typing filters by a fuzzy match (the query's letters in order, spaces ignored) on labels and ids; ↑/↓
 move between entries that do something, Enter runs one, Esc or a click on the scrim closes it, and focus returns to
 what had it (the ⌘K field when that is gone). Each entry run is remembered in `paletteHistory`, newest last.
+**Your work (#6088).** **Cards** the board holds are found by number, key or pasted link (a pull request's address, an issue of the board's repository, a tracker issue), and by three or more letters of the title; a number or a link puts them first. **Agents**: with nothing typed, the live sessions that are working or waiting on you, listed after the commands, the waiting ones first; typed words find any live one by name or repository. The sessions are read once each time the palette opens, the actions show without waiting, and a failed read leaves the section out. Up to 8 of each.
 It opens, and each refilter shows, at the top with the first heading in view and the first entry that does something
 selected; only ↑/↓ scroll the list to follow the selection (`FollowsSelection`; U1 finding F1). Enter on a ready
 command (Rebuild views) follows `CommandPaletteViewModel.RunPolicy`, the one place that decision lives (U1 finding F2,
@@ -763,6 +764,7 @@ and the tests read their expected values from the recorded goldens under `tests/
   are one list, replaced only when an option differs, so a re-read keeps the button the user tabbed to; an accepted decision disables the
   options and `DecisionSheet.RestoreFocus` moves focus to the sheet heading (the ring follows the way the press was made). An accepted outcome shows for 2 s. A row that clears under an
   open sheet disables the form and shows the cleared line from `GET /decisions?pending=false`, else "<id> cleared". A needs-you link whose row is a decision (the tray, a deep link) is canonicalized to `decision/<id>` in `Navigate`, so it opens the same sheet as a click.
+- **One read.** Needs you is one `GET /needs-you` per refresh: a decision row carries its decision. The desktop sends the last ETag as `If-None-Match`; on a 304 the rows stay and only their ages move. The phone reads without it: it waits for the list's cursor, which a 304 does not move.
 - **Requests.** The item sheet lists the item's pending decisions (option buttons) and the requests filed against it, or the served
   empty sentence. Filing a request from the UI is not built; the fixture's `request` verb files one as a session.
 - **Failure and profile rows** open the sheets built by `FailureDetails` and `ProfileDetails` (static builders, computed when the row or its age changes): the served reason sentence (`reason`, as "Why" and "Changed"; the served `label` is the row's secondary line) and CLI, no action the app may

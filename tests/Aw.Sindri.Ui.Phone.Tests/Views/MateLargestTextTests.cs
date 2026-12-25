@@ -114,6 +114,8 @@ public sealed class MateLargestTextTests
     [InlineData("9-mate", 1)]
     [InlineData("9-mate", Largest)]
     [InlineData("9d-mate-working", Largest)]
+    [InlineData("9e-mate-asks", Largest)]
+    [InlineData("9j-mate-command", Largest)]
     public Task Send_stays_above_the_keyboard(string fixture, double text) => OnUi(text, () =>
     {
         var (window, view) = Open(fixture, open: false);
