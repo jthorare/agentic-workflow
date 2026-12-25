@@ -18,7 +18,6 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
     private int _reads;
     private CancellationTokenSource? _load;
     private string _settings = string.Empty;
-    private ReviewFocus _seen = ReviewFocus.None;   // where focus really is: o and Enter act on it, not on the last place the page asked for
 
     internal ReviewPageViewModel(ISindriApi api, ReviewPanelMemory? memory = null, Preferences? preferences = null, ITerminalConnector? connector = null, TimeProvider? clock = null)
     {
@@ -156,7 +155,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         private set
         {
             field = value;
-            _seen = value;
+            Seen = value;
             OnChanged(nameof(Focus));   // always: asking for the same place twice moves focus twice
         }
     } = ReviewFocus.None;
@@ -169,9 +168,18 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
     /// <returns>When the answer is shown.</returns>
     internal Task Open(Uri url, string repo, int number, CancellationToken cancellationToken)
     {
+        var shown = State == ReviewPageState.Ready && url == _url && number == _number && string.Equals(repo, _repo, StringComparison.Ordinal);
         (_url, _repo, _number) = (url, repo, number);
-        ShowLoading();
-        return Read(cancellationToken);
+        if (shown)
+        {
+            MarkOld(Labels.ReviewReadingAgain);
+        }
+        else
+        {
+            ShowLoading();
+        }
+
+        return Read(cached: !shown, cancellationToken);
     }
 
     /// <summary>Reads the page again (Try again, Reload); focus lands on the summary strip's first part, or on the state's heading when the read failed again.</summary>
@@ -184,7 +192,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
             ShowLoading();   // Try again: the press shows loading, as the first read did
         }
 
-        await Read(cancellationToken).ConfigureAwait(true);
+        await Read(cached: false, cancellationToken).ConfigureAwait(true);
         Focus = new ReviewFocus(ShowsState ? ReviewFocusRegion.StateHeading : ReviewFocusRegion.StripFirst);
     }
 
@@ -212,6 +220,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         Strip.Clear();
         Panels.Clear();
         ClearGuide();
+        Hold(held: true);
         (StateHeading, StateText) = error.Code switch
         {
             "SND-REVIEW-404" => (Labels.ReviewNotFoundHeading, error.Message),
@@ -270,20 +279,16 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         _settings = page.Settings?.Name ?? string.Empty;
         SettingsText = page.Settings is { } settings ? Labels.ReviewSettings(settings.Name) : string.Empty;
         (OfflineText, MovingText) = (OfflineNote(page.Offline), page.Moving?.Text);
-        (ApproveEnabled, RequestChangesEnabled) = (!pr.Yours, !pr.Yours);
+        AllowSending(page);
         OwnPrText = pr.Yours ? Labels.ReviewOwnPr : string.Empty;
         ReviewUrl = pr.Url + "/files";
-        FixTarget = new ReviewFixTarget(pr.Repo, pr.Number, pr.Head.Sha, pr.Head.Sha7, pr.Head.Branch, pr.Author, pr.PostsFixThreads, DocIdOf(page));
         ShowPanels(page);
         ShowGuide(page.Guide);
         BindSide(pr);
-        Diff.Show(page.Diff, viewed);
+        ShowDiff(page, viewed);
         if (page.Offline is null)
         {
             Opened?.Invoke(this, new ReviewOpenedEventArgs(pr.Repo, pr.Number, pr.Head.Sha));
         }
     }
-
-    private static string DocIdOf(Api.Reviews.ReviewPage page) =>
-        page.Panels.FirstOrDefault(p => string.Equals(p.Id, "docMap", StringComparison.Ordinal))?.Data.Doc?.Id ?? string.Empty;
 }
