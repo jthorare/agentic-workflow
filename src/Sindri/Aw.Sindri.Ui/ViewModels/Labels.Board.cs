@@ -224,4 +224,15 @@ internal static partial class Labels
 
         return string.Equals(kind, "nothing", StringComparison.Ordinal) ? $"○ Nothing to do · {workflow}" : $"○ Ended {workflow}";
     }
+
+    /// <summary>The run page's and the list's chip for a run that succeeded and says the work was not done.</summary>
+    internal static (string Glyph, string Word) WfRunEnded(string kind)
+    {
+        if (string.Equals(kind, "stopped", StringComparison.Ordinal))
+        {
+            return ("■", "Stopped");
+        }
+
+        return ("○", string.Equals(kind, "nothing", StringComparison.Ordinal) ? "Nothing to do" : "Ended");
+    }
 }

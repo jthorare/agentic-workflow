@@ -60,6 +60,12 @@ internal sealed class ListWorkflowsService(IWorkflowStore workflows, IWorkflowRu
             return recent.Error;
         }
 
+        var last = await Last(recent.Value, cancellationToken).ConfigureAwait(false);
+        if (last.IsError)
+        {
+            return last.Error;
+        }
+
         var trigger = WorkflowNextRun.Trigger(shown.Value.Spec);
         var strip = recent.Value.Select(static r => new WorkflowRecentRun(r.Id, RunWords.Of(r.Status), r.StartedAt, RunWords.Seconds(r.StartedAt, r.EndedAt))).ToList();
         return new WorkflowSummary(record.Slug, record.Name, record.ActiveRevision, record.LatestRevision, newest.CreatedBy, newest.CreatedAt)
@@ -68,8 +74,47 @@ internal sealed class ListWorkflowsService(IWorkflowStore workflows, IWorkflowRu
             Trigger = TriggerWords.Of(trigger, clock.LocalTimeZone, clock.GetUtcNow()),
             Paused = record.WasActivated && record.ActiveRevision is null,
             NextRunAt = WorkflowNextRun.Of(record, shown.Value.Spec, clock.GetUtcNow()),
-            LastRun = recent.Value.Count == 0 ? null : new WorkflowLastRun(recent.Value[0].Id, strip[0].Status, recent.Value[0].StartedAt),
+            LastRun = last.Value,
             Recent = strip,
         };
     }
+
+    // the newest run of the strip, with whether it did the work
+    private async ValueTask<Result<WorkflowLastRun?>> Last(IReadOnlyList<WorkflowRun> recent, CancellationToken cancellationToken)
+    {
+        if (recent.Count == 0)
+        {
+            return Results.Success<WorkflowLastRun?>(value: null);
+        }
+
+        var newest = recent[0];
+        var ended = await Undone(newest, cancellationToken).ConfigureAwait(false);
+        return ended.IsError ? ended.Error : Results.Success<WorkflowLastRun?>(new WorkflowLastRun(newest.Id, RunWords.Of(newest.Status), newest.StartedAt) { Outcome = ended.Value });
+    }
+
+    // why: a run that succeeded may still say the work was not done; only that word is served, never the run's sentence, so the list holds no text from outside
+    private async ValueTask<Result<string?>> Undone(WorkflowRun run, CancellationToken cancellationToken)
+    {
+        if (run.Status != WorkflowRunStatus.Succeeded)
+        {
+            return Results.Success<string?>(value: null);
+        }
+
+        var walked = await workflows.GetRevision(run.WorkflowId, run.Revision, cancellationToken).ConfigureAwait(false);
+        if (walked.IsError || !walked.Value.Spec.Nodes.Any(static n => string.Equals(n.Type, "run_outcome", StringComparison.Ordinal)))
+        {
+            return Results.Success<string?>(value: null);
+        }
+
+        var rows = await runs.NodeRuns(run.Id, cancellationToken).ConfigureAwait(false);
+        if (rows.IsError)
+        {
+            return rows.Error;
+        }
+
+        return Results.Success<string?>(RunOutcomes.Of(walked.Value.Spec, rows.Value) is { } said && !said.SaysDone() ? Word(said.Kind) : null);
+    }
+
+    private static string Word(string kind) =>
+        string.Equals(kind, "stopped", StringComparison.Ordinal) || string.Equals(kind, "nothing", StringComparison.Ordinal) ? kind : "other";
 }
