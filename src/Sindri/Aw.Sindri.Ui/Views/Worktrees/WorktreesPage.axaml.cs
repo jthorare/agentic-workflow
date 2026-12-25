@@ -83,7 +83,7 @@ internal sealed partial class WorktreesPage : UserControl
     private void OnRemove(object? sender, RoutedEventArgs e)
     {
         _ = (sender as Control)?.FindAncestorOfType<Border>()?.Focus(NavigationMethod.Tab);
-        Row(sender)?.AskRemove();
+        _ = Row(sender)?.Ask(CancellationToken.None);
     }
 
     private void OnKeep(object? sender, RoutedEventArgs e)
