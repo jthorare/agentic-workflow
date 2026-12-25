@@ -35,6 +35,8 @@ No line means that they are the same. For each skill in the list, and for all sk
 
 **Tests on GitHub.** `gh workflow run test-branch.yml -R jthorare/agentic-workflow --ref <branch>` builds and tests only what the branch can reach; `-f projects="Aw.Sindri.Tests"` (or `all`) and `-f filter="*LedgerTests"` narrow it.
 It runs no format check, bash suite or smoke; start `ci.yml` when the change needs one of those.
+It chooses projects through the build graph only: project references, imported `.props` and linked files. A file that a test reads at run time chooses nothing, such as `deps.yaml` or `.agents/rules/csharp.md`. For such a file, name the projects with `-f projects=...`.
+A green run is extra evidence. No merge rests on it alone.
 
 ## The end of each path
 

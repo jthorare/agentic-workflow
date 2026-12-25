@@ -1,6 +1,9 @@
 # Test a branch — the quick answer for one branch: only the test projects its change can reach, on several runners.
 # Start it: gh workflow run test-branch.yml --ref <branch> [-f projects="Aw.Sindri.Tests"] [-f filter="*LedgerTests"]
 # It is not the merge gate: no format check, no bash suites, no smokes. ci.yml and scripts/main-watch.sh do those.
+# It chooses projects through the build graph only (project references, imported .props, linked files). A file that a
+# test reads at run time (deps.yaml, .agents/rules/csharp.md) chooses nothing and the run is green: name the projects
+# with -f projects=... then. A green run is extra evidence; no merge rests on it alone.
 # Same rules as ci.yml: contents: read, actions pinned to a SHA, no secrets. Inputs reach the shell through env only, and
 # scripts/ci/test-branch.sh checks them.
 name: Test a branch
