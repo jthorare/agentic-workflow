@@ -27,7 +27,7 @@ internal sealed record RouteAnswer(HttpStatusCode Status, string Body)
     internal static RouteAnswer Problem(string slug, string scenario)
     {
         var body = File.Exists(Path.Combine(GoldenFiles.Root, "SpecShaped", slug, scenario + ".json")) ? GoldenFiles.SpecShaped(slug, scenario) : GoldenFiles.Api(slug, scenario);
-        var status = System.Text.Json.JsonDocument.Parse(body).RootElement.GetProperty("status").GetInt32();
+        var status = JsonDocument.Parse(body).RootElement.GetProperty("status").GetInt32();
         return new((HttpStatusCode)status, body);
     }
 
