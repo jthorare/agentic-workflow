@@ -9,11 +9,15 @@ namespace Aw.Sindri.Ui.Views.Board;
 /// <summary>The board's top line (<see cref="BoardView"/>, continued; issue 6076).</summary>
 internal sealed partial class BoardView
 {
+    private const double CompactStrip = 700;
+    private const double TightStrip = 500;
+
     private BoardCardViewModel? _pressed;
 
     // why: the line may name another card while the button is held; the press acts on the card it began on
     private void WireTopLine()
     {
+        BoardStrip.SizeChanged += (_, e) => FitTopLine(e.NewSize.Width);
         BoardUrgentButton.AddHandler(PointerPressedEvent, (_, _) => _pressed = Hub?.FirstWaiting, RoutingStrategies.Tunnel);
         BoardUrgentButton.AddHandler(
             KeyDownEvent,
@@ -25,6 +29,18 @@ internal sealed partial class BoardView
                 }
             },
             RoutingStrategies.Tunnel);
+    }
+
+    // why: an open card panel leaves the line a few hundred pixels; the facts give way first, then the name (the picker says it) and the filter
+    private void FitTopLine(double width)
+    {
+        var compact = width < CompactStrip;
+        var tight = width < TightStrip;
+        BoardFacts.IsVisible = !compact;
+        BoardName.IsVisible = !tight;
+        BoardName.MaxWidth = compact ? 120 : 200;
+        BoardFilterBox.Classes.Set("compact", compact);
+        BoardFilterBox.IsVisible = !tight || !string.IsNullOrEmpty(BoardFilterBox.Text); // a typed filter stays in sight
     }
 
     private void OnUrgent(object? sender, RoutedEventArgs e)
