@@ -1,4 +1,3 @@
-using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
@@ -26,7 +25,7 @@ public sealed class ShellStartTests : IDisposable
     [Fact]
     public async Task Sindri_stopping_after_the_app_opened_with_it_up_starts_nothing_and_shows_the_button()
     {
-        var starter = new CountingStarter();
+        var starter = new CountingSindriStarter();
         _records.Write(A.Record());
         _server.Current = A.Status();
         var shell = new ShellViewModel(_records, _server, _clock, new Preferences(_preferences), new FakeClipboard(), window: WindowPorts.None with { Starter = starter });
@@ -44,7 +43,7 @@ public sealed class ShellStartTests : IDisposable
     [Fact]
     public async Task A_program_that_exits_with_0_is_looked_for_at_once_and_never_shows_a_failure()
     {
-        var starter = new CountingStarter();
+        var starter = new CountingSindriStarter();
         var shell = await DownShell(starter);
         _records.Write(A.Record());
         _server.Current = A.Status();
@@ -58,7 +57,7 @@ public sealed class ShellStartTests : IDisposable
     [Fact]
     public async Task A_program_that_exits_with_an_error_is_looked_for_at_once_too()
     {
-        var starter = new CountingStarter();
+        var starter = new CountingSindriStarter();
         var shell = await DownShell(starter);
         _records.Write(A.Record());
         _server.Current = A.Status();
@@ -71,7 +70,7 @@ public sealed class ShellStartTests : IDisposable
     [Fact]
     public async Task A_failed_start_is_read_out_with_its_reason_and_Retry()
     {
-        var starter = new CountingStarter { Error = "SND-CLI-002 exec: denied" };
+        var starter = new CountingSindriStarter { Error = "SND-CLI-002 exec: denied" };
         var shell = await DownShell(starter);
 
         starter.Exit(1);
@@ -139,36 +138,5 @@ public sealed class ShellStartTests : IDisposable
         }
 
         Assert.True(condition());
-    }
-
-    private sealed class CountingStarter : ISindriStarter
-    {
-        public event EventHandler<SindriExitedEventArgs>? Exited;
-
-        public string? Error { get; init; }
-
-        public void Exit(int code) => Exited?.Invoke(this, new SindriExitedEventArgs(Launch, code));
-
-        public int Starts { get; private set; }
-
-        public int Launch => Starts;
-
-        public string LogPath => "/logs/serve.log";
-
-        public void Release()
-        {
-        }
-
-        public DateTimeOffset? StartedAt(int pid) => null;
-
-        public bool IsRunning(int pid, DateTimeOffset? startedAt) => false;
-
-        public string? LastError() => Error;
-
-        public Result<SindriStartOutcome> Start()
-        {
-            Starts++;
-            return SindriStartOutcome.Started;
-        }
     }
 }

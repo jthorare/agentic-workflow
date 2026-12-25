@@ -82,7 +82,7 @@ internal static class BoardEndpoints
     private static RouteGroupBuilder MapCardReplies(RouteGroupBuilder group)
     {
         _ = group.MapPost("/boards/cards/{card}/reply", static async (string card, ReplyToCardBody body, IService<ReplyToCardRequest, ReplyToCardResponse> service, CancellationToken ct)
-            => (await service.Handle(new ReplyToCardRequest(card, body.ReplyId, body.Text, body.ExpectedVersion, body.ExpectedTarget), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new ReplyToCardRequest(card, body.ReplyId, body.Text, body.ExpectedVersion, body.ExpectedTarget, body.Accepts), ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapPost("/boards/cards/{card}/reply/release", static async (string card, ReleaseCardReplyBody body, IService<ReleaseCardReplyRequest, ReplyToCardResponse> service, CancellationToken ct)
             => (await service.Handle(new ReleaseCardReplyRequest(card, body.ReplyId), ct).ConfigureAwait(false)).ToHttpResult());
         return group;
@@ -158,7 +158,7 @@ internal static class BoardEndpoints
         return group;
     }
 
-    internal sealed record ReplyToCardBody(string ReplyId, string Text, long ExpectedVersion, string ExpectedTarget);
+    internal sealed record ReplyToCardBody(string ReplyId, string Text, long ExpectedVersion, string ExpectedTarget, IReadOnlyList<string>? Accepts = null);
 
     internal sealed record ReleaseCardReplyBody(string ReplyId);
 

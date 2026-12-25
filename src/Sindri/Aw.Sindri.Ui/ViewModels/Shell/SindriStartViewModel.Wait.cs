@@ -7,7 +7,7 @@ internal sealed partial class SindriStartViewModel
     private void Await(int attempt)
     {
         _since = clock.GetTimestamp();
-        Show(StartStage.Starting, Labels.StartingSindri, Labels.WaitingFor(0), string.Empty);
+        Show(StartStage.Starting, IsRestarting ? Labels.RestartingSindri : Labels.StartingSindri, Labels.WaitingFor(0), string.Empty);
         _ = Count(attempt);
         _ = Expire(attempt);
     }

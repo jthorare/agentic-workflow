@@ -4,7 +4,6 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
@@ -15,20 +14,16 @@ namespace Aw.Sindri.Features.Boards;
 /// repo no board reads yet (<see cref="DefaultBoards"/>, issue 5044), and show it before the views hold it.
 /// </summary>
 /// <param name="views">The boards.</param>
-/// <param name="composer">Composes one board with the open PRs.</param>
+/// <param name="reading">Reads one board with everything on its cards.</param>
 /// <param name="defaults">Makes the default boards that are missing.</param>
 /// <param name="status">How fresh the views are.</param>
 /// <param name="callers">The caller; a read needs one.</param>
-/// <param name="launchFiles">The launch marker files for live skill waiting state, when wired.</param>
-/// <param name="runProgress">Loads live workflow step progress and launch heartbeats, when wired.</param>
 internal sealed class GetBoardsService(
     IViewReader views,
-    OpenPrBoardComposer composer,
+    BoardReading reading,
     DefaultBoards defaults,
     IProjectorStatus status,
-    ICallerContextAccessor callers,
-    ILaunchFiles? launchFiles = null,
-    CardRunProgressReader? runProgress = null) : IService<GetBoardsRequest, GetBoardsResponse>
+    ICallerContextAccessor callers) : IService<GetBoardsRequest, GetBoardsResponse>
 {
     public async ValueTask<Result<GetBoardsResponse>> Handle(GetBoardsRequest request, CancellationToken cancellationToken)
     {
@@ -66,26 +61,16 @@ internal sealed class GetBoardsService(
         }
 
         // a default board made by this read, or one the views don't hold yet, is composed from its recorded row
-        var composed = made.FirstOrDefault(b => b.Id == id) is { } fresh
-            ? await composer.Compose(fresh, cancellationToken).ConfigureAwait(false)
-            : await composer.Compose(id, cancellationToken).ConfigureAwait(false);
-        if (composed.IsError)
+        var read = made.FirstOrDefault(b => b.Id == id) is { } fresh
+            ? await reading.Read(fresh, caller, cancellationToken).ConfigureAwait(false)
+            : await reading.Read(id, caller, cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
         {
-            return composed.Error;
+            return read.Error;
         }
 
-        if (composed.Value is null)
-        {
-            return SindriErrors.BoardNotFound.With($"No board {board} (sindri board list shows them)");
-        }
-
-        var joined = await CardDecisions.Join(composed.Value, views, caller, cancellationToken).ConfigureAwait(false);
-        if (joined.IsError)
-        {
-            return joined.Error;
-        }
-
-        var withRuns = await CardRuns.Join(joined.Value, views, launchFiles, cancellationToken, runProgress).ConfigureAwait(false);
-        return withRuns.IsError ? withRuns.Error : list with { Board = withRuns.Value };
+        return read.Value is null
+            ? SindriErrors.BoardNotFound.With($"No board {board} (sindri board list shows them)")
+            : list with { Board = read.Value };
     }
 }

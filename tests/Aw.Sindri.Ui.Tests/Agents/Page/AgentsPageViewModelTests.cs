@@ -269,6 +269,7 @@ public sealed class AgentsPageViewModelTests
     {
         _f.Serve("recently-ended");
         var served = Golden("sessions", "recently-ended")["recentlyEnded"]![0]!["resume"]!.AsArray().Select(a => (string)a!);
+        var cwd = (string)Golden("sessions", "recently-ended")["recentlyEnded"]![0]!["cwd"]!;   // why: the golden's ended session has a folder
         var page = await _f.Shown(Token);
 
         var ended = Assert.Single(page.Ended);
@@ -276,7 +277,7 @@ public sealed class AgentsPageViewModelTests
         Assert.Equal(Labels.RecentlyEndedHeader(1), page.EndedHeader);
         Assert.Equal(string.Join(' ', served), ended.ResumeText);
         await ended.Copy(Token);
-        Assert.Equal(string.Join(' ', served), _f.Clipboard.Text);
+        Assert.Equal("cd " + cwd + " && " + string.Join(' ', served), _f.Clipboard.Text);
     }
 
     [Fact]
@@ -290,7 +291,7 @@ public sealed class AgentsPageViewModelTests
         }));
         var page = await _f.Shown(Token);
 
-        Assert.Equal("claude --name 'my lane' 'it'\\''s'", Assert.Single(page.Ended).ResumeCommand);
+        Assert.Equal("claude --name 'my lane' 'it'\\''s'", Assert.Single(page.Ended).ResumeText);
     }
 
     [Fact]
