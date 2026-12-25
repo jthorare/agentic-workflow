@@ -112,7 +112,7 @@ public static partial class SandboxPlanRenderer
         var wall = l.Wall is { } w ? SandboxUnits.FormatDuration(w) : "none";
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"memory {SandboxUnits.FormatSize(l.MemoryMaxBytes)} (slowed at {SandboxUnits.FormatSize(l.MemoryHighBytes)}), cpu {l.CpuQuotaPercent}%, processes {l.TasksMax}, sessions {l.Sessions}{home}, time {wall}");
+            $"memory {SandboxUnits.FormatSize(l.MemoryMaxBytes)} (slowed at {SandboxUnits.FormatSize(l.MemoryHighBytes)}), cpu {l.CpuQuotaPercent}%, processes {l.TasksMax}{home}, time {wall}");
     }
 
     private static string ExplainPath(SandboxPlan plan, string query)

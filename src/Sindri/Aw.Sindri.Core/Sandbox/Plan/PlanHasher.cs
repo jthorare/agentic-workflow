@@ -35,7 +35,7 @@ public static class PlanHasher
         [
             string.Create(inv, $"v{plan.PlanVersion} {plan.Mechanism} attended={plan.Attended}"),
             $"login={plan.Login} github={plan.Github} inner={plan.Inner} net={plan.Network.Mode}",
-            string.Create(inv, $"limits {l.MemoryMaxBytes} {l.MemoryHighBytes} {l.CpuQuotaPercent} {l.TasksMax} {l.Sessions} {l.TotalMemoryBytes} {l.HomeTmpfsBytes} {l.WallGrace} {l.ParkMax} {l.Wall} {l.RuntimeMax}"),
+            string.Create(inv, $"limits {l.MemoryMaxBytes} {l.MemoryHighBytes} {l.CpuQuotaPercent} {l.TasksMax} {l.TotalMemoryBytes} {l.HomeTmpfsBytes} {l.WallGrace} {l.ParkMax} {l.Wall} {l.RuntimeMax}"),
         ];
         lines.AddRange(plan.Network.Groups.Select(g => $"group {g.Name}={string.Join(',', g.Hosts)}"));
         lines.AddRange(plan.Mounts.Select(m => string.Create(inv, $"mount {m.Kind} {norm(m.Path)} <- {norm(m.Source)} {m.Size}")));

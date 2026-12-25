@@ -35,7 +35,6 @@ public sealed class SeatbeltRegistrationTests
         _ = Assert.Single(services, d => d.ServiceType == typeof(ISandbox));
         _ = Assert.IsType<SeatbeltSandbox>(provider.GetRequiredService<ISandbox>());
         _ = Assert.IsType<ProcessGroupSliceScopes>(provider.GetRequiredService<ISliceScopes>());
-        _ = Assert.IsType<FileSessionCap>(provider.GetRequiredService<ISessionCap>());
         Assert.Same(provider.GetRequiredService<LaunchSandboxRegistry>(), provider.GetRequiredService<LaunchSandboxRegistry>());
     }
 
@@ -115,7 +114,6 @@ public sealed class SeatbeltRegistrationTests
         using var provider = services.BuildServiceProvider();
 
         _ = Assert.IsType<UnavailableSandbox>(provider.GetRequiredService<ISandbox>());
-        Assert.Null(provider.GetService<ISessionCap>());
         Assert.Null(provider.GetService<ISliceScopes>());
     }
 
