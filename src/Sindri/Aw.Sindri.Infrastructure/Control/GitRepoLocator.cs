@@ -64,6 +64,8 @@ internal sealed class GitRepoLocator : IRepoLocator
             ? await ByCheckout(directory, commonDir, [.. repos.Select(r => r with { Path = RealPath.Of(r.Path) ?? r.Path })], cancellationToken).ConfigureAwait(false)
             : null;
 
+    public string Real(string path) => RealPath.Of(path) ?? path;
+
     // The first entry of 'git worktree list --porcelain' is the main worktree (the bare repo itself for a bare one).
     private static async Task<string?> Primary(string directory, CancellationToken cancellationToken)
     {

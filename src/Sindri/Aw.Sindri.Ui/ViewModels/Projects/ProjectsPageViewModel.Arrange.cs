@@ -5,6 +5,19 @@ namespace Aw.Sindri.Ui.ViewModels.Projects;
 /// <summary>The Projects page's layout (<see cref="ProjectsPageViewModel"/>, continued; issue 3717): laying the last list out into groups, folds, tab counts and the empty state.</summary>
 internal sealed partial class ProjectsPageViewModel
 {
+    private void WatchFolds()
+    {
+        Watch(Finished);
+        Watch(Hidden);
+        void Watch(ProjectFoldViewModel fold) => fold.PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(ProjectFoldViewModel.IsOpen), StringComparison.Ordinal))
+            {
+                UpdateHasRows();
+            }
+        };
+    }
+
     // Lays the last list out for the view, sort and grouping in force: the groups, the folds on Projects, the tabs' counts and the empty state.
     private void Arrange()
     {
@@ -19,7 +32,7 @@ internal sealed partial class ProjectsPageViewModel
         Patch.To(Groups, BuildGroups(rows));
         ShowFolds(list);
         CountTabs(list);
-        HasRows = rows.Count > 0;
+        HasRows = rows.Count > 0 || FoldsShowRows;
         ShowsFactsMissing = FactsMissing && !IsTriageView;
         OnChanged(nameof(ShowsEmptyBlock));
         OnChanged(nameof(ShowsLinearNote));
@@ -45,6 +58,14 @@ internal sealed partial class ProjectsPageViewModel
 
         ProjectCardView[] all = [.. inView, .. list.Finished, .. list.Hidden];
         return (all, all.Length, rows.Count + Finished.Count + Hidden.Count);
+    }
+
+    private bool FoldsShowRows => (Finished.IsOpen && Finished.Count > 0) || (Hidden.IsOpen && Hidden.Count > 0);
+
+    private void UpdateHasRows()
+    {
+        HasRows = Groups.Any(g => g.Count > 0) || FoldsShowRows;
+        ShowKeyHints();
     }
 
     private IReadOnlyList<ProjectCardView> InViewSorted(ProjectList list) =>
@@ -75,6 +96,9 @@ internal sealed partial class ProjectsPageViewModel
         var all = View == ProjectView.All;
         Finished.Show(all ? [.. Searched(ProjectRows.Sorted(list.Finished, Sort)).Select(RowCard)] : []);
         Hidden.Show(all ? [.. Searched(ProjectRows.Sorted(list.Hidden, Sort)).Select(RowCard)] : []);
+        var query = all ? Query : string.Empty;
+        Finished.SetSearchOpen(query);
+        Hidden.SetSearchOpen(query);
     }
 
     private void CountTabs(ProjectList list)
