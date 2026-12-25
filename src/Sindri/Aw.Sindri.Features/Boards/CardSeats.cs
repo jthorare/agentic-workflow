@@ -98,7 +98,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         var found = await resume.Find(card, cancellationToken).ConfigureAwait(false);
         if (found.IsError)
         {
-            return Empty("ended", Refused(SindriErrors.WakeAgentUnreachable, found.Error.Message, "Write in the agent's terminal."));
+            return Empty("paused", Refused(SindriErrors.WakeAgentUnreachable, found.Error.Message, "Write in the agent's terminal."));
         }
 
         if (found.Value is { } conversation)
