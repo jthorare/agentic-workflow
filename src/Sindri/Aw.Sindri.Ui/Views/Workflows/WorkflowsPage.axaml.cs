@@ -280,17 +280,17 @@ internal sealed partial class WorkflowsPage : UserControl
         }
 
         page.Back();
-        var rows = page.IsList ? WorkflowRows : RunRows;
-        Control level = page.IsList ? WorkflowsListLevel : WorkflowRunsLevel;
-        Func<Control, bool> stop = static c => c is Border b && b.Classes.Contains("item-row");   // both workflow rows (#2550) and run rows (#3360) are their own focus stop
+        var (rows, level) = page.IsList ? (WorkflowRows, (Control)WorkflowsListLevel) : (RunRows, WorkflowRunsLevel);
         Dispatcher.UIThread.Post(
-            () => _ = (FirstTarget(rows, stop) ?? FirstTarget(level, static c => c.Focusable) ?? level).Focus(NavigationMethod.Tab),
+            () => _ = (FirstTarget(rows, IsRowStop) ?? FirstTarget(level, static c => c.Focusable) ?? level).Focus(NavigationMethod.Tab),
             DispatcherPriority.Loaded);
     }
 
     /// <summary>Returns focus to the Edit button (Done), or to Step settings while edit mode stays on (the sheet was closed).</summary>
     internal void FocusEdit() =>
         Dispatcher.UIThread.Post(() => _ = (WorkflowEdit.IsEffectivelyVisible ? WorkflowEdit : StepSettings).Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);   // Edit is hidden while edit mode is on: Step settings is the neighbour then
+
+    private static bool IsRowStop(Control c) => c is Border b && b.Classes.Contains("item-row");   // both workflow rows (#2550) and run rows (#3360) are their own focus stop
 
     private static Control? FirstTarget(Control within, Func<Control, bool> wanted) =>
         within.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => wanted(c) && c.Focusable && c.IsEffectivelyVisible && c.IsEffectivelyEnabled);
