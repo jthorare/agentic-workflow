@@ -34,8 +34,8 @@ public sealed class LiveWallEmptyStateViewTests
                 Dispatcher.UIThread.RunJobs();
 
                 var texts = view.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible).Select(static t => t.Text).ToList();
-                Assert.Contains(wall.EmptyTitle, texts);
-                Assert.Contains(wall.EmptyText, texts);
+                Assert.Contains(wall.EmptyTitle, texts, StringComparer.Ordinal);
+                Assert.Contains(wall.EmptyText, texts, StringComparer.Ordinal);
                 Assert.StartsWith("4 agent sessions", wall.EmptyTitle, StringComparison.Ordinal);
             }
             finally
