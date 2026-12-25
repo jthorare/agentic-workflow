@@ -19,17 +19,17 @@ internal sealed partial class BoardBindings
         return held.IsError ? held.Error : SameOrFree(held.Value, request.ActionName, r);
     }
 
-    private static BoardBindingId SameOrFree(IReadOnlyList<BoardBindingRow> held, string? actionName, ResolvedBinding r)
+    private static BoardBindingId SameOrFree(IReadOnlyList<BoardBindingRow> saved, string? actionName, ResolvedBinding r)
     {
         var action = NormalizedAction(r.Event, actionName);
-        var same = held.FirstOrDefault(b => Alike(b.Column, r.Column) && Alike(b.Event, r.Event) && Alike(b.Workflow.Value, r.Slug.Value) && Alike(b.ActionName, action));
+        var same = saved.FirstOrDefault(b => Alike(b.Column, r.Column) && Alike(b.Event, r.Event) && Alike(b.Workflow.Value, r.Slug.Value) && Alike(b.ActionName, action));
         if (same is not null)
         {
             return same.Id;
         }
 
         var id = BoardBindingRules.IdFor(r.Board.Id, r.Column, r.Event, r.Slug.Value, actionName);
-        for (var salt = 2; held.Any(b => b.Id == id); salt++)
+        for (var salt = 2; saved.Any(b => b.Id == id); salt++)
         {
             id = BoardBindingRules.IdFor(r.Board.Id, r.Column, r.Event, r.Slug.Value, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{actionName}#{salt}"));
         }

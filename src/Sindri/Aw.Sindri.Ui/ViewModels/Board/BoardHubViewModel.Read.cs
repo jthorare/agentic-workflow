@@ -175,8 +175,7 @@ internal sealed partial class BoardHubViewModel
         ShowFinished(composed);
         ShowBuckets(cards);
         LeftBehind = _radarStale ? 0 : composed.LeftBehind;
-        BoardIcon = BoardText.Clean(composed.Board.Icon);
-        (BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly));
+        (BoardIcon, BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Icon), BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly));
         HasBoard = true;
         if (IsSettingsOpen) { SyncSettingsLayout(); }
         OnChanged(nameof(BoardDisplayName));
