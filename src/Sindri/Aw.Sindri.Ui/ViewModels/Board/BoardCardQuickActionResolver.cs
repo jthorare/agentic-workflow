@@ -26,7 +26,7 @@ internal static class BoardCardQuickActionResolver
         }
 
         var boundSlug = ActiveEnterWorkflow(card.Column, context.Bindings);
-        var nextColumn = NextColumn(card.Column, context.Columns);
+        var nextColumn = NextOffer(card, context.Columns);
         return card.Column switch
         {
             var col when IsBacklog(col) => ResolveBacklogPrimary(boundSlug, nextColumn),
@@ -221,6 +221,9 @@ internal static class BoardCardQuickActionResolver
             && string.Equals(b.Event, "enter", StringComparison.OrdinalIgnoreCase));
         return match is null ? string.Empty : BoardText.Clean(match.Workflow);
     }
+
+    // why: a run that did not do the work offers no next column; the menu still moves the card when a person wants it to
+    private static string? NextOffer(BoardCardViewModel card, IReadOnlyList<string> columns) => card.EndedUndone ? null : NextColumn(card.Column, columns);
 
     private static string? NextColumn(string column, IReadOnlyList<string> columns)
     {

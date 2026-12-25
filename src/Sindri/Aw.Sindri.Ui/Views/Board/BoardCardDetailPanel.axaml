@@ -45,6 +45,7 @@
                     AutomationProperties.Name="{Binding OpenWorkflowRunName}" />
           </Grid>
 
+          <SelectableTextBlock x:Name="DetailOutcome" Classes="caption" Text="{Binding OutcomeText}" IsVisible="{Binding HasOutcomeText}" TextWrapping="Wrap" />
           <SelectableTextBlock x:Name="DetailStopReason" Classes="caption" Classes.error="{Binding IsRunChipFailed}" Text="{Binding StopDetail}" IsVisible="{Binding HasStopDetail}" TextWrapping="Wrap" />
 
           <!-- A failed run: finish the cut-off step on its saved branch, or start it over -->

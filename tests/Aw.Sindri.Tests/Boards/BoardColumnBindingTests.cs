@@ -394,7 +394,7 @@ public sealed partial class BoardColumnBindingTests
         private BoardBindingDispatcher BuildDispatcher() =>
             new(Bindings, Starter, Cards, Gate);
 
-        private BoardRunOutcomes BuildOutcomes() => new(Bindings, Runs, Cards, Gate, Dispatcher, new BoardRunPass());
+        private BoardRunOutcomes BuildOutcomes() => new(Bindings, Runs, Workflows, Cards, Gate, Dispatcher, new BoardRunPass());
 
         private static GraphSpec SampleSpec(string name) => new(
             Version: 1,

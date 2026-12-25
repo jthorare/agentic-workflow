@@ -53,6 +53,7 @@ public static class BoardAutoMoveReasons
         MovedByWorkflow => $"Auto-move left this card here: another workflow moved it while its own ran{Instead(column)}.",
         HandsOff => $"Auto-move left this card here: it was hands-off while its workflow ran{Instead(column)}.",
         DoneWithoutCode => "Done without code: the run finished without a pull request, so this card stayed here. Open the run for the summary, then move it by hand.",
+        NotDone => "Auto-move left this card here: its workflow ended without doing the work. Open the run for why.",
         BindingChanged => "Auto-move left this card here: the column's workflow binding changed while its workflow ran.",
         ChainStopped => $"Auto-move stopped: this card already went through {column} on its own since a person last moved it. Move it by hand to start again.",
         _ => null,
