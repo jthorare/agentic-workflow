@@ -1,16 +1,11 @@
 using System.Net;
 using System.Text;
-using Aw.Kernel;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Sessions;
-using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Platform;
-using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 using Aw.Sindri.Ui.Platform;
-using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
 
@@ -60,6 +55,7 @@ internal static class PhoneFixtures
         }),
         ["6j-card-longest-title"] = () => Opened(PhoneCardFixtures.Long, "card_4"),
         ["8-live-wall"] = () => Home(LinkState.Connected(7415), "Wall"),
+        ["8c-live-wall-away"] = static () => WallFixtures.Away(Home(LinkState.Connected(7415), "Wall")),
         ["8b-live-wall-older"] = () => Home(LinkState.Connected(7415), "Wall", sample: new Sample(Older: true)),
         ["10-usage"] = () => Home(LinkState.Connected(7415), "Usage"),
         ["10b-usage-unseen"] = () => Home(LinkState.Connected(7415), "Usage", sample: new Sample(Empty: true)),
@@ -171,7 +167,7 @@ internal static class PhoneFixtures
     // The tabs that would reach the computer draw made-up data instead.
     private static IPhoneTab? SampleTab(string label, PhoneTabContext context, Sample sample) => label switch
     {
-        "Wall" => CannedWall(context, sample.Older),
+        "Wall" => WallFixtures.Tab(context, sample.Older),
         "Mate" => MateFixtures.Tab(sample.Mate),
         _ => null,
     };
@@ -191,43 +187,6 @@ internal static class PhoneFixtures
         }
 
         return home;
-    }
-
-    // The wall with made-up sessions: no socket is opened and no secret is read.
-    private static PhoneWallViewModel CannedWall(PhoneTabContext context, bool older) => new(
-        _ => Task.FromResult<Result<SessionList>>(new SessionList(
-            [Session("api", "running"), Session("web", "asking"), Session("docs", "idle")], [], [], new SessionListCounts(3, 1, 0), Empty: null, DateTimeOffset.UnixEpoch)),
-        target => new PhoneTerminal(new CannedTerminals(older), context.Address, target),
-        context.Clock);
-
-    private static SessionRowView Session(string name, string state) => new(
-        "claude-code/" + name, "claude-code", "Claude", name, IdKnown: true, state, Asking: null, "hook", Estimated: false, Repo: null, Worktree: null,
-        new SessionHostView("tmux", "tmux", "tmux", 0, Terminal: null, Session: null, Pane: null, Socket: null), Lane: null, LaunchId: null, StartedAt: null, DateTimeOffset.UnixEpoch,
-        new SessionFocusView("none", Possible: false, Why: null), Title: name, Pid: null);
-
-    private sealed class CannedTerminals(bool older) : ITerminalConnector
-    {
-        public Task<ITerminalLink?> Connect(TerminalOpen open, CancellationToken cancellationToken) => Task.FromResult<ITerminalLink?>(new CannedLink(older));
-    }
-
-    private sealed class CannedLink(bool older) : ITerminalLink
-    {
-        private const string Frame = """{"t":"frame","seq":1,"rows":["$ dotnet test","  total: 42","  failed: 0","  succeeded: 42","","> Fix the login timeout","  Reading the retry code","  in the sample app"],"cursor":{"x":0,"y":7},"w":40,"h":8,"inMode":0,"alt":0,"dead":0}""";
-
-        // The person swiped back to these; the computer has gone on since.
-        private const string Older = """{"t":"frame","seq":1,"rows":["$ git status","nothing to commit, working tree clean","$ dotnet build","  Build succeeded.","","$ dotnet test","  total: 41","  failed: 1"],"cursor":{"x":0,"y":7},"w":40,"h":8,"back":12,"hist":60,"inMode":0,"alt":0,"dead":0}""";
-
-        public int? CloseCode => null;
-
-        public async IAsyncEnumerable<TerminalServerMessage> Read([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
-        {
-            yield return TerminalSocketMessages.Parse(older ? Older : Frame);
-            await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
-        }
-
-        public Task<bool> Send(string json, CancellationToken cancellationToken) => Task.FromResult(true);
-
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private sealed class NoToken : IHumanTokenSource
