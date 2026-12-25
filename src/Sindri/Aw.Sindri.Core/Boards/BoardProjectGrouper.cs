@@ -25,7 +25,7 @@ public static class BoardProjectGrouper
         List<BoardProjectGroup> groups =
         [
             .. keys.OrderBy(k => projectFacts.TryGetValue(k, out var f) ? f.Title : k, StringComparer.OrdinalIgnoreCase).ThenBy(static k => k, StringComparer.Ordinal)
-                .Select(k => WithFinished(BuildGroup(k, projectFacts.GetValueOrDefault(k), [.. byKey[k]], [], []), [.. finished[k]])),
+                .Select(k => WithFinished(BuildGroup(k, projectFacts.GetValueOrDefault(k), [.. byKey[k]], [], []), [.. finished[k]], board.FinishedMerged)),
         ];
         if (Ungrouped(board, [.. byKey[string.Empty]], [.. finished[string.Empty]]) is { } rest)
         {
@@ -42,22 +42,22 @@ public static class BoardProjectGrouper
         var sessionOnly = board.SessionOnly ?? [];
         return cards.Count == 0 && finished.Count == 0 && board.PrOnly.Count == 0 && sessionOnly.Count == 0
             ? null
-            : WithFinished(BuildGroup(key: null, fact: null, cards, board.PrOnly, sessionOnly), finished);
+            : WithFinished(BuildGroup(key: null, fact: null, cards, board.PrOnly, sessionOnly), finished, board.FinishedMerged);
     }
 
     private static BoardProjectGroup BuildGroup(string? key, LinearProjectFact? fact, IReadOnlyList<BoardCardView> cards, IReadOnlyList<BoardPrOnlyCard> prOnly, IReadOnlyList<BoardSessionOnlyCard> sessionOnly)
     {
         var done = cards.Count(static c => IsDone(c.Card.Column));
         var sDone = sessionOnly.Count(static s => IsDone(s.Column));
-        var merged = cards.Count(static c => IsDone(c.Card.Column) && HasPr(c));
+        var merged = cards.Count(static c => IsDone(c.Card.Column) && c.PrMerged == true);
         var gaps = cards.Count(static c => !IsDone(c.Card.Column) && IsGap(c)) + prOnly.Count(static p => p.Pr.Ci == ReviewCi.Fail || p.Pr.Conflict == true);
         var blocked = cards.SelectMany(static c => c.Decisions ?? []).Select(static d => d.Value).Distinct(StringComparer.Ordinal).Count();
         return new BoardProjectGroup(key, fact?.Title, [.. cards.Select(static c => c.Card.Id)], [.. prOnly.Select(static p => p.Pr.Pr)], cards.Count - done + prOnly.Count + sessionOnly.Count - sDone, done + sDone, merged, blocked, gaps, fact?.OpenIssues, fact?.Url, sessionOnly.Count > 0 ? [.. sessionOnly.Select(static s => s.Key)] : null);
     }
 
     // why: a finished card is off the columns but still this project's done work; without it the done count falls when cleanup archives it
-    private static BoardProjectGroup WithFinished(BoardProjectGroup group, IReadOnlyList<BoardCardRow> finished) =>
-        group with { DoneCards = group.DoneCards + finished.Count, MergedPrs = group.MergedPrs + finished.Count(static c => !string.IsNullOrWhiteSpace(c.PrimaryPr)) };
+    private static BoardProjectGroup WithFinished(BoardProjectGroup group, IReadOnlyList<BoardCardRow> finished, IReadOnlySet<BoardCardId>? merged) =>
+        group with { DoneCards = group.DoneCards + finished.Count, MergedPrs = group.MergedPrs + finished.Count(c => merged?.Contains(c.Id) == true) };
 
     private static (bool Stale, string? Reason) Staleness(ComposedBoard board, IReadOnlyDictionary<BoardCardId, string> cardProjects, ProjectSourceFreshness? linear, DateTimeOffset now) =>
         linear is null ? (ExpectsLinear(board, cardProjects) ? (true, "Linear project data unavailable") : (false, null))
@@ -66,7 +66,6 @@ public static class BoardProjectGrouper
         : now - synced > StaleAfter ? (true, "Linear project data is stale") : (false, null);
 
     private static bool ExpectsLinear(ComposedBoard board, IReadOnlyDictionary<BoardCardId, string> cardProjects) => board.Board.ProjectKey is not null || cardProjects.Count > 0 || board.Cards.Any(static c => string.Equals(c.Card.Source?.Kind, BoardCardSource.Linear, StringComparison.Ordinal) || (!string.IsNullOrWhiteSpace(c.Card.IssueKey) && !c.Card.IssueKey.StartsWith("GH-", StringComparison.OrdinalIgnoreCase)));
-    private static bool HasPr(BoardCardView c) => !string.IsNullOrWhiteSpace(c.Card.PrimaryPr) || c.Pr is not null;
     private static bool IsGap(BoardCardView c) => c.Pr?.Ci == ReviewCi.Fail || c.Pr?.Conflict == true || string.Equals(c.LatestRun?.Status, "failed", StringComparison.Ordinal);
     private static bool IsDone(string column) => _done.Contains(column, StringComparer.OrdinalIgnoreCase);
 }

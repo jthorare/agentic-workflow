@@ -10,8 +10,9 @@ internal sealed partial class BoardHubViewModel
     private readonly HashSet<string> _foldedProjectGroups = new(StringComparer.Ordinal);
     public ObservableCollection<BoardProjectGroupViewModel> ProjectGroups { get; } = [];
     public bool IsGroupedByProject { get; private set => Set(ref field, value); }
-    public bool ShowsFlatColumns => HasBoard && !IsGroupedByProject;
-    public bool ShowsProjectGroups => HasBoard && IsGroupedByProject;
+    public bool ShowsFlatColumns => HasBoard && !ShowsProjectGroups;
+    // why: with no group there is nothing to draw, and the columns hold "No cards" and "+ Add card"
+    public bool ShowsProjectGroups => HasBoard && IsGroupedByProject && ProjectGroups.Count > 0;
     public bool IsProjectDataStale { get; private set => Set(ref field, value); }
     public string ProjectDataStaleText { get; private set => Set(ref field, value); } = string.Empty;
 #pragma warning disable CA1822, MA0041 // fixed word is a property because the view binds it

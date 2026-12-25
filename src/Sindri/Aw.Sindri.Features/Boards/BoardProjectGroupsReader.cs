@@ -1,66 +1,123 @@
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Facade;
 using Aw.Context.Core.Linear;
-using Aw.Context.Core.Sources;
+using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Projects.Facts;
+using ContextRecordKey = Aw.Context.Core.Sources.RecordKey;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Joins Linear project grouping onto a composed board from stored Context data only; makes no call to Linear (issue 5253).</summary>
 internal sealed class BoardProjectGroupsReader(IApprovedProfile approvals, IContextEngine engine, IProjectFacts projects, ICallerContextAccessor callers, TimeProvider clock)
 {
-    internal async ValueTask<ComposedBoard> Join(ComposedBoard board, CancellationToken cancellationToken)
+    internal async ValueTask<ComposedBoard> Join(ComposedBoard board, BoardPullReads pulls, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(board);
-        var cardProjects = new Dictionary<BoardCardId, string>();
-        if (await approvals.ForRead(cancellationToken).ConfigureAwait(false) is { IsError: false, Value: { } loaded })
+        var (cardProjects, cardsRead) = await CardProjects(board, cancellationToken).ConfigureAwait(false);
+        var (facts, factsRead) = await Facts(cardProjects, cancellationToken).ConfigureAwait(false);
+        var (freshness, freshnessRead) = await ReadFreshness(cancellationToken).ConfigureAwait(false);
+        var counted = board with { FinishedMerged = await Merged(board.Finished ?? [], pulls, cancellationToken).ConfigureAwait(false) };
+        var grouped = BoardProjectGrouper.Apply(counted, cardProjects, facts, freshness, clock.GetUtcNow());
+
+        // why: a card whose project couldn't be read lands in Ungrouped, which alone reads as "this card has no project"
+        return cardsRead && factsRead && freshnessRead
+            ? grouped
+            : grouped with { ProjectGroups = grouped.ProjectGroups! with { Stale = true, StaleReason = "Linear project data could not be read" } };
+    }
+
+    private static async ValueTask<IReadOnlySet<BoardCardId>> Merged(IReadOnlyList<BoardCardRow> finished, BoardPullReads pulls, CancellationToken cancellationToken)
+    {
+        var prs = finished.Select(static c => c.PrimaryPr).OfType<string>().Select(Key).Distinct(StringComparer.Ordinal).ToList();
+        var closed = await pulls.Closed(prs, cancellationToken).ConfigureAwait(false);
+        return finished.Where(c => c.PrimaryPr is { } pr && closed.TryGetValue(Key(pr), out var pull) && pull.Merged).Select(static c => c.Id).ToHashSet();
+    }
+
+    private static string Key(string pr) => BoardPr.TryParse(pr, out var repo, out var number) ? BoardPr.Format(repo, number) : pr;
+
+    private async ValueTask<(Dictionary<BoardCardId, string> Projects, bool Read)> CardProjects(ComposedBoard board, CancellationToken cancellationToken)
+    {
+        var projectsByCard = new Dictionary<BoardCardId, string>();
+        if (await approvals.ForRead(cancellationToken).ConfigureAwait(false) is not { IsError: false, Value: { } loaded })
         {
-            var scope = ScopeOf(loaded);
-            foreach (var card in board.Cards.Select(static c => c.Card).Concat(board.Finished ?? []))
+            return (projectsByCard, false);
+        }
+
+        var scope = ScopeOf(loaded);
+        var read = true;
+        foreach (var card in board.Cards.Select(static c => c.Card).Concat(board.Finished ?? []))
+        {
+            var key = await ProjectKeyOf(card, scope, cancellationToken).ConfigureAwait(false);
+            read &= key.IsSuccess;
+            if (key is { IsError: false, Value: { } found })
             {
-                if (await ProjectKeyOf(card, scope, cancellationToken).ConfigureAwait(false) is { } key)
-                {
-                    cardProjects[card.Id] = key;
-                }
+                projectsByCard[card.Id] = found;
             }
         }
 
-        var facts = cardProjects.Count > 0 && await projects.Read([.. cardProjects.Values.Distinct(StringComparer.Ordinal)], cancellationToken).ConfigureAwait(false) is { IsError: false, Value: var snap }
-            ? snap.Catalog.Concat(snap.Projects).GroupBy(static f => f.Key, StringComparer.Ordinal).ToDictionary(static g => g.Key, static g => g.First(), StringComparer.Ordinal)
-            : new Dictionary<string, LinearProjectFact>(StringComparer.Ordinal);
-        return BoardProjectGrouper.Apply(board, cardProjects, facts, await ReadFreshness(cancellationToken).ConfigureAwait(false), clock.GetUtcNow());
+        return (projectsByCard, read);
     }
 
-    private async ValueTask<string?> ProjectKeyOf(BoardCardRow card, ContextScope scope, CancellationToken cancellationToken)
+    private async ValueTask<(Dictionary<string, LinearProjectFact> Facts, bool Read)> Facts(Dictionary<BoardCardId, string> cardProjects, CancellationToken cancellationToken)
     {
-        if (card.Source is { } src && string.Equals(src.Kind, BoardCardSource.Linear, StringComparison.Ordinal) && RecordKey.TryFrom("linear:issue/" + src.Identity, out var rk) && await engine.IssueGet(rk, scope, cancellationToken).ConfigureAwait(false) is { IsError: false, Value: { } stored })
+        var none = new Dictionary<string, LinearProjectFact>(StringComparer.Ordinal);
+        if (cardProjects.Count == 0)
         {
-            return stored.Fields.ProjectId is { } pid ? DefaultBoard.LinearProjectPrefix + pid.Value : null;
+            return (none, true);
+        }
+
+        var snapshot = await projects.Read([.. cardProjects.Values.Distinct(StringComparer.Ordinal)], cancellationToken).ConfigureAwait(false);
+        return snapshot.IsError
+            ? (none, false)
+            : (snapshot.Value.Catalog.Concat(snapshot.Value.Projects).GroupBy(static f => f.Key, StringComparer.Ordinal).ToDictionary(static g => g.Key, static g => g.First(), StringComparer.Ordinal), true);
+    }
+
+    private async ValueTask<Result<string?>> ProjectKeyOf(BoardCardRow card, ContextScope scope, CancellationToken cancellationToken)
+    {
+        if (card.Source is { } src && string.Equals(src.Kind, BoardCardSource.Linear, StringComparison.Ordinal) && ContextRecordKey.TryFrom("linear:issue/" + src.Identity, out var rk))
+        {
+            var stored = await engine.IssueGet(rk, scope, cancellationToken).ConfigureAwait(false);
+            if (stored.IsError)
+            {
+                return stored.Error;
+            }
+
+            if (stored.Value is { } row)
+            {
+                return Results.Success(row.Fields.ProjectId is { } pid ? DefaultBoard.LinearProjectPrefix + pid.Value : null);
+            }
         }
 
         return await ProjectKeyByIssueKey(card.IssueKey, scope, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<string?> ProjectKeyByIssueKey(string? issueKey, ContextScope scope, CancellationToken cancellationToken) =>
-        issueKey is { Length: > 0 } key && LinearIssueKey.Parse(key.Trim()) is { IsError: false, Value: var parsed } && await engine.IssueGet(parsed, scope, cancellationToken).ConfigureAwait(false) is { IsError: false, Value: { Removed: false, Issue.Fields.ProjectId: { } id } }
-            ? DefaultBoard.LinearProjectPrefix + id.Value
-            : null;
+    private async ValueTask<Result<string?>> ProjectKeyByIssueKey(string? issueKey, ContextScope scope, CancellationToken cancellationToken)
+    {
+        if (issueKey is not { Length: > 0 } key || LinearIssueKey.Parse(key.Trim()) is not { IsError: false, Value: var parsed })
+        {
+            return Results.Success<string?>(value: null);
+        }
 
-    private async ValueTask<ProjectSourceFreshness?> ReadFreshness(CancellationToken cancellationToken)
+        var found = await engine.IssueGet(parsed, scope, cancellationToken).ConfigureAwait(false);
+        return found.IsError
+            ? found.Error
+            : Results.Success(found.Value is { Removed: false, Issue.Fields.ProjectId: { } id } ? DefaultBoard.LinearProjectPrefix + id.Value : null);
+    }
+
+    private async ValueTask<(ProjectSourceFreshness? Row, bool Read)> ReadFreshness(CancellationToken cancellationToken)
     {
         if (await projects.Freshness(cancellationToken).ConfigureAwait(false) is not { IsError: false, Value: var rows })
         {
-            return null;
+            return (null, false);
         }
 
         var proj = rows.FirstOrDefault(static f => string.Equals(f.Source, "linear-projects", StringComparison.Ordinal));
         var issues = rows.FirstOrDefault(static f => string.Equals(f.Source, "linear", StringComparison.Ordinal));
-        return proj is null ? issues : Bad(proj) || issues is null ? proj : Bad(issues) ? issues : proj.LastSync is { } p && issues.LastSync is { } i && i < p ? proj with { LastSync = i } : proj;
+        return (proj is null ? issues : Bad(proj) || issues is null ? proj : Bad(issues) ? issues : proj.LastSync is { } p && issues.LastSync is { } i && i < p ? proj with { LastSync = i } : proj, true);
     }
 
     private static bool Bad(ProjectSourceFreshness f) => !f.Usable || f.LastCode is { Length: > 0 };

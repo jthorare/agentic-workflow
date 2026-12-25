@@ -80,7 +80,7 @@ internal sealed class GetBoardsService(
         }
 
         // why: grouped before the finished cards are cut to the first few, so each project's done count holds them all
-        var grouped = composer.ProjectGroups is { } groups ? await groups.Join(read.Value, cancellationToken).ConfigureAwait(false) : read.Value;
+        var grouped = composer.ProjectGroups is { } groups ? await groups.Join(read.Value, composer.Pulls, cancellationToken).ConfigureAwait(false) : read.Value;
         return list with { Board = FirstFinished(grouped, Math.Clamp(request.Finished ?? FinishedShown, 0, FinishedMost)) };
     }
 

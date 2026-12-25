@@ -540,7 +540,22 @@
             </Grid>
             <ItemsControl ItemsSource="{Binding Cards}" IsVisible="{Binding IsExpanded}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="board:BoardCardViewModel">
               <Border Classes="board-card" Classes.active="{Binding IsActive}" Classes.waiting="{Binding IsWaiting}" Classes.failed="{Binding IsFailed}" Classes.pinned="{Binding IsPinned}" Classes.selected="{Binding IsSelected}" Focusable="True" PointerPressed="OnCardPressed" KeyDown="OnCardKeyDown" AutomationProperties.Name="{Binding Name}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8"><Border Classes="status-chip" VerticalAlignment="Center"><TextBlock Text="{Binding Column}" /></Border><StackPanel Grid.Column="1" Spacing="2"><TextBlock Classes="body-strong" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"><Run Text="{Binding DisplayTitle}" /><Run Text=" " /><Run Text="{Binding DisplayIssueTag}" Foreground="{DynamicResource Brush.InkSubtle}" FontFamily="{StaticResource Font.Mono}" FontSize="{DynamicResource Type.Eyebrow.Size}" /></TextBlock><TextBlock Classes="caption subtle" Text="{Binding PrText}" IsVisible="{Binding ShowsPr}" TextTrimming="CharacterEllipsis" /><TextBlock Classes="board-card-status" Classes.active="{Binding IsStatusActive}" Classes.waiting="{Binding IsStatusWaiting}" Classes.failed="{Binding IsStatusFailed}" Classes.ok="{Binding IsStatusOk}" Classes.done="{Binding IsStatusDone}" Text="{Binding StatusLine}" IsVisible="{Binding HasStatusLine}" TextTrimming="CharacterEllipsis" /></StackPanel><Button Grid.Column="2" Classes="board-col-icon" Content="↗" Click="OnOpenLink" IsVisible="{Binding CanOpenLink}" VerticalAlignment="Center" AutomationProperties.Name="{Binding OpenLinkText}" /></Grid>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                  <Border Classes="status-chip" VerticalAlignment="Top"><TextBlock Text="{Binding Column}" /></Border>
+                  <StackPanel Grid.Column="1" Spacing="2">
+                    <TextBlock Classes="body-strong" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"><Run Text="{Binding DisplayTitle}" /><Run Text=" " /><Run Text="{Binding DisplayIssueTag}" Foreground="{DynamicResource Brush.InkSubtle}" FontFamily="{StaticResource Font.Mono}" FontSize="{DynamicResource Type.Eyebrow.Size}" /></TextBlock>
+                    <TextBlock Classes="caption subtle" Text="{Binding PrText}" IsVisible="{Binding ShowsPr}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="board-card-status" Classes.failed="{Binding IsRunChipFailed}" Classes.waiting="{Binding IsRunChipWaiting}" Text="{Binding StopReasonText}" IsVisible="{Binding HasCardStopReason}" TextWrapping="Wrap" />
+                    <TextBlock Classes="board-card-status" Text="{Binding StopNextStep}" IsVisible="{Binding HasCardStopReason}" TextWrapping="Wrap" />
+                    <boardViews:BoardCardLine IsVisible="{Binding HasServedStatus}" />
+                    <TextBlock Classes="board-card-status" Classes.active="{Binding IsStatusActive}" Classes.waiting="{Binding IsStatusWaiting}" Classes.failed="{Binding IsStatusFailed}" Classes.ok="{Binding IsStatusOk}" Classes.done="{Binding IsStatusDone}" Text="{Binding StatusLine}" IsVisible="{Binding ShowsStatusText}" TextTrimming="CharacterEllipsis" />
+                    <boardViews:BoardCardQuestion />
+                    <boardViews:BoardAdvanceQuestion />
+                    <TextBlock Classes="caption board-qa-feedback" Text="{Binding QuickActionStatusText}" IsVisible="{Binding HasQuickActionStatus}" TextWrapping="Wrap" />
+                    <TextBlock Classes="caption error" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Button Grid.Column="2" Classes="board-col-icon" Content="↗" Click="OnOpenLink" IsVisible="{Binding CanOpenLink}" VerticalAlignment="Center" AutomationProperties.Name="{Binding OpenLinkText}" />
+                </Grid>
               </Border>
             </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
           </StackPanel></Border>
