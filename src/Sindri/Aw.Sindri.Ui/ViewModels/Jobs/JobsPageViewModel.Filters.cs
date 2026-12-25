@@ -78,6 +78,9 @@ internal sealed partial class JobsPageViewModel
     /// <summary>Asks the shell for System's Services tab.</summary>
     internal void RequestServices() => ServicesRequested?.Invoke(this, EventArgs.Empty);
 
+    /// <summary>The Restart Sindri button state when the job list can't be read.</summary>
+    public PageRestart Restart { get; } = new();
+
     /// <summary>The page's width changed: under 760 px the table keeps three columns.</summary>
     /// <param name="width">The page's width in px.</param>
     internal void Resize(double width)

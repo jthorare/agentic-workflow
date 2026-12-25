@@ -87,6 +87,12 @@ internal sealed class MemoryPageViewModel : ObservableObject, IDisposable
     /// <summary>The sentence for a failed read.</summary>
     public string FailedText { get; private set => Set(ref field, value); } = string.Empty;
 
+    /// <summary>The Restart Sindri button state when the memory list can't be read.</summary>
+    public PageRestart Restart { get; } = new();
+
+    /// <summary>True when the last create attempt failed after sending and can be retried.</summary>
+    public bool ShowCreateRetry { get; private set => Set(ref field, value); }
+
     /// <summary>The catch-up read started by the last show.</summary>
     internal Task CatchUp { get; private set; } = Task.CompletedTask;
 
@@ -236,13 +242,13 @@ internal sealed class MemoryPageViewModel : ObservableObject, IDisposable
         var name = NewName.Trim();
         if (name.Length == 0)
         {
-            CreateError = Labels.MemoryNameNeeded;
+            (CreateError, ShowCreateRetry) = (Labels.MemoryNameNeeded, false);
             return;
         }
 
         if (_url is not { } url)
         {
-            CreateError = Labels.MemoryCreateFailed(SindriUiErrors.Unreachable.With("Sindri isn't reachable yet"));
+            (CreateError, ShowCreateRetry) = (Labels.MemoryCreateFailed(SindriUiErrors.Unreachable.With("Sindri isn't reachable yet")), true);
             return;
         }
 
@@ -267,11 +273,11 @@ internal sealed class MemoryPageViewModel : ObservableObject, IDisposable
         var answer = await _api.CreateMemory(url, new CreateMemoryBody(name, description.Length == 0 ? null : description), cancellationToken).ConfigureAwait(true);
         if (!answer.IsSuccess)
         {
-            CreateError = Labels.MemoryCreateFailed(answer.Error);
+            (CreateError, ShowCreateRetry) = (Labels.MemoryCreateFailed(answer.Error), true);
             return;
         }
 
-        (CreateError, NewName, NewDescription) = (string.Empty, string.Empty, string.Empty);
+        (CreateError, ShowCreateRetry, NewName, NewDescription) = (string.Empty, false, string.Empty, string.Empty);
         var rows = Stores.Where(s => !string.Equals(s.Name, answer.Value.Store.Name, StringComparison.Ordinal)).Append(Row(answer.Value.Store)).OrderBy(s => s.Name, StringComparer.Ordinal).ToList();
         Patch.To(Stores, rows);
         Summarise();
