@@ -64,6 +64,7 @@ internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore
                 Recommended = target.Value.Recommended,
                 LastMessage = last,
                 InTerminal = target.Value.AskedInTerminal,
+                Agent = target.Value.Agent,
             };
     }
 }
