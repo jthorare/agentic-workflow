@@ -11,6 +11,8 @@ internal sealed partial class SindriApiClient
 
     private sealed record Held(Uri Api, string Tag, NeedsYouList List);
 
+    private Held? HeldFor(Uri api) => _needsYou is { } last && last.Api == api ? last : null;
+
     /// <inheritdoc />
     public Task<Result<NeedsYouList>> NeedsYou(Uri api, CancellationToken cancellationToken) =>
         Get<NeedsYouList>(api, NeedsYouRoutes.NeedsYou, cancellationToken, view: true);
@@ -18,7 +20,7 @@ internal sealed partial class SindriApiClient
     /// <inheritdoc />
     public async Task<Result<NeedsYouList>> NeedsYouIfChanged(Uri api, CancellationToken cancellationToken)
     {
-        var held = _needsYou is { } last && last.Api == api ? last : null;
+        var held = HeldFor(api);
         var tagged = new Tagged(held?.Tag);
         var read = await Call<NeedsYouList>(api, HttpMethod.Get, NeedsYouRoutes.NeedsYou, cancellationToken, new CallOptions(View: true, Tagged: tagged)).ConfigureAwait(false);
         if (tagged.Unchanged && held is not null)
