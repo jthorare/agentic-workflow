@@ -755,3 +755,11 @@ static Aw.Sindri.Core.PublicText.PublicLine.operator ==(Aw.Sindri.Core.PublicTex
 static Aw.Sindri.Core.PublicText.PublicTextRules.Check(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.PublicText.PublicLine!>! lines, Aw.Sindri.Core.PublicText.PublicCorpus! corpus, Aw.Sindri.Core.PublicText.PrivateNames? names, System.Func<string!, bool>! isSecret) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.PublicText.PublicFinding!>!
 Aw.Sindri.Core.PublicText.PrivateNames.Home.get -> string!
 Aw.Sindri.Core.PublicText.PrivateNames.Home.init -> void
+Aw.Sindri.Core.PublicText.IPrivateNamesSource
+Aw.Sindri.Core.PublicText.IPrivateNamesSource.Read(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.PublicText.PrivateNames!>!>
+Aw.Sindri.Core.PublicText.IPublicFiles
+Aw.Sindri.Core.PublicText.IPublicFiles.Read(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>!>
+Aw.Sindri.Core.PublicText.IPublicRepository
+Aw.Sindri.Core.PublicText.IPublicRepository.Main(string! directory, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.PublicText.PublicCorpus!>!>
+static readonly Aw.Sindri.Core.SindriErrors.PublicCheckImpossible -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.PublicText.IPublicFiles.Write(string! folder, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! files, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
