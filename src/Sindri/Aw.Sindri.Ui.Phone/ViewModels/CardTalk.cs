@@ -104,7 +104,7 @@ internal sealed partial class CardTalk : ObservableObject
     }
 
     /// <summary>Gets a value indicating whether Send does something.</summary>
-    public bool CanSend => !IsSending && Place.TakesText && !string.IsNullOrWhiteSpace(Draft);
+    public bool CanSend => !IsSending && TakesText && !string.IsNullOrWhiteSpace(Draft);
 
     /// <summary>Gets a value indicating whether a send of unknown fate holds the agent.</summary>
     public bool CanRelease { get; private set => Set(ref field, value); }
@@ -155,13 +155,13 @@ internal sealed partial class CardTalk : ObservableObject
             return;
         }
 
-        _read = read.Value;
-        if (_try.Arrived(read.Value, Draft) is { } arrived)
+        _read = Seated(read.Value);
+        if (_try.Arrived(_read, Draft) is { } arrived)
         {
             Arrived(arrived, CardLabels.Delivered);
         }
 
-        Hold(read.Value);
+        Hold(_read);
         if (_try.Waits(_held, Draft) is { } waits)
         {
             Arrived(waits, note: null);
@@ -170,7 +170,7 @@ internal sealed partial class CardTalk : ObservableObject
         _seen = Place.Destination ?? _seen;
         _typedFor = Draft.Length == 0 ? null : _typedFor ?? _seen;
         Show();
-        await Confirm(read.Value).ConfigureAwait(true);
+        await Confirm(_read).ConfigureAwait(true);
     }
 
     private static bool Is(string? word, string expected) => string.Equals(word, expected, StringComparison.Ordinal);
@@ -185,8 +185,8 @@ internal sealed partial class CardTalk : ObservableObject
         }
 
         Question = place.Question;
-        ShowsBox = Draft.Length > 0 || place.HasBox;
-        Status = CardLabels.Status(place.State, ShowsBox, IsForAnother);
+        ShowsBox = Draft.Length > 0 || HasBox;
+        Status = Seat.Status() ?? CardLabels.Status(place.State, ShowsBox, IsForAnother);
         ShowHistory();
         if (place.Said is { } said && !Is(said, _said))
         {
@@ -220,6 +220,12 @@ internal sealed partial class CardTalk : ObservableObject
 
     private async Task Deliver()
     {
+        if (Seat.Wakes)
+        {
+            await Wake().ConfigureAwait(true);
+            return;
+        }
+
         if (!CanSend || _read?.Card is not { } card || Place.Destination is not { } target)
         {
             return;

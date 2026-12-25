@@ -52,7 +52,7 @@ internal static class PhoneCardFixtures
         all["6n-card-reply-others"] = () => opened(WaitingOthers, "card_1", null);
         all["6o-card-reply-taken-back"] = () => opened(WaitingOthers, "card_1", TakeBackFirst);
         all["6p-card-reply-can-wait"] = () => opened(CanWait, "card_1", null);
-        return all;
+        return PhoneSeatFixtures.Screens(opened, all);
     }
 
     /// <summary>A released reply stands below the box, which holds what was typed since.</summary>
