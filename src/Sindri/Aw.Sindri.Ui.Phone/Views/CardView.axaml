@@ -64,8 +64,8 @@
         <TextBlock Classes="phone-text" Text="{Binding Talk.Note}" IsVisible="{Binding Talk.Note, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
         <ItemsControl ItemsSource="{Binding Talk.Waiting}" IsVisible="{Binding !!Talk.Waiting.Count, FallbackValue=False}">
           <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="x:String">
-              <TextBlock Classes="phone-text" Margin="0,0,0,6" Text="{Binding}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            <DataTemplate x:DataType="vm:CardWaitingLine">
+              <TextBlock Classes="phone-text" Margin="0,0,0,6" Text="{Binding Note}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

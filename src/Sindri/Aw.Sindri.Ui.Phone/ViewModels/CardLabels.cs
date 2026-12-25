@@ -30,6 +30,10 @@ internal static class CardLabels
 
     internal const string Held = "Your reply waits for the agent.";
 
+    internal const string TakenBack = "Taken back. Tap Send again.";
+
+    internal const string Unknown = "Sindri answered something this app doesn't know, so your text is still here. Look at the agent's terminal before you send it again.";
+
     internal const string LinkFailed = "This phone couldn't open the page.";
 
     internal const string Gone = "This card left the column. Pick another from the list.";

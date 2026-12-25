@@ -80,7 +80,10 @@ internal sealed partial class CardTalk : ObservableObject
     public string? Note { get; private set => Set(ref field, value); }
 
     /// <summary>Gets the sentence of each reply that Sindri holds for the agent.</summary>
-    public IReadOnlyList<string> Waiting { get; private set => Set(ref field, value); } = [];
+    public IReadOnlyList<CardWaitingLine> Waiting { get; private set => Set(ref field, value); } = [];
+
+    /// <summary>Gets a released reply's text while the box holds another one, or null.</summary>
+    public string? Kept { get; private set => Set(ref field, value); }
 
     /// <summary>Gets a value indicating whether the box shows. It never goes while it holds text.</summary>
     public bool ShowsBox { get; private set => Set(ref field, value); }

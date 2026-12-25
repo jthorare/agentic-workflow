@@ -25,13 +25,13 @@ public sealed class CardReplyWaitingTests : IDisposable
     private readonly HttpClient _http;
     private readonly SindriApiClient _api;
     private readonly CardTalk _talk;
+    private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
 
     public CardReplyWaitingTests()
     {
         _http = new HttpClient(_sindri);
-        var clock = new FakeTimeProvider(KnownInstants.Epoch);
-        _api = RemoteSindri.Client(_http, new InMemoryLinkSecrets(new FakeStepGate()), ComputerId.Create("studio").Value, clock);
-        _talk = new CardTalk(_api, static () => RemoteSindri.Address(5000), "card_1", clock);
+        _api = RemoteSindri.Client(_http, new InMemoryLinkSecrets(new FakeStepGate()), ComputerId.Create("studio").Value, _clock);
+        _talk = new CardTalk(_api, static () => RemoteSindri.Address(5000), "card_1", _clock);
         Says(Ready);
     }
 
@@ -68,20 +68,160 @@ public sealed class CardReplyWaitingTests : IDisposable
 
         Assert.Empty(_talk.Draft);
         Assert.Null(_talk.Note);
-        Assert.Equal([Held], _talk.Waiting);
+        Assert.Equal([Held], Notes);
     }
 
-    [Fact]
-    public async Task A_sentence_stays_when_the_read_after_the_send_fails()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_sentence_stays_for_a_while_when_no_read_names_the_reply_yet(bool readFails)
     {
         Queues();
         await Type("go on");
-        _sindri.Drop(Detail);
+        if (readFails)
+        {
+            _sindri.Drop(Detail);
+        }
 
         await _talk.Send.Run();
 
         Assert.Empty(_talk.Draft);
-        Assert.Equal([Held], _talk.Waiting);
+        Assert.Equal([Held], Notes);
+        _clock.Advance(TimeSpan.FromSeconds(14));
+        await _talk.Read();
+        Assert.Equal([Held], Notes);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await _talk.Read();
+        Assert.Empty(Notes);
+    }
+
+    [Theory]
+    [InlineData("waiting")]
+    [InlineData("replies")]
+    [InlineData("pendingReplyId")]
+    public async Task A_read_that_names_the_reply_takes_over_from_the_answer(string names)
+    {
+        Queues();
+        await Type("go on");
+        await _talk.Send.Run();
+        Says(Waits(IdOf(0)));
+        await _talk.Read();
+
+        Says(names switch { "waiting" => Waits(IdOf(0)), "replies" => Ready, _ => Uncertain(IdOf(0)) }, names == "replies" ? [Arrived(IdOf(0), "go on")] : []);
+        await _talk.Read();
+
+        Assert.Equal(names == "waiting" ? [Held] : [], Notes);
+    }
+
+    [Fact]
+    public async Task Two_waiting_replies_show_the_first_line_of_what_was_typed()
+    {
+        Queues();
+        await Type("Run the tests\nthen push");
+        await _talk.Send.Run();
+        _talk.Draft = "And tell me";
+        await _talk.Send.Run();
+        Says($$"""{"availability":"ready","route":"terminal","target":"t1","waiting":[{"replyId":"{{IdOf(0)}}","note":"{{Held}}"},{"replyId":"{{IdOf(1)}}","note":"{{Held}}"},{"replyId":"x","note":"{{Held}}"}]}""");
+
+        await _talk.Read();
+
+        Assert.Equal(["Run the tests", "And tell me", null], _talk.Waiting.Select(static w => w.Text));
+    }
+
+    // why: VoiceOver reads a row again when it is drawn again
+    [Fact]
+    public async Task A_read_draws_only_the_sentences_that_are_new()
+    {
+        Says(Waits("a"));
+        await _talk.Read();
+        var (list, first) = (_talk.Waiting, _talk.Waiting[0]);
+
+        Says($$"""{"availability":"ready","route":"terminal","target":"t1","waiting":[{"replyId":"a","note":"{{Held}}"},{"replyId":"b","note":"Second"}]}""");
+        await _talk.Read();
+
+        Assert.Same(list, _talk.Waiting);
+        Assert.Equal(2, _talk.Waiting.Count);
+        Assert.Same(first, _talk.Waiting[0]);
+    }
+
+    [Fact]
+    public async Task A_message_that_was_taken_back_keeps_its_text_and_goes_again_under_a_new_id()
+    {
+        await Type("go on");
+        await _talk.Send.Run();
+        Answers("cancelled");
+        await _talk.Send.Run();
+        Assert.Equal(("go on", CardLabels.TakenBack), (_talk.Draft, _talk.Note));
+        Queues();
+
+        await _talk.Send.Run();
+
+        Assert.Equal(IdOf(0), IdOf(1));
+        Assert.NotEqual(IdOf(1), IdOf(2), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_answer_this_app_does_not_know_keeps_the_text_and_its_id_and_says_so()
+    {
+        await Type("go on");
+        await _talk.Send.Run();
+        Answers("parked");
+
+        await _talk.Send.Run();
+        Assert.Equal(("go on", CardLabels.Unknown), (_talk.Draft, _talk.Note));
+        await _talk.Send.Run();
+
+        Assert.Equal([IdOf(0), IdOf(0)], [IdOf(1), IdOf(2)]);
+    }
+
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("and tell me", false)]
+    [InlineData("", true)]
+    [InlineData("and tell me", true)]
+    public async Task A_waiting_reply_that_turned_uncertain_gives_its_text_back_at_release(string typed, bool answerLost)
+    {
+        if (!answerLost)
+        {
+            Queues();
+        }
+
+        await Type("go on");
+        Says(Waits(id: null));
+        await _talk.Send.Run();
+        Says(Waits(IdOf(0)));
+        await _talk.Read();
+        _talk.Draft = typed;
+        Says(Uncertain(IdOf(0)));
+        await _talk.Read();
+        _sindri.On(Reply + "/release", """{"replyId":"x","outcome":"released"}""");
+
+        await _talk.AskRelease.Run();
+        Says(Ready);
+        await _talk.Release.Run();
+
+        Assert.Equal(typed.Length == 0 ? ("go on", null) : (typed, "go on"), (_talk.Draft, _talk.Kept));
+        Assert.Equal(CardLabels.Released, _talk.Note);
+    }
+
+    [Fact]
+    public async Task A_kept_text_goes_once_it_is_sent()
+    {
+        Queues();
+        await Type("go on");
+        await _talk.Send.Run();
+        _talk.Draft = "and tell me";
+        Says(Uncertain(IdOf(0)));
+        await _talk.Read();
+        _sindri.On(Reply + "/release", """{"replyId":"x","outcome":"released"}""");
+        await _talk.AskRelease.Run();
+        Says(Ready);
+        await _talk.Release.Run();
+
+        _talk.Draft = "go on";
+        await _talk.Send.Run();
+
+        Assert.Null(_talk.Kept);
     }
 
     [Fact]
@@ -95,7 +235,7 @@ public sealed class CardReplyWaitingTests : IDisposable
         Says(Ready, Arrived(IdOf(0), "go on"));
         await _talk.Read();
 
-        Assert.Empty(_talk.Waiting);
+        Assert.Empty(Notes);
         Assert.Null(_talk.Note);
         Assert.Equal("go on", Assert.Single(_talk.History).Text);
         Assert.Equal("go on", _talk.Draft);   // typed after Sindri took the first one, so it is a new reply
@@ -117,7 +257,7 @@ public sealed class CardReplyWaitingTests : IDisposable
         Assert.Equal(IdOf(0), IdOf(1));
         Assert.Empty(_talk.Draft);
         Assert.Null(_talk.Note);
-        Assert.Equal([Held], _talk.Waiting);
+        Assert.Equal([Held], Notes);
     }
 
     [Fact]
@@ -131,7 +271,7 @@ public sealed class CardReplyWaitingTests : IDisposable
 
         Assert.Empty(_talk.Draft);
         Assert.Null(_talk.Note);
-        Assert.Equal([Held], _talk.Waiting);
+        Assert.Equal([Held], Notes);
     }
 
     [Fact]
@@ -148,18 +288,18 @@ public sealed class CardReplyWaitingTests : IDisposable
         await sending;
 
         Assert.Equal("and tell me", _talk.Draft);
-        Assert.Equal([Held], _talk.Waiting);
+        Assert.Equal([Held], Notes);
     }
 
     [Fact]
     public async Task A_read_shows_every_waiting_sentence_as_plain_text_also_after_a_restart()
     {
-        Says("""{"availability":"unavailable","waiting":[{"replyId":"a","note":"First\u001b[31m\nline"},{"replyId":"b","note":"Second"}]}""");
+        Says("""{"availability":"unavailable","reason":"No agent of this card is running.","waiting":[{"replyId":"a","note":"First\u001b[31m\nline"},{"replyId":"b","note":"Second"}]}""");
 
         await _talk.Read();
 
-        Assert.Equal(["First line", "Second"], _talk.Waiting);
-        Assert.Equal((false, string.Empty, false), (_talk.ShowsBox, _talk.Status, _talk.IsBlank));
+        Assert.Equal(["First line", "Second"], Notes);
+        Assert.Equal((false, "No agent of this card is running.", false), (_talk.ShowsBox, _talk.Status, _talk.IsBlank));
         var drawn = _talk.Waiting;
         await _talk.Read();
         Assert.Same(drawn, _talk.Waiting);
@@ -181,6 +321,12 @@ public sealed class CardReplyWaitingTests : IDisposable
         Assert.Equal(IdOf(0), IdOf(1));
         Assert.NotEqual(IdOf(1), IdOf(2), StringComparer.Ordinal);
     }
+
+    private IEnumerable<string> Notes => _talk.Waiting.Select(static w => w.Note);
+
+    private static string Uncertain(string id) => $$"""{"availability":"uncertain","pendingReplyId":"{{id}}","reason":"x"}""";
+
+    private void Answers(string outcome) => _sindri.On(Reply, $$"""{"replyId":"x","outcome":"{{outcome}}"}""");
 
     private static string Waits(string? id) => $$"""{"availability":"unavailable","waiting":[{"replyId":"{{id ?? "x"}}","note":"{{Held}}"}]}""";
 

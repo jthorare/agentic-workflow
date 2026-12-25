@@ -53,8 +53,8 @@ internal sealed partial class CardTalk
     private void Hold(IReadOnlyList<CardReplyWaitingView> held)
     {
         _held = held;
-        IReadOnlyList<string> notes = [.. held.Select(static w => CardLabels.Waits(BoardText.Clean(w.Note)))];
-        if (!notes.SequenceEqual(Waiting, StringComparer.Ordinal))
+        IReadOnlyList<CardWaitingLine> notes = [.. held.Select(static w => new CardWaitingLine(w.ReplyId, CardLabels.Waits(BoardText.Clean(w.Note)), Text: null))];
+        if (!notes.SequenceEqual(Waiting))
         {
             Waiting = notes;
         }
