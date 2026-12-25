@@ -39,6 +39,22 @@ public sealed class BoardCardReplyAimTests
     }
 
     [Fact]
+    public async Task Text_typed_for_a_live_agent_is_not_queued_for_another_stopped_one_by_one_press()
+    {
+        var hub = await Typed("agent-1");
+        _server.CardReplies = new CardReplyDetailView(new CardReplyVersionView(4), [], new CardReplyStateView("unavailable", "terminal", "wait-2", CanWait: true));
+        await hub.LoadReplies(Token);
+
+        await hub.SendReply(Token);
+
+        Assert.Empty(_server.SentReplies);
+
+        await hub.SendReply(Token);
+
+        Assert.Equal("wait-2", Assert.Single(_server.SentReplies).ExpectedTarget);
+    }
+
+    [Fact]
     public async Task A_read_without_a_destination_is_no_change()
     {
         var hub = await Typed("agent-1");
