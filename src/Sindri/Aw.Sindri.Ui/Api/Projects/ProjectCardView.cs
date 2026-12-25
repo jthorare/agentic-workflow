@@ -47,4 +47,14 @@ internal sealed record ProjectCardView(
     long Version,
     ProjectTruthView? Truth = null,
     IReadOnlyList<ProjectBranchView>? Branches = null,
-    IReadOnlyList<string>? Items = null);
+    IReadOnlyList<string>? Items = null)
+{
+    /// <summary>The prefix of a Linear-led project's id.</summary>
+    internal const string LinearProjectPrefix = "linear:project/";
+
+    /// <summary>Returns the Linear project id after <see cref="LinearProjectPrefix"/>, or null for non-led ids.</summary>
+    internal static string? LinearProjectId(string id) =>
+        id.StartsWith(LinearProjectPrefix, StringComparison.Ordinal) && id.Length > LinearProjectPrefix.Length
+            ? id[LinearProjectPrefix.Length..]
+            : null;
+}

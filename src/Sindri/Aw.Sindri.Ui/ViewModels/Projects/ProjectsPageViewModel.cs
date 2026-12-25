@@ -34,6 +34,7 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
         };
         Triage.ConnectRequested += (_, _) => RequestConnect();
         Triage.BackRequested += (_, _) => SetView(ProjectView.NeedsMe);
+        WatchFolds();
     }
 
     /// <summary>The Triage tab's view model (#5249).</summary>

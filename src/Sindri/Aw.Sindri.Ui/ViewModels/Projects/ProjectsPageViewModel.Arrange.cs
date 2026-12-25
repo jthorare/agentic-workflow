@@ -5,6 +5,19 @@ namespace Aw.Sindri.Ui.ViewModels.Projects;
 /// <summary>The Projects page's layout (<see cref="ProjectsPageViewModel"/>, continued; issue 3717): laying the last list out into groups, folds, tab counts and the empty state.</summary>
 internal sealed partial class ProjectsPageViewModel
 {
+    private void WatchFolds()
+    {
+        Watch(Finished);
+        Watch(Hidden);
+        void Watch(ProjectFoldViewModel fold) => fold.PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(ProjectFoldViewModel.IsOpen), StringComparison.Ordinal))
+            {
+                UpdateHasRows();
+            }
+        };
+    }
+
     // Lays the last list out for the view, sort and grouping in force: the groups, the folds on Projects, the tabs' counts and the empty state.
     private void Arrange()
     {
@@ -19,15 +32,26 @@ internal sealed partial class ProjectsPageViewModel
         Patch.To(Groups, BuildGroups(rows));
         ShowFolds(list);
         CountTabs(list);
-        HasRows = rows.Count > 0;
+        HasRows = rows.Count > 0 || FoldsShowRows;
         ShowsFactsMissing = FactsMissing && !IsTriageView;
         OnChanged(nameof(ShowsEmptyBlock));
         ShowEmptyView(empty: !IsEmptyBlock && !IsTriageView && View != ProjectView.All && inView.Count == 0);
-        var (searchTotal, searchFound) = IsTriageView ? (Triage.TotalCount, Triage.Rows.Count) : (inView.Count, rows.Count);
-        ShowSearch(inView, searchTotal, searchFound);
+        var (searchTotal, searchFound) = IsTriageView ? (Triage.TotalCount, Triage.Rows.Count) : SearchCounts(inView.Count, rows.Count, list);
+        ShowSearch(View == ProjectView.All ? inView.Concat(list.Finished).Concat(list.Hidden) : inView, searchTotal, searchFound);
         Reselect();
         Laid?.Invoke(this, EventArgs.Empty);
     }
+
+    private bool FoldsShowRows => (Finished.IsOpen && Finished.Count > 0) || (Hidden.IsOpen && Hidden.Count > 0);
+
+    private void UpdateHasRows()
+    {
+        HasRows = Groups.Any(g => g.Count > 0) || FoldsShowRows;
+        ShowKeyHints();
+    }
+
+    private (int Total, int Found) SearchCounts(int openTotal, int openFound, ProjectList list) =>
+        (openTotal + (View == ProjectView.All ? list.Finished.Count + list.Hidden.Count : 0), openFound + Finished.Count + Hidden.Count);
 
     private IReadOnlyList<ProjectCardView> InViewSorted(ProjectList list) =>
         View == ProjectView.Triage ? [] : ProjectRows.Sorted(list.Projects.Where(c => ProjectRows.InView(View, c)), Sort);
@@ -56,6 +80,9 @@ internal sealed partial class ProjectsPageViewModel
         var all = View == ProjectView.All;
         Finished.Show(all ? [.. Searched(ProjectRows.Sorted(list.Finished, Sort)).Select(Card)] : []);
         Hidden.Show(all ? [.. Searched(ProjectRows.Sorted(list.Hidden, Sort)).Select(Card)] : []);
+        var query = all ? Query : string.Empty;
+        Finished.SetSearchOpen(query);
+        Hidden.SetSearchOpen(query);
     }
 
     private void CountTabs(ProjectList list)
