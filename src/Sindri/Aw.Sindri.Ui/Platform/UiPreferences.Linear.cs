@@ -12,6 +12,11 @@ internal sealed partial record UiPreferences
     /// <summary>Projects I lead only.</summary>
     internal const string ScopeProjects = "projects";
 
+    private bool SameLinear(UiPreferences other) =>
+        string.Equals(LinearSince, other.LinearSince, StringComparison.Ordinal)
+        && LinearUpdatesCollapsed == other.LinearUpdatesCollapsed
+        && string.Equals(LinearScope, other.LinearScope, StringComparison.Ordinal);
+
     private static string ClampLinearScope(string? scope) =>
         string.Equals(scope, ScopeAssigned, StringComparison.Ordinal) ? ScopeAssigned
         : string.Equals(scope, ScopeProjects, StringComparison.Ordinal) ? ScopeProjects

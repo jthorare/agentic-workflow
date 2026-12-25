@@ -249,11 +249,10 @@ internal sealed partial record UiPreferences(
         && SameRest(other);
 
     private bool SameRest(UiPreferences other) =>
-        SameSeenPages(SeenPages, other.SeenPages) && string.Equals(WorkView, other.WorkView, StringComparison.Ordinal) && string.Equals(LinearSince, other.LinearSince, StringComparison.Ordinal) && string.Equals(HomeLayout, other.HomeLayout, StringComparison.Ordinal)
-        && LinearUpdatesCollapsed == other.LinearUpdatesCollapsed
+        SameSeenPages(SeenPages, other.SeenPages) && string.Equals(WorkView, other.WorkView, StringComparison.Ordinal) && string.Equals(HomeLayout, other.HomeLayout, StringComparison.Ordinal)
+        && SameLinear(other)
         && BoardHubEnabled == other.BoardHubEnabled && string.Equals(WorkLayout, other.WorkLayout, StringComparison.Ordinal)
         && WallViewEnabled == other.WallViewEnabled && string.Equals(WallDisplayMode, other.WallDisplayMode, StringComparison.Ordinal)
-        && string.Equals(LinearScope, other.LinearScope, StringComparison.Ordinal)
         && SameReviews(other);
 
     private bool SameReviews(UiPreferences other) => SameQueue(other) && SameViewing(other);
