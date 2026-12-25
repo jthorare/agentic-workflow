@@ -21,7 +21,9 @@ unset TMUX TMUX_PANE AW_DRY_RUN AW_DEPS_OS
 export AW_NO_SYSTEM_INSTALL=1
 if ! command -v tmux >/dev/null 2>&1; then echo "ok - # SKIP tmux is not installed"; exit 0; fi
 
-WORK="$(mktemp -d)"
+# The physical path: tmux reports a pane's folder with symlinks resolved (on macOS /var is /private/var), and the config
+# only writes ~ when that starts with $HOME.
+WORK="$(cd "$(mktemp -d)" && pwd -P)"
 SOCK="aw-tmux-test-$$"
 cleanup() { tmux -L "$SOCK" kill-server 2>/dev/null; rm -rf "$WORK"; }
 trap cleanup EXIT
