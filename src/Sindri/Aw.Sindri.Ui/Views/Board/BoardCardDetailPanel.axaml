@@ -16,7 +16,9 @@
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel">
           <StackPanel Spacing="2">
             <TextBlock Classes="caption mono subtle" Text="{Binding DisplayIssueTag}" IsVisible="{Binding HasIssue}" />
-            <TextBlock x:Name="DetailCardTitle" Classes="section-title" Text="{Binding DisplayTitle}" TextWrapping="Wrap" />
+            <!-- A title is often a card's whole first message (#6533): 4 lines here, the whole of it in the tooltip and for a screen reader, so the terminal below keeps its room. -->
+            <TextBlock x:Name="DetailCardTitle" Classes="section-title" Text="{Binding DisplayTitle}" TextWrapping="Wrap" MaxLines="4" TextTrimming="CharacterEllipsis"
+                       ToolTip.Tip="{Binding DisplayTitle}" AutomationProperties.Name="{Binding DisplayTitle}" />
           </StackPanel>
           <Button x:Name="DetailCloseButton" Grid.Column="1" Classes="board-col-icon" Content="×" Click="OnClose" VerticalAlignment="Top"
                   AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailCloseName}" />
@@ -45,6 +47,7 @@
                     AutomationProperties.Name="{Binding OpenWorkflowRunName}" />
           </Grid>
 
+          <SelectableTextBlock x:Name="DetailOutcome" Classes="caption" Text="{Binding OutcomeText}" IsVisible="{Binding HasOutcomeText}" TextWrapping="Wrap" />
           <SelectableTextBlock x:Name="DetailStopReason" Classes="caption" Classes.error="{Binding IsRunChipFailed}" Text="{Binding StopDetail}" IsVisible="{Binding HasStopDetail}" TextWrapping="Wrap" />
 
           <!-- A failed run: finish the cut-off step on its saved branch, or start it over -->
@@ -149,6 +152,7 @@
           <TextBlock Classes="caption board-qa-feedback" Text="{Binding QuickActionStatusText}" IsVisible="{Binding HasQuickActionStatus}" TextWrapping="Wrap" />
           <TextBlock Classes="caption error" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
         </StackPanel>
+        <boardViews:BoardDecisionView x:Name="DetailDecision" DataContext="{Binding Decision}" x:DataType="board:CardDecisionViewModel" IsVisible="{Binding IsShown}" />
       </StackPanel>
 
       <!-- Main Body: Live Agent Chat (default when card has a live session) -->
@@ -160,7 +164,9 @@
           </StackPanel>
         </Border>
         <TextBlock x:Name="DetailChatStatus" Grid.Row="1" Classes="caption subtle" Text="{Binding DetailChatStatusText}" IsVisible="{Binding HasDetailChatStatus}" TextTrimming="CharacterEllipsis" />
-        <term:EmbeddedTerminalPane x:Name="DetailChatTerminal" Grid.Row="2" DataContext="{Binding DetailTerminal}" Focusable="True" MinHeight="200" />
+        <!-- No MinHeight here (#6533): a child taller than its row is drawn centred on it, so a 200 px floor drew the terminal over the status line when the header above was tall.
+             The terminal takes the room that is left and fits its rows to it. -->
+        <term:EmbeddedTerminalPane x:Name="DetailChatTerminal" Grid.Row="2" DataContext="{Binding DetailTerminal}" Focusable="True" />
       </Grid>
 
       <!-- Main Body: Card Metadata, Hands-off, Notes, and Agent/PR Summary -->

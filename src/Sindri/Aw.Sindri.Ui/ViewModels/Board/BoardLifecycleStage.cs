@@ -59,9 +59,12 @@ internal sealed record BoardLifecycleStage(string Label, string Glyph, BoardStag
         return card.IsFailed ? BoardStageState.Failed
             : card.IsWaiting ? BoardStageState.Waiting
             : card.IsActive ? BoardStageState.Active
-            : card.IsAgentGone ? BoardStageState.Done
+            : IsAgentDone(card) ? BoardStageState.Done
             : BoardStageState.Open;
     }
+
+    // why: a run that did not do the work leaves the step open (issue 6358)
+    private static bool IsAgentDone(BoardCardViewModel card) => card.IsAgentGone && !card.EndedUndone;
 
     private static BoardStageState PrState(BoardCardViewModel card, bool isDraft)
     {

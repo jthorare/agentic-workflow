@@ -65,8 +65,8 @@ The phone may make these calls. It can take a waiting message back (`cancel`) wh
 
 What the server does, in this order, under the card's lock (`CardAutomationGate`):
 
-1. The card is hands-off or removed: refuse.
-2. The request id or the event key is known: give the first answer again, or `cancelled` when the message was taken back.
+1. The request id is known: answer where its message stands now, or `cancelled` when the message was taken back. This comes before the card's state, so a request that comes again gets its answer when the card is hands-off or off its board. The caller's right is checked first, against the card that holds the message.
+2. The card is hands-off or removed: refuse. An event key that the card already has gives its first message's answer.
 3. The step agent lives and waits on a question, and `source` is `owner` or `phone`: the text answers it (`answered`), whatever `when` says. With `now` or `interrupt`, `note` says so. Any other source: `queued`.
 4. The step agent lives: type the text at the end of its turn (`delivered` or `queued`), or at once with `when`. If `now` or `interrupt` can't be done, the outcome is `queued` and `note` says why. The same holds for a live card's Mate.
 5. The step is being continued after a restart: `queued`. The text goes in with the continuation.
@@ -75,7 +75,7 @@ What the server does, in this order, under the card's lock (`CardAutomationGate`
 
 **A switch of the agent (L24).** When a step holds the seat, its own switch (L21) does it and the text waits for it. An open question stays open. The switch at a limit happens inside Sindri and does not use this call. L24 adds three refusals, `SND-WAKE-009`, `SND-WAKE-010` and `SND-WAKE-015`. Nothing is closed then. An agent whose usage Sindri cannot read is not refused. linux, work and mac agreed on 23 December.
 
-Refusals. Each is a problem body with `code`, `detail` and a `fix` line:
+Refusals. Each is a problem body with `code`, `detail` and a `fix` line: A refusal that comes after the lookup of the request id also has `kept`: `true` when the card's queue holds a message with this id, `false` when none was taken. `SND-WAKE-001` always says `true`: the message is kept and goes in when the agent takes a line again. A refusal from before the lookup (a bad request, `SND-WAKE-007`, `SND-WAKE-012`, a 503) has no `kept`.
 
 | Code | HTTP | When |
 |---|---|---|
@@ -145,6 +145,8 @@ Promises:
 | `recovery` | the object of seam 4, or null |
 | `queued` | how many messages wait |
 | `waiting` | the messages that wait, oldest first: a list of `{requestId, text, source, at}`. The text is redacted, as stored. "Take back" shows only on rows whose `source` is `owner` or `phone` |
+
+**No `wake` route before it works.** A Sindri serves `route: "wake"` only for a case in which the wake call reaches an agent. A case that is not built yet reads `route: "none"` with `refusal.code` `SND-WAKE-099`, or the card has no `agent` at all. Then no screen shows a message box that leads nowhere. Today `wake` is the route of a card whose agent runs and takes a line. A card with no running agent, and an open question with no agent, read `none` with `SND-WAKE-099` until the card's Mate is built.
 
 A question is open and no agent runs (an `ask_owner` step): `route` is `wake` and `question` is set. The buttons call `reply` with the question's id. Typed text goes to `wake`, so the card's Mate gets it and the question stays open.
 

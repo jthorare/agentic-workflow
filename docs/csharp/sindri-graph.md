@@ -121,7 +121,7 @@ One node run is one agent session on the existing launcher and agent runtime. Co
 
 **Launch.** `NodeRunAddress` (workflow, run, node, item index) replaces the Step's instance and run token in `LaunchRequest` (`Node`, `Task`; an attended open keeps both null). The launch id is `LCH-` and 32 hex digits of SHA-256 of `agent-launch:<run>:<node>:<index>`, so a replay reuses the session. A run id holds `:` and `@`, so the session name stays `snd-<launch id>` and the branch is `wf/<slug>/<revision>-<occurrence>-<node>` (`-<index>` after it for an item of a `for_each`): the node is in it because two agent nodes of one run need two branches. The worktree is `<repo>/.claude/worktrees/wf-<slug>-<short run>`, started from the repo's default branch; the checked-out branch is `wf/<slug>/<short run>/work` and the session may write refs under `wf/<slug>/<short run>/` only (its own node run; the sandbox makes that path a ref directory, so the branch sits one level inside it). The sandbox adds the host group `github` for a node that names a repo, plus each named connection's group once PR 10 supplies them (`GroupsInput.AddGroups`). A run no item started gets an item id made from its run id.
 
-**Wait.** `GraphWorkflow` runs the node itself (`GraphWorkflow.Agent.cs`): `LaunchAgentNode`, then `WatchAgentNode` (a heartbeating activity) raced against the node's timeout, then `CloseAgentNode` (usage, diff signal, HEAD, stop). A takeover (`agent-takeover` update) stops the timeout clock, a handback (`agent-handback`) starts it again with what was left, and the idle sweep leaves a held session alone (`ILaunchFiles.MarkTakenOver`). The sandbox wall stops too: the session's watchdog counts only unsuspended time, and `LedgerRunSuspensions` reads the node's `workflow.node.taken-over` and `workflow.node.handed-back` rows (about the run's item) as a suspension, so a takeover longer than the wall is not killed as `limit`. A session that ends without a report fails the node with `exit`, `lost`, `idle` or `limit` (a limit, or a report the engine refused it for, never recovers); the timeout fails it with `timeout`. A cancel stops the session.
+**Wait.** `GraphWorkflow` runs the node itself (`GraphWorkflow.Agent.cs`): `LaunchAgentNode`, then `WatchAgentNode` (a heartbeating activity) raced against the node's timeout, then `CloseAgentNode` (usage, diff signal, HEAD, stop). A takeover (`agent-takeover` update) stops the timeout clock, a handback (`agent-handback`) starts it again with what was left, and the idle sweep leaves a held session alone (`ILaunchFiles.MarkTakenOver`). The sandbox wall stops too: the session's watchdog counts only unsuspended time, and `LedgerRunSuspensions` reads the node's `workflow.node.taken-over` and `workflow.node.handed-back` rows (about the run's item) as a suspension, so a takeover longer than the wall is not killed as `limit`. A session that ends without a report fails the node with `exit`, `lost`, `idle` or `limit` (a limit, or a report the engine refused it for, never recovers); the timeout fails it with `timeout`. A cancel stops the session. The time Sindri was stopped does not count against the timeout: the agent's session goes on then (issue 6025). At the limit, the node reads the ledger's `process.stopped` and `process.started` events and gets the time between each stop and the next start back. A crash records no stop, so it gives nothing back.
 
 **Background work (issue 6198).** A turn that ends while the agent's own background command or subagent still runs is not idle. Claude Code names that work in `background_tasks` on the Stop hook's stdin, and the hook keeps `launches/<launch>.background-work` while the list has an entry. Health and Needs you leave such a session alone. The idle sweep never ends it, and after 10 minutes it types one reminder to report if the work is done. A skill block with no result yet is not a wait on you. The work's end wakes the agent, and its next turn end is read as usual. The node's timeout still ends a session whose work never finishes. Codex and Antigravity get no mark from this.
 
@@ -137,6 +137,8 @@ It does not notice these:
 - A step that waits on a timer of its own, one that asked you a question and one you took over get no line.
 
 **Report.** The agent reports with `sindri workflow complete <run id> --run <token> --outcome done --output fact:<field>=<file>...` (the exact line is in its brief); the token is `<node position>.<item index + 1>` (`RunAgentWire`). `CompleteStepService` finds the node, decides who may report it (`AgentReportAuthority.DecideNode`: the launched session with its launch secret, or the human of a taken-over node; a wrong secret is `SND-AUTH-003`), checks the report against the declared outputs (`RunAgentReport`: a missing, undeclared or mistyped field is refused and named, and the agent may report again; a string output is the file's text, any other type is JSON) and sends the values to the run's workflow (`agent-report` update). A session that ended unreported completes the node from `.sindri-out` only when every declared output (except optional ones) is there (`AgentRecovery.DecideNode`).
+
+**No question at the terminal (issue 6647).** Nobody sits at the terminal of a `run_agent` step. Its brief tells the agent to write a question into an output of its report and to run the report command. A node that declares a boolean output `blocked` is told to report it as true. For Claude Code, the step's settings file also denies the tool `AskUserQuestion` (`StepPolicy.DeniedTools`, set by `RunAgentLaunches.RequestFor`). A `run_skill` session keeps the tool, because its owner answers it.
 
 **Switching agents (#5696).** A `run_agent` or `run_skill` node can continue once on another agent: `codex` after `claude-code`, else `claude-code`. The node closes the first session, confirms with the launcher that it is stopped, and starts the continuation in the same worktree and branch, with its own launch id, its own model pick, a five-line handoff and what is left of the node's timeout. If the first session left every declared output (or a finished skill result), the node completes from it instead. A node a person holds is left alone.
 
@@ -282,6 +284,24 @@ Four reads, each one slice (`Features/ListWorkflows`, `GetWorkflow`, `ListWorkfl
 
 A running or waiting node run carries `startedAt` and `runningSeconds` (a `pending` one has neither), and a running `run_agent` step carries `activity` (never on a `for_each` item past the first) (`doing`, `since`, `agent`, `worktree`), read from what its session's hooks last wrote (issue 6293). `doing` is one of Sindri's own sentences. A session whose hooks say nothing has no `activity`.
 
+### Waiting for a run (issue 6379)
+
+| Read | Route | MCP tool | CLI |
+|---|---|---|---|
+| Returns when the run asks something or ends | `GET /sindri/workflow-runs/{run}/wait[?timeoutSeconds=N&after=V]` | `workflow_wait` (`run`, `timeoutSeconds`, `after`) | `sindri wf wait <run> [--timeout 5m] [--after V] [--json]` |
+
+One call waits 1 to 600 seconds (default 300). The answer is `{run, status, questions, outputs, error, outcome, timedOut, reason, waitedSeconds}`. `outcome` (`kind`, `text`, `by`) is how an ended run says it ended, as the run read gives it: a run answered "stop" has the status `succeeded` and the outcome `stopped`, so read it before you take the work as done (issue 6358). A question is `{run, node, item, ask, question, choices, observed, recommended, freeText}`. `ask` is the question's version, its ledger sequence. Pass the highest one as `after`, so a question you saw does not end the next wait.
+
+| `reason` | What happened |
+|---|---|
+| `question` | The run, or a run it called, has an open question newer than `after`. |
+| `ended` | The run succeeded, failed or was cancelled. |
+| `timeout` | Neither happened in time. Call again. |
+| `stopping` | Sindri is stopping. Call again when it is back. |
+| `unreachable` | CLI only: Sindri answered, then went away for the rest of the wait. Call again. |
+
+The last three answer `timedOut: true`. The CLI waits out a restart inside its own limit. When it can't reach Sindri at the start, it exits 1 with `not running`, like the other reads. An MCP call that fails because the connection dropped is safe to repeat. The wait reads the run with the run read, so it shows the same questions. It reads the called runs too: the open runs whose trigger names this run, or one it called, as `parentRun`. A run that an agent's own tool call started names no parent, so its questions don't end the wait. A session caller gets the run's text fenced, over the route too. A paired device gets `SND-AUTH-002`, as for the run read. It writes nothing.
+
 `revision` (#3303, #3693) reads a saved revision instead of the one the workflow runs: a whole number, or `latest` for the newest saved. The route, the MCP tool and the CLI build the same `GetWorkflowRequest`; the MCP tool takes the number as a JSON number or text. A number the workflow has no revision for is `SND-GRAPH-008` (404), any other value invalid input (`SND-CLI-003`, 400).
 
 `payloadReads` (issue 6397) is on the one-workflow read: `names`, each field some step reads as `trigger.payload.<name>` (first level, each once, sorted), and `whole`, true when a step reads the whole payload. A step that reads the whole payload can use fields that `names` does not show.
@@ -318,7 +338,7 @@ The list row, the run list and the run read carry the fields below on top of the
 | `paused` | bool | True when the workflow was on once and is off now (`workflow.was_activated` set by an activate, kept by a pause). A workflow never turned on is off, not paused | Always present. A workflow that was off before migration 0023 reads `false` |
 | `nextRunAt` | timestamp or null | The soonest tick of the active schedule, the same value as `GET /sindri/workflows/{slug}` | Null when the workflow is off, archived, run by hand or by an event, or its schedule has no tick |
 | `lastRun` | object or null | The newest run of any status: `run` (the run id), `status`, `at` (when the store recorded the run) | Null when the workflow never ran |
-| `recent` | array | The newest 10 runs of any status, newest first: `run`, `status`, `startedAt`, `seconds` (null while the run has not ended) | `[]` when the workflow never ran |
+| `recent` | array | The newest 10 runs of any status, newest first: `run`, `status`, `startedAt`, `seconds` (null while the run has not ended), and `outcome` on a succeeded run that did not do the work: `stopped`, `nothing` or `other` (absent when it did the work or says nothing). `lastRun` holds the same `outcome` | `[]` when the workflow never ran |
 
 ```json
 {
@@ -355,6 +375,7 @@ The list row, the run list and the run read carry the fields below on top of the
 | `trigger` | string | What started the run (`RunWords.TriggerWord`): `manual` (the app or HTTP), `cli` (`sindri wf run`, stored as `by: "human:cli"`), `agent` (a stored `manual` trigger by `session:<id>`) or `schedule`. Any other stored kind (`workflow_call`, `connection_event`) comes back as stored | `unknown` when the stored trigger has no `kind` |
 | `seconds` | number or null | `endedAt` minus `startedAt`, in seconds | Null while the run has not ended |
 | `result` | string or null | One line for the table (`RunWords.Result`): the first line of `error` for a failed or cancelled run, the outputs as compact JSON for a succeeded run, cut at 120 characters with a trailing `…` | Null for a queued, running or waiting run, a failed run with no error, or a succeeded run with no outputs |
+| `outcome` | string | `stopped`, `nothing` or `other`: the run succeeded and its `run_outcome` step says the work was not done. Only the word, never the run's sentence | Absent when the run did the work, says nothing or did not succeed |
 
 ```json
 {

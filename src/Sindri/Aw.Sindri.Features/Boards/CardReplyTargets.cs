@@ -58,6 +58,13 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
     /// <summary>Whether an agent of the card is running: the live launch of its open run, or a live launch linked to it. Its terminal may still take no input.</summary>
     internal async ValueTask<Result<bool>> HasAgent(BoardCardDetail detail, CancellationToken cancellationToken)
     {
+        var agent = await Agent(detail, cancellationToken).ConfigureAwait(false);
+        return agent.IsError ? agent.Error : agent.Value is not null;
+    }
+
+    /// <summary>The launch of the card's running agent as a person's reply sees it, or null when none runs. Its terminal may still take no input.</summary>
+    internal async ValueTask<Result<LaunchId?>> Agent(BoardCardDetail detail, CancellationToken cancellationToken)
+    {
         var listed = cardRuns is null ? await CardRunIndex.Fresh(views, cancellationToken).ConfigureAwait(false) : await cardRuns.Read(views, cancellationToken).ConfigureAwait(false);
         if (listed.IsError)
         {
@@ -65,7 +72,12 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         }
 
         var launch = await Launch(detail, LiveRun(listed.Value, detail.Card.Id), automatic: false, cancellationToken).ConfigureAwait(false);
-        return launch.IsError ? launch.Error : launch.Value is not null;
+        if (launch.IsError)
+        {
+            return launch.Error;
+        }
+
+        return launch.Value?.Id;
     }
 
     /// <summary>

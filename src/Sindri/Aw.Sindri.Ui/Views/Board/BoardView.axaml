@@ -409,6 +409,7 @@
                                            TextWrapping="Wrap" />
 
                                 <TextBlock Classes="caption subtle" Text="{Binding WorkText}" IsVisible="{Binding HasWork}" />
+                                <TextBlock x:Name="TwinNote" Classes="caption subtle" Text="{Binding TwinNote}" IsVisible="{Binding HasTwinNote}" TextWrapping="Wrap" />
 
                                 <!-- Clawban Working Actions: Quick Action split pill, Blue Review N, Open in Rex, >_ Peek, Move -->
                                 <WrapPanel Orientation="Horizontal">
