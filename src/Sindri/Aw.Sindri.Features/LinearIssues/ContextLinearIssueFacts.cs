@@ -11,8 +11,8 @@ namespace Aw.Sindri.Features.LinearIssues;
 
 /// <summary>
 /// The issue facts over Context's IContextEngine (Linear hub spec §4.3): <c language="text">IssueList</c> under the current caller's scope, so a session sees only the teams mapped to its repo, and every name the
-/// rows need (state, assignee, cycle, label from the team lookups; project from the stored catalog; the viewer from the source's identity) under the owner's scope, because a session is refused the lookups
-/// and only decides which rows it sees. The feed is the <c language="text">linear</c> source's progress row: failing when its last tick ended with a code (the time cap, SND-CONTEXT-059, is a normal stop,
+/// rows need (state, assignee, cycle, label from the team lookups; project from the stored catalog; the viewer from the source's identity) under the owner's scope, which names them
+/// whatever team they are of, while the caller's scope only decides which rows it sees. The feed is the <c language="text">linear</c> source's progress row: failing when its last tick ended with a code (the time cap, SND-CONTEXT-059, is a normal stop,
 /// not a failure), rereading while it re-reads stored issues. Context knows how many issues the re-read has stored, not how many it will read, so the total of the re-read is null.
 /// Any failure of Context is the call's error.
 /// </summary>
@@ -26,13 +26,22 @@ internal sealed class ContextLinearIssueFacts(LinearScopes scopes, IContextEngin
 
     public async ValueTask<Result<LinearSourceFacts>> Source(CancellationToken cancellationToken)
     {
-        var owner = await scopes.Read(owner: true, cancellationToken).ConfigureAwait(false);
-        if (owner.IsError)
+        var pair = await Scopes(cancellationToken).ConfigureAwait(false);
+        var settings = pair.IsError ? pair.Error : SettingsReader.Read(pair.Value.Caller.Settings);
+        if (settings.IsError)
         {
-            return owner.Error;
+            return settings.Error;
         }
 
-        var progress = await engine.Progress(owner.Value, cancellationToken).ConfigureAwait(false);
+        var (caller, owner) = pair.Value;
+        // why: the source is read under the owner's scope, so the caller's own scope is checked here
+        var readable = ScopeRules.Readable(settings.Value, caller);
+        if (readable.IsError)
+        {
+            return readable.Error;
+        }
+
+        var progress = await engine.Progress(owner, cancellationToken).ConfigureAwait(false);
         if (progress.IsError)
         {
             return progress.Error;
@@ -44,7 +53,7 @@ internal sealed class ContextLinearIssueFacts(LinearScopes scopes, IContextEngin
         }
 
         // why: the viewer is the owner of the key; a Context that can't say leaves "you" unknown, which the list shows as "Finding your issues"
-        var identity = await engine.Projects(new ProjectFactsRequest([]), owner.Value, cancellationToken).ConfigureAwait(false);
+        var identity = await engine.Projects(new ProjectFactsRequest([]), owner, cancellationToken).ConfigureAwait(false);
         var viewer = identity.IsSuccess && identity.Value.Owner is { } who ? new LinearPersonView(who.Id.Value, who.Name ?? who.Id.Value) : null;
         return new LinearSourceFacts(Connected: true, viewer, Feed(row));
     }

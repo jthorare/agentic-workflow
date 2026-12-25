@@ -11,11 +11,12 @@ internal sealed partial class FakeSindriApi
     /// <summary>Every workflow and revision a run-once was started for, in order.</summary>
     public IReadOnlyList<(string Slug, int Revision)> StartedRevisionRuns { get { lock (_gate) { return [.. _startedRevisionRuns]; } } }
 
-    public async Task<Result<WorkflowRunStarted>> StartWorkflowRevisionRun(Uri api, string slug, int revision, CancellationToken cancellationToken)
+    public async Task<Result<WorkflowRunStarted>> StartWorkflowRevisionRun(Uri api, string slug, int revision, string? payloadJson, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
             _startedRevisionRuns.Add((slug, revision));
+            _startedWorkflowPayloads.Add((slug, payloadJson));
         }
 
         await WaitFor(StartWorkflowRunGate, cancellationToken).ConfigureAwait(false);
