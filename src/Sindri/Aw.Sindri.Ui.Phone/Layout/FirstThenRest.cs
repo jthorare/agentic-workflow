@@ -125,7 +125,7 @@ internal sealed class FirstThenRest : Panel
     // why: a page of two keeps a handle of its first part in sight; with a third part, that one is what a finger finds
     private static double TallRest(bool two, double page, double space) => Math.Max(Least, two ? page - Handle : space);
 
-    private static void ToEnd(ScrollViewer? page)
+    private static void Stand(ScrollViewer? page, bool atEnd)
     {
         if (page is null)
         {
@@ -133,7 +133,7 @@ internal sealed class FirstThenRest : Panel
         }
 
         // why: a real number: an offset of infinity is kept, and applied when the page grows later
-        page.Offset = new Vector(0, Math.Max(0, page.Extent.Height - page.Viewport.Height));
+        page.Offset = atEnd ? new Vector(0, Math.Max(0, page.Extent.Height - page.Viewport.Height)) : default;
     }
 
     // why: a box that is typed in, or the opened phone, takes the scrolling away for a while, and the person was at the box or the list
@@ -147,15 +147,12 @@ internal sealed class FirstThenRest : Panel
         {
             _wasDown = Parent is ScrollViewer { Offset.Y: > 0.5 };
         }
-        else if (!wasLong && _long && _wasDown)
+        else if (!wasLong && _long)
         {
+            // why: after the layout, so that an offset the short page was asked for, which shows only now, is replaced too
+            var atEnd = _wasDown;
             _wasDown = false;
-            Dispatcher.UIThread.Post(() => ToEnd(Parent as ScrollViewer), DispatcherPriority.Background);
-        }
-        else if (!wasLong && _long && Parent is ScrollViewer page)
-        {
-            // why: a short page asked to show a card keeps an offset it can't show, and would open there once it is long
-            page.Offset = default;
+            Dispatcher.UIThread.Post(() => Stand(Parent as ScrollViewer, atEnd), DispatcherPriority.Background);
         }
     }
 
