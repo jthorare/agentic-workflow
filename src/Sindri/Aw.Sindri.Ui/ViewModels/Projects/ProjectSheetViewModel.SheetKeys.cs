@@ -95,7 +95,7 @@ internal sealed partial class ProjectSheetViewModel
         string.Equals(key, "S", StringComparison.Ordinal) ? RunState()
         : string.Equals(key, "H", StringComparison.Ordinal) ? RunHide(cancellationToken)
         : IsOpenKey(key) ? RunOpenLink(cancellationToken)
-        : IsRemoveKey(key) && RunRemove();
+        : ProjectsPageViewModel.IsRemoveKey(key) && RunRemove();
 
     private static bool IsOpenKey(string key) => string.Equals(key, "O", StringComparison.Ordinal) || string.Equals(key, "Shift+O", StringComparison.Ordinal);
 

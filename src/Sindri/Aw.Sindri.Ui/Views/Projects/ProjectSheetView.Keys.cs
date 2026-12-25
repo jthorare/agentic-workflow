@@ -36,17 +36,16 @@ internal sealed partial class ProjectSheetView
     {
         if (!e.Handled && Sheet is { } sheet)
         {
-            e.Handled = TryCommandSave(sheet, e) || TryUnmodifiedKey(sheet, e);
+            // why: the single keys (S, H, O, Delete) come through the shell's keys, after the G chord has had them
+            e.Handled = TryCommandSave(sheet, e) || TryEnterSave(sheet, e);
         }
     }
 
     private static bool TryCommandSave(ProjectSheetViewModel sheet, KeyEventArgs e) =>
         e.Key == Key.S && e.KeyModifiers == _command && SaveByKey(sheet);
 
-    private bool TryUnmodifiedKey(ProjectSheetViewModel sheet, KeyEventArgs e) =>
-        e.KeyModifiers == KeyModifiers.None
-        && (e.Key == Key.Enter ? IsSingleLineEditBox(e.Source) && SaveEditForm(sheet)
-            : !IsInTextBox(e.Source) && SheetKeyName(e.Key) is { } key && sheet.PressSheetKey(key, CancellationToken.None));
+    private bool TryEnterSave(ProjectSheetViewModel sheet, KeyEventArgs e) =>
+        e is { Key: Key.Enter, KeyModifiers: KeyModifiers.None } && IsSingleLineEditBox(e.Source) && SaveEditForm(sheet);
 
     private static bool SaveByKey(ProjectSheetViewModel sheet)
     {
@@ -77,20 +76,6 @@ internal sealed partial class ProjectSheetView
 
     private bool IsSingleLineEditBox(object? source) =>
         source is Visual visual && visual.FindAncestorOfType<TextBox>(includeSelf: true) is { AcceptsReturn: false } box && ProjectEditForm.IsVisualAncestorOf(box);
-
-    private static bool IsInTextBox(object? source) =>
-        source is Visual visual && visual.FindAncestorOfType<TextBox>(includeSelf: true) is not null;
-
-#pragma warning disable IDE0072 // every other key is not a sheet card key
-    private static string? SheetKeyName(Key key) => key switch
-    {
-        Key.S => "S",
-        Key.H => "H",
-        Key.O => "O",
-        Key.Delete or Key.Back => "Delete",
-        _ => null,
-    };
-#pragma warning restore IDE0072
 
     private void OnKeepEditingFocus(object? sender, EventArgs e) =>
         Dispatcher.UIThread.Post(() => _ = this.FindControl<Button>("ProjectKeepEditing")?.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);

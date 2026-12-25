@@ -66,7 +66,7 @@ internal sealed partial class ProjectsPageViewModel
         : string.Equals(key, "Shift+O", StringComparison.Ordinal) ? OpenLink(card)
         : IsRemoveKey(key) && RequestSheetAction(card, RemoveRequested, editNotes: false));
 
-    private static bool IsRemoveKey(string key) => string.Equals(key, "Delete", StringComparison.Ordinal) || string.Equals(key, "Back", StringComparison.Ordinal);
+    internal static bool IsRemoveKey(string key) => string.Equals(key, "Delete", StringComparison.Ordinal) || string.Equals(key, "Back", StringComparison.Ordinal);
 
     internal bool OpenStatePicker(ProjectCardViewModel card)
     {
