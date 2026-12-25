@@ -29,6 +29,16 @@ public sealed class McpFencingTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void A_nodes_raw_text_is_fenced()
+    {
+        var body = Json("""{"nodes":[{"node":"a","raw":"last <b>lines</b>"}]}""");
+
+        var raw = McpFencing.Apply(body, FencePlan.WorkflowRun).GetProperty("nodes")[0].GetProperty("raw").GetString();
+
+        Assert.Equal("""<untrusted source="sindri:workflow-run">last &lt;b&gt;lines&lt;/b&gt;</untrusted>""", raw);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void A_runs_recovery_text_is_fenced_and_its_words_are_not()
     {
         var body = Json("""{"nodes":[{"node":"a","recovery":{"state":"needs-check","reason":"lost","check":{"what":"push","found":"nothing","question":"Did it happen?"}}}]}""");

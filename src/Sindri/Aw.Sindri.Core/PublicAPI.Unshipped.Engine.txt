@@ -187,6 +187,39 @@ Aw.Sindri.Core.Launch.IOpenTerminalPane.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.init -> void
 static readonly Aw.Sindri.Core.SindriErrors.AgentPaneUnknown -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Boards.IGitHubIssueBodyReader
+Aw.Sindri.Core.Boards.IGitHubIssueBodyReader.Body(Aw.Sindri.Core.Boards.BoardIssueRef! issue, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Boards.IssueBodyRead!>
+Aw.Sindri.Core.Boards.IssueBodyRead
+Aw.Sindri.Core.Boards.IssueBodyRead.<Clone>$() -> Aw.Sindri.Core.Boards.IssueBodyRead!
+Aw.Sindri.Core.Boards.IssueBodyRead.Deconstruct(out Aw.Sindri.Core.Boards.IssueBodyStatus Status, out string! Text) -> void
+Aw.Sindri.Core.Boards.IssueBodyRead.Equals(Aw.Sindri.Core.Boards.IssueBodyRead? other) -> bool
+Aw.Sindri.Core.Boards.IssueBodyRead.IssueBodyRead(Aw.Sindri.Core.Boards.IssueBodyStatus Status, string! Text = "") -> void
+Aw.Sindri.Core.Boards.IssueBodyRead.Status.get -> Aw.Sindri.Core.Boards.IssueBodyStatus
+Aw.Sindri.Core.Boards.IssueBodyRead.Status.init -> void
+Aw.Sindri.Core.Boards.IssueBodyRead.Text.get -> string!
+Aw.Sindri.Core.Boards.IssueBodyRead.Text.init -> void
+Aw.Sindri.Core.Boards.IssueBodyStatus
+Aw.Sindri.Core.Boards.IssueBodyStatus.Read = 1 -> Aw.Sindri.Core.Boards.IssueBodyStatus
+Aw.Sindri.Core.Boards.IssueBodyStatus.NoIssue = 2 -> Aw.Sindri.Core.Boards.IssueBodyStatus
+Aw.Sindri.Core.Boards.IssueBodyStatus.NoAccount = 3 -> Aw.Sindri.Core.Boards.IssueBodyStatus
+Aw.Sindri.Core.Boards.IssueBodyStatus.Missing = 4 -> Aw.Sindri.Core.Boards.IssueBodyStatus
+Aw.Sindri.Core.Boards.IssueBodyStatus.Unreachable = 5 -> Aw.Sindri.Core.Boards.IssueBodyStatus
+override Aw.Sindri.Core.Boards.IssueBodyRead.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.IssueBodyRead.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.IssueBodyRead.ToString() -> string!
+static Aw.Sindri.Core.Boards.IssueBodyRead.operator !=(Aw.Sindri.Core.Boards.IssueBodyRead? left, Aw.Sindri.Core.Boards.IssueBodyRead? right) -> bool
+static Aw.Sindri.Core.Boards.IssueBodyRead.operator ==(Aw.Sindri.Core.Boards.IssueBodyRead? left, Aw.Sindri.Core.Boards.IssueBodyRead? right) -> bool
+Aw.Sindri.Core.Boards.IssueBodyStatus.UntrustedAuthor = 6 -> Aw.Sindri.Core.Boards.IssueBodyStatus
+Aw.Sindri.Core.Profile.BoardSettings.TrustedIssueAuthors.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Profile.BoardSettings.TrustedIssueAuthors.init -> void
+Aw.Sindri.Core.Events.SessionEnded.Terminal.get -> string?
+Aw.Sindri.Core.Events.SessionEnded.Terminal.init -> void
+Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionState.Terminal.get -> string?
+Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionState.Terminal.init -> void
+Aw.Sindri.Core.Launches.ILaunchTerminal
+Aw.Sindri.Core.Launches.ILaunchTerminal.Tail(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+Aw.Sindri.Core.Graph.Runs.AgentTerminalText
+const Aw.Sindri.Core.Graph.Runs.AgentTerminalText.Heading = "Last lines of the agent's terminal (untrusted text):" -> string!
 Aw.Sindri.Core.Sandbox.Plan.PersonalHooks
 static Aw.Sindri.Core.Sandbox.Plan.PersonalHooks.Guard(string! command, string! eventName) -> string!
 static Aw.Sindri.Core.Sandbox.Plan.PersonalHooks.Notes(string! settingsJson, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sandbox.Plan.PlanMount!>! mounts, string! searchPath, string! home, System.Func<string!, string?>! executable) -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -220,3 +253,7 @@ Aw.Sindri.Core.Launch.ISlotWaits.Waited(string! worktree, System.DateTimeOffset 
 Aw.Sindri.Core.Launch.SlotWaits
 static Aw.Sindri.Core.Launch.SlotWaits.Waited(System.Collections.Generic.IEnumerable<string!>! finished, System.Collections.Generic.IEnumerable<(System.DateTimeOffset Since, string! Folder)>! waiting, string! worktree, System.DateTimeOffset since, System.DateTimeOffset now) -> System.TimeSpan
 static Aw.Sindri.Core.Launch.SlotWaits.Extra(System.TimeSpan waited, System.TimeSpan limit, System.TimeSpan added) -> System.TimeSpan
+Aw.Sindri.Core.Profile.WorkflowAgentSettings.MinFreeMemory.get -> string?
+Aw.Sindri.Core.Profile.WorkflowAgentSettings.MinFreeMemory.init -> void
+Aw.Sindri.Core.Launch.MemoryWaits
+const Aw.Sindri.Core.Launch.MemoryWaits.Sentence = "Waits for memory: " -> string!
