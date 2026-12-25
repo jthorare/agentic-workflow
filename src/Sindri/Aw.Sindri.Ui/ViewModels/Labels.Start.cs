@@ -20,11 +20,19 @@ internal static partial class Labels
     /// <summary>The Unreadable banner's button.</summary>
     internal const string RestartSindri = "Restart Sindri";
 
-    /// <summary>Sindri refused the restart.</summary>
-    internal static string RestartRefused(Error error) => error.Code + ": " + error.Message;
+    /// <summary>The state while the old Sindri ends.</summary>
+    internal const string RestartingSindri = "Restarting Sindri…";
+
+    /// <summary>Sindri refused the restart. Its own sentence for open runs names commands to type, so the app says it in its words.</summary>
+    internal static string RestartRefused(Error error) => string.Equals(error.Code, "SND-SETUP-009", StringComparison.Ordinal)
+        ? "Runs are still open. Restart again when they have ended."
+        : error.Code + ": " + error.Message;
 
     /// <summary>The old serve didn't end in time.</summary>
-    internal static string StillStopping(int pid) => string.Create(CultureInfo.InvariantCulture, $"Sindri is still stopping (pid {pid}). Nothing was started.");
+    internal static string StillStopping(int pid) => string.Create(CultureInfo.InvariantCulture, $"The old Sindri still runs (pid {pid}), so nothing was started. End it, then press Retry.");
+
+    /// <summary>The command that ends a process that answers nothing: 'sindri stop' can't reach it.</summary>
+    internal static string EndProcess(int pid) => string.Create(CultureInfo.InvariantCulture, $"kill {pid}");
 
     /// <summary>The state while the app waits for Sindri.</summary>
     internal const string StartingSindri = "Starting Sindri…";
