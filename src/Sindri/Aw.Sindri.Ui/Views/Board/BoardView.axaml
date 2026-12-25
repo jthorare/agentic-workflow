@@ -100,8 +100,8 @@
 
         <Border x:Name="BoardStrip" Grid.Column="1" Classes="panel board-strip" IsVisible="{Binding HasBoard}"
                 AutomationProperties.Name="{Binding BoardName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
-          <!-- One row at every width: the middle's text is trimmed, and a narrow line drops the facts, then the name and the filter (FitTopLine) -->
-          <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
+          <!-- One row at every width: a narrow line drops the facts and the name, then the filter, then trims the title and last the reason (FitTopLine) -->
+          <Grid x:Name="BoardLine" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
             <TextBlock x:Name="BoardName" Classes="body-strong" Text="{Binding BoardName}" MaxWidth="200" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
 
             <Grid Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="12" HorizontalAlignment="Left" IsVisible="{Binding NobodyWaits}">
@@ -113,10 +113,15 @@
             </Grid>
             <Grid Grid.Column="1" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" HorizontalAlignment="Left" IsVisible="{Binding HasWaiting}">
               <Ellipse Classes="board-dot waiting" Classes.failed="{Binding IsUrgentFailed}" />
-              <TextBlock x:Name="BoardUrgentText" Grid.Column="1" Classes="caption" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                         ToolTip.Tip="{Binding UrgentName}" AutomationProperties.Name="{Binding UrgentName}">
-                <Run Text="{Binding UrgentTitle, Mode=OneWay}" Foreground="{DynamicResource Brush.Attention}" /><Run Text="{Binding UrgentFailedTitle, Mode=OneWay}" Foreground="{DynamicResource Brush.Error}" /><Run Text="{Binding UrgentReason, Mode=OneWay}" />
-              </TextBlock>
+              <Border x:Name="BoardUrgentText" Grid.Column="1" VerticalAlignment="Center" ToolTip.Tip="{Binding UrgentName}" AutomationProperties.Name="{Binding UrgentName}"
+                      AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                <boardViews:TitleThenReason>
+                  <TextBlock Classes="caption" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw">
+                    <Run Text="{Binding UrgentTitle, Mode=OneWay}" Foreground="{DynamicResource Brush.Attention}" /><Run Text="{Binding UrgentFailedTitle, Mode=OneWay}" Foreground="{DynamicResource Brush.Error}" />
+                  </TextBlock>
+                  <TextBlock x:Name="BoardUrgentReason" Classes="caption" Text="{Binding UrgentReason}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                </boardViews:TitleThenReason>
+              </Border>
               <Button x:Name="BoardUrgentButton" Grid.Column="2" Classes="main" Margin="0" Content="{Binding UrgentButtonText}" Click="OnUrgent"
                       AutomationProperties.Name="{Binding UrgentButtonText}" AutomationProperties.HelpText="{Binding UrgentName}" />
               <Button x:Name="BoardMoreButton" Grid.Column="3" Classes="accent-link" Content="{Binding MoreText}" Click="OnMore" IsVisible="{Binding HasMore}" Padding="0"

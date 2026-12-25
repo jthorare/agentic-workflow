@@ -30,16 +30,21 @@ public sealed partial class BoardTopLineViewTests
     }
 
     [Fact]
-    public Task A_narrow_line_drops_what_is_said_elsewhere_before_it_cuts_why_the_card_waits() => OnBoard((window, _) =>
+    public Task A_narrow_line_drops_what_is_said_elsewhere_before_it_cuts_why_the_card_waits()
     {
-        var line = Named<Control>(window, "BoardUrgentText");
+        var asking = BoardTopLineSamples.Board(
+            BoardTopLineSamples.Asking("crd_a", "Show the sync queue on the status page so that people see what still waits", 30, "100 rows or 1000 rows?"));
+        return OnBoard((window, _) =>
+        {
+            Assert.True(Named<ComboBox>(window, "BoardPicker").IsEffectivelyVisible, "the picker says the board's name");
+            var line = Named<Control>(window, "BoardUrgentText");
 
-        Assert.False(Named<Border>(window, "BoardFacts").IsEffectivelyVisible);
-        Assert.False(Named<TextBlock>(window, "BoardName").IsEffectivelyVisible);
-        var reason = Named<TextBlock>(window, "BoardUrgentReason");
-        Assert.False(reason.TextLayout.TextLines[0].HasCollapsed);
-        Assert.True(reason.Bounds.Width > 0 && reason.TranslatePoint(new Point(reason.Bounds.Width, 0), line)!.Value.X <= line.Bounds.Width + 0.5, "why it waits is whole");
-        return Task.CompletedTask;
-    }, width: 1000, BoardTopLineSamples.Board(
-        BoardTopLineSamples.Asking("crd_a", "Show the sync queue on the status page so that people see what still waits", 30, "100 rows or 1000 rows?")));
+            Assert.False(Named<Border>(window, "BoardFacts").IsEffectivelyVisible);
+            Assert.False(Named<TextBlock>(window, "BoardName").IsEffectivelyVisible);
+            var reason = Named<TextBlock>(window, "BoardUrgentReason");
+            Assert.False(reason.TextLayout.TextLines[0].HasCollapsed);
+            Assert.True(reason.Bounds.Width > 0 && reason.TranslatePoint(new Point(reason.Bounds.Width, 0), line)!.Value.X <= line.Bounds.Width + 0.5, "why it waits is whole");
+            return Task.CompletedTask;
+        }, width: 1000, asking, asking with { Board = asking.Board with { Id = "brd_other", Name = "Other" } });
+    }
 }

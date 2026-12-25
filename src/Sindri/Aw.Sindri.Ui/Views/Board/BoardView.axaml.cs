@@ -61,6 +61,7 @@ internal sealed partial class BoardView : UserControl
 
     private void OnHubPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        RefitTopLine(e.PropertyName);
         if (string.Equals(e.PropertyName, nameof(BoardHubViewModel.HasPeek), StringComparison.Ordinal)
             || string.Equals(e.PropertyName, nameof(BoardHubViewModel.HasDetailChat), StringComparison.Ordinal))
         {

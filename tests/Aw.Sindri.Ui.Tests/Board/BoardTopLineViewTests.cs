@@ -31,10 +31,10 @@ public sealed partial class BoardTopLineViewTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private async Task OnBoard(Func<Window, BoardHubViewModel, Task> body, double width, ComposedBoardView board) =>
+    private async Task OnBoard(Func<Window, BoardHubViewModel, Task> body, double width, ComposedBoardView board, ComposedBoardView? other = null) =>
         _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardTopLineViewTests).Assembly).Dispatch(async () =>
         {
-            _server.SeedBoards(board);
+            _server.SeedBoards(other is null ? [board] : [board, other]);
             var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
             await hub.Refresh(_url, Token);
             var window = new Window { Content = new BoardView { DataContext = hub }, Width = width, Height = 800 };
