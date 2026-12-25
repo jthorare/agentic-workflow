@@ -259,3 +259,22 @@ Aw.Sindri.Core.Worktrees.WorktreeAccess.Repos(System.Threading.CancellationToken
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.HalfMade(string! path) -> string?
 Aw.Sindri.Core.Boards.ICardWakes.Find(string! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.CardWake?>!>
 Aw.Sindri.Core.Boards.ICardWakes.Open(Aw.Sindri.Core.Ids.BoardCardId card, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.CardWake!>!>!>
+const Aw.Sindri.Core.Boards.CardWake.MaxTries = 5 -> int
+Aw.Sindri.Core.Boards.CardWake.Actor.get -> string!
+Aw.Sindri.Core.Boards.CardWake.Actor.init -> void
+Aw.Sindri.Core.Boards.CardWake.Launch.get -> string?
+Aw.Sindri.Core.Boards.CardWake.Launch.init -> void
+Aw.Sindri.Core.Boards.CardWake.Tries.get -> int
+Aw.Sindri.Core.Boards.CardWake.Tries.init -> void
+Aw.Sindri.Core.Boards.NewCardWake.Actor.get -> string!
+Aw.Sindri.Core.Boards.NewCardWake.Actor.init -> void
+Aw.Sindri.Core.Boards.ICardWakes.Aim(string! request, string! launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Boards.ICardWakes.WaitingCards(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.BoardCardId>!>!>
+Aw.Sindri.Core.Boards.ICardWakes.Unrecorded(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.CardWake!>!>!>
+Aw.Sindri.Core.Boards.ICardWakes.Recorded(string! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Boards.ICardWakeHistory
+Aw.Sindri.Core.Boards.ICardWakeHistory.Record(Aw.Sindri.Core.Boards.CardWake! wake, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Boards.ICardWakeDelivery
+Aw.Sindri.Core.Boards.ICardWakeDelivery.Start(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Boards.ICardWakeDelivery.Pass(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Launches.ILaunchFiles.ReportsTurnEnds(Aw.Sindri.Core.Ids.LaunchId launch) -> bool

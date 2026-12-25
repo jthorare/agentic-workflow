@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Lease;
 
 namespace Aw.Sindri.Features.Boards;
@@ -15,7 +16,7 @@ namespace Aw.Sindri.Features.Boards;
 /// One reply from a card, sent at most once: the id and destination are reserved in the ledger, the reply goes out, and only then is it recorded as replied.
 /// A send that cannot be proven keeps its reservation and shows as uncertain; a repeat of the id never sends again.
 /// </summary>
-internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets targets, CardReplySender sender, CardReplyRecords records, ICallerContextAccessor callers, ICardWakes wakes)
+internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets targets, CardReplySender sender, CardReplyRecords records, ICallerContextAccessor callers, ICardWakes wakes, ILaunchFiles files)
     : IService<ReplyToCardRequest, ReplyToCardResponse>
 {
     private const int TextMax = 4000;
@@ -104,9 +105,64 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
             return target.Error;
         }
 
+        var note = default(string);
+        if (target.Value.Terminal is { } launch)
+        {
+            var queued = await Queue(detail, launch, request, fresh, cancellationToken).ConfigureAwait(false);
+            if (queued.IsError || queued.Value is not null)
+            {
+                return queued.IsError ? queued.Error : queued.Value;
+            }
+
+            note = Accepts(request) && !files.ReportsTurnEnds(launch) ? "Sent now: this agent does not report the end of its turn, so a message can't wait for it." : null;
+        }
+
         var intent = new BoardCardReplyRequested(fresh.Card, fresh.Reply, fresh.Caller, target.Value.Launch, target.Value.Route, target.Value.Canonical,
             fresh.Fingerprint, request.ExpectedVersion, request.ExpectedTarget);
-        return await Deliver(intent, target.Value, request.Text, head.Value, cancellationToken).ConfigureAwait(false);
+        var sent = await Deliver(intent, target.Value, request.Text, head.Value, cancellationToken).ConfigureAwait(false);
+        return note is null || sent.IsError ? sent : sent.Value with { Note = note };
+    }
+
+    private static bool Accepts(ReplyToCardRequest request) => request.Accepts?.Contains("queued", StringComparer.Ordinal) == true;
+
+    // Keeps the reply for the end of the agent's turn (issue 6030), or null when it goes now. The order of a card's replies is the order they arrive in:
+    // while one waits, a later one waits too or is refused, and an uncertain one blocks all until a person releases it.
+    private async ValueTask<Result<ReplyToCardResponse?>> Queue(BoardCardDetail detail, LaunchId launch, ReplyToCardRequest request, NewReply fresh, CancellationToken cancellationToken)
+    {
+        var open = await wakes.Open(fresh.Card, cancellationToken).ConfigureAwait(false);
+        if (open.IsError)
+        {
+            return open.Error;
+        }
+
+        if (open.Value.Any(static w => w.State == CardWakeState.Uncertain))
+        {
+            return SindriErrors.WakeUncertainEarlier.With("An earlier message to this card is uncertain (fix: look at the terminal, then release it)");
+        }
+
+        var reports = files.ReportsTurnEnds(launch);
+        var waiting = open.Value.Count > 0;
+        var midTurn = reports && (files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch)) is null;
+        if (!waiting && !midTurn)
+        {
+            return Results.Success<ReplyToCardResponse?>(value: null);
+        }
+
+        if (!reports || !Accepts(request))
+        {
+            return waiting
+                ? SindriErrors.InvalidInput.With("queue_first: an earlier message still waits for this agent; nothing was sent (fix: take it back, or send again later)")
+                : Results.Success<ReplyToCardResponse?>(value: null);
+        }
+
+        if (detail.Card.Version != request.ExpectedVersion)
+        {
+            return SindriErrors.InvalidInput.With("stale_card: the card changed; nothing was sent (fix: read the card again)");
+        }
+
+        var source = callers.Current is { RemoteDevice: not null } ? "phone" : "owner";
+        var added = await wakes.Add(new NewCardWake(fresh.Card, request.Reply, fresh.Fingerprint, request.Text, source) { Actor = fresh.Caller }, cancellationToken).ConfigureAwait(false);
+        return added.IsError ? added.Error : new ReplyToCardResponse(fresh.Reply, "queued", CardWakeSentences.Waiting);
     }
 
     // where the reply goes now, when it is still where the sender saw and takes this text

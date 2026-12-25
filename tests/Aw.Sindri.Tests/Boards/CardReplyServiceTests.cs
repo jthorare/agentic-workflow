@@ -15,13 +15,14 @@ using Aw.Sindri.Infrastructure.Boards;
 using Aw.Sindri.Infrastructure.Ledger;
 using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.Boards;
 
 /// <summary>A reply from a card to its agent's terminal, and its release, over a real ledger file with a stand-in terminal.</summary>
 [Trait("Lane", "integration")]
-public sealed class CardReplyServiceTests : IDisposable
+public sealed partial class CardReplyServiceTests : IDisposable
 {
     private const string First = "11111111-1111-4111-8111-111111111111";
     private const string Second = "22222222-2222-4222-8222-222222222222";
@@ -240,7 +241,7 @@ public sealed class CardReplyServiceTests : IDisposable
         Assert.Empty(w.Terminal.Sent);
     }
 
-    private sealed record World(SliceHarness Slice, SqliteLedger Ledger, Terminal Terminal, CardReplyTargets Targets, ReplyToCardService Replies, ReleaseCardReplyService Releases, SqliteCardWakes Wakes)
+    private sealed partial record World(SliceHarness Slice, SqliteLedger Ledger, Terminal Terminal, CardReplyTargets Targets, ReplyToCardService Replies, ReleaseCardReplyService Releases, SqliteCardWakes Wakes, FakeLaunchFiles Files, CardWakeDelivery Delivery)
     {
         public static async Task<World> Start(string home)
         {
@@ -263,8 +264,10 @@ public sealed class CardReplyServiceTests : IDisposable
             // why: a card whose agent runs in a terminal never asks the workflow, so these two ports are never called
             var targets = new CardReplyTargets(views, null!, reader, slice.Events, terminal);
             var wakes = new SqliteCardWakes(database);
-            var replies = new ReplyToCardService(new OneCard(), targets, new CardReplySender(null!, terminal), records, slice.Callers, wakes);
-            return new World(slice, ledger, terminal, targets, replies, new ReleaseCardReplyService(records, wakes, slice.Callers), wakes);
+            var files = new FakeLaunchFiles();
+            var replies = new ReplyToCardService(new OneCard(), targets, new CardReplySender(null!, terminal), records, slice.Callers, wakes, files);
+            var delivery = new CardWakeDelivery(new CardWakePorts(wakes, new CardWakeHistory(ledger, slice.Events, new PassThroughScrubber(), slice.Held), new OneCard(), files, terminal), targets, new CardWakeTurns(), slice.Clock);
+            return new World(slice, ledger, terminal, targets, replies, new ReleaseCardReplyService(records, wakes, slice.Callers), wakes, files, delivery);
         }
 
         public async Task<Result<ReplyToCardResponse>> Reply(string id, string text = Line, IReadOnlyList<string>? accepts = null)

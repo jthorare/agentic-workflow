@@ -9,4 +9,8 @@ namespace Aw.Sindri.Core.Boards;
 /// <param name="Payload">What to send, redacted.</param>
 /// <param name="Source">Who the wake says it is from, as seam 1 names it.</param>
 /// <param name="EventKey">One message per card and key, or null.</param>
-public sealed record NewCardWake(BoardCardId Card, string Request, string Hash, string Payload, string Source, string? EventKey = null);
+public sealed record NewCardWake(BoardCardId Card, string Request, string Hash, string Payload, string Source, string? EventKey = null)
+{
+    /// <summary>Who sends it, for the card's history.</summary>
+    public string Actor { get; init; } = string.Empty;
+}

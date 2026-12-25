@@ -1,12 +1,23 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Commands;
 
 namespace Aw.Sindri.Features.WakeCardAgent;
 
-/// <summary>Not built yet (issue 6030): no message can wait, so none is taken back.</summary>
-internal sealed class CancelCardWakeService : IService<CancelCardWakeRequest, CancelCardWakeResponse>
+/// <summary>Takes back a message that still waits in a card's queue (issue 6030); the owner's and the paired phone's.</summary>
+internal sealed class CancelCardWakeService(ICardWakes wakes, ICallerContextAccessor callers) : IService<CancelCardWakeRequest, CancelCardWakeResponse>
 {
-    public ValueTask<Result<CancelCardWakeResponse>> Handle(CancelCardWakeRequest request, CancellationToken cancellationToken) =>
-        ValueTask.FromResult<Result<CancelCardWakeResponse>>(SindriErrors.WakeNotBuilt.With("Taking a message back is not built yet; nothing changed"));
+    public async ValueTask<Result<CancelCardWakeResponse>> Handle(CancelCardWakeRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (callers.Current is not { Class: CallerClass.Human, IsMate: false })
+        {
+            return SindriErrors.AuthRefused.With("only the owner takes a message back");
+        }
+
+        var cancelled = await wakes.Cancel(request.Request, cancellationToken).ConfigureAwait(false);
+        return cancelled.IsError ? cancelled.Error : new CancelCardWakeResponse(cancelled.Value.Request, cancelled.Value.Card, "cancelled");
+    }
 }

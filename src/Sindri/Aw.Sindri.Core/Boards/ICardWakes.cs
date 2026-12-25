@@ -35,6 +35,29 @@ public interface ICardWakes
     /// <returns>Success.</returns>
     public ValueTask<Result<Unit>> Requeue(string request, CancellationToken cancellationToken);
 
+    /// <summary>Notes the launch a message being sent goes to.</summary>
+    /// <param name="request">The message's request id.</param>
+    /// <param name="launch">The launch.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>Success.</returns>
+    public ValueTask<Result<Unit>> Aim(string request, string launch, CancellationToken cancellationToken);
+
+    /// <summary>The cards with a waiting message and none being sent or uncertain.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The cards.</returns>
+    public ValueTask<Result<IReadOnlyList<BoardCardId>>> WaitingCards(CancellationToken cancellationToken);
+
+    /// <summary>The delivered messages whose history line is not noted as written, oldest first.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The rows.</returns>
+    public ValueTask<Result<IReadOnlyList<CardWake>>> Unrecorded(CancellationToken cancellationToken);
+
+    /// <summary>Notes that a delivered message has its history line.</summary>
+    /// <param name="request">The message's request id.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>Success.</returns>
+    public ValueTask<Result<Unit>> Recorded(string request, CancellationToken cancellationToken);
+
     /// <summary>The message with this request id, or null.</summary>
     /// <param name="request">The request id.</param>
     /// <param name="cancellationToken">Cancels the read.</param>

@@ -23,7 +23,13 @@ internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore
         }
 
         var open = await wakes.Open(detail.Card.Id, cancellationToken).ConfigureAwait(false);
-        return open.IsError ? open.Error : (page.Value, CardWakeSentences.Add(state.Value, open.Value));
+        if (open.IsError)
+        {
+            return open.Error;
+        }
+
+        var runs = open.Value.Count == 0 ? Results.Success(value: true) : await targets.HasAgent(detail, cancellationToken).ConfigureAwait(false);
+        return runs.IsError ? runs.Error : (page.Value, CardWakeSentences.Add(state.Value, open.Value, runs.Value));
     }
 
     private async ValueTask<string?> LastMessage(CardReplyTarget target, CancellationToken cancellationToken)

@@ -20,6 +20,11 @@ public interface ILaunchFiles
     /// <returns>When the turn ended, or null while a turn runs or the session has no such hook.</returns>
     public DateTimeOffset? TurnEndedAt(LaunchId launch);
 
+    /// <summary>Whether the launch's session has the hook that says when a turn ended, so a message can wait for it.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>False when it has none.</returns>
+    public bool ReportsTurnEnds(LaunchId launch) => false;
+
     /// <summary>When the launch's session last stopped on an API error: the StopFailure hook's file, gone again once a new prompt starts a turn.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>When the turn failed, or null.</returns>
