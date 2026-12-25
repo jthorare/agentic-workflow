@@ -60,22 +60,31 @@ public sealed class CardAgentLinksTests
         Assert.Empty(_cards.Links);
     }
 
-    [Fact]
-    public async Task A_write_the_views_were_behind_for_is_tried_again()
+    [Theory]
+    [InlineData("behind")]
+    [InlineData("rebuilding")]
+    public async Task A_write_refused_for_views_that_are_behind_or_rebuilding_is_tried_again(string views)
     {
-        _cards.Refusals.Enqueue(SindriErrors.ViewsBehind.With("views haven't caught up"));
-        var time = new FakeTimeProvider();
+        _cards.Refusals.Enqueue(NotReady(views));
 
-        var linking = Links(repo: null, time).Link(Run(Named, WorkflowRunMode.Live), Start(), Token).AsTask();
-        while (!linking.IsCompleted)
-        {
-            time.Advance(TimeSpan.FromSeconds(1));
-            await Task.Yield();
-        }
+        await LinkThroughThePauses();
 
-        await linking;
         Assert.Equal(2, _cards.Links.Count);
         Assert.Empty(_log.Said);
+    }
+
+    [Fact]
+    public async Task A_write_is_given_up_after_five_tries_and_logged()
+    {
+        for (var i = 0; i < CardAgentLinks.Tries; i++)
+        {
+            _cards.Refusals.Enqueue(NotReady("behind"));
+        }
+
+        await LinkThroughThePauses();
+
+        Assert.Equal(5, _cards.Links.Count);
+        Assert.Contains(SindriErrors.ViewsBehind.Code, Assert.Single(_log.Said), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -130,6 +139,22 @@ public sealed class CardAgentLinksTests
 
         Assert.Equal(_ownLaunch, CardReplyTargets.Pick(launches, "nightly@1:1", history, automatic: false)?.Id);
         Assert.Equal(_stepLaunch, CardReplyTargets.Pick(launches, "nightly@1:1", history, automatic: true)?.Id);
+    }
+
+    private static Error NotReady(string views) =>
+        (string.Equals(views, "behind", StringComparison.Ordinal) ? SindriErrors.ViewsBehind : SindriErrors.ViewsRebuilding).With("the views aren't ready");
+
+    private async Task LinkThroughThePauses()
+    {
+        var time = new FakeTimeProvider();
+        var linking = Links(repo: null, time).Link(Run(Named, WorkflowRunMode.Live), Start(), Token).AsTask();
+        while (!linking.IsCompleted)
+        {
+            time.Advance(TimeSpan.FromSeconds(1));
+            await Task.Yield();
+        }
+
+        await linking;
     }
 
     private CardAgentLinks Links(string? repo, TimeProvider? time = null) => new(_cards, (_, _) => ValueTask.FromResult(repo), time ?? TimeProvider.System, _log);
