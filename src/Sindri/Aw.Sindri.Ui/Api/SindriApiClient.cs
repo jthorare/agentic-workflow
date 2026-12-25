@@ -67,7 +67,7 @@ internal sealed partial class SindriApiClient(HttpClient http, IHumanTokenSource
     // does, or at once when it didn't answer 2xx.
     private async IAsyncEnumerable<SseItem<string>?> Frames(Uri url, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var opened = await Open(url, "text/event-stream", cancellationToken).ConfigureAwait(false);
+        var opened = await Open(url, "text/event-stream", limit: null, cancellationToken).ConfigureAwait(false);
         if (opened.IsError)
         {
             yield break;
@@ -95,8 +95,8 @@ internal sealed partial class SindriApiClient(HttpClient http, IHumanTokenSource
         }
     }
 
-    // An open streamed response (owned by the caller), or why there is none. The deadline covers the answer's headers only.
-    private async Task<Result<HttpResponseMessage>> Open(Uri url, string accept, CancellationToken cancellationToken)
+    // An open streamed response (owned by the caller), or why there is none. The limit, when there is one, covers the answer's headers only.
+    private async Task<Result<HttpResponseMessage>> Open(Uri url, string accept, TimeSpan? limit, CancellationToken cancellationToken)
     {
         try
         {
@@ -104,7 +104,7 @@ internal sealed partial class SindriApiClient(HttpClient http, IHumanTokenSource
             {
                 using var request = await Request(HttpMethod.Get, url, after: 0, cancellationToken).ConfigureAwait(false);
                 request.Headers.Accept.ParseAdd(accept);
-                using var timeout = new CancellationTokenSource(CallTimeout, clock);
+                using var timeout = limit is { } most ? new CancellationTokenSource(most, clock) : new CancellationTokenSource();
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
                 var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token).ConfigureAwait(false);
                 if (response.IsSuccessStatusCode)
