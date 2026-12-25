@@ -23,4 +23,7 @@ internal static partial class Labels
 
     /// <summary>The note for a number alone on a board with no repository.</summary>
     internal const string BoardDetailPrNoRepo = "This board names no repository: type owner/name#42 or paste the pull request's GitHub address.";
+
+    /// <summary>The note for a link Sindri refused because the card had changed; the board is read again before it shows.</summary>
+    internal static string BoardDetailPrChanged(string reference) => $"{reference} was not linked, because the card had changed. Check the card and link again.";
 }
