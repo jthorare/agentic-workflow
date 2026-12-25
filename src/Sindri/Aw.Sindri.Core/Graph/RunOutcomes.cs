@@ -1,7 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Aw.Sindri.Core.Graph.Runs;
 
-namespace Aw.Sindri.Core.Graph.Runs;
+namespace Aw.Sindri.Core.Graph;
 
 /// <summary>Reads a run's outcome from its node runs: the one reader of the run page and of a card's latest run.</summary>
 public static class RunOutcomes

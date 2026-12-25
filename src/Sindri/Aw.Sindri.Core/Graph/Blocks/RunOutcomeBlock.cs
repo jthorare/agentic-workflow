@@ -7,7 +7,7 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 
 /// <summary>
 /// The 'run_outcome' block: says how the run ended, beside its status ('done', 'stopped' or 'nothing', and one sentence). It changes no status: a failed run stays failed.
-/// When a run reaches two of them, the last one that ran counts. <see cref="Runs.RunOutcomes"/> reads it back.
+/// When a run reaches two of them, the last one that ran counts. <see cref="RunOutcomes"/> reads it back.
 /// </summary>
 public sealed class RunOutcomeBlock : IGraphBlock
 {
