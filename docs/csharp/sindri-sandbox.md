@@ -224,6 +224,8 @@ is not JSON refuses the launch (`-017 no-login`, the detail names the file). The
 reads from its worktree.
 **`rtk-rewrite` in Steps.** The hook rewrites commands to their `rtk` form. A workflow's agent step runs in `default` mode, without permission prompts (#5772).
 
+**A person's own hooks (#6182).** A hook the inventory doesn't list is never removed, since it may be a guard. When it is one plain command (words only: no quotes, variables, pipes or separators), the Step's copy runs it as `command -v <program> >/dev/null 2>&1 || exit 0; <command>`, so a program the sandbox lacks no longer errors on every tool call. A program that is there runs as before, with its own exit code. An entry with `args`, `onFailure` or `shell` also stays as written: it says how it runs or what a failure means, and a check could turn a block into a pass. The launch adds one note per missing program to the stored plan (`sindri sandbox show`, a `Note:` line, the program's name only). The check is made on the host against the plan's mounts and `PATH`. Anything else, and a `WorktreeCreate` hook, stays as written and gets no note. The owner's own file is never changed; a `separate-login` agent home is rewritten in place, as for a drop.
+
 | Hook | Runs on | Answers permissions | Rewrites | Treatment | Why |
 |---|---|---|---|---|---|
 | `block-destructive` | PreToolUse Bash | no | no | keep | denies only (exit 2): a guard that tightens |

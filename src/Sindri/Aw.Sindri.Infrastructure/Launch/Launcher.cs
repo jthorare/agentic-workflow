@@ -82,11 +82,21 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
 
         var entry = resolved.Value;
         var host = parts.HostFor(request.Attended);
-        if (await Running(request, entry, host, cancellationToken).ConfigureAwait(false) is { } running)
+        if (((LaunchResult?)await Running(request, entry, host, cancellationToken).ConfigureAwait(false) ?? await Held(request, cancellationToken).ConfigureAwait(false)) is { } answered)
         {
-            return running;   // before Prepare can rewrite the hash the live wrap's heartbeats are checked against
+            return answered;   // a live session is answered before Prepare can rewrite the hash its heartbeats are checked against, and never waits for memory
         }
 
+        if (await EarlierStillThere(request, cancellationToken).ConfigureAwait(false) is { } busy)
+        {
+            return Fail(SindriErrors.GraphContinueRefused.With(busy));
+        }
+
+        return await PrepareAndDispatch(request, entry, host, sandboxEnabled, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<LaunchResult> PrepareAndDispatch(LaunchRequest request, AgentEntry entry, ISessionHost host, bool sandboxEnabled, CancellationToken cancellationToken)
+    {
         try
         {
             var prepared = await Prepare(request, entry, sandboxEnabled, cancellationToken).ConfigureAwait(false);
@@ -109,6 +119,10 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
     // why: a sandboxed session the owner opens never writes in the main checkout (sandbox spec 3.9).
     private static LaunchRequest InWorktree(LaunchRequest request, bool sandboxEnabled) =>
         request.Attended && sandboxEnabled && request.Worktree is null ? request with { Worktree = AttendedOpen.Worktree(request.RepoPath, request.Launch) } : request;
+
+    // why: only a workflow's start waits (L31): a person at the keyboard is never refused
+    private async ValueTask<FailedLaunch?> Held(LaunchRequest request, CancellationToken cancellationToken) =>
+        !request.Attended && await parts.MemoryWait(request.Launch, cancellationToken).ConfigureAwait(false) is { } waits ? Fail(waits) : null;
 
     /// <summary>The launch's session when it is already running and this launch's files exist (a relaunch after a restart): answered as started, with nothing rewritten and nothing stopped.</summary>
     private async ValueTask<StartedLaunch?> Running(LaunchRequest request, AgentEntry entry, ISessionHost host, CancellationToken cancellationToken)

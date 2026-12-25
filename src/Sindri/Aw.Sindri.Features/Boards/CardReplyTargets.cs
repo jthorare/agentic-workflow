@@ -8,7 +8,6 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
@@ -131,13 +130,10 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
             return listed.Error;
         }
 
-        // A link is '<agent>/<id>', '<agent>:<id>' or the id alone.
-        var sessions = detail.Links.Where(IsSession).Select(static l => l.Reference[(l.Reference.LastIndexOfAny(['/', ':']) + 1)..]).ToHashSet(StringComparer.Ordinal);
+        var sessions = detail.Links.Where(IsSession).Select(static l => CardSessionLinks.Id(l.Reference)).ToHashSet(StringComparer.Ordinal);
         var live = listed.Value.Where(static l => l.Live).OrderByDescending(static l => l.Sequence).ToList();
         return (run is null ? null : live.Find(l => string.Equals(l.Step.Run, run.Id.Value, StringComparison.Ordinal)))
-            ?? live.Find(l => sessions.Contains(LaunchSessionName.For(l.Id))
-                || (l.SessionId is { } known && sessions.Contains(known.Value))
-                || (l.ReportedSessionId is { } reported && sessions.Contains(reported.Value)));
+            ?? live.Find(l => CardSessionLinks.Names(l, sessions));
     }
 
     private async ValueTask<Result<CardReplyTarget>> Terminal(BoardCardDetail detail, WorkflowRunRow? run, CancellationToken cancellationToken)
