@@ -147,6 +147,13 @@ internal sealed class PaletteEntry : ObservableObject
     /// <summary>The id of the New todo entry.</summary>
     internal const string NewTodoId = "NewTodo";
 
+    /// <summary>The id of the first-run tour entry (#6111).</summary>
+    internal const string StartTourId = "StartTour";
+
+    /// <summary>The first-run tour entry: opens or replays the five-step tour.</summary>
+    /// <returns>The entry.</returns>
+    internal static PaletteEntry StartTour() => new(StartTourId, Labels.TourPaletteLabel, key: string.Empty, enabled: true, control: null, page: null);
+
     /// <summary>The New todo entry: it opens the quick-add box.</summary>
     /// <param name="key">Its key.</param>
     /// <returns>The entry.</returns>

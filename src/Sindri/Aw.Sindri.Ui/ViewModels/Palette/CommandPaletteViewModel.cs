@@ -43,6 +43,9 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     /// <summary>Shows Settings filtered to the words it is given (a Settings entry runs it); null leaves the Settings section out (#3362).</summary>
     internal Action<string>? OpenSetting { get; init; }
 
+    /// <summary>Opens the first-run tour (#6111); null leaves the tour entry out.</summary>
+    internal Action? StartTour { get; init; }
+
     /// <summary>Opens the quick-add box, or null.</summary>
     internal Action? NewTodo { get; }
 
@@ -192,6 +195,11 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
         if (NewTodo is not null)
         {
             actions = actions.Append(PaletteEntry.NewTodo("N"));
+        }
+
+        if (StartTour is not null)
+        {
+            actions = actions.Append(PaletteEntry.StartTour());
         }
 
         var sindri = _sindri.Select(_catalog.For).OfType<ControlViewModel>().Select(c => PaletteEntry.For(c, Runs(c), NotRun(c), OpensForm(c)))

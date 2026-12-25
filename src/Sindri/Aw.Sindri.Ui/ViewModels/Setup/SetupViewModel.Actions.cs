@@ -60,7 +60,7 @@ internal sealed partial class SetupViewModel
     {
         if (string.Equals(row.Id, "repo", StringComparison.Ordinal))
         {
-            row.Repo = new SetupRepoFormViewModel(() => _url, _api, _folders, () => Ready("AddRepo"), note => Started(row, note));
+            row.Repo = new SetupRepoFormViewModel(() => _url, _api, _folders, () => Ready("AddRepo"), note => Started(row, note), _clock);
             row.Repo.Update(row.Step);
             row.OpenIfFailedWithBody();
         }

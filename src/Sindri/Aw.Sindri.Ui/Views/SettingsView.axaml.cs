@@ -86,6 +86,8 @@ internal sealed partial class SettingsView : UserControl
         _ = TextScaleSlider.Focus(NavigationMethod.Tab);
     }
 
+    private void OnStartTour(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => _settings?.StartFirstTour();
+
     // "This app" sits above the checklist once setup is finished (or when the page has none), and below the other sections before that.
     private bool _placedFirst;
 

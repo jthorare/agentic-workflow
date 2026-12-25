@@ -13,11 +13,11 @@ internal sealed partial class ShellViewModel
     [MemberNotNull(nameof(Mate))]
     private void InitMate(WindowPorts ports) => Mate = new MateDrawerViewModel(_api, Health.ApiUrl, ports.Terminal);
 
-    /// <summary>Cmd+Shift+M: opens the drawer or closes it. Over a stopped Sindri the drawer opens and says so; nothing while the shell's chrome is hidden.</summary>
+    /// <summary>Cmd+Shift+M: opens the drawer or closes it. Over a stopped Sindri the drawer opens and says so; nothing while the shell's chrome is hidden or the tour covers it.</summary>
     /// <returns>True when the chord was used.</returns>
     internal bool PressMate()
     {
-        if (!IsChromeVisible)
+        if (!IsChromeVisible || Tour.IsOpen)   // the macOS menu item comes here without the window's key handler (#6111)
         {
             return false;
         }

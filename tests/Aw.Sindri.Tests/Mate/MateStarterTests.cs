@@ -44,7 +44,7 @@ public sealed class MateStarterTests : IDisposable
     };
 
     private MateStarter Starter(IProfileSource? profiles, IMateRexHost? rex = null, params AgentEntry[] entries) =>
-        new(new MateFolder(new FakeSindriHome(_home)), _launch, new FixedAgentCatalog(entries.Length > 0 ? entries : [_claude, _antigravity, _codex]), _environment, _host, rex, profiles);
+        new(new MateFolder(new FakeSindriHome(_home)), _launch, new FixedAgentCatalog(entries.Length > 0 ? entries : [_claude, _antigravity, _codex]), _environment, _host, rex, new MateOwnerChoices(profiles, standing: null));
 
     [Fact, Trait("Lane", "unit")]
     public async Task Antigravity_target_launches_agy_with_agents_md_and_workspace_plugin_mcp_config()

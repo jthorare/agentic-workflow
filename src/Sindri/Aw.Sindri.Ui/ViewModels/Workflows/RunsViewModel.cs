@@ -205,7 +205,7 @@ internal sealed partial class RunsViewModel(ISindriApi api, TimeProvider clock) 
     private void Show(WorkflowRunList list)
     {
         (IsFailed, FailedText, CanRun) = (false, string.Empty, true);
-        _all = [.. list.Runs.Select(run => new RunRowViewModel(run, _clock) { IsSelected = _ticked.Contains(run.Id) })];
+        _all = [.. list.Runs.Select(run => new RunRowViewModel(run, _clock, Title) { IsSelected = _ticked.Contains(run.Id) })];
         _more = list.More;
         foreach (var id in _starting.Where(s => list.Runs.Any(r => string.Equals(r.Id, s, StringComparison.Ordinal))).ToList())
         {

@@ -447,8 +447,8 @@
                       <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <CheckBox Name="RunTick" IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center" MinWidth="0" AutomationProperties.Name="Select this run to compare" />
-                    <!-- The time opens the run; the tip gives the date and time on one line and the exact age on the next, and stays inside the column. -->
-                    <Button Grid.Column="1" Classes="row-title" Margin="-2,0" Click="OnOpenRun" HorizontalAlignment="Left" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name}" ToolTip.Tip="{Binding TimeTip}" ToolTip.Placement="Bottom">
+                    <!-- The row is the focus stop and draws the ring; the time is a click target only (Enter or Space on the row opens it, #3360). The tip gives the date and time on one line and the exact age on the next, and stays inside the column. -->
+                    <Button Grid.Column="1" Classes="row-title" Focusable="False" Margin="-2,0" Click="OnOpenRun" HorizontalAlignment="Left" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name}" ToolTip.Tip="{Binding TimeTip}" ToolTip.Placement="Bottom">
                       <TextBlock Name="RunTime" Classes="body-strong" Text="{Binding TimeText}" AutomationProperties.AccessibilityView="Raw" />
                     </Button>
                     <TextBlock Grid.Column="2" Name="RunTrigger" Classes="body muted" IsVisible="{Binding IsShownStatus}" Text="{Binding TriggerWords}" VerticalAlignment="Center" />
