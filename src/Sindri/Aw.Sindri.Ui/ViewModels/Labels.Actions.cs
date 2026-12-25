@@ -217,7 +217,6 @@ internal static partial class Labels
         ["SyncSources"] = "Sync context sources",
         ["AttachArtifact"] = "Attach artifact",
         ["ValidateProfile"] = "Validate profile",
-        ["ImportMission"] = "Import mission",
         ["ApproveMission"] = "Approve mission",
         ["SetMissionMerge"] = "Set who merges",
         ["PauseMission"] = "Pause mission",
