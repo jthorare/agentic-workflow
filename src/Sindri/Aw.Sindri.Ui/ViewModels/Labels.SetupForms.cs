@@ -125,5 +125,6 @@ internal static partial class Labels
     internal static string SetupAddCount(int count) => string.Create(CultureInfo.InvariantCulture, $"Add {count} {(count == 1 ? "repo" : "repos")}");
     internal static string SetupReposAdding(int count) => string.Create(CultureInfo.InvariantCulture, $"Adding {count} repositories.");
     internal static string SetupReposAddingPartial(int added, int failed) => string.Create(CultureInfo.InvariantCulture, $"Adding {added} {(added == 1 ? "repository" : "repositories")}; {failed} couldn't be added.");
+    internal static string SetupReposUnfinished(int added, int failed, string pending, IReadOnlyList<string> notTried) => string.Create(CultureInfo.InvariantCulture, $"Added {added}. {(failed > 0 ? $"{failed} couldn't be added. " : string.Empty)}No result yet for {pending}.{(notTried.Count > 0 ? $" Not tried: {string.Join(", ", notTried)}." : string.Empty)}");
     internal static string? SetupScanRefusal(string code) => code switch { "SND-SETUP-008" => SetupScanBadRoot, "SND-AUTH-002" => SetupAuthRefused, _ => null };
 }

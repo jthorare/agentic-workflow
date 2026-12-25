@@ -106,6 +106,22 @@ public sealed class SetupRepoScanEndingTests
         Assert.Empty(form.Path);
     }
 
+    [Fact]
+    public async Task A_job_with_no_result_is_named_with_the_repos_that_were_not_tried()
+    {
+        _f.Server.ScanReposRows = [_app, _web];
+        _f.Server.JobAnswers[AddJob] = RouteAnswer.Api("jobs-id", "running");
+        _f.Serve("first-run");
+        var setup = await _f.Read(Token);
+        var step = setup.Steps.Single(s => string.Equals(s.Id, "repo", StringComparison.Ordinal));
+        var form = step.Repo!; // why: the repo step attaches SetupRepoFormViewModel
+
+        await Finish(form.Add(Token));
+
+        Assert.Equal([new AddRepoRequest("/work/app")], _f.Server.AddedRepos);
+        Assert.Equal("Added 0. No result yet for /work/app. Not tried: /work/web.", step.Note);
+    }
+
     private async Task Finish(Task adding)
     {
         for (var i = 0; i < 200 && !adding.IsCompleted; i++)
