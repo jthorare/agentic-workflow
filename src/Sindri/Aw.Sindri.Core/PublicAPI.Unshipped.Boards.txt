@@ -192,4 +192,6 @@ const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Command = "command" -> 
 const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Choice = "choice" -> string!
 const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Logins = "logins" -> string!
 Aw.Sindri.Core.Reviews.IReviewFacts.OpenPulls(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.ReviewPull!>!>!>
+Aw.Sindri.Core.Reviews.ReviewPageStrip.At.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Reviews.ReviewPageStrip.At.init -> void
 static Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.MoreLines(string! refusal) -> string!
