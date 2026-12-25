@@ -12,11 +12,11 @@ using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
-using Aw.Sindri.Ui.Theme;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Shell;
 using Microsoft.Extensions.Time.Testing;
+using static Aw.Sindri.Ui.Rendering.Tests.Views.RealFontFit;
 
 namespace Aw.Sindri.Ui.Rendering.Tests.Views;
 
@@ -93,22 +93,6 @@ public sealed class RealFontTextFitTests : IDisposable
 
     private static T Named<T>(Window window, string name)
         where T : Control => window.GetVisualDescendants().OfType<T>().First(c => c.Name == name);
-
-    private static Rect Box(Window window, Control control) => new(control.TranslatePoint(default, window)!.Value, control.Bounds.Size); // why: the control is in the window
-
-    private static void Scaled(double scale, Action body)
-    {
-        var resources = Application.Current!.Resources;
-        TextScale.Apply(resources, scale);
-        try
-        {
-            body();
-        }
-        finally
-        {
-            TextScale.Apply(resources, 1.0);
-        }
-    }
 
     // Wraps (more than one line), nothing trimmed, and every part inside the window: the Unreadable banner's long reason.
     [Fact]
