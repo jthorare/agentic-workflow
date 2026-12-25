@@ -131,3 +131,5 @@ Aw.Sindri.Features.StopProcess.StopProcessResponse.AgentsUnconfirmed.get -> bool
 Aw.Sindri.Features.StopProcess.StopProcessResponse.AgentsUnconfirmed.init -> void
 Aw.Sindri.Features.ListSessions.EndedSessionRow.Cwd.get -> string?
 Aw.Sindri.Features.ListSessions.EndedSessionRow.Cwd.init -> void
+Aw.Sindri.Features.Boards.CardReplyWaiting.GivenUp.get -> bool
+Aw.Sindri.Features.Boards.CardReplyWaiting.GivenUp.init -> void

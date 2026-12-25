@@ -537,3 +537,5 @@ Aw.Sindri.Core.Boards.CardAgentTold.Generation.get -> long
 Aw.Sindri.Core.Boards.CardAgentTold.Generation.init -> void
 Aw.Sindri.Core.Boards.NewCardWake.Expect.get -> long?
 Aw.Sindri.Core.Boards.NewCardWake.Expect.init -> void
+Aw.Sindri.Core.Boards.CardWaitingMessage.GivenUp.get -> bool
+Aw.Sindri.Core.Boards.CardWaitingMessage.GivenUp.init -> void

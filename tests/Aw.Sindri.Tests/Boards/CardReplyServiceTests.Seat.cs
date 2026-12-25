@@ -45,6 +45,24 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
+    public async Task A_row_of_the_seat_says_when_Sindri_has_stopped_trying()
+    {
+        var w = await World.Start(_home.Path);
+        await w.Keep(First, aimed: null, source: "workflow");
+        for (var i = 0; i < CardWake.MaxTries; i++)
+        {
+            _ = await w.Wakes.Take(_card, ownerOnly: false, Token);
+            _ = await w.Wakes.Requeue(First, Token);
+        }
+
+        await w.Keep(Second, _launch);
+
+        var seat = (await Seat(w)).Value;
+
+        Assert.Equal(new[] { (First, "workflow", true), (Second, "owner", false) }, seat.Waiting.Select(static m => (m.Request, m.Source, m.GivenUp)).ToArray());
+    }
+
+    [Fact]
     public async Task An_uncertain_message_closes_the_route_and_the_seat_says_how_to_release_it()
     {
         var w = await World.Start(_home.Path);
