@@ -490,7 +490,7 @@ error. The earlier `sandbox.agentHome` key is retired.
 | `filter` | `mine` or `all` | no | `mine` | Under `boards.prSync`. `mine`: PRs whose author is `review.login` or one of `authors`, plus PRs a tracked worktree, session or card is bound to. `all`: every open PR of the synced repos. An unknown value is a profile error. |
 | `authors` | list of strings | no | none | Under `boards.prSync`: more GitHub logins whose PRs count as mine, such as a bot account. |
 | `staleHours` | whole number | no | `24` | Under `boards.prSync`: hours without activity before an open PR counts as stale (`stale_idle`). A value of 0 or less reads as 24. |
-| `babysitter` | `{ allowedReviewers }` | no | none | Guardrails for the PR babysitter workflow templates (`pr-babysitter-*`). |
+| `babysitter` | `{ allowedReviewers }` | no | none | Guardrails for saved PR babysitter workflows (`pr-babysitter-*`). |
 | `allowedReviewers` | list of strings | no | none | Under `boards.babysitter` (`boards.babysitter.allowedReviewers`): GitHub logins whose PR review comments may trigger automated `address-review` runs. Comments from any login outside this list are ignored (fail closed). |
 | `trustedIssueAuthors` | list of strings | no | none | GitHub logins, besides the repo's writers, whose issue text a workflow may read (`board_card` with `issueText`). A GitHub App is named `name[bot]`. Case is ignored. An edited text also needs its last editor to be a writer or in this list. |
 | `triage` | `{ enabled, connection, assigneeId, bugLabelId, allowedStateIds, allowedStateTypes, workflowSlug, defaultRepo, teamRepos, boardId }` | no | none | On-call Linear triage and assignee auto-start settings (`boards.triage`). |

@@ -12,7 +12,7 @@ namespace Aw.Sindri.Testing.Workflow;
 /// <summary>
 /// Runs a 'code' node's body inside the test process: the real Roslyn compile (<see cref="CodeCompiler"/>), then a call to the body in a collectible load context.
 /// No runner process, no sandbox, no timeout or memory cap: it tests what a shipped body returns, never the runner (CodeRunnerTests and SandboxedCodeRunnerTests do that).
-/// A body must return a JsonNode, a string or null, the results the shipped bodies give.
+/// A body must return a JsonNode, a string, a bool or null, the results the shipped bodies give.
 /// </summary>
 public sealed class InProcessCodePort : ICodeRunPort
 {
@@ -56,7 +56,8 @@ public sealed class InProcessCodePort : ICodeRunPort
                 null => "null",
                 JsonNode node => node.ToJsonString(),
                 string text => JsonValue.Create(text).ToJsonString(),
-                var other => SindriErrors.CodeFailed.With($"this test port writes only JsonNode, string or null results, not {other.GetType().Name}"),
+                bool answer => answer ? "true" : "false",
+                var other => SindriErrors.CodeFailed.With($"this test port writes only JsonNode, string, bool or null results, not {other.GetType().Name}"),
             };
         }
         catch (TargetInvocationException e)

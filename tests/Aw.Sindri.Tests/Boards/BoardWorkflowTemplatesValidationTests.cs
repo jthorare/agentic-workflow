@@ -1,13 +1,17 @@
 using System.Globalization;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Aw.Sindri.Core.Graph;
-using Aw.Sindri.Core.Graph.Expressions;
+using System.Text.RegularExpressions;
+using Aw.Sindri.Core.Boards.Definitions;
+using Aw.Sindri.Core.Connections.Polling;
 using Aw.Sindri.Core.Graph.Validation;
+using Aw.Sindri.Features.PollConnections;
 using Aw.Sindri.Host;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Infrastructure.Profile;
+using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Connections;
+using Aw.Sindri.Tests.Connections;
 using Aw.Sindri.Tests.Ledger;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -15,173 +19,191 @@ using Microsoft.Extensions.Time.Testing;
 namespace Aw.Sindri.Tests.Boards;
 
 /// <summary>
-/// Validates all 7 board lifecycle YAML workflow templates under `templates/workflows/boards/` (boards spec PR 6, TP-38):
-/// runs `WfValidateCommand.Run` against the real `skills/` folder and asserts 0 `GRAPH-CYCLE-001`, 0 `GRAPH-TRIGGER-001`,
-/// valid `run_skill`, `linear_move_state`, `meta_gate_run`, `board_settle`, and `workflow_call` / `run_workflow` bindings.
+/// The shared board `templates/boards/idea-to-shipped/`: every workflow passes `sindri wf validate` with the settings of `acme/app`,
+/// the event workflows start and stop where they should, and no file still names a template that the board replaced.
 /// </summary>
-public sealed class BoardWorkflowTemplatesValidationTests : IDisposable
+public sealed partial class BoardWorkflowTemplatesValidationTests : IDisposable
 {
-    private static readonly string[] _templates =
-    [
-        "idea-to-pr.yaml",
-        "bug-to-pr.yaml",
-        "pr-babysitter-core.yaml",
-        "pr-babysitter-checks.yaml",
-        "pr-babysitter-reviews.yaml",
-        "pr-babysitter-conflicts.yaml",
-        "pr-auto-settle.yaml",
-    ];
+    private static readonly string[] _events = ["event-pr-ci-failed", "event-pr-conflict", "event-pr-merged-settle", "event-pr-review-comment"];
+
+    private static readonly string[] _searchedFolders = ["src", "tests", "scripts", "skills", "docs"];
+
+    private static readonly HashSet<string> _searchedTypes = new([".cs", ".md", ".sh", ".mjs", ".yaml", ".yml", ".json"], StringComparer.Ordinal);
 
     private readonly TempHome _home = new();
-    private readonly string _root = FindRepoRoot();
 
     public void Dispose() => _home.Dispose();
 
+    [Fact, Trait("Lane", "unit")]
+    public void The_board_names_exactly_the_workflows_of_its_folder()
+    {
+        var board = BoardDefinition.Parse(SharedBoardFiles.Read(Path.Combine(SharedBoardFiles.Folder, "board.yaml")).ToJsonString());
+
+        Assert.True(board.IsSuccess, board.IsError ? board.Error.ToString() : null);
+        Assert.Equal(SharedBoardFiles.Slugs, board.Value.Workflows().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+    }
+
     [Fact, Trait("Lane", "integration")]
-    public async Task All_seven_board_templates_pass_wf_validate_with_skills_and_zero_cycle_or_trigger_errors()
+    public async Task Every_workflow_of_the_board_passes_wf_validate_with_the_sample_settings()
     {
-        var templateDir = Path.Combine(_root, "templates", "workflows", "boards");
-        var skillsDir = Path.Combine(_root, "skills");
-        List<string> actual = [.. Directory.EnumerateFiles(templateDir, "*.yaml").Select(Path.GetFileName).OfType<string>().Order(StringComparer.Ordinal)];
-        List<string> expected = [.. _templates.Order(StringComparer.Ordinal)];
-        Assert.Equal(expected, actual);
-
-        foreach (var fileName in _templates)
+        foreach (var slug in SharedBoardFiles.Slugs)
         {
-            var path = Path.Combine(templateDir, fileName);
-            var (exit, stdout, stderr) = await ValidateFile(path, skillsDir);
-            Assert.True(exit == 0, string.Create(CultureInfo.InvariantCulture, $"{fileName} failed wf validate (exit {exit}): stdout={stdout} stderr={stderr}"));
-            Assert.Equal(string.Empty, stderr);
+            var path = Path.Combine(_home.Path, slug + ".yaml");
+            await File.WriteAllTextAsync(path, SharedBoardFiles.Render(slug).ToJsonString(), TestContext.Current.CancellationToken);
+            var (exit, stdout, stderr) = await ValidateFile(path, Path.Combine(SharedBoardFiles.Root, "skills"));
 
+            Assert.True(exit == 0, string.Create(CultureInfo.InvariantCulture, $"{slug} failed wf validate (exit {exit}): stdout={stdout} stderr={stderr}"));
             using var doc = JsonDocument.Parse(stdout);
-            Assert.True(doc.RootElement.GetProperty("passed").GetBoolean(), $"{fileName} did not pass: {stdout}");
-            Assert.StartsWith("sha256:", doc.RootElement.GetProperty("hash").GetString(), StringComparison.Ordinal);
-
-            var findings = doc.RootElement.GetProperty("findings").EnumerateArray().ToList();
-            Assert.DoesNotContain(findings, static f => string.Equals(f.GetProperty("code").GetString(), "GRAPH-CYCLE-001", StringComparison.Ordinal));
-            Assert.DoesNotContain(findings, static f => string.Equals(f.GetProperty("code").GetString(), "GRAPH-TRIGGER-001", StringComparison.Ordinal));
-            Assert.DoesNotContain(findings, static f => string.Equals(f.GetProperty("severity").GetString(), "error", StringComparison.Ordinal));
+            Assert.DoesNotContain(doc.RootElement.GetProperty("findings").EnumerateArray().ToList(), static f => string.Equals(f.GetProperty("severity").GetString(), "error", StringComparison.Ordinal));
         }
     }
 
-    [Fact, Trait("Lane", "unit")]
-    public void Babysitter_split_graphs_bind_single_triggers_to_workflow_call_core()
+    // The event comes from the real poller, so the filter can't ask for a word it never sends (#5974).
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("failure", true)]
+    [InlineData("timed_out", true)]
+    [InlineData("success", false)]
+    public async Task A_pull_request_starts_the_fix_only_when_its_checks_end_red(string checkRun, bool wanted)
     {
-        var templateDir = Path.Combine(_root, "templates", "workflows", "boards");
-        var core = LoadSpec(Path.Combine(templateDir, "pr-babysitter-core.yaml"));
-        _ = Assert.Single(core.Nodes, static n => string.Equals(n.Type, "workflow_call", StringComparison.Ordinal));
-        Assert.Contains(core.Nodes, static n => string.Equals(n.Type, "board_card", StringComparison.Ordinal));
-        Assert.Contains(core.Nodes, static n => string.Equals(n.Type, "meta_gate_run", StringComparison.Ordinal));
+        var kind = new EventKind("github.pr.checks");
+        var provider = new FakeProvider();
+        provider.SetGitHubOpenPulls(GitHubFeedFixtures.OpenPull("acme/app", 42, "abc123", "2026-11-08T10:00:00Z"));
+        provider.SetGitHubCheckRuns("abc123", GitHubFeedFixtures.CheckRuns(("build", "in_progress", null, null)));
+        using var harness = PollerHarness.For("github", provider);
+        var running = await harness.Poller.Poll(harness.Connection, kind, cursor: null, TestContext.Current.CancellationToken);
+        provider.SetGitHubCheckRuns("abc123", GitHubFeedFixtures.CheckRuns(("build", "completed", checkRun, "2026-11-08T10:02:00Z")));
+        var ended = await harness.Poller.Poll(harness.Connection, kind, running.Value.NextCursor, TestContext.Current.CancellationToken);
 
-        foreach (var callerFile in new[] { "pr-babysitter-checks.yaml", "pr-babysitter-reviews.yaml", "pr-babysitter-conflicts.yaml" })
+        var polled = Assert.Single(ended.Value.Events);
+        var ours = polled with { Fields = new Dictionary<string, string>(polled.Fields, StringComparer.Ordinal) { ["author"] = "octocat" } };
+        var trigger = Assert.Single(SharedBoardFiles.Render("event-pr-ci-failed")["nodes"]!.AsArray(), static n => n!["type"]!.GetValue<string>() == "connection_event");
+        Assert.Equal(wanted, TriggerMatch.Wants(trigger!["config"]!["filter"]!.GetValue<string>(), ConnectionSamples.Name("github", "work"), ours));
+    }
+
+    // Two computers watch one repo with one login: the first line of the pull request says whose it is.
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("Team: work", "Team: work | pr", true)]
+    [InlineData("Team: work", "Team: linux | pr", false)]
+    [InlineData("Team: work", "Team: work-two", false)]
+    [InlineData("Team: linux", "Team: linux | pr", true)]
+    [InlineData("none", "Team: linux | pr", true)]
+    public void An_event_workflow_acts_only_on_a_pull_request_that_names_its_board(string firstLine, string body, bool taken)
+    {
+        foreach (var slug in _events)
         {
-            var caller = LoadSpec(Path.Combine(templateDir, callerFile));
-            _ = Assert.Single(caller.Nodes, static n => string.Equals(n.Type, "connection_event", StringComparison.Ordinal));
-            var call = Assert.Single(caller.Nodes, static n => string.Equals(n.Type, "run_workflow", StringComparison.Ordinal));
-            Assert.Equal("pr-babysitter-core", call.Config["workflow"]?.GetValue<string>());
+            var spec = SharedBoardFiles.Render(slug, SharedBoardFiles.Settings(firstLine));
+
+            var ran = SharedBoardWalk.Run(spec, Answers(body, card: "crd-1", issue: "ENG-12"));
+
+            Assert.True(taken == (ran[^1] != "ours"), $"{slug}: ran {string.Join(", ", ran)}");
         }
     }
-
-    [Fact, Trait("Lane", "unit")]
-    public void Bug_to_pr_is_unrolled_three_rounds_with_owner_escalation()
-    {
-        var templateDir = Path.Combine(_root, "templates", "workflows", "boards");
-        var bug = LoadSpec(Path.Combine(templateDir, "bug-to-pr.yaml"));
-        Assert.Equal(3, bug.Nodes.Count(static n => HasConfig(n, "run_skill", "skill", "review")));
-        Assert.Equal(2, bug.Nodes.Count(static n => HasConfig(n, "run_skill", "skill", "address-review")));
-        Assert.Contains(bug.Nodes, static n => string.Equals(n.Type, "ask_owner", StringComparison.Ordinal));
-        Assert.Contains(bug.Nodes, static n => HasConfig(n, "linear_move_state", "state", "In Review"));
-        Assert.Equal(1, ReportVersionOf(bug, "bug_fix"));
-    }
-
-    [Fact, Trait("Lane", "unit")]
-    public void Board_templates_bind_card_and_pr_lookups_to_matching_trigger_shapes()
-    {
-        var templateDir = Path.Combine(_root, "templates", "workflows", "boards");
-        var idea = LoadSpec(Path.Combine(templateDir, "idea-to-pr.yaml"));
-        Assert.Contains(idea.Nodes, static n => HasConfig(n, "board_card", "cardId", "{{trigger.payload.cardId}}"));
-        Assert.Equal(1, ReportVersionOf(idea, "ship_pr"));
-
-        var core = LoadSpec(Path.Combine(templateDir, "pr-babysitter-core.yaml"));
-        Assert.Contains(core.Nodes, static n => HasConfig(n, "board_card", "pr", "{{called.payload.repo}}#{{called.payload.prNumber}}"));
-    }
-
-    private static int? ReportVersionOf(GraphSpec spec, string node) =>
-        spec.Nodes.Single(n => string.Equals(n.Id.Value, node, StringComparison.Ordinal)).Config["reportVersion"]?.GetValue<int>();
 
     // why: most merged pull requests have no card, and a card may have no Linear issue: neither may fail the run (issue 5849)
-    [Fact, Trait("Lane", "unit")]
-    public void Auto_settle_succeeds_for_a_merge_with_no_card_and_moves_only_a_card_that_has_an_issue()
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("crd-1", "ENG-12", "settle has_card read_card has_issue close_linear done")]
+    [InlineData("crd-1", null, "settle has_card read_card has_issue done")]
+    [InlineData("", null, "settle has_card")]
+    public void A_merge_moves_an_issue_only_when_the_pull_request_has_a_card_with_one(string card, string? issue, string steps)
     {
-        var spec = LoadSpec(Path.Combine(_root, "templates", "workflows", "boards", "pr-auto-settle.yaml"));
+        var spec = SharedBoardFiles.Render("event-pr-merged-settle");
 
-        // board_card fails on a pull request no card holds, so the card is looked up by board_settle, which answers with an empty id
-        Assert.Contains(spec.Nodes, static n => HasConfig(n, "board_settle", "cardId", "{{pr_merged.repo}}#{{pr_merged.number}}"));
-        Assert.DoesNotContain(spec.Nodes, static n => n.Config.ContainsKey("pr") && string.Equals(n.Type, "board_card", StringComparison.Ordinal));
-        Assert.Equal(["settle_card", "has_card", "read_card", "has_issue", "partial_fix", "fully_fixed", "move_done"], Chain(spec, "settle_card"));
-        Assert.False(Holds(spec, "has_card", "settle_card.cardId", value: string.Empty));
-        Assert.True(Holds(spec, "has_card", "settle_card.cardId", "crd-1"));
-        Assert.False(Holds(spec, "has_issue", "read_card.issueKey", value: null));
-        Assert.True(Holds(spec, "has_issue", "read_card.issueKey", "ENG-12"));
+        var ran = SharedBoardWalk.Run(spec, Answers("Team: work", card, issue));
 
+        Assert.Equal(steps, string.Join(' ', ran.SkipWhile(static id => id != "settle")));
+        // board_card fails on a pull request no card holds, so board_settle looks the card up by the pull request
+        Assert.Equal("{{merged.repo}}#{{merged.number}}", Node(spec, "settle")["config"]!["cardId"]!.GetValue<string>());
         // a move that fails for a card with an issue is a real failure
-        Assert.Null(spec.Nodes.Single(static n => n.Id.Value == "move_done").OnFailure);
+        Assert.Null(Node(spec, "close_linear")["onFailure"]);
     }
 
     // why: merging the pull request of a fix the judge called partial must not close its issue (issue 5960)
     [Fact, Trait("Lane", "unit")]
-    public void A_partial_fix_is_marked_on_its_card_and_auto_settle_leaves_its_issue_open()
+    public void A_partial_fix_never_becomes_the_cards_pull_request()
     {
-        var templateDir = Path.Combine(_root, "templates", "workflows", "boards");
-        var bug = LoadSpec(Path.Combine(templateDir, "bug-to-pr.yaml"));
-        var settle = LoadSpec(Path.Combine(templateDir, "pr-auto-settle.yaml"));
+        var spec = SharedBoardFiles.Render("triage-in-progress-bugfix");
+        var edges = spec["edges"]!.AsArray().Where(static e => e!["from"]!.GetValue<string>() == "bugfix").Select(static e => $"{e!["output"]?.GetValue<string>()}>{e["to"]!.GetValue<string>()}");
 
-        var mark = Assert.Single(bug.Nodes, static n => HasConfig(n, "board_card_link", "reference", "{{bug_fix.pr}}#not-proven"));
-        Assert.Equal("evidence", mark.Config["kind"]?.GetValue<string>());
-        Assert.Contains(bug.Edges, e => e.From.Value == "bug_fix" && e.To.Value == mark.Id.Value && string.Equals(e.Output, "partial", StringComparison.Ordinal));
-        Assert.DoesNotContain(bug.Edges, static e => e.From.Value == "bug_fix" && e.Output is null);
-        Assert.Contains(bug.Edges, static e => e.From.Value == "bug_fix" && e.To.Value == "bug_unresolved" && string.Equals(e.Output, "unresolved", StringComparison.Ordinal));
-
-        var when = settle.Nodes.Single(static n => n.Id.Value == "fully_fixed").Config["when"]!.GetValue<string>();
-        Assert.True(ConditionExpression.TryParse(when, out var expression, out var error), error);
-        Assert.False(expression!.Evaluate(static name => name == "partial_fix.result" ? JsonValue.Create(value: true) : null));
-        Assert.True(expression.Evaluate(static name => name == "partial_fix.result" ? JsonValue.Create(value: false) : null));
-        Assert.Contains("#not-proven", settle.Nodes.Single(static n => n.Id.Value == "partial_fix").Config["code"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Equal(["resolved>link_pr", "partial>mark_partial", "unresolved>tell_unresolved"], edges, StringComparer.Ordinal);
+        Assert.Equal("evidence", Node(spec, "mark_partial")["config"]!["kind"]!.GetValue<string>());
+        Assert.Equal("{{bugfix.pr}}#not-proven", Node(spec, "mark_partial")["config"]!["reference"]!.GetValue<string>());
     }
-
-    private static List<string> Chain(GraphSpec spec, string from)
-    {
-        List<string> walked = [from];
-        while (spec.Edges.SingleOrDefault(e => string.Equals(e.From.Value, walked[^1], StringComparison.Ordinal) && (e.Output is null || string.Equals(e.Output, "true", StringComparison.Ordinal))) is { } next)
-        {
-            walked.Add(next.To.Value);
-        }
-
-        return walked;
-    }
-
-    private static bool Holds(GraphSpec spec, string node, string reference, string? value)
-    {
-        var text = spec.Nodes.Single(n => string.Equals(n.Id.Value, node, StringComparison.Ordinal)).Config["when"]!.GetValue<string>();
-        Assert.True(ConditionExpression.TryParse(text, out var expression, out var error), error);
-        return expression!.Evaluate(name => string.Equals(name, reference, StringComparison.Ordinal) && value is not null ? JsonValue.Create(value) : null);
-    }
-
-    private static bool HasConfig(GraphNode node, string type, string key, string value) =>
-        string.Equals(node.Type, type, StringComparison.Ordinal) && string.Equals(node.Config[key]?.GetValue<string>(), value, StringComparison.Ordinal);
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Wf_write_verbs_accept_yaml_board_templates_for_create_and_edit()
+    public void No_workflow_of_the_board_names_an_agent_program()
     {
-        var path = Path.Combine(_root, "templates", "workflows", "boards", "idea-to-pr.yaml");
+        foreach (var path in Directory.EnumerateFiles(SharedBoardFiles.Folder, "*", SearchOption.AllDirectories))
+        {
+            Assert.DoesNotMatch(AgentProgram, File.ReadAllText(path));
+        }
+
+        foreach (var slug in SharedBoardFiles.Slugs)
+        {
+            var written = SharedBoardFiles.Read(SharedBoardFiles.FileOf(slug))["nodes"]!.AsArray().Select(static n => n!["config"]?["agent"]?.GetValue<string>()).OfType<string>();
+            Assert.All(written, static agent => Assert.StartsWith("agents.", BoardDefinition.Setting(agent), StringComparison.Ordinal));
+        }
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void No_workflow_of_the_board_limits_how_many_runs_work_at_once() =>
+        Assert.All(SharedBoardFiles.Slugs, static slug =>
+        {
+            var spec = SharedBoardFiles.Read(SharedBoardFiles.FileOf(slug));
+            Assert.Null(spec["maxRuns"]);
+            Assert.Equal("unlimited", spec["concurrency"]?.GetValue<string>());
+        });
+
+    // Design packets, specs and team plans record what was built then, so they keep the old names.
+    [Fact, Trait("Lane", "unit")]
+    public void No_test_script_skill_or_page_names_a_removed_file()
+    {
+        var named = _searchedFolders
+            .SelectMany(static top => Directory.EnumerateFiles(Path.Combine(SharedBoardFiles.Root, top), "*", SearchOption.AllDirectories))
+            .Where(static path => Searched(Path.GetRelativePath(SharedBoardFiles.Root, path).Replace('\\', '/')) && RemovedFile.IsMatch(File.ReadAllText(path)));
+
+        Assert.Empty(named);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Wf_write_verbs_accept_the_board_yaml_files_for_create_and_edit()
+    {
         var verbs = new WfWriteVerbs(desk: null!, output: null!, new YamlToJsonConverter());
 
-        var parsed = await verbs.ReadJson(path, WfWriteVerbs.CreateUsage, TestContext.Current.CancellationToken);
+        var parsed = await verbs.ReadJson(SharedBoardFiles.FileOf("event-pr-ci-failed"), WfWriteVerbs.CreateUsage, TestContext.Current.CancellationToken);
 
         Assert.True(parsed.IsSuccess, parsed.IsError ? parsed.Error.ToString() : null);
-        Assert.NotNull(parsed.Value);
-        Assert.Equal("Idea to PR", parsed.Value!["name"]?.GetValue<string>());
+        Assert.Equal("Event: PR CI Failed or Conflict -> Fix", parsed.Value!["name"]?.GetValue<string>());
     }
+
+    private static bool Searched(string path) =>
+        _searchedTypes.Contains(Path.GetExtension(path))
+        && !path.Contains("/bin/", StringComparison.Ordinal) && !path.Contains("/obj/", StringComparison.Ordinal) && !path.Contains("/node_modules/", StringComparison.Ordinal)
+        && !path.StartsWith("docs/superpowers/", StringComparison.Ordinal) && !path.StartsWith("docs/teams/", StringComparison.Ordinal) && !path.StartsWith("docs/sindri/convergence/", StringComparison.Ordinal)
+        && !path.EndsWith(nameof(BoardWorkflowTemplatesValidationTests) + ".cs", StringComparison.Ordinal);
+
+    private static JsonObject Node(JsonObject spec, string id) =>
+        spec["nodes"]!.AsArray().Select(static n => n!.AsObject()).Single(n => string.Equals(n["id"]!.GetValue<string>(), id, StringComparison.Ordinal));
+
+    private static Dictionary<string, JsonObject> Answers(string body, string card, string? issue)
+    {
+        var trigger = new JsonObject { ["repo"] = "acme/app", ["number"] = "42", ["url"] = "https://github.com/acme/app/pull/42" };
+        return new(StringComparer.Ordinal)
+        {
+            ["checks"] = trigger,
+            ["conflict"] = trigger,
+            ["merged"] = trigger,
+            ["comment"] = trigger,
+            ["read_pr"] = new JsonObject { ["result"] = new JsonObject { ["body"] = body + "\n\nMore text." } },
+            ["settle"] = new JsonObject { ["cardId"] = card },
+            ["read_card"] = issue is null ? [] : new JsonObject { ["issueKey"] = issue },
+        };
+    }
+
+    [GeneratedRegex(@"\b(claude|codex|gemini|antigravity)\b", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex AgentProgram { get; }
+
+    [GeneratedRegex(@"templates/workflows/boards|""workflows"", ""boards""|(idea-to-pr|bug-to-pr|pr-auto-settle|pr-babysitter-(core|checks|reviews|conflicts|filtered-v1))\.yaml", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 5000)]
+    private static partial Regex RemovedFile { get; }
 
     private async Task<(int Exit, string Stdout, string Stderr)> ValidateFile(string file, string skillsDir)
     {
@@ -199,29 +221,6 @@ public sealed class BoardWorkflowTemplatesValidationTests : IDisposable
         var output = new Output(stdout, stderr, scope.ServiceProvider.GetRequiredService<JsonSerializerOptions>());
         var exit = await WfValidateCommand.Run([file, "--json"], scope.ServiceProvider, output, TestContext.Current.CancellationToken);
         return (exit, stdout.ToString(), stderr.ToString());
-    }
-
-    private static GraphSpec LoadSpec(string yamlPath)
-    {
-        var problem = YamlToJson.TryConvert(File.ReadAllText(yamlPath), out var bytes);
-        Assert.Null(problem);
-        var parsed = GraphJson.Parse(Encoding.UTF8.GetString(bytes));
-        Assert.True(parsed.IsSuccess, parsed.IsError ? parsed.Error.ToString() : null);
-        return parsed.Value;
-    }
-
-    private static string FindRepoRoot()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            if (Directory.Exists(Path.Combine(dir.FullName, "templates", "workflows", "boards"))
-                && Directory.Exists(Path.Combine(dir.FullName, "skills")))
-            {
-                return dir.FullName;
-            }
-        }
-
-        throw new InvalidOperationException("Could not locate repository root containing templates/workflows/boards and skills");
     }
 
     private sealed class KnownWorld : IGraphWorld

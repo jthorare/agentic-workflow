@@ -3,7 +3,7 @@ using Aw.Sindri.Core.Profile;
 namespace Aw.Sindri.Core.Boards;
 
 /// <summary>
-/// Guardrails for the PR babysitter workflow templates (`pr-babysitter-{checks,reviews,conflicts}.yaml` -> `pr-babysitter-core.yaml`, PR 6):
+/// Guardrails for saved PR babysitter workflows (`pr-babysitter-checks`, `-reviews`, `-conflicts`, `-core`; PR 6):
 /// refuses a removed card, enforces `hands_off` bypass and fail-closed `boards.babysitter.allowedReviewers` filtering on review comments.
 /// </summary>
 public static class PrBabysitterGuard
