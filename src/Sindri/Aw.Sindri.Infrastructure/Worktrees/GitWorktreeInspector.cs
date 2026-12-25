@@ -39,6 +39,8 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
 
     public bool FolderExists(string path) => Directory.Exists(path);
 
+    public string? HalfMade(string path) => HalfMadeWorktree.Why(path);
+
     public async ValueTask<WorktreeState> Inspect(ManagedWorktree worktree, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(worktree);

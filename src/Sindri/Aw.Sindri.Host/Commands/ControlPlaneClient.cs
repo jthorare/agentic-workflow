@@ -205,7 +205,7 @@ internal sealed partial class ControlPlaneClient(IControlPlaneProbe probe, JsonS
         }
         catch (Exception e) when (Transport(e, ct))
         {
-            _found = null;   // the next call pings again
+            Forget();   // the next call pings again
             return Failed(e, found.Value.Endpoint.Url.Authority, $"answer {route}");
         }
     }
@@ -256,7 +256,7 @@ internal sealed partial class ControlPlaneClient(IControlPlaneProbe probe, JsonS
         }
         catch (Exception e) when (Transport(e, ct))
         {
-            _found = null;   // the next call pings again
+            Forget();   // the next call pings again
             return Failed(e, found.Value.Endpoint.Url.Authority, $"open {route}");
         }
     }

@@ -222,9 +222,7 @@ so only a hand-written entry can lose a guard this way.
 so Prepare rewrites its `settings.json` (Claude Code) or `hooks.json` (Codex) in place when it holds a dropped hook; a file with none is not touched. A hook file there that
 is not JSON refuses the launch (`-017 no-login`, the detail names the file). The rewrite is one-way: if the plan later stops dropping a hook, that home gets it back only after `sindri sandbox login <target>` reinstalls the hooks. Not filtered yet: a repo's own `.claude/settings.json` (and `.codex/hooks.json`), which the Step
 reads from its worktree.
-**`rtk-rewrite` is strict in Steps (owner, 2026-10-18; enforced in SB-5a).** The hook still rewrites commands to their `rtk` form, but its `allow` grants no permission inside a Step:
-a Step runs only what its own tool list names, so `npm test` or `cargo build` in their `rtk` form don't run in a read-only Step whose list doesn't name them. SB-1 records the rule;
-SB-5a's rendered settings put it into effect.
+**`rtk-rewrite` in Steps.** The hook rewrites commands to their `rtk` form. A workflow's agent step runs in `default` mode, without permission prompts (#5772).
 
 | Hook | Runs on | Answers permissions | Rewrites | Treatment | Why |
 |---|---|---|---|---|---|
@@ -250,7 +248,7 @@ SB-5a's rendered settings put it into effect.
 | `record-teammate-name` | PreToolUse Agent | allow | no | **drop** | always answers 'allow' to Agent, so every dispatch would pass 'dontAsk'; without it subagent-start-map uses its dispatch-order fallback |
 | `retry-gate` | PreToolUse * | no | no | keep | denies a call that already failed while its cause stands (exit 2) or adds advice: a guard that tightens; answers no permission |
 | `retry-record` | PostToolUse *, PostToolUseFailure * | no | no | keep | records and clears the session's failed calls; prints nothing, answers nothing |
-| `rtk-rewrite` | PreToolUse Bash | allow | yes | **keep, deny the rewritten forms; strict in Steps** | rewrites commands to their 'rtk' form for token savings (the owner keeps it); every denied command is also denied in its 'rtk' form, so 'git push' can't pass as 'rtk git push'; its 'allow' grants nothing inside a Step, which runs only what its own list names (owner, 2026-10-18; enforced in SB-5a) |
+| `rtk-rewrite` | PreToolUse Bash | allow | yes | **keep, deny the rewritten forms** | rewrites commands to their 'rtk' form for token savings (the owner keeps it); every denied command is also denied in its 'rtk' form, so 'git push' can't pass as 'rtk git push'; a workflow's agent step runs in `default` mode, without permission prompts (#5772) |
 | `scope-gate` | PreToolUse Agent | allow | no | **drop** | answers 'allow' to an Agent dispatch with a good brief, so dispatches would pass 'dontAsk' |
 | `send-gate` | PreToolUse SendMessage | allow | yes | **drop** | answers 'allow' to SendMessage (and rewrites the message), so messages would pass 'dontAsk' |
 | `session-id-report` | SessionStart (Codex and Cursor) | no | no | keep | reports the session id to Sindri's launcher; answers nothing |

@@ -423,6 +423,7 @@
             "labels": "string?",
             "issueKey": "string?",
             "primaryPr": "string?",
+            "primaryPrState": "string?",
             "column": "string",
             "links": "array",
             "snapshot": "object"

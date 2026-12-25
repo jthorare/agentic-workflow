@@ -33,6 +33,11 @@ internal static class LaunchWorktree
 
         if (Directory.Exists(worktree))
         {
+            if (HalfMadeWorktree.Why(worktree) is { } halfMade)
+            {
+                return SindriErrors.LaunchRepoMissing.With(halfMade);
+            }
+
             return request.Continues is { } saved ? await OnBranch(worktree, saved.WorkBranch, cancellationToken).ConfigureAwait(false) : null;
         }
 

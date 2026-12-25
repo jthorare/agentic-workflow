@@ -13,6 +13,7 @@ A workflow is a JSON document Sindri stores as revisions. This page covers what 
 ```
 
 - `version` is 1. Unknown members are refused (`SND-GRAPH-001`).
+- A node may set `effect` beside `type` and `config`: `read`, `keyed`, `checked` or `once` (teams seam 5). A node without it keeps its block's own, and a block that declares none is `once`, so a missing word never means safe to run twice. Nothing reads it yet, so a block's `once` is not a statement about that block. A Sindri from before this field refuses a file that holds it.
 - A node id is a lowercase letter, then lowercase letters, digits and `_` (at most 64), because references use it.
 - An edge leaves by `output` (default `out`; a `condition` has `true` and `false`).
 - Config strings take `{{node.field}}`, `{{trigger.*}}`, `{{item}}` and `{{itemIndex}}` (inside a `for_each`; `itemIndex` counts from 1) and `{{workflow.*}}`. A string that is exactly one
@@ -23,6 +24,7 @@ A workflow is a JSON document Sindri stores as revisions. This page covers what 
 | Code | Finding |
 |---|---|
 | `GRAPH-TRIGGER-001` / `-002` | more than one trigger (names all) / none |
+| `GRAPH-CALL-001` / `-002` | a `run_workflow` step comes back to its own workflow, directly or through active revisions (activation, and validation by slug) / a graph file calls its own name (a warning). A target that holds a reference is not checked before the run |
 | `GRAPH-WIRING-001` | a node no trigger reaches |
 | `GRAPH-CYCLE-001` | a loop, with its path in spec order (`a -> b -> c -> a`) |
 | `GRAPH-REF-001` / `-002` / `-003` / `-004` / `-005` | a reference that can be empty at run time: to a node that is not upstream, to a node that can be skipped on a path to the reader (it sits on one branch of a condition that later joins), to a loop-body node from outside its for_each body (read the collect), or `{{item}}` / `{{itemIndex}}` outside a for_each body / to an output name the node does not have, or a `{{workflow.<field>}}` a run does not have (`id`, `name`, `runId`, `revision`) / to no node / a `{{` that is never closed (a `{{` inside a string literal of a condition is text, not a reference) / an output whose type does not fit the field it fills |
@@ -35,6 +37,7 @@ A workflow is a JSON document Sindri stores as revisions. This page covers what 
 | `GRAPH-NODE-003` | an `onFailure` value other than `stop`, `continue` or `skip-item`; write `stop` (halt the run when the node fails, the default), `continue` (keep walking) or `skip-item` (on a for_each body node: drop the item and go on with the next) |
 | `GRAPH-NODE-004` | `onFailure: continue` on a node with no single `out` output, such as a condition. A failed node takes no named branch, so the nodes after it never run. Put the condition's work in a step with `onFailure: continue`, or remove `onFailure` |
 | `GRAPH-NODE-005` | `onFailure: skip-item` on a node that is not in a for_each body: outside every loop, on the `for_each` node, or on the `collect` itself. Only a body node has an item to drop. Put it on the body node that can fail, or write `stop` or `continue` |
+| `GRAPH-NODE-006` | an `effect` value other than `read`, `keyed`, `checked` or `once` (teams seam 5); write one of the four or remove `effect` |
 | `GRAPH-BUDGET-001` | a `budget` whose `tokens` is missing, 0 or less (#3805); write a whole number above 0 or remove `budget` |
 | `GRAPH-CONCURRENCY-001` | a `maxRuns` below 1, or set on a workflow whose `concurrency` is not `queue` (#6050) |
 | `GRAPH-RESULT-001` | the top-level `result` names no node of the graph; name the node whose output is the run's result, or clear `result` with `set_meta` and `"result": ""` (a `remove_node` of the result node needs that op in the same batch) (#3807) |
@@ -119,6 +122,17 @@ One node run is one agent session on the existing launcher and agent runtime. Co
 **Wait.** `GraphWorkflow` runs the node itself (`GraphWorkflow.Agent.cs`): `LaunchAgentNode`, then `WatchAgentNode` (a heartbeating activity) raced against the node's timeout, then `CloseAgentNode` (usage, diff signal, HEAD, stop). A takeover (`agent-takeover` update) stops the timeout clock, a handback (`agent-handback`) starts it again with what was left, and the idle sweep leaves a held session alone (`ILaunchFiles.MarkTakenOver`). The sandbox wall stops too: the session's watchdog counts only unsuspended time, and `LedgerRunSuspensions` reads the node's `workflow.node.taken-over` and `workflow.node.handed-back` rows (about the run's item) as a suspension, so a takeover longer than the wall is not killed as `limit`. A session that ends without a report fails the node with `exit`, `lost`, `idle` or `limit` (a limit, or a report the engine refused it for, never recovers); the timeout fails it with `timeout`. A cancel stops the session.
 
 **Background work (issue 6198).** A turn that ends while the agent's own background command or subagent still runs is not idle. Claude Code names that work in `background_tasks` on the Stop hook's stdin, and the hook keeps `launches/<launch>.background-work` while the list has an entry. Health and Needs you leave such a session alone. The idle sweep never ends it, and after 10 minutes it types one reminder to report if the work is done. A skill block with no result yet is not a wait on you. The work's end wakes the agent, and its next turn end is read as usual. The node's timeout still ends a session whose work never finishes. Codex and Antigravity get no mark from this.
+
+**A long wait (issue 6245).** A background command that never ends used to leave the step waiting with nobody told. The Stop hook now writes `launches/<launch>.background-since` at the first turn end that leaves background work. A tool call, a turn end with nothing running and an API error delete it. A prompt does not, so the 10 minute reminder does not restart the wait. After `workflow.waitingNoticeMinutes` (default 60, 0 is off) Needs you gets one line, `Step <node> of <workflow> has waited since <HH:MM> for its own background command`, which opens the run. Sindri ends, stops and answers nothing. The line is a `workflow.notify` event with `waiting: true`, one per wait, so a restart does not write it twice. It leaves when the agent uses a tool or ends a turn with nothing running (`workflow.notes.cleared`), when the step or the run ends, and when you dismiss it (`sindri wf seen <run>`).
+
+It does not notice these:
+- A command that hangs in the foreground, because the turn never ends.
+- Codex and Antigravity sessions, which report no background work.
+- Two items of a `for_each` that wait at once share one row. The end of any item also removes it.
+- Sindri stops between writing the line and noting it, and the agent goes on before Sindri is back. That line stays until the step ends or you dismiss it.
+- A command that waits for a `heavy` slot looks the same as any other wait.
+- A session that keeps using tools while it waits, or a background subagent that does, restarts the clock each time.
+- A step that waits on a timer of its own, one that asked you a question and one you took over get no line.
 
 **Report.** The agent reports with `sindri workflow complete <run id> --run <token> --outcome done --output fact:<field>=<file>...` (the exact line is in its brief); the token is `<node position>.<item index + 1>` (`RunAgentWire`). `CompleteStepService` finds the node, decides who may report it (`AgentReportAuthority.DecideNode`: the launched session with its launch secret, or the human of a taken-over node; a wrong secret is `SND-AUTH-003`), checks the report against the declared outputs (`RunAgentReport`: a missing, undeclared or mistyped field is refused and named, and the agent may report again; a string output is the file's text, any other type is JSON) and sends the values to the run's workflow (`agent-report` update). A session that ended unreported completes the node from `.sindri-out` only when every declared output (except optional ones) is there (`AgentRecovery.DecideNode`).
 
@@ -265,6 +279,8 @@ Four reads, each one slice (`Features/ListWorkflows`, `GetWorkflow`, `ListWorkfl
 | One run with its trigger, outputs and node runs | `GET /sindri/workflow-runs/{run}` | `workflow_run_get` (`run`) | `sindri wf run-show <run> [--json]` |
 
 `revision` (#3303, #3693) reads a saved revision instead of the one the workflow runs: a whole number, or `latest` for the newest saved. The route, the MCP tool and the CLI build the same `GetWorkflowRequest`; the MCP tool takes the number as a JSON number or text. A number the workflow has no revision for is `SND-GRAPH-008` (404), any other value invalid input (`SND-CLI-003`, 400).
+
+`payloadReads` (issue 6397) is on the one-workflow read: `names`, each field some step reads as `trigger.payload.<name>` (first level, each once, sorted), and `whole`, true when a step reads the whole payload. A step that reads the whole payload can use fields that `names` does not show.
 
 `nextRunAt` is the soonest tick of the active revision's schedule trigger after now, computed by one Core helper (`Core/Graph/Schedule/WorkflowNextRun.cs`), so the list row and the single read always agree. It is null when the workflow is off, archived, run by hand or by an event, or when its schedule has no tick (#3756); `sindri wf show` prints a `next run` line only when it is set.
 

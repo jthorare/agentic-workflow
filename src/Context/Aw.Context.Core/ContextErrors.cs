@@ -64,6 +64,10 @@ public static partial class ContextErrors
     /// <summary>SND-CONTEXT-032: the map file refers to a node it doesn't define (an edge end, an alias target, a decided node); nothing was written.</summary>
     public static readonly ErrorDefinition MapNodeUndefined = new("SND-CONTEXT-032", ErrorKind.Invalid, "The map file refers to an undefined node");
 
+    /// <summary>SND-CONTEXT-262: a text field of a map file (a key, a label, evidence, an override) would be redacted or blocked by the scrubber; answers send it raw, so the file is refused and nothing is written (#4840).</summary>
+    // why: declared here, not in a partial file, so it is initialized before the Attention set below reads its Code
+    public static readonly ErrorDefinition MapKeySecret = new("SND-CONTEXT-262", ErrorKind.Invalid, "A map key looks like a secret");
+
     /// <summary>SND-CONTEXT-033: an export path outside $AW_SINDRI_HOME/context/exports/ (a worktree path is SND-CONTEXT-005).</summary>
     public static readonly ErrorDefinition ExportOutsideHome = new("SND-CONTEXT-033", ErrorKind.Invalid, "Export path outside the exports folder");
 
@@ -180,21 +184,6 @@ public static partial class ContextErrors
     /// <summary>SND-CONTEXT-133: a 'context.extract.graphify' limit (timeoutMinutes, maxSnapshotMB, maxFileMB, maxGraphMB) isn't a whole number from 0 (no limit) up. The message names the key path.</summary>
     public static readonly ErrorDefinition GraphifyLimitInvalid = new("SND-CONTEXT-133", ErrorKind.Invalid, "A graphify limit is invalid");
 
-    /// <summary>
-    /// SND-CONTEXT-070: the Linear url isn't Linear's own API host over https, or a loopback address whose token is an 'env:' or 'file:' pointer (spec §14 S-L2: the real keychain key never goes to a local listener).
-    /// The message names the key path 'context.sources.linear.url' and the fix, never the token.
-    /// </summary>
-    public static readonly ErrorDefinition LinearUrlRefused = new("SND-CONTEXT-070", ErrorKind.Invalid, "The Linear url isn't Linear's API host, or a loopback address with an env or file token");
-
-    /// <summary>SND-CONTEXT-071: Linear refused the key (HTTP 401 or 403, or an authentication error): it is missing, revoked or lacks read access. Fix: create a read-only personal API key and store it behind 'context.sources.linear.token'.</summary>
-    public static readonly ErrorDefinition LinearKeyRefused = new("SND-CONTEXT-071", ErrorKind.Forbidden, "Linear refused the key: it is missing, revoked or can't read");
-
-    /// <summary>SND-CONTEXT-072: Linear answered with an unexpected status or shape, or GraphQL errors on a query the adapter wrote. The query goes on without Linear (Unavailable).</summary>
-    public static readonly ErrorDefinition LinearUnexpectedReply = new("SND-CONTEXT-072", ErrorKind.Unavailable, "Linear answered with an unexpected shape");
-
-    /// <summary>SND-CONTEXT-073: Linear has no such record at the cited version: it was deleted, left the profile's teams, or changed since it was cited.</summary>
-    public static readonly ErrorDefinition LinearRecordNotFound = new("SND-CONTEXT-073", ErrorKind.NotFound, "Linear has no such record at that version");
-
     /// <summary>SND-CONTEXT-090: the query's rerank (Phase 8, 'context.ranker.rerank') could not order the items: the model was unavailable, over budget, or answered no order. The query went on in its feature or fusion order; the answer lists 'rerank' as degraded (never a route failure).</summary>
     public static readonly ErrorDefinition RerankUnavailable = new("SND-CONTEXT-090", ErrorKind.Unavailable, "The rerank could not order the items");
 
@@ -279,7 +268,7 @@ public static partial class ContextErrors
          LinearUrlRefused, LinearKeyRefused, LinearUnexpectedReply, LinearRecordNotFound, SyncRunning, ModelAnswerRefused, SyncSourceUnknown, MapUnconnected, MapOversized, SyncCapped,
          NoEligibleSample, NoBriefSource, UnknownArm, AdjudicationCapped, CommitUnknown, NoMergeBase, MapVersionNotRetained, HistoryDeadline, IntentNotSynced, CodeGlobInvalid, CodeGlobsTooMany, CodeSearchTimedOut, RecognizerInvalid, RecognizerOverCap, PatternTimedOut, DraftChanged, MapHeadInvalid, GraphifyLimitInvalid, RerankUnavailable, ModelHarnessesUnavailable, NoModelHarness, ChoiceRejected, ChoiceUnavailable, AreaUnknown, NodeNotInScopeGraph, PinUnknown, NoPins, PinNewerThanMap, PinNeedsMap,
          PageConceptUnknown, PageKeyUnknown, PageRepoAmbiguous, PageOverCap, PageIdDuplicate, PageNameInvalid, PageActionSpecInvalid, PageNotFound, PageQueryUnknown, PagePreviewInvalid, MapBuildWaitTimedOut,
-         PinInvalid, PinFeatureUnknown, PinIdClash, PinNotInProfile, PinHasFolderRules, PinInRepoProfile, PinLineUnreadable, PinSuggestInvalid];
+         PinInvalid, PinFeatureUnknown, PinIdClash, PinNotInProfile, PinHasFolderRules, PinInRepoProfile, PinLineUnreadable, PinSuggestInvalid, MapKeySecret];
 
     /// <summary>
     /// The codes the CLI answers with exit 1 (attention, spec §8.6): an unknown or ambiguous anchor, a refused input or
@@ -288,7 +277,7 @@ public static partial class ContextErrors
     /// </summary>
     public static IReadOnlySet<string> Attention { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
-        UnknownAnchor.Code, PathInWorktree.Code, QueryInvalid.Code, SessionsDisabled.Code, NoMap.Code, MapFileInvalid.Code, MapNodeUndefined.Code,
+        UnknownAnchor.Code, PathInWorktree.Code, QueryInvalid.Code, SessionsDisabled.Code, NoMap.Code, MapFileInvalid.Code, MapNodeUndefined.Code, MapKeySecret.Code,
         ExportOutsideHome.Code, MapFileChanged.Code, ProbeFileInvalid.Code, NoProbeFile.Code, AmbiguousAnchor.Code, ProbesRegressed.Code,
         LabelingUnavailable.Code, ReviewFileNoMatch.Code, NoDraftMap.Code, RepoOutsideScope.Code, PromoteRefused.Code, ReviewTargetStale.Code, SyncRunning.Code, SyncSourceUnknown.Code,
         NoEligibleSample.Code, NoBriefSource.Code, UnknownArm.Code,
