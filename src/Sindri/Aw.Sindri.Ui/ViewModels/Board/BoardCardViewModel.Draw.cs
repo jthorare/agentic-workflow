@@ -119,9 +119,9 @@ internal sealed partial class BoardCardViewModel
         {
             Stages = stages;
         }
-
         Name = BuildName();
         RaiseComputed();
+        RaiseQuestion();   // why: here and not on every board read, so a card that didn't change raises nothing (issue 5997)
         RefreshRunProgress();
         RefreshQuickAction();
     }
