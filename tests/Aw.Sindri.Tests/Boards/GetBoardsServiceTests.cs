@@ -116,6 +116,22 @@ public sealed class GetBoardsServiceTests
         Assert.Null(Assert.Single(answered.Value.Board!.Cards).Decisions);   // why: as above
     }
 
+    // why: the panel shows the first one, and a snoozed one the owner put off must not stand before an open one
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_open_decision_comes_before_a_snoozed_one()
+    {
+        await Board();
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(BoardCardId.From("crd-1"), _board, "Todo", "Ship it", IssueKey: null, PrimaryPr: null));
+        var card = HomeRowId.From("card:crd-1");
+        var (later, now) = (HomeRowId.From("need:meta:default/a"), HomeRowId.From("need:meta:default/b"));
+        await _h.Fold(EventTypes.HomeRowRaised, new HomeRowRaised(HomeRowSamples.Row(later.Value) with { State = HomeState.Snoozed, Decision = new HomeDecision("meta:default/a", "d", HomeDecisionFacts.None, [], [], HomeUrgency.Blocking, "Answer", Card: card) }, []));
+        await _h.Fold(EventTypes.HomeRowRaised, new HomeRowRaised(HomeRowSamples.Row(now.Value) with { Decision = new HomeDecision("meta:default/b", "d", HomeDecisionFacts.None, [], [], HomeUrgency.Blocking, "Answer", Card: card) }, []));
+
+        var read = await Service().Handle(new GetBoardsRequest("brd-1"), Token);
+
+        Assert.Equal([now, later], Assert.Single(read.Value.Board!.Cards).Decisions!);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_session_reading_a_board_sees_only_its_own_repos_decisions_and_no_repoless_ones()
     {

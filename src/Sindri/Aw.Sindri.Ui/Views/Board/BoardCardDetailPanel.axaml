@@ -150,6 +150,7 @@
           <TextBlock Classes="caption board-qa-feedback" Text="{Binding QuickActionStatusText}" IsVisible="{Binding HasQuickActionStatus}" TextWrapping="Wrap" />
           <TextBlock Classes="caption error" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
         </StackPanel>
+        <boardViews:BoardDecisionView x:Name="DetailDecision" DataContext="{Binding Decision}" x:DataType="board:CardDecisionViewModel" IsVisible="{Binding IsShown}" />
       </StackPanel>
 
       <!-- Main Body: Live Agent Chat (default when card has a live session) -->

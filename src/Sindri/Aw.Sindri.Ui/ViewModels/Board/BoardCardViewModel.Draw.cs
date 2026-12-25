@@ -13,7 +13,7 @@ internal sealed partial class BoardCardViewModel
         DrawDetails(card.Card);
         (IssueKey, IsHandsOff) = (BoardText.Clean(card.Card.IssueKey), card.Card.HandsOff);
         PrimaryPr = BoardText.Clean(card.Card.PrimaryPr ?? card.Pr?.Pr);
-        _decisions = card.Decisions ?? [];
+        DecisionIds = card.Decisions ?? [];
         _latestRun = card.LatestRun;
         (_status, Family) = (card.Status, BoardFamily.Of(card, RunClockNow));
         AutoMoveNote = BoardText.Clean(card.Card.AutoMove?.Text);
@@ -160,8 +160,7 @@ internal sealed partial class BoardCardViewModel
         : IsRunWaiting ? "Waiting for you"
         : _pr is not null && (string.Equals(_pr.Review, "waiting", StringComparison.Ordinal) || string.Equals(_pr.Review, "changes_requested", StringComparison.Ordinal))
             ? "Waiting for you"
-        : IsSessionOnly && string.Equals(SessionState, "asking", StringComparison.OrdinalIgnoreCase)
-            ? "Waiting for you"
+        : IsSessionAloneAsking ? "Waiting for you"
         : string.Empty;
 
     private string BuildIdleOrPrStatusLine()
