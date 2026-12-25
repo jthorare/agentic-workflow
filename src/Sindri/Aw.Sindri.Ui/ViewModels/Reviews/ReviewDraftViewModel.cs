@@ -154,14 +154,7 @@ internal sealed partial class ReviewDraftViewModel : ObservableObject
             Body = Body.Length == 0 ? stored.Body : stored.Body + "\n" + Body;
         }
 
-        foreach (var comment in stored?.Comments ?? [])
-        {
-            if (!_comments.Exists(c => c.Stored() == comment))
-            {
-                Keep(new ReviewDraftCommentViewModel(comment));
-            }
-        }
-
+        TakeBack(stored?.Comments ?? []);
         var words = stored is { Body.Length: > 0 } or { Comments.Count: > 0 };
         if (words)
         {
@@ -170,6 +163,17 @@ internal sealed partial class ReviewDraftViewModel : ObservableObject
 
         Changed?.Invoke(this, EventArgs.Empty);
         return words;
+    }
+
+    private void TakeBack(IReadOnlyList<ReviewDraftCommentPrefs> stored)
+    {
+        foreach (var comment in stored)
+        {
+            if (!_comments.Exists(c => c.Stored() == comment))
+            {
+                Keep(new ReviewDraftCommentViewModel(comment));
+            }
+        }
     }
 
     // Each line of the head's version, with the text of the lines above and below it in its hunk.
