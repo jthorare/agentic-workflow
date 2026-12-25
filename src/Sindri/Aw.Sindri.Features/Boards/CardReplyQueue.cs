@@ -26,7 +26,7 @@ internal sealed class CardReplyQueue(ICardWakes wakes, ILaunchFiles files, ICall
 
         if (open.Value.Any(static w => w.State == CardWakeState.Uncertain))
         {
-            return SindriErrors.WakeUncertainEarlier.With("An earlier message to this card is uncertain (fix: look at the terminal, then release it)");
+            return Uncertain();
         }
 
         var accepts = ask.Request.Accepts?.Contains("queued", StringComparer.Ordinal) == true;
@@ -58,13 +58,46 @@ internal sealed class CardReplyQueue(ICardWakes wakes, ILaunchFiles files, ICall
             return SindriErrors.InvalidInput.With("stale_card: the card changed; nothing was sent (fix: read the card again)");
         }
 
-        var source = callers.Current is { RemoteDevice: not null } ? "phone" : "owner";
-        var wake = new NewCardWake(detail.Card.Id, request.Reply, ask.Fingerprint, request.Text, source) { Actor = ask.Caller };
+        var wake = new NewCardWake(detail.Card.Id, request.Reply, ask.Fingerprint, request.Text, Source(ask.Caller)) { Actor = ask.Caller };
         var added = await wakes.Add(wake, cancellationToken).ConfigureAwait(false);
         return added.IsError
             ? added.Error
             : new CardReplyQueued(new ReplyToCardResponse(BoardReplyId.From(request.Reply), "queued", CardWakeSentences.Waiting), Note: null);
     }
+
+    private string Source(string actor) => callers.Current switch
+    {
+        { Class: CallerClass.Human, IsMate: false, RemoteDevice: not null } => "phone",
+        { Class: CallerClass.Human, IsMate: false } => "owner",
+        _ => actor,
+    };
+
+    /// <summary>A reply for a stopped agent that can come back waits; null when this is not one.</summary>
+    internal async ValueTask<Result<ReplyToCardResponse?>> ForStopped(BoardCardDetail detail, CardReplyAsk ask, string token, CancellationToken cancellationToken)
+    {
+        var none = Results.Success<ReplyToCardResponse?>(value: null);
+        var accepts = ask.Request.Accepts?.Contains("queued", StringComparer.Ordinal) == true;
+        if (!accepts || !string.Equals(token, ask.Request.ExpectedTarget, StringComparison.Ordinal))
+        {
+            return none;
+        }
+
+        if (ask.Request.Text.Any(static c => char.IsControl(c) || c is '\u2028' or '\u2029'))
+        {
+            return SindriErrors.InvalidInput.With("a terminal takes one line without control characters; nothing was sent");
+        }
+
+        var open = await wakes.Open(detail.Card.Id, cancellationToken).ConfigureAwait(false);
+        if (open.IsError || open.Value.Any(static w => w.State == CardWakeState.Uncertain))
+        {
+            return open.IsError ? open.Error : Uncertain();
+        }
+
+        var added = await Add(detail, ask, cancellationToken).ConfigureAwait(false);
+        return added.IsError ? added.Error : added.Value.Answer;
+    }
+
+    private static Error Uncertain() => SindriErrors.WakeUncertainEarlier.With("An earlier message to this card is uncertain (fix: look at the terminal, then release it)");
 
     private bool MidTurn(LaunchId launch) => files.ReportsTurnEnds(launch) && (files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch)) is null;
 }

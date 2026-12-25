@@ -52,6 +52,8 @@ Answer `200` (repeated requests too) or `202` while the agent starts:
 
 **A lost agent, and an uncertain message (#6386).** An agent that Sindri lost and whose session is still there keeps the seat: a wake answers `SND-WAKE-001` with the launch, says what the person can do, and keeps the message in the queue. The seat is free when a finished scan no longer has the session; no scan, a failed scan or a timeout means "can't tell". `POST /sindri/boards/cards/{card}/reply/release` also takes the `requestId` of an uncertain wake, from the owner or the paired phone only; that message is never sent again.
 
+**A reply that waits (POST .../reply and GET /sindri/board-cards/{card}).** `reply.waiting` lists the waiting replies in their order: `{replyId, note, text, from}`, with `text` the first 80 characters (fenced for an agent session) and `from` `owner`, `phone` or the caller's id. `reply.canWait` is there when no agent runs and a Claude Code session of the card can be resumed; a reply then takes `reply.target` and `accepts:["queued"]`. The first version queues only for agents that report the end of their turn (Claude Code). A message taken back answers `cancelled`; a repeat of a released one says to send it again with a new id.
+
 **Take a message back.** `POST /sindri/agents/wake/cancel` with `{requestId}`. Only the owner and the paired phone may call it. It works while the message waits, and answers `200` with `requestId`, `card` and the outcome `cancelled`.
 
 - It takes the same card lock as the delivery. So a message is delivered or taken back, never both.

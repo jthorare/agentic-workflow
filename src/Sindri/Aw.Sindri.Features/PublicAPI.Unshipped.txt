@@ -7141,9 +7141,9 @@ Aw.Sindri.Features.Boards.GetBoardCardResponse.Status.init -> void
 Aw.Sindri.Features.Boards.CardReplyState.Waiting.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.Boards.CardReplyWaiting!>?
 Aw.Sindri.Features.Boards.CardReplyState.Waiting.init -> void
 Aw.Sindri.Features.Boards.CardReplyWaiting
-Aw.Sindri.Features.Boards.CardReplyWaiting.CardReplyWaiting(Aw.Sindri.Core.Ids.BoardReplyId ReplyId, string! Note) -> void
+Aw.Sindri.Features.Boards.CardReplyWaiting.CardReplyWaiting(Aw.Sindri.Core.Ids.BoardReplyId ReplyId, string! Note, string! Text, string! From) -> void
 Aw.Sindri.Features.Boards.CardReplyWaiting.<Clone>$() -> Aw.Sindri.Features.Boards.CardReplyWaiting!
-Aw.Sindri.Features.Boards.CardReplyWaiting.Deconstruct(out Aw.Sindri.Core.Ids.BoardReplyId ReplyId, out string! Note) -> void
+Aw.Sindri.Features.Boards.CardReplyWaiting.Deconstruct(out Aw.Sindri.Core.Ids.BoardReplyId ReplyId, out string! Note, out string! Text, out string! From) -> void
 Aw.Sindri.Features.Boards.CardReplyWaiting.Equals(Aw.Sindri.Features.Boards.CardReplyWaiting? other) -> bool
 Aw.Sindri.Features.Boards.CardReplyWaiting.Note.get -> string!
 Aw.Sindri.Features.Boards.CardReplyWaiting.Note.init -> void
@@ -7154,3 +7154,9 @@ override Aw.Sindri.Features.Boards.CardReplyWaiting.GetHashCode() -> int
 override Aw.Sindri.Features.Boards.CardReplyWaiting.ToString() -> string!
 static Aw.Sindri.Features.Boards.CardReplyWaiting.operator !=(Aw.Sindri.Features.Boards.CardReplyWaiting? left, Aw.Sindri.Features.Boards.CardReplyWaiting? right) -> bool
 static Aw.Sindri.Features.Boards.CardReplyWaiting.operator ==(Aw.Sindri.Features.Boards.CardReplyWaiting? left, Aw.Sindri.Features.Boards.CardReplyWaiting? right) -> bool
+Aw.Sindri.Features.Boards.CardReplyState.CanWait.get -> bool
+Aw.Sindri.Features.Boards.CardReplyState.CanWait.init -> void
+Aw.Sindri.Features.Boards.CardReplyWaiting.Text.get -> string!
+Aw.Sindri.Features.Boards.CardReplyWaiting.Text.init -> void
+Aw.Sindri.Features.Boards.CardReplyWaiting.From.get -> string!
+Aw.Sindri.Features.Boards.CardReplyWaiting.From.init -> void

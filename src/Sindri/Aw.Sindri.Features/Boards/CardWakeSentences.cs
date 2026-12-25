@@ -12,7 +12,7 @@ internal static class CardWakeSentences
     internal static CardReplyState Add(CardReplyState state, IReadOnlyList<CardWake> open, bool agentRuns = true)
     {
         var waiting = open.Where(static w => w.State is CardWakeState.Waiting or CardWakeState.Dispatched && Id(w, out _))
-            .Select(w => new CardReplyWaiting(BoardReplyId.From(w.Request), Note(w, agentRuns))).ToList();
+            .Select(w => new CardReplyWaiting(BoardReplyId.From(w.Request), Note(w, agentRuns), Start(w.Payload), w.Source)).ToList();
         var named = waiting.Count == 0 ? state : state with { Waiting = waiting };
         var uncertain = open.FirstOrDefault(static w => w.State == CardWakeState.Uncertain);
 
@@ -21,6 +21,9 @@ internal static class CardWakeSentences
             ? new CardReplyState("uncertain", PendingReplyId: pending, Reason: "A message may not have arrived. Check the agent's terminal, then release it.") { Waiting = named.Waiting }
             : named;
     }
+
+    // the start of a message, never half of a surrogate pair
+    private static string Start(string text) => text.Length <= 80 ? text : text[..(char.IsHighSurrogate(text[79]) ? 79 : 80)];
 
     private static string Note(CardWake wake, bool agentRuns)
     {

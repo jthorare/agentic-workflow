@@ -67,6 +67,41 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         return launch.IsError ? launch.Error : launch.Value is not null;
     }
 
+    /// <summary>
+    /// The token of a reply that can wait for a stopped agent of the card, or null: the newest ended Claude Code launch linked to the card that can be
+    /// resumed, and only while no agent of the card runs.
+    /// </summary>
+    internal async ValueTask<Result<(LaunchId Launch, string Token)?>> Waitable(BoardCardDetail detail, CancellationToken cancellationToken)
+    {
+        var none = Results.Success<(LaunchId, string)?>(value: null);
+        if (detail.Card.HandsOff || detail.Card.Archived)
+        {
+            return none;
+        }
+
+        var running = await HasAgent(detail, cancellationToken).ConfigureAwait(false);
+        var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
+        if (running.IsError || listed.IsError)
+        {
+            return running.IsError ? running.Error : listed.Error;
+        }
+
+        var sessions = Sessions(detail);
+        var last = running.Value ? null : listed.Value
+            .Where(l => l.Resumable && string.Equals(l.Target.Value, "claude-code", StringComparison.Ordinal) && Of(l, sessions))
+            .OrderByDescending(static l => l.Sequence).FirstOrDefault();
+        return last is null ? none : (last.Id, Token("wait", "launch:" + last.Id.Value, 0));
+    }
+
+    private static HashSet<string> Sessions(BoardCardDetail detail) =>
+        detail.Links.Where(static l => string.Equals(l.Kind, nameof(BoardCardLinkKind.Session), StringComparison.OrdinalIgnoreCase))
+            .Select(static l => l.Reference[(l.Reference.LastIndexOfAny(['/', ':']) + 1)..]).ToHashSet(StringComparer.Ordinal);
+
+    private static bool Of(LaunchRow launch, HashSet<string> sessions) =>
+        sessions.Contains(LaunchSessionName.For(launch.Id))
+        || (launch.SessionId is { } known && sessions.Contains(known.Value))
+        || (launch.ReportedSessionId is { } reported && sessions.Contains(reported.Value));
+
     // the card's runs come from the index, which holds no test run
     private static WorkflowRunRow? LiveRun(CardRunLookup runs, BoardCardId card) =>
         runs.Of(card.Value).Where(static r => IsOpen(r.Status))

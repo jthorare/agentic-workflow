@@ -18,8 +18,19 @@ public sealed class CardWakeSentenceTests
     {
         var state = CardWakeSentences.Add(new CardReplyState("ready"), [new CardWake(_card, Id, "h", "go on", CardWakeState.Waiting)]);
 
-        Assert.Equal([new CardReplyWaiting(BoardReplyId.From(Id), CardWakeSentences.Waiting)], state.Waiting);
+        Assert.Equal([new CardReplyWaiting(BoardReplyId.From(Id), CardWakeSentences.Waiting, "go on", "")], state.Waiting);
         Assert.Equal("ready", state.Availability);
+    }
+
+    [Fact]
+    public void A_long_message_shows_its_first_80_characters_and_never_half_a_character()
+    {
+        var text = new string('a', 79) + "\U0001F600 and more";
+
+        var state = CardWakeSentences.Add(new CardReplyState("ready"), [new CardWake(_card, Id, "h", text, CardWakeState.Waiting) { Source = "phone" }]);
+
+        var waiting = Assert.Single(state.Waiting!);
+        Assert.Equal((new string('a', 79), "phone"), (waiting.Text, waiting.From));
     }
 
     [Fact]

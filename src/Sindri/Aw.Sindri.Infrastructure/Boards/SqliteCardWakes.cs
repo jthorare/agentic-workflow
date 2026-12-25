@@ -14,7 +14,7 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
     private const int Since = 35;   // migration card_wake; an older file has no queue
     private const int MaxMessages = 32;
     private const int MaxBytes = 1_048_576;
-    private const string Columns = "SELECT card_id,request_id,request_hash,payload,state,tries,actor,launch FROM card_wake ";
+    private const string Columns = "SELECT card_id,request_id,request_hash,payload,state,tries,actor,launch,source FROM card_wake ";
 
     public ValueTask<Result<CardWakeAdded>> Add(NewCardWake wake, CancellationToken cancellationToken)
     {
@@ -171,7 +171,7 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
             c => c.Bind("$card", wake.Card.Value).Bind("$request", wake.Request).Bind("$key", wake.EventKey).Bind("$hash", wake.Hash).Bind("$payload", wake.Payload)
                 .Bind("$source", wake.Source).Bind("$actor", wake.Actor)), ct)
             .ConfigureAwait(false);
-        return kept.IsError ? kept.Error : new CardWakeAdded(new CardWake(wake.Card, wake.Request, wake.Hash, wake.Payload, CardWakeState.Waiting) { Actor = wake.Actor }, Known: false);
+        return kept.IsError ? kept.Error : new CardWakeAdded(new CardWake(wake.Card, wake.Request, wake.Hash, wake.Payload, CardWakeState.Waiting) { Actor = wake.Actor, Source = wake.Source }, Known: false);
     }
 
     private static async ValueTask<Result<Unit>> Room(ISqliteSession session, NewCardWake wake, CancellationToken ct)
@@ -213,6 +213,7 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
                 Tries = reader.GetInt32(5),
                 Actor = reader.GetString(6),
                 Launch = reader.IsDBNull(7) ? null : reader.GetString(7),
+                Source = reader.GetString(8),
             };
     }
 

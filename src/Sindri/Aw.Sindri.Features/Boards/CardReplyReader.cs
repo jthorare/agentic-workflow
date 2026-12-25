@@ -28,8 +28,26 @@ internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore
             return open.Error;
         }
 
+        var reply = await Waitable(detail, state.Value, cancellationToken).ConfigureAwait(false);
+        if (reply.IsError)
+        {
+            return reply.Error;
+        }
+
         var runs = open.Value.Count == 0 ? Results.Success(value: true) : await targets.HasAgent(detail, cancellationToken).ConfigureAwait(false);
-        return runs.IsError ? runs.Error : (page.Value, CardWakeSentences.Add(state.Value, open.Value, runs.Value));
+        return runs.IsError ? runs.Error : (page.Value, CardWakeSentences.Add(reply.Value, open.Value, runs.Value));
+    }
+
+    // nothing runs, and a session of the card can come back: the reply box stays, and what is sent waits
+    private async ValueTask<Result<CardReplyState>> Waitable(BoardCardDetail detail, CardReplyState state, CancellationToken cancellationToken)
+    {
+        if (!string.Equals(state.Availability, "unavailable", StringComparison.Ordinal))
+        {
+            return state;
+        }
+
+        var stopped = await targets.Waitable(detail, cancellationToken).ConfigureAwait(false);
+        return stopped.IsError ? stopped.Error : stopped.Value is { } at ? state with { CanWait = true, Target = at.Token } : state;
     }
 
     private async ValueTask<string?> LastMessage(CardReplyTarget target, CancellationToken cancellationToken)

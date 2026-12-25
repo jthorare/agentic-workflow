@@ -73,7 +73,8 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
         return wake.State switch
         {
             CardWakeState.Delivered => new ReplyToCardResponse(reply.Reply, "delivered"),
-            CardWakeState.Uncertain or CardWakeState.Released => new ReplyToCardResponse(reply.Reply, "uncertain"),
+            CardWakeState.Uncertain => new ReplyToCardResponse(reply.Reply, "uncertain"),
+            CardWakeState.Released => SindriErrors.InvalidInput.With("This reply was released without proof of delivery; send it again with a new id."),
             CardWakeState.Cancelled => new ReplyToCardResponse(reply.Reply, "cancelled"),
             // Without 'accepts' too: the message stays queued, and a refusal would read as "never left" (#6386).
             CardWakeState.Waiting or CardWakeState.Dispatched => new ReplyToCardResponse(reply.Reply, "queued", CardWakeSentences.Waiting),
@@ -101,10 +102,23 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
         var target = await Target(detail, request, cancellationToken).ConfigureAwait(false);
         if (target.IsError)
         {
-            return target.Error;
+            return await Stopped(detail, request, fresh, target.Error, cancellationToken).ConfigureAwait(false);
         }
 
         return await QueueOrDeliver(detail, target.Value, request, (fresh, head.Value), cancellationToken).ConfigureAwait(false);
+    }
+
+    // nothing runs: the reply waits when the sender saw that it can, and else the refusal stands
+    private async ValueTask<Result<ReplyToCardResponse>> Stopped(BoardCardDetail detail, ReplyToCardRequest request, NewReply fresh, Error refusal, CancellationToken cancellationToken)
+    {
+        var stopped = await targets.Waitable(detail, cancellationToken).ConfigureAwait(false);
+        if (stopped.IsError || stopped.Value is not { } at)
+        {
+            return stopped.IsError ? stopped.Error : refusal;
+        }
+
+        var waits = await queue.ForStopped(detail, new CardReplyAsk(at.Launch, request, fresh.Caller, fresh.Fingerprint), at.Token, cancellationToken).ConfigureAwait(false);
+        return waits.IsError ? waits.Error : waits.Value is { } answer ? answer : refusal;
     }
 
     // a reply to a terminal may wait for the end of the agent's turn; else it goes now

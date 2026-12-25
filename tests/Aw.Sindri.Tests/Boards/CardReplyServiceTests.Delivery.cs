@@ -118,6 +118,36 @@ public sealed partial class CardReplyServiceTests
         Assert.Empty(w.Terminal.Sent);
     }
 
+    [Fact]
+    public async Task A_take_back_after_the_sending_started_says_so_and_the_message_arrives()
+    {
+        var w = await World.Start(_home.Path);
+        await w.Keep(First);
+        _ = await w.Wakes.Take(_card, ownerOnly: false, Token);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var late = await new CancelCardWakeService(w.Wakes, w.Slice.Callers).Handle(new CancelCardWakeRequest(First), Token);
+        _ = await w.Wakes.Settle(First, proven: true, Token);
+
+        Assert.Equal("SND-WAKE-014", late.Error.Code);
+        Assert.Equal(CardWakeState.Delivered, (await w.Wakes.Find(First, Token)).Value!.State);
+    }
+
+    [Fact]
+    public async Task A_released_message_sent_again_says_to_use_a_new_id()
+    {
+        var w = await World.Start(_home.Path);
+        await w.Keep(First);
+        _ = await w.Wakes.Take(_card, ownerOnly: false, Token);
+        _ = await w.Wakes.Settle(First, proven: false, Token);
+        _ = await w.Wakes.Release(_card, First, Token);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var again = await w.Reply(First, Line, _queued);
+
+        Assert.Contains("new id", again.Error.Message, StringComparison.Ordinal);
+    }
+
     private sealed partial record World
     {
         public void EndTurn() => Files.EndTurn(_launch, Slice.Clock.GetUtcNow());
