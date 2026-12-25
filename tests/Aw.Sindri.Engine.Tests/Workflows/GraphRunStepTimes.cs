@@ -1,4 +1,5 @@
 using System.Globalization;
+using Temporalio.Api.Enums.V1;
 using Temporalio.Api.History.V1;
 
 namespace Aw.Sindri.Tests.Workflows;
@@ -9,22 +10,68 @@ namespace Aw.Sindri.Tests.Workflows;
 /// </summary>
 internal sealed class GraphRunStepTimes
 {
-    public int WorkflowTasks { get; }
+    private readonly Dictionary<long, DateTimeOffset> _at = [];
+    private DateTimeOffset? _first;
+    private DateTimeOffset _last;
 
-    public int Activities { get; }
+    public int WorkflowTasks { get; private set; }
 
-    public TimeSpan TaskWait { get; }
+    public int Activities { get; private set; }
 
-    public TimeSpan TaskRun { get; }
+    public TimeSpan TaskWait { get; private set; }
 
-    public TimeSpan ActivityWait { get; }
+    public TimeSpan TaskRun { get; private set; }
 
-    public TimeSpan ActivityRun { get; }
+    public TimeSpan ActivityWait { get; private set; }
 
-    public TimeSpan Whole { get; }
+    public TimeSpan ActivityRun { get; private set; }
 
-    public static GraphRunStepTimes Of(IEnumerable<HistoryEvent> events) => throw new NotSupportedException();
+    public TimeSpan Whole => _first is { } first ? _last - first : TimeSpan.Zero;
+
+    public static GraphRunStepTimes Of(IEnumerable<HistoryEvent> events)
+    {
+        var times = new GraphRunStepTimes();
+        foreach (var e in events)
+        {
+            times.Add(e, e.EventTime.ToDateTimeOffset());
+        }
+
+        return times;
+    }
 
     public override string ToString() => string.Create(CultureInfo.InvariantCulture,
         $"{Whole.TotalMilliseconds:F0} ms in the history; workflow tasks: {WorkflowTasks}, waited {TaskWait.TotalMilliseconds:F0} ms, ran {TaskRun.TotalMilliseconds:F0} ms; activities: {Activities}, waited {ActivityWait.TotalMilliseconds:F0} ms, ran {ActivityRun.TotalMilliseconds:F0} ms");
+
+    private void Add(HistoryEvent e, DateTimeOffset now)
+    {
+        _at[e.EventId] = now;
+        _first ??= now;
+        _last = now;
+        switch (e.EventType)
+        {
+            case EventType.WorkflowTaskScheduled:
+                WorkflowTasks++;
+                break;
+            case EventType.WorkflowTaskStarted:
+                TaskWait += Since(e.WorkflowTaskStartedEventAttributes?.ScheduledEventId, now);
+                break;
+            case EventType.WorkflowTaskCompleted:
+                TaskRun += Since(e.WorkflowTaskCompletedEventAttributes?.StartedEventId, now);
+                break;
+            case EventType.ActivityTaskScheduled:
+                Activities++;
+                break;
+            case EventType.ActivityTaskStarted:
+                ActivityWait += Since(e.ActivityTaskStartedEventAttributes?.ScheduledEventId, now);
+                break;
+            case EventType.ActivityTaskCompleted:
+                ActivityRun += Since(e.ActivityTaskCompletedEventAttributes?.StartedEventId, now);
+                break;
+            default:
+                break;
+        }
+    }
+
+    // why: an event can name one that this history does not hold (a page that was cut); that adds no time instead of failing the check that reads it
+    private TimeSpan Since(long? id, DateTimeOffset now) => id is { } known && _at.TryGetValue(known, out var then) ? now - then : TimeSpan.Zero;
 }
