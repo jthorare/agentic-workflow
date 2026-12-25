@@ -21,6 +21,9 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
     internal Func<ValueTask> BuildFileCreated { get; set; } = static () => ValueTask.CompletedTask;
 
     /// <summary>For tests: see <see cref="IndexFiles.PointerRead"/>.</summary>
+    // Runs before a build checks the whole live file.
+    internal Action Checking { get; set; } = static () => { };
+
     internal Func<ValueTask> PointerRead { set => _files.PointerRead = value; }
 
     /// <summary>For tests: see <see cref="IndexFiles.LiveRead"/>.</summary>
@@ -184,13 +187,19 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
             var reader = opened.Value;
             await using (reader.ConfigureAwait(false))
             {
-                return await reader.QuickCheck(cancellationToken).ConfigureAwait(false) ? new LiveIndex(path, reader.Header) : null;
+                return _files.TakePublished(path) || await Check(reader, cancellationToken).ConfigureAwait(false) ? new LiveIndex(path, reader.Header) : null;
             }
         }
         catch (Exception exception) when (exception is SqliteException or InvalidDataException)
         {
             return null;
         }
+    }
+
+    private async Task<bool> Check(SqliteIndexReader reader, CancellationToken cancellationToken)
+    {
+        Checking();
+        return await reader.QuickCheck(cancellationToken).ConfigureAwait(false);
     }
 
     private async Task CreateBuildFile(string? copyFrom, string path, CancellationToken cancellationToken)
