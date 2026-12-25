@@ -306,8 +306,8 @@
           </StackPanel>
           <TextBox x:Name="ReviewBodyText" Text="{Binding Draft.Body, Mode=TwoWay}" IsEnabled="{Binding Draft.IsBound}" AcceptsReturn="True" TextWrapping="Wrap" PlaceholderText="Text of your review (optional)" AutomationProperties.Name="Text of your review (optional)" />
           <TextBlock x:Name="ReviewSendOutcome" AutomationProperties.LiveSetting="Polite" Classes="caption" TextWrapping="Wrap" Text="{Binding Draft.Outcome}" IsVisible="{Binding Draft.Outcome, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          <TextBlock x:Name="ReviewRerunText" Classes="caption" TextWrapping="Wrap" Text="{Binding RerunText}" IsVisible="{Binding RerunText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          <Button x:Name="ReviewRerun" HorizontalAlignment="Left" Click="OnRerunChecks" IsVisible="{Binding CanRerun}" Content="Run failed checks again" />
+          <TextBlock x:Name="ReviewRerunText" AutomationProperties.LiveSetting="Polite" Classes="caption" TextWrapping="Wrap" Text="{Binding RerunText}" IsVisible="{Binding RerunText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <Button x:Name="ReviewRerun" HorizontalAlignment="Left" Click="OnRerunChecks" IsVisible="{Binding CanRerun}" IsEnabled="{Binding Draft.IsRerunIdle}" Content="Run failed checks again" />
           <Grid ColumnDefinitions="*,Auto,Auto,Auto">
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <TextBlock x:Name="ReviewPending" Classes="caption subtle" Text="{Binding Draft.PendingText}" />

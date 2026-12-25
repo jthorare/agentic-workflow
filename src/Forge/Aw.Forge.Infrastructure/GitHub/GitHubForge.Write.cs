@@ -149,7 +149,7 @@ internal sealed partial class GitHubForge
             return runs.Error;
         }
 
-        var rerun = 0;
+        var (asked, rerun, stillRunning, refusal) = (0, 0, false, default(string));
         var failed = runs.Value.Where(r => Summarise(sha, [AsRun(r, sha)]).State == ChecksState.Failing);
         foreach (var ask in failed.GroupBy(r => RerunPath(pull, r), StringComparer.Ordinal))
         {
@@ -159,10 +159,18 @@ internal sealed partial class GitHubForge
                 return reply.Error;
             }
 
-            rerun += reply.Value.Ok ? ask.Count() : 0;
+            asked += ask.Count();
+            if (reply.Value.Ok)
+            {
+                rerun += ask.Count();
+                continue;
+            }
+
+            refusal ??= reply.Value.Body.Str("message");
+            stillRunning |= runs.Value.Any(r => r.Str("status") != "completed" && string.Equals(RerunPath(pull, r), ask.Key, StringComparison.Ordinal));
         }
 
-        return new CheckRerun(rerun, rerun, Refusal: null, StillRunning: false);
+        return new CheckRerun(asked, rerun, string.IsNullOrEmpty(refusal) ? null : refusal, stillRunning);
     }
 
     // why: GitHub gives check writes to GitHub Apps only and the login here is often a person's, so an Actions check runs again through its workflow run

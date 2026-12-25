@@ -24,7 +24,7 @@
 | `Push` | An explicit sha to the profile's URL with a lease on the branch tip: `Pushed` or `HeadMoved` |
 | `FindPull`, `OpenPull`, `UpdatePull`, `Retarget` | Open, find (by head branch, author and marker), edit and re-point a pull request |
 | `Merge` | `Merged`, `Blocked` (with the forge's reason) or `HeadMoved` when the head is not the expected sha |
-| `RerunChecks`, `DefaultBranch` | Re-run failed checks of a commit (GitHub: a GitHub Actions check through its workflow run's `rerun-failed-jobs`, so a person's token works; any other check is rerequested, which GitHub allows only to the app that made it); a repository's default branch |
+| `RerunChecks`, `DefaultBranch` | Re-run failed checks of a commit (GitHub: a GitHub Actions check through its workflow run's `rerun-failed-jobs`, so a person's token works; any other check is rerequested, which GitHub allows only to the app that made it; the answer says how many were asked and taken, GitHub's words for the first refusal, and whether a refused run is still going); a repository's default branch |
 
 `IForgeSeed` (file adapter and `FakeForge` only) seeds a world for tests and proofs: threads, check states and out-of-band head moves.
 

@@ -5,8 +5,6 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 /// <summary>"Run failed checks again" (<see cref="ReviewPageViewModel"/>, continued; issue 3099).</summary>
 internal sealed partial class ReviewPageViewModel
 {
-    private bool _rerunning;
-
     /// <summary>True when a GitHub Actions run of the head failed.</summary>
     public bool CanRerun { get; private set => Set(ref field, value); }
 
@@ -18,13 +16,13 @@ internal sealed partial class ReviewPageViewModel
     /// <returns>When the answer is shown.</returns>
     internal async Task RerunChecks(CancellationToken cancellationToken)
     {
-        if (_url is not { } url || State != ReviewPageState.Ready || !CanRerun || _rerunning)
+        if (_url is not { } url || State != ReviewPageState.Ready || !CanRerun || !Draft.IsRerunIdle)
         {
             return;
         }
 
         var (repo, number, draft) = (_repo, _number, Draft);
-        _rerunning = true;
+        (draft.IsRerunIdle, RerunText) = (false, Labels.ReviewRerunAsking);
         try
         {
             var answer = await _api.RerunReviewChecks(url, repo, number, new ReviewRerunSend(_head), cancellationToken).ConfigureAwait(true);
@@ -33,15 +31,15 @@ internal sealed partial class ReviewPageViewModel
                 return;   // another PR is shown now
             }
 
-            RerunText = answer.IsError ? Labels.InstanceRefused(answer.Error) : Labels.ReviewRerun(answer.Value.Outcome);
-            if (answer.IsSuccess && !string.Equals(answer.Value.Outcome, "nothing", StringComparison.Ordinal))
+            RerunText = answer.IsError ? Labels.InstanceRefused(answer.Error) : Labels.ReviewRerun(answer.Value);
+            if (answer.IsSuccess && answer.Value.Outcome is "rerun" or "partial" or "partial-running" or "moved")
             {
                 await Read(cancellationToken).ConfigureAwait(true);
             }
         }
         finally
         {
-            _rerunning = false;
+            draft.IsRerunIdle = true;
         }
     }
 
