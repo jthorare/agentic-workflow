@@ -15,7 +15,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.RerunWorkflowRun;
 
-/// <summary>'continue' on re-run from here: only an interrupted or lost agent step whose session is gone, once.</summary>
+/// <summary>'continue' on re-run from here: only an interrupted, lost or idle agent step whose session is gone, once.</summary>
 [Lane(TestLane.Unit)]
 public sealed class RerunContinueTests
 {
@@ -28,6 +28,7 @@ public sealed class RerunContinueTests
     private readonly InMemoryWorkflowRunStore _runs;
     private readonly Starter _starter;
     private readonly Guard _guard = new();
+    private readonly EndedLaunches _launches = new();
 
     public RerunContinueTests()
     {
@@ -39,7 +40,7 @@ public sealed class RerunContinueTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private ValueTask<Result<RerunWorkflowRunResponse>> Continue(IContinuationGuard? guard) =>
-        new RerunWorkflowRunService(_workflows, _runs, _starter, continuation: new RerunContinuation(_runs, guard, new EndedLaunches()))
+        new RerunWorkflowRunService(_workflows, _runs, _starter, continuation: new RerunContinuation(_runs, guard, _launches))
             .Handle(new RerunWorkflowRunRequest(_source, "b", Input: null, "session:s1", Continue: true), Token);
 
     [Fact]
@@ -74,6 +75,94 @@ public sealed class RerunContinueTests
         await EndedRun("lost: stopped heartbeating");
 
         Assert.Equal(SindriErrors.GraphContinueRefused.Code, (await Continue(guard: null)).Error.Code);
+    }
+
+    [Theory]
+    [InlineData("idle: the agent sat idle at its prompt with no report")]
+    [InlineData("idle: the agent sat idle at its prompt with no finished result")]
+    public async Task A_step_that_ended_idle_may_be_continued(string error)
+    {
+        await EndedRun(error);
+
+        var result = await Continue(_guard);
+
+        Assert.True(result.IsSuccess);
+        var saved = JsonNode.Parse(Assert.Single(_starter.Requests).Trigger)!["continue"]!;
+        Assert.Equal(error, saved["previous"]!.ToString());
+    }
+
+    [Fact]
+    public async Task An_idle_step_whose_session_may_still_run_is_refused()
+    {
+        await EndedRun("idle: the agent sat idle at its prompt with no report");
+        _guard.Reason = "the session host can't say whether the earlier session is gone";
+
+        var result = await Continue(_guard);
+
+        Assert.Equal(SindriErrors.GraphContinueRefused.Code, result.Error.Code);
+        Assert.Contains("can't say", result.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(_starter.Requests);
+    }
+
+    // why: a step that switched agents ran on under its pivot launch, whose terminal has another name
+    [Fact]
+    public async Task A_switched_step_whose_second_session_may_still_run_is_refused()
+    {
+        await EndedRun("idle: the agent sat idle at its prompt with no report");
+        _guard.Running = NodeRunAddress.Of(_source, N("b")).PivotLaunch();
+
+        var result = await Continue(_guard);
+
+        Assert.Equal(SindriErrors.GraphContinueRefused.Code, result.Error.Code);
+        Assert.Empty(_starter.Requests);
+    }
+
+    [Fact]
+    public async Task The_new_run_is_told_every_session_of_the_step_to_ask_about_again()
+    {
+        await EndedRun("idle: the agent sat idle at its prompt with no report");
+
+        Assert.True((await Continue(_guard)).IsSuccess);
+
+        var saved = JsonNode.Parse(Assert.Single(_starter.Requests).Trigger)!["continue"]!["sessions"]!.AsArray().Select(s => s!.ToString()).ToList();
+        Assert.Contains(NodeRunAddress.Of(_source, N("b")).Launch().Value, saved, StringComparer.Ordinal);
+        Assert.Contains(NodeRunAddress.Of(_source, N("b")).PivotLaunch().Value, saved, StringComparer.Ordinal);
+    }
+
+    // why: an earlier continuation had a terminal of its own on the same worktree
+    [Fact]
+    public async Task A_second_continue_asks_about_the_first_ones_sessions()
+    {
+        await EndedRun("idle: the agent sat idle at its prompt with no report");
+        var first = (await Continue(_guard)).Value;
+        _ = (await _runs.SetStatus(first.Run, WorkflowRunStatus.Failed, outputs: null, error: null, Token)).Value;
+        _guard.Running = NodeRunAddress.Of(first.Run, N("b")).Launch();
+
+        var second = await Continue(_guard);
+
+        Assert.Equal(SindriErrors.GraphContinueRefused.Code, second.Error.Code);
+        _ = Assert.Single(_starter.Requests);
+    }
+
+    [Fact]
+    public async Task A_step_stopped_on_a_question_is_told_to_answer_it()
+    {
+        await EndedRun("waiting: Which base branch?");
+
+        var result = await Continue(_guard);
+
+        Assert.Equal(SindriErrors.GraphContinueRefused.Code, result.Error.Code);
+        Assert.Contains("answer what it asks, then run the step again", result.Error.Message, StringComparison.Ordinal);
+    }
+
+    // why: a launch that failed to start never gets an end; it must not block every later continue
+    [Fact]
+    public async Task A_session_whose_launch_failed_counts_as_ended()
+    {
+        await EndedRun("idle: the agent sat idle at its prompt with no report");
+        _launches.Failed = NodeRunAddress.Of(_source, N("b")).PivotLaunch();
+
+        Assert.True((await Continue(_guard)).IsSuccess);
     }
 
     [Fact]
@@ -114,7 +203,10 @@ public sealed class RerunContinueTests
     {
         public string? Reason { get; set; }
 
-        public ValueTask<string?> Refusal(LaunchId launch, NodeRunAddress origin, CancellationToken cancellationToken) => ValueTask.FromResult(Reason);
+        public LaunchId? Running { get; set; }
+
+        public ValueTask<string?> Refusal(LaunchId launch, NodeRunAddress origin, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(launch == Running ? "the earlier session is still running" : Reason);
     }
 
     private sealed class Starter(InMemoryWorkflowRunStore runs, TimeProvider clock) : IGraphRunStarter
@@ -133,12 +225,14 @@ public sealed class RerunContinueTests
 
     private sealed class EndedLaunches : ILaunchViews
     {
+        public LaunchId? Failed { get; set; }
+
         public ValueTask<Result<LaunchRow?>> Get(LaunchId launch, CancellationToken cancellationToken)
         {
             var row = new LaunchRow(launch, A.FirstItemId, Repo: null, LaunchMode.Open, AgentId.From("claude-code"), "engine", LaunchState.Started, DateTimeOffset.UnixEpoch, OutcomeAt: null,
                 Code: null, Message: null, Stage: null, SessionId: null, ReportedSessionId: null, TabTitle: null, Viewer: null, Late: false, Attach: null, CatalogSource: null, ArgvHash: null,
                 new LaunchEnd(Core.Events.SessionEndReason.Interrupted, ExitCode: null, DateTimeOffset.UnixEpoch), new LaunchStep(), Sequence: 1);
-            return ValueTask.FromResult(Results.Success<LaunchRow?>(row));
+            return ValueTask.FromResult(Results.Success<LaunchRow?>(launch == Failed ? row with { State = LaunchState.Failed, Ended = null } : row));
         }
 
         public ValueTask<Result<IReadOnlyList<LaunchRow>>> ForItem(ItemId item, CancellationToken cancellationToken) => throw new NotSupportedException();
