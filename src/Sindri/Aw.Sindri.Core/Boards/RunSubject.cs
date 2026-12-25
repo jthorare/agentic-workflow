@@ -11,8 +11,13 @@ public static class RunSubject
     /// <returns>The card, or null.</returns>
     public static BoardCardId? CardOf(string? trigger)
     {
-        _ = trigger;
-        return null;
+        if (BoardRunOrigin.Of(trigger) is not { } origin)
+        {
+            return null;
+        }
+
+        var text = Text(origin, "cardId") ?? Text(origin["payload"] as JsonObject, "cardId");
+        return text is not null && BoardCardId.TryFrom(text, out var card) ? card : null;
     }
 
     /// <summary>The card's key and title; a card that is gone is named by what the trigger kept of it.</summary>
@@ -21,7 +26,13 @@ public static class RunSubject
     /// <returns>"ENG-7 Fix the cart", or null when nothing names the run.</returns>
     public static string? Of(string? trigger, BoardCardRow? card)
     {
-        _ = (trigger, card);
-        return null;
+        var payload = BoardRunOrigin.Of(trigger)?["payload"] as JsonObject;
+        var key = card?.IssueKey ?? card?.PrimaryPr ?? Text(payload, "issueKey");
+        var title = card?.Title ?? Text(payload, "title");
+        var named = string.Join(' ', new[] { key, title }.Where(static part => !string.IsNullOrWhiteSpace(part)));
+        return named.Length > 0 ? named : null;
     }
+
+    private static string? Text(JsonObject? holder, string field) =>
+        holder?[field] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 }

@@ -28,7 +28,9 @@ internal sealed class RunRowViewModel : ObservableObject
         var seconds = row.Seconds ?? (row.EndedAt is { } ended && !live ? (ended - row.StartedAt).TotalSeconds : (double?)null);
         DurationText = seconds is { } s and >= 0 ? Labels.WfDuration(s) : string.Empty;
         ResultText = ResultOf(row, word);
+        SubjectText = row.Subject ?? string.Empty;
         Name = Labels.WfRunRowName(Id, word.ToLowerInvariant(), TriggerText.ToLowerInvariant(), WhenText, ErrorText);
+        Name = HasSubject ? SubjectText + ", " + Name : Name;
     }
 
     // A failed row with Sindri's sentence reads it in the Result cell, never "node 'check' failed: SND-..." (#3304); a Starting placeholder has no result yet: the column says what it is.
@@ -99,6 +101,10 @@ internal sealed class RunRowViewModel : ObservableObject
 
     /// <summary>The one-line result.</summary>
     public string ResultText { get; }
+
+    public string SubjectText { get; }
+
+    public bool HasSubject => SubjectText.Length > 0;
 
     /// <summary>When it started; the date filter reads it.</summary>
     internal DateTimeOffset StartedAt { get; }

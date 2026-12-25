@@ -191,7 +191,8 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         (ChipWord, ChipGlyph) = (word, glyph);
         (Status, Tone) = (run.Status, RunStatus.Tone(run.Status));
         ChipToneWord = RunStatus.ToneWord(run.Status);
-        TriggerText = Labels.WfStartedBy(TriggerKindOf(run));
+        var started = Labels.WfStartedBy(TriggerKindOf(run));
+        TriggerText = run.Subject is { Length: > 0 } subject ? subject + " · " + started : started;
         RevisionText = Labels.WfRunRevision(run.Revision);
         TokensText = Labels.WfRunTokensLine(run.Tokens);
         TokensOver = run.Tokens is { OverBudget: true };   // Sindri says it; the app reads no error text (#4657)

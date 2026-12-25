@@ -29,4 +29,5 @@ internal sealed record WorkflowRunView(
     DateTimeOffset? EndedAt,
     IReadOnlyList<NodeRunView> Nodes,
     string? TriggerKind = null,
-    WorkflowRunTokens? Tokens = null);
+    WorkflowRunTokens? Tokens = null,
+    string? Subject = null);
