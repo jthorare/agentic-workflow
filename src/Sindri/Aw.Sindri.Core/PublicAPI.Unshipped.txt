@@ -8559,7 +8559,8 @@ Aw.Sindri.Core.Checks.CheckRun.TimedOut.init -> void
 Aw.Sindri.Core.Checks.IBranchChanges
 Aw.Sindri.Core.Checks.IBranchChanges.Between(string! worktree, string! baseSha, string! head, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Checks.BranchChanges!>!>
 Aw.Sindri.Core.Checks.IOutgoingCommits
-Aw.Sindri.Core.Checks.IOutgoingCommits.NotOnRemote(string! repo, string! sha, string? remoteSha, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Checks.OutgoingCommit!>!>!>
+Aw.Sindri.Core.Checks.IOutgoingCommits.NotOnRemote(string! repo, string! sha, string? remoteSha, string? remote, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Checks.OutgoingCommit!>!>!>
+Aw.Sindri.Core.Checks.IOutgoingCommits.Message(string! repo, string! sha, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Sindri.Core.Checks.OutgoingCommit
 Aw.Sindri.Core.Checks.OutgoingCommit.<Clone>$() -> Aw.Sindri.Core.Checks.OutgoingCommit!
 Aw.Sindri.Core.Checks.OutgoingCommit.Deconstruct(out string! Sha, out System.Collections.Generic.IReadOnlyList<string!>! Parents) -> void
@@ -33376,3 +33377,8 @@ static Aw.Sindri.Core.Boards.RunSubject.Read(Aw.Sindri.Core.Views.IViewReader? v
 static Aw.Sindri.Core.Answers.QuestionAsks.Waiting(Aw.Sindri.Core.Answers.QuestionAsks? asks, Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore! runs, System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Graph.Runs.WorkflowRun!>! page, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlySet<Aw.Sindri.Core.Graph.Ids.WorkflowRunId>!>!>
 Aw.Sindri.Core.Launch.StepPolicy.DeniedTools.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Sindri.Core.Launch.StepPolicy.DeniedTools.init -> void
+Aw.Sindri.Core.Control.IRepoLocator.Real(string! path) -> string!
+Aw.Sindri.Core.Launches.SessionCheckouts
+Aw.Sindri.Core.Launches.SessionCheckouts.SessionCheckouts(Aw.Sindri.Core.Profile.IApprovedProfile! approvals, Aw.Sindri.Core.Control.IRepoLocator! locator) -> void
+Aw.Sindri.Core.Launches.SessionCheckouts.Paths(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>
+Aw.Sindri.Core.Launches.SessionCheckouts.Resolved(Aw.Sindri.Core.Sessions.ObservedSession! session) -> Aw.Sindri.Core.Sessions.ObservedSession!

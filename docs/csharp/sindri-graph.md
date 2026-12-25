@@ -199,6 +199,21 @@ One node run settles one card whose pull request merged; the page is [`board_set
 
 **Test runs.** `IBoardSettlePort` is in `GraphTestBindings.Bound`: `GraphFence.BoardSettle` records `would have: settle card '<id>'` and calls nothing.
 
+## The `open_draft_pr` block (issue 6266)
+
+One node run pushes an agent step's branch and opens the card's draft pull request; the page is [`open_draft_pr`](../workflows/blocks/open_draft_pr.md). `OpenDraftPrBlock` (Core) reads `from` from the config as written, passes the item of a `for_each` and calls `IDraftPullPort`. `DraftPullPublisher` (Features) is the port:
+
+1. `StepBranches` names the step's branch (`NodeRunAddress.WorkBranch`): this run's first, then the runs that the trigger names (`of`, and `continue.origin` for a continued step). `IBranchTips` reads the commit in each checkout of the profile. Exactly one checkout must hold the first branch that exists.
+2. It refuses when `sandbox.repos.<repo>.allowPush` is not `true`.
+3. It looks for the card's pull request with `IPullRequests.Find`, by the head `sindri/<card id>` and the marker `sindri-card:<card id>`.
+4. Without a pull request it refuses a step that made no commit: `IBranchTips.OnRemoteBranch` says that origin's default branch already holds the commit.
+5. Before a push it runs `IPushScan` (Core; `PushedScan` in Features, the scan of `sindri scrub --pushed`). `GitPusher` runs no git hook, so the scan runs in process. It counts a commit as sent only when a branch of `origin` holds it, and it reads each commit's message (`IOutgoingCommits.Message`) besides the added lines.
+6. It pushes with `IPullRequests.PushBranch` and a lease, then opens the draft with `IPullRequests.Open`. The title and the body pass `ITextScrubber` first; the title becomes one line and is cut after that.
+
+`GraphValidator.StepRead` checks `from` like a reference: the step exists, is upstream on every path, is an agent step, and is not in a `for_each` that this node is outside of.
+
+A test run goes through `GraphFence.DraftPull` and publishes nothing. `RunSkillStartGuard` lets only a person or an agent session start a workflow with this block. The block's effect is `checked` ([seam 5](../teams/linux/seams.md)): nothing acts on the word until the engine part of that seam is on main.
+
 ## The `board_card_wake` block (issue 5979)
 
 One node run decides who works on one red pull request; the page is [`board_card_wake`](../workflows/blocks/board_card_wake.md). `BoardCardWakeBlock` (Core) reads `pr` and `headSha` and calls `IBoardWakePort`. The live port is `BoardCardWaker` (`Features/Boards`), behind `ScopedBoardWakePort`, which opens a scope per call.
@@ -285,7 +300,9 @@ Four reads, each one slice (`Features/ListWorkflows`, `GetWorkflow`, `ListWorkfl
 | A workflow's runs, newest first, 50 a page (`offset`, `limit`; `more` true when older ones are left), filtered by status and start time, paged by `before` | `GET /sindri/workflows/{slug}/runs[?status=&since=&until=&before=&offset=N&limit=M]` | `workflow_runs` (`slug`, `status`, `since`, `until`, `before`, `offset`, `limit`) | `sindri wf runs <slug> [--status S] [--since T] [--until T] [--before R] [--json]` |
 | One run with its trigger, outputs and node runs | `GET /sindri/workflow-runs/{run}` | `workflow_run_get` (`run`) | `sindri wf run-show <run> [--json]` |
 
-A running or waiting node run carries `startedAt` and `runningSeconds` (a `pending` one has neither), and a running `run_agent` step carries `activity` (never on a `for_each` item past the first) (`doing`, `since`, `agent`, `worktree`), read from what its session's hooks last wrote (issue 6293). `doing` is one of Sindri's own sentences. A session whose hooks say nothing has no `activity`.
+A running or waiting node run carries `startedAt` and `runningSeconds` (a `pending` one has neither), and a running `run_agent` step carries `activity` (never on a `for_each` item past the first) (`doing`, `since`, `agent`, `worktree`), read from what its session's hooks last wrote (issue 6293). `doing` is one of Sindri's own sentences. While a build or test run of the step waits for a build slot it is `waiting for a build slot`, with `since` the start of the wait: Sindri reads it from the launch's own wait file, and from the wait that `heavy` records for a job started inside the step's worktree (issue 6437). A session whose hooks say nothing has no `activity`.
+
+A run whose workflow has a `run_outcome` step carries `outcome` (`kind`, `text`, `by`), and `sindri wf run-show` prints it as its second line: `outcome: stopped (said by person)  <the sentence>`. The status stays `succeeded`, so read this line to know whether the work was done (issue 6358). Through a pipe the sentence is fenced, because an agent may have written it.
 
 ### Waiting for a run (issue 6379)
 

@@ -35,20 +35,18 @@
     <Button x:Name="NotFoundBack" Classes="not-found-back" Classes.shown="{Binding IsNotFound}" Content="{Binding Text.Back}" Click="OnBack"
             HorizontalAlignment="Left" AutomationProperties.Name="{Binding Text.Back}" />
 
+    <!-- First-frame header (#3136): the shell's SheetTitle leads with the title (raw id in tooltip and Details); here come the status sentence and repo at once from the row the list holds, with no skeleton. -->
+    <WrapPanel x:Name="ItemMeta" Orientation="Horizontal" IsVisible="{Binding HasHeader}">
+      <TextBlock x:Name="ItemStatusLine" Classes="caption body-strong" Text="{Binding StatusLine}" Margin="0,0,12,0" AutomationProperties.Name="{Binding StatusLine}" />
+      <TextBlock Classes="caption subtle" Text="{Binding Repo}" Margin="0,0,12,0" AutomationProperties.Name="{Binding Repo}" />
+      <StackPanel x:Name="ItemStale" Orientation="Horizontal" Spacing="4" IsVisible="{Binding IsStale}">
+        <icons:StateIcon Glyph="Stale" VerticalAlignment="Center" />
+        <TextBlock Classes="caption subtle" Text="{Binding Text.Stale}" VerticalAlignment="Center" />
+      </StackPanel>
+    </WrapPanel>
+
     <StackPanel x:Name="ItemBody" Spacing="{StaticResource Space.MD}" IsVisible="{Binding HasItem}">
-      <StackPanel Spacing="4">
-        <TextBlock x:Name="ItemTitle" Classes="detail-title" Text="{Binding Title}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Title}" />
-        <!-- F3 (owner example): the sheet leads with the title and one status sentence ("Running for 2h 56m"), then the repo,
-             what it waits for, the body and the tracker link: what decides what to do with the item. Who made it, its
-             version and the run's address are bookkeeping, so they wait behind Details, closed until asked for. -->
-        <WrapPanel x:Name="ItemMeta" Orientation="Horizontal">
-          <TextBlock x:Name="ItemStatusLine" Classes="caption body-strong" Text="{Binding StatusLine}" Margin="0,0,12,0" AutomationProperties.Name="{Binding StatusLine}" />
-          <TextBlock Classes="caption subtle" Text="{Binding Repo}" Margin="0,0,12,0" AutomationProperties.Name="{Binding Repo}" />
-          <StackPanel x:Name="ItemStale" Orientation="Horizontal" Spacing="4" IsVisible="{Binding IsStale}">
-            <icons:StateIcon Glyph="Stale" VerticalAlignment="Center" />
-            <TextBlock Classes="caption subtle" Text="{Binding Text.Stale}" VerticalAlignment="Center" />
-          </StackPanel>
-        </WrapPanel>
+      <StackPanel Spacing="4" IsVisible="{Binding HasDetailsLead}">
         <Grid Classes="row" ColumnDefinitions="110,*" IsVisible="{Binding HasWaitingOn}">
           <TextBlock Classes="caption subtle row-label" Text="{Binding Text.WaitingOn}" />
           <TextBlock x:Name="ItemWaitingOn" Grid.Column="1" Classes="mono" Text="{Binding WaitingOn}" AutomationProperties.Name="{Binding WaitingOn}" />
@@ -136,11 +134,13 @@
         </ItemsControl>
       </StackPanel>
 
-      <!-- The sandbox's Blocked list (SB-6b): what it denied the item's launches, one row per target by kind with its fix. One polite zero-width live region speaks every Allow step; Allow keeps the focus. -->
+      <!-- The sandbox's Blocked list (SB-6b): what it denied the item's launches, one row per target by kind with its fix. One polite zero-size live region shares the heading's panel so it leaves no blank line (#3136); Allow keeps the focus. -->
       <StackPanel x:Name="ItemBlocked" Spacing="8" IsVisible="{Binding Blocked.IsShown}">
-        <TextBlock Classes="eyebrow" Text="{Binding Blocked.Heading}" />
-        <TextBlock x:Name="ItemBlockedAnnouncement" Classes="caption live-region" Classes.live="{Binding Blocked.Voice.IsAnnouncing}" Width="0" Opacity="0" IsHitTestVisible="False"
-                   Text="{Binding Blocked.Voice.Announcement}" />
+        <Panel>
+          <TextBlock Classes="eyebrow" Text="{Binding Blocked.Heading}" />
+          <TextBlock x:Name="ItemBlockedAnnouncement" Classes="caption live-region" Classes.live="{Binding Blocked.Voice.IsAnnouncing}" Width="0" Height="0" Opacity="0" IsHitTestVisible="False"
+                     Text="{Binding Blocked.Voice.Announcement}" />
+        </Panel>
         <Border x:Name="ItemBlockedSummary" IsVisible="{Binding Blocked.Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding Blocked.Summary}"
                 AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
           <TextBlock Classes="body muted" Text="{Binding Blocked.Summary}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
@@ -206,10 +206,7 @@
                 <Grid ColumnDefinitions="70,*">
                   <TextBlock Classes="mono subtle" Text="{Binding Time}" />
                   <StackPanel Grid.Column="1" Spacing="2">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <TextBlock Classes="mono" Text="{Binding Type}" />
-                      <TextBlock Classes="caption subtle" Text="{Binding Actor}" />
-                    </StackPanel>
+                    <TextBlock Classes="caption subtle" Text="{Binding Heading}" TextWrapping="Wrap" />
                     <TextBlock Classes="body" Text="{Binding Line}" TextWrapping="Wrap" />
                   </StackPanel>
                 </Grid>
