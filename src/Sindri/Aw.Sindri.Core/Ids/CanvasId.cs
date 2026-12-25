@@ -14,13 +14,7 @@ public readonly partial struct CanvasId : ITypedId<CanvasId, string>
     private const string Prefix = "cnv_";
 
     /// <summary>A new id from the id port.</summary>
-    /// <param name="ids">The id port.</param>
-    /// <returns>The id.</returns>
-    public static CanvasId New(IIdGenerator ids)
-    {
-        ArgumentNullException.ThrowIfNull(ids);
-        return From(Prefix + CrockfordBase32.Encode(ids.NewId(), uppercase: false));
-    }
+    public static CanvasId New(IIdGenerator ids) => From(Prefix + CrockfordBase32.Encode(ids.NewId(), uppercase: false));
 
     private static Validation Validate(string value) =>
         Shape.IsMatch(value) ? Validation.Ok : Validation.Invalid("A page id is 'cnv_' and 26 lowercase Crockford base32 digits");
