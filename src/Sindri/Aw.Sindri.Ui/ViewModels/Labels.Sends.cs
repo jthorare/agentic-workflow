@@ -11,6 +11,15 @@ internal static partial class Labels
     /// <returns>The detail and the code.</returns>
     internal static string InstanceRefused(Error error) => $"{Capitalised(UntrustedText.Block(error.Message))} · {error.Code}";
 
+    /// <summary>A refusal or failure in plain words, with no raw error code.</summary>
+    /// <param name="error">The failure.</param>
+    /// <returns>The detail sentence alone, cleaned as untrusted text.</returns>
+    internal static string PlainRefusal(Error error)
+    {
+        var text = UntrustedText.Block(error.Message);
+        return string.IsNullOrWhiteSpace(text) ? "Something went wrong." : Capitalised(text);
+    }
+
     /// <summary>A sentence with its first letter upper-case, so a reason reads right after a lead like "Couldn't create the workflow." Only a plain first word (letters only, up to the first space) changes.</summary>
     /// <param name="text">The sentence.</param>
     /// <returns>"no run 'x'" becomes "No run 'x'"; unchanged when the first word holds anything but letters: "review.login is ...", "workflow:triage ...", "gh_token ...", "gh-2550 ...", "'docs' ...", "v2 ...", "2 runs ...".</returns>
@@ -67,10 +76,12 @@ internal static partial class Labels
 
     /// <summary>Who started a run or filed a request, in words.</summary>
     /// <param name="startedBy">The served value ("human:cli", "session:...", "service:host").</param>
-    /// <returns>"you", "an agent session", "Sindri", or the served value for any other.</returns>
+    /// <returns>"you", "the Mate", "a paired device", "an agent session", "Sindri", or the served value for any other.</returns>
     internal static string StartedByWords(string startedBy) => startedBy switch
     {
+        "human:mate" => "the Mate",
         _ when startedBy.StartsWith("human", StringComparison.Ordinal) => "you",
+        _ when startedBy.StartsWith("remote:", StringComparison.Ordinal) => "a paired device",
         "service:host" => "Sindri",
         _ when startedBy.StartsWith("service:", StringComparison.Ordinal) => "Sindri's " + startedBy["service:".Length..] + " service",
         _ when startedBy.StartsWith("session:", StringComparison.Ordinal) => "an agent session",

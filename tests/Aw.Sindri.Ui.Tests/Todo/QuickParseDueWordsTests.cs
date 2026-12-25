@@ -33,6 +33,8 @@ public sealed class QuickParseDueWordsTests
     [InlineData("11-10")]
     [InlineData("02-29")]
     [InlineData("2026-11-10")]
+    [InlineData("next fri")]
+    [InlineData("Dec 5")]
     public void A_word_the_CLI_reads_is_the_same_date_in_the_box(string word)
     {
         var expected = DueWords.Resolve(word, _today);

@@ -6,8 +6,17 @@ namespace Aw.Sindri.Infrastructure.Launch;
 
 internal sealed partial class LaunchFileStore
 {
+    public LaunchLockWait? LockWait(LaunchId launch) => OwnLockWait(launch) ?? SlotWait(launch);
+
+    // why: a build the agent starts with a plain 'heavy' writes no file of the launch; 'heavy' records it by folder, and the
+    //      launch's worktree is that folder (#6437). The writer of that record is checked to be alive, so it counts as seen now.
+    private LaunchLockWait? SlotWait(LaunchId launch) =>
+        waits is not null && SessionNote(launch) is { Worktree.Length: > 0 } note && waits.WaitingSince(note.Worktree) is { } since
+            ? new LaunchLockWait("heavy-job", since, (clock ?? TimeProvider.System).GetUtcNow())
+            : null;
+
     // why: the session writes this file, so only the two lock names and a plain epoch are read; anything else is no wait.
-    public LaunchLockWait? LockWait(LaunchId launch)
+    private LaunchLockWait? OwnLockWait(LaunchId launch)
     {
         var path = Path.Combine(options.LaunchesDirectory, LaunchFiles.LockWaitName(launch));
         try
