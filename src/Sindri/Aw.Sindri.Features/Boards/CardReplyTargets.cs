@@ -94,6 +94,22 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         return last is null ? none : (last.Id, Token("wait", "launch:" + last.Id.Value, 0));
     }
 
+    /// <summary>The launches of one conversation: the given one and every launch that shares a session id with it.</summary>
+    internal async ValueTask<Result<IReadOnlySet<string>>> Conversation(string launch, CancellationToken cancellationToken)
+    {
+        var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
+        if (listed.IsError)
+        {
+            return listed.Error;
+        }
+
+        var sessions = Ids(listed.Value.Where(l => string.Equals(l.Id.Value, launch, StringComparison.Ordinal))).ToHashSet(StringComparer.Ordinal);
+        return Results.Success<IReadOnlySet<string>>(listed.Value.Where(l => Ids([l]).Any(sessions.Contains)).Select(static l => l.Id.Value).Append(launch).ToHashSet(StringComparer.Ordinal));
+    }
+
+    private static IEnumerable<string> Ids(IEnumerable<LaunchRow> launches) =>
+        launches.SelectMany(static l => new[] { l.SessionId?.Value, l.ReportedSessionId?.Value }).OfType<string>();
+
     private static HashSet<string> Sessions(BoardCardDetail detail) =>
         detail.Links.Where(static l => string.Equals(l.Kind, nameof(BoardCardLinkKind.Session), StringComparison.OrdinalIgnoreCase))
             .Select(static l => l.Reference[(l.Reference.LastIndexOfAny(['/', ':']) + 1)..]).ToHashSet(StringComparer.Ordinal);

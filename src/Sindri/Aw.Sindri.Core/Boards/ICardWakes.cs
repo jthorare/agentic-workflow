@@ -35,6 +35,13 @@ public interface ICardWakes
     /// <returns>Success.</returns>
     public ValueTask<Result<Unit>> Requeue(string request, CancellationToken cancellationToken);
 
+    /// <summary>Takes that waiting message and marks it as being sent, unless another message of the card is in flight.</summary>
+    /// <param name="card">The card.</param>
+    /// <param name="request">The message's request id.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>The message, or null when it may not go.</returns>
+    public ValueTask<Result<CardWake?>> Next(BoardCardId card, string request, CancellationToken cancellationToken);
+
     /// <summary>Notes the launch a message being sent goes to.</summary>
     /// <param name="request">The message's request id.</param>
     /// <param name="launch">The launch.</param>

@@ -447,3 +447,6 @@ Aw.Sindri.Core.Profile.WorkflowAgentSettings.MinFreeMemory.get -> string?
 Aw.Sindri.Core.Profile.WorkflowAgentSettings.MinFreeMemory.init -> void
 Aw.Sindri.Core.Launch.MemoryWaits
 const Aw.Sindri.Core.Launch.MemoryWaits.Sentence = "Waits for memory: " -> string!
+Aw.Sindri.Core.Boards.ICardWakes.Next(Aw.Sindri.Core.Ids.BoardCardId card, string! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.CardWake?>>
+Aw.Sindri.Core.Boards.NewCardWake.Launch.get -> string?
+Aw.Sindri.Core.Boards.NewCardWake.Launch.init -> void
