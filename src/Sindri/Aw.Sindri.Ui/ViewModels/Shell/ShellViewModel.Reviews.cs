@@ -28,9 +28,14 @@ internal sealed partial class ShellViewModel
     // A review link opens one PR's page over the Reviews list, not a sheet.
     private void OpenReviewPage(string repo, int number)
     {
-        if (IsSheetOpen)
+        if (IsSheetOpen || (_sheetOpened && _sheetPage == PageId.Reviews))
         {
-            CloseSheet();
+            if (KeepsTypedSheet())
+            {
+                return;
+            }
+
+            CloseSheet();   // one waiting over Reviews would come back over this PR
         }
 
         GoTo(PageId.Reviews);
@@ -72,15 +77,15 @@ internal sealed partial class ShellViewModel
     {
         ReviewPage.FixRequested += (_, e) =>
         {
-            OpenSheet(DeepLink.FixTaskSheet);
-            if (Health.ApiUrl() is { } url)
+            // why: every finding shares one link, so OpenSheet takes a second ask for the same sheet and would not ask
+            if (!KeepsTypedSheet() && OpenSheet(DeepLink.FixTaskSheet) && Health.ApiUrl() is { } url)
             {
                 ReviewFix.Open(url, e);
             }
         };
         ReviewFix.Closed += (_, e) =>
         {
-            if (IsSheetOpen)
+            if (_sheetOpened && IsFixTaskSheet)
             {
                 CloseSheet();
             }
@@ -103,8 +108,10 @@ internal sealed partial class ShellViewModel
         ReviewFix = new ReviewFixSheetViewModel(_api, _clock);
         Reviews.LibraryRequested += (_, _) =>
         {
-            OpenSheet(DeepLink.LibrarySheet);
-            OpenerLibrary = true;
+            if (OpenSheet(DeepLink.LibrarySheet))
+            {
+                OpenerLibrary = true;
+            }
         };
         InitReviewFix();
         ReviewPage.BackRequested += (_, _) => CloseReviewPage();
