@@ -10,6 +10,6 @@ internal sealed partial record FencePlan
     internal static FencePlan BoardBinding { get; } = new("sindri:board",
     [
         new("binding.actionName"), new("binding.filter.issueKeyPrefix"), new("binding.filter.sourceKind"),
-        new("binding.filter.titleContains"), new("binding.inputMap", EveryString: true),
+        new("binding.filter.titleContains"), new("binding.inputMap", EveryString: true), Column("binding.column"), Column("binding.outcomeDestination"),
     ]);
 }

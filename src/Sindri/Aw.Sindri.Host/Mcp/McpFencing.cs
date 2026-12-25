@@ -3,6 +3,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Context.Core.Trust;
+using Aw.Sindri.Core.Boards;
 using Aw.Kernel.Json;
 
 namespace Aw.Sindri.Host.Mcp;
@@ -64,7 +65,7 @@ internal static class McpFencing
         var last = depth == path.Length - 1;
         if (last)
         {
-            FenceLeaf(owner, segment, child, field, source);
+            Leaf(owner, segment, child, field, source);
         }
         else if (many)
         {
@@ -77,6 +78,17 @@ internal static class McpFencing
         {
             Fence(child, field, path, depth + 1, source);
         }
+    }
+
+    private static void Leaf(JsonObject owner, string segment, JsonNode child, FenceField field, string source)
+    {
+        if (field.ColumnName)
+        {
+            MarkIf(owner, FenceColumns(owner, segment.TrimEnd('[', ']'), child, source));
+            return;
+        }
+
+        FenceLeaf(owner, segment, child, field, source);
     }
 
     private static void FenceLeaf(JsonObject owner, string segment, JsonNode child, FenceField field, string source)
@@ -158,6 +170,40 @@ internal static class McpFencing
         }
 
         return any;
+    }
+
+    // why: the default board's column names are Sindri's own words and stay plain; any other name was typed by somebody
+    private static bool FenceColumns(JsonObject owner, string name, JsonNode child, string source)
+    {
+        var any = false;
+        if (child is JsonArray names)
+        {
+            for (var i = 0; i < names.Count; i++)
+            {
+                if (IsTyped(names[i], out var typed))
+                {
+                    (names[i], any) = (UntrustedFence.Wrap(source, author: null, typed), true);
+                }
+            }
+        }
+        else if (IsTyped(child, out var text))
+        {
+            (owner[name], any) = (UntrustedFence.Wrap(source, author: null, text), true);
+        }
+
+        return any;
+    }
+
+    private static bool IsTyped(JsonNode? node, out string name)
+    {
+        name = string.Empty;
+        if (node is not JsonValue value || !value.TryGetValue<string>(out var text))
+        {
+            return false;
+        }
+
+        name = text;
+        return !DefaultBoard.Columns.Contains(text, StringComparer.Ordinal);
     }
 
     private static void MarkIf(JsonObject owner, bool fenced)

@@ -74,7 +74,7 @@ internal sealed class SetBoardLayoutService(BoardBindings bindings, ITextScrubbe
         var result = new List<string>(raw.Count);
         foreach (var item in raw)
         {
-            var clean = scrubber.Scrub(item.Trim()).Trim();
+            var clean = scrubber.Scrub(item?.Trim() ?? string.Empty).Trim();   // a JSON null is refused like an empty name
             if (clean.Length is 0 or > MaxColumnName || clean.Any(char.IsControl)) { return SindriErrors.InvalidInput.With(string.Create(CultureInfo.InvariantCulture, $"a column name is 1 to {MaxColumnName} characters on one line")); }
             if (!seen.Add(clean)) { return SindriErrors.InvalidInput.With($"duplicate column '{clean}'"); }
             result.Add(clean);
@@ -90,7 +90,7 @@ internal sealed class SetBoardLayoutService(BoardBindings bindings, ITextScrubbe
         foreach (var (oldKey, newVal) in raw)
         {
             var oldExact = before.FirstOrDefault(c => string.Equals(c, oldKey.Trim(), StringComparison.OrdinalIgnoreCase));
-            var newExact = after.FirstOrDefault(c => string.Equals(c, newVal.Trim(), StringComparison.OrdinalIgnoreCase));
+            var newExact = after.FirstOrDefault(c => string.Equals(c, newVal?.Trim(), StringComparison.OrdinalIgnoreCase));
             if (oldExact is null || newExact is null) { return SindriErrors.InvalidInput.With($"column rename '{oldKey}' -> '{newVal}' does not match the board's columns"); }
             if (string.Equals(oldExact, newExact, StringComparison.Ordinal)) { continue; }
             if (!renames.TryAdd(oldExact, newExact) || !targets.Add(newExact)) { return SindriErrors.InvalidInput.With($"conflicting column rename for '{newExact}'"); }
@@ -104,7 +104,9 @@ internal sealed class SetBoardLayoutService(BoardBindings bindings, ITextScrubbe
         var cards = await bindings.Views.Where<BoardCardRow>(ViewNames.BoardCards, ViewColumn.Board, board.Id.Value, cancellationToken).ConfigureAwait(false);
         if (cards.IsError) { return cards.Error; }
         var kept = new HashSet<string>(after, StringComparer.OrdinalIgnoreCase);
-        var blocker = cards.Value.FirstOrDefault(c => !c.Archived && !kept.Contains(c.Column) && (renames is null || !renames.ContainsKey(c.Column)));
+        // a column whose name another one takes is removed as well, unless it moves to a new name itself
+        var taken = new HashSet<string>(renames?.Values ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+        var blocker = cards.Value.FirstOrDefault(c => !c.Archived && (!kept.Contains(c.Column) || taken.Contains(c.Column)) && (renames is null || !renames.ContainsKey(c.Column)));
         return blocker is null ? null : SindriErrors.InvalidInput.With($"Move cards out of '{blocker.Column}' before removing it");
     }
 }
