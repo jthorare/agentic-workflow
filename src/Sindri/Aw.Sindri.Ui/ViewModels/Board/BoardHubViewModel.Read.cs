@@ -177,13 +177,19 @@ internal sealed partial class BoardHubViewModel
         LeftBehind = _radarStale ? 0 : composed.LeftBehind;
         (BoardIcon, BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Icon), BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly));
         HasBoard = true;
-        if (IsSettingsOpen) { FollowSettingsLayout(); }
-        OnChanged(nameof(BoardDisplayName));
+        ShowBoardIdentity();
         RecomputeStripMetrics();
         SyncDetailChat(SelectedCard);
         _ = LoadReplies(CancellationToken.None);
         Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(ShowsRadarPill), nameof(IsStale));
         RefreshLinkPr();
+    }
+
+    // the icon and name shown in the top line, and the open settings panel that edits them
+    private void ShowBoardIdentity()
+    {
+        if (IsSettingsOpen) { FollowSettingsLayout(); }
+        OnChanged(nameof(BoardDisplayName));
     }
 
     // every card the board shows, and how many of them are only a pull request
