@@ -94,10 +94,11 @@
           <ItemsControl x:Name="ProjectSourcesList" ItemsSource="{Binding Sources}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="x:String">
+              <DataTemplate x:DataType="pvm:ProjectSourceChip">
                 <Border Name="ProjectSourceChip" BorderThickness="1" BorderBrush="{DynamicResource Brush.HairlineStrong}" CornerRadius="{StaticResource Radius.XS}" Padding="6,1" Margin="0,0,6,6"
-                        AutomationProperties.Name="{Binding}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-                  <TextBlock Classes="caption" Text="{Binding}" AutomationProperties.AccessibilityView="Raw" />
+                        ToolTip.Tip="{Binding Tooltip}"
+                        AutomationProperties.Name="{Binding Text}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                  <TextBlock Classes="caption" Text="{Binding Text}" AutomationProperties.AccessibilityView="Raw" />
                 </Border>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

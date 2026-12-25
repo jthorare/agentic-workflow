@@ -36,11 +36,12 @@ internal static class ProjectSourceText
         return new Typed(branches.Value.Count > 0 ? branches.Value : null, items.Value.Count > 0 ? items.Value : null, branches.Problem ?? items.Problem);
     }
 
-    /// <summary>The chips of a card: its branch lines, then its item ids.</summary>
+    /// <summary>The chips of a card: its branch lines, then its items.</summary>
     /// <param name="branches">The card's branches, or null.</param>
     /// <param name="items">The card's item ids, or null.</param>
-    /// <returns>One chip text each.</returns>
-    internal static IReadOnlyList<string> Chips(IReadOnlyList<ProjectBranchView>? branches, IReadOnlyList<string>? items) => [.. Lines(branches), .. items ?? []];
+    /// <returns>One chip each.</returns>
+    internal static IReadOnlyList<ProjectSourceChip> Chips(IReadOnlyList<ProjectBranchView>? branches, IReadOnlyList<string>? items) =>
+        [.. Lines(branches).Select(static line => new ProjectSourceChip(line)), .. (items ?? []).Select(static id => new ProjectSourceChip(id))];
 
     /// <summary>Reads the branches field.</summary>
     /// <param name="text">The field, one branch per line.</param>
