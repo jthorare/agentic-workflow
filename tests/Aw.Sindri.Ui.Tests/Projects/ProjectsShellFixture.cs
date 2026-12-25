@@ -13,7 +13,7 @@ internal sealed class ProjectsShellFixture
 {
     private readonly InMemoryEndpointRecords _records = new();
 
-    internal FakeSindriApi Server { get; } = new() { Catalog = RouteAnswer.Api("commands", "catalog"), NeedsYouView = RouteAnswer.Api("needs-you", "empty") };
+    internal FakeSindriApi Server { get; } = new() { Catalog = RouteAnswer.Api("commands", "catalog"), NeedsYouView = RouteAnswer.Api("needs-you", "empty"), SessionAnswer = RouteAnswer.Api("sessions", "empty") };
 
     internal FakeLauncher Launcher { get; } = new();
 

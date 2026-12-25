@@ -17,6 +17,7 @@ internal sealed class ProjectRowActionViewModel(
     private long _version;
     private bool _hiding;
     private bool _finished;
+    private string? _openedState;
     private int _generation;
 
     internal event EventHandler<ValueEventArgs<string>>? Closed;
@@ -47,7 +48,8 @@ internal sealed class ProjectRowActionViewModel(
         Start(card, Labels.ProjectStatePickerHeading(UntrustedText.Line(card.Name)), statePicker: true);
         (IsLinearOwnedState, Message) = (!owned, owned ? string.Empty : hidden ? Labels.ProjectStateHidden : Labels.ProjectStateOwnedByLinear);
         Choices = owned ? ProjectStateChoice.All : [];
-        Picked = owned ? ProjectStateChoice.All.FirstOrDefault(s => string.Equals(s.Value, card.State, StringComparison.Ordinal)) ?? ProjectStateChoice.All[0] : null;
+        _openedState = card.State;
+        Picked = owned ? ProjectStateChoice.All.FirstOrDefault(s => string.Equals(s.Value, card.State, StringComparison.Ordinal)) : null;
         NotifyModes();
     }
 
@@ -113,6 +115,7 @@ internal sealed class ProjectRowActionViewModel(
     private Task ConfirmState(CancellationToken ct)
     {
         if (Picked is not { } choice) { return Task.CompletedTask; }
+        if (string.Equals(choice.Value, _openedState, StringComparison.Ordinal)) { Close(); return Task.CompletedTask; }
         var (id, name, version) = (_id, _name, _version);
         return Send((url, t) => api.ChangeProject(url, id, new ProjectChange(version, State: choice.Value), t), t => onStateSaved(id, Labels.ProjectSaved(name), t), ct);
     }
@@ -159,7 +162,7 @@ internal sealed class ProjectRowActionViewModel(
         if (!string.Equals(error.Code, Conflict, StringComparison.Ordinal)) { Error = Labels.ProjectWriteFailed(error); return; }
         Error = Labels.ProjectChangedElsewhere;
         var fresh = await api.Project(url, id, cancellationToken).ConfigureAwait(true);
-        if (fresh.IsSuccess && gen == _generation) { _version = fresh.Value.Project.Version; }
+        if (fresh.IsSuccess && gen == _generation) { (_version, _openedState) = (fresh.Value.Project.Version, fresh.Value.Project.State); }
     }
 
     private void ApplyFilter(string filter)

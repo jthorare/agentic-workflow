@@ -145,13 +145,12 @@ public sealed class ProjectsPaletteTests
     public Task Closing_sheet_while_loading_clears_pending_row_action() => UiThread.Run(async () =>
     {
         var shell = await _f.OnProjects(Token);
-        _f.Server.ProjectAnswers[Mobile] = RouteAnswer.Problem(HttpStatusCode.NotFound, "SND-PROJECT-404", "gone");
+        var gate = _f.Server.ProjectGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Assert.True(shell.Projects.Select(Mobile));
 
         Assert.True(shell.Projects.Press("Delete"));
         shell.CloseSheet();
-        _ = _f.Server.ProjectAnswers.Remove(Mobile);
-        shell.Navigate(new DeepLink(DeepLinkKind.Project, Mobile));
+        gate.SetResult();
         await ProjectsShellFixture.Until(() => shell.ProjectSheet.IsShown, Token);
 
         Assert.False(shell.ProjectSheet.IsConfirmingRemove);

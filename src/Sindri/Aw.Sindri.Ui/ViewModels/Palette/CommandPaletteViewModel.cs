@@ -44,6 +44,9 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     /// <summary>Builds dynamic Projects entries when the palette opens (#2964); null leaves them out.</summary>
     internal Func<(IReadOnlyList<PaletteEntry> Actions, IReadOnlyList<PaletteEntry> GoTo)>? ProjectEntries { get; init; }
 
+    /// <summary>Asks for the projects again as the palette opens; null asks for nothing.</summary>
+    internal Action? ReadProjects { get; init; }
+
     /// <summary>Shows Settings filtered to the words it is given (a Settings entry runs it); null leaves the Settings section out (#3362).</summary>
     internal Action<string>? OpenSetting { get; init; }
 
@@ -117,6 +120,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     {
         _all ??= Build();
         _agents = [];   // those of the last open may be gone
+        ReadProjects?.Invoke();
         _dynamic = ProjectEntries?.Invoke() ?? ([], []);
         Query = string.Empty;
         IsOpen = true;

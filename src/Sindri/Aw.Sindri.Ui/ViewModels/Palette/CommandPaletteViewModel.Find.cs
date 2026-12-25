@@ -48,11 +48,18 @@ internal sealed partial class CommandPaletteViewModel
         }
 
         _agents = rows;
-        var (held, follows) = (Selected?.Id, FollowsSelection);
+        Refilter();
+    }
+
+    // Filters again after a read landed, so that Enter runs what was highlighted before it. The label must match too: a Projects
+    // action keeps its id when its project changes.
+    private void Refilter()
+    {
+        var (held, follows) = (Selected, FollowsSelection);
         Filter();
-        if (Entries.FirstOrDefault(e => string.Equals(e.Id, held, StringComparison.Ordinal)) is { } same)
+        if (Entries.FirstOrDefault(e => string.Equals(e.Id, held?.Id, StringComparison.Ordinal) && string.Equals(e.Label, held?.Label, StringComparison.Ordinal)) is { } same)
         {
-            (FollowsSelection, Selected) = (follows, same);   // Enter runs what was highlighted before the read landed
+            (FollowsSelection, Selected) = (follows, same);
             Announce();
         }
     }

@@ -72,15 +72,23 @@ internal sealed partial class FakeSindriApi
         return Answer<ProjectLinearList>(api, ProjectRoutes.Linear, LinearAnswer);
     }
 
-    public Task<Result<ProjectOne>> Project(Uri api, string id, CancellationToken cancellationToken)
+    /// <summary>When set, one project's read waits for it: the sheet stays loading until the test completes it.</summary>
+    public TaskCompletionSource? ProjectGate { get; set; }
+
+    public async Task<Result<ProjectOne>> Project(Uri api, string id, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
             _projectsRead.Add(id);
         }
 
+        if (ProjectGate is { } gate)
+        {
+            await gate.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         var answer = ProjectAnswers.TryGetValue(id, out var own) ? own : RouteAnswer.Api("projects-id", "attached");
-        return Task.FromResult(Answer<ProjectOne>(api, ProjectRoutes.One(id), answer));
+        return Answer<ProjectOne>(api, ProjectRoutes.One(id), answer);
     }
 
     public Task<Result<ProjectAcceptedView>> ChangeProject(Uri api, string id, ProjectChange change, CancellationToken cancellationToken) =>
