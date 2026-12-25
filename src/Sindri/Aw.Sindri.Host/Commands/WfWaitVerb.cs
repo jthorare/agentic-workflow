@@ -115,6 +115,11 @@ internal sealed class WfWaitVerb(ControlPlaneClient client, Output output, TimeS
             _ = text.Append(CultureInfo.InvariantCulture, $"error: {SafeText.Escape(error)}\n");
         }
 
+        if (answer.Outcome is { } outcome)
+        {
+            _ = text.Append(CultureInfo.InvariantCulture, $"outcome: {SafeText.Escape(outcome.Kind)} (said by {SafeText.Escape(outcome.By)})  {SafeText.Escape(outcome.Text)}\n");
+        }
+
         if (answer.Outputs is { } outputs)
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"outputs: {SafeText.Escape(outputs.ToJsonString())}\n");

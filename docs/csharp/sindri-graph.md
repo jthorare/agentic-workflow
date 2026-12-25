@@ -288,7 +288,7 @@ A running or waiting node run carries `startedAt` and `runningSeconds` (a `pendi
 |---|---|---|---|
 | Returns when the run asks something or ends | `GET /sindri/workflow-runs/{run}/wait[?timeoutSeconds=N&after=V]` | `workflow_wait` (`run`, `timeoutSeconds`, `after`) | `sindri wf wait <run> [--timeout 5m] [--after V] [--json]` |
 
-One call waits 1 to 600 seconds (default 300). The answer is `{run, status, questions, outputs, error, timedOut, reason, waitedSeconds}`. A question is `{run, node, item, ask, question, choices, observed, recommended, freeText}`. `ask` is the question's version, its ledger sequence. Pass the highest one as `after`, so a question you saw does not end the next wait.
+One call waits 1 to 600 seconds (default 300). The answer is `{run, status, questions, outputs, error, outcome, timedOut, reason, waitedSeconds}`. `outcome` (`kind`, `text`, `by`) is how an ended run says it ended, as the run read gives it: a run answered "stop" has the status `succeeded` and the outcome `stopped`, so read it before you take the work as done (issue 6358). A question is `{run, node, item, ask, question, choices, observed, recommended, freeText}`. `ask` is the question's version, its ledger sequence. Pass the highest one as `after`, so a question you saw does not end the next wait.
 
 | `reason` | What happened |
 |---|---|

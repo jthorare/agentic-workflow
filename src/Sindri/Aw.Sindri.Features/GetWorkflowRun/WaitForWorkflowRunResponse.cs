@@ -63,7 +63,7 @@ internal sealed record WaitForWorkflowRunResponse(
     {
         if (read.Status == RunText.Of(WorkflowRunStatus.Succeeded) || read.Status == RunText.Of(WorkflowRunStatus.Failed) || read.Status == RunText.Of(WorkflowRunStatus.Cancelled))
         {
-            return new(read.Id, read.Status, [], read.Outputs, read.Error, TimedOut: false, Ended, waitedSeconds);
+            return new(read.Id, read.Status, [], read.Outputs, read.Error, TimedOut: false, Ended, waitedSeconds) { Outcome = read.Outcome };
         }
 
         // why: the runs are read one after another, so a newer question may show in one and not yet in an earlier one; the caller's next 'after' would pass that one by
