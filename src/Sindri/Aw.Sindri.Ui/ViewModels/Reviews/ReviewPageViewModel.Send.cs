@@ -80,7 +80,7 @@ internal sealed partial class ReviewPageViewModel
         }
         else if (draft.IsUnread && !_viewedUnread)
         {
-            draft.Recover(_storedDraft);
+            _ = draft.Recover(_storedDraft);
         }
 
         Draft = draft;
