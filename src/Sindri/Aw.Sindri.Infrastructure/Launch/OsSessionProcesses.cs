@@ -48,7 +48,7 @@ internal sealed class OsSessionProcesses : ISessionProcesses
     {
         try
         {
-            var rows = new List<SessionProcess>();
+            List<SessionProcess> rows = [];
             foreach (var directory in Directory.EnumerateDirectories("/proc"))
             {
                 if (int.TryParse(Path.GetFileName(directory), NumberStyles.None, CultureInfo.InvariantCulture, out var pid) && ProcRow(pid) is { } row)
@@ -69,7 +69,8 @@ internal sealed class OsSessionProcesses : ISessionProcesses
     {
         var directory = "/proc/" + Text(pid);
         if (ProcFiles.Stat(directory + "/stat") is not { Fields: { Length: > StartField } fields }
-            || fields[StateField] is "Z" or "X"
+            || string.Equals(fields[StateField], "Z", StringComparison.Ordinal)
+            || string.Equals(fields[StateField], "X", StringComparison.Ordinal)
             || ProcFiles.RealUid(directory + "/status") != _ownUid)
         {
             return null;

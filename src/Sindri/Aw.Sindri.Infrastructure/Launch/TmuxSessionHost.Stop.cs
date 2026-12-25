@@ -15,9 +15,9 @@ internal sealed partial class TmuxSessionHost
         ArgumentNullException.ThrowIfNull(host);
         try
         {
-            var processes = await Processes(host.Name, Target(host), cancellationToken).ConfigureAwait(false);
+            var tree = await Processes(host.Name, Target(host), cancellationToken).ConfigureAwait(false);
             var killed = await KillSession(host, cancellationToken).ConfigureAwait(false);
-            if (killed.IsSuccess && processes is not null && !await processes.End().ConfigureAwait(false))
+            if (killed.IsSuccess && tree is not null && !await tree.End().ConfigureAwait(false))
             {
                 Warn($"processes of {host.Name} may still run after it was ended");
             }

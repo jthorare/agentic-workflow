@@ -10,28 +10,55 @@ internal static class SharedServers
     {
         ArgumentNullException.ThrowIfNull(commandLine);
         var words = commandLine.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return CompilerServer(words) || MSBuildNode(words) || RazorServer(words) || SindriServe(words);
+        var at = ProgramAt(words);
+        if (at < 0)
+        {
+            return false;
+        }
+
+        return Others(Named(words[at]), words[(at + 1)..]);
     }
 
-    // why: the program and its pipe argument, not the name alone: an agent's prompt may mention the server
-    private static bool CompilerServer(string[] words) =>
-        words.Any(static word => Program(word, "VBCSCompiler")) && words.Any(static word => word.StartsWith("-pipename:", StringComparison.OrdinalIgnoreCase));
+    private static bool Others(string program, string[] arguments)
+    {
+        if (string.Equals(program, "MSBuild", StringComparison.Ordinal))
+        {
+            return ServerNode(arguments);
+        }
 
-    private static bool MSBuildNode(string[] words) =>
-        words.Any(static word => Switch(word, "nodemode:8"))
-        || (words.Any(static word => SwitchStart(word, "nodemode:")) && words.Any(static word => Switch(word, "nodeReuse:true") || Switch(word, "nr:true")));
+        if (string.Equals(program, "rzc", StringComparison.Ordinal))
+        {
+            return arguments.Contains("server", StringComparer.Ordinal);
+        }
 
-    private static bool RazorServer(string[] words) =>
-        words.Any(static word => Program(word, "rzc")) && words.Contains("server", StringComparer.Ordinal);
+        return string.Equals(program, "VBCSCompiler", StringComparison.Ordinal)
+            || (string.Equals(program, "sindri", StringComparison.Ordinal) && arguments.Length > 0 && string.Equals(arguments[0], "serve", StringComparison.Ordinal));
+    }
 
-    private static bool SindriServe(string[] words) =>
-        words.Zip(words.Skip(1)).Any(static pair => Program(pair.First, "sindri") && string.Equals(pair.Second, "serve", StringComparison.Ordinal));
+    // why: the program that runs, never a word further on: a prompt or a shell's command text may name a server.
+    // It is the first word, or for 'dotnet' the first assembly after it.
+    private static int ProgramAt(string[] words)
+    {
+        if (words.Length == 0)
+        {
+            return -1;
+        }
 
-    private static bool Program(string word, string name)
+        return string.Equals(Named(words[0]), "dotnet", StringComparison.Ordinal)
+            ? Array.FindIndex(words, static word => word.EndsWith(".dll", StringComparison.Ordinal))
+            : 0;
+    }
+
+    private static string Named(string word)
     {
         var file = word[(word.LastIndexOf('/') + 1)..];
-        return string.Equals(file, name, StringComparison.Ordinal) || string.Equals(file, name + ".dll", StringComparison.Ordinal);
+        return file.EndsWith(".dll", StringComparison.Ordinal) ? file[..^".dll".Length] : file;
     }
+
+    // why: a node mode says it is a helper: a build run with node reuse on is not one
+    private static bool ServerNode(string[] arguments) =>
+        arguments.Any(static word => Switch(word, "nodemode:8"))
+        || (arguments.Any(static word => SwitchStart(word, "nodemode:")) && arguments.Any(static word => Switch(word, "nodeReuse:true") || Switch(word, "nr:true")));
 
     private static bool Switch(string word, string name) =>
         word[0] is '/' or '-' && word.AsSpan(1).Equals(name, StringComparison.OrdinalIgnoreCase);

@@ -1,4 +1,5 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Testing;
 using Aw.Sindri.Infrastructure.Launch;
 
 namespace Aw.Sindri.Tests.Launch;
@@ -15,7 +16,20 @@ public sealed class SessionProcessTreeTests
 
         Assert.False(await tree.End());
 
-        Assert.Equal([10, 11, 12], processes.Signalled.Distinct().Order());
+        Expect.Sequence([10, 11, 12], processes.Signalled.Distinct().Order());
+    }
+
+    [Fact]
+    public async Task A_shared_server_and_what_it_started_are_left_but_never_the_panes_own_program()
+    {
+        var processes = new FakeProcesses([new(10, 1, 100), new(11, 10, 101), new(12, 11, 102), new(13, 10, 103)]);
+        processes.Commands[10] = "/made/up/VBCSCompiler";
+        processes.Commands[11] = "dotnet exec /made/up/VBCSCompiler.dll -pipename:x";
+        var tree = Tree(processes);
+
+        Assert.False(await tree.End());
+
+        Expect.Sequence([10, 13], processes.Signalled.Distinct().Order());
     }
 
     [Fact]
@@ -58,12 +72,14 @@ public sealed class SessionProcessTreeTests
 
         public List<int> Signalled { get; } = [];
 
+        public Dictionary<int, string> Commands { get; } = [];
+
         public IReadOnlyList<SessionProcess>? Table(CancellationToken cancellationToken) => Rows;
 
         public SessionProcess? One(int pid, CancellationToken cancellationToken) =>
             Now ?? Rows?.Where(row => row.Pid == pid).Select(static row => (SessionProcess?)row).FirstOrDefault();
 
-        public string? CommandLine(int pid, CancellationToken cancellationToken) => "made-up";
+        public string? CommandLine(int pid, CancellationToken cancellationToken) => Commands.GetValueOrDefault(pid, "made-up");
 
         public void Signal(int pid, int signal) => Signalled.Add(pid);
     }

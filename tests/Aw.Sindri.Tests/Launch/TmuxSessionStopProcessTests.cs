@@ -13,7 +13,7 @@ namespace Aw.Sindri.Tests.Launch;
 public sealed class TmuxSessionStopProcessTests : IDisposable
 {
     // why: a command of its own group and session that ignores the hang-up, as an agent's tool starts its commands; it ends by itself after 60 s
-    private const string Detached = "use POSIX qw(setsid); setsid(); $SIG{HUP} = q(IGNORE); $SIG{TERM} = q(IGNORE) if $ARGV[1] eq q(deaf); open(F, q(>), qq($ARGV[0].tmp)); print F $$; close(F); rename(qq($ARGV[0].tmp), $ARGV[0]); sleep 60";
+    private const string Detached = "use POSIX qw(setsid); setsid(); $SIG{HUP} = q(IGNORE); $SIG{TERM} = q(IGNORE) if $ARGV[1] eq q(deaf); open(F, q(>), qq($ARGV[0].tmp)); print F $$; close(F); rename(qq($ARGV[0].tmp), $ARGV[0]); exec { q(sleep) } q(/made/up/VBCSCompiler), 60 if $ARGV[1] eq q(server); sleep 60";
     private static readonly TimeSpan _deadline = TimeSpan.FromSeconds(4);
     private readonly PrivateTmux _tmux = new();
 
@@ -32,12 +32,11 @@ public sealed class TmuxSessionStopProcessTests : IDisposable
         Expect.True(await IsGone(pid));
     }
 
-    [Theory]
-    [InlineData("/usr/share/dotnet/VBCSCompiler.dll -pipename:made-up")]
-    [InlineData("/usr/share/dotnet/MSBuild.dll /nodemode:1 /nodeReuse:true")]
-    public async Task Stop_leaves_a_shared_compiler_server_running(string argument)
+    [Fact]
+    public async Task Stop_leaves_a_shared_compiler_server_running()
     {
-        var (host, session, pid) = await StartWith("snd-shared", "polite", argument);
+        var (host, session, pid) = await StartWith("snd-shared", "server");
+        await Task.Delay(500, TestContext.Current.CancellationToken);   // the pid is written just before the program takes the server's name
 
         _ = await host.Stop(session, CancellationToken.None);
 
@@ -55,10 +54,10 @@ public sealed class TmuxSessionStopProcessTests : IDisposable
         Expect.True(IsRunning(other));
     }
 
-    private async Task<(TmuxSessionHost Host, HostRef Session, int Pid)> StartWith(string name, string manners, string extra = "")
+    private async Task<(TmuxSessionHost Host, HostRef Session, int Pid)> StartWith(string name, string manners)
     {
         var pidFile = Path.Combine(_tmux.Scratch, name + ".pid");
-        var script = $"perl -e '{Detached}' '{pidFile}' {manners} {extra} >/dev/null 2>&1 & sleep 60";
+        var script = $"perl -e '{Detached}' '{pidFile}' {manners} >/dev/null 2>&1 & sleep 60";
         var host = new TmuxSessionHost(_tmux.Options);
         var started = await host.Start(new HostSession(name, _tmux.Scratch, ["sh", "-c", script], new Dictionary<string, string>(StringComparer.Ordinal)), _deadline, CancellationToken.None);
         Expect.True(started.IsSuccess);

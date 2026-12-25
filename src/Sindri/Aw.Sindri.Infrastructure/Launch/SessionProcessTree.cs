@@ -31,7 +31,8 @@ internal sealed class SessionProcessTree
         }
 
         var tree = new SessionProcessTree(processes);
-        tree.Add(table, table.Where(process => roots.Contains(process.Pid)), cancellationToken);
+        tree.TakeRoots(table, roots);
+        tree.Grow(table, cancellationToken);
         return tree;
     }
 
@@ -55,11 +56,24 @@ internal sealed class SessionProcessTree
         return await Gone(Patience ?? _killGrace).ConfigureAwait(false);
     }
 
-    // Takes the seeds and their descendants. A shared server, or a process whose command line can't be read, is left with all under it.
-    private void Add(IReadOnlyList<SessionProcess> table, IEnumerable<SessionProcess> seeds, CancellationToken cancellationToken)
+    // why: a pane's program is the session itself, whatever its arguments (a prompt) say, so it is never taken for a shared server
+    private void TakeRoots(IReadOnlyList<SessionProcess> table, IReadOnlyCollection<int> roots)
+    {
+        foreach (var root in table.Where(process => process.Pid > 1 && roots.Contains(process.Pid)))
+        {
+            if (_seen.Add(root.Pid))
+            {
+                _members.Add(root.Pid, root.Started);
+            }
+        }
+    }
+
+    // Takes what is under the members that still run. A shared server, or a process whose command line can't be read, is left with all under it.
+    private void Grow(IReadOnlyList<SessionProcess> table, CancellationToken cancellationToken)
     {
         var children = table.ToLookup(static process => process.ParentPid);
-        var next = new Stack<SessionProcess>(seeds);
+        var alive = table.Where(IsMember).Select(static process => process.Pid).ToHashSet();
+        var next = new Stack<SessionProcess>(table.Where(process => alive.Contains(process.ParentPid)));
         while (next.TryPop(out var process))
         {
             if (process.Pid <= 1 || !_seen.Add(process.Pid)
@@ -105,8 +119,7 @@ internal sealed class SessionProcessTree
             return;
         }
 
-        var alive = table.Where(IsMember).Select(static process => process.Pid).ToHashSet();
-        Add(table, table.Where(process => alive.Contains(process.ParentPid)), CancellationToken.None);
+        Grow(table, CancellationToken.None);
         foreach (var (pid, started) in _members)
         {
             if (_processes.One(pid, CancellationToken.None) is { } now && now.Started == started)
