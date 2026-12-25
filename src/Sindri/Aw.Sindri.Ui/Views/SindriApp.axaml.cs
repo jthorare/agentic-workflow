@@ -265,16 +265,16 @@ public sealed partial class SindriApp : Application, IDisposable
             return;
         }
 
-        PropertyChangedEventHandler? handler = null;
-        handler = (_, e) =>
+        void onState(object? sender, PropertyChangedEventArgs e)
         {
             if (string.Equals(e.PropertyName, nameof(ShellViewModel.State), StringComparison.Ordinal) && shell.State == ShellState.Normal)
             {
-                shell.PropertyChanged -= handler;
+                shell.PropertyChanged -= onState;
                 _ = shell.OfferFirstTour();
             }
-        };
-        shell.PropertyChanged += handler;
+        }
+
+        shell.PropertyChanged += onState;
     }
 
     /// <summary>The platform wiring's hook: the shell window is shown and its view model about to follow.</summary>
