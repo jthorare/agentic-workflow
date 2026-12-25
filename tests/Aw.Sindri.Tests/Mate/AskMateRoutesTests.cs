@@ -10,6 +10,7 @@ using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Mate;
+using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.ContextCalls;
 using Aw.Sindri.Tests.Jobs;
 using Aw.Sindri.Tests.Views;
@@ -57,7 +58,7 @@ public sealed class AskMateRoutesTests
         await AssertHttpFencingAndChatBoundary(host, launch);
     }
 
-    private static async Task<JobHost> StartHost(FakeMateTerminal terminal, HashSet<(BoardCardId Card, LaunchId Launch)> owned, CancellationToken ct)
+    private static async Task<GoldenHost> StartHost(FakeMateTerminal terminal, HashSet<(BoardCardId Card, LaunchId Launch)> owned, CancellationToken ct)
     {
         var snapshot = new InMemorySessionSnapshot();
         snapshot.Publish(new SessionSnapshot([MateChatWorld.InTmux()], [], [], KnownInstants.Epoch));
@@ -72,7 +73,7 @@ public sealed class AskMateRoutesTests
         });
     }
 
-    private static async Task<string> CreateCard(JobHost host, CancellationToken ct)
+    private static async Task<string> CreateCard(GoldenHost host, CancellationToken ct)
     {
         var board = await host.Http.Ask(Post("/sindri/boards", """{"name":"Alpha Board"}""", JobHost.Human(host)));
         Assert.Equal(HttpStatusCode.OK, board.Status);
@@ -105,7 +106,7 @@ public sealed class AskMateRoutesTests
         Assert.True(replied.IsError is not true, TextOf(replied));
     }
 
-    private static async Task AssertHttpFencingAndChatBoundary(JobHost host, LaunchId launch)
+    private static async Task AssertHttpFencingAndChatBoundary(GoldenHost host, LaunchId launch)
     {
         var chatRead = await host.Http.Ask(Get("/sindri/mate/messages", (SindriHeaders.Caller, "session"), (SindriHeaders.Launch, launch.Value)));
         Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-002"), (chatRead.Status, chatRead.Code));
