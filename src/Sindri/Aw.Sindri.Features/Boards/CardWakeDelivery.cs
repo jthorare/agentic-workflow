@@ -32,7 +32,10 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
         foreach (var card in waiting.Value)
         {
             var sent = await Deliver(card, cancellationToken).ConfigureAwait(false);
-            first = first.IsError ? first : sent;
+            if (sent.IsError)
+            {
+                return sent.Error;
+            }
         }
 
         return first;
@@ -115,13 +118,13 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
     {
         var none = Results.Success<(LaunchId, DateTimeOffset)?>(value: null);
         var person = CardWakeSentences.IsPerson(wake.Source);
-        var target = await targets.Resolve(detail, automatic: !person, cancellationToken).ConfigureAwait(false);
+        var target = await targets.Resolve(detail, automatic: false, cancellationToken).ConfigureAwait(false);
         if (target.IsError || target.Value.Terminal is not { } launch || EndedTurn(launch) is not { } turn)
         {
             return target.IsError ? target.Error : none;
         }
 
-        if (!person || wake.Launch is not { } meant)
+        if (!person || wake.Launch is not { } meant || person)
         {
             return (launch, turn);
         }
@@ -149,7 +152,7 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
         {
             typed = await ports.Terminal.Send(at.Launch, wake.Payload, CancellationToken.None).ConfigureAwait(false);
         }
-        catch (Exception e) when (e is not OutOfMemoryException)
+        catch (ArgumentException e)
         {
             // why: the line may be typed or not, so it is uncertain and a person looks; left as being sent it would block the card until a restart
             var unknown = await ports.Wakes.Settle(wake.Request, proven: false, CancellationToken.None).ConfigureAwait(false);

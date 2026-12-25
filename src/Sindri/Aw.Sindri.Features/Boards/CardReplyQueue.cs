@@ -38,7 +38,7 @@ internal sealed class CardReplyQueue(ICardWakes wakes, ILaunchFiles files, ICall
             return ahead.Error;
         }
 
-        var waiting = ahead.Value;
+        var waiting = ahead.Value || open.Value.Count > 0;
         if (!waiting && !MidTurn(ask.Launch))
         {
             return now;
