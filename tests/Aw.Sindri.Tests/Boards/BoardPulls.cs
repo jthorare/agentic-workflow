@@ -13,7 +13,8 @@ internal static class BoardPulls
     /// <summary>An open PR by 'thor', updated at <paramref name="updatedAt"/> (default: the epoch).</summary>
     public static ReviewPull Open(int number, string author = "thor", DateTimeOffset? updatedAt = null) =>
         new(Repo, number, "PR " + number.ToString(CultureInfo.InvariantCulture), author, Draft: false, KnownInstants.Epoch, updatedAt ?? KnownInstants.Epoch, Sha, RequestedReviewers: [], Reviews: [], ReviewersRead: true, Claims: [],
-            Url: $"https://github.com/{Repo}/pull/" + number.ToString(CultureInfo.InvariantCulture), Mergeable: true, HeadRef: "feat/" + number.ToString(CultureInfo.InvariantCulture));
+            Url: $"https://github.com/{Repo}/pull/" + number.ToString(CultureInfo.InvariantCulture), Mergeable: true, HeadRef: "feat/" + number.ToString(CultureInfo.InvariantCulture))
+        { HeadRepo = Repo };
 
     public static ReviewPull Approved(this ReviewPull pull) => pull with { Reviews = [new ReviewedAt("ana", Sha, 0, "APPROVED")] };
 }

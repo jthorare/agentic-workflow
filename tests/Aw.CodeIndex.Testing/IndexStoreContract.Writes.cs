@@ -190,6 +190,26 @@ public abstract partial class IndexStoreContract
         }
     }
 
+    /// <summary>The shares count each call site once, over the stored syntax edges.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task The_edge_shares_count_each_call_site_once()
+    {
+        var store = Create();
+        var caller = SymbolOf("src/A.cs", "A.Run");
+        var callee = SymbolOf("src/B.cs", "B.Helper");
+        var build = await Begin(store, incremental: false);
+        await using (build)
+        {
+            Succeeds(await build.WriteFiles([FileOf("src/A.cs", caller), FileOf("src/B.cs", callee)], _none), "writing");
+            Succeeds(await build.AddEdges([CallEdge(caller, callee), UnresolvedEdge(caller, "Library", line: 7), CallEdge(caller, callee, line: 9) with { Confidence = Confidence.Ambiguous, Candidates = 2 }, CallEdge(caller, callee, line: 11)], _none), "adding edges");
+
+            var shares = Ok(await build.ReadEdgeShares(_none), "reading the shares");
+
+            Expect.That(shares == new EdgeShares(0.25, 0.25), "one of four sites is unresolved, one is ambiguous");
+        }
+    }
+
     /// <summary>Syncing writes only the sites that changed, and leaves what clearing and adding would have.</summary>
     /// <returns>A task.</returns>
     [Fact]
