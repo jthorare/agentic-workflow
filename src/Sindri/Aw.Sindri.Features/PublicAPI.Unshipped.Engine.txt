@@ -121,3 +121,7 @@ Aw.Sindri.Features.ReviveSession.ReviveSessionRequest.ReviveSessionRequest(Aw.Si
 Aw.Sindri.Features.ReviveSession.ReviveSessionRequest.Deconstruct(out Aw.Sindri.Core.Launch.LaunchId Launch) -> void
 Aw.Sindri.Features.ReviveSession.ReviveSessionRequest.Launch.get -> Aw.Sindri.Core.Launch.LaunchId
 Aw.Sindri.Features.ReviveSession.ReviveSessionRequest.Launch.init -> void
+Aw.Sindri.Features.Boards.CardReplyState.Agent.get -> string?
+Aw.Sindri.Features.Boards.CardReplyState.Agent.init -> void
+Aw.Sindri.Features.Boards.ReplyToCardResponse.To.get -> string?
+Aw.Sindri.Features.Boards.ReplyToCardResponse.To.init -> void
