@@ -116,7 +116,7 @@
               <Border x:Name="BoardUrgentText" Grid.Column="1" VerticalAlignment="Center" ToolTip.Tip="{Binding UrgentName}" AutomationProperties.Name="{Binding UrgentName}"
                       AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
                 <boardViews:TitleThenReason>
-                  <TextBlock Classes="caption" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw">
+                  <TextBlock x:Name="BoardUrgentTitle" Classes="caption" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw">
                     <Run Text="{Binding UrgentTitle, Mode=OneWay}" Foreground="{DynamicResource Brush.Attention}" /><Run Text="{Binding UrgentFailedTitle, Mode=OneWay}" Foreground="{DynamicResource Brush.Error}" />
                   </TextBlock>
                   <TextBlock x:Name="BoardUrgentReason" Classes="caption" Text="{Binding UrgentReason}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
