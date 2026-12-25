@@ -255,6 +255,8 @@ fi
 [ "$BRIEF_ERR" = /dev/null ] || rm -f "$BRIEF_ERR"
 
 if ! is_done_claim "$CLAIM_TEXT"; then
+  # Work of its own still runs (Claude Code lists it here) and its end wakes the session: only waiting, so never push it on (#6550).
+  if printf '%s' "$INPUT" | jq -e '(.background_tasks | type) == "array" and (.background_tasks | length) > 0' > /dev/null 2>&1; then exit 0; fi
   # Not a done claim — ask whether auto-continue is already authorized
   # (Task 4, N2/R2). judge ask-check's own CLI contract is inverted from
   # every other subcommand here: exit 2 means "continue" (don't actually

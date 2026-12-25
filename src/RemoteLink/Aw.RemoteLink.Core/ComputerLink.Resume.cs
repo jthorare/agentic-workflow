@@ -44,6 +44,22 @@ public sealed partial class ComputerLink
     }
 
     /// <summary>
+    /// The person asked for a try now: a reconnect that waits out its pause dials at once, and its count starts over. While a dial runs, and with no reconnect
+    /// under way, this starts nothing, so there is never more than one dial.
+    /// </summary>
+    /// <returns>Ends when the try under way, or the one asked for, has ended; ended already when the link is making none.</returns>
+    public Task DialNow()
+    {
+        LinkKeeper? keeper;
+        lock (_lock)
+        {
+            keeper = _keeper;
+        }
+
+        return keeper?.DialNow() ?? Task.CompletedTask;
+    }
+
+    /// <summary>
     /// Tells the link that the phone has another network. A connected link reads <see cref="LinkPhase.CheckingLink"/> and is raced as after a return; one that
     /// waits to try again tries at once. After <see cref="LinkFailure.Unreachable"/>, also from a call that still runs, it dials again in the background as
     /// <see cref="Resume"/> does. With the app off the screen, and in every other state with no link up, nothing is dialled.
@@ -175,7 +191,7 @@ public sealed partial class ComputerLink
         catch (CryptographicException refused)
         {
             // why: the phone can lock again before this has read the key. A lost link is dialled again at the next return, a failed one waits for a tap
-            return Rest(LinkFailure.ConnectionLost, LinkKeeper.KeyRefused(refused));
+            return Rest(LinkState.Failed(LinkFailure.ConnectionLost, LinkKeeper.KeyRefused(refused)) with { KeyUnusable = true });
         }
     }
 

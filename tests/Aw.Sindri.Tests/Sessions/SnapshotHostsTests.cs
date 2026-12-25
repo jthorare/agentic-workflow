@@ -26,7 +26,7 @@ public sealed class SnapshotHostsTests
         using var fleet = new TempFleet();
         var catalog = new AgentCatalog(LauncherConfigFile.Read(SessionFixtures.Builtins(), """{ "schema": 1 }"""u8.ToArray()).Value.Agents);
         var providers = catalog.All.Select(static a => a.Id).ToList();
-        var table = new ProcProcessTable(SessionFixtures.Proc, SessionFixtures.OwnUid);
+        var table = new ProcProcessTable(SessionFixtures.Proc, SessionFixtures.OwnUid, new FakeTimeProvider(KnownInstants.Epoch));
         var hosts = new SessionHosts(table, new UnixSockets(SessionFixtures.Proc), tmux, new FakeTeamNames(new TeamNames("t1", ["api"])), TerminalProcessNames.Embedded(), new FakeLaunchFiles());
         var discovery = new SessionDiscovery(table, new ClaudeSessionRecords(SessionFixtures.ClaudeSessions),
             new FleetStateFiles(fleet.Root, providers, pruning: false), catalog, SessionSettings.Defaults, hosts, clock);

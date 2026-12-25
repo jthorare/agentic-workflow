@@ -60,7 +60,7 @@ public sealed class HomeNoticesTests
     // GET /sindri/needs-you with these plain notes
     private static RouteAnswer Served(params int[] notes) => new(HttpStatusCode.OK, Encoding.UTF8.GetString(AwJson.Serialize(
         new NeedsYouList(
-            [.. notes.Select(static n => new NeedsYouRowView(Notice(n).Id, "workflow-notify", "note", Subject: null, Item: null, "Review watch", "", Repo: null, "pulse", A.Noon.AddMinutes(n), RecordedOnly: false, Notice: null, AnswerKind: null, PrimaryAction: null, [], "", Chip: null, Open: null))],
+            [.. notes.Select(static n => new NeedsYouRowView(Notice(n).Id, "workflow-notify", "note", new SubjectRefView("workflow-run", "watch.1:1"), Item: null, "Review watch", "", Repo: null, "pulse", A.Noon.AddMinutes(n), RecordedOnly: false, Notice: null, AnswerKind: null, PrimaryAction: null, [], "", Chip: null, Open: null))],
             Empty: null,
             new AsOfView(1, 1, A.Noon, Rebuilding: false, Stalled: false)),
         SindriApiClient.Json)));
@@ -108,6 +108,16 @@ public sealed class HomeNoticesTests
 
             Assert.Equal("Clear all 7", AutomationProperties.GetName(button));
             Assert.Equal("Clear all 7", Assert.Single(button.GetVisualDescendants().OfType<TextBlock>()).Text);
+            return Task.CompletedTask;
+        });
+
+    [Fact]
+    public Task A_notice_names_the_workflow_that_posted_it() =>
+        WithHome(new FakeSindriApi { Catalog = RouteAnswer.Api("commands", "catalog"), NeedsYouView = Served(1) }, 1, (_, window) =>
+        {
+            var named = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), static t => t.Name == "NoticeWorkflow");
+
+            Assert.Equal(("watch", true), (named.Text, named.IsEffectivelyVisible));
             return Task.CompletedTask;
         });
 

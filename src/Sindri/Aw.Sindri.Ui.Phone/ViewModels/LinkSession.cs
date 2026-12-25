@@ -146,6 +146,11 @@ internal sealed partial class LinkSession
     /// <param name="computer">Which computer.</param>
     internal void CheckNow(ComputerId computer) => _links.Find(computer)?.CheckNow();
 
+    /// <summary>The person tapped "Try again" while a link is being made again: its next try is made now.</summary>
+    /// <param name="computer">Which computer.</param>
+    /// <returns>Ends when that try has.</returns>
+    internal Task DialNow(ComputerId computer) => _links.Find(computer)?.DialNow() ?? Task.CompletedTask;
+
     /// <summary>Closes a computer's link, whatever it does.</summary>
     /// <param name="computer">Which computer.</param>
     /// <returns>Ends when the link is idle.</returns>

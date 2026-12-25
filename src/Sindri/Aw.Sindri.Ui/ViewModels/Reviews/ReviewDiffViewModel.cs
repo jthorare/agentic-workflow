@@ -170,7 +170,8 @@ internal sealed partial class ReviewDiffViewModel : ObservableObject
     /// <param name="line">The line.</param>
     internal void FocusLine(ReviewDiffLineViewModel line)
     {
-        foreach (var file in VisibleFiles)
+        // a folded file draws no line, and asking for its hunks would parse it (#3802)
+        foreach (var file in VisibleFiles.Where(static f => !f.IsFolded))
         {
             if (file.Hunks.FirstOrDefault(h => h.Lines.Contains(line)) is { } hunk)
             {

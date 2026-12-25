@@ -10,4 +10,5 @@ internal sealed record BoardLiveSessionInputs(
     IReadOnlyList<BoardCardRow> BoardCards,
     IReadOnlyList<KeyValuePair<string, ReviewPull>> UnboundPrs,
     LocalWork Local,
-    IReadOnlyList<RepoEntry> Repos);
+    IReadOnlyList<RepoEntry> Repos,
+    IReadOnlySet<string>? Clones = null);

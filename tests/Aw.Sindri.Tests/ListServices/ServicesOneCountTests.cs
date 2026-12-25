@@ -1,4 +1,6 @@
+using Aw.Kernel.Ids;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Scheduling;
@@ -72,6 +74,19 @@ public sealed class ServicesOneCountTests
 
         Assert.Equal(list.Services.Select(s => s.Name.Value), status.Services.Select(s => s.Name.Value), StringComparer.Ordinal);
         Assert.Contains(status.Services, s => s.Name.Value == "sync-gaps");
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_status_and_the_services_list_give_the_same_last_run()
+    {
+        _live.Publish(Running());
+        await _v.Fold(EventTypes.ServiceRan, new ServiceRan(_v.Slice.Ids.New<CommandId>(), ServiceName.From("sync-gaps"), _v.Slice.Clock.GetUtcNow(), ServiceOutcome.Ok, Code: null));
+
+        var (status, list) = await Both(_live);
+
+        Assert.NotNull(list.Services.Single(static s => s.Name.Value == "sync-gaps").LastRun);
+        Assert.Equal(list.Services.Select(static s => (s.Name.Value, s.LastRun?.RanAt)), status.Services.Select(static s => (s.Name.Value, s.LastRun)));
+        Assert.Null(status.Services.Single(static s => s.Name.Value == "digest").LastRun);   // it never ran
     }
 
     private async Task<(GetStatusResponse Status, ListServicesResponse List)> Both(LiveSchedule live)
