@@ -27,9 +27,9 @@ internal sealed class RunDoctorService(
             DoctorRules.Temporal(await runtime.Temporal(cancellationToken).ConfigureAwait(false)),
             .. runtime.BuildChecks(),
         ];
-        foreach (var row in first)   // why: these are known in seconds, and the context rows can take much longer (issue 6585)
+        foreach (var known in first)   // why: these are known in seconds, and the context rows can take much longer (issue 6585)
         {
-            request.OnRow?.Invoke(row);
+            request.OnRow?.Invoke(known);
         }
 
         DoctorCheck[] checks = [.. first, .. await profile.Context(live.IsSuccess ? live.Value : null, request.OnRow, cancellationToken).ConfigureAwait(false)];
