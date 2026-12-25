@@ -82,7 +82,7 @@ public sealed class ReadCacheTests : IDisposable
         var draft = (await _world.Store.Snapshot(draft: true, MapWorld.None)).Value!;
 
         Assert.True(opened.IsSuccess);
-        Assert.Single(current.Overrides);
+        Assert.Contains(current.Overrides, o => o.Label == "Renamed");   // beside the rows the fixture imports
         Assert.Same(current.Overrides, draft.Overrides);
     }
 
