@@ -123,7 +123,7 @@ public sealed class LinearSessionEditRouteTests
         var answer = await EditAsSession(host, flag, "New words", TestContext.Current.CancellationToken);
 
         Assert.Equal((0, "edited ENG-12\n", string.Empty), answer);
-        Assert.Single(writes.Calls, static c => c.Method == "Change");
+        _ = Assert.Single(writes.Calls, static c => c.Method == "Change");
     }
 
     // the changed address is one the cleaned copy doesn't hold, so only Linear's time of the edit can tell
