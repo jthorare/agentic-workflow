@@ -1,7 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Infrastructure.Worktrees;
-using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Worktrees;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
@@ -82,16 +82,15 @@ public sealed class ListWorktreeCachedTests
     public async Task A_tree_that_was_removed_is_gone_from_the_next_cached_list()
     {
         using var rig = await WorktreeRig.Create();
-        await rig.SeedTrackedWorktrees(1);
+        var id = (await rig.Create(WorktreeRig.Human(), "feat/goes")).Value.WorktreeId!.Value.Value;   // why a real tree: git removes it, and a seeded record has only an empty folder
         _ = await rig.List(WorktreeRig.Human(), cached: true);
         await rig.States.ReadNext(Token);
         await rig.States.ReadNext(Token);
-        var id = (await rig.Tracked()).Single().Ref;
 
         Assert.True((await rig.Remove(WorktreeRig.Human(), id)).IsSuccess);
         var listed = await rig.List(WorktreeRig.Human(), cached: true);
 
-        Assert.DoesNotContain(listed.Value.Worktrees, w => string.Equals(w.WorktreeId, id, StringComparison.Ordinal));
+        Assert.DoesNotContain(listed.Value.Worktrees, w => string.Equals(w.WorktreeId?.Value, id, StringComparison.Ordinal));
     }
 
     private sealed class CountingInspector(IWorktreeInspector inner) : IWorktreeInspector

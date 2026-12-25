@@ -114,10 +114,8 @@ internal sealed class WorktreeRig : IDisposable
     /// <summary>The collector's snapshot the list reads; nothing is published until a test does.</summary>
     internal InMemorySessionSnapshot Sessions { get; } = new();
 
-    private WorktreeStateCache? _states;
-
     /// <summary>The cached states a cached list reads, over the list's inspector as it is at the first use.</summary>
-    internal WorktreeStateCache States => _states ??= new(ListInspector ?? Inspector, Clock);
+    internal WorktreeStateCache States => field ??= new(ListInspector ?? Inspector, Clock);
 
     internal static async Task<WorktreeRig> Create() => new(await TempGitRepo.Create(), await TempGitRepo.Create());
 
