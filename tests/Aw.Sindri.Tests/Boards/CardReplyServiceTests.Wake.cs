@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Core.Views;
+using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.WakeCardAgent;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Boards;
@@ -217,9 +218,8 @@ public sealed partial class CardReplyServiceTests
     {
         var gate = new FakeCardAutomationGate();
         gate.Put(new BoardCardRow(_card, BoardId.From("brd-1"), "Todo", "Test", IssueKey: null, PrimaryPr: null, HandsOff: handsOff, Version: 1, KnownInstants.Epoch));
-        var views = new OneLaunch();
-        return new WakeCardAgentService(new OneCard(), gate, w.Wakes, new WakeRights(w.Slice.Callers, views),
-            new WakeLiveAgent(w.Targets, w.Wakes, w.Delivery, views, w.Files, new PassThroughScrubber()));
+        var live = new CardLiveAgent(w.Targets, w.Wakes, w.Delivery, new OneLaunch(), w.Files, new PassThroughScrubber());
+        return new WakeCardAgentService(new OneCard(), gate, w.Wakes, new WakeRights(w.Slice.Callers, live), live);
     }
 
     /// <summary>The views of <see cref="LiveLaunch"/>, which also find its one launch by id.</summary>

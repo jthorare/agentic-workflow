@@ -1,0 +1,9 @@
+namespace Aw.Sindri.Core.Boards;
+
+/// <summary>What became of a message for the agent that runs for a card.</summary>
+/// <param name="Wake">The message, as the card's queue holds it now.</param>
+/// <param name="Launch">The launch it went to, or the one it waits for.</param>
+/// <param name="Run">That launch's run, for a step.</param>
+/// <param name="Node">That launch's node, for a step.</param>
+/// <param name="Note">A sentence for the person who sent it, or null.</param>
+public sealed record CardAgentTold(CardWake Wake, string? Launch, string? Run, string? Node, string? Note);

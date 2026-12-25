@@ -2,15 +2,11 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
-using Aw.Sindri.Core.Events;
-using Aw.Sindri.Core.Launches;
-using Aw.Sindri.Core.Views;
-using Aw.Sindri.Features.Boards;
 
 namespace Aw.Sindri.Features.WakeCardAgent;
 
 /// <summary>What a caller may ask of a wake (issue 6030; docs/teams/linux/seams.md section 1). The caller decides, never the 'source' field.</summary>
-internal sealed class WakeRights(ICallerContextAccessor callers, IViewReader views)
+internal sealed class WakeRights(ICallerContextAccessor callers, ICardLiveAgent agents)
 {
     /// <summary>The caller, or SND-WAKE-012 when somebody who is no person speaks as one or asks for what only a person may.</summary>
     internal Result<WakeSpeaker> Speaker(WakeCardAgentRequest request)
@@ -34,22 +30,17 @@ internal sealed class WakeRights(ICallerContextAccessor callers, IViewReader vie
             return Unit.Value;
         }
 
-        var mine = caller.Launch is { } launch ? await views.Get<LaunchRow>(ViewNames.Launches, launch.Value, cancellationToken).ConfigureAwait(false) : Results.Success<LaunchRow?>(value: null);
-        var runs = await CardRunIndex.Fresh(views, cancellationToken).ConfigureAwait(false);
-        if (mine.IsError || runs.IsError)
+        var mine = caller.Launch is { } launch ? await agents.Has(detail, launch, cancellationToken).ConfigureAwait(false) : Results.Success(value: false);
+        if (mine.IsError)
         {
-            return mine.IsError ? mine.Error : runs.Error;
+            return mine.Error;
         }
 
-        return mine.Value is { } row && (Linked(detail, row) || runs.Value.Of(detail.Card.Id.Value).Any(r => string.Equals(r.Id.Value, row.Step.Run, StringComparison.Ordinal)))
+        return mine.Value
             ? Unit.Value
             : SindriErrors.WakeNotYourCard.With($"Card {detail.Card.Id.Value} is not this session's card: it links no session of yours and none of its runs started you; nothing was sent");
     }
 
     private static bool PersonOnly(WakeCardAgentRequest request) =>
-        request.When is "now" or "interrupt" || request.Provider is not null || request.Model is not null || request.Effort is not null;
-
-    private static bool Linked(BoardCardDetail detail, LaunchRow launch) =>
-        CardSessionLinks.Names(launch, detail.Links.Where(static l => string.Equals(l.Kind, nameof(BoardCardLinkKind.Session), StringComparison.OrdinalIgnoreCase))
-            .Select(static l => CardSessionLinks.Id(l.Reference)).ToHashSet(StringComparer.Ordinal));
+        WakeAsk.InTheTurn(request.When) || request.Provider is not null || request.Model is not null || request.Effort is not null;
 }

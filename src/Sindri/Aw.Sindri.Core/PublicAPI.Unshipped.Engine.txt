@@ -286,3 +286,27 @@ static Aw.Sindri.Core.Launch.SlotWaits.Waited(System.Collections.Generic.IEnumer
 static Aw.Sindri.Core.Launch.SlotWaits.Extra(System.TimeSpan waited, System.TimeSpan limit, System.TimeSpan added) -> System.TimeSpan
 Aw.Sindri.Core.Boards.CardWake.Source.get -> string!
 Aw.Sindri.Core.Boards.CardWake.Source.init -> void
+Aw.Sindri.Core.Boards.CardAgentTold
+Aw.Sindri.Core.Boards.CardAgentTold.<Clone>$() -> Aw.Sindri.Core.Boards.CardAgentTold!
+Aw.Sindri.Core.Boards.CardAgentTold.CardAgentTold(Aw.Sindri.Core.Boards.CardWake! Wake, string? Launch, string? Run, string? Node, string? Note) -> void
+Aw.Sindri.Core.Boards.CardAgentTold.Deconstruct(out Aw.Sindri.Core.Boards.CardWake! Wake, out string? Launch, out string? Run, out string? Node, out string? Note) -> void
+Aw.Sindri.Core.Boards.CardAgentTold.Equals(Aw.Sindri.Core.Boards.CardAgentTold? other) -> bool
+Aw.Sindri.Core.Boards.CardAgentTold.Wake.get -> Aw.Sindri.Core.Boards.CardWake!
+Aw.Sindri.Core.Boards.CardAgentTold.Wake.init -> void
+Aw.Sindri.Core.Boards.CardAgentTold.Launch.get -> string?
+Aw.Sindri.Core.Boards.CardAgentTold.Launch.init -> void
+Aw.Sindri.Core.Boards.CardAgentTold.Run.get -> string?
+Aw.Sindri.Core.Boards.CardAgentTold.Run.init -> void
+Aw.Sindri.Core.Boards.CardAgentTold.Node.get -> string?
+Aw.Sindri.Core.Boards.CardAgentTold.Node.init -> void
+Aw.Sindri.Core.Boards.CardAgentTold.Note.get -> string?
+Aw.Sindri.Core.Boards.CardAgentTold.Note.init -> void
+override Aw.Sindri.Core.Boards.CardAgentTold.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.CardAgentTold.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.CardAgentTold.ToString() -> string!
+static Aw.Sindri.Core.Boards.CardAgentTold.operator !=(Aw.Sindri.Core.Boards.CardAgentTold? left, Aw.Sindri.Core.Boards.CardAgentTold? right) -> bool
+static Aw.Sindri.Core.Boards.CardAgentTold.operator ==(Aw.Sindri.Core.Boards.CardAgentTold? left, Aw.Sindri.Core.Boards.CardAgentTold? right) -> bool
+Aw.Sindri.Core.Boards.ICardLiveAgent
+Aw.Sindri.Core.Boards.ICardLiveAgent.Tell(Aw.Sindri.Core.Boards.BoardCardDetail! card, Aw.Sindri.Core.Boards.NewCardWake! message, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.CardAgentTold!>!>
+Aw.Sindri.Core.Boards.ICardLiveAgent.Told(Aw.Sindri.Core.Boards.CardWake! wake, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.CardAgentTold!>!>
+Aw.Sindri.Core.Boards.ICardLiveAgent.Has(Aw.Sindri.Core.Boards.BoardCardDetail! card, Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>

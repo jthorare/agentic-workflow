@@ -1,6 +1,5 @@
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Features.WakeCardAgent;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,7 +17,7 @@ internal static class WakeCardAgentServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddScoped<ICardMateBrief, DefaultCardMateBrief>();
-        return services.AddScoped<CardWakeDelivery>().AddScoped<WakeRights>().AddScoped<WakeLiveAgent>()
+        return services.AddScoped<WakeRights>()
             .AddScoped<IValidator<WakeCardAgentRequest>, AcceptAllValidator<WakeCardAgentRequest>>().AddCommand<WakeCardAgentRequest, WakeCardAgentResponse, WakeCardAgentService>()
             .AddScoped<IValidator<CancelCardWakeRequest>, AcceptAllValidator<CancelCardWakeRequest>>().AddCommand<CancelCardWakeRequest, CancelCardWakeResponse, CancelCardWakeService>()
             .AddScoped<IValidator<GetCardAgentRequest>, AcceptAllValidator<GetCardAgentRequest>>().AddQuery<GetCardAgentRequest, CardAgentSeat, GetCardAgentService>();

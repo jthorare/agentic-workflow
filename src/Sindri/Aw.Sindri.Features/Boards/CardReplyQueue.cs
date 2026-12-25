@@ -67,7 +67,7 @@ internal sealed class CardReplyQueue(ICardWakes wakes, ILaunchFiles files, ICall
 
     private string Source(string actor) => callers.Current switch
     {
-        { Class: CallerClass.Human, IsMate: false, RemoteDevice: not null } => "phone",
+        { Class: CallerClass.RemoteHuman, RemoteDevice: not null } => "phone",   // why: a paired phone is its own caller class, never Human
         { Class: CallerClass.Human, IsMate: false } => "owner",
         _ => actor,
     };
