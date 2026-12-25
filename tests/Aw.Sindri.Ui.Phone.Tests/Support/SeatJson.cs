@@ -20,8 +20,17 @@ internal static class SeatJson
     internal static string Card(string reply, string? agent = null, string replies = "") =>
         $$"""{"card":{"version":7},"replies":[{{replies}}],"reply":{{reply}}{{(agent is null ? string.Empty : ",\"agent\":" + agent)}}}""";
 
-    /// <summary>A refusal as Sindri writes it: the code is the title.</summary>
-    internal static string Refusal(string code, string detail = "made-up detail (fix: made-up fix)") => $$"""{"type":"about:blank","title":"{{code}}","status":409,"detail":"{{detail}}"}""";
+    /// <summary>A refusal as Sindri writes it: the code is the title, and `kept` says whether Sindri holds the message.</summary>
+    internal static string Refusal(string code, string detail = "made-up detail (fix: made-up fix)", bool? kept = null)
+    {
+        var held = kept switch
+        {
+            true => ",\"kept\":true",
+            false => ",\"kept\":false",
+            null => string.Empty,
+        };
+        return $$"""{"type":"about:blank","title":"{{code}}","status":409,"detail":"{{detail}}"{{held}}}""";
+    }
 
     internal static string Woke(string outcome, string more = "") => $$"""{"requestId":"x","card":"card_1","outcome":"{{outcome}}","generation":5{{more}}}""";
 }

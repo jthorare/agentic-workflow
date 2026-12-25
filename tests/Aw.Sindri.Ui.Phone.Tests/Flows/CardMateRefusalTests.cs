@@ -30,9 +30,8 @@ public sealed class CardMateRefusalTests : IDisposable
 
     public void Dispose() => _http.Dispose();
 
-    // The detail is the same made-up sentence for every code, so only the code can pick the words.
+    // The detail is the same made-up sentence for every code, so only the code can pick the words. These refusals don't say whether Sindri holds the message.
     [Theory]
-    [InlineData("SND-WAKE-001", "Nothing was sent, because Sindri can't type into the agent that works on this card. Look at its terminal on the computer.")]
     [InlineData("SND-WAKE-004", "Nothing was sent, because another agent took over on this card. Check your text and send it again.")]
     [InlineData("SND-WAKE-005", "Nothing was sent, because another text already waits under this reply. Tap Send again to send yours as a new one.")]
     [InlineData("SND-WAKE-006", "Nothing was sent, because too many messages already wait for this card's agent. Send yours when they went in.")]
@@ -57,12 +56,14 @@ public sealed class CardMateRefusalTests : IDisposable
     [Fact]
     public async Task A_refused_text_goes_out_under_a_new_id_with_the_seat_of_now()
     {
-        _sindri.On(SeatJson.Wake, SeatJson.Refusal("SND-WAKE-004"), HttpStatusCode.Conflict);
+        _sindri.On(SeatJson.Wake, SeatJson.Refusal("SND-WAKE-004", kept: false), HttpStatusCode.Conflict);
         await Type();
         _sindri.On(SeatJson.Detail, SeatJson.Card(SeatJson.NoAgent, SeatJson.Seat(generation: 9)));
         _sindri.On(SeatJson.Wake, SeatJson.Woke("started"));
 
         await _talk.Read();
+        await Send();
+        Assert.Equal((1, CardLabels.TapAgain), (_sindri.Sent.Count, _talk.Note));
         await Send();
 
         Assert.False(string.Equals(Id(0), Id(1), StringComparison.Ordinal));
@@ -73,11 +74,12 @@ public sealed class CardMateRefusalTests : IDisposable
     [Fact]
     public async Task A_text_that_Sindri_keeps_for_a_full_computer_leaves_the_box()
     {
-        _sindri.On(SeatJson.Wake, SeatJson.Refusal("SND-LAUNCH-020"), HttpStatusCode.ServiceUnavailable);
+        _sindri.On(SeatJson.Wake, SeatJson.Refusal("SND-LAUNCH-020", kept: true), HttpStatusCode.ServiceUnavailable);
 
         await Type();
 
-        Assert.Equal((string.Empty, "The computer is short of memory or disk space. Sindri keeps your message and starts the agent when there is room."), (_talk.Draft, _talk.Note));
+        Assert.Equal((string.Empty, "Sindri keeps your message, because the computer is short of memory or disk space."), (_talk.Draft, _talk.Note));
+        Assert.Equal((Typed, true), (Assert.Single(_talk.Waiting).Text, _talk.Waiting[0].CanTakeBack));
     }
 
     [Theory]
@@ -138,9 +140,9 @@ public sealed class CardMateRefusalTests : IDisposable
 
     [Theory]
     [InlineData("waiting-owner", "Waiting for your answer. The agent starts again when you answer.")]
-    [InlineData("needs-check", "Sindri stopped in the middle of this step. Did it happen?")]
-    [InlineData("failed", "Tried twice. Needs you.")]
-    public async Task A_recovery_that_needs_a_person_says_so_in_the_shared_words(string state, string words)
+    [InlineData("needs-check", "Sindri stopped in the middle of a step of this card and can't tell whether the step was done. Look in Needs You.")]
+    [InlineData("failed", "Sindri tried twice to go on with this card and stopped. Write to the card's agent here, or look in Needs You.")]
+    public async Task A_recovery_that_needs_a_person_says_what_happened_and_where_to_go(string state, string words)
     {
         var recovery = $$""","recovery":{"state":"{{state}}","try":2,"tries":2,"conversation":null,"since":"2026-01-01T00:00:00Z","nextAt":null,"reason":"x","check":null}""";
         _sindri.On(SeatJson.Detail, SeatJson.Card(SeatJson.NoAgent, SeatJson.Seat("wake", "paused", "step", more: recovery)));
@@ -148,6 +150,20 @@ public sealed class CardMateRefusalTests : IDisposable
         await _talk.Read();
 
         Assert.Equal(words, _talk.Status);
+    }
+
+    // The box follows `reply` there, so no sentence may say that a text waits or that the person can write here.
+    [Theory]
+    [InlineData("reconnecting", "Reconnecting to the agent.")]
+    [InlineData("failed", "Sindri tried twice to go on with this card and stopped. Look in Needs You.")]
+    public async Task A_recovery_promises_no_writing_where_Sindri_wakes_nobody(string state, string words)
+    {
+        var recovery = $$""","recovery":{"state":"{{state}}","try":2,"tries":2,"conversation":null,"since":"2026-01-01T00:00:00Z","nextAt":null,"reason":"x","check":null}""";
+        _sindri.On(SeatJson.Detail, SeatJson.Card(SeatJson.NoAgent, SeatJson.Seat("reply", "paused", "step", more: recovery)));
+
+        await _talk.Read();
+
+        Assert.Equal((words, false), (_talk.Status, _talk.ShowsBox));
     }
 
     [Fact]
