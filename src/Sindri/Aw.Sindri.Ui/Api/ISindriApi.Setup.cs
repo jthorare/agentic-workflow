@@ -26,4 +26,12 @@ internal partial interface ISindriApi
     /// <returns>The started job, SND-SETUP-004, SND-AUTH-002 for an agent session, or SND-UI-002/003.</returns>
     public Task<Result<JobStarted>> RegisterMcp(Uri api, RegisterMcpRequest request, CancellationToken cancellationToken);
 
+    /// <summary>GET /sindri/setup/repos: walks a folder under home for git checkouts and streams NDJSON lines as it finds them.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="root">The folder to walk (~ by default).</param>
+    /// <param name="depth">How many levels deep to walk (3 by default).</param>
+    /// <param name="cancellationToken">Cancels the scan and closes the stream.</param>
+    /// <returns>The rows and closing counts, or an error when refused or unreachable.</returns>
+    public IAsyncEnumerable<Result<RepoScanLineView>> ScanRepos(Uri api, string? root, int? depth, CancellationToken cancellationToken);
+
 }
