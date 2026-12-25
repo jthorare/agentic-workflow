@@ -36,7 +36,8 @@
           </DataTemplate>
   </UserControl.Resources>
   <DockPanel>
-    <!-- Under the list, not above it: a line that comes or goes there would move the cards under a finger. -->
+    <!-- Under the list, not above it: a line that comes or goes there would move the cards under a finger. The note about a refused tap stands
+         there too, and leads the page only when it leaves the cards no room. -->
     <Border DockPanel.Dock="Bottom" Classes="phone-card alarm" Padding="12" Margin="16,8,16,0" Classes.shown="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
         <TextBlock Classes="phone-text" VerticalAlignment="Center" Text="{Binding Problem}" />

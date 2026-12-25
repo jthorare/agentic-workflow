@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Theme;
+using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
@@ -30,6 +31,8 @@ public sealed class LargestTextScrollTests
         { "7c-needs-you-not-sent", "The list moved" },
         { "9e-mate-asks", "The Mate is asking you something" },
         { "9j-mate-command", "Commands that start" },
+        { "9b-mate-restart", "Restart the Mate?" },
+        { "9q-mate-start-with-chat", "Start the Mate?" },
     };
 
     [Theory]
@@ -44,7 +47,11 @@ public sealed class LargestTextScrollTests
         Settle();
         var top = Area(words, window).Top;
 
+        // why: BringIntoView stops at the first part that moved, so the page goes to its end first, as a finger takes it there
         var rest = Rest(view, fixture);
+        var page = Page(List(view, fixture));
+        page.Offset = new Vector(0, page.Extent.Height - page.Viewport.Height);
+        Settle();
         rest.BringIntoView();
         Settle();
 
@@ -52,7 +59,7 @@ public sealed class LargestTextScrollTests
         Assert.True(seen.Height >= Math.Min(Reach, rest.Bounds.Height) && Finds(window, seen.Center, rest), $"the rest shows {seen}");
         Assert.True(Seen(List(view, fixture), window).Height >= 2 * Reach, $"the list shows {Seen(List(view, fixture), window)}");
 
-        words.BringIntoView();
+        page.Offset = default;
         Settle();
         Assert.Equal(top, Area(words, window).Top, 1.0);
         window.Close();
@@ -65,8 +72,7 @@ public sealed class LargestTextScrollTests
         var (window, view) = Open(fixture, open: false);
         var words = First(view, first);
         var list = List(view, fixture);
-        var page = list.GetVisualAncestors().OfType<ScrollViewer>().FirstOrDefault(static s => s.Extent.Height > s.Viewport.Height + Edge);
-        Assert.True(page is not null, "nothing scrolls the page as a whole");
+        var page = Page(list);
         var down = Seen(words, window).Center;
         Assert.True(Seen(words, window).Height > 0, "the first words do not show at the start");
 
@@ -76,8 +82,9 @@ public sealed class LargestTextScrollTests
         if (fixture.StartsWith('9'))
         {
             Assert.True(list.Offset.Y >= list.Extent.Height - list.Viewport.Height - 1, "the chat is not at its newest message");
-            var send = view.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Send", StringComparison.Ordinal));
-            Assert.True(Seen(send, window).Height >= send.Bounds.Height - Edge, $"at its end the page shows {Seen(send, window)} of Send");
+            // why: while the Mate asks "are you sure" there is no box
+            var send = view.GetVisualDescendants().OfType<Button>().SingleOrDefault(static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Send", StringComparison.Ordinal));
+            Assert.True(send is null || Seen(send, window).Height >= send.Bounds.Height - Edge, "at its end the page does not show the whole of Send");
         }
 
         Turn(window, shown.Center, 1, () => page.Offset.Y <= Edge);
@@ -119,6 +126,76 @@ public sealed class LargestTextScrollTests
         window.Close();
     });
 
+    [Theory]
+    [InlineData("6b-boards-refused")]
+    [InlineData("7c-needs-you-not-sent")]
+    public Task Closing_the_phone_brings_up_the_card_picked_far_down(string fixture) => OnUi(Largest, () =>
+    {
+        var (window, view) = Open(fixture, open: true);
+        var last = view.GetVisualDescendants().OfType<Button>().Last(static b => b.IsEffectivelyVisible && b.DataContext is ListRow);
+        var title = ((ListRow)last.DataContext!).Title;
+        last.Command!.Execute(last.CommandParameter);
+        Settle();
+
+        Resize(window, open: false);
+
+        var card = view.GetVisualDescendants().OfType<TextBlock>().First(t => t.IsEffectivelyVisible && string.Equals(t.Text, title, StringComparison.Ordinal));
+        var seen = Seen(card, window);
+        Assert.True(seen.Height >= Math.Min(Reach, card.Bounds.Height), $"'{title}' shows {seen}");
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task The_box_is_where_it_was_after_the_page_stopped_scrolling_for_a_while(bool fold) => OnUi(Largest, () =>
+    {
+        var (window, view) = Open("9j-mate-command", open: false);
+        var page = Page(List(view, "9j-mate-command"));
+        page.ScrollToEnd();
+        Settle();
+        var box = view.GetVisualDescendants().OfType<TextBox>().Single(static b => b.IsEffectivelyVisible);
+
+        if (fold)
+        {
+            Resize(window, open: true);
+            Resize(window, open: false);
+        }
+        else
+        {
+            Assert.True(box.Focus(), "the box did not take the focus");
+            Settle();
+            _ = window.FocusManager!.Focus(element: null);
+            Settle();
+        }
+
+        var seen = Seen(box, window);
+        Assert.True(seen.Height >= Math.Min(Reach, box.Bounds.Height), $"the box shows {seen}");
+        window.Close();
+    });
+
+    [Fact]
+    public Task Restart_asked_over_the_Mates_question_keeps_a_way_back_to_it() => OnUi(Largest, () =>
+    {
+        var (window, view) = Open("9e-mate-asks", open: false);
+        var restart = view.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Restart", StringComparison.Ordinal));
+
+        restart.Command!.Execute(restart.CommandParameter);
+        Settle();
+
+        var chat = List(view, "9e-mate-asks");
+        var page = chat.GetVisualAncestors().OfType<ScrollViewer>().First();
+        Assert.True(chat.Bounds.Height <= page.Viewport.Height - Reach + Edge, $"the talk is {chat.Bounds.Height} high in a page of {page.Viewport.Height}");
+        window.Close();
+    });
+
+    private static void Resize(Window window, bool open)
+    {
+        (window.Width, window.Height) = open ? (866.0, 669.0) : (381.0, 678.0);
+        Settle();
+        Settle();
+    }
+
     private static TextBlock First(PhoneView view, string words) => view.GetVisualDescendants().OfType<TextBlock>()
         .First(t => t.IsEffectivelyVisible && t.Text?.Contains(words, StringComparison.Ordinal) == true);
 
@@ -136,6 +213,13 @@ public sealed class LargestTextScrollTests
     {
         var inside = List(view, fixture).GetVisualDescendants().OfType<Control>().Where(static c => c.IsEffectivelyVisible && c.Bounds.Height > 0);
         return fixture.StartsWith('9') ? inside.OfType<SelectableTextBlock>().Last() : inside.OfType<Button>().First();
+    }
+
+    private static ScrollViewer Page(Control inside)
+    {
+        var page = inside.GetVisualAncestors().OfType<ScrollViewer>().FirstOrDefault(static s => s.Extent.Height > s.Viewport.Height + Edge);
+        Assert.True(page is not null, "nothing scrolls the page as a whole");
+        return page;
     }
 
     private static void Turn(Window window, Point at, double way, Func<bool> done)

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Threading;
 
 namespace Aw.Sindri.Ui.Phone.Layout;
 
@@ -20,6 +21,9 @@ internal sealed class FirstThenRest : Panel
     private const double Handle = 44;
 
     private bool _long;
+
+    // why: whether the page was scrolled down when it last stopped being long, so that it goes there again
+    private bool _wasDown;
 
     static FirstThenRest()
     {
@@ -57,8 +61,10 @@ internal sealed class FirstThenRest : Panel
         var (width, page) = (availableSize.Width, PageHeight);
         var under = Under(last, new Size(width, page));
         var space = Math.Max(0, page - under);
+        var wasLong = _long;
         var high = Lead(first, rest.IsVisible, new Size(width, space));
-        var left = _long ? TallRest(last is null, page, space) : Math.Max(0, space - high);
+        Keep(wasLong, high);
+        var left = _long ? TallRest(last is not { IsVisible: true }, page, space) : Math.Max(0, space - high);
         rest.Measure(new Size(width, left));
         return new Size(width, _long ? high + left + under : page);
     }
@@ -98,6 +104,24 @@ internal sealed class FirstThenRest : Panel
 
     // why: a page of two keeps a handle of its first part in sight; with a third part, that one is what a finger finds
     private static double TallRest(bool two, double page, double space) => Math.Max(Least, two ? page - Handle : space);
+
+    // why: a box that is typed in, or the opened phone, takes the scrolling away for a while, and the person was at the box or the list
+    private void Keep(bool wasLong, double high)
+    {
+        if (high <= 0)
+        {
+            _wasDown = false;
+        }
+        else if (wasLong && !_long)
+        {
+            _wasDown = Parent is ScrollViewer { Offset.Y: > 0.5 };
+        }
+        else if (!wasLong && _long && _wasDown)
+        {
+            _wasDown = false;
+            Dispatcher.UIThread.Post(() => (Parent as ScrollViewer)?.ScrollToEnd(), DispatcherPriority.Background);
+        }
+    }
 
     // the first part's height, and whether it leads a page that scrolls
     private double Lead(Control first, bool more, Size space)
