@@ -197,6 +197,17 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
         Assert.Equal(["claude> changed while hidden"], frames.Current.Rows);
     }
 
+    [Fact]
+    public async Task A_rex_block_says_it_is_not_resizable_and_a_size_leaves_the_block_alone()
+    {
+        await using var pane = (await Rex().Open(Ref(), size: null, Token)).Value;
+
+        Assert.True((await pane.Resize(new HostSize(45, 30), Token)).IsSuccess);
+
+        Assert.False(pane.Resizable);
+        Assert.DoesNotContain(Calls, static c => c.Contains("resize", StringComparison.Ordinal));
+    }
+
     private int Captures() => Calls.Count(static c => c == "capture -s sess-9 -b blk_1 --format=vt --trim");
 
     private RexTerminalPaneSource Rex() => new(new ProcessToolRunner(), name => name == "PATH" ? _bin : null, systemFolders: []);   // no system folder, so a rex installed on this box can't answer

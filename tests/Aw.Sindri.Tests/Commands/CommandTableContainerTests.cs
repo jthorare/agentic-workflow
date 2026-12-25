@@ -47,6 +47,18 @@ public sealed class CommandTableContainerTests : IDisposable
         Assert.Null(_built);
     }
 
+    [Theory, Trait("Lane", "integration")]
+    [InlineData("--help")]
+    [InlineData("-h")]
+    public async Task Mcp_register_help_prints_its_flags_without_building_a_container(string flag)
+    {
+        var code = await Run("mcp", "register", flag);
+
+        Assert.Equal((0, McpVerbs.Help, string.Empty), (code, _out.ToString(), _error.ToString()));
+        Assert.All(["--repo NAME", "--providers LIST", "--apply", "--json", "-h, --help"], f => Assert.Contains("\n  " + f + " ", _out.ToString(), StringComparison.Ordinal));
+        Assert.Null(_built);   // no profile, no provider CLI and no launcher exists without a container
+    }
+
     [Fact, Trait("Lane", "integration")]
     public async Task Wf_list_with_serve_down_runs_in_the_client_container_without_the_ledger()
     {

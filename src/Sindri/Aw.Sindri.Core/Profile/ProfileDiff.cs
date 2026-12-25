@@ -232,6 +232,7 @@ public static partial class ProfileDiff
         ("workflow.callDepth", Number(workflow?.CallDepth)),
         ("workflow.editor", workflow?.Editor),
         ("workflow.budget.tokens", Number(workflow?.Budget?.Tokens)),
+        ("workflow.waitingNoticeMinutes", Number(workflow?.WaitingNoticeMinutes)),
     ];
 
     private static string? Number(long? value) => value?.ToString(System.Globalization.CultureInfo.InvariantCulture);

@@ -515,7 +515,7 @@ issue	team	wave	size	in_flight	why	blocks_use
 6297	mac	2	S	-	the phone waits 20 s on a hanging connection check	-
 6301	work	3	S	-	context groups all records every 15 minutes	-
 6304	linux	3	S	-	build output holds native libraries of all platforms	-
-6306	linux	3	S	-	a small trait file keeps judge busy or crashes it	-
+6306	linux	3	S	linux/fix-6306-yaml-guard	a small trait file keeps judge busy or crashes it	-
 6321	linux	2	S	-	a waiting job holds up sindri restart --wait	-
 6322	linux	2	S	-	an interrupted code index build reads as failed	-
 6323	linux	1	S	-	a step's time limit counts the build queue	-
@@ -560,3 +560,19 @@ issue	team	wave	size	in_flight	why	blocks_use
 6366	work	2	S	-	labels stopped at the token cap are never picked later	-
 6389	linux	2	S	-	wf validate passes a workflow that starts itself	-
 6393	linux	2	S	-	a reply does not say which of two agents gets it	-
+6394	linux	4	S	#6408	terminal never says what it can't reach	-
+6397	linux	1	M	#6421	Run now sends no payload, so some workflows cannot start	-
+6399	linux	2	M	-	a new commit recompiles the whole solution	-
+6404	linux	1	S	#6411	two terminal card buttons do nothing	-
+6414	linux	1	S	#6415	Mate drawer terminal never reconnects	-
+6416	work	4	S	-	warning when the sandbox proxy closes early	-
+6417	linux	1	M	-	code index rebuilds on every main move take the CPU	-
+6418	linux	2	M	-	an idle serve uses 7% of a core	-
+6441	linux	1	S	-	Reviews and board read no pull request; folder name	yes
+6443	linux	2	M	-	workflow run list and page do not name the card	-
+6444	linux	2	M	-	workflow plan reads as escaped JSON	-
+6445	work	2	S	-	search finds no card by number; Mac key on Linux	-
+6446	work	3	S	-	Agents names a Sindri agent by launch id	-
+6468	work	1	S	-	Wall shows no agent; folder name differs from repo	yes
+6470	linux	2	S	-	Context question shows no busy state for 14 s	-
+6437	linux	1	S	-	a node row does not say a step waits for a build slot	-

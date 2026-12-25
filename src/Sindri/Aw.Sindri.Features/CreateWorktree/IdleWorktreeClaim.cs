@@ -110,9 +110,8 @@ internal sealed class IdleWorktreeClaim(ILaunchWorktrees worktrees, IWorktreeIns
                 return null;
             }
 
-            // why: a caller that leaves does not end the switch (only a stop does): a git killed part-way leaves a tree nobody asked for
             var from = await start(cancellationToken).ConfigureAwait(false);
-            if (from.IsError || (await worktrees.Reuse(idle.Path, branch, from.Value, claims.Stopping).ConfigureAwait(false)).IsError)
+            if (from.IsError || (await claims.LetFinish(git => worktrees.Reuse(idle.Path, branch, from.Value, git)).ConfigureAwait(false)).IsError)
             {
                 return null;   // why: nothing was recorded yet, so there is nothing to put back
             }
