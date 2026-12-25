@@ -51,7 +51,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             return Empty(None, Refused(SindriErrors.CardHandsOff, card.Card.HandsOff ? "The card is hands-off." : "The card is off its board.", "Take hands-off away, or restore the card."));
         }
 
-        var target = await targets.Resolve(card, cancellationToken).ConfigureAwait(false);
+        var target = await targets.Resolve(card, automatic: false, cancellationToken).ConfigureAwait(false);   // the seat a person writes to
         if (target.IsError)
         {
             return await Nobody(card, target.Error, cancellationToken).ConfigureAwait(false);

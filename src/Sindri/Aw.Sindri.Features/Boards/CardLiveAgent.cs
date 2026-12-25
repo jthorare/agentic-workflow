@@ -23,7 +23,7 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(message);
         var clean = message with { Payload = scrubber.Scrub(message.Payload) };
-        var target = await targets.Resolve(card, cancellationToken).ConfigureAwait(false);
+        var target = await targets.Resolve(card, automatic: !FromPerson(message.Source), cancellationToken).ConfigureAwait(false);
         if (target.IsError)
         {
             return await NoTerminal(card, clean, target.Error, cancellationToken).ConfigureAwait(false);

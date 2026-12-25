@@ -96,7 +96,7 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
         }
 
         // a card with no agent, or one that asks through its run, keeps the message
-        var target = await targets.Resolve(detail, cancellationToken).ConfigureAwait(false);
+        var target = await targets.Resolve(detail, automatic: false, cancellationToken).ConfigureAwait(false);   // only a person's or the phone's reply waits
         return target.IsError || target.Value.Terminal is not { } launch || EndedTurn(launch) is not { } turn ? none : (launch, turn);
     }
 
