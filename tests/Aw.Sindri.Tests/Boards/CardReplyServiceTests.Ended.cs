@@ -38,6 +38,7 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal((LaunchMode.Resume, (LaunchId?)_launch, "claude-code"), (asked.Mode, asked.Resumes, asked.Target.Value));
         Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(First, Token)).Value!.State);
         Assert.Empty(w.Terminal.Sent);
+        Assert.Empty(w.Launcher.Stops);
     }
 
     [Fact]
@@ -74,9 +75,52 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(asked.Launch.Value, (await w.Wakes.Find(First, Token)).Value!.Launch);
     }
 
+    [Fact]
+    public async Task An_agent_Sindri_ended_as_idle_is_stopped_and_then_resumed()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var told = await Waker(w, new Launches(Ended(SessionEndReason.Idle))).Handle(Wake(First), Token);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Equal("resumed", told.Value.Outcome);
+        Assert.Equal([_launch], w.Launcher.Stops);
+        Assert.Equal((LaunchId?)_launch, Assert.Single(await Requests(w)).Resumes);
+    }
+
+    [Fact]
+    public async Task An_idle_agent_whose_old_session_cannot_be_stopped_is_not_resumed()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        w.Launcher.StopError = SindriErrors.NotRunning.With("tmux did not answer");
+
+        var refused = await Waker(w, new Launches(Ended(SessionEndReason.Idle))).Handle(Wake(First), Token);
+
+        Assert.Equal("SND-WAKE-001", refused.Error.Code);
+        Assert.True(Kept(refused.Error));
+        Assert.Empty(await Requests(w));
+    }
+
+    [Fact]
+    public async Task An_idle_agent_that_is_open_in_a_terminal_is_left_alone()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var session = new HostSession(LaunchSessionName.For(_launch), _home.Path, ["claude"], new Dictionary<string, string>(StringComparer.Ordinal));
+        w.Host.AttachClient((await w.Host.Start(session, TimeSpan.FromSeconds(1), Token)).Value);
+
+        var refused = await Waker(w, new Launches(Ended(SessionEndReason.Idle))).Handle(Wake(First), Token);
+
+        Assert.Equal("SND-WAKE-001", refused.Error.Code);
+        Assert.True(Kept(refused.Error));
+        Assert.Empty(w.Launcher.Stops);
+        Assert.Empty(await Requests(w));
+    }
+
     [Theory]
     [InlineData(SessionEndReason.Lost)]
-    [InlineData(SessionEndReason.Idle)]
     public async Task An_agent_with_no_proven_end_is_not_brought_back(SessionEndReason reason)
     {
         var w = await World.Start(_home.Path);
@@ -96,7 +140,7 @@ public sealed partial class CardReplyServiceTests
         var views = new Launches(Ended(SessionEndReason.Exit));
         var detail = (await new OneCard().Get(_card, Token)).Value!;
         var card = detail with { Links = [.. detail.Links, detail.Links[0] with { Reference = "claude-code:11111111-1111-4111-8111-111111111111" }] };
-        var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), w.Slice.Clock);
+        var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), w.Old, w.Slice.Clock);
 
         var found = await resume.Find(card, Token);
 
@@ -108,7 +152,7 @@ public sealed partial class CardReplyServiceTests
     {
         var w = await World.Start(_home.Path);
         var views = new Launches(Ended(SessionEndReason.Exit));
-        var seats = new CardSeats(new CardReplyTargets(views, null!, null!, null!, w.Terminal, w.Files), w.Wakes, views, w.Files, new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), w.Slice.Clock));
+        var seats = new CardSeats(new CardReplyTargets(views, null!, null!, null!, w.Terminal, w.Files), w.Wakes, views, w.Files, new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), w.Old, w.Slice.Clock));
 
         var seat = (await seats.Read((await new OneCard().Get(_card, Token)).Value!, Token)).Value;
 
@@ -222,6 +266,15 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(First, Token)).Value!.State);
     }
 
+    private sealed partial record World
+    {
+        public FakeLauncher Launcher { get; } = new();
+
+        public FakeSessionHost Host { get; } = new();
+
+        public CardOldSession Old => new(Launcher, Host);
+    }
+
     private static LaunchRow Ended(SessionEndReason reason) => new(
         _launch, A.FirstItemId, Repo: null, LaunchMode.Open, AgentId.From("claude-code"), "click", LaunchState.Started,
         KnownInstants.Epoch, OutcomeAt: KnownInstants.Epoch, Code: null, Message: null, Stage: null, SessionId.From(EndedConversation), ReportedSessionId: null,
@@ -238,7 +291,7 @@ public sealed partial class CardReplyServiceTests
         var gate = new FakeCardAutomationGate();
         gate.Put(new BoardCardRow(_card, BoardId.From("brd-1"), "Todo", "Test", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 1, KnownInstants.Epoch));
         var targets = new CardReplyTargets(views, null!, null!, null!, w.Terminal, w.Files);
-        var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), w.Slice.Clock);
+        var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), w.Old, w.Slice.Clock);
         var live = new CardLiveAgent(targets, w.Wakes, Delivery(w, views), views, w.Files, new PassThroughScrubber(), resume);
         return new WakeCardAgentService(cards, gate, w.Wakes, new WakeRights(w.Slice.Callers, live), live);
     }

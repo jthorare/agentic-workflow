@@ -125,7 +125,7 @@ public sealed partial class CardReplyServiceTests
 
         // why: a card whose agent runs in a terminal never reaches the run store, the ledger or the event factory
         var targets = new CardReplyTargets(new OneLaunch(running), null!, null!, null!, new NoInput(), w.Files);
-        var live = new CardLiveAgent(targets, w.Wakes, w.Delivery, new OneLaunch(), w.Files, new PassThroughScrubber(), new CardAgentResume(new OneLaunch(running), w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), w.Slice.Clock));
+        var live = new CardLiveAgent(targets, w.Wakes, w.Delivery, new OneLaunch(), w.Files, new PassThroughScrubber(), new CardAgentResume(new OneLaunch(running), w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), w.Old, w.Slice.Clock));
         return new WakeCardAgentService(new OneCard(), gate, w.Wakes, new WakeRights(w.Slice.Callers, live), live);
     }
 
