@@ -10,6 +10,7 @@ using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 using Microsoft.Extensions.Time.Testing;
@@ -135,7 +136,6 @@ public sealed class CardPageTests : IDisposable
     [InlineData(Open, 1.5)]
     public Task A_released_text_stands_below_the_box_with_a_button_to_copy_it(double width, double text) => OnUi(async () =>
     {
-        const string Detail = "GET /sindri/board-cards/card_1";
         const string Typed = "Run every test of the order export again and tell me which of them are still slow today";
         // why: the session's app is PhoneApp, set by TestAppBuilder
         var resources = Application.Current!.Resources;
@@ -154,14 +154,7 @@ public sealed class CardPageTests : IDisposable
             var row = Assert.Single(Shown<TextBlock>(window), static t => string.Equals(t.Text, Typed, StringComparison.Ordinal));
             Assert.Equal((TextWrapping.NoWrap, TextTrimming.CharacterEllipsis), (row.TextWrapping, row.TextTrimming));
 
-            using var sent = JsonDocument.Parse(_sindri.Sent[0]);
-            _sindri.On(Detail, $$$"""{"card":{"version":1},"replies":[],"reply":{"availability":"uncertain","pendingReplyId":"{{{sent.RootElement.GetProperty("replyId").GetString()}}}"}}""");
-            _sindri.On("POST /sindri/boards/cards/card_1/reply/release", """{"replyId":"x","outcome":"released"}""");
-            talk.Draft = "Something else";
-            await talk.Read();
-            await talk.AskRelease.Run();
-            await talk.Release.Run();
-            Dispatcher.UIThread.RunJobs();
+            await ReleaseWith(talk, typedNow: "Something else");
 
             var copy = Button(window, "Copy it");
             Assert.True(copy.Bounds.Height >= 44);
@@ -175,6 +168,19 @@ public sealed class CardPageTests : IDisposable
             PhoneTextScale.Apply(resources, 1);
         }
     });
+
+    // The waiting reply turns uncertain, and a person releases it while another text stands in the box.
+    private async Task ReleaseWith(CardTalk talk, string typedNow)
+    {
+        using var sent = JsonDocument.Parse(_sindri.Sent[0]);
+        _sindri.On("GET /sindri/board-cards/card_1", $$$"""{"card":{"version":1},"replies":[],"reply":{"availability":"uncertain","pendingReplyId":"{{{sent.RootElement.GetProperty("replyId").GetString()}}}"}}""");
+        _sindri.On("POST /sindri/boards/cards/card_1/reply/release", """{"replyId":"x","outcome":"released"}""");
+        talk.Draft = typedNow;
+        await talk.Read();
+        await talk.AskRelease.Run();
+        await talk.Release.Run();
+        Dispatcher.UIThread.RunJobs();
+    }
 
     private static List<T> Shown<T>(Window window)
         where T : Control => [.. window.GetVisualDescendants().OfType<T>().Where(static c => c.IsEffectivelyVisible)];
