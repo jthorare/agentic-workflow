@@ -9,7 +9,7 @@ using Aw.Sindri.Core.Ids;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Frees the destination of an uncertain send. The caller says it checked the conversation; nothing is sent and no reply is recorded.</summary>
-internal sealed class ReleaseCardReplyService(CardReplyRecords records, ICallerContextAccessor callers) : IService<ReleaseCardReplyRequest, ReplyToCardResponse>
+internal sealed class ReleaseCardReplyService(CardReplyRecords records, ICardWakes wakes, ICallerContextAccessor callers) : IService<ReleaseCardReplyRequest, ReplyToCardResponse>
 {
     public async ValueTask<Result<ReplyToCardResponse>> Handle(ReleaseCardReplyRequest request, CancellationToken cancellationToken)
     {
@@ -38,7 +38,7 @@ internal sealed class ReleaseCardReplyService(CardReplyRecords records, ICallerC
 
         if (saved.Value is not { } found)
         {
-            return SindriErrors.InvalidInput.With("reply_not_active: no send with that id");
+            return await ReleaseWake(card.Value, reply, request.Reply, caller, cancellationToken).ConfigureAwait(false);
         }
 
         var released = new ReplyToCardResponse(reply, "released");
@@ -50,6 +50,19 @@ internal sealed class ReleaseCardReplyService(CardReplyRecords records, ICallerC
         }
 
         return await Release(found, released, caller.Actor, cancellationToken).ConfigureAwait(false);
+    }
+
+    // An uncertain message of the card's queue (issue 6030) goes by the same route. Only a person says that they looked.
+    private async ValueTask<Result<ReplyToCardResponse>> ReleaseWake(BoardCardId card, BoardReplyId reply, string request, CallerContext caller, CancellationToken cancellationToken)
+    {
+        var none = SindriErrors.InvalidInput.With("reply_not_active: no send with that id");
+        if (caller.Class != CallerClass.Human || caller.IsMate)
+        {
+            return none;
+        }
+
+        var released = await wakes.Release(card, request, cancellationToken).ConfigureAwait(false);
+        return released.IsError ? released.Error : released.Value ? new ReplyToCardResponse(reply, "released") : none;
     }
 
     private async ValueTask<Result<ReplyToCardResponse>> Release(SavedCardReply found, ReplyToCardResponse released, string by, CancellationToken cancellationToken)

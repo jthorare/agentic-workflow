@@ -116,6 +116,19 @@ internal sealed partial class FakeSindriApi
         return Task.FromResult(Answer<StopAcceptedView>(api, ServiceRoutes.Stop, StopAnswer));
     }
 
-    public Task<Result<StopAcceptedView>> RestartSindri(Uri api, CancellationToken cancellationToken) =>
-        Task.FromResult(NotReceived<StopAcceptedView>(api) is { } unanswered ? unanswered : Answer<StopAcceptedView>(api, ServiceRoutes.Restart, StopAnswer));
+    /// <summary>Holds the answer to a restart's stop call until the test completes it.</summary>
+    public TaskCompletionSource? RestartGate { get; set; }
+
+    public async Task<Result<StopAcceptedView>> RestartSindri(Uri api, CancellationToken cancellationToken)
+    {
+        if (NotReceived<StopAcceptedView>(api) is { } unanswered)
+        {
+            return unanswered;
+        }
+
+        // The answer is what the server said when the call arrived: it may stop answering before the app has read it.
+        var answer = Answer<StopAcceptedView>(api, ServiceRoutes.Restart, StopAnswer);
+        await WaitFor(RestartGate, cancellationToken).ConfigureAwait(false);
+        return answer;
+    }
 }

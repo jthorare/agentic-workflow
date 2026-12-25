@@ -23,6 +23,7 @@ CONSTANTS MaxDrops, MaxFaults, MaxFlips, MaxAband, MaxTries, MaxKills,
           InPlaceWrite,        \* gap: the remove script writes over authorized_keys in place instead of renaming a finished file over it
           RemoveOneCopy,       \* gap: the remove script takes one copy of the phone's line and not every copy
           LookLate,            \* gap: the reconnect reads which return it has seen only as it starts, after the drop was found
+          CheckOutlivesReturn, \* gap: a check that already waits goes on after a return, and the next look waits for it
           RefusalAllowed       \* the computer may refuse the port forward (ForwardingRefused)
 
 Calls == {"c1", "c2"}
@@ -430,13 +431,16 @@ ResumeCall ==
                  /\ busy' = TRUE /\ st' = "Reaching" /\ kick' = kick
             ELSE UNCHANGED <<kick, st, dpc, dkind, pMay, pForce, pPw, pAfter, busy>>
 
+    \* A check that waits for its answer is given up (LinkKeeper.ProbeUnlessMoved): the kick starts a new one.
+    /\ kpc' = IF kpc \in {"probeRead", "probeCheck"} /\ ~CheckOutlivesReturn THEN "wait" ELSE kpc
     /\ gh' = [gh EXCEPT !.moved = gh.moved \/ kpc # "none", !.owed = gh.owed \/ kpc # "none"]
-    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, lastFail, sshdRej, real, far, bg, hkChg, pend, pwHeld, pwN, hasS, dd, kn, idr, ins, fl, cancelC, sown, kpc, kicked, kfail, kat, kidr, kcancel, dcs, ak, partial, sp, spk, spf, ovl, kills, fnd, drops, faults, flips, aband>>
+    /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, lastFail, sshdRej, real, far, bg, hkChg, pend, pwHeld, pwN, hasS, dd, kn, idr, ins, fl, cancelC, sown, kicked, kfail, kat, kidr, kcancel, dcs, ak, partial, sp, spk, spf, ovl, kills, fnd, drops, faults, flips, aband>>
 
 
-\* ComputerLink.NetworkChanged with no keeper and the app on the screen: only a link that failed as unreachable dials, as after a return.
+\* ComputerLink.NetworkChanged with no keeper and the app on the screen: a link that failed as unreachable, or whose tries ran out ("lost"; here
+\* only a step that fails as unreachable or times out leads there), dials as after a return.
 NetworkCall ==
-    /\ ~sus /\ ~bg /\ st = "Failed" /\ lastFail = "unreach" /\ ~busy /\ cred = "valid"
+    /\ ~sus /\ ~bg /\ st = "Failed" /\ lastFail \in {"unreach", "lost"} /\ ~busy /\ cred = "valid"
     /\ kpc = "none" /\ dpc["k"] = "idle" /\ dpc["c1"] = "idle" /\ dcs \in {"idle", "done"}
     /\ dpc' = Set(dpc, "c1", "open") /\ dkind' = Set(dkind, "c1", "resume") /\ pMay' = Set(pMay, "c1", FALSE)
     /\ pForce' = Set(pForce, "c1", FALSE) /\ pPw' = Set(pPw, "c1", FALSE) /\ pAfter' = Set(pAfter, "c1", FALSE)
@@ -530,6 +534,8 @@ OldCredentialNeverToNewComputer == ~gh.cred
 RefusedForwardNeverRetried == ~gh.retriedRef
 \* A return after the keeper's last look at the link: the reconnect's next try has no wait.
 NoReturnWaitedOut == ~gh.waitedOwed
+\* After a return no look waits for a 15 s check that began before it. The check of a return's own race is not modelled here.
+NoReturnBehindOldCheck == ~(kpc \in {"probeRead", "probeCheck"} /\ old["k"])
 \* One InstallKey at a time leaves one line; two overlapping runs on the computer can leave two (gaps/InstallTwoRuns.cfg).
 KeyLineOnceWhenSequential == ~ovl => ak <= 1
 KeyLineAtMostOnce == ak <= 1

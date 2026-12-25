@@ -38,7 +38,7 @@ internal static class BoardScenarios
         ArgumentNullException.ThrowIfNull(host);
         if (slug != "boards")
         {
-            return await BoardWriteScenarios.Answer(host, slug, ct);
+            return await BoardWriteScenarios.Answer(host, slug, scenario, ct);
         }
 
         await ViewScenarios.Approve(host, ct);

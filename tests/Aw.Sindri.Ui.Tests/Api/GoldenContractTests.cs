@@ -48,6 +48,7 @@ public sealed class GoldenContractTests
         ["items-id-timeline"] = As<TimelineView>,
         ["items"] = As<ItemCreatedView>,   // POST /items' created* goldens only
         ["items-id-close"] = As<CommandAcceptedView>,
+        ["board-cards-card"] = As<CardReplyStateView>,
         ["boards-cards-card-reply"] = As<CardReplyResult>,
         ["boards-cards-card-reply-release"] = As<CardReplyResult>,
         ["code-index-status"] = As<CodeIndexStatusView>,   // the Health card's Code index lines (CI-10b)

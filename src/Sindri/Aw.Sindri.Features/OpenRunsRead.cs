@@ -7,12 +7,13 @@ using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Core.Views;
+using Aw.Sindri.Features.Jobs;
 
 namespace Aw.Sindri.Features;
 
 /// <summary>
 /// <see cref="IOpenRuns"/> over the live stores (first-run spec decision 11): the launched agent sessions (what scripts/lib/sindri-open-runs.sh counts:
-/// a session with a launch), the workflow runs that are running or waiting, and the running jobs, in that order. A code index build or embed is left out: the next process goes on with it, so a restart costs it little (issue 5680). A superset of the bash guard: a workflow run
+/// a session with a launch), the workflow runs that are running or waiting, and the running jobs, in that order. A code index build or embed is left out: the next process goes on with it, so a restart costs it little (issue 5680); so is a concept scan that only waits for one of them (issue 6321). A superset of the bash guard: a workflow run
 /// in a code node or an approval wait has no agent session, and a job has none either. It sits beside the slices because the restart and the
 /// GET /sindri/runs/open read both use it.
 /// </summary>
@@ -20,9 +21,13 @@ namespace Aw.Sindri.Features;
 /// <param name="workflows">The workflows, for each one's name and slug.</param>
 /// <param name="runs">The runs in flight.</param>
 /// <param name="jobs">The 'jobs' view.</param>
-internal sealed class OpenRunsRead(ISessionSnapshot snapshot, IWorkflowStore workflows, IWorkflowRunStore runs, IJobViews jobs) : IOpenRuns
+/// <param name="rebuilds">The turn the costly builds take, which knows the jobs that only wait for it.</param>
+internal sealed class OpenRunsRead(ISessionSnapshot snapshot, IWorkflowStore workflows, IWorkflowRunStore runs, IJobViews jobs, RebuildGate rebuilds) : IOpenRuns
 {
     private static readonly JobKind[] _resumed = [JobKind.From("BuildCodeIndex"), JobKind.From("EmbedCodeIndex")];
+
+    // why: its service starts it again after a restart (ContextConceptScanService), so while it only waits, stopping it costs nothing (issue 6321)
+    private static readonly JobKind _scan = JobKind.From("ScanContextConcepts");
 
     public async ValueTask<Result<IReadOnlyList<OpenRun>>> Read(CancellationToken cancellationToken)
     {
@@ -41,7 +46,7 @@ internal sealed class OpenRunsRead(ISessionSnapshot snapshot, IWorkflowStore wor
             return running.Error;
         }
 
-        open.AddRange(running.Value.Where(static j => !_resumed.Contains(j.Kind)).OrderBy(static j => j.StartedAt).Select(Job));
+        open.AddRange(running.Value.Where(j => !_resumed.Contains(j.Kind) && !(j.Kind == _scan && rebuilds.WaitsForCodeIndex(j.Id))).OrderBy(static j => j.StartedAt).Select(Job));
         return open;
     }
 

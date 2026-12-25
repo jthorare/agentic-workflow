@@ -51,7 +51,8 @@ sign-off first.
    ```
 
 The app's setup page has the same order: approve the profile, then the **Connect your sources** step, which is done when
-every GitHub and Slack source the profile names has its token.
+every GitHub and Slack source the profile names has its token. An account connected on the Connections page also
+finishes the step, though nothing is synced from it until the profile names its repos or channels.
 
 ## The tokens
 
