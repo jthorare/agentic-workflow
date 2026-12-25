@@ -23,4 +23,16 @@ public sealed class CodeIndexOffCardTests
         Assert.Equal("off", card.Word, StringComparer.Ordinal);
         Assert.Equal("repo: off", Assert.Single(card.Lines).Text);
     }
+
+    [Fact]
+    public async Task A_server_that_sends_no_health_shows_the_repos_own_state()
+    {
+        const string noHealth = """{"repos":[{"repo":"repo","state":"missing","commit":null,"builtAt":null,"layers":[],"counts":null}]}""";
+        var server = new FakeSindriApi { CodeIndexStatusAnswer = new RouteAnswer(HttpStatusCode.OK, noHealth) };
+        var card = new CodeIndexCardViewModel(server, new FakeTimeProvider(A.Noon));
+
+        await card.Refresh(new Uri("http://127.0.0.1:7410/"), TestContext.Current.CancellationToken);
+
+        Assert.Equal("repo: no index yet", Assert.Single(card.Lines).Text);
+    }
 }
