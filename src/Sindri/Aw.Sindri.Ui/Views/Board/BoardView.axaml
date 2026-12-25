@@ -139,7 +139,7 @@
                       VerticalAlignment="Center" AutomationProperties.Name="{Binding ConnectText}" />
               <Border x:Name="BoardSourceName" IsVisible="{Binding HasSourceText}" Margin="0,2,10,2" VerticalAlignment="Center"
                       AutomationProperties.Name="{Binding SourceText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-                <TextBlock x:Name="BoardSource" Classes="caption subtle" Text="{Binding SourceText}" AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock x:Name="BoardSource" Classes="caption subtle" Text="{Binding SourceText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
               </Border>
 
               <!-- Repo + auto-move pills + Workflows settings toggle -->
@@ -394,6 +394,9 @@
 
                                 <!-- The status the server made -->
                                 <boardViews:BoardCardLine x:Name="BoardCardLine" IsVisible="{Binding HasServedStatus}" />
+
+                                <!-- Its parent and its subtasks: one quiet line -->
+                                <TextBlock Classes="board-card-status" Text="{Binding Family.Line}" IsVisible="{Binding Family.HasLine}" TextWrapping="Wrap" />
 
                                 <!-- Live Status Line -->
                                 <TextBlock Classes="board-card-status" Classes.active="{Binding IsStatusActive}" Classes.waiting="{Binding IsStatusWaiting}"

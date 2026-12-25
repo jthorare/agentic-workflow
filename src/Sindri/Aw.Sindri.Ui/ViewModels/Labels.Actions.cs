@@ -79,6 +79,7 @@ internal static partial class Labels
         ["OnboardRepo"] = "Onboard repo",
         ["InitProfile"] = "Create profile",
         ["SetProfileKey"] = "Set a profile key",
+        ["SetBanners"] = "Switch the banners on or off",
         ["SetReviewLogin"] = "Set review login",
         ["SkipSetupStep"] = "Skip a setup step",
         ["RestartProcess"] = "Restart Sindri",
