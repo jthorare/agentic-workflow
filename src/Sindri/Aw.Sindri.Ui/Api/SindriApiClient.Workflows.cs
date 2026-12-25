@@ -13,6 +13,9 @@ internal sealed partial class SindriApiClient
         Get<WorkflowList>(api, WorkflowRoutes.List(), cancellationToken);
 
     /// <inheritdoc />
+    public Task<Result<WorkflowList>> RunningRuns(Uri api, CancellationToken cancellationToken) => Workflows(api, cancellationToken);
+
+    /// <inheritdoc />
     public Task<Result<WorkflowList>> WorkflowsIncludingArchived(Uri api, CancellationToken cancellationToken) =>
         Get<WorkflowList>(api, WorkflowRoutes.ListAll(), cancellationToken);
 
