@@ -190,7 +190,7 @@ public sealed class ProjectSheetCountsTests
         await shell.ProjectSheet.OpenIssues(Token);
 
         Assert.Equal((true, "half a sentence"), (shell.IsSheetOpen, shell.ProjectSheet.EditNotes));
-        Assert.Empty(server.LinearQueries);
+        Assert.DoesNotContain(server.LinearQueries, q => string.Equals(q.Project, LedUuid, StringComparison.Ordinal));   // why: the Todo panel's 'From elsewhere' reads Linear on its own, at any time
         shell.ProjectSheet.EditNotes = string.Empty;
 
         await shell.ProjectSheet.OpenIssues(Token);
