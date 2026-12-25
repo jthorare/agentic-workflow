@@ -28,10 +28,9 @@ namespace Aw.Sindri.Features.CodeIndexJobs;
 /// <param name="heads">The repos' live heads.</param>
 /// <param name="jobs">The 'jobs' view.</param>
 /// <param name="start">The BuildCodeIndex command chain.</param>
-/// <param name="pace">When a build of a moved main starts.</param>
-/// <param name="clock">Dates the backoff.</param>
+/// <param name="pace">When a build of a moved main starts; its clock dates the backoff too.</param>
 /// <param name="logger">Logs a 409 that is not "the build is already running".</param>
-internal sealed partial class CodeIndexMainMoveService(CodeIndexJobScopes scopes, ICodeIndex index, IRepoHeads heads, IJobViews jobs, IService<BuildCodeIndexRequest, JobStartedResponse> start, BuildPace pace, TimeProvider clock, ILogger<CodeIndexMainMoveService> logger) : IScheduledService
+internal sealed partial class CodeIndexMainMoveService(CodeIndexJobScopes scopes, ICodeIndex index, IRepoHeads heads, IJobViews jobs, IService<BuildCodeIndexRequest, JobStartedResponse> start, BuildPace pace, ILogger<CodeIndexMainMoveService> logger) : IScheduledService
 {
     private const int RecentRuns = 8;
 
@@ -134,7 +133,7 @@ internal sealed partial class CodeIndexMainMoveService(CodeIndexJobScopes scopes
     private async ValueTask<HashSet<string>> Buildable(CodeIndexScope scope, IReadOnlyList<JobRow> builds, CancellationToken cancellationToken)
     {
         var status = await index.Status(scope, cancellationToken).ConfigureAwait(false);
-        var now = clock.GetUtcNow();
+        var now = pace.Now;
         if (status.IsError || !status.Value.Repos.Any(r => Fixable(r) && Settled(builds, r.Repo.Value, now)))
         {
             return [];
@@ -188,7 +187,7 @@ internal sealed partial class CodeIndexMainMoveService(CodeIndexJobScopes scopes
         }
 
         var newest = mine.Where(static j => j.EndedAt is not null).MaxBy(static j => j.EndedAt);
-        var held = pace.Waits(repo, commit.Value, clock.GetUtcNow(), newest?.State == JobState.Succeeded ? newest.EndedAt : null);
+        var held = pace.Waits(repo, commit.Value, newest?.State == JobState.Succeeded ? newest.EndedAt : null);
         return held && (newest is null || newest.State == JobState.Succeeded);
     }
 
@@ -196,7 +195,7 @@ internal sealed partial class CodeIndexMainMoveService(CodeIndexJobScopes scopes
     private (MainMoveAction Action, bool Failing) Decide(string repo, CommitSha commit, CommitSha? stored, List<JobRow> mine, Due due)
     {
         var finished = IndexJobs.Tries(mine).Take(RecentRuns).ToList();
-        var now = clock.GetUtcNow();
+        var now = pace.Now;
         var onDefault = new Dictionary<string, string>(StringComparer.Ordinal) { [repo] = commit.Value };
         var attempts = finished.Select(static j => new SyncAttempt(j.State == JobState.Failed, j.EndedAt ?? default)).ToList();
         var input = new MainMoveInput(onDefault, Recorded(repo, stored, withheld: Recovers(due.LayerBuildable, stored, commit, finished, now)), due.RulesChanged);

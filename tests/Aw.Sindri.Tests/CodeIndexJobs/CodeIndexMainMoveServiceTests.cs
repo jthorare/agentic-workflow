@@ -19,12 +19,13 @@ public sealed class CodeIndexMainMoveServiceTests
     private static readonly TimeSpan _minute = TimeSpan.FromMinutes(1);
     private readonly CodeIndexJobsRig _rig = new();
     private readonly Starter _start;
-    private readonly BuildPace _pace = new();
+    private readonly BuildPace _pace;
     private Core.Lease.LeaseGrant? _grant;
 
     public CodeIndexMainMoveServiceTests()
     {
         _start = new Starter(_rig.Harness);
+        _pace = new BuildPace(_rig.Harness.Clock);
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -38,7 +39,7 @@ public sealed class CodeIndexMainMoveServiceTests
             _grant = await _rig.Harness.HoldLease();
         }
 
-        var service = new CodeIndexMainMoveService(_rig.Scopes, _rig.Index, _rig.Heads, _rig.Jobs, _start, _pace, _rig.Harness.Clock, new SilentLogger());
+        var service = new CodeIndexMainMoveService(_rig.Scopes, _rig.Index, _rig.Heads, _rig.Jobs, _start, _pace, new SilentLogger());
         using var caller = _rig.Harness.Callers.EnterService("code-index-main-move");
         return await service.Run(new ScheduledRun(_grant, _rig.Harness.Clock.GetUtcNow()) { Manual = manual }, Ct);
     }
@@ -477,7 +478,7 @@ public sealed class CodeIndexMainMoveServiceTests
     [Fact, Trait("Lane", "unit")]
     public async Task Without_an_approved_profile_the_run_is_quiet()
     {
-        var service = new CodeIndexMainMoveService(_rig.Scopes, _rig.Index, _rig.Heads, _rig.Jobs, _start, _pace, _rig.Harness.Clock, new SilentLogger());
+        var service = new CodeIndexMainMoveService(_rig.Scopes, _rig.Index, _rig.Heads, _rig.Jobs, _start, _pace, new SilentLogger());
         _grant ??= await _rig.Harness.HoldLease();
 
         var result = await service.Run(new ScheduledRun(_grant, CodeIndexJobsRig.Now), Ct);

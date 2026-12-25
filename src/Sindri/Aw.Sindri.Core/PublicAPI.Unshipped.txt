@@ -24121,10 +24121,11 @@ override Aw.Sindri.Core.Launch.TerminalFrame.ToString() -> string!
 static Aw.Sindri.Core.Launch.TerminalFrame.operator !=(Aw.Sindri.Core.Launch.TerminalFrame? left, Aw.Sindri.Core.Launch.TerminalFrame? right) -> bool
 static Aw.Sindri.Core.Launch.TerminalFrame.operator ==(Aw.Sindri.Core.Launch.TerminalFrame? left, Aw.Sindri.Core.Launch.TerminalFrame? right) -> bool
 Aw.Sindri.Core.Scheduling.BuildPace
-Aw.Sindri.Core.Scheduling.BuildPace.BuildPace() -> void
-Aw.Sindri.Core.Scheduling.BuildPace.Expected(string! repo, System.DateTimeOffset now) -> bool
+Aw.Sindri.Core.Scheduling.BuildPace.BuildPace(System.TimeProvider! clock) -> void
+Aw.Sindri.Core.Scheduling.BuildPace.Now.get -> System.DateTimeOffset
+Aw.Sindri.Core.Scheduling.BuildPace.Expected(string! repo) -> bool
 Aw.Sindri.Core.Scheduling.BuildPace.Reset(string! repo) -> void
-Aw.Sindri.Core.Scheduling.BuildPace.Waits(string! repo, string! head, System.DateTimeOffset now, System.DateTimeOffset? lastBuilt) -> bool
+Aw.Sindri.Core.Scheduling.BuildPace.Waits(string! repo, string! head, System.DateTimeOffset? lastBuilt) -> bool
 static readonly Aw.Sindri.Core.Scheduling.BuildPace.Gap -> System.TimeSpan
 static readonly Aw.Sindri.Core.Scheduling.BuildPace.MostBehind -> System.TimeSpan
 static readonly Aw.Sindri.Core.Scheduling.BuildPace.Overdue -> System.TimeSpan

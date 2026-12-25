@@ -5,7 +5,7 @@ namespace Aw.Sindri.Core.Scheduling;
 /// It holds, per repo, since when the index has been behind and since when the head has stood still. One for the process; nothing is stored, so after a restart a build waits for the quiet time once more.
 /// A first build, a run a person or a session asked for, and a rebuild under new structure rules never wait.
 /// </summary>
-public sealed class BuildPace
+public sealed class BuildPace(TimeProvider clock)
 {
     /// <summary>Merges land in runs: a build waits until main has stood still this long, so one build covers the run.</summary>
     public static readonly TimeSpan Quiet = TimeSpan.FromMinutes(5);
@@ -19,17 +19,20 @@ public sealed class BuildPace
     /// <summary>How long behind is no health problem: <see cref="MostBehind"/>, and time for a build to wait its turn and run.</summary>
     public static readonly TimeSpan Overdue = MostBehind + TimeSpan.FromMinutes(15);
 
+    /// <summary>The time the looks are dated with, for the service's own backoff too.</summary>
+    public DateTimeOffset Now => clock.GetUtcNow();
+
     private readonly Lock _gate = new();
     private readonly Dictionary<string, Sighting> _behind = new(StringComparer.Ordinal);
 
     /// <summary>Records that the repo's index is behind <paramref name="head"/>, and says whether the build still waits.</summary>
     /// <param name="repo">The repo.</param>
     /// <param name="head">The commit a build would index.</param>
-    /// <param name="now">The time of this look.</param>
     /// <param name="lastBuilt">When the newest build ended, when it succeeded.</param>
     /// <returns>True while the build waits.</returns>
-    public bool Waits(string repo, string head, DateTimeOffset now, DateTimeOffset? lastBuilt)
+    public bool Waits(string repo, string head, DateTimeOffset? lastBuilt)
     {
+        var now = Now;
         lock (_gate)
         {
             var seen = !_behind.TryGetValue(repo, out var last) ? new Sighting(head, now, now)
@@ -53,12 +56,11 @@ public sealed class BuildPace
 
     /// <summary>True when the repo is behind only because its build waits: seen behind, and not for longer than <see cref="Overdue"/>.</summary>
     /// <param name="repo">The repo.</param>
-    /// <param name="now">The time of this look.</param>
-    public bool Expected(string repo, DateTimeOffset now)
+    public bool Expected(string repo)
     {
         lock (_gate)
         {
-            return _behind.TryGetValue(repo, out var seen) && now - seen.BehindSince < Overdue;
+            return _behind.TryGetValue(repo, out var seen) && Now - seen.BehindSince < Overdue;
         }
     }
 

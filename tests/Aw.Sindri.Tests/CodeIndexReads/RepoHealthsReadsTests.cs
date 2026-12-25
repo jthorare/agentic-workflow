@@ -153,8 +153,10 @@ public sealed class RepoHealthsReadsTests
     [InlineData(80, true)]
     public async Task A_repo_whose_build_waits_for_a_quiet_main_is_a_problem_only_once_it_is_overdue_gh6417(int minutesBehind, bool problem)
     {
-        var pace = new BuildPace();
-        _ = pace.Waits("demo", _new.Value, _now.AddMinutes(-minutesBehind), lastBuilt: null);
+        var clock = new MovingClock(_now.AddMinutes(-minutesBehind));
+        var pace = new BuildPace(clock);
+        _ = pace.Waits("demo", _new.Value, lastBuilt: null);
+        clock.Now = _now;
         var heads = new FakeRepoHeads().With(_repo, _new, onDefaultBranch: true);
         var status = new RepoStatus(_repo, IndexState.Ok, _old, _now.AddHours(-2), [new LayerStatus(LayerName.Structure, LayerState.Ok, Code: null, "ok")], new IndexCounts(Files: 1, Symbols: 2, Edges: 3));
         var scope = new CodeIndexScope([new CodeIndexRepo(_repo, "/work/demo", CodeIndexSettings.Default)], new CodeIndexCaller(CallerKind.Service, Repo: null));

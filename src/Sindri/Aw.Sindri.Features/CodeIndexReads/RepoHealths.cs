@@ -29,7 +29,7 @@ internal sealed class RepoHealths(IRepoHeads heads, IJobViews jobs, IServicePaus
         // why: queued promises a build on the next tick; with code-index-main-move paused none comes (#3399). Unqueued before Timed, so a paused repo's queued count stops.
         var active = await MainMovePause.Active(pauses, cancellationToken).ConfigureAwait(false);
         var now = clock.GetUtcNow();
-        return [.. repos.Select(r => Looked(r, Paced(active, now, Timed(RepoHealth.Of(r, headOf(r), runningOf(r.Repo.Value), [.. ended.Where(j => IndexBuildWords.IsBuildOf(j, r.Repo.Value))], now).Unqueued(active), now, running.IsError))))];
+        return [.. repos.Select(r => Looked(r, Paced(active, Timed(RepoHealth.Of(r, headOf(r), runningOf(r.Repo.Value), [.. ended.Where(j => IndexBuildWords.IsBuildOf(j, r.Repo.Value))], now).Unqueued(active), now, running.IsError))))];
     }
 
     // why: a first build that never starts reads queued forever; how long it has is what makes it a problem (#3440). Timed before Looked: the rule reads QueuedFor.
@@ -37,8 +37,8 @@ internal sealed class RepoHealths(IRepoHeads heads, IJobViews jobs, IServicePaus
     private RepoHealth Timed(RepoHealth health, DateTimeOffset now, bool blind) => blind ? health with { QueuedFor = null } : health with { QueuedFor = queued.For(health.Repo, health.State == "queued", now) };
 
     // why: a build waits for a quiet main (#6417), so behind is the normal state for a while; a paused service or a checkout it can't build from still is a problem
-    private RepoHealth Paced(bool active, DateTimeOffset now, RepoHealth health) =>
-        active && health is { State: "stale", OffDefaultNoTip: false } && pace?.Expected(health.Repo, now) == true ? health with { BehindExpected = true } : health;
+    private RepoHealth Paced(bool active, RepoHealth health) =>
+        active && health is { State: "stale", OffDefaultNoTip: false } && pace?.Expected(health.Repo) == true ? health with { BehindExpected = true } : health;
 
     // why: doctor's rule is the one rule, so the System card and `sindri doctor` can't disagree (#3430); its words go with it, so the card's line says why (#3515)
     // why: a queued repo with no problem says what its build waits for, the service's next tick (#3515); one queued too long is a look, and its words say why instead
