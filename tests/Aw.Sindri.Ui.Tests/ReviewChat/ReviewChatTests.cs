@@ -125,7 +125,7 @@ public sealed class ReviewChatTests
         var chat = new ReviewChatViewModel(_fake, _prefs, _terminal, () => "act0123456789abc", clock);
         chat.Bind(_api, "acme/demo", 7, "https://github.com/acme/demo/pull/7", "Add retry budget");
         await chat.Start(Token);
-        await Eventually(() => chat.Terminal.State == Aw.Sindri.Ui.ViewModels.Agents.TerminalState.CantTell);
+        await Eventually(() => chat.Terminal.State == ViewModels.Agents.TerminalState.CantTell);
 
         clock.Advance(TimeSpan.FromSeconds(61));
         chat.Terminal.RetryNow();
