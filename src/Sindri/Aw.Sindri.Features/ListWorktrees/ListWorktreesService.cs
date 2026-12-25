@@ -85,20 +85,32 @@ internal sealed partial class ListWorktreesService(
         var mergedHeads = await ReadPullMap(ct => pulls.MergedHeads(tracked, ct), cancellationToken).ConfigureAwait(false);
         List<(string Name, string Root)> roots = repo is { } named ? [named] : [.. tracked.Select(static w => (Name: w.Repo, Root: w.RepoRoot)).Concat(others).Distinct()];
         var untracked = Orphans(roots, tracked, request.Cached, cancellationToken).AsTask();   // why beside the states: both share the list's limit, and neither may use it up before the other starts
-        var last = request.Cached ? tracked.Select(w => known.Read(w, mergedHeads.GetValueOrDefault(w.Ref))).ToArray() : null;
-        var states = last is null
-            ? await reads.States(tracked, mergedHeads, cancellationToken).ConfigureAwait(false)
-            : [.. last.Select(static r => r?.State ?? WorktreeState.Unread)];
+        var views = request.Cached
+            ? Cached(tracked, removing, mergedHeads)
+            : await Fresh(tracked, removing, mergedHeads, cancellationToken).ConfigureAwait(false);
         var (orphans, unreadRepos) = await untracked.ConfigureAwait(false);
-        var views = tracked.Select((worktree, i) => WorktreeAccess.View(worktree, states[i]) with { RemovingSince = removing[i], ReadAt = last?[i]?.At, Pending = last is not null && last[i] is null }).ToList();
-        if (last is null)
-        {
-            Remember(tracked, states);
-        }
-
         views.AddRange(orphans);
-        var shown = request.Stale ? [.. views.Where(static v => v.Reclaimable || v.Missing || v.NotRead || !v.Tracked)] : views;
+        var shown = request.Stale ? Stale(views) : views;
         return request.Cached ? (shown, null, unreadRepos) : (shown, unreadRepos, null);   // a cached list has no time limit to miss: a repo without an answer is not listed yet
+    }
+
+    private static List<WorktreeView> Stale(List<WorktreeView> views) => [.. views.Where(static v => v.Reclaimable || v.Missing || v.NotRead || !v.Tracked)];
+
+    // the rows from the last background reads; no git starts here
+    private List<WorktreeView> Cached(List<ManagedWorktree> tracked, List<DateTimeOffset?> removing, IReadOnlyDictionary<string, string> mergedHeads) =>
+    [
+        .. tracked.Select((worktree, i) =>
+        {
+            var last = known.Read(worktree, mergedHeads.GetValueOrDefault(worktree.Ref));
+            return WorktreeAccess.View(worktree, last?.State ?? WorktreeState.Unread) with { RemovingSince = removing[i], ReadAt = last?.At, Pending = last is null };
+        }),
+    ];
+
+    private async ValueTask<List<WorktreeView>> Fresh(List<ManagedWorktree> tracked, List<DateTimeOffset?> removing, IReadOnlyDictionary<string, string> mergedHeads, CancellationToken cancellationToken)
+    {
+        var states = await reads.States(tracked, mergedHeads, cancellationToken).ConfigureAwait(false);
+        Remember(tracked, states);
+        return [.. tracked.Select((worktree, i) => WorktreeAccess.View(worktree, states[i]) with { RemovingSince = removing[i] })];
     }
 
     // a fresh read is remembered, so a later cached list does not fall back to an older one

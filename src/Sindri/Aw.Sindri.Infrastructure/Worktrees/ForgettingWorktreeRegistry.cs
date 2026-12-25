@@ -6,8 +6,10 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 /// <summary>The registry, which throws the remembered state away at every write (issue 6005): create, remove and sweep all write their record here.</summary>
 /// <param name="inner">The registry itself.</param>
 /// <param name="states">What is remembered.</param>
-internal sealed class ForgettingWorktreeRegistry(IWorktreeRegistry inner, IWorktreeStates states) : IWorktreeRegistry
+internal sealed class ForgettingWorktreeRegistry(IWorktreeRegistry inner, IWorktreeStates states) : IWorktreeRegistry, IDisposable
 {
+    public void Dispose() => (inner as IDisposable)?.Dispose();
+
     public ValueTask<IReadOnlyList<ManagedWorktree>> List(CancellationToken cancellationToken) => inner.List(cancellationToken);
 
     public ValueTask<IReadOnlyList<ManagedWorktree>?> Known(CancellationToken cancellationToken) => inner.Known(cancellationToken);
