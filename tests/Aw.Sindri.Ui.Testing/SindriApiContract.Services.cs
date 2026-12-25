@@ -1,3 +1,4 @@
+using System.Net;
 using Aw.Kernel;
 
 namespace Aw.Sindri.Ui.Testing;
@@ -80,5 +81,20 @@ public abstract partial class SindriApiContract
 
         Expect.Equal((4242, 1L, 2L), (stopped.Pid, stopped.Epoch, stopped.Sequence));
         Expect.Equal(1, server.StopCalls);
+    }
+
+    [Fact]
+    public async Task RestartSindri_answers_the_process_told_to_stop_and_surfaces_open_run_conflicts()
+    {
+        var server = new FakeSindriApi();
+
+        var restarted = (await Reach(server).RestartSindri(_api, Token)).Value;
+
+        Expect.Equal((4242, 1L, 2L), (restarted.Pid, restarted.Epoch, restarted.Sequence));
+
+        server.StopAnswer = RouteAnswer.Problem(HttpStatusCode.Conflict, "SND-SETUP-009", "1 run is open");
+        var refused = await Reach(server).RestartSindri(_api, Token);
+
+        Expect.Equal(("SND-SETUP-009", ErrorKind.Conflict), (refused.Error.Code, refused.Error.Kind));
     }
 }
