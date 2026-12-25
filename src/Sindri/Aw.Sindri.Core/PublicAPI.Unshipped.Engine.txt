@@ -252,7 +252,7 @@ Aw.Sindri.Core.Events.LaunchRevived.Item.init -> void
 const Aw.Sindri.Core.Events.EventTypes.LaunchReturned = "launch.returned" -> string!
 const Aw.Sindri.Core.Events.EventTypes.LaunchRevived = "launch.revived" -> string!
 Aw.Sindri.Core.Launches.ILaunchFiles.Retire(Aw.Sindri.Core.Launch.LaunchId launch) -> void
-Aw.Sindri.Core.Launches.ILaunchFiles.VerifyRetired(Aw.Sindri.Core.Launch.LaunchId launch, Aw.Sindri.Core.Launch.LaunchSecret secret) -> bool
+Aw.Sindri.Core.Launches.ILaunchFiles.VerifyRetired(Aw.Sindri.Core.Launch.LaunchId launch, Aw.Sindri.Core.Launches.LaunchSecret secret) -> bool
 Aw.Sindri.Core.Launches.ILaunchFiles.Restore(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
 Aw.Sindri.Core.Launches.LaunchLiveness.Return(Aw.Sindri.Core.Launch.LaunchId launch, System.DateTimeOffset at) -> bool
 Aw.Sindri.Core.Launches.LaunchLiveness.ReturnedAt(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
@@ -260,7 +260,7 @@ Aw.Sindri.Core.Launches.LaunchLiveness.Left(Aw.Sindri.Core.Launch.LaunchId launc
 Aw.Sindri.Core.Launches.LaunchLiveness.ReturnedSilent(System.DateTimeOffset now, System.TimeSpan silence) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.LaunchId>!
 Aw.Sindri.Core.Launches.LaunchRevival
 Aw.Sindri.Core.Launches.LaunchRevival.LaunchRevival(Aw.Sindri.Core.Launches.ILaunchFiles! files, Aw.Sindri.Core.Launches.LaunchLiveness! liveness, Aw.Sindri.Core.Launches.ILaunchViews! views, Aw.Sindri.Core.Lease.HeldLease! held, Aw.Sindri.Core.Ledger.ILedgerStore! ledger, Aw.Sindri.Core.Events.EventFactory! events, System.TimeProvider! clock) -> void
-Aw.Sindri.Core.Launches.LaunchRevival.Refused(Aw.Sindri.Core.Launch.LaunchId launch, Aw.Sindri.Core.Launch.LaunchSecret secret, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Core.Launches.LaunchRevival.Refused(Aw.Sindri.Core.Launch.LaunchId launch, Aw.Sindri.Core.Launches.LaunchSecret secret, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 Aw.Sindri.Core.Launches.LaunchRevival.SweepSilent(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 Aw.Sindri.Core.Launches.LaunchRevival.Revive(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<long>>
 static Aw.Sindri.Core.NeedsYou.NeedsYouRowIds.AgentBack(Aw.Sindri.Core.Launch.LaunchId launch) -> Aw.Sindri.Core.Ids.NeedsYouRowId
