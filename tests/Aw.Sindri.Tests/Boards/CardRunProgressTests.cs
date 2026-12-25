@@ -255,6 +255,30 @@ public sealed class CardRunProgressTests
         Assert.Contains("\"outcome\":{", System.Text.Encoding.UTF8.GetString(AwJson.Serialize(run, SliceHarness.Json)), StringComparison.Ordinal);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_run_that_did_not_do_the_work_says_whether_the_card_moved_since(bool moved)
+    {
+        var cardId = BoardCardId.From("crd-moved-1");
+        await SeedBoardAndWorkflow(cardId, new GraphNode(NodeId.From("outcome"), "run_outcome", Title: null, []));
+        _h.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+        var runId = WorkflowRunId.From("stage-build@1:10");
+        const string trigger = """{"kind":"board_binding","payload":{"cardId":"crd-moved-1"}}""";
+        var now = _h.Slice.Clock.GetUtcNow();
+        _ = await _runStore.Insert(new WorkflowRun(runId, _wfId, Revision: 1, trigger, WorkflowRunStatus.Succeeded, Outputs: null, Error: null, ItemId: null, now, now), Token);
+        _ = await _runStore.RecordNodeRun(new NodeRun(runId, NodeId.From("outcome"), 0, NodeRunStatus.Succeeded, Input: null, """{"kind":"stopped","text":"Nothing was built.","by":"person"}""", Truncated: false, Error: null, Usage: null, StartedAt: now, EndedAt: now), Token);
+        await _h.Fold(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(runId, _wfId, Revision: 1, trigger, "owner", WorkflowRunMode.Live));
+        await _h.Fold(EventTypes.WorkflowRunFinished, new WorkflowRunFinishedPayload(runId, "succeeded", Error: null, "owner", WorkflowRunMode.Live));
+        if (moved)
+        {
+            _h.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+            await _h.Fold(EventTypes.BoardCardMoved, new BoardCardMoved(cardId, "Todo", Version: 2));
+        }
+
+        Assert.Equal(moved, (await OnlyCardRun()).MovedSince);
+    }
+
     private async Task<WorkflowRunId> SeedRunningRun(string cardId, int occurrence)
     {
         await SeedBoardAndWorkflow(BoardCardId.From(cardId));
