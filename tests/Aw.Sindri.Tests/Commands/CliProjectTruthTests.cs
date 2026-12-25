@@ -1,6 +1,5 @@
 using System.Net;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Projects.Cards;
