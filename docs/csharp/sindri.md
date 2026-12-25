@@ -800,10 +800,11 @@ Sindri adds it after its own words.
 |---|---|
 | The Mate | the general text, at its next start |
 | A workflow step | the general text |
+| A workflow step that runs a skill | nothing: its one line would hand the text to the skill as arguments |
 
 A board's text is `instructions/board-<id>.txt`. No agent gets it yet: nothing on main starts a card's Mate from the brief that adds it.
 
-A text grants no permission: it changes what Sindri tells an agent, not what Sindri lets it do.
+A text grants no permission: it changes what Sindri tells an agent, not what Sindri lets it do. What Sindri itself says to the agent wins over it.
 
 A text file that can't be read, or that holds more than 4,000 characters, fails the start and names the folder.
 

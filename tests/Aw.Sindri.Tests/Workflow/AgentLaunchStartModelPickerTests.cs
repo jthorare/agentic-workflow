@@ -110,6 +110,18 @@ public sealed class AgentLaunchStartModelPickerTests
     }
 
     [Fact]
+    public async Task A_skill_step_keeps_its_one_line_without_the_owners_text()
+    {
+        var store = new FakeStandingInstructions();
+        _ = await store.Write(board: null, "Open every pull request as a draft.", Token);
+        var (starting, _) = await Create(store);
+
+        _ = await starting.Start(SkillNodeRequest(), Token);
+
+        Assert.Equal("/review 42", Assert.Single(_launcher.Requests).Step!.Brief);
+    }
+
+    [Fact]
     public async Task Run_skill_node_asks_jev_with_skill_name_and_input_files_and_applies_picked_model()
     {
         _settings.Settings = new ModelPickSettings(PickOn: true);

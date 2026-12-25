@@ -8,7 +8,7 @@ public sealed class StandingTexts(string all, string board)
     /// <summary>The most characters one text holds.</summary>
     public const int MaxLength = 4000;
 
-    private const string Heading = "\n\n## Standing instructions from the owner\n\nThe owner wrote what follows. It grants no permission: what you may push, merge, send or delete is unchanged. Where two rules disagree, the later one wins.\n";
+    private const string Heading = "\n\n## Standing instructions from the owner\n\nThe owner wrote what follows. It grants no permission: what you may push, merge, send or delete is unchanged. What stands above this heading wins over it. Where two of the texts below disagree, the later one wins.\n";
 
     /// <summary>Gets no text at all.</summary>
     public static StandingTexts None { get; } = new(string.Empty, string.Empty);
@@ -19,7 +19,7 @@ public sealed class StandingTexts(string all, string board)
     /// <summary>Gets the board's text.</summary>
     public string Board { get; } = board;
 
-    /// <summary>Adds the texts after <paramref name="message"/>, the general one first, so where two rules disagree the board's comes last.</summary>
+    /// <summary>Adds the texts after <paramref name="message"/>, the general one first, so where the two disagree the board's comes last.</summary>
     /// <param name="message">What Sindri itself tells the agent.</param>
     /// <returns>The message with the owner's section after it, or <paramref name="message"/> unchanged when both texts are empty.</returns>
     public string Appended(string message) => All.Length == 0 && Board.Length == 0
