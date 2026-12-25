@@ -159,6 +159,18 @@ public sealed class ProjectAddTests
     }
 
     [Fact]
+    public async Task Save_sends_the_previewed_date_when_midnight_passed_after_typing()
+    {
+        var add = Add();
+        (add.Name, add.Target) = ("Kitchen", "tomorrow");
+        _clock.Advance(TimeSpan.FromDays(1));
+
+        await add.Save(Token);
+
+        Assert.Equal(("Thu 12 Nov 2026", "2026-11-12"), (add.TargetPreview, Sent().Target));
+    }
+
+    [Fact]
     public void Fixing_or_clearing_a_bad_target_clears_the_error_and_re_enables_Save()
     {
         var add = Add();

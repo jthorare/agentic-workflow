@@ -169,7 +169,6 @@ internal sealed partial class ProjectAddViewModel(ISindriApi api, Func<Uri?> api
     /// <returns>A task that ends when the answer is drawn.</returns>
     internal async Task Save(CancellationToken cancellationToken)
     {
-        ReadTarget();   // why: a word such as "tomorrow" is read on the day of the Save
         if (!CanSave || _apiUrl() is not { } url)
         {
             return;
