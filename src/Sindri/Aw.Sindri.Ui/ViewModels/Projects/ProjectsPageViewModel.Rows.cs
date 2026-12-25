@@ -41,7 +41,7 @@ internal sealed partial class ProjectsPageViewModel
         new(ProjectMenu.Group, (int)ProjectGrouping.None, Labels.ProjectsGroupNone, string.Empty),
     ];
 
-    /// <summary>The view shown. Until the owner picks one: Needs me when the served truth carries the blocked-on-you flag (issue 3797), else Projects (an older server).</summary>
+    /// <summary>The view shown. Until the owner picks one: Needs me when the facts are present and at least one open project waits on the owner (issue 3797), else Projects.</summary>
     public ProjectView View { get; private set => Set(ref field, value); } = ProjectView.All;
 
     /// <summary>The rows' order inside a group.</summary>
@@ -99,6 +99,9 @@ internal sealed partial class ProjectsPageViewModel
 
     /// <summary>True when the served project empty block should show (never alongside the Triage panel).</summary>
     public bool ShowsEmptyBlock => IsEmptyBlock && !IsTriageView;
+
+    /// <summary>True when at least one notice (error, Linear note, banner or missing-facts line) shows above the rows.</summary>
+    public bool HasNotices => Error.Length > 0 || ShowsLinearNote || IsBanner || ShowsFactsMissing;
 
     /// <summary>The footer's key hints.</summary>
     public IReadOnlyList<ProjectKeyHint> KeyHints { get; private set => Set(ref field, value); } = [.. Labels.ProjectsKeyHints.Select(h => new ProjectKeyHint(h.Key, h.Word))];
@@ -161,6 +164,12 @@ internal sealed partial class ProjectsPageViewModel
     private void ShowView(ProjectView view)
     {
         View = view;
+        var needsMe = view == ProjectView.NeedsMe;
+        foreach (var card in _cards.Values)
+        {
+            card.InNeedsMe = needsMe;
+        }
+
         foreach (var tab in Tabs)
         {
             tab.IsOn = tab.View == view;

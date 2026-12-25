@@ -243,7 +243,7 @@ internal sealed partial class ShellView
         return EscapeFilter(shell);
     }
 
-    // §8: the filter is the last layer, after the sheet: Home's filters while its rows show, else the Queue page's.
+    // §8: the filter is the last layer, after the sheet: Home's filters while its rows show, Projects' search while Projects shows, else the Queue page's.
     private static bool EscapeFilter(ViewModels.Shell.ShellViewModel shell)
     {
         if (shell.IsSheetShown)
@@ -252,6 +252,11 @@ internal sealed partial class ShellView
         }
 
         if (shell.IsHomeRowsShown && shell.HomeRows.ClearFilters())
+        {
+            return true;
+        }
+
+        if (shell.IsProjects && shell.Projects.ClearSearch())
         {
             return true;
         }

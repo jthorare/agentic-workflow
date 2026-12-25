@@ -66,9 +66,10 @@
     <Style Selector="TextBox#ProjectsSearch /template/ Border#PART_BorderElement"><Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" /></Style>
     <Style Selector="TextBox#ProjectsSearch:focus /template/ Border#PART_BorderElement"><Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" /></Style>
   </UserControl.Styles>
-  <!-- Four rows: the fixed top (title, tabs, bar, notes, banner and empty states), the column heads, the scrolling rows (groups and folds) and the key hints docked at the bottom.
-       The shell's page scroller does not scroll while Projects shows (ShellView fixed-page), so the rows scroll here and the heads and hints stay on screen. -->
-  <Grid x:Name="ProjectsRoot" RowDefinitions="Auto,Auto,*,Auto" Classes.no-agents="{Binding !ShowsAgents}" Classes.narrow="{Binding !ShowsWide}">
+  <!-- Five rows: the fixed top (title, tabs, bar and freshness), the scrollable notices (error, Linear note, banner and missing-facts line), the column heads,
+       the scrolling content (loading, empty states, groups and folds) and the key hints docked at the bottom.
+       The shell's page scroller does not scroll while Projects shows (ShellView fixed-page), so the notices and content scroll here and the heads and hints stay on screen. -->
+  <Grid x:Name="ProjectsRoot" RowDefinitions="Auto,Auto,Auto,*,Auto" Classes.no-agents="{Binding !ShowsAgents}" Classes.narrow="{Binding !ShowsWide}">
     <StackPanel x:Name="ProjectsTop" Spacing="{StaticResource Size.PanelGap}" Margin="0,0,0,16">
     <!-- The bar: title, tabs, a spacer, the search box (the one flexible part: 100 to 280 px, most of the free width), then Sort, Group and Add project at their own size. -->
     <Grid>
@@ -162,9 +163,57 @@
       </StackPanel>
     </Grid>
     <TextBlock x:Name="ProjectsFreshness" Classes="caption subtle" Classes.failing="{Binding FreshnessFailing}" Text="{Binding Freshness}" TextWrapping="Wrap" />
+    </StackPanel>
 
-    <TextBlock x:Name="ProjectsError" Classes="caption subtle" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <ScrollViewer x:Name="ProjectsNoticesScroll" Grid.Row="1" MaxHeight="180" Margin="0,0,0,16" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" IsVisible="{Binding HasNotices}">
+      <StackPanel x:Name="ProjectsNotices" Spacing="{StaticResource Size.PanelGap}">
+        <TextBlock x:Name="ProjectsError" Classes="caption subtle" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
+        <StackPanel x:Name="ProjectsLinearNote" Orientation="Horizontal" Spacing="8" IsVisible="{Binding ShowsLinearNote}">
+          <TextBlock x:Name="ProjectsLinearNoteText" Classes="caption subtle" Text="{Binding LinearNote}" VerticalAlignment="Center" AutomationProperties.Name="{Binding LinearNote}" />
+          <Button x:Name="ProjectsConnectNote" Content="{Binding ConnectText}" Click="OnConnect" VerticalAlignment="Center" AutomationProperties.Name="{Binding ConnectText}" />
+        </StackPanel>
+        <Border x:Name="ProjectsBanner" Classes="card projects-banner" Classes.note="{Binding BannerIsNote}" BorderThickness="1" IsVisible="{Binding IsBanner}">
+          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.SM}">
+            <Ellipse x:Name="ProjectsBannerDot" Classes="banner-dot" Width="8" Height="8" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+            <Border x:Name="ProjectsBannerName" VerticalAlignment="Center" AutomationProperties.Name="{Binding Sentence}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+              <TextBlock Classes="body" Foreground="{DynamicResource Brush.Ink}" Text="{Binding Sentence}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+            </Border>
+            <Button x:Name="ProjectsConnectBanner" Content="{Binding ConnectText}" Click="OnConnect" IsVisible="{Binding ShowsConnect}" VerticalAlignment="Center" AutomationProperties.Name="{Binding ConnectText}" />
+          </StackPanel>
+        </Border>
+
+        <Border x:Name="ProjectsFactsMissing" IsVisible="{Binding ShowsFactsMissing}" Padding="{StaticResource Row.Inset.Thickness}"
+                AutomationProperties.Name="{Binding FactsMissingText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock Classes="caption failing" Text="{Binding FactsMissingText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+
+    <Border x:Name="ProjectsColumnHeads" Grid.Row="2" Classes="column-heads" IsVisible="{Binding HasRows}" AutomationProperties.AccessibilityView="Raw">
+      <Grid VerticalAlignment="Center">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="16" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Grid.Column="1" Classes="caption subtle" Text="{Binding ColumnProject}" />
+        <Border Grid.Column="2" Width="144" Margin="12,0,0,0"><TextBlock Classes="caption subtle" Text="{Binding ColumnPrs}" /></Border>
+        <Border Grid.Column="3" Classes="col-items" Width="56" Margin="12,0,0,0"><TextBlock Classes="caption subtle" Text="{Binding ColumnItems}" /></Border>
+        <Border Grid.Column="4" Classes="col-agents" Width="48" Margin="12,0,0,0"><TextBlock Classes="caption subtle" Text="{Binding ColumnAgents}" /></Border>
+        <Border Grid.Column="5" Width="112" Margin="12,0,0,0"><TextBlock Classes="caption subtle" Text="{Binding ColumnBlockedOn}" /></Border>
+        <Border Grid.Column="6" Classes="col-target" Width="96" Margin="12,0,0,0"><TextBlock Classes="caption subtle" Text="{Binding ColumnTarget}" /></Border>
+        <Border Grid.Column="7" Width="44" Margin="12,0,0,0"><TextBlock Classes="caption subtle" Text="{Binding ColumnActive}" HorizontalAlignment="Right" /></Border>
+      </Grid>
+    </Border>
+
+    <ScrollViewer x:Name="ProjectsScroll" Grid.Row="3" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel x:Name="ProjectsRows" Spacing="{StaticResource Size.PanelGap}">
     <!-- Loading: row-shaped placeholders on the 40 px rhythm, no text. -->
     <StackPanel x:Name="ProjectsLoading" IsVisible="{Binding IsLoading}" AutomationProperties.AccessibilityView="Raw">
       <Border Classes="skeleton-row"><Border Height="8" Width="240" CornerRadius="4" HorizontalAlignment="Left" Background="{DynamicResource Brush.Surface3}" /></Border>
@@ -174,20 +223,6 @@
       <Border Classes="skeleton-row"><Border Height="8" Width="220" CornerRadius="4" HorizontalAlignment="Left" Background="{DynamicResource Brush.Surface3}" /></Border>
       <Border Classes="skeleton-row"><Border Height="8" Width="200" CornerRadius="4" HorizontalAlignment="Left" Background="{DynamicResource Brush.Surface3}" /></Border>
     </StackPanel>
-
-    <StackPanel x:Name="ProjectsLinearNote" Orientation="Horizontal" Spacing="8" IsVisible="{Binding ShowsLinearNote}">
-      <TextBlock x:Name="ProjectsLinearNoteText" Classes="caption subtle" Text="{Binding LinearNote}" VerticalAlignment="Center" AutomationProperties.Name="{Binding LinearNote}" />
-      <Button x:Name="ProjectsConnectNote" Content="{Binding ConnectText}" Click="OnConnect" VerticalAlignment="Center" AutomationProperties.Name="{Binding ConnectText}" />
-    </StackPanel>
-    <Border x:Name="ProjectsBanner" Classes="card projects-banner" Classes.note="{Binding BannerIsNote}" BorderThickness="1" IsVisible="{Binding IsBanner}">
-      <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.SM}">
-        <Ellipse x:Name="ProjectsBannerDot" Classes="banner-dot" Width="8" Height="8" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-        <Border x:Name="ProjectsBannerName" VerticalAlignment="Center" AutomationProperties.Name="{Binding Sentence}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-          <TextBlock Classes="body" Foreground="{DynamicResource Brush.Ink}" Text="{Binding Sentence}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-        </Border>
-        <Button x:Name="ProjectsConnectBanner" Content="{Binding ConnectText}" Click="OnConnect" IsVisible="{Binding ShowsConnect}" VerticalAlignment="Center" AutomationProperties.Name="{Binding ConnectText}" />
-      </StackPanel>
-    </Border>
 
     <!-- The empty card is a solid card like the other pages' empty states; Add project stays the one button at the top right, and Connect Linear is the second way in when Linear is not set up. -->
     <Border x:Name="ProjectsEmptyCard" Classes="card" BorderThickness="1" IsVisible="{Binding ShowsEmptyBlock}">
@@ -232,37 +267,6 @@
         </Button>
       </StackPanel>
     </Border>
-
-    <Border x:Name="ProjectsFactsMissing" IsVisible="{Binding ShowsFactsMissing}" Padding="{StaticResource Row.Inset.Thickness}"
-            AutomationProperties.Name="{Binding FactsMissingText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-      <TextBlock Classes="caption failing" Text="{Binding FactsMissingText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-    </Border>
-
-    </StackPanel>
-    <Border x:Name="ProjectsColumnHeads" Grid.Row="1" Classes="column-heads" IsVisible="{Binding HasRows}" AutomationProperties.AccessibilityView="Raw">
-      <Grid VerticalAlignment="Center">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="16" />
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
-        <TextBlock Grid.Column="1" Classes="caption subtle" Text="{Binding ColumnProject}" />
-        <Border Grid.Column="2" Width="144" Margin="12,0,0,0"><TextBlock Classes="caption subtle" Text="{Binding ColumnPrs}" /></Border>
-        <Border Grid.Column="3" Classes="col-items" Width="56" Margin="12,0,0,0"><TextBlock Classes="caption subtle" Text="{Binding ColumnItems}" /></Border>
-        <Border Grid.Column="4" Classes="col-agents" Width="48" Margin="12,0,0,0"><TextBlock Classes="caption subtle" Text="{Binding ColumnAgents}" /></Border>
-        <Border Grid.Column="5" Width="112" Margin="12,0,0,0"><TextBlock Classes="caption subtle" Text="{Binding ColumnBlockedOn}" /></Border>
-        <Border Grid.Column="6" Classes="col-target" Width="96" Margin="12,0,0,0"><TextBlock Classes="caption subtle" Text="{Binding ColumnTarget}" /></Border>
-        <Border Grid.Column="7" Width="44" Margin="12,0,0,0"><TextBlock Classes="caption subtle" Text="{Binding ColumnActive}" HorizontalAlignment="Right" /></Border>
-      </Grid>
-    </Border>
-
-    <ScrollViewer x:Name="ProjectsScroll" Grid.Row="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-    <StackPanel x:Name="ProjectsRows" Spacing="{StaticResource Size.PanelGap}">
     <Border x:Name="ProjectsTriageHost" IsVisible="{Binding IsTriageView}">
       <pv:ProjectsTriagePanel x:Name="ProjectsTriage" DataContext="{Binding Triage}" />
     </Border>
@@ -313,7 +317,7 @@
     </StackPanel>
     </ScrollViewer>
 
-    <ItemsControl x:Name="ProjectsKeys" Grid.Row="3" Margin="0,12,0,0" ItemsSource="{Binding KeyHints}" IsVisible="{Binding !IsLoading}">
+    <ItemsControl x:Name="ProjectsKeys" Grid.Row="4" Margin="0,12,0,0" ItemsSource="{Binding KeyHints}" IsVisible="{Binding !IsLoading}">
       <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="16" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="pvm:ProjectKeyHint">

@@ -181,6 +181,7 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
         {
             _reads++;   // a read already on its way is not wanted
             Dispose();
+            _ = ClearSearch();
         }
     }
 
@@ -237,6 +238,7 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
     {
         IsLoading = false;   // the last good answer stays under the line
         Error = Labels.ProjectsFailed(error);
+        OnChanged(nameof(HasNotices));
     }
 
     private void Show(ProjectList list)
@@ -267,13 +269,13 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
         // Every served project has its card whatever the view draws, so CardOf finds a project the current view leaves out (a sheet opened on it by link).
         foreach (var served in list.Projects.Concat(list.Finished).Concat(list.Hidden))
         {
-            _ = Card(served);
+            UpsertCard(served);
         }
 
         Arrange();
     }
 
-    private ProjectCardViewModel Card(ProjectCardView served)
+    private void UpsertCard(ProjectCardView served)
     {
         if (_cards.TryGetValue(served.Id, out var kept))
         {
@@ -287,6 +289,7 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
         kept.NamesOnly = NamesOnly;
         kept.FactsMissing = FactsMissing;
         kept.InNeedsMe = View == ProjectView.NeedsMe;
-        return kept;
     }
+
+    private ProjectCardViewModel RowCard(ProjectCardView served) => _cards[served.Id];
 }
