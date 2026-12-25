@@ -74,6 +74,7 @@ PROJECTS=all FILTER='*LedgerTests Aw.Sindri.* *Ledger* A.B+C *' plan > /dev/null
 PROJECTS=all FILTER='*Tests *Cli*Tests' plan > "$WORK/out"; rc=$?
 check "a star in the middle of a class name is refused before any build" "$rc $(cat "$WORK/out")" \
   "2 test-branch: the filter word '*Cli*Tests' is refused: a '*' goes only at the start or the end of a class name, as in *CliTests, Aw.Sindri.* or *Cli*"
+PROJECTS=all FILTER='--no-build' plan > /dev/null; check "an option in the place of a class name is refused" "$?" "2"
 PROJECTS=all FILTER='x; true' plan > "$WORK/out"
 check "refused shell text is not printed again" "$(grep -c true "$WORK/out")" "0"
 PROJECTS=all FILTER='**x' GITHUB_ACTIONS=true plan > "$WORK/out"
