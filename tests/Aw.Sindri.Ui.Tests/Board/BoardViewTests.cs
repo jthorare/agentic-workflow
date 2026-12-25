@@ -397,6 +397,49 @@ public sealed class BoardViewTests
         leftBehind: 0,
         BoardSamples.Github));
 
+    // #6533: the terminal asked for at least 200 px. A child taller than its slot is drawn centred on it, so with a tall header the terminal drew over the status line above it.
+    [Fact]
+    public Task With_a_tall_header_the_cards_terminal_starts_below_its_status_line() => OnBoard((window, hub) =>
+    {
+        hub.SelectCard(hub.Columns[1].Cards.Single());
+        Settle(window);
+
+        var status = window.GetVisualDescendants().OfType<TextBlock>().Single(t => string.Equals(t.Name, "DetailChatStatus", StringComparison.Ordinal));
+        var chat = window.GetVisualDescendants().OfType<EmbeddedTerminalPane>().Single(p => string.Equals(p.Name, "DetailChatTerminal", StringComparison.Ordinal));
+        var statusEnd = status.TranslatePoint(new Point(0, status.Bounds.Height), window)!.Value.Y;   // why: the line is in the window
+        var chatStart = chat.TranslatePoint(default, window)!.Value.Y;   // why: the terminal is in the window
+        Assert.True(status.IsEffectivelyVisible);
+        Assert.True(chat.IsEffectivelyVisible);
+        Assert.True(chatStart >= statusEnd, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the terminal starts at {chatStart}, and its status line ends at {statusEnd}"));
+
+        // A title is often a whole first message: the panel shows 4 lines of it and says the rest in its tooltip, so the terminal keeps its room.
+        var title = window.GetVisualDescendants().OfType<TextBlock>().Single(t => string.Equals(t.Name, "DetailCardTitle", StringComparison.Ordinal));
+        Assert.True(chat.Bounds.Height >= 200, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the terminal is {chat.Bounds.Height} px high"));
+        Assert.Equal(4, title.MaxLines);
+        Assert.Equal(hub.SelectedCard!.DisplayTitle, ToolTip.GetTip(title));   // why: a card is selected above
+        Assert.Equal(hub.SelectedCard.DisplayTitle, AutomationProperties.GetName(title));
+        return Task.CompletedTask;
+    }, BoardSamples.Board(
+        [
+            // The title wraps to many lines, as a long step list does: the header takes most of the 800 px.
+            BoardSamples.Card("crd_wait", "In Progress", string.Join(' ', Enumerable.Repeat("a tall header", 80)), issue: "GH-5430") with
+            {
+                Sessions = ["antigravity/snd-LCH-00000000000000000000000000000001"],
+                LatestRun = new BoardCardRunSummaryView(
+                    "stage-todo-design@3:1",
+                    "stage-todo-design",
+                    "waiting",
+                    Error: null,
+                    BoardSamples.Noon,
+                    EndedAt: null,
+                    WaitingQuestion: "Should we raise Display LineHeight to 52?",
+                    LaunchSession: "antigravity/snd-LCH-00000000000000000000000000000001"),
+            },
+        ],
+        [],
+        leftBehind: 0,
+        BoardSamples.Github));
+
     private static void ClickCard(Border card) =>
         card.RaiseEvent(new PointerPressedEventArgs(
             card,
