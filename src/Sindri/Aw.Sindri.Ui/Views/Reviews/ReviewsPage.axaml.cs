@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Reviews;
+using Aw.Sindri.Ui.Views.Controls;
 
 namespace Aw.Sindri.Ui.Views.Reviews;
 
@@ -60,14 +61,8 @@ internal sealed partial class ReviewsPage : UserControl
     // Left-button release in the row's outer padding opens the review page without firing on mouse-down or drag-off.
     private void OnRowReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (e.Source is Avalonia.Visual source && source.FindAncestorOfType<Button>(includeSelf: true) is not null)
-        {
-            return;
-        }
-
         if (sender is not Border { DataContext: ReviewRowViewModel row } control
-            || e.InitialPressMouseButton != MouseButton.Left
-            || !new Avalonia.Rect(control.Bounds.Size).Contains(e.GetPosition(control))
+            || !RowRelease.Opens(control, e)
             || Page is not { } list)
         {
             return;

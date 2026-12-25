@@ -1,9 +1,8 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Connections;
+using Aw.Sindri.Ui.Views.Controls;
 
 namespace Aw.Sindri.Ui.Views.Connections;
 
@@ -26,9 +25,7 @@ internal sealed partial class ConnectionRow : UserControl
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (e.InitialPressMouseButton != MouseButton.Left
-            || !new Rect(Bounds.Size).Contains(e.GetPosition(this))
-            || (e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is not null)
+        if (!RowRelease.Opens(this, e, ConnectionRowActions))
         {
             return;
         }

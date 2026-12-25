@@ -2,8 +2,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Queue;
+using Aw.Sindri.Ui.Views.Controls;
 using Aw.Sindri.Ui.Views.Layout;
 
 namespace Aw.Sindri.Ui.Views.Queue;
@@ -55,9 +55,7 @@ internal sealed partial class ItemRow : UserControl
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (e.InitialPressMouseButton != MouseButton.Left
-            || !new Rect(Bounds.Size).Contains(e.GetPosition(this))
-            || (e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is not null)
+        if (!RowRelease.Opens(this, e, PrimaryAction))
         {
             return;
         }
