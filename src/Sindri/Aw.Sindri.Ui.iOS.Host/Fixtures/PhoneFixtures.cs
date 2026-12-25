@@ -53,11 +53,7 @@ internal static class PhoneFixtures
         ["6e-card-uncertain"] = () => Opened(PhoneCardFixtures.Uncertain, then: static talk => talk.AskRelease.Execute(parameter: null)),
         ["6f-card-question"] = () => Opened(PhoneCardFixtures.Question),
         ["6g-card-no-agent"] = () => Opened(PhoneCardFixtures.NoAgent, "card_2"),
-        ["6h-card-refused"] = () => Opened(PhoneCardFixtures.Terminal, then: static talk =>
-        {
-            talk.Draft = "Yes, retry three times and then give up";
-            talk.Send.Execute(parameter: null);
-        }),
+        ["6h-card-refused"] = () => Opened(PhoneCardFixtures.Terminal, then: PhoneCardFixtures.SendRefused),
         ["6j-card-longest-title"] = () => Opened(PhoneCardFixtures.Long, "card_4"),
         ["6k-card-reply-waits"] = () => Opened(PhoneCardFixtures.Waiting),
         ["6l-card-reply-waits-ready"] = () => Opened(PhoneCardFixtures.WaitingReady),

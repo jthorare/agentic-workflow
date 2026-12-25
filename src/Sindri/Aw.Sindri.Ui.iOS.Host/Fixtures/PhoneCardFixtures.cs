@@ -37,6 +37,14 @@ internal static class PhoneCardFixtures
     /// <summary>Sindri didn't take a reply.</summary>
     internal const string Refusal = """{"type":"about:blank","title":"SND-INPUT-001","status":400,"detail":"stale_target: where this reply goes has changed; nothing was sent (fix: read the card again)"}""";
 
+    /// <summary>Sends a reply, which the fixtures' Sindri refuses.</summary>
+    /// <param name="talk">The talk of a card whose agent waits in its terminal.</param>
+    internal static void SendRefused(CardTalk talk)
+    {
+        talk.Draft = "Yes, retry three times and then give up";
+        talk.Send.Execute(parameter: null);
+    }
+
     /// <summary>A card with a title of several lines.</summary>
     internal const string LongCard = """{"card":{"id":"card_3","column":"In Progress","title":"Move every reader of the customer table to the new address column, then drop the old one without stopping the nightly importer","issueKey":"acme/warehouse-reports#1204","primaryPr":"acme/warehouse-reports#1210","version":1},"latestRun":{"runId":"build@1:2","workflow":"build","status":"running","launchSession":"claude-code/snd-2","currentStepTitle":"Move the readers and check each report against last night's numbers","completedSteps":2,"totalSteps":5}}""";
 
