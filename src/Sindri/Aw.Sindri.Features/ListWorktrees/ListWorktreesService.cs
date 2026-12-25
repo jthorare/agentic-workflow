@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Worktrees;
 using Microsoft.Extensions.Logging;
 
@@ -7,7 +8,7 @@ namespace Aw.Sindri.Features.ListWorktrees;
 
 /// <summary>
 /// Lists the tracked worktrees with what the disk says, then the ones nobody tracks: every other worktree git lists for the repo and each folder under its '.claude/worktrees'. A session sees only its own repo.
-/// A person with no repo named sees every repo that has a tracked worktree. Reads only.
+/// A person with no repo named sees every repo of the profile, and every repo that has a tracked worktree. Reads only.
 /// Each row also carries what three other sources know (issue 5042): the folder's size from the background measure, the state of the branch's pull request from the stored PR records and the
 /// live session that works in it from the collector's snapshot. None of them can fail the list or make it wait: a source with no answer leaves its field null.
 /// </summary>
@@ -38,7 +39,8 @@ internal sealed partial class ListWorktreesService(
             return failed.Error;
         }
 
-        var (views, unreadRepos) = await Collect(repo?.Value, request.Stale, cancellationToken).ConfigureAwait(false);
+        var others = repo is null && caller.Value.Class == CallerClass.Human ? await access.Repos(cancellationToken).ConfigureAwait(false) : [];
+        var (views, unreadRepos) = await Collect(repo?.Value, others, request.Stale, cancellationToken).ConfigureAwait(false);
         return new ListWorktreesResponse(await Filled(views, cancellationToken).ConfigureAwait(false), WorktreeNames.PerRepoCap, unreadRepos);
     }
 
@@ -74,13 +76,13 @@ internal sealed partial class ListWorktreesService(
     [LoggerMessage(Level = LogLevel.Warning, Message = "The worktree list has no PR states: the read threw {Type}: {Detail}")]
     private static partial void LogNoPrStates(ILogger logger, string type, string detail);
 
-    private async ValueTask<(List<WorktreeView> Views, IReadOnlyList<string>? UnreadRepos)> Collect((string Name, string Root)? repo, bool stale, CancellationToken cancellationToken)
+    private async ValueTask<(List<WorktreeView> Views, IReadOnlyList<string>? UnreadRepos)> Collect((string Name, string Root)? repo, IReadOnlyList<(string Name, string Root)> others, bool stale, CancellationToken cancellationToken)
     {
         var tracked = (await registry.List(cancellationToken).ConfigureAwait(false)).Where(w => repo is not { } one || string.Equals(w.Repo, one.Name, StringComparison.Ordinal)).ToList();
         // why before the reads: a remove that ends while they run leaves a row read half deleted; it must still say so, or nothing makes a page read again
         var removing = tracked.Select(folders.RemovingSince).ToList();
         var mergedHeads = await ReadPullMap(ct => pulls.MergedHeads(tracked, ct), cancellationToken).ConfigureAwait(false);
-        List<(string Name, string Root)> roots = repo is { } named ? [named] : [.. tracked.Select(static w => (Name: w.Repo, Root: w.RepoRoot)).Distinct()];
+        List<(string Name, string Root)> roots = repo is { } named ? [named] : [.. tracked.Select(static w => (Name: w.Repo, Root: w.RepoRoot)).Concat(others).Distinct()];
         var untracked = Orphans(roots, tracked, cancellationToken).AsTask();   // why beside the states: both share the list's limit, and neither may use it up before the other starts
         var states = await reads.States(tracked, mergedHeads, cancellationToken).ConfigureAwait(false);
         var (orphans, unreadRepos) = await untracked.ConfigureAwait(false);
@@ -106,7 +108,7 @@ internal sealed partial class ListWorktreesService(
 
             foreach (var orphan in orphans.Where(o => seen.Add(o.Path)))
             {
-                views.Add(new WorktreeView(WorktreeId: null, orphan.Path, name, orphan.Branch, string.Empty, Reclaimable: false, Tracked: false, Dirty: false, Merged: false, Missing: false, string.Empty));
+                views.Add(new WorktreeView(WorktreeId: null, orphan.Path, name, orphan.Branch, string.Empty, Reclaimable: false, Tracked: false, Dirty: false, Merged: false, Missing: false, WorkflowTree.OwnerOf(orphan.Branch)));
             }
         }
 

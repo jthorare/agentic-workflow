@@ -124,7 +124,7 @@ internal static class Engines
     {
         var exports = new FakeExportStore(clock);
         var reader = new FakeMapFileReader();
-        var admin = new MapAdmin(new PreviewMapService(reader), new ImportMapService(reader, store, Fills(answers), clock), new ExportMapService(store, exports, clock),
+        var admin = new MapAdmin(new PreviewMapService(reader, scrubbers), new ImportMapService(reader, store, scrubbers, Fills(answers), clock), new ExportMapService(store, exports, clock),
             new ShowMapStatusService(store, scrubbers), new CheckMapService(store), new MapHealthChecks(new CheckRetentionService(store, exports, clock, new Features.RunBacktest.UnconfiguredBacktest()), new CheckStoreService(new FakeStoreFiles()), new RunUpkeepService(new FakeStoreUpkeep())), new PurgeMapService(store, exports, clock));
         var review = new MapReview(new ReviewQueueService(store, scrubbers), new ReviewMapService(store, new FakeCurrentUser(), clock), new ReviewHistoryService(store), new ExportReviewService(store, scrubbers, new FakeReviewFileStore(), clock),
             new PreviewReviewFileService(new FakeReviewFileStore()), new ApplyReviewFileService(store, new FakeReviewFileStore(), new FakeCurrentUser(), clock), new PromoteMapService(store, Fills(answers), clock));
@@ -147,7 +147,7 @@ internal static class Engines
 
     /// <summary>The build slice over empty fakes (the query tests never build).</summary>
     private static BuildMapService Build(TimeProvider clock, FakeGraphStore store) =>
-        new(new MapInputs(new FakeRepoReader(Repos[0], "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567", new Dictionary<string, string>(StringComparer.Ordinal)), new MapRecordSources(new FakeRecordStore(), new NoCodeSymbolSource())), new FakeClusterSource(), new MapNamers(new FakeLabeler(), new ConceptPass(new DisabledConceptNamer(), new DisabledSymbolVectors(), new FakeConceptHintStore(), store, new Testing.ConceptSynthesis.FakeConceptSynthesisStore()), new SurfacePickPass(new Testing.Surfaces.FakeSurfacePicker(), new Testing.Surfaces.FakeSurfacePickStore(), port: null, clock)), new MapBuildGate(clock), new FakeDefaultBranch(), store, clock);
+        new(new MapInputs(new FakeRepoReader(Repos[0], "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567", new Dictionary<string, string>(StringComparer.Ordinal)), new MapRecordSources(new FakeRecordStore(), new NoCodeSymbolSource()), new FakeScrubberFactory()), new FakeClusterSource(), new MapNamers(new FakeLabeler(), new ConceptPass(new DisabledConceptNamer(), new DisabledSymbolVectors(), new FakeConceptHintStore(), store, new Testing.ConceptSynthesis.FakeConceptSynthesisStore()), new SurfacePickPass(new Testing.Surfaces.FakeSurfacePicker(), new Testing.Surfaces.FakeSurfacePickStore(), port: null, clock)), new MapBuildGate(clock), new FakeDefaultBranch(), store, clock);
 
     internal static IContextEngine Over(params IContextSource[] sources) => Over(new FixedSourceCatalog(sources));
 
