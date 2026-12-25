@@ -26,7 +26,7 @@ public interface IRecordStore
     /// <returns>The record, or null when the store has none (a tombstone is returned, with 'RemovedAt' set).</returns>
     public ValueTask<Result<StoredRecord?>> Get(RecordKey key, CancellationToken cancellationToken);
 
-    /// <summary>Reads the records of many keys at once; a store that can, does it in one read.</summary>
+    /// <summary>Reads the records of many keys at once, without their links; a store that can, does it in one query.</summary>
     /// <param name="keys">The keys.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The records the store has, a tombstone among them, in no set order; a key with none is left out.</returns>
@@ -43,7 +43,7 @@ public interface IRecordStore
 
             if (read.Value is { } record)
             {
-                records.Add(record);
+                records.Add(record with { Links = [] });
             }
         }
 
