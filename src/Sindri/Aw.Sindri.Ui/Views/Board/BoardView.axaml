@@ -468,6 +468,7 @@
                                           AutomationProperties.Name="{Binding MoveToName}" />
                                 </WrapPanel>
 
+                                <boardViews:BoardCardQuestion />
                                 <boardViews:BoardAdvanceQuestion />
                                 <TextBlock Classes="caption board-qa-feedback" Text="{Binding QuickActionStatusText}" IsVisible="{Binding HasQuickActionStatus}" TextWrapping="Wrap" />
                                 <TextBlock Classes="caption error" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
