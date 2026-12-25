@@ -22,6 +22,8 @@ Key names (foreign list, spec §15.2): `Enter`, `Escape`, `Tab`, `BTab`, `BSpace
 
 In a tmux pane, `key`, `text` and `paste` first leave copy mode: typing in Sindri jumps back to the live end, so `q`, space and the arrows from Sindri do not steer copy mode. Scrolling, the wheel, resizing and looking never leave it. This needs tmux 3.2 or later.
 
+Serve reads the next message while it still types the one before. What it has read is also typed when the view closes, for at most 15 s, so a text is not left without its Enter. The views of one session take turns to type, so a slow tmux does not join their lines.
+
 Each paste goes through a tmux buffer of its own, `sindri-paste-<12 random hex digits>`, so two pastes on one tmux server never mix, also when two sockets paste into one pane. tmux deletes the buffer when the paste went through. When the paste fails or is cancelled, Serve deletes it.
 
 A client message with a `t` outside this table, or text that is not JSON, is ignored: the socket stays open and nothing is echoed. A newer client can send a message an older Serve does not know without dropping to Reconnecting.

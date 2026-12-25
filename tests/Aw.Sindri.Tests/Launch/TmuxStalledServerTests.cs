@@ -17,7 +17,7 @@ namespace Aw.Sindri.Tests.Launch;
 /// </summary>
 [Lane(TestLane.Integration)]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
-public sealed class TmuxStalledServerTests : IDisposable
+public sealed partial class TmuxStalledServerTests : IDisposable
 {
     private const string Session = "sindri-abcd1234";
     private readonly PrivateTmux _tmux = new();
