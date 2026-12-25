@@ -92,6 +92,11 @@ internal static partial class Labels
     /// <summary>A group whose loaded rows the since-you-looked card shows.</summary>
     internal const string LinearAllAbove = "Listed above, under Since you last looked";
 
+    /// <summary>A group some of whose loaded rows the since-you-looked card shows.</summary>
+    /// <param name="count">How many the card shows.</param>
+    /// <returns>"2 more above, under Since you last looked".</returns>
+    internal static string LinearSomeAbove(int count) => string.Create(CultureInfo.InvariantCulture, $"{count} more above, under Since you last looked");
+
     /// <summary>The line when the API cannot be reached.</summary>
     internal const string LinearSindriDown = "Sindri isn't answering";
 

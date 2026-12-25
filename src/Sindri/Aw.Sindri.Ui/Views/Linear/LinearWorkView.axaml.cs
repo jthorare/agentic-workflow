@@ -16,6 +16,8 @@ internal sealed partial class LinearWorkView : UserControl
 {
     private readonly TranslateTransform _stripOffset = new();
     private LinearWorkViewModel? _subscribed;
+    private Control? _held;   // the row that last took the focus
+    private string? _heldKey;
 
     public LinearWorkView()
     {
@@ -80,12 +82,40 @@ internal sealed partial class LinearWorkView : UserControl
     private void OnFilterFocusRequested(object? sender, EventArgs e) =>
         Dispatcher.UIThread.Post(() => LinearFilterBar.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault()?.Focus(NavigationMethod.Tab), DispatcherPriority.Input);
 
+    // why: a row goes when its issue moves between the list and the card, or a read replaces it; the keyboard focus it held then goes to the issue's row where it is drawn now
+    private void Hold(Control row, string key)
+    {
+        _held?.DetachedFromVisualTree -= OnHeldRowGone;
+        (_held, _heldKey) = (row, key);
+        row.DetachedFromVisualTree += OnHeldRowGone;
+    }
+
+    private void OnHeldRowGone(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (sender is Control gone && _heldKey is { } key)
+        {
+            Dispatcher.UIThread.Post(() => Refocus(gone, key), DispatcherPriority.Loaded);
+        }
+    }
+
+    // someone who moved on to another control keeps their place
+    private void Refocus(Control gone, string key)
+    {
+        var now = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+        var lost = now is null or TopLevel || (now is Visual visual && TopLevel.GetTopLevel(visual) is null);
+        if (lost && ReferenceEquals(_held, gone))
+        {
+            FocusRow(key);
+        }
+    }
+
     // Focus arriving on a row (a click, Tab) selects it, as in the queue.
     private void OnRowFocused(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { DataContext: { } row } && KeyOf(row) is { } key)
+        if (sender is Control { DataContext: { } row } control && KeyOf(row) is { } key)
         {
             Work?.Select(key);
+            Hold(control, key);
         }
     }
 
