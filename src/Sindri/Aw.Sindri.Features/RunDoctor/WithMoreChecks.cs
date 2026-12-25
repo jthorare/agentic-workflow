@@ -22,9 +22,7 @@ internal sealed partial class WithMoreChecks(IService<RunDoctorRequest, RunDocto
     {
         var logger = log ?? NullLogger.Instance;
         var timer = Stopwatch.StartNew();
-        // why: the core hands its own rows on as it learns them (issue 6585); only the rows it did not hand on are printed here
-        var early = 0;
-        var core = await Inner.Handle(request.OnRow is { } onRow ? request with { OnRow = row => { early++; onRow(row); } } : request, cancellationToken).ConfigureAwait(false);
+        var core = await Inner.Handle(request, cancellationToken).ConfigureAwait(false);
         LogCheck(logger, "core", timer.ElapsedMilliseconds);
         if (core.IsError)
         {
@@ -32,7 +30,7 @@ internal sealed partial class WithMoreChecks(IService<RunDoctorRequest, RunDocto
         }
 
         var checks = new List<DoctorCheck>(core.Value.Checks);
-        foreach (var row in checks.Skip(early))
+        foreach (var row in checks)
         {
             request.OnRow?.Invoke(row);
         }

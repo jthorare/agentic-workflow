@@ -61,19 +61,6 @@ public sealed class WithMoreChecksTests
     }
 
     [Fact]
-    public async Task A_core_row_that_the_core_handed_on_itself_is_not_handed_on_twice()
-    {
-        var seen = new List<string>();
-        var views = new DoctorCheck("views", CheckState.Ok, "ok", Fix: null);
-        var doctor = new WithMoreChecks(new HandsOn(first: _ok, then: views), [new More(new DoctorCheck("later", CheckState.Ok, "ok", Fix: null))]);
-
-        var report = (await doctor.Handle(new RunDoctorRequest { OnRow = row => seen.Add(row.Name) }, TestContext.Current.CancellationToken)).Value;
-
-        Assert.Equal(["lease", "views", "later"], seen, StringComparer.Ordinal);   // why: the core handed "lease" on early (issue 6585); "views" came only in its answer
-        Assert.Equal(["lease", "views", "later"], report.Checks.Select(c => c.Name), StringComparer.Ordinal);
-    }
-
-    [Fact]
     public async Task A_row_waits_for_the_class_before_it_even_when_its_own_class_finished_first()
     {
         var seen = new List<string>();
@@ -158,16 +145,6 @@ public sealed class WithMoreChecksTests
     private sealed class Throws : IDoctorChecks
     {
         public ValueTask<IReadOnlyList<DoctorCheck>> Run(CancellationToken cancellationToken) => throw new InvalidOperationException("broken");
-    }
-
-    /// <summary>A core that hands its first row on by itself and answers with both.</summary>
-    private sealed class HandsOn(DoctorCheck first, DoctorCheck then) : IService<RunDoctorRequest, RunDoctorResponse>
-    {
-        public ValueTask<Result<RunDoctorResponse>> Handle(RunDoctorRequest request, CancellationToken cancellationToken)
-        {
-            request.OnRow?.Invoke(first);
-            return ValueTask.FromResult<Result<RunDoctorResponse>>(new RunDoctorResponse([first, then], 0));
-        }
     }
 
     private sealed class Core : IService<RunDoctorRequest, RunDoctorResponse>

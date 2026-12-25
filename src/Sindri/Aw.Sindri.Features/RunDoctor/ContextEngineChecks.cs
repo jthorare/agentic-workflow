@@ -19,35 +19,24 @@ namespace Aw.Sindri.Features.RunDoctor;
 /// <param name="firstMap">The 'context:map' row while no map exists (#3216).</param>
 internal sealed class ContextEngineChecks(IContextEngine context, IMapPublishCheck publish, LinearDoctor linear, ICodeIndexChecks codeIndex, IFirstMapCheck firstMap)
 {
-    /// <summary>How long one check may take before its row says that it gave no answer.</summary>
-    internal TimeSpan Limit { get; init; } = TimeSpan.FromSeconds(30);
-
     /// <summary>The checks, in the order doctor prints them.</summary>
     /// <param name="approved">The profile, or null.</param>
     /// <param name="cancellationToken">Cancels the reads and the probe.</param>
     /// <returns>The four context checks, then the code index's.</returns>
-    internal ValueTask<DoctorCheck[]> Check(LoadedProfile? approved, CancellationToken cancellationToken) => Check(approved, new DoctorPartsOptions(), cancellationToken);
-
-    /// <summary>The checks, read side by side: three of them read the whole map, and in a row they took over a minute on a busy computer (issue 6585).</summary>
-    /// <param name="approved">The profile, or null.</param>
-    /// <param name="options">Where each row and each part's time go.</param>
-    /// <param name="cancellationToken">Cancels the reads and the probe.</param>
-    /// <returns>The context checks, then the code index's, in the order doctor prints them.</returns>
-    internal ValueTask<DoctorCheck[]> Check(LoadedProfile? approved, DoctorPartsOptions options, CancellationToken cancellationToken)
+    internal async ValueTask<DoctorCheck[]> Check(LoadedProfile? approved, CancellationToken cancellationToken)
     {
         var scope = ScopeOf(approved);
-        DoctorPart[] parts =
+        return
         [
-            new("context:map", async ct => [await Map(approved, scope, ct).ConfigureAwait(false)]),
-            new("context:pages", async ct => [Line("context:pages", await context.CheckPages(scope, ct).ConfigureAwait(false))]),
-            new("context:roles", async ct => [await Roles(scope, ct).ConfigureAwait(false)]),
-            new("context:retention", async ct => [Line("context:retention", await context.CheckRetention(ct).ConfigureAwait(false))]),
-            new("context:store", async ct => [Line("context:store", await context.CheckStore(ct).ConfigureAwait(false))]),
-            new("context:publish", async ct => [await publish.Check(approved, ct).ConfigureAwait(false)]),
-            new("context:linear", async ct => [await linear.Check(approved, ct).ConfigureAwait(false)]),
-            new("code-index", ct => codeIndex.Check(approved, ct)),
+            await Map(approved, scope, cancellationToken).ConfigureAwait(false),
+            Line("context:pages", await context.CheckPages(scope, cancellationToken).ConfigureAwait(false)),
+            await Roles(scope, cancellationToken).ConfigureAwait(false),
+            Line("context:retention", await context.CheckRetention(cancellationToken).ConfigureAwait(false)),
+            Line("context:store", await context.CheckStore(cancellationToken).ConfigureAwait(false)),
+            await publish.Check(approved, cancellationToken).ConfigureAwait(false),
+            await linear.Check(approved, cancellationToken).ConfigureAwait(false),
+            .. await codeIndex.Check(approved, cancellationToken).ConfigureAwait(false),
         ];
-        return DoctorParts.Run(parts, Limit, options, cancellationToken);
     }
 
     // why: with no map yet the engine only knows there is none; Sindri's jobs say what it waits on, and importing a file is the wrong fix on a first run (#3216)

@@ -17,7 +17,7 @@ internal sealed class RunDoctorService(
         var (viewsSchema, views, head) = await ledger.Views(cancellationToken).ConfigureAwait(false);
         var live = await profile.Read(cancellationToken).ConfigureAwait(false);
         var liveness = row is null ? HolderLiveness.Unknown : LeaseDecision.Liveness(row.Holder, probe.Self(), probe.Facts(row.Holder.Pid));
-        DoctorCheck[] first =
+        DoctorCheck[] checks =
         [
             read.IsError ? new DoctorCheck("lease", CheckState.Fail, read.Error.Message, "check the ledger file") : DoctorRules.Lease(row, now, liveness),
             DoctorRules.Ledger(await ledger.Schema(cancellationToken).ConfigureAwait(false)),
@@ -26,13 +26,8 @@ internal sealed class RunDoctorService(
             DoctorRules.Api(await runtime.Api(cancellationToken).ConfigureAwait(false), row, now),
             DoctorRules.Temporal(await runtime.Temporal(cancellationToken).ConfigureAwait(false)),
             .. runtime.BuildChecks(),
+            .. await profile.Context(live.IsSuccess ? live.Value : null, cancellationToken).ConfigureAwait(false),
         ];
-        foreach (var known in first)   // why: these are known in seconds, and the context rows can take much longer (issue 6585)
-        {
-            request.OnRow?.Invoke(known);
-        }
-
-        DoctorCheck[] checks = [.. first, .. await profile.Context(live.IsSuccess ? live.Value : null, request.OnRow, cancellationToken).ConfigureAwait(false)];
         return new RunDoctorResponse(checks, DoctorRules.ExitCode(checks));
     }
 }
