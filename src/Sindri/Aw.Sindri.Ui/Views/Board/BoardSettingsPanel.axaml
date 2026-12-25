@@ -37,6 +37,7 @@
             <Button x:Name="SettingsSaveIconButton" Grid.Column="1" Content="{x:Static vm:Labels.BoardSettingsIconSave}" Click="OnSaveIcon" IsEnabled="{Binding CanSaveLayout}" AutomationProperties.Name="{x:Static vm:Labels.BoardSettingsIconSave}" />
             <Button x:Name="SettingsClearIconButton" Grid.Column="2" Content="{x:Static vm:Labels.BoardSettingsIconClear}" Click="OnClearIcon" IsEnabled="{Binding CanSaveLayout}" AutomationProperties.Name="{x:Static vm:Labels.BoardSettingsIconClear}" />
           </Grid>
+          <TextBlock x:Name="SettingsNameErrorText" Classes="caption error" Text="{Binding NameError}" IsVisible="{Binding HasNameError}" TextWrapping="Wrap" AutomationProperties.Name="{Binding NameError}" AutomationProperties.LiveSetting="Assertive" />
           <TextBlock Classes="eyebrow subtle" Text="{x:Static vm:Labels.BoardSettingsColumnsTitle}" Margin="0,6,0,0" />
           <ItemsControl x:Name="SettingsColumnsList" ItemsSource="{Binding EditableColumns}">
             <ItemsControl.ItemTemplate><DataTemplate x:DataType="board:BoardColumnEditItem">
@@ -53,6 +54,7 @@
             <Button x:Name="SettingsAddColumnButton" Grid.Column="1" Content="{x:Static vm:Labels.BoardSettingsAddColumn}" Click="OnAddColumn" AutomationProperties.Name="{x:Static vm:Labels.BoardSettingsAddColumn}" />
           </Grid>
           <Button x:Name="SettingsSaveColumnsButton" Content="{x:Static vm:Labels.BoardSettingsSaveColumns}" Click="OnSaveColumns" IsEnabled="{Binding CanSaveLayout}" HorizontalAlignment="Left" AutomationProperties.Name="{x:Static vm:Labels.BoardSettingsSaveColumns}" />
+          <TextBlock x:Name="SettingsColumnsErrorText" Classes="caption error" Text="{Binding ColumnsError}" IsVisible="{Binding HasColumnsError}" TextWrapping="Wrap" AutomationProperties.Name="{Binding ColumnsError}" AutomationProperties.LiveSetting="Assertive" />
         </StackPanel></Border>
 
         <!-- Auto-move Toggle Card -->

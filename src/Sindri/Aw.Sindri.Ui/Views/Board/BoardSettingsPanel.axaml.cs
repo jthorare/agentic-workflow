@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.Views.Board;
@@ -36,7 +37,15 @@ internal sealed partial class BoardSettingsPanel : UserControl
     private void OnMoveColumnUp(object? sender, RoutedEventArgs e) { if (ColumnItem(sender) is { } item) { Hub?.MoveDraftColumn(item, -1); } }
     private void OnMoveColumnDown(object? sender, RoutedEventArgs e) { if (ColumnItem(sender) is { } item) { Hub?.MoveDraftColumn(item, 1); } }
     private void OnRemoveColumn(object? sender, RoutedEventArgs e) { if (ColumnItem(sender) is { } item) { Hub?.RemoveDraftColumn(item); } }
-    private void OnSaveColumns(object? sender, RoutedEventArgs e) => _ = Hub?.SaveColumnsAsync(CancellationToken.None);
+    private void OnSaveColumns(object? sender, RoutedEventArgs e) => _ = SaveColumns();
+
+    // why: the refusal lands under the button, which may be below the window
+    private async Task SaveColumns()
+    {
+        if (Hub is not { } hub) { return; }
+        await hub.SaveColumnsAsync(CancellationToken.None);
+        if (hub.HasColumnsError) { Dispatcher.UIThread.Post(() => this.FindControl<TextBlock>("SettingsColumnsErrorText")?.BringIntoView(), DispatcherPriority.Loaded); }
+    }
 
 #pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
     private async void OnAutoMoveChanged(object? sender, RoutedEventArgs e)

@@ -19,6 +19,10 @@ internal sealed partial class BoardHubViewModel
     public string DraftName { get; set => Set(ref field, value); } = string.Empty;
     public ObservableCollection<BoardColumnEditItem> EditableColumns { get; } = [];
     public string NewColumnName { get; set => Set(ref field, value); } = string.Empty;
+    public string ColumnsError { get; private set { if (!string.Equals(field, value, StringComparison.Ordinal)) { Set(ref field, value); OnChanged(nameof(HasColumnsError)); } } } = string.Empty;
+    public bool HasColumnsError => ColumnsError.Length > 0;
+    public string NameError { get; private set { if (!string.Equals(field, value, StringComparison.Ordinal)) { Set(ref field, value); OnChanged(nameof(HasNameError)); } } } = string.Empty;
+    public bool HasNameError => NameError.Length > 0;
     public bool CanSaveLayout => !_savingLayout && !string.IsNullOrWhiteSpace(_board);
 
 #pragma warning disable CA1822, MA0041 // fixed choices are a property because the view binds them
@@ -70,11 +74,11 @@ internal sealed partial class BoardHubViewModel
         if (_savingLayout || _board is not { } boardId || _url is not { } url) { return; }
         _savingLayout = true;
         OnChanged(nameof(CanSaveLayout));
-        (SettingsError, SettingsStatus) = (string.Empty, string.Empty);
+        (SettingsError, SettingsStatus, NameError, ColumnsError) = (string.Empty, string.Empty, string.Empty, string.Empty);
         try
         {
             var updated = await _api.SetBoardLayout(url, boardId, body, cancellationToken).ConfigureAwait(true);
-            if (updated.IsError) { SettingsError = Labels.BoardActionFailed(action, updated.Error); return; }
+            if (updated.IsError) { RefuseLayout(body, Labels.BoardActionFailed(action, updated.Error)); return; }
             SettingsStatus = updated.Value.Board is { } row ? okText(row) : string.Empty;
             await Refresh(url, cancellationToken).ConfigureAwait(true);
             if (body.Columns is not null) { SyncSettingsLayout(); }   // the saved names are the originals of the next rename
@@ -83,9 +87,22 @@ internal sealed partial class BoardHubViewModel
         finally { _savingLayout = false; OnChanged(nameof(CanSaveLayout)); }
     }
 
+    // why: the refusal is said beside what was saved, not at the foot of the panel, and a column the board still has is listed again
+    private void RefuseLayout(SetBoardLayoutBody body, string said)
+    {
+        if (body.Columns is null) { NameError = said; return; }
+        for (var i = 0; i < _draftedColumns.Count; i++)
+        {
+            var stored = _draftedColumns[i];
+            if (!EditableColumns.Any(c => string.Equals(c.OriginalName, stored, StringComparison.Ordinal))) { EditableColumns.Insert(Math.Min(i, EditableColumns.Count), new BoardColumnEditItem(stored, stored)); }
+        }
+        SyncColumnButtons();
+        ColumnsError = said;
+    }
+
     private void ApplyPendingMenuAddCard() { if (!_pendingAddCard || Columns.Count == 0) { return; } _pendingAddCard = false; (Columns.FirstOrDefault(static c => c.IsTodo) ?? Columns[0]).BeginAddCard(); }
-    private void SyncSettingsLayout() { (DraftName, DraftIcon, NewColumnName) = (BoardName, BoardIcon, string.Empty); (_draftedName, _draftedIcon, _draftedColumns) = (BoardName, BoardIcon, [.. _boardColumns]); EditableColumns.Clear(); foreach (var col in _boardColumns) { EditableColumns.Add(new BoardColumnEditItem(col, col)); } SyncColumnButtons(); OnChanged(nameof(CanSaveLayout)); }
-    private void ClearSettingsLayout() { (BoardIcon, DraftName, DraftIcon, NewColumnName) = (string.Empty, string.Empty, string.Empty, string.Empty); (_draftedName, _draftedIcon, _draftedColumns) = (string.Empty, string.Empty, []); EditableColumns.Clear(); OnChanged(nameof(BoardDisplayName)); }
+    private void SyncSettingsLayout() { (NameError, ColumnsError) = (string.Empty, string.Empty); (DraftName, DraftIcon, NewColumnName) = (BoardName, BoardIcon, string.Empty); (_draftedName, _draftedIcon, _draftedColumns) = (BoardName, BoardIcon, [.. _boardColumns]); EditableColumns.Clear(); foreach (var col in _boardColumns) { EditableColumns.Add(new BoardColumnEditItem(col, col)); } SyncColumnButtons(); OnChanged(nameof(CanSaveLayout)); }
+    private void ClearSettingsLayout() { (NameError, ColumnsError) = (string.Empty, string.Empty); (BoardIcon, DraftName, DraftIcon, NewColumnName) = (string.Empty, string.Empty, string.Empty, string.Empty); (_draftedName, _draftedIcon, _draftedColumns) = (string.Empty, string.Empty, []); EditableColumns.Clear(); OnChanged(nameof(BoardDisplayName)); }
     // a re-read fills the fields again only when the board's name, icon or columns changed and nobody has typed in them
     private void FollowSettingsLayout()
     {
