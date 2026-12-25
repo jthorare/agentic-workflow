@@ -25,7 +25,7 @@ internal sealed partial class BoardView
         if (_runProgressHub is not null)
         {
             _runProgressHub.PropertyChanged += OnRunProgressHubChanged;
-            _runProgressTick.IsEnabled = _runProgressHub.HasActiveWorkflowRun;
+            _runProgressTick.IsEnabled = _runProgressHub.NeedsTick;
         }
         else
         {
@@ -35,9 +35,9 @@ internal sealed partial class BoardView
 
     private void OnRunProgressHubChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (string.Equals(e.PropertyName, nameof(BoardHubViewModel.HasActiveWorkflowRun), StringComparison.Ordinal))
+        if (string.Equals(e.PropertyName, nameof(BoardHubViewModel.NeedsTick), StringComparison.Ordinal))
         {
-            _runProgressTick.IsEnabled = _runProgressHub?.HasActiveWorkflowRun == true;
+            _runProgressTick.IsEnabled = _runProgressHub?.NeedsTick == true;
         }
     }
 }

@@ -20,6 +20,29 @@ internal sealed partial class FakeSindriApi
     /// <summary>POST /sindri/services/{name}/resume's answer.</summary>
     public RouteAnswer ResumeServiceAnswer { get; set; } = RouteAnswer.Api("services-name-resume", "accepted");
 
+    /// <summary>POST /sindri/launches/{launchId}/revive's answer.</summary>
+    public RouteAnswer ReviveSessionAnswer { get; set; } = RouteAnswer.Api("services-name-pause", "accepted");
+
+    private readonly List<string> _revived = [];
+
+    /// <summary>Every launch a bring back was sent for, in order.</summary>
+    public IReadOnlyList<string> ReviveSessionCalls { get { lock (_gate) { return [.. _revived]; } } }
+
+    public Task<Result<CommandAcceptedView>> ReviveSession(Uri api, string launch, CancellationToken cancellationToken)
+    {
+        if (NotReceived<CommandAcceptedView>(api) is { } unanswered)
+        {
+            return Task.FromResult(unanswered);
+        }
+
+        lock (_gate)
+        {
+            _revived.Add(launch);
+        }
+
+        return Task.FromResult(Answer<CommandAcceptedView>(api, ServiceRoutes.Revive(launch), ReviveSessionAnswer));
+    }
+
     /// <summary>POST /sindri/stop's answer.</summary>
     public RouteAnswer StopAnswer { get; set; } = RouteAnswer.Api("stop", "accepted");
 

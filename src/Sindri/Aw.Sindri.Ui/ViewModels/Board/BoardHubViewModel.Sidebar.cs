@@ -198,22 +198,14 @@ internal sealed partial class BoardHubViewModel
             entry.RexBlock = card.RexBlock;
             entry.IsWaiting = card.IsWaiting;
             entry.IsFailed = card.IsFailed;
-            entry.IsRunning = card.IsActive;
-            entry.StatusText = SidebarStatusText(card);
+            entry.IsRunning = card.IsToneActive;
+            entry.StatusText = card.StatusWord;
             entries.Add(entry);
         }
 
         Patch.To(SidebarAgents, entries);
         Changed(nameof(HasSidebarAgents), nameof(ShowsNoLiveAgents));
     }
-
-    private static string SidebarStatusText(BoardCardViewModel card) =>
-        card.IsRunChipWaiting ? card.LatestRunText
-        : card.IsRunChipRunning ? card.LatestRunText
-        : card.IsFailed ? "Failed"
-        : card.IsWaiting ? "Waiting · Open Rex"
-        : card.IsSessionOnly && !card.IsActive ? "Idle"
-        : "Running";
 
     private void SyncSidebarBoardSelection(int cardCount, int needsYouCount)
     {

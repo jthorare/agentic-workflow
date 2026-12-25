@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
@@ -15,6 +16,7 @@ internal sealed partial class BoardCardViewModel
         nameof(CanRerun), nameof(CanContinue), nameof(RerunText), nameof(RerunName), nameof(RerunTip), nameof(ContinueName), nameof(RerunStatusText), nameof(IsRerunning), nameof(CanPressRerun),
         nameof(HasRunSteps), nameof(RunProgressHeader),
         nameof(RunActivityText), nameof(HasRunActivity), nameof(IsRunActivityStale),
+        nameof(ShowsRunChip),
     ];
 
     private BoardCardRunSummaryView? _latestRun;
@@ -29,6 +31,9 @@ internal sealed partial class BoardCardViewModel
 
     /// <summary>True when the card has a linked or bound workflow run summary.</summary>
     public bool HasLatestRun => _latestRun is not null;
+
+    /// <summary>The card's long run chip: only for what the served line can't say, a quiet agent or a queued test lock.</summary>
+    public bool ShowsRunChip => HasLatestRun && (!HasServedStatus || IsRunChipStale || _latestRun?.LockWait is not null || LineLeavesTheRunOut);
 
     /// <summary>True when the card's latest workflow run is currently queued or running.</summary>
     private bool IsRunRunning => _latestRun is not null
@@ -132,13 +137,11 @@ internal sealed partial class BoardCardViewModel
     internal string LatestRunLaunchSession => _latestRun is { LaunchSession: { Length: > 0 } session } ? BoardText.Clean(session) : string.Empty;
 
     /// <summary>Short issue tag for display ('#5430' for 'GH-5430', otherwise the issue key as-is).</summary>
-    public string DisplayIssueTag =>
-        IssueKey.StartsWith("GH-", StringComparison.OrdinalIgnoreCase) && IssueKey.Length > 3
-            ? "#" + IssueKey[3..]
-            : IssueKey;
+    public string DisplayIssueTag => IssueTitle.Tag(IssueKey);
 
     /// <summary>Card title with any redundant leading issue number/key stripped when <see cref="HasIssue"/> is true.</summary>
-    public string DisplayTitle => StripLeadingIssuePrefix(Title, IssueKey, DisplayIssueTag);
+    // a title that is only its number stays, so the card still has a heading
+    public string DisplayTitle => IssueTitle.Split(Title, IssueKey) is { Text.Length: > 0 } cut ? cut.Lead + cut.Text : Title;
 
     /// <summary>Readable card heading: title plus issue number/key (never a raw session or launch id).</summary>
     public string DisplayHeading => HasIssue ? $"{DisplayTitle} {DisplayIssueTag}" : Title;
@@ -170,47 +173,6 @@ internal sealed partial class BoardCardViewModel
         {
             OnChanged(name);
         }
-    }
-
-    private static string StripLeadingIssuePrefix(string title, string issueKey, string tag)
-    {
-        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(issueKey))
-        {
-            return title;
-        }
-
-        var (lead, body) = SplitLeadingBracketTag(title);
-        var trimmed = TrimIssuePrefix(body, issueKey) ?? TrimIssuePrefix(body, tag);
-        return trimmed is not null ? lead + trimmed : title;
-    }
-
-    private static (string Lead, string Body) SplitLeadingBracketTag(string title)
-    {
-        if (!title.StartsWith('['))
-        {
-            return (string.Empty, title);
-        }
-
-        var close = title.IndexOf(']', StringComparison.Ordinal);
-        return close > 1 && close + 1 < title.Length
-            ? (title[..(close + 1)] + " ", title[(close + 1)..].TrimStart())
-            : (string.Empty, title);
-    }
-
-    private static string? TrimIssuePrefix(string body, string prefix)
-    {
-        if (prefix.Length == 0 || body.Length <= prefix.Length)
-        {
-            return null;
-        }
-
-        if (!body.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || char.IsLetterOrDigit(body[prefix.Length]))
-        {
-            return null;
-        }
-
-        var rest = body[prefix.Length..].TrimStart(' ', '\t', ':', '-', '\u2013', '\u2014', '\u00b7', '/');
-        return rest.Length > 0 ? rest : null;
     }
 
     private string BuildLatestRunText()
