@@ -20,8 +20,9 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
     private string _settings = string.Empty;
     private ReviewFocus _seen = ReviewFocus.None;   // where focus really is: o and Enter act on it, not on the last place the page asked for
 
-    internal ReviewPageViewModel(ISindriApi api, ReviewPanelMemory? memory = null, Preferences? preferences = null, ITerminalConnector? connector = null)
+    internal ReviewPageViewModel(ISindriApi api, ReviewPanelMemory? memory = null, Preferences? preferences = null, ITerminalConnector? connector = null, TimeProvider? clock = null)
     {
+        Clock = clock ?? TimeProvider.System;
         (_api, _memory, _preferences) = (api, memory ?? new ReviewPanelMemory(), preferences);
         Chat = new ReviewChatViewModel(api, preferences, connector, static () => Guid.NewGuid().ToString("N")[..16]);
         Actions = new ReviewActionsViewModel(api, preferences);
@@ -30,6 +31,8 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         Diff.ViewedChanged += (_, _) => RememberViewed();
         ShowLoading();
     }
+
+    internal TimeProvider Clock { get; }
 
     /// <summary>What the page shows: loading, the page, or one of the whole-page refusals.</summary>
     public ReviewPageState State
