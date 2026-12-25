@@ -12,16 +12,13 @@ internal sealed partial class SetupViewModel
         internal set
         {
             field = value;
-            if (value is not null)
+            value?.PropertyChanged += (_, e) =>
             {
-                value.PropertyChanged += (_, e) =>
+                if (string.Equals(e.PropertyName, nameof(SindriStartViewModel.NeedsCommand), StringComparison.Ordinal))
                 {
-                    if (string.Equals(e.PropertyName, nameof(SindriStartViewModel.NeedsCommand), StringComparison.Ordinal))
-                    {
-                        OnChanged(nameof(ShowsStartCommand));
-                    }
-                };
-            }
+                    OnChanged(nameof(ShowsStartCommand));
+                }
+            };
         }
     }
 
