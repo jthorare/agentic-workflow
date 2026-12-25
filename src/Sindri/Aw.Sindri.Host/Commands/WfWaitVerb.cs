@@ -10,7 +10,7 @@ namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
 /// 'sindri wf wait &lt;run&gt; [--timeout D] [--after N] [--json]' (issue 6379): a client of GET /sindri/workflow-runs/{run}/wait that returns when the run asks something or ends. It never starts
-/// the control plane, and it waits out a restart. Exit 0 an answer ('run it again' included), 2 usage or a refused run.
+/// the control plane, and it waits out a restart once it has reached it. Exit 0 an answer ('run it again' included), 1 Sindri is not running, 2 usage or a refused run.
 /// </summary>
 /// <param name="client">The API client.</param>
 /// <param name="output">Where the verb writes.</param>
@@ -45,20 +45,23 @@ internal sealed class WfWaitVerb(ControlPlaneClient client, Output output, TimeS
             : await output.Raw(answer.Value.Body, 0).ConfigureAwait(false);
     }
 
-    // one limit for the whole wait: an answer with nothing to say, a stopping Sindri and a lost connection are all tried again until it passes
+    // one limit for the whole wait: an answer with nothing to say, a stopping Sindri and a lost connection are all tried again until it passes.
+    // why: the first try blocks one second at most, so a Sindri that was never there is an error like any read, not a 'run it again' a script would loop on
     private async Task<Result<ApiAnswer<WaitForWorkflowRunResponse>>> Wait(Arguments wanted, CancellationToken ct)
     {
         var limit = TimeSpan.FromSeconds(wanted.Seconds);
         var since = TimeProvider.System.GetTimestamp();
         var left = limit;
+        var began = false;
         while (true)
         {
-            var answer = await client.Get<WaitForWorkflowRunResponse>(Route(wanted, left), ct).ConfigureAwait(false);
-            if (answer.IsError && !Away(answer.Error))
+            var answer = await client.Get<WaitForWorkflowRunResponse>(Route(wanted, began ? left : TimeSpan.FromSeconds(1)), ct).ConfigureAwait(false);
+            if (answer.IsError && !(began && Away(answer.Error)))
             {
                 return answer;
             }
 
+            began = true;
             if (!answer.IsError && !answer.Value.Value.TimedOut)
             {
                 return answer;
@@ -118,7 +121,7 @@ internal sealed class WfWaitVerb(ControlPlaneClient client, Output output, TimeS
 
         foreach (var question in answer.Questions)
         {
-            Append(text, run, question);
+            Append(text, question);
         }
 
         if (answer.Questions.Count > 0)
@@ -129,10 +132,11 @@ internal sealed class WfWaitVerb(ControlPlaneClient client, Output output, TimeS
         return text.ToString();
     }
 
-    private static void Append(StringBuilder text, string run, WaitedQuestion question)
+    private static void Append(StringBuilder text, WaitedQuestion question)
     {
+        var run = question.Run.Value;
         var item = question.Item is { } at ? string.Create(CultureInfo.InvariantCulture, $" --item {at}") : string.Empty;
-        _ = text.Append(CultureInfo.InvariantCulture, $"question {question.Node.Value} (version {question.Ask}): {SafeText.Escape(question.Question)}\n");
+        _ = text.Append(CultureInfo.InvariantCulture, $"question {run}/{question.Node.Value} (version {question.Ask}): {SafeText.Escape(question.Question)}\n");
         if (question.Observed is { } observed)
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"  observed: {SafeText.Escape(observed)}\n");
