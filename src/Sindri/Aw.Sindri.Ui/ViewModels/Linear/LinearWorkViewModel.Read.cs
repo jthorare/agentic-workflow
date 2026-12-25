@@ -27,7 +27,7 @@ internal sealed partial class LinearWorkViewModel
     // a filter change starts from the first page.
     private async Task ReadList(Uri url, CancellationToken cancellationToken, bool keepLoaded = true)
     {
-        var rows = ReadRows(url, cancellationToken, keepLoaded);
+        var rows = ReadRows(url, keepLoaded, cancellationToken);
         _listRead = rows;
         if (await rows.ConfigureAwait(true))
         {
@@ -36,7 +36,7 @@ internal sealed partial class LinearWorkViewModel
     }
 
     // Both groups' first pages. True when they are on the page; false when they failed or a newer read replaced this one.
-    private async Task<bool> ReadRows(Uri url, CancellationToken cancellationToken, bool keepLoaded)
+    private async Task<bool> ReadRows(Uri url, bool keepLoaded, CancellationToken cancellationToken)
     {
         var read = ++_reads;
         var mineRead = _api.LinearIssues(url, Query("mine", after: null, Loaded(Mine, keepLoaded)), cancellationToken);
