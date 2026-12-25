@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Context.Core;
 using Aw.Context.Core.Records;
 using Aw.Context.Core.Vectors;
@@ -46,6 +47,18 @@ public sealed class EmbedRecordsServiceTests
         _ = await Service().Handle(new EmbedRecordsRequest(BatchSize: 2), Ct);
 
         Assert.Equal(["new one|old one", "old two"], _embedder.Batches.Select(b => string.Join('|', b)), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task Reads_the_work_list_once_for_many_batches()
+    {
+        await Seed(("linear:issue/1", 0, [.. Enumerable.Range(0, 70).Select(static i => string.Create(CultureInfo.InvariantCulture, $"chunk {i}"))]));
+
+        var report = (await Service().Handle(new EmbedRecordsRequest(), Ct)).Value;
+
+        Assert.Equal(new EmbedRecordsReport(70, 70, Done: true), report);
+        Assert.Equal([32, 32, 6], _embedder.Batches.Select(static b => b.Count));
+        Assert.Equal(2, _store.ChunkReads);   // the list, then the read that finds nothing left
     }
 
     [Fact]

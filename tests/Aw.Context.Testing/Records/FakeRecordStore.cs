@@ -190,6 +190,9 @@ public sealed class FakeRecordStore : IRecordStore
         }
     }
 
+    /// <summary>How many times a chunk work list was asked for.</summary>
+    public int ChunkReads { get; private set; }
+
     /// <inheritdoc />
     public ValueTask<Result<IReadOnlyList<ChunkToEmbed>>> ChunksToEmbed(string model, int limit, CancellationToken cancellationToken)
     {
@@ -201,6 +204,7 @@ public sealed class FakeRecordStore : IRecordStore
 
         lock (_gate)
         {
+            ChunkReads++;
             var embedded = _vectors
                 .Where(v => v.Vector.Space == VectorSpace.Chunk && v.Vector.Model == model)
                 .Select(v => (v.Vector.Key, v.Vector.TextHash))
