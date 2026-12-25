@@ -21,6 +21,7 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
         + " | board create <name> [--repo <repo>] [--project <key>] [--assigned-to-me] [--json] [--no-start]"
         + " | board archive <board> [--restore] [--json] [--no-start]"
         + " | board assign <board> [--json] [--no-start]"
+        + " | board layout <board> [--name <name>] [--icon <icon> | --clear-icon] [--columns <a,b>] [--rename <old=new>] [--json] [--no-start] | board settings <board> --auto-move <on|off> [--json] [--no-start]"
         + " | board sync <board> [--json] [--no-start]"
         + " | " + BoardNumbersVerb.Usage
         + " | board wall <board> [--rebuild] [--json] [--no-start] | board wall <board> --restore [--json] [--no-start] | " + BoardCardVerbs.Usage + " | " + CardWakeVerbs.Usage;
@@ -65,6 +66,7 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
         ["archive" or "delete", .. var archiveRest] => await new BoardArchiveVerb(client, output, ensureRunning).Run(archiveRest, ct).ConfigureAwait(false),
         ["assign", .. var assignRest] => await new BoardSyncVerb(client, output, ensureRunning, assign: true).Run(assignRest, ct).ConfigureAwait(false),
         ["sync", .. var syncRest] => await new BoardSyncVerb(client, output, ensureRunning).Run(syncRest, ct).ConfigureAwait(false),
+        ["layout" or "settings", .. var changes] => await new BoardSettingsVerbs(client, output, ensureRunning).Run(args[0], changes, ct).ConfigureAwait(false),
         ["wall", .. var wallRest] => await new BoardWallCommand(client, output, ensureRunning).Run(wallRest, ct).ConfigureAwait(false),
         ["numbers", .. var numberRest] => await new BoardNumbersVerb(client, output, ensureRunning, stdoutIsTerminal).Run(numberRest, ct).ConfigureAwait(false),
         ["card", "wake" or "agent", ..] => await new CardWakeVerbs(client, output, ensureRunning, stdoutIsTerminal: stdoutIsTerminal).Run(args[1..], ct).ConfigureAwait(false),

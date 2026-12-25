@@ -1489,6 +1489,47 @@
     }
   },
   {
+    "name": "board_layout_update",
+    "description": "Rename a Sindri board and/or set its columns. 'columns' is the whole new list in order; name a column's old and new name in 'renames' so its cards, history and workflows follow. A column with cards or a workflow can't be removed.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        },
+        "name": {
+          "type": "string",
+          "description": "The board's new name"
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Every column of the board, in order"
+        },
+        "renames": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Old column name to new column name"
+        }
+      },
+      "required": [
+        "board"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "board_archive",
     "description": "Archive (hide from active views and stop stage workflows and Linear sync) or restore a Sindri board. Archiving a default repo board prevents it from being recreated automatically.",
     "inputSchema": {

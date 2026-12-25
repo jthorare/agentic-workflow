@@ -103,6 +103,41 @@ internal static class McpArguments
             : ContextErrors.McpArgumentsInvalid.With($"'{name}' must be a string, got {Kind(raw)} (fix: see {tool}'s input schema)");
     }
 
+    /// <summary>An optional list of strings; null counts as absent.</summary>
+    /// <param name="tool">The tool's name.</param>
+    /// <param name="arguments">The call's arguments.</param>
+    /// <param name="name">The argument's name.</param>
+    /// <returns>The strings, null when absent, or the refusal.</returns>
+    internal static Result<IReadOnlyList<string>?> OptionalStringList(string tool, IDictionary<string, JsonElement>? arguments, string name)
+    {
+        if (arguments is null || !arguments.TryGetValue(name, out var raw) || raw.ValueKind == JsonValueKind.Null)
+        {
+            return Kernel.Results.Success<IReadOnlyList<string>?>(value: null);
+        }
+
+        return raw.ValueKind == JsonValueKind.Array && raw.EnumerateArray().All(static e => e.ValueKind == JsonValueKind.String)
+            ? Kernel.Results.Success<IReadOnlyList<string>?>([.. raw.EnumerateArray().Select(static e => e.GetString()!)])
+            : ContextErrors.McpArgumentsInvalid.With($"'{name}' must be a list of strings (fix: see {tool}'s input schema)");
+    }
+
+    /// <summary>An optional object from strings to strings; null counts as absent, and a key given twice is refused.</summary>
+    /// <param name="tool">The tool's name.</param>
+    /// <param name="arguments">The call's arguments.</param>
+    /// <param name="name">The argument's name.</param>
+    /// <returns>The map, null when absent, or the refusal.</returns>
+    internal static Result<IReadOnlyDictionary<string, string>?> OptionalStringMap(string tool, IDictionary<string, JsonElement>? arguments, string name)
+    {
+        if (arguments is null || !arguments.TryGetValue(name, out var raw) || raw.ValueKind == JsonValueKind.Null)
+        {
+            return Kernel.Results.Success<IReadOnlyDictionary<string, string>?>(value: null);
+        }
+
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        return raw.ValueKind == JsonValueKind.Object && raw.EnumerateObject().All(p => p.Value.ValueKind == JsonValueKind.String && map.TryAdd(p.Name, p.Value.GetString()!))
+            ? Kernel.Results.Success<IReadOnlyDictionary<string, string>?>(map)
+            : ContextErrors.McpArgumentsInvalid.With($"'{name}' must be an object of strings with each key once (fix: see {tool}'s input schema)");
+    }
+
     /// <summary>An optional whole number from <paramref name="min"/> to <paramref name="max"/>; null counts as absent.</summary>
     /// <param name="tool">The tool's name.</param>
     /// <param name="arguments">The call's arguments.</param>

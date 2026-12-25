@@ -34,6 +34,24 @@ internal static partial class BoardTools
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = true, OpenWorldHint = false },
     };
 
+    internal const string LayoutUpdate = "board_layout_update";
+
+    private static Tool LayoutUpdateTool { get; } = new()
+    {
+        Name = LayoutUpdate,
+        Description = "Rename a Sindri board and/or set its columns. 'columns' is the whole new list in order; name a column's old and new name in 'renames' so its cards, history and workflows follow. A column with cards or a workflow can't be removed.",
+        InputSchema = ContextTools.Schema(
+            new JsonObject
+            {
+                ["board"] = BoardIdProp,
+                ["name"] = ContextTools.Property("string", "The board's new name"),
+                ["columns"] = new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = "Every column of the board, in order" },
+                ["renames"] = new JsonObject { ["type"] = "object", ["additionalProperties"] = new JsonObject { ["type"] = "string" }, ["description"] = "Old column name to new column name" },
+            },
+            required: ["board"]),
+        Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = true, OpenWorldHint = false },
+    };
+
     /// <summary>board_archive's name.</summary>
     internal const string Archive = "board_archive";
 
@@ -166,6 +184,20 @@ internal static partial class BoardTools
         var updated = await services.GetRequiredService<IService<SetBoardLayoutRequest, BoardSettingsResponse>>().Handle(new SetBoardLayoutRequest(board.Value, Icon: icon.Value, SetIcon: true), ct).ConfigureAwait(false);
         if (updated.IsSuccess) { _ = await CatchUp(services, updated.Value.Sequence, ct).ConfigureAwait(false); }
         return McpResults.From(services, updated, static r => string.Create(CultureInfo.InvariantCulture, $"board {r.Board.Id.Value} icon {(r.Board.Icon is null ? "cleared" : "updated")} (seq {r.Sequence})"), FencePlan.BoardCreated);
+    }
+
+    private static async ValueTask<CallToolResult> CallLayoutUpdate(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
+    {
+        var refused = McpArguments.Only(LayoutUpdate, arguments, "board", "name", "columns", "renames");
+        var board = McpArguments.RequiredString(LayoutUpdate, arguments, "board", "brd_0123456789abcdef");
+        var name = McpArguments.OptionalString(LayoutUpdate, arguments, "name");
+        var columns = McpArguments.OptionalStringList(LayoutUpdate, arguments, "columns");
+        var renames = McpArguments.OptionalStringMap(LayoutUpdate, arguments, "renames");
+        if (McpArguments.FirstError(refused, McpArguments.Failed(board), McpArguments.Failed(name), McpArguments.Failed(columns), McpArguments.Failed(renames)) is { } error) { return McpResults.Failure(services, error); }
+        var request = new SetBoardLayoutRequest(board.Value, Columns: columns.Value, Renames: renames.Value, Name: name.Value);
+        var updated = await services.GetRequiredService<IService<SetBoardLayoutRequest, BoardSettingsResponse>>().Handle(request, ct).ConfigureAwait(false);
+        if (updated.IsSuccess) { _ = await CatchUp(services, updated.Value.Sequence, ct).ConfigureAwait(false); }
+        return McpResults.From(services, updated, static r => string.Create(CultureInfo.InvariantCulture, $"board {r.Board.Id.Value} updated (seq {r.Sequence})"), FencePlan.BoardCreated);
     }
 
     private static async ValueTask<CallToolResult> CallArchive(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)

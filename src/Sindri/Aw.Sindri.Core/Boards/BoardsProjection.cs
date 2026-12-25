@@ -61,7 +61,7 @@ internal sealed class BoardsProjection(EventFactory events) : IProjection
         var p = payload.Value;
         var held = await rows.Get<BoardRow>(ViewNames.Boards, p.Board.Value, cancellationToken).ConfigureAwait(false);
         if (held.IsError || held.Value is null) { return held.IsError ? held.Error : Unit.Value; }
-        var put = await rows.Put(ViewNames.Boards, p.Board.Value, held.Value with { Icon = p.SetIcon ? p.Icon : held.Value.Icon, Columns = p.Columns ?? held.Value.Columns }, cancellationToken).ConfigureAwait(false);
+        var put = await rows.Put(ViewNames.Boards, p.Board.Value, held.Value with { Name = p.Name ?? held.Value.Name, Icon = p.SetIcon ? p.Icon : held.Value.Icon, Columns = p.Columns ?? held.Value.Columns }, cancellationToken).ConfigureAwait(false);
         return put.IsError || p.Renames is not { Count: > 0 } ? put : await RenameBindings(p.Board, p.Renames, rows, cancellationToken).ConfigureAwait(false);
     }
 

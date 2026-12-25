@@ -990,6 +990,10 @@ A cancel that fails doesn't stop the others. The card stays hands-off, the verb 
 - **Called runs.** `run_workflow` writes the calling run's card as `cardId` beside `parentRun` in the new run's trigger. So hands-off refuses and cancels called runs too, at any depth. A card in the call's own payload wins. When Sindri can't read the calling run, the step fails and starts nothing.
 - **Runs an agent session starts.** A session of a card-bound run can start or re-run a workflow itself. The new run then takes the session's card, as `launchCard` in its trigger. A session of one card cannot start or re-run a workflow for another card (`SND-BOARD-003`). When Sindri can't tell which run launched the session, nothing starts. A run the owner starts takes no card.
 
+### Name, icon and columns
+
+`sindri board layout <board>`, the MCP tools `board_layout_update` and `board_set_icon` and the app's board settings change a board's name, icon and columns. A name that another board of the repo has is refused (SND-BOARD-409). A renamed column keeps its cards, their history and its workflows. A column with cards, or one a workflow starts from or moves to, is not removed.
+
 ### Auto-move
 
 A column can start a workflow when a card enters it, and name the column the card goes to when that workflow succeeds (the outcome column). Sindri makes that move only while the board's Auto-move is on.

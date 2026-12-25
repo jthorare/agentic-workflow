@@ -11,7 +11,7 @@ using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
-/// <summary>Updates a board's icon and/or columns and records renames so bindings and cards follow (issue 6105; desk, full human/agent parity).</summary>
+/// <summary>Renames a board, updates its icon and/or columns and records renames so bindings and cards follow (issue 6105; desk, full human/agent parity).</summary>
 internal sealed class SetBoardLayoutService(BoardBindings bindings, ITextScrubber scrubber, ICallerContextAccessor callers, TimeProvider clock)
     : IService<SetBoardLayoutRequest, BoardSettingsResponse>
 {
@@ -42,7 +42,7 @@ internal sealed class SetBoardLayoutService(BoardBindings bindings, ITextScrubbe
 
     private Result<(string? Icon, IReadOnlyList<string>? Columns)> Parse(SetBoardLayoutRequest request)
     {
-        if (!request.SetIcon && request.Columns is null) { return SindriErrors.InvalidInput.With("pass setIcon or columns"); }
+        if (!request.SetIcon && request.Columns is null && request.Name is null) { return SindriErrors.InvalidInput.With("pass name, setIcon or columns"); }
         var icon = request.SetIcon ? CleanIcon(request.Icon) : Results.Success<string?>(value: null);
         if (icon.IsError) { return icon.Error; }
         var columns = request.Columns is not null ? CleanColumns(request.Columns) : Results.Success<IReadOnlyList<string>?>(value: null);
@@ -53,10 +53,28 @@ internal sealed class SetBoardLayoutService(BoardBindings bindings, ITextScrubbe
     {
         var renames = parsed.Columns is not null ? CleanRenames(board.Columns, parsed.Columns, request.Renames) : Results.Success<Dictionary<string, string>?>(value: null);
         if (renames.IsError) { return renames.Error; }
+        var name = await NewName(board, request.Name, cancellationToken).ConfigureAwait(false);
+        if (name.IsError) { return name.Error; }
         if (parsed.Columns is not null && await CheckEmptyRemoved(board, parsed.Columns, renames.Value, cancellationToken).ConfigureAwait(false) is { } blocked) { return blocked; }
         var key = string.Create(CultureInfo.InvariantCulture, $"board.layout.updated:{board.Id.Value}:{clock.GetUtcNow().UtcTicks}");
-        var appended = await bindings.Ledger.Append(bindings.Events.Entry(EventTypes.BoardLayoutUpdated, new BoardLayoutUpdated(board.Id, parsed.Icon, request.SetIcon, parsed.Columns, renames.Value), key), grant, cancellationToken).ConfigureAwait(false);
-        return appended.IsError ? appended.Error : new BoardSettingsResponse(board with { Icon = request.SetIcon ? parsed.Icon : board.Icon, Columns = parsed.Columns ?? board.Columns }, appended.Value.Sequence);
+        var appended = await bindings.Ledger.Append(bindings.Events.Entry(EventTypes.BoardLayoutUpdated, new BoardLayoutUpdated(board.Id, parsed.Icon, request.SetIcon, parsed.Columns, renames.Value, name.Value), key), grant, cancellationToken).ConfigureAwait(false);
+        return appended.IsError ? appended.Error : new BoardSettingsResponse(board with { Name = name.Value ?? board.Name, Icon = request.SetIcon ? parsed.Icon : board.Icon, Columns = parsed.Columns ?? board.Columns }, appended.Value.Sequence);
+    }
+
+    // why: a board is found by its name (Triage's intake, 'board list'), so the new one is checked like a new board's
+    private async ValueTask<Result<string?>> NewName(BoardRow board, string? typed, CancellationToken cancellationToken)
+    {
+        if (typed is null) { return Results.Success<string?>(value: null); }
+        if (DefaultBoard.Name(typed) is not { } line || DefaultBoard.Name(scrubber.Scrub(line)) is not { } name)
+        {
+            return SindriErrors.InvalidInput.With(string.Create(CultureInfo.InvariantCulture, $"a board name is 1 to {DefaultBoard.MaxName} characters on one line"));
+        }
+        if (board.Assignee is not null && string.Equals(name, TriageBoardIntake.BoardName, StringComparison.OrdinalIgnoreCase))
+        {
+            return SindriErrors.InvalidInput.With("Triage receives intake; pick another name for the Assigned to me board");
+        }
+        var free = await BoardNameCheck.Free(bindings.Views, board.Repo, name, board.Id, cancellationToken).ConfigureAwait(false);
+        return free.IsError ? free.Error : Results.Success<string?>(name);
     }
 
     private Result<string?> CleanIcon(string? raw)
