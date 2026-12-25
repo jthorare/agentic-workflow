@@ -16,4 +16,8 @@ public sealed record WorkflowNotifyPayload(WorkflowRunId Run, NodeId Node, strin
     /// <summary>True when Sindri wrote this because an agent step waits for its own background command (issue 6245), not a 'notify' node. Its row has its own id and leaves when the wait does. Left out when false.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Waiting { get; init; }
+
+    /// <summary>The 'for_each' item the waiting agent works on, counted from 1; 0, and left out, outside a loop or when the launch does not name one (issue 6368).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Item { get; init; }
 }

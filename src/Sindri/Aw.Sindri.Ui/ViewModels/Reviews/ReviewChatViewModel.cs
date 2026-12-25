@@ -28,11 +28,11 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
     private CancellationTokenSource? _socketEnds;
     private TerminalSession? _socket;
 
-    internal ReviewChatViewModel(ISindriApi api, Preferences? preferences, ITerminalConnector? connector, Func<string> newActId)
+    internal ReviewChatViewModel(ISindriApi api, Preferences? preferences, ITerminalConnector? connector, Func<string> newActId, TimeProvider? clock = null)
     {
         (_api, _preferences, _connector, _newActId) = (api, preferences, connector, newActId);
-        Terminal = new TerminalViewViewModel(TimeProvider.System, OperatingSystem.IsMacOS());
-        Terminal.SocketRequested += (_, _) => Attach();
+        Terminal = new TerminalViewViewModel(clock ?? TimeProvider.System, OperatingSystem.IsMacOS()) { Acts = new TerminalCardActs(TerminalCardActs.Rex(api, () => _url)) };
+        Terminal.SocketRequested += (_, _) => Reconnect();
         Terminal.PropertyChanged += (_, _) => OnChanged(nameof(TerminalStatusText));
     }
 
@@ -197,8 +197,30 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
             return;
         }
 
+        Terminal.Open(new TerminalTarget { Key = Key, Name = _repo + "#" + _number.ToString(System.Globalization.CultureInfo.InvariantCulture), Kind = TerminalKind.Listed, SocketKind = "tmux", JumpSession = session.Provider + "/" + session.Id }, TerminalOpenIntent.Look);
+        StartSocket(api, session);
+    }
+
+    // why: opening the terminal again would start over what it counts across retries (the minute of "Can't tell yet", #6394), so a retry only takes a new socket
+    private void Reconnect()
+    {
+        if (_url is { } api && _connector is not null && _sessions.TryGetValue(Key, out var session) && string.Equals(Terminal.Target?.Key, Key, StringComparison.Ordinal))
+        {
+            StartSocket(api, session);
+            return;
+        }
+
+        Attach();
+    }
+
+    private void StartSocket(Uri api, (string Provider, string Id) session)
+    {
+        if (_connector is null)
+        {
+            return;
+        }
+
         StopSocket();
-        Terminal.Open(new TerminalTarget { Key = Key, Name = _repo + "#" + _number.ToString(System.Globalization.CultureInfo.InvariantCulture), Kind = TerminalKind.Listed, SocketKind = "tmux" }, TerminalOpenIntent.Look);
 #pragma warning disable CA2000 // StopSocket cancels and disposes _socketEnds
         var ends = new CancellationTokenSource();
 #pragma warning restore CA2000
