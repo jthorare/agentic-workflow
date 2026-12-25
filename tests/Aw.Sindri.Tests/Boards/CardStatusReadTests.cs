@@ -291,7 +291,7 @@ public sealed class CardStatusReadTests
     public async Task A_status_without_a_time_can_be_read_back_by_the_terminal()
     {
         await Start();
-        var status = (await OnTheBoard())!;
+        var status = await OnTheBoard();
 
         var read = AwJson.Deserialize<CardStatus>(JsonSerializer.SerializeToUtf8Bytes(status, SliceHarness.Json), SliceHarness.Json);
 
