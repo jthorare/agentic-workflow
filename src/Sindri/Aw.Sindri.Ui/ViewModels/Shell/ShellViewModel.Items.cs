@@ -71,7 +71,10 @@ internal sealed partial class ShellViewModel
             return;
         }
 
-        Item.Show(link.Subject);
+        ItemPreview? preview = Queue.RowOf(link.Subject) is { } row
+            ? new(row.Title, row.Repo, row.StateWord, row.Age, row.Step)
+            : null;
+        Item.Show(link.Subject, preview);
         if (Health.ApiUrl() is { } url)
         {
             _ = Item.Open(url, link.Subject, CancellationToken.None);

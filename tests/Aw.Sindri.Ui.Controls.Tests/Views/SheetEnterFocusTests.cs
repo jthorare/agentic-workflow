@@ -170,7 +170,7 @@ public sealed class SheetEnterFocusTests : IDisposable
     [Fact]
     public Task An_item_link_shows_the_item_sheet_in_the_shells_sheet_content() => OnUi(async () =>
     {
-        var (window, shell) = await OpenSheet(width: 1400);
+        var (window, _) = await OpenSheet(width: 1400);
         var content = window.Get<Panel>("SheetContent");
         var body = window.Get<TextBlock>("SheetBody");
 
@@ -178,7 +178,7 @@ public sealed class SheetEnterFocusTests : IDisposable
         Assert.False(body.IsEffectivelyVisible);
         Assert.True(window.GetVisualDescendants().OfType<Control>().First(c => c.Name == "ItemSheet").IsEffectivelyVisible);
         var peer = Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(window.Get<Control>("SheetTitle"));
-        Assert.Equal(shell.Item.ItemId, peer.GetName());
+        Assert.Equal("Try the queue", peer.GetName());   // the sheet leads with the title (#3136)
     });
 
     [Fact]
