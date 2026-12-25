@@ -10,3 +10,6 @@ Aw.Sindri.Core.Launch.IOpenTerminalPane.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.init -> void
 Aw.Sindri.Core.Worktrees.WorktreeAccess.Repos(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<(string! Name, string! Root)>!>
+Aw.Sindri.Core.Scheduling.IndexBuildTries
+static Aw.Sindri.Core.Scheduling.IndexBuildTries.Of(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Jobs.JobRow!>! jobs) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Jobs.JobRow!>!
+static Aw.Sindri.Core.Scheduling.IndexBuildTries.RestartInterrupted(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Jobs.JobRow!>! jobs) -> bool

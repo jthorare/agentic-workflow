@@ -25,7 +25,7 @@ internal sealed class RebuildGate(TimeProvider clock, Func<bool> underPressure)
     {
         lock (_lock)
         {
-            return _waiting.Contains(job) && _holders is [var first, ..] && first.Work is IndexBuild or CodeIndexEmbedding;
+            return _waiting.Contains(job) && _holders is [var first, ..] && (string.Equals(first.Work, IndexBuild, StringComparison.Ordinal) || string.Equals(first.Work, CodeIndexEmbedding, StringComparison.Ordinal));
         }
     }
 

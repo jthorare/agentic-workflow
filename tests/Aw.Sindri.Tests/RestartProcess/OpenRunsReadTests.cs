@@ -113,7 +113,7 @@ public sealed class OpenRunsReadTests
 
         turn!.Dispose();
         using var held = await waiting.WaitAsync(Token);
-        Assert.Single((await Read.Read(Token)).Value);   // it has the turn now: it is at work, so a restart waits for it
+        _ = Assert.Single((await Read.Read(Token)).Value);   // it has the turn now: it is at work, so a restart waits for it
     }
 
     // why: nothing starts a map build again after a restart for sure (a person asked for it), so it keeps the restart waiting even while it waits its turn
@@ -126,7 +126,7 @@ public sealed class OpenRunsReadTests
         using var turn = await _rebuilds.Enter(JobKind.From("EmbedCodeIndex"), JobId.From("JOB-00000000000000000000000000000004"), automatic: false, static _ => { }, Token);
         var waiting = _rebuilds.Enter(JobKind.From("BuildContextMap"), build, automatic: false, static _ => { }, stop.Token).AsTask();
 
-        Assert.Single((await Read.Read(Token)).Value);
+        _ = Assert.Single((await Read.Read(Token)).Value);
 
         await stop.CancelAsync();
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);

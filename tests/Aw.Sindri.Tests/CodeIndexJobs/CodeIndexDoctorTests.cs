@@ -6,12 +6,14 @@ using Aw.CodeIndex.Core.Ports;
 using Aw.CodeIndex.Core.Values;
 using Aw.CodeIndex.Testing;
 using Aw.Sindri.Core.Doctor;
-using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.CodeIndexJobs;
 using Aw.Sindri.Tests.Server;
 using IndexRepoHead = Aw.CodeIndex.Core.Model.RepoHead;
+using JobId = Aw.Sindri.Core.Ids.JobId;
+using JobKey = Aw.Sindri.Core.Ids.JobKey;
+using JobKind = Aw.Sindri.Core.Ids.JobKind;
 using RepoStatus = Aw.CodeIndex.Core.Facade.RepoStatus;
 
 namespace Aw.Sindri.Tests.CodeIndexJobs;

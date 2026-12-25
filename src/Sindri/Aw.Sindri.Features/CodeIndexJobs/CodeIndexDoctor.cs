@@ -114,7 +114,7 @@ internal sealed class CodeIndexDoctor(ICodeIndex index, IRepoHeads heads, IJobVi
     {
         var name = "code-index:" + repo.Repo.Value;
         var running = mine.Exists(static j => j.State == JobState.Running);
-        var finished = IndexJobs.Tries(mine);
+        var finished = IndexBuildTries.Of(mine);
         var next = NextBuild(mine, finished, now);
 
         // why: queued and "the next tick builds it" promise a build that code-index-main-move starts; paused, it starts none (#3399)
@@ -133,8 +133,8 @@ internal sealed class CodeIndexDoctor(ICodeIndex index, IRepoHeads heads, IJobVi
     private const string InterruptedWords = "a restart interrupted the build; it starts again on the next tick";
 
     // Why the next build waits or that a restart interrupted the last one (#6322); null when it is only queued.
-    private static string? NextBuild(List<JobRow> mine, List<JobRow> finished, DateTimeOffset now) =>
-        IndexBuildWords.Waiting(finished, now) ?? (IndexJobs.RestartInterrupted(mine) ? InterruptedWords : null);
+    private static string? NextBuild(List<JobRow> mine, IReadOnlyList<JobRow> finished, DateTimeOffset now) =>
+        IndexBuildWords.Waiting(finished, now) ?? (IndexBuildTries.RestartInterrupted(mine) ? InterruptedWords : null);
 
     // A repo with no index that no build can start for: off its default branch with no default-branch commit to build from (#3181).
     private const string UnbuildableWords = "no index: the checkout is off its default branch and has no main or origin/main to build from";

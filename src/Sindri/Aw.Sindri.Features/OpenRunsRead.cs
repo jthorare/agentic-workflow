@@ -46,7 +46,7 @@ internal sealed class OpenRunsRead(ISessionSnapshot snapshot, IWorkflowStore wor
             return running.Error;
         }
 
-        open.AddRange(running.Value.Where(static j => !_resumed.Contains(j.Kind) && !(j.Kind == _scan && rebuilds.WaitsForCodeIndex(j.Id))).OrderBy(static j => j.StartedAt).Select(Job));
+        open.AddRange(running.Value.Where(j => !_resumed.Contains(j.Kind) && !(j.Kind == _scan && rebuilds.WaitsForCodeIndex(j.Id))).OrderBy(static j => j.StartedAt).Select(Job));
         return open;
     }
 

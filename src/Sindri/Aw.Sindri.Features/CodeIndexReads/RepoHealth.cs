@@ -3,7 +3,6 @@ using Aw.CodeIndex.Core.Facade;
 using Aw.CodeIndex.Core.Model;
 using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Scheduling;
-using Aw.Sindri.Features.CodeIndexJobs;
 using IndexRepoHead = Aw.CodeIndex.Core.Model.RepoHead;
 
 namespace Aw.Sindri.Features.CodeIndexReads;
@@ -74,7 +73,7 @@ public sealed record RepoHealth(string Repo, string State, int? EmbeddingsPercen
         ArgumentNullException.ThrowIfNull(ended);
         var percent = Percent(status.Layers.FirstOrDefault(static l => l.Layer == LayerName.Embeddings)?.Detail);
         var (state, waiting) = Overlay(status, live, running, ended, now);
-        return new RepoHealth(status.Repo.Value, state, percent, waiting) { _beneathWaiting = waiting is null ? null : BeneathWaiting(status, live), OffDefaultNoTip = live is { Head: not null, OnDefaultBranch: false, DefaultTip: null }, Interrupted = state != "building" && IndexJobs.RestartInterrupted(ended) };
+        return new RepoHealth(status.Repo.Value, state, percent, waiting) { _beneathWaiting = waiting is null ? null : BeneathWaiting(status, live), OffDefaultNoTip = live is { Head: not null, OnDefaultBranch: false, DefaultTip: null }, Interrupted = state != "building" && IndexBuildTries.RestartInterrupted(ended) };
     }
 
     /// <summary>The health read again against code-index-main-move: a paused service starts no build and no retry, so 'queued' is missing, 'waiting' is what the repo is beneath it, and <see cref="Paused"/> is set for a repo that waits on a build (#3399, #3561).</summary>
@@ -147,7 +146,7 @@ public sealed record RepoHealth(string Repo, string State, int? EmbeddingsPercen
     private static bool FirstBuildComes(IndexRepoHead? live) => live is { Head: not null } && (live.OnDefaultBranch || live.DefaultTip is not null);
 
     private static string? WaitingWords(IReadOnlyList<JobRow> builds, DateTimeOffset now) =>
-        IndexBuildWords.Waiting(IndexJobs.Tries(builds), now);
+        IndexBuildWords.Waiting(IndexBuildTries.Of(builds), now);
 
     // The embeddings layer's detail is 'N of M embedded' (spec §5.5): anything else states no count.
     private static int? Percent(string? detail)
