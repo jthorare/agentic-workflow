@@ -39,7 +39,7 @@ internal static class BoardRoutes
 
     internal const string Wake = "/sindri/agents/wake";
 
-    internal const string WakeCancel = "sindri/agents/wake/cancel";
+    internal const string WakeCancel = "/sindri/agents/wake/cancel";
 
     internal static string CardReply(string card) => $"{Root}/cards/{Uri.EscapeDataString(card)}/reply";
 

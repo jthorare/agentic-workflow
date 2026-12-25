@@ -26,6 +26,9 @@ internal static class CardMateWords
 
     private const string Waits = " What you send waits for it.";
 
+    // why: Sindri's own fix line is a command, which a phone can't run
+    private const string Unsettled = "Sindri can't tell whether an earlier message reached the agent. Look at the agent's terminal on the computer first.";
+
     private const string Unreachable = "Sindri can't type into the agent that works on this card. Look at its terminal on the computer.";
 
     /// <summary>What a taken text became.</summary>
@@ -75,7 +78,7 @@ internal static class CardMateWords
         "SND-WAKE-001" => ", because " + Unreachable,
         "SND-WAKE-004" => ", because another agent took over on this card. Check your text and send it again.",
         "SND-WAKE-006" => ", because too many messages already wait for this card's agent. Send yours when they went in.",
-        "SND-WAKE-008" => ", because Sindri can't tell whether an earlier message reached the agent. Look at the agent's terminal on the computer first.",
+        "SND-WAKE-008" => ", because " + Unsettled,
         "SND-WAKE-009" => ", because the card's agent is not installed or not signed in on the computer.",
         "SND-WAKE-010" => ", because the card's agent is out of usage.",
         "SND-WAKE-011" => ", because three tries on this card failed. Look at the card on the computer.",
@@ -94,6 +97,7 @@ internal static class CardMateWords
     {
         null or { Code: "" } => "The card's agent takes no text now.",
         { Code: "SND-WAKE-001" } => Unreachable,
+        { Code: "SND-WAKE-008" } => Unsettled,
         { Code: "SND-BOARD-003" } => "This card is hands-off or was removed, so its agent takes no text.",
         _ => BoardText.Clean($"{refusal.Detail} {refusal.Fix}".Trim()),
     };
