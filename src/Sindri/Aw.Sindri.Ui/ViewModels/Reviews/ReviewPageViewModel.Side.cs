@@ -5,8 +5,9 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 /// <summary>The chat pane and the custom buttons of the page (<see cref="ReviewPageViewModel"/>, continued; #5525 R3): both follow the PR the page shows.</summary>
 internal sealed partial class ReviewPageViewModel
 {
-    private void BindSide(ReviewPrView pr)
+    private void BindSide(ReviewPage page)
     {
+        var pr = page.Pr;
         if (_url is not { } api)
         {
             return;
@@ -16,6 +17,8 @@ internal sealed partial class ReviewPageViewModel
         Actions.Bind(new ReviewActionTarget(api, pr.Repo, pr.Number, pr.Url, pr.Head.Branch, pr.Base));
         _ = Chat.LoadWidth(CancellationToken.None);
         _ = Actions.Load(CancellationToken.None);
+        Chat.ShowFindings(page.Findings, pr.Head.Sha);
+        _ = Chat.AutoReview(pr.Head.Sha, pr.State, CancellationToken.None);
     }
 
     /// <summary>Cmd+click (Ctrl+click off macOS) on the PR's title: a citation of the PR goes to the chat input.</summary>

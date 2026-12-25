@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Api.Reviews;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
@@ -100,6 +101,50 @@ public sealed class ReviewChatTests
         Assert.Contains("acme/demo#7", start.Prompt, StringComparison.Ordinal);
         await Eventually(() => _terminal.Connected.Count == 1);
         Assert.StartsWith("claude-code/sindri-act0123456789abc", _terminal.Connected[0], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Opening_a_pr_starts_one_review_agent_per_head_and_it_posts_nothing()
+    {
+        var chat = Chat();
+
+        await chat.AutoReview("abc1", "open", Token);
+        await chat.AutoReview("abc1", "open", Token);
+        var again = Chat();
+        await again.AutoReview("abc1", "open", Token);
+
+        Assert.Equal(2, _fake.Starts.Count);
+        var first = _fake.Starts[0];
+        Assert.Equal(first.ActId, _fake.Starts[1].ActId);   // the same head asks with the same id, so serve starts no second agent
+        Assert.Contains("/review", first.Prompt, StringComparison.Ordinal);
+        Assert.Contains("Post nothing to GitHub", first.Prompt, StringComparison.Ordinal);
+
+        await chat.AutoReview("def2", "open", Token);
+
+        Assert.Equal(3, _fake.Starts.Count);
+        Assert.NotEqual(first.ActId, _fake.Starts[2].ActId);
+    }
+
+    [Theory]
+    [InlineData("closed")]
+    [InlineData("merged")]
+    public async Task A_pr_that_is_not_open_starts_no_agent(string state)
+    {
+        await Chat().AutoReview("abc1", state, Token);
+
+        Assert.Empty(_fake.Starts);
+    }
+
+    [Fact]
+    public void Findings_show_with_their_place_and_an_older_review_says_so()
+    {
+        var chat = Chat();
+
+        chat.ShowFindings(new ReviewFindingsView("abc1", [new ReviewFindingView("blocking", "src/Sync.cs", 42, "Retries forever", "Cap the retries.")]), "def2");
+
+        var row = Assert.Single(chat.Findings);
+        Assert.Equal(("blocking · src/Sync.cs:42", "Retries forever", "Cap the retries."), (row.Heading, row.Summary, row.Body));
+        Assert.Equal(Labels.ReviewFindingsOlder, chat.FindingsNote);
     }
 
     [Fact]

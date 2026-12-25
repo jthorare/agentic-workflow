@@ -284,7 +284,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         ReviewUrl = pr.Url + "/files";
         ShowPanels(page);
         ShowGuide(page.Guide);
-        BindSide(pr);
+        BindSide(page);
         ShowDiff(page, viewed);
         if (page.Offline is null)
         {

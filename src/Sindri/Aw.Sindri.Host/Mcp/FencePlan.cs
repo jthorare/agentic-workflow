@@ -109,6 +109,7 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
         new("panels[].data.threads[].path"), new("panels[].data.threads[].comments[].author"), new("panels[].data.threads[].comments[].body"),
         new("panels[].text"), new("diff.text"), new("diff.groups[].name"), new("diff.groups[].files[].path"), new("diff.groups[].files[].previousPath"),
         new("diff.groups[].files[].patch"), new("diff.groups[].files[].note"),
+        new("findings.items[].path"), new("findings.items[].summary"), new("findings.items[].body"),
     ]);
 
     /// <summary>GET /sindri/library for a session: each broken doc's id, file and findings, and each near miss's file and text (they name the owner's folders and the docs' own words; a broken doc's id is whatever its front matter says).</summary>

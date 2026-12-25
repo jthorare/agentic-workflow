@@ -45,7 +45,14 @@ internal sealed class StartRig : IDisposable
 
     public IAgentCatalog Catalog { get; set; } = new AgentCatalog(SessionData.Agents);
 
-    public StartedSessions Book => field ??= new(Base.Store, Base.Events);
+    public StartedSessions Book
+    {
+        get => field ??= new(Base.Store, Base.Events);
+        private set;
+    }
+
+    /// <summary>Serve restarted: what was held in memory is gone, the ledger stays.</summary>
+    public void Restart() => Book = new(Base.Store, Base.Events);
 
     public StartSessionService Service() =>
         new(

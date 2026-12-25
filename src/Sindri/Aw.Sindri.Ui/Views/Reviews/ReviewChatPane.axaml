@@ -10,20 +10,36 @@
     <!-- A Border, not a Thumb: the theme gives a Thumb no template, so it drew nothing and took no pointer events. -->
     <Border x:Name="ReviewChatSplitter" Width="8" Background="{DynamicResource Brush.Hairline}" Cursor="SizeWestEast" AutomationProperties.Name="Resize review chat (double-click to reset)"
             PointerPressed="OnSplitPress" PointerMoved="OnSplitMove" PointerReleased="OnSplitRelease" PointerCaptureLost="OnSplitLost" DoubleTapped="OnResetWidth" />
-    <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto,Auto" Margin="8,0,12,0" RowSpacing="8">
+    <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto,Auto" Margin="8,0,12,0" RowSpacing="8">
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Classes="body-strong" Text="Review chat" VerticalAlignment="Center" />
         <Button x:Name="ReviewAskToggle" Grid.Column="1" Click="OnToggleAsk" Content="Ask another board" AutomationProperties.Name="Ask another board's agent" />
       </Grid>
-      <StackPanel x:Name="ReviewChatStart" Grid.Row="1" Spacing="8" IsVisible="{Binding ShowsStart}">
+      <ScrollViewer x:Name="ReviewFindings" Grid.Row="1" MaxHeight="260">
+        <StackPanel Spacing="8">
+          <TextBlock x:Name="ReviewFindingsNote" Classes="caption muted" TextWrapping="Wrap" Text="{Binding FindingsNote}" IsVisible="{Binding FindingsNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <ItemsControl ItemsSource="{Binding Findings}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="rvm:ReviewFindingRow">
+                <StackPanel Spacing="2" Margin="0,0,0,8">
+                  <TextBlock Classes="caption subtle" TextWrapping="Wrap" Text="{Binding Heading}" />
+                  <TextBlock Classes="body-strong" TextWrapping="Wrap" Text="{Binding Summary}" />
+                  <SelectableTextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding Body}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+      <StackPanel x:Name="ReviewChatStart" Grid.Row="2" Spacing="8" IsVisible="{Binding ShowsStart}">
         <TextBlock x:Name="ReviewChatStatus" Classes="caption muted" TextWrapping="Wrap" Text="{Binding StatusText}" />
         <Button x:Name="ReviewChatStartButton" HorizontalAlignment="Left" Click="OnStart" IsEnabled="{Binding !IsHeld}" Content="Start review chat" AutomationProperties.Name="Start review chat" />
       </StackPanel>
-      <Grid x:Name="ReviewChatLive" Grid.Row="1" RowDefinitions="Auto,*" IsVisible="{Binding ShowsTerminal}">
+      <Grid x:Name="ReviewChatLive" Grid.Row="2" RowDefinitions="Auto,*" IsVisible="{Binding ShowsTerminal}">
         <TextBlock Classes="caption subtle" Text="{Binding TerminalStatusText}" />
         <term:EmbeddedTerminalPane x:Name="ReviewChatTerminal" Grid.Row="1" DataContext="{Binding Terminal}" MinHeight="260" />
       </Grid>
-      <Border x:Name="ReviewAskPanel" Grid.Row="2" IsVisible="{Binding IsAskOpen}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="1" CornerRadius="6" Padding="8">
+      <Border x:Name="ReviewAskPanel" Grid.Row="3" IsVisible="{Binding IsAskOpen}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="1" CornerRadius="6" Padding="8">
         <StackPanel Spacing="6">
           <TextBlock Classes="body-strong" Text="Ask another board's agent" />
           <ComboBox x:Name="ReviewAskPick" HorizontalAlignment="Stretch" PlaceholderText="Pick an agent" ItemsSource="{Binding AskTargets}" SelectedItem="{Binding SelectedAsk, Mode=TwoWay}" AutomationProperties.Name="Agent to ask">
@@ -37,7 +53,7 @@
           </ScrollViewer>
         </StackPanel>
       </Border>
-      <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+      <Grid Grid.Row="4" ColumnDefinitions="*,Auto" ColumnSpacing="6">
         <TextBox x:Name="ReviewChatInput" Text="{Binding Draft, Mode=TwoWay}" PlaceholderText="Ask about this PR, or Cmd+click something to cite it" AcceptsReturn="False" KeyDown="OnInputKey" AutomationProperties.Name="Review chat input" />
         <Button x:Name="ReviewChatSend" Grid.Column="1" Click="OnSend" IsEnabled="{Binding CanSend}" Content="Send" AutomationProperties.Name="Send" />
       </Grid>

@@ -15,8 +15,13 @@ namespace Aw.Sindri.Features.GetReviewPage;
 /// <param name="summaries">The per-head summaries.</param>
 /// <param name="status">How fresh the views are.</param>
 /// <param name="clock">The clock.</param>
-internal sealed class ReviewPageCache(IReviewPages pages, IReviewSummaries summaries, IProjectorStatus status, TimeProvider clock)
+/// <param name="findings">The saved review on this machine; it is added to the answer and never cached.</param>
+internal sealed class ReviewPageCache(IReviewPages pages, IReviewSummaries summaries, IProjectorStatus status, TimeProvider clock, IReviewFindings? findings = null)
 {
+    /// <summary>The page with the findings an agent saved for it.</summary>
+    /// <returns>The page to show.</returns>
+    internal ReviewPageModel WithFindings(ReviewPullRef pull, ReviewPageModel page) => findings?.Read(pull) is { } saved ? page with { Findings = saved } : page;
+
     /// <summary>Caches the page and its head's list summary, when the caller reads all the docs.</summary>
     /// <returns>The page to show.</returns>
     internal async ValueTask<ReviewPageModel> Save(ReviewPageAsk ask, ReviewPageModel page, ReviewPageFacts facts, CancellationToken cancellationToken)

@@ -9,6 +9,7 @@ namespace Aw.Sindri.Ui.Api.Reviews;
 /// <param name="Panels">The panels in settings order.</param>
 /// <param name="Diff">The diff, the right pane.</param>
 /// <param name="Guide">Optional importance-ordered review guide built by Jev or heuristics; null when omitted.</param>
+/// <param name="Findings">The findings of the review saved on the machine; null when there is none.</param>
 internal sealed record ReviewPage(
     ReviewPrView Pr,
     ReviewSettingsView? Settings,
@@ -17,4 +18,5 @@ internal sealed record ReviewPage(
     IReadOnlyList<ReviewStripPartView> Strip,
     IReadOnlyList<ReviewPanelView> Panels,
     ReviewDiffView Diff,
-    ReviewGuideView? Guide = null);
+    ReviewGuideView? Guide = null,
+    ReviewFindingsView? Findings = null);

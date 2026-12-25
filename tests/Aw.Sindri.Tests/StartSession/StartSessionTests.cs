@@ -37,6 +37,18 @@ public sealed class StartSessionTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_started_act_id_starts_nothing_after_a_restart_of_serve()
+    {
+        _ = await _r.Service().Handle(Request(), Token);
+        _r.Restart();
+
+        var again = await _r.Service().Handle(Request(), Token);
+
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.ToString() : null);
+        _ = Assert.Single(_r.Host.Started);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Start_starts_the_session_in_a_window_of_a_known_size_that_stays_when_the_agent_exits()
     {
         _ = await _r.Service().Handle(Request(), Token);

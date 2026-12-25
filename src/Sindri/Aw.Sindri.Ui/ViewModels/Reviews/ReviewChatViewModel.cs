@@ -1,6 +1,5 @@
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Sessions;
-using Aw.Sindri.Ui.Api.Setup;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.ViewModels.Agents;
 
@@ -115,6 +114,13 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
     {
         var same = string.Equals(_repo, repo, StringComparison.Ordinal) && _number == number;
         (_url, _repo, _number, _pullUrl, _title) = (api, repo, number, url, title);
+        if (!same)
+        {
+            (_head, _reviewed) = (string.Empty, string.Empty);
+            Findings.Clear();
+            FindingsNote = string.Empty;
+        }
+
         if (same && State != ReviewChatState.Idle)
         {
             return;
@@ -151,23 +157,17 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
         (State, StatusText) = (ReviewChatState.Starting, Labels.ReviewChatStarting);
         // why: the page can move to another PR while the calls run; the session belongs to the PR the press was on
         var (key, repo, number, pullUrl, title) = (Key, _repo, _number, _pullUrl, _title);
-        var setup = await _api.Setup(api, cancellationToken).ConfigureAwait(true);
-        if (setup.IsError)
+        var (actId, prompt) = _head.Length == 0
+            ? (_newActId(), Labels.ReviewChatPrompt(repo, number, pullUrl, title))
+            : (ReviewActId(repo, number, _head), Labels.ReviewAgentPrompt(repo, number, pullUrl, _head));
+        if (await KnownRepo(api, repo, key, cancellationToken).ConfigureAwait(true) is not { } known)
         {
-            Fail(setup.Error.Message, key);
-            return;
-        }
-
-        var known = ProfileRepo(setup.Value, repo[(repo.IndexOf('/', StringComparison.Ordinal) + 1)..]);
-        if (known is null)
-        {
-            Fail(Labels.ReviewChatNoRepo(repo), key);
             return;
         }
 
         var last = await _api.LastStart(api, cancellationToken).ConfigureAwait(true);
         var agent = last.IsSuccess && !string.IsNullOrEmpty(last.Value.Agent) ? last.Value.Agent : "claude-code";
-        var request = new StartAgentRequest(known, agent, Labels.ReviewChatPrompt(repo, number, pullUrl, title), Worktree: false, _newActId());
+        var request = new StartAgentRequest(known, agent, prompt, Worktree: false, actId);
         var started = await _api.Start(api, request, cancellationToken).ConfigureAwait(true);
         if (started.IsError)
         {
@@ -265,11 +265,7 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
     /// <returns>True when a scroll or wheel message went out.</returns>
     internal Task<bool> ScrollWheel(int lines, int col, int row) => _socket?.ScrollWheel(lines, col, row, CancellationToken.None) ?? Task.FromResult(false);
 
-    private string Key => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{_repo}#{_number}");
-
-    private static string? ProfileRepo(SetupView setup, string name) =>
-        setup.Steps.Where(static s => string.Equals(s.Id, "repo", StringComparison.Ordinal)).SelectMany(static s => s.Items ?? []).Select(static i => i.Repo)
-            .FirstOrDefault(r => string.Equals(r, name, StringComparison.OrdinalIgnoreCase));
+    private string Key => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{_repo}#{_number}@{_head}");
 
     // A failure shows only while the page is still on the PR whose start failed.
     private void Fail(string detail, string? key = null)

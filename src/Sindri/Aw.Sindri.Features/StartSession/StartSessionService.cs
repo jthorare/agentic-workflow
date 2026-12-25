@@ -43,7 +43,8 @@ internal sealed partial class StartSessionService(StartPreflight preflight, Star
         }
 
         using var hold = await book.Enter(request.ActId, cancellationToken).ConfigureAwait(false);
-        return book.InMemory(request.ActId) is { } first
+        // why: Find reads the ledger after a restart of serve, so an act id made from a pull request's head starts no second agent
+        return await book.Find(request.ActId, cancellationToken).ConfigureAwait(false) is { } first
             ? Answer(actId, first.Pane)   // a replay after a 2xx: the first result, nothing started
             : await Start(request, actId, cancellationToken).ConfigureAwait(false);
     }

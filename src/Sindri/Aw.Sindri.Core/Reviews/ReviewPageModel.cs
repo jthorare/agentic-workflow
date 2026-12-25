@@ -25,4 +25,8 @@ public sealed record ReviewPageModel(
     /// <summary>Optional importance-ordered review guide (triaged by Jev 1.16 or heuristic fallback).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ReviewGuide? Guide { get; init; }
+
+    /// <summary>The findings of the saved review; null when none was saved on this machine. Never cached with the page.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ReviewFindings? Findings { get; init; }
 }

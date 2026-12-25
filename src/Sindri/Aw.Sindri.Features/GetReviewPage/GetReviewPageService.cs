@@ -51,7 +51,8 @@ internal sealed class GetReviewPageService(IApprovedProfile approvals, IReviewPa
         }
 
         var ask = new ReviewPageAsk(pull, login, review ?? new PrReviewSettings(), stored.Value, stored.Value.Url ?? string.Create(CultureInfo.InvariantCulture, $"https://github.com/{pull.Owner}/{pull.Repo}/pull/{pull.Number}"));
-        return await Answer(ask, request.Cached, cancellationToken).ConfigureAwait(false);
+        var answer = await Answer(ask, request.Cached, cancellationToken).ConfigureAwait(false);
+        return answer.IsError ? answer : cache.WithFindings(pull, answer.Value);
     }
 
     // why: the cached page answers only after every refusal in Handle, and before the first forge call (#6004)
