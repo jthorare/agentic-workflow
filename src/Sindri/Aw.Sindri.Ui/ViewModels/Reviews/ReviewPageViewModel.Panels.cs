@@ -89,6 +89,7 @@ internal sealed partial class ReviewPageViewModel
     internal void Cancel()
     {
         _reads++;
+        _ = SaveDraft();
         Dispose();
     }
 

@@ -6,8 +6,10 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 /// <summary>The send of a draft (<see cref="ReviewDraftViewModel"/>, continued): one id until GitHub answers, so an interrupted send never posts twice.</summary>
 internal sealed partial class ReviewDraftViewModel
 {
-    private string? _send;
-    private string? _sent;   // what the first try under _send held
+    private const int MaxTries = 5;
+
+    private readonly List<ReviewSend> _tries = [];   // what was sent under one id and had no answer
+    private bool _fresh;   // the send on its way holds something no earlier try did
 
     /// <summary>The review to send; null, with the reason in <see cref="Outcome"/>, when it can't go.</summary>
     internal ReviewSend? Begin(string verdict, string head)
@@ -19,10 +21,16 @@ internal sealed partial class ReviewDraftViewModel
             return null;
         }
 
-        var send = new ReviewSend(verdict, head, _send ?? Guid.NewGuid().ToString("D"), body, []);
-        if (_send is null)
+        var send = new ReviewSend(verdict, head, _tries is [var first, ..] ? first.Send : Guid.NewGuid().ToString("D"), body, []);
+        _fresh = !_tries.Exists(t => SameContent(t, send));
+        if (_fresh)
         {
-            (_send, _sent) = (send.Send, Held(send));
+            if (_tries.Count == MaxTries)
+            {
+                _tries.RemoveAt(1);   // why: the first try is the likeliest to have arrived
+            }
+
+            _tries.Add(send);
         }
 
         Outcome = string.Empty;
@@ -39,12 +47,14 @@ internal sealed partial class ReviewDraftViewModel
         }
 
         var outcome = answer.Value.Outcome;
-        var held = string.Equals(outcome, "sent", StringComparison.Ordinal) || (string.Equals(outcome, "already-sent", StringComparison.Ordinal) && string.Equals(_sent, Held(send), StringComparison.Ordinal));
-        (_send, _sent) = (null, null);   // every answer says whether this id was posted, so it is used up
-        if (held)
+        var already = string.Equals(outcome, "already-sent", StringComparison.Ordinal);
+        var held = string.Equals(outcome, "sent", StringComparison.Ordinal) || (already && !_fresh);
+        if (held || already)
         {
-            Clear(send);
+            Clear(held ? send : InEveryTry(send));
         }
+
+        _tries.Clear();   // every answer says whether this id was posted, so it is used up
 
         Outcome = Words(outcome, held);
         Changed?.Invoke(this, EventArgs.Empty);
@@ -68,5 +78,16 @@ internal sealed partial class ReviewDraftViewModel
         }
     }
 
-    private static string Held(ReviewSend send) => send.Verdict + "\u001f" + send.Body;
+    // why: GitHub has one of the tries and nobody knows which, so only what all of them held is surely there
+    private ReviewSend InEveryTry(ReviewSend send) => send with
+    {
+        Body = _tries.TrueForAll(t => string.Equals(t.Body, send.Body, StringComparison.Ordinal)) ? send.Body : null,
+        Comments = [.. send.Comments.Where(c => _tries.TrueForAll(t => t.Comments.Any(x => SameComment(x, c))))],
+    };
+
+    private static bool SameContent(ReviewSend a, ReviewSend b) =>
+        string.Equals(a.Verdict, b.Verdict, StringComparison.Ordinal) && string.Equals(a.Head, b.Head, StringComparison.Ordinal) && string.Equals(a.Body, b.Body, StringComparison.Ordinal)
+        && a.Comments.Count == b.Comments.Count && a.Comments.Zip(b.Comments).All(static c => SameComment(c.First, c.Second));
+
+    private static bool SameComment(ReviewCommentSend a, ReviewCommentSend b) => string.Equals(a.Path, b.Path, StringComparison.Ordinal) && string.Equals(a.Body, b.Body, StringComparison.Ordinal);
 }

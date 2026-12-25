@@ -9,8 +9,11 @@ internal sealed partial class ReviewDraftViewModel : ObservableObject
     {
         Key = key;
         Body = stored?.Body ?? string.Empty;
-        (_send, _sent) = (stored?.Send, stored?.Sent);
+        _tries.AddRange(stored?.Tries ?? []);
     }
+
+    /// <summary>True when the stored draft of this PR could not be read: nothing is written over it.</summary>
+    internal bool IsUnread { get; set; }
 
     /// <summary>"owner/name#N"; empty before a PR is shown.</summary>
     internal string Key { get; }
@@ -59,5 +62,18 @@ internal sealed partial class ReviewDraftViewModel : ObservableObject
     internal event EventHandler? Changed;
 
     /// <summary>What a restart needs; null when there is nothing to keep.</summary>
-    internal ReviewDraftPrefs? Stored() => Body.Length == 0 && _send is null ? null : new ReviewDraftPrefs(Body, _send, _sent);
+    internal ReviewDraftPrefs? Stored() => Body.Length == 0 && _tries.Count == 0 ? null : new ReviewDraftPrefs(Body, _tries.Count == 0 ? null : [.. _tries]);
+
+    /// <summary>The stored draft was read after all: its words go before the ones typed since.</summary>
+    internal void Recover(ReviewDraftPrefs? stored)
+    {
+        IsUnread = false;
+        _tries.InsertRange(0, stored?.Tries ?? []);
+        if (stored is { Body.Length: > 0 })
+        {
+            Body = Body.Length == 0 ? stored.Body : stored.Body + "\n" + Body;
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
 }

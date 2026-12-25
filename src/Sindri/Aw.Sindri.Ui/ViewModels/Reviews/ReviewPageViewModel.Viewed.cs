@@ -33,6 +33,7 @@ internal sealed partial class ReviewPageViewModel
             return null;
         }
 
+        _storedDraft = null;   // why: a failed read must not leave the last PR's draft here
         try
         {
             // why: a mark toggled a moment ago may still wait in the write queue

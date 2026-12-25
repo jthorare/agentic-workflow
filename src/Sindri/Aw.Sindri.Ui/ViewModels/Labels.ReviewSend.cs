@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Aw.Sindri.Ui.ViewModels;
 
 /// <summary>The app's own copy (<see cref="Labels"/>, continued): sending a review (issue 3099).</summary>
@@ -8,7 +6,7 @@ internal static partial class Labels
     internal const string ReviewSending = "Sending…";
     internal const string ReviewSentText = "Sent to GitHub.";
     internal const string ReviewAlreadySent = "GitHub already has this review.";
-    internal const string ReviewSentEarlier = "GitHub already has the review from your earlier press. Nothing new was sent, and your text is still here.";
+    internal const string ReviewSentEarlier = "GitHub already has the review from your earlier press. Nothing new was sent. What is still here was not in every press, so GitHub may not have it.";
     internal const string ReviewMoved = "The pull request has new commits. Nothing was sent. Read the changes, then send again.";
     internal const string ReviewLineRefused = "GitHub refused a line comment, so nothing was sent. Your text is still here.";
     internal const string ReviewNothingToSend = "Write something, or comment on a line first.";

@@ -1,3 +1,5 @@
+using Aw.Sindri.Ui.Platform;
+
 namespace Aw.Sindri.Ui.ViewModels.Reviews;
 
 /// <summary>The Reviews queue's updated flags (<see cref="ReviewsPageViewModel"/>, continued; #5525 R2): the head the viewer last opened per PR, kept as a UI preference.</summary>
@@ -37,19 +39,5 @@ internal sealed partial class ReviewsPageViewModel
         return rows.Count(static r => r.IsUpdated);
     }
 
-    internal static Dictionary<string, string> WithSeen(IReadOnlyDictionary<string, string>? all, string key, string head)
-    {
-        // why: a rebuilt dictionary lists its entries in the order added, so the key opened last is the newest; Remove then add would reuse its old slot
-        var next = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var (k, v) in all ?? new Dictionary<string, string>(StringComparer.Ordinal))
-        {
-            if (!string.Equals(k, key, StringComparison.Ordinal))
-            {
-                next[k] = v;
-            }
-        }
-
-        next[key] = head;
-        return next;
-    }
+    internal static Dictionary<string, string> WithSeen(IReadOnlyDictionary<string, string>? all, string key, string head) => UiPreferences.WithNewest(all, key, head);
 }
