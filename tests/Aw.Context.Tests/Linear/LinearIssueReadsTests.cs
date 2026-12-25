@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Context.Core;
 using Aw.Context.Core.Engine;
@@ -194,25 +195,44 @@ public sealed class LinearIssueReadsTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_pickers_of_a_team_read_for_the_owner_and_not_for_a_session()
+    public async Task The_pickers_of_a_team_read_for_the_owner_and_for_a_session_of_a_mapped_repo()
     {
         var lookups = await Facade(i => i.IssueLookups("ENG", _world.Scope, Ct));
         var unknown = await Facade(i => i.IssueLookups("OPS", _world.Scope, Ct));
-        var refused = await Refused(i => i.IssueLookups("ENG", Session("split-panes"), Ct));
+        var session = await Facade(i => i.IssueLookups("ENG", Session("split-panes"), Ct));
+        var stranger = await Facade(i => i.IssueLookups("ENG", Session("unlisted"), Ct));
 
         Assert.Equal("ENG", lookups?.TeamKey);
         Assert.Equal(["Backlog", "Todo", "In Progress", "Done", "Canceled"], lookups?.States.Select(static s => s.Name), StringComparer.Ordinal);
         Assert.Contains(lookups?.Members ?? [], static m => string.Equals(m.Name, "Ada Fixture", StringComparison.Ordinal));
         Assert.Null(unknown);
-        Assert.Equal(ContextErrors.SessionsDisabled.Code, refused.Code);
+        Assert.Equal("ENG", session?.TeamKey);
+        Assert.Null(stranger);
     }
 
     [Fact]
-    public async Task The_strip_is_closed_to_a_session()
+    public async Task A_session_reads_what_changed_like_the_owner()
     {
-        var refused = await Refused(i => i.IssueSince(_windowStart, ExternalId.From(_ada), Session("split-panes"), Ct));
+        var owner = await Facade(i => i.IssueSince(_windowStart, ExternalId.From(_ada), _world.Scope, Ct));
+        var session = await Facade(i => i.IssueSince(_windowStart, ExternalId.From(_ada), Session("split-panes"), Ct));
 
-        Assert.Equal(ContextErrors.SessionsDisabled.Code, refused.Code);
+        Assert.Equal(owner.Changes.Count, session.Changes.Count);
+        Assert.Equal(owner.Mentions.Count, session.Mentions.Count);
+    }
+
+    [Fact]
+    public async Task With_sessions_off_a_session_reads_neither_the_pickers_nor_what_changed()
+    {
+        var section = Assert.IsType<JsonObject>(JsonNode.Parse(Assert.NotNull(_world.Scope.Settings).GetRawText()));
+        section["sessions"] = new JsonObject { ["enabled"] = false };
+        using var document = JsonDocument.Parse(section.ToJsonString());
+        var off = Session("split-panes") with { Settings = document.RootElement.Clone() };
+
+        var pickers = await Refused(i => i.IssueLookups("ENG", off, Ct));
+        var changes = await Refused(i => i.IssueSince(_windowStart, ExternalId.From(_ada), off, Ct));
+
+        Assert.Equal(ContextErrors.SessionsDisabled.Code, pickers.Code);
+        Assert.Equal(ContextErrors.SessionsDisabled.Code, changes.Code);
     }
 
     [Fact]
