@@ -306,7 +306,7 @@ public sealed class CardReplyServiceTests : IDisposable
         public ValueTask<Result<BoardCardDetail?>> Get(BoardCardId card, CancellationToken cancellationToken)
         {
             var row = new BoardCardRow(card, BoardId.From("brd-1"), "Todo", "Test", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 1, KnownInstants.Epoch);
-            var link = new BoardCardLinkView("session", session ?? "claude-code/" + LaunchSessionName.For(_launch), KnownInstants.Epoch, From: null, Primary: false);
+            var link = new BoardCardLinkView("session", session ?? ("claude-code/" + LaunchSessionName.For(_launch)), KnownInstants.Epoch, From: null, Primary: false);
             return ValueTask.FromResult(Results.Success<BoardCardDetail?>(new BoardCardDetail(row, [link], [])));
         }
 
