@@ -14,6 +14,9 @@ internal sealed class LinearGroupViewModel(string heading) : ObservableObject
     /// <summary>The loaded rows.</summary>
     public ObservableCollection<LinearIssueRowViewModel> Rows { get; } = [];
 
+    /// <summary>The rows the list draws.</summary>
+    public ObservableCollection<LinearIssueRowViewModel> ShownRows => Rows;
+
     /// <summary>The line shown while the group has no row; empty when it says nothing.</summary>
     public string Empty { get; private set => Set(ref field, value); } = string.Empty;
 
