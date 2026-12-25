@@ -161,7 +161,7 @@ public sealed class ShellIssueSheetTests
         {
             if (!ready())
             {
-                await done.Task.WaitAsync(TimeSpan.FromSeconds(10), Token);
+                await done.Task.WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, Token);
             }
         }
         finally
