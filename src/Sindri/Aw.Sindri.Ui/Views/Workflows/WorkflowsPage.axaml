@@ -229,6 +229,28 @@
           </Button.Flyout>
         </Button>
       </StackPanel>
+      <!-- What Run now asks for (issue 6397): a card when the workflow reads cardId, one JSON field for the other names. Ctrl+Enter starts, Esc closes. -->
+      <Border x:Name="RunInputForm" Classes="panel" IsVisible="{Binding HasRunInput}" KeyDown="OnRunInputKey" AutomationProperties.Name="{x:Static vm:Labels.WfRunInputHead}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+        <StackPanel Spacing="8" Margin="16,8" DataContext="{Binding RunInput}" x:DataType="wf:RunInputViewModel">
+          <TextBlock Classes="body" Text="{x:Static vm:Labels.WfRunInputHead}" />
+          <StackPanel Spacing="4" IsVisible="{Binding HasCardPicker, FallbackValue=False}">
+            <TextBlock Classes="caption subtle" Text="{x:Static vm:Labels.WfRunInputCardCaption}" />
+            <ComboBox x:Name="RunInputCard" ItemsSource="{Binding Cards}" SelectedItem="{Binding SelectedCard, Mode=TwoWay}" PlaceholderText="{x:Static vm:Labels.WfRunInputCardPlaceholder}" HorizontalAlignment="Stretch" AutomationProperties.Name="{x:Static vm:Labels.WfRunInputCardCaption}" />
+            <TextBlock Classes="caption subtle" Text="{Binding CardsText}" IsVisible="{Binding HasCardsText, FallbackValue=False}" TextWrapping="Wrap" />
+          </StackPanel>
+          <StackPanel Spacing="4" IsVisible="{Binding HasJson, FallbackValue=False}">
+            <TextBlock Classes="caption subtle" Text="{x:Static vm:Labels.WfRunInputJsonCaption}" />
+            <TextBox x:Name="RunInputJson" Text="{Binding Json, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" MinHeight="96" MaxHeight="240" FontFamily="{DynamicResource Font.Mono}" AutomationProperties.Name="{x:Static vm:Labels.WfRunInputJsonCaption}" />
+            <TextBlock Classes="caption subtle" Text="{Binding NoteText}" IsVisible="{Binding HasNote, FallbackValue=False}" TextWrapping="Wrap" />
+            <TextBlock Classes="caption subtle" Text="{Binding MissingText}" IsVisible="{Binding HasMissing, FallbackValue=False}" TextWrapping="Wrap" />
+            <TextBlock Classes="caption invalid" Text="{Binding ErrorText}" IsVisible="{Binding HasError, FallbackValue=False}" TextWrapping="Wrap" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="RunInputCancel" Classes="command-control" Content="{x:Static vm:Labels.WfRunInputCancel}" Click="OnRunInputCancel" AutomationProperties.Name="{x:Static vm:Labels.WfRunInputCancel}" />
+            <Button x:Name="RunInputStart" Classes="command-control primary" Content="{x:Static vm:Labels.WfRunInputStart}" IsEnabled="{Binding CanStart, FallbackValue=False}" Click="OnRunInputStart" AutomationProperties.Name="{x:Static vm:Labels.WfRunInputStart}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
       <!-- The delete confirm (spec §4.9): one sentence for its form and its fix button (the run form has two: Open the run and Cancel the run, #4593). Focus starts on Cancel, Ctrl+Enter presses Delete, Esc closes; Tab stays inside. -->
       <Border x:Name="WorkflowDeleteConfirm" Classes="panel" IsVisible="{Binding IsConfirmingDelete}" KeyDown="OnDeleteConfirmKey" KeyboardNavigation.TabNavigation="Cycle"
               AutomationProperties.Name="{Binding DeleteConfirmText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
