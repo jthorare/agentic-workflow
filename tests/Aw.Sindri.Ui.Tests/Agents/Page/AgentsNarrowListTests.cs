@@ -23,8 +23,8 @@ public sealed class AgentsNarrowListTests
         page.Resize(width);
 
         Assert.Equal((narrow, !narrow), (page.IsNarrow, page.HasColumns));
-        Assert.Equal([narrow], page.Groups.SelectMany(static g => g.Rows).Select(static r => r.IsNarrow));
-        Assert.Equal([narrow], page.Ended.Select(static e => e.IsNarrow));
+        Assert.Equal(narrow, Assert.Single(page.Groups.SelectMany(static g => g.Rows)).IsNarrow);
+        Assert.Equal(narrow, Assert.Single(page.Ended).IsNarrow);
     }
 
     [Fact]
