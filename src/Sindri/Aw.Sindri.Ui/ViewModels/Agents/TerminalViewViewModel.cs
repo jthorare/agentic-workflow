@@ -71,6 +71,7 @@ internal sealed partial class TerminalViewViewModel : ObservableObject
         TerminalState.Attached => Labels.TerminalAttached,
         TerminalState.CantAttach => Labels.TerminalCantAttach,
         TerminalState.Gone => Labels.TerminalGone,
+        TerminalState.CantTell => Labels.TerminalCantTell,
         TerminalState.Ended => Labels.TerminalEnded,
         _ => Labels.TerminalEnded,
     };
@@ -79,7 +80,7 @@ internal sealed partial class TerminalViewViewModel : ObservableObject
     public string HeaderStateWord => State == TerminalState.TakenOver ? string.Empty : StateWord;
 
     /// <summary>True when the state dot and word are orange (DG2: Connecting, Reconnecting, Starting, Can't attach).</summary>
-    public bool IsStateAttention => State is TerminalState.Connecting or TerminalState.Reconnecting or TerminalState.Starting or TerminalState.CantAttach;
+    public bool IsStateAttention => State is TerminalState.Connecting or TerminalState.Reconnecting or TerminalState.Starting or TerminalState.CantAttach or TerminalState.CantTell;
 
     /// <summary>True when the state dot and word are red (DG2: Can't reach Sindri, Gone).</summary>
     public bool IsStateError => State is TerminalState.CantReachSindri or TerminalState.Gone;
@@ -110,7 +111,7 @@ internal sealed partial class TerminalViewViewModel : ObservableObject
     private bool CanTakeFocus => State is TerminalState.Attached or TerminalState.Starting && !IsReadOnly;
 
     /// <summary>False in Can't reach Sindri, Gone and a Can't attach card: there is no process Sindri can stop from here. Take it back keeps Stop (#3400).</summary>
-    public bool ShowStop => State is not (TerminalState.CantReachSindri or TerminalState.CantAttach or TerminalState.Gone);
+    public bool ShowStop => State is not (TerminalState.CantReachSindri or TerminalState.CantAttach or TerminalState.Gone or TerminalState.CantTell);
 
     private void Refresh()
     {

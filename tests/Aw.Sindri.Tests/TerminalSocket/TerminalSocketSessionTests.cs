@@ -109,10 +109,11 @@ public sealed class TerminalSocketSessionTests
     [Theory]
     [InlineData("SND-AGENT-015", 4015)]
     [InlineData("SND-AGENT-016", 4016)]
-    public async Task A_pane_that_cannot_open_closes_4015_or_4016(string code, int closeCode)
+    [InlineData("SND-AGENT-020", 4017)]
+    public async Task A_pane_that_cannot_open_closes_4015_4016_or_4017(string code, int closeCode)
     {
         var source = FakeTerminalPaneSource.FromFixture();
-        source.OpenFails = (code == "SND-AGENT-015" ? SindriErrors.AgentNoPane : SindriErrors.AgentPaneGone).With("fake");
+        source.OpenFails = SindriErrors.All.Single(e => string.Equals(e.Code, code, StringComparison.Ordinal)).With("fake");
         var (session, _, _) = Build(source);
         var channel = new FakeTerminalChannel(Hello());
 

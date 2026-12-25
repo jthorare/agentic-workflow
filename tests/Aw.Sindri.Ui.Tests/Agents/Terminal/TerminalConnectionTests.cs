@@ -122,6 +122,24 @@ public sealed class TerminalConnectionTests
     }
 
     [Fact]
+    public void Close_code_4017_keeps_trying_and_never_says_gone_or_unreachable()
+    {
+        var f = new TerminalFixture().Attached(TerminalFixture.Lane());
+
+        for (var i = 0; i < 20; i++)
+        {
+            f.View.SocketClosed(4017);
+            f.Clock.Advance(TimeSpan.FromSeconds(20));
+            f.View.Tick();
+            Assert.Equal(TerminalState.Connecting, f.View.State);
+        }
+
+        f.View.SocketClosed(4017);
+
+        Assert.Equal((TerminalState.CantTell, "Can't tell yet", "Sindri can't tell yet whether the session is there. Trying again."), (f.View.State, f.View.StateWord, f.View.CardReason));
+    }
+
+    [Fact]
     public void Keys_before_ready_wait_up_to_one_second_then_release_in_order()
     {
         var f = new TerminalFixture();
