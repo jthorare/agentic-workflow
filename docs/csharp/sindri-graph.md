@@ -283,7 +283,7 @@ Four reads, each one slice (`Features/ListWorkflows`, `GetWorkflow`, `ListWorkfl
 | A workflow's runs, newest first, 50 a page (`offset`, `limit`; `more` true when older ones are left), filtered by status and start time, paged by `before` | `GET /sindri/workflows/{slug}/runs[?status=&since=&until=&before=&offset=N&limit=M]` | `workflow_runs` (`slug`, `status`, `since`, `until`, `before`, `offset`, `limit`) | `sindri wf runs <slug> [--status S] [--since T] [--until T] [--before R] [--json]` |
 | One run with its trigger, outputs and node runs | `GET /sindri/workflow-runs/{run}` | `workflow_run_get` (`run`) | `sindri wf run-show <run> [--json]` |
 
-A running or waiting node run carries `startedAt` and `runningSeconds` (a `pending` one has neither), and a running `run_agent` step carries `activity` (never on a `for_each` item past the first) (`doing`, `since`, `agent`, `worktree`), read from what its session's hooks last wrote (issue 6293). `doing` is one of Sindri's own sentences. A session whose hooks say nothing has no `activity`.
+A running or waiting node run carries `startedAt` and `runningSeconds` (a `pending` one has neither), and a running `run_agent` step carries `activity` (never on a `for_each` item past the first) (`doing`, `since`, `agent`, `worktree`), read from what its session's hooks last wrote (issue 6293). `doing` is one of Sindri's own sentences. While a build or test run of the step waits for a build slot it is `waiting for a build slot`, with `since` the start of the wait: Sindri reads it from the launch's own wait file, and from the wait that `heavy` records for a job started inside the step's worktree (issue 6437). A session whose hooks say nothing has no `activity`.
 
 ### Waiting for a run (issue 6379)
 

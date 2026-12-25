@@ -48,7 +48,7 @@ internal static partial class LauncherServiceCollectionExtensions
             .AddScoped<ILaunchProbes, LaunchProbeRecorder>()
             .AddScoped<LaunchStopEnd>()
             .AddSingleton(_ => Options(environment, settings))
-            .AddSingleton<ILaunchFiles>(static sp => new LaunchFileStore(sp.GetRequiredService<LauncherOptions>(), new StaleSweepSeams(Mac: OperatingSystem.IsMacOS())))
+            .AddSingleton<ILaunchFiles>(static sp => new LaunchFileStore(sp.GetRequiredService<LauncherOptions>(), new StaleSweepSeams(Mac: OperatingSystem.IsMacOS()), sp.GetService<ISlotWaits>(), sp.GetService<TimeProvider>()))
             .AddSingleton<IAgentTrust>(new ClaudeCodeTrust(ClaudeCodeTrust.PathFor(environment)))
             .AddSingleton(sp => new Launcher(Parts(sp, BuiltinHash)))   // no CardStageLaunches until a stage session can take later turns (GH-5741)
             .AddSingleton<ILauncher>(static sp => sp.GetRequiredService<Launcher>())
