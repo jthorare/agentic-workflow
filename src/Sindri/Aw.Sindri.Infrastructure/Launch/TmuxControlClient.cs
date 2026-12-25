@@ -5,10 +5,10 @@ using Aw.Sindri.Core.Launch;
 namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>
-/// One control client over the pipes of 'tmux -C attach-session'. Commands go out in order and tmux answers in the same order. A call that is not
-/// written and answered in time closes the client, which ends the process: nothing is sent a second time.
+/// One control client over the pipes of 'tmux -C attach-session'. Commands go out in order and tmux answers in the same order, and nothing is sent a
+/// second time. A call that is not written in time closes the client, which ends the process; one that is written and not answered stalls it.
 /// </summary>
-internal sealed class TmuxControlClient : IAsyncDisposable
+internal sealed partial class TmuxControlClient : IAsyncDisposable
 {
     private static readonly TimeSpan _budget = TimeSpan.FromSeconds(5);
     private readonly Stream _from;
@@ -53,16 +53,19 @@ internal sealed class TmuxControlClient : IAsyncDisposable
         using var deadline = new CancellationTokenSource(_budget, _time);
         using var either = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token, cancellationToken);
         var answers = new List<Task<TmuxControlEvent.Reply?>>(lines.Count);
+        var written = false;
         try
         {
-            if (!await Write(lines, answers, either.Token, deadline.Token).ConfigureAwait(false))
+            var behind = Stalled;
+            if ((behind && lines.All(Reads)) || !await Write(lines, answers, either.Token, deadline.Token).ConfigureAwait(false))
             {
                 return new(TmuxControlState.NotSent, []);
             }
 
-            var replies = await Task.WhenAll(answers).WaitAsync(either.Token).ConfigureAwait(false);
-            IReadOnlyList<TmuxControlEvent.Reply> answered = [.. replies.OfType<TmuxControlEvent.Reply>()];
-            return answered.Count == replies.Length ? new(TmuxControlState.Answered, answered) : new(TmuxControlState.Unknown, []);
+            written = true;
+
+            // behind what tmux has not answered, a key is in the pipe and there is nothing to wait for
+            return behind ? new(TmuxControlState.Unknown, []) : Answer(await Task.WhenAll(answers).WaitAsync(either.Token).ConfigureAwait(false));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested && !deadline.IsCancellationRequested)
         {
@@ -77,7 +80,7 @@ internal sealed class TmuxControlClient : IAsyncDisposable
                 return new(TmuxControlState.NotSent, []);
             }
 
-            await Close().ConfigureAwait(false);
+            await GiveUp(stall: written && e is OperationCanceledException).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             return new(TmuxControlState.Unknown, []);
         }
@@ -135,6 +138,7 @@ internal sealed class TmuxControlClient : IAsyncDisposable
 
         _ = _ready.TrySetResult(false);
         Drain();
+        Recover();
     }
 
     private void Drain()
@@ -183,6 +187,7 @@ internal sealed class TmuxControlClient : IAsyncDisposable
         {
             case TmuxControlEvent.Reply { Ours: true } reply when _waiting.TryDequeue(out var waiting):
                 _ = waiting.TrySetResult(reply);
+                Recover();
                 break;
             case TmuxControlEvent.Output output:
                 _output(output.Pane);

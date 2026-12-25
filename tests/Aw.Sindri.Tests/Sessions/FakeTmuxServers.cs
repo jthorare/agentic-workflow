@@ -17,6 +17,9 @@ internal sealed class FakeTmuxServers : ITmuxServers
         return this;
     }
 
+    /// <summary>Makes a server stop answering.</summary>
+    public void Fail(string socket) => _ = _servers.Remove(socket);
+
     public Result<TmuxServerView> Read(string socket, CancellationToken cancellationToken)
     {
         Asked.Add(socket);
