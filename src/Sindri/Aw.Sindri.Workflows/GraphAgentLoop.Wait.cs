@@ -189,7 +189,7 @@ internal sealed partial class GraphAgentLoop
 
         if (Unrecoverable(state) is { } failure)
         {
-            return new AgentNodeEnding(Outputs: null, failure, state.Refused ? FailureOutputOf(state.Detail, files: null) : null);
+            return new AgentNodeEnding(Outputs: null, failure, state.Refused ? FailureOutputOf(state.Detail, files: null) : null) { Terminal = state.Terminal };
         }
 
         var recovered = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.RecoverAsync(new AgentNodeRecover(reference, launched.Worktree ?? string.Empty, launched.RunDirectory, launch)), _agentRead).ConfigureAwait(true);
@@ -198,6 +198,6 @@ internal sealed partial class GraphAgentLoop
             return new AgentNodeEnding(recovered.Outputs, Failure: null);
         }
 
-        return new AgentNodeEnding(Outputs: null, NoReport(state, recovered), FailureOutputOf(refusedReport: null, recovered.Files), Continuable: state.EndedAs is AgentSessionEnd.UsageLimit or AgentSessionEnd.SwitchRequested);
+        return new AgentNodeEnding(Outputs: null, NoReport(state, recovered), FailureOutputOf(refusedReport: null, recovered.Files), Continuable: state.EndedAs is AgentSessionEnd.UsageLimit or AgentSessionEnd.SwitchRequested) { Terminal = state.Terminal };
     }
 }

@@ -308,6 +308,96 @@ public sealed class AnswerQuestionServiceTests
         Assert.Equal($"token is {secret}", Assert.Single(_answerer.Answers).Text);
     }
 
+    [Fact]
+    public async Task A_note_reaches_the_workflow_as_given_and_the_ledger_row_scrubbed()
+    {
+        _ = await _h.HoldLease();
+        var run = await Insert(20, WorkflowRunStatus.Running);
+        var secret = "ghp_" + new string('a', 36);
+
+        var result = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, Text: null, "yes", "owner") { Note = $"use {secret}" });
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal($"use {secret}", Assert.Single(_answerer.Answers).Note);
+        var note = JsonNode.Parse(Assert.Single(_h.Store.Events).Envelope.Payload)!["note"]!.GetValue<string>();
+        Assert.StartsWith("use ", note, StringComparison.Ordinal);
+        Assert.DoesNotContain(secret, note, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("  \n ")]
+    public async Task A_blank_note_is_no_note(string? note)
+    {
+        _ = await _h.HoldLease();
+        var run = await Insert(21, WorkflowRunStatus.Running);
+
+        var result = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "ship it", Choice: null, "owner") { Note = note });
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(Assert.Single(_answerer.Answers).Note);
+        Assert.DoesNotContain("\"note\"", Assert.Single(_h.Store.Events).Envelope.Payload, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_note_is_not_an_answer_by_itself()
+    {
+        _ = await _h.HoldLease();
+        var run = await Insert(22, WorkflowRunStatus.Running);
+
+        var result = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, Text: null, Choice: null, "owner") { Note = "after the freeze" });
+
+        Assert.Equal(SindriErrors.InvalidInput.Code, result.Error.Code);
+        Assert.Empty(_answerer.Answers);
+        Assert.Empty(_h.Store.Events);
+    }
+
+    [Theory]
+    [InlineData("a", 16_001)]
+    [InlineData("\U0001F600", 8_000)]
+    public async Task A_note_too_long_or_too_big_to_keep_is_refused_and_the_question_stays_open(string unit, int times)
+    {
+        _ = await _h.HoldLease();
+        var run = await Insert(23, WorkflowRunStatus.Running);
+
+        var result = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, Text: null, "yes", "owner") { Note = string.Concat(Enumerable.Repeat(unit, times)) });
+
+        Assert.Equal(SindriErrors.InvalidInput.Code, result.Error.Code);
+        Assert.Contains("the note", result.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(_answerer.Answers);
+        Assert.Empty(_h.Store.Events);
+    }
+
+    [Fact]
+    public async Task A_note_of_16000_characters_is_taken()
+    {
+        _ = await _h.HoldLease();
+        var run = await Insert(24, WorkflowRunStatus.Running);
+        var note = new string('\u754C', 16_000);
+
+        var result = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, Text: null, "yes", "owner") { Note = note });
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : null);
+        Assert.Equal(note, Assert.Single(_answerer.Answers).Note);
+    }
+
+    // why: the answer is typed into the agent's one-line input box, which a long note would break; refusing keeps the question open
+    [Fact]
+    public async Task A_note_to_an_agents_question_is_refused_and_nothing_is_typed()
+    {
+        var grant = await _h.HoldLease();
+        var run = await Insert(25, WorkflowRunStatus.Running);
+        var launch = LaunchId.From("LCH-00000000000000000000000000000001");
+        _ = await _h.Store.Append(_h.Events.Entry(EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(run.Id, _ask, "Rerun?", [], Default: null, TimeoutAt: null, "service:workflow") { Launch = launch }, $"workflow.question:{run.Id.Value}:ask"), grant, Token);
+
+        var result = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "yes", Choice: null, "owner") { Note = "only the tests" });
+
+        Assert.Equal(SindriErrors.InvalidInput.Code, result.Error.Code);
+        Assert.Contains("takes no note", result.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(_terminal.Sent);
+        Assert.DoesNotContain(_h.Store.Events, static e => string.Equals(e.Envelope.Type, EventTypes.WorkflowAnswered, StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData(null, null)]
     [InlineData("  ", null)]
