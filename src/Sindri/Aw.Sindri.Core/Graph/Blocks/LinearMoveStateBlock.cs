@@ -31,6 +31,9 @@ public sealed class LinearMoveStateBlock(ILinearStatePort linear) : IGraphBlock
     public BlockGroup Group => BlockGroup.Outputs;
 
     /// <inheritdoc />
+    public string Effect => GraphEffect.Checked;
+
+    /// <inheritdoc />
     public bool IsTrigger => false;
 
     /// <inheritdoc />
