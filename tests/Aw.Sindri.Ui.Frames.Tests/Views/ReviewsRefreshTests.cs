@@ -90,4 +90,32 @@ public sealed class ReviewsRefreshTests : FrameHost
         Assert.True(Visible(window, "ReviewsRetry"));
         Assert.DoesNotContain(AllClear, page.EmptyLines ?? [], StringComparer.Ordinal);
     });
+
+    [Fact]
+    public Task An_unreachable_login_prompt_disables_Retry_while_busy_and_shows_when_it_tried() => OnUi(async () =>
+    {
+        var (window, page) = await Show(ReviewsRefreshFixture.UnreachableLogin(), 1000);
+        var button = Named<Button>(window, "ReviewsRetryButton");
+        Assert.True(button.IsEnabled);
+        Assert.Equal("Retry", button.Content);
+        Assert.False(Visible(window, "ReviewsRetryNote"));
+
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Server.ReviewsGate = gate;
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(window, () => page.IsRetrying, "Retry never entered its busy state");
+
+        Assert.False(button.IsEnabled);
+        Assert.Equal("Retrying…", button.Content);
+
+        Server.ReviewsGate = null;
+        gate.SetResult();
+        await Until(window, () => !page.IsRetrying, "Retry never finished");
+
+        var expected = "Still no answer, tried at " + Clock.GetLocalNow().ToString("HH:mm", CultureInfo.InvariantCulture);
+        Assert.True(button.IsEnabled);
+        Assert.Equal("Retry", button.Content);
+        Assert.True(Visible(window, "ReviewsRetryNote"));
+        Assert.Equal(expected, Named<TextBlock>(window, "ReviewsRetryNote").Text);
+    });
 }

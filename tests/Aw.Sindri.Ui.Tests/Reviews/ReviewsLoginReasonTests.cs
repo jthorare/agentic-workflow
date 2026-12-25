@@ -65,4 +65,79 @@ public sealed class ReviewsLoginReasonTests
 
         Assert.Equal(reads + 1, _f.Server.ReviewsCalls);
     }
+
+    [Fact]
+    public async Task Retry_disables_button_shows_busy_text_and_ignores_a_double_press()
+    {
+        var page = await Prompt("unreachable");
+        var reads = _f.Server.ReviewsCalls;
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _f.Server.ReviewsGate = gate;
+
+        var first = page.Retry(Token);
+
+        Assert.True(page.IsRetrying);
+        Assert.False(page.CanRetry);
+        Assert.Equal("Retrying…", page.RetryText);
+        Assert.Equal(reads + 1, _f.Server.ReviewsCalls);
+
+        await page.Retry(Token);
+        Assert.Equal(reads + 1, _f.Server.ReviewsCalls);
+
+        _f.Server.ReviewsGate = null;
+        gate.SetResult();
+        await first;
+
+        Assert.False(page.IsRetrying);
+        Assert.True(page.CanRetry);
+        Assert.Equal("Retry", page.RetryText);
+    }
+
+    [Fact]
+    public async Task Retry_that_still_gets_unreachable_keeps_the_line_and_shows_when_it_tried()
+    {
+        _f.Clock.Advance(new TimeSpan(14, 32, 0));
+        var page = await Prompt("unreachable");
+        Assert.Equal(string.Empty, page.LoginRetryNote);
+
+        await page.Retry(Token);
+
+        Assert.Equal("GitHub didn't answer for github:work.", page.LoginReasonLine);
+        Assert.Equal("Still no answer, tried at 14:32", page.LoginRetryNote);
+
+        _f.Clock.Advance(TimeSpan.FromMinutes(3));
+        await page.Retry(Token);
+
+        Assert.Equal("Still no answer, tried at 14:35", page.LoginRetryNote);
+    }
+
+    [Fact]
+    public async Task Retry_clears_the_tried_note_when_the_prompt_recovers_or_changes_reason()
+    {
+        _f.Clock.Advance(new TimeSpan(14, 32, 0));
+        var page = await Prompt("unreachable");
+        await page.Retry(Token);
+        Assert.Equal("Still no answer, tried at 14:32", page.LoginRetryNote);
+
+        var signIn = Golden("no-login");
+        signIn["loginPrompt"]!["reason"] = JsonValue.Create("signIn");
+        _f.Serve(signIn);
+        await page.Retry(Token);
+
+        Assert.Equal(string.Empty, page.LoginRetryNote);
+        Assert.False(page.ShowRetry);
+
+        var unreachable = Golden("no-login");
+        unreachable["loginPrompt"]!["reason"] = JsonValue.Create("unreachable");
+        _f.Serve(unreachable);
+        await page.Retry(Token);
+        await page.Retry(Token);
+        Assert.NotEmpty(page.LoginRetryNote);
+
+        _f.Serve("some");
+        await page.Retry(Token);
+
+        Assert.Equal(string.Empty, page.LoginRetryNote);
+        Assert.False(page.IsLoginPrompt);
+    }
 }

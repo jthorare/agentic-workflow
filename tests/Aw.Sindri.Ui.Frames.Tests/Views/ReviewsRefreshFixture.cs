@@ -17,4 +17,11 @@ internal static class ReviewsRefreshFixture
         list["library"] = Golden("library-unreadable")["library"]?.DeepClone();
         return new RouteAnswer(HttpStatusCode.OK, list.ToJsonString());
     }
+
+    internal static RouteAnswer UnreachableLogin()
+    {
+        var list = Golden("no-login");
+        list["loginPrompt"]!["reason"] = JsonValue.Create("unreachable");
+        return new RouteAnswer(HttpStatusCode.OK, list.ToJsonString());
+    }
 }
