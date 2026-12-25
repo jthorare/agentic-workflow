@@ -57,8 +57,8 @@ internal sealed partial class CardTalk
         // why: this id waits with another text, so this one can only go under a new id
         var taken = Is(error.Code, "SND-WAKE-005");
         var why = BoardText.Clean(error.Message);
-        _try.Refused(taken || CardLabels.IsRuled(why));
-        Note = taken ? CardLabels.TakenId : CardLabels.NotSent(why);
+        _try.Refused(taken || CardLabels.IsRuled(error.Code, why));
+        Note = taken ? CardLabels.TakenId : CardLabels.NotSent(error.Code, why);
     }
 
     private void Queued(string id, string text, string? note)
