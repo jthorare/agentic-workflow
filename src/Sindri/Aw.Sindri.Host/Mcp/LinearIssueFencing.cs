@@ -57,6 +57,12 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
         return Holds(request.Description, _projectFences) ? FenceRefused(LinearProjectFields.Description) : request;
     }
 
+    public Result<PostLinearProjectUpdateBody> Sent(PostLinearProjectUpdateBody body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        return Holds(body.Body, _projectFences) ? FenceRefused("body") : body;
+    }
+
     public IResult Updated(PostLinearProjectUpdateResponse update) => Fenced(update, FencePlan.LinearProjectUpdateWritten);
 
     public (JsonElement Fields, JsonElement Project) Conflict(LinearProjectChangeConflict conflict)

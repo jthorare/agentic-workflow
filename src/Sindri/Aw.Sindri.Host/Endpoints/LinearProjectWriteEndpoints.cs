@@ -10,7 +10,7 @@ namespace Aw.Sindri.Host.Endpoints;
 /// <summary>
 /// The Linear project writes (boards spec D5, #4980; commands, a person or an agent session): POST /sindri/linear/projects (201), POST /sindri/linear/projects/{project}/change and POST /sindri/linear/projects/{project}/updates. Each binds, calls one service and
 /// maps the result. An edit whose opened value Linear changed since is 409 SND-LINEAR-409 with the differing fields and Linear's project, and nothing was sent.
-/// A session has no name or description of Linear's: it opens with their hashes, its answers carry hashes in place of the text, and a 409 shows it the cleaned copy, fenced (#5489). A new or changed name or description that holds the fence is refused, and a posted update's text comes back fenced.
+/// A session has no name or description of Linear's: it opens with their hashes, its answers carry hashes in place of the text, and a 409 shows it the cleaned copy, fenced (#5489). A new or changed name or description, or an update's body, that holds the fence is refused, and a posted update's text comes back fenced.
 /// </summary>
 internal static class LinearProjectWriteEndpoints
 {
@@ -41,13 +41,23 @@ internal static class LinearProjectWriteEndpoints
                 : result.Value.Conflict is { } conflict ? Conflict(conflict, session ? fencing.Conflict(conflict) : Plain(conflict, http.RequestServices.GetRequiredService<JsonSerializerOptions>()))
                 : TypedResults.Ok(result.Value.Applied);
         });
-        _ = group.MapPost("/linear/projects/{project}/updates", static async Task<IResult> (string project, PostLinearProjectUpdateBody body, IService<PostLinearProjectUpdateRequest, PostLinearProjectUpdateResponse> service, ICallerContextAccessor callers, ILinearIssueFencing fencing, CancellationToken ct) =>
-        {
-            var posted = await service.Handle(body.ToRequest(project), ct).ConfigureAwait(false);
-            return !posted.IsError && callers.Current?.Class == CallerClass.Session ? fencing.Updated(posted.Value) : posted.ToHttpResult();
-        });
+        MapUpdate(group);
         return group;
     }
+
+    private static void MapUpdate(RouteGroupBuilder group) =>
+        _ = group.MapPost("/linear/projects/{project}/updates", static async Task<IResult> (string project, PostLinearProjectUpdateBody body, IService<PostLinearProjectUpdateRequest, PostLinearProjectUpdateResponse> service, ICallerContextAccessor callers, ILinearIssueFencing fencing, CancellationToken ct) =>
+        {
+            var session = callers.Current?.Class == CallerClass.Session;
+            var sent = session ? fencing.Sent(body) : body;
+            if (sent.IsError)
+            {
+                return sent.ToHttpResult();
+            }
+
+            var posted = await service.Handle(sent.Value.ToRequest(project), ct).ConfigureAwait(false);
+            return !posted.IsError && session ? fencing.Updated(posted.Value) : posted.ToHttpResult();
+        });
 
     /// <remarks>The options come from the request's services, not SindriJsonContext, so Endpoints never depends on the host namespace (ARCH-CYCLE-001).</remarks>
     private static (JsonElement Fields, JsonElement Project) Plain(LinearProjectChangeConflict conflict, JsonSerializerOptions json) => (

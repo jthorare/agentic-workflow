@@ -61,6 +61,11 @@ internal interface ILinearIssueFencing
     /// <returns>The create unchanged, or SND-CLI-003.</returns>
     public Result<CreateLinearProjectRequest> Sent(CreateLinearProjectRequest request);
 
+    /// <summary>A session's project update as it goes on: a body that holds the fence of an issue read or of a project read is refused.</summary>
+    /// <param name="body">The update as the session sent it.</param>
+    /// <returns>The update unchanged, or SND-CLI-003.</returns>
+    public Result<PostLinearProjectUpdateBody> Sent(PostLinearProjectUpdateBody body);
+
     /// <summary>A posted project update as a session reads it.</summary>
     /// <param name="update">The update's answer.</param>
     /// <returns>The JSON answer with the update's text fenced.</returns>
