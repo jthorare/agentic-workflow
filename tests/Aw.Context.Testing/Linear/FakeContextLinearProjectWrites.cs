@@ -41,6 +41,9 @@ public sealed partial class FakeContextLinearProjectWrites : IContextLinearProje
         }
     }
 
+    /// <summary>Runs as each edit arrives, before the fake looks at its project: a teammate's change in that window.</summary>
+    public Action? BeforeChange { get; set; }
+
     /// <summary>Scripts the next write to end this way. Scripts are used in order, one per write.</summary>
     /// <param name="outcome">How the write ends.</param>
     public void Next(LinearProjectWriteOutcome outcome)
@@ -125,6 +128,7 @@ public sealed partial class FakeContextLinearProjectWrites : IContextLinearProje
     public ValueTask<Result<LinearProjectWriteOutcome>> ChangeProject(ExternalId projectId, LinearProjectChange change, ContextScope scope, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(change);
+        BeforeChange?.Invoke();
         return Write(scope, LinearWriteLimits.ProjectChange(change), new FakeLinearProjectWriteCall("ChangeProject", projectId, Change: change), project =>
         {
             var changed = Apply(project, change);

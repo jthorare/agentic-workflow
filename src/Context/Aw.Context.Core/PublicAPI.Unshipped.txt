@@ -12960,3 +12960,19 @@ static Aw.Context.Core.Linear.LinearAssignmentSet.operator ==(Aw.Context.Core.Li
 static readonly Aw.Context.Core.ContextErrors.MapKeySecret -> Aw.Kernel.ErrorDefinition!
 Aw.Context.Core.Map.MapBuildReport.SecretKeysDropped.get -> int
 Aw.Context.Core.Map.MapBuildReport.SecretKeysDropped.init -> void
+Aw.Context.Core.Linear.LinearProjectChange.Seen.get -> Aw.Context.Core.Linear.LinearProjectView?
+Aw.Context.Core.Linear.LinearProjectChange.Seen.init -> void
+Aw.Context.Core.Linear.LinearProjectChange.Overwrites(Aw.Context.Core.Linear.LinearProjectView! now) -> bool
+Aw.Context.Core.Linear.LinearProjectWriteConflict
+override Aw.Context.Core.Linear.LinearProjectWriteConflict.<Clone>$() -> Aw.Context.Core.Linear.LinearProjectWriteConflict!
+Aw.Context.Core.Linear.LinearProjectWriteConflict.Deconstruct(out Aw.Context.Core.Linear.LinearProjectView! Now) -> void
+Aw.Context.Core.Linear.LinearProjectWriteConflict.Now.get -> Aw.Context.Core.Linear.LinearProjectView!
+Aw.Context.Core.Linear.LinearProjectWriteConflict.Now.init -> void
+Aw.Context.Core.Linear.LinearProjectWriteConflict.Equals(Aw.Context.Core.Linear.LinearProjectWriteConflict? other) -> bool
+Aw.Context.Core.Linear.LinearProjectWriteConflict.LinearProjectWriteConflict(Aw.Context.Core.Linear.LinearProjectView! Now) -> void
+override Aw.Context.Core.Linear.LinearProjectWriteConflict.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearProjectWriteConflict.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearProjectWriteConflict.ToString() -> string!
+override sealed Aw.Context.Core.Linear.LinearProjectWriteConflict.Equals(Aw.Context.Core.Linear.LinearProjectWriteOutcome? other) -> bool
+static Aw.Context.Core.Linear.LinearProjectWriteConflict.operator !=(Aw.Context.Core.Linear.LinearProjectWriteConflict? left, Aw.Context.Core.Linear.LinearProjectWriteConflict? right) -> bool
+static Aw.Context.Core.Linear.LinearProjectWriteConflict.operator ==(Aw.Context.Core.Linear.LinearProjectWriteConflict? left, Aw.Context.Core.Linear.LinearProjectWriteConflict? right) -> bool

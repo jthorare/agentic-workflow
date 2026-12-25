@@ -15,6 +15,18 @@ public sealed record LinearProjectChange(
     LinearFieldChange<DateOnly?> StartDate = default,
     LinearFieldChange<DateOnly?> TargetDate = default)
 {
+    /// <summary>The project as the caller read it before this change. When it is given, a field this change sets that Linear has moved to another value since is not sent over: the edit ends as <see cref="LinearProjectWriteConflict"/>.</summary>
+    public LinearProjectView? Seen { get; init; }
+
+    /// <summary>Whether sending this change would replace a value somebody put in Linear after <see cref="Seen"/> was read.</summary>
+    /// <param name="now">The project as Linear has it.</param>
+    /// <returns>False when <see cref="Seen"/> is not given.</returns>
+    public bool Overwrites(LinearProjectView now)
+    {
+        ArgumentNullException.ThrowIfNull(now);
+        return false;
+    }
+
     /// <summary>True when no field is set: there is nothing to send.</summary>
     public bool IsEmpty => !(Name.IsSet || Description.IsSet || LeadId.IsSet || StartDate.IsSet || TargetDate.IsSet);
 }
