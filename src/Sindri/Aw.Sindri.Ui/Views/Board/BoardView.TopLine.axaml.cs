@@ -21,11 +21,13 @@ internal sealed partial class BoardView
     ];
 
     private BoardCardViewModel? _pressed;
+    private bool _enterHeld;
 
     // why: the line may name another card while the button is held; the press acts on the card it began on
     private void WireTopLine()
     {
         BoardStrip.SizeChanged += (_, _) => FitTopLine();
+        IgnoreRepeatsOfTheEnterThatPressed();
         BoardUrgentButton.AddHandler(PointerPressedEvent, (_, _) => _pressed = Hub?.FirstWaiting, RoutingStrategies.Tunnel);
         BoardUrgentButton.AddHandler(
             KeyDownEvent,
@@ -34,6 +36,7 @@ internal sealed partial class BoardView
                 if (e.Key is Key.Enter or Key.Space)
                 {
                     _pressed = Hub?.FirstWaiting;
+                    _enterHeld |= e.Key == Key.Enter;
                 }
             },
             RoutingStrategies.Tunnel);
@@ -41,6 +44,13 @@ internal sealed partial class BoardView
         // why: a press dragged off or left by the keyboard sends no Click; both of these come after the Click of a press that does
         BoardUrgentButton.PointerCaptureLost += (_, _) => _pressed = null;
         BoardUrgentButton.LostFocus += (_, _) => _pressed = null;
+    }
+
+    // why: "Answer" moves the focus to a choice on key down, and the repeats of a held Enter would press it
+    private void IgnoreRepeatsOfTheEnterThatPressed()
+    {
+        AddHandler(KeyDownEvent, (_, e) => e.Handled |= _enterHeld && e.Key == Key.Enter, RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, (_, e) => _enterHeld &= e.Key != Key.Enter, RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 
     // why: what is said elsewhere gives way before the line cuts why a card waits: the counts and the name the picker shows, then the filter
@@ -104,7 +114,7 @@ internal sealed partial class BoardView
     // why: a card that shows its question's choices is answered there, and the panel would push it off the screen
     private bool AnswerOnCard(BoardCardViewModel card)
     {
-        if (!card.HasAnswerChoices || Hub?.Columns.FirstOrDefault(c => c.All.Contains(card)) is not { } column)
+        if (!card.HasAnswerChoices || Hub?.Columns.FirstOrDefault(c => c.Cards.Any(card.IsShownAs)) is not { } column)
         {
             return false;
         }

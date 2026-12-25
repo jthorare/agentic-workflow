@@ -9,6 +9,9 @@ internal sealed class TitleThenReason : Panel
 {
     private const double TitleStub = 56;
 
+    // why: asked how wide it would like to be, one long title must not push the counts and the filter off a wide line
+    private const double TitleAsks = 240;
+
     protected override Size MeasureOverride(Size availableSize)
     {
         if (Children is not [var title, var reason])
@@ -20,7 +23,8 @@ internal sealed class TitleThenReason : Panel
         var stub = Math.Min(title.DesiredSize.Width, TitleStub);
         reason.Measure(availableSize.WithWidth(Math.Max(availableSize.Width - stub, 0)));
         title.Measure(availableSize.WithWidth(Math.Max(availableSize.Width - reason.DesiredSize.Width, 0)));
-        return new Size(title.DesiredSize.Width + reason.DesiredSize.Width, Math.Max(title.DesiredSize.Height, reason.DesiredSize.Height));
+        var titleWidth = double.IsPositiveInfinity(availableSize.Width) ? Math.Min(title.DesiredSize.Width, TitleAsks) : title.DesiredSize.Width;
+        return new Size(titleWidth + reason.DesiredSize.Width, Math.Max(title.DesiredSize.Height, reason.DesiredSize.Height));
     }
 
     protected override Size ArrangeOverride(Size finalSize)
