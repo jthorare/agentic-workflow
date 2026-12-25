@@ -75,7 +75,7 @@ internal static class BoardRows
             "POST", "/sindri/mate/asks", ShellRows.Form("sindri mate ask <card> <question> [--json]"), "ready", SessionOk: true),
         new(ActionId.From("AnswerMateAsk"), typeof(AnswerMateAskRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
-            "POST", "/sindri/mate/asks/{id}/answer", ShellRows.Form("sindri mate answer <id> <answer> [--json]"), "ready") { OwnerOnly = true },
+            "POST", "/sindri/mate/asks/{id}/answer", ShellRows.Form("sindri mate answer <id> <answer> [--json]"), "ready"),
         new(ActionId.From("SyncRexWall"), typeof(SyncRexWallRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
             "POST", "/sindri/boards/{board}/wall", ShellRows.Form("sindri board wall <board> [--rebuild] [--json] [--no-start]"), "ready"),
