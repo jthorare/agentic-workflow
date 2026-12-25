@@ -17,7 +17,7 @@ The race after a return or a changed network (a second dial beside the old link)
 1. The person: Connect, PairAgain, InstallKey(password), TrustHostKey, TrustComputerChange, RemoveKeyFromComputer, Disconnect. A second call while one runs is refused (the busy flag, AW-LINK-002).
 2. The keeper loop (`LinkKeeper.Run`).
 3. The environment: a session drops, the host key flips, the far end of the forward becomes another install or another program, the computer is swapped, the host revokes the device (401), sshd stops accepting the key, a dial step fails, the forward is refused.
-4. iOS: Suspend (a connected link reads Checking from here), Background (the freeze: no step runs; sessions may die silently), Return, then Resume (makes every proof that began before it old, wakes the keeper of a link, and from Idle, after ConnectionLost or after Unreachable dials once with the stored credential; a changed network dials after Unreachable).
+4. iOS: Suspend (a connected link reads Checking from here), Background (the freeze: no step runs; sessions may die silently), Return, then Resume (makes every proof that began before it old, wakes the keeper of a link, and from Idle, after ConnectionLost or after Unreachable dials once with the stored credential; a changed network dials after Unreachable and after ConnectionLost).
 5. A dispose that never returns.
 
 ## Invariants
@@ -58,7 +58,7 @@ Each `gaps/*.cfg` flips one constant and must fail on the invariant named on its
 
 ## Not modelled
 
-The ssh library, timeouts and the 15 s tick as data, the Http payloads, `LinkRules.Clean`, the keystore, notification delivery, and the content of `authorized_keys` beyond the count of the phone's line and a partial-file flag. A line another program adds to `authorized_keys` between the remove script's read and its `mv` is lost. An install script that the computer still runs after the phone gave up can add the line after a later remove ended. `grep -qF` matches any line that contains the key body, not only the phone's own line; the model treats a match as the phone's line. Liveness with Background is not checked (strong fairness was too slow); Background is checked for safety only.
+The ssh library, timeouts and the 15 s tick as data, the Http payloads, `LinkRules.Clean`, the keystore, notification delivery, and the content of `authorized_keys` beyond the count of the phone's line and a partial-file flag. A line another program adds to `authorized_keys` between the remove script's read and its `mv` is lost. An install script that the computer still runs after the phone gave up can add the line after a later remove ended. `grep -qF` matches any line that contains the key body, not only the phone's own line; the model treats a match as the phone's line. A refused connection and the last cause of a lost link are not modelled: the model's `unreach` stands for a refused connection too, and `ResumeCall` and `NetworkCall` take every `lost` link as one whose last try found nothing (the code leaves a lost link whose key was refused to a return). `ResumeCall` is one dial; the code goes on as a reconnect when that dial fails and the link was up before, and that is not modelled either. Liveness with Background is not checked (strong fairness was too slow); Background is checked for safety only.
 
 ## Run
 
