@@ -102,23 +102,32 @@ internal sealed partial class PickList : UserControl
         {
             if (panes is not null && Place(view, panes) is { } place)
             {
-                // why: the list stops the request once it has moved, so a page that scrolls around the list goes to it here
-                // A real number, and only on a long page: an offset of infinity is kept, and applied when the page grows later.
-                if (view.GetVisualDescendants().OfType<PageScroll>().FirstOrDefault() is { } page && page.Extent.Height > page.Viewport.Height)
-                {
-                    // why: a note the person has not closed comes before the card. The page stands at its start unless they were past the note.
-                    if (closed && page is { Content: FirstThenRest { Leads: not null }, Offset.Y: <= 0.5 })
-                    {
-                        return;
-                    }
-
-                    page.Offset = new Vector(0, page.Extent.Height - page.Viewport.Height);
-                }
-
-                place.BringIntoView();
+                Bring(view, place, closed);
             }
         },
         DispatcherPriority.Background);
+
+    private static void Bring(Control view, Control place, bool closed)
+    {
+        var page = view.GetVisualDescendants().OfType<PageScroll>().FirstOrDefault();
+
+        // why: a note the person has not closed comes before the card, unless they were past it. The list still goes to the card, for when
+        // the note is closed, and the page then goes back to its start.
+        var atNote = closed && page is { Content: FirstThenRest { Leads: not null }, Offset.Y: <= 0.5 };
+
+        // why: the list stops the request once it has moved, so a page that scrolls around the list goes to it here
+        // A real number, and only on a long page: an offset of infinity is kept, and applied when the page grows later.
+        if (!atNote && page is not null && page.Extent.Height > page.Viewport.Height)
+        {
+            page.Offset = new Vector(0, page.Extent.Height - page.Viewport.Height);
+        }
+
+        place.BringIntoView();
+        if (atNote)
+        {
+            page?.Offset = default;
+        }
+    }
 
     // The card at the top of what a person scrolled to, or null while the picked one is still in view. A sliver too small to tap is not in view.
     private static string? InFront(Control view, ItemsControl stacked, ListDetail panes)

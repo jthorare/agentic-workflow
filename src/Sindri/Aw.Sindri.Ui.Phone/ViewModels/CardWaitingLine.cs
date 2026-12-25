@@ -10,5 +10,5 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed record CardWaitingLine(string Id, string Note, string? Text, string? From, bool CanTakeBack, PhoneCommand TakeBack)
 {
     /// <summary>Gets what a screen reader calls the button, so that two of them are told apart.</summary>
-    public string Spoken => $"Take back: {Text}";
+    public string Spoken => string.IsNullOrEmpty(Text) ? "Take back" : $"Take back: {Text}";
 }

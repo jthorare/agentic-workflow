@@ -13,25 +13,25 @@ internal sealed partial class CardView : UserControl
     private readonly AvaloniaLauncher _browser;
 
     // why: what a take back answers stands above its button, which goes with the reply, so the page goes to the answer
-    private bool _tookBack;
+    // It is the card that was tapped, so that a card drawn again before the answer still gets it.
+    private object? _tookBack;
 
     public CardView()
     {
         InitializeComponent();
         _browser = new AvaloniaLauncher(() => TopLevel.GetTopLevel(this));
-        DataContextChanged += (_, _) => _tookBack = false;
         TalkNote.PropertyChanged += (_, e) =>
         {
-            if (_tookBack && e.Property == TextBlock.TextProperty && TalkNote.Text is not null)
+            if (_tookBack is not null && ReferenceEquals(_tookBack, DataContext) && e.Property == TextBlock.TextProperty && TalkNote.Text is not null)
             {
-                _tookBack = false;
+                _tookBack = null;
                 // why: the answer has its place only after the next layout. One that is in view already moves nothing.
                 Dispatcher.UIThread.Post(TalkNote.BringIntoView, DispatcherPriority.Background);
             }
         };
     }
 
-    private void OnTakeBack(object? sender, RoutedEventArgs e) => _tookBack = true;
+    private void OnTakeBack(object? sender, RoutedEventArgs e) => _tookBack = DataContext;
 
     private void OnLink(object? sender, RoutedEventArgs e)
     {
