@@ -80,6 +80,54 @@ public sealed class BoardCardTerminalOnlyTests
             return Task.CompletedTask;
         });
 
+    [Theory]
+    [InlineData(false, "card-reply-waiting-before")]
+    [InlineData(true, "card-reply-waiting")]
+    public Task A_waiting_reply_shows_under_a_live_terminal_with_a_way_to_take_it_back(bool waiting, string frame)
+    {
+        var reply = Reply("terminal");
+        if (waiting)
+        {
+            const string note = "Your message is waiting and goes in when the agent takes it.";
+            reply = reply with
+            {
+                Reply = reply.Reply! with
+                {
+                    Waiting = [new CardReplyWaitingView("id-1", note, "run the checks again", "owner"), new CardReplyWaitingView("id-2", note, "then update the description", "phone")],
+                },
+            };
+        }
+
+        return OnPanel(Live, reply, frame, (_, panel, _) =>
+        {
+            Assert.Equal(waiting, panel.GetVisualDescendants().OfType<ItemsControl>().Any(static c => string.Equals(c.Name, "DetailReplyWaiting", StringComparison.Ordinal) && c.IsEffectivelyVisible));
+            return Task.CompletedTask;
+        });
+    }
+
+    [Theory]
+    [InlineData(false, "card-reply-stopped-before")]
+    [InlineData(true, "card-reply-stopped")]
+    public Task A_stopped_agent_that_can_come_back_takes_a_reply(bool canWait, string frame)
+    {
+        var reply = Reply("terminal") with { Reply = new CardReplyStateView("unavailable", Target: canWait ? "tok-w" : null, Reason: "No agent of this card is running.", CanWait: canWait) };
+
+        return OnPanel(Quiet, reply, frame, (window, panel, _) =>
+        {
+            var hub = Assert.IsType<BoardHubViewModel>(panel.DataContext);
+            hub.ReplyDraft = "carry on with the fix";
+            Settle(window);
+
+            Assert.Equal(canWait, Named<Button>(panel, "DetailReplySend").IsEffectivelyEnabled);
+            if (canWait)
+            {
+                FrameFile.Save(window, frame);
+            }
+
+            return Task.CompletedTask;
+        });
+    }
+
     private static BoardCardView Live => BoardSamples.Card("crd_live", "In Progress", "Trip planner dates", sessions: 1);
 
     private static BoardCardView Quiet => BoardSamples.Card("crd_ask", "To Do", "Sign off the design");
