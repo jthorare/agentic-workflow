@@ -6,6 +6,8 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Layout;
+using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
@@ -57,7 +59,7 @@ public sealed class LargestTextScrollTests
         Settle();
 
         var seen = Seen(rest, window);
-        Assert.True(seen.Height >= Math.Min(Reach, rest.Bounds.Height) && Finds(window, seen.Center, rest), $"the rest shows {seen}");
+        Assert.True(seen.Height >= Math.Min(Reach, rest.Bounds.Height) && Finds(window, seen.Center, rest), $"the rest shows {seen}, and a finger there meets {window.InputHitTest(seen.Center)?.GetType().Name} {(window.InputHitTest(seen.Center) as StyledElement)?.DataContext?.GetType().Name} of {rest.GetType().Name} '{(rest as TextBlock)?.Text}'");
         Assert.True(Seen(List(view, fixture), window).Height >= 2 * Reach, $"the list shows {Seen(List(view, fixture), window)}");
 
         page.Offset = default;
@@ -189,6 +191,77 @@ public sealed class LargestTextScrollTests
         Assert.True(chat.Bounds.Height <= page.Viewport.Height - Reach + Edge, string.Create(CultureInfo.InvariantCulture, $"the talk is {chat.Bounds.Height} high in a page of {page.Viewport.Height}"));
         window.Close();
     });
+
+    [Theory]
+    [InlineData("6b-boards-refused", "This card changed")]
+    [InlineData("7c-needs-you-not-sent", "The list moved")]
+    public Task A_note_that_comes_after_a_fold_starts_at_the_top(string fixture, string first) => OnUi(Largest, () =>
+    {
+        var (window, view) = Open(fixture, open: false);
+        var note = (TapNote)view.GetVisualDescendants().OfType<TapNoteView>().Single(static n => n.IsEffectivelyVisible).DataContext!;
+        var said = note.Text;
+        note.Text = null;
+        Settle();
+        Resize(window, open: true);
+        Resize(window, open: false);
+
+        note.Text = said;
+        Settle();
+        Settle();
+
+        var page = Page(List(view, fixture));
+        Assert.Equal(0, page.Offset.Y, 1.0);
+        Assert.True(Seen(First(view, first), window).Height >= Reach, "the note does not start the page");
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData("6b-boards-refused")]
+    [InlineData("7c-needs-you-not-sent")]
+    public Task The_next_note_starts_at_the_top_after_one_that_went_while_scrolled_down(string fixture) => OnUi(Largest, () =>
+    {
+        var (window, view) = Open(fixture, open: false);
+        var note = (TapNote)view.GetVisualDescendants().OfType<TapNoteView>().Single(static n => n.IsEffectivelyVisible).DataContext!;
+        var said = note.Text;
+        var page = Page(List(view, fixture));
+        page.ScrollToEnd();
+        Settle();
+
+        note.Text = null;
+        Settle();
+        note.Text = said;
+        Settle();
+        Settle();
+
+        Assert.Equal(0, Page(List(view, fixture)).Offset.Y, 1.0);
+        window.Close();
+    });
+
+    [Fact]
+    public Task Restart_asked_again_starts_at_the_top() => OnUi(Largest, () =>
+    {
+        var (window, view) = Open("9e-mate-asks", open: false);
+        Tap(view, "Restart");
+        var page = view.GetVisualDescendants().OfType<PageScroll>().First(static s => s.IsEffectivelyVisible && s.Extent.Height > s.Viewport.Height + Edge);
+        page.ScrollToEnd();
+        Settle();
+
+        var tab = view.GetVisualDescendants().OfType<PhoneMateView>().Single(static v => v.IsEffectivelyVisible);
+        ((MateTab)tab.DataContext!).Mate.Keep.Execute(parameter: null);
+        Settle();
+        Tap(view, "Restart");
+        Settle();
+
+        Assert.Equal(0, page.Offset.Y, 1.0);
+        window.Close();
+    });
+
+    private static void Tap(PhoneView view, string label)
+    {
+        var button = view.GetVisualDescendants().OfType<Button>().Single(b => b.IsEffectivelyVisible && string.Equals(b.Content as string, label, StringComparison.Ordinal));
+        button.Command!.Execute(button.CommandParameter);
+        Settle();
+    }
 
     private static void Resize(Window window, bool open)
     {

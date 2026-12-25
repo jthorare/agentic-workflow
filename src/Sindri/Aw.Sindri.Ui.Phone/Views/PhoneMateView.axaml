@@ -23,7 +23,7 @@
   </UserControl.Styles>
   <!-- A question that leaves the chat no room leads the page, which then scrolls to the chat. -->
   <l:PageScroll HorizontalScrollBarVisibility="Disabled">
-  <l:FirstThenRest MayScroll="{Binding Mate.IsAsking}">
+  <l:FirstThenRest MayScroll="{Binding Mate.IsAsking}" Leads="{Binding Mate.IsAsking}">
     <!-- At large text the page is taller than the screen, so it scrolls. With a chat under it, it is never taller than the tab unless it asks. -->
     <ScrollViewer x:Name="Head" Classes="head" Classes.empty="{Binding IsEmpty}" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Margin="16,0,16,8" Spacing="8">

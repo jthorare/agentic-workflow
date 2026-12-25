@@ -103,7 +103,12 @@ internal sealed partial class PickList : UserControl
             if (panes is not null && Place(view, panes) is { } place)
             {
                 // why: the list stops the request once it has moved, so a page that scrolls around the list goes to it here
-                view.GetVisualDescendants().OfType<PageScroll>().FirstOrDefault()?.ScrollToEnd();
+                // A real number, and only on a long page: an offset of infinity is kept, and applied when the page grows later.
+                if (view.GetVisualDescendants().OfType<PageScroll>().FirstOrDefault() is { } page && page.Extent.Height > page.Viewport.Height)
+                {
+                    page.Offset = new Vector(0, page.Extent.Height - page.Viewport.Height);
+                }
+
                 place.BringIntoView();
             }
         },

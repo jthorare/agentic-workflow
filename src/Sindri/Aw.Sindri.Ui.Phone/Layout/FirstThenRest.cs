@@ -14,6 +14,8 @@ internal sealed class FirstThenRest : Panel
 {
     public static readonly StyledProperty<bool> MayScrollProperty = AvaloniaProperty.Register<FirstThenRest, bool>(nameof(MayScroll), defaultValue: true);
 
+    public static readonly StyledProperty<object?> LeadsProperty = AvaloniaProperty.Register<FirstThenRest, object?>(nameof(Leads));
+
     // why: less than three buttons' height of a list or a chat is of no use
     private const double Least = 132;
 
@@ -22,7 +24,7 @@ internal sealed class FirstThenRest : Panel
 
     private bool _long;
 
-    // why: whether the page was scrolled down when it last stopped being long, so that it goes there again
+    // why: whether the page was scrolled down when typing or a resize stopped it being long, so that it goes there again
     private bool _wasDown;
 
     static FirstThenRest()
@@ -35,6 +37,13 @@ internal sealed class FirstThenRest : Panel
     {
         get => GetValue(MayScrollProperty);
         set => SetValue(MayScrollProperty, value);
+    }
+
+    /// <summary>Gets or sets what the first part asks or says now. A new one starts at the top of the page.</summary>
+    public object? Leads
+    {
+        get => GetValue(LeadsProperty);
+        set => SetValue(LeadsProperty, value);
     }
 
     /// <summary>Gets or sets a value indicating whether the first part stands under the second while both fit.</summary>
@@ -51,6 +60,17 @@ internal sealed class FirstThenRest : Panel
                 field = value;
                 InvalidateMeasure();
             }
+        }
+    }
+
+    /// <inheritdoc />
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == LeadsProperty && Parent is ScrollViewer page)
+        {
+            // why: a page keeps an offset it can't show, and would open the next question or note there
+            (_wasDown, page.Offset) = (false, default);
         }
     }
 
@@ -105,6 +125,15 @@ internal sealed class FirstThenRest : Panel
     // why: a page of two keeps a handle of its first part in sight; with a third part, that one is what a finger finds
     private static double TallRest(bool two, double page, double space) => Math.Max(Least, two ? page - Handle : space);
 
+    private static void ToEnd(ScrollViewer? page)
+    {
+        if (page is not null)
+        {
+            // why: a real number: an offset of infinity is kept, and applied when the page grows later
+            page.Offset = new Vector(0, Math.Max(0, page.Extent.Height - page.Viewport.Height));
+        }
+    }
+
     // why: a box that is typed in, or the opened phone, takes the scrolling away for a while, and the person was at the box or the list
     private void Keep(bool wasLong, double high)
     {
@@ -119,7 +148,7 @@ internal sealed class FirstThenRest : Panel
         else if (!wasLong && _long && _wasDown)
         {
             _wasDown = false;
-            Dispatcher.UIThread.Post(() => (Parent as ScrollViewer)?.ScrollToEnd(), DispatcherPriority.Background);
+            Dispatcher.UIThread.Post(() => ToEnd(Parent as ScrollViewer), DispatcherPriority.Background);
         }
     }
 

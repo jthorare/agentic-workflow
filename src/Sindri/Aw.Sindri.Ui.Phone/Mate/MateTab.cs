@@ -78,7 +78,10 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
     /// Gets a value indicating whether what waits above the box may lead the chat's page: a question of the Mate, or a note. Never while somebody
     /// types: the box stays where the keyboard leaves it.
     /// </summary>
-    public bool ChatMayScroll => !IsTyping && (Chat.IsAsking || Chat.Note is not null);
+    public bool ChatMayScroll => !IsTyping && ChatLeads is not null;
+
+    /// <summary>Gets what waits above the box: that the Mate asks, or the note; null when neither.</summary>
+    public string? ChatLeads => Chat.IsAsking ? "asks" : Chat.Note;
 
     /// <summary>Gets a value indicating whether the chat shows.</summary>
     public bool ShowsChat => IsWide || !ShowsTerminal;
@@ -251,7 +254,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
 
     private void Retell()
     {
-        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(ShowsChat), nameof(BackLabel), nameof(BackName), nameof(ShowsBox), nameof(OffersTerminal), nameof(IsEmpty), nameof(Title), nameof(Line), nameof(TerminalIsMain), nameof(ActionIsMain), nameof(ChatMayScroll)])
+        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(ShowsChat), nameof(BackLabel), nameof(BackName), nameof(ShowsBox), nameof(OffersTerminal), nameof(IsEmpty), nameof(Title), nameof(Line), nameof(TerminalIsMain), nameof(ActionIsMain), nameof(ChatMayScroll), nameof(ChatLeads)])
         {
             OnChanged(name);
         }

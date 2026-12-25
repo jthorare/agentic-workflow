@@ -46,7 +46,7 @@
   </UserControl.Styles>
   <!-- The note stands under the list. When it leaves the list no room, it leads the page, which then scrolls. -->
   <l:PageScroll HorizontalScrollBarVisibility="Disabled">
-  <l:FirstThenRest FirstBelow="True">
+  <l:FirstThenRest FirstBelow="True" Leads="{Binding Refused.Text}">
   <v:TapNoteView DataContext="{Binding Refused}" />
   <Grid ColumnDefinitions="2*,3*" RowDefinitions="Auto,*">
   <ContentControl Grid.ColumnSpan="2" Margin="16,0,16,12" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding Panes.IsSplit}" />
