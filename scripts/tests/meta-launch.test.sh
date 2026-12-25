@@ -11,6 +11,9 @@ check() {
   fi
 }
 command -v tmux > /dev/null || { echo "ok - skipped: tmux not installed"; exit 0; }
+# The golden and the dry-run rows read PATH unquoted, and a box's PATH can hold an entry the launcher quotes (macOS's .NET
+# installer adds a literal ~/.dotnet/tools). Such entries are dropped here; section 5a covers quoting with entries of its own.
+PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -v '[^A-Za-z0-9_/.,:=@%+-]' | paste -sd: -)"; export PATH
 # Every tmux in this file runs on a private server: scripts/test-tmux.sh unsets TMUX (a shell inside a tmux client would otherwise
 # send these calls to the box's own server, whatever TMUX_TMPDIR says), makes a temp TMUX_TMPDIR, and puts a `tmux` shim first on PATH
 # that adds `-L t1` and refuses to run with TMUX set. The team under test is t1, and meta-launch.sh runs `tmux -L t1` itself, so the
@@ -27,6 +30,7 @@ golden_transcript() {
   local S="$1" G; G="$(mktemp -d)"
   (
     export HOME="$G/home" AW_STATE_DIR="$G/state" AW_WARP_LAUNCH_DIR="$G/warp" CALLS="$G/calls"
+    export SHELL=/bin/bash   # the golden names bash, whatever the box's login shell is
     unset TMUX AW_LAUNCHER_CONFIG
     for v in $(compgen -e | grep '^AW_META_'); do unset "$v"; done
     export AW_META_NO_OOM_CHECK=1   # a runner whose systemd policy is stop would add a stderr line (oom-policy.test.sh covers it)
@@ -461,7 +465,10 @@ check "viewer print with --lanes: only that lane" "$(grep -c '^tmux -L t1 attach
 # viewer: exec-template — one window per lane, the placeholders expanded into separate arguments.
 cat > "$WORK/viewer" <<'EOF'
 #!/usr/bin/env bash
-printf '%s|' "$@" >> "$VIEWER_CALLS"; echo >> "$VIEWER_CALLS"
+# The windows start side by side: each record is written on its own, then appended in one write.
+{ printf '%s|' "$@"; echo; } > "$VIEWER_CALLS.$$"
+cat "$VIEWER_CALLS.$$" >> "$VIEWER_CALLS"
+rm -f "$VIEWER_CALLS.$$"
 EOF
 chmod +x "$WORK/viewer"; export VIEWER_CALLS="$WORK/viewer-calls"
 jq -n --arg v "$WORK/viewer" '{schema:1, viewer:{kind:"exec-template", name:"rec", argv:[$v,"--title","{title}","--directory","{cwd}","--","{cmd...}"]}}' > "$LCFG"
@@ -929,10 +936,12 @@ tmux kill-session -t t1-api 2> /dev/null; rm -f "$WORK/fakesh.log"
 GOT="$(login_lane PATH="$WORK/callerbin:$ORIG_PATH" SHELL="$WORK/fakesh")"
 check "SHELL is the user's shell inside the lane" "${GOT#*|}" "$WORK/fakesh"
 check "the lane runs through \$SHELL -lc '<meta-lane.sh> t1 api'" "$(head -1 "$WORK/fakesh.log" 2> /dev/null)" "-lc $DIR/meta-lane.sh t1 api"
-# no SHELL, or one that is not executable: /bin/bash
+# no SHELL: bash itself fills it with the account's login shell (zsh on a Mac), and /bin/bash is used only when that is empty
 tmux kill-session -t t1-api 2> /dev/null
 GOT="$(login_lane -u SHELL PATH="$WORK/callerbin:$ORIG_PATH")"
-check "an unset SHELL falls back to /bin/bash" "${GOT#*|}" "/bin/bash"
+login_sh="$(env -u SHELL bash -c 'echo "$SHELL"')"; [ -x "$login_sh" ] || login_sh=/bin/bash
+check "an unset SHELL is the account's login shell" "${GOT#*|}" "$login_sh"
+# one that is not executable: /bin/bash
 tmux kill-session -t t1-api 2> /dev/null
 GOT="$(login_lane PATH="$WORK/callerbin:$ORIG_PATH" SHELL="$WORK/nonexistent-shell")"
 check "a SHELL that is not executable falls back to /bin/bash" "${GOT#*|}" "/bin/bash"

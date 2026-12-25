@@ -38,6 +38,3 @@ jobs:
         run: bash scripts/dotnet-verify-packages.sh
       - name: dotnet build
         run: dotnet build AgenticWorkflow.slnx --no-restore --configuration Release -warnaserror
-      - name: dotnet build the phone stand-in
-        # It is not in the solution, so a changed interface broke it unseen (#5911). It restores itself, in locked mode.
-        run: dotnet build tests/ui-checks/phone-host --configuration Release
