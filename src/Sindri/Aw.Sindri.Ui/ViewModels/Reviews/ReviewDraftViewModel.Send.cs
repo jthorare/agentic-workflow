@@ -117,7 +117,7 @@ internal sealed partial class ReviewDraftViewModel
         var kept = new List<ReviewCommentSend>();
         foreach (var comment in send.Comments)
         {
-            if (tries.All(t => t.Comments.Count(x => SameComment(x, comment, t.Head == send.Head)) > kept.Count(k => SameComment(k, comment, t.Head == send.Head))))
+            if (tries.All(t => t.Comments.Where(x => SameComment(x, comment, t.Head == send.Head)).Skip(kept.Count(k => SameComment(k, comment, t.Head == send.Head))).Any()))
             {
                 kept.Add(comment);
             }

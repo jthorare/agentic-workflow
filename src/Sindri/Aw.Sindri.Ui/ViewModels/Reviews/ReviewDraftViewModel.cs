@@ -226,6 +226,5 @@ internal sealed partial class ReviewDraftViewModel : ObservableObject
     {
         OnChanged(nameof(PendingText));
         Changed?.Invoke(this, EventArgs.Empty);
-        return stored is { Body.Length: > 0 };
     }
 }

@@ -5,8 +5,10 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 /// <summary>An unsent comment on one line (issue 3099), shown under its line.</summary>
 internal sealed class ReviewDraftCommentViewModel : ObservableObject
 {
-    internal ReviewDraftCommentViewModel(ReviewDraftCommentPrefs stored) =>
+    internal ReviewDraftCommentViewModel(ReviewDraftCommentPrefs stored)
+    {
         (Path, Line, Code, Body, Around, Head) = (stored.Path, stored.Line, stored.Code, stored.Body, stored.Around, stored.Head);
+    }
 
     /// <summary>The file.</summary>
     public string Path { get; }
@@ -56,10 +58,7 @@ internal sealed class ReviewDraftCommentViewModel : ObservableObject
     /// <summary>Puts the comment under <paramref name="line"/>, or under none.</summary>
     internal void Put(ReviewDiffLineViewModel? line)
     {
-        if (On is not null)
-        {
-            On.Comment = null;
-        }
+        On?.Comment = null;
 
         On = line;
         if (line is not null)
