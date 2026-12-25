@@ -18,7 +18,11 @@ internal static class SessionWrapVerb
     internal static async Task<int> Run(string[] args, ControlPlaneClient client, IServiceProvider services, Func<string, string?> environment, CancellationToken ct)
     {
         using var held = WrapSignals.Hold();
-        var command = new SessionWrapCommand(new ControlPlaneWrapCalls(client), new ProcessChildLauncher(), environment, TimeProvider.System, Console.Error, new SessionIdFiles(services.GetRequiredService<ISindriHome>().Path), new WrapExtras(held.Hangup, Ports(services, OperatingSystem.IsMacOS()), services.GetRequiredService<IHeavyLockSweep>(), LocksDir(environment)));
+        var home = services.GetRequiredService<ISindriHome>().Path;
+        var confined = WrapLease.Confined(environment("AW_SINDRI_LAUNCH_SECRET_FILE"), home);
+        client.KeepLast = confined;
+        var extras = new WrapExtras(held.Hangup, Ports(services, OperatingSystem.IsMacOS()), services.GetRequiredService<IHeavyLockSweep>(), LocksDir(environment), home, confined);
+        var command = new SessionWrapCommand(new ControlPlaneWrapCalls(client), new ProcessChildLauncher(), environment, TimeProvider.System, Console.Error, new SessionIdFiles(home), extras);
         return await command.Run(args, ct).ConfigureAwait(false);
     }
 
