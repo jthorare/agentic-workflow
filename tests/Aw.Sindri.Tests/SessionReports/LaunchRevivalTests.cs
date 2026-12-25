@@ -4,6 +4,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
+using Aw.Sindri.Tests.Views;
 
 namespace Aw.Sindri.Tests.SessionReports;
 
