@@ -33372,7 +33372,7 @@ static Aw.Sindri.Core.Answers.QuestionAsks.Waiting(Aw.Sindri.Core.Answers.Questi
 Aw.Sindri.Core.Launch.StepPolicy.DeniedTools.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Sindri.Core.Launch.StepPolicy.DeniedTools.init -> void
 Aw.Sindri.Core.Control.IRepoLocator.Real(string! path) -> string!
-Aw.Sindri.Core.Sessions.SessionCheckouts
-Aw.Sindri.Core.Sessions.SessionCheckouts.SessionCheckouts(Aw.Sindri.Core.Profile.IApprovedProfile! approvals, Aw.Sindri.Core.Control.IRepoLocator! locator) -> void
-Aw.Sindri.Core.Sessions.SessionCheckouts.Paths(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>
-Aw.Sindri.Core.Sessions.SessionCheckouts.Resolved(Aw.Sindri.Core.Sessions.ObservedSession! session) -> Aw.Sindri.Core.Sessions.ObservedSession!
+Aw.Sindri.Core.Launches.SessionCheckouts
+Aw.Sindri.Core.Launches.SessionCheckouts.SessionCheckouts(Aw.Sindri.Core.Profile.IApprovedProfile! approvals, Aw.Sindri.Core.Control.IRepoLocator! locator) -> void
+Aw.Sindri.Core.Launches.SessionCheckouts.Paths(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>
+Aw.Sindri.Core.Launches.SessionCheckouts.Resolved(Aw.Sindri.Core.Sessions.ObservedSession! session) -> Aw.Sindri.Core.Sessions.ObservedSession!

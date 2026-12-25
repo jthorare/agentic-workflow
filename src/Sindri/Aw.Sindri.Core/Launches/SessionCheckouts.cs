@@ -1,7 +1,8 @@
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Sessions;
 
-namespace Aw.Sindri.Core.Sessions;
+namespace Aw.Sindri.Core.Launches;
 
 /// <summary>The checkouts of the approved profile's repos, and the sessions' directories in the same form, so a row can say where one lies from the other (issue 6551).</summary>
 /// <param name="approvals">The profile that names the checkouts.</param>

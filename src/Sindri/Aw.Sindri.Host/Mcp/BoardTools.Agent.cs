@@ -18,7 +18,7 @@ internal static partial class BoardTools
     private static Tool AgentWakeTool { get; } = new()
     {
         Name = AgentWake,
-        Description = "Send text to the agent that belongs to a board card, starting or resuming it when none runs; it never starts a second one. Not built yet: it refuses with SND-WAKE-099 and sends nothing.",
+        Description = "Send text to the agent that belongs to a board card. An agent that runs, a workflow step's too, gets it now or when its turn ends; the answer says 'delivered' or 'queued'. It never starts a second agent. A card where no agent runs is refused with SND-WAKE-099 and nothing is sent: starting or resuming one is not built yet.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["card"] = CardIdProp,
@@ -32,7 +32,7 @@ internal static partial class BoardTools
     private static Tool AgentGetTool { get; } = new()
     {
         Name = AgentGet,
-        Description = "Read the seat of a board card: who works there, where typed text goes and what waits. It starts nothing. Not built yet: it refuses with SND-WAKE-099.",
+        Description = "Read the seat of a board card: who works there, where typed text goes ('route') and what waits. It starts nothing. Route 'none' comes with the refusal a send would get.",
         InputSchema = ContextTools.Schema(new JsonObject { ["card"] = CardIdProp }, required: ["card"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = true, OpenWorldHint = false },
     };
