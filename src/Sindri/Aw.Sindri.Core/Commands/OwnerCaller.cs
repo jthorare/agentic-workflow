@@ -17,6 +17,15 @@ public static class OwnerCaller
             ? null
             : SindriErrors.AuthRefused.With($"{what} is for a person or an agent session");
 
+    /// <summary>SND-AUTH-002 unless the caller is the owner in person: no agent session, no home Mate, no paired device.</summary>
+    /// <param name="callers">The caller of the code running now.</param>
+    /// <param name="what">The command, in words ("changing a merge permission").</param>
+    /// <returns>The refusal, or null for the owner.</returns>
+    public static Error? RefusalUnlessOwner(ICallerContextAccessor callers, string what) =>
+        callers.Current is { Class: CallerClass.Human, IsMate: false }
+            ? null
+            : SindriErrors.AuthRefused.With($"Only the owner may do this: {what}");
+
     /// <summary>
     /// The same as <see cref="Refusal"/>, plus the owner on a paired device (boards PR 13, D10). Only for a command that <see cref="Remote.RemoteScope"/> lists:
     /// the authorization table has already refused a paired device every other command.

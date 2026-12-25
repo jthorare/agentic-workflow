@@ -8,7 +8,6 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
@@ -144,18 +143,13 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         var linked = links.Where(static l => string.Equals(l.Kind, nameof(BoardCardLinkKind.Session), StringComparison.OrdinalIgnoreCase)).ToList();
         // why: a run links its own agent's session, which must not take the replies from an agent a person linked (issue 6393)
         var own = Sessions(linked.Where(static l => l.From?.StartsWith(CardAgentLinks.FromRun, StringComparison.Ordinal) != true));
-        return live.Find(l => Named(l, own))
+        return live.Find(l => CardSessionLinks.Names(l, own))
             ?? (run is null ? null : live.Find(l => string.Equals(l.Step.Run, run, StringComparison.Ordinal)))
-            ?? live.Find(l => Named(l, Sessions(linked)));
+            ?? live.Find(l => CardSessionLinks.Names(l, Sessions(linked)));
     }
 
     private static HashSet<string> Sessions(IEnumerable<BoardCardLinkView> links) =>
-        links.Select(static l => l.Reference[(l.Reference.LastIndexOf('/') + 1)..]).ToHashSet(StringComparer.Ordinal);
-
-    private static bool Named(LaunchRow launch, HashSet<string> sessions) =>
-        sessions.Contains(LaunchSessionName.For(launch.Id))
-        || (launch.SessionId is { } known && sessions.Contains(known.Value))
-        || (launch.ReportedSessionId is { } reported && sessions.Contains(reported.Value));
+        links.Select(static l => CardSessionLinks.Id(l.Reference)).ToHashSet(StringComparer.Ordinal);
 
     private async ValueTask<Result<CardReplyTarget>> Terminal(BoardCardDetail detail, WorkflowRunRow? run, CancellationToken cancellationToken)
     {
@@ -167,7 +161,9 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
 
         if (found.Value is not { } launch)
         {
-            return Unavailable("No agent of this card is running.");
+            return Unavailable(detail.Links.Any(IsSession)
+                ? "No agent that Sindri can type into is running for this card. If its linked session runs (for example one from 'sindri agents start'), write in its terminal."
+                : "No agent of this card is running.");
         }
 
         if (!await terminal.Ready(launch.Id, cancellationToken).ConfigureAwait(false))
@@ -178,6 +174,8 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         var canonical = "launch:" + launch.Id.Value;
         return new CardReplyTarget(TerminalRoute, canonical, Token(TerminalRoute, canonical, 0), launch.Id.Value) { Terminal = launch.Id };
     }
+
+    private static bool IsSession(BoardCardLinkView link) => string.Equals(link.Kind, nameof(BoardCardLinkKind.Session), StringComparison.OrdinalIgnoreCase);
 
     private static Error Unavailable(string reason) => SindriErrors.InvalidInput.With(reason);
 

@@ -56,6 +56,7 @@ internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowSto
         {
             TriggerKind = RunWords.TriggerWord(found.Trigger),
             Mode = found.Mode,
+            Outcome = RunOutcomes.Of(spec, nodes.Value),
         };
     }
 

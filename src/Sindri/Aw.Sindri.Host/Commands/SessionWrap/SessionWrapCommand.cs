@@ -9,7 +9,7 @@ namespace Aw.Sindri.Host.Commands.SessionWrap;
 /// <summary>
 /// 'sindri session wrap --launch &lt;id&gt; -- &lt;agent cli …&gt;' (API spec §8.1, launcher spec §3, §4): runs the agent as a child, sets its Sindri environment, checks the
 /// CLI is there (exit 127, SND-LAUNCH-003), sends a heartbeat every 30 s, waits up to 30 s for the agent's own session id and sends it on the next heartbeat,
-/// and reports the exit. It exits with the agent's code.
+/// and reports the exit. It exits with the agent's code. A session no heartbeat is answered for is ended when its <see cref="WrapLease"/> runs out.
 /// </summary>
 /// <param name="calls">The control plane calls.</param>
 /// <param name="children">Starts the agent.</param>
@@ -18,7 +18,7 @@ namespace Aw.Sindri.Host.Commands.SessionWrap;
 /// <param name="errors">Where wrap writes its own messages (never the agent's output).</param>
 /// <param name="ids">Where the session id is looked for.</param>
 /// <param name="extras">The hang-up signal and the limit watchdog's ports, when there are any.</param>
-internal sealed class SessionWrapCommand(IWrapCalls calls, IChildLauncher children, Func<string, string?> environment, TimeProvider clock, TextWriter errors, ISessionIdSource ids, WrapExtras? extras = null)
+internal sealed partial class SessionWrapCommand(IWrapCalls calls, IChildLauncher children, Func<string, string?> environment, TimeProvider clock, TextWriter errors, ISessionIdSource ids, WrapExtras? extras = null)
 {
     private static readonly TimeSpan _idWait = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan _idPoll = TimeSpan.FromMilliseconds(500);
@@ -49,7 +49,7 @@ internal sealed class SessionWrapCommand(IWrapCalls calls, IChildLauncher childr
         var watchers = new List<Task> { WaitForId(launch, clock.GetUtcNow(), stop.Token) };
         if (proof is { } secret)
         {
-            watchers.Add(Beats(launch, secret, stop.Token));
+            watchers.Add(Beats(launch, secret, child.Dispose, stop.Token));
         }
 
         var watch = limits is { } held && extras?.Watchdog is { } ports
@@ -185,30 +185,6 @@ internal sealed class SessionWrapCommand(IWrapCalls calls, IChildLauncher childr
         }
 
         return (null, launch, started.Value, limits);
-    }
-
-    private async Task Beats(LaunchId launch, LaunchSecret proof, CancellationToken token)
-    {
-        try
-        {
-            while (!token.IsCancellationRequested)
-            {
-                try
-                {
-                    _ = await calls.Heartbeat(launch, proof, _found, token).ConfigureAwait(false);   // a refused or unreachable heartbeat never stops the agent
-                }
-                catch (Exception e) when (e is not OperationCanceledException)
-                {
-                    await errors.WriteLineAsync($"heartbeat failed: {e.Message}").ConfigureAwait(false);   // the next one tries again; the agent and its exit report go on
-                }
-
-                await Task.Delay(LaunchRules.HeartbeatEvery, clock, token).ConfigureAwait(false);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // the agent exited
-        }
     }
 
     private async Task WaitForId(LaunchId launch, DateTimeOffset start, CancellationToken token)

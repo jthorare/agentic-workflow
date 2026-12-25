@@ -11,6 +11,7 @@ namespace Aw.Sindri.Host.Endpoints;
 /// <param name="ExpectedCardVersion">The expected board card version, or null.</param>
 /// <param name="ExpectedBranch">The expected git branch for the card's worktree, or null.</param>
 /// <param name="Worktree">The tracked worktree id checked for <paramref name="ExpectedBranch"/>, or null.</param>
+/// <param name="Note">Refused when not blank: this route keeps no note.</param>
 internal sealed record ResumeWorkflowBody(
     string? Text = null,
     string? Choice = null,
@@ -21,4 +22,5 @@ internal sealed record ResumeWorkflowBody(
     string? Card = null,
     long? ExpectedCardVersion = null,
     string? ExpectedBranch = null,
-    string? Worktree = null);
+    string? Worktree = null,
+    string? Note = null);
