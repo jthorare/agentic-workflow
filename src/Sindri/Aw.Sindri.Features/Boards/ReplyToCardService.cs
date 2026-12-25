@@ -76,7 +76,8 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
             CardWakeState.Uncertain or CardWakeState.Released => new ReplyToCardResponse(reply.Reply, "uncertain"),
             CardWakeState.Cancelled => new ReplyToCardResponse(reply.Reply, "cancelled"),
             // Without 'accepts' too: the message stays queued, and a refusal would read as "never left" (#6386).
-            _ => new ReplyToCardResponse(reply.Reply, "queued", CardWakeSentences.Waiting),
+            CardWakeState.Waiting or CardWakeState.Dispatched => new ReplyToCardResponse(reply.Reply, "queued", CardWakeSentences.Waiting),
+            _ => throw new System.Diagnostics.UnreachableException(),
         };
     }
 
