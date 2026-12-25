@@ -15,6 +15,7 @@ internal sealed partial class PhoneView : UserControl
     private readonly Finger _finger;
     private IInputPane? _keyboard;
     private bool _closed;
+    private double _covered;
 
     public PhoneView()
     {
@@ -154,12 +155,22 @@ internal sealed partial class PhoneView : UserControl
         Classes.Set("typing", keyboard > 0);
         Composing();
 
+        var rose = keyboard > _covered;
+        _covered = keyboard;
+
         // A screen scrolls to a box that takes the focus, not to one the keyboard comes up over.
+        if (rose && Typed() is { } typed)
+        {
+            // why: the next frame is drawn before anything posted runs, and would show the box behind the keyboard
+            UpdateLayout();
+            Show(typed);
+        }
+
         KeepInView();
     }
 
     // HomeView shows "Hide keyboard" under this class: the keyboard is up for a box marked "compose", where Return makes a new line.
-    // Where Send stands under the box, as at the largest text, the keyboard leaves no line to type in unless the computer's row goes too.
+    // Where Send stands under a box, as at the largest text, the keyboard leaves no room for both unless the computer's row goes too.
     private void Composing()
     {
         var box = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as TextBox;
@@ -167,22 +178,25 @@ internal sealed partial class PhoneView : UserControl
         Classes.Set("composing", composing);
         // why: the row must not come back under a finger that is tapping a button in the chat, which has just taken the focus
         // why: the row of the typed box alone. The other tabs stay built, and theirs can stand differently.
-        Classes.Set("cramped", (composing && box?.FindAncestorOfType<BoxRow>()?.IsUnder == true) || (Classes.Contains("cramped") && _finger.IsDown));
+        var under = Classes.Contains("typing") && box?.FindAncestorOfType<BoxRow>()?.IsUnder == true;
+        Classes.Set("cramped", under || (Classes.Contains("cramped") && _finger.IsDown));
     }
 
+    private Control? Typed() => Classes.Contains("typing") ? TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control : null;
+
     // What is marked "keep" around the box, a button under it included, comes up first; the box itself has the last word.
+    private static void Show(Control focused)
+    {
+        focused.GetVisualAncestors().OfType<Control>().FirstOrDefault(static c => c.Classes.Contains("keep"))?.BringIntoView();
+        focused.BringIntoView();
+    }
+
     private void KeepInView()
     {
-        if (Classes.Contains("typing") && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control focused)
+        if (Typed() is { } focused)
         {
             // why: the screen has its new height only after the next layout
-            Dispatcher.UIThread.Post(
-                () =>
-                {
-                    focused.GetVisualAncestors().OfType<Control>().FirstOrDefault(static c => c.Classes.Contains("keep"))?.BringIntoView();
-                    focused.BringIntoView();
-                },
-                DispatcherPriority.Background);
+            Dispatcher.UIThread.Post(() => Show(focused), DispatcherPriority.Background);
         }
     }
 
