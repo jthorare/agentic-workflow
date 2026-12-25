@@ -150,7 +150,7 @@ internal sealed partial class RunsViewModel
             return;
         }
 
-        _older[at] = _older[at] with { Status = run.Status, EndedAt = run.EndedAt, Error = run.Error, Outcome = Api.Workflows.RunOutcomeView.EndedWord(run.Status, run.Outcome?.Kind) };
+        _older[at] = _older[at] with { Status = run.Status, EndedAt = run.EndedAt, Error = run.Error, Outcome = RunOutcomeView.EndedWord(run.Status, run.Outcome?.Kind) };
         var row = new RunRowViewModel(_older[at], _clock) { IsSelected = _ticked.Contains(runId) };
         Watch(row);
         _all[shown] = row;
