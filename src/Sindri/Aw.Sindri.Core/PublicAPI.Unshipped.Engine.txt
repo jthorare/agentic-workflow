@@ -536,3 +536,4 @@ Aw.Sindri.Core.Launch.ILaunchShutdown.StopEvery(System.Collections.Generic.IRead
 Aw.Sindri.Core.Boards.ICardWakes.Next(Aw.Sindri.Core.Ids.BoardCardId card, string! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.CardWake?>!>
 Aw.Sindri.Core.Boards.CardWaitingMessage.GivenUp.get -> bool
 Aw.Sindri.Core.Boards.CardWaitingMessage.GivenUp.init -> void
+Aw.Sindri.Core.Boards.CardWake.GivenUp.get -> bool
