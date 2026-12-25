@@ -16,7 +16,7 @@ internal sealed partial class BoardCardViewModel
         nameof(CanRerun), nameof(CanContinue), nameof(RerunText), nameof(RerunName), nameof(RerunTip), nameof(ContinueName), nameof(RerunStatusText), nameof(IsRerunning), nameof(CanPressRerun),
         nameof(HasRunSteps), nameof(RunProgressHeader),
         nameof(RunActivityText), nameof(HasRunActivity), nameof(IsRunActivityStale),
-        nameof(ShowsRunChip),
+        nameof(ShowsRunChip), nameof(OutcomeText), nameof(HasOutcomeText),
     ];
 
     private BoardCardRunSummaryView? _latestRun;
@@ -72,7 +72,7 @@ internal sealed partial class BoardCardViewModel
     public bool IsRunChipFailed => IsRunFailed && !IsDoneColumn;
 
     /// <summary>True when the inline run chip draws in green (succeeded).</summary>
-    public bool IsRunChipSucceeded => IsRunSucceeded;
+    public bool IsRunChipSucceeded => IsRunSucceeded && !EndedUndone;
 
     /// <summary>The cleaned run id ('&lt;slug&gt;@&lt;revision&gt;:&lt;occurrence&gt;') of the latest workflow run, or empty.</summary>
     public string LatestRunId => _latestRun is { RunId: { Length: > 0 } id } ? BoardText.Clean(id) : string.Empty;
@@ -200,7 +200,7 @@ internal sealed partial class BoardCardViewModel
 
         if (IsRunSucceeded)
         {
-            return BoardRunFormatting.FormatSucceededText(run, wf);
+            return UndoneOutcome is { } said ? Labels.BoardRunEnded(said.Kind, wf) : BoardRunFormatting.FormatSucceededText(run, wf);
         }
 
         if (string.Equals(run.Status, "cancelled", StringComparison.OrdinalIgnoreCase))
@@ -221,7 +221,7 @@ internal sealed partial class BoardCardViewModel
 
     private string BuildRunProgressHeader()
     {
-        if (_latestRun is { TotalSteps: > 0 } run)
+        if (_latestRun is { TotalSteps: > 0 } run && !EndedUndone)   // why: the served count takes skipped steps as done; the pills below do not
         {
             var done = Math.Clamp(run.CompletedSteps ?? 0, 0, run.TotalSteps.Value);
             return string.Create(CultureInfo.InvariantCulture, $"STEPS · {done}/{run.TotalSteps.Value}");

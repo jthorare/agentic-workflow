@@ -51,6 +51,28 @@ public sealed class RunsTableTests
         Assert.DoesNotContain(row.TimeText, row.Id, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_run_that_succeeded_without_doing_the_work_is_not_drawn_as_a_success()
+    {
+        var run = Run(3, "succeeded", TimeSpan.FromMinutes(3));
+        run["outcome"] = "nothing";
+        var page = await Open(run);
+
+        var row = page.Runs.Rows.Single();
+        Assert.Equal(("Nothing to do", "○", "neutral"), (row.ChipWord, row.ChipGlyph, row.ChipToneWord));
+        Assert.Equal("Nothing to do", row.ResultText);
+    }
+
+    [Fact]
+    public async Task A_stopped_run_with_outputs_says_Stopped_in_front_of_them()
+    {
+        var run = Run(3, "succeeded", TimeSpan.FromMinutes(3), result: "{\"count\":0}");
+        run["outcome"] = "stopped";
+        var page = await Open(run);
+
+        Assert.Equal("Stopped · {\"count\":0}", page.Runs.Rows.Single().ResultText);
+    }
+
     [Theory]
     [InlineData("manual", "By hand")]
     [InlineData("schedule", "On schedule")]

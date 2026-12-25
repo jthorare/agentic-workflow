@@ -59,7 +59,7 @@ internal sealed record BoardLifecycleStage(string Label, string Glyph, BoardStag
         return card.IsFailed ? BoardStageState.Failed
             : card.IsWaiting ? BoardStageState.Waiting
             : card.IsActive ? BoardStageState.Active
-            : card.IsAgentGone ? BoardStageState.Done
+            : card.IsAgentGone && !card.EndedUndone ? BoardStageState.Done   // why: a run that did not do the work leaves the step open (issue 6358)
             : BoardStageState.Open;
     }
 
