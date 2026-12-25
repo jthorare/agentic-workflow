@@ -21,7 +21,8 @@ public sealed class TerminalContrastTests
         {
             var color = TerminalPalette.Resolve(TerminalColor.Indexed(slot))!.Value;
             var hex = string.Create(CultureInfo.InvariantCulture, $"#{color.R:x2}{color.G:x2}{color.B:x2}");
-            Assert.True(Wcag.Contrast(hex, canvas) >= 3.0, string.Create(CultureInfo.InvariantCulture, $"ANSI {slot} {hex} on {canvas}"));
+            var least = slot is 2 or 3 or 7 or 10 or 11 or 15 ? 4.5 : 3.0;   // green, yellow and white carry words
+            Assert.True(Wcag.Contrast(hex, canvas) >= least, string.Create(CultureInfo.InvariantCulture, $"ANSI {slot} {hex} on {canvas}"));
         }
     }
 }
