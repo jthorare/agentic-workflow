@@ -19,6 +19,7 @@ internal sealed class SindriStartViewModel(ISindriStarter? starter, TimeProvider
     /// <summary>How long the app waits for Sindri to answer after a start.</summary>
     internal static readonly TimeSpan Wait = TimeSpan.FromSeconds(30);
 
+    private static readonly TimeSpan StopPoll = TimeSpan.FromMilliseconds(200);
     private const string AlreadyRunningCode = "SND-LEASE-001";
     private readonly ILogger _log = log ?? NullLogger.Instance;
     private SynchronizationContext? _ui;
@@ -155,7 +156,53 @@ internal sealed class SindriStartViewModel(ISindriStarter? starter, TimeProvider
     /// <summary>Restarts a Sindri that answers but can't be read.</summary>
     /// <param name="stop">Asks the running one to stop for a restart.</param>
     /// <returns>A task that ends when the new one was started, or the restart failed.</returns>
-    public Task Restart(Func<Task<Result<StopAcceptedView>>> stop) => throw new NotSupportedException();
+    public async Task Restart(Func<Task<Result<StopAcceptedView>>> stop)
+    {
+        if (starter is null || IsRestarting)
+        {
+            return;
+        }
+
+        (IsRestarting, RestartProblem) = (true, string.Empty);
+        try
+        {
+            var stopped = await stop().ConfigureAwait(true);
+            if (stopped.IsError)
+            {
+                RestartProblem = Labels.RestartRefused(stopped.Error);
+            }
+            else if (await Gone(starter, stopped.Value.Pid).ConfigureAwait(true))
+            {
+                starter.Release();
+                Start();
+            }
+            else
+            {
+                RestartProblem = Labels.StillStopping(stopped.Value.Pid);
+            }
+        }
+        finally
+        {
+            IsRestarting = false;
+        }
+    }
+
+    // The old serve holds its lease until its process ends: a start before that is refused. True once it ended, false after Wait.
+    private async Task<bool> Gone(ISindriStarter running, int pid)
+    {
+        var until = clock.GetUtcNow() + Wait;
+        while (running.IsRunning(pid))
+        {
+            if (clock.GetUtcNow() >= until)
+            {
+                return false;
+            }
+
+            await Task.Delay(StopPoll, clock).ConfigureAwait(true);
+        }
+
+        return true;
+    }
 
     // Home keeps its own sentence (what Home loads); any other page is named.
     private string Sentence() => string.Equals(_page, "Home", StringComparison.Ordinal) ? Labels.StartSentence : Labels.StartSentenceFor(_page);

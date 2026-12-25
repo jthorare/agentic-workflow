@@ -106,7 +106,7 @@ public sealed class BannerLayoutTests : IDisposable
     [Theory]
     [InlineData(1280)]
     [InlineData(1000)]
-    public Task Unreadable_wraps_a_long_reason_and_keeps_sindri_doctor_in_the_window(double width) => OnUi(async () =>
+    public Task Unreadable_wraps_a_long_reason_and_keeps_its_button_in_the_window(double width) => OnUi(async () =>
     {
         _records.Write(A.Record());
         _server.UnreadableStatus = true;
@@ -119,11 +119,7 @@ public sealed class BannerLayoutTests : IDisposable
         Inside(window, banner.GetVisualDescendants().OfType<StateIcon>().First(), "the icon");
         Inside(window, Named<TextBlock>(window, "UnreadableHeading"), "the heading");
         Inside(window, reason, "the reason");
-        Inside(window, Named<TextBlock>(window, "UnreadableCheckIt"), "Check it:");
-        var fix = Named<TextBlock>(window, "DoctorFixText");
-        Inside(window, fix.FindAncestorOfType<Border>()!, "the sindri doctor box"); // why: the command sits in its box
-        Inside(window, fix, "sindri doctor");
-        Assert.False(fix.TextLayout.TextLines.Any(l => l.HasCollapsed), "sindri doctor is trimmed");
+        Inside(window, Named<Button>(window, "UnreadableRestart"), "Restart Sindri");
         Frame(window, string.Create(CultureInfo.InvariantCulture, $"unreadable-long-{width:0}"));
     });
 }
