@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Sindri;
@@ -11,6 +12,7 @@ using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.Views.Controls;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
@@ -31,7 +33,13 @@ public sealed class PhoneTerminalTests
             },
             TestContext.Current.CancellationToken);
 
-    private PhoneTerminal Open() => new(_terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
+    private const string NoAnswer = "Your computer didn't answer in time.";
+
+    private PhoneTerminal Open(TimeProvider? clock = null) => new(_terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"), clock);
+
+    private static IEnumerable<Button> Buttons(PhoneTerminal terminal) => terminal.View.GetVisualDescendants().OfType<Button>().Where(static b => b.IsVisible);
+
+    private static Button Button(PhoneTerminal terminal, string says) => Assert.Single(Buttons(terminal), b => string.Equals(b.Content as string, says, StringComparison.Ordinal));
 
     private static async Task Until(Func<bool> there)
     {
@@ -179,6 +187,175 @@ public sealed class PhoneTerminalTests
 
         Assert.Contains("This phone's access ended. Pair it again on the computer.", Words(terminal), StringComparer.Ordinal);
         window.Close();
+    });
+
+    [Theory]
+    [InlineData(4016, "This session ended.")]
+    [InlineData(4999, "The live view stopped.")]
+    public Task A_close_code_says_what_happened_and_offers_Retry(int code, string words) => OnUi(async () =>
+    {
+        _ = _terminals.Add(closeCode: code);
+        using var terminal = Open();
+        var window = Show(terminal, 381, 678);
+
+        await Until(() => terminal.Streaming.IsCompleted);
+
+        Assert.Contains(words, Words(terminal), StringComparer.Ordinal);
+        _ = Button(terminal, "Retry");
+        _ = Assert.Single(_terminals.Opened);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_computer_that_did_not_answer_is_asked_again_with_a_growing_pause_until_it_draws() => OnUi(async () =>
+    {
+        var clock = new FakeTimeProvider();
+        for (var i = 0; i < 6; i++)
+        {
+            _ = _terminals.Add(closeCode: 4017);
+        }
+
+        var link = _terminals.Add();
+        using var terminal = Open(clock);
+        var window = Show(terminal, 381, 678);
+        var dials = 1;
+
+        foreach (var pause in (int[])[1, 2, 4, 8, 15, 15])
+        {
+            await Until(() => _terminals.Opened.Count == dials);
+            Assert.Contains(NoAnswer, Words(terminal), StringComparer.Ordinal);
+            _ = Button(terminal, "Try again");
+            clock.Advance(TimeSpan.FromSeconds(pause) - TimeSpan.FromMilliseconds(1));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(dials, _terminals.Opened.Count);
+            clock.Advance(TimeSpan.FromMilliseconds(1));
+            dials++;
+        }
+
+        link.Say(FakeTerminals.Frame);
+        await Until(() => !Words(terminal).Contains(NoAnswer, StringComparer.Ordinal));
+        Assert.Equal(7, _terminals.Opened.Count);
+        Assert.DoesNotContain(Buttons(terminal), static b => string.Equals(b.Content as string, "Try again", StringComparison.Ordinal) || string.Equals(b.Content as string, "Retry", StringComparison.Ordinal));
+        window.Close();
+    });
+
+    [Fact]
+    public Task The_last_picture_stays_while_the_computer_is_asked_again_and_the_pauses_start_over() => OnUi(async () =>
+    {
+        var clock = new FakeTimeProvider();
+        var first = _terminals.Add();
+        _ = _terminals.Add(closeCode: 4017);
+        var again = _terminals.Add();
+        _ = _terminals.Add(closeCode: 4017);
+        using var terminal = Open(clock);
+        var window = Show(terminal, 381, 678);
+        var pane = terminal.View.GetVisualDescendants().OfType<TerminalPaneControl>().Single();
+        first.Say(FakeTerminals.Frame);
+        await Until(() => pane.Width > 1);
+        var drawn = pane.Width;
+
+        first.Close(4017);
+        await Until(() => Words(terminal).Contains(NoAnswer, StringComparer.Ordinal));
+        Assert.Equal((drawn, true), (pane.Width, pane.Dimmed));
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await Until(() => _terminals.Opened.Count == 2);
+        clock.Advance(TimeSpan.FromSeconds(2));
+        await Until(() => _terminals.Opened.Count == 3);
+        again.Say(FakeTerminals.Frame);
+        await Until(() => !pane.Dimmed);
+
+        again.Close(4017);
+        await Until(() => Words(terminal).Contains(NoAnswer, StringComparer.Ordinal));
+        clock.Advance(TimeSpan.FromSeconds(1));   // the pauses start over after a picture
+        await Until(() => _terminals.Opened.Count == 4);
+        window.Close();
+    });
+
+    [Fact]
+    public Task Try_again_asks_at_once() => OnUi(async () =>
+    {
+        _ = _terminals.Add(closeCode: 4017);
+        var link = _terminals.Add();
+        using var terminal = Open(new FakeTimeProvider());
+        var window = Show(terminal, 381, 678);
+        await Until(() => Words(terminal).Contains(NoAnswer, StringComparer.Ordinal));
+
+        Button(terminal, "Try again").RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+
+        await Until(() => _terminals.Opened.Count == 2);
+        link.Say(FakeTerminals.Frame);
+        await Until(() => !Words(terminal).Contains("Connecting…", StringComparer.Ordinal));
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(4016, "This session ended.", true)]
+    [InlineData(4401, "This phone's access ended. Pair it again on the computer.", false)]
+    public Task An_end_or_a_refusal_stops_the_asking(int code, string words, bool retry) => OnUi(async () =>
+    {
+        var clock = new FakeTimeProvider();
+        _ = _terminals.Add(closeCode: 4017);
+        _ = _terminals.Add(closeCode: code);
+        using var terminal = Open(clock);
+        var window = Show(terminal, 381, 678);
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await Until(() => terminal.Streaming.IsCompleted);
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(2, _terminals.Opened.Count);
+        Assert.Contains(words, Words(terminal), StringComparer.Ordinal);
+        Assert.Equal(retry, Buttons(terminal).Any(static b => string.Equals(b.Content as string, "Retry", StringComparison.Ordinal)));
+        window.Close();
+    });
+
+    // why: the computer is still being asked; a socket that breaks meanwhile says nothing about the session
+    [Fact]
+    public Task A_drop_while_the_computer_is_asked_again_does_not_stop_the_asking() => OnUi(async () =>
+    {
+        var clock = new FakeTimeProvider();
+        _ = _terminals.Add(closeCode: 4017);
+        _terminals.AddNothing();
+        var broken = _terminals.Add();
+        var link = _terminals.Add();
+        broken.Break();
+        using var terminal = Open(clock);
+        var window = Show(terminal, 381, 678);
+        var dials = 1;
+
+        foreach (var pause in (int[])[1, 2, 4])
+        {
+            await Until(() => _terminals.Opened.Count == dials);
+            Assert.False(terminal.Streaming.IsCompleted);
+            Assert.Contains(NoAnswer, Words(terminal), StringComparer.Ordinal);
+            clock.Advance(TimeSpan.FromSeconds(pause));
+            dials++;
+        }
+
+        link.Say(FakeTerminals.Frame);
+        await Until(() => !Words(terminal).Contains(NoAnswer, StringComparer.Ordinal));
+        Assert.Equal(4, _terminals.Opened.Count);
+        window.Close();
+    });
+
+    // why: the page and the app leaving the screen both close the terminal this way
+    [Fact]
+    public Task A_terminal_that_leaves_the_screen_asks_no_more() => OnUi(async () =>
+    {
+        var clock = new FakeTimeProvider();
+        _ = _terminals.Add(closeCode: 4017);
+        PhoneTerminal? terminal = null;
+        using var sheet = new TerminalSheet(() => terminal = Open(clock));
+        sheet.Shown(on: true);
+        await Until(() => _terminals.Opened.Count == 1);
+
+        sheet.Shown(on: false);
+        await Until(() => terminal!.Streaming.IsCompleted);
+        clock.Advance(TimeSpan.FromMinutes(5));
+        Dispatcher.UIThread.RunJobs();
+
+        _ = Assert.Single(_terminals.Opened);
     });
 
     [Fact]
