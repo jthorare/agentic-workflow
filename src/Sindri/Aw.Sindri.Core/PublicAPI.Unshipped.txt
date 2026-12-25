@@ -1448,6 +1448,8 @@ Aw.Sindri.Core.Launch.LaunchStep.Run.get -> string?
 Aw.Sindri.Core.Launch.LaunchStep.Run.init -> void
 Aw.Sindri.Core.Launch.LaunchStep.Node.get -> string?
 Aw.Sindri.Core.Launch.LaunchStep.Node.init -> void
+Aw.Sindri.Core.Launch.LaunchStep.LoopItem.get -> int
+Aw.Sindri.Core.Launch.LaunchStep.LoopItem.init -> void
 Aw.Sindri.Core.Launch.LaunchStep.State.get -> string?
 Aw.Sindri.Core.Launch.LaunchStep.State.init -> void
 Aw.Sindri.Core.Launches.LaunchRow.Step.get -> Aw.Sindri.Core.Launch.LaunchStep!
@@ -22110,6 +22112,8 @@ Aw.Sindri.Core.Events.LaunchStarted.Run.get -> string?
 Aw.Sindri.Core.Events.LaunchStarted.Run.init -> void
 Aw.Sindri.Core.Events.LaunchStarted.Node.get -> string?
 Aw.Sindri.Core.Events.LaunchStarted.Node.init -> void
+Aw.Sindri.Core.Events.LaunchStarted.LoopItem.get -> int
+Aw.Sindri.Core.Events.LaunchStarted.LoopItem.init -> void
 Aw.Sindri.Core.Events.LaunchStartedPublic.Run.get -> string?
 Aw.Sindri.Core.Events.LaunchStartedPublic.Run.init -> void
 Aw.Sindri.Core.Events.LaunchStartedPublic.Node.get -> string?
