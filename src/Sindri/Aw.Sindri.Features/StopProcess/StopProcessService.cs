@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.StopProcess;
 
 /// <summary>
 /// Records the stop, then lets go in the order a client can trust: remove control.json and this start's human token while the grant is still held,
-/// end the launched sessions first (each end needs the grant), forget the grant (from here ping answers epoch 0), request the shutdown, stop the Temporal worker and then the dev server, and only then
+/// end the launched sessions that this stop ends first (each end needs the grant; issue 6025: the others go on), forget the grant (from here ping answers epoch 0), request the shutdown, stop the Temporal worker and then the dev server, and only then
 /// release the lease. So no ping answers epoch 0 while control.json exists, no client finds control.json once the lease
 /// is free (unless the removal failed: the stop returns that error, and serve removes the record again on its way out),
 /// and the next serve, which can take the lease only after the release, never adopts a server that is stopping.
@@ -32,7 +32,7 @@ internal sealed class StopProcessService(HeldLease held, ILease lease, ILedgerSt
             string.Create(CultureInfo.InvariantCulture, $"{EventTypes.ProcessStopped}:{grant.Epoch}"));
         var recorded = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
 
-        await work.EndSessions().ConfigureAwait(false);
+        await work.EndSessions(request.Agents).ConfigureAwait(false);
 
         // Past the point of no return: the process is stopping whatever the caller does, so a client that hangs up now
         // must not cancel the removal, the server stop or the release (the lease would stay held until it expires).

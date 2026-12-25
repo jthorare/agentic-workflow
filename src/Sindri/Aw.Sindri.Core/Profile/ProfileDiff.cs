@@ -86,6 +86,11 @@ public static partial class ProfileDiff
             yield return ("launch.confirmWindow", window);
         }
 
+        if (launch?.KeepOnStop is { } keep)
+        {
+            yield return ("launch.keepOnStop", keep ? "true" : "false");
+        }
+
         foreach (var (repo, settings) in launch?.Repos ?? new Dictionary<string, LaunchRepoSettings>(StringComparer.Ordinal))
         {
             if (settings.Default is { } repoTarget)

@@ -5,8 +5,8 @@ using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Features.StopProcess;
 
-/// <summary>What a running serve has at work, which a stop ends: the launched sessions, the Temporal worker and its dev server.</summary>
-internal sealed partial class ServeWork(TemporalRuntime temporal, ILaunchShutdown? launches = null, ILogger<ServeWork>? log = null)
+/// <summary>What a running serve has at work, which a stop ends: the Temporal worker and its dev server, and the launched sessions that <see cref="SessionsToEnd"/> names.</summary>
+internal sealed partial class ServeWork(TemporalRuntime temporal, SessionsToEnd ending, ILaunchShutdown? launches = null, ILogger<ServeWork>? log = null)
 {
     /// <summary>Stops the worker, then the dev server.</summary>
     /// <param name="cancellationToken">Cancels the stop.</param>
@@ -14,11 +14,12 @@ internal sealed partial class ServeWork(TemporalRuntime temporal, ILaunchShutdow
     public ValueTask<Result<Unit>> StopTemporal(CancellationToken cancellationToken) => temporal.Stop(cancellationToken);
 
     /// <summary>
-    /// Ends the launched sessions, never throwing. Call it while the lease is held, or no end can be recorded and the sessions read as live until the silence
-    /// sweep calls them lost. The worker stops first, so no workflow takes the next node on an end it sees here; the next serve reads the ends.
+    /// Ends the launched sessions that this stop ends (issue 6025: by default only the sandboxed ones; every other goes on under its wrap), never throwing. Call it while the lease is
+    /// held, or no end can be recorded and the sessions read as live until the silence sweep calls them lost. The worker stops first, so no workflow takes the next node on an end it sees here; the next serve reads the ends.
     /// </summary>
+    /// <param name="agents">True ends every session (<c lang="bash">sindri stop --agents</c>).</param>
     /// <returns>When the sessions ended, or their 20 seconds ran out.</returns>
-    public async ValueTask EndSessions()
+    public async ValueTask EndSessions(bool agents)
     {
         if (launches is null)
         {
@@ -30,7 +31,11 @@ internal sealed partial class ServeWork(TemporalRuntime temporal, ILaunchShutdow
         using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         try
         {
-            _ = await launches.StopAll(bound.Token).ConfigureAwait(false);
+            var which = await ending.For(agents, bound.Token).ConfigureAwait(false);
+            if (which.Count > 0)
+            {
+                _ = await launches.StopAll(which, bound.Token).ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException)
         {

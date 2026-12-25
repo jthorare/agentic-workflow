@@ -346,3 +346,6 @@ Aw.Sindri.Core.Profile.WorkflowAgentSettings.MinFreeMemory.get -> string?
 Aw.Sindri.Core.Profile.WorkflowAgentSettings.MinFreeMemory.init -> void
 Aw.Sindri.Core.Launch.MemoryWaits
 const Aw.Sindri.Core.Launch.MemoryWaits.Sentence = "Waits for memory: " -> string!
+Aw.Sindri.Core.Profile.LaunchSettings.KeepOnStop.get -> bool?
+Aw.Sindri.Core.Profile.LaunchSettings.KeepOnStop.init -> void
+static Aw.Sindri.Core.Launches.LaunchRules.EndsOnStop(Aw.Sindri.Core.Launches.LaunchRow! row, bool agents, bool? keepOnStop) -> bool

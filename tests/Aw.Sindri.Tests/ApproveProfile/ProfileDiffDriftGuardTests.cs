@@ -26,7 +26,7 @@ public sealed class ProfileDiffDriftGuardTests
         (typeof(SetupOauthSettings), ["Github", "Linear"]),
         (typeof(ApiSettings), ["Port"]),
         (typeof(ServiceSettings), ["Every"]),
-        (typeof(LaunchSettings), ["Default", "Repos", "ConfirmWindow"]),
+        (typeof(LaunchSettings), ["Default", "Repos", "ConfirmWindow", "KeepOnStop"]),
         (typeof(LaunchRepoSettings), ["Default"]),
         (typeof(AgentSettings), ["SoftLimit", "Targets"]),
         (typeof(AgentLimits), ["DailyBudget", "StepArgvHash"]),

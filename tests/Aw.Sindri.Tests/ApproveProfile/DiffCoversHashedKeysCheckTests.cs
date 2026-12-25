@@ -51,6 +51,7 @@ public sealed class DiffCoversHashedKeysCheckTests
             ("index.concepts aliases", _approved with { Index = new IndexSettings(Concepts: [new ConceptSettings(Name: "Billing", Aliases: ["payments"])]) }),
             ("index.concepts owns", _approved with { Index = new IndexSettings(Concepts: [new ConceptSettings(Name: "Billing", Owns: ["invoices"])]) }),
             ("index.pages action concepts", _approved with { Index = new IndexSettings(Pages: [new PageSettings(Name: "Schedule week", Actions: [new PageActionSettings(Name: "Submit", Concepts: ["scheduling"])])]) }),
+            ("launch.keepOnStop", _approved with { Launch = new LaunchSettings(KeepOnStop: false) }),
             ("setup.mcp", _approved with { Setup = new SetupSettings(SetupSettings.Off) }),
             ("setup.skipAccounts", _approved with { Setup = new SetupSettings { SkipAccounts = true } }),
             ("setup.skipFirstWorkflow", _approved with { Setup = new SetupSettings { SkipFirstWorkflow = true } }),

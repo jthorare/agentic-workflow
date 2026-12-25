@@ -46,12 +46,14 @@ internal sealed class Verbs(ControlPlaneClient client, Core.Control.IControlPlan
     internal static int StatusExitCode(GetStatusResponse status) =>
         status.Health is { } health ? (health.Word == HealthWord.Healthy ? 0 : 1) : 0;
 
-    internal async Task<int> Stop(CancellationToken ct)
+    /// <summary>'sindri stop [--agents]': the agent sessions go on without Sindri (issue 6025); --agents ends them with the stop.</summary>
+    internal async Task<int> Stop(bool agents, CancellationToken ct)
     {
-        var stopped = await client.Post<StopProcessRequest, StopProcessResponse>("/sindri/stop", body: null, ct).ConfigureAwait(false);
+        var stopped = await client.Post<StopProcessRequest, StopProcessResponse>(agents ? "/sindri/stop?agents=true" : "/sindri/stop", body: null, ct).ConfigureAwait(false);
+        var sessions = agents ? "the agent sessions are ended" : "agent sessions keep running; 'sindri stop --agents' ends them";
         return stopped.IsError
             ? await output.Error(stopped.Error).ConfigureAwait(false)
-            : await output.Text(string.Create(CultureInfo.InvariantCulture, $"stopped (pid {stopped.Value.Value.Pid}, epoch {stopped.Value.Value.Epoch} released)\n"), 0).ConfigureAwait(false);
+            : await output.Text(string.Create(CultureInfo.InvariantCulture, $"stopped (pid {stopped.Value.Value.Pid}, epoch {stopped.Value.Value.Epoch} released); {sessions}\n"), 0).ConfigureAwait(false);
     }
 
     /// <summary>'sindri views rebuild': starts the control plane if this CLI may (API spec §7), then posts RebuildViews and prints the sequence it recorded.</summary>

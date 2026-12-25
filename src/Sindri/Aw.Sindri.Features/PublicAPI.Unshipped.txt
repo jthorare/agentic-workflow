@@ -877,11 +877,11 @@ Aw.Sindri.Features.StartProcess.StartProcessResponse.Temporal.get -> Aw.Sindri.C
 Aw.Sindri.Features.StartProcess.StartProcessResponse.Temporal.init -> void
 Aw.Sindri.Features.StopProcess.StopProcessRequest
 Aw.Sindri.Features.StopProcess.StopProcessRequest.<Clone>$() -> Aw.Sindri.Features.StopProcess.StopProcessRequest!
-Aw.Sindri.Features.StopProcess.StopProcessRequest.Deconstruct(out Aw.Sindri.Core.Events.StopReason Reason) -> void
+Aw.Sindri.Features.StopProcess.StopProcessRequest.Deconstruct(out Aw.Sindri.Core.Events.StopReason Reason, out bool Agents) -> void
 Aw.Sindri.Features.StopProcess.StopProcessRequest.Equals(Aw.Sindri.Features.StopProcess.StopProcessRequest? other) -> bool
 Aw.Sindri.Features.StopProcess.StopProcessRequest.Reason.get -> Aw.Sindri.Core.Events.StopReason
 Aw.Sindri.Features.StopProcess.StopProcessRequest.Reason.init -> void
-Aw.Sindri.Features.StopProcess.StopProcessRequest.StopProcessRequest(Aw.Sindri.Core.Events.StopReason Reason) -> void
+Aw.Sindri.Features.StopProcess.StopProcessRequest.StopProcessRequest(Aw.Sindri.Core.Events.StopReason Reason, bool Agents = false) -> void
 Aw.Sindri.Features.StopProcess.StopProcessResponse
 Aw.Sindri.Features.StopProcess.StopProcessResponse.<Clone>$() -> Aw.Sindri.Features.StopProcess.StopProcessResponse!
 Aw.Sindri.Features.StopProcess.StopProcessResponse.Deconstruct(out int Pid, out long Epoch, out long? Sequence) -> void
