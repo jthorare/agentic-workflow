@@ -21,6 +21,9 @@ namespace Aw.Sindri.Ui.Tests.Board;
 public sealed class BoardTopLineViewTests
 {
     private static readonly Uri _url = new("http://127.0.0.1:7410/");
+    private static readonly string[] _topLineParts = ["BoardName", "BoardUrgentText", "BoardUrgentButton", "BoardMoreButton", "BoardFacts", "BoardFilterBox", "BoardMenuButton"];
+
+    private static readonly string[] _narrowParts = ["BoardUrgentButton", "BoardMoreButton", "BoardMenuButton"];
 
     private readonly FakeSindriApi _server = new();
 
@@ -70,7 +73,7 @@ public sealed class BoardTopLineViewTests
         {
             Settle(window);
             var strip = Named<Border>(window, "BoardStrip");
-            Rect[] parts = [.. new[] { "BoardName", "BoardUrgentText", "BoardUrgentButton", "BoardMoreButton", "BoardFacts", "BoardFilterBox", "BoardMenuButton" }
+            Rect[] parts = [.. _topLineParts
                 .Select(name => Named<Control>(window, name))
                 .Select(part => new Rect(part.TranslatePoint(default, strip)!.Value, part.Bounds.Size))];
 
@@ -93,7 +96,7 @@ public sealed class BoardTopLineViewTests
         Settle(window);
         var strip = Named<Border>(window, "BoardStrip");
 
-        Assert.All(new[] { "BoardUrgentButton", "BoardMoreButton", "BoardMenuButton" }, name => AssertInside(Named<Control>(window, name), strip));
+        Assert.All(_narrowParts, name => AssertInside(Named<Control>(window, name), strip));
         return Task.CompletedTask;
     }, width: 1000, BoardTopLineSamples.Three);
 

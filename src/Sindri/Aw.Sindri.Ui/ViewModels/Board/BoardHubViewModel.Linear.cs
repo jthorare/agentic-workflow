@@ -119,7 +119,7 @@ internal sealed partial class BoardHubViewModel
             SelectedNewBoardProject = BoardProjectChoice.None;
         }
 
-        OnChanged(nameof(ProjectPillText));
+        Changed(nameof(ProjectPillText), nameof(FactsDetail));
     }
 
     /// <summary>Triggers POST /sindri/boards/{board}/sync-linear and refreshes the active board live.</summary>
@@ -226,7 +226,7 @@ internal sealed partial class BoardHubViewModel
         if (!string.Equals(ActiveProjectKey, clean, StringComparison.Ordinal))
         {
             ActiveProjectKey = clean;
-            Changed(nameof(ActiveProjectKey), nameof(HasProjectLink), nameof(ProjectPillText));
+            Changed(nameof(ActiveProjectKey), nameof(HasProjectLink), nameof(ProjectPillText), nameof(FactsDetail));
         }
 
         if (clean.Length > 0 && !_projectsLoaded && _url is not null)
@@ -242,7 +242,7 @@ internal sealed partial class BoardHubViewModel
         CanFollowAssignments = false;
         SavedCards.Clear();
         OnChanged(nameof(HasSavedCards));
-        Changed(nameof(ActiveProjectKey), nameof(HasProjectLink), nameof(ProjectPillText));
+        Changed(nameof(ActiveProjectKey), nameof(HasProjectLink), nameof(ProjectPillText), nameof(FactsDetail));
     }
 
     private void AddProjectCards(IReadOnlyList<ProjectCardView>? cards, List<BoardProjectChoice> choices, HashSet<string> seen)

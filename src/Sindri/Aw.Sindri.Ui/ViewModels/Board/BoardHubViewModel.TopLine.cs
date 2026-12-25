@@ -74,13 +74,13 @@ internal sealed partial class BoardHubViewModel
         SelectCard(_waiting[(Math.Max(open, 0) + 1) % _waiting.Length]);
     }
 
-    // The order of the Needs-you list (NeedsYouOrder): questions newest first, then what waits longest, then failures, then what is only left behind
+    // The order of the Needs-you list (NeedsYouOrder): questions newest first, then what waits longest, then failures newest first, then what is only left behind
     private void RefreshTopLine(IEnumerable<BoardCardViewModel> all)
     {
         _waiting = [.. all
             .Where(static c => !c.IsDoneColumn && c.WantsYou)
             .OrderBy(Rank)
-            .ThenBy(static c => c.AsksSomething ? -(c.WaitingSince?.UtcTicks ?? 0) : c.WaitingSince?.UtcTicks ?? long.MaxValue)
+            .ThenBy(static c => Rank(c) is 0 or 2 ? -(c.WaitingSince?.UtcTicks ?? 0) : c.WaitingSince?.UtcTicks ?? long.MaxValue)
             .ThenBy(static c => c.Id, StringComparer.Ordinal)];
         Changed(
             nameof(FirstWaiting), nameof(HasWaiting), nameof(NobodyWaits), nameof(UrgentTitle), nameof(UrgentFailedTitle), nameof(UrgentReason), nameof(UrgentName),

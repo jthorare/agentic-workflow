@@ -4,8 +4,7 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 internal sealed partial class BoardCardViewModel
 {
     /// <summary>True when its run or its live session asked something.</summary>
-    internal bool AsksSomething =>
-        HasWaitingQuestion || IsSessionAsking || (IsSessionOnly && string.Equals(SessionState, "asking", StringComparison.OrdinalIgnoreCase));
+    internal bool AsksSomething => HasWaitingQuestion || IsSessionAsking || IsSessionAloneAsking || _status?.NeedsYou == true;
 
     /// <summary>When it began to wait, as the server says it; null when nothing says so.</summary>
     internal DateTimeOffset? WaitingSince => _status?.Since;
@@ -14,6 +13,7 @@ internal sealed partial class BoardCardViewModel
     internal string TopLineReason =>
         HasWaitingQuestion ? Labels.BoardTopAsks(WaitingQuestion)
         : AsksSomething ? Labels.BoardTopAsksForYou
-        : !IsWaiting && !IsFailed && !IsPrBroken ? Labels.BoardTopLeftBehind
-        : " · " + (_status is { } served ? BoardText.Clean(served.Line) : StatusWord);
+        : IsWaiting || IsFailed ? " · " + (_status is { } served ? BoardText.Clean(served.Line) : StatusWord)
+        : IsPrBroken ? " · " + FailedStatusLine()
+        : Labels.BoardTopLeftBehind;
 }
