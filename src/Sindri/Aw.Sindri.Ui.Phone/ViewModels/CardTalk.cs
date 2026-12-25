@@ -264,8 +264,8 @@ internal sealed partial class CardTalk : ObservableObject
     // why: the text was not typed for this agent, so one tap only takes it
     private void AskAgain(string target)
     {
-        (var why, _typedFor) = (WasForAnother ? CardLabels.TapAgain : CardLabels.TapAgainUnseen, target);
-        Note = why;
+        var why = WasForAnother ? CardLabels.TapAgain : CardLabels.TapAgainUnseen;
+        (_typedFor, Note) = (target, why);
         Status = CardLabels.Status(Place.State, ShowsBox, WasForAnother);
     }
 
