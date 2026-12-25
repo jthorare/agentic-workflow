@@ -28,7 +28,6 @@ public static class LimitsResolver
             memory * 8 / 10,
             cores * SandboxUnits.ParsePercent(limits.Cpu ?? SandboxDefaults.Cpu),
             limits.Tasks ?? SandboxDefaults.Tasks,
-            limits.Sessions ?? SandboxDefaults.Sessions,
             TotalBytes(limits.Total, ram),
             SandboxUnits.ParseSize(limits.HomeTmpfs ?? SandboxDefaults.HomeTmpfs),
             Duration(limits.WallGrace ?? SandboxDefaults.WallGrace),

@@ -6,14 +6,14 @@ namespace Aw.Sindri.Features.CheckSandbox;
 
 /// <summary>
 /// Check again (sandbox spec §6, §8): the box probe, the form check, the login probe and a throw-away self-check on a fixture plan, every blocker on one report so the first
-/// run is one visit, not four. When nothing blocks, it lists the parked instances it would resume: oldest first, no more than the free session slots.
+/// run is one visit, not four. When nothing blocks, it lists the parked instances it would resume: oldest first.
 /// </summary>
 /// <param name="sandbox">The mechanism.</param>
 /// <param name="forms">The form check.</param>
 /// <param name="logins">The login probe.</param>
 /// <param name="fixture">The fixture request.</param>
 /// <param name="fixtureLogin">The login the fixture requests carry.</param>
-/// <param name="resume">The parked instances and the free slots.</param>
+/// <param name="resume">The parked instances.</param>
 internal sealed class SandboxChecks(ISandbox sandbox, ISandboxFormCheck forms, ISandboxLoginCheck logins, ISandboxFixture fixture, ISandboxFixtureLogin fixtureLogin, SandboxResumeList resume) : ISandboxChecks
 {
     public async ValueTask<SandboxCheckReport> Run(CancellationToken cancellationToken)

@@ -430,3 +430,7 @@ Aw.Sindri.Core.Profile.WorkflowAgentSettings.MinFreeMemory.get -> string?
 Aw.Sindri.Core.Profile.WorkflowAgentSettings.MinFreeMemory.init -> void
 Aw.Sindri.Core.Launch.MemoryWaits
 const Aw.Sindri.Core.Launch.MemoryWaits.Sentence = "Waits for memory: " -> string!
+Aw.Sindri.Core.Profile.RetiredProfileKeys
+const Aw.Sindri.Core.Profile.RetiredProfileKeys.Fix = "remove the key from the profile" -> string!
+const Aw.Sindri.Core.Profile.RetiredProfileKeys.Name = "profile:retired" -> string!
+static Aw.Sindri.Core.Profile.RetiredProfileKeys.For(Aw.Sindri.Core.Profile.SindriProfile! profile) -> string?

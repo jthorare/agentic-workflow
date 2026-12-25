@@ -41,7 +41,7 @@ public sealed class SandboxWrapLimitsTests : IDisposable
         await File.WriteAllTextAsync(LaunchSecrets.SecretPathFor(secrets, request.Launch), "secret", TestContext.Current.CancellationToken);
         var control = new ControlEndpoint(new Uri("http://127.0.0.1:7480"), Environment.ProcessId, Epoch: 0);
         var launch = new SandboxLaunch(
-            new PassThroughSandbox(), new FileSessionCap(Path.Combine(_dir, "sessions.lock"), new FakeSliceScopes()), new FixedStages(request),
+            new PassThroughSandbox(), new FixedStages(request),
             new SandboxLaunchOptions("systemd-run", new BoxFacts(32L * 1024 * 1024 * 1024, 8), sindriHome, secrets, () => control), new LaunchSecretRegistry());
 
         var prepared = await launch.Prepare(A.LaunchRequest().Unattended(new StepArgs(Model: null, Policy: null, new StepRef("build", "agent"))).Build(), ["claude"], chosenSession: null, TestContext.Current.CancellationToken);

@@ -415,7 +415,7 @@ In the spec's terms tightening needs no re-approval and loosening (a longer limi
 | `memory` | `auto` or a size (`12GiB`) | `auto` | Per-session memory: 20% of RAM, at most 12 GiB |
 | `cpu` | percent, `1%` to `100%` | `50%` | Per-session CPU share of all cores |
 | `tasks` | integer, at least 1 | `2048` | Processes per session |
-| `sessions` | integer, at least 1 | `3` | Concurrent sandboxed sessions |
+| `sessions` | integer | none | Retired: accepted with any number, and it does nothing. Sindri doesn't count agents; a new start waits only for memory (`workflow.agent.minFreeMemory`) or disk. `sindri profile validate` and `sindri doctor` (row `profile:retired`) say so in one line |
 | `total` | percent or a size | `60%` | The parent slice's memory cap, of RAM |
 | `wallGrace` | duration (`m`, `h`, `d`) | `10m` | Added to the Step's `timeout` for the wall limit |
 | `homeTmpfs` | size | `256MiB` | The size of the `$HOME` tmpfs (counts against the scope's memory) |

@@ -17,9 +17,6 @@ public static class SandboxDefaults
     /// <summary>Processes per session.</summary>
     public const int Tasks = 2048;
 
-    /// <summary>Concurrent sandboxed sessions.</summary>
-    public const int Sessions = 3;
-
     /// <summary>The parent slice's memory cap.</summary>
     public const string Total = "60%";
 
