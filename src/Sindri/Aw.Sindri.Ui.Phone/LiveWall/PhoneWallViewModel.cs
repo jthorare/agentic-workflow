@@ -156,7 +156,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         Sync();
     }
 
-    /// <summary>Reads the sessions again. A failed read keeps what shows.</summary>
+    /// <summary>Reads the sessions again. A failed read keeps what shows; one that fails while the wall is off the screen says nothing.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>When the list is in.</returns>
     internal async Task Refresh(CancellationToken cancellationToken)
@@ -164,7 +164,8 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         var read = await _list(cancellationToken).ConfigureAwait(true);
         if (read.IsError)
         {
-            Message = "Couldn't read the sessions: " + read.Error.Message;
+            // why: a read that ran when the link went fails too, and its line would push the pictures down
+            Message = _shown ? "Couldn't read the sessions: " + read.Error.Message : Message;
             return;
         }
 

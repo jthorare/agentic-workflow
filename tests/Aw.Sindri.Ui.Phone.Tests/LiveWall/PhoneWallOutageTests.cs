@@ -6,6 +6,7 @@ using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.Tests.LiveWall;
 
@@ -189,7 +190,7 @@ public sealed class PhoneWallOutageTests : IDisposable
         }
     }
 
-    private sealed class Other : Aw.Sindri.Ui.ViewModels.ObservableObject, IPhoneTab
+    private sealed class Other : ObservableObject, IPhoneTab
     {
         public PhoneCommand Reload { get; } = new(static () => Task.CompletedTask);
     }

@@ -56,7 +56,8 @@ internal sealed partial class PhoneWallViewModel
 
         for (var i = 0; i < wanted.Count; i++)
         {
-            Panes[i].Say(NameOf(wanted[i]), WordOf(wanted[i].State), ToneOf(wanted[i].State));
+            // why: no word claims anything about a session nobody is hearing from
+            Panes[i].Say(NameOf(wanted[i]), _shown ? WordOf(wanted[i].State) : string.Empty, ToneOf(wanted[i].State));
         }
     }
 
@@ -99,10 +100,10 @@ internal sealed partial class PhoneWallViewModel
         return kept.Count <= _columns ? kept : kept.FindAll(s => string.Equals(s.Ref, _selected, StringComparison.Ordinal));
     }
 
-    // no dot says "live" over a picture
+    // no dot says "live" while the wall hears nothing
     private PhoneTone ToneOf(string state) => state switch
     {
-        _ when _kept => PhoneTone.Neutral,
+        _ when !_shown => PhoneTone.Neutral,
         "running" => PhoneTone.Ok,
         "asking" => PhoneTone.Warning,
         _ => PhoneTone.Neutral,
