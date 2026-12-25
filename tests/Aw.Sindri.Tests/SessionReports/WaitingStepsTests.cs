@@ -12,7 +12,6 @@ using Aw.Sindri.Core.Workflow;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Features.SweepLostSessions;
 using Aw.Sindri.Testing;
-using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
 
 namespace Aw.Sindri.Tests.SessionReports;
@@ -25,7 +24,10 @@ public sealed class WaitingStepsTests
     private readonly SessionHarness _s = new();
     private readonly InMemoryWorkflowRunStore _runs;
 
-    public WaitingStepsTests() => _runs = new InMemoryWorkflowRunStore(_s.Views.Slice.Clock);
+    public WaitingStepsTests()
+    {
+        _runs = new InMemoryWorkflowRunStore(_s.Views.Slice.Clock);
+    }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
