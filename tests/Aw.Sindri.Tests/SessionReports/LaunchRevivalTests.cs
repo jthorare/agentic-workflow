@@ -17,9 +17,23 @@ public sealed class LaunchRevivalTests
 
     private LaunchRevival Revival() => new(_s.Files, _s.Liveness, new LaunchViews(_s.Views.Views), _s.Views.Slice.Held, _s.Views.Slice.Store, _s.Views.Slice.Events, _s.Views.Slice.Clock);
 
-    private async Task Lost()
+    [Fact]
+    public async Task A_lost_step_stays_ended_so_it_never_has_a_second_agent()
     {
-        await _s.Started();
+        await Lost(run: "ticket-triage@1:1", node: "build");
+
+        await Revival().Refused(A.FirstLaunchId, _secret, Token);
+        var revived = await Revival().Revive(A.FirstLaunchId, Token);
+
+        Assert.True(revived.IsError);
+        Assert.DoesNotContain(EventTypes.LaunchReturned, Types);
+        Assert.DoesNotContain(EventTypes.LaunchRevived, Types);
+        Assert.True(_s.Files.Verify(A.FirstLaunchId, _secret).IsError);
+    }
+
+    private async Task Lost(string? run = null, string? node = null)
+    {
+        await _s.Started(run: run, node: node);
         _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
         _s.Views.Slice.Clock.Advance(TimeSpan.FromMinutes(5));
         Assert.True(await _s.Events().EndIfSilent(A.FirstLaunchId, Token));
