@@ -129,7 +129,7 @@ public sealed class LinearWorkOnceViewTests : FrameHost
             ["key"] = key,
             ["title"] = "News on " + key,
             ["actor"] = null,
-            ["at"] = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"2025-12-31T23:{59 - i:00}:00Z"),
+            ["at"] = string.Create(CultureInfo.InvariantCulture, $"2025-12-31T23:{59 - i:00}:00Z"),
             ["from"] = null,
             ["to"] = null,
         })]);
