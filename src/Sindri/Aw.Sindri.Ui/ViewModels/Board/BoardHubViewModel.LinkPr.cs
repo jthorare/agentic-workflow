@@ -11,8 +11,6 @@ internal sealed partial class BoardHubViewModel
     private const string PrNumber = "(?<number>[1-9][0-9]{0,8})";
     private const RegexOptions PrOptions = RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture | RegexOptions.NonBacktracking;
 
-    private bool _linkingPr;
-
     /// <summary>What is typed or pasted. A change takes the note away.</summary>
     public string PrDraft
     {
@@ -28,8 +26,11 @@ internal sealed partial class BoardHubViewModel
         }
     } = string.Empty;
 
-    /// <summary>Why the last link didn't happen.</summary>
+    /// <summary>What came of the last link: why it didn't happen, or that it did.</summary>
     public string PrNote { get; private set { Set(ref field, value); Changed(nameof(HasPrNote)); } } = string.Empty;
+
+    /// <summary>True when the note says why nothing was linked, which is drawn in red.</summary>
+    public bool IsPrRefused { get; private set => Set(ref field, value); }
 
     /// <summary>True when there is a note to show.</summary>
     public bool HasPrNote => PrNote.Length > 0;
@@ -63,7 +64,7 @@ internal sealed partial class BoardHubViewModel
     /// <summary>Links the selected card to the typed pull request as its primary one and reads the board again.</summary>
     internal async Task LinkPr(CancellationToken cancellationToken)
     {
-        if (_linkingPr || !CanLinkPr || !ShowLinkPr || _url is not { } url || SelectedCard is not { } card)
+        if (!CanLinkPr || !ShowLinkPr || SelectedCard?.Id is not { } card)
         {
             return;
         }
@@ -71,39 +72,37 @@ internal sealed partial class BoardHubViewModel
         var (reference, unread) = ReadPr(BoardText.Clean(PrDraft));
         if (reference is null)
         {
-            PrNote = unread;
+            SayAboutPr(unread, refused: true);
             return;
         }
 
-        _linkingPr = true;
-        try
-        {
-            await SendPr(url, card, reference, cancellationToken).ConfigureAwait(true);
-        }
-        finally
-        {
-            _linkingPr = false;
-        }
+        await SendLink(new LinkBoardCardBody(card, "pr", reference, Primary: true), note => SayAboutPr(note, refused: true), ShowPrLinked, cancellationToken).ConfigureAwait(true);
     }
 
-    private async Task SendPr(Uri url, BoardCardViewModel card, string reference, CancellationToken cancellationToken)
+    // the note is seen until a read draws the pull request and the row goes; it stays when that read fails
+    private void ShowPrLinked()
     {
-        var linked = await _api.LinkBoardCard(url, new LinkBoardCardBody(card.Id, "pr", reference, Primary: true), cancellationToken).ConfigureAwait(true);
-        var stillOpen = ReferenceEquals(SelectedCard, card);   // another card's text and note are not this answer's
-        if (linked.IsSuccess)
+        ClearPrDraft();
+        if (ShowLinkPr)
         {
-            if (stillOpen)
-            {
-                ClearPrDraft();
-            }
-
-            await Refresh(url, cancellationToken).ConfigureAwait(true);
-        }
-        else if (stillOpen)
-        {
-            PrNote = BoardText.Clean(linked.Error.Message);
+            SayAboutPr(Labels.BoardDetailPrLinked, refused: false);
         }
     }
+
+    // a read that draws the pull request empties the row, so nothing old stands there when the link is removed later
+    private void RefreshLinkPr()
+    {
+        if (ShowLinkPr)
+        {
+            Changed(nameof(ShowLinkPr));
+        }
+        else
+        {
+            ClearPrDraft();
+        }
+    }
+
+    private void SayAboutPr(string note, bool refused) => (IsPrRefused, PrNote) = (refused, note);
 
     private void ClearPrDraft()
     {

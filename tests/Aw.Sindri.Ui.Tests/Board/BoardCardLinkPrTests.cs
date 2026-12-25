@@ -14,6 +14,9 @@ public sealed class BoardCardLinkPrTests
     private const string Unread = "This is no pull request: type owner/name#42 or paste its GitHub address.";
     private const string NoRepo = "This board names no repository: type owner/name#42 or paste the pull request's GitHub address.";
 
+    // the server's own sentence (BoardCards.Links.cs)
+    private const string Held = "pr:acme/api#42 is linked to the card crd_9, which is other work. Nothing was merged: the conflict is on the card crd_1 (sindri board card show crd_1).";
+
     private static readonly Uri _url = new("http://127.0.0.1:7410/");
 
     private readonly FakeSindriApi _server = new();
@@ -35,6 +38,7 @@ public sealed class BoardCardLinkPrTests
     public async Task A_pull_request_is_read_and_linked_as_the_cards_primary_one(string typed, string reference)
     {
         var hub = await Opened(Board("acme/api", Plain("crd_1")));
+        _server.SeedBoards(Board("acme/api", Linked("crd_1", reference)));   // what the server answers after the link
         hub.PrDraft = typed;
 
         await hub.LinkPr(Token);
@@ -84,11 +88,11 @@ public sealed class BoardCardLinkPrTests
     public async Task A_refusal_shows_the_servers_sentence_keeps_the_text_and_goes_when_the_text_changes()
     {
         var hub = await Opened(Board("acme/api", Plain("crd_1")));
-        _server.BoardWriteError = new Error("SND-CARD-001", ErrorKind.Conflict, "acme/api#42 is held by the card crd_9");
+        _server.BoardWriteError = new Error("SND-CARD-001", ErrorKind.Conflict, Held);
         hub.PrDraft = "#42";
 
         await hub.LinkPr(Token);
-        Assert.Equal(("#42", "acme/api#42 is held by the card crd_9", true), (hub.PrDraft, hub.PrNote, hub.ShowLinkPr));
+        Assert.Equal(("#42", Held, true), (hub.PrDraft, hub.PrNote, hub.ShowLinkPr));
 
         hub.PrDraft = "#43";
         Assert.Equal(string.Empty, hub.PrNote);
@@ -155,7 +159,7 @@ public sealed class BoardCardLinkPrTests
 
         var sent = hub.LinkPr(Token);
         await hub.LinkPr(Token);
-        hub.SelectCard(hub.Columns.SelectMany(static c => c.Cards).Single(static c => string.Equals(c.Id, "crd_2", StringComparison.Ordinal)));
+        Open(hub, "crd_2");
         hub.PrDraft = "43";
         answer.SetResult();
         await sent;
@@ -163,6 +167,70 @@ public sealed class BoardCardLinkPrTests
         _ = Assert.Single(_server.LinkedCards);
         Assert.Equal(("43", string.Empty), (hub.PrDraft, hub.PrNote));
     }
+
+    [Fact]
+    public async Task A_link_that_succeeds_for_a_card_that_was_left_keeps_what_is_typed_on_the_open_one()
+    {
+        var hub = await Opened(Board("acme/api", Plain("crd_1"), Plain("crd_2")));
+        var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.HoldBoardCall("link crd_1", answer.Task);
+        hub.PrDraft = "42";
+
+        var sent = hub.LinkPr(Token);
+        Open(hub, "crd_2");
+        hub.PrDraft = "43";
+        answer.SetResult();
+        await sent;
+
+        Assert.Equal(("43", string.Empty), (hub.PrDraft, hub.PrNote));
+    }
+
+    [Fact]
+    public async Task A_press_on_another_card_while_a_link_is_sent_sends_its_own_link()
+    {
+        var hub = await Opened(Board("acme/api", Plain("crd_1"), Plain("crd_2")));
+        var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.HoldBoardCall("link crd_1", answer.Task);
+        hub.PrDraft = "42";
+
+        var sent = hub.LinkPr(Token);
+        Open(hub, "crd_2");
+        hub.PrDraft = "43";
+        await hub.LinkPr(Token);
+        answer.SetResult();
+        await sent;
+
+        Assert.Equal([("crd_1", "acme/api#42"), ("crd_2", "acme/api#43")], _server.LinkedCards.Select(static l => (l.Card, l.Reference)));
+    }
+
+    [Fact]
+    public async Task A_link_whose_read_fails_says_that_it_was_made()
+    {
+        var hub = await Opened(Board("acme/api", Plain("crd_1")));
+        _server.BoardsError = new Error("SND-UI-002", ErrorKind.Unavailable, "Sindri did not answer");
+        hub.PrDraft = "42";
+
+        await hub.LinkPr(Token);
+
+        Assert.Equal((string.Empty, "The pull request is linked. The card shows it when the board is read again.", true), (hub.PrDraft, hub.PrNote, hub.ShowLinkPr));
+    }
+
+    [Fact]
+    public async Task The_note_of_a_link_is_gone_when_the_row_comes_back_later()
+    {
+        var hub = await Opened(Board("acme/api", Plain("crd_1")));
+        _server.SeedBoards(Board("acme/api", Linked("crd_1", "acme/api#42")));
+        hub.PrDraft = "42";
+        await hub.LinkPr(Token);
+        _server.SeedBoards(Board("acme/api", Plain("crd_1")));   // the link was removed on the command line
+
+        await hub.Refresh(_url, Token);
+
+        Assert.Equal((string.Empty, true), (hub.PrNote, hub.ShowLinkPr));
+    }
+
+    private static void Open(BoardHubViewModel hub, string card) =>
+        hub.SelectCard(hub.Columns.SelectMany(static c => c.Cards).Single(c => string.Equals(c.Id, card, StringComparison.Ordinal)));
 
     private async Task<BoardHubViewModel> Opened(ComposedBoardView board)
     {

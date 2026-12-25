@@ -1,9 +1,7 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
-using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Agents;
 using Aw.Sindri.Ui.ViewModels.Board;
 using Aw.Sindri.Ui.Views.Agents;
@@ -17,6 +15,7 @@ internal sealed partial class BoardCardDetailPanel : UserControl
     public BoardCardDetailPanel()
     {
         InitializeComponent();
+        KeepPrFocus();
         DetailChatTerminal.FitChanged += (_, e) => _ = Hub?.FitDetailPane(e.Columns, e.Rows);
         DetailChatTerminal.AttentionChanged += (_, e) => _ = Hub?.AttendDetailPane(e.Attention);
         DetailChatTerminal.WheelScrolled += (_, e) => _ = Hub?.ScrollDetailWheel(e.Lines, e.Column, e.Row);
@@ -35,34 +34,6 @@ internal sealed partial class BoardCardDetailPanel : UserControl
     }
 
     private void OnLinkIssue(object? sender, RoutedEventArgs e) => _ = Hub?.LinkIssue(CancellationToken.None);
-
-    private void OnLinkPr(object? sender, RoutedEventArgs e) => _ = LinkPr();
-
-    private void OnPrKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter)
-        {
-            e.Handled = true;
-            _ = LinkPr();
-        }
-    }
-
-    // after a link the row is gone, so the focus goes to the pull request's Open button; after a refusal it goes back to the text
-    private async Task LinkPr()
-    {
-        if (Hub is not { SelectedCard: { } card } hub)
-        {
-            return;
-        }
-
-        await hub.LinkPr(CancellationToken.None).ConfigureAwait(true);
-        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Visual;
-        var movedOn = focused is { IsEffectivelyVisible: true } and not TopLevel && !DetailPrSection.IsVisualAncestorOf(focused);
-        if (!movedOn && ReferenceEquals(hub.SelectedCard, card))
-        {
-            _ = (hub.ShowLinkPr ? DetailPrBox : (Control)DetailPrOpen).Focus(NavigationMethod.Tab);
-        }
-    }
 
     private void OnReleaseReply(object? sender, RoutedEventArgs e) => _ = Hub?.ReleaseReply(CancellationToken.None);
 

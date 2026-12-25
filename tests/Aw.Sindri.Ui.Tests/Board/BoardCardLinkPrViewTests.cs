@@ -19,7 +19,7 @@ namespace Aw.Sindri.Ui.Tests.Board;
 [Collection(HeadlessWindows.Name)]
 public sealed class BoardCardLinkPrViewTests
 {
-    private const string Refused = "acme/app#42 is held by the card crd_9";
+    private const string Refused = "pr:acme/app#42 is linked to the card crd_9, which is other work. Nothing was merged: the conflict is on the card crd_1 (sindri board card show crd_1).";
 
     private static readonly Uri _url = new("http://127.0.0.1:7410/");
 
@@ -53,6 +53,28 @@ public sealed class BoardCardLinkPrViewTests
         Assert.Equal(("#42", Refused), (box.Text, Named<TextBlock>(window, "DetailPrNote").Text));
         Assert.True(Named<TextBlock>(window, "DetailPrNote").IsEffectivelyVisible);
         Assert.Same(box, window.FocusManager?.GetFocusedElement());
+    });
+
+    [Fact]
+    public Task The_focus_goes_to_Open_when_a_newer_read_draws_the_link_later() => OnPanel(async (window, hub) =>
+    {
+        var first = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var second = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.HoldBoardCall("list", first.Task);
+        _server.SeedBoards(Board("acme/app#42"));
+        Type(window, "#42");
+        Press(window, PhysicalKey.Enter);
+        _server.HoldBoardCall("list", second.Task);
+        var newer = hub.Refresh(_url, Token);
+        first.SetResult();   // the link's own read ends and shows nothing: a newer one was asked for
+        var box = Named<TextBox>(window, "DetailPrBox");
+        await Until(window, () => ReferenceEquals(box, window.FocusManager?.GetFocusedElement()));
+        Assert.StartsWith("The pull request is linked.", Named<TextBlock>(window, "DetailPrNote").Text, StringComparison.Ordinal);
+
+        second.SetResult();
+        await newer;
+        await Until(window, () => ReferenceEquals(Named<Button>(window, "DetailPrOpen"), window.FocusManager?.GetFocusedElement()));
+        Assert.False(Named<StackPanel>(window, "DetailPrSection").IsEffectivelyVisible);
     });
 
     [Fact]
@@ -100,13 +122,31 @@ public sealed class BoardCardLinkPrViewTests
         Dispatcher.UIThread.RunJobs();
     }
 
+    // the answers come back from another thread, so the check waits for the window to settle (5 s at most)
+    private static async Task Until(Window window, Func<bool> holds)
+    {
+        for (var i = 0; i < 250 && !holds(); i++)
+        {
+            await Task.Delay(20, Token);
+            Settle(window);
+        }
+
+        Assert.True(holds());
+    }
+
     private static ComposedBoardView Board(string? pr)
     {
         var served = BoardSamples.Card("crd_1", "In Progress", "Fix the login");
         return BoardSamples.Board([served with { Card = served.Card with { PrimaryPr = pr } }], [], leftBehind: 0, github: null);
     }
 
-    private async Task OnPanel(Action<Window> body) =>
+    private Task OnPanel(Action<Window> body) => OnPanel((window, _) =>
+    {
+        body(window);
+        return Task.CompletedTask;
+    });
+
+    private async Task OnPanel(Func<Window, BoardHubViewModel, Task> body) =>
         _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardCardLinkPrViewTests).Assembly).Dispatch(async () =>
         {
             _server.SeedBoards(Board(pr: null));
@@ -119,7 +159,7 @@ public sealed class BoardCardLinkPrViewTests
                 hub.SelectCard(hub.Columns.SelectMany(static c => c.Cards).Single());
                 Settle(window);
                 FrameFile.Save(window, "link-pr");
-                body(window);
+                await body(window, hub);
             }
             finally
             {
