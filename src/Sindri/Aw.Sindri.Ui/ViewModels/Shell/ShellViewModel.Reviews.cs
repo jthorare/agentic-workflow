@@ -33,13 +33,35 @@ internal sealed partial class ShellViewModel
             CloseSheet();
         }
 
+        (_linkedReview, _linkedReviewConnection) = ((repo, number), Health.ConnectionEpoch);   // before GoTo, so coming to the tab reads nothing
         GoTo(PageId.Reviews);
         ReviewPageOpen = true;
         Changed(nameof(IsReviewPageShown), nameof(IsPagesShown));
+        if (State is ShellState.NotRunning or ShellState.Unreadable)
+        {
+            _linkedReviewConnection = null;
+        }
+
         if (Health.ApiUrl() is { } url)
         {
             _ = ReviewPage.Open(url, repo, number, CancellationToken.None);
         }
+    }
+
+    // The linked pull request and the connection it was asked on (null: asked while Sindri was down or unreadable), so it is read again once Sindri is back.
+    private (string Repo, int Number) _linkedReview;
+    private int? _linkedReviewConnection;
+
+    private Task ReadLinkedReview(Uri url, CancellationToken cancellationToken)
+    {
+        // Only while the page is shown: a read marks the newest commit as seen.
+        if (!ReviewPageOpen || !IsReviews || State is ShellState.NotRunning or ShellState.Unreadable || _linkedReviewConnection == Health.ConnectionEpoch)
+        {
+            return Task.CompletedTask;
+        }
+
+        _linkedReviewConnection = Health.ConnectionEpoch;
+        return ReviewPage.Open(url, _linkedReview.Repo, _linkedReview.Number, cancellationToken);
     }
 
     /// <summary>Closes the review page; the Reviews list shows again.</summary>
@@ -117,6 +139,10 @@ internal sealed partial class ShellViewModel
             if (string.Equals(e.PropertyName, nameof(IsReviews), StringComparison.Ordinal))
             {
                 Reviews.SetShown(IsReviews);
+                if (Health.ApiUrl() is { } url)
+                {
+                    _ = ReadLinkedReview(url, CancellationToken.None);
+                }
             }
         };
         Reviews.PropertyChanged += (_, e) =>
@@ -138,7 +164,11 @@ internal sealed partial class ShellViewModel
     private Uri? _reviewsUrl;
     private int _reviewsConnection = -1;
 
-    private void FollowReviews() => Health.Follow(RefreshReviews);
+    private void FollowReviews()
+    {
+        Health.Follow(RefreshReviews);
+        Health.Follow(ReadLinkedReview);
+    }
 
     private async Task RefreshReviews(Uri url, CancellationToken cancellationToken)
     {
