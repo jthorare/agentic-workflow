@@ -31,6 +31,11 @@ internal sealed partial class ProjectCardViewModel
     /// <summary>"1,204 / 16,384".</summary>
     public string Counter => Labels.ProjectNotesCounter(Draft.Length);
 
+#pragma warning disable CA1822, MA0041 // why: red stub, replaced by the fix
+    /// <summary>True once the draft gets near the limit (#2805 item 7).</summary>
+    public bool ShowsCounter => true;
+#pragma warning restore CA1822, MA0041
+
     /// <summary>True when the draft is longer than the API takes.</summary>
     public bool OverLimit => Draft.Length > Labels.ProjectNotesMax;
 

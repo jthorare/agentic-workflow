@@ -6,7 +6,25 @@ internal sealed partial class ProjectsPageViewModel
     /// <summary>The failed read's code and served detail, for the error line's tooltip; null when the last read worked.</summary>
     public string? ErrorDetail { get; private set => Set(ref field, value); }
 
-#pragma warning disable CA1822, MA0041 // why: a fixed word is a property because the view binds it
+#pragma warning disable CA1822, MA0041 // why: red stub, replaced by the fix
+    /// <summary>The failing sources joined with " · "; empty when none fail.</summary>
+    public string FreshnessProblems => string.Empty;
+
+    /// <summary>The healthy sources and viewer joined with " · "; shown in subtle text beside failing sources.</summary>
+    public string FreshnessOk => string.Empty;
+
+    /// <summary>The failing sources' error codes for a tooltip; null when none.</summary>
+    public string? FreshnessDetail => null;
+
+    /// <summary>The Connect button's words when a failing source needs reconnect; null otherwise.</summary>
+    public string? FreshnessReconnectText => null;
+
+    /// <summary>True when a failing source asks for Connect / Reconnect.</summary>
+    public bool FreshnessNeedsReconnect => false;
+
+    /// <summary>True when a failing source has no reconnect fix and shows Retry.</summary>
+    public bool FreshnessCanRetry => false;
+
     /// <summary>"Retry".</summary>
     public string RetryText => Labels.ProjectsRetry;
 #pragma warning restore CA1822, MA0041
