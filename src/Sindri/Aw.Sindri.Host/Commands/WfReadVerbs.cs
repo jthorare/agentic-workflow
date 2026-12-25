@@ -70,7 +70,7 @@ internal sealed class WfReadVerbs(ControlPlaneClient client, Output output, Func
         }
 
         var answer = await client.Get<ListWorkflowRunsResponse>("/sindri/workflows/" + Uri.EscapeDataString(read.Value.Slug) + "/runs" + read.Value.Query, ct).ConfigureAwait(false);
-        return await Print(answer, args, WfReadText.Runs, ct).ConfigureAwait(false);
+        return await Print(answer, args, a => WfReadText.Runs(a, read.Value.Filter), ct).ConfigureAwait(false);
     }
 
     internal async Task<int> RunShow(string[] args, CancellationToken ct)
@@ -83,9 +83,10 @@ internal sealed class WfReadVerbs(ControlPlaneClient client, Output output, Func
         }
 
         var answer = await client.Get<GetWorkflowRunResponse>("/sindri/workflow-runs/" + Uri.EscapeDataString(run.Value), ct).ConfigureAwait(false);
-        // why: a run's raw is an agent's own text, its terminal's last lines included, so whoever reads it through a pipe gets it fenced, as 'workflow_run_get' does (#6168)
+        // why: a run's raw is an agent's own text, its terminal's last lines included, so whoever reads it through a pipe gets it fenced (#6168).
+        //      A session's answer comes fenced from the server already, and is not wrapped a second time.
         var fence = !(stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected);
-        if (fence && answer.IsSuccess && answer.Value.Value.Nodes.Any(static node => node.Raw is not null))
+        if (fence && answer.IsSuccess && answer.Value.Value.Nodes.Any(static node => node.Raw is not null) && !FencedByServer(answer.Value.Body))
         {
             answer = Fenced(answer.Value);
         }
@@ -142,6 +143,13 @@ internal sealed class WfReadVerbs(ControlPlaneClient client, Output output, Func
         return await Print(answer, args, WfReadText.Docs, ct).ConfigureAwait(false);
     }
 
+    // why: the server marks each object that holds fenced text; a node has no such member of its own, so agent text can't claim it
+    private static bool FencedByServer(ReadOnlyMemory<byte> body)
+    {
+        using var document = JsonDocument.Parse(body);
+        return document.RootElement.GetProperty("nodes").EnumerateArray().Any(static node => node.TryGetProperty(McpFencing.TrustMember, out _));
+    }
+
     private static ApiAnswer<GetWorkflowRunResponse> Fenced(ApiAnswer<GetWorkflowRunResponse> answer)
     {
         using var document = JsonDocument.Parse(answer.Body);
@@ -182,7 +190,7 @@ internal sealed class WfReadVerbs(ControlPlaneClient client, Output output, Func
     }
 
     // why: the four filter flags (#4334) take a value each and go to the route as its query values unchecked; the server refuses what it can't read (SND-GRAPH-134), so the CLI and MCP refuse alike
-    private static Result<(string Slug, string Query)> RunsArgs(string[] args)
+    private static Result<(string Slug, string Query, string Filter)> RunsArgs(string[] args)
     {
         var values = new string?[_runsFlags.Length];
         var rest = new List<string>();
@@ -210,7 +218,9 @@ internal sealed class WfReadVerbs(ControlPlaneClient client, Output output, Func
             return slug.Error;
         }
 
-        (string Slug, string Query) read = (slug.Value, UrlQuery.Of([("status", values[0]), ("since", values[1]), ("until", values[2]), ("before", values[3])]));
+        // why: an empty value is no filter to the server (RunsFilter.Parse), so it is not named either
+        var filter = string.Join(' ', _runsFlags.Zip(values).Where(static f => !string.IsNullOrEmpty(f.Second)).Select(static f => f.First + " " + f.Second));
+        (string Slug, string Query, string Filter) read = (slug.Value, UrlQuery.Of([("status", values[0]), ("since", values[1]), ("until", values[2]), ("before", values[3])]), filter);
         return read;
     }
 

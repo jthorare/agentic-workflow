@@ -20,4 +20,8 @@ internal sealed partial class SindriApiClient
     /// <inheritdoc />
     public Task<Result<StopAcceptedView>> StopSindri(Uri api, CancellationToken cancellationToken) =>
         Call<StopAcceptedView>(api, HttpMethod.Post, ServiceRoutes.Stop, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<StopAcceptedView>> RestartSindri(Uri api, CancellationToken cancellationToken) =>
+        Call<StopAcceptedView>(api, HttpMethod.Post, ServiceRoutes.Restart, cancellationToken);
 }
