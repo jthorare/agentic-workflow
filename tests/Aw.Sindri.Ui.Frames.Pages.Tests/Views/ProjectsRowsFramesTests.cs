@@ -3,6 +3,8 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -66,6 +68,8 @@ public sealed class ProjectsRowsFramesTests : FrameHost
     private static double Left(Control control, Visual ancestor) => control.TranslatePoint(default, ancestor)?.X ?? double.NaN;
 
     private static double Right(Control control, Visual ancestor) => control.TranslatePoint(new Point(control.Bounds.Width, 0), ancestor)?.X ?? double.NaN;
+
+    private static double Bottom(Control control, Visual ancestor) => control.TranslatePoint(new Point(0, control.Bounds.Height), ancestor)?.Y ?? double.NaN;
 
     [Theory]
     [InlineData(1280, 800)]
@@ -184,5 +188,43 @@ public sealed class ProjectsRowsFramesTests : FrameHost
         var (window, shell) = await OnProjects(1000, 700);
 
         Assert.Equal((shell.Projects.SortName, shell.Projects.GroupName), (ToolTip.GetTip(Named<Button>(window, "ProjectsSort")) as string, ToolTip.GetTip(Named<Button>(window, "ProjectsGroup")) as string));
+    });
+
+    [Fact]
+    public Task Escape_outside_the_search_box_clears_the_search_when_no_sheet_is_open() => OnUi(async () =>
+    {
+        var (window, shell) = await OnProjects(1000, 700);
+        shell.Projects.SearchText = "Kitchen";
+        Settle(window);
+        _ = Named<Button>(window, "ProjectsAdd").Focus();
+        Settle(window);
+
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Settle(window);
+
+        Assert.Equal(string.Empty, shell.Projects.SearchText);
+    });
+
+    [Fact]
+    public Task A_short_window_with_a_banner_and_missing_facts_scrolls_the_notices_and_keeps_the_rows_and_keys_on_screen() => OnUi(async () =>
+    {
+        var list = JsonNode.Parse(Served(factsMissing: true))!;   // why: Served builds a JSON document
+        list["empty"] = "Linear and GitHub data unavailable: " + string.Join(' ', Enumerable.Repeat("waiting for the store to recover", 12));
+        list["emptyTone"] = "error";
+        Server.ProjectsAnswer = new RouteAnswer(HttpStatusCode.OK, list.ToJsonString());
+        var (window, shell) = await Connected(width: 1000, height: 600);
+        shell.Projects.SetView(ViewModels.Projects.ProjectView.All);
+        shell.GoTo(PageId.Projects);
+        await Until(window, () => !shell.Projects.IsLoading && shell.Projects.HasRows, "the Projects page never drew its rows");
+        Settle(window);
+
+        var notices = Named<ScrollViewer>(window, "ProjectsNoticesScroll");
+        var scroll = Named<ScrollViewer>(window, "ProjectsScroll");
+        var keys = Named<ItemsControl>(window, "ProjectsKeys");
+
+        Assert.True(notices.IsEffectivelyVisible);
+        Assert.Contains(Named<Border>(window, "ProjectsEmptyCard"), scroll.GetVisualDescendants().OfType<Border>());
+        Assert.True(scroll.Bounds.Height > 0, "the rows scroller collapsed to zero height");
+        Assert.True(Bottom(keys, window) <= window.Bounds.Height + 0.5, "the key hints were pushed past the bottom of the window");
     });
 }
