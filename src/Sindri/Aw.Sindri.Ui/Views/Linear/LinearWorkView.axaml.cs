@@ -18,6 +18,9 @@ internal sealed partial class LinearWorkView : UserControl
     private LinearWorkViewModel? _subscribed;
     private Control? _held;   // the row that last took the focus
     private string? _heldKey;
+    private NavigationMethod _heldMethod;
+    private string? _owed;   // the issue whose row went while the focus was outside this view, as behind its sheet
+    private TopLevel? _top;
 
     public LinearWorkView()
     {
@@ -75,18 +78,34 @@ internal sealed partial class LinearWorkView : UserControl
         _subscribed?.FilterFocusRequested += OnFilterFocusRequested;
     }
 
+    /// <inheritdoc />
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _top = TopLevel.GetTopLevel(this);
+        _top?.AddHandler(GotFocusEvent, OnFocusMoved, RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    /// <inheritdoc />
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _top?.RemoveHandler(GotFocusEvent, OnFocusMoved);
+        (_top, _owed) = (null, null);
+        base.OnDetachedFromVisualTree(e);
+    }
+
     private void OnFocusRequested(object? sender, FocusRequestedEventArgs e) =>
-        Dispatcher.UIThread.Post(() => FocusRow(e.ItemId), DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(() => FocusRow(e.ItemId, NavigationMethod.Tab, e.KeepPlace), DispatcherPriority.Loaded);
 
     // `/`: the first filter takes focus.
     private void OnFilterFocusRequested(object? sender, EventArgs e) =>
         Dispatcher.UIThread.Post(() => LinearFilterBar.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault()?.Focus(NavigationMethod.Tab), DispatcherPriority.Input);
 
     // why: a row goes when its issue moves between the list and the card, or a read replaces it; the keyboard focus it held then goes to the issue's row where it is drawn now
-    private void Hold(Control row, string key)
+    private void Hold(Control row, string key, NavigationMethod method)
     {
         _held?.DetachedFromVisualTree -= OnHeldRowGone;
-        (_held, _heldKey) = (row, key);
+        (_held, _heldKey, _heldMethod) = (row, key, method);
         row.DetachedFromVisualTree += OnHeldRowGone;
     }
 
@@ -98,24 +117,51 @@ internal sealed partial class LinearWorkView : UserControl
         }
     }
 
-    // someone who moved on to another control keeps their place
+    // someone who moved on to another control of the view keeps their place; outside it (the sheet) the row is owed until the focus falls to the page
     private void Refocus(Control gone, string key)
     {
-        var now = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
-        var lost = now is null or TopLevel || (now is Visual visual && TopLevel.GetTopLevel(visual) is null);
-        if (lost && ReferenceEquals(_held, gone))
+        if (_top is not { } top || !ReferenceEquals(_held, gone))
         {
-            FocusRow(key);
+            return;
+        }
+
+        var now = top.FocusManager?.GetFocusedElement();
+        if (now is null or TopLevel || (now is Visual visual && TopLevel.GetTopLevel(visual) is null))
+        {
+            FocusRow(key, _heldMethod, keepPlace: true);
+        }
+        else if (now is Visual other && !this.IsVisualAncestorOf(other))
+        {
+            _owed = key;
+        }
+    }
+
+    // why: the shell gives a closed sheet's focus to the page region when the control that opened it is gone
+    private void OnFocusMoved(object? sender, FocusChangedEventArgs e)
+    {
+        if (_owed is not { } key || e.Source is not Visual at)
+        {
+            return;
+        }
+
+        if (this.IsVisualAncestorOf(at))
+        {
+            _owed = null;
+        }
+        else if (at.IsVisualAncestorOf(this))
+        {
+            _owed = null;
+            Dispatcher.UIThread.Post(() => FocusRow(key, _heldMethod, keepPlace: true), DispatcherPriority.Loaded);
         }
     }
 
     // Focus arriving on a row (a click, Tab) selects it, as in the queue.
-    private void OnRowFocused(object? sender, RoutedEventArgs e)
+    private void OnRowFocused(object? sender, FocusChangedEventArgs e)
     {
         if (sender is Control { DataContext: { } row } control && KeyOf(row) is { } key)
         {
             Work?.Select(key);
-            Hold(control, key);
+            Hold(control, key, e.NavigationMethod);
         }
     }
 
@@ -126,11 +172,23 @@ internal sealed partial class LinearWorkView : UserControl
         _ => null,
     };
 
-    // A list row's title button, or the card's row, takes focus as a key press would, so its ring shows.
-    private void FocusRow(string key) =>
-        this.GetVisualDescendants().OfType<Button>()
-            .FirstOrDefault(b => b.IsEffectivelyVisible && IsRowButton(b) && b.DataContext is { } row && string.Equals(KeyOf(row), key, StringComparison.Ordinal))
-            ?.Focus(NavigationMethod.Tab);
+    // A list row's title button, or the card's row, takes the focus. A row that only moved keeps the page where it is (keepPlace), and the focus the way it came: no ring after a click.
+    private void FocusRow(string key, NavigationMethod method, bool keepPlace)
+    {
+        var button = this.GetVisualDescendants().OfType<Button>()
+            .FirstOrDefault(b => b.IsEffectivelyVisible && IsRowButton(b) && b.DataContext is { } row && string.Equals(KeyOf(row), key, StringComparison.Ordinal));
+        if (button is null)
+        {
+            return;
+        }
+
+        List<(ScrollViewer Scroller, Vector Offset)> places = keepPlace ? [.. button.GetVisualAncestors().OfType<ScrollViewer>().Select(static s => (s, s.Offset))] : [];
+        _ = button.Focus(method);
+        foreach (var (scroller, offset) in places)
+        {
+            scroller.Offset = offset;
+        }
+    }
 
     private static bool IsRowButton(Button button) =>
         string.Equals(button.Name, "LinearRowTitle", StringComparison.Ordinal) || string.Equals(button.Name, "LinearSinceRowOpen", StringComparison.Ordinal);

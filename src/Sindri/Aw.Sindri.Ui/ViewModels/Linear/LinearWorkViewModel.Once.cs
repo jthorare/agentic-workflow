@@ -28,6 +28,7 @@ internal sealed partial class LinearWorkViewModel
     {
         var group = new LinearSinceGroupViewModel(heading);
         group.ShownRows.CollectionChanged += (_, _) => ListEachOnce();   // Show all takes more issues into the card
+        group.Toggled += (_, _) => DrawAnew();   // Show fewer can take the selected one off the page; asked once the rows are patched
         return group;
     }
 }

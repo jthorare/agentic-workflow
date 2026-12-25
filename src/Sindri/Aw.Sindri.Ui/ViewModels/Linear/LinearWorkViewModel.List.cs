@@ -136,11 +136,17 @@ internal sealed partial class LinearWorkViewModel
         var added = page.Rows.Select(Row).ToList();
         var group = mine ? Mine : Teams;
         group.Append(added, page.Total);
+        EnrichStrip();   // the page can hold an issue the card shows
         (_mineNext, _teamsNext) = mine ? (page.Next, _teamsNext) : (_mineNext, page.Next);
         OnChanged(nameof(HasMore));
         if (added.Find(group.ShownRows.Contains) is { } drawn)   // the card may show the first new ones, or all of them
         {
             FocusRequested?.Invoke(this, new FocusRequestedEventArgs(drawn.Key, onlyIfLost: false));
+        }
+        else if (!HasMore && added.Count > 0)
+        {
+            // the button goes with the last page: the card's row of the first new issue takes the focus, and the page stays
+            FocusRequested?.Invoke(this, new FocusRequestedEventArgs(added[0].Key, onlyIfLost: false, keepPlace: true));
         }
     }
 
