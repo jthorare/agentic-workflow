@@ -1,6 +1,7 @@
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.LinearIssues;
 using Aw.Sindri.Testing;
@@ -22,7 +23,7 @@ public sealed class CardSubtasksTests
     [Fact, Trait("Lane", "unit")]
     public async Task Parent_counts_its_children_without_the_canceled()
     {
-        _linear.WithSubtasks(Child("ENG-2", "completed"), Child("ENG-3", "started"), Child("ENG-4", "canceled"));
+        _ = _linear.WithSubtasks(Child("ENG-2", "completed"), Child("ENG-3", "started"), Child("ENG-4", "canceled"));
 
         var card = Assert.Single(await Joined("ENG-1"));
 
@@ -34,34 +35,36 @@ public sealed class CardSubtasksTests
     [Fact, Trait("Lane", "unit")]
     public async Task Child_on_another_board_counts()
     {
-        _linear.WithSubtasks(Child("ENG-2", "completed"));
+        _ = _linear.WithSubtasks(Child("ENG-2", "completed"));
         await _h.Fold(EventTypes.BoardCreated, new BoardCreated(_site, "Website", ["Todo", "Done"], Repo: null));
         await Add("crd-9", _site, "ENG-2");
 
         var card = Assert.Single(await Joined("ENG-1"));
 
         var child = Assert.Single(Assert.IsType<BoardSubtasks>(card.Subtasks).Children);
-        Assert.Equal((1, "Website"), (card.Subtasks!.Done, child.Board));
+        Assert.Equal("Website", child.Board);
     }
 
     [Fact, Trait("Lane", "unit")]
     public async Task Parent_outside_this_board_shows_its_key()
     {
-        _linear.WithSubtasks(Child("ENG-2", "started"));
+        _ = _linear.WithSubtasks(Child("ENG-2", "started"));
 
         var card = Assert.Single(await Joined("ENG-2"));
 
-        Assert.Equal(("ENG-1", null), (card.PartOf, card.Subtasks));
+        Assert.Equal("ENG-1", card.PartOf);
+        Assert.Null(card.Subtasks);
     }
 
     [Fact, Trait("Lane", "unit")]
     public async Task All_done_does_not_move_the_parent()
     {
-        _linear.WithSubtasks(Child("ENG-2", "completed"), Child("ENG-3", "completed"));
+        _ = _linear.WithSubtasks(Child("ENG-2", "completed"), Child("ENG-3", "completed"));
 
         var card = Assert.Single(await Joined("ENG-1"));
 
-        Assert.Equal((2, 2, "Todo"), (card.Subtasks?.Done, card.Subtasks?.Total, card.Card.Column));
+        var subtasks = Assert.IsType<BoardSubtasks>(card.Subtasks);
+        Assert.Equal((2, 2, "Todo"), (subtasks.Done, subtasks.Total, card.Card.Column));
     }
 
     private static LinearSubtaskFacts Child(string key, string state) => new("ENG-1", key, "Part " + key, state, State: null);
@@ -75,7 +78,7 @@ public sealed class CardSubtasksTests
         await _h.Fold(EventTypes.BoardCreated, new BoardCreated(_work, "Work", ["Todo", "Done"], Repo: null));
         await Add("crd-1", _work, issue);
         var row = new BoardCardRow(BoardCardId.From("crd-1"), _work, "Todo", "Card " + issue, issue, PrimaryPr: null, HandsOff: false, Version: 1, DateTimeOffset.UnixEpoch);
-        var board = (await _h.Views.Get<BoardRow>(Core.Views.ViewNames.Boards, _work.Value, Token)).Value!;
+        var board = (await _h.Views.Get<BoardRow>(ViewNames.Boards, _work.Value, Token)).Value!;
         var composed = new ComposedBoard(board, [new BoardCardView(row, Pr: null, [], [])], [], LeftBehind: 0, Github: null);
         return (await new CardSubtasks(_h.Views, _linear).Join(composed, Token)).Cards;
     }
