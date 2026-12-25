@@ -43,7 +43,7 @@ internal sealed partial class BoardSettingsPanel : UserControl
     private async Task SaveColumns()
     {
         if (Hub is not { } hub) { return; }
-        await hub.SaveColumnsAsync(CancellationToken.None);
+        await hub.SaveColumnsAsync(CancellationToken.None).ConfigureAwait(true);
         if (hub.HasColumnsError) { Dispatcher.UIThread.Post(() => this.FindControl<TextBlock>("SettingsColumnsErrorText")?.BringIntoView(), DispatcherPriority.Loaded); }
     }
 

@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Automation;
-using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Interactivity;
@@ -101,7 +100,7 @@ public sealed class BoardIconAndColumnsViewTests
         await hub.OpenSettingsAsync(Token);
         Settle(window);
         string[] stored = [.. hub.EditableColumns.Select(static c => c.Name)];
-        _server.BoardWriteError = new Error("SND-CLI-001", ErrorKind.Validation, "Move cards out of 'In Progress' before removing it");
+        _server.BoardWriteError = new Error("SND-CLI-001", ErrorKind.Invalid, "Move cards out of 'In Progress' before removing it");
         hub.RemoveDraftColumn(hub.EditableColumns.Single(static c => string.Equals(c.Name, "In Progress", StringComparison.Ordinal)));
         Settle(window);
 
