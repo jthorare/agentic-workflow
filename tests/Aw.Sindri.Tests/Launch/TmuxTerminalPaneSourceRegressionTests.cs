@@ -286,7 +286,7 @@ public sealed class TmuxTerminalPaneSourceRegressionTests : IDisposable
             "    ;;",
             "  *\" %1 #{pid} \"*)",   // which server answers
             $"    if [ -f '{logPath}.unclear' ]; then cat '{logPath}.unclear'; exit $(wc -c < '{logPath}.unclear'); fi",
-            "    echo 2000",   // the pid of the default facts line: its tenth number
+            $"    echo {factsLine.Split(' ')[9]}",   // the pid of the facts line: its tenth number
             "    exit 0",
             "    ;;",
             "  *\" display-message \"*)",

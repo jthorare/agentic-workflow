@@ -217,6 +217,10 @@ internal sealed partial class TmuxControlHub(TmuxHostOptions options, TimeProvid
         if (attached)
         {
             attachment.ServerPid = await ServerOf(attachment.Client, viewed).ConfigureAwait(false);
+            if (attachment.ServerPid == 0)
+            {
+                attachment.End();   // never used as it is; a new client after the pause is asked again
+            }
         }
 
         attachment.UpAt = attached ? time.GetTimestamp() : null;
