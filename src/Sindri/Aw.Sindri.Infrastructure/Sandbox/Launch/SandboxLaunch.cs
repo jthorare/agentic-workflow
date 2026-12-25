@@ -4,7 +4,6 @@ using Aw.Kernel.Json;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
-using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Infrastructure.Launch;
@@ -12,10 +11,10 @@ using Aw.Sindri.Infrastructure.Launch;
 namespace Aw.Sindri.Infrastructure.Sandbox.Launch;
 
 /// <summary>
-/// The launcher's sandbox step (sandbox spec §12 SB-5a) for one unattended launch: probe, then, under the session cap, request, plan, session home, egress, self-check and wrap,
+/// The launcher's sandbox step (sandbox spec §12 SB-5a) for one unattended launch: probe, then request, plan, session home, egress, self-check and wrap,
 /// inside a systemd scope. A failure after the plan discards what the wrap left and releases the launch's parts; <see cref="Release"/> does the same at the end of a session.
 /// </summary>
-internal sealed class SandboxLaunch(ISandbox sandbox, ISessionCap cap, ISandboxLaunchStages stages, SandboxLaunchOptions options, LaunchSecretRegistry secrets) : ISandboxLaunch
+internal sealed class SandboxLaunch(ISandbox sandbox, ISandboxLaunchStages stages, SandboxLaunchOptions options, LaunchSecretRegistry secrets) : ISandboxLaunch
 {
     private static readonly TimeSpan _fallbackLongMax = TimeSpan.FromHours(2);   // workflow.steps.longMax's default when no profile is approved
     private const string LaunchSecretVariable = "AW_SINDRI_LAUNCH_SECRET";
@@ -38,26 +37,13 @@ internal sealed class SandboxLaunch(ISandbox sandbox, ISessionCap cap, ISandboxL
             return asked.Error;
         }
 
-        var limit = asked.Value.Settings?.Limits?.Sessions ?? SandboxDefaults.Sessions;
-        var prepared = await cap.Start(limit, ct => Confine(asked.Value, argv, ct), cancellationToken).ConfigureAwait(false);
-        if (prepared.IsError && request.Attended && string.Equals(prepared.Error.Code, SindriErrors.LaunchSessionWait.Code, StringComparison.Ordinal))
-        {
-            prepared = AttendedFull(prepared.Error);   // a person can close a session: said at once, not a wait
-        }
-
+        var prepared = await Confine(asked.Value, argv, cancellationToken).ConfigureAwait(false);   // why: no count of sessions: only low memory or a nearly full disk holds a start, and the launcher asks that before this step
         if (prepared.IsError)
         {
             await Undo(request.Launch, CancellationToken.None).ConfigureAwait(false);
         }
 
         return prepared;
-    }
-
-    private static Error AttendedFull(Error full)
-    {
-        var values = SandboxBlocker.Of(full).Values;
-        var text = SandboxCopy.For(full.Code, SandboxReasons.Sessions, source: null, values, attended: true)?.Text ?? full.Message;
-        return SandboxRefusal.For(SindriErrors.LaunchSessionWait, SandboxReasons.Sessions, text, details: values);
     }
 
     /// <inheritdoc/>

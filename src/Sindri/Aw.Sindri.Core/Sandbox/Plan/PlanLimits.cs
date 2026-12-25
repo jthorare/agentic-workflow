@@ -5,7 +5,6 @@ namespace Aw.Sindri.Core.Sandbox.Plan;
 /// <param name="MemoryHighBytes">Where the session is throttled (80% of the ceiling).</param>
 /// <param name="CpuQuotaPercent">CPU quota in percent of one CPU (cores times the share).</param>
 /// <param name="TasksMax">The process limit.</param>
-/// <param name="Sessions">The cap on concurrent sessions.</param>
 /// <param name="TotalMemoryBytes">The parent slice's memory ceiling.</param>
 /// <param name="HomeTmpfsBytes">The size of the home tmpfs.</param>
 /// <param name="WallGrace">Added to the Step's timeout.</param>
@@ -17,7 +16,6 @@ public sealed record PlanLimits(
     long MemoryHighBytes,
     int CpuQuotaPercent,
     int TasksMax,
-    int Sessions,
     long TotalMemoryBytes,
     long HomeTmpfsBytes,
     TimeSpan WallGrace,

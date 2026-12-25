@@ -16,12 +16,12 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 namespace Aw.Sindri.Infrastructure.Sandbox.Launch;
 
 /// <summary>
-/// The one switch that turns the sandbox on (sandbox spec §12 SB-5a, SB12): on Linux the bubblewrap sandbox, its owner-copy login source and the concurrent-session cap
+/// The one switch that turns the sandbox on (sandbox spec §12 SB-5a, SB12): on Linux the bubblewrap sandbox, and its owner-copy login source
 /// replace the 'UnavailableSandbox' Core registers; on macOS Seatbelt does; everywhere else a refusing sandbox step is registered, so no Step runs unconfined and every launch is refused with SND-LAUNCH-014.
 /// </summary>
 public static class PlatformSandboxServiceCollectionExtensions
 {
-    /// <summary>The slice every Step's systemd scope lives in, below the user manager's cgroup directory (the cap counts '*.scope' directories there).</summary>
+    /// <summary>The slice every Step's systemd scope lives in, below the user manager's cgroup directory.</summary>
     private const string SliceCgroupPath = "sindri.slice/sindri-steps.slice";
 
     /// <summary>Registers the product's sandbox for this platform.</summary>
@@ -49,7 +49,6 @@ public static class PlatformSandboxServiceCollectionExtensions
         return services
             .AddSindriBubblewrapSandbox(environment)
             .AddSingleton<ISliceScopes>(new CgroupSliceScopes(SliceDirectory(uid)))
-            .AddSingleton<ISessionCap>(sp => new FileSessionCap(LockFile(sp.GetRequiredService<SindriSettings>().Home), sp.GetRequiredService<ISliceScopes>()))
             .AddSingleton<ISandboxFixture>(sp => new LinuxSandboxFixture(sp.GetRequiredService<SindriSettings>().Home, environment, sp.GetRequiredService<ISandboxProcesses>(), sp.GetRequiredService<ISandboxMachine>()))
             .AddSingleton<SystemEgressNetwork>()
             .AddSingleton(sp => new EgressService(
@@ -58,7 +57,7 @@ public static class PlatformSandboxServiceCollectionExtensions
             .AddSingleton<ISandboxLaunchStages>(StagesFor)
             .AddSingleton<ISandboxLaunchInputs>(sp => InputsFor(sp, environment))
             .AddSandboxVerbs(environment)
-            .AddSingleton<ISandboxLaunch>(sp => new SandboxLaunch(sp.GetRequiredService<ISandbox>(), sp.GetRequiredService<ISessionCap>(), sp.GetRequiredService<ISandboxLaunchStages>(), LaunchOptions(sp, environment), sp.GetRequiredService<LaunchSecretRegistry>()));
+            .AddSingleton<ISandboxLaunch>(sp => new SandboxLaunch(sp.GetRequiredService<ISandbox>(), sp.GetRequiredService<ISandboxLaunchStages>(), LaunchOptions(sp, environment), sp.GetRequiredService<LaunchSecretRegistry>()));
     }
 
     private static SandboxLaunchStages StagesFor(IServiceProvider sp) =>
@@ -103,7 +102,6 @@ public static class PlatformSandboxServiceCollectionExtensions
                     launch => registry.Get(launch)?.ProxyPort, SandboxPaths.SeatbeltTemp);
             })
             .AddSingleton<ISliceScopes>(sp => new ProcessGroupSliceScopes(ProcessGroupFiles.Directory(sp.GetRequiredService<LauncherOptions>().LaunchDirectory)))
-            .AddSingleton<ISessionCap>(sp => new FileSessionCap(LockFile(sp.GetRequiredService<SindriSettings>().Home), sp.GetRequiredService<ISliceScopes>()))
             .AddSingleton<SystemEgressNetwork>()
             .AddSingleton(sp => new EgressService(
                 sp.GetRequiredService<SystemEgressNetwork>(), sp.GetRequiredService<SystemEgressNetwork>(), environment, EgressLogDirectory(sp.GetRequiredService<SindriSettings>().Home)))
@@ -111,11 +109,11 @@ public static class PlatformSandboxServiceCollectionExtensions
             .AddSingleton<ISandboxLaunchStages>(StagesFor)
             .AddSingleton<ISandboxLaunchInputs>(sp => InputsFor(sp, environment))
             .AddSingleton<ISandboxLogin>(sp => new SandboxLoginRunner(sp.GetRequiredService<SindriSettings>().Home, environment))
-            .AddSingleton<ISandboxExec>(ExecMac)   // why: the same group files the launch counts, so exec counts against the session cap
+            .AddSingleton<ISandboxExec>(ExecMac)
             .AddSingleton<ISandboxLaunch>(sp =>
             {
                 var pgroups = ProcessGroupFiles.Directory(sp.GetRequiredService<LauncherOptions>().LaunchDirectory);
-                return new SandboxLaunch(sp.GetRequiredService<ISandbox>(), sp.GetRequiredService<ISessionCap>(), sp.GetRequiredService<ISandboxLaunchStages>(), LaunchOptions(sp, environment) with
+                return new SandboxLaunch(sp.GetRequiredService<ISandbox>(), sp.GetRequiredService<ISandboxLaunchStages>(), LaunchOptions(sp, environment) with
                 {
                     Scope = (launch, _, inner) => ProcessGroupScopeArgv.Prepare(pgroups, launch.Value, inner),
                     UnitFor = static launch => launch.Value,
@@ -134,7 +132,7 @@ public static class PlatformSandboxServiceCollectionExtensions
     {
         var machine = sp.GetRequiredService<ISandboxMachine>();
         return new SandboxExec(
-            sp.GetRequiredService<ISandbox>(), sp.GetRequiredService<ISessionCap>(), sp.GetRequiredService<EgressService>(), sp.GetRequiredService<IApprovedProfile>(),
+            sp.GetRequiredService<ISandbox>(), sp.GetRequiredService<EgressService>(), sp.GetRequiredService<IApprovedProfile>(),
             new BoxFacts(machine.RamBytes, machine.Cores), platform,
             () => sp.GetRequiredService<LauncherOptions>().LaunchDirectory);   // why: lazily, so a container without the launcher can still resolve the exec
     }
@@ -200,9 +198,4 @@ public static class PlatformSandboxServiceCollectionExtensions
     /// <param name="sindriHome">$AW_SINDRI_HOME.</param>
     /// <returns>'&lt;home&gt;/sandbox/egress'.</returns>
     internal static string EgressLogDirectory(string sindriHome) => Path.Combine(sindriHome, "sandbox", "egress");
-
-    /// <summary>Gets the lock file the session cap takes, under Sindri's real home.</summary>
-    /// <param name="sindriHome">$AW_SINDRI_HOME.</param>
-    /// <returns>'&lt;home&gt;/locks/sessions.lock'.</returns>
-    internal static string LockFile(string sindriHome) => Path.Combine(sindriHome, "locks", "sessions.lock");
 }

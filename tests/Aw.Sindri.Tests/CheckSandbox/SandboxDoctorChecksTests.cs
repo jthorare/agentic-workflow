@@ -89,9 +89,9 @@ public sealed class SandboxDoctorChecksTests
     }
 
     [Fact]
-    public async Task Limits_say_sessions_times_memory_against_the_machine()
+    public async Task Limits_say_one_agents_memory_against_the_machine_and_count_no_sessions()
     {
-        var rows = await Run(new Report(), settings: new SandboxSettings(Limits: new SandboxLimits(Memory: "12GiB", Sessions: 3)));
+        var rows = await Run(new Report(), settings: new SandboxSettings(Limits: new SandboxLimits(Memory: "12GiB", Sessions: 100)));
 
         var row = Row(rows, "sandbox:limits");
         Assert.Equal(CheckState.Ok, row.State);
@@ -99,9 +99,9 @@ public sealed class SandboxDoctorChecksTests
     }
 
     [Fact]
-    public async Task Limits_warn_when_the_sessions_would_not_fit_in_the_machine()
+    public async Task Limits_warn_when_one_agents_memory_is_more_than_the_machine_has()
     {
-        var rows = await Run(new Report(), settings: new SandboxSettings(Limits: new SandboxLimits(Memory: "12GiB", Sessions: 3)), ramGib: 16);
+        var rows = await Run(new Report(), settings: new SandboxSettings(Limits: new SandboxLimits(Memory: "32GiB")), ramGib: 16);
 
         var row = Row(rows, "sandbox:limits");
         Assert.Equal(CheckState.Warn, row.State);

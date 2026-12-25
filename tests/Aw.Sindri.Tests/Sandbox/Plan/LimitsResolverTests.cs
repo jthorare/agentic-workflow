@@ -71,13 +71,12 @@ public sealed class LimitsResolverTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void Defaults_are_sixty_percent_total_2048_tasks_3_sessions_and_a_256MiB_home()
+    public void Defaults_are_sixty_percent_total_2048_tasks_and_a_256MiB_home()
     {
         var limits = LimitsResolver.Resolve(Step());
 
         Assert.Equal(32 * Gib * 60 / 100, limits.TotalMemoryBytes);
         Assert.Equal(2048, limits.TasksMax);
-        Assert.Equal(3, limits.Sessions);
         Assert.Equal(256L * 1024 * 1024, limits.HomeTmpfsBytes);
         Assert.Equal(TimeSpan.FromMinutes(10), limits.WallGrace);
         Assert.Equal(TimeSpan.FromHours(24), limits.ParkMax);
