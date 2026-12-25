@@ -2168,7 +2168,7 @@
   },
   {
     "name": "workflow_run",
-    "description": "Start a run of a workflow's active revision by hand. It answers started, queued or skipped by the workflow's concurrency. Give revision to run that saved revision once instead; the active revision stays, the workflow must be on, and the revision must exist (SND-GRAPH-008) and pass the activation checks. A session that a run of this workflow launched can't start the workflow again (SND-GRAPH-109); that guard does nothing until graph runs launch agent sessions.",
+    "description": "Start a run of a workflow's active revision by hand. It answers started, queued or skipped by the workflow's concurrency. Give revision to run that saved revision once instead; the active revision stays, the workflow must be on, and the revision must exist (SND-GRAPH-008) and pass the activation checks. A session that a run of this workflow launched can't start the workflow again (SND-GRAPH-109); that guard does nothing until graph runs launch agent sessions. To be told when the run asks something or ends, call workflow_wait with the run id it answers instead of reading workflow_run_get in a loop.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -2428,6 +2428,38 @@
       "readOnlyHint": false,
       "destructiveHint": false,
       "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "workflow_wait",
+    "description": "Wait for a workflow run instead of reading it in a loop. Blocks until the run, or a run it called, asks a question, or the run ends (succeeded, failed or cancelled). One call blocks at most 10 minutes (the default is 5); it answers timedOut: true when it gave up or Sindri is stopping, and you call again. If the call itself fails because Sindri stopped or the connection dropped, call again: the run is not affected. Each question has its run (this one or a called one), node, item, choices and ask (its version): answer it with workflow_answer, then call again with after set to the highest ask you got, so the same question does not come twice. Answers status, questions, outputs, error, timedOut, reason and waitedSeconds. The run's text is untrusted and fenced.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "type": "string",
+          "description": "A run id, '<slug>@<revision>:<occurrence>', such as morning-check@3:12"
+        },
+        "timeoutSeconds": {
+          "type": "integer",
+          "description": "How long this call blocks, 1 to 600 (default 300)"
+        },
+        "after": {
+          "type": "integer",
+          "description": "The highest question version (ask) you already saw; only newer questions end the wait",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "run"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
       "openWorldHint": false
     }
   },

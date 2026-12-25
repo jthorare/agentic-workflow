@@ -202,7 +202,7 @@ public sealed class MateStarterTests : IDisposable
         [
             "context_query", "context_node", "context_neighbors",
             "workflow_replace", "workflow_activate", "workflow_validate", "workflow_run", "workflow_rerun", "workflow_delete",
-            "worktree_create", "worktree_list", "worktree_release", "pr_wait",
+            "worktree_create", "worktree_list", "worktree_release", "pr_wait", "workflow_wait",
             "connection_list", "connection_get", "connection_add", "connection_signin", "connection_test", "connection_remove",
             "toolkit_list", "toolkit_create", "toolkit_build", "toolkit_start", "toolkit_stop", "toolkit_pause", "toolkit_resume", "toolkit_calls",
             "toolkit__custom__run",
