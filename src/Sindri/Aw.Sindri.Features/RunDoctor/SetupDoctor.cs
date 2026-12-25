@@ -50,7 +50,7 @@ internal sealed class SetupDoctor(ISetupFacts facts, IRepoHookStates? hooks = nu
     // why: Sindri never changes a hook that is the repo's own, so only its owner can add the two parts of the check. The scan is found by its command; a refusal of main has no fixed text to look for.
     private static DoctorCheck PushLine(RepoHookState state) => state.OwnPrePushScans
         ? new("pre-push:" + state.Repo, CheckState.Ok, "the repo's own pre-push hook runs the secret scan; Sindri can't check that it refuses a push to main", Fix: null)
-        : new("pre-push:" + state.Repo, CheckState.Warn, "the repo has its own pre-push hook, so Sindri's push check is not installed", $"make the pre-push hook in {state.Path} refuse a push to main, and run '{RepoHookState.PrePushScan} <local sha>:<remote sha> || exit 1' for each pushed ref");
+        : new("pre-push:" + state.Repo, CheckState.Warn, "the repo has its own pre-push hook, so Sindri's push check is not installed", $"make the pre-push hook in {state.Path} refuse a push to main, and run '{RepoHookState.PrePushScan} <local sha>:<remote sha> || exit 1' for each pushed ref that is not a delete");
 
     private static string Install(RepoHookState state) => "sindri scrub --install-pre-commit --repo " + state.Path;
 

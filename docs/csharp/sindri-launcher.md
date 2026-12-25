@@ -382,7 +382,7 @@ The launcher writes a `pre-push` hook (marker `# aw-sindri pre-push guard (LN-LC
 `AW_SINDRI_WORKTREE` is set, so your own pushes pass. It refuses a push to `main`, `master` or the remote's default branch, and a push whose commits
 `sindri scrub --pushed` doesn't pass (or when `sindri` isn't on `PATH`). It replaces the earlier hook with the same marker, which refused every Step push with
 `SND-LAUNCH-023`. A repo with its own `pre-push` hook keeps it, and Sindri's two checks don't run there. `sindri doctor` then warns on the line `pre-push:<repo>`, and its fix names both checks:
-refuse a push to `main`, and run `sindri scrub --pushed <local sha>:<remote sha> || exit 1` for each pushed ref. The warning goes when a line of the hook that is not a comment
+refuse a push to `main`, and run `sindri scrub --pushed <local sha>:<remote sha> || exit 1` for each pushed ref that is not a delete. The warning goes when a line of the hook that is not a comment
 holds `sindri scrub --pushed`. The line is then ok and says that the doctor can't check the refusal of `main`. `git push --no-verify` skips the hook.
 With `sandbox.mode` on, pushes follow [sindri-sandbox.md](sindri-sandbox.md) instead.
 

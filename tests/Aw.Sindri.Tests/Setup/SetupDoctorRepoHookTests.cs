@@ -60,7 +60,7 @@ public sealed class SetupDoctorRepoHookTests
         var check = Assert.Single(checks, static c => c.Name.StartsWith("pre-push:", StringComparison.Ordinal));
         Assert.Equal(("pre-push:demo", CheckState.Warn), (check.Name, check.State));
         Assert.Equal("the repo has its own pre-push hook, so Sindri's push check is not installed", check.Detail);
-        Assert.Equal("make the pre-push hook in /work/demo refuse a push to main, and run 'sindri scrub --pushed <local sha>:<remote sha> || exit 1' for each pushed ref", check.Fix);
+        Assert.Equal("make the pre-push hook in /work/demo refuse a push to main, and run 'sindri scrub --pushed <local sha>:<remote sha> || exit 1' for each pushed ref that is not a delete", check.Fix);
     }
 
     [Fact, Trait("Lane", "unit")]
