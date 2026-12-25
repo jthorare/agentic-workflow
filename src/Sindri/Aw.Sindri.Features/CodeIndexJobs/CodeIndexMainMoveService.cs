@@ -20,6 +20,7 @@ namespace Aw.Sindri.Features.CodeIndexJobs;
 /// job of key 'index:&lt;repo&gt;' as itself, through the command chain. Each repo is decided on its own by <see cref="MainMoveDecision"/> (a running build first, then nothing when the index is at the head, then the
 /// backoff after failures in a row; a build a restart interrupted is no failure, and the next tick starts it again). A layer that became buildable
 /// (found by the facade's probe) starts a layers-only build at the same commit. Embeddings are not this service's: the 'code-index-embed' service finishes them (spec §6.3). A repo on a feature branch is built at the default branch's tip (#3181, #5614); one with no default branch commit starts nothing and is named in the summary.
+/// A build of a moved main waits as <see cref="BuildPace"/> says, unless a person or a session asked for the run.
 /// Three failed builds in a row for a repo that still needs one fail the run (needs-you 'failure:service:code-index-main-move'). A tick reads the heads, the stored index heads and the jobs once.
 /// </summary>
 /// <param name="scopes">The profile's scope and the caller.</param>
@@ -27,10 +28,10 @@ namespace Aw.Sindri.Features.CodeIndexJobs;
 /// <param name="heads">The repos' live heads.</param>
 /// <param name="jobs">The 'jobs' view.</param>
 /// <param name="start">The BuildCodeIndex command chain.</param>
-/// <param name="sightings">Since when each repo has been behind, for the pacing of builds.</param>
+/// <param name="pace">When a build of a moved main starts.</param>
 /// <param name="clock">Dates the backoff.</param>
 /// <param name="logger">Logs a 409 that is not "the build is already running".</param>
-internal sealed partial class CodeIndexMainMoveService(CodeIndexJobScopes scopes, ICodeIndex index, IRepoHeads heads, IJobViews jobs, IService<BuildCodeIndexRequest, JobStartedResponse> start, MainMoveSightings sightings, TimeProvider clock, ILogger<CodeIndexMainMoveService> logger) : IScheduledService
+internal sealed partial class CodeIndexMainMoveService(CodeIndexJobScopes scopes, ICodeIndex index, IRepoHeads heads, IJobViews jobs, IService<BuildCodeIndexRequest, JobStartedResponse> start, BuildPace pace, TimeProvider clock, ILogger<CodeIndexMainMoveService> logger) : IScheduledService
 {
     private const int RecentRuns = 8;
 
@@ -70,7 +71,7 @@ internal sealed partial class CodeIndexMainMoveService(CodeIndexJobScopes scopes
         var tally = new Tally();
         foreach (var head in reads.Live)
         {
-            var step = await Step(head, reads, cancellationToken).ConfigureAwait(false);
+            var step = await Step(head, reads, run.Manual, cancellationToken).ConfigureAwait(false);
             if (step.IsError)
             {
                 return step.Error;
@@ -149,7 +150,7 @@ internal sealed partial class CodeIndexMainMoveService(CodeIndexJobScopes scopes
     private static bool Settled(IReadOnlyList<JobRow> builds, string repo, DateTimeOffset now) =>
         !builds.Any(j => IndexJobs.IsOf(j, repo) && (j.State == JobState.Running || (j.EndedAt is { } ended && now < ended + _hold)));
 
-    private async ValueTask<Result<RepoStep>> Step(IndexRepoHead head, Reads reads, CancellationToken cancellationToken)
+    private async ValueTask<Result<RepoStep>> Step(IndexRepoHead head, Reads reads, bool manual, CancellationToken cancellationToken)
     {
         var stored = reads.Recorded.FirstOrDefault(h => h.Repo == head.Repo)?.Commit;
         if (IndexJobs.BuildCommit(head) is not { } commit)
@@ -158,8 +159,11 @@ internal sealed partial class CodeIndexMainMoveService(CodeIndexJobScopes scopes
         }
 
         var repo = head.Repo.Value;
-        var (action, failing) = Decide(repo, commit, stored, [.. reads.Builds.Where(j => IndexJobs.IsOf(j, repo))], new Due(reads.Buildable.Contains(repo), reads.Restamped.Contains(repo)));
-        if (action != MainMoveAction.Start)
+        List<JobRow> mine = [.. reads.Builds.Where(j => IndexJobs.IsOf(j, repo))];
+        var due = new Due(reads.Buildable.Contains(repo), reads.Restamped.Contains(repo));
+        var waits = Waits(repo, commit, stored, mine, due);
+        var (action, failing) = Decide(repo, commit, stored, mine, due);
+        if (action != MainMoveAction.Start || (waits && !manual))
         {
             return new RepoStep(Failing: failing);
         }
@@ -170,7 +174,22 @@ internal sealed partial class CodeIndexMainMoveService(CodeIndexJobScopes scopes
             return response.Error.Code != SindriErrors.JobConflict.Code ? response.Error : Conflict(response.Error);
         }
 
+        pace.Reset(repo);
         return new RepoStep(Started: true, Failing: failing);
+    }
+
+    // Only a moved main waits. A build that failed or that a restart interrupted is not held back: the backoff decides it.
+    private bool Waits(string repo, CommitSha commit, CommitSha? stored, List<JobRow> mine, Due due)
+    {
+        if (stored is not { } at || at == commit || due.RulesChanged)
+        {
+            pace.Reset(repo);
+            return false;
+        }
+
+        var newest = mine.Where(static j => j.EndedAt is not null).MaxBy(static j => j.EndedAt);
+        var held = pace.Waits(repo, commit.Value, clock.GetUtcNow(), newest?.State == JobState.Succeeded ? newest.EndedAt : null);
+        return held && (newest is null || newest.State == JobState.Succeeded);
     }
 
     // The repo's own decision: the stored index against the head, the key's running and ended builds.

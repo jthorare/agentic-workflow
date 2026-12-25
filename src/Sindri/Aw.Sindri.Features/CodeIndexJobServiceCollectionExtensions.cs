@@ -19,7 +19,7 @@ internal static class CodeIndexJobServiceCollectionExtensions
             .AddScoped<IIndexOutlooks, CodeIndexOutlooks>()
             .AddScoped<CodeIndexProbes>()
             .AddScoped<Core.Doctor.ICodeIndexChecks, CodeIndexDoctor>()
-            .AddSingleton<MainMoveSightings>()
+            .AddSingleton<BuildPace>()
             .AddScoped<IScheduledService, CodeIndexMainMoveService>()
             .AddSingleton(CodeIndexMainMoveService.BuiltIn)
             .AddScoped<IScheduledService, CodeIndexEmbedService>()
