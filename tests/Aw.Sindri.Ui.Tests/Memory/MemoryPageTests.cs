@@ -213,7 +213,8 @@ public sealed class MemoryPageTests
         await store.Write(Token);
 
         Assert.Empty(_f.Server.WrittenFacts);
-        Assert.Equal("The expiry isn't a date. Use yyyy-mm-dd.", store.WriteResult);
+        Assert.False(store.CanWrite);
+        Assert.Contains("'next week' isn't a date.", store.WriteResult, StringComparison.Ordinal);
         Assert.Equal("A fact", store.WriteText);
     }
 

@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Host.Commands.SessionWrap;
 using Aw.Sindri.Testing;
@@ -283,6 +284,7 @@ public sealed class SessionWrapTests : IDisposable
     public async Task Refused_heartbeats_do_not_stop_the_agent_and_a_failed_exit_call_is_tried_three_times()
     {
         _calls.Refuse = SindriErrors.AuthLaunchSecret.With("the launch secret doesn't match an open launch");
+        _calls.ServeUp = true;   // Sindri is there and refuses: waiting for it would change nothing
         var run = Command().Run(Args, TestContext.Current.CancellationToken);
         await Until(() => _calls.Beats.Count == 1);
         await Run(TimeSpan.FromSeconds(35));
@@ -294,5 +296,40 @@ public sealed class SessionWrapTests : IDisposable
         await finishing;
 
         Expect.Equal((5, 3), (code, _calls.Exits.Count));
+    }
+
+    [Fact]
+    public async Task An_exit_that_no_Sindri_takes_is_reported_when_Sindri_answers_again()
+    {
+        _calls.Refuse = SindriErrors.NotRunning.With("no Sindri answers (fixture)");   // Sindri is stopped, and the agent finishes meanwhile (issue 6675)
+        var run = Command().Run(Args, TestContext.Current.CancellationToken);
+        await Until(() => _children.Child is not null);
+        _children.Child!.Exit(0);
+        await Run(TimeSpan.FromMinutes(2));
+        var early = run.IsCompleted;
+        _calls.Refuse = null;
+        _calls.ServeUp = true;   // the next start
+
+        var finishing = Run(TimeSpan.FromSeconds(30));
+        var code = await run.WaitAsync(_deadline, TimeProvider.System, TestContext.Current.CancellationToken);
+        await finishing;
+
+        Assert.False(early);   // the wrap, and with it the tmux session, stays so that the next start finds the launch and gets its exit
+        Expect.Equal((0, 0), (code, _calls.Exits[^1].Code));
+    }
+
+    [Fact]
+    public async Task An_exit_that_no_Sindri_takes_is_given_up_when_the_lease_runs_out()
+    {
+        _calls.Refuse = SindriErrors.NotRunning.With("no Sindri answers (fixture)");
+        var run = Command().Run(Args, TestContext.Current.CancellationToken);
+        await Until(() => _children.Child is not null);
+        _children.Child!.Exit(7);
+
+        var finishing = Run(LaunchRules.Lease + TimeSpan.FromMinutes(1));
+        var code = await run.WaitAsync(_deadline, TimeProvider.System, TestContext.Current.CancellationToken);
+        await finishing;
+
+        Expect.Equal(7, code);   // no Sindri came back in 30 minutes: the wrap ends, and the next start calls the launch lost
     }
 }

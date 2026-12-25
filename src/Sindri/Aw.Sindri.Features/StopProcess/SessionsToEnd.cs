@@ -38,6 +38,21 @@ internal sealed class SessionsToEnd(IViewReader reader, IApprovedProfile profile
         return ([.. rows.Value.Where(row => LaunchRules.EndsOnStop(row, agents, keep)).Select(static row => row.Id)], every);
     }
 
+    /// <summary>
+    /// For each live launch: why a plain stop of Sindri ends its session, or null when the stop keeps it (issue 6025). A launch that no row names is not in the answer: nobody knows whether it
+    /// runs in a sandbox. A view that can't be read answers nothing, so every session counts as not known.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>The live launches with the reason, in words for a person.</returns>
+    public async ValueTask<IReadOnlyDictionary<LaunchId, string?>> WhyEnded(CancellationToken cancellationToken)
+    {
+        var profile = await profiles.Latest(cancellationToken).ConfigureAwait(false);
+        var keep = profile.IsSuccess ? profile.Value?.Profile.Launch?.KeepOnStop : null;
+        var rows = await reader.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
+        var live = rows.IsError ? [] : rows.Value.Where(static row => row.Live);
+        return live.ToDictionary(static row => row.Id, row => keep == false ? "launch.keepOnStop is false" : row.Sandbox is not null ? "it runs in a sandbox" : null);
+    }
+
     /// <summary>Ends the sessions this stop ends.</summary>
     /// <param name="agents">True when the stop asked for the agents to end.</param>
     /// <param name="launches">Ends them.</param>
