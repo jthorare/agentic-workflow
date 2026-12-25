@@ -13,6 +13,7 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 internal sealed partial class ShellViewModel
 {
     private const string SetupRowKind = "setup";
+    private const string ConnectAccountAction = "ConnectAccount";
 
     // The longest the setup list goes unread while events arrive; a step that changes sends its own event, so this only covers one that was missed.
     private static readonly TimeSpan _setupEvery = TimeSpan.FromMinutes(5);
@@ -20,13 +21,18 @@ internal sealed partial class ShellViewModel
     /// <summary>The setup checklist behind Settings' first section and Home's line.</summary>
     public SetupViewModel Setup { get; }
 
-    private static bool OpensInApp(string action) => action switch
+    // The actions whose button opens a page of the app; the accounts step's is the Connections page, where a source's connection is made.
+    private static bool OpensInApp(string action) => string.Equals(action, ConnectAccountAction, StringComparison.Ordinal);
+
+    private void InitSetupFixes()
     {
-        _ => false,
-    };
+        Setup.Starter = Start.CanStart ? Start : null;
+        Setup.ActionRequested += (_, _) => GoTo(PageId.Connections);   // only an OpensInApp action gets here
+    }
 
     private void InitSetup()
     {
+        InitSetupFixes();
         var follow = new SlowFollow(Health, _clock, () => Health.SetupEvents, () => IsSettings, _setupEvery);
         Health.Follow((url, token) => follow.Read(url, () => Setup.TryRefresh(url, token)));
         PropertyChanged += (_, e) =>
