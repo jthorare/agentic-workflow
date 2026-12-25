@@ -103,7 +103,7 @@ verdict() {
     $1 == "end" && NF == 2 && $2 == id { ends++; next }
     { no("a line that is not understood: " $0) }
     END {
-      n = split("build packages bash-suites hook-contract-judge hook-contract-sindri format binaries gate-checks phone-stand-in lane-cap aot-smokes cutover-prove scaffold-e2e tla", fixed, " ")
+      n = split("build packages bash-suites hook-contract-judge hook-contract-sindri format binaries gate-checks lane-cap aot-smokes cutover-prove scaffold-e2e tla", fixed, " ")
       for (i = 1; i <= n; i++) if (!(fixed[i] in kind)) no("the part " fixed[i] " is not in the list")
       for (p in kind) {
         if (kind[p] == "tests") projects++

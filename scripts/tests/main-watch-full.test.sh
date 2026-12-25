@@ -20,7 +20,7 @@ check "every part is a project, a command or the build, with a time and needs_li
   "$(jq '[.parts[] | select(((.project // .run) == null and .name != "build") or (has("seconds") | not) or (.needs_linux | type) != "boolean")] | length' "$ROOT/scripts/ci/full-run.json")" "0"
 
 check "full-run.json runs the checks of CI that this computer can" \
-  "$(jq -r '.parts[].name' "$ROOT/scripts/ci/full-run.json" | grep -cxE 'binaries|packages|build|phone-stand-in|gate-checks|lane-cap|aot-smokes|cutover-prove|scaffold-e2e|tla|bash-suites|hook-contract-judge|hook-contract-sindri|format')" "14"
+  "$(jq -r '.parts[].name' "$ROOT/scripts/ci/full-run.json" | grep -cxE 'binaries|packages|build|gate-checks|lane-cap|aot-smokes|cutover-prove|scaffold-e2e|tla|bash-suites|hook-contract-judge|hook-contract-sindri|format')" "13"
 # #6254: the style check of the whole solution held the slot for big builds for up to 90 minutes
 check "the format part checks one project per heavy entry, outside the slot for big builds" \
   "$(jq -r '.parts[] | select(.name == "format") | "\(.each | type) \(.slot // "light") \(.run | test("AgenticWorkflow.slnx") | not) \(.minutes <= 20)"' "$ROOT/scripts/ci/full-run.json")" \
@@ -109,7 +109,7 @@ new() {
   {"name": "A.Tests", "project": "tests/A.Tests"},
   {"name": "bash-suites", "run": "bash scripts/ci/tmp-leak-check.sh -- bash scripts/ci/bash-tests.sh"},
   {"name": "hook-contract-judge", "run": "true"},
-  {"name": "binaries", "run": "true"}, {"name": "gate-checks", "run": "true"}, {"name": "phone-stand-in", "run": "true"}, {"name": "lane-cap", "run": "true"},
+  {"name": "binaries", "run": "true"}, {"name": "gate-checks", "run": "true"}, {"name": "lane-cap", "run": "true"},
   {"name": "aot-smokes", "run": "true"}, {"name": "cutover-prove", "run": "true"}, {"name": "scaffold-e2e", "run": "true"}, {"name": "tla", "run": "true"},
   {"name": "hook-contract-sindri", "run": "true"},
   {"name": "format", "run": "cat \"$GH/format\" 2> /dev/null; true"}
@@ -213,7 +213,7 @@ why() { cat "$AW_STATE_DIR"/main-watch/logs/full/*/verdict 2> /dev/null; }
 
 # the check decides from the result file alone
 new verdict
-CI_PARTS="binaries gate-checks phone-stand-in lane-cap aot-smokes cutover-prove scaffold-e2e tla"
+CI_PARTS="binaries gate-checks lane-cap aot-smokes cutover-prove scaffold-e2e tla"
 full() { # a complete file of a green run
   printf 'run\tabc\tr1\n'
   printf 'expect\t%s\t%s\n' build build packages run tests/A tests bash-suites run hook-contract-judge run hook-contract-sindri run format run
