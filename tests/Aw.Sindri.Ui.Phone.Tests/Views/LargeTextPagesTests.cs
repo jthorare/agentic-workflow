@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Theme;
@@ -50,13 +51,7 @@ public sealed class LargeTextPagesTests
     {
         var down = false;
         var clock = new FakeTimeProvider(KnownInstants.Epoch);
-        Task<Result<MateStatusView>> Status() => Task.FromResult<Result<MateStatusView>>(down ? SindriUiErrors.Unreachable.With("the link dropped") : new MateStatusView("running", "snd-mate"));
-        using var tab = new MateTab(
-            new PhoneMateViewModel(_ => Status(), _ => Status(), _ => Status(), static _ => throw new NotSupportedException("No test here opens the terminal."), clock),
-            new MateChat(
-                static (_, _, _) => Task.FromResult<Result<MateMessagesView>>(new MateMessagesView(Conversation: null, "idle", [])),
-                static (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered")),
-                clock));
+        using var tab = RunningMate(clock, () => down);
         var (window, view) = Open(PhoneFixtures.Make("9-mate"), open);
         view.GetVisualDescendants().OfType<PhoneMateView>().Single().DataContext = tab;
         tab.Shown(on: true);
@@ -64,39 +59,51 @@ public sealed class LargeTextPagesTests
         Box(window).Text = Typed;
         Dispatcher.UIThread.RunJobs();
 
-        Ends(() => tab.Mate.Keep.Execute(parameter: null));
-        Ends(() => tab.Mate.Confirm.Execute(parameter: null));
-        Ends(() =>
+        AskAndEnd(window, tab, clock, () => tab.Mate.Keep.Execute(parameter: null));
+        AskAndEnd(window, tab, clock, () => tab.Mate.Confirm.Execute(parameter: null));
+        AskAndEnd(window, tab, clock, () =>
         {
             down = true;
             _ = tab.Reload.Run();
         });
         down = false;
         Run(() => _ = tab.Reload.Run());
-        Ends(() =>
+        AskAndEnd(window, tab, clock, () =>
         {
             tab.Shown(on: false);
             tab.Shown(on: true);
             tab.Mate.Keep.Execute(parameter: null);
         });
         window.Close();
-
-        // the question comes, the box makes way, and after the way out the box has the text again
-        void Ends(Action way)
-        {
-            clock.Advance(TimeSpan.FromSeconds(1));
-            Run(() => tab.Mate.Act.Execute(parameter: null));
-            Assert.True(tab.Mate.IsAsking);
-            Assert.DoesNotContain(Shown<TextBox>(window), IsMessage);
-
-            Run(way);
-            clock.Advance(TimeSpan.FromSeconds(1));
-            Dispatcher.UIThread.RunJobs();
-
-            Assert.False(tab.Mate.IsAsking);
-            Assert.Equal(Typed, Box(window).Text);
-        }
     });
+
+    // a tab with a Mate that runs, until the link is down
+    private static MateTab RunningMate(FakeTimeProvider clock, Func<bool> down)
+    {
+        Task<Result<MateStatusView>> Status() => Task.FromResult<Result<MateStatusView>>(down() ? SindriUiErrors.Unreachable.With("the link dropped") : new MateStatusView("running", "snd-mate"));
+        return new MateTab(
+            new PhoneMateViewModel(_ => Status(), _ => Status(), _ => Status(), static _ => throw new NotSupportedException("No test here opens the terminal."), clock),
+            new MateChat(
+                static (_, _, _) => Task.FromResult<Result<MateMessagesView>>(new MateMessagesView(Conversation: null, "idle", [])),
+                static (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered")),
+                clock));
+    }
+
+    // the question comes, the box makes way, and after the way out the box has the text again
+    private static void AskAndEnd(Window window, MateTab tab, FakeTimeProvider clock, Action way)
+    {
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Run(() => tab.Mate.Act.Execute(parameter: null));
+        Assert.True(tab.Mate.IsAsking);
+        Assert.DoesNotContain(Shown<TextBox>(window), IsMessage);
+
+        Run(way);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(tab.Mate.IsAsking);
+        Assert.Equal(Typed, Box(window).Text);
+    }
 
     private static void Run(Action action)
     {
