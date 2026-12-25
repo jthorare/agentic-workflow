@@ -82,8 +82,14 @@ internal sealed class MemoryStoreRowViewModel : ObservableObject
     /// <summary>The tags being written, separated by commas.</summary>
     public string WriteTags { get; set => Set(ref field, value ?? string.Empty); } = string.Empty;
 
-    /// <summary>The expiry being written, as yyyy-mm-dd; empty for none.</summary>
+    /// <summary>The expiry being written, as a date word or yyyy-MM-dd; empty for none.</summary>
     public string WriteExpires { get; set => Set(ref field, value ?? string.Empty); } = string.Empty;
+
+    /// <summary>The date read from <see cref="WriteExpires"/> ("Sat 5 Dec 2026"), or empty.</summary>
+    public string WriteExpiresPreview { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>Why <see cref="WriteExpires"/> couldn't be read, or empty.</summary>
+    public string WriteExpiresError { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>False while a write is in flight.</summary>
     public bool CanWrite => _writing.IsFree;
@@ -180,6 +186,7 @@ internal sealed class MemoryStoreRowViewModel : ObservableObject
         }
 
         (WriteText, WriteTags, WriteExpires) = (string.Empty, string.Empty, string.Empty);
+        (WriteExpiresPreview, WriteExpiresError) = (string.Empty, string.Empty);
     }
 
     // An empty field is no expiry; anything else has to be yyyy-mm-dd.

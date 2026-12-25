@@ -26,6 +26,16 @@ public sealed class DueWordsTests
     [InlineData("11-10", "2027-11-10")]   // passed: next year
     [InlineData("02-29", "2028-02-29")]   // the next one that exists
     [InlineData("2026-11-10", "2026-11-10")]   // a written-out date is taken as typed, past or not
+    [InlineData("Dec 5", "2026-12-05")]
+    [InlineData("dec 05", "2026-12-05")]
+    [InlineData("December 5", "2026-12-05")]
+    [InlineData("Nov 11", "2026-11-11")]   // today hasn't passed
+    [InlineData("Nov 10", "2027-11-10")]   // passed: next year
+    [InlineData("Jan 31", "2027-01-31")]
+    [InlineData("Feb 29", "2028-02-29")]
+    [InlineData("next fri", "2026-11-13")]
+    [InlineData("next Friday", "2026-11-13")]
+    [InlineData("next wed", "2026-11-18")]   // next Wednesday, never today
     public void Resolve_reads_each_word(string word, string expected)
     {
         var read = DueWords.Resolve(word, _today);
@@ -38,6 +48,10 @@ public sealed class DueWordsTests
     [InlineData("frday")]
     [InlineData("11-31")]
     [InlineData("2026-13-01")]
+    [InlineData("soonish")]
+    [InlineData("Dec 32")]
+    [InlineData("Feb 30")]
+    [InlineData("next someday")]
     [InlineData("")]
     public void Resolve_refuses_a_word_that_is_not_a_date_with_SND_TODO_003(string word)
     {
