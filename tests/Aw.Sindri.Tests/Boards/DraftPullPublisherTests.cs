@@ -35,7 +35,10 @@ public sealed class DraftPullPublisherTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    public DraftPullPublisherTests() => _tips.Branches[(Checkout, StepBranch)] = _tip;
+    public DraftPullPublisherTests()
+    {
+        _tips.Branches[(Checkout, StepBranch)] = _tip;
+    }
 
     private DraftPullPublisher Publisher() => new(
         new Approved(new SindriProfile(1, "thor", Repos: [new RepoEntry("api", Checkout), new RepoEntry("web", "/co/web")],
@@ -52,8 +55,8 @@ public sealed class DraftPullPublisherTests
         Assert.Equal((Remote, "main", _tip, true), (opened.Head, opened.Base, opened.HeadSha, opened.Draft));
         Assert.Equal("sindri-card:crd_1", opened.Marker);
         Assert.Equal(new DraftPullMade("https://github.com/acme/api/pull/1", 1, Remote, _tip, DraftPullMade.Opened), made.Value);
-        Assert.Equal((Checkout, _tip, (string?)null), Assert.Single(_scan.Asked));
-        Assert.DoesNotContain("Merge", _forge.Calls);
+        Assert.Equal<(string, string, string?)>((Checkout, _tip, null), Assert.Single(_scan.Asked));
+        Assert.DoesNotContain("Merge", _forge.Calls, StringComparer.Ordinal);
     }
 
     [Fact]
@@ -102,7 +105,7 @@ public sealed class DraftPullPublisherTests
 
         Assert.Equal(new PullBranchPush(_repo, Checkout, Remote, _tip, _older), Assert.Single(_forge.Pushed));
         Assert.Equal(new DraftPullMade(seeded.Link, seeded.Number, Remote, _tip, DraftPullMade.Updated), made.Value);
-        Assert.Equal((Checkout, _tip, (string?)_older), Assert.Single(_scan.Asked));
+        Assert.Equal<(string, string, string?)>((Checkout, _tip, _older), Assert.Single(_scan.Asked));
         Assert.Empty(_forge.Opened);
     }
 
@@ -130,7 +133,7 @@ public sealed class DraftPullPublisherTests
         Assert.Equal(DraftPullMade.Unchanged, again.Value.Outcome);
         _ = Assert.Single(_forge.Pulls);
         _ = Assert.Single(_forge.Opened);
-        Assert.Equal(new string?[] { null, null, _tip }, _forge.Pushed.Select(static p => p.LeaseSha));
+        Assert.Equal<string?>([null, null, _tip], _forge.Pushed.Select(static p => p.LeaseSha), StringComparer.Ordinal);
     }
 
     [Fact]

@@ -52,10 +52,8 @@ public sealed class OpenDraftPrBlockTests
     }
 
     [Fact]
-    public void A_title_is_cut_at_200_characters()
-    {
+    public void A_title_is_cut_at_200_characters() =>
         Assert.Equal(OpenDraftPrBlock.MaxTitleCharacters, OpenDraftPrBlock.OneLine(new string('x', 500)).Length);
-    }
 
     [Fact]
     public async Task The_step_is_the_one_the_workflow_names_never_a_value_of_another_step()
@@ -96,10 +94,8 @@ public sealed class OpenDraftPrBlockTests
     }
 
     [Fact]
-    public void The_remote_branch_is_made_from_the_card_alone()
-    {
+    public void The_remote_branch_is_made_from_the_card_alone() =>
         Assert.Equal("sindri/crd_825498dd", OpenDraftPrBlock.BranchOf(BoardCardId.From("crd_825498dd")));
-    }
 
     [Theory]
     [InlineData(CallerClass.Service, true)]
