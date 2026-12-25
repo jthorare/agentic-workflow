@@ -14,6 +14,7 @@ internal static partial class Labels
     internal static string BoardProjectBlocked(int count) => Count(count, "blocked decision", "blocked decisions");
     internal static string BoardProjectProofGaps(int count) => Count(count, "proof gap", "proof gaps");
     internal static string BoardProjectMergedPrs(int count) => Count(count, "merged PR", "merged PRs");
+    internal static string BoardProjectOpen(int count) => string.Create(CultureInfo.InvariantCulture, $"{count} open");
     internal static string BoardProjectDone(int count) => string.Create(CultureInfo.InvariantCulture, $"{count} done");
     internal static string BoardProjectOpenReqs(int count) => string.Create(CultureInfo.InvariantCulture, $"{count} open in Linear");
 }

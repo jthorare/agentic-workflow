@@ -71,6 +71,6 @@ internal sealed partial class BoardHubViewModel
     }
 
     private static BoardProjectGroupingView FallbackGrouping(IReadOnlyList<BoardCardViewModel> cards) => new(cards.Count > 0 ? [new BoardProjectGroupView(Key: null, Name: null, [.. cards.Select(static c => c.Id)], [], cards.Count(static c => !c.IsDoneColumn), cards.Count(static c => c.IsDoneColumn), MergedPrs: 0, BlockedDecisions: 0)] : [], Stale: false);
-    private static HashSet<string> SharedNames(IReadOnlyList<BoardProjectGroupView> groups) => new(groups.Where(static g => g.Key is not null).Select(static g => BoardText.Clean(g.Name)).Where(static n => n.Length > 0).GroupBy(static n => n, StringComparer.OrdinalIgnoreCase).Where(static g => g.Count() > 1).Select(static g => g.Key), StringComparer.OrdinalIgnoreCase);
+    private static HashSet<string> SharedNames(IReadOnlyList<BoardProjectGroupView> groups) => new(groups.Where(static g => g.Key is not null).Select(static g => BoardText.Clean(g.Name)).Where(static n => n.Length > 0).GroupBy(static n => n, StringComparer.OrdinalIgnoreCase).Where(static g => g.Skip(1).Any()).Select(static g => g.Key), StringComparer.OrdinalIgnoreCase);
     private static string GroupTitle(BoardProjectGroupView g, HashSet<string> shared) => g.Key is null ? Labels.BoardProjectUngrouped : BoardText.Clean(g.Name) is not { Length: > 0 } n ? ShortProjectKey(g.Key) : shared.Contains(n) ? $"{n} ({ShortProjectKey(g.Key)})" : n;
 }

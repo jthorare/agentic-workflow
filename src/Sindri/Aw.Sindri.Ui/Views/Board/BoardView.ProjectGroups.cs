@@ -7,10 +7,7 @@ namespace Aw.Sindri.Ui.Views.Board;
 /// <summary>Collapsible Linear project group events (<see cref="BoardView"/>, continued; issue 5253).</summary>
 internal sealed partial class BoardView
 {
-    private void OnToggleGroupByProject(object? sender, RoutedEventArgs e)
-    {
-        Hub?.ToggleGroupByProject();
-    }
+    private void OnToggleGroupByProject(object? sender, RoutedEventArgs e) => Hub?.ToggleGroupByProject();
 
     private void OnToggleProjectGroup(object? sender, RoutedEventArgs e)
     {
