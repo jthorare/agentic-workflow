@@ -106,7 +106,13 @@ internal sealed class SetBoardLayoutService(BoardBindings bindings, ITextScrubbe
         var kept = new HashSet<string>(after, StringComparer.OrdinalIgnoreCase);
         // a column whose name another one takes is removed as well, unless it moves to a new name itself
         var taken = new HashSet<string>(renames?.Values ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
-        var blocker = cards.Value.FirstOrDefault(c => !c.Archived && (!kept.Contains(c.Column) || taken.Contains(c.Column)) && (renames is null || !renames.ContainsKey(c.Column)));
-        return blocker is null ? null : SindriErrors.InvalidInput.With($"Move cards out of '{blocker.Column}' before removing it");
+        bool Goes(string column) => (!kept.Contains(column) || taken.Contains(column)) && renames?.ContainsKey(column) != true;
+        var blocker = cards.Value.FirstOrDefault(c => !c.Archived && Goes(c.Column));
+        if (blocker is not null) { return SindriErrors.InvalidInput.With($"Move cards out of '{blocker.Column}' before removing it"); }
+        var bindingRows = await bindings.Views.Where<BoardBindingRow>(ViewNames.BoardBindings, ViewColumn.Board, board.Id.Value, cancellationToken).ConfigureAwait(false);
+        if (bindingRows.IsError) { return bindingRows.Error; }
+        // why: a workflow that starts from or moves to a column that is gone never runs or never moves its card, without a word; a disabled binding doesn't count
+        var bound = bindingRows.Value.FirstOrDefault(b => !b.Disabled && (Goes(b.Column) || (b.OutcomeDestination is { } to && Goes(to))));
+        return bound is null ? null : SindriErrors.InvalidInput.With($"Workflow '{bound.Workflow.Value}' uses a column this change removes; disable its binding first or rename the column");
     }
 }
