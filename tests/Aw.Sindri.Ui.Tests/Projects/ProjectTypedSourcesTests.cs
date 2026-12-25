@@ -37,7 +37,7 @@ public sealed class ProjectTypedSourcesTests
 
         var sheet = await _f.Opened(ProjectSheetFixture.Attached, Token);
 
-        Assert.Equal(["acme/api:feat/login", "acme/api:fix/*", ItemA], sheet.Sources);
+        Assert.Equal(["acme/api:feat/login", "acme/api:fix/*", ItemA], sheet.Sources.Select(static c => c.Text), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -225,5 +225,21 @@ public sealed class ProjectTypedSourcesTests
         Assert.Empty(_f.Server.ProjectWrites);
         Assert.Contains("owner/name:branch", add.SaveError, StringComparison.Ordinal);
         Assert.Equal(("Kitchen", "nonsense"), (add.Name, add.Branches));
+    }
+
+    [Fact]
+    public async Task Twenty_distinct_branches_or_items_plus_a_duplicate_pass_client_validation()
+    {
+        var sheet = await _f.Opened(ProjectSheetFixture.Attached, Token);
+        sheet.BeginEdit();
+        var twentyBranches = Enumerable.Range(1, 20).Select(static n => "acme/api:feat/" + n.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var twentyItems = Enumerable.Range(1, 20).Select(static n => "ITM-" + n.ToString("x32", System.Globalization.CultureInfo.InvariantCulture));
+        sheet.EditBranches = string.Join('\n', twentyBranches.Append("ACME/API:feat/1"));
+        sheet.EditItems = string.Join('\n', twentyItems.Append("ITM-" + 1.ToString("x32", System.Globalization.CultureInfo.InvariantCulture)));
+
+        await sheet.Save(Token);
+
+        var change = Assert.IsType<ProjectChange>(Assert.Single(_f.Server.ProjectWrites).Body);
+        Assert.Equal((20, 20), (change.Branches!.Count, change.Items!.Count));
     }
 }

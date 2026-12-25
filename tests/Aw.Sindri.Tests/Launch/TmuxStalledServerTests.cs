@@ -7,7 +7,6 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Infrastructure.Launch;
-using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Launch;
 
@@ -17,11 +16,11 @@ namespace Aw.Sindri.Tests.Launch;
 /// </summary>
 [Lane(TestLane.Integration)]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
-public sealed class TmuxStalledServerTests : IDisposable
+public sealed partial class TmuxStalledServerTests : IDisposable
 {
     private const string Session = "sindri-abcd1234";
     private readonly PrivateTmux _tmux = new();
-    private readonly FakeTimeProvider _time = new();
+    private readonly BudgetClock _time = new();
     private int _server;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;

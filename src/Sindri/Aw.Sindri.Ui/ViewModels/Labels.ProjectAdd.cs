@@ -39,6 +39,9 @@ internal static partial class Labels
     /// <summary>The notes field.</summary>
     internal const string ProjectAddNotesField = "Notes";
 
+    /// <summary>The target date field on the Add project sheet (strict ISO until #3240 migrates it).</summary>
+    internal const string ProjectAddTargetField = "Target date (yyyy-mm-dd)";
+
     /// <summary>The line under Save when the target date does not read as a date.</summary>
     internal const string ProjectAddBadTarget = "Target date must look like 2026-01-31.";
 

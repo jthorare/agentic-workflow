@@ -91,11 +91,11 @@ public static partial class GraphFence
 
     private sealed class FencedNotify(INotifyPort live) : INotifyPort
     {
-        public ValueTask<Result<Unit>> Post(WorkflowRunId runId, NodeId node, string title, string? body, CancellationToken cancellationToken)
+        public ValueTask<Result<Unit>> Post(NotifySource source, string title, string? body, CancellationToken cancellationToken)
         {
             if (!GraphTestRecorder.Active)
             {
-                return live.Post(runId, node, title, body, cancellationToken);
+                return live.Post(source, title, body, cancellationToken);
             }
 
             GraphTestRecorder.Record(body is null ? $"would have: notify '{title}'" : $"would have: notify '{title}' with '{body}'");
