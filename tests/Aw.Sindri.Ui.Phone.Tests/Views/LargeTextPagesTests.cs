@@ -1,0 +1,155 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Theme;
+using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.Phone.Views;
+
+namespace Aw.Sindri.Ui.Phone.Tests.Views;
+
+/// <summary>The pages at iOS's largest text (issues 6309 and 6440).</summary>
+[Trait("Lane", "integration")]
+public sealed class LargeTextPagesTests
+{
+    // iOS's largest text size draws body text at 53 points where the default is 17
+    private const double Largest = 53d / 17;
+    private const string Typed = "half a sentence";
+
+    public static MatrixTheoryData<string, bool, double> Questions => new(["9b-mate-restart", "9q-mate-start-with-chat"], [false, true], [1, Largest]);
+
+    public static MatrixTheoryData<bool, double> Connecting => new([false, true], [2.8, Largest]);
+
+    public static MatrixTheoryData<bool, double> Poses => new([false, true], [1, Largest]);
+
+    public static MatrixTheoryData<bool, double, double> Changes => new([false, true], [1, Largest], [1, 1.2, Largest]);
+
+    [Theory]
+    [MemberData(nameof(Questions))]
+    public Task The_message_box_makes_way_for_a_question_and_keeps_what_was_typed(string fixture, bool open, double text) => OnUi(text, () =>
+    {
+        var (window, view) = Open(PhoneFixtures.Make("9-mate"), open);
+        Box(window).Text = Typed;
+        Dispatcher.UIThread.RunJobs();
+        var tab = view.GetVisualDescendants().OfType<PhoneMateView>().Single();
+
+        tab.DataContext = Asking(fixture, out var asking);
+        asking.Chat.Draft = Typed;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotContain(Shown<TextBox>(window), IsMessage);
+        Assert.DoesNotContain(Shown<Button>(window), static b => string.Equals(b.Content as string, "Send", StringComparison.Ordinal));
+
+        asking.Mate.Keep.Execute(parameter: null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(Typed, Box(window).Text);
+        window.Close();
+    });
+
+    [Theory]
+    [MemberData(nameof(Connecting))]
+    public Task Each_step_of_connecting_stays_inside_the_page(bool open, double text) => OnUi(text, () =>
+    {
+        var (window, _) = Open(PhoneFixtures.Make("4-connecting"), open);
+
+        var steps = Shown<TextBlock>(window).Where(static t => t.DataContext is ConnectStep).ToList();
+
+        Assert.NotEmpty(steps);
+        foreach (var step in steps)
+        {
+            var area = Area(step, window);
+            Assert.True(area.Left >= 0 && area.Right <= window.Width + 0.5 && step.TextLayout.Width <= step.Bounds.Width + 0.5, $"'{step.Text}' is at {area}");
+        }
+
+        window.Close();
+    });
+
+    [Theory]
+    [MemberData(nameof(Poses))]
+    public Task A_computers_name_does_not_break_inside_a_word(bool open, double text) => OnUi(text, () =>
+    {
+        const string Name = "Werkstation";
+        var list = new ComputersViewModel(static () => { }, static () => { }, static () => { }, static () => { });
+        list.Show([new ComputerRow(Name, "dev@192.168.1.20 · connected", PhoneTone.Ok, new PhoneCommand(static () => { }))], "After 5 minutes", setAside: null);
+        var (window, _) = Open(list, open);
+
+        var name = Assert.Single(Shown<TextBlock>(window), static t => string.Equals(t.Text, Name, StringComparison.Ordinal));
+
+        _ = Assert.Single(name.TextLayout.TextLines);
+        Assert.True(name.TextLayout.Width <= name.Bounds.Width + 0.5, string.Create(CultureInfo.InvariantCulture, $"the name is cut: {name.TextLayout.Width} in {name.Bounds}"));
+        Assert.True(name.FontSize >= 13.5 * text, string.Create(CultureInfo.InvariantCulture, $"the name is {name.FontSize} points"));
+        window.Close();
+    });
+
+    [Theory]
+    [MemberData(nameof(Changes))]
+    public Task A_tabs_name_is_whole_after_the_text_size_changes_while_it_shows(bool open, double from, double to) => OnUi(from, () =>
+    {
+        var (window, _) = Open(PhoneFixtures.Make("6-home"), open);
+
+        PhoneTextScale.Apply(Application.Current!.Resources, to);
+        Dispatcher.UIThread.RunJobs();
+        var changed = Labels(window);
+        var (fresh, _) = Open(PhoneFixtures.Make("6-home"), open);
+
+        Assert.Equal(Labels(fresh), changed);
+        fresh.Close();
+        window.Close();
+    });
+
+    private static List<string> Labels(Window window) =>
+    [
+        .. Shown<TextBlock>(window)
+            .Where(static t => t.DataContext is ViewModels.TabItem && t.FindAncestorOfType<Border>()?.Classes.Contains("badge") != true)
+            .Select(t => string.Create(CultureInfo.InvariantCulture, $"{t.Text}: {t.FontSize} points, {t.TextLayout.Width:0.#} wide in {Area(t, window)}")),
+    ];
+
+    private static MateTab Asking(string fixture, out MateTab tab)
+    {
+        var home = (HomeViewModel)PhoneFixtures.Make(fixture);
+        return tab = home.Pages.Select(static p => p.Model).OfType<MateTab>().Single();
+    }
+
+    private static bool IsMessage(TextBox box) => string.Equals(AutomationProperties.GetName(box), "Message Mate", StringComparison.Ordinal);
+
+    private static IEnumerable<T> Shown<T>(Window window)
+        where T : Control => window.GetVisualDescendants().OfType<T>().Where(static c => c.IsEffectivelyVisible);
+
+    private static TextBox Box(Window window) => Shown<TextBox>(window).Single(IsMessage);
+
+    private static Rect Area(Control control, Window window) => new(control.TranslatePoint(default, window)!.Value, control.Bounds.Size);
+
+    private static (Window Window, PhoneView View) Open(object page, bool open)
+    {
+        var view = new PhoneView();
+        view.Slot.Content = page;
+        var (width, height) = open ? (866.0, 669.0) : (381.0, 678.0);
+        var window = new Window { Width = width, Height = height, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return (window, view);
+    }
+
+    private static Task OnUi(double text, Action body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(LargeTextPagesTests).Assembly).Dispatch(
+        () =>
+        {
+            // why: the session's app is PhoneApp, set by TestAppBuilder
+            var resources = Application.Current!.Resources;
+            PhoneTextScale.Apply(resources, text);
+            try
+            {
+                body();
+            }
+            finally
+            {
+                PhoneTextScale.Apply(resources, 1);
+            }
+        },
+        TestContext.Current.CancellationToken);
+}

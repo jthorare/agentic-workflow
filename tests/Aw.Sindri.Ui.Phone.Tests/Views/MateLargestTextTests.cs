@@ -62,11 +62,7 @@ public sealed class MateLargestTextTests
 
         if (text <= 1)
         {
-            // why: at the default size the question fits, so nothing scrolls and the chat still shows under it
-            var side = Head(view);
-            Assert.True(side.Extent.Height <= side.Viewport.Height + 0.5 && side.Offset.Y == 0, $"the head scrolls: {side.Extent} in {side.Viewport}");
-            Assert.True(Area(Box(window), window).Bottom <= Floor(window));
-            Assert.True(Area(Named(window, no), window).Bottom <= Area(Box(window), window).Top);
+            AssertFitsWithTheChatUnder(view, window, no);
         }
 
         window.Close();
@@ -326,6 +322,16 @@ public sealed class MateLargestTextTests
     });
 
     // PhoneTextScale's smaller text is 16 points at the default text size, and no title shrinks below it
+    // why: at the default size the question fits, so nothing scrolls and the chat still shows under it. The message box makes way (issue 6309).
+    private static void AssertFitsWithTheChatUnder(PhoneView view, Window window, string no)
+    {
+        var side = Head(view);
+        Assert.True(side.Extent.Height <= side.Viewport.Height + 0.5 && side.Offset.Y == 0, $"the head scrolls: {side.Extent} in {side.Viewport}");
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBox>(), static b => b.IsEffectivelyVisible && string.Equals(AutomationProperties.GetName(b), "Message Mate", StringComparison.Ordinal));
+        var chat = view.GetVisualDescendants().OfType<ContentControl>().Single(static c => c.IsEffectivelyVisible && string.Equals(c.Name, "Chat", StringComparison.Ordinal));
+        Assert.True(chat.Bounds.Height > 0 && Area(Named(window, no), window).Bottom <= Area(chat, window).Top, $"{no} is at {Area(Named(window, no), window)}, and the chat at {Area(chat, window)}");
+    }
+
     private static double LeastSize(double text) => 16 * text;
 
     private static Button ChatButton(Window window, string fixture)
