@@ -29,7 +29,7 @@ internal static class SessionsServiceCollectionExtensions
             .AddSingleton<IAgentCatalog>(load.Catalog)
             .AddSingleton(LauncherStartup.Catalog(environment, settings))
             .AddSingleton(load.Sessions)
-            .AddSingleton(mac ? MacSessionSources.Table() : new ProcProcessTable(procRoot, OwnUid.Read()) as IProcessTable)
+            .AddSingleton(sp => mac ? MacSessionSources.Table() : new ProcProcessTable(procRoot, OwnUid.Read(), sp.GetRequiredService<TimeProvider>()) as IProcessTable)
             .AddSingleton<IClaudeSessionRecords>(new ClaudeSessionRecords(load.ClaudeSessionsDirectory, [$"{AgentHomes.For(settings.Home, AgentId.From("claude-code"))}/sessions"]))
             .AddSingleton<IFleetStates>(new FleetStateFiles(fleet, providers, pruning: !load.Sessions.TestOverride))
             .AddSingleton(mac ? MacSessionSources.Sockets() : new UnixSockets(procRoot) as IUnixSockets)

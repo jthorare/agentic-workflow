@@ -31,6 +31,7 @@ internal sealed partial class NeedsYouProjection(EventFactory events, ITextScrub
         EventTypes.ConnectionNeedsSignIn, EventTypes.ConnectionSignedIn,
         EventTypes.WorkflowNotify, EventTypes.WorkflowNotesCleared, EventTypes.WorkflowRunFinished, EventTypes.WorkflowRunCancelled,
         EventTypes.WorkflowQuestion, EventTypes.WorkflowAnswered, EventTypes.WorkflowNodeFinished, EventTypes.WorkflowNodeFailed,
+        EventTypes.LaunchReturned, EventTypes.LaunchRevived,
     };
 
     /// <inheritdoc />
@@ -55,6 +56,7 @@ internal sealed partial class NeedsYouProjection(EventFactory events, ITextScrub
             EventTypes.WorkflowNotesCleared => await NotesCleared(recorded, rows, cancellationToken).ConfigureAwait(false),
             EventTypes.WorkflowRunFinished => await RunFinished(recorded, rows, cancellationToken).ConfigureAwait(false),
             EventTypes.WorkflowRunCancelled => await RunCancelled(recorded, rows, cancellationToken).ConfigureAwait(false),
+            EventTypes.LaunchReturned or EventTypes.LaunchRevived => await AgentBack(recorded, rows, cancellationToken).ConfigureAwait(false),
             _ => Results.Success(Unit.Value),
         };
     }

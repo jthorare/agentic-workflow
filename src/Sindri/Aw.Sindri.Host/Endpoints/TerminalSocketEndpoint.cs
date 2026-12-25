@@ -32,7 +32,8 @@ internal static class TerminalSocketEndpoint
         }
 
         var pane = await find.Handle(new FindTerminalPaneRequest(session.Value), context.RequestAborted).ConfigureAwait(false);
-        if (pane.IsError)
+        // why: "can't tell yet" is upgraded and closed with 4017. As an HTTP refusal it would be a 503, which a paired device reads as "remote access is off" (#6261)
+        if (pane.IsError && !string.Equals(pane.Error.Code, SindriErrors.AgentPaneUnknown.Code, StringComparison.Ordinal))
         {
             return Refused(pane.Error);
         }
