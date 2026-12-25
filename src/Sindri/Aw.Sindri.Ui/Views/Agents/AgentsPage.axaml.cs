@@ -98,7 +98,6 @@ internal sealed partial class AgentsPage : UserControl
     {
         var open = Page?.IsTerminalOpen == true;
         _tick.IsEnabled = open;
-        AgentsListColumn.Classes.Set("pane-open", open);
         var narrow = Bounds.Width < NarrowBelow;
         AgentsSplit.ColumnDefinitions[0].Width = open ? new GridLength(narrow ? 56 : 360) : new GridLength(1, GridUnitType.Star);
         AgentsSplit.ColumnDefinitions[1].Width = open ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
