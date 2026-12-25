@@ -26,15 +26,17 @@ public static class NeedsYouRowIds
     /// <summary>The row id of a graph 'notify' node's note: one row per run and node, and per item for a node in a 'for_each' body.</summary>
     /// <param name="run">The run.</param>
     /// <param name="node">The notify node.</param>
-    /// <param name="item">The item's position inside the loop (counted from 1), or null for a node outside a loop; the id of such a node has no item part.</param>
+    /// <param name="item">The item's position inside the loop (counted from 1), or 0 for a node outside a loop; the id of such a node has no item part.</param>
     /// <returns>The id.</returns>
-    public static NeedsYouRowId WorkflowNotify(WorkflowRunId run, NodeId node, int? item = null) => NeedsYouRowId.From(item is null ? $"workflow-notify:{run.Value}:{node.Value}" : string.Create(CultureInfo.InvariantCulture, $"workflow-notify:{run.Value}:{node.Value}:{item}"));
+    public static NeedsYouRowId WorkflowNotify(WorkflowRunId run, NodeId node, int item = 0) => NeedsYouRowId.From($"workflow-notify:{run.Value}:{node.Value}" + ItemPart(item));
 
-    /// <summary>The row id of an agent node's waiting line (issue 6245): apart from a 'notify' node's note, so clearing it never takes one of those.</summary>
+    /// <summary>The row id of an agent node's waiting line (issue 6245), one per item inside a loop: apart from a 'notify' node's note, so clearing it never takes one of those.</summary>
     /// <param name="run">The run.</param>
     /// <param name="node">The node.</param>
+    /// <param name="item">The 'for_each' item the agent works on, counted from 1; 0 outside a loop, whose id has no item part.</param>
     /// <returns>The id.</returns>
-    public static NeedsYouRowId WorkflowWaiting(WorkflowRunId run, NodeId node) => NeedsYouRowId.From($"workflow-waiting:{run.Value}:{node.Value}");
+    public static NeedsYouRowId WorkflowWaiting(WorkflowRunId run, NodeId node, int item = 0) =>
+        NeedsYouRowId.From($"workflow-waiting:{run.Value}:{node.Value}" + ItemPart(item));
 
     /// <summary>The row id of a failed run: one row per run.</summary>
     /// <param name="run">The run.</param>
@@ -55,4 +57,6 @@ public static class NeedsYouRowIds
     /// <param name="launch">The launch.</param>
     /// <returns>The row id.</returns>
     public static NeedsYouRowId AgentBack(LaunchId launch) => NeedsYouRowId.From(AgentBackPrefix + launch.Value);
+
+    private static string ItemPart(int item) => item > 0 ? ":" + item.ToString(CultureInfo.InvariantCulture) : string.Empty;
 }

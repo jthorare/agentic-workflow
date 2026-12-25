@@ -113,15 +113,18 @@ internal sealed class AgentTimerActivities(IWorkflowTimers timers, IWorkflowRunS
     private async Task<AgentLaunched> ResumeUnlessHandsOff(AgentNodeRef node, WorkflowRunId run, Wake wake, CancellationToken cancellationToken)
     {
         var row = GraphFailures.Value(await runs.Get(run, cancellationToken).ConfigureAwait(false));
-        if (cards is null || CardBoundRun.CardOf(row.Trigger) is not { } card)
+        var asked = cards is null || CardBoundRun.CardOf(row.Trigger) is not { } card
+            ? Results.Success(await launching.Resume(node, wake.Launch, wake.Session, wake.Line, cancellationToken).ConfigureAwait(false))
+            : await cards.Automated(card, async (_, ct) => Results.Success(await launching.Resume(node, wake.Launch, wake.Session, wake.Line, ct).ConfigureAwait(false)), cancellationToken).ConfigureAwait(false);
+        if (asked.IsError && (string.Equals(asked.Error.Code, SindriErrors.CardHandsOff.Code, StringComparison.Ordinal) || string.Equals(asked.Error.Code, SindriErrors.CardNotFound.Code, StringComparison.Ordinal)))
         {
-            return await launching.Resume(node, wake.Launch, wake.Session, wake.Line, cancellationToken).ConfigureAwait(false);
+            return NotStarted(asked.Error.Code, asked.Error.Message);
         }
 
-        var asked = await cards.Automated(card, async (_, ct) => Results.Success(await launching.Resume(node, wake.Launch, wake.Session, wake.Line, ct).ConfigureAwait(false)), cancellationToken).ConfigureAwait(false);
-        return asked.IsError && (string.Equals(asked.Error.Code, SindriErrors.CardHandsOff.Code, StringComparison.Ordinal) || string.Equals(asked.Error.Code, SindriErrors.CardNotFound.Code, StringComparison.Ordinal))
-            ? NotStarted(asked.Error.Code, asked.Error.Message)
-            : GraphFailures.Value(asked);
+        var resumed = GraphFailures.Value(asked);
+        // why: after the card's lock is released, since each link takes it again
+        await launching.PutOnCard(row, resumed.OnCard, cancellationToken).ConfigureAwait(false);
+        return resumed.Launched;
     }
 
     private sealed record Wake(LaunchId Launch, SessionId Session, string Line);

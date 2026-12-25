@@ -31,7 +31,7 @@ internal sealed class LedgerNotifyPort(ILedgerStore ledger, HeldLease held, Even
 
         var (runId, node, item) = source;
         var by = callers.Current?.Actor ?? "service:workflow";
-        var entry = events.Entry(EventTypes.WorkflowNotify, new WorkflowNotifyPayload(runId, node, title, body, by, await IsQuiet(runId, node, cancellationToken).ConfigureAwait(false)) { Item = item }, $"{EventTypes.WorkflowNotify}:{runId.Value}:{node.Value}{(item is null ? string.Empty : ":" + item.Value.ToString(CultureInfo.InvariantCulture))}");
+        var entry = events.Entry(EventTypes.WorkflowNotify, new WorkflowNotifyPayload(runId, node, title, body, by, await IsQuiet(runId, node, cancellationToken).ConfigureAwait(false)) { Item = item ?? 0 }, $"{EventTypes.WorkflowNotify}:{runId.Value}:{node.Value}{(item is null ? string.Empty : ":" + item.Value.ToString(CultureInfo.InvariantCulture))}");
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error : Unit.Value;
     }

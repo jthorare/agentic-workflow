@@ -168,9 +168,10 @@ internal sealed class LaunchesProjection(EventFactory events) : IProjection
                 Attach = started.Attach,
                 CatalogSource = started.CatalogSource,
                 ArgvHash = started.ArgvHash,
-                Step = new LaunchStep(started.Instance, started.State, started.Attempt, started.Run, started.Node),
+                Step = new LaunchStep(started.Instance, started.State, started.Attempt, started.Run, started.Node) { LoopItem = started.LoopItem },
                 Model = started.Model,
                 Sandbox = started.Sandbox,
+                Folder = started.Folder,
                 Sequence = recorded.Sequence,
             };
     }
