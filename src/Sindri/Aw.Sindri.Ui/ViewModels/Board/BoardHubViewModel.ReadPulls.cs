@@ -94,7 +94,7 @@ internal sealed partial class BoardHubViewModel
             return _readPullsFailed is { } failed && string.Equals(failed.Repo, _offered, StringComparison.OrdinalIgnoreCase) ? failed.Text : string.Empty;
         }
 
-        return _github is { Usable: false } github ? Labels.BoardGithubStale(github.LastCode) : string.Empty;
+        return _github is { Usable: false } github && !IsCap(github.LastCode) ? Labels.BoardGithubStale(github.LastCode) : string.Empty;
     }
 
     // From the click until the source synced again or says why it can't: then what it serves is the state.
