@@ -905,6 +905,7 @@ MCP exposes full human/agent parity through these `board_*` tools: `board_list`,
 | `sindri board card add <board> --title <text>` | `POST /sindri/board-cards` | Adds a card, or updates the title and key of the card that work already has. It never moves the column. The board's add box also sends `titleMayNameIssue` (see "Adding an issue from the add box"). |
 | `sindri board card link <card> --pr\|--run\|--session\|--branch\|--evidence <ref>` | `POST /sindri/board-cards/link` | Links a card. `--primary` makes the PR the primary one. What another card holds is `SND-CARD-001`. |
 | `sindri board card reopen <card> --reason <text>` | `POST /sindri/board-cards/reopen` | Reopens the same card. `--revert-pr` links the PR that reverted the fix. |
+| `sindri board card details <card> [--notes <text>] [--priority <p>] [--due <date>] [--labels <text>]` | `POST /sindri/board-cards/details` | Sets the card's own fields. A field you leave out stays as it is, and an empty text clears it. The card's version stays the same. |
 | `sindri board card hands-off <card> --on\|--off` | `POST /sindri/board-cards/hands-off` | Takes the card out of automation, or puts it back. |
 | `sindri board card move <card> --column <column>` | `POST /sindri/board-cards/move` | Moves the card by hand, also when it is hands-off. A column the board doesn't have is `SND-CLI-003`. |
 | `sindri board card remove <card>` | `POST /sindri/board-cards/archive` | Takes the card off its board. Nothing is deleted. |
