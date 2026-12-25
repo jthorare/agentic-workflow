@@ -43,6 +43,9 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
         Terminal.PropertyChanged += (_, e) => OnTerminalChanged(e.PropertyName);
         Terminal.SocketRequested += (_, _) => Reconnect();
         Terminal.OpenInRexRequested += (_, _) => _ = OpenInRex(CancellationToken.None);
+        // not OpenInRex: that says nothing for a pane with no tmux and no block, and a button that says nothing does nothing
+        Terminal.Acts = new TerminalCardActs((target, cancellationToken) =>
+            target.RexBlock.Length > 0 ? _focusRex(target.RexBlock, cancellationToken) : (_focusRexSession ?? _focusRex)(SessionRef, cancellationToken));
         Apply(row);
         OpenTerminalTarget();
     }

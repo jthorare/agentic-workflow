@@ -166,6 +166,7 @@ internal sealed partial class BoardHubViewModel
         SelectedCard?.IsSelected = true;
         SyncDetailChat(card);
         ClearIssueDraft();
+        ClearPrDraft();
         _ = LoadReplies(CancellationToken.None);
     }
 

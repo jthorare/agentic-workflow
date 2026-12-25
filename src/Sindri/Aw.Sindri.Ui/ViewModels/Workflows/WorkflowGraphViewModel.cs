@@ -71,6 +71,7 @@ internal sealed partial class WorkflowGraphViewModel : ObservableObject
         return new GraphNodeViewModel(node.Id, GraphCardLine.Title(node.Title, node.Type, served?.KindTitle), node.Type, at.X, at.Y, status)
         {
             Line = GraphCardLine.Settings(node.Type, node.Config, served?.Summary, served?.KindTitle),
+            Exits = served?.Exits ?? [],
         };
     }
 
