@@ -15,7 +15,7 @@ namespace Aw.Sindri.Features.Boards;
 /// One reply from a card, sent at most once: the id and destination are reserved in the ledger, the reply goes out, and only then is it recorded as replied.
 /// A send that cannot be proven keeps its reservation and shows as uncertain; a repeat of the id never sends again.
 /// </summary>
-internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets targets, CardReplySender sender, CardReplyRecords records, ICallerContextAccessor callers)
+internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets targets, CardReplySender sender, CardReplyRecords records, ICallerContextAccessor callers, ICardWakes? wakes = null)
     : IService<ReplyToCardRequest, ReplyToCardResponse>
 {
     private const int TextMax = 4000;
@@ -48,7 +48,41 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
 
         return saved.Value is { } earlier
             ? Replay(earlier, fingerprint, caller.Actor)
-            : await Send(request, new NewReply(card.Value, reply, caller.Actor, fingerprint), cancellationToken).ConfigureAwait(false);
+            : await QueuedOrSend(request, new NewReply(card.Value, reply, caller.Actor, fingerprint), cancellationToken).ConfigureAwait(false);
+    }
+
+    // The same id sent again while its message is in the card's queue (#6386): the answer of the first time, and nothing twice.
+    private async ValueTask<Result<ReplyToCardResponse>> QueuedOrSend(ReplyToCardRequest request, NewReply reply, CancellationToken cancellationToken)
+    {
+        if (wakes is null)
+        {
+            return await Send(request, reply, cancellationToken).ConfigureAwait(false);
+        }
+
+        var found = await wakes.Find(request.Reply, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
+        {
+            return found.Error;
+        }
+
+        return found.Value is { } wake ? Queued(wake, request, reply) : await Send(request, reply, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static Result<ReplyToCardResponse> Queued(CardWake wake, ReplyToCardRequest request, NewReply reply)
+    {
+        if (wake.Card != reply.Card || !string.Equals(wake.Hash, reply.Fingerprint, StringComparison.Ordinal))
+        {
+            return SindriErrors.WakeRequestIdReused.With("That reply id was used for another message (fix: send it under a new id)");
+        }
+
+        return wake.State switch
+        {
+            CardWakeState.Delivered => new ReplyToCardResponse(reply.Reply, "delivered"),
+            CardWakeState.Uncertain or CardWakeState.Released => new ReplyToCardResponse(reply.Reply, "uncertain"),
+            CardWakeState.Cancelled => new ReplyToCardResponse(reply.Reply, "cancelled"),
+            _ when request.Accepts?.Contains("queued", StringComparer.Ordinal) == true => new ReplyToCardResponse(reply.Reply, "queued", CardWakeSentences.Waiting),
+            _ => SindriErrors.InvalidInput.With(CardWakeSentences.Waiting),
+        };
     }
 
     private static bool Sendable(ReplyToCardRequest request) =>
