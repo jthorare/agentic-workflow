@@ -8,6 +8,16 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>pr_wait: the names of the failing checks (forge text).</summary>
     internal static FencePlan PrWait { get; } = new("sindri:pr", [new("failing[]")]);
 
+    /// <summary>
+    /// The proposal routes (#4219): every string a model wrote over transcript text, in the list, in one proposal and in what reject and release answer. A field an
+    /// answer doesn't have is skipped. The state, tier, held reason, session refs, origin and draft pointer are Sindri's own.
+    /// </summary>
+    internal static FencePlan Proposals { get; } = new("sindri:proposal",
+    [
+        new("proposals[].target"), new("proposals[].title"), new("proposal.target"), new("proposal.title"),
+        new("rationale"), new("change"), new("files[]"), new("evidence[]"),
+    ]);
+
     /// <summary>sindri_queue: the item titles.</summary>
     internal static FencePlan Queue { get; } = new("sindri:item", [new("groups[].items[].title")]);
 
