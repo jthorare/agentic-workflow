@@ -177,6 +177,26 @@ public sealed class WorkflowReadFencingTests : IAsyncLifetime
         Assert.Contains(Leaves(viaTool), l => l.Path == "workflows[0].slug" && l.Text == "morning-check");
     }
 
+    [Fact(Timeout = 60_000), Trait("Lane", "integration")]
+    public async Task Workflow_wait_and_its_route_fence_an_ended_runs_outcome_for_a_session()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var session = ItemScenarios.Session("alpha");
+        await using var mcp = await McpSession.Open(Host, repo: null, ct);
+
+        var result = await mcp.Call("workflow_wait", $"{{\"run\":\"{RunId(1)}\"}}", ct);
+        var route = await RequestCalls.Read(Host, $"/sindri/workflow-runs/{Uri.EscapeDataString(RunId(1))}/wait", session, ct);
+
+        Assert.NotEqual(true, result.IsError);
+        var leaves = Leaves(result);
+        AssertFenced(leaves, "error", RunFence);
+        AssertFenced(leaves, "outputs", RunFence);
+        AssertEverywhereFenced(leaves);
+        using var body = JsonDocument.Parse(route);
+        Assert.Equal("ended", body.RootElement.GetProperty("reason").GetString());
+        Assert.StartsWith(RunFence, body.RootElement.GetProperty("error").GetString(), StringComparison.Ordinal);
+    }
+
     private static GraphSpec HostileSpec() =>
         new(Version: 1, Attack, Description: Attack, Concurrency: null,
             Resources: new GraphResources(new GraphDatabase(Attack), new GraphSandbox(Attack, Attack)),
