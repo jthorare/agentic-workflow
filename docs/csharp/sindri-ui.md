@@ -238,7 +238,7 @@ for (else the served `why`; a done row shows the served `detail`), and the five 
 build doesn't know shows the To do chip with its own word). A row is an `Expander` (`SetupStepRow`): a step that needs the person or failed opens by itself, opening a row never closes another,
 and the person's choice survives a read. The progress strip is one 4 px segment per step (`SegmentStrip`: done, working, to do). The row's one action lives in its body: the map shows **Retry** only when it failed, which sends `RefreshContextMap` (`POST /sindri/context/map/refresh`; the client is `ISindriApi.RefreshContextMap`). Retry sends once, the
 row shows Working until the next read, and a 409 `SND-JOB-409` (the running job) shows as already building, not as an error. Fallbacks: a 404 says "Setup isn't available in this build yet."; no answer
-says "Sindri isn't running" with the launcher command and no Start button. Not built here (slices 1, 3, 4): the typed and held confirmations in their rows, the per-agent list and the
+says "Sindri isn't running" with a **Start Sindri** button (the shell's own start; the launcher command shows when the app can't start it, the program is missing or the start failed, with the install line or log path). The accounts step's button opens the Connections page, and an account connected there finishes the step. Not built here (slices 1, 3, 4): the typed and held confirmations in their rows, the per-agent list and the
 repo form.
 
 ### LiveSetting on macOS (§11.4, §18.2; U0 spike)

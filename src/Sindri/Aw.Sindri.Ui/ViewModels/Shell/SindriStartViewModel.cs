@@ -75,6 +75,9 @@ internal sealed partial class SindriStartViewModel(ISindriStarter? starter, Time
     /// <summary>True when the card shows the terminal command: nothing started and no starter to do it.</summary>
     public bool ShowsTerminalCommand => IsIdle && !CanStart;
 
+    /// <summary>True when the person may have to start it in a terminal: the app can't, the program is missing or it did not start.</summary>
+    public bool NeedsCommand => !CanStart || Stage is StartStage.NotInstalled or StartStage.DidntStart;
+
     /// <summary>The disclosure text, or empty.</summary>
     public string Details { get; private set => Set(ref field, value); } = string.Empty;
 
@@ -251,5 +254,6 @@ internal sealed partial class SindriStartViewModel(ISindriStarter? starter, Time
         OnChanged(nameof(Heading));
         OnChanged(nameof(Seconds));
         OnChanged(nameof(IsStarting));
+        OnChanged(nameof(NeedsCommand));
     }
 }

@@ -3,6 +3,7 @@
              xmlns:sv="using:Aw.Sindri.Ui.ViewModels.Setup"
              xmlns:sw="using:Aw.Sindri.Ui.Views.Setup"
              xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
+             xmlns:shell="using:Aw.Sindri.Ui.ViewModels.Shell"
              xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
              x:Class="Aw.Sindri.Ui.Views.Setup.SetupChecklist"
              x:DataType="sv:SetupViewModel">
@@ -48,10 +49,21 @@
       <Border x:Name="SetupNotRunningName" AutomationProperties.Name="{Binding NotRunningText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
         <TextBlock Classes="body-strong" Text="{Binding NotRunningText}" AutomationProperties.AccessibilityView="Raw" />
       </Border>
-      <Border AutomationProperties.Name="{Binding StartItText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-        <TextBlock Classes="caption subtle" Text="{Binding StartItText}" AutomationProperties.AccessibilityView="Raw" />
-      </Border>
-      <controls:CommandControl x:Name="SetupLauncher" DataContext="{Binding Launcher}" />
+      <StackPanel IsVisible="{Binding CanStart}">
+        <StackPanel Spacing="8" DataContext="{Binding Starter}" x:DataType="shell:SindriStartViewModel">
+          <Border IsVisible="{Binding HasMessage}" AutomationProperties.Name="{Binding Message}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+            <TextBlock Classes="caption subtle" Text="{Binding Message}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+          <TextBlock x:Name="SetupStartDetails" Classes="mono subtle" Text="{Binding Details}" TextWrapping="Wrap" IsVisible="{Binding HasDetails}" AutomationProperties.Name="{Binding Details}" />
+          <Button x:Name="SetupStart" Content="{Binding Primary}" IsVisible="{Binding HasPrimary}" Click="OnStart" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Primary}" />
+        </StackPanel>
+      </StackPanel>
+      <StackPanel Spacing="8" IsVisible="{Binding ShowsStartCommand}">
+        <Border AutomationProperties.Name="{Binding StartItText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock Classes="caption subtle" Text="{Binding StartItText}" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
+        <controls:CommandControl x:Name="SetupLauncher" DataContext="{Binding Launcher}" />
+      </StackPanel>
       <Border AutomationProperties.Name="{Binding ReconnectsText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
         <TextBlock Classes="caption subtle" Text="{Binding ReconnectsText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
       </Border>
