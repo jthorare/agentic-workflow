@@ -231,9 +231,6 @@ internal sealed partial class AgentsPageViewModel
         };
     }
 
-    private static SessionProcess? ProcessOf(SessionRowViewModel row) =>
-        row.Row is { Pid: { } pid, StartTicks: { } ticks } ? new SessionProcess(pid, ticks) : null;
-
     // why: a tmux row without a pane is one the scan did not read, so the server is asked (#6438)
     private static bool Attaches(SessionHostView host) => host.Pane is { Length: > 0 } || string.Equals(host.Kind, "tmux", StringComparison.Ordinal);
 

@@ -139,6 +139,9 @@ internal sealed partial class AgentsPageViewModel
         }
     }
 
+    private static SessionProcess? ProcessOf(SessionRowViewModel row) =>
+        row.Row is { Pid: { } pid, StartTicks: { } ticks } ? new SessionProcess(pid, ticks) : null;
+
     private Task<bool> ApplyFocus(SessionRowViewModel row, Uri url, Result<SessionFocusResult> answer, CancellationToken ct) =>
         answer.IsSuccess
             ? (string.Equals(answer.Value.Outcome, "copy", StringComparison.Ordinal) ? CopyFallback(CopyFor(row, answer.Value.Copy), answer.Value.Text, ct) : Task.FromResult(SetNotice(answer.Value.Text, toast: true)))
