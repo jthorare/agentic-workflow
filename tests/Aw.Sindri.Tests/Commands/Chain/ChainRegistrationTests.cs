@@ -31,7 +31,7 @@ public sealed class ChainRegistrationTests : IDisposable
             var commands = Registered(services, typeof(ICommand<>));
 
             Assert.NotEmpty(commands);
-            Assert.All(commands.Where(type => !IsStop(type) && !IsRestart(type) && !IsTestConnection(type) && !IsSignInConnection(type) && !IsStartSession(type) && !IsWorkflowWrite(type) && !IsBoardCardGateCommand(type) && !IsWorktreeWrite(type) && !IsRemoteOff(type) && !IsMateCommand(type) && !IsMateAsk(type)), type => Assert.Equal(
+            Assert.All(commands.Where(type => !IsStop(type) && !IsRestart(type) && !IsTestConnection(type) && !IsSignInConnection(type) && !IsStartSession(type) && !IsWorkflowWrite(type) && !IsBoardCardGateCommand(type) && !IsWorktreeWrite(type) && !IsRemoteOff(type) && !IsMateCommand(type)), type => Assert.Equal(
                 [typeof(CommandGate<,>), typeof(AuditingService<,>), typeof(AuthorizingService<,>), typeof(ValidatingService<,>), typeof(AwaitingViews<,>), null],
                 Chain(scope.ServiceProvider.GetRequiredService(type))));
         }
@@ -153,7 +153,7 @@ public sealed class ChainRegistrationTests : IDisposable
 
     private static bool IsMateAsk(Type service) => service.GenericTypeArguments[0] == typeof(Features.Mate.AskMateRequest);
 
-    private static bool IsMateCommand(Type service) => IsMateRestart(service) || IsMateMessage(service);
+    private static bool IsMateCommand(Type service) => IsMateRestart(service) || IsMateMessage(service) || IsMateAsk(service);
 
     private static bool IsMateMessage(Type service) => service.GenericTypeArguments[0] == typeof(Features.Mate.MessageMateRequest);
 
