@@ -49,10 +49,10 @@ internal sealed partial class QueueViewModel(ISindriApi api, CatalogViewModel ca
     public bool HasProblem => ProblemCode.Length > 0;
 
     /// <summary>The failed first read's code (the API's title, or the app's SND-UI code), or empty.</summary>
-    public string ProblemCode { get; private set { Set(ref field, value); OnChanged(nameof(HasProblem)); } } = string.Empty;
+    public string ProblemCode { get; private set { Set(ref field, value); OnChanged(nameof(HasProblem)); OnChanged(nameof(ProblemText)); } } = string.Empty;
 
     /// <summary>The failed first read's detail, as served, or empty.</summary>
-    public string ProblemDetail { get; private set => Set(ref field, value); } = string.Empty;
+    public string ProblemDetail { get; private set { Set(ref field, value); OnChanged(nameof(ProblemText)); } } = string.Empty;
 
     /// <summary>Home's left panel: With you first, then running, at most five (§3.2).</summary>
     public ObservableCollection<ItemRowViewModel> RunningRows { get; } = [];

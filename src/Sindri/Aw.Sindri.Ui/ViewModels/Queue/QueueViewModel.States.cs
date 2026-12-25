@@ -23,7 +23,13 @@ internal sealed partial class QueueViewModel
 
     /// <summary>The no-match box's button.</summary>
     public string ClearFilterText => Labels.ClearFilter;
+
+    /// <summary>The retry button's label beside problem and stale lines.</summary>
+    public string RetryText => Labels.TryAgain;
 #pragma warning restore CA1822, MA0041
+
+    /// <summary>The plain sentence for a failed first read, with no raw code.</summary>
+    public string ProblemText => HasProblem ? Labels.QueueFailed(ProblemDetail) : string.Empty;
 
     /// <summary>Empty while the views are current (and before a read); "Updated 22:57, 2 min ago" while they are behind.</summary>
     public string FooterText { get; private set { Set(ref field, value); OnChanged(nameof(HasFooter)); } } = string.Empty;
