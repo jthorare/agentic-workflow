@@ -56,7 +56,8 @@ internal static partial class BoardTools
             return SindriErrors.InvalidInput.With("a PR is named owner/name#42");
         }
 
-        return new UpsertBoardCardRequest(board.Value, title.Value, linearIssue.Value, issueKey.Value, workspace.Value, localKey.Value, column.Value, pr.Value);
+        // why: an agent has an issue's key, not its id (issue 6102): a title that is only a key or a link brings that issue in, as in a board's add box
+        return new UpsertBoardCardRequest(board.Value, title.Value, linearIssue.Value, issueKey.Value, workspace.Value, localKey.Value, column.Value, pr.Value) { TitleMayNameIssue = source.Value is null };
     }
 
     private static async ValueTask<CallToolResult> CallCardLink(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
