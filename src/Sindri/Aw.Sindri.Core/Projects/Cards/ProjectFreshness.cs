@@ -23,7 +23,7 @@ internal static class ProjectFreshness
     /// <returns>One row per user-facing source.</returns>
     internal static List<ProjectFreshnessRow> Rows(ProjectPageInputs inputs, DateTimeOffset now)
     {
-        var rows = new List<ProjectFreshnessRow>();
+        List<ProjectFreshnessRow> rows = [];
         if (inputs.Freshness.IsSuccess)
         {
             foreach (var group in inputs.Freshness.Value.GroupBy(static s => UserSource(s.Source), StringComparer.Ordinal).OrderBy(static g => OrderOf(g.Key)))
