@@ -143,7 +143,7 @@ internal sealed partial class ReviewPageViewModel
     }
 
     // The refusals that say this PR isn't the viewer's to see any more.
-    private static bool TakesThePageAway(Kernel.Error error) =>
+    private static bool TakesThePageAway(Error error) =>
         string.Equals(error.Code, "SND-REVIEW-404", StringComparison.Ordinal)
         || string.Equals(error.Code, "SND-REVIEW-004", StringComparison.Ordinal)
         || string.Equals(error.Code, "SND-REVIEW-007", StringComparison.Ordinal);
