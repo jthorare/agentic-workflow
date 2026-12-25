@@ -147,7 +147,8 @@ internal sealed partial class ReviewDraftViewModel : ObservableObject
     }
 
     /// <summary>The stored draft was read after all: its words go before the ones typed since.</summary>
-    internal void Recover(ReviewDraftPrefs? stored)
+    /// <returns>True when words came back.</returns>
+    internal bool Recover(ReviewDraftPrefs? stored)
     {
         IsUnread = false;
         _tries.InsertRange(0, stored?.Tries ?? []);
@@ -164,7 +165,14 @@ internal sealed partial class ReviewDraftViewModel : ObservableObject
             }
         }
 
+        var words = stored is { Body.Length: > 0 } or { Comments.Count: > 0 };
+        if (words)
+        {
+            Outcome = Labels.ReviewReadBack;
+        }
+
         Changed?.Invoke(this, EventArgs.Empty);
+        return words;
     }
 
     // Each line of the head's version, with the text of the lines above and below it in its hunk.
@@ -180,18 +188,25 @@ internal sealed partial class ReviewDraftViewModel : ObservableObject
         }
     }
 
-    // why: many lines have the same text, so the neighbours must agree too, and after new commits the number proves nothing
+    // why: many lines have the same text, so the neighbours must agree too (one of them, when no line has both), and after new commits the number proves nothing
     private static void Place(ReviewDraftCommentViewModel comment, IEnumerable<(ReviewDiffLineViewModel Line, string Around)> lines, string head)
     {
-        var same = lines.Where(l => l.Line.Comment is null && string.Equals(l.Line.Text, comment.Code, StringComparison.Ordinal)
-                && (comment.Around is null || string.Equals(l.Around, comment.Around, StringComparison.Ordinal)))
-            .Select(static l => l.Line).ToList();
+        var text = lines.Where(l => l.Line.Comment is null && string.Equals(l.Line.Text, comment.Code, StringComparison.Ordinal)).ToList();
+        var both = text.FindAll(l => comment.Around is null || string.Equals(l.Around, comment.Around, StringComparison.Ordinal));
+        var same = (both.Count > 0 ? both : text.FindAll(l => SharesNeighbour(l.Around, comment.Around))).ConvertAll(static l => l.Line);
         var there = string.Equals(comment.Head, head, StringComparison.Ordinal) ? same.Find(l => l.NewNumber == comment.Line) : null;
         comment.Put(there ?? (same is [var only] ? only : null));
         if (comment.On is not null)
         {
             comment.Head = head;
         }
+    }
+
+    // True when the line above or the line below is the same, an empty one not counting.
+    private static bool SharesNeighbour(string a, string? b)
+    {
+        var (x, y) = (a.Split('\n'), b?.Split('\n') ?? []);
+        return x.Zip(y).Any(static n => n.First.Length > 0 && string.Equals(n.First, n.Second, StringComparison.Ordinal));
     }
 
     private void Keep(ReviewDraftCommentViewModel comment)
@@ -210,5 +225,6 @@ internal sealed partial class ReviewDraftViewModel : ObservableObject
     {
         OnChanged(nameof(PendingText));
         Changed?.Invoke(this, EventArgs.Empty);
+        return stored is { Body.Length: > 0 };
     }
 }

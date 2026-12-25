@@ -115,4 +115,21 @@ public sealed class ReviewFixViewTests : FrameHost
 
         await Until(window, () => Focused(window) is Control { Name: "ReviewDiffLine", Tag: string key } && string.Equals(key, line.Key, StringComparison.Ordinal), "focus never went back to the line");
     });
+
+    [Fact]
+    public Task Focus_stays_in_the_diff_after_a_comment_is_sent_with_the_keyboard() => OnUi(async () =>
+    {
+        var (window, shell) = await OnPage(1440);
+        var line = Assert.IsType<ReviewDiffLineViewModel>(FirstLine(window).DataContext);
+        shell.ReviewPage.Comment(line);
+        await Until(window, () => Visible(window, "ReviewCommentBox"), "the comment box never showed");
+        var box = Named<TextBox>(window, "ReviewCommentBox");
+        box.Text = "why";
+        _ = box.Focus(NavigationMethod.Tab);
+
+        box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter, KeyModifiers = KeyModifiers.Meta, Source = box });
+
+        var rows = Named<ItemsControl>(window, "ReviewDiffRows");
+        await Until(window, () => !Visible(window, "ReviewCommentBox") && Focused(window) is Visual held && (ReferenceEquals(held, rows) || rows.IsVisualAncestorOf(held)), "focus left the diff");
+    });
 }

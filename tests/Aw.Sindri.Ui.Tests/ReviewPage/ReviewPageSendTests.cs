@@ -16,6 +16,7 @@ public sealed class ReviewPageSendTests
     private const string File = "src/Api/A/A.Core/X.cs";
     private const string Shifted = "@@ -10,3 +10,7 @@\n+var z = 0;\n var a = 1;\n-var b = 2;\n+var b = 3;\n+var c = 4;\n+var d = 5;\n+var e = 6;";
     private const string Twin = "@@ -10,3 +10,9 @@\n var a = 1;\n+var x = 1;\n+var c = 4;\n+var y = 2;\n-var b = 2;\n+var b = 3;\n+var c = 4;\n+var d = 5;\n+var e = 6;";
+    private const string Edited = "@@ -10,3 +10,6 @@\n var a = 1;\n-var b = 2;\n+var b = 3;\n+var c = 4;\n+var d = 50;\n+var e = 6;";
     private const string Gone = "@@ -10,3 +10,5 @@\n var a = 1;\n-var b = 2;\n+var b = 3;\n+var d = 5;\n+var e = 6;";
     private readonly ReviewPageFixture _f = new();
 
@@ -167,6 +168,7 @@ public sealed class ReviewPageSendTests
         moved["pr"]!["head"]!["sha"] = new string('b', 40);
         _f.Serve(moved);
         await page.Open(ReviewPageFixture.Url, ReviewPageFixture.Repo, ReviewPageFixture.Number, Token);
+        await page.SendReview("approve", Token);
         Answer("already-sent");
 
         await page.SendReview("approve", Token);
@@ -175,7 +177,7 @@ public sealed class ReviewPageSendTests
     }
 
     [Fact]
-    public async Task A_later_try_that_did_arrive_is_not_left_to_post_twice()
+    public async Task A_retry_deletes_only_what_every_try_held()
     {
         var page = await _f.Opened(Token);
         Fail();
@@ -187,7 +189,8 @@ public sealed class ReviewPageSendTests
 
         await page.SendReview("comment", Token);
 
-        Assert.Equal((string.Empty, "GitHub already has this review."), (page.Draft.Body, page.Draft.Outcome));
+        Assert.Equal("v2", page.Draft.Body);
+        Assert.StartsWith("GitHub already has the review from your earlier press.", page.Draft.Outcome, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -210,6 +213,45 @@ public sealed class ReviewPageSendTests
         await Open(later, ReviewPageFixture.Number + 1);
 
         Assert.Equal("kept for two\nnew words", later.Draft.Body);
+    }
+
+    [Fact]
+    public async Task Words_typed_after_a_failed_read_are_saved_once_reading_works_again()
+    {
+        var store = new FailingPreferencesStore();
+        var later = await OpenedAfterAFailedRead(store);
+        later.Draft.Body = "new words";
+
+        await later.SaveDraft();
+
+        var next = await OpenedOn(new Preferences(store), ReviewPageFixture.Number + 1);
+        Assert.Equal("kept for two\nnew words", next.Draft.Body);
+    }
+
+    [Fact]
+    public async Task A_press_that_brings_a_saved_draft_back_sends_nothing_yet()
+    {
+        var store = new FailingPreferencesStore();
+        var later = await OpenedAfterAFailedRead(store);
+
+        await later.SendReview("approve", Token);
+
+        Assert.Empty(_f.Server.ReviewSends);
+        Assert.Equal("kept for two", later.Draft.Body);
+        Assert.StartsWith("Your saved draft was read back.", later.Draft.Outcome, StringComparison.Ordinal);
+    }
+
+    // a draft of the next PR is stored; the page is opened on it while the read fails, and reading works again after
+    private async Task<ReviewPageViewModel> OpenedAfterAFailedRead(FailingPreferencesStore store)
+    {
+        var page = await OpenedOn(new Preferences(store), ReviewPageFixture.Number + 1);
+        page.Draft.Body = "kept for two";
+        await page.SaveDraft();
+        var later = await OpenedOn(new Preferences(store), ReviewPageFixture.Number);
+        store.Fails = true;
+        await Open(later, ReviewPageFixture.Number + 1);
+        store.Fails = false;
+        return later;
     }
 
     [Fact]
@@ -259,6 +301,7 @@ public sealed class ReviewPageSendTests
     }
 
     [Theory]
+    [InlineData(Edited, 12)]
     [InlineData(Shifted, 13)]
     [InlineData(Twin, 15)]
     public async Task A_comment_follows_its_line_and_not_another_one_with_the_same_text(string patch, int line)
@@ -336,6 +379,22 @@ public sealed class ReviewPageSendTests
     }
 
     [Fact]
+    public async Task A_comment_moved_to_another_line_is_not_taken_for_the_one_that_arrived()
+    {
+        var page = await _f.Opened(Token);
+        Write(page, 11, "typo");
+        Fail();
+        await page.SendReview("comment", Token);
+        page.RemoveComment(Line(page, 11).Comment!);
+        Write(page, 12, "typo");
+        Answer("already-sent");
+
+        await page.SendReview("comment", Token);
+
+        Assert.Equal("typo", Line(page, 12).Comment?.Body);
+    }
+
+    [Fact]
     public async Task A_comment_stored_before_a_failed_read_comes_back()
     {
         var store = new FailingPreferencesStore();
@@ -349,6 +408,8 @@ public sealed class ReviewPageSendTests
         store.Fails = false;
         later.Draft.Body = "more";
         await later.SaveDraft();
+
+        Assert.Equal("why", Line(later, 11).Comment?.Body);
         await Open(later, ReviewPageFixture.Number);
 
         Assert.Equal("why", Line(later, 11).Comment!.Body);

@@ -15,7 +15,7 @@ internal sealed partial class ReviewPageView
 {
     private bool _diffFocusCheckPosted;
 
-    private static bool IsDiffRegion(ReviewFocusRegion region) => region is ReviewFocusRegion.DiffLine or ReviewFocusRegion.FileNote or ReviewFocusRegion.GroupHeader;
+    private static bool IsDiffRegion(ReviewFocusRegion region) => region is ReviewFocusRegion.DiffLine or ReviewFocusRegion.Comment or ReviewFocusRegion.FileNote or ReviewFocusRegion.GroupHeader;
 
     private void OnDiffRowClearing(object? sender, ContainerClearingEventArgs e) => PostDiffFocusCheck();
 
