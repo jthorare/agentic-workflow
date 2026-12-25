@@ -219,3 +219,6 @@ Aw.Sindri.Core.Profile.WorkflowSettings.WaitingNoticeMinutes.init -> void
 static Aw.Sindri.Core.NeedsYou.NeedsYouRowIds.WorkflowWaiting(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node) -> Aw.Sindri.Core.Ids.NeedsYouRowId
 Aw.Sindri.Core.Launch.LaunchRequest.EarlierSessions.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.LaunchId>?
 Aw.Sindri.Core.Launch.LaunchRequest.EarlierSessions.init -> void
+const Aw.Sindri.Core.Setup.RepoHookState.PrePushMarker = "# aw-sindri pre-push guard (LN-LCH1)" -> string!
+Aw.Sindri.Core.Setup.RepoHookState.OwnPrePush.get -> bool
+Aw.Sindri.Core.Setup.RepoHookState.OwnPrePush.init -> void
