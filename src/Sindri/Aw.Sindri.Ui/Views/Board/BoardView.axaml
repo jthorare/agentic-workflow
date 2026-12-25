@@ -101,7 +101,7 @@
         <Border x:Name="BoardStrip" Grid.Column="1" Classes="panel board-strip" IsVisible="{Binding HasBoard}"
                 AutomationProperties.Name="{Binding BoardName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
           <!-- One row at every width: the middle's text is trimmed, and a narrow line drops the facts, then the name and the filter (FitTopLine) -->
-          <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="12">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
             <TextBlock x:Name="BoardName" Classes="body-strong" Text="{Binding BoardName}" MaxWidth="200" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
 
             <Grid Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="12" HorizontalAlignment="Left" IsVisible="{Binding NobodyWaits}">
@@ -140,7 +140,10 @@
                      PlaceholderText="{Binding FilterPrompt}" VerticalAlignment="Center"
                      AutomationProperties.Name="{Binding FilterName}" />
 
-            <Button x:Name="BoardMenuButton" Grid.Column="4" Classes="icon" Content="⋯" Margin="0" VerticalAlignment="Center"
+            <Button x:Name="BoardSettingsButton" Grid.Column="4" Content="{x:Static vm:Labels.BoardTopSettings}" Margin="0" VerticalAlignment="Center"
+                    Click="OnToggleSettings" AutomationProperties.Name="{Binding WorkflowsButtonName}" />
+
+            <Button x:Name="BoardMenuButton" Grid.Column="5" Classes="icon" Content="⋯" Margin="0" VerticalAlignment="Center"
                     AutomationProperties.Name="{x:Static vm:Labels.BoardTopMenuName}" ToolTip.Tip="{x:Static vm:Labels.BoardTopMenuName}">
               <Button.Flyout>
                 <MenuFlyout Placement="BottomEdgeAlignedRight">
