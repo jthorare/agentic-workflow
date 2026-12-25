@@ -10,7 +10,7 @@ namespace Aw.Context.Features.ReadIssues;
 
 /// <summary>
 /// The Linear hub's reads behind the facade (Linear hub spec 2026-11-04 §4.3): stored issues, their comments, the pickers' lists and the strip's changes. They read the store only. The audience rule is the one every record read applies
-/// (a session sees only its own repo's audiences, a human every repo of the profile), and the side tables take it from the issue's record. The pickers and the strip are the owner's: a session is refused (SND-CONTEXT-020).
+/// (a session sees only its own repo's audiences, and is refused where <see cref="ScopeRules.Resolve"/> refuses it; a human sees every repo of the profile), and the side tables take it from the issue's record. A session reads the pickers and the strip too (#6145). The workspace's URL key is the owner's.
 /// </summary>
 /// <param name="issues">The stored issues, comments and changes.</param>
 /// <param name="identities">Who the Linear key belongs to.</param>
@@ -51,11 +51,6 @@ internal sealed class IssueReads(ILinearIssueStore issues, ISourceIdentityStore 
 
     public async ValueTask<Result<LinearTeamLookups?>> Lookups(string team, ContextScope scope, CancellationToken cancellationToken)
     {
-        if (OwnerOnly(scope, "the pickers' lists") is { } refused)
-        {
-            return refused;
-        }
-
         team = Spelled(scope, team);
         var audience = await AudienceOf(scope, cancellationToken).ConfigureAwait(false);
         if (audience.IsError)
@@ -89,11 +84,6 @@ internal sealed class IssueReads(ILinearIssueStore issues, ISourceIdentityStore 
 
     public async ValueTask<Result<LinearSince>> Since(DateTimeOffset marker, ExternalId viewer, ContextScope scope, CancellationToken cancellationToken)
     {
-        if (OwnerOnly(scope, "what changed since you last looked") is { } refused)
-        {
-            return refused;
-        }
-
         var audience = await AudienceOf(scope, cancellationToken).ConfigureAwait(false);
         return audience.IsError ? audience.Error : await issues.Since(marker, viewer, audience.Value, cancellationToken).ConfigureAwait(false);
     }
@@ -149,7 +139,7 @@ internal sealed class IssueReads(ILinearIssueStore issues, ISourceIdentityStore 
     private static Error? OwnerOnly(ContextScope scope, string what) =>
         scope.Caller.Kind == ContextCallerKind.Session ? ContextErrors.SessionsDisabled.With($"{what} are the owner's, not an agent session's") : null;
 
-    // why: a session reads only its own repo's audiences, a human every repo of the profile; the policy gives a repo the profile doesn't name nothing
+    // why: a session reads only its own repo's audiences, a human every repo of the profile
     private static async ValueTask<Result<RecordAudience>> AudienceOf(ContextScope scope, CancellationToken cancellationToken)
     {
         var settings = SettingsReader.Read(scope.Settings);
@@ -158,8 +148,13 @@ internal sealed class IssueReads(ILinearIssueStore issues, ISourceIdentityStore 
             return settings.Error;
         }
 
-        var asked = scope.Repos.Where(r => scope.Caller.Kind != ContextCallerKind.Session || (scope.Caller.Repo is { } own && r.Name.Equals(own))).ToList();
-        var allowed = await RecordMask.Allowed(settings.Value, asked, scope.Caller.Kind, cancellationToken).ConfigureAwait(false);
+        var asked = ScopeRules.Readable(settings.Value, scope);
+        if (asked.IsError)
+        {
+            return asked.Error;
+        }
+
+        var allowed = await RecordMask.Allowed(settings.Value, asked.Value, scope.Caller.Kind, cancellationToken).ConfigureAwait(false);
         return allowed.IsError ? allowed.Error : new RecordAudience(allowed.Value, new HashSet<RecordKey>());
     }
 }

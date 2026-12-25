@@ -2,6 +2,7 @@ using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Infrastructure.Sessions;
 
@@ -14,7 +15,7 @@ namespace Aw.Sindri.Infrastructure.Sessions;
 /// <param name="ownUid">The uid that counts as ours.</param>
 internal sealed class MacProcessTable(IMacTools tools, IMacProcessArguments arguments, int ownUid) : IProcessTable
 {
-    internal const string Ps = "/bin/ps";
+    internal const string Ps = PsOutput.Tool;
     internal const string Lsof = "/usr/sbin/lsof";
     // agy holds its conversation lock beyond the first 100 descriptors on busy terminals.
     private const int FdLimit = 256;
