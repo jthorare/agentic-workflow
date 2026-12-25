@@ -29,6 +29,12 @@ internal sealed class AgentWait(NodeId node, int itemIndex, LaunchBox launch)
     /// <summary>What is left of the node's time limit; it stands still while the node is held or parked on a timer.</summary>
     public TimeSpan Left { get; set; }
 
+    /// <summary>When the node's first session started: waits for a build slot count from here.</summary>
+    public DateTimeOffset? Since { get; set; }
+
+    /// <summary>What the time limit got back for those waits, and everything the step's jobs waited.</summary>
+    public (TimeSpan Added, TimeSpan Waited) SlotWait { get; set; }
+
     /// <summary>The report the workflow was given, or null.</summary>
     public AgentNodeDelivery? Report { get; set; }
 }
