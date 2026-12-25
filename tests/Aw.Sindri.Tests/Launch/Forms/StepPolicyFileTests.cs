@@ -1,6 +1,8 @@
 using System.Text;
+using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Infrastructure.Launch;
 
 namespace Aw.Sindri.Tests.Launch.Forms;
@@ -28,6 +30,28 @@ public sealed class StepPolicyFileTests : IDisposable
         var text = Encoding.UTF8.GetString(StepPolicyFile.Render(new StepPolicy(["Read", "Grep"], mode, "/work/repo/.claude/worktrees/sindri-1")));
 
         Golden.Match(text, typeof(StepPolicyFileTests).Assembly, $"Launch/Golden/policy/claude-settings-{name}.json", Normalization.None);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_denied_tool_is_a_bare_name_in_the_deny_list_also_in_a_sandboxed_bypass_session()
+    {
+        var policy = new StepPolicy(["Read"], StepPermissionMode.Default, "/work/wt", DeniedPaths: ["/work/other"]) { DeniedTools = ["AskUserQuestion"] };
+
+        var plain = JsonNode.Parse(StepPolicyFile.Render(policy))!["permissions"]!;
+        var sandboxed = JsonNode.Parse(StepPolicyFile.Render(policy, new SandboxPolicyOverlay(new InnerPolicy(InnerMode.Refuse, []), InnerSandboxOn: false)))!["permissions"]!;
+
+        Assert.Contains("AskUserQuestion", plain["deny"]!.AsArray().Select(static d => d!.GetValue<string>()), StringComparer.Ordinal);   // a bare name takes the tool out of the session
+        Assert.Contains("Read(//work/other/**)", plain["deny"]!.AsArray().Select(static d => d!.GetValue<string>()), StringComparer.Ordinal);
+        Assert.Equal("bypassPermissions", sandboxed["defaultMode"]!.GetValue<string>());
+        Assert.Contains("AskUserQuestion", sandboxed["deny"]!.AsArray().Select(static d => d!.GetValue<string>()), StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_policy_that_denies_no_tool_names_no_tool_in_its_deny_list()
+    {
+        var text = Encoding.UTF8.GetString(StepPolicyFile.Render(new StepPolicy(["Read"], StepPermissionMode.Default, "/work/wt", DeniedPaths: ["/work/other"])));
+
+        Assert.DoesNotContain("AskUserQuestion", text, StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]

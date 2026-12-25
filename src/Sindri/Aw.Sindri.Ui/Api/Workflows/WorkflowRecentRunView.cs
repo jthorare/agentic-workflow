@@ -5,4 +5,8 @@ namespace Aw.Sindri.Ui.Api.Workflows;
 /// <param name="Status">queued, running, waiting, succeeded, failed or cancelled.</param>
 /// <param name="StartedAt">When it started.</param>
 /// <param name="Seconds">How long it took, or null while it runs.</param>
-internal sealed record WorkflowRecentRunView(string Run, string Status, DateTimeOffset StartedAt, double? Seconds);
+internal sealed record WorkflowRecentRunView(string Run, string Status, DateTimeOffset StartedAt, double? Seconds)
+{
+    /// <summary>'stopped', 'nothing' or another word for a succeeded run that says the work was not done, else null.</summary>
+    public string? Outcome { get; init; }
+}

@@ -78,7 +78,7 @@ internal sealed partial class BoardView : UserControl
 
     private void OnBoardKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && Hub?.HandleEscape() == true)
+        if (e.Key == Key.Escape && Hub?.HandleEscape(CardAt(e.Source)) == true)
         {
             e.Handled = true;
         }
