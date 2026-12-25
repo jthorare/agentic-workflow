@@ -169,6 +169,7 @@ public sealed class ListSessionsTests
         var list = await List();
 
         Assert.Equal(["claude", "--resume", SessionsRig.ClaudeId], list.RecentlyEnded[0].Resume);
+        Assert.Equal("/work/api/.claude/worktrees/ideas", list.RecentlyEnded[0].Cwd);   // the folder the resume command needs (#6565)
         Assert.Null(list.RecentlyEnded[1].Resume);   // codex has no resume form in the catalog
         Assert.Equal(SessionData.T0.AddMinutes(4), list.RecentlyEnded[0].EndedAt);
     }
