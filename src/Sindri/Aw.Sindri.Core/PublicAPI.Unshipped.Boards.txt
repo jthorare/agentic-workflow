@@ -366,6 +366,85 @@ Aw.Sindri.Core.Events.HomeRowChanged.Since.init -> void
 Aw.Sindri.Core.Home.HomeRaise.Restarted.get -> bool
 Aw.Sindri.Core.Home.HomeRaise.Restarted.init -> void
 static Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.MoreLines(string! refusal) -> string!
+Aw.Sindri.Core.Boards.BoardSubtask
+Aw.Sindri.Core.Boards.BoardSubtask.<Clone>$() -> Aw.Sindri.Core.Boards.BoardSubtask!
+Aw.Sindri.Core.Boards.BoardSubtask.IssueKey.get -> string!
+Aw.Sindri.Core.Boards.BoardSubtask.IssueKey.init -> void
+Aw.Sindri.Core.Boards.BoardSubtask.Title.get -> string!
+Aw.Sindri.Core.Boards.BoardSubtask.Title.init -> void
+Aw.Sindri.Core.Boards.BoardSubtask.StateType.get -> string?
+Aw.Sindri.Core.Boards.BoardSubtask.StateType.init -> void
+Aw.Sindri.Core.Boards.BoardSubtask.State.get -> string?
+Aw.Sindri.Core.Boards.BoardSubtask.State.init -> void
+Aw.Sindri.Core.Boards.BoardSubtask.Board.get -> string?
+Aw.Sindri.Core.Boards.BoardSubtask.Board.init -> void
+Aw.Sindri.Core.Boards.BoardSubtask.Deconstruct(out string! IssueKey, out string! Title, out string? StateType, out string? State, out string? Board) -> void
+Aw.Sindri.Core.Boards.BoardSubtask.Equals(Aw.Sindri.Core.Boards.BoardSubtask? other) -> bool
+Aw.Sindri.Core.Boards.BoardSubtask.BoardSubtask(string! IssueKey, string! Title, string? StateType, string? State, string? Board = null) -> void
+override Aw.Sindri.Core.Boards.BoardSubtask.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardSubtask.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardSubtask.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardSubtask.operator !=(Aw.Sindri.Core.Boards.BoardSubtask? left, Aw.Sindri.Core.Boards.BoardSubtask? right) -> bool
+static Aw.Sindri.Core.Boards.BoardSubtask.operator ==(Aw.Sindri.Core.Boards.BoardSubtask? left, Aw.Sindri.Core.Boards.BoardSubtask? right) -> bool
+Aw.Sindri.Core.Boards.BoardSubtasks
+Aw.Sindri.Core.Boards.BoardSubtasks.<Clone>$() -> Aw.Sindri.Core.Boards.BoardSubtasks!
+Aw.Sindri.Core.Boards.BoardSubtasks.Done.get -> int
+Aw.Sindri.Core.Boards.BoardSubtasks.Done.init -> void
+Aw.Sindri.Core.Boards.BoardSubtasks.Total.get -> int
+Aw.Sindri.Core.Boards.BoardSubtasks.Total.init -> void
+Aw.Sindri.Core.Boards.BoardSubtasks.Children.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardSubtask!>!
+Aw.Sindri.Core.Boards.BoardSubtasks.Children.init -> void
+Aw.Sindri.Core.Boards.BoardSubtasks.SyncedAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Boards.BoardSubtasks.SyncedAt.init -> void
+Aw.Sindri.Core.Boards.BoardSubtasks.Deconstruct(out int Done, out int Total, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardSubtask!>! Children, out System.DateTimeOffset? SyncedAt) -> void
+Aw.Sindri.Core.Boards.BoardSubtasks.Equals(Aw.Sindri.Core.Boards.BoardSubtasks? other) -> bool
+Aw.Sindri.Core.Boards.BoardSubtasks.BoardSubtasks(int Done, int Total, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardSubtask!>! Children, System.DateTimeOffset? SyncedAt) -> void
+override Aw.Sindri.Core.Boards.BoardSubtasks.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.BoardSubtasks.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardSubtasks.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardSubtasks.operator !=(Aw.Sindri.Core.Boards.BoardSubtasks? left, Aw.Sindri.Core.Boards.BoardSubtasks? right) -> bool
+static Aw.Sindri.Core.Boards.BoardSubtasks.operator ==(Aw.Sindri.Core.Boards.BoardSubtasks? left, Aw.Sindri.Core.Boards.BoardSubtasks? right) -> bool
+static Aw.Sindri.Core.Boards.BoardSubtasks.Of(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Boards.BoardSubtask!>! children, System.DateTimeOffset? syncedAt) -> Aw.Sindri.Core.Boards.BoardSubtasks!
+Aw.Sindri.Core.Boards.BoardCardView.Subtasks.get -> Aw.Sindri.Core.Boards.BoardSubtasks?
+Aw.Sindri.Core.Boards.BoardCardView.Subtasks.init -> void
+Aw.Sindri.Core.Boards.BoardCardView.PartOf.get -> string?
+Aw.Sindri.Core.Boards.BoardCardView.PartOf.init -> void
+Aw.Sindri.Core.Boards.IssueSubtask
+Aw.Sindri.Core.Boards.IssueSubtask.<Clone>$() -> Aw.Sindri.Core.Boards.IssueSubtask!
+Aw.Sindri.Core.Boards.IssueSubtask.Parent.get -> string!
+Aw.Sindri.Core.Boards.IssueSubtask.Parent.init -> void
+Aw.Sindri.Core.Boards.IssueSubtask.IssueKey.get -> string!
+Aw.Sindri.Core.Boards.IssueSubtask.IssueKey.init -> void
+Aw.Sindri.Core.Boards.IssueSubtask.Title.get -> string!
+Aw.Sindri.Core.Boards.IssueSubtask.Title.init -> void
+Aw.Sindri.Core.Boards.IssueSubtask.StateType.get -> string?
+Aw.Sindri.Core.Boards.IssueSubtask.StateType.init -> void
+Aw.Sindri.Core.Boards.IssueSubtask.State.get -> string?
+Aw.Sindri.Core.Boards.IssueSubtask.State.init -> void
+Aw.Sindri.Core.Boards.IssueSubtask.Deconstruct(out string! Parent, out string! IssueKey, out string! Title, out string? StateType, out string? State) -> void
+Aw.Sindri.Core.Boards.IssueSubtask.Equals(Aw.Sindri.Core.Boards.IssueSubtask? other) -> bool
+Aw.Sindri.Core.Boards.IssueSubtask.IssueSubtask(string! Parent, string! IssueKey, string! Title, string? StateType, string? State) -> void
+override Aw.Sindri.Core.Boards.IssueSubtask.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.IssueSubtask.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.IssueSubtask.ToString() -> string!
+static Aw.Sindri.Core.Boards.IssueSubtask.operator !=(Aw.Sindri.Core.Boards.IssueSubtask? left, Aw.Sindri.Core.Boards.IssueSubtask? right) -> bool
+static Aw.Sindri.Core.Boards.IssueSubtask.operator ==(Aw.Sindri.Core.Boards.IssueSubtask? left, Aw.Sindri.Core.Boards.IssueSubtask? right) -> bool
+Aw.Sindri.Core.Boards.IssueSubtaskRead
+Aw.Sindri.Core.Boards.IssueSubtaskRead.<Clone>$() -> Aw.Sindri.Core.Boards.IssueSubtaskRead!
+Aw.Sindri.Core.Boards.IssueSubtaskRead.Subtasks.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.IssueSubtask!>!
+Aw.Sindri.Core.Boards.IssueSubtaskRead.Subtasks.init -> void
+Aw.Sindri.Core.Boards.IssueSubtaskRead.ReadAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Boards.IssueSubtaskRead.ReadAt.init -> void
+Aw.Sindri.Core.Boards.IssueSubtaskRead.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.IssueSubtask!>! Subtasks, out System.DateTimeOffset? ReadAt) -> void
+Aw.Sindri.Core.Boards.IssueSubtaskRead.Equals(Aw.Sindri.Core.Boards.IssueSubtaskRead? other) -> bool
+Aw.Sindri.Core.Boards.IssueSubtaskRead.IssueSubtaskRead(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.IssueSubtask!>! Subtasks, System.DateTimeOffset? ReadAt) -> void
+override Aw.Sindri.Core.Boards.IssueSubtaskRead.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.IssueSubtaskRead.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.IssueSubtaskRead.ToString() -> string!
+static Aw.Sindri.Core.Boards.IssueSubtaskRead.operator !=(Aw.Sindri.Core.Boards.IssueSubtaskRead? left, Aw.Sindri.Core.Boards.IssueSubtaskRead? right) -> bool
+static Aw.Sindri.Core.Boards.IssueSubtaskRead.operator ==(Aw.Sindri.Core.Boards.IssueSubtaskRead? left, Aw.Sindri.Core.Boards.IssueSubtaskRead? right) -> bool
+Aw.Sindri.Core.Boards.IBoardSubtaskReader
+Aw.Sindri.Core.Boards.IBoardSubtaskReader.Read(System.Collections.Generic.IReadOnlyList<string!>! keys, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.IssueSubtaskRead!>!>
 Aw.Sindri.Core.Boards.ComposedBoard.ReadPulls.get -> string?
 Aw.Sindri.Core.Boards.ComposedBoard.ReadPulls.init -> void
 Aw.Sindri.Core.Reviews.ReviewFactsSnapshot.Unread.get -> System.Collections.Generic.IReadOnlyList<string!>!
