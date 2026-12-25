@@ -13,7 +13,8 @@ namespace Aw.Sindri.Host.Forge;
 /// <param name="effective">Resolves the effective forge configuration.</param>
 /// <param name="environment">Reads an environment variable.</param>
 /// <param name="clock">The clock.</param>
-internal sealed class ConfiguredPullRequests(EffectiveForge effective, Func<string, string?> environment, TimeProvider clock) : IPullRequests
+/// <param name="connected">The environment with the connected GitHub account behind it, read for github.com only.</param>
+internal sealed class ConfiguredPullRequests(EffectiveForge effective, Func<string, string?> environment, TimeProvider clock, Func<string, string?>? connected = null) : IPullRequests
 {
     private static readonly NoForgePullRequests _none = new();
 
@@ -108,7 +109,7 @@ internal sealed class ConfiguredPullRequests(EffectiveForge effective, Func<stri
             }
         }
 
-        var forge = ForgeAdapters.Create(settings, environment, clock);
+        var forge = ForgeAdapters.Create(settings, ForgeEnvironment.For(settings, environment, connected), clock);
         if (forge.IsError)
         {
             return forge.Error;
