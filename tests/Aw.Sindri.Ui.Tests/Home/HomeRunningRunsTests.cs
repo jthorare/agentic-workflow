@@ -11,11 +11,13 @@ namespace Aw.Sindri.Ui.Tests.Home;
 [Lane(TestLane.Unit)]
 public sealed class HomeRunningRunsTests
 {
+#pragma warning disable MA0136 // a raw string with line ends is the readable form of this JSON
     private const string Runs = """
         {"workflows":[{"slug":"card-plan-build","name":"Card plan and build","activeRevision":1,"latestRevision":1,"changedBy":"owner","changedAt":"2026-01-01T00:00:00Z",
           "recent":[{"run":"card-plan-build@1:2","status":"running","startedAt":"2026-01-01T00:00:00Z","seconds":null},
                     {"run":"card-plan-build@1:1","status":"succeeded","startedAt":"2026-01-01T00:00:00Z","seconds":3}]}]}
         """;
+#pragma warning restore MA0136
 
     private readonly InMemoryEndpointRecords _records = new();
     private readonly FakeSindriApi _server = new() { Catalog = RouteAnswer.Api("commands", "catalog"), NeedsYouView = RouteAnswer.Api("needs-you", "empty") };
