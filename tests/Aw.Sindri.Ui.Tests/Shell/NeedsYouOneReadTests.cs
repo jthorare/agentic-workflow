@@ -83,6 +83,6 @@ public sealed class NeedsYouOneReadTests
 
         await Refresh(shell, 74);
 
-        Assert.Contains("FiledLine", raised);
+        Assert.Contains("FiledLine", raised, StringComparer.Ordinal);
     }, Token);
 }
