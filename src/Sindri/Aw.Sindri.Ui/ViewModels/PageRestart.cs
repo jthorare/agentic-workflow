@@ -1,6 +1,6 @@
 namespace Aw.Sindri.Ui.ViewModels;
 
-/// <summary>The Restart Sindri button state a page binds on an unreadable answer: fed by the shell's <c>SindriStartViewModel</c> without referencing Shell.</summary>
+/// <summary>The Restart Sindri button state a page binds on an unreadable answer: fed by the shell's start view model without referencing Shell.</summary>
 internal sealed class PageRestart : ObservableObject
 {
     /// <summary>Raised when Restart Sindri is pressed; the shell runs its restart flow.</summary>
