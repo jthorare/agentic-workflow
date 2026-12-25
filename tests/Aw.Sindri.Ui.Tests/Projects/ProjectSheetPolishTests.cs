@@ -160,7 +160,7 @@ public sealed class ProjectSheetPolishTests
 
         await sheet.Save(Token);
 
-        Assert.Equal(["acme/web:fix/*", ItemA, ItemB], sheet.Sources);
+        Assert.Equal(["acme/web:fix/*", ItemA, ItemB], sheet.Sources.Select(static c => c.Text), StringComparer.Ordinal);
         Assert.Equal((false, true), (sheet.IsEditing, sheet.ShowsReadBlock));
     }
 
@@ -175,6 +175,6 @@ public sealed class ProjectSheetPolishTests
 
         Assert.Empty(_f.Server.ProjectWrites);
         Assert.Equal((false, string.Empty), (sheet.IsEditing, sheet.SaveError));
-        Assert.Equal(["acme/api:feat/login", ItemA, ItemB], sheet.Sources);
+        Assert.Equal(["acme/api:feat/login", ItemA, ItemB], sheet.Sources.Select(static c => c.Text), StringComparer.Ordinal);
     }
 }

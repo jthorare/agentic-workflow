@@ -7,6 +7,8 @@ namespace Aw.Sindri.Ui.ViewModels.Projects;
 /// <summary>The sheet's read and what it draws (<see cref="ProjectSheetViewModel"/>, continued).</summary>
 internal sealed partial class ProjectSheetViewModel
 {
+    private CancellationTokenSource? _reads;
+
     private async Task Read(CancellationToken cancellationToken)
     {
         if (_url is not { } url || Id.Length == 0)
@@ -14,7 +16,34 @@ internal sealed partial class ProjectSheetViewModel
             return;
         }
 
+        if (_reads is { } older)
+        {
+            await older.CancelAsync().ConfigureAwait(true);
+        }
+
+        var mine = _reads = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var generation = ++_generation;
+        try
+        {
+            await ReadOne(url, generation, mine.Token).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return;   // a newer read, or another project, took over
+        }
+        finally
+        {
+            if (ReferenceEquals(_reads, mine))
+            {
+                _reads = null;
+            }
+
+            mine.Dispose();
+        }
+    }
+
+    private async Task ReadOne(Uri url, int generation, CancellationToken cancellationToken)
+    {
         var answer = await Api.Project(url, Id, cancellationToken).ConfigureAwait(true);
         if (generation != _generation)
         {
@@ -24,7 +53,9 @@ internal sealed partial class ProjectSheetViewModel
         if (answer.IsSuccess)
         {
             Draw(answer.Value);
-            await ReviewSettings.Open(url, answer.Value.Project.Id, cancellationToken).ConfigureAwait(true);
+            await Task.WhenAll(
+                ResolveItemChips(url, answer.Value.Project, generation, cancellationToken),
+                ReviewSettings.Open(url, answer.Value.Project.Id, cancellationToken)).ConfigureAwait(true);
         }
         else
         {
@@ -58,7 +89,7 @@ internal sealed partial class ProjectSheetViewModel
         Description = Plain(card.Description);
         Notes = Plain(card.Notes);
         Links = [.. card.Links.Select(Link)];
-        Sources = ProjectSourceText.Chips(card.Branches, card.Items);
+        Sources = ProjectSourceText.Chips(card.Branches, card.Items, _itemTitles);
         Repos = [.. card.Repos.Select(Repo)];
         DrawCounts(card);
         if (!keepPick || SelectedState is null)
@@ -162,5 +193,6 @@ internal sealed partial class ProjectSheetViewModel
         (IsEditing, IsConflict, IsConfirmingRemove) = (false, false, false);
         ClearCounts();
         ClearTarget();
+        _itemTitles.Clear();
     }
 }
