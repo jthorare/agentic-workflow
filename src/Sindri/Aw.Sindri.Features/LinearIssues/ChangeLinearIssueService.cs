@@ -13,7 +13,7 @@ namespace Aw.Sindri.Features.LinearIssues;
 
 /// <summary>
 /// Edits a stored Linear issue (Linear hub spec 2026-11-04 §3, §5.3, D6), in this order: the write gate (the write key, a picked team); the set fields read and every id checked against the team's stored lookups
-/// (SND-LINEAR-006, nothing is sent); Linear's live read; a change Linear already holds is applied with nothing sent; a field Linear changed since the sheet opened is a conflict with nothing sent; then Context's Change.
+/// (SND-LINEAR-006, nothing is sent); Linear's live read; a change Linear already holds is applied with nothing sent; a field Linear changed since the sheet opened is a conflict with nothing sent (line endings, and a title's runs of spaces, aside: <see cref="LinearStoredCopy"/>); then Context's Change.
 /// What Context answers is the ending: applied (the stored issue is re-read for the answer), applied but stored late (the same, with SND-LINEAR-013), unknown (SND-LINEAR-011, the one re-read already ran) or its error.
 /// An edit Linear took is 'applied' even when its ledger event failed: the answer then carries that error's code as its warning (#5485).
 /// </summary>
@@ -195,7 +195,7 @@ internal sealed class ChangeLinearIssueService(
     private static List<LinearFieldConflict> Conflicts(LinearIssueView live, IReadOnlyList<KeyValuePair<string, object?>> opened) => [.. opened
         .Where(static f => f.Key != LinearChangeFields.ParentKey)
         .Select(f => (f.Key, Opened: f.Value, Linear: LinearChangeFields.Live(live, f.Key)))
-        .Where(static f => !LinearChangeFields.Same(f.Opened, f.Linear))
+        .Where(static f => !LinearChangeFields.Same(LinearStoredCopy.Spelled(f.Key, f.Opened), LinearStoredCopy.Spelled(f.Key, f.Linear)))
         .Select(static f => new LinearFieldConflict(f.Key, LinearChangeFields.Json(f.Opened), LinearChangeFields.Json(f.Linear)))];
 
     private async ValueTask<Result<LinearChangeResult>> Applied(LinearIssueKey key, string? warning, bool? alreadyApplied, CancellationToken cancellationToken)
@@ -214,7 +214,7 @@ internal sealed class ChangeLinearIssueService(
             return stored.IsError ? stored.Error : team.Error;
         }
 
-        return new LinearChangeResult(Applied: null, new LinearChangeConflict(live.UpdatedAt, fields, Overlay(stored.Value, live, team.Value)));
+        return new LinearChangeResult(Applied: null, new LinearChangeConflict(live.UpdatedAt, fields, Overlay(stored.Value, live, team.Value), LinearStoredCopy.LeftOut(fields, stored.Value, live)));
     }
 
     private static GetLinearIssueResponse Overlay(GetLinearIssueResponse stored, LinearIssueView live, LinearLookupsResponse? team) => stored with
