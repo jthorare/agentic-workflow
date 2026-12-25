@@ -12,12 +12,12 @@ internal sealed class CancelCardWakeService(ICardWakes wakes, ICallerContextAcce
     public async ValueTask<Result<CancelCardWakeResponse>> Handle(CancelCardWakeRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (callers.Current is not { Class: CallerClass.Human, IsMate: false })
+        if (callers.Current is not { IsMate: false, Class: CallerClass.Human or CallerClass.RemoteHuman })
         {
-            return SindriErrors.AuthRefused.With("only the owner takes a message back");
+            return SindriErrors.AuthRefused.With("only the owner or the paired phone takes a message back");
         }
 
         var cancelled = await wakes.Cancel(request.Request, cancellationToken).ConfigureAwait(false);
-        return cancelled.IsError ? cancelled.Error : new CancelCardWakeResponse(cancelled.Value.Request, cancelled.Value.Card, "cancelled");
+        return cancelled.IsError ? cancelled.Error : new CancelCardWakeResponse(cancelled.Value.Request, cancelled.Value.Card, "cancelled") { Text = cancelled.Value.Payload };
     }
 }

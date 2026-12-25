@@ -148,6 +148,36 @@ public sealed partial class CardReplyServiceTests
         Assert.Contains("new id", again.Error.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task The_paired_phones_waiting_reply_is_its_own_and_it_gets_the_whole_text_back_each_time_it_asks()
+    {
+        var w = await World.Start(_home.Path);
+        _ = w.Files.Reporting.Add(_launch);
+        var text = new string('x', 500);
+        using var caller = w.Slice.Callers.Enter(CallerContext.Remote(DeviceId.From("dev_" + new string('0', 32)), new SequentialIdGenerator()));
+        var cancel = new CancelCardWakeService(w.Wakes, w.Slice.Callers);
+
+        Assert.Equal("queued", (await w.Reply(First, text, _queued)).Value.Outcome);
+        Assert.Equal("phone", (await w.Wakes.Find(First, Token)).Value!.Source);
+        var taken = await cancel.Handle(new CancelCardWakeRequest(First), Token);
+        var again = await cancel.Handle(new CancelCardWakeRequest(First), Token);
+
+        Assert.Equal((text, text), (taken.Value.Text, again.Value.Text));
+    }
+
+    [Fact]
+    public async Task The_Mate_takes_no_message_back()
+    {
+        var w = await World.Start(_home.Path);
+        await w.Keep(First);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build() with { IsMate = true });
+
+        var refused = await new CancelCardWakeService(w.Wakes, w.Slice.Callers).Handle(new CancelCardWakeRequest(First), Token);
+
+        Assert.True(refused.IsError);
+        Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(First, Token)).Value!.State);
+    }
+
     private sealed partial record World
     {
         public void EndTurn() => Files.EndTurn(_launch, Slice.Clock.GetUtcNow());

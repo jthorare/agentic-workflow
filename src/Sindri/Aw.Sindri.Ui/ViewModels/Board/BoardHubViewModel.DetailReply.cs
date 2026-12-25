@@ -258,7 +258,14 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
+        var card = _replyCard;
         var taken = await _api.CancelCardWake(api, new CardWakeCancelBody(row.ReplyId), cancellationToken).ConfigureAwait(true);
+        // why: the text comes back to the box it was typed in, unless the person has written something else since
+        if (taken.IsSuccess && taken.Value.Text is { } text && string.Equals(card, _replyCard, StringComparison.Ordinal) && string.IsNullOrEmpty(ReplyDraft))
+        {
+            ReplyDraft = text;
+        }
+
         await LoadReplies(cancellationToken).ConfigureAwait(true);
         (ReplyNote, _noteAbout) = (taken.IsError ? BoardText.Clean(taken.Error.Message) : "That message was taken back.", null);
         ReplyChanged();

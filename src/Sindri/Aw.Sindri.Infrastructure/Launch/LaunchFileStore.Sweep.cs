@@ -85,7 +85,7 @@ internal sealed partial class LaunchFileStore
             + SweepOwned(options.SecretsDirectory, "*.hash", stale)
             + SweepOwned(options.SecretsDirectory, "*.lost", stale with { OlderThan = LaunchRules.Lease })   // why: a serve restart must not take the hash a lost agent can still come back with
             + SweepOwned(options.PolicyDirectory, "LCH-*.settings.json", stale)
-            + SweepOwned(options.PolicyDirectory, "LCH-*.turn-hooks", stale)
+            + SweepOwned(options.PolicyDirectory, "LCH-*.turn-hooks", stale with { OlderThan = TimeSpan.FromDays(30) })   // why: an ended session that can be resumed still counts as one that reports its turns
             + SweepOwned(options.PolicyDirectory, "LCH-*.cursor-path", stale, CursorPolicyFile.DeleteSidecar);   // a cursor-config launch whose host died: its cli.json goes with its sidecar, or the reused worktree refuses every later cursor Step
     }
 
