@@ -60,6 +60,7 @@ internal sealed partial class TerminalViewViewModel
         _queued.Clear();
         _refused = false;
         (_lostAt, _retryAt, _attempt, _cantTellSince) = (null, null, 0, null);
+        ActNote = string.Empty;
         State = Target is { IsStarting: true } && !_agentReported ? TerminalState.Starting : TerminalState.Attached;
         Refresh();
         return fresh;
