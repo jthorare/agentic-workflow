@@ -9,7 +9,4 @@ public static partial class SindriErrors
 
     /// <summary>The check for public text could not check. A push stops on it, like on a hit.</summary>
     public static readonly ErrorDefinition PublicCheckImpossible = new("SND-PUBLIC-001", ErrorKind.Unavailable, "The text could not be checked");
-
-    /// <summary>The check for public text could not check. A push stops on it, like on a hit.</summary>
-    public static readonly ErrorDefinition PublicCheckImpossible = new("SND-PUBLIC-001", ErrorKind.Unavailable, "The text could not be checked");
 }
