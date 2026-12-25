@@ -33,6 +33,7 @@ internal static class Composition
 #pragma warning restore CA2000
         {
             DockBadge = DockBadge(),
+            FreezeLine = new FreezeLog(ui.Freezes).Write,
             EvolutionReport = Path.Combine(ControlFilePath.HomeFrom(environment, userHome), "evolution", "index.html"),
             Starter = new SindriStarterPort(SindriStarter(ControlFilePath.HomeFrom(environment, userHome))),
         };

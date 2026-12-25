@@ -63,6 +63,8 @@ internal sealed class RexTerminalPaneSource(IToolRunner runner, Func<string, str
 
         public bool StartedBySindri { get; init; }
 
+        public bool Resizable => false;
+
         public void Attend(PaneAttention attention)
         {
             if (Interlocked.Exchange(ref _attention, (int)attention) != (int)attention)
