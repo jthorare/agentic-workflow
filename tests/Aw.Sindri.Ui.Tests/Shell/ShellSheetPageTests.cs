@@ -2,6 +2,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.NeedsYou;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Microsoft.Extensions.Time.Testing;
 
@@ -63,6 +64,92 @@ public sealed class ShellSheetPageTests
         await ShellWait.Until(shell, () => _server.ItemCalls > read, Token);
 
         Assert.Equal(read, whileClosed);
+    }, Token);
+
+    [Theory]
+    [InlineData("item/ITM-1")]
+    [InlineData(Session)]
+    [InlineData("linear/ENG-12")]
+    public Task A_sheet_is_not_read_on_another_page_and_is_read_again_on_return(string link) => UiThread.Run(async () =>
+    {
+        var shell = await Connected();
+        int Reads() => _server.ItemCalls + _server.SessionCalls + _server.LinearIssueCalls;
+        shell.GoTo(PageId.Work);
+        shell.Navigate(Link(link));
+        var openedOn = shell.CurrentPage;
+        await ShellWait.Until(shell, () => Reads() > 0, Token);
+
+        shell.GoTo(PageId.Context);
+        var left = Reads();
+        await shell.Health.RefreshViews(shell.Health.ApiUrl()!, Token);
+        var away = Reads();
+        shell.GoTo(openedOn);
+        await ShellWait.Until(shell, () => Reads() > away, Token);
+
+        Assert.Equal(left, away);
+    }, Token);
+
+    [Fact]
+    public Task A_decision_whose_sheet_waits_on_another_page_is_not_accepted_from_Home() => UiThread.Run(async () =>
+    {
+        var shell = await Connected();
+        shell.ShowNeedsYou(new NeedsYouFeed([NeedsYouRows.Decision()], ""));
+        shell.GoTo(PageId.Work);
+        shell.Navigate(new DeepLink(DeepLinkKind.Decision, "DEC-1"));
+        shell.GoTo(PageId.Home);
+
+        var taken = shell.Press("A");
+        await shell.Decision.Settled;
+
+        Assert.False(taken);
+        Assert.Empty(_server.DecideCalls);
+    }, Token);
+
+    [Fact]
+    public Task Opening_a_sheet_on_another_page_asks_about_the_unsaved_issue_that_waits() => UiThread.Run(async () =>
+    {
+        var shell = await Connected();
+        shell.GoTo(PageId.Work);
+        shell.Navigate(Link("linear/ENG-12"));
+        await ShellWait.Until(shell, () => shell.IssueSheet.CanEdit, Token);
+        shell.IssueSheet.CommentText = "Budget resets at midnight UTC: agreed.";
+        shell.GoTo(PageId.Connections);
+
+        shell.OpenSheet(new DeepLink(DeepLinkKind.Connection, "github"));
+        var asked = (shell.IssueSheet.IsConfirmingDiscard, shell.IsIssueSheet, shell.IsSheetOpen, shell.CurrentPage);
+        shell.IssueSheet.Discard();
+
+        Assert.Equal((true, true, true, PageId.Work), asked);
+        Assert.Equal((true, true, PageId.Connections), (shell.IsConnectionSheet, shell.IsSheetOpen, shell.CurrentPage));
+    }, Token);
+
+    [Fact]
+    public Task A_closed_sheets_edge_tab_shows_only_on_its_page() => UiThread.Run(async () =>
+    {
+        var shell = await Connected();
+        shell.GoTo(PageId.Work);
+        shell.Navigate(Link("item/ITM-1"));
+        shell.CloseSheet();
+
+        var there = shell.IsEdgeTabShown;
+        shell.GoTo(PageId.Context);
+        var away = shell.IsEdgeTabShown;
+        shell.GoTo(PageId.Work);
+
+        Assert.Equal((true, false, true), (there, away, shell.IsEdgeTabShown));
+    }, Token);
+
+    [Fact]
+    public Task A_review_link_closes_the_sheet_that_waits_over_Reviews() => UiThread.Run(async () =>
+    {
+        var shell = await Connected();
+        shell.GoTo(PageId.Reviews);
+        shell.Navigate(Link("item/ITM-1"));
+        shell.GoTo(PageId.Home);
+
+        shell.Navigate(Link("reviews/acme/api/2071"));
+
+        Assert.Equal((true, false), (shell.IsReviewPageShown, shell.IsSheetOpen));
     }, Token);
 
     [Fact]
