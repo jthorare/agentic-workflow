@@ -130,6 +130,24 @@
       "confirm": null
     },
     {
+      "action": "AnswerForOwner",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/answer",
+      "cli": "sindri board card answer <card> --question <id> --choice <choice> --words <text>",
+      "ui": "pending:W9",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "AnswerQuestion",
       "class": "desk",
       "allowedCallers": [
