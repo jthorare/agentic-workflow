@@ -116,9 +116,10 @@ internal sealed class ChangeLinearProjectService(ICallerContextAccessor callers,
 
     private static Result<(ExternalId Project, IReadOnlyList<KeyValuePair<string, string?>> Set, IReadOnlyList<LinearProjectOpenedValue> Opened)> Fields(ChangeLinearProjectRequest request, bool session)
     {
-        if (!ExternalId.TryFrom(request.Project, out var project))
+        var project = LinearProjectIds.Parse(request.Project);
+        if (project.IsError)
         {
-            return SindriErrors.InvalidInput.With("the project is its Linear id, or the id at the end of its url");
+            return project.Error;
         }
 
         var set = LinearProjectFields.Read(request.Set, "set");
@@ -126,7 +127,7 @@ internal sealed class ChangeLinearProjectService(ICallerContextAccessor callers,
         return set.IsError ? set.Error
             : opened.IsError ? opened.Error
             : set.Value.Count == 0 ? SindriErrors.InvalidInput.With("set names no field to change (fix: send the fields the edit changed)")
-            : (project, set.Value, opened.Value);
+            : (project.Value, set.Value, opened.Value);
     }
 
     private static string? LeadOf(IReadOnlyList<KeyValuePair<string, string?>> fields) => fields.FirstOrDefault(static f => f.Key == LinearProjectFields.Lead).Value;
