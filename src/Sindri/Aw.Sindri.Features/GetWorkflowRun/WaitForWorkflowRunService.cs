@@ -6,9 +6,8 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ledger;
-using Aw.Sindri.Features.GetWorkflowRun;
 
-namespace Aw.Sindri.Features.WaitForWorkflowRun;
+namespace Aw.Sindri.Features.GetWorkflowRun;
 
 /// <summary>
 /// Reads the run until it, or a run it called, asks something, or it ends, or the limit passes. It reads again when the ledger is appended to (at most twice a second on a busy one), and every five seconds for a change

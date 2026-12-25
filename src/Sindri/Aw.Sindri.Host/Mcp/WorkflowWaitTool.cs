@@ -3,7 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Services;
-using Aw.Sindri.Features.WaitForWorkflowRun;
+using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Host.Endpoints;
 using ModelContextProtocol.Protocol;
 
@@ -47,7 +47,8 @@ internal static class WorkflowWaitTool
             return McpResults.Failure(services, request.Error);
         }
 
-        var answer = await WorkflowWaits.Handle(services.GetRequiredService<IService<WaitForWorkflowRunRequest, WaitForWorkflowRunResponse>>(), services.GetService<IHostApplicationLifetime>(), request.Value, ct).ConfigureAwait(false);
+        var service = services.GetRequiredService<IService<WaitForWorkflowRunRequest, WaitForWorkflowRunResponse>>();
+        var answer = await WorkflowWaits.UntilStop(token => service.Handle(request.Value, token), services.GetService<IHostApplicationLifetime>(), request.Value.Run, ct).ConfigureAwait(false);
         return McpResults.From(services, answer, Summary, FencePlan.WorkflowWait);
     }
 

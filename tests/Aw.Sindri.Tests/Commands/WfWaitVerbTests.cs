@@ -4,7 +4,7 @@ using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Graph.Ids;
-using Aw.Sindri.Features.WaitForWorkflowRun;
+using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 

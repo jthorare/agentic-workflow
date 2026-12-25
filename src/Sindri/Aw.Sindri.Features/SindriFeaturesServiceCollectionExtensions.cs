@@ -96,7 +96,6 @@ using Aw.Sindri.Features.SweepLostSessions;
 using Aw.Sindri.Features.TestWorkflow;
 using Aw.Sindri.Features.ValidateProfile;
 using Aw.Sindri.Features.ValidateWorkflow;
-using Aw.Sindri.Features.WaitForWorkflowRun;
 using Aw.Sindri.Features.WorkflowSchedule;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;

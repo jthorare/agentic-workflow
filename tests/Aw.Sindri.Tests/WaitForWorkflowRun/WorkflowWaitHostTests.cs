@@ -5,7 +5,7 @@ using Aw.Kernel.Services;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Remote;
-using Aw.Sindri.Features.WaitForWorkflowRun;
+using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Host.Endpoints;
 using Aw.Sindri.Host.Mcp;
 using Microsoft.Extensions.Hosting;
@@ -24,7 +24,7 @@ public sealed class WorkflowWaitHostTests
     public async Task A_wait_that_Sindri_stops_answers_call_again()
     {
         using var lifetime = new Lifetime();
-        var waiting = WorkflowWaits.Handle(new Forever(), lifetime, new WaitForWorkflowRunRequest(_run), Token).AsTask();
+        var waiting = WorkflowWaits.UntilStop(static token => new Forever().Handle(new WaitForWorkflowRunRequest(_run), token), lifetime, _run, Token).AsTask();
 
         lifetime.StopApplication();
         var answer = (await waiting.WaitAsync(TimeSpan.FromSeconds(30), Token)).Value;
@@ -37,7 +37,7 @@ public sealed class WorkflowWaitHostTests
     {
         using var lifetime = new Lifetime();
         using var caller = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        var waiting = WorkflowWaits.Handle(new Forever(), lifetime, new WaitForWorkflowRunRequest(_run), caller.Token).AsTask();
+        var waiting = WorkflowWaits.UntilStop(static token => new Forever().Handle(new WaitForWorkflowRunRequest(_run), token), lifetime, _run, caller.Token).AsTask();
 
         await caller.CancelAsync();
 

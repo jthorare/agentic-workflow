@@ -9,7 +9,6 @@ using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Features.GetWorkflowRun;
-using Aw.Sindri.Features.WaitForWorkflowRun;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Views;
@@ -140,7 +139,7 @@ public sealed class WaitForWorkflowRunServiceTests
 
         _ = (await _runs.SetStatus(_run, WorkflowRunStatus.Failed, "{\"count\":3}", "node 'signoff' failed", Token)).Value;
         _signal.Pulse(long.MaxValue);
-        var answer = (await waiting.WaitAsync(TimeSpan.FromSeconds(30), Token)).Value;
+        var answer = (await waiting.WaitAsync(Token)).Value;
 
         Assert.Equal(("ended", "failed", false), (answer.Reason, answer.Status, answer.TimedOut));
         Assert.Equal("node 'signoff' failed", answer.Error);

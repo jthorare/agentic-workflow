@@ -1,9 +1,8 @@
 using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
-using Aw.Sindri.Features.GetWorkflowRun;
 
-namespace Aw.Sindri.Features.WaitForWorkflowRun;
+namespace Aw.Sindri.Features.GetWorkflowRun;
 
 /// <summary>What one wait found.</summary>
 /// <param name="Run">The run.</param>

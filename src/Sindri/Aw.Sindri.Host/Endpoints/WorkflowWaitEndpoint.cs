@@ -1,7 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Commands;
-using Aw.Sindri.Features.WaitForWorkflowRun;
+using Aw.Sindri.Features.GetWorkflowRun;
 
 namespace Aw.Sindri.Host.Endpoints;
 
@@ -20,7 +20,8 @@ internal static class WorkflowWaitEndpoint
             }
 
             context.Response.Headers.CacheControl = "no-store";
-            var answer = await WorkflowWaits.Handle(service, lifetime, new WaitForWorkflowRunRequest(parsed.Value, timeoutSeconds, after), context.RequestAborted).ConfigureAwait(false);
+            var request = new WaitForWorkflowRunRequest(parsed.Value, timeoutSeconds, after);
+            var answer = await WorkflowWaits.UntilStop(token => service.Handle(request, token), lifetime, parsed.Value, context.RequestAborted).ConfigureAwait(false);
             return answer.IsError || callers.Current?.Class != CallerClass.Session ? answer.ToHttpResult() : fencing.Answer(answer.Value);
         });
         return group;

@@ -1,6 +1,6 @@
 using Aw.Sindri.Core.Graph.Ids;
 
-namespace Aw.Sindri.Features.WaitForWorkflowRun;
+namespace Aw.Sindri.Features.GetWorkflowRun;
 
 /// <summary>One open question of a run, with what an answer names.</summary>
 /// <param name="Run">The asking run: the waited one, or a run it called.</param>

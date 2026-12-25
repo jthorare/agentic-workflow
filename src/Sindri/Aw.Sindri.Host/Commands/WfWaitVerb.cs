@@ -4,7 +4,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Text;
-using Aw.Sindri.Features.WaitForWorkflowRun;
+using Aw.Sindri.Features.GetWorkflowRun;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -73,12 +73,13 @@ internal sealed class WfWaitVerb(ControlPlaneClient client, Output output, TimeS
                 return answer.IsError ? Gone(wanted) : answer;
             }
 
-            if (answer.IsError || answer.Value.Value.Reason == WaitForWorkflowRunResponse.Stopping)
-            {
-                await Task.Delay(_pause, TimeProvider.System, ct).ConfigureAwait(false);
-            }
+            await BeforeRetry(answer, ct).ConfigureAwait(false);
         }
     }
+
+    // a run that goes on is asked again at once; a lost or stopping Sindri after a pause
+    private Task BeforeRetry(Result<ApiAnswer<WaitForWorkflowRunResponse>> answer, CancellationToken ct) =>
+        answer.IsError || string.Equals(answer.Value.Value.Reason, WaitForWorkflowRunResponse.Stopping, StringComparison.Ordinal) ? Task.Delay(_pause, TimeProvider.System, ct) : Task.CompletedTask;
 
     private static bool Away(Error error) => error.Code == SindriErrors.NotRunning.Code || error.Code == SindriErrors.ApiTimeout.Code;
 
@@ -169,7 +170,7 @@ internal sealed class WfWaitVerb(ControlPlaneClient client, Output output, TimeS
         {
             var flag = args[i];
             wanted = Read(wanted, flag, i + 1 < args.Length ? args[i + 1] : string.Empty);
-            i += flag is "--timeout" or "--after" ? 1 : 0;
+            i += string.Equals(flag, "--timeout", StringComparison.Ordinal) || string.Equals(flag, "--after", StringComparison.Ordinal) ? 1 : 0;
         }
 
         return wanted;

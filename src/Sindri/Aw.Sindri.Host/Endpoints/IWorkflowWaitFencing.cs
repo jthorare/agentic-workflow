@@ -1,4 +1,4 @@
-using Aw.Sindri.Features.WaitForWorkflowRun;
+using Aw.Sindri.Features.GetWorkflowRun;
 
 namespace Aw.Sindri.Host.Endpoints;
 

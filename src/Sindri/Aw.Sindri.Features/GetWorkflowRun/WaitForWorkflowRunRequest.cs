@@ -1,7 +1,7 @@
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph.Ids;
 
-namespace Aw.Sindri.Features.WaitForWorkflowRun;
+namespace Aw.Sindri.Features.GetWorkflowRun;
 
 /// <summary>Wait until a run asks something or ends (GET /sindri/workflow-runs/{run}/wait, 'sindri wf wait', MCP workflow_wait; issue 6379).</summary>
 /// <param name="Run">The run.</param>

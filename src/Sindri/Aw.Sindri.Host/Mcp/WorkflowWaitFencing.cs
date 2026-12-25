@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Aw.Sindri.Features.WaitForWorkflowRun;
+using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Host.Endpoints;
 
 namespace Aw.Sindri.Host.Mcp;
