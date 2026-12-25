@@ -152,11 +152,17 @@ internal static class WfReadText
             : $"{ran}  ({activity.Doing}{(activity.Since is { } since ? " since " + Time(since) : string.Empty)}{(activity.Worktree is { } worktree ? ", in " + worktree : string.Empty)})";
     }
 
-    private static string Span(TimeSpan span) => span.TotalMinutes < 1
-        ? string.Create(CultureInfo.InvariantCulture, $"{(int)span.TotalSeconds}s")
-        : span.TotalHours < 1
+    private static string Span(TimeSpan span)
+    {
+        if (span.TotalMinutes < 1)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"{(int)span.TotalSeconds}s");
+        }
+
+        return span.TotalHours < 1
             ? string.Create(CultureInfo.InvariantCulture, $"{(int)span.TotalMinutes}m")
             : string.Create(CultureInfo.InvariantCulture, $"{(int)span.TotalHours}h {span.Minutes}m");
+    }
 
     private static string Time(DateTimeOffset at) => at.UtcDateTime.ToString(TimeFormat, CultureInfo.InvariantCulture);
 }
