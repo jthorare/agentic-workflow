@@ -2,12 +2,14 @@ using System.Text.Json;
 using Aw.Connectors.Core;
 using Aw.Connectors.Core.GitHub;
 using Aw.Context.Core.Engine;
+using Aw.Context.Core.Sync;
 using Aw.Context.Core.Trust;
 using Aw.Kernel;
 using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Host.IndexSources;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Connections;
+using Aw.Sindri.Tests.Connections;
 
 namespace Aw.Sindri.Tests.IndexSources;
 
@@ -18,12 +20,13 @@ public sealed class GitHubRecordFeedsTests
     private readonly FakeSecretWriter _pointers = new();
     private readonly InMemoryConnectionStore _connections = new();
     private readonly FakeConnectionSecrets _connectionSecrets = new();
+    private readonly CountedGh _gh = new();
 
     private static Scrubbers Scrub() => new(new PassFilter(), new PassFilter(), ScrubRuleset.From("0123456789abcdef"));
 
     private static ContextSettings Settings(string json) => SettingsReader.Read(JsonDocument.Parse(json).RootElement.Clone()).Value;
 
-    private GitHubRecordFeeds Feeds(List<string> made) => new(_pointers, new Factory(), _connections, _connectionSecrets, (_, _, token) =>
+    private GitHubRecordFeeds Feeds(List<string> made) => new(new ConnectionCredentials(_connections, _connectionSecrets, _pointers, _gh), _pointers, new Factory(), (_, _, token) =>
     {
         made.Add(token);
         return new NoReader();
@@ -44,20 +47,41 @@ public sealed class GitHubRecordFeedsTests
 
         var feeds = Feeds(made).For(Settings(NoPointer), [], Scrub());
 
-        Assert.Equal("github", Assert.Single(feeds).Source.Value);
+        var feed = Assert.Single(feeds);
+        Assert.Equal("github", feed.Source.Value);
+        Assert.True((await Read(feed)).IsSuccess);
         Assert.Equal("gho_test", Assert.Single(made));
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task For_gives_no_github_feed_when_the_connection_needs_sign_in_and_no_profile_token_is_set()
+    public async Task For_gives_a_feed_that_says_why_when_no_token_is_found()
     {
         await Connect(ConnectionStatus.NeedsSignIn);
         var made = new List<string>();
 
-        var feeds = Feeds(made).For(Settings(NoPointer), [], Scrub());
+        var feed = Assert.Single(Feeds(made).For(Settings(NoPointer), [], Scrub()));
+        var read = await Read(feed);
+        var again = await feed.Reread([], CancellationToken.None);
 
-        Assert.Empty(feeds);
+        Assert.Equal("SND-INDEX-009", read.Error.Code);
+        Assert.Contains("Connections page", read.Error.Message, StringComparison.Ordinal);
+        Assert.Equal("SND-INDEX-009", again.Failed?.Code);
         Assert.Empty(made);
+    }
+
+    private static async Task<Result<RecordPage>> Read(RecordFeed feed) => await feed.Pull(new RecordPull(After: null, Limit: 10, NotBefore: null), CancellationToken.None);
+
+    private sealed class CountedGh : ICommandCredentials
+    {
+        private readonly GhRows.Commands _gh = new();
+
+        public int Asked { get; private set; }
+
+        public string? Token(string credential)
+        {
+            Asked++;
+            return _gh.Token(credential);
+        }
     }
 
     private sealed class Factory : IGitHubConnectorFactory
@@ -69,7 +93,8 @@ public sealed class GitHubRecordFeedsTests
     {
         public ConnectorDescription Describe() => new("github", "GitHub");
 
-        public ValueTask<Result<ConnectorPage>> Pull(SourceCursor? after, int limit, DateTimeOffset? before, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public ValueTask<Result<ConnectorPage>> Pull(SourceCursor? after, int limit, DateTimeOffset? before, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Result<ConnectorPage>>(new ConnectorPage([], [], new SourceCursor("c1"), CursorReset: false));
 
         public ValueTask<Result<IReadOnlyDictionary<string, string>>> Versions(IReadOnlyList<string> keys, CancellationToken cancellationToken) => throw new NotSupportedException();
 

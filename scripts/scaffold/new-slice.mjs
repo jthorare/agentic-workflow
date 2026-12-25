@@ -11,7 +11,8 @@
 // lock) and reverts every file it wrote if one fails. --files-only writes the files and skips the checks (the
 // generator's own unit tests use it; never use it on a real package).
 // --slice-only is for slices scaffolded into one package in parallel branches: it writes the slice's own files, ids
-// and ports, and edits only its own lines in A.cs, IdsJsonContext and PublicAPI.Unshipped.txt. It leaves out the
+// and ports, and edits only its own lines in A.cs, IdsJsonContext and PublicAPI.Unshipped.txt
+// (PublicAPI.Unshipped.Engine.txt for Sindri's Core and Features: unshippedFile in lib/checks.mjs). It leaves out the
 // registration, the command-table arm or endpoint-table call, the JSON context lines and the command or endpoint file,
 // and prints them for the implementer to add by hand. Any other shared edit, any new shared file, and a missing A.cs
 // or IdsJsonContext (when it adds an id) are refused (NS-SLICE-ONLY).
