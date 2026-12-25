@@ -251,6 +251,69 @@ public sealed class PhoneWallTests
     }
 
     [Fact]
+    public async Task Turning_or_closing_the_phone_while_the_computer_is_away_dials_nothing_and_keeps_the_picked_pane()
+    {
+        _sessions.AddRange([Session("a"), Session("b"), Session("c")]);
+        using var wall = Wall();
+        wall.SetWidth(866);
+        wall.Show();
+        await wall.Refresh(Cancel);
+        wall.Select("claude-code/b");
+        var picked = wall.Panes[1];
+
+        wall.Keep(picture: true);
+        wall.Shown(on: false);
+        Assert.Equal(2, wall.Panes.Count);
+        wall.SetWidth(381);
+        Assert.Same(picked, Assert.Single(wall.Panes));
+        wall.SetWidth(866);
+        _ = Assert.Single(wall.Panes);
+        Assert.Equal(2, _opened.Count);
+        Assert.Empty(Streaming);
+
+        wall.Keep(picture: false);
+        wall.Shown(on: true);
+        Assert.Equal(2, wall.Panes.Count);
+        Assert.Equal(2, Streaming.Count());
+    }
+
+    [Fact]
+    public async Task A_session_that_ended_shows_its_last_picture_only_until_the_link_is_back()
+    {
+        _sessions.AddRange([Session("a"), Session("b")]);
+        using var wall = Wall();
+        wall.Show();
+        await wall.Refresh(Cancel);
+        _sessions.RemoveAt(0);
+        await wall.Refresh(Cancel);
+
+        wall.Keep(picture: true);
+        wall.Shown(on: false);
+        Assert.Equal(string.Empty, Assert.Single(wall.Panes).State);
+        wall.Keep(picture: false);
+        wall.Shown(on: true);
+
+        Assert.Equal(["b"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["t-b"], wall.Pills.Select(static p => p.Name), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_read_that_fails_after_the_link_went_puts_no_line_over_the_pictures()
+    {
+        _sessions.Add(Session("a"));
+        using var wall = Wall();
+        wall.Show();
+        await wall.Refresh(Cancel);
+        wall.Keep(picture: true);
+        wall.Shown(on: false);
+
+        _refused = new Error("SND-CLI-001", ErrorKind.Unavailable, "not running");
+        await wall.Refresh(Cancel);
+
+        Assert.Equal(string.Empty, wall.Message);
+    }
+
+    [Fact]
     public void Live_Wall_is_a_tab_of_a_connected_computer() => Assert.Contains("Wall", PhoneTabs.All.Select(static t => t.Label), StringComparer.Ordinal);
 
     private sealed class FakeTerminal(string id) : IWallTerminal
@@ -261,6 +324,10 @@ public sealed class PhoneWallTests
 
         public Control View => null!;
 
-        public void Dispose() => Closed = true;
+        public void Dispose()
+        {
+            Assert.False(Closed, "disposed twice");
+            Closed = true;
+        }
     }
 }

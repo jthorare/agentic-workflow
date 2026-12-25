@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features;
+using Aw.Sindri.Features.Jobs;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Workflow;
 using Microsoft.Extensions.Time.Testing;
@@ -26,16 +27,18 @@ public sealed class OpenRunsReadTests
     private readonly InMemoryWorkflowStore _workflows;
     private readonly InMemoryWorkflowRunStore _runs;
     private readonly InMemoryJobViews _jobs = new();
+    private readonly RebuildGate _rebuilds;
 
     public OpenRunsReadTests()
     {
         _workflows = new InMemoryWorkflowStore(_clock);
         _runs = new InMemoryWorkflowRunStore(_clock);
+        _rebuilds = new RebuildGate(_clock, static () => false);
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private OpenRunsRead Read => new(_snapshot, _workflows, _runs, _jobs);
+    private OpenRunsRead Read => new(_snapshot, _workflows, _runs, _jobs, _rebuilds);
 
     [Fact]
     public async Task Nothing_open_is_an_empty_set()
@@ -94,6 +97,39 @@ public sealed class OpenRunsReadTests
         _jobs.Put(A.Job().OfKind(JobKind.From(kind), JobKey.From("index:web")).InRepo(RepoName.From("web")).Build());
 
         Assert.Empty((await Read.Read(Token)).Value);
+    }
+
+    [Theory]
+    [InlineData("EmbedCodeIndex")]
+    [InlineData("BuildCodeIndex")]
+    public async Task A_concept_scan_that_only_waits_for_a_code_index_job_is_not_open_gh6321(string holder)
+    {
+        var scan = JobId.From("JOB-00000000000000000000000000000003");
+        _jobs.Put(A.Job().WithId(scan).OfKind(JobKind.From("ScanContextConcepts"), JobKey.From("concept-scan")).Build());
+        var turn = await _rebuilds.Enter(JobKind.From(holder), JobId.From("JOB-00000000000000000000000000000004"), automatic: false, static _ => { }, Token);
+        var waiting = _rebuilds.Enter(JobKind.From("ScanContextConcepts"), scan, automatic: true, static _ => { }, Token).AsTask();
+
+        Assert.Empty((await Read.Read(Token)).Value);
+
+        turn!.Dispose();
+        using var held = await waiting.WaitAsync(Token);
+        _ = Assert.Single((await Read.Read(Token)).Value);   // it has the turn now: it is at work, so a restart waits for it
+    }
+
+    // why: nothing starts a map build again after a restart for sure (a person asked for it), so it keeps the restart waiting even while it waits its turn
+    [Fact]
+    public async Task A_map_build_that_waits_for_the_embedding_is_still_open_gh6321()
+    {
+        var build = JobId.From("JOB-00000000000000000000000000000003");
+        _jobs.Put(A.Job().WithId(build).OfKind(JobKind.From("BuildContextMap"), JobKey.From("map")).Build());
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        using var turn = await _rebuilds.Enter(JobKind.From("EmbedCodeIndex"), JobId.From("JOB-00000000000000000000000000000004"), automatic: false, static _ => { }, Token);
+        var waiting = _rebuilds.Enter(JobKind.From("BuildContextMap"), build, automatic: false, static _ => { }, stop.Token).AsTask();
+
+        _ = Assert.Single((await Read.Read(Token)).Value);
+
+        await stop.CancelAsync();
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
     }
 
     [Fact]

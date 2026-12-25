@@ -126,7 +126,7 @@ internal sealed partial class FakeSindriHandler(FakeSindriApi server) : HttpMess
             "/sindri/items" when request.Method == HttpMethod.Post =>
                 Answer(Counted(await server.CreateItem(uri, await Body<CreateItemRequest>(request, cancellationToken), cancellationToken), server.Create)),
             var path when path.StartsWith("/sindri/items/", StringComparison.Ordinal) => await Item(request, path["/sindri/items/".Length..], after, cancellationToken),
-            "/sindri/needs-you" when request.Method == HttpMethod.Get => Answer(Counted(await server.NeedsYou(uri, after, cancellationToken), server.NeedsYouView)),
+            "/sindri/needs-you" when request.Method == HttpMethod.Get => Tagged(request, Counted(await server.NeedsYou(uri, after, cancellationToken), server.NeedsYouView)),
             "/sindri/decisions" when request.Method == HttpMethod.Get => Answer(Counted(await server.Decisions(uri, Flag(uri, "pending"), Query(uri, "item"), after, cancellationToken), server.DecisionsAnswer(Flag(uri, "pending"), Query(uri, "item")))),
             var path when request.Method == HttpMethod.Post && path.StartsWith("/sindri/decisions/", StringComparison.Ordinal) =>
                 Answer(Counted(await server.Decide(uri, Uri.UnescapeDataString(path["/sindri/decisions/".Length..]), await Body<DecideRequest>(request, cancellationToken), cancellationToken), server.DecideAnswer(Uri.UnescapeDataString(path["/sindri/decisions/".Length..])))),
