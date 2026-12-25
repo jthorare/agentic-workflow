@@ -161,9 +161,7 @@ internal sealed partial class BoardHubViewModel
         _boardRepo = composed.Board.Repo;
         SetActiveProjectKey(composed.Board.Assignee is null ? composed.Board.ProjectKey : BoardProjectChoice.AssignedKey);
         ShowAssignment(composed);
-        var prOnly = (composed.PrOnly ?? []).Select(Card).ToList();
-        var sessionOnly = (composed.SessionOnly ?? []).Select(Card).ToList();
-        List<BoardCardViewModel> cards = [.. (composed.Cards ?? []).Select(Card), .. prOnly, .. sessionOnly];
+        var (cards, prOnly) = CardsOf(composed);
         PruneRemovedCards(cards);
         ShowRemoved(composed.Removed);
         ShowSource(composed.Github);
@@ -171,12 +169,20 @@ internal sealed partial class BoardHubViewModel
         ShowColumns(composed.Board.Columns ?? [], cards);
         ShowBuckets(cards);
         LeftBehind = _radarStale ? 0 : composed.LeftBehind;
-        (BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly.Count));
+        (BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly));
         HasBoard = true;
         RecomputeStripMetrics();
         SyncDetailChat(SelectedCard);
         _ = LoadReplies(CancellationToken.None);
         Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(ShowsRadarPill), nameof(IsStale));
+    }
+
+    // every card the board shows, and how many of them are only a pull request
+    private (List<BoardCardViewModel> Cards, int PrOnly) CardsOf(ComposedBoardView composed)
+    {
+        var prOnly = (composed.PrOnly ?? []).Select(Card).ToList();
+        var sessionOnly = (composed.SessionOnly ?? []).Select(Card).ToList();
+        return ([.. (composed.Cards ?? []).Select(Card), .. prOnly, .. sessionOnly], prOnly.Count);
     }
 
     // The board's own columns in its order, then any column only a card names (a PR-only card's "In Review" or "Drafts" on a board without one). A column already drawn stays, with its scroll position.
