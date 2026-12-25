@@ -1938,6 +1938,8 @@ Aw.Sindri.Core.Scheduling.ScheduledRun.Deconstruct(out Aw.Sindri.Core.Lease.Leas
 Aw.Sindri.Core.Scheduling.ScheduledRun.Equals(Aw.Sindri.Core.Scheduling.ScheduledRun? other) -> bool
 Aw.Sindri.Core.Scheduling.ScheduledRun.Grant.get -> Aw.Sindri.Core.Lease.LeaseGrant!
 Aw.Sindri.Core.Scheduling.ScheduledRun.Grant.init -> void
+Aw.Sindri.Core.Scheduling.ScheduledRun.Manual.get -> bool
+Aw.Sindri.Core.Scheduling.ScheduledRun.Manual.init -> void
 Aw.Sindri.Core.Scheduling.ScheduledRun.ScheduledRun(Aw.Sindri.Core.Lease.LeaseGrant! Grant, System.DateTimeOffset Slot) -> void
 Aw.Sindri.Core.Scheduling.ScheduledRun.Slot.get -> System.DateTimeOffset
 Aw.Sindri.Core.Scheduling.ScheduledRun.Slot.init -> void
@@ -24118,6 +24120,16 @@ override Aw.Sindri.Core.Launch.TerminalFrame.GetHashCode() -> int
 override Aw.Sindri.Core.Launch.TerminalFrame.ToString() -> string!
 static Aw.Sindri.Core.Launch.TerminalFrame.operator !=(Aw.Sindri.Core.Launch.TerminalFrame? left, Aw.Sindri.Core.Launch.TerminalFrame? right) -> bool
 static Aw.Sindri.Core.Launch.TerminalFrame.operator ==(Aw.Sindri.Core.Launch.TerminalFrame? left, Aw.Sindri.Core.Launch.TerminalFrame? right) -> bool
+Aw.Sindri.Core.Scheduling.BuildPace
+Aw.Sindri.Core.Scheduling.BuildPace.BuildPace(System.TimeProvider! clock) -> void
+Aw.Sindri.Core.Scheduling.BuildPace.Now.get -> System.DateTimeOffset
+Aw.Sindri.Core.Scheduling.BuildPace.Expected(string! repo) -> bool
+Aw.Sindri.Core.Scheduling.BuildPace.Reset(string! repo) -> void
+Aw.Sindri.Core.Scheduling.BuildPace.Waits(string! repo, string! head, System.DateTimeOffset? lastBuilt) -> bool
+static readonly Aw.Sindri.Core.Scheduling.BuildPace.Gap -> System.TimeSpan
+static readonly Aw.Sindri.Core.Scheduling.BuildPace.MostBehind -> System.TimeSpan
+static readonly Aw.Sindri.Core.Scheduling.BuildPace.Overdue -> System.TimeSpan
+static readonly Aw.Sindri.Core.Scheduling.BuildPace.Quiet -> System.TimeSpan
 Aw.Sindri.Core.Scheduling.MainMovePause
 static Aw.Sindri.Core.Scheduling.MainMovePause.Active(Aw.Sindri.Core.Scheduling.IServicePauses! pauses, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 static Aw.Sindri.Core.Scheduling.MainMovePause.Service.get -> Aw.Sindri.Core.Ids.ServiceName

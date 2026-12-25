@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Features.Boards;
 
 namespace Aw.Sindri.Host.Endpoints;
@@ -19,6 +20,11 @@ internal interface IBoardFencing
     /// <param name="card">The card answer.</param>
     /// <returns>The JSON answer with the card's title, issue key, reopen reason and conflict notes, and each link's and history line's text, fenced.</returns>
     public IResult Card(GetBoardCardResponse card);
+
+    /// <summary>A card's seat as a fenced caller reads it.</summary>
+    /// <param name="seat">The seat answer.</param>
+    /// <returns>The JSON answer with waiting messages, terminal output, question choices, refusal detail and recovery lines fenced.</returns>
+    public IResult Seat(CardAgentSeat seat);
 
     /// <summary>A created board's answer as a fenced caller reads it.</summary>
     /// <param name="board">The created board answer.</param>

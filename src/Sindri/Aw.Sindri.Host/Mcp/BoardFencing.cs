@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Host.Endpoints;
 
@@ -13,6 +14,8 @@ internal sealed class BoardFencing(JsonSerializerOptions json) : IBoardFencing
     public IResult Numbers(GetBoardNumbersResponse numbers) => McpFencing.JsonResult(numbers, json, FencePlan.BoardNumbers);
 
     public IResult Card(GetBoardCardResponse card) => McpFencing.JsonResult(card, json, FencePlan.BoardCard);
+
+    public IResult Seat(CardAgentSeat seat) => McpFencing.JsonResult(seat, json, FencePlan.BoardCard);
 
     public IResult BoardCreated(CreateBoardResponse board) => McpFencing.JsonResult(board, json, FencePlan.BoardCreated);
 

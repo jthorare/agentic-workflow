@@ -8,6 +8,16 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
     /// <summary>pr_wait: the names of the failing checks (forge text).</summary>
     internal static FencePlan PrWait { get; } = new("sindri:pr", [new("failing[]")]);
 
+    /// <summary>
+    /// The proposal routes (#4219): every string a model wrote over transcript text, in the list, in one proposal and in what reject and release answer. A field an
+    /// answer doesn't have is skipped. The state, tier, held reason, session refs, origin and draft pointer are Sindri's own.
+    /// </summary>
+    internal static FencePlan Proposals { get; } = new("sindri:proposal",
+    [
+        new("proposals[].target"), new("proposals[].title"), new("proposal.target"), new("proposal.title"),
+        new("rationale"), new("change"), new("files[]"), new("evidence[]"),
+    ]);
+
     /// <summary>sindri_queue: the item titles.</summary>
     internal static FencePlan Queue { get; } = new("sindri:item", [new("groups[].items[].title")]);
 
@@ -31,11 +41,11 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
     /// <summary>workflow_list: each workflow's name, by whoever saved its newest revision, and its trigger in words (a cron with no words is shown as written; the shown revision may be the active one, not the newest, so no author).</summary>
     internal static FencePlan WorkflowList { get; } = new("sindri:workflow", [new("workflows[].name", "changedBy"), new("workflows[].trigger")]);
 
-    /// <summary>workflow_get: the names, the description, each node's title, every string of each node's config (prompts, templates, URLs) and the resource names (the graph validator checks a node type and an edge's output against the known blocks, but not these).</summary>
+    /// <summary>workflow_get: the names, the description, each node's title, every string of each node's config (prompts, templates, URLs), the payload field names cut from them and the resource names (the graph validator checks a node type and an edge's output against the known blocks, but not these).</summary>
     internal static FencePlan WorkflowGet { get; } = new("sindri:workflow",
     [
         new("name", "changedBy"), new("spec.name"), new("spec.description"),
-        new("spec.nodes[].title"), new("spec.nodes[].config", EveryString: true),
+        new("spec.nodes[].title"), new("spec.nodes[].config", EveryString: true), new("payloadReads.names[]"),
         new("spec.resources.database.name"), new("spec.resources.sandbox.memory"), new("spec.resources.sandbox.wall"),
     ]);
 
@@ -234,6 +244,9 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
     [
         new("card.title"), new("card.issueKey"), new("card.primaryPr"), new("card.source.workspace"), new("card.reopened.reason"), new("card.reopened.revertPr"),
         new("card.notes"), new("card.priority"), new("card.due"), new("card.labels"), new("status.line"), new("status.stage"),
+        // the seat (issue 6030): alone as the seat read answers it, and in the card's 'agent'
+        new("waiting[].text"), new("lastTerminal"), new("question.choices[]"), new("refusal.detail"), new("recovery.reason"), new("recovery.check.what"), new("recovery.check.found"), new("recovery.check.question"),
+        new("agent.waiting[].text"), new("agent.lastTerminal"), new("agent.question.choices[]"), new("agent.refusal.detail"), new("agent.recovery.reason"), new("agent.recovery.check.what"), new("agent.recovery.check.found"), new("agent.recovery.check.question"),
         new("card.conflicts[].target"), new("card.conflicts[].from"), new("links[].reference"), new("links[].from"),
         new("replies[].text"), new("replies[].caller"), new("reply.question"), new("reply.observed"), new("reply.choices[]"), new("reply.recommended"), new("reply.lastMessage"), new("history[].title"), new("history[].issueKey"), new("history[].reason"), new("history[].from"), new("history[].target"), new("history[].replaced"),
     ]);
