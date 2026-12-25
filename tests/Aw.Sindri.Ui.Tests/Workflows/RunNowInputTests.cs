@@ -122,6 +122,7 @@ public sealed class RunNowInputTests : IDisposable
     public async Task A_queued_start_closes_the_form_and_a_skipped_one_keeps_it(string status, bool open)
     {
         _f.Server.StartWorkflowRunAnswer = new RouteAnswer(HttpStatusCode.OK, "{\"run\":\"wfr_1\",\"status\":\"" + status + "\",\"reason\":null}");
+        _f.ServeRuns("list-empty");   // with a live run on the list, a skipped start opens that run and leaves this page
         var page = await OnRuns(["title"], whole: false);
         await page.RunNow(Token);
 
