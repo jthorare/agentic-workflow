@@ -1,10 +1,14 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
@@ -134,4 +138,70 @@ public sealed partial class QueueWorkTableWidthTests : FrameHost
 
         Assert.Contains("Repo", Shown(header), StringComparer.Ordinal);
     });
+
+    // #2737: column header text sits vertically centred in its 36 px Border.phead band, not pinned to the top.
+    [Fact]
+    public Task Column_header_text_is_centred_vertically_in_its_band() => OnUi(async () =>
+    {
+        var (_, header) = await Table(1280);
+        var band = Assert.IsType<Border>(header.Parent);
+        var title = header.Children.OfType<TextBlock>().First(t => string.Equals(t.Text, "Title", StringComparison.Ordinal));
+        var top = title.TranslatePoint(default, band)!.Value.Y;   // why: title is inside band
+        var bottom = band.Bounds.Height - (top + title.Bounds.Height);
+
+        Assert.InRange(Math.Abs(top - bottom), 0, 2.0);
+    });
+
+    // #2737: the last open row closes at one default row height above the 12 px group gap, and the Closed fold's divider shows in both states.
+    [Fact]
+    public Task The_last_open_row_keeps_its_row_height_and_the_closed_divider_shows_in_both_states() => OnUi(async () =>
+    {
+        ServeClosedItems();
+        var (window, shell) = await Connected(s => !s.Queue.IsLoading && s.Queue.ShowsClosed, width: 1280, height: 800);
+        shell.GoTo(PageId.Work);
+        Settle(window);
+
+        var rowHeight = Assert.IsType<double>(window.FindResource("Row.Height.Default"));
+        var lastRow = Named<ItemsControl>(window, "QueueGroups").GetVisualDescendants().OfType<Ui.Views.Queue.ItemRow>().Last(r => r.IsEffectivelyVisible);
+        Assert.Equal(rowHeight, Math.Round(lastRow.Bounds.Height, 2, MidpointRounding.AwayFromZero));
+        var closingBorder = lastRow.GetVisualAncestors().OfType<Border>()
+            .FirstOrDefault(b => b.BorderThickness.Bottom > 0 && b.BorderBrush is not null && !b.Classes.Contains("panel") && !b.Classes.Contains("phead"));
+        Assert.NotNull(closingBorder);
+
+        var closedToggle = Named<ToggleButton>(window, "QueueClosedToggle");
+        var presenter = closedToggle.GetVisualDescendants().OfType<ContentPresenter>().First(p => string.Equals(p.Name, "PART_ContentPresenter", StringComparison.Ordinal));
+        Assert.True(presenter.BorderBrush is ISolidColorBrush { Color.A: > 0 }, "closed divider missing while collapsed");
+
+        await shell.ToggleClosed(Token);
+        Settle(window);
+        Assert.True(presenter.BorderBrush is ISolidColorBrush { Color.A: > 0 }, "closed divider vanished while open");
+    });
+
+    // #2737: opening the Closed fold widens the Age column so "closed 12h 49m ago" fits without clipping.
+    [Fact]
+    public Task Opening_the_closed_fold_widens_age_so_closed_ages_fit() => OnUi(async () =>
+    {
+        ServeClosedItems();
+        var (window, shell) = await Connected(s => !s.Queue.IsLoading && s.Queue.ShowsClosed, width: 1280, height: 800);
+        shell.GoTo(PageId.Work);
+        Settle(window);
+
+        await shell.ToggleClosed(Token);
+        Settle(window);
+
+        var header = Named<Grid>(window, "QueueHeader");
+        Assert.True(header.ColumnDefinitions[4].Width.Value >= 120);
+    });
+
+    private void ServeClosedItems()
+    {
+        Server.ListItemsBody = state =>
+        {
+            ItemSummaryView[] items = string.Equals(state, "done", StringComparison.Ordinal)
+                ? [new ItemSummaryView("ITM-C1", "Closed item", Repo: "acme/app", State: "done", Step: null, Since: A.Noon.AddHours(-12).AddMinutes(-49), PrimaryAction: null, Actions: [])]
+                : [];
+            var list = new ItemListView(items, Empty: null, new AsOfView(1, 1, A.Noon, Rebuilding: false, Stalled: false));
+            return new RouteAnswer(System.Net.HttpStatusCode.OK, JsonSerializer.Serialize(list, SindriApiClient.Json));
+        };
+    }
 }
