@@ -18,6 +18,7 @@ internal sealed partial class LinearIssueSheetViewModel(ISindriApi api, ILaunche
     private readonly Func<Uri?>? _apiUrl = apiUrl;
     private Uri? _url;
     private int _generation;
+    private int _retryGeneration;
     private (string Repo, int Number)? _pr;
     private Uri? _linearAddress;
     private bool _canRetryRead;
@@ -154,7 +155,7 @@ internal sealed partial class LinearIssueSheetViewModel(ISindriApi api, ILaunche
     public bool CanRetryNote => IsShown && Note.Length > 0 && _canRetryRead;
 
     /// <summary>True while a read started by <see cref="RetryRead"/> is in flight.</summary>
-    public bool IsRetryingRead => Phase == FramePhase.Empty && _apiUrl is not null && Key.Length > 0;
+    public bool IsRetryingRead { get; private set => Set(ref field, value); }
 
     /// <summary>The heading over the description.</summary>
 #pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
@@ -220,21 +221,12 @@ internal sealed partial class LinearIssueSheetViewModel(ISindriApi api, ILaunche
     /// <summary>Tries reading the issue again after a failed read.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>A task that ends when the read has been drawn.</returns>
-    internal Task RetryRead(CancellationToken cancellationToken)
-    {
-        if (!_canRetryRead || _url is null || Key.Length == 0)
-        {
-            return Task.CompletedTask;
-        }
+    internal Task RetryRead(CancellationToken cancellationToken) =>
+        !_canRetryRead || IsRetryingRead || CurrentUrl() is null || Key.Length == 0
+            ? Task.CompletedTask
+            : RunRetryRead(cancellationToken);
 
-        if (!IsShown)
-        {
-            Clear();
-            Phase = FramePhase.Loading;
-        }
-
-        return Read(cancellationToken);
-    }
+    private Uri? CurrentUrl() => _apiUrl?.Invoke() ?? _url;
 
     /// <summary>The PR chip: asks for the PR's review page.</summary>
     internal void OpenPr()

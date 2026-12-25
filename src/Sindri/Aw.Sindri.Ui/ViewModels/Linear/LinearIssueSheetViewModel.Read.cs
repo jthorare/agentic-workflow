@@ -9,13 +9,39 @@ internal sealed partial class LinearIssueSheetViewModel
 {
     private const string NotSyncedCode = "SND-LINEAR-005";
 
-    private async Task Read(CancellationToken cancellationToken)
+    private async Task RunRetryRead(CancellationToken cancellationToken)
     {
-        if (_url is not { } url || Key.Length == 0)
+        if (!IsShown)
+        {
+            Clear();
+            Phase = FramePhase.Loading;
+        }
+
+        var retry = ++_retryGeneration;
+        IsRetryingRead = true;
+        try
+        {
+            await Read(fromRetry: true, cancellationToken).ConfigureAwait(true);
+        }
+        finally
+        {
+            if (retry == _retryGeneration)
+            {
+                IsRetryingRead = false;
+            }
+        }
+    }
+
+    private Task Read(CancellationToken cancellationToken) => Read(fromRetry: false, cancellationToken);
+
+    private async Task Read(bool fromRetry, CancellationToken cancellationToken)
+    {
+        if (CurrentUrl() is not { } url || Key.Length == 0)
         {
             return;
         }
 
+        _url = url;
         var generation = ++_generation;
         var answer = await Api.LinearIssue(url, Key, cancellationToken).ConfigureAwait(true);
         if (generation != _generation)
@@ -36,11 +62,32 @@ internal sealed partial class LinearIssueSheetViewModel
                 Note = string.Empty;
             }
 
+            if (fromRetry)
+            {
+                FocusAfterRetry(succeeded: true);
+            }
+
             await LoadLookups(answer.Value, cancellationToken).ConfigureAwait(true);
         }
         else
         {
             Failed(answer.Error);
+            if (fromRetry)
+            {
+                FocusAfterRetry(succeeded: false);
+            }
+        }
+    }
+
+    private void FocusAfterRetry(bool succeeded)
+    {
+        if (succeeded)
+        {
+            FocusRequested?.Invoke(this, new ValueEventArgs<LinearIssueFocus>(LinearIssueFocus.Sheet));
+        }
+        else if (CanRetryRead || CanRetryNote)
+        {
+            FocusRequested?.Invoke(this, new ValueEventArgs<LinearIssueFocus>(LinearIssueFocus.ReadRetry));
         }
     }
 
@@ -134,6 +181,8 @@ internal sealed partial class LinearIssueSheetViewModel
 
     private void Clear()
     {
+        _retryGeneration++;
+        IsRetryingRead = false;
         SetCanRetryRead(canRetry: false);
         (Title, ProblemText, Note, RemovedNote, PrText) = (string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
         (Fields, Description, Comments, _comments, _pr, CanOpenPr) = ([], [], [], [], null, false);
