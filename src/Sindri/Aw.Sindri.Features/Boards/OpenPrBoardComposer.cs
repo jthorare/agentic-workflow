@@ -10,20 +10,25 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// Composes a board at read time (D14 open-PR radar): the stored cards (views.db 0018) with the live state of the open PR each is bound to, and the open PRs no card on any board
-/// is bound to as PR-only cards. An assigned-to-me board shows only its current assignments, with no PR-only or session-only cards. The PRs are Context's stored open PR records (<see cref="IReviewFacts"/>: <c language="text">IContextEngine.OpenPulls</c>, the records with
+/// is bound to as PR-only cards. An assigned-to-me board shows only its current assignments, with no PR-only or session-only cards. The PRs are Context's stored open PR records (<see cref="BoardPullReads"/>: <c language="text">IContextEngine.OpenPulls</c>, the records with
 /// removed_at IS NULL AND blocked = 0, under the caller's audience); a PR's CI is the cached per-head review summary, and a head with none reads as "CI unknown". Nothing here
 /// calls GitHub or writes a row, so a 'views rebuild' loses nothing: the radar is never stored.
 /// </summary>
 /// <param name="views">The boards, cards, worktrees and session links.</param>
-/// <param name="facts">The open PR records and the GitHub source's state.</param>
+/// <param name="pulls">The open PR records with the GitHub source's state, and the closed ones.</param>
 /// <param name="summaries">The per-head review summaries (CI), read from the cache only.</param>
 /// <param name="approvals">The profile: 'boards.prSync' and 'review.login'.</param>
 /// <param name="clock">The read time the radar measures idle time against.</param>
 /// <param name="fleet">The aw:fleet state files: the Rex block each session runs in.</param>
 /// <param name="collector">The session collector's latest pass: a fleet file's block is served only while its session runs in it.</param>
 internal sealed class OpenPrBoardComposer(
-    IViewReader views, IReviewFacts facts, IReviewSummaries summaries, IApprovedProfile approvals, TimeProvider clock, IFleetStates fleet, ISessionSnapshot collector)
+    IViewReader views, BoardPullReads pulls, IReviewSummaries summaries, IApprovedProfile approvals, TimeProvider clock, IFleetStates fleet, ISessionSnapshot collector)
 {
+    internal OpenPrBoardComposer(IViewReader views, IReviewFacts facts, IReviewSummaries summaries, IApprovedProfile approvals, TimeProvider clock, IFleetStates fleet, ISessionSnapshot collector)
+        : this(views, new BoardPullReads(facts, closed: null), summaries, approvals, clock, fleet, collector)
+    {
+    }
+
     /// <summary>Composes the board.</summary>
     /// <param name="board">The board.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
@@ -65,7 +70,7 @@ internal sealed class OpenPrBoardComposer(
             return profile.Error;
         }
 
-        var read = await facts.ReadPulls(cancellationToken).ConfigureAwait(false);
+        var read = await pulls.Open(cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {
             return read.Error;

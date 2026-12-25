@@ -12,6 +12,7 @@ public sealed class BoardCardAdvanceTests
 {
     private const string Open = "PR #42 is still open. Move the card to Done?";
     private const string Draft = "PR #42 is still a draft. Move the card to Done?";
+    private const string Closed = "PR #42 was closed without a merge. Move the card to Done?";
     private const string NotKnown = "Sindri doesn't know if PR #42 merged. Move the card to Done?";
 
     private readonly List<string> _moves = [];
@@ -35,7 +36,7 @@ public sealed class BoardCardAdvanceTests
         return card with
         {
             Card = card.Card with { PrimaryPr = state is null ? null : "acme/app#42" },
-            Status = string.Equals(state, "merged", StringComparison.Ordinal) ? new CardStatusView("Merged", "ok", string.Empty, BoardSamples.Noon) : null,
+            PrMerged = state switch { "merged" => true, "closed" => false, _ => null },
         };
     }
 
@@ -49,6 +50,7 @@ public sealed class BoardCardAdvanceTests
     [Theory]
     [InlineData("open", Open)]
     [InlineData("draft", Draft)]
+    [InlineData("closed", Closed)]
     [InlineData("unknown", NotKnown)]
     public async Task Advance_to_Done_says_what_is_known_and_moves_only_after_a_yes(string state, string question)
     {
@@ -143,5 +145,33 @@ public sealed class BoardCardAdvanceTests
         card.Update(Served("open", "Drafts"));
 
         Assert.False(card.IsAskingAdvance);
+    }
+    [Fact]
+    public async Task A_yes_while_the_card_is_already_moving_does_nothing()
+    {
+        var moving = new TaskCompletionSource<Error?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var card = new BoardCardViewModel(Served("open"), Ports with
+        {
+            MoveCard = (_, column, _) =>
+            {
+                _moves.Add(column);
+                return moving.Task;
+            },
+        });
+        card.SetQuickActionContext(new BoardCardQuickActionContext(["Drafts", "In Review", "Done"], [], new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
+        await card.RunPrimaryQuickActionAsync(Token);
+
+        var drag = card.MoveTo("Drafts", Token);
+        await card.ConfirmAdvanceAsync(Token);
+        Assert.Equal(["Drafts"], _moves, StringComparer.Ordinal);
+
+        card.KeepColumn();
+        await card.RunPrimaryQuickActionAsync(Token);
+        Assert.False(card.IsAskingAdvance);   // nor does it ask again
+
+        moving.SetResult(null);
+        await drag;
+        await card.RunPrimaryQuickActionAsync(Token);
+        Assert.True(card.IsAskingAdvance);
     }
 }
