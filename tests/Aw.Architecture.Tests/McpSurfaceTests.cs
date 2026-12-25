@@ -35,6 +35,8 @@ public sealed class McpSurfaceTests
     private static readonly HashSet<string> _allowed = new(StringComparer.Ordinal)
     {
         typeof(FileRequestRequest).FullName!,
+        // why: issue 6030: card_agent_wake reaches the wake call, Desk class with SessionOk; an agent session speaks as 'mate', and the service decides what that caller may do
+        "Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest",
         typeof(CreateHandoffItemRequest).FullName!,   // sindri_handoff (#2258 PR 12): hands work to this machine's Sindri, the same item POST /sindri/handoff makes; Desk class, a non-launched session may run it
         typeof(AddConnectionRequest).FullName!,
         typeof(TestConnectionRequest).FullName!,

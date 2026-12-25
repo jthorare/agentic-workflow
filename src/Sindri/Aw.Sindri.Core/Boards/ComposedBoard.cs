@@ -22,4 +22,8 @@ public sealed record ComposedBoard(BoardRow Board, IReadOnlyList<BoardCardView> 
     /// <summary>Live agent sessions working on this board's repo that are not linked to any stored card or open PR (never stored; not draggable); left out when empty.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<BoardSessionOnlyCard>? SessionOnly { get; init; }
+
+    /// <summary>The board's merge permission (seam B); null, and left out, until W11 stores it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BoardMergeRule? Merge { get; init; }
 }

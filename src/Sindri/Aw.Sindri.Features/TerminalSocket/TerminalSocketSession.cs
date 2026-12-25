@@ -76,7 +76,7 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
         var pane = opened.Value;
         await using (pane.ConfigureAwait(false))
         {
-            await channel.Send(TerminalSocketText.Ready(pane.Host, pane.StartedBySindri, pane.ReadOnly), cancellationToken).ConfigureAwait(false);
+            await channel.Send(TerminalSocketText.Ready(pane.Host, pane.StartedBySindri, pane.Resizable, pane.ReadOnly), cancellationToken).ConfigureAwait(false);
             await Drive(pane, channel, cancellationToken).ConfigureAwait(false);
         }
     }
