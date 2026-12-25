@@ -113,6 +113,10 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
         RecipeSessions.Read(database, Since, [], (session, ct) => RecipeSessions.List(session, new SqlStatement(
             Columns + "WHERE card_id=$card AND state IN ('waiting','dispatched','uncertain') ORDER BY seq", c => c.Bind("$card", card.Value)), Mapper.Instance, ct), cancellationToken);
 
+    public ValueTask<Result<IReadOnlyList<CardWake>>> OpenFor(string launch, CancellationToken cancellationToken) =>
+        RecipeSessions.Read(database, Since, [], (session, ct) => RecipeSessions.List(session, new SqlStatement(
+            Columns + "WHERE (state IN ('waiting','dispatched') AND launch=$launch) OR (state='dispatched' AND launch IS NULL) ORDER BY seq", c => c.Bind("$launch", launch)), Mapper.Instance, ct), cancellationToken);
+
     public ValueTask<Result<CardWake>> Cancel(string request, CancellationToken cancellationToken) =>
         RecipeSessions.Write(database, async ValueTask<Result<CardWake>> (session, ct) =>
         {

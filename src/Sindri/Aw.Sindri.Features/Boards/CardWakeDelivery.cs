@@ -179,7 +179,7 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
             return await ports.Wakes.Requeue(wake.Request, CancellationToken.None).ConfigureAwait(false);
         }
 
-        turns.Sent(at.Launch, at.Turn);
+        turns.Sent(at.Launch, at.Turn, clock.GetUtcNow());
         var settled = await ports.Wakes.Settle(wake.Request, proven: typed == CardReplySend.Sent, CancellationToken.None).ConfigureAwait(false);
         return settled.IsError || typed != CardReplySend.Sent ? settled : await RecordDelivered(CancellationToken.None).ConfigureAwait(false);
     }
