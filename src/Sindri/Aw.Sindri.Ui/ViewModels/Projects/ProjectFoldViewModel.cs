@@ -5,6 +5,11 @@ namespace Aw.Sindri.Ui.ViewModels.Projects;
 /// <summary>A fold under the rows ("Finished", "Hidden"): closed until opened, and kept open across reads.</summary>
 internal sealed class ProjectFoldViewModel : ObservableObject
 {
+    private bool? _openBeforeSearch;
+    private string _openedForQuery = string.Empty;
+    private bool _settingBySearch;
+    private bool _toggledDuringSearch;
+
     internal ProjectFoldViewModel(string title, string why)
     {
         (Title, Why) = (title, why);
@@ -26,13 +31,55 @@ internal sealed class ProjectFoldViewModel : ObservableObject
     public bool IsVisible => Count > 0;
 
     /// <summary>True while the fold is open. Public set: the Expander's IsExpanded writes it back (TwoWay), so a click, Enter or Space on the fold moves it.</summary>
-    public bool IsOpen { get; set => Set(ref field, value); }
+    public bool IsOpen
+    {
+        get;
+        set
+        {
+            if (field == value)
+            {
+                return;
+            }
+
+            Set(ref field, value);
+            if (!_settingBySearch && _openBeforeSearch is not null)
+            {
+                _toggledDuringSearch = true;
+            }
+        }
+    }
 
     /// <summary>The cards, as the server orders them.</summary>
     public ObservableCollection<ProjectCardViewModel> Cards { get; } = [];
 
     /// <summary>Opens or closes the fold.</summary>
     internal void Toggle() => IsOpen = !IsOpen;
+
+    /// <summary>Opens the fold once per search query when it has matches, keeps any manual toggle during search, and restores untouched folds when search clears (#2965).</summary>
+    internal void SetSearchOpen(string query)
+    {
+        if (query.Length == 0)
+        {
+            if (_openBeforeSearch is { } was)
+            {
+                var toggled = _toggledDuringSearch;
+                (_openBeforeSearch, _openedForQuery, _toggledDuringSearch) = (null, string.Empty, false);
+                if (!toggled)
+                {
+                    SetOpenBySearch(was);
+                }
+            }
+
+            return;
+        }
+
+        _openBeforeSearch ??= IsOpen;
+        if (Count > 0 && !string.Equals(_openedForQuery, query, StringComparison.Ordinal))
+        {
+            _openedForQuery = query;
+            SetOpenBySearch(open: true);
+        }
+    }
 
     /// <summary>Shows these cards.</summary>
     /// <param name="cards">The cards, in order.</param>
@@ -42,5 +89,12 @@ internal sealed class ProjectFoldViewModel : ObservableObject
         OnChanged(nameof(Count));
         OnChanged(nameof(Heading));
         OnChanged(nameof(IsVisible));
+    }
+
+    private void SetOpenBySearch(bool open)
+    {
+        _settingBySearch = true;
+        IsOpen = open;
+        _settingBySearch = false;
     }
 }

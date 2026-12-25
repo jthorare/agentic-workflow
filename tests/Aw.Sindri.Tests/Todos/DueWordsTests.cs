@@ -26,6 +26,16 @@ public sealed class DueWordsTests
     [InlineData("11-10", "2027-11-10")]   // passed: next year
     [InlineData("02-29", "2028-02-29")]   // the next one that exists
     [InlineData("2026-11-10", "2026-11-10")]   // a written-out date is taken as typed, past or not
+    [InlineData("Dec 5", "2026-12-05")]
+    [InlineData("dec 05", "2026-12-05")]
+    [InlineData("December 5", "2026-12-05")]
+    [InlineData("Nov 11", "2026-11-11")]   // today hasn't passed
+    [InlineData("Nov 10", "2027-11-10")]   // passed: next year
+    [InlineData("Jan 31", "2027-01-31")]
+    [InlineData("Feb 29", "2028-02-29")]
+    [InlineData("next fri", "2026-11-13")]
+    [InlineData("next Friday", "2026-11-13")]
+    [InlineData("next wed", "2026-11-18")]   // next Wednesday, never today
     public void Resolve_reads_each_word(string word, string expected)
     {
         var read = DueWords.Resolve(word, _today);
@@ -38,6 +48,10 @@ public sealed class DueWordsTests
     [InlineData("frday")]
     [InlineData("11-31")]
     [InlineData("2026-13-01")]
+    [InlineData("soonish")]
+    [InlineData("Dec 32")]
+    [InlineData("Feb 30")]
+    [InlineData("next someday")]
     [InlineData("")]
     public void Resolve_refuses_a_word_that_is_not_a_date_with_SND_TODO_003(string word)
     {
@@ -53,6 +67,10 @@ public sealed class DueWordsTests
     [InlineData("renew the cert 11-20", "renew the cert", "2026-11-20")]
     [InlineData("pay rent 2026-12-01", "pay rent", "2026-12-01")]
     [InlineData("check flaky test FRI", "check flaky test", "2026-11-13")]
+    [InlineData("buy milk next fri", "buy milk", "2026-11-13")]
+    [InlineData("buy milk Dec 5", "buy milk", "2026-12-05")]
+    [InlineData("buy milk December 05", "buy milk", "2026-12-05")]
+    [InlineData("buy milk next wed", "buy milk", "2026-11-18")]
     public void Split_takes_a_trailing_due_word_off_the_text(string typed, string text, string due)
     {
         var split = DueWords.Split(typed, _today);
@@ -66,6 +84,10 @@ public sealed class DueWordsTests
     [InlineData("rotate the staging key", "rotate the staging key")]
     [InlineData("friday party", "friday party")]   // only a trailing word counts
     [InlineData("see the 11-10 report", "see the 11-10 report")]
+    [InlineData("next fri", "next fri")]
+    [InlineData("Dec 5", "Dec 5")]
+    [InlineData("buy milk next fri\"", "buy milk next fri")]
+    [InlineData("buy milk Dec 5\"", "buy milk Dec 5")]
     public void Split_leaves_other_text_alone_with_no_date(string typed, string text)
     {
         var split = DueWords.Split(typed, _today);

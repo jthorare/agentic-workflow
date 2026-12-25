@@ -54,6 +54,10 @@ internal sealed partial class ShellViewModel
             {
                 Projects.SetShown(IsProjects);
             }
+            else if (string.Equals(e.PropertyName, nameof(IsSheetShown), StringComparison.Ordinal))
+            {
+                Projects.IsSheetOpen = IsSheetShown;
+            }
         };
         Projects.OpenRequested += (_, e) =>
         {
@@ -64,6 +68,8 @@ internal sealed partial class ShellViewModel
         };
         ProjectSheet.Done += OnProjectDone;
         ProjectSheet.BoardCreated += OnProjectBoardCreated;
+        ProjectSheet.IssuesRequested += (_, e) => OpenProjectIssues(e.ProjectId, e.ProjectName);
+        ProjectSheet.PrRequested += (_, e) => OpenReviewPage(e.Repo, e.Number);
         Projects.Laid += OnProjectsLaid;
         WireProjectAdd();
         ProjectSheet.PropertyChanged += OnProjectSheetChanged;
@@ -141,6 +147,17 @@ internal sealed partial class ShellViewModel
         SheetLink = null;
         Changed(nameof(SheetLink), nameof(SheetSubject), nameof(HasEdgeTab), nameof(IsEdgeTabShown), nameof(IsProjectSheet), nameof(IsProjectAddSheet), nameof(SheetTitleIsMono), nameof(SheetTitle), nameof(SheetName), nameof(EdgeTabName), nameof(EdgeTabText));
         _ = Projects.Settled(e, CancellationToken.None);
+    }
+
+    private void OpenProjectIssues(string projectId, string projectName)
+    {
+        if (IsSheetOpen)
+        {
+            CloseSheet();
+        }
+
+        Linear.FilterByProject(projectId, projectName);
+        OpenLinear();
     }
 
     // Creating a project-backed board closes the sheet and navigates straight to Work -> Board on the new board.

@@ -53,6 +53,27 @@ internal sealed partial class ProjectSheetView : UserControl
         }
     }
 
+    private void OnOpenIssues(object? sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        _ = Sheet?.OpenIssues(CancellationToken.None);
+    }
+
+    private void OnOpenPrs(object? sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        _ = Sheet?.OpenPrs(CancellationToken.None);
+    }
+
+    private void OnOpenPr(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: ProjectSheetPrItem pr })
+        {
+            e.Handled = true;
+            Sheet?.OpenPr(pr);
+        }
+    }
+
     private void OnEdit(object? sender, RoutedEventArgs e) => Sheet?.BeginEdit();
 
     private void OnCreateBoard(object? sender, RoutedEventArgs e) => _ = Sheet?.CreateBoard(CancellationToken.None);

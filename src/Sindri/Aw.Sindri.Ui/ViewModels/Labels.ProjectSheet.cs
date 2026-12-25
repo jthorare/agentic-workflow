@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Aw.Sindri.Ui.ViewModels;
 
 /// <summary>The app's own copy (<see cref="Labels"/>, continued): a project card's sheet (projects page spec §3.2). Never a served sentence.</summary>
@@ -64,7 +66,7 @@ internal static partial class Labels
     internal const string ProjectNameField = "Name";
 
     /// <summary>The target date field.</summary>
-    internal const string ProjectTargetField = "Target date (yyyy-mm-dd)";
+    internal const string ProjectTargetField = "Target date";
 
     /// <summary>The links field.</summary>
     internal const string ProjectLinksField = "Links (one https link per line)";
@@ -80,6 +82,12 @@ internal static partial class Labels
 
     /// <summary>The repos heading.</summary>
     internal const string ProjectReposHeading = "Repos";
+
+    /// <summary>The open PRs heading in a project's sheet (#2971).</summary>
+    internal const string ProjectOpenPrsHeading = "Open PRs";
+
+    /// <summary>"5/12 items done" in a project's sheet (#2971).</summary>
+    internal static string ProjectItemsDone(int done, int total) => string.Create(CultureInfo.InvariantCulture, $"{done}/{total} items done");
 
     /// <summary>The state line's mark for a state the owner set.</summary>
     internal const string ProjectSetByYou = "set by you";
@@ -116,4 +124,7 @@ internal static partial class Labels
 
     /// <summary>The line under the save button when the write was refused.</summary>
     internal static string ProjectWriteFailed(Kernel.Error error) => "Couldn't save. " + InstanceRefused(error);
+
+    /// <summary>Why an emptied branch list still shows a branch that a link named (#4564).</summary>
+    internal static string ProjectBranchFromLink(string branch, string url) => $"{branch} comes from the link {url}";
 }

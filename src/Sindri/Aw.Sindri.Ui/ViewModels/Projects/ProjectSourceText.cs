@@ -36,35 +36,43 @@ internal static class ProjectSourceText
         return new Typed(branches.Value.Count > 0 ? branches.Value : null, items.Value.Count > 0 ? items.Value : null, branches.Problem ?? items.Problem);
     }
 
-    /// <summary>The chips of a card: its branch lines, then its item ids.</summary>
+    /// <summary>The chips of a card: its branch lines, then its items (each with its title and id tooltip when known, else the bare id).</summary>
     /// <param name="branches">The card's branches, or null.</param>
     /// <param name="items">The card's item ids, or null.</param>
-    /// <returns>One chip text each.</returns>
-    internal static IReadOnlyList<string> Chips(IReadOnlyList<ProjectBranchView>? branches, IReadOnlyList<string>? items) => [.. Lines(branches), .. items ?? []];
+    /// <param name="itemTitles">Resolved item titles by id, or null.</param>
+    /// <returns>One chip each.</returns>
+    internal static IReadOnlyList<ProjectSourceChip> Chips(
+        IReadOnlyList<ProjectBranchView>? branches,
+        IReadOnlyList<string>? items,
+        IReadOnlyDictionary<string, string>? itemTitles = null) =>
+        [.. Lines(branches).Select(static line => new ProjectSourceChip(line)), .. (items ?? []).Select(id => ItemChip(id, itemTitles))];
+
+    private static ProjectSourceChip ItemChip(string id, IReadOnlyDictionary<string, string>? itemTitles) =>
+        itemTitles is not null && itemTitles.TryGetValue(id, out var title)
+            ? new ProjectSourceChip(title, Tooltip: id)
+            : new ProjectSourceChip(id);
 
     /// <summary>Reads the branches field.</summary>
     /// <param name="text">The field, one branch per line.</param>
     /// <returns>The branches (none when the field is empty), or the sentence that says what is wrong.</returns>
     internal static Reading<ProjectBranchView> Branches(string text)
     {
-        var lines = Split(text);
-        if (lines.Length > Max)
-        {
-            return Bad<ProjectBranchView>(Labels.ProjectSourcesTooMany(lines.Length));
-        }
-
         var branches = new List<ProjectBranchView>();
-        foreach (var line in lines)
+        var seen = new HashSet<(string Repo, string Name, bool Prefix)>();
+        foreach (var line in Split(text))
         {
             if (One(line) is not { } branch)
             {
                 return Bad<ProjectBranchView>(Labels.ProjectBranchLineBad(line));
             }
 
-            branches.Add(branch);
+            if (seen.Add((branch.Repo.ToUpperInvariant(), branch.Name, branch.Prefix)))
+            {
+                branches.Add(branch);
+            }
         }
 
-        return new Reading<ProjectBranchView>(branches, Problem: null);
+        return branches.Count > Max ? Bad<ProjectBranchView>(Labels.ProjectSourcesTooMany(branches.Count)) : new Reading<ProjectBranchView>(branches, Problem: null);
     }
 
     /// <summary>Reads the items field.</summary>
@@ -72,10 +80,10 @@ internal static class ProjectSourceText
     /// <returns>The ids (none when the field is empty), or the sentence that says what is wrong.</returns>
     internal static Reading<string> Items(string text)
     {
-        var lines = Split(text);
-        return lines.Length > Max ? Bad<string>(Labels.ProjectSourcesTooMany(lines.Length))
-            : lines.FirstOrDefault(static l => !IsItemId(l)) is { } bad ? Bad<string>(Labels.ProjectItemLineBad(bad))
-            : new Reading<string>(lines, Problem: null);
+        string[] unique = [.. Split(text).Distinct(StringComparer.Ordinal)];
+        return unique.Length > Max ? Bad<string>(Labels.ProjectSourcesTooMany(unique.Length))
+            : unique.FirstOrDefault(static l => !IsItemId(l)) is { } bad ? Bad<string>(Labels.ProjectItemLineBad(bad))
+            : new Reading<string>(unique, Problem: null);
     }
 
     private static string[] Split(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);

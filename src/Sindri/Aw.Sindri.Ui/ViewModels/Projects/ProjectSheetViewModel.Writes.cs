@@ -13,7 +13,7 @@ internal sealed partial class ProjectSheetViewModel
     /// <returns>A task that ends when the answer is drawn.</returns>
     internal async Task Save(CancellationToken cancellationToken)
     {
-        if (_one is not { } one || !IsEditing)
+        if (_one is not { } one || !IsEditing || !CanSave)
         {
             return;
         }
@@ -34,9 +34,24 @@ internal sealed partial class ProjectSheetViewModel
             return;
         }
 
-        if (await Send((url, ct) => Api.ChangeProject(url, card.Id, change, ct), cancellationToken).ConfigureAwait(true))
+        SourcesNote = string.Empty;
+        if (await Send((url, ct) => Api.ChangeProject(url, card.Id, change, ct), cancellationToken).ConfigureAwait(true) is { } accepted)
         {
-            await Saved(cancellationToken).ConfigureAwait(true);
+            await FinishSave(card.Id, accepted, cancellationToken).ConfigureAwait(true);
+        }
+    }
+
+    private async Task FinishSave(string projectId, ProjectAcceptedView accepted, CancellationToken cancellationToken)
+    {
+        if (!string.Equals(Id, projectId, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        await Saved(cancellationToken).ConfigureAwait(true);
+        if (accepted.BranchesFromLinks is { Count: > 0 } moved && IsShown && string.Equals(Id, projectId, StringComparison.Ordinal))
+        {
+            SourcesNote = string.Join('\n', moved.Select(static m => Labels.ProjectBranchFromLink(UntrustedText.Line(m.Branch), UntrustedText.Line(m.Link))));
         }
     }
 
@@ -54,7 +69,7 @@ internal sealed partial class ProjectSheetViewModel
             return change;
         }
 
-        var target = EditTarget.Trim();
+        var target = TargetIso();
         var links = EditLinks.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return change with
         {
@@ -108,7 +123,7 @@ internal sealed partial class ProjectSheetViewModel
         }
 
         var change = new ProjectChange(one.Project.Version, State: state.Value);
-        if (await Send((url, ct) => Api.ChangeProject(url, one.Project.Id, change, ct), cancellationToken).ConfigureAwait(true))
+        if (await Send((url, ct) => Api.ChangeProject(url, one.Project.Id, change, ct), cancellationToken).ConfigureAwait(true) is not null)
         {
             await Saved(cancellationToken, closeForm: false).ConfigureAwait(true);
         }
@@ -144,7 +159,7 @@ internal sealed partial class ProjectSheetViewModel
         }
 
         var change = new ProjectChange(one.Project.Version, ClearState: true);
-        if (await Send((url, ct) => Api.ChangeProject(url, one.Project.Id, change, ct), cancellationToken).ConfigureAwait(true))
+        if (await Send((url, ct) => Api.ChangeProject(url, one.Project.Id, change, ct), cancellationToken).ConfigureAwait(true) is not null)
         {
             await Saved(cancellationToken, closeForm: false).ConfigureAwait(true);
         }
@@ -161,7 +176,7 @@ internal sealed partial class ProjectSheetViewModel
         }
 
         var detach = new ProjectDetach(one.Project.Version);
-        if (await Send((url, ct) => Api.DetachProject(url, one.Project.Id, detach, ct), cancellationToken).ConfigureAwait(true))
+        if (await Send((url, ct) => Api.DetachProject(url, one.Project.Id, detach, ct), cancellationToken).ConfigureAwait(true) is not null)
         {
             IsConfirmingRemove = false;
             Finish(ProjectDone.Removed, Labels.ProjectRemoved(Heading), wentToFinished: false);
@@ -179,7 +194,7 @@ internal sealed partial class ProjectSheetViewModel
         }
 
         var hide = new ProjectHide(one.Project.Id, Hidden: true, one.Project.Version);
-        if (await Send((url, ct) => Api.HideProject(url, hide, ct), cancellationToken).ConfigureAwait(true))
+        if (await Send((url, ct) => Api.HideProject(url, hide, ct), cancellationToken).ConfigureAwait(true) is not null)
         {
             Finish(ProjectDone.Hidden, Labels.ProjectHidden(Heading), wentToFinished: false);
         }
@@ -196,18 +211,18 @@ internal sealed partial class ProjectSheetViewModel
         }
 
         var hide = new ProjectHide(one.Project.Id, Hidden: false, one.Project.Version);
-        if (await Send((url, ct) => Api.HideProject(url, hide, ct), cancellationToken).ConfigureAwait(true))
+        if (await Send((url, ct) => Api.HideProject(url, hide, ct), cancellationToken).ConfigureAwait(true) is not null)
         {
             Finish(ProjectDone.Unhidden, Labels.ProjectUnhidden(Heading), IsFinished(one.Project.State));
         }
     }
 
-    // Sends one write; true when it was accepted. A refusal stays under the button with the fields kept, a stale version says so and offers Reload.
-    private async Task<bool> Send(Func<Uri, CancellationToken, Task<Result<ProjectAcceptedView>>> call, CancellationToken cancellationToken)
+    // Sends one write; returns the accepted answer on success, else null. A refusal stays under the button with the fields kept, a stale version says so and offers Reload.
+    private async Task<ProjectAcceptedView?> Send(Func<Uri, CancellationToken, Task<Result<ProjectAcceptedView>>> call, CancellationToken cancellationToken)
     {
         if (IsSaving || _url is not { } url)
         {
-            return false;
+            return null;
         }
 
         (SaveError, IsConflict, IsSaving) = (string.Empty, false, true);
@@ -223,13 +238,13 @@ internal sealed partial class ProjectSheetViewModel
 
         if (answer.IsSuccess)
         {
-            return true;
+            return answer.Value;
         }
 
         MarkRefusedField(answer.Error);
         IsConflict = string.Equals(answer.Error.Code, Conflict, StringComparison.Ordinal);
         SaveError = IsConflict ? Labels.ProjectChangedElsewhere : Labels.ProjectWriteFailed(answer.Error);
-        return false;
+        return null;
     }
 
     // SND-PROJECT-004 names its field in the "field" member or at the start of its message ("branches: ..."): the box of a typed list gets the outline the client check gives it.

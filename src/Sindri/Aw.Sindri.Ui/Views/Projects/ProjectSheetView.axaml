@@ -40,11 +40,20 @@
         <Border x:Name="ProjectTarget" IsVisible="{Binding TargetText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding TargetText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
           <TextBlock Classes="body" Text="{Binding TargetText}" AutomationProperties.AccessibilityView="Raw" />
         </Border>
-        <Border x:Name="ProjectIssues" IsVisible="{Binding IssuesText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding IssuesText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-          <TextBlock Classes="body" Text="{Binding IssuesText}" AutomationProperties.AccessibilityView="Raw" />
+        <Border x:Name="ProjectIssues" IsVisible="{Binding IssuesText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <Panel>
+            <HyperlinkButton x:Name="ProjectIssuesLink" Padding="0" Click="OnOpenIssues" IsVisible="{Binding CanOpenIssues}" AutomationProperties.Name="{Binding IssuesText}"><TextBlock Classes="body" Text="{Binding IssuesText}" /></HyperlinkButton>
+            <Border IsVisible="{Binding !CanOpenIssues}" AutomationProperties.Name="{Binding IssuesText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text"><TextBlock Classes="body" Text="{Binding IssuesText}" AutomationProperties.AccessibilityView="Raw" /></Border>
+          </Panel>
         </Border>
-        <Border x:Name="ProjectPrs" IsVisible="{Binding PrsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding PrsText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-          <TextBlock Classes="body" Text="{Binding PrsText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+        <Border x:Name="ProjectProgress" IsVisible="{Binding ProgressText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding ProgressText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock Classes="caption subtle" Text="{Binding ProgressText}" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
+        <Border x:Name="ProjectPrs" IsVisible="{Binding PrsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <Panel>
+            <HyperlinkButton x:Name="ProjectPrsLink" Padding="0" Click="OnOpenPrs" IsVisible="{Binding CanOpenPrs}" AutomationProperties.Name="{Binding PrsText}"><TextBlock Classes="body" Text="{Binding PrsText}" TextWrapping="Wrap" /></HyperlinkButton>
+            <Border IsVisible="{Binding !CanOpenPrs}" AutomationProperties.Name="{Binding PrsText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text"><TextBlock Classes="body" Text="{Binding PrsText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" /></Border>
+          </Panel>
         </Border>
         <Border x:Name="ProjectFinished" IsVisible="{Binding FinishedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding FinishedText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
           <TextBlock Classes="body" Text="{Binding FinishedText}" AutomationProperties.AccessibilityView="Raw" />
@@ -71,6 +80,22 @@
 
       <!-- #4702 item 10: the links, chips and repos hide while the form is open, whose boxes hold the same values. -->
       <StackPanel x:Name="ProjectReadBlock" Spacing="{StaticResource Space.MD}" IsVisible="{Binding ShowsReadBlock}">
+        <StackPanel x:Name="ProjectOpenPrsRow" Spacing="6" IsVisible="{Binding OpenPrGroups.Count}">
+          <TextBlock Classes="eyebrow" Text="{Binding OpenPrsHeading}" AutomationProperties.AccessibilityView="Raw" />
+          <ItemsControl x:Name="ProjectOpenPrGroupsList" ItemsSource="{Binding OpenPrGroups}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="pvm:ProjectSheetPrGroup">
+                <StackPanel Spacing="2" Margin="0,0,0,6">
+                  <TextBlock Classes="caption subtle" Text="{Binding Heading}" />
+                  <ItemsControl ItemsSource="{Binding Prs}">
+                    <ItemsControl.ItemTemplate><DataTemplate x:DataType="pvm:ProjectSheetPrItem"><HyperlinkButton Name="ProjectOpenPrLink" Padding="0" Click="OnOpenPr" AutomationProperties.Name="{Binding Text}"><TextBlock Classes="body" Text="{Binding Text}" TextWrapping="Wrap" /></HyperlinkButton></DataTemplate></ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
         <StackPanel x:Name="ProjectLinksRow" Spacing="4">
           <TextBlock Classes="eyebrow" Text="{Binding LinksHeading}" AutomationProperties.AccessibilityView="Raw" />
           <ItemsControl x:Name="ProjectLinksList" ItemsSource="{Binding Links}">
@@ -94,15 +119,21 @@
           <ItemsControl x:Name="ProjectSourcesList" ItemsSource="{Binding Sources}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="x:String">
+              <DataTemplate x:DataType="pvm:ProjectSourceChip">
                 <Border Name="ProjectSourceChip" BorderThickness="1" BorderBrush="{DynamicResource Brush.HairlineStrong}" CornerRadius="{StaticResource Radius.XS}" Padding="6,1" Margin="0,0,6,6"
-                        AutomationProperties.Name="{Binding}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-                  <TextBlock Classes="caption" Text="{Binding}" AutomationProperties.AccessibilityView="Raw" />
+                        ToolTip.Tip="{Binding Tooltip}"
+                        AutomationProperties.Name="{Binding Text}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                  <TextBlock Classes="caption" Text="{Binding Text}" AutomationProperties.AccessibilityView="Raw" />
                 </Border>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
+
+        <Border x:Name="ProjectSourcesNote" IsVisible="{Binding SourcesNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                AutomationProperties.Name="{Binding SourcesNote}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock Classes="caption subtle" Text="{Binding SourcesNote}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
 
         <StackPanel x:Name="ProjectReposRow" Spacing="4" IsVisible="{Binding Repos.Count}">
           <TextBlock Classes="eyebrow" Text="{Binding ReposHeading}" AutomationProperties.AccessibilityView="Raw" />
@@ -173,7 +204,15 @@
         </StackPanel>
         <StackPanel Spacing="2" IsVisible="{Binding CanEdit}">
           <TextBlock Classes="caption subtle" Text="{Binding TargetLabel}" AutomationProperties.AccessibilityView="Raw" />
-          <TextBox x:Name="ProjectEditTarget" Text="{Binding EditTarget, Mode=TwoWay}" AutomationProperties.Name="{Binding TargetLabel}" />
+          <TextBox x:Name="ProjectEditTarget" Classes.field-invalid="{Binding EditTargetInvalid}" Text="{Binding EditTarget, Mode=TwoWay}" AutomationProperties.Name="{Binding TargetLabel}" />
+          <Border x:Name="ProjectEditTargetPreview" IsVisible="{Binding EditTargetPreview, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  AutomationProperties.Name="{Binding EditTargetPreview}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+            <TextBlock Classes="caption subtle" Text="{Binding EditTargetPreview}" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+          <Border x:Name="ProjectEditTargetError" IsVisible="{Binding EditTargetError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  AutomationProperties.Name="{Binding EditTargetError}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+            <TextBlock Classes="caption" Foreground="{DynamicResource Brush.Error}" Text="{Binding EditTargetError}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
         </StackPanel>
         <StackPanel Spacing="2" IsVisible="{Binding CanEdit}">
           <TextBlock Classes="caption subtle" Text="{Binding LinksLabel}" AutomationProperties.AccessibilityView="Raw" />
@@ -192,7 +231,7 @@
           <TextBox x:Name="ProjectEditNotes" Text="{Binding EditNotes, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" AutomationProperties.Name="{Binding EditNotesLabel}" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button x:Name="ProjectSave" Content="{Binding SaveText}" IsEnabled="{Binding !IsSaving}" Click="OnSave" AutomationProperties.Name="{Binding SaveText}" />
+          <Button x:Name="ProjectSave" Content="{Binding SaveText}" IsEnabled="{Binding CanSave}" Click="OnSave" AutomationProperties.Name="{Binding SaveText}" />
           <Button x:Name="ProjectCancelEdit" Content="{Binding CancelEditText}" IsEnabled="{Binding !IsSaving}" Click="OnCancelEdit" AutomationProperties.Name="{Binding CancelEditText}" />
         </StackPanel>
       </StackPanel>

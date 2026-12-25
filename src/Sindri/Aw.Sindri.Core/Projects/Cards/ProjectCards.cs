@@ -48,10 +48,10 @@ public static class ProjectCards
         };
     }
 
-    // The reason behind EmptySentence's two Linear branches, in the same order; null for every other sentence.
+    // The reason behind Linear's state on the page; null when Context couldn't be read or Linear is configured with a token.
     private static ProjectsEmptyCode? EmptyCodeOf(ProjectPageInputs inputs, ProjectFactsSnapshot? snapshot) =>
         snapshot is null ? null
-        : !inputs.LinearConfigured && inputs.Attached.Count == 0 ? ProjectsEmptyCode.LinearMissing
+        : !inputs.LinearConfigured ? ProjectsEmptyCode.LinearMissing
         : inputs.LinearTokenMissing ? ProjectsEmptyCode.LinearKeyMissing
         : null;
 
@@ -217,9 +217,9 @@ public static class ProjectCards
             return ("Linear and GitHub data unavailable: " + OneLine(inputs.Facts.Error.Message), ProjectsEmptyTone.Error);
         }
 
-        if (!inputs.LinearConfigured && inputs.Attached.Count == 0)
+        if (!inputs.LinearConfigured)
         {
-            return ("No projects yet. Connect Linear or add one by hand.", ProjectsEmptyTone.Note);
+            return inputs.Attached.Count == 0 ? ("No projects yet. Connect Linear or add one by hand.", ProjectsEmptyTone.Note) : (null, null);
         }
 
         if (inputs.LinearTokenMissing)

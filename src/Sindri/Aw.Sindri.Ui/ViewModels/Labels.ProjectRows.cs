@@ -146,7 +146,7 @@ internal static partial class Labels
     internal static string ProjectsSearchNone(string query) => "No project matches “" + query + "”";
 
     /// <summary>The search with no match: what search looks at.</summary>
-    internal const string ProjectsSearchNoneBody = "Search looks at the name, the note and the lead.";
+    internal const string ProjectsSearchNoneBody = "Search looks at the name, the state, the Linear key, the note and the lead.";
 
     /// <summary>The key that clears the search, on its button.</summary>
     internal const string ProjectsClearSearchKey = "Esc";
@@ -179,16 +179,26 @@ internal static partial class Labels
         _ => string.Create(CultureInfo.InvariantCulture, $"{(int)(age.TotalDays / 7)}w"),
     };
 
-    /// <summary>One PR glyph's words for a screen reader: "2 CI red".</summary>
-    internal static string ProjectPrGlyphName(string state, int count) => string.Create(CultureInfo.InvariantCulture, $"{count} ") + state switch
+    private static readonly Dictionary<string, string> _prStateWords = new(StringComparer.Ordinal)
     {
-        "ciRed" => "CI red",
-        "waiting" => "waiting on review",
-        "unknown" => "CI not checked",
-        "ready" => "ready",
-        "draft" => count == 1 ? "draft" : "drafts",
-        _ => state,
+        ["ciRed"] = "CI red",
+        ["waiting"] = "waiting on review",
+        ["unknown"] = "CI not checked",
+        ["ready"] = "ready",
+        ["draft"] = "draft",
     };
+
+    /// <summary>One PR glyph's words for a screen reader: "2 CI red".</summary>
+    internal static string ProjectPrGlyphName(string state, int count) =>
+        string.Create(CultureInfo.InvariantCulture, $"{count} ")
+        + (string.Equals(state, "draft", StringComparison.Ordinal) && count != 1 ? "drafts" : _prStateWords.GetValueOrDefault(state, state));
+
+    /// <summary>The heading of an open-PR state group in a project's sheet (#2971).</summary>
+    internal static string ProjectPrStateHeading(string state)
+    {
+        var word = _prStateWords.GetValueOrDefault(state, state);
+        return word.Length == 0 ? word : char.ToUpperInvariant(word[0]) + word[1..];
+    }
 
     /// <summary>The page width from which the Agents column shows (issue 3717 qa: 868 and up keeps every column).</summary>
     internal const double ProjectsAgentsFrom = 868;

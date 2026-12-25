@@ -42,7 +42,7 @@ internal static class ProjectSourceRules
     /// <param name="items">The typed item ids, or null.</param>
     /// <returns>The cleaned list, or null.</returns>
     internal static IReadOnlyList<string>? Clean(IReadOnlyList<string>? items) =>
-        items?.Select(static i => i.Trim()).Distinct(StringComparer.Ordinal).ToList();
+        items is null ? null : [.. items.Select(static i => i is { Length: > 0 } ? i.Trim() : i).Distinct(StringComparer.Ordinal)];   // a null entry stays, so Check still refuses it
 
     /// <summary>Whether a branch has a repo and a name that pass the rules (a link's branch is moved into the typed list only then).</summary>
     /// <param name="branch">The branch.</param>
