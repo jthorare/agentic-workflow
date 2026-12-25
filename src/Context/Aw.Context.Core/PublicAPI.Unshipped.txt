@@ -12960,3 +12960,7 @@ static Aw.Context.Core.Linear.LinearAssignmentSet.operator ==(Aw.Context.Core.Li
 static readonly Aw.Context.Core.ContextErrors.MapKeySecret -> Aw.Kernel.ErrorDefinition!
 Aw.Context.Core.Map.MapBuildReport.SecretKeysDropped.get -> int
 Aw.Context.Core.Map.MapBuildReport.SecretKeysDropped.init -> void
+Aw.Context.Core.Extract.FileCluster.Candidates.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Context.Core.Extract.FileCluster.Candidates.init -> void
+Aw.Context.Core.Extract.LabelPass.Unpicked.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Extract.FileCluster!>!
+Aw.Context.Core.Extract.LabelPass.Unpicked.init -> void
