@@ -121,3 +121,4 @@ Aw.Sindri.Features.ReviveSession.ReviveSessionRequest.ReviveSessionRequest(Aw.Si
 Aw.Sindri.Features.ReviveSession.ReviveSessionRequest.Deconstruct(out Aw.Sindri.Core.Launch.LaunchId Launch) -> void
 Aw.Sindri.Features.ReviveSession.ReviveSessionRequest.Launch.get -> Aw.Sindri.Core.Launch.LaunchId
 Aw.Sindri.Features.ReviveSession.ReviveSessionRequest.Launch.init -> void
+const Aw.Sindri.Features.CodeIndexReads.RepoHealth.OffState = "off" -> string!

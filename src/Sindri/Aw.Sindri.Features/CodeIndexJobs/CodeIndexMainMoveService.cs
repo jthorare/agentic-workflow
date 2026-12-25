@@ -53,6 +53,11 @@ internal sealed partial class CodeIndexMainMoveService(CodeIndexJobScopes scopes
     public async ValueTask<Result<ScheduledResult>> Run(ScheduledRun run, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);
+        if (await scopes.Off(cancellationToken).ConfigureAwait(false))
+        {
+            return CodeIndexOff.Run(run, ServiceId);
+        }
+
         var scope = await scopes.Current(cancellationToken).ConfigureAwait(false);
         if (scope.IsError || scope.Value.Repos.Count == 0)
         {

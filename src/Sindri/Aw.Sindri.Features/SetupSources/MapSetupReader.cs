@@ -113,7 +113,8 @@ internal sealed class MapSetupReader(IApprovedProfile approvals, IContextEngine 
             return new MapFact(MapPhase.Building, files is { Total: > 0 } ? new SetupProgress(files.Done, files.Total, "files") : null) { Stage = MapStage.Map };
         }
 
-        var mapped = (profile.Repos ?? []).Select(static r => r.Name).ToList();
+        // with the code index off, an old index job says nothing about the map
+        var mapped = CodeSettings.Off(profile) ? [] : (profile.Repos ?? []).Select(static r => r.Name).ToList();
         var ours = indexes.Value.Where(j => mapped.Exists(r => IndexBuildWords.IsBuildOf(j, r))).ToList();
         if (ours.FirstOrDefault(static j => j.State == JobState.Running) is { } indexing)
         {
