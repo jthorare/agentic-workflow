@@ -69,6 +69,22 @@ public sealed class ReviewsPageViewTests : FrameHost
     });
 
     [Fact]
+    public Task No_repo_read_draws_the_reason_and_a_button_that_reads_the_repo() => OnUi(async () =>
+    {
+        var list = System.Text.Json.Nodes.JsonNode.Parse(GoldenFiles.Api("reviews", "empty"))!;   // why: the golden is a JSON document
+        list["freshness"] = new System.Text.Json.Nodes.JsonArray();
+        list["unread"] = new System.Text.Json.Nodes.JsonArray("acme/app");
+        Server.ReviewsAnswer = new RouteAnswer(System.Net.HttpStatusCode.OK, list.ToJsonString());
+        var (window, _) = await OnReviews();
+
+        Assert.True(Visible(window, "ReviewsEmpty"));
+        var button = window.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && AutomationProperties.GetName(b) == "Read pull requests of acme/app");
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        Assert.Equal(["acme/app"], Server.ReadPullsRepos, StringComparer.Ordinal);
+    });
+
+    [Fact]
     public Task The_header_button_opens_the_library_sheet_with_its_sections() => OnUi(async () =>
     {
         Server.LibraryAnswer = RouteAnswer.Api("library", "with-errors");

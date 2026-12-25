@@ -46,6 +46,24 @@ internal sealed partial class FakeSindriApi
         return Task.FromResult(Answer<ReviewLoginSaved>(api, ReviewRoutes.Login, ReviewLoginAnswer));
     }
 
+    private readonly List<string> _readPulls = [];
+
+    /// <summary>POST /sindri/reviews/repos's answer: the "added" golden by default.</summary>
+    public RouteAnswer ReadPullsAnswer { get; set; } = RouteAnswer.Api("reviews-repos", "added");
+
+    /// <summary>The repos the board and Reviews asked to read, in order.</summary>
+    public IReadOnlyList<string> ReadPullsRepos { get { lock (_gate) { return [.. _readPulls]; } } }
+
+    public Task<Result<ReadPullsSaved>> ReadPulls(Uri api, ReadPullsSend send, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _readPulls.Add(send.Repo);
+        }
+
+        return Task.FromResult(Answer<ReadPullsSaved>(api, ReviewRoutes.Repos, ReadPullsAnswer));
+    }
+
     private readonly Queue<TaskCompletionSource> _libraryGates = new();
 
     /// <summary>Makes the next library read wait for <paramref name="gate"/> (one gate per read, in call order); the read answers what <see cref="LibraryAnswer"/> was when it started.</summary>
