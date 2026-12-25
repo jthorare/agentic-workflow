@@ -266,5 +266,7 @@ public sealed partial class CardReplyServiceTests
             where TRow : class => throw new NotSupportedException();
 
         public ValueTask<Result<string>> Mark(string view, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<ProjectorState?>> State(CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }
