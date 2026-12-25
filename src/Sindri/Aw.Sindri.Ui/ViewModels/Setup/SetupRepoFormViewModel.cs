@@ -6,7 +6,7 @@ using Aw.Sindri.Ui.Platform;
 namespace Aw.Sindri.Ui.ViewModels.Setup;
 
 /// <summary>The repo step's form (setup spec §2.4, §5): a folder to type or Browse for, and the button that adds it. It shows only while the catalog lets the app add a repo; until then the step is the command to copy.</summary>
-internal sealed class SetupRepoFormViewModel : ObservableObject
+internal sealed partial class SetupRepoFormViewModel : ObservableObject
 {
     private static readonly string[] _all = [nameof(IsAvailable), nameof(CanBrowse), nameof(CanAdd), nameof(AddText), nameof(IsSending), nameof(ErrorText), nameof(HasError)];
 
@@ -15,11 +15,14 @@ internal sealed class SetupRepoFormViewModel : ObservableObject
     private readonly IFolderPicker _folders;
     private readonly Func<bool> _ready;
     private readonly Action<string> _started;
+    private readonly ProfileWriteFlow _writes;
+    private string? _sendingText;
     private bool _done;
 
-    internal SetupRepoFormViewModel(Func<Uri?> url, ISindriApi api, IFolderPicker folders, Func<bool> ready, Action<string> started)
+    internal SetupRepoFormViewModel(Func<Uri?> url, ISindriApi api, IFolderPicker folders, Func<bool> ready, Action<string> started, TimeProvider clock)
     {
         (_url, _api, _folders, _ready, _started) = (url, api, folders, ready, started);
+        _writes = new ProfileWriteFlow(api, url, clock);
     }
 
     /// <summary>Raised when focus should move into the form.</summary>
@@ -38,7 +41,7 @@ internal sealed class SetupRepoFormViewModel : ObservableObject
                 Notify(nameof(ErrorText), nameof(HasError));
             }
 
-            Notify(nameof(CanAdd));
+            Notify(nameof(CanAdd), nameof(AddText));
         }
     } = string.Empty;
 
@@ -66,7 +69,7 @@ internal sealed class SetupRepoFormViewModel : ObservableObject
     public bool IsSending { get; private set; }
 
     /// <summary>True when the Add button can be pressed.</summary>
-    public bool CanAdd => IsAvailable && !IsSending && Path.Trim().Length > 0;
+    public bool CanAdd => IsAvailable && !IsSending && (TickedCount > 0 || Path.Trim().Length > 0);
 
     /// <summary>What is wrong with the folder, in words, shown under the field.</summary>
     public string ErrorText { get; private set; } = string.Empty;
@@ -74,8 +77,8 @@ internal sealed class SetupRepoFormViewModel : ObservableObject
     /// <summary>True when there is an error to show.</summary>
     public bool HasError => ErrorText.Length > 0;
 
-    /// <summary>The Add button's words: another repo once one is added.</summary>
-    public string AddText => Labels.SetupActionLabel("AddRepo", _done);
+    /// <summary>The Add button's words: ticked repo count, or another repo once one is added.</summary>
+    public string AddText => _sendingText ?? (TickedCount > 0 ? Labels.SetupAddCount(TickedCount + (TypedBesideTicked ? 1 : 0)) : Labels.SetupActionLabel("AddRepo", _done));
 
     /// <summary>Opens the folder chooser and puts the chosen folder in the field; no choice leaves what was typed.</summary>
     /// <param name="cancellationToken">Cancels the request.</param>
@@ -89,13 +92,20 @@ internal sealed class SetupRepoFormViewModel : ObservableObject
         }
     }
 
-    /// <summary>Sends the add once.</summary>
+    /// <summary>Sends the ticked repos, or the typed path, once.</summary>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>A task that completes when the answer is shown.</returns>
     internal async Task Add(CancellationToken cancellationToken)
     {
         if (IsSending || _url() is not { } url)
         {
+            return;
+        }
+
+        if (TickedCount > 0)
+        {
+            TickTyped();
+            await AddTicked(cancellationToken).ConfigureAwait(true);
             return;
         }
 
@@ -134,10 +144,15 @@ internal sealed class SetupRepoFormViewModel : ObservableObject
     {
         _done = string.Equals(step.State, "done", StringComparison.Ordinal);
         Notify(_all);
+        EnsureScanned();
     }
 
     /// <summary>Asks again whether the app can add a repo now (the catalog changed).</summary>
-    internal void Refresh() => Notify(_all);
+    internal void Refresh()
+    {
+        Notify(_all);
+        EnsureScanned();
+    }
 
     private void Refuse(string sentence)
     {
@@ -149,7 +164,12 @@ internal sealed class SetupRepoFormViewModel : ObservableObject
     private void Sending(bool on)
     {
         IsSending = on;
-        Notify(nameof(IsSending), nameof(CanAdd));
+        foreach (var row in ScannedRepos)
+        {
+            row.RefreshLock();
+        }
+
+        Notify(nameof(IsSending), nameof(CanAdd), nameof(CanRescan));
     }
 
     private void Notify(params string[] names)
