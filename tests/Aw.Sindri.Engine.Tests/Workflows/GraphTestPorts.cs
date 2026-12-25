@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using Aw.Kernel;
 using Aw.Sindri.Core.Graph.Blocks;
-using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Tests.Workflows;
@@ -18,7 +17,7 @@ internal sealed class GraphTestPorts : INotifyPort, ICreateItemPort
     /// <summary>The title of each item made, in order.</summary>
     public IReadOnlyList<string> Created => [.. _created];
 
-    public ValueTask<Result<Unit>> Post(WorkflowRunId runId, NodeId node, string title, string? body, CancellationToken cancellationToken)
+    public ValueTask<Result<Unit>> Post(NotifySource source, string title, string? body, CancellationToken cancellationToken)
     {
         _notified.Enqueue(title);
         return ValueTask.FromResult<Result<Unit>>(Unit.Value);
