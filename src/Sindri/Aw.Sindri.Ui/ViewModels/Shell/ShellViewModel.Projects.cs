@@ -86,14 +86,13 @@ internal sealed partial class ShellViewModel
 
     private void OpenProjectForAction(DeepLink link, bool remove)
     {
-        OpenSheet(link);
+        if (!OpenSheet(link)) { return; }   // a sheet with typed text stays, and it may be another project's
         OpenerProject = Uri.UnescapeDataString(link.Subject ?? string.Empty);
         if (remove) { ProjectSheet.RequestRemoveOnShow(); } else { ProjectSheet.RequestEditNotesOnShow(); }
     }
 
     private (IReadOnlyList<PaletteEntry> Actions, IReadOnlyList<PaletteEntry> GoTo) ProjectPaletteEntries()
     {
-        Projects.EnsureLoaded();
         var actions = new List<PaletteEntry>();
         var target = IsProjectSheet && IsSheetOpen ? Projects.CardOf(ProjectSheet.Id) : IsProjects ? Projects.SelectedCard : null;
         if (target is not null) { AddTargetProjectEntries(actions, target); }

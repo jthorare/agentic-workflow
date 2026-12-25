@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Projects;
@@ -27,13 +28,13 @@ public sealed class ProjectsRowActionViewTests : FrameHost
             Assert.True(page.Select(Mobile));
             Assert.True(page.Press("S"));
             Settle(window);
-            var backlog = Named<Button>(window, page.RowAction.Options[0].Word);
+            var backlog = window.GetVisualDescendants().OfType<Button>().First(b => b.DataContext is ProjectPickerOption);
             Assert.True(backlog.Focus(NavigationMethod.Tab));
 
             backlog.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Down, Source = backlog });
             Settle(window);
 
-            Assert.Same(Named<Border>(window, page.RowAction.Heading), window.FocusManager?.GetFocusedElement());
+            Assert.Same(Named<Border>(window, "ProjectRowAction"), window.FocusManager?.GetFocusedElement());
         }
         finally
         {

@@ -342,7 +342,8 @@ public sealed class ProjectsRowActionsTests
 
         await page.RowAction.Confirm(Token);
 
-        Assert.Equal((true, null), (page.RowAction.IsOpen, page.RowAction.Picked));
+        Assert.True(page.RowAction.IsOpen);
+        Assert.Null(page.RowAction.Picked);
         Assert.Empty(_f.Server.ProjectWrites);
     }
 }

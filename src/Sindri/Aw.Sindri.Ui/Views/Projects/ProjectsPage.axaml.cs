@@ -203,6 +203,11 @@ internal sealed partial class ProjectsPage : UserControl
         {
             var key = e.Key == Key.Enter ? "Enter" : e.Key == Key.Space ? "Space" : e.Key.ToString();
             e.Handled = action.HandleKey(key);
+            // A key that moves the highlight takes focus off a choice button: Enter on that button would save the button's state instead.
+            if (e.Handled && action.IsOpen && e.Key is not (Key.Enter or Key.Escape))
+            {
+                _ = ProjectRowAction.Focus(NavigationMethod.Tab);
+            }
         }
     }
 

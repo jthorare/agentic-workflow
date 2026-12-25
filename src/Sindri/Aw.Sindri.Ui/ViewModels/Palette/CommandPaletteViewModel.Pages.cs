@@ -19,7 +19,7 @@ internal sealed partial class CommandPaletteViewModel
     {
         if (!IsOpen) { return; }
         _dynamic = ProjectEntries?.Invoke() ?? ([], []);
-        Filter();
+        Refilter();
     }
 
     private IEnumerable<PaletteSection> WithDynamic(IReadOnlyList<PaletteSection> sections)
