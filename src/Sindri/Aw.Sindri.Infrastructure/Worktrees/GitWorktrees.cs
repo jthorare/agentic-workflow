@@ -4,16 +4,17 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Infrastructure.Workflow;
+using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Infrastructure.Worktrees;
 
 /// <summary>
-/// Worktrees through git ('git worktree add' and 'remove'). It never fetches, forces or resets: a branch that exists at the
-/// base is reused, one at another commit is a conflict; a dirty tree is refused, not discarded. Create is idempotent through
+/// Worktrees through git ('git worktree add' and 'remove'). It never fetches or resets, and forces only the remove of a half-written tree of its own: a branch that exists at the
+/// base is reused, one at another commit is a conflict; a dirty tree is refused, not discarded. A Create that is cancelled while git writes the tree removes that tree and the branch it made (<see cref="CutOffCheckout"/>). Create is idempotent through
 /// 'git worktree list --porcelain': the path is already a worktree of that branch with HEAD at the base. Each git call but
 /// the 'worktree add' and the 'worktree remove' themselves is bounded to 30 s. A 'worktree remove' has no time bound and ends only with the token it is given (issue 5497).
 /// </summary>
-internal sealed partial class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
+internal sealed partial class GitWorktrees(IAgentTrust? trust = null, ILogger<GitWorktrees>? log = null) : IWorktrees
 {
     private const string HeadsPrefix = "refs/heads/";
 
@@ -33,11 +34,9 @@ internal sealed partial class GitWorktrees(IAgentTrust? trust = null) : IWorktre
             return SindriErrors.WorktreeGitFailed.With($"{request.BaseCommit} is not a commit of {request.RepoRoot}: {Reason(commit)}");
         }
 
-        // Entries whose directory is gone (deleted by hand, a lost mount) are dropped first, so none is answered as a checkout. Prune touches only such entries.
-        var pruned = await GitProcess.Run(request.RepoRoot, ["worktree", "prune"], cancellationToken).ConfigureAwait(false);
-        if (pruned.Exit != 0)
+        if (await PruneEntries(request.RepoRoot, cancellationToken).ConfigureAwait(false) is { } unpruned)
         {
-            return SindriErrors.WorktreeGitFailed.With($"git worktree prune failed in {request.RepoRoot}: {Reason(pruned)}");
+            return unpruned;
         }
 
         var plan = await Plan(request, cancellationToken).ConfigureAwait(false);
@@ -46,10 +45,13 @@ internal sealed partial class GitWorktrees(IAgentTrust? trust = null) : IWorktre
             return answer;
         }
 
-        string[] add = plan.BranchExists
-            ? ["worktree", "add", "--quiet", request.Path, request.Branch]
-            : ["worktree", "add", "--quiet", "-b", request.Branch, request.Path, request.BaseCommit];   // why --quiet: a git that goes on after Sindri stopped has no reader, and writing its last line would fail it
-        var made = await GitProcess.Run(request.RepoRoot, add, cancellationToken, budget: Timeout.InfiniteTimeSpan).ConfigureAwait(false);   // why: a checkout of a large repo takes long, and one killed half-made leaves a locked worktree; it ends with the caller's cancellation (as the launch's own add did)
+        var added = await Add(request, plan.BranchExists, cancellationToken).ConfigureAwait(false);
+        if (added.IsError)
+        {
+            return added.Error;
+        }
+
+        var made = added.Value;
         if (made.Exit == 0)
         {
             _repos[Normal(request.Path)] = request.RepoRoot;
@@ -59,6 +61,13 @@ internal sealed partial class GitWorktrees(IAgentTrust? trust = null) : IWorktre
         // A retry racing its predecessor: look again, and answer what is there now (the checkout, or why it can't be) before calling it a git failure.
         var again = await Plan(request, cancellationToken).ConfigureAwait(false);
         return again.Answer ?? SindriErrors.WorktreeGitFailed.With($"git worktree add {request.Path} failed in {request.RepoRoot}: {Reason(made)}");
+    }
+
+    /// <summary>Drops the entries whose directory is gone (deleted by hand, a lost mount), so none is answered as a checkout. Prune touches only such entries.</summary>
+    private static async Task<Error?> PruneEntries(string repoRoot, CancellationToken cancellationToken)
+    {
+        var pruned = await GitProcess.Run(repoRoot, ["worktree", "prune"], cancellationToken).ConfigureAwait(false);
+        return pruned.Exit == 0 ? null : SindriErrors.WorktreeGitFailed.With($"git worktree prune failed in {repoRoot}: {Reason(pruned)}");
     }
 
     public async ValueTask<Result<string>> Resolve(string repoRoot, string branch, CancellationToken cancellationToken)
@@ -265,7 +274,7 @@ internal sealed partial class GitWorktrees(IAgentTrust? trust = null) : IWorktre
             : null;
     }
 
-    private static string Reason(GitRun run) => run.Error.Trim().Length > 0 ? run.Error.Trim() : "exit " + run.Exit.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    internal static string Reason(GitRun run) => run.Error.Trim().Length > 0 ? run.Error.Trim() : "exit " + run.Exit.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-    private static string Normal(string path) => (RealPath.Of(path) ?? path).TrimEnd('/');
+    internal static string Normal(string path) => (RealPath.Of(path) ?? path).TrimEnd('/');
 }
