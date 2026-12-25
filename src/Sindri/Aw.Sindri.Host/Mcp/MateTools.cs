@@ -13,7 +13,6 @@ internal static class MateTools
     internal const string Ask = "mate_ask";
     internal const string AskGet = "mate_ask_get";
     internal const string AskAnswer = "mate_ask_answer";
-    internal static IReadOnlyList<Tool> All { get; } = [AskTool, AskGetTool, AskAnswerTool];
 
     private static Tool AskTool { get; } = new()
     {
@@ -44,6 +43,9 @@ internal static class MateTools
         InputSchema = ContextTools.Schema(new JsonObject { ["id"] = ContextTools.Property("string", "The ask's lower-case UUID version 7"), ["answer"] = ContextTools.Property("string", "The answer text, 1 to 16000 characters") }, required: ["id", "answer"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = true, OpenWorldHint = false },
     };
+
+    // after the tools it lists: static initializers run in the order they are written
+    internal static IReadOnlyList<Tool> All { get; } = [AskTool, AskGetTool, AskAnswerTool];
 
     internal static ValueTask<CallToolResult> Call(string name, IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct) => name switch
     {
