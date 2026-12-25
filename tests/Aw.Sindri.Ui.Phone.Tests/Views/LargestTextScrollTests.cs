@@ -201,6 +201,22 @@ public sealed partial class LargestTextScrollTests
         Assert.Equal(title, ((ListRow)row.DataContext!).Title);
     }
 
+    [Fact]
+    public Task The_card_picked_stays_picked_over_a_fold_with_the_note_left_up() => OnUi(1.5, () =>
+    {
+        var (window, view) = Open("7b-needs-you-choices", open: true);
+        Note(view).Text = "The list moved just as you tapped, so your answer wasn't sent. Tap again.";
+        Settle();
+        var title = PickLast(view);
+
+        Resize(window, open: false);
+        Resize(window, open: true);
+
+        var row = view.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && b.DataContext is ListRow { IsOn: true });
+        Assert.Equal(title, ((ListRow)row.DataContext!).Title);
+        window.Close();
+    });
+
     [Theory]
     [InlineData("6b-boards-refused")]
     [InlineData("7c-needs-you-not-sent")]
