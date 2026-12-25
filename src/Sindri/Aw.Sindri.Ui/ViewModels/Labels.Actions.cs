@@ -79,6 +79,7 @@ internal static partial class Labels
         ["OnboardRepo"] = "Onboard repo",
         ["InitProfile"] = "Create profile",
         ["SetProfileKey"] = "Set a profile key",
+        ["SetBanners"] = "Switch the banners on or off",
         ["SetReviewLogin"] = "Set review login",
         ["SkipSetupStep"] = "Skip a setup step",
         ["RestartProcess"] = "Restart Sindri",
@@ -216,6 +217,12 @@ internal static partial class Labels
         ["SyncSources"] = "Sync context sources",
         ["AttachArtifact"] = "Attach artifact",
         ["ValidateProfile"] = "Validate profile",
+        ["ApproveMission"] = "Approve mission",
+        ["SetMissionMerge"] = "Set who merges",
+        ["PauseMission"] = "Pause mission",
+        ["ResumeMission"] = "Resume mission",
+        ["CancelMission"] = "Cancel mission",
+        ["RetryMissionStage"] = "Retry mission stage",
     }.Concat(WakeActions()).ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>The Health page's catalog section.</summary>

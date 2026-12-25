@@ -9,12 +9,20 @@ internal sealed partial class Launcher
     /// <summary>The policy file the entry's form needs, written for this launch; null when the form has none. A cursor-config Step is refused when the worktree already has the repo's own .cursor/cli.json or one a live launch wrote; a dead launch's is replaced.</summary>
     private async ValueTask<Result<string?>> PolicyFile(AgentEntry entry, LaunchId launch, string workDir, StepPolicy policy, CancellationToken cancellationToken) => entry.PolicyForm switch
     {
-        PolicyForm.ClaudeSettingsFile => Results.Success<string?>(StepPolicyFile.Write(parts.Options.PolicyDirectory, launch, policy)),
+        PolicyForm.ClaudeSettingsFile => Results.Success<string?>(Hooked(launch, policy)),
         PolicyForm.CursorConfig => await CursorFile(launch, workDir, policy, cancellationToken).ConfigureAwait(false),
         PolicyForm.CodexOverrides when policy.TurnMarkers => await CodexTurnHooks.Write(workDir, cancellationToken).ConfigureAwait(false),   // a skill Step's turn hooks: Codex reads them from the worktree's .codex/hooks.json
         PolicyForm.Antigravity or PolicyForm.None or PolicyForm.CodexOverrides => Results.Success<string?>(value: null),
         _ => Results.Success<string?>(value: null),
     };
+
+    // why: the settings file holds the turn hooks, and the note outlives it, so an ended session still counts as one that reports its turns
+    private string Hooked(LaunchId launch, StepPolicy policy)
+    {
+        var path = StepPolicyFile.Write(parts.Options.PolicyDirectory, launch, policy);
+        StepPolicyFile.NoteHooks(parts.Options.PolicyDirectory, launch);
+        return path;
+    }
 
     // The config goes into the checkout, so it is git-excluded first (the same local 'info/exclude' mechanism as the Step's fact files) and the Step's 'git add' never commits it.
     private async ValueTask<Result<string?>> CursorFile(LaunchId launch, string workDir, StepPolicy policy, CancellationToken cancellationToken)

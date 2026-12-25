@@ -16,11 +16,13 @@ internal sealed partial class BoardCardViewModel
         nameof(CanRerun), nameof(CanContinue), nameof(RerunText), nameof(RerunName), nameof(RerunTip), nameof(ContinueName), nameof(RerunStatusText), nameof(IsRerunning), nameof(CanPressRerun),
         nameof(HasRunSteps), nameof(RunProgressHeader),
         nameof(RunActivityText), nameof(HasRunActivity), nameof(IsRunActivityStale),
-        nameof(ShowsRunChip),
+        nameof(ShowsRunChip), nameof(OutcomeText), nameof(HasOutcomeText),
     ];
 
     private BoardCardRunSummaryView? _latestRun;
-    private IReadOnlyList<string> _decisions = [];
+
+    /// <summary>The card's open decisions, open ones before snoozed ones.</summary>
+    internal IReadOnlyList<string> DecisionIds { get; private set; } = [];
 
     private DateTimeOffset RunClockNow => (_ports.Clock ?? TimeProvider.System).GetUtcNow();
 
@@ -43,7 +45,7 @@ internal sealed partial class BoardCardViewModel
     /// <summary>True when the card's latest workflow run is waiting on the owner.</summary>
     private bool IsRunWaiting => _latestRun is not null
         && (string.Equals(_latestRun.Status, "waiting", StringComparison.OrdinalIgnoreCase)
-            || (IsRunRunning && _decisions.Count > 0));
+            || (IsRunRunning && DecisionIds.Count > 0));
 
     /// <summary>True when the card's latest workflow run failed.</summary>
     private bool IsRunFailed => _latestRun is not null
@@ -72,7 +74,7 @@ internal sealed partial class BoardCardViewModel
     public bool IsRunChipFailed => IsRunFailed && !IsDoneColumn;
 
     /// <summary>True when the inline run chip draws in green (succeeded).</summary>
-    public bool IsRunChipSucceeded => IsRunSucceeded;
+    public bool IsRunChipSucceeded => IsRunSucceeded && !EndedUndone;
 
     /// <summary>The cleaned run id ('&lt;slug&gt;@&lt;revision&gt;:&lt;occurrence&gt;') of the latest workflow run, or empty.</summary>
     public string LatestRunId => _latestRun is { RunId: { Length: > 0 } id } ? BoardText.Clean(id) : string.Empty;
@@ -200,7 +202,7 @@ internal sealed partial class BoardCardViewModel
 
         if (IsRunSucceeded)
         {
-            return BoardRunFormatting.FormatSucceededText(run, wf);
+            return UndoneOutcome is { } said ? Labels.BoardRunEnded(said.Kind, wf) : BoardRunFormatting.FormatSucceededText(run, wf);
         }
 
         if (string.Equals(run.Status, "cancelled", StringComparison.OrdinalIgnoreCase))
@@ -221,7 +223,7 @@ internal sealed partial class BoardCardViewModel
 
     private string BuildRunProgressHeader()
     {
-        if (_latestRun is { TotalSteps: > 0 } run)
+        if (_latestRun is { TotalSteps: > 0 } run && !EndedUndone)   // why: the served count takes skipped steps as done; the pills below do not
         {
             var done = Math.Clamp(run.CompletedSteps ?? 0, 0, run.TotalSteps.Value);
             return string.Create(CultureInfo.InvariantCulture, $"STEPS · {done}/{run.TotalSteps.Value}");

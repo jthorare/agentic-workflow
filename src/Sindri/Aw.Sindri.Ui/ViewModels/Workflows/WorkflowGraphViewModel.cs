@@ -27,6 +27,9 @@ internal sealed partial class WorkflowGraphViewModel : ObservableObject
     /// <summary>The height of the box a missing branch's words are drawn in.</summary>
     internal const double EndLabelHeight = 16;
 
+    /// <summary>What stands between the exits in the label of an arrow drawn for several connections (#6587).</summary>
+    internal const string ExitSeparator = ", ";
+
     /// <summary>Builds the graph.</summary>
     /// <param name="workflow">The workflow as served.</param>
     /// <param name="statuses">The latest run's status word (as served) per node id, or null when no run is shown.</param>
@@ -257,27 +260,19 @@ internal sealed partial class WorkflowGraphViewModel : ObservableObject
         return found;
     }
 
+    // One arrow for each pair of steps, however many connections the spec has between them; its label names their exits in saved order (#6587).
     private static List<GraphEdgeViewModel> BuildEdges(JsonElement spec, List<GraphNodeViewModel> nodes)
     {
-        var edges = new List<GraphEdgeViewModel>();
-        if (spec.ValueKind != JsonValueKind.Object || !spec.TryGetProperty("edges", out var list) || list.ValueKind != JsonValueKind.Array)
-        {
-            return edges;
-        }
-
         var byId = nodes.ToDictionary(n => n.Id, StringComparer.Ordinal);
-        foreach (var edge in list.EnumerateArray())
+        var edges = new List<GraphEdgeViewModel>();
+        foreach (var pair in SavedEdges(spec, nodes).GroupBy(static e => (e.From, e.To)))
         {
-            if (!byId.TryGetValue(Text(edge, "from"), out var from) || !byId.TryGetValue(Text(edge, "to"), out var to))
-            {
-                continue;
-            }
-
-            var output = Text(edge, "output");
+            var (from, to) = (byId[pair.Key.From], byId[pair.Key.To]);
+            var exits = pair.Select(static e => e.Output).Where(static o => o.Length > 0).Distinct(StringComparer.Ordinal).ToList();
             edges.Add(new GraphEdgeViewModel(
                 from.Id,
                 to.Id,
-                output.Length == 0 ? null : output,
+                exits.Count == 0 ? null : string.Join(ExitSeparator, exits),
                 new GraphPoint(from.X + from.Width, from.Y + (from.Height / 2)),
                 new GraphPoint(to.X, to.Y + (to.Height / 2))));
         }

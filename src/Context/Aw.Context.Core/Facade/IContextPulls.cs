@@ -16,7 +16,7 @@ public interface IContextPulls
 
     /// <summary>
     /// The stored pull requests of <paramref name="keys"/> in the state the GitHub source last stored (open, draft, closed or merged), that <paramref name="audience"/> may read.
-    /// A key with no stored record, a removed record and a record that is not a GitHub pull request are left out, so a missing key means "not known", never "closed".
+    /// The records come without their links. A key with no stored record, a removed record and a record that is not a GitHub pull request are left out, so a missing key means "not known", never "closed".
     /// </summary>
     /// <param name="keys">The record keys ('github:pr/&lt;owner&gt;/&lt;name&gt;/&lt;number&gt;').</param>
     /// <param name="audience">The caller's audience.</param>
