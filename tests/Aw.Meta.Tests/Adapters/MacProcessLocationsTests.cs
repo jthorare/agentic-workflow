@@ -169,17 +169,15 @@ public sealed class MacProcessLocationsTests
     [InlineData(@"/w/a\tb\rc\bd\fe", "/w/a\tb\rc\bd\fe")]
     [InlineData(@"/w/del\x7fx", "/w/del\u007fx")]
     [InlineData(@"/w/caf\xc3\xa9", "/w/caf\u00e9")]
-    [InlineData(@"/w/cafe\xcc\x81", "/w/caf\u00e9")]
-    [InlineData("/w/cafe\u0301", "/w/caf\u00e9")]
     [InlineData(@"/w/zero\xe2\x80\x8bwidth", "/w/zero\u200bwidth")]
     [InlineData("/w/car^et", "/w/car^et")]
-    public async Task A_name_lsof_escapes_or_decomposes_is_found_in_its_directory(string printed, string asked)
+    public async Task A_name_lsof_escapes_is_found_in_its_directory(string printed, string asked)
     {
         var scan = await Scan(Holding(printed + "/file"), asked);
 
         Assert.True(scan.IsSuccess, scan.IsError ? scan.Error.Message : string.Empty);
         var path = Assert.Single(Assert.Single(scan.Value, p => p.Pid == 600).Paths);
-        Assert.Equal((asked + "/file").Normalize(), path.Normalize());
+        Assert.Equal(asked + "/file", path);
     }
 
     [Theory, Trait("Lane", "unit")]
@@ -195,19 +193,22 @@ public sealed class MacProcessLocationsTests
         Assert.Contains("can't be decoded", scan.Error.Message, StringComparison.Ordinal);
     }
 
-    // lsof prints other control characters as ^A, which a name holding those two characters prints too.
-    [Fact, Trait("Lane", "unit")]
-    public async Task A_worktree_path_with_a_control_character_lsof_can_not_print_unambiguously_is_AW_META_010()
-    {
-        var scan = await Scan(Holding("/w/ctl^Ax"), "/w/ctl\u0001x");
-
-        Assert.Contains("control character", scan.Error.Message, StringComparison.Ordinal);
-    }
+    // lsof prints other control characters as ^A, which a name holding those two characters prints too. Outside ASCII a disk can keep a
+    // letter and its accent apart where git writes one, and aw-meta (invariant globalization) can't compare the two.
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("/w/trees/k1", true)]
+    [InlineData("/w/a b^c\\d\ne", true)]
+    [InlineData("/w/ctl\u0001x", false)]
+    [InlineData("/w/caf\u00e9", false)]
+    [InlineData("/w/cafe\u0301", false)]
+    public void Only_a_plain_path_can_be_matched_to_what_lsof_prints(string directory, bool tells) =>
+        Assert.Equal(tells, Make(new InMemoryCommandRunner()).CanTell(directory));
 
     [Theory, Trait("Lane", "unit")]
     [InlineData("cwd", "DIR", "vnode info error: Operation not permitted")]
-    [InlineData("txt", "REG", "(revoked)")]
-    [InlineData("3", "REG", "(revoked)")]
+    [InlineData("cwd", "", "(revoked)")]
+    [InlineData("txt", "", "(revoked)")]
+    [InlineData("txt", "", "vnode: FD unavailable")]
     [InlineData("3", "", "something lsof could not name")]
     [InlineData("3", "PIPE", "pipe info error: Bad file descriptor")]
     public async Task A_name_that_should_be_a_path_and_is_not_is_AW_META_010(string fd, string type, string name)
@@ -224,6 +225,11 @@ public sealed class MacProcessLocationsTests
     [InlineData("3", "PIPE", "")]
     [InlineData("3", "KQUEUE", "count=0, state=0x1")]
     [InlineData("3", "CHAN", "flowsw")]
+    // a process whose terminal is gone, and a file closed while lsof read it: neither holds a file in a tree
+    [InlineData("0", "", "(revoked)")]
+    [InlineData("2", "", "(revoked)")]
+    [InlineData("12", "", "vnode: FD unavailable")]
+    [InlineData("12", "", "pipe: FD unavailable")]
     public async Task What_sockets_pipes_and_queues_are_named_is_no_path_and_no_error(string fd, string type, string name)
     {
         var scan = await Scan(Holding(name, fd, type), "/w");

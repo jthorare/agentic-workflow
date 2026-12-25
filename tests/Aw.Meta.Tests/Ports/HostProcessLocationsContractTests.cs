@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Meta.Core.Commands;
@@ -61,10 +63,37 @@ public sealed class HostProcessLocationsContractTests : ProcessLocationsContract
         var pid = StartProcessIn(directory);
         var reader = new MacHostReader(Path.GetTempPath(), new PlainLocale(), MacToolPaths.Default, DiskSpace.Free);
 
-        var scan = await new MacProcessLocations(reader, Environment.ProcessId).Locations([directory.Normalize()], TestContext.Current.CancellationToken);
+        var scan = await new MacProcessLocations(reader, Environment.ProcessId).Locations([directory], TestContext.Current.CancellationToken);
 
         Assert.True(scan.IsSuccess, scan.IsError ? scan.Error.Message : string.Empty);
-        Assert.Equal(directory.Normalize(), Assert.Single(Assert.Single(scan.Value, p => p.Pid == pid).Paths).Normalize());
+        Assert.Equal(directory, Assert.Single(Assert.Single(scan.Value, p => p.Pid == pid).Paths));
+    }
+
+    // `script` gives the shell a new terminal and returns when the shell ends; the sleep ignores the hangup, so it lives on with its
+    // output on a terminal that is gone, which lsof names "(revoked)" without a type.
+    [Fact]
+    public async Task On_macOS_a_process_whose_terminal_is_gone_does_not_stop_the_scan()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "lsof is the macOS scan");
+        var directory = NewDirectory();
+        var script = Start("/usr/bin/script", directory, "-q", "/dev/null", "/bin/sh", "-c", "trap '' HUP; /bin/sleep 120 & echo pid=$!");
+        var output = await script.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+        await script.WaitForExitAsync(TestContext.Current.CancellationToken);
+        var pid = int.Parse(Regex.Match(output, "pid=([0-9]+)").Groups[1].Value, CultureInfo.InvariantCulture);
+        using var survivor = Process.GetProcessById(pid);
+        try
+        {
+            var listing = await new SystemCommandRunner().Run(new CommandRequest(["/usr/sbin/lsof", "-w", "-n", "-a", "-p", pid.ToString(CultureInfo.InvariantCulture), "-F", "n"], TimeSpan.FromSeconds(15)), TestContext.Current.CancellationToken);
+            var scan = await Create().Locations([directory], TestContext.Current.CancellationToken);
+
+            Assert.Contains("n(revoked)", listing.Value.Stdout, StringComparison.Ordinal);
+            Assert.True(scan.IsSuccess, scan.IsError ? scan.Error.Message : string.Empty);
+            Assert.Equal([directory], Assert.Single(scan.Value, p => p.Pid == pid).Paths);
+        }
+        finally
+        {
+            survivor.Kill();
+        }
     }
 
     private sealed class PlainLocale : ICommandRunner

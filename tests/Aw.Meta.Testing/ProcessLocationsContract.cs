@@ -31,6 +31,7 @@ public abstract class ProcessLocationsContract
 
         var scan = await Create().Locations([directory], _none);
 
+        Expect.That(Create().CanTell(directory), "a plain path can be matched");
         Expect.That(scan.IsSuccess, "the scan runs");
         var listed = scan.Value.FirstOrDefault(p => p.Pid == pid);
         Expect.That(listed is not null && listed.Paths.Any(path => path == directory), "the process is listed with its working directory");

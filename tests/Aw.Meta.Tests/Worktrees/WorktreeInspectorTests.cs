@@ -151,13 +151,25 @@ public sealed class WorktreeInspectorTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_process_keeps_a_tree_when_the_disk_stores_a_letter_and_its_accent_apart_and_git_writes_them_as_one()
+    public async Task A_tree_the_scan_can_not_tell_about_is_kept_though_nothing_is_seen_in_it()
     {
-        _ = _world.Runner.When("rev-parse --show-toplevel", "/work/caf\u00e9\n");
         Script();
-        _world.Locations.Add(new ProcessLocation(600, "nvim", ["/work/cafe\u0301/notes.md"]));
+        _world.Locations.Tells = directory => directory != Gate;
 
-        Assert.Contains((await GateTreeReport()).Reasons, r => r.Contains("600", StringComparison.Ordinal));
+        var report = await GateTreeReport();
+
+        Assert.Equal(WorktreeDecision.Kept, report.Decision);
+        Assert.Contains(report.Reasons, r => r.Contains("can't be matched", StringComparison.Ordinal));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_check_of_one_tree_asks_git_for_the_directory_of_that_tree_only()
+    {
+        Script();
+
+        _ = await _world.Inspector.Inspect(Team(), WorktreeScope.All, fetch: true, onlyPath: Gate, CancellationToken.None);
+
+        _ = Assert.Single(_world.Runner.Lines, line => line.Contains("rev-parse --show-toplevel", StringComparison.Ordinal));
     }
 
     [Fact, Trait("Lane", "unit")]

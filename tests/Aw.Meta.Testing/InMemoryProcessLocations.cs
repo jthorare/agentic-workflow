@@ -16,6 +16,12 @@ public sealed class InMemoryProcessLocations : IProcessLocations
     /// <summary>The directories the last scan asked about.</summary>
     public IReadOnlyList<string> Asked { get; private set; } = [];
 
+    /// <summary>What <see cref="CanTell"/> answers; every directory by default.</summary>
+    public Func<string, bool> Tells { get; set; } = _ => true;
+
+    /// <inheritdoc />
+    public bool CanTell(string directory) => Tells(directory);
+
     /// <summary>Starts a process whose working directory is <paramref name="directory"/>.</summary>
     /// <param name="directory">The working directory.</param>
     /// <param name="command">The command line.</param>
