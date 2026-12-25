@@ -97,6 +97,24 @@ public sealed class BoardIconAndColumnsTests
         Assert.Equal(SindriErrors.InvalidInput.Code, renamed.Error.Code);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_column_with_cards_cannot_be_removed_by_giving_its_name_to_another()
+    {
+        var h = await BoardsHarness.Start();
+        using var human = h.Human();
+        var board = (await h.Create().Handle(new CreateBoardRequest("Merge"), Token)).Value.Board;
+        _ = (await h.Slice.Store.Append(h.Slice.Events.Entry(EventTypes.BoardCardAdded, new BoardCardAdded(BoardCardId.From("crd_6105000000000002"), board.Id, "Backlog", "Stay", IssueKey: null, PrimaryPr: null), "board.card.added:2"), h.Slice.Held.Current!, Token)).Value;
+        await h.CatchUp();
+        var bindings = new BoardBindings(h.Views.Views, h.Slice.Store, h.Slice.Held, h.Slice.Events, h.Views.Progress, workflows: null!, h.Slice.Clock);
+        var layout = new SetBoardLayoutService(bindings, new PassThroughScrubber(), h.Slice.Callers, h.Slice.Clock);
+        string[] columns = [.. board.Columns.Where(static c => !string.Equals(c, "To Do", StringComparison.Ordinal))];
+        var renames = new Dictionary<string, string>(StringComparer.Ordinal) { ["To Do"] = "Backlog" };
+
+        var merged = await layout.Handle(new SetBoardLayoutRequest(board.Id.Value, Columns: columns, Renames: renames), Token);
+
+        Assert.Equal(SindriErrors.InvalidInput.Code, merged.Error.Code);
+    }
+
     [Fact(Timeout = 120_000), Trait("Lane", "integration")]
     public async Task Http_sets_board_icon_and_updates_columns_preserving_workflows_and_attribution()
     {
@@ -116,7 +134,7 @@ public sealed class BoardIconAndColumnsTests
 
         var colsBody = await PostOk(host, $"/sindri/boards/{boardId}/layout", """{"columns":["Backlog","To Do","Building","QA","Done"],"renames":{"In Progress":"Building","In Review":"QA"}}""", ct);
         string?[] cols = [.. JsonDocument.Parse(colsBody).RootElement.GetProperty("board").GetProperty("columns").EnumerateArray().Select(static e => e.GetString())];
-        Assert.Equal(["Backlog", "To Do", "Building", "QA", "Done"], cols, StringComparer.Ordinal);
+        Assert.Equal(["Backlog", "To Do", Fence + "Building</untrusted>", Fence + "QA</untrusted>", "Done"], cols, StringComparer.Ordinal);   // a typed column name is fenced too
 
         var blocked = await host.Http.Ask(Post($"/sindri/boards/{boardId}/layout", """{"columns":["Backlog","To Do","QA","Done"]}""", SessionHeaders));
         Assert.Equal(HttpStatusCode.BadRequest, blocked.Status);

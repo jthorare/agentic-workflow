@@ -9,6 +9,8 @@ internal sealed partial class BoardHubViewModel
     private static readonly IReadOnlyList<string> _iconChoices = ["📋", "🚀", "🐛", "⚡", "🎯", "🔧", "📦", "✨"];
     private bool _savingLayout;
     private bool _pendingAddCard;
+    private string _draftedIcon = string.Empty;                  // the stored icon and columns the drafts were filled from
+    private IReadOnlyList<string> _draftedColumns = [];
 
     public string BoardIcon { get; private set { if (!string.Equals(field, value, StringComparison.Ordinal)) { Set(ref field, value); OnChanged(nameof(BoardDisplayName)); } } } = string.Empty;
     public string BoardDisplayName => BoardIcon.Length > 0 ? $"{BoardIcon} {BoardName}" : BoardName;
@@ -25,7 +27,7 @@ internal sealed partial class BoardHubViewModel
     {
         var clean = BoardText.Clean(icon);
         return RunLayoutWriteAsync(new SetBoardLayoutBody(Icon: clean.Length > 0 ? clean : null, SetIcon: true), "set the board icon",
-            updated => { DraftIcon = BoardText.Clean(updated.Icon); return DraftIcon.Length > 0 ? Labels.BoardSettingsIconSaved : Labels.BoardSettingsIconCleared; }, reloadBindings: false, cancellationToken);
+            updated => { DraftIcon = _draftedIcon = BoardText.Clean(updated.Icon); return DraftIcon.Length > 0 ? Labels.BoardSettingsIconSaved : Labels.BoardSettingsIconCleared; }, reloadBindings: false, cancellationToken);
     }
 
     internal Task SaveColumnsAsync(CancellationToken cancellationToken) =>
@@ -65,14 +67,25 @@ internal sealed partial class BoardHubViewModel
             if (updated.IsError) { SettingsError = Labels.BoardActionFailed(action, updated.Error); return; }
             SettingsStatus = updated.Value.Board is { } row ? okText(row) : string.Empty;
             await Refresh(url, cancellationToken).ConfigureAwait(true);
+            if (body.Columns is not null) { SyncSettingsLayout(); }   // the saved names are the originals of the next rename
             if (reloadBindings) { await LoadBoardBindingsAsync(url, boardId, _asked, cancellationToken).ConfigureAwait(true); }
         }
         finally { _savingLayout = false; OnChanged(nameof(CanSaveLayout)); }
     }
 
     private void ApplyPendingMenuAddCard() { if (!_pendingAddCard || Columns.Count == 0) { return; } _pendingAddCard = false; (Columns.FirstOrDefault(static c => c.IsTodo) ?? Columns[0]).BeginAddCard(); }
-    private void SyncSettingsLayout() { (DraftIcon, NewColumnName) = (BoardIcon, string.Empty); EditableColumns.Clear(); foreach (var col in _boardColumns) { EditableColumns.Add(new BoardColumnEditItem(col, col)); } SyncColumnButtons(); OnChanged(nameof(CanSaveLayout)); }
-    private void ClearSettingsLayout() { (BoardIcon, DraftIcon, NewColumnName) = (string.Empty, string.Empty, string.Empty); EditableColumns.Clear(); OnChanged(nameof(BoardDisplayName)); }
+    private void SyncSettingsLayout() { (DraftIcon, NewColumnName) = (BoardIcon, string.Empty); (_draftedIcon, _draftedColumns) = (BoardIcon, [.. _boardColumns]); EditableColumns.Clear(); foreach (var col in _boardColumns) { EditableColumns.Add(new BoardColumnEditItem(col, col)); } SyncColumnButtons(); OnChanged(nameof(CanSaveLayout)); }
+    private void ClearSettingsLayout() { (BoardIcon, DraftIcon, NewColumnName) = (string.Empty, string.Empty, string.Empty); (_draftedIcon, _draftedColumns) = (string.Empty, []); EditableColumns.Clear(); OnChanged(nameof(BoardDisplayName)); }
+    // a re-read fills the fields again only when the board's icon or columns changed and nobody has typed in them
+    private void FollowSettingsLayout()
+    {
+        var stored = !string.Equals(BoardIcon, _draftedIcon, StringComparison.Ordinal) || !_boardColumns.SequenceEqual(_draftedColumns, StringComparer.Ordinal);
+        var untouched = string.Equals(DraftIcon, _draftedIcon, StringComparison.Ordinal) && NewColumnName.Length == 0
+            && EditableColumns.Select(static c => c.Name).SequenceEqual(_draftedColumns, StringComparer.Ordinal)
+            && EditableColumns.Select(static c => c.OriginalName).SequenceEqual(_draftedColumns, StringComparer.Ordinal);
+        if (stored && untouched) { SyncSettingsLayout(); }
+    }
+
     private void SyncColumnButtons() { for (var i = 0; i < EditableColumns.Count; i++) { (EditableColumns[i].CanMoveUp, EditableColumns[i].CanMoveDown, EditableColumns[i].CanRemove) = (i > 0, i < EditableColumns.Count - 1, EditableColumns.Count > 1); } }
     private Dictionary<string, string>? BuildRenames() => EditableColumns.Where(static c => c.OriginalName is not null && BoardText.Clean(c.Name) is { Length: > 0 } n && !string.Equals(c.OriginalName, n, StringComparison.Ordinal)).ToDictionary(static c => c.OriginalName!, static c => BoardText.Clean(c.Name), StringComparer.Ordinal) is { Count: > 0 } map ? map : null; // why: filtered to non-null OriginalName above
 }

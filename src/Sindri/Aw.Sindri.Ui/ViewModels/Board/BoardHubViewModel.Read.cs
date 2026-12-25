@@ -177,7 +177,7 @@ internal sealed partial class BoardHubViewModel
         LeftBehind = _radarStale ? 0 : composed.LeftBehind;
         (BoardIcon, BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Icon), BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly));
         HasBoard = true;
-        if (IsSettingsOpen) { SyncSettingsLayout(); }
+        if (IsSettingsOpen) { FollowSettingsLayout(); }
         OnChanged(nameof(BoardDisplayName));
         RecomputeStripMetrics();
         SyncDetailChat(SelectedCard);

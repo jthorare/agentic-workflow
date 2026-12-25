@@ -210,7 +210,9 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
         "recovery.reason", "recovery.check.what", "recovery.check.found", "recovery.check.question", "outcome.text",
     ];
 
-    private static IEnumerable<FenceField> CardTexts(string card) => _cardTexts.Select(field => new FenceField(card + field));
+    private static IEnumerable<FenceField> CardTexts(string card) => _cardTexts.Select(field => new FenceField(card + field)).Append(Column(card + "column"));
+
+    private static FenceField Column(string path) => new(path, ColumnName: true);
 
     private static IEnumerable<FenceField> RunTexts(string run) => _runTexts.Select(field => new FenceField(run + field));
 
@@ -225,6 +227,7 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
         new("board.cards[].status.line"), new("board.cards[].status.stage"), new("board.prOnly[].status.line"), new("board.prOnly[].status.stage"), new("board.sessionOnly[].status.line"), new("board.sessionOnly[].status.stage"),
         new("board.sessionOnly[].title"), new("board.sessionOnly[].issueKey"), new("board.sessionOnly[].worktree"),
         new("sessions[].issueKey"), new("sessions[].primaryPr"),
+        Column("boards[].columns[]"), Column("board.board.columns[]"), Column("board.prOnly[].column"), Column("board.sessionOnly[].column"),
     ]);
 
     /// <summary>GET /sindri/sessions for a fenced caller: the session titles, as GET /sindri/boards has them.</summary>
@@ -237,7 +240,7 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
     internal static FencePlan BoardPrRadar { get; } = new("sindri:board", [new("prs[].title"), new("prs[].author"), new("prs[].pr"), new("prs[].board")]);
 
     /// <summary>board_create, board_settings_update and board_set_icon for a fenced caller: the board's name and icon.</summary>
-    internal static FencePlan BoardCreated { get; } = new("sindri:board", [new("board.name"), new("board.icon")]);
+    internal static FencePlan BoardCreated { get; } = new("sindri:board", [new("board.name"), new("board.icon"), Column("board.columns[]")]);
 
     /// <summary>POST /sindri/boards/{board}/sync-linear and board_sync_linear for a fenced caller (issue 5524): the project key.</summary>
     internal static FencePlan BoardLinearSynced { get; } = new("sindri:board", [new("projectKey")]);
@@ -246,7 +249,7 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
     internal static FencePlan BoardBindings { get; } = new("sindri:board",
     [
         new("bindings[].actionName"), new("bindings[].filter.issueKeyPrefix"), new("bindings[].filter.sourceKind"),
-        new("bindings[].filter.titleContains"), new("bindings[].inputMap", EveryString: true),
+        new("bindings[].filter.titleContains"), new("bindings[].inputMap", EveryString: true), Column("bindings[].column"), Column("bindings[].outcomeDestination"),
     ]);
 
     /// <summary>GET /sindri/home for a fenced caller: each row's title and fact texts. A lane's question or an alert's words came from another program, and an agent session reads them (issue 4918, aw-meta owner queue bridge).</summary>
