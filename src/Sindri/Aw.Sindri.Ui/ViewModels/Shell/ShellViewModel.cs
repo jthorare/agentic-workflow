@@ -8,6 +8,7 @@ using Aw.Sindri.Ui.ViewModels.Palette;
 using Aw.Sindri.Ui.ViewModels.Queue;
 using Aw.Sindri.Ui.ViewModels.Setup;
 using Aw.Sindri.Ui.ViewModels.Todo;
+using Aw.Sindri.Ui.ViewModels.Tour;
 
 namespace Aw.Sindri.Ui.ViewModels.Shell;
 
@@ -64,7 +65,7 @@ internal sealed partial class ShellViewModel : ObservableObject
         QuickAdd = new QuickAddViewModel(api, () => Health.ApiUrl(), clock);
         Palette = new CommandPaletteViewModel(Health.Catalog, GoTo, RememberRun, CommandOutcome, () => Create.Open(), openTodo: OpenTodo, newTodo: () => OpenQuickAdd()) { OpenSetting = OpenSettingFilter, StartTour = OpenTour, AddProject = () => Projects?.RequestAdd(), Cards = HeldCards, BoardRepo = HeldBoardRepo, OpenCard = OpenHeldCard, Agents = ReadPaletteAgents, OpenLink = Navigate };
         Shortcuts = new ShortcutsViewModel(Health.Catalog);
-        Tour = new Tour.FirstTourViewModel(RememberTourDone);
+        Tour = new FirstTourViewModel(RememberTourDone);
         Queue = new QueueViewModel(api, Health.Catalog, clock);
         Queue.PageShown(RowScopeOf(CurrentPage));
         var decisions = new DecisionSender(api);
