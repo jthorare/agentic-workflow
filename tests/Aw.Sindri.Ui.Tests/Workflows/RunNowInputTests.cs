@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Workflows;
 using static Aw.Sindri.Ui.Tests.Workflows.WorkflowsFixture;
 
@@ -129,6 +130,7 @@ public sealed class RunNowInputTests : IDisposable
         await page.StartWithInput(Token);
 
         Assert.Equal(open, page.HasRunInput);
+        Assert.Equal(open ? Labels.WfRunSkipped(null) : Labels.WfRunQueued(null), page.Runs.NoticeText);
     }
 
     [Fact]
