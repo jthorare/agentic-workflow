@@ -43,7 +43,8 @@ public static class LaunchRules
     /// <returns>True for a live session that the stop ends.</returns>
     public static bool EndsOnStop(LaunchRow row, bool agents, bool? keepOnStop)
     {
-        throw new NotSupportedException("issue 6025: the rule is not written yet");
+        ArgumentNullException.ThrowIfNull(row);
+        return row.Live && (agents || keepOnStop == false || row.Sandbox is not null);
     }
 
     /// <summary>The row a resume addresses among one item's launches (newest first): the newest resumable one, unless a session of that agent still runs (a second agent on it would fight the first).</summary>
