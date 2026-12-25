@@ -10,9 +10,13 @@ namespace Aw.Sindri.Features.ListWorktrees;
 /// <param name="inspector">The disk and git reads.</param>
 /// <param name="limits">How long one tree may take and how many are read at a time.</param>
 /// <param name="clock">Times the limit.</param>
+/// <param name="known">The last background reads; a list from memory serves these and starts no git.</param>
 /// <param name="logger">Where a read that ran out of time is logged.</param>
-internal sealed partial class WorktreeReads(IWorktreeInspector inspector, WorktreeReadLimits limits, TimeProvider clock, ILogger<WorktreeReads> logger)
+internal sealed partial class WorktreeReads(IWorktreeInspector inspector, WorktreeReadLimits limits, TimeProvider clock, IWorktreeStates known, ILogger<WorktreeReads> logger)
 {
+    /// <summary>The last background reads, for a list from memory (issue 6005).</summary>
+    internal IWorktreeStates Known => known;
+
     private readonly long _started = clock.GetTimestamp();   // why: one instance per list call, so the whole list's limit runs from here
 
     /// <summary>The state of each of <paramref name="tracked"/>, in its order.</summary>

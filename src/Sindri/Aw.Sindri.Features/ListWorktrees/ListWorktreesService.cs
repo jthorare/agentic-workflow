@@ -14,14 +14,13 @@ namespace Aw.Sindri.Features.ListWorktrees;
 /// </summary>
 /// <param name="access">The caller and repo checks.</param>
 /// <param name="registry">The tracked worktrees.</param>
-/// <param name="reads">The disk and git reads, each within the list's time limit.</param>
+/// <param name="reads">The disk and git reads, each within the list's time limit, and the last background reads for a cached list.</param>
 /// <param name="sizes">The measured folder sizes; a read never walks a folder.</param>
 /// <param name="pulls">The PR state of each worktree's branch, from stored records.</param>
 /// <param name="folders">The folders' real paths and the live session in each.</param>
-/// <param name="known">The last background reads, for a cached list.</param>
 /// <param name="logger">Where a PR read that threw is logged.</param>
 internal sealed partial class ListWorktreesService(
-    WorktreeAccess access, IWorktreeRegistry registry, WorktreeReads reads, IWorktreeSizes sizes, IWorktreePulls pulls, WorktreeFolders folders, IWorktreeStates known, ILogger<ListWorktreesService> logger)
+    WorktreeAccess access, IWorktreeRegistry registry, WorktreeReads reads, IWorktreeSizes sizes, IWorktreePulls pulls, WorktreeFolders folders, ILogger<ListWorktreesService> logger)
     : IService<ListWorktreesRequest, ListWorktreesResponse>
 {
     public async ValueTask<Result<ListWorktreesResponse>> Handle(ListWorktreesRequest request, CancellationToken cancellationToken)
@@ -101,7 +100,7 @@ internal sealed partial class ListWorktreesService(
     [
         .. tracked.Select((worktree, i) =>
         {
-            var last = known.Read(worktree, mergedHeads.GetValueOrDefault(worktree.Ref));
+            var last = reads.Known.Read(worktree, mergedHeads.GetValueOrDefault(worktree.Ref));
             return WorktreeAccess.View(worktree, last?.State ?? WorktreeState.Unread) with { RemovingSince = removing[i], ReadAt = last?.At, Pending = last is null };
         }),
     ];
@@ -118,7 +117,7 @@ internal sealed partial class ListWorktreesService(
     {
         foreach (var (worktree, state) in tracked.Zip(states).Where(static p => !p.Second.NotRead))
         {
-            known.Store(worktree, state);
+            reads.Known.Store(worktree, state);
         }
     }
 
@@ -129,7 +128,7 @@ internal sealed partial class ListWorktreesService(
         var seen = new HashSet<string>(StringComparer.Ordinal);   // why: the records of one repo can name its checkout by two paths (the real one and a link), and each is scanned (issue 5446)
         var unread = new HashSet<string>(StringComparer.Ordinal);
         var found = cached
-            ? [.. roots.Select(r => known.Untracked(r.Root, paths))]
+            ? [.. roots.Select(r => reads.Known.Untracked(r.Root, paths))]
             : await Task.WhenAll(roots.Select(r => reads.Untracked(r.Root, paths, cancellationToken).AsTask())).ConfigureAwait(false);
         foreach (var ((name, _), orphans) in roots.Zip(found))
         {
