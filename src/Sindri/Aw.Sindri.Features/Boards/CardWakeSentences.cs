@@ -1,0 +1,26 @@
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Ids;
+
+namespace Aw.Sindri.Features.Boards;
+
+/// <summary>What the card's queue says to a person, in one place for the reply's answer and the card's read.</summary>
+internal static class CardWakeSentences
+{
+    internal const string Waiting = "Your message is waiting and goes in when the agent takes it.";
+
+    /// <summary>The reply state with the card's queue in it.</summary>
+    internal static CardReplyState Add(CardReplyState state, IReadOnlyList<CardWake> open)
+    {
+        var waiting = open.Where(static w => w.State is CardWakeState.Waiting or CardWakeState.Dispatched && Id(w, out _))
+            .Select(static w => new CardReplyWaiting(BoardReplyId.From(w.Request), Waiting)).ToList();
+        var named = waiting.Count == 0 ? state : state with { Waiting = waiting };
+        var uncertain = open.FirstOrDefault(static w => w.State == CardWakeState.Uncertain);
+
+        // A reply that is itself outstanding is named first: it is released by the same route.
+        return uncertain is not null && named.PendingReplyId is null && Id(uncertain, out var pending)
+            ? new CardReplyState("uncertain", PendingReplyId: pending, Reason: "A message may not have arrived. Check the agent's terminal, then release it.") { Waiting = named.Waiting }
+            : named;
+    }
+
+    private static bool Id(CardWake wake, out BoardReplyId id) => BoardReplyId.TryFrom(wake.Request, out id);
+}
