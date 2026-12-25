@@ -48,7 +48,7 @@ check "aw-meta-launch does not point into the worktree" \
 git -C "$WORK/tree" worktree remove --force "$WORK/wt"
 check "the worktree is gone" "$([ -e "$WORK/wt" ] && echo present || echo gone)" "gone"
 check "aw-meta-launch still resolves after the worktree is removed (#2640)" \
-  "$(readlink -e "$CLAUDE_LOCAL_BIN/aw-meta-launch" > /dev/null && echo resolves || echo dangles)" "resolves"
+  "$([ -e "$CLAUDE_LOCAL_BIN/aw-meta-launch" ] && echo resolves || echo dangles)" "resolves"
 
 # ... and still runs: a dry run of a team, which sources every lib and reads the launcher schema and data.
 mkdir -p "$AW_STATE_DIR/meta" "$WORK/repo"
