@@ -17,4 +17,10 @@ internal enum LinearIssueFocus
 
     /// <summary>The comment box, after a comment is posted: only when focus is still in it or its buttons, or nowhere.</summary>
     CommentBox,
+
+    /// <summary>The Retry button after a retried read failed again: only when focus is still in the problem or note bar, or nowhere.</summary>
+    ReadRetry,
+
+    /// <summary>The loaded sheet's first focusable control after a retried read succeeded: only when focus is still in the problem or note bar, or nowhere.</summary>
+    Sheet,
 }

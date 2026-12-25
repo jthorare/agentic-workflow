@@ -100,15 +100,19 @@ internal sealed class ItemNeedsViewModel : ObservableObject
             // The rows are replaced only when one differs, so the buttons (and the focus on one) survive a re-read (§3.3).
             _served = decisions.Value;
             Rebuild();
-            DecisionsEmpty = decisions.Value.Empty ?? "";
+            DecisionsEmpty = EmptyLine(decisions.Value.Decisions.Count == 0, decisions.Value.Empty, decisions.Value.AsOf, Labels.ItemNoDecisions);
         }
 
         if (requests.IsSuccess)
         {
             Requests = [.. requests.Value.Requests.Select(r => new ItemRequestRow(r.Id, r.Kind, r.Text, r.Actor, r.State, r.DecisionId))];
-            RequestsEmpty = requests.Value.Empty ?? "";
+            RequestsEmpty = EmptyLine(requests.Value.Requests.Count == 0, requests.Value.Empty, requests.Value.AsOf, Labels.ItemNoRequests);
         }
     }
+
+    // The API's per-item empty sentence repeats the raw id ("No decisions for ITM-…"); the sheet shows its own plain line unless the views are rebuilding or stalled (#3136).
+    private static string EmptyLine(bool none, string? served, AsOfView asOf, string fallback) =>
+        asOf.Rebuilding || asOf.Stalled ? served ?? string.Empty : none ? fallback : string.Empty;
 
     /// <summary>Builds the decision rows again from the last read, as the catalog now reads Decide (it can arrive after the decisions).</summary>
     internal void Rebuild()

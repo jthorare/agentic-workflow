@@ -17,16 +17,41 @@ namespace Aw.Sindri.Features.Launching;
 /// <param name="viewer">The configured viewer, whose kind 'launch.started' records.</param>
 /// <param name="liveness">The heartbeats: a started launch starts its clock here, so a wrap that dies before its first heartbeat is still ended as lost (API spec §8.1).</param>
 /// <param name="clock">The time the clock starts at.</param>
-internal sealed class LaunchOutcomes(ILedgerStore ledger, EventFactory events, ITerminalViewer viewer, LaunchLiveness liveness, TimeProvider clock)
+/// <param name="host">The host a restart asks whether an adopted session still exists; without one every adopted session gets the full time.</param>
+internal sealed class LaunchOutcomes(ILedgerStore ledger, EventFactory events, ITerminalViewer viewer, LaunchLiveness liveness, TimeProvider clock, ISessionHost? host = null)
 {
     /// <summary>The viewer's tab title for an item (launcher L-10: the same for every viewer).</summary>
     /// <param name="item">The item.</param>
     /// <returns>The title.</returns>
     public static string TabTitle(ItemId item) => "sindri " + item.Value;
 
-    /// <summary>Starts a live session's silence clock now: a restart adopts the sessions it finds, whose wraps may be alive or dead.</summary>
-    /// <param name="launch">The launch.</param>
-    public void Adopt(LaunchId launch) => liveness.Beat(launch, clock.GetUtcNow());
+    /// <summary>
+    /// Starts a live session's silence clock: a restart adopts the sessions it finds (issue 6025). A session that its host says is gone gets a clock that has already run out, so the next
+    /// silence sweep ends it as lost and not 120 s later. One that is on another host, or whose host can't say, gets the full time: its wrap may be alive.
+    /// </summary>
+    /// <param name="row">The live launch.</param>
+    /// <param name="cancellationToken">Cancels the question to the host.</param>
+    /// <returns>When the clock is started.</returns>
+    public async ValueTask Adopt(LaunchRow row, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        var gone = await Gone(row, cancellationToken).ConfigureAwait(false);
+        var now = clock.GetUtcNow();
+        liveness.Beat(row.Id, gone ? now - LaunchRules.LostAfter : now);
+    }
+
+    // why: the row's attach command is this host's own for that session name only when the session was started on this host (same program, same socket)
+    private async ValueTask<bool> Gone(LaunchRow row, CancellationToken cancellationToken)
+    {
+        if (host is null || row.Attach is not { Count: > 0 } attach)
+        {
+            return false;
+        }
+
+        var session = new HostRef(host.Kind, LaunchSessionName.For(row.Id));
+        return attach.SequenceEqual(host.AttachArgv(session), StringComparer.Ordinal)
+            && await host.Presence(session, cancellationToken).ConfigureAwait(false) == false;
+    }
 
     /// <summary>The viewer part of 'launch.started'.</summary>
     /// <param name="outcome">What the viewer did.</param>
