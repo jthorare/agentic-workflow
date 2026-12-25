@@ -25,7 +25,7 @@ public sealed class MenuBarAddCardTests
 
     private static NeedsYouFeed Feed(params NeedsYouEntry[] rows) => new(rows, "") { Counts = new HomeCounts(Running: 1, WithYou: 0, Queued: 0) };
 
-    [Fact, Trait("Lane", "unit")]
+    [Fact, Lane(TestLane.Unit)]
     public void Attention_summary_includes_add_card_when_connected_and_omits_it_when_down()
     {
         var connected = AttentionSummary.For(Feed(), ShellState.Normal, A.Noon).Tray;
@@ -37,7 +37,7 @@ public sealed class MenuBarAddCardTests
         Assert.Equal(string.Empty, stale.AddCardLabel);
     }
 
-    [Fact, Trait("Lane", "integration")]
+    [Fact, Lane(TestLane.Integration)]
     public async Task Avalonia_tray_shows_add_card_and_raises_AddCardRequested()
     {
         _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(MenuBarAddCardTests).Assembly).Dispatch(() =>
@@ -62,7 +62,7 @@ public sealed class MenuBarAddCardTests
         }, Token);
     }
 
-    [Fact, Trait("Lane", "integration")]
+    [Fact, Lane(TestLane.Integration)]
     public async Task App_lifetime_brings_window_forward_and_navigates_to_board_add_card_on_tray_pick()
     {
         _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(MenuBarAddCardTests).Assembly).Dispatch(() =>
@@ -83,7 +83,7 @@ public sealed class MenuBarAddCardTests
         }, Token);
     }
 
-    [Fact, Trait("Lane", "unit")]
+    [Fact, Lane(TestLane.Unit)]
     public Task Navigating_to_board_add_card_opens_work_board_and_starts_inline_add_card() => UiThread.Run(async () =>
     {
         var records = new InMemoryEndpointRecords();
