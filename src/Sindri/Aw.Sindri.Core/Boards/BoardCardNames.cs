@@ -18,7 +18,7 @@ public static class BoardCardNames
         }
 
         var tag = IssueTitle.Tag(issueKey);
-        var said = IssueTitle.Split(title, issueKey) is { } cut ? (cut.Lead + cut.Rest).TrimEnd() : title;
+        var said = IssueTitle.Split(title, issueKey) is { } cut ? (cut.Lead + cut.Text).TrimEnd() : title;
         return said.Length == 0 ? tag : tag + " " + said;
     }
 }

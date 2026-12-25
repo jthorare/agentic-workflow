@@ -137,7 +137,7 @@ internal sealed partial class BoardCardViewModel
 
     /// <summary>Card title with any redundant leading issue number/key stripped when <see cref="HasIssue"/> is true.</summary>
     // a title that is only its number stays, so the card still has a heading
-    public string DisplayTitle => IssueTitle.Split(Title, IssueKey) is { Rest.Length: > 0 } cut ? cut.Lead + cut.Rest : Title;
+    public string DisplayTitle => IssueTitle.Split(Title, IssueKey) is { Text.Length: > 0 } cut ? cut.Lead + cut.Text : Title;
 
     /// <summary>Readable card heading: title plus issue number/key (never a raw session or launch id).</summary>
     public string DisplayHeading => HasIssue ? $"{DisplayTitle} {DisplayIssueTag}" : Title;

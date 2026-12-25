@@ -312,5 +312,5 @@ static Aw.Kernel.Providers.ProviderWindow.operator ==(Aw.Kernel.Providers.Provid
 Aw.Kernel.Providers.ProviderSignal.ObservedAt.get -> System.DateTimeOffset?
 Aw.Kernel.Providers.ProviderSignal.ObservedAt.init -> void
 Aw.Kernel.IssueTitle
-static Aw.Kernel.IssueTitle.Split(string! title, string! issueKey) -> (string! Lead, string! Rest)?
+static Aw.Kernel.IssueTitle.Split(string! title, string! issueKey) -> (string! Lead, string! Text)?
 static Aw.Kernel.IssueTitle.Tag(string! issueKey) -> string!

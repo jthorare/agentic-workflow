@@ -18,7 +18,7 @@ public static class IssueTitle
     /// <param name="title">The title.</param>
     /// <param name="issueKey">The issue key.</param>
     /// <returns>The "[tag] " before the number (or nothing) and the text after it (empty when the title is only the number); null when the title doesn't start with the key or its tag.</returns>
-    public static (string Lead, string Rest)? Split(string title, string issueKey)
+    public static (string Lead, string Text)? Split(string title, string issueKey)
     {
         ArgumentNullException.ThrowIfNull(title);
         ArgumentNullException.ThrowIfNull(issueKey);
