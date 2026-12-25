@@ -6,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
@@ -126,6 +127,68 @@ public sealed class PhoneTerminalBarTests
             return true;
         },
         TestContext.Current.CancellationToken);
+
+    public static MatrixTheoryData<int, double, bool> Rows => new([381, 866], [1, 33d / 17, 40d / 17, 53d / 17], [false, true]);
+
+    // why: every mix of what the row can hold, set on the row itself, since the stream shows only some of them
+    [Theory]
+    [MemberData(nameof(Rows))]
+    public Task Every_button_of_the_row_lies_inside_it_and_covers_no_other(int width, double text, bool said) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneTerminalBarTests).Assembly).Dispatch(
+        async () =>
+        {
+            PhoneTextScale.Apply(Application.Current!.Resources, text);
+            try
+            {
+                var terminals = new FakeTerminals();
+                var link = terminals.Add();
+                using var terminal = new PhoneTerminal(terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
+                var window = Show(terminal);
+                window.Width = width;
+                link.Say(FakeTerminals.Frame);
+                var row = window.GetVisualDescendants().OfType<BesideOrUnder>().Single();
+                var (sentence, held) = ((TextBlock)row.Children[0], ((Panel)row.Children[1]).Children);
+                await Until(() => !sentence.IsVisible && held.Where(static b => b.IsVisible).Take(3).Count() == 2);   // the picture is live
+                (sentence.Text, sentence.IsVisible) = (said ? "Your computer didn't answer in time." : null, said);
+                for (var shown = 0; shown < 1 << held.Count; shown++)
+                {
+                    for (var i = 0; i < held.Count; i++)
+                    {
+                        held[i].IsVisible = (shown & (1 << i)) != 0;
+                    }
+
+                    Dispatcher.UIThread.RunJobs();
+                    AssertInside(row, sentence, [.. held.Where(static b => b.IsVisible)]);
+                }
+
+                window.Close();
+            }
+            finally
+            {
+                PhoneTextScale.Apply(Application.Current!.Resources, 1);
+            }
+
+            return true;
+        },
+        TestContext.Current.CancellationToken);
+
+    // 16 is the margin the sentence has at each side. At the right, the last button brings its own: "Type" has 8, for the "Fit to phone" that follows it.
+    private static void AssertInside(Control row, TextBlock sentence, List<Control> buttons)
+    {
+        var areas = buttons.ConvertAll(b => new Rect(b.TranslatePoint(default, row)!.Value, b.Bounds.Size));
+        var right = buttons.Count > 0 ? buttons[^1].Margin.Right : 16;
+        var inside = new Rect(16, 0, row.Bounds.Width - 16 - right, row.Bounds.Height).Inflate(0.5);
+        for (var i = 0; i < areas.Count; i++)
+        {
+            var at = $"{((Button)buttons[i]).Content} is at {areas[i]} in {row.Bounds.Size}";
+            Assert.True(inside.Contains(areas[i]), at);
+            Assert.True(areas[i].Height >= 44, at);
+            Assert.All(areas.Skip(i + 1), other => Assert.False(areas[i].Deflate(0.5).Intersects(other), at));
+            if (sentence.IsVisible)
+            {
+                Assert.False(new Rect(sentence.TranslatePoint(default, row)!.Value, sentence.Bounds.Size).Deflate(0.5).Intersects(areas[i]), at);
+            }
+        }
+    }
 
     private static List<Button> Words(Window window) =>
         [.. window.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && (b.Content is string || b.Content is Panel))];
