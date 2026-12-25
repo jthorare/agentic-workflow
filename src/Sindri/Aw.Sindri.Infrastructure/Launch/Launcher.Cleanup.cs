@@ -11,7 +11,6 @@ internal sealed partial class Launcher
         LaunchSecrets.Delete(parts.Options.SecretsDirectory, launch);
         LaunchFileStore.DeleteFlat(parts.Options, launch);
         LaunchFileStore.DeleteIn(parts.Options.PolicyDirectory, StepPolicyFile.PathFor(parts.Options.PolicyDirectory, launch));
-        LaunchFileStore.DeleteIn(parts.Options.PolicyDirectory, StepPolicyFile.HooksNoteFor(parts.Options.PolicyDirectory, launch));
         CursorPolicyFile.Delete(parts.Options.PolicyDirectory, launch);
         LaunchFileStore.DeleteIn(parts.Options.LaunchDirectory, McpLaunchConfig.PathFor(parts.Options.LaunchDirectory, launch));
         _ = await parts.Scratch.Remove(ScratchPath(launch), CancellationToken.None).ConfigureAwait(false);   // the evaluator's checkout; none for any other launch
