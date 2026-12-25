@@ -125,7 +125,7 @@ internal sealed class CodeIndexDoctor(ICodeIndex index, IRepoHeads heads, IJobVi
             IndexState.Missing when !running && DefaultTips.NoneToBuildFrom(live) => new DoctorCheck(name, CheckState.Warn, UnbuildableWords, UnbuildableFix),
             IndexState.Missing when paused => new DoctorCheck(name, CheckState.Warn, $"no index: {PausedWords}, so no build starts", Resume),
             IndexState.Missing => new DoctorCheck(name, CheckState.Warn, running ? "building the first index" : IndexBuildWords.Waiting(finished, now) ?? "first build queued", Fix: null),
-            IndexState.Ok or _ => Readable(name, repo, live, new StaleWords(buildWords, paused ? Resume : "none needed: the next tick builds it"), now),
+            IndexState.Ok or _ => Readable(name, repo, live, new StaleWords(buildWords, paused ? Resume : "none needed: it builds once main is quiet, within the hour; now: sindri services run code-index-main-move"), now),
         };
     }
 
