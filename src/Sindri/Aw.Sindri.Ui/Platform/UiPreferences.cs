@@ -258,7 +258,7 @@ internal sealed partial record UiPreferences(
         && WallViewEnabled == other.WallViewEnabled && string.Equals(WallDisplayMode, other.WallDisplayMode, StringComparison.Ordinal)
         && SameReviews(other);
 
-    private bool SameReviews(UiPreferences other) => SameQueue(other) && SameViewing(other);
+    private bool SameReviews(UiPreferences other) => string.Equals(Theme, other.Theme, StringComparison.Ordinal) && SameQueue(other) && SameViewing(other);
 
     private bool SameQueue(UiPreferences other) =>
         string.Equals(ReviewsBoard, other.ReviewsBoard, StringComparison.Ordinal)
