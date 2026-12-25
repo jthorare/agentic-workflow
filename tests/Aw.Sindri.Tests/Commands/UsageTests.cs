@@ -1,3 +1,4 @@
+using Aw.Sindri.Host.Catalog;
 using Aw.Sindri.Host.Commands;
 
 namespace Aw.Sindri.Tests.Commands;
@@ -98,6 +99,22 @@ public sealed class UsageTests
     [Fact, Trait("Lane", "unit")]
     public void Usage_lists_only_the_onyx_purge_verb() =>
         Assert.Equal(["sindri onyx down --purge"], Lines().Where(static l => l.Contains("sindri onyx", StringComparison.Ordinal)).Select(static l => l[..l.IndexOf("   ", StringComparison.Ordinal)]), StringComparer.Ordinal);
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("review fix ")]
+    [InlineData("review action ")]
+    [InlineData("review receipt write ")]
+    [InlineData("review readiness ")]
+    public void Help_lists_every_review_verb(string verb) =>
+        Assert.Single(Lines(), l => l.StartsWith($"sindri {verb}", StringComparison.Ordinal));
+
+    [Fact, Trait("Lane", "unit")]
+    public void Every_review_catalog_row_is_listed_in_help() =>
+        Assert.All(ReviewRows.All, row =>
+        {
+            var prefix = string.Join(' ', row.Cli.Text.Split(' ').TakeWhile(static w => !w.StartsWith('<') && !w.StartsWith('['))) + " ";
+            Assert.Contains(Lines(), l => l.StartsWith(prefix, StringComparison.Ordinal));
+        });
 
     private static IEnumerable<string> Lines() => Usage.Text.Split('\n').Select(static l => l.Trim().Replace("usage: ", string.Empty, StringComparison.Ordinal));
 }

@@ -50,6 +50,18 @@ public sealed class CommandTableTests : IDisposable
     }
 
     [Theory, Trait("Lane", "integration")]
+    [InlineData("fix", "usage: sindri review fix ")]
+    [InlineData("action", "usage: sindri review action ")]
+    public async Task Review_write_verbs_reach_ReviewWriteVerbs_not_unknown_verb(string verb, string usage)
+    {
+        var code = await Run("review", verb);
+
+        Assert.Equal(2, code);
+        Assert.Contains(usage, _error.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("SND-CLI-001", _error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "integration")]
     [InlineData("none", 2)]
     [InlineData("invalid", 2)]
     [InlineData("valid", 0)]
