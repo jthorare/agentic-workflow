@@ -5,7 +5,8 @@ namespace Aw.Sindri.Features.RunDoctor;
 
 /// <summary>
 /// Doctor's 'setup' check (setup-once spec §7.5): ok when every step is done or skipped; otherwise a warning that names each step still open and the owner's next move, the first open step's terminal form.
-/// Its companions warn and never fail: 'pre-commit:&lt;repo&gt;' per onboarded repo (the secret-scan hook is missing, the TS build's, or someone else's; cutover spec §6.2), and 'setup:repo-hook' (kept only in a host with no hook reader).
+/// Its companions warn and never fail: 'pre-commit:&lt;repo&gt;' per onboarded repo (the secret-scan hook is missing, the TS build's, or someone else's; cutover spec §6.2),
+/// 'pre-push:&lt;repo&gt;' for a repo with a pre-push hook of its own, and 'setup:repo-hook' (kept only in a host with no hook reader).
 /// Never a failure: an unfinished setup is not a broken Sindri.
 /// </summary>
 /// <param name="facts">The sources, read the way GET /setup reads them.</param>
@@ -20,7 +21,9 @@ internal sealed class SetupDoctor(ISetupFacts facts, IRepoHookStates? hooks = nu
         List<DoctorCheck> checks = [await Steps(cancellationToken).ConfigureAwait(false)];
         if (hooks is not null)
         {
-            checks.AddRange((await hooks.Read(cancellationToken).ConfigureAwait(false)).Select(HookLine));
+            var states = await hooks.Read(cancellationToken).ConfigureAwait(false);
+            checks.AddRange(states.Select(HookLine));
+            checks.AddRange(states.Where(static s => s.OwnPrePush).Select(PushLine));
         }
         else if (await facts.Repos(cancellationToken).ConfigureAwait(false) is { IsSuccess: true, Value.Count: > 0 })
         {
@@ -43,6 +46,10 @@ internal sealed class SetupDoctor(ISetupFacts facts, IRepoHookStates? hooks = nu
             _ => throw new ArgumentOutOfRangeException(nameof(state)),
         };
     }
+
+    // why: Sindri never changes a hook that is the repo's own, so only its owner can add the check.
+    private static DoctorCheck PushLine(RepoHookState state) =>
+        new("pre-push:" + state.Repo, CheckState.Warn, "the repo has its own pre-push hook, so Sindri's push check is not installed", $"make sure the pre-push hook in {state.Path} refuses a push to main");
 
     private static string Install(RepoHookState state) => "sindri scrub --install-pre-commit --repo " + state.Path;
 

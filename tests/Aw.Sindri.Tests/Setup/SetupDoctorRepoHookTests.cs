@@ -52,6 +52,17 @@ public sealed class SetupDoctorRepoHookTests
         Assert.Equal(["pre-commit:a", "pre-commit:b"], checks.Where(static c => c.Name.StartsWith("pre-commit:", StringComparison.Ordinal)).Select(static c => c.Name), StringComparer.Ordinal);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_repo_with_its_own_pre_push_hook_warns_that_the_push_check_is_not_installed()
+    {
+        var checks = await All(new RepoHookState("demo", "/work/demo", HookKind.V3) { OwnPrePush = true }, new RepoHookState("other", "/work/other", HookKind.V3));
+
+        var check = Assert.Single(checks, static c => c.Name.StartsWith("pre-push:", StringComparison.Ordinal));
+        Assert.Equal(("pre-push:demo", CheckState.Warn), (check.Name, check.State));
+        Assert.Equal("the repo has its own pre-push hook, so Sindri's push check is not installed", check.Detail);
+        Assert.Equal("make sure the pre-push hook in /work/demo refuses a push to main", check.Fix);
+    }
+
     private sealed class FixedHooks(RepoHookState[] states) : IRepoHookStates
     {
         public ValueTask<IReadOnlyList<RepoHookState>> Read(CancellationToken cancellationToken) => ValueTask.FromResult<IReadOnlyList<RepoHookState>>(states);
