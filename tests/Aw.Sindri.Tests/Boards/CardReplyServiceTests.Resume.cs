@@ -37,8 +37,8 @@ public sealed partial class CardReplyServiceTests
         var card = (await w.Cards.Get(_card, Token)).Value!;
         var offered = (await w.Targets.Waitable(card, Token)).Value;
 
-        Assert.NotNull(offered);
-        var queued = await w.Replies.Handle(new ReplyToCardRequest(_card.Value, First, Line, ExpectedVersion: 1, offered.Value.Token, _queued), Token);
+        var at = Assert.NotNull(offered);
+        var queued = await w.Replies.Handle(new ReplyToCardRequest(_card.Value, First, Line, ExpectedVersion: 1, at.Token, _queued), Token);
         Assert.Equal("queued", queued.Value.Outcome);
 
         _ = await launcher.Launch(A.LaunchRequest().WithLaunch(_runLaunch).InDirectory(home).Unattended(step).Build(), Token);
