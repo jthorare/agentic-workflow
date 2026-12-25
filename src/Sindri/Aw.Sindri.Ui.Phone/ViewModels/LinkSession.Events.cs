@@ -52,6 +52,23 @@ internal sealed partial class LinkSession
     /// <returns>True for a paired computer when no other one is connected.</returns>
     internal bool ConnectsByItself(Computer computer) => (Up is not { } up || up.Id == computer.Id) && _links.Find(computer.Id)?.HadCredential == true;
 
+    // A first computer that isn't up can still be dialled, and then it would connect beside the picked one with no takeover to close it. One that is up, or
+    // being reconnected, stays until the picked one is up.
+    private void LetGo(Computer? first, Computer picked)
+    {
+        if (first is null || first.Id == picked.Id || IsUp(StateOf(first.Id)))
+        {
+            return;
+        }
+
+        if (_up?.Id == first.Id)
+        {
+            _up = null;
+        }
+
+        _ = Close(first.Id);   // not waited for: a close only ever ends in idle
+    }
+
     private void TakeOver(Computer computer)
     {
         WasConnected = true;
