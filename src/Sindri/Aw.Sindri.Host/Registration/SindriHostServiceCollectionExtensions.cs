@@ -26,9 +26,11 @@ internal static class SindriHostServiceCollectionExtensions
         .AddSingleton<Core.Missions.IMissionPlanReader, Missions.MissionPlanReader>()   // the packet rules live in Aw.Packets.Core; Features is at its project limit
         .AddSingleton<Projector>()
         .AddSingleton<Endpoints.IProjectFencing, Mcp.ProjectFencing>()   // a session's Projects answer is fenced like sindri_projects' (the fence is in Mcp; Endpoints cannot name it)
+        .AddSingleton<Endpoints.IRunFencing, Mcp.RunFencing>()   // and a run's outcome sentence
         .AddSingleton<Endpoints.IMemoryFencing, Mcp.MemoryFencing>()   // a session memory read is fenced like the memory tools answers
         .AddSingleton<Endpoints.ITodoFencing, Mcp.TodoFencing>()   // a session's todo text, a piped CLI's and the ledger's todo events are fenced (todo spec §4.4)
         .AddSingleton<Endpoints.IReviewFencing, Mcp.ReviewFencing>()   // a session's Reviews list is fenced the same way
+        .AddSingleton<Endpoints.IProposalFencing, Mcp.ProposalFencing>()   // a proposal's text is model output (#4219)
         .AddSingleton<Endpoints.ILibraryDocFencing, Mcp.LibraryDocFencing>()   // and a design doc's title, path and error text
         .AddSingleton<Endpoints.IBoardFencing, Mcp.BoardFencing>().AddSingleton<Endpoints.IHomeFencing, Mcp.HomeFencing>().AddSingleton<Endpoints.ILinearIssueFencing, Mcp.LinearIssueFencing>()   // and the Linear issue list's titles and names
         .AddSingleton<ScheduleInputs>()
