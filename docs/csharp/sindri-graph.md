@@ -197,6 +197,21 @@ One node run settles one card whose pull request merged; the page is [`board_set
 
 **Test runs.** `IBoardSettlePort` is in `GraphTestBindings.Bound`: `GraphFence.BoardSettle` records `would have: settle card '<id>'` and calls nothing.
 
+## The `open_draft_pr` block (issue 6266)
+
+One node run pushes an agent step's branch and opens the card's draft pull request; the page is [`open_draft_pr`](../workflows/blocks/open_draft_pr.md). `OpenDraftPrBlock` (Core) reads `from` from the config as written, passes the item of a `for_each` and calls `IDraftPullPort`. `DraftPullPublisher` (Features) is the port:
+
+1. `StepBranches` names the step's branch (`NodeRunAddress.WorkBranch`): this run's first, then the runs that the trigger names (`of`, and `continue.origin` for a continued step). `IBranchTips` reads the commit in each checkout of the profile. Exactly one checkout must hold the first branch that exists.
+2. It refuses when `sandbox.repos.<repo>.allowPush` is not `true`.
+3. It looks for the card's pull request with `IPullRequests.Find`, by the head `sindri/<card id>` and the marker `sindri-card:<card id>`.
+4. Without a pull request it refuses a step that made no commit: `IBranchTips.OnRemoteBranch` says that origin's default branch already holds the commit.
+5. Before a push it runs `IPushScan` (Core; `PushedScan` in Features, the scan of `sindri scrub --pushed`). `GitPusher` runs no git hook, so the scan runs in process. It counts a commit as sent only when a branch of `origin` holds it, and it reads each commit's message (`IOutgoingCommits.Message`) besides the added lines.
+6. It pushes with `IPullRequests.PushBranch` and a lease, then opens the draft with `IPullRequests.Open`. The title and the body pass `ITextScrubber` first; the title becomes one line and is cut after that.
+
+`GraphValidator.StepRead` checks `from` like a reference: the step exists, is upstream on every path, is an agent step, and is not in a `for_each` that this node is outside of.
+
+A test run goes through `GraphFence.DraftPull` and publishes nothing. `RunSkillStartGuard` lets only a person or an agent session start a workflow with this block. The block's effect is `checked` ([seam 5](../teams/linux/seams.md)): nothing acts on the word until the engine part of that seam is on main.
+
 ## The `board_card_wake` block (issue 5979)
 
 One node run decides who works on one red pull request; the page is [`board_card_wake`](../workflows/blocks/board_card_wake.md). `BoardCardWakeBlock` (Core) reads `pr` and `headSha` and calls `IBoardWakePort`. The live port is `BoardCardWaker` (`Features/Boards`), behind `ScopedBoardWakePort`, which opens a scope per call.
