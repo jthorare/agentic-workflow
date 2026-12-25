@@ -52,7 +52,7 @@ public sealed class GraphValidatorEffectTests
     public void A_step_may_be_stricter_than_its_block_and_never_weaker(string block, string effect, bool refused)
     {
         var step = new GraphNode(NodeId.From("act"), "act", Title: null, [], Effect: effect);
-        var blocks = new Dictionary<string, IGraphBlockType>(Blocks, StringComparer.Ordinal) { ["act"] = new ActBlock("act", block) };
+        var blocks = new Dictionary<string, IGraphBlockType>(GraphFixtures.Blocks, StringComparer.Ordinal) { ["act"] = new ActBlock("act", block) };
 
         var result = Validator(blocks: blocks).Validate(Spec([Trigger("daily"), step], [Edge("daily", "act")]), GraphMode.Draft);
 
@@ -63,7 +63,7 @@ public sealed class GraphValidatorEffectTests
     public void The_validator_asks_the_block_which_words_a_step_may_say()
     {
         var step = new GraphNode(NodeId.From("act"), "act", Title: null, [], Effect: "read");
-        var blocks = new Dictionary<string, IGraphBlockType>(Blocks, StringComparer.Ordinal) { ["act"] = new ActBlock("act", "once", AlsoAllows: "read") };
+        var blocks = new Dictionary<string, IGraphBlockType>(GraphFixtures.Blocks, StringComparer.Ordinal) { ["act"] = new ActBlock("act", "once", AlsoAllows: "read") };
 
         var result = Validator(blocks: blocks).Validate(Spec([Trigger("daily"), step], [Edge("daily", "act")]), GraphMode.Draft);
 
