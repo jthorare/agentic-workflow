@@ -3,6 +3,7 @@ using Aw.Kernel;
 using Aw.Kernel.Ids;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Validation;
@@ -40,7 +41,7 @@ public sealed class CallLoopTests : IDisposable
 
     private async Task<Result<ActivateWorkflowResponse>> Activate()
     {
-        using var caller = _rig.Harness.Callers.Enter(new Aw.Sindri.Core.Commands.CallerContext(Aw.Sindri.Core.Commands.CallerClass.Human, Terminal: true, "human:cli",
+        using var caller = _rig.Harness.Callers.Enter(new CallerContext(CallerClass.Human, Terminal: true, "human:cli",
             _rig.Harness.Ids.New<CommandId>(), _rig.Harness.Ids.New<CorrelationId>(), Repo: null));
         return await new ActivateWorkflowService(_rig.Workflows, _rig.Checker, _rig.Log, _rig.Harness.Callers).Handle(new ActivateWorkflowRequest(Slug, Revision: null, "human:cli"), Token);
     }
