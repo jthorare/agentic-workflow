@@ -6,6 +6,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Reviews;
+using Aw.Sindri.Core.Text;
 
 namespace Aw.Sindri.Features.SendReview;
 
@@ -17,12 +18,14 @@ namespace Aw.Sindri.Features.SendReview;
 /// <param name="repos">The synced repos.</param>
 /// <param name="facts">The stored PR records.</param>
 /// <param name="pulls">The forge port.</param>
+/// <param name="scrubber">Takes secrets out of what goes to GitHub.</param>
 /// <param name="gate">Keeps two sends from running side by side.</param>
-internal sealed class SendReviewService(ICallerContextAccessor callers, IReviewRepos repos, IReviewFacts facts, IPullRequests pulls, ReviewSendGate gate) : IService<SendReviewRequest, SendReviewResponse>
+internal sealed class SendReviewService(ICallerContextAccessor callers, IReviewRepos repos, IReviewFacts facts, IPullRequests pulls, ITextScrubber scrubber, ReviewSendGate gate) : IService<SendReviewRequest, SendReviewResponse>
 {
     public async ValueTask<Result<SendReviewResponse>> Handle(SendReviewRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        _ = scrubber;
         if (OwnerCaller.Refusal(callers, "sending a review (it posts on GitHub in your name)") is { } refusal)
         {
             return refusal;

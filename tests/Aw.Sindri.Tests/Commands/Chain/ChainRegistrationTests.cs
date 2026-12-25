@@ -31,7 +31,7 @@ public sealed class ChainRegistrationTests : IDisposable
             var commands = Registered(services, typeof(ICommand<>));
 
             Assert.NotEmpty(commands);
-            Assert.All(commands.Where(type => !IsStop(type) && !IsRestart(type) && !IsTestConnection(type) && !IsSignInConnection(type) && !IsStartSession(type) && !IsWorkflowWrite(type) && !IsBoardCardGateCommand(type) && !IsWorktreeWrite(type) && !IsRemoteOff(type) && !IsMateCommand(type)), type => Assert.Equal(
+            Assert.All(commands.Where(type => !IsStop(type) && !IsRestart(type) && !IsTestConnection(type) && !IsSignInConnection(type) && !IsStartSession(type) && !IsWorkflowWrite(type) && !IsBoardCardGateCommand(type) && !IsWorktreeWrite(type) && !IsRemoteOff(type) && !IsMateCommand(type) && !IsSendReview(type)), type => Assert.Equal(
                 [typeof(CommandGate<,>), typeof(AuditingService<,>), typeof(AuthorizingService<,>), typeof(ValidatingService<,>), typeof(AwaitingViews<,>), null],
                 Chain(scope.ServiceProvider.GetRequiredService(type))));
         }
@@ -148,6 +148,12 @@ public sealed class ChainRegistrationTests : IDisposable
     public void A_message_to_the_mate_does_not_hold_the_command_gate() => AssertUngatedCommands(IsMateMessage, expectedCount: 1);
 
     private static bool IsMateCommand(Type service) => IsMateRestart(service) || IsMateMessage(service);
+
+    // A send waits on GitHub for up to three calls of 30 s each; sends wait for each other behind ReviewSendGate (issue 3099).
+    [Fact, Trait("Lane", "unit")]
+    public void A_review_send_does_not_hold_the_command_gate() => AssertUngatedCommands(IsSendReview, expectedCount: 1);
+
+    private static bool IsSendReview(Type service) => service.GenericTypeArguments[0] == typeof(Features.SendReview.SendReviewRequest);
 
     private static bool IsMateMessage(Type service) => service.GenericTypeArguments[0] == typeof(Features.Mate.MessageMateRequest);
 
