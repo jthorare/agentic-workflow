@@ -1,3 +1,4 @@
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Instructions;
 using Aw.Sindri.Testing;
 
