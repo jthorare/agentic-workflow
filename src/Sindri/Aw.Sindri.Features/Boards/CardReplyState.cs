@@ -31,6 +31,6 @@ public sealed record CardReplyState(string Availability, string? Route = null, s
     public bool InTerminal { get; init; }
 
     /// <summary>The messages that wait for the card's agent, oldest first; absent when none does.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<CardReplyWaiting>? Waiting { get; init; }
 }
