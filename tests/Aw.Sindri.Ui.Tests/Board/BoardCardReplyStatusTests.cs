@@ -90,7 +90,7 @@ public sealed class BoardCardReplyStatusTests
         };
         await hub.LoadReplies(Token);
 
-        Assert.Equal(["You: first", "You, from your phone: second"], hub.WaitingReplies.Select(static r => r.Line));
+        Assert.Equal(["You: first", "You, from your phone: second"], hub.WaitingReplies.Select(static r => r.Line), StringComparer.Ordinal);
 
         await hub.TakeBackReply(hub.WaitingReplies[1], Token);
 
