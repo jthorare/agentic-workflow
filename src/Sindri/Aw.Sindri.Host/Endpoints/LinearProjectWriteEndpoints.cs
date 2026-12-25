@@ -27,6 +27,12 @@ internal static class LinearProjectWriteEndpoints
             var created = await service.Handle(sent.Value, ct).ConfigureAwait(false);
             return created.IsError ? created.ToHttpResult() : TypedResults.Created("/sindri/projects/" + Uri.EscapeDataString(created.Value.Project.Project), created.Value);
         });
+        MapChange(group);
+        MapUpdate(group);
+        return group;
+    }
+
+    private static void MapChange(RouteGroupBuilder group) =>
         _ = group.MapPost("/linear/projects/{project}/change", static async Task<IResult> (string project, ChangeLinearProjectBody body, IService<ChangeLinearProjectRequest, LinearProjectChangeResult> service, ICallerContextAccessor callers, ILinearIssueFencing fencing, HttpContext http, CancellationToken ct) =>
         {
             var session = callers.Current?.Class == CallerClass.Session;
@@ -41,9 +47,6 @@ internal static class LinearProjectWriteEndpoints
                 : result.Value.Conflict is { } conflict ? Conflict(conflict, session ? fencing.Conflict(conflict) : Plain(conflict, http.RequestServices.GetRequiredService<JsonSerializerOptions>()))
                 : TypedResults.Ok(result.Value.Applied);
         });
-        MapUpdate(group);
-        return group;
-    }
 
     private static void MapUpdate(RouteGroupBuilder group) =>
         _ = group.MapPost("/linear/projects/{project}/updates", static async Task<IResult> (string project, PostLinearProjectUpdateBody body, IService<PostLinearProjectUpdateRequest, PostLinearProjectUpdateResponse> service, ICallerContextAccessor callers, ILinearIssueFencing fencing, CancellationToken ct) =>
