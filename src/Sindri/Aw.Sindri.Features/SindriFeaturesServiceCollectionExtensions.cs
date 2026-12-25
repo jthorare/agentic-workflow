@@ -137,7 +137,7 @@ public static class SindriFeaturesServiceCollectionExtensions
             .AddPlanSandbox().AddRecordLimitHit().AddEndLearnMode().AddListDenials().AddAllowDenial().AddCheckSandbox().AddWorkspacePrepare().AddGetSkills()
             .AddScoped<IService<InitProfileRequest, InitProfileResponse>, InitProfileService>()
             .AddScoped<IService<SetProfileKeyRequest, SetProfileKeyResponse>, SetProfileKeyService>()
-            .AddScoped<PushedScan>().AddScoped<IService<ScrubRequest, ScrubResponse>, ScrubService>().AddScoped<IService<WriteSelfHealDraft.WriteSelfHealDraftRequest, WriteSelfHealDraft.WriteSelfHealDraftResponse>, WriteSelfHealDraft.WriteSelfHealDraftService>()   // Boards PR 9: 'sindri self-heal draft'
+            .AddScoped<PushedScan>().AddScoped<IPushScan>(static sp => sp.GetRequiredService<PushedScan>()).AddScoped<IService<ScrubRequest, ScrubResponse>, ScrubService>().AddScoped<IService<WriteSelfHealDraft.WriteSelfHealDraftRequest, WriteSelfHealDraft.WriteSelfHealDraftResponse>, WriteSelfHealDraft.WriteSelfHealDraftService>()   // Boards PR 9: 'sindri self-heal draft'
             .AddDoctor()
             .AddScoped<ServeRecords>().AddScoped<ServeWork>()
             .AddScoped<IService<RegisterMcpRequest, RegisterMcpResponse>, RegisterMcpService>()

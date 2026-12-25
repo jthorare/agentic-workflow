@@ -88,6 +88,7 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<BoardSettleAuthority>().AddScoped<BoardSettleLookup>().AddScoped<WorktreeAgents>().AddScoped<CardRunWorktrees>().AddScoped<BoardSettleWorktrees>().AddScoped<BoardSettler>()
             .AddSingleton<IBoardSettlePort>(static sp => new ScopedBoardSettlePort((run, card, ct) => SettleScoped(sp, run, card, ct), (run, pr, ct) => SettleByPrScoped(sp, run, pr, ct)))   // 'board_settle' (REQ-10)
             .AddScoped<BoardWakeRuns>().AddScoped<BoardWakeMessenger>().AddScoped<BoardCardWaker>().AddSingleton<IBoardWakePort>(static sp => new ScopedBoardWakePort((ask, ct) => InBoardScope(sp, (BoardCardWaker waker) => waker.Wake(ask, ct))))   // 'board_card_wake' (issue 5979)
+            .AddScoped<DraftPullPublisher>().AddSingleton<IDraftPullPort>(static sp => new ScopedDraftPullPort((ask, ct) => InBoardScope(sp, (DraftPullPublisher publisher) => publisher.Publish(ask, ct))))   // 'open_draft_pr' (issue 6266)
             .AddScoped<LinearStateMover>().AddSingleton<ILinearStatePort>(static sp => new ScopedLinearStatePort((move, ct) => MoveScoped(sp, move, ct)))   // 'linear_move_state' (REQ-9, REQ-10)
             .AddScoped<AssignedSources>().AddScoped<BoardLinearProjectSync>()
             .AddScoped<ITriageBoardIntake, TriageBoardIntake>()

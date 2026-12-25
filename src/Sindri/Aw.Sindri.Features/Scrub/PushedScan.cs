@@ -15,11 +15,17 @@ namespace Aw.Sindri.Features.Scrub;
 /// <param name="diff">The lines a commit added.</param>
 /// <param name="finder">Names the rule and value of each secret on a line.</param>
 /// <param name="scrubber">Takes a secret out of a file name.</param>
-internal sealed class PushedScan(IOutgoingCommits commits, IDiffContent diff, ISecretFinder finder, ITextScrubber scrubber)
+internal sealed class PushedScan(IOutgoingCommits commits, IDiffContent diff, ISecretFinder finder, ITextScrubber scrubber) : IPushScan
 {
     // Git knows the empty tree in every repository, so a root commit's whole content counts as added.
     private const string EmptyTreeSha1 = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
     private const string EmptyTreeSha256 = "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321";
+
+    public async ValueTask<Result<Unit>> Outgoing(string checkout, string sha, string? remoteSha, CancellationToken cancellationToken)
+    {
+        var scanned = await Run(checkout, [remoteSha is null ? sha : $"{sha}:{remoteSha}"], cancellationToken).ConfigureAwait(false);
+        return scanned.IsError ? scanned.Error : Unit.Value;
+    }
 
     internal async ValueTask<Result<ScrubResponse>> Run(string? repo, IReadOnlyList<string> pushed, CancellationToken cancellationToken)
     {

@@ -141,6 +141,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
 
     private static IServiceCollection AddScopingInfrastructure(this IServiceCollection services) =>
         services.AddSingleton<IForgeRepos>(sp => new GitForgeRepos(new ProcessToolRunner(), sp.GetRequiredService<EffectiveForge>()))
+            .AddSingleton<IBranchTips>(static _ => new GitBranchTips(new ProcessToolRunner()))   // 'open_draft_pr' (issue 6266) reads the branch it pushes
             .AddSingleton<IRepoOrigins>(static sp => new GitRepoOrigins(new ProcessToolRunner(), sp.GetRequiredService<TimeProvider>()))
             .AddSingleton<IRunArea, DiskRunArea>();
 

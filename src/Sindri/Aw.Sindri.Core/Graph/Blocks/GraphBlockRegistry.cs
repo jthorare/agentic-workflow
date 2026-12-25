@@ -106,6 +106,11 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     /// <returns>The block.</returns>
     public static IReadOnlyList<IGraphBlock> BoardWakeBlocks(IBoardWakePort boards) => [new BoardCardWakeBlock(boards)];
 
+    /// <summary>The 'open_draft_pr' block (issue 6266): pushes an agent step's branch and opens the card's draft pull request.</summary>
+    /// <param name="pulls">Pushes and opens (fenced by <see cref="GraphFence.DraftPull"/> during test runs).</param>
+    /// <returns>The block.</returns>
+    public static IReadOnlyList<IGraphBlock> DraftPullBlocks(IDraftPullPort pulls) => [new OpenDraftPrBlock(pulls)];
+
     /// <summary>The 'triage_answer' block (Boards PR 7): answers a low-risk question for the owner, or holds it.</summary>
     /// <param name="triage">Answers or holds the question.</param>
     /// <returns>The block.</returns>
