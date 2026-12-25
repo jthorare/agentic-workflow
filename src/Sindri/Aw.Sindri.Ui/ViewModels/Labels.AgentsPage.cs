@@ -26,7 +26,16 @@ internal static partial class Labels
     /// <summary>The button that drops every filter when none of the sessions match them.</summary>
     internal const string ClearFilters = "Clear filters";
 
-    /// <summary>The button on the empty page that goes to the Workflows page.</summary>
+    /// <summary>The empty Agents page's button to open the New agent form (#4001).</summary>
+    internal const string StartAgent = "Start an agent (N)";
+
+    /// <summary>The tab count's tooltip while Sindri isn't running and the last count stays shown (#4001).</summary>
+    internal const string StaleCountTip = "Last count read before Sindri stopped.";
+
+    /// <summary>A stale tab count's screen-reader name ("3, stale").</summary>
+    /// <param name="count">The last count shown.</param>
+    /// <returns>The words.</returns>
+    internal static string StaleCount(string count) => count + ", " + Stale;
 
     /// <summary>The amber line over a list that could not be read again.</summary>
     internal const string AgentsOutOfDate = "Out of date: showing the last list Sindri read.";

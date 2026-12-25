@@ -21,11 +21,20 @@ internal sealed partial class AgentsPageViewModel
     /// <summary>"Clear filters": the button on the no-match line.</summary>
     public string ClearFiltersText { get; } = Labels.ClearFilters;
 
+    /// <summary>"Start an agent (N)": the button on the empty page that opens the New agent form (#4001).</summary>
+    public string StartAgentText { get; } = Labels.StartAgent;
+
     /// <summary>True while a filter is set.</summary>
     public bool IsFiltered => ProviderFilter is not null || StateFilter is not null || RepoFilter is not null || !string.IsNullOrWhiteSpace(SearchText);
 
     /// <summary>True when the list has sessions and the filters leave none of them: the line offers to clear the filters.</summary>
     public bool ShowsClearFilters => IsEmpty && IsFiltered && _list is { Sessions.Count: > 0 };
+
+    /// <summary>True when the list has no sessions at all (not hidden by filters): offers to start an agent (#4001).</summary>
+    public bool ShowsStartAgent { get; }
+
+    /// <summary>Opens the New agent form from the empty page's button (#4001).</summary>
+    internal void RequestNewAgent() => _ = IsEmpty;
 
     /// <summary>What resumes a recently ended session, for its sheet.</summary>
     /// <param name="reference">The session's ref.</param>

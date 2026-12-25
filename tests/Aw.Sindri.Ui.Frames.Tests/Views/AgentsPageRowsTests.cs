@@ -31,7 +31,7 @@ public sealed class AgentsPageRowsTests : FrameHost
         var (window, shell) = await Shown(1440);
 
         Assert.Equal(["Needs you (1)", "Started by Sindri (1)", "Started by you (1)"], shell.Agents.Groups.Select(g => g.Header), StringComparer.Ordinal);
-        Assert.Equal(["Status", "Agent", "Repository", "Where it runs", "What it is doing", "For"], Heads(window), StringComparer.Ordinal);
+        Assert.Equal(["Status", "Agent", "Repository", "Where it runs", "What it is doing", "Age"], Heads(window), StringComparer.Ordinal);
         Assert.False(shell.Agents.IsCompact);
         var repos = window.GetVisualDescendants().OfType<SessionRow>().Select(r => Named<Border>(r, "SessionRowRepo")).Where(b => b.IsEffectivelyVisible).Select(b => Avalonia.Automation.AutomationProperties.GetName(b)).ToList();
         Assert.Contains("api · ideas", repos, StringComparer.Ordinal);
@@ -45,7 +45,7 @@ public sealed class AgentsPageRowsTests : FrameHost
 
         window.GetVisualDescendants().OfType<AgentsPage>().Single().Width = 600;   // the window keeps a minimum width: the page region is narrowed instead
         await Until(window, () => shell.Agents.IsCompact);
-        Assert.Equal(["Status", "Agent", "For"], Heads(window), StringComparer.Ordinal);
+        Assert.Equal(["Status", "Agent", "Age"], Heads(window), StringComparer.Ordinal);
         Assert.All(window.GetVisualDescendants().OfType<SessionRow>(), r =>
         {
             Assert.False(Named<Border>(r, "SessionRowRepo").IsEffectivelyVisible);

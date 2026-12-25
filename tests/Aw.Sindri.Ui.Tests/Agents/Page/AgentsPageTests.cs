@@ -229,4 +229,18 @@ public sealed class AgentsPageTests : FrameHost
         Dispatcher.UIThread.RunJobs();
         Assert.StartsWith("Working", Heard.Name(Named<ComboBox>(window, "StateFilter")), StringComparison.Ordinal);
     });
+
+    [Fact]
+    public Task The_empty_page_shows_a_Start_an_agent_button_that_opens_the_New_agent_form() => OnUi(async () =>
+    {
+        var (window, shell) = await OnAgents(() => Server.SessionAnswer = RouteAnswer.Api("sessions", "empty"));
+
+        var start = Named<Button>(window, "AgentsStartAgent");
+        Assert.True(start.IsEffectivelyVisible);
+        Assert.Equal(Labels.StartAgent, Heard.Name(start));
+        start.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
+        Assert.True(shell.NewAgent.IsOpen);
+    });
 }

@@ -40,7 +40,9 @@ public sealed class AgentCountsTests
         Assert.True(condition(), "the shell never reached the state");
     }
 
-    private static string TabCount(ShellViewModel shell) => shell.Navigation.First(n => n.Page == PageId.Agents).Count;
+    private static NavEntry Tab(ShellViewModel shell) => shell.Navigation.First(n => n.Page == PageId.Agents);
+
+    private static string TabCount(ShellViewModel shell) => Tab(shell).Count;
 
     [Fact]
     public Task Tab_count_is_empty_before_the_first_status() => UiThread.Run(() =>
@@ -72,31 +74,54 @@ public sealed class AgentCountsTests
     }, Token);
 
     [Fact]
-    public Task Tab_count_is_blank_while_the_control_plane_is_not_running_3710() => UiThread.Run(async () =>
+    public Task Tab_count_stays_marked_stale_while_the_control_plane_is_not_running_4001() => UiThread.Run(async () =>
     {
         _server.Current = A.Status() with { Sessions = new SessionCountsView(Live: 3, Asking: 1, Problems: 0) };
         var shell = await Running();
-        await ShellWait.Until(shell, () => TabCount(shell) == "3", Token);
+        await ShellWait.Until(shell, () => string.Equals(TabCount(shell), "3", StringComparison.Ordinal), Token);
 
         _records.Remove();
         await AdvanceUntil(() => shell.State == ShellState.NotRunning);
 
-        Assert.Equal(("", ""), (TabCount(shell), shell.Agents.NavCount));
+        var tab = Tab(shell);
+        Assert.Equal(("3", "3"), (tab.Count, shell.Agents.NavCount));
+        Assert.Equal((true, true), (tab.IsCountStale, shell.Agents.IsNavCountStale));
+        Assert.Equal(Labels.StaleCount("3"), tab.CountAccessibleName);
+        Assert.Equal(Labels.StaleCountTip, tab.CountTip);
     }, Token);
 
     [Fact]
-    public Task Tab_count_comes_back_when_serve_returns_with_the_same_counts_3710() => UiThread.Run(async () =>
+    public Task Tab_count_comes_back_fresh_when_serve_returns_with_the_same_counts_4001() => UiThread.Run(async () =>
     {
         _server.Current = A.Status() with { Sessions = new SessionCountsView(Live: 25, Asking: 1, Problems: 0) };
         var shell = await Running();
-        await ShellWait.Until(shell, () => TabCount(shell) == "25", Token);
+        await ShellWait.Until(shell, () => string.Equals(TabCount(shell), "25", StringComparison.Ordinal), Token);
         _records.Remove();
         await AdvanceUntil(() => shell.State == ShellState.NotRunning);
+        var tab = Tab(shell);
+        Assert.Equal(("25", true), (tab.Count, tab.IsCountStale));
 
         _records.Write(A.Record());
         await AdvanceUntil(() => shell.State == ShellState.Normal);
 
-        Assert.Equal(("25", "25"), (TabCount(shell), shell.Agents.NavCount));
+        Assert.Equal(("25", "25"), (tab.Count, shell.Agents.NavCount));
+        Assert.Equal((false, false), (tab.IsCountStale, shell.Agents.IsNavCountStale));
+        Assert.Equal("25", tab.CountAccessibleName);
+        Assert.Null(tab.CountTip);
+    }, Token);
+
+    [Fact]
+    public Task Tab_count_stays_empty_and_not_stale_when_serve_has_never_answered_4001() => UiThread.Run(async () =>
+    {
+        var shell = new ShellViewModel(_records, _server, _clock, new Preferences(new InMemoryPreferencesStore()), new FakeClipboard());
+        await shell.Restore(Token);
+        _ = shell.Run(Token);
+        await AdvanceUntil(() => shell.State == ShellState.NotRunning);
+
+        var tab = Tab(shell);
+        Assert.Equal(("", ""), (tab.Count, shell.Agents.NavCount));
+        Assert.Equal((false, false), (tab.IsCountStale, shell.Agents.IsNavCountStale));
+        Assert.Null(tab.CountTip);
     }, Token);
 
     [Fact]

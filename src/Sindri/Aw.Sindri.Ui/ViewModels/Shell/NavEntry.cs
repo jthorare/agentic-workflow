@@ -43,4 +43,13 @@ internal sealed class NavEntry(PageId page, string label, string key, string cou
 
     /// <summary>True when there is a count to draw; an empty one takes no room (nine tabs must fit at 1,000 px).</summary>
     public bool HasCount => Count.Length > 0;
+
+    /// <summary>True while the tab's count is the last read from before Sindri stopped (#4001).</summary>
+    public bool IsCountStale { get; }
+
+    /// <summary>The count text's screen-reader name: the count, with "stale" while it is out of date.</summary>
+    public string CountAccessibleName => Count;
+
+    /// <summary>Tooltip explaining a stale count; null while the count is fresh.</summary>
+    public string? CountTip => IsCountStale ? Labels.StaleCountTip : null;
 }

@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -144,13 +145,25 @@ public sealed class SessionSheetTests : FrameHost
     {
         var (window, shell) = await Opened(Claude, details: false);
 
-        var row = InSheet<StackPanel>(window, "SessionCopyChips");
+        var row = InSheet<WrapPanel>(window, "SessionCopyChips");
         Assert.Equal(Orientation.Horizontal, row.Orientation);
         Assert.Equal("SessionRefCopy,SessionAttachCopy", string.Join(',', row.Children.Select(c => c.Name)));
         var shown = InSheet<Border>(window, "SessionAttachText");
         Assert.True(shown.IsEffectivelyVisible);
         Assert.Equal(shell.AgentSheet.AttachText, Heard.Wrapper(shown));
         Assert.Equal(shell.AgentSheet.AttachText, ToolTip.GetTip(InSheet<Button>(window, "SessionAttachCopy")));
+    });
+
+    [Fact]
+    public Task The_attach_command_caps_wrapping_at_two_lines_with_ellipsis_4001() => OnUi(async () =>
+    {
+        var (window, shell) = await Opened(Claude, details: false);
+
+        var box = InSheet<Border>(window, "SessionAttachText");
+        var text = box.GetVisualDescendants().OfType<TextBlock>().Single();
+        Assert.Equal(2, text.MaxLines);
+        Assert.Equal(TextTrimming.CharacterEllipsis, text.TextTrimming);
+        Assert.Equal(shell.AgentSheet.AttachText, ToolTip.GetTip(box));
     });
 
     [Fact]
