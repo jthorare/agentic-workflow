@@ -1,3 +1,4 @@
+using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
@@ -43,4 +44,15 @@ public sealed class ResumeFolderTests
     [InlineData(null, false, "/r/repo/")]
     public void A_launch_from_before_the_record_had_its_worktree_only_with_a_sandbox(string? recorded, bool sandboxed, string expected) =>
         Assert.Equal(expected, LaunchFolders.Of("/r/repo/", _open, recorded, sandboxed));
+
+    [Fact]
+    public void A_history_line_from_before_the_folder_is_still_read()
+    {
+        var line = """{"launchId":"LCH-00000000000000000000000000000001","item":"ITM-00000000000000000000000000000001","mode":"open","target":"codex","sessionId":null,"tabTitle":"sindri","viewer":{"kind":"warp","label":"Warp","outcome":"opened","code":null,"detail":null},"attach":["tmux"],"catalogSource":"builtin","argvHash":"sha256:a","instance":null,"state":null,"attempt":null}"""u8;
+
+        var read = AwJson.Deserialize<LaunchStarted>(line, SliceHarness.Json);
+
+        Assert.True(read.IsSuccess, read.IsError ? read.Error.ToString() : null);
+        Assert.Null(read.Value.Folder);
+    }
 }
