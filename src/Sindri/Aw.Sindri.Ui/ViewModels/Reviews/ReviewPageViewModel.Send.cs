@@ -70,6 +70,11 @@ internal sealed partial class ReviewPageViewModel
     internal async Task SendReview(string verdict, CancellationToken cancellationToken)
     {
         var draft = Draft;
+        if (draft.IsUnread && await ReadBack(draft).ConfigureAwait(true))
+        {
+            return;   // why: nothing is sent that the person has not seen
+        }
+
         var allowed = !IsYours || string.Equals(verdict, "comment", StringComparison.Ordinal);
         if (_url is not { } url || State != ReviewPageState.Ready || !draft.IsIdle || !allowed || draft.Begin(verdict, _head) is not { } send)
         {
@@ -145,7 +150,26 @@ internal sealed partial class ReviewPageViewModel
         }
     }
 
-    private Task KeepDraft(ReviewDraftViewModel draft)
+    // A draft whose stored words could not be read gets them now, before anything is written over them or sent.
+    private async Task<bool> ReadBack(ReviewDraftViewModel draft)
+    {
+        if (_preferences is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            var stored = await _preferences.Load(CancellationToken.None).ConfigureAwait(true);
+            return draft.IsUnread && draft.Recover(stored.ReviewsDrafts?.GetValueOrDefault(draft.Key));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private async Task KeepDraft(ReviewDraftViewModel draft)
     {
         if (ReferenceEquals(_unsaved, draft))
         {
@@ -154,10 +178,15 @@ internal sealed partial class ReviewPageViewModel
 
         if (draft.IsUnread)
         {
-            return Task.CompletedTask;
+            _ = await ReadBack(draft).ConfigureAwait(true);
+        }
+
+        if (draft.IsUnread || _preferences is null)
+        {
+            return;
         }
 
         var (key, stored) = (draft.Key, draft.Stored());
-        return _preferences?.Update(p => p with { ReviewsDrafts = Platform.ReviewDraftPrefs.With(p.ReviewsDrafts, key, stored) }) ?? Task.CompletedTask;
+        await _preferences.Update(p => p with { ReviewsDrafts = Platform.ReviewDraftPrefs.With(p.ReviewsDrafts, key, stored) }).ConfigureAwait(true);
     }
 }

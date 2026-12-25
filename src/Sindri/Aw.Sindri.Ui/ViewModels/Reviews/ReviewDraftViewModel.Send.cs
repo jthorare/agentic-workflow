@@ -9,7 +9,6 @@ internal sealed partial class ReviewDraftViewModel
     private const int MaxTries = 5;
 
     private readonly List<ReviewSend> _tries = [];   // what was sent under one id and had no answer
-    private bool _fresh;   // the send on its way holds something no earlier try did
 
     /// <summary>The review to send; null, with the reason in <see cref="Outcome"/>, when it can't go.</summary>
     internal ReviewSend? Begin(string verdict, string head)
@@ -23,17 +22,7 @@ internal sealed partial class ReviewDraftViewModel
         }
 
         var send = new ReviewSend(verdict, head, _tries is [var first, ..] ? first.Send : Guid.NewGuid().ToString("D"), body, comments);
-        _fresh = !_tries.Exists(t => SameContent(t, send));
-        if (_fresh)
-        {
-            if (_tries.Count == MaxTries)
-            {
-                _tries.RemoveAt(1);   // why: the first try is the likeliest to have arrived
-            }
-
-            _tries.Add(send);
-        }
-
+        Remember(send);
         Outcome = string.Empty;
         return send;
     }
@@ -53,6 +42,23 @@ internal sealed partial class ReviewDraftViewModel
         return body is null && comments == 0 && !string.Equals(verdict, "approve", StringComparison.Ordinal) ? Labels.ReviewNothingToSend : null;
     }
 
+    private void Remember(ReviewSend send)
+    {
+        if (_tries.Exists(t => SameContent(t, send)))
+        {
+            return;
+        }
+
+        if (_tries.Count == MaxTries)
+        {
+            // why: the first try is the likeliest to have arrived, so the second is folded into it: only what both held stays
+            _tries[0] = Common(_tries[0], [_tries[1]]);
+            _tries.RemoveAt(1);
+        }
+
+        _tries.Add(send);
+    }
+
     /// <summary>Takes the answer of <paramref name="send"/>; true when the page should be read again.</summary>
     internal bool Answered(ReviewSend send, Result<ReviewSent> answer)
     {
@@ -64,10 +70,11 @@ internal sealed partial class ReviewDraftViewModel
 
         var outcome = answer.Value.Outcome;
         var already = string.Equals(outcome, "already-sent", StringComparison.Ordinal);
-        var held = string.Equals(outcome, "sent", StringComparison.Ordinal) || (already && !_fresh);
+        // why: GitHub has one of the tries and nobody knows which, so the send is surely there only when every try was this one
+        var held = string.Equals(outcome, "sent", StringComparison.Ordinal) || (already && _tries.TrueForAll(t => SameContent(t, send)));
         if (held || already)
         {
-            Clear(held ? send : InEveryTry(send));
+            Clear(held ? send : Common(send, _tries));
         }
 
         _tries.Clear();   // every answer says whether this id was posted, so it is used up
@@ -104,20 +111,19 @@ internal sealed partial class ReviewDraftViewModel
         }
     }
 
-    // why: GitHub has one of the tries and nobody knows which, so only what all of them held is surely there
-    private ReviewSend InEveryTry(ReviewSend send)
+    // What all the tries held of a send: of two comments with the same words, as many as each try had.
+    private static ReviewSend Common(ReviewSend send, IReadOnlyList<ReviewSend> tries)
     {
         var kept = new List<ReviewCommentSend>();
         foreach (var comment in send.Comments)
         {
-            var already = kept.Count(k => SameComment(k, comment));
-            if (_tries.TrueForAll(t => t.Comments.Count(x => SameComment(x, comment)) > already))
+            if (tries.All(t => t.Comments.Count(x => SameComment(x, comment, t.Head == send.Head)) > kept.Count(k => SameComment(k, comment, t.Head == send.Head))))
             {
                 kept.Add(comment);
             }
         }
 
-        return send with { Body = _tries.TrueForAll(t => string.Equals(t.Body, send.Body, StringComparison.Ordinal)) ? send.Body : null, Comments = kept };
+        return send with { Body = tries.All(t => string.Equals(t.Body, send.Body, StringComparison.Ordinal)) ? send.Body : null, Comments = kept };
     }
 
     private static bool SameContent(ReviewSend a, ReviewSend b) =>

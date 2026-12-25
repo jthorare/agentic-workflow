@@ -144,7 +144,8 @@ internal sealed partial class ReviewDraftViewModel : ObservableObject
     }
 
     /// <summary>The stored draft was read after all: its words go before the ones typed since.</summary>
-    internal void Recover(ReviewDraftPrefs? stored)
+    /// <returns>True when words came back.</returns>
+    internal bool Recover(ReviewDraftPrefs? stored)
     {
         IsUnread = false;
         _tries.InsertRange(0, stored?.Tries ?? []);
@@ -161,7 +162,14 @@ internal sealed partial class ReviewDraftViewModel : ObservableObject
             }
         }
 
+        var words = stored is { Body.Length: > 0 } or { Comments.Count: > 0 };
+        if (words)
+        {
+            Outcome = Labels.ReviewReadBack;
+        }
+
         Changed?.Invoke(this, EventArgs.Empty);
+        return words;
     }
 
     // Each line of the head's version, with the text of the lines above and below it in its hunk.
@@ -207,5 +215,6 @@ internal sealed partial class ReviewDraftViewModel : ObservableObject
     {
         OnChanged(nameof(PendingText));
         Changed?.Invoke(this, EventArgs.Empty);
+        return stored is { Body.Length: > 0 };
     }
 }

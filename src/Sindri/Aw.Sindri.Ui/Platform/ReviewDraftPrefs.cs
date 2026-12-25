@@ -16,13 +16,16 @@ internal sealed record ReviewDraftPrefs(string Body, IReadOnlyList<ReviewDraftCo
     public bool Equals(ReviewDraftPrefs? other) =>
         other is not null && string.Equals(Body, other.Body, StringComparison.Ordinal)
         && (Comments ?? []).SequenceEqual(other.Comments ?? [])
-        && (Tries?.Count ?? 0) == (other.Tries?.Count ?? 0) && (Tries ?? []).Zip(other.Tries ?? []).All(static t => SameTry(t.First, t.Second));
+        && SameTries(Tries, other.Tries);
 
     public override int GetHashCode() => HashCode.Combine(Body, Comments?.Count ?? 0, Tries?.Count ?? 0);
 
     /// <summary>The drafts with <paramref name="pull"/>'s set to <paramref name="draft"/> (newest last), or gone when it is null.</summary>
     internal static Dictionary<string, ReviewDraftPrefs> With(IReadOnlyDictionary<string, ReviewDraftPrefs>? all, string pull, ReviewDraftPrefs? draft) =>
         UiPreferences.WithNewest(all, pull, draft).TakeLast(MaxPulls).ToDictionary(static e => e.Key, static e => e.Value, StringComparer.Ordinal);
+
+    private static bool SameTries(IReadOnlyList<ReviewSend>? a, IReadOnlyList<ReviewSend>? b) =>
+        (a?.Count ?? 0) == (b?.Count ?? 0) && (a ?? []).Zip(b ?? []).All(static t => SameTry(t.First, t.Second));
 
     private static bool SameTry(ReviewSend a, ReviewSend b) => a with { Comments = _none } == b with { Comments = _none } && a.Comments.SequenceEqual(b.Comments);
 }
