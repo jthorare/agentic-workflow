@@ -172,16 +172,20 @@ public sealed class QueueFramesTests : IDisposable
         Settle(window);
 
         var pairs = window.GetVisualDescendants().OfType<StackPanel>().Where(s => s.Orientation == Orientation.Horizontal && s.IsEffectivelyVisible)
-            .Select(s => s.Children.OfType<TextBlock>().Where(b => b.IsEffectivelyVisible).ToList())
+            .Select(s => s.Children.Select(Words).OfType<TextBlock>().Where(b => b.IsEffectivelyVisible).ToList())
             .Where(b => b.Count >= 2 && b[^2].Classes.Contains("body-strong") && b[^1].Classes.Contains("caption"))
             .ToList();
         Assert.True(pairs.Count >= 2, "no label and count pair on the top bar and the Work page");
         Assert.All(pairs, b => Assert.InRange(Centre(b[^1]) - Centre(b[^2]), -1, 1));
     });
 
+    // The top bar's count sits in a box that carries its tooltip and name (#4001): the words are the box's child.
+    private static Control Words(Control child) => child is Border { Child: TextBlock words } box && box.Classes.Contains("nav-count") ? words : child;
+
     // The drawn line's centre, not the box's: a stretched TextBlock draws its line at the top of a taller box, so two stretched
-    // blocks share a box centre wherever their words are (the test passed before the fix). Both sit in one StackPanel, so Bounds share its origin.
-    private static double Centre(TextBlock block) => block.Bounds.Y + (block.TextLayout.Height / 2);
+    // blocks share a box centre wherever their words are (the test passed before the fix). Measured in the pair's StackPanel, which a boxed count is not a direct child of.
+    private static double Centre(TextBlock block) =>
+        block.TranslatePoint(new Point(0, block.TextLayout.Height / 2), block.FindAncestorOfType<StackPanel>()!)!.Value.Y;   // why: every pair is in a StackPanel
 
     [Fact]
     public Task An_empty_queue_shows_the_views_sentence() => OnUi(async () =>
