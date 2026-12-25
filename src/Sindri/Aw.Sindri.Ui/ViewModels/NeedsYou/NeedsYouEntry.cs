@@ -21,6 +21,9 @@ internal sealed record NeedsYouEntry(string Id, NeedsYouUrgency Urgency)
     /// <summary>The id shown at rest and named to screen readers (an item, request or service id); empty when the row shows none.</summary>
     internal string ShownId { get; init; } = "";
 
+    /// <summary>What the cleared notice calls the row: its title, or else its id (#3360).</summary>
+    internal string ClearedLabel => Title.Length > 0 ? Title : ShownId.Length > 0 ? ShownId : Id;
+
     /// <summary>The row's title.</summary>
     internal string Title { get; init; } = "";
 

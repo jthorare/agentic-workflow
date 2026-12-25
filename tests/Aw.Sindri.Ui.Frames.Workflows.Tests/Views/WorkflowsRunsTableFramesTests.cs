@@ -1,5 +1,8 @@
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
@@ -131,5 +134,24 @@ public sealed class WorkflowsRunsTableFramesTests : FrameHost
 
         Assert.False(Visible(window, "RunsCount"), "the filter bar shows over an empty runs list");
         Assert.Empty(ClassVisibles(window, "run-column-head"));
+    });
+
+    // #3360 (#3239 sweep): a run row has one focus stop on its frame like WorkflowRow, not a second stop on its time button, and Enter opens the run.
+    [Fact]
+    public Task A_run_row_has_one_focus_stop_on_its_frame_and_Enter_opens_the_run() => OnUi(async () =>
+    {
+        Server.WorkflowRunAnswers["morning-check@2:3"] = RouteAnswer.Api("workflow-runs-run", "finished");
+        var (window, shell) = await Opened(1440);
+        var row = window.GetVisualDescendants().OfType<Border>().First(b => string.Equals(b.Name, "RunRow", StringComparison.Ordinal) && b.IsEffectivelyVisible);
+        var title = row.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("row-title"));
+
+        Assert.True(row.Focusable);
+        Assert.False(title.Focusable, "the row draws the focus ring, not the time button");
+        Assert.True(row.Focus(NavigationMethod.Tab));
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, keySymbol: null);
+        await Until(window, () => shell.Workflows.IsRun && string.Equals(shell.Workflows.Run.Id, "morning-check@2:3", StringComparison.Ordinal), "Enter on the run row never opened the run");
+
+        Named<Button>(window, "WorkflowsBack").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(window, () => shell.Workflows.IsRuns && window.FocusManager?.GetFocusedElement() is Border focused && string.Equals(focused.Name, "RunRow", StringComparison.Ordinal), "Back never returned focus to the first run row");
     });
 }

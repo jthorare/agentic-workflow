@@ -152,9 +152,10 @@ internal sealed partial class QueueViewModel(ISindriApi api, CatalogViewModel ca
     private void Apply(QueueView view, bool byPill = false)
     {
         var before = Navigable(_scope).Select(r => (r.Id, r.Group)).ToList();
+        var selectedTitle = SelectedId is { } selected && _rows.TryGetValue(selected, out var prev) ? prev.Title : string.Empty;
         _view = view;
         Show();
-        Keep(before, byPill);
+        Keep(before, selectedTitle, byPill);
         Revealed();
         if (_spoken is { } text)
         {

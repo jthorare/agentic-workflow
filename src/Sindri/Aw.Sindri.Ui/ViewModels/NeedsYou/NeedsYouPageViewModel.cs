@@ -112,7 +112,7 @@ internal sealed partial class NeedsYouPageViewModel : ObservableObject
     public bool IsCleared => _cleared is not null;
 
     /// <summary>The cleared card's line.</summary>
-    public string ClearedText => _cleared is { } row ? Labels.Cleared(row.ShownId.Length > 0 ? row.ShownId : row.Id) : "";
+    public string ClearedText => _cleared is { } row ? Labels.Cleared(row.ClearedLabel) : "";
 
     /// <summary>The footer's accessible name: both its words.</summary>
     public string FooterName => FooterRight.Length > 0 ? FooterLeft + ", " + FooterRight : FooterLeft;
