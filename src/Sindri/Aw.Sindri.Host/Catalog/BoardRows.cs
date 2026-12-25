@@ -45,7 +45,7 @@ internal static class BoardRows
         Card("ReleaseCardReply", typeof(ReleaseCardReplyRequest), "/sindri/boards/cards/{card}/reply/release", "sindri board card reply <card> --release <uuid> [--json]"),
         new(ActionId.From("SetStandingInstructions"), typeof(SetStandingInstructionsRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
-            "POST", "/sindri/instructions", ShellRows.Form("sindri instructions set [--board <id>] [--text <text>] [--stdin]"), "pending:W5"),
+            "POST", "/sindri/instructions", ShellRows.Form("sindri instructions set [--board <id>] [--text <text>] [--stdin]"), "pending:W5") { OwnerOnly = true },
         new(ActionId.From("SetBoardMergePermission"), typeof(SetBoardMergePermissionRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/boards/{board}/merge-permission", ShellRows.Form("sindri board merge-permission <board> <permission>"), "pending:W11") { OwnerOnly = true },
