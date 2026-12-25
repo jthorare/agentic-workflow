@@ -116,6 +116,8 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(HomeView))]
 [JsonSerializable(typeof(UsageLimitsView))]
 [JsonSerializable(typeof(HomeRowOne))]
+[JsonSerializable(typeof(Home.DecisionActBody))]
+[JsonSerializable(typeof(Home.DecisionActedView))]
 [JsonSerializable(typeof(HomeDoneView))]
 [JsonSerializable(typeof(Memory.MemoryList))]
 [JsonSerializable(typeof(Memory.MemoryCreated))]

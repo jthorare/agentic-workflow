@@ -19,7 +19,7 @@ internal sealed partial class BoardHubViewModel
     private bool IsStoredCard => SelectedCard is { Id: var id } && id.StartsWith("crd_", StringComparison.Ordinal);
 
     /// <summary>True when the box is offered: a card with no live terminal, or with a question its terminal can't answer (issue 5956).</summary>
-    public bool ShowReply => IsStoredCard && (!HasLiveTerminal || (HasReplyQuestion && _replyDetail?.Reply?.InTerminal == false));
+    public bool ShowReply => IsStoredCard && !(Decision.HasAsk && HasReplyQuestion) && (!HasLiveTerminal || (HasReplyQuestion && _replyDetail?.Reply?.InTerminal == false));
 
     /// <summary>The text being written, kept per card.</summary>
     public string ReplyDraft
