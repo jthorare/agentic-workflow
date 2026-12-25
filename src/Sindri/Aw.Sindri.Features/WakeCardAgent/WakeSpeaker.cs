@@ -14,7 +14,4 @@ internal sealed record WakeSpeaker(CallerContext Caller, bool Person)
     internal string Source(string asked) => Person && IsPersonWord(asked) ? (Caller.Class == CallerClass.RemoteHuman ? Phone : Owner) : asked;
 
     internal static bool IsPersonWord(string source) => string.Equals(source, Owner, StringComparison.Ordinal) || string.Equals(source, Phone, StringComparison.Ordinal);
-
-    internal static bool IsPerson(CallerContext caller) =>
-        caller is { Class: CallerClass.Human, IsMate: false } or { Class: CallerClass.RemoteHuman, RemoteDevice: not null };
 }

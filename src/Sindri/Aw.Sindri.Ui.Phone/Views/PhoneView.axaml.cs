@@ -15,6 +15,7 @@ internal sealed partial class PhoneView : UserControl
     private readonly Finger _finger;
     private IInputPane? _keyboard;
     private bool _closed;
+    private IDisposable? _away;
     private double _covered;
 
     public PhoneView()
@@ -104,11 +105,27 @@ internal sealed partial class PhoneView : UserControl
     private void OnTapped(object? sender, TappedEventArgs e)
     {
         // why: the source too, for a button that hid itself on this very tap, as the paste question's do
-        if (Classes.Contains("typing") && !IsControl(e.Source as Visual) && !this.GetVisualsAt(e.GetPosition(this)).Any(IsControl))
+        if (!Classes.Contains("typing") || IsControl(e.Source as Visual) || this.GetVisualsAt(e.GetPosition(this)).Any(IsControl))
         {
-            _ = TopLevel.GetTopLevel(this)?.FocusManager?.Focus(element: null);
-            _closed = true;
+            return;
         }
+
+        // why: a second tap on words copies one of them, and the page must not have moved by then
+        if (e.Source is SelectableTextBlock)
+        {
+            var wait = this.GetPlatformSettings()?.GetDoubleTapTime(e.Pointer.Type) ?? TimeSpan.FromMilliseconds(500);
+            _away = DispatcherTimer.RunOnce(PutKeyboardAway, wait);
+        }
+        else
+        {
+            PutKeyboardAway();
+        }
+    }
+
+    private void PutKeyboardAway()
+    {
+        _ = TopLevel.GetTopLevel(this)?.FocusManager?.Focus(element: null);
+        _closed = true;
     }
 
     // why: the page moves as the keyboard goes, so the second tap of a double tap can find a button under the finger that was not there: it
@@ -121,6 +138,7 @@ internal sealed partial class PhoneView : UserControl
         }
 
         _closed = false;
+        _away?.Dispose();
     }
 
     private static bool IsControl(Visual? visual) => visual?.GetSelfAndVisualAncestors().Any(static v => v is Button or TextBox) == true;

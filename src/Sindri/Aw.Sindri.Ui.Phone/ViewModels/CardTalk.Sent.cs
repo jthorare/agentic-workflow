@@ -57,8 +57,8 @@ internal sealed partial class CardTalk
         // why: this id waits with another text, so this one can only go under a new id
         var taken = Is(error.Code, "SND-WAKE-005");
         var why = BoardText.Clean(error.Message);
-        _try.Refused(taken || CardLabels.IsRuled(why));
-        Note = taken ? CardLabels.TakenId : CardLabels.NotSent(why);
+        _try.Refused(taken || CardLabels.IsRuled(error.Code, why));
+        Note = taken ? CardLabels.TakenId : CardLabels.NotSent(error.Code, why);
     }
 
     private void Queued(string id, string text, string? note)
@@ -101,7 +101,7 @@ internal sealed partial class CardTalk
                 return;
             }
 
-            Freed(unsure);
+            Freed(unsure, CardLabels.Unlisted);
             Forget(unsure);
         }
 
@@ -151,7 +151,7 @@ internal sealed partial class CardTalk
     }
 
     // Sindri takes a released text only under a new id.
-    private void Freed(string id)
+    private void Freed(string id, string note)
     {
         var text = _queued.Remove(id, out var queued) ? queued : _try.Text(id);
         _try.Settle(id);
@@ -162,7 +162,7 @@ internal sealed partial class CardTalk
 
         if (text is not null || Is(Note, CardLabels.ReleaseNoAnswer))
         {
-            Note = CardLabels.Released;
+            Note = note;
         }
     }
 
@@ -202,7 +202,7 @@ internal sealed partial class CardTalk
         }
         else
         {
-            Freed(reply);
+            Freed(reply, CardLabels.Released);
             Forget(reply);
             NoDoubt(reply);
             Note = CardLabels.Released;
