@@ -224,6 +224,10 @@ jobs:
         # tests/ui-checks/phone-host is not in the solution, so a changed interface broke it unseen (#5911). It restores
         # itself, in locked mode.
         run: dotnet build tests/ui-checks/phone-host --configuration Release
+      - name: An empty commit compiles nothing again
+        if: steps.sln.outputs.run == 'true'
+        # The commit id in every assembly made each commit and merge recompile the whole solution (#6399). Three small projects, in a clone.
+        run: scripts/check-commit-recompile.sh
       - name: Fetch the pinned Temporal binaries
         if: steps.sln.outputs.run == 'true'
         # binaries.lock (engine spec rev 8 §0): the Sindri integration tests start the dev server (temporal) and the
