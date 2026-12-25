@@ -80,7 +80,6 @@ public sealed class ProjectsFreshnessViewTests : FrameHost
         Assert.Contains("accent-link", editButton.Classes, StringComparer.Ordinal);
 
         row.BeginEdit();
-        row.Draft = "unsaved draft";
         await Until(window, () => Visible(notes, "ProjectNotesBox"), "the notes box never showed");
         Assert.False(Visible(notes, "ProjectNotesCounter"));
         var box = Named<TextBox>(notes, "ProjectNotesBox");
@@ -91,4 +90,28 @@ public sealed class ProjectsFreshnessViewTests : FrameHost
         Assert.Equal((false, true), (row.IsEditing, shell.IsSheetOpen));
         await Until(window, () => editButton.IsFocused, "focus never returned to Edit notes");
     });
+
+    [Fact]
+    public Task Escape_in_the_notes_editor_keeps_typed_text_and_the_open_box() => OnUi(async () =>
+    {
+        var (window, shell) = await Connected();
+        shell.Projects.SetView(ProjectView.All);
+        shell.GoTo(PageId.Projects);
+        await Until(window, () => !shell.Projects.IsLoading, "the Projects page never read the list");
+        var row = shell.Projects.Groups.SelectMany(g => g.Cards).First(c => string.Equals(c.Name, "Checkout rewrite", StringComparison.Ordinal));
+        shell.Projects.RequestOpen(row.Link);
+        await Until(window, () => shell.ProjectSheet.IsShown && window.GetVisualDescendants().OfType<ProjectNotesEditor>().Any(n => n.IsEffectivelyVisible), "the sheet never drew its notes area");
+        var notes = window.GetVisualDescendants().OfType<ProjectNotesEditor>().First(n => n.IsEffectivelyVisible);
+
+        row.BeginEdit();
+        row.Draft = "unsaved draft";
+        await Until(window, () => Visible(notes, "ProjectNotesBox"), "the notes box never showed");
+        var box = Named<TextBox>(notes, "ProjectNotesBox");
+        _ = box.Focus(NavigationMethod.Tab);
+        box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = box });
+        Settle(window);
+
+        Assert.Equal((true, "unsaved draft", true), (row.IsEditing, row.Draft, shell.IsSheetOpen));
+    });
 }
+

@@ -31,8 +31,13 @@ internal sealed partial class ProjectNotesEditor : UserControl
 
         if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && DataContext is ProjectCardViewModel { IsEditing: true } card)
         {
-            card.CancelEdit();
             e.Handled = true;
+            if (card.IsSaving || !string.Equals(card.Draft, card.NotesText, StringComparison.Ordinal))
+            {
+                return;   // why: Escape never drops typed text, nor the text of a save that may still fail; Cancel does
+            }
+
+            card.CancelEdit();
             Dispatcher.UIThread.Post(() => _ = ProjectNotesEdit.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
         }
     }
