@@ -140,6 +140,23 @@ public sealed class TickProjectUpdatesTests
         Assert.Equal(0, world.ProjectUpdateStore.Puts);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_purge_during_the_updates_read_leaves_nothing_of_that_read_behind(bool readFails)
+    {
+        using var world = Rig(LinearSourceIds.Projects, "linear:project/p1");
+        world.ProjectUpdates.Answer = readFails ? ContextErrors.SourceUnavailable.With("Linear is down") : new[] { _update };
+        world.ProjectUpdates.DuringRead = async () =>
+            Assert.True((await world.Service<RecordFeedSync>().Exclusive(LinearSourceIds.Projects, static () => ValueTask.FromResult<Result<bool>>(true))).IsSuccess);
+
+        var report = await Tick(world);
+
+        Assert.Null(Assert.Single(report.Value.Sources).Code);
+        Assert.Empty((await world.ProjectUpdateStore.ForProject(_p1, 5, Ct)).Value);
+        Assert.Null((await world.Records.LastOutcome(LinearSourceIds.Projects, Ct)).Value?.Code);
+    }
+
     [Fact]
     public async Task The_next_tick_that_reads_well_clears_the_code()
     {

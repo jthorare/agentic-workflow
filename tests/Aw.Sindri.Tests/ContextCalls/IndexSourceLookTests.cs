@@ -83,6 +83,12 @@ public sealed class IndexSourceLookTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void An_idle_source_whose_step_failed_says_so_and_not_that_it_found_nothing() =>
+        Assert.Equal(
+            new HealthProblem("SND-CONTEXT-071", "library: a step after its last pull failed", "the library source needs a look"),
+            IndexSourceLook.Problem(_sources["idle, records, but a step of the last tick failed"], TimeSpan.Zero, _now));
+
+    [Fact, Trait("Lane", "unit")]
     public void A_source_past_the_first_pass_limit_is_a_problem_with_the_limit_words_and_none_while_the_run_time_is_zero()
     {
         var fresh = Idle(lastSync: null, records: 0, lastCommit: null);
