@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
 using Aw.RemoteLink.Tests.Support;
@@ -167,23 +168,31 @@ public sealed class UnlockReconnectTests
         Assert.Equal(at, f.Clock.GetUtcNow());
     }
 
-    [Fact]
-    public async Task After_the_tries_run_out_the_next_return_starts_them_again()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task After_the_tries_run_out_a_return_or_a_changed_network_starts_them_again(bool changedNetwork)
     {
         var f = await Unlocked(static f => f.Machine.Reachable = false, reconnectTries: 3);
         await using var link = f.Link;
         await f.Until(() => f.Link.State.Phase == LinkPhase.Failed);
         Assert.Equal((LinkFailure.ConnectionLost, LinkFailure.Unreachable), (f.Link.State.Failure, f.Link.State.LastTry));
 
-        // Given up: no timer and no changed network dials from here.
+        // Given up: no timer dials from here.
         var opens = f.Transport.Opens;
-        _ = f.Link.NetworkChanged();
         f.Clock.Advance(TimeSpan.FromMinutes(10));
         await Settle();
         Assert.Equal((LinkPhase.Failed, opens), (f.Link.State.Phase, f.Transport.Opens));
 
-        _ = f.Link.Suspend();
-        _ = f.Link.Resume();
+        if (changedNetwork)
+        {
+            _ = f.Link.NetworkChanged();
+        }
+        else
+        {
+            _ = f.Link.Suspend();
+            _ = f.Link.Resume();
+        }
 
         await f.Until(() => f.Link.State.Phase == LinkPhase.Reconnecting);
         f.Machine.Reachable = true;
@@ -232,21 +241,28 @@ public sealed class UnlockReconnectTests
         Assert.DoesNotContain(LinkPhase.Reconnecting, f.Phases.Skip(phases));
     }
 
-    // why: the person asked for this connect, so what was up before it counts no more
+    // why: a plain connect asks for the same link as before, so what was up before it still counts
     [Fact]
-    public async Task A_lock_before_a_new_connect_ended_leaves_one_dial_at_the_unlock_and_no_tries()
+    public async Task A_lock_before_a_new_connect_ended_goes_on_trying_after_the_unlock()
     {
-        var f = new LinkFixture();
-        _ = await f.Connected();
+        var f = await LockedDuring(static link => link.Connect(LinkFixture.Ct));
         await using var link = f.Link;
-        _ = await f.Link.Disconnect();
-        f.Rig.Gate.PauseAt(FakeStep.Open, skip: f.Transport.Opens, once: true);
-        var connect = f.Link.Connect(LinkFixture.Ct);
-        await f.Rig.Gate.Reached(FakeStep.Open).WaitAsync(LinkFixture.Ct);
-        _ = f.Link.Suspend();
-        _ = await f.Link.Disconnect();
-        _ = await connect;
-        f.Machine.Reachable = false;
+
+        _ = f.Link.Resume();
+        await LinkFixture.Eventually(() => f.Link.State.Phase == LinkPhase.Reconnecting);
+        f.Machine.Reachable = true;
+
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
+    }
+
+    // why: these put something new on the computer, so what was up before them counts no more
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_lock_before_a_pair_or_an_install_ended_leaves_one_dial_at_the_unlock(bool install)
+    {
+        var f = await LockedDuring(link => install ? link.InstallKey(new LinkPassword("correct-horse-battery"), LinkFixture.Ct) : link.PairAgain(LinkFixture.Ct));
+        await using var link = f.Link;
         var opens = f.Transport.Opens;
 
         _ = f.Link.Resume();
@@ -315,6 +331,22 @@ public sealed class UnlockReconnectTests
         away(f);
         _ = f.Link.Resume();
         await LinkFixture.Eventually(() => f.Link.State.Phase == LinkPhase.Reconnecting);
+        return f;
+    }
+
+    // Connected, disconnected, and then the app locks while a new call is at its first open. The computer is gone from here on.
+    private static async Task<LinkFixture> LockedDuring(Func<ComputerLink, ValueTask<Result<LinkState>>> call)
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        _ = await f.Link.Disconnect();
+        f.Rig.Gate.PauseAt(FakeStep.Open, skip: f.Transport.Opens, once: true);
+        var calling = call(f.Link);
+        await f.Rig.Gate.Reached(FakeStep.Open).WaitAsync(LinkFixture.Ct);
+        _ = f.Link.Suspend();
+        _ = await f.Link.Disconnect();
+        _ = await calling;
+        f.Machine.Reachable = false;
         return f;
     }
 
