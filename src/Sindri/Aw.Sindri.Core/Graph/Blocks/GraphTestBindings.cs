@@ -46,5 +46,6 @@ public static class GraphTestBindings
         typeof(Forge.IPullRequests),
         typeof(Remote.IOwnerDevices),
         typeof(Boards.IOpenPrIndex),   // reads stored pull request records
+        typeof(Boards.IGitHubIssueBodyReader),   // reads one issue's text from GitHub
     };
 }

@@ -1,3 +1,5 @@
+using Aw.Sindri.Infrastructure.Processes;
+
 namespace Aw.Sindri.Infrastructure.Sessions;
 
 /// <summary>The macOS sources wired to the real tools.</summary>

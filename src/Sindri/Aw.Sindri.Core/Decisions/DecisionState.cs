@@ -7,11 +7,11 @@ namespace Aw.Sindri.Core.Decisions;
 [JsonConverter(typeof(StrictEnumConverter<DecisionState>))]
 public enum DecisionState
 {
-    /// <summary>Waiting for a human.</summary>
+    /// <summary>Waiting for an answer.</summary>
     [JsonStringEnumMemberName("pending")]
     Pending,
 
-    /// <summary>A human chose an option.</summary>
+    /// <summary>The owner or a session chose an option.</summary>
     [JsonStringEnumMemberName("decided")]
     Decided,
 

@@ -18,11 +18,11 @@ internal sealed record RunsFilter(IReadOnlyList<WorkflowRunStatus> Statuses, Dat
 {
     private const string Words = "running, ended, succeeded, failed, cancelled, queued or waiting";
 
-    // why: 'running' is a run in flight, as the runs table's filter means it; 'ended' is the table's word for a run that succeeded
+    // why: 'running' is a run in flight, as the runs table's filter means it; 'ended' is a run that is over, however it ended (#4469)
     private static readonly Dictionary<string, WorkflowRunStatus[]> _words = new(StringComparer.Ordinal)
     {
         ["running"] = [WorkflowRunStatus.Queued, WorkflowRunStatus.Running, WorkflowRunStatus.Waiting],
-        ["ended"] = [WorkflowRunStatus.Succeeded],
+        ["ended"] = [WorkflowRunStatus.Succeeded, WorkflowRunStatus.Failed, WorkflowRunStatus.Cancelled],
         ["succeeded"] = [WorkflowRunStatus.Succeeded],
         ["failed"] = [WorkflowRunStatus.Failed],
         ["cancelled"] = [WorkflowRunStatus.Cancelled],
@@ -38,7 +38,7 @@ internal sealed record RunsFilter(IReadOnlyList<WorkflowRunStatus> Statuses, Dat
     public static RunsFilter None { get; } = new([], Since: null, Until: null, Before: null);
 
     /// <summary>Reads the four filter values as a caller sent them; each may be null or empty for none.</summary>
-    /// <param name="status">A comma-separated list of 'running' (queued, running or waiting), 'ended' or 'succeeded', 'failed', 'cancelled', 'queued' or 'waiting'.</param>
+    /// <param name="status">A comma-separated list of 'running' (queued, running or waiting), 'ended' (succeeded, failed or cancelled), 'succeeded', 'failed', 'cancelled', 'queued' or 'waiting'.</param>
     /// <param name="since">An ISO-8601 instant ('2026-11-23T07:00:00Z'; a date alone is its midnight UTC).</param>
     /// <param name="until">An ISO-8601 instant, not before <paramref name="since"/>.</param>
     /// <param name="before">A run id, '&lt;slug&gt;@&lt;revision&gt;:&lt;occurrence&gt;'.</param>
