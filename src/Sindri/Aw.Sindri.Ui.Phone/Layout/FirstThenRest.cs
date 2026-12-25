@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace Aw.Sindri.Ui.Phone.Layout;
 
@@ -26,6 +27,9 @@ internal sealed class FirstThenRest : Panel
 
     // why: whether the page was scrolled down when typing or a resize stopped it being long, so that it goes there again
     private bool _wasDown;
+
+    // why: the screen got another height since the last measure, as when the keyboard comes
+    private bool _resized;
 
     static FirstThenRest()
     {
@@ -57,7 +61,7 @@ internal sealed class FirstThenRest : Panel
         {
             if (!field.Equals(value))
             {
-                field = value;
+                (field, _resized) = (value, true);
                 InvalidateMeasure();
             }
         }
@@ -125,7 +129,7 @@ internal sealed class FirstThenRest : Panel
     // why: a page of two keeps a handle of its first part in sight; with a third part, that one is what a finger finds
     private static double TallRest(bool two, double page, double space) => Math.Max(Least, two ? page - Handle : space);
 
-    private static void Stand(ScrollViewer? page, bool atEnd)
+    private static void Stand(ScrollViewer? page, bool atEnd, TextBox? typed)
     {
         if (page is null)
         {
@@ -134,11 +138,16 @@ internal sealed class FirstThenRest : Panel
 
         // why: a real number: an offset of infinity is kept, and applied when the page grows later
         page.Offset = atEnd ? new Vector(0, Math.Max(0, page.Extent.Height - page.Viewport.Height)) : default;
+
+        // why: the list around the box stops the request before the page hears it, so the page went to the list first
+        typed?.BringIntoView();
     }
 
     // why: a box that is typed in, or the opened phone, takes the scrolling away for a while, and the person was at the box or the list
     private void Keep(bool wasLong, double high)
     {
+        var resized = _resized;
+        _resized = false;
         if (high <= 0)
         {
             _wasDown = false;
@@ -147,13 +156,25 @@ internal sealed class FirstThenRest : Panel
         {
             _wasDown = Parent is ScrollViewer { Offset.Y: > 0.5 };
         }
-        else if (!wasLong && _long)
+        else if (_long)
         {
-            // why: after the layout, so that an offset the short page was asked for, which shows only now, is replaced too
-            var atEnd = _wasDown;
-            _wasDown = false;
-            Dispatcher.UIThread.Post(() => Stand(Parent as ScrollViewer, atEnd), DispatcherPriority.Background);
+            Place(!wasLong, resized);
         }
+    }
+
+    // why: a page that became long starts at its top, but never takes the box that is typed in off the screen
+    private void Place(bool became, bool resized)
+    {
+        var typed = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox box && this.IsVisualAncestorOf(box) ? box : null;
+        if (!became && !(resized && typed is not null))
+        {
+            return;
+        }
+
+        // why: after the layout, so that an offset the short page was asked for, which shows only now, is replaced too
+        var atEnd = _wasDown || typed is not null;
+        _wasDown = false;
+        Dispatcher.UIThread.Post(() => Stand(Parent as ScrollViewer, atEnd, typed), DispatcherPriority.Background);
     }
 
     // the first part's height, and whether it leads a page that scrolls
