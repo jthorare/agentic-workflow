@@ -50,6 +50,31 @@ internal static class CardLabels
 
     internal const string TapAgain = "Not sent yet. Another agent works on this card now. Tap Send again to send your text to it.";
 
+    internal const string TookBack = "Taken back. It was not sent.";
+
+    internal const string OnItsWay = "Not taken back, because it is already on its way to the agent.";
+
+    internal const string TakeBackNoAnswer = "The computer didn't answer, so this phone doesn't know yet whether it was taken back.";
+
+    internal const string StillWaits = "Not taken back. It still waits.";
+
+    internal const string CanWait = "No agent is running. Your message waits until the agent takes it.";
+
+    internal const string TapAgainUnseen = "You wrote this before the card showed its agent. Press Send again to send it to this agent.";
+
+    internal const string NotKnown = "Sindri doesn't say whether this message arrived. Look at the terminal before you send it again.";
+
+    internal const string FromComputer = "From the computer";
+
+    internal const string Earlier = "Your earlier reply";
+
+    internal const string Foreign = "A reply you took back";
+
+    /// <summary>Why a waiting reply wasn't taken back.</summary>
+    /// <param name="why">What Sindri says.</param>
+    /// <returns>A sentence.</returns>
+    internal static string NotTakenBack(string why) => $"Not taken back. {why}";
+
     /// <summary>Where a reply goes, or why none can be sent.</summary>
     /// <param name="state">What Sindri says, or null before the first read.</param>
     /// <param name="typed">Whether the box shows.</param>
@@ -62,6 +87,7 @@ internal static class CardLabels
         { Availability: "ready" } => another ? AnotherAgent : ToTerminal,
         { Availability: "busy" } => Busy,
         { Availability: "uncertain" } => Uncertain,
+        { CanWait: true } => CanWait,
         _ => BoardText.Clean(state.Reason ?? "This card has no agent to reply to."),
     };
 
