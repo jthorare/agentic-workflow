@@ -243,6 +243,7 @@ public sealed class CardRunProgressTests
         _ = await _runStore.Insert(new WorkflowRun(runId, _wfId, Revision: 1, trigger, WorkflowRunStatus.Failed, Outputs: null, Error: "boom", ItemId: null, now, now), Token);
         _ = await _runStore.RecordNodeRun(new NodeRun(runId, NodeId.From("outcome"), 0, NodeRunStatus.Succeeded, Input: null, """{"kind":"stopped","text":"Nothing was built.","by":"person"}""", Truncated: false, Error: null, Usage: null, StartedAt: now, EndedAt: now), Token);
         await _h.Fold(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(runId, _wfId, Revision: 1, trigger, "owner", WorkflowRunMode.Live));
+        await _h.Fold(EventTypes.WorkflowRunFinished, new WorkflowRunFinishedPayload(runId, "failed", "boom", "owner", WorkflowRunMode.Live));
 
         var run = await OnlyCardRun();
 
