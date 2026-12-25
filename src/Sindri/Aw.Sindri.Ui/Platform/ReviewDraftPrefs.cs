@@ -4,9 +4,9 @@ namespace Aw.Sindri.Ui.Platform;
 
 /// <summary>A review not sent yet (issue 3099): the person's words, and every try of a send that had no answer, so that it is never posted twice.</summary>
 /// <param name="Body">The review's text.</param>
-/// <param name="Comments">The line comments.</param>
+/// <param name="Comments">The line comments; null when there is none. Optional, because a draft stored before there were comments has none.</param>
 /// <param name="Tries">What was sent under one id without an answer, oldest first; null when there is none.</param>
-internal sealed record ReviewDraftPrefs(string Body, IReadOnlyList<ReviewDraftCommentPrefs> Comments, IReadOnlyList<ReviewSend>? Tries = null)
+internal sealed record ReviewDraftPrefs(string Body, IReadOnlyList<ReviewDraftCommentPrefs>? Comments = null, IReadOnlyList<ReviewSend>? Tries = null)
 {
     /// <summary>The most PRs with a draft kept (the oldest go first).</summary>
     internal const int MaxPulls = 50;
@@ -15,10 +15,10 @@ internal sealed record ReviewDraftPrefs(string Body, IReadOnlyList<ReviewDraftCo
 
     public bool Equals(ReviewDraftPrefs? other) =>
         other is not null && string.Equals(Body, other.Body, StringComparison.Ordinal)
-        && Comments.SequenceEqual(other.Comments)
+        && (Comments ?? []).SequenceEqual(other.Comments ?? [])
         && (Tries?.Count ?? 0) == (other.Tries?.Count ?? 0) && (Tries ?? []).Zip(other.Tries ?? []).All(static t => SameTry(t.First, t.Second));
 
-    public override int GetHashCode() => HashCode.Combine(Body, Comments.Count, Tries?.Count);
+    public override int GetHashCode() => HashCode.Combine(Body, Comments?.Count ?? 0, Tries?.Count ?? 0);
 
     /// <summary>The drafts with <paramref name="pull"/>'s set to <paramref name="draft"/> (newest last), or gone when it is null.</summary>
     internal static Dictionary<string, ReviewDraftPrefs> With(IReadOnlyDictionary<string, ReviewDraftPrefs>? all, string pull, ReviewDraftPrefs? draft) =>

@@ -34,7 +34,8 @@ internal sealed partial class ReviewPageViewModel
             return;
         }
 
-        _ = Draft.On(line.Path, line);
+        var file = Diff.Groups.SelectMany(static g => g.Files).First(f => string.Equals(f.Path, line.Path, StringComparison.Ordinal));
+        _ = Draft.On(file, line, _head);
         Focus = new ReviewFocus(ReviewFocusRegion.Comment, line.Key);
     }
 
@@ -50,8 +51,17 @@ internal sealed partial class ReviewPageViewModel
         Focus = line is null ? Focus : new ReviewFocus(ReviewFocusRegion.DiffLine, line.Key);
     }
 
-    /// <summary>Removes an unsent comment.</summary>
-    internal void RemoveComment(ReviewDraftCommentViewModel comment) => Draft.Remove(comment);
+    /// <summary>Removes an unsent comment; focus goes back to its line.</summary>
+    internal void RemoveComment(ReviewDraftCommentViewModel comment)
+    {
+        var line = comment.On;
+        Draft.Remove(comment);
+        if (line is not null)
+        {
+            Focus = ReviewFocus.None;   // why: the same focus as before would not be noticed
+            Focus = new ReviewFocus(ReviewFocusRegion.DiffLine, line.Key);
+        }
+    }
 
     /// <summary>Sends the draft as one review. A press while one is on its way does nothing.</summary>
     /// <param name="verdict">approve, request-changes or comment.</param>
@@ -104,7 +114,14 @@ internal sealed partial class ReviewPageViewModel
         }
 
         Draft = draft;
-        draft.Attach(Diff.Groups.SelectMany(static g => g.Files));
+        if (Diff.State is ReviewPanelState.Ready or ReviewPanelState.Empty)
+        {
+            draft.Attach(Diff.Groups.SelectMany(static g => g.Files), head);
+        }
+        else
+        {
+            draft.Detach();
+        }
     }
 
     // why: each write rewrites and syncs the whole preferences file, so typing waits for a pause

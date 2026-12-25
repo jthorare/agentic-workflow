@@ -16,9 +16,9 @@ internal sealed partial class ReviewDraftViewModel
     {
         var comments = _comments.Where(static c => c.IsWritten).Select(static c => new ReviewCommentSend(c.Path, c.Line, c.Body)).ToList();
         var body = string.IsNullOrWhiteSpace(Body) ? null : Body;
-        if (HasAdrift || (body is null && comments.Count == 0 && !string.Equals(verdict, "approve", StringComparison.Ordinal)))
+        if (Refusal(verdict, body, comments.Count) is { } refusal)
         {
-            Outcome = HasAdrift ? Labels.ReviewAdrift : Labels.ReviewNothingToSend;
+            Outcome = refusal;
             return null;
         }
 
@@ -36,6 +36,21 @@ internal sealed partial class ReviewDraftViewModel
 
         Outcome = string.Empty;
         return send;
+    }
+
+    private string? Refusal(string verdict, string? body, int comments)
+    {
+        if (HasAdrift)
+        {
+            return Labels.ReviewAdrift;
+        }
+
+        if (_noDiff && comments > 0)
+        {
+            return Labels.ReviewDiffUnread;
+        }
+
+        return body is null && comments == 0 && !string.Equals(verdict, "approve", StringComparison.Ordinal) ? Labels.ReviewNothingToSend : null;
     }
 
     /// <summary>Takes the answer of <paramref name="send"/>; true when the page should be read again.</summary>
@@ -78,18 +93,32 @@ internal sealed partial class ReviewDraftViewModel
             Body = string.Empty;
         }
 
-        foreach (var comment in _comments.Where(c => send.Comments.Contains(new ReviewCommentSend(c.Path, c.Line, c.Body))).ToList())
+        // one draft comment per sent one, the one on its line first: a newer read may have moved it since
+        foreach (var sent in send.Comments)
         {
-            Remove(comment);
+            var same = _comments.FindAll(c => SameComment(new ReviewCommentSend(c.Path, c.Line, c.Body), sent));
+            if ((same.Find(c => c.Line == sent.Line) ?? (same is [var any, ..] ? any : null)) is { } held)
+            {
+                Remove(held);
+            }
         }
     }
 
     // why: GitHub has one of the tries and nobody knows which, so only what all of them held is surely there
-    private ReviewSend InEveryTry(ReviewSend send) => send with
+    private ReviewSend InEveryTry(ReviewSend send)
     {
-        Body = _tries.TrueForAll(t => string.Equals(t.Body, send.Body, StringComparison.Ordinal)) ? send.Body : null,
-        Comments = [.. send.Comments.Where(c => _tries.TrueForAll(t => t.Comments.Any(x => SameComment(x, c))))],
-    };
+        var kept = new List<ReviewCommentSend>();
+        foreach (var comment in send.Comments)
+        {
+            var already = kept.Count(k => SameComment(k, comment));
+            if (_tries.TrueForAll(t => t.Comments.Count(x => SameComment(x, comment)) > already))
+            {
+                kept.Add(comment);
+            }
+        }
+
+        return send with { Body = _tries.TrueForAll(t => string.Equals(t.Body, send.Body, StringComparison.Ordinal)) ? send.Body : null, Comments = kept };
+    }
 
     private static bool SameContent(ReviewSend a, ReviewSend b) =>
         string.Equals(a.Verdict, b.Verdict, StringComparison.Ordinal) && string.Equals(a.Head, b.Head, StringComparison.Ordinal) && string.Equals(a.Body, b.Body, StringComparison.Ordinal)

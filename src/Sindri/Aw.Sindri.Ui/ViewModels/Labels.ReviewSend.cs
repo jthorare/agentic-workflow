@@ -13,6 +13,7 @@ internal static partial class Labels
     internal const string ReviewLineRefused = "GitHub refused a line comment, so nothing was sent. Your text is still here.";
     internal const string ReviewNothingToSend = "Write something, or comment on a line first.";
     internal const string ReviewAdrift = "These comments no longer match a line. Copy what you need and remove them, then send.";
+    internal const string ReviewDiffUnread = "The diff couldn't be read, so your line comments can't be sent. Reload and send again.";
 
     internal static string ReviewNotSent(string why) => $"Not sent. {why} Your text is still here.";
 
