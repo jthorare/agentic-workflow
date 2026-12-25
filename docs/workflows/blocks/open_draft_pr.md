@@ -28,6 +28,17 @@ The node has no field for a repository, a branch, a base or a commit. Sindri fin
 
 The pull request is always a draft. The step can't mark it ready and can't merge it.
 
+## The card
+
+After the pull request is open, Sindri shows it on the card:
+
+- The pull request is the card's main link.
+- With Auto-move on, a card that is left of `Drafts` moves to `Drafts`.
+- With Auto-move off, the card stays. It says that its draft pull request is open.
+- A run that a column's binding started only links. The binding decides where the card goes.
+
+A card that refuses the write (hands-off, removed, or the pull request belongs to other work) does not fail the step. The pull request stays open.
+
 ## What the step needs
 
 - The profile allows the push: `sandbox.repos.<repo>.allowPush: true`. Without it the step fails and names the key.

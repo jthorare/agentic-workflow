@@ -58,6 +58,7 @@ public static class BoardAutoMoveReasons
         DoneWithoutCode => "Done without code: the run finished without a pull request, so this card stayed here. Open the run for the summary, then move it by hand.",
         NotDone => "Auto-move left this card here: its workflow ended without doing the work. Open the run for why.",
         BindingChanged => "Auto-move left this card here: the column's workflow binding changed while its workflow ran.",
+        PullRequestOpen => $"Its draft pull request is open. Auto-move is off for this board, so this card didn't go to {column}.",
         ChainStopped => $"Auto-move stopped: this card already went through {column} on its own since a person last moved it. Move it by hand to start again.",
         _ => null,
     };
