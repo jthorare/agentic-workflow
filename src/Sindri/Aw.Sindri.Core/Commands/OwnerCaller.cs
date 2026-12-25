@@ -8,6 +8,12 @@ namespace Aw.Sindri.Core.Commands;
 /// </summary>
 public static class OwnerCaller
 {
+    /// <summary>Whether the caller is a person: the owner at this computer (not the home Mate) or a paired device.</summary>
+    /// <param name="caller">The caller.</param>
+    /// <returns>True for a person.</returns>
+    public static bool IsPerson(CallerContext caller) =>
+        caller is { Class: CallerClass.Human, IsMate: false } or { Class: CallerClass.RemoteHuman, RemoteDevice: not null };
+
     /// <summary>SND-AUTH-002 when <paramref name="callers"/>' caller is not a person or an agent session.</summary>
     /// <param name="callers">The caller of the code running now.</param>
     /// <param name="what">The command, in words ("restarting Sindri").</param>
