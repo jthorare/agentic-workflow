@@ -48,6 +48,8 @@ public sealed class LiveWallEmptyStateTests : IDisposable
 
         Assert.Equal(title, wall.EmptyTitle);
         Assert.Contains("sindri session bind", wall.EmptyText, StringComparison.Ordinal);
+        Assert.Contains("that Sindri started, or one in Rex", wall.EmptyText, StringComparison.Ordinal);   // no other session can bind
+        Assert.Contains("--rex-block \"$REX_BLOCK\"", wall.EmptyText, StringComparison.Ordinal);
     }
 
     [Fact]
