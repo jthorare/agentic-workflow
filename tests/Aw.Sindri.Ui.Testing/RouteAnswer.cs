@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 
 namespace Aw.Sindri.Ui.Testing;
 
@@ -16,7 +17,7 @@ internal sealed record RouteAnswer(HttpStatusCode Status, string Body)
     /// <summary>A refusal as the API writes one (title = the SND code, detail = the message with its fix).</summary>
     internal static RouteAnswer Problem(HttpStatusCode status, string code, string detail) =>
         new(status, string.Create(System.Globalization.CultureInfo.InvariantCulture,
-            $$"""{"type":"about:blank","title":"{{code}}","status":{{(int)status}},"detail":"{{detail}}","traceId":"<trace>"}"""));
+            $$"""{"type":"about:blank","title":"{{code}}","status":{{(int)status}},"detail":"{{JsonEncodedText.Encode(detail)}}","traceId":"<trace>"}"""));
 
     /// <summary>A served SND-AUTH-002: what the API still answers a service or a call with no caller (a session is let through since owner decision q93).</summary>
     internal static RouteAnswer Refused(string detail = "This caller may not run the command.") => Problem(HttpStatusCode.Forbidden, "SND-AUTH-002", detail);
