@@ -37,7 +37,7 @@ public sealed class ProjectTypedSourcesTests
 
         var sheet = await _f.Opened(ProjectSheetFixture.Attached, Token);
 
-        Assert.Equal(["acme/api:feat/login", "acme/api:fix/*", ItemA], sheet.Sources.Select(static c => c.Text));
+        Assert.Equal(["acme/api:feat/login", "acme/api:fix/*", ItemA], sheet.Sources.Select(static c => c.Text), StringComparer.Ordinal);
     }
 
     [Fact]
