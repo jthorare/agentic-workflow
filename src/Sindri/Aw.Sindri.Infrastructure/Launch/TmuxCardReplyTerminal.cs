@@ -1,15 +1,22 @@
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>Card replies into a launch's tmux session.</summary>
 /// <param name="tmux">The tmux host the launches run on.</param>
-internal sealed class TmuxCardReplyTerminal(TmuxSessionHost tmux) : ICardReplyTerminal
+/// <param name="home">Sindri's home, where a wrap writes down that its agent has ended (<see cref="LaunchEndFile"/>).</param>
+internal sealed class TmuxCardReplyTerminal(TmuxSessionHost tmux, string home) : ICardReplyTerminal
 {
-    public ValueTask<bool> Ready(LaunchId launch, CancellationToken cancellationToken) => tmux.AcceptsInput(Host(launch), cancellationToken);
+    public ValueTask<bool> Ready(LaunchId launch, CancellationToken cancellationToken) =>
+        Ended(launch) ? ValueTask.FromResult(false) : tmux.AcceptsInput(Host(launch), cancellationToken);
 
-    public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken) => tmux.SendReply(Host(launch), line, cancellationToken);
+    public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken) =>
+        Ended(launch) ? ValueTask.FromResult(CardReplySend.Refused) : tmux.SendReply(Host(launch), line, cancellationToken);
+
+    // why (issue 6675): an agent that ended while Sindri was away leaves its wrap, and so its pane, alive until the exit is reported. The pane would take the text and nobody would read it.
+    private bool Ended(LaunchId launch) => File.Exists(LaunchEndFile.PathFor(home, launch));
 
     private static HostRef Host(LaunchId launch) => new(HostKind.Tmux, LaunchSessionName.For(launch));
 }
