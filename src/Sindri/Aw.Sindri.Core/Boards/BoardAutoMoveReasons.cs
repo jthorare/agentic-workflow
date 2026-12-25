@@ -42,6 +42,9 @@ public static class BoardAutoMoveReasons
     /// <summary>The run says it stopped or had nothing to do, so the card waits.</summary>
     public const string NotDone = "not-done";
 
+    /// <summary>A run opened the card's draft pull request and the board's Auto-move is off (issue 6750): unlike <see cref="AutoMoveOff"/> the card says so.</summary>
+    public const string PullRequestOpen = "pull-request-open";
+
     /// <summary>What the card shows for a decision, or null when there is nothing a person waits for (it moved, Auto-move is off, the card is gone or already there).</summary>
     /// <param name="reason">The decision.</param>
     /// <param name="column">The column the card would have moved to, or entered.</param>
