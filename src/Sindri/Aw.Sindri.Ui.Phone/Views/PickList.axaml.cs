@@ -149,11 +149,20 @@ internal sealed partial class PickList : UserControl
     private static bool IsTyping(Control view) =>
         TopLevel.GetTopLevel(view)?.FocusManager?.GetFocusedElement() is TextBox box && view.IsVisualAncestorOf(box);
 
+    // why: what the list or the page cuts off is not in view, also where it would lie over a note above the list
     private static double InView(Control card, Control view)
     {
-        var top = card.TranslatePoint(default, view)?.Y ?? view.Bounds.Height;
-        return Math.Min(top + card.Bounds.Height, view.Bounds.Height) - Math.Max(top, 0);
+        var seen = Area(card, view).Intersect(new Rect(view.Bounds.Size));
+        foreach (var above in card.GetVisualAncestors().OfType<Control>().TakeWhile(a => a != view).Where(static a => a.ClipToBounds))
+        {
+            seen = seen.Intersect(Area(above, view));
+        }
+
+        return seen.Height;
     }
+
+    private static Rect Area(Control control, Control view) =>
+        control.TranslatePoint(default, view) is { } at ? new Rect(at, control.Bounds.Size) : default;
 
     // Where the picked item is: its row beside it, or its card between the others.
     private static Control? Place(Control view, ListDetail panes)

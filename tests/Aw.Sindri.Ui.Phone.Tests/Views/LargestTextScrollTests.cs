@@ -159,9 +159,13 @@ public sealed partial class LargestTextScrollTests
     [InlineData("6b-boards-refused", "This card changed", true)]
     [InlineData("7c-needs-you-not-sent", "The list moved", false)]
     [InlineData("7c-needs-you-not-sent", "The list moved", true)]
+    // why: this page has several cards, so the one picked is far down the list
+    [InlineData("7b-needs-you-choices", "The list moved", true)]
     public Task With_a_note_up_the_closed_phone_opens_at_the_note(string fixture, string first, bool picks) => OnUi(Largest, () =>
     {
         var (window, view) = Open(fixture, open: picks);
+        Note(view).Text ??= "The list moved just as you tapped, so your answer wasn't sent. Tap again.";
+        Settle();
         var picked = picks ? PickLast(view) : null;
         if (!picks)
         {
