@@ -12,11 +12,7 @@ internal sealed class CancelCardWakeService(ICardWakes wakes, ICallerContextAcce
     public async ValueTask<Result<CancelCardWakeResponse>> Handle(CancelCardWakeRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-<<<<<<< HEAD
-        if (callers.Current is not { } caller || !WakeSpeaker.IsPerson(caller))
-=======
         if (callers.Current is not { } caller || !OwnerCaller.IsPerson(caller))
->>>>>>> origin/main
         {
             return SindriErrors.WakeOwnerOnly.With("Only the owner or the paired phone takes a message back; nothing changed");
         }
