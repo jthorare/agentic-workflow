@@ -26,8 +26,7 @@ public sealed class BuiltViewsRuleTests
         var sep = Path.DirectorySeparatorChar;
         var forgot = Directory.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories)
             .Select(file => (Name: Path.GetRelativePath(project, file).Replace(sep, '/'), Text: File.ReadAllText(file)))
-            .Where(static f => !f.Name.StartsWith("bin/", StringComparison.Ordinal) && !f.Name.StartsWith("obj/", StringComparison.Ordinal))
-            .Where(static f => StartsTheProductHost(f.Text) && !Waits(f.Text))
+            .Where(static f => !f.Name.StartsWith("bin/", StringComparison.Ordinal) && !f.Name.StartsWith("obj/", StringComparison.Ordinal) && StartsTheProductHost(f.Text) && !Waits(f.Text))
             .Select(static f => f.Name)
             .Except(_noCommandThatReadsViews, StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
