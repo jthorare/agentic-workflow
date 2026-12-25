@@ -1,6 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:v="using:Aw.Sindri.Ui.Phone.Views">
+        xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+        xmlns:l="using:Aw.Sindri.Ui.Phone.Layout">
   <!-- The phone's look (proof: the approved mockups). Every touch target is 44 or taller. Colours are the desktop's Brush.* tokens. -->
   <Style Selector="TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
@@ -211,13 +212,25 @@
     <Setter Property="Padding" Value="16,8" />
     <Setter Property="Background" Value="{DynamicResource Brush.AttentionSoft}" />
   </Style>
-  <Style Selector="Border.banner > Grid > TextBlock">
-    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Caption}" />
+  <Style Selector="Border.banner TextBlock.banner-words">
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Banner}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" />
   </Style>
   <Style Selector="Border.banner.error"><Setter Property="Background" Value="{DynamicResource Brush.ErrorSoft}" /></Style>
-  <Style Selector="Border.banner.error > Grid > TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.ErrorChipText}" /></Style>
+  <Style Selector="Border.banner.error TextBlock.banner-words"><Setter Property="Foreground" Value="{DynamicResource Brush.ErrorChipText}" /></Style>
+  <!-- The terminal's sentence and its buttons stop growing where the banner's do: over them is the terminal. -->
+  <Style Selector="DockPanel.terminal l|BesideOrUnder > TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Notice}" />
+  </Style>
+  <Style Selector="DockPanel.terminal l|BesideOrUnder :is(Button)">
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Notice}" />
+  </Style>
   <Style Selector="DockPanel.content:disabled"><Setter Property="Opacity" Value="0.4" /></Style>
+  <!-- A tab's card about a failed read. While the link is being made again the banner says it, and the card would be a second alarm.
+       The order counts: the last one that fits wins. -->
+  <Style Selector="Border.alarm"><Setter Property="IsVisible" Value="False" /></Style>
+  <Style Selector="Border.alarm.shown"><Setter Property="IsVisible" Value="True" /></Style>
+  <Style Selector="DockPanel.content:disabled Border.alarm.shown"><Setter Property="IsVisible" Value="False" /></Style>
   <Style Selector="Border.tab-bar">
     <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />

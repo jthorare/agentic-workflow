@@ -105,5 +105,14 @@ check "timeout case: exit 75" "$rc" "75"
 check "timeout case: no file left" "$(ls "$LOCKS/heavy-wait" | wc -l | tr -d ' ')" "0"
 free_slot
 
+# --- 6: a wait that ended is kept in heavy-waited.log ("since until cwd", epoch seconds); old and broken lines are dropped ---
+reset; take_slot
+mkdir -p "$LOCKS"; printf '1000 2000 /old\nnot a line\n' > "$LOCKS/heavy-waited.log"
+( cd "$RUN" && exec bash "$HEAVY" --expensive true ) > /dev/null 2>&1 &
+W=$!; bgpids+=("$W"); WF="$LOCKS/heavy-wait/$W"
+wait_for '[ -s "$WF" ]'; free_slot; wait "$W" 2> /dev/null
+check "waited log: one line is left" "$(wc -l < "$LOCKS/heavy-waited.log" | tr -d ' ')" "1"
+check "waited log: since, until and the folder" "$(awk -v d="$RUN" '$1 ~ /^[0-9]+$/ && $2+0 >= $1+0 && $3 == d {print "ok"}' "$LOCKS/heavy-waited.log")" "ok"
+
 [ "$fail" -eq 0 ] && echo "all heavy-wait-file tests passed"
 exit "$fail"

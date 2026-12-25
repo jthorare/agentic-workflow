@@ -65,6 +65,7 @@ internal static class MapKeyScreen
         {
             hits.Screen(at, Fields(node));
             hits.Screen(at, node.Evidence);
+            hits.ScreenNamed(at, node.Attributes);
         }
 
         foreach (var (edge, at) in Entries("edges", document.Edges))
@@ -133,6 +134,19 @@ internal static class MapKeyScreen
         }
     }
 
+    /// <summary>The string values under a property whose name says secret, at any depth: the value alone may look like any word.</summary>
+    /// <param name="egress">The egress scrubber, which holds the name rule.</param>
+    /// <param name="element">The attributes.</param>
+    /// <param name="secret">Whether a name above this element already said so.</param>
+    /// <returns>The values; an empty string is none.</returns>
+    public static IEnumerable<string> NamedSecrets(IEgressScrubber egress, JsonElement? element, bool secret = false) => element switch
+    {
+        { ValueKind: JsonValueKind.String } text when secret && text.GetString() is { Length: > 0 } value => [value],
+        { ValueKind: JsonValueKind.Array } array => array.EnumerateArray().SelectMany(item => NamedSecrets(egress, item, secret)),
+        { ValueKind: JsonValueKind.Object } members => members.EnumerateObject().SelectMany(p => NamedSecrets(egress, p.Value, secret || egress.IsSecretName(p.Name))),
+        _ => [],
+    };
+
     // why: a property name is as much stored text as a value is; neither is named in a message
     private static IEnumerable<string> Strings(JsonElement? element) => element switch
     {
@@ -162,6 +176,14 @@ internal static class MapKeyScreen
     private sealed class Hits(IEgressScrubber egress)
     {
         public List<string> Found { get; } = [];
+
+        public void ScreenNamed(string at, JsonElement? attributes)
+        {
+            if (NamedSecrets(egress, attributes).Any())
+            {
+                Found.Add($"{at}.attributes matches a scrub rule (secret-field)");
+            }
+        }
 
         public void Screen(string at, IReadOnlyList<EvidenceRef>? evidence)
         {
