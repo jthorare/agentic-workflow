@@ -3195,6 +3195,24 @@
       "confirm": null
     },
     {
+      "action": "SetStandingInstructions",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/instructions",
+      "cli": "sindri instructions set [--board <id>] [--text <text>] [--stdin]",
+      "ui": "pending:W5",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "SetTodoNote",
       "class": "request",
       "allowedCallers": [

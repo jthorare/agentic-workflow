@@ -12,6 +12,7 @@ using Aw.Sindri.Features.BindAgent;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Features.FocusRexSession;
+using Aw.Sindri.Features.Instructions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -29,6 +30,7 @@ internal static class BoardsServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton<CommandGateLock>();
         services.TryAddSingleton<ICommandGate, CommandGateAccess>();
+        _ = services.AddScoped<IValidator<SetStandingInstructionsRequest>, AcceptAllValidator<SetStandingInstructionsRequest>>().AddCommand<SetStandingInstructionsRequest, SetStandingInstructionsResponse, SetStandingInstructionsService>().AddScoped<IValidator<GetStandingInstructionsRequest>, AcceptAllValidator<GetStandingInstructionsRequest>>().AddQuery<GetStandingInstructionsRequest, GetStandingInstructionsResponse, GetStandingInstructionsService>();
         return services
             .AddScoped<IOpenPrHeads, ContextOpenPrIndex>().AddScoped<WorktreeEvents>().AddScoped<BoardWorktreeWatch>()   // issue 5328: the 'worktree.*' events the sweep reads its worktrees from
             .AddSingleton<CardRunIndex>().AddScoped<CardRunProgressReader>().AddScoped<BoardLiveSources>().AddScoped<BoardPullReads>().AddScoped<OpenPrBoardComposer>().AddScoped<IValidator<SetBoardAssigneeRequest>, AcceptAllValidator<SetBoardAssigneeRequest>>().AddCommand<SetBoardAssigneeRequest, SyncBoardLinearResponse, SetBoardAssigneeService>().AddScoped<IValidator<GetBoardsRequest>, AcceptAllValidator<GetBoardsRequest>>().AddQuery<GetBoardsRequest, GetBoardsResponse, GetBoardsService>().AddScoped<IOpenPrIndex, ContextOpenPrIndex>()

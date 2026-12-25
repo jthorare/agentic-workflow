@@ -172,6 +172,7 @@ internal static partial class Labels
         ["EndLearnMode"] = "End sandbox learn mode",
         ["AllowDenial"] = "Allow for this repo",
         ["SessionHeartbeat"] = "Report session heartbeat",
+        ["SetStandingInstructions"] = "Change the standing instructions",
         ["SetBoardMergePermission"] = "Change a board's merge permission",
         ["SetCardMergePermission"] = "Change a card's merge permission",
         ["OpenItem:open"] = "Open",
