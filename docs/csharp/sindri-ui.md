@@ -353,6 +353,7 @@ Home G H, Work G Q, Context G C, Agents G A, System G ., Settings ⌘, (G D is a
 appears once. Typing filters by a fuzzy match (the query's letters in order, spaces ignored) on labels and ids; ↑/↓
 move between entries that do something, Enter runs one, Esc or a click on the scrim closes it, and focus returns to
 what had it (the ⌘K field when that is gone). Each entry run is remembered in `paletteHistory`, newest last.
+**Your work (#6088).** **Cards** the board holds are found by number, key or pasted link (a pull request's address, a GitHub or tracker issue's), and by three or more letters of the title; a number or a link puts them first. **Agents**: with nothing typed, the live sessions that are working or waiting on you, the waiting ones first; typed words find any live one by name or repository. The sessions are read once each time the palette opens, the actions show without waiting, and a failed read leaves the section out. Up to 8 of each.
 It opens, and each refilter shows, at the top with the first heading in view and the first entry that does something
 selected; only ↑/↓ scroll the list to follow the selection (`FollowsSelection`; U1 finding F1). Enter on a ready
 command (Rebuild views) follows `CommandPaletteViewModel.RunPolicy`, the one place that decision lives (U1 finding F2,

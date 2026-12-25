@@ -9,7 +9,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Palette;
 
-/// <summary>The palette finds a card the board holds by its number (issue 6445) and opens it on the board.</summary>
+/// <summary>The palette finds the work too (issues 6445, 6088): a card the board holds, by number, words or pasted link, and the agents.</summary>
 [Lane(TestLane.Unit)]
 public sealed class CommandPaletteCardTests
 {
@@ -67,12 +67,64 @@ public sealed class CommandPaletteCardTests
     }, Token);
 
     [Fact]
-    public Task Words_without_a_number_list_no_card() => UiThread.Run(async () =>
+    public Task Words_of_a_title_find_its_card() => UiThread.Run(async () =>
     {
         var shell = await ShellWithABoard();
 
         shell.Palette.Query = "rate limit";
 
+        Assert.Contains("#4469 Rate limit the export", shell.Palette.Entries.Select(e => e.Label), StringComparer.Ordinal);
+    }, Token);
+
+    [Fact]
+    public Task Two_letters_list_no_card() => UiThread.Run(async () =>
+    {
+        var shell = await ShellWithABoard();
+
+        shell.Palette.Query = "ra";
+
         Assert.DoesNotContain(shell.Palette.Entries, e => e.Label.Contains("Rate limit", StringComparison.Ordinal));
     }, Token);
+
+    [Fact]
+    public Task A_pasted_pull_request_link_finds_its_card() => UiThread.Run(async () =>
+    {
+        var shell = await ShellWithABoard();
+
+        shell.Palette.Query = "https://github.com/acme/app/pull/43/files";
+
+        Assert.Equal(["#43 Add the audit log"], shell.Palette.Entries.Select(e => e.Label), StringComparer.Ordinal);
+    }, Token);
+
+    [Fact]
+    public Task Nothing_typed_lists_the_agents_at_work_the_waiting_one_first() => UiThread.Run(async () =>
+    {
+        var shell = await ShellWithABoard();
+
+        await AgentsListed(shell);
+        var agents = shell.Palette.Sections[0];
+
+        Assert.Equal(("Agents", "waiting on you", "working"), (agents.Heading, agents.Entries[0].Key, agents.Entries[1].Key));
+        Assert.Equal(2, agents.Entries.Count);
+    }, Token);
+
+    [Fact]
+    public Task Words_of_a_title_find_an_agent_and_Enter_opens_its_sheet() => UiThread.Run(async () =>
+    {
+        var shell = await ShellWithABoard();
+        await AgentsListed(shell);
+
+        shell.Palette.Query = "private";
+        await shell.Palette.Run(shell.Palette.Entries.Single(e => string.Equals(e.Label, "private title", StringComparison.Ordinal)), Token);
+
+        Assert.Equal((PageId.Agents, "claude-code/aaaaaaaa-0000-4000-8000-000000000001", false), (shell.CurrentPage, shell.SheetSubject, shell.Palette.IsOpen));
+    }, Token);
+
+    private static async Task AgentsListed(ShellViewModel shell)
+    {
+        for (var i = 0; i < 400 && !shell.Palette.Entries.Any(e => string.Equals(e.Label, "private title", StringComparison.Ordinal)); i++)
+        {
+            await Task.Delay(5, Token);
+        }
+    }
 }
