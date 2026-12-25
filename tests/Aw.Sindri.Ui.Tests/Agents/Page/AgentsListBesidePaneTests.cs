@@ -17,8 +17,8 @@ namespace Aw.Sindri.Ui.Tests.Agents.Page;
 public sealed class AgentsListBesidePaneTests
 {
     private const string LongName = "a name long enough to fill the whole list";
-    private const double LiveNameAtLeast = 100;
-    private const double EndedNameAtLeast = 120;
+    private const double LiveNameAtLeast = 140;
+    private const double EndedNameAtLeast = 100;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 

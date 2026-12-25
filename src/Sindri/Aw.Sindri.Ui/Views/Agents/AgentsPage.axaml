@@ -17,6 +17,15 @@
     <Style Selector="StackPanel.pane-open TextBlock#EndedStatus"><Setter Property="MinWidth" Value="0" /></Style>
     <Style Selector="StackPanel.pane-open TextBlock.provider"><Setter Property="IsVisible" Value="False" /></Style>
     <Style Selector="StackPanel.pane-open TextBlock.estimated"><Setter Property="Opacity" Value="0" /><Setter Property="Width" Value="0" /></Style>
+    <!-- The age column is as wide as its cells: beside the pane only status and name stay (agents spec §15.3), so the name has the room. -->
+    <Style Selector="Border#SessionRowSince"><Setter Property="MinWidth" Value="56" /></Style>
+    <Style Selector="Button#AgentsSortAge"><Setter Property="MinWidth" Value="56" /></Style>
+    <Style Selector="StackPanel.pane-open Border#SessionRowSince"><Setter Property="IsVisible" Value="False" /></Style>
+    <Style Selector="StackPanel.pane-open Button#AgentsSortAge"><Setter Property="IsVisible" Value="False" /></Style>
+    <Style Selector="StackPanel.pane-open TextBlock#EndedRepo"><Setter Property="IsVisible" Value="False" /></Style>
+    <Style Selector="StackPanel.pane-open TextBlock#EndedResume"><Setter Property="IsVisible" Value="False" /></Style>
+    <Style Selector="StackPanel.pane-open TextBlock#EndedAgo"><Setter Property="IsVisible" Value="False" /></Style>
+    <Style Selector="StackPanel.pane-open TextBlock#EndedTitle"><Setter Property="Grid.ColumnSpan" Value="3" /></Style>
     <!-- A guessed state keeps a mark there: "?" in place of the word "estimated". -->
     <Style Selector="Border.guess"><Setter Property="IsVisible" Value="False" /></Style>
     <Style Selector="StackPanel.pane-open Border.guess"><Setter Property="IsVisible" Value="True" /></Style>
@@ -105,7 +114,7 @@
               <ColumnDefinition Width="Auto" SharedSizeGroup="AgRepo" />
               <ColumnDefinition Width="Auto" SharedSizeGroup="AgWhere" />
               <ColumnDefinition Width="Auto" SharedSizeGroup="AgDoing" />
-              <ColumnDefinition Width="Auto" MinWidth="56" SharedSizeGroup="AgFor" />
+              <ColumnDefinition Width="Auto" SharedSizeGroup="AgFor" />
             </Grid.ColumnDefinitions>
             <Button x:Name="AgentsSortStatus" Classes="link" Padding="0" Margin="0,0,8,0" HorizontalAlignment="Left" Tag="State" Click="OnSortHeader" AutomationProperties.Name="{Binding StatusHeader}"><TextBlock Classes="caption subtle" Text="{Binding StatusHeader}" /></Button>
             <Button x:Name="AgentsSortName" Grid.Column="1" Classes="link" Padding="0" Margin="0,0,8,0" HorizontalAlignment="Left" Tag="Name" Click="OnSortHeader" AutomationProperties.Name="{Binding AgentHeader}"><TextBlock Classes="caption subtle" Text="{Binding AgentHeader}" /></Button>

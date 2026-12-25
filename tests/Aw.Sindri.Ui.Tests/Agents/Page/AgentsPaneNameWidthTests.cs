@@ -22,8 +22,8 @@ public sealed class AgentsPaneNameWidthTests : FrameHost
 {
     private const string ReadyJson = "{\"t\":\"ready\",\"v\":1,\"host\":{\"socket\":\"s\",\"session\":\"x\",\"pane\":\"%3\"}}";
     private const string WithPane = "aaaaaaaa-0000-4000-8000-000000000001";
-    // The 312 px row less the widest status ("Waiting on you" and its "?") and the time leaves about 105 px of name.
-    private const double ReadableNameWidth = 100;
+    // The 312 px row less the widest status ("Waiting on you" and its "?") leaves about 145 px of name.
+    private const double ReadableNameWidth = 140;
 
     [Fact]
     public Task A_guessed_row_keeps_its_name_and_its_mark_while_the_pane_is_open() => OnUi(async () =>
