@@ -702,3 +702,56 @@ static Aw.Sindri.Core.Reviews.UnreadPullRepos.InProfile(string! repo, System.Col
 static Aw.Sindri.Core.Reviews.UnreadPullRepos.Of(System.Collections.Generic.IEnumerable<string?>! boards, System.Collections.Generic.IReadOnlyCollection<string!>! read, System.Collections.Generic.IReadOnlyCollection<string!>! profileRepos) -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Setup.IProfileListWriter
 Aw.Sindri.Core.Setup.IProfileListWriter.PlanAdd(string! keyPath, string! item) -> Aw.Kernel.Result<Aw.Sindri.Core.Setup.ProfileKeyEdit!>!
+Aw.Sindri.Core.PublicText.PrivateNames
+Aw.Sindri.Core.PublicText.PrivateNames.Add(string? name) -> void
+Aw.Sindri.Core.PublicText.PrivateNames.AddPerson(string? name) -> void
+Aw.Sindri.Core.PublicText.PrivateNames.AddTicketPrefix(string? key) -> void
+Aw.Sindri.Core.PublicText.PrivateNames.Count.get -> int
+Aw.Sindri.Core.PublicText.PrivateNames.PrivateNames() -> void
+Aw.Sindri.Core.PublicText.PublicCorpus
+Aw.Sindri.Core.PublicText.PublicCorpus.PublicCorpus() -> void
+Aw.Sindri.Core.PublicText.PublicFinding
+Aw.Sindri.Core.PublicText.PublicFinding.<Clone>$() -> Aw.Sindri.Core.PublicText.PublicFinding!
+Aw.Sindri.Core.PublicText.PublicFinding.Deconstruct(out string! Source, out int Line, out int Rule, out string! What) -> void
+Aw.Sindri.Core.PublicText.PublicFinding.Equals(Aw.Sindri.Core.PublicText.PublicFinding? other) -> bool
+Aw.Sindri.Core.PublicText.PublicFinding.Line.get -> int
+Aw.Sindri.Core.PublicText.PublicFinding.Line.init -> void
+Aw.Sindri.Core.PublicText.PublicFinding.PublicFinding(string! Source, int Line, int Rule, string! What) -> void
+Aw.Sindri.Core.PublicText.PublicFinding.Rule.get -> int
+Aw.Sindri.Core.PublicText.PublicFinding.Rule.init -> void
+Aw.Sindri.Core.PublicText.PublicFinding.Source.get -> string!
+Aw.Sindri.Core.PublicText.PublicFinding.Source.init -> void
+Aw.Sindri.Core.PublicText.PublicFinding.What.get -> string!
+Aw.Sindri.Core.PublicText.PublicFinding.What.init -> void
+Aw.Sindri.Core.PublicText.PublicLine
+Aw.Sindri.Core.PublicText.PublicLine.<Clone>$() -> Aw.Sindri.Core.PublicText.PublicLine!
+Aw.Sindri.Core.PublicText.PublicLine.Deconstruct(out string! Source, out int Line, out string! Text, out Aw.Sindri.Core.PublicText.PublicTextKind Kind) -> void
+Aw.Sindri.Core.PublicText.PublicLine.Equals(Aw.Sindri.Core.PublicText.PublicLine? other) -> bool
+Aw.Sindri.Core.PublicText.PublicLine.Kind.get -> Aw.Sindri.Core.PublicText.PublicTextKind
+Aw.Sindri.Core.PublicText.PublicLine.Kind.init -> void
+Aw.Sindri.Core.PublicText.PublicLine.Line.get -> int
+Aw.Sindri.Core.PublicText.PublicLine.Line.init -> void
+Aw.Sindri.Core.PublicText.PublicLine.PublicLine(string! Source, int Line, string! Text, Aw.Sindri.Core.PublicText.PublicTextKind Kind) -> void
+Aw.Sindri.Core.PublicText.PublicLine.Source.get -> string!
+Aw.Sindri.Core.PublicText.PublicLine.Source.init -> void
+Aw.Sindri.Core.PublicText.PublicLine.Text.get -> string!
+Aw.Sindri.Core.PublicText.PublicLine.Text.init -> void
+Aw.Sindri.Core.PublicText.PublicTextKind
+Aw.Sindri.Core.PublicText.PublicTextKind.Board = 2 -> Aw.Sindri.Core.PublicText.PublicTextKind
+Aw.Sindri.Core.PublicText.PublicTextKind.Docs = 1 -> Aw.Sindri.Core.PublicText.PublicTextKind
+Aw.Sindri.Core.PublicText.PublicTextKind.Other = 0 -> Aw.Sindri.Core.PublicText.PublicTextKind
+Aw.Sindri.Core.PublicText.PublicTextRules
+override Aw.Sindri.Core.PublicText.PublicFinding.Equals(object? obj) -> bool
+override Aw.Sindri.Core.PublicText.PublicFinding.GetHashCode() -> int
+override Aw.Sindri.Core.PublicText.PublicFinding.ToString() -> string!
+override Aw.Sindri.Core.PublicText.PublicLine.Equals(object? obj) -> bool
+override Aw.Sindri.Core.PublicText.PublicLine.GetHashCode() -> int
+override Aw.Sindri.Core.PublicText.PublicLine.ToString() -> string!
+static Aw.Sindri.Core.PublicText.PublicCorpus.From(System.Collections.Generic.IEnumerable<string!>! lines) -> Aw.Sindri.Core.PublicText.PublicCorpus!
+static Aw.Sindri.Core.PublicText.PublicFinding.operator !=(Aw.Sindri.Core.PublicText.PublicFinding? left, Aw.Sindri.Core.PublicText.PublicFinding? right) -> bool
+static Aw.Sindri.Core.PublicText.PublicFinding.operator ==(Aw.Sindri.Core.PublicText.PublicFinding? left, Aw.Sindri.Core.PublicText.PublicFinding? right) -> bool
+static Aw.Sindri.Core.PublicText.PublicLine.operator !=(Aw.Sindri.Core.PublicText.PublicLine? left, Aw.Sindri.Core.PublicText.PublicLine? right) -> bool
+static Aw.Sindri.Core.PublicText.PublicLine.operator ==(Aw.Sindri.Core.PublicText.PublicLine? left, Aw.Sindri.Core.PublicText.PublicLine? right) -> bool
+static Aw.Sindri.Core.PublicText.PublicTextRules.Check(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.PublicText.PublicLine!>! lines, Aw.Sindri.Core.PublicText.PublicCorpus! corpus, Aw.Sindri.Core.PublicText.PrivateNames? names, System.Func<string!, bool>! isSecret) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.PublicText.PublicFinding!>!
+Aw.Sindri.Core.PublicText.PrivateNames.Home.get -> string!
+Aw.Sindri.Core.PublicText.PrivateNames.Home.init -> void
