@@ -222,7 +222,7 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         Failure = KeepingNote(Failure, FailureOf(run));
         OutputsText = WorkflowJson.Pretty(Produced(run.Outputs));
         var (types, titles) = (NodeTypes(Shape), NodeTitles(Shape));
-        Groups = [.. run.Nodes.GroupBy(n => n.Node, StringComparer.Ordinal).Select(g => new NodeGroupViewModel(g.Key, [.. g], ControlNode, (node, token) => EditStep?.Invoke(node, token) ?? Task.CompletedTask, types.GetValueOrDefault(g.Key, string.Empty), RerunFor(g.Key), AnswerNode, titles.GetValueOrDefault(g.Key, g.Key)))];
+        Groups = [.. run.Nodes.GroupBy(n => n.Node, StringComparer.Ordinal).Select(g => new NodeGroupViewModel(g.Key, [.. g], ControlNode, (node, token) => EditStep?.Invoke(node, token) ?? Task.CompletedTask, types.GetValueOrDefault(g.Key, string.Empty), RerunFor(g.Key), AnswerNode).Titled(titles.GetValueOrDefault(g.Key, g.Key)))];
         SyncQuestions();
         MarkReused();
         KeepRerunning();
