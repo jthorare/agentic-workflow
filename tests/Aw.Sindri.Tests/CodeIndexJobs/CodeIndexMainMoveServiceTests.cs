@@ -10,6 +10,7 @@ using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Features.CodeIndexJobs;
 using Microsoft.Extensions.Logging;
+using CommitSha = Aw.CodeIndex.Core.Values.CommitSha;
 
 namespace Aw.Sindri.Tests.CodeIndexJobs;
 
