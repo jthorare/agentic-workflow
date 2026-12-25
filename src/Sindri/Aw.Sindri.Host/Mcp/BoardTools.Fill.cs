@@ -41,7 +41,7 @@ internal static partial class BoardTools
     {
         Name = RepoList,
         Description = "List the repos of the Sindri profile with each one's name and checkout path. board_create takes a name.",
-        InputSchema = ContextTools.Schema(new JsonObject()),
+        InputSchema = ContextTools.Schema([]),
         Annotations = new ToolAnnotations { ReadOnlyHint = true, OpenWorldHint = false },
     };
 
@@ -49,7 +49,7 @@ internal static partial class BoardTools
     {
         Name = LinearTeamList,
         Description = "List the Linear teams the Sindri profile picks, with each key and name, and where the Linear keys stand. Names are fenced as untrusted.",
-        InputSchema = ContextTools.Schema(new JsonObject()),
+        InputSchema = ContextTools.Schema([]),
         Annotations = new ToolAnnotations { ReadOnlyHint = true, OpenWorldHint = false },
     };
 
