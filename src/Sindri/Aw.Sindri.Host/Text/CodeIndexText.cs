@@ -32,7 +32,7 @@ internal static class CodeIndexText
     internal static bool Fine(CodeIndexStatusView view, RepoStatus repo) => repo.State == IndexState.Ok || Off(view, repo);
 
     private static bool Off(CodeIndexStatusView view, RepoStatus repo) =>
-        view.Health.Any(h => h.State == RepoHealth.OffState && string.Equals(h.Repo, repo.Repo.Value, StringComparison.Ordinal));
+        view.Health.Any(h => string.Equals(h.State, RepoHealth.OffState, StringComparison.Ordinal) && string.Equals(h.Repo, repo.Repo.Value, StringComparison.Ordinal));
 
     internal static string Symbols(FindSymbolsAnswer answer)
     {
