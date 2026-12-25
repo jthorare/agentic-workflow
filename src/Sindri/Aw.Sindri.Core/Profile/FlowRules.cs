@@ -15,7 +15,11 @@ internal static class FlowRules
     /// <summary>The longest 'workflow.waitingNoticeMinutes': a week.</summary>
     internal const int MaxWaitingNoticeMinutes = 10080;
 
-    internal static Error? Check(WorkflowSettings? workflow) => CallDepth(workflow?.CallDepth) ?? Hosts(workflow?.Http?.Hosts) ?? Editor(workflow?.Editor) ?? Budget(workflow?.Budget) ?? WaitingNotice(workflow?.WaitingNoticeMinutes);
+    internal static Error? Check(WorkflowSettings? workflow) => Calls(workflow) ?? Runs(workflow);
+
+    private static Error? Calls(WorkflowSettings? workflow) => CallDepth(workflow?.CallDepth) ?? Hosts(workflow?.Http?.Hosts) ?? Editor(workflow?.Editor);
+
+    private static Error? Runs(WorkflowSettings? workflow) => Budget(workflow?.Budget) ?? WaitingNotice(workflow?.WaitingNoticeMinutes);
 
     private static Error? WaitingNotice(int? minutes) =>
         minutes is { } set && set is < 0 or > MaxWaitingNoticeMinutes
