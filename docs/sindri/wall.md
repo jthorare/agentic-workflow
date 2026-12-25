@@ -9,6 +9,12 @@ Toggle in the Wall toolbar (persisted in `preferences.json` via `WallLayoutStore
 - **`Grid (CxR)`** (default; the button shows the real columns x rows, for example `Grid (2x4)` on 7 panes at a narrow width and `Grid (4x2)` on an ultrawide one): responsive tiled grid — 2 columns at narrow widths (`>= 680 px`), 3x2 on wide displays (`>= 1060 px`), and 4x2 (8 simultaneous visible panes) on ultrawide displays (`>= 1440 px`). Rows stretch to fill the Grid's height; a row is never shorter than 248 px, and the Grid scrolls only below that.
 - **`Columns`**: full-height side-by-side horizontal strip (`MinWidth = 340 px` per pane).
 
+## When the Wall is empty
+
+The Wall shows the sessions of the picked board. A repo board with no Linear project holds the live sessions of its repo. Other boards hold the sessions linked to an open card, by the card, its PR or its issue.
+
+With no session running, the Wall says to start one. With sessions running and none on the board, it says how many run and how to get one here: pick another board, or, for an agent that Sindri started or one in Rex, have it run `sindri session bind` with the card's issue or PR (in Rex with `--rex-block "$REX_BLOCK"`). No other session can bind.
+
 ## Keyboard Chords (Collision-Free)
 
 | Action | macOS | Linux / Windows | Notes |
