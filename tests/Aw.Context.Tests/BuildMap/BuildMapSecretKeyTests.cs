@@ -122,6 +122,23 @@ public sealed class BuildMapSecretKeyTests : IDisposable
         Assert.True(!nodeStays || draft.Graph.Nodes.Any(n => n.Key.Value == planted.Value), "the node with a clean key was dropped with its evidence");
     }
 
+    [Fact]
+    public async Task A_node_of_the_current_map_stays_and_loses_attributes_that_name_a_secret()
+    {
+        var world = World(MapWorld.BuildFiles);
+        var current = Maps.Checked(Maps.Fixture());
+        var planted = new GraphNode(Maps.Key("code:src/planted.ts"), "Planted", Attributes: JsonSerializer.SerializeToElement(new Dictionary<string, string>(StringComparer.Ordinal) { ["password"] = "made-up-value" }));
+        var graph = current.Graph with { Nodes = [.. current.Graph.Nodes, planted] };
+        _ = (await world.Store.SaveCurrent(current with { Graph = graph }, DateTimeOffset.UnixEpoch, MapWorld.None)).Value;
+
+        var report = (await world.Map.BuildMap(progress: null, MapWorld.HumanWith(MapWorld.OnlyFixtureRepo), MapWorld.None)).Value;
+        var draft = (await world.Store.Snapshot(draft: true, MapWorld.None)).Value!;
+
+        Assert.DoesNotContain("made-up-value", Text(draft), StringComparison.Ordinal);
+        Assert.Contains(draft.Graph.Nodes, n => n.Key.Value == planted.Key.Value);
+        Assert.True(report.SecretKeysDropped > 0, "nothing was counted");
+    }
+
     private static GraphNode Node(string place, NodeKey key) => new(
         key,
         "Planted",

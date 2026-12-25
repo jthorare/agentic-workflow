@@ -60,6 +60,41 @@ public sealed class ImportMapSecretFieldTests : IDisposable
         Assert.DoesNotContain(FakeScrubber.Secret, preview.Error.Message, StringComparison.Ordinal);
     }
 
+    // why: the name says the value is a secret, whatever the value looks like. The rule is the redactor's own, so
+    // 'password_policy' counts too: it can't be told from a password by its value, and a rename fixes a refusal.
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("""{"password":"made-up-value"}""")]
+    [InlineData("""{"token":"made-up-value"}""")]
+    [InlineData("""{"api_key":"made-up-value"}""")]
+    [InlineData("""{"auth":{"password":["made-up-value"]}}""")]
+    [InlineData("""{"credentials":{"user":"made-up-value"}}""")]
+    [InlineData("""{"password_policy":"made-up-value"}""")]
+    public async Task A_value_under_an_attribute_named_like_a_secret_is_refused_and_never_printed(string attributes)
+    {
+        var index = PlantAttributes(attributes);
+
+        var preview = await _world.Map.PreviewMap(BadPath, MapWorld.Human, MapWorld.None);
+        var imported = await _world.Map.ImportMap(BadPath, new string('0', 64), MapWorld.Human, MapWorld.None);
+
+        Assert.Equal(ContextErrors.MapKeySecret.Code, preview.Error.Code);
+        Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"nodes[{index}].attributes matches a scrub rule (secret-field)"), imported.Error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("made-up-value", imported.Error.Message, StringComparison.Ordinal);
+        Assert.Empty((await _world.Store.Versions(MapWorld.None)).Value);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("""{"note":"made-up-value"}""")]
+    [InlineData("""{"password":""}""")]
+    [InlineData("""{"password_min_length":8}""")]
+    public async Task An_attribute_that_holds_no_secret_text_is_not_refused(string attributes)
+    {
+        _ = PlantAttributes(attributes);
+
+        var preview = await _world.Map.PreviewMap(BadPath, MapWorld.Human, MapWorld.None);
+
+        Assert.True(preview.IsSuccess, preview.IsError ? preview.Error.Message : null);
+    }
+
     // why: the owner's labels, quotes and wording are stored as written and cleaned on every answer (spec, "Stored text")
     [Theory, Trait("Lane", "unit")]
     [InlineData("nodes.label")]
@@ -140,6 +175,14 @@ public sealed class ImportMapSecretFieldTests : IDisposable
     {
         List<T> all = [.. items ?? [], planted];
         return (all, all.Count - 1);
+    }
+
+    private int PlantAttributes(string attributes)
+    {
+        var map = Maps.Fixture();
+        var (nodes, index) = With(map.Nodes, new GraphNode(Maps.Key("code:src/planted.ts"), "Planted", Attributes: Json(attributes)));
+        _world.Reader.Put(BadPath, map with { Nodes = nodes }, $"planted {attributes}");
+        return index;
     }
 
     private static string Named(string field) => field.StartsWith("attributes", StringComparison.Ordinal) ? "attributes" : field;
