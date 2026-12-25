@@ -16,6 +16,9 @@ namespace Aw.Sindri.Ui.Phone.Tests.Views;
 /// <summary>A card's replies on the phone (issue 6633): the answer to "Take back" comes into view, and the reply box says what it is for.</summary>
 public sealed partial class LargestTextScrollTests
 {
+    // Every waiting reply has the button now, so the tests name the one they tap: the short reply of the fixture.
+    private const string Short = "Take back: Rebase on main first";
+
     [Theory]
     [InlineData(1, false)]
     [InlineData(1, true)]
@@ -26,7 +29,7 @@ public sealed partial class LargestTextScrollTests
     public Task The_answer_to_Take_back_is_in_view(double text, bool open) => OnUi(text, () =>
     {
         var (window, view) = Open("6n-card-reply-others", open);
-        var button = view.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Take back", StringComparison.Ordinal));
+        var button = view.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && string.Equals(AutomationProperties.GetName(b), Short, StringComparison.Ordinal));
         button.BringIntoView();
         Settle();
         // why: a finger meets what was drawn last, which one frame after a scroll is not yet the new place
@@ -52,9 +55,9 @@ public sealed partial class LargestTextScrollTests
     public Task Take_back_says_which_reply_it_takes_back() => OnUi(1, () =>
     {
         var (window, view) = Open("6n-card-reply-others", open: false);
-        var button = view.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Take back", StringComparison.Ordinal));
+        var button = view.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && string.Equals(AutomationProperties.GetName(b), Short, StringComparison.Ordinal));
 
-        Assert.Equal("Take back: Rebase on main first", AutomationProperties.GetName(button));
+        Assert.Equal("Take back", button.Content);
         window.Close();
     });
 
@@ -93,7 +96,7 @@ public sealed partial class LargestTextScrollTests
     public Task The_answer_is_in_view_after_the_card_was_drawn_again_before_it_came() => OnUi(Largest, () =>
     {
         var (window, view) = Open("6n-card-reply-others", open: false);
-        var button = view.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Take back", StringComparison.Ordinal));
+        var button = view.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && string.Equals(AutomationProperties.GetName(b), Short, StringComparison.Ordinal));
         var page = view.GetVisualDescendants().OfType<CardView>().Single(static c => c.IsEffectivelyVisible);
         var card = (PhoneBoardCard)page.DataContext!;
 
