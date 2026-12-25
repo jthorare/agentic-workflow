@@ -268,6 +268,36 @@ public sealed class LauncherServiceTests
     }
 
     [Fact]
+    public async Task Recover_ends_a_gone_session_at_once()
+    {
+        await Boot();
+        using var caller = _rig.Caller();
+        Assert.True(await _rig.Launch(await Filed(_a)));
+        _rig.Host.AnswersPresence = true;   // tmux can be asked, and it has no session of this launch: the agent ended while Sindri was down
+        _rig.Restart();
+
+        _ = await _rig.Tick();
+
+        Expect.Equal(_a, Assert.Single(_rig.Liveness.Silent(_rig.Slice.Clock.GetUtcNow(), LaunchRules.LostAfter)));   // issue 6025: lost at the next sweep, not 120 s later
+    }
+
+    [Fact]
+    public async Task Recover_adopts_a_live_session_with_the_full_time_to_its_first_heartbeat()
+    {
+        await Boot();
+        using var caller = _rig.Caller();
+        Assert.True(await _rig.Launch(await Filed(_a)));
+        _ = await _rig.Host.Start(new HostSession(LaunchSessionName.For(_a), "/work/demo", ["claude"], new Dictionary<string, string>(StringComparer.Ordinal)), TimeSpan.FromSeconds(1), Token);
+        _rig.Host.AnswersPresence = true;
+        _rig.Restart();
+
+        _ = await _rig.Tick();
+
+        Expect.Equal(_a, Assert.Single(_rig.Liveness.Active()));
+        Assert.Empty(_rig.Liveness.Silent(_rig.Slice.Clock.GetUtcNow() + TimeSpan.FromSeconds(119), LaunchRules.LostAfter));
+    }
+
+    [Fact]
     public async Task A_request_swept_after_a_crash_has_its_session_stopped()
     {
         await _rig.Boot();
