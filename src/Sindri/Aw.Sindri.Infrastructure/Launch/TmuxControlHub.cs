@@ -10,7 +10,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// (ten minutes; one for a session Sindri did not start), so the user's attach hooks run once per viewed session and not per view. A client that is lost or can't attach (tmux older than 3.2) is
 /// tried again after a pause that grows to a minute; its viewers, and sessions over the cap, spawn tmux for each call.
 /// </summary>
-internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time, Action<string>? warn, int cap) : IDisposable
+internal sealed partial class TmuxControlHub(TmuxHostOptions options, TimeProvider time, Action<string>? warn, int cap) : IDisposable
 {
     private static readonly TimeSpan _linger = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan _foreignLinger = TimeSpan.FromMinutes(1);   // tmux attach prefers a session nobody is on, so the user's own are let go soon
@@ -97,7 +97,7 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
     {
         foreach (var (key, viewed) in _viewed)
         {
-            if (viewed is { Leases.Count: 0, Attachment: { Client.Closed: false } attachment })
+            if (viewed is { Leases.Count: 0, Attachment: { Client: { Closed: false, Stalled: false } } attachment })
             {
                 viewed.Unwatched?.Dispose();
                 _ = _viewed.Remove(key);
@@ -167,7 +167,7 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
                 OwnTmuxClients.Add(process.Id);   // before it can show up in 'list-clients'
             }
 
-            return process is null ? null : Watch(process, (target.Socket, target.SocketIsPath, target.Session));
+            return process is null ? null : Watch(process, (target.Socket, target.SocketIsPath, target.Session), target);
         }
         catch (Win32Exception)
         {
@@ -175,13 +175,13 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
         }
     }
 
-    private Attachment Watch(Process process, (string Socket, bool IsPath, string Session) key)
+    private Attachment Watch(Process process, (string Socket, bool IsPath, string Session) key, TerminalTarget viewed)
     {
 #pragma warning disable CA2000 // the client ends with its process (Kill, then its read loop closes it); nothing else in it needs a dispose
         var client = new TmuxControlClient(process.StandardOutput.BaseStream, process.StandardInput.BaseStream, () => Kill(process), pane => Tell(key, pane), time);
         var attachment = new Attachment(process, client);
 #pragma warning restore CA2000
-        attachment.Attached = Report(attachment, process);
+        attachment.Attached = Report(attachment, process, viewed);
         _ = Finish(attachment, process, key);
         return attachment;
     }
@@ -201,7 +201,7 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
     }
 
     // A tmux that refused the attach says why on stderr; a client Sindri killed says nothing.
-    private async Task<bool> Report(Attachment attachment, Process process)
+    private async Task<bool> Report(Attachment attachment, Process process, TerminalTarget viewed)
     {
         var errors = process.StandardError.ReadToEndAsync();
         bool attached;
@@ -214,6 +214,15 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
             attachment.End();   // it would hold one of the places without ever being used
             attached = await attachment.Client.Ready.ConfigureAwait(false);
         }
+        if (attached)
+        {
+            attachment.ServerPid = await ServerOf(attachment.Client, viewed).ConfigureAwait(false);
+            if (attachment.ServerPid == 0)
+            {
+                attachment.End();   // never used as it is; a new client after the pause is asked again
+            }
+        }
+
         attachment.UpAt = attached ? time.GetTimestamp() : null;
         if (!attached)
         {
@@ -263,24 +272,5 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
         {
             // it already ended
         }
-    }
-
-    /// <summary>One client process and what reads it.</summary>
-    internal sealed class Attachment(Process process, TmuxControlClient client)
-    {
-        public TmuxControlClient Client { get; } = client;
-
-        public Task<bool> Attached { get; set; } = Task.FromResult(false);
-
-        /// <summary>Gets or sets when tmux took the attach, or null while it has not.</summary>
-        public long? UpAt { get; set; }
-
-        /// <summary>Gets or sets when the client was gone, or null while it lives.</summary>
-        public long? LostAt { get; set; }
-
-        /// <summary>Gets a value indicating whether tmux took the attach.</summary>
-        public bool Up => UpAt is not null;
-
-        public void End() => Kill(process);
     }
 }

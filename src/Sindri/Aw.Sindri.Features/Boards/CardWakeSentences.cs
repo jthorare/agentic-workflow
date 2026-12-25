@@ -1,0 +1,44 @@
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Ids;
+
+namespace Aw.Sindri.Features.Boards;
+
+/// <summary>What the card's queue says to a person, in one place for the reply's answer and the card's read.</summary>
+internal static class CardWakeSentences
+{
+    internal const string Waiting = "Your message is waiting and goes in when the agent takes it.";
+
+    internal const string Stranded = "Another agent works on this card now. Send it to that one, or take it back.";
+
+    /// <summary>Whether a person sent it: their words go only to the agent they saw.</summary>
+    internal static bool IsPerson(string source) => string.Equals(source, "owner", StringComparison.Ordinal) || string.Equals(source, "phone", StringComparison.Ordinal);
+
+    /// <summary>The reply state with the card's queue in it.</summary>
+    internal static CardReplyState Add(CardReplyState state, IReadOnlyList<CardWake> open, bool agentRuns = true, IReadOnlySet<string>? stranded = null)
+    {
+        var waiting = open.Where(static w => w.State is CardWakeState.Waiting or CardWakeState.Dispatched && Id(w, out _))
+            .Select(w => new CardReplyWaiting(BoardReplyId.From(w.Request), stranded?.Contains(w.Request) == true ? Stranded : Note(w, agentRuns), Start(w.Payload), w.Source)).ToList();
+        var named = waiting.Count == 0 ? state : state with { Waiting = waiting };
+        var uncertain = open.FirstOrDefault(static w => w.State == CardWakeState.Uncertain);
+
+        // A reply that is itself outstanding is named first: it is released by the same route.
+        return uncertain is not null && named.PendingReplyId is null && Id(uncertain, out var pending)
+            ? new CardReplyState("uncertain", PendingReplyId: pending, Reason: "A message may not have arrived. Check the agent's terminal, then release it.") { Waiting = named.Waiting }
+            : named;
+    }
+
+    // the start of a message, never half of a surrogate pair
+    private static string Start(string text) => text.Length <= 80 ? text : text[..(char.IsHighSurrogate(text[79]) ? 79 : 80)];
+
+    private static string Note(CardWake wake, bool agentRuns)
+    {
+        if (wake.Tries >= CardWake.MaxTries)
+        {
+            return "Not sent after 5 tries: the agent's terminal took no input. Take it back and send it again.";
+        }
+
+        return agentRuns ? Waiting : "Waiting, no agent runs. You can take the message back.";
+    }
+
+    private static bool Id(CardWake wake, out BoardReplyId id) => BoardReplyId.TryFrom(wake.Request, out id);
+}

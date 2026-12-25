@@ -37,7 +37,7 @@ internal sealed partial class ReviewPageViewModel
         if (_url is { } url && await Login.Save(url, cancellationToken).ConfigureAwait(true))
         {
             ShowLoading();
-            await Read(cancellationToken).ConfigureAwait(true);
+            await Read(cached: false, cancellationToken).ConfigureAwait(true);
         }
     }
 
@@ -51,5 +51,7 @@ internal sealed partial class ReviewPageViewModel
         (OfflineText, MovingText) = (null, null);
         (ApproveEnabled, RequestChangesEnabled) = (false, false);
         FixTarget = null;
+        _behind = false;
+        Hold(held: true);
     }
 }

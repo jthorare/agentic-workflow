@@ -1,0 +1,27 @@
+using Aw.Sindri.Core.Ids;
+
+namespace Aw.Sindri.Core.Boards;
+
+/// <summary>A message of a card's queue.</summary>
+/// <param name="Card">The card.</param>
+/// <param name="Request">The request id.</param>
+/// <param name="Hash">What "the same request" compares.</param>
+/// <param name="Payload">What to send.</param>
+/// <param name="State">Where it stands.</param>
+public sealed record CardWake(BoardCardId Card, string Request, string Hash, string Payload, CardWakeState State)
+{
+    /// <summary>How often a send may be refused before the message is left for a person.</summary>
+    public const int MaxTries = 5;
+
+    /// <summary>How often the agent's terminal refused it.</summary>
+    public int Tries { get; init; }
+
+    /// <summary>Where it came from: 'owner', 'phone' or the caller's id.</summary>
+    public string Source { get; init; } = string.Empty;
+
+    /// <summary>Who sent it.</summary>
+    public string Actor { get; init; } = string.Empty;
+
+    /// <summary>The launch it was last sent to, or null.</summary>
+    public string? Launch { get; init; }
+}

@@ -1,11 +1,20 @@
+using Aw.Kernel;
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Host.Catalog;
+using Aw.Sindri.Infrastructure;
+using Aw.Sindri.Infrastructure.Boards;
+using Aw.Sindri.Infrastructure.Ledger;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
+using Aw.Sindri.Tests.Ledger;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -24,12 +33,41 @@ public sealed class BoardCardSlicesTests
         public ValueTask<string?> Of(string agentSession, CancellationToken cancellationToken) => ValueTask.FromResult<string?>(null);
     }
 
-    private static GetBoardCardService Read(BoardCardsHarness h)
+    private sealed class NoSummaries : IReviewSummaries
+    {
+        public ValueTask<Result<ReviewSummary?>> Read(ReviewPullRef pull, string sha, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<ReviewSummary?>(value: null));
+
+        public ValueTask<Result<ReviewSummary?>> Newest(ReviewPullRef pull, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<ReviewSummary?>(value: null));
+
+        public ValueTask<Result<Unit>> Write(ReviewPullRef pull, ReviewSummary summary, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(Unit.Value));
+    }
+
+    private static GetBoardCardService Read(BoardCardsHarness h, ICardWakes? wakes = null)
     {
         var none = new NoCardReplies();
         var views = h.Boards.Views.Views;
-        var targets = new CardReplyTargets(views, new InMemoryWorkflowRunStore(h.Boards.Slice.Clock), h.Boards.Slice.Store, h.Boards.Slice.Events, none);
-        return new(h.Cards(), h.Boards.Views.Progress, h.Boards.Slice.Callers, new CardReplyReader(new BoardReplyHistory(views), none, targets, views, new NothingSaid()));
+        var targets = new CardReplyTargets(views, new InMemoryWorkflowRunStore(h.Boards.Slice.Clock), h.Boards.Slice.Store, h.Boards.Slice.Events, none, new FakeLaunchFiles());
+        var composer = new OpenPrBoardComposer(views, new FakeReviewFacts(), new NoSummaries(), h.Boards.Slice.Profiles, h.Boards.Slice.Clock, new BoardLiveSources(new FakeFleetStates(), new InMemorySessionSnapshot()));
+        var boards = new BoardReading(views, composer, new CardStatuses(new InMemorySessionSnapshot(), h.Boards.Slice.Clock));
+        return new(h.Cards(), h.Boards.Views.Progress, h.Boards.Slice.Callers, new CardReplyReader(new BoardReplyHistory(views), none, targets, views, new NothingSaid(), wakes ?? new NoWakes()), boards);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_cards_read_names_what_waits_in_its_queue()
+    {
+        using var home = new TempHome();
+        using var database = new LedgerDatabase(new SindriSettings(home.Path, Path.Combine(home.Path, "profile.yaml")), new FakeTimeProvider(KnownInstants.Epoch));
+        var queue = new SqliteCardWakes(database);
+        var h = await BoardCardsHarness.Start();
+        using var human = h.Boards.Human();
+        var card = (await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "waits"), Token)).Value.Card.Id;
+        Assert.True((await queue.Add(new NewCardWake(card, "11111111-1111-4111-8111-111111111111", "h", "go on", "owner"), Token)).IsSuccess);
+        await h.Boards.CatchUp();
+
+        var read = await Read(h, queue).Handle(new GetBoardCardRequest(card.Value), Token);
+
+        var waiting = Assert.Single(read.Value.Reply!.Waiting!);   // why: a person's read holds the reply state, and one message waits
+        Assert.Equal("11111111-1111-4111-8111-111111111111", waiting.ReplyId.Value);
     }
 
     [Fact, Trait("Lane", "unit")]

@@ -72,7 +72,7 @@ public sealed class FakeLinkHttp(FakeComputer computer, FakeStepGate gate) : ILi
         }
     }
 
-    /// <summary>Gets or sets a value indicating whether a check ends with its answer also after its caller cancelled, as a call that already has its answer does.</summary>
+    /// <summary>Gets or sets a value indicating whether a check, or a held ready call, ends with its answer also after its caller cancelled, as a call that already has its answer does.</summary>
     public bool IgnoresCancellation { get; set; }
 
     /// <summary>Makes the tunnel on a port stand still: its ready call waits until the test says whether something answers.</summary>
@@ -106,7 +106,7 @@ public sealed class FakeLinkHttp(FakeComputer computer, FakeStepGate gate) : ILi
             _ = _hung.Remove(localPort, out hang);
         }
 
-        if (hang is not null && !await hang.Wait(cancellationToken).ConfigureAwait(false))
+        if (hang is not null && !await hang.Wait(IgnoresCancellation ? CancellationToken.None : cancellationToken).ConfigureAwait(false))
         {
             return ReachedAnswer.NoAnswer;
         }

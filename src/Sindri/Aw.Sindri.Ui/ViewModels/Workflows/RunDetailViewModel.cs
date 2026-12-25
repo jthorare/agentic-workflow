@@ -101,7 +101,7 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
 #pragma warning restore CA1822, MA0041
 
     /// <summary>The nodes, grouped by id, in the order first served.</summary>
-    public IReadOnlyList<NodeGroupViewModel> Groups { get; private set => Set(ref field, value); } = [];
+    public IReadOnlyList<NodeGroupViewModel> Groups { get; private set { Set(ref field, value); GroupsChanged(); } } = [];
 
     /// <summary>True until the answer.</summary>
     public bool IsReading { get; private set => Set(ref field, value); }
@@ -179,6 +179,7 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         Graph = null;
         (Status, Tone, NoticeText) = (string.Empty, ChipTone.Neutral, string.Empty);
         (ChipWord, ChipGlyph, ChipToneWord) = (string.Empty, string.Empty, "neutral");
+        OutcomeText = string.Empty;
         (IsFailed, FailedText) = (false, string.Empty);
         (TriggerText, RevisionText, WhenText, ErrorText, OutputsText) = (string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
         Failure = null;
@@ -203,11 +204,9 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
 
     private void Show(WorkflowRunView run)
     {
-        var (glyph, word) = Labels.WfChip(run.Status);
-        (ChipWord, ChipGlyph) = (word, glyph);
-        (Status, Tone) = (run.Status, RunStatus.Tone(run.Status));
-        ChipToneWord = RunStatus.ToneWord(run.Status);
-        TriggerText = Labels.WfStartedBy(TriggerKindOf(run));
+        ShowStatus(run);
+        var started = Labels.WfStartedBy(TriggerKindOf(run));
+        TriggerText = run.Subject is { Length: > 0 } subject ? subject + " · " + started : started;
         RevisionText = Labels.WfRunRevision(run.Revision);
         TokensText = Labels.WfRunTokensLine(run.Tokens);
         TokensOver = run.Tokens is { OverBudget: true };   // Sindri says it; the app reads no error text (#4657)
@@ -221,8 +220,8 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         ShowRerunOf(run);
         Failure = KeepingNote(Failure, FailureOf(run));
         OutputsText = WorkflowJson.Pretty(Produced(run.Outputs));
-        var types = NodeTypes(Shape);
-        Groups = [.. run.Nodes.GroupBy(n => n.Node, StringComparer.Ordinal).Select(g => new NodeGroupViewModel(g.Key, [.. g], ControlNode, (node, token) => EditStep?.Invoke(node, token) ?? Task.CompletedTask, types.GetValueOrDefault(g.Key, string.Empty), RerunFor(g.Key), AnswerNode))];
+        var (types, titles) = (NodeTypes(Shape), NodeTitles(Shape));
+        Groups = [.. run.Nodes.GroupBy(n => n.Node, StringComparer.Ordinal).Select(g => new NodeGroupViewModel(g.Key, [.. g], ControlNode, (node, token) => EditStep?.Invoke(node, token) ?? Task.CompletedTask, types.GetValueOrDefault(g.Key, string.Empty), RerunFor(g.Key), AnswerNode).Titled(titles.GetValueOrDefault(g.Key, g.Key)))];
         SyncQuestions();
         MarkReused();
         KeepRerunning();

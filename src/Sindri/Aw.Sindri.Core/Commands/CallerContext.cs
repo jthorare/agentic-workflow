@@ -20,6 +20,9 @@ namespace Aw.Sindri.Core.Commands;
 /// <param name="Launch">The launch of the session Sindri itself started (X-Sindri-Launch), or null for an owner-started session, a human or a service.</param>
 public sealed record CallerContext(CallerClass Class, bool Terminal, string Actor, CommandId CommandId, CorrelationId CorrelationId, RepoName? Repo, LaunchId? Launch = null)
 {
+    /// <summary>The Mate's actor: it has the owner's authority and is an agent.</summary>
+    public const string MateActor = "human:mate";
+
     /// <summary>What every human actor starts with ('human:cli', 'human:ui').</summary>
     internal const string HumanPrefix = "human:";
 

@@ -96,7 +96,4 @@ internal sealed class NodeAgentRecorder(WorkflowRunId run, NodeId node, int item
         failure is null ? NodeAgentStates.EndedSucceeded
         : failure.StartsWith("timeout:", StringComparison.Ordinal) ? NodeAgentStates.EndedTimedOut
         : NodeAgentStates.EndedFailed;
-
-    /// <summary>The text for a launch that waits for a free slot.</summary>
-    public const string SlotWait = "launch slot (waiting)";
 }

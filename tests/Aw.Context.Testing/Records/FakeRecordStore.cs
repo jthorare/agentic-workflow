@@ -22,6 +22,9 @@ public sealed class FakeRecordStore : IRecordStore
     /// <summary>How many vectors <see cref="Vectors"/> has handed out.</summary>
     public int VectorRowsRead { get; private set; }
 
+    /// <summary>The records whose chunks <see cref="Chunks"/> was asked for, one entry per call.</summary>
+    public IList<RecordKey> ChunkReads { get; } = [];
+
     /// <inheritdoc />
     public ValueTask<Result<CommitReport>> Commit(RecordBatch batch, CancellationToken cancellationToken)
     {
@@ -70,6 +73,7 @@ public sealed class FakeRecordStore : IRecordStore
     {
         lock (_gate)
         {
+            ChunkReads.Add(key);
             return Ok<IReadOnlyList<RecordChunk>>([.. (_chunks.GetValueOrDefault(key) ?? []).OrderBy(c => c.Seq)]);
         }
     }

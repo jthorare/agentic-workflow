@@ -11,6 +11,7 @@ internal sealed partial class SindriStartViewModel
     private static readonly TimeSpan _stopPoll = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan _stuckPoll = TimeSpan.FromSeconds(1);
     private (int Pid, DateTimeOffset? StartedAt)? _stuck;
+    private bool _asking;   // the stop call has no answer yet
 
     /// <summary>The command that ends an old Sindri that does not end by itself, or empty. The app ends no process.</summary>
     public string StuckCommand { get; private set => Set(ref field, value); } = string.Empty;
@@ -41,13 +42,15 @@ internal sealed partial class SindriStartViewModel
             return;
         }
 
-        (IsRestarting, RestartProblem) = (true, string.Empty);
+        (IsRestarting, RestartProblem, _asking) = (true, string.Empty, true);
         try
         {
             var stopped = await stop().ConfigureAwait(true);
+            _asking = false;
             if (stopped.IsError)
             {
                 RestartProblem = Labels.RestartRefused(stopped.Error);
+                DropRestarting(RestartProblem);
                 return;
             }
 
@@ -55,17 +58,49 @@ internal sealed partial class SindriStartViewModel
         }
         finally
         {
-            IsRestarting = false;
+            (IsRestarting, _asking) = (false, false);
+        }
+    }
+
+    // An earlier start's 30 s wait and the old serve's exit say nothing about this restart.
+    private void ShowRestarting()
+    {
+        _attempt++;
+        _launch = 0;
+        ClearStuck();
+        Show(StartStage.Starting, Labels.RestartingSindri, string.Empty, string.Empty);
+    }
+
+    // Sindri is down and the stop call is still out: the card says Restarting, for Wait at most.
+    private void ShowAsked()
+    {
+        ShowRestarting();
+        _ = ExpireAsked(_attempt);
+    }
+
+    // A stop call that does not answer must not keep Start Sindri away.
+    private async Task ExpireAsked(int attempt)
+    {
+        await Task.Delay(Wait, clock).ConfigureAwait(true);
+        if (_asking && attempt == _attempt)
+        {
+            DropRestarting(string.Empty);
+        }
+    }
+
+    // No restart to claim: the card that said Restarting is the plain page again, saying why when Sindri is still down.
+    private void DropRestarting(string why)
+    {
+        if (Stage == StartStage.Starting && string.Equals(Message, Labels.RestartingSindri, StringComparison.Ordinal))
+        {
+            Show(StartStage.Idle, _down && why.Length > 0 ? why : Sentence(), string.Empty, Labels.StartSindri);
         }
     }
 
     // The old serve stops answering before its process ends, so the Not running card shows meanwhile: it says so and has no button.
     private async Task StartAfter(ISindriStarter running, int pid)
     {
-        _attempt++;   // an earlier start's 30 s wait and the old serve's exit say nothing about this restart
-        _launch = 0;
-        ClearStuck();
-        Show(StartStage.Starting, Labels.RestartingSindri, string.Empty, string.Empty);
+        ShowRestarting();
         var old = (Pid: pid, StartedAt: running.StartedAt(pid));
         if (await Gone(running, old.Pid, old.StartedAt).ConfigureAwait(true))
         {

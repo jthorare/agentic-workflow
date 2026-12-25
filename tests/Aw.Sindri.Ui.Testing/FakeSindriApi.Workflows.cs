@@ -118,6 +118,12 @@ internal sealed partial class FakeSindriApi
     /// <summary>How many times the includeArchived list was read.</summary>
     public int AllWorkflowsCalls => Volatile.Read(ref _allWorkflowsCalls);
 
+    /// <summary>The list Home's Running panel reads; its own answer, so it moves no count or gate of the Workflows page's read.</summary>
+    public RouteAnswer RunningRunsAnswer { get; set; } = new(System.Net.HttpStatusCode.OK, """{"workflows":[]}""");
+
+    public Task<Result<WorkflowList>> RunningRuns(Uri api, CancellationToken cancellationToken) =>
+        Task.FromResult(Answer<WorkflowList>(api, WorkflowRoutes.List(), RunningRunsAnswer));
+
     public Task<Result<WorkflowList>> WorkflowsIncludingArchived(Uri api, CancellationToken cancellationToken)
     {
         _ = Interlocked.Increment(ref _allWorkflowsCalls);
@@ -277,10 +283,17 @@ internal sealed partial class FakeSindriApi
 
     internal List<(string Run, string Node, AnswerStepBody Body)> AnsweredSteps { get; } = [];
 
-    public Task<Result<StepAnswered>> AnswerStep(Uri api, string runId, string node, AnswerStepBody answer, CancellationToken cancellationToken)
+    /// <summary>Holds each answer until completed.</summary>
+    public TaskCompletionSource? AnswerStepGate { get; set; }
+
+    /// <summary>Refuses each answer while set.</summary>
+    public Error? AnswerStepRefusal { get; set; }
+
+    public async Task<Result<StepAnswered>> AnswerStep(Uri api, string runId, string node, AnswerStepBody answer, CancellationToken cancellationToken)
     {
         AnsweredSteps.Add((runId, node, answer));
-        return Task.FromResult<Result<StepAnswered>>(new StepAnswered(answer.Choice ?? answer.Text ?? string.Empty));
+        await WaitFor(AnswerStepGate, cancellationToken).ConfigureAwait(false);
+        return AnswerStepRefusal is { } refused ? refused : new StepAnswered(answer.Choice ?? answer.Text ?? string.Empty);
     }
 
     public async Task<Result<AgentNodeControlled>> TakeOverAgentNode(Uri api, string runId, string node, int itemIndex, CancellationToken cancellationToken)
