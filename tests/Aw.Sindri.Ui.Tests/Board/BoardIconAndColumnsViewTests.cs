@@ -1,7 +1,12 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
@@ -87,6 +92,31 @@ public sealed class BoardIconAndColumnsViewTests
         var header = window.GetVisualDescendants().OfType<TextBlock>().Single(t => string.Equals(t.Name, "BoardName", StringComparison.Ordinal));
         Assert.Equal(("Platform", "Platform", "Platform"), (hub.BoardName, header.Text, hub.Boards[0].DisplayName));
         Assert.Contains("board-name brd_1|Platform", _server.BoardCallLog, StringComparer.Ordinal);
+    }, BoardSamples.Typical);
+
+    [Fact]
+    public Task A_refused_column_removal_is_said_in_view_and_the_column_is_listed_again() => OnBoard(async (window, hub) =>
+    {
+        window.Height = 900;
+        await hub.OpenSettingsAsync(Token);
+        Settle(window);
+        string[] stored = [.. hub.EditableColumns.Select(static c => c.Name)];
+        _server.BoardWriteError = new Error("SND-CLI-001", ErrorKind.Validation, "Move cards out of 'In Progress' before removing it");
+        hub.RemoveDraftColumn(hub.EditableColumns.Single(static c => string.Equals(c.Name, "In Progress", StringComparison.Ordinal)));
+        Settle(window);
+
+        var panel = window.GetVisualDescendants().OfType<BoardSettingsPanel>().Single();
+        panel.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Name, "SettingsSaveColumnsButton", StringComparison.Ordinal))
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
+        var said = panel.GetVisualDescendants().OfType<TextBlock>().Single(static t => string.Equals(t.Name, "SettingsColumnsErrorText", StringComparison.Ordinal));
+        Assert.Contains("Move cards out of 'In Progress'", said.Text, StringComparison.Ordinal);
+        Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(said));
+        Assert.True(said.IsEffectivelyVisible);
+        var bottom = said.TranslatePoint(new Point(0, said.Bounds.Height), window);
+        Assert.InRange(bottom!.Value.Y, 0, window.ClientSize.Height);
+        Assert.Equal(stored, hub.EditableColumns.Select(static c => c.Name), StringComparer.Ordinal);
     }, BoardSamples.Typical);
 
     [Fact]
