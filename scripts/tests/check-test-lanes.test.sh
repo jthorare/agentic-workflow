@@ -27,6 +27,7 @@ program "$B" Aw.Two.Tests release "$HEAD_LINE"
 out="$(bash "$CHECK" --bin "$B" 2>&1)"; rc=$?
 { [ "$rc" = 0 ] && grep -qx 'test lanes: 2 test projects, 0 tests without a lane, 0 that could not be read' <<<"$out"; } \
   && ok "test programs that list nothing pass" || bad "clean rc=$rc out=$out"
+{ grep -qx 'checked: Aw.One.Tests' <<<"$out" && grep -qx 'checked: Aw.Two.Tests' <<<"$out"; } && ok "every project that listed is named" || bad "checked lines: $out"
 grep -qx -- '-list tests -trait- Lane=\*' "$B/Aw.One.Tests.args" && ok "it asks for the tests that no lane selects" || bad "args: $(cat "$B/Aw.One.Tests.args")"
 
 B="$TMP/red"
@@ -45,8 +46,8 @@ grep -q 'Aw.One.Tests ' <<<"$out" && bad "the clean project was named" || ok "th
 B="$TMP/failing"
 program "$B" Aw.One.Tests release "$HEAD_LINE; echo 'error: no such option'; exit 3"
 out="$(bash "$CHECK" --bin "$B" 2>&1)"; rc=$?
-{ [ "$rc" = 2 ] && grep -q 'Aw.One.Tests could not list its tests (exit 3)' <<<"$out" && ! grep -q LANE-TEST-002 <<<"$out"; } \
-  && ok "a program that fails exits 2 and names no test" || bad "failing rc=$rc out=$out"
+{ [ "$rc" = 2 ] && grep -q 'Aw.One.Tests could not list its tests (exit 3)' <<<"$out" && grep -q 'error: no such option' <<<"$out" && ! grep -q 'LANE-TEST-002\|checked: ' <<<"$out"; } \
+  && ok "a program that fails exits 2, is named with its own first lines, and counts as not checked" || bad "failing rc=$rc out=$out"
 
 B="$TMP/other-output"
 program "$B" Aw.One.Tests release "echo 'error: unknown option: -list'"

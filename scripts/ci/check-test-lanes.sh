@@ -8,7 +8,8 @@
 # Usage: scripts/ci/check-test-lanes.sh [--configuration <name>] [--bin <dir>]
 #   --configuration  the build to read: Release (default) or Debug
 #   --bin            where the builds are (default: artifacts/bin of this checkout): <dir>/<Project>.Tests/<configuration>/<Project>.Tests
-# Output: `LANE-TEST-002 <project> <test>: no Lane trait` per test, then one summary line.
+# Output: `checked: <project>` per test program that listed, `LANE-TEST-002 <project> <test>: no Lane trait` per test, then one
+# summary line. A program that can't list is named on stderr with its exit code and its first five lines.
 # Exit: 0 every test has a lane, 1 a test has none, 2 usage, no test program found, or one that could not list its tests.
 set -uo pipefail
 
@@ -41,6 +42,7 @@ for dir in "$bin"/*.Tests; do
     printf '%s\n' "$out" | head -5 >&2
     broken=$((broken + 1)); continue
   fi
+  echo "checked: $name"
   while IFS= read -r test; do
     [ -n "$test" ] || continue
     echo "LANE-TEST-002 $name $test: no Lane trait"
