@@ -22,6 +22,11 @@ public interface ISindriStarter
     /// <summary>The number of the last launch (0 before the first); an exit of an older number is not the current start's.</summary>
     public int Launch { get; }
 
+    /// <summary>Whether a process is still running; a restart waits for the old serve's process to end before it starts the new one.</summary>
+    /// <param name="pid">The process id.</param>
+    /// <returns>True while it runs.</returns>
+    public bool IsRunning(int pid);
+
     /// <summary>The log the started program writes to.</summary>
     public string LogPath { get; }
 }

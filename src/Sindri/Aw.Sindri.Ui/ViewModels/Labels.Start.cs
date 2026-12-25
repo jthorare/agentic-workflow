@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Kernel;
 
 namespace Aw.Sindri.Ui.ViewModels;
 
@@ -15,6 +16,15 @@ internal static partial class Labels
 
     /// <summary>The Start Sindri button.</summary>
     internal const string StartSindri = "Start Sindri";
+
+    /// <summary>The Unreadable banner's button.</summary>
+    internal const string RestartSindri = "Restart Sindri";
+
+    /// <summary>Sindri refused the restart.</summary>
+    internal static string RestartRefused(Error error) => error.Code + ": " + error.Message;
+
+    /// <summary>The old serve didn't end in time.</summary>
+    internal static string StillStopping(int pid) => string.Create(CultureInfo.InvariantCulture, $"Sindri is still stopping (pid {pid}). Nothing was started.");
 
     /// <summary>The state while the app waits for Sindri.</summary>
     internal const string StartingSindri = "Starting Sindri…";

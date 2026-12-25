@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Platform;
 
@@ -43,6 +44,19 @@ internal sealed class SindriStarterPort(SindriStarter starter) : ISindriStarter
     }
 
     public void Release() => starter.Release();
+
+    public bool IsRunning(int pid)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            return !process.HasExited;
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        {
+            return false;   // no process has this id any more
+        }
+    }
 
     /// <summary>The last 'SND-' line appended since the start (the whole log when it was cut shorter than it was), or null.</summary>
     /// <returns>The line, or null.</returns>
