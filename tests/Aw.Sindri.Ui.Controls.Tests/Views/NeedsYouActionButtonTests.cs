@@ -141,7 +141,7 @@ public sealed class NeedsYouActionButtonTests : IDisposable
         var failure = list.Rows.Single(r => r.Kind == NeedsYouKinds.Failure);
         var pause = catalog.Rows.Single(r => r.Action == "PauseService").Cli.Replace("<name>", failure.Subject!.Id, StringComparison.Ordinal);
         var changed = catalog with { Rows = [.. catalog.Rows.Select(r => r.Action == "PauseService" ? change(r) : r)] };
-        return (NeedsYouMapper.Map(list with { Rows = [failure] }, changed, decisions: null, new HomeCounts(0, 0, 0)), pause);
+        return (NeedsYouMapper.Map(list with { Rows = [failure] }, changed, new HomeCounts(0, 0, 0)), pause);
     }
 
     private static Button PauseButton(NeedsYouRow row) =>
@@ -170,7 +170,7 @@ public sealed class NeedsYouActionButtonTests : IDisposable
         var catalog = Golden<CommandList>("commands", "catalog");
         var failure = list.Rows.Single(r => r.Kind == NeedsYouKinds.Failure);
         var unlisted = catalog with { Rows = [.. catalog.Rows.Where(r => r.Action != "PauseService")] };
-        var feed = NeedsYouMapper.Map(list with { Rows = [failure] }, unlisted, decisions: null, new HomeCounts(0, 0, 0));
+        var feed = NeedsYouMapper.Map(list with { Rows = [failure] }, unlisted, new HomeCounts(0, 0, 0));
         var (window, _) = await WithFeed(feed);
 
         var row = Rows(window).Single();

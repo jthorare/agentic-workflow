@@ -11,6 +11,7 @@ internal sealed partial class FakeSindriApi
     private readonly List<(bool? Pending, string? Item)> _decisionQueries = [];
     private readonly List<(string? State, string? Item)> _requestQueries = [];
     private int _needsYouCalls;
+    private (RouteAnswer View, NeedsYouList List)? _served;
 
     /// <summary>GET /sindri/needs-you's answer.</summary>
     public RouteAnswer NeedsYouView { get; set; } = RouteAnswer.Api("needs-you", "fixture");
@@ -89,6 +90,25 @@ internal sealed partial class FakeSindriApi
     {
         _ = Interlocked.Increment(ref _needsYouCalls);
         return View<NeedsYouList>(api, "/sindri/needs-you", NeedsYouView, sequence, NeedsYouGate, cancellationToken);
+    }
+
+    // why: as the client on a 304 (#2953), an answer that didn't change since the last conditional read gives the list it gave then
+    public async Task<Result<NeedsYouList>> NeedsYouIfChanged(Uri api, CancellationToken cancellationToken)
+    {
+        var view = NeedsYouView;
+        var read = await NeedsYou(api, cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
+        {
+            return read;
+        }
+
+        if (_served is { } served && served.View == view)
+        {
+            return served.List;
+        }
+
+        _served = (view, read.Value);
+        return read;
     }
 
     public Task<Result<DecisionList>> Decisions(Uri api, bool? pending, string? item, CancellationToken cancellationToken) =>

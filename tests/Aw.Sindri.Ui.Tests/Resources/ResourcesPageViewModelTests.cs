@@ -127,6 +127,38 @@ public sealed class ResourcesPageViewModelTests
     }
 
     [Fact]
+    public async Task A_second_press_keeps_the_confirm_row_until_the_purge_ends()
+    {
+        _server.SeedResources(new ResourceView("workflow:triage", "database", "triage.db", 1024, "/state/triage.db"));
+        var gate = _server.PurgeGate = new TaskCompletionSource();
+        var row = Assert.Single((await Shown()).Rows);
+        row.AskPurge();
+        var sent = row.ConfirmPurge(Token);
+
+        await row.ConfirmPurge(Token);
+        row.Keep();
+
+        Assert.True(row.IsConfirming);
+        gate.SetResult();
+        await sent;
+    }
+
+    [Fact]
+    public async Task A_new_read_keeps_the_row_and_its_open_confirm()
+    {
+        _server.SeedResources(new ResourceView("workflow:triage", "database", "triage.db", 1024, "/state/triage.db"));
+        var page = await Shown();
+        var row = Assert.Single(page.Rows);
+        row.AskPurge();
+        _server.SeedResources(new ResourceView("workflow:triage", "database", "triage.db", 2048, "/state/triage.db"));
+
+        await page.Refresh(new Uri("http://127.0.0.1:7410/"), Token);
+
+        Assert.Same(row, Assert.Single(page.Rows));
+        Assert.Equal((true, "2 KB"), (row.IsConfirming, row.SizeText));
+    }
+
+    [Fact]
     public async Task A_failed_first_read_shows_the_failed_text_and_Try_again()
     {
         _server.ListResourcesError = new Error("SND-UI-002", ErrorKind.Unavailable, "no answer");
