@@ -29,7 +29,7 @@ public sealed class TerminalCardActsTests
 
         view.Press(TerminalCardButton.Jump);
 
-        Assert.Contains("focus-session claude-code/warp", _f.Server.BoardCallLog);
+        Assert.Contains("focus-session claude-code/warp", _f.Server.BoardCallLog, StringComparer.Ordinal);
         Assert.Equal(string.Empty, view.ActNote);
     }
 
@@ -90,7 +90,7 @@ public sealed class TerminalCardActsTests
         Assert.Contains(TerminalCardButton.CopyResume, page.Terminal.CardButtons);
         page.Terminal.Press(TerminalCardButton.CopyResume);
 
-        Assert.Contains("focus-session " + row.Ref, jumps);
+        Assert.Contains("focus-session " + row.Ref, jumps, StringComparer.Ordinal);
         Assert.Equal("claude --resume x", _f.Clipboard.Text);
     }
 }
