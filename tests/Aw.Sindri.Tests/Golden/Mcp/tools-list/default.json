@@ -1450,6 +1450,64 @@
     }
   },
   {
+    "name": "card_agent_wake",
+    "description": "Send text to the agent that belongs to a board card, starting or resuming it when none runs; it never starts a second one. Not built yet: it refuses with SND-WAKE-099 and sends nothing.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "card": {
+          "type": "string",
+          "description": "The board card's id, e.g. crd_0123456789abcdef"
+        },
+        "pull": {
+          "type": "string",
+          "description": "owner/name#42, in place of card"
+        },
+        "text": {
+          "type": "string",
+          "description": "What the agent is told, 1 to 4000 characters"
+        },
+        "requestId": {
+          "type": "string",
+          "description": "Optional lower-case UUID; repeat it to learn what became of a send"
+        }
+      },
+      "required": [
+        "text"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "card_agent_get",
+    "description": "Read the seat of a board card: who works there, where typed text goes and what waits. It starts nothing. Not built yet: it refuses with SND-WAKE-099.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "card": {
+          "type": "string",
+          "description": "The board card's id, e.g. crd_0123456789abcdef"
+        }
+      },
+      "required": [
+        "card"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "connection_list",
     "description": "Every connection: its name, kind, preset, status and whether a secret is stored. Never a token.",
     "inputSchema": {
@@ -2201,7 +2259,7 @@
         },
         "continue": {
           "type": "boolean",
-          "description": "Finish an interrupted or lost agent step on its saved worktree and branch instead of starting it over. Refused (SND-GRAPH-136) while its session may still run"
+          "description": "Finish an interrupted, lost or idle agent step on its saved worktree and branch instead of starting it over. Refused (SND-GRAPH-136) while its session may still run"
         }
       },
       "required": [

@@ -16,6 +16,31 @@ internal sealed partial class SqliteIndexBuild
     private const string InsertByIds = "INSERT OR IGNORE INTO edges(src, dst, dst_name, kind, basis, confidence, line, candidates) "
         + "VALUES ($src, $dst, $name, $kind, $basis, $confidence, $line, $candidates)";
 
+    // one row per call site, as EdgeShares.Of groups them
+    private const string SiteShares = "SELECT COUNT(*), TOTAL(unresolved), TOTAL(ambiguous) FROM (SELECT MIN(confidence = $unresolved) AS unresolved, "
+        + "MAX(confidence = $ambiguous) AS ambiguous FROM edges WHERE basis = $basis GROUP BY src, dst_name, kind, line)";
+
+    public ValueTask<Result<EdgeShares>> ReadEdgeShares(CancellationToken cancellationToken)
+        => SqliteFailure.Guard("Reading the edge shares", async () => await Shares(cancellationToken).ConfigureAwait(false));
+
+    private async Task<Result<EdgeShares>> Shares(CancellationToken cancellationToken)
+    {
+        var command = Sql.Command(connection, SiteShares)
+            .With("$unresolved", StoredNames.Text(Confidence.Unresolved))
+            .With("$ambiguous", StoredNames.Text(Confidence.Ambiguous))
+            .With("$basis", StoredNames.Text(EdgeBasis.Syntax));
+        await using (command.ConfigureAwait(false))
+        {
+            var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                _ = await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+                var sites = reader.GetInt64(0);
+                return sites == 0 ? new EdgeShares(0, 0) : new EdgeShares(reader.GetDouble(1) / sites, reader.GetDouble(2) / sites);
+            }
+        }
+    }
+
     public ValueTask<Result<EdgeSync>> SyncEdges(EdgeBasis basis, IReadOnlyList<EdgeRecord> edges, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(edges);
