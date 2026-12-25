@@ -88,13 +88,19 @@ internal static class ReviewScenarios
 
     private static DateTimeOffset At((int Year, int Month, int Day, int Hour) t) => new(t.Year, t.Month, t.Day, t.Hour, 0, 0, TimeSpan.Zero);
 
-    /// <summary>Stores the per-head summaries the list reads (no forge call is needed): acme/api#2071 CI failing with 2 open checks, acme/web#880 passing with none open, acme/api#2064 running with 1 open; the draft has none.</summary>
-    private static async Task SeedSummaries(GoldenHost host, CancellationToken ct)
+    /// <summary>Stores the per-head summaries the list reads (no forge call is needed): acme/api#2071 CI failing with 2 open checks, acme/web#880 passing with none open, acme/api#2064 running with 1 open; the draft has none. In 'library-unreadable' acme/web#880 names no checks, so a golden holds a noneNamed row.</summary>
+    private static async Task SeedSummaries(GoldenHost host, string scenario, CancellationToken ct)
     {
         var cache = host.App.Services.GetRequiredService<IReviewSummaries>();
-        foreach (var (repo, number, head, ci, open) in new (string, int, string, ReviewCi, int)[] { ("acme/api", 2071, _heads[0], ReviewCi.Fail, 2), ("acme/web", 880, _heads[1], ReviewCi.Pass, 0), ("acme/api", 2064, _heads[2], ReviewCi.Running, 1) })
+        var none = scenario == "library-unreadable";
+        foreach (var (repo, number, head, ci, open, known) in new (string, int, string, ReviewCi, int?, RequiredChecksKnown?)[]
         {
-            _ = (await cache.Write(new ReviewPullRef(repo[..repo.IndexOf('/', StringComparison.Ordinal)], repo[(repo.IndexOf('/', StringComparison.Ordinal) + 1)..], number), new ReviewSummary(head, ci, open, KnownInstants.Epoch), ct)).Value;
+            ("acme/api", 2071, _heads[0], ReviewCi.Fail, 2, null),
+            ("acme/web", 880, _heads[1], ReviewCi.Pass, none ? null : 0, none ? RequiredChecksKnown.NoneNamed : null),
+            ("acme/api", 2064, _heads[2], ReviewCi.Running, 1, null),
+        })
+        {
+            _ = (await cache.Write(new ReviewPullRef(repo[..repo.IndexOf('/', StringComparison.Ordinal)], repo[(repo.IndexOf('/', StringComparison.Ordinal) + 1)..], number), new ReviewSummary(head, ci, open, KnownInstants.Epoch, Known: known), ct)).Value;
         }
     }
 
@@ -105,7 +111,7 @@ internal static class ReviewScenarios
         await ViewScenarios.CatchUp(host, ct);
         if (slug == "reviews")
         {
-            await SeedSummaries(host, ct);
+            await SeedSummaries(host, scenario, ct);
         }
 
         if (slug == "reviews-pr")

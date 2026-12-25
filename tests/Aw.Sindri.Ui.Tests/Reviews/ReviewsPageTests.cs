@@ -184,22 +184,19 @@ public sealed class ReviewsPageTests
     [Fact]
     public async Task A_project_with_no_checks_says_so_in_the_required_column()
     {
-        var list = Golden("some");
-        var row = list["groups"]![0]!["sections"]![0]!["rows"]![0]!;
-        row["requiredState"] = "noneNamed";
-        row["requiredOpen"] = null;
-        row["requiredText"] = null;
-        _f.Serve(list);
+        _f.Serve("library-unreadable");
 
         var page = await _f.Shown(Token);
 
-        Assert.Equal("No required checks", page.Groups[0].Sections[0].Rows[0].Required);
+        Assert.Equal("No required checks", page.Groups[0].Sections[1].Rows[0].Required);
     }
 
-    [Fact]
-    public void An_unreachable_sindri_reads_in_words_and_no_port_or_code()
+    [Theory]
+    [InlineData("SND-UI-001")]
+    [InlineData("SND-UI-002")]
+    public void An_unreachable_sindri_reads_in_words_and_no_port_or_code(string code)
     {
-        var text = Labels.ReviewsFailed(new Kernel.Error("SND-UI-002", Kernel.ErrorKind.Unavailable, "nothing answered at 127.0.0.1:37655"));
+        var text = Labels.ReviewsFailed(new Kernel.Error(code, Kernel.ErrorKind.Unavailable, "nothing answered at 127.0.0.1:37655"));
 
         Assert.Equal("Couldn't read your PRs just now. Sindri isn't answering. Try again in a moment.", text);
     }
