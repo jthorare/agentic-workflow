@@ -93,6 +93,9 @@ internal static partial class Labels
     /// <summary>The button that copies the card's reference.</summary>
     internal const string NeedsYouCopyReference = "Copy reference";
 
+    /// <summary>The button beside a link that could not be opened.</summary>
+    internal const string CopyLink = "Copy link";
+
     /// <summary>The card's footer, left.</summary>
     internal const string NeedsYouFootWaiting = "Waiting for you";
 
