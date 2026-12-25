@@ -1,6 +1,7 @@
 using Aw.Sindri.Core;
 using Aw.Sindri.Features.LinearConnection;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Tests.ContextCalls;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Protocol;
 using static Aw.Sindri.Tests.Mcp.McpFenceAssertions;
