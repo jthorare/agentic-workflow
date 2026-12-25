@@ -5,7 +5,7 @@ internal static class HomeSplits
 {
     private static readonly HashSet<string> _reviews = new(StringComparer.Ordinal) { "review-requested", "review-new-commits", "pr-ready-merge" };
     private static readonly HashSet<string> _messages = new(StringComparer.Ordinal) { "mention", "dm", "thread-reply", "keyword" };
-    private static readonly HashSet<string> _work = new(StringComparer.Ordinal) { "issue-assigned", "todo-due", "run-failed", "decision", "question" };
+    private static readonly HashSet<string> _work = new(StringComparer.Ordinal) { "issue-assigned", "todo-due", "run-failed", "decision", "question", "system" };
     private static readonly HashSet<string> _agents = new(StringComparer.Ordinal) { "agent-asking", "agent-limited", "lane-recycle" };
 
     /// <summary>The tabs in header order.</summary>

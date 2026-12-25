@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.ViewModels.Home;
 
@@ -13,6 +14,8 @@ internal sealed partial class ShellViewModel
     // A read stops after this many pages: the API pages by 60, and a cursor that never ends must not hold the follower.
     private const int MaxHomePages = 40;
 
+    private long _homeReadGeneration;
+
     /// <summary>Home's rows.</summary>
     public HomeRowsViewModel HomeRows { get; } = new();
 
@@ -21,6 +24,12 @@ internal sealed partial class ShellViewModel
 
     /// <summary>Home's rows show: Home with the rows preference, the page visible, and not the inbox over it.</summary>
     public bool IsHomeRowsShown => IsHome && IsHomeRows && !IsNeedsYouInbox && IsPageVisible;
+
+    private void InitHomeRows()
+    {
+        HomeRows.RetryRequested += (_, _) => _ = RetryHomeRows();
+        Health.Follow(ReadHomeRows);
+    }
 
     /// <summary>Shows Home as rows or as its panels (Settings' switch); rows are read at once when the API's address is known.</summary>
     /// <param name="rows">True for rows.</param>
@@ -33,6 +42,11 @@ internal sealed partial class ShellViewModel
         }
 
         IsHomeRows = rows;
+        if (!rows)
+        {
+            _homeReadGeneration++;
+        }
+
         Changed(nameof(IsHomeRows), nameof(IsHomeShown), nameof(IsHomeRowsShown), nameof(IsPagesShown));
         ShowNavCounts();
         if (rows && Health.ApiUrl() is { } url)
@@ -41,8 +55,26 @@ internal sealed partial class ShellViewModel
         }
     }
 
-    // Every page is read before any is shown, so the list never holds half of itself between two reads. A failed read leaves the rows as they
-    // were; the next event reads again.
+    /// <summary>Reads Home's rows again for the Try again button; does nothing while rows are off or the API's address is unknown.</summary>
+    /// <returns>A task that completes when the read ends.</returns>
+    internal async Task RetryHomeRows()
+    {
+        if (IsHomeRows && Health.ApiUrl() is { } url)
+        {
+            HomeRows.IsRetrying = true;
+            try
+            {
+                await ReadHomeRows(url, CancellationToken.None).ConfigureAwait(true);
+            }
+            finally
+            {
+                HomeRows.IsRetrying = false;
+            }
+        }
+    }
+
+    // Every page is read before any is shown, so the list never holds half of itself between two reads. A newer read (or switching back to panels)
+    // supersedes an earlier one, which drops its answer. A failed first read shows a failed line with Try again; a failed refresh keeps the old rows with a line above them.
     private async Task ReadHomeRows(Uri url, CancellationToken cancellationToken)
     {
         if (!IsHomeRows)
@@ -50,37 +82,53 @@ internal sealed partial class ShellViewModel
             return;
         }
 
-        var pages = new List<HomeView>();
-        string? after = null;
-        do
+        var generation = ++_homeReadGeneration;
+        var owner = await ReadPages(after => _api.Home(url, after, cancellationToken), generation).ConfigureAwait(true);
+        if (IsSuperseded(generation))
         {
-            var page = await _api.Home(url, after, cancellationToken).ConfigureAwait(true);
-            if (page.IsError)
-            {
-                return;
-            }
-
-            pages.Add(page.Value);
-            after = page.Value.Cursor;
+            return;
         }
-        while (after is not null && pages.Count < MaxHomePages);
 
-        var minion = await ReadMinionPages(url, cancellationToken).ConfigureAwait(true);
-        HomeRows.Show(pages, _clock.GetLocalNow(), _clock.LocalTimeZone, minion);
+        if (owner.Error is not null)
+        {
+            HomeRows.ReadFailed(owner.Error.Message);
+            return;
+        }
+
+        var minion = await ReadPages(after => _api.HomeMinion(url, after, cancellationToken), generation).ConfigureAwait(true);
+        if (IsSuperseded(generation))
+        {
+            return;
+        }
+
+        // A failed minion read never holds the owner's rows back: they show, the minion rows of the last read stay, and the refresh line says why.
+        HomeRows.Show(owner.Pages, _clock.GetLocalNow(), _clock.LocalTimeZone, minion.Pages, owner.Truncated, minion.Truncated, keepMinion: minion.Error is not null);
+        if (minion.Error is not null)
+        {
+            HomeRows.ReadFailed(minion.Error.Message);
+        }
+
         ShowHomeCounts();
     }
 
-    // The minion queue's pages, read after the owner's. A failed read leaves the queue out of this pass: the owner's rows must show whole, and the next event reads again.
-    private async Task<IReadOnlyList<HomeView>> ReadMinionPages(Uri url, CancellationToken cancellationToken)
+    private bool IsSuperseded(long generation) => !IsHomeRows || generation != _homeReadGeneration;
+
+    // One queue's pages, followed to the cap. A superseded or failed read hands back no pages.
+    private async Task<PageBatch> ReadPages(Func<string?, Task<Result<HomeView>>> read, long generation)
     {
         var pages = new List<HomeView>();
         string? after = null;
         do
         {
-            var page = await _api.HomeMinion(url, after, cancellationToken).ConfigureAwait(true);
+            var page = await read(after).ConfigureAwait(true);
+            if (IsSuperseded(generation))
+            {
+                return new PageBatch([], Truncated: false);
+            }
+
             if (page.IsError)
             {
-                return [];
+                return new PageBatch([], Truncated: false, page.Error);
             }
 
             pages.Add(page.Value);
@@ -88,7 +136,7 @@ internal sealed partial class ShellViewModel
         }
         while (after is not null && pages.Count < MaxHomePages);
 
-        return pages;
+        return new PageBatch(pages, after is not null);
     }
 
     // While Home shows as rows its keys are the page's own: / focuses the filters and J or K enters the list. A, X, Y and Enter outside the list do
@@ -114,4 +162,6 @@ internal sealed partial class ShellViewModel
             return true;
         }
     }
+
+    private sealed record PageBatch(IReadOnlyList<HomeView> Pages, bool Truncated, Error? Error = null);
 }

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Home;
 using Aw.Sindri.Ui.ViewModels.Rows;
@@ -8,12 +9,13 @@ namespace Aw.Sindri.Ui.ViewModels.Home;
 /// The Home page as rows (home spec §7.1, U1; issue 5250): the tabs with their counts, the filters, the line that names a source Sindri could not read, and the groups
 /// of the selected split in the order the API ranked them. The filters run here, over the rows the page holds (it holds every page of the read), so a pick shows at once.
 /// </summary>
-internal sealed class HomeRowsViewModel : ObservableObject
+internal sealed partial class HomeRowsViewModel : ObservableObject
 {
     private readonly HomeRowFilter _repo = new(Labels.AllRepos, "repo", static r => Known(r.Row.Repo), static v => v);
     private readonly HomeRowFilter _project = new(Labels.HomeAllProjects, "project", static r => Known(r.Row.Decision?.Project), static v => v);
     private readonly HomeRowFilter _urgency = new(Labels.HomeAnyUrgency, "urgency", static r => r.Urgency, Labels.HomeUrgency, HomeRowItem.Urgencies);
     private List<HomeRowItem> _open = [];
+    private HomeRowGroup? _emptyGroup;
 
     /// <summary>Initializes a new instance of the <see cref="HomeRowsViewModel"/> class.</summary>
     public HomeRowsViewModel()
@@ -92,6 +94,9 @@ internal sealed class HomeRowsViewModel : ObservableObject
         private set => Set(ref field, value);
     }
 
+    /// <summary>True while <see cref="EmptyLine"/> is shown under an unfolded empty group header.</summary>
+    public bool IsEmptyLineShown => EmptyLine is not null && _emptyGroup?.IsCollapsed != true;
+
     /// <summary>The selected split.</summary>
     public HomeSplit Split
     {
@@ -113,10 +118,17 @@ internal sealed class HomeRowsViewModel : ObservableObject
     /// <param name="now">The time the ages count to, in the owner's time zone.</param>
     /// <param name="zone">The owner's time zone for formatting historical last-read times across DST; null falls back to <paramref name="now"/>'s offset.</param>
     /// <param name="minion">Every page of the minion queue's read, in order, or null when there is none: those rows show only under the Minion tab.</param>
-    internal void Show(IReadOnlyList<HomeView> pages, DateTimeOffset now, TimeZoneInfo? zone = null, IReadOnlyList<HomeView>? minion = null)
+    /// <param name="truncated">True when the owner's read stopped at the page cap with another cursor still open.</param>
+    /// <param name="minionTruncated">The same for the minion queue's read.</param>
+    /// <param name="keepMinion">True when the minion queue could not be read: its rows from the last read stay.</param>
+    internal void Show(IReadOnlyList<HomeView> pages, DateTimeOffset now, TimeZoneInfo? zone = null, IReadOnlyList<HomeView>? minion = null, bool truncated = false, bool minionTruncated = false, bool keepMinion = false)
     {
         ArgumentNullException.ThrowIfNull(pages);
-        _open = [.. pages.Concat(minion ?? []).SelectMany(static p => p.NeedsYou.Concat(p.Moving)).DistinctBy(static r => r.Id, StringComparer.Ordinal).Where(static r => string.Equals(r.State, "open", StringComparison.Ordinal)).Select(r => HomeRowItem.Of(r, now))];
+        var kept = _open.Where(r => keepMinion && r.IsMinion).ToList();
+        _open = [.. pages.Concat(minion ?? []).SelectMany(static p => p.NeedsYou.Concat(p.Moving)).DistinctBy(static r => r.Id, StringComparer.Ordinal).Where(static r => string.Equals(r.State, "open", StringComparison.Ordinal)).Select(r => HomeRowItem.Of(r, now)), .. kept];
+        _ownerCut = truncated;
+        _minionCut = keepMinion ? _minionCut : minionTruncated;
+        MarkLoaded();
         SourceLine = Behind(pages.Count == 0 ? [] : pages[^1].Sources ?? [], now, zone);
         if (Filters.Any(f => f.IsOffered && !f.WouldOffer(_open)))
         {
@@ -190,7 +202,7 @@ internal sealed class HomeRowsViewModel : ObservableObject
 
     // Why a source could not be read, on one line, or empty. A stale source has only its time to tell: its served reason says the same in other words.
     private static string ReasonOf(HomeSourceHealthView source) =>
-        source.Reason is null || string.Equals(source.State, "stale", StringComparison.Ordinal) ? string.Empty : string.Join(' ', source.Reason.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        source.Reason is null || string.Equals(source.State, "stale", StringComparison.Ordinal) ? string.Empty : OneLine(source.Reason);
 
     // A reason already says that the source was not read, so only a source without one says "(not read yet)".
     private static string Named(HomeSourceHealthView source, DateTimeOffset now, TimeZoneInfo? zone) =>
@@ -207,17 +219,52 @@ internal sealed class HomeRowsViewModel : ObservableObject
         Tabs = [.. HomeSplits.InOrder.Select(s => new HomeTab(s, HomeSplits.Label(s), _open.Count(r => HomeSplits.Holds(s, r)), s == Split)).Where(static t => t.Split != HomeSplit.Minion || t.Count > 0)];
         var inTab = _open.Where(r => HomeSplits.Holds(Split, r)).ToList();
         var shown = inTab.Where(r => Filters.All(f => f.Passes(r))).ToList();
-        // An empty tab keeps the Needs you head with its 0 (#3733 frame tab-messages-empty): the tab's one line sits under it.
-        Groups = shown.Count == 0
-            ? [new HomeRowGroup(Labels.HomeNeedsYouGroup, [])]
-            : [.. new[] { Group(Split == HomeSplit.Minion ? Labels.HomeMinionGroup : Labels.HomeNeedsYouGroup, shown, "needs-you"), Group(Labels.HomeMovingGroup, shown, "moving") }.OfType<HomeRowGroup>()];
+        // An empty tab keeps the Needs you head with its 0 (#3733 frame tab-messages-empty): the tab's one line sits under it until the head folds.
+        Groups = GroupsFor(shown);
         HasFilters = Filters.Any(static f => f.IsOffered);
         IsFiltered = Filters.Any(static f => f.Value is not null);
         ShownLine = IsFiltered && inTab.Count > 0 ? Labels.HomeShownOf(shown.Count, inTab.Count) : null;
+        TruncatedLine = CutLine();
         EmptyLine = shown.Count > 0 ? null : EmptyLineOf(inTab.Count);
+        OnChanged(nameof(IsEmptyLineShown));
     }
 
-    // Three empty lists that must not read alike: the filters hide every row, a source could not be read, and nothing is there.
+    private IReadOnlyList<HomeRowGroup> GroupsFor(List<HomeRowItem> shown)
+    {
+        if (shown.Count == 0)
+        {
+            var empty = new HomeRowGroup(Labels.HomeNeedsYouGroup, []);
+            WatchEmptyGroup(empty);
+            return [empty];
+        }
+
+        WatchEmptyGroup(group: null);
+        return [.. new[] { Group(Split == HomeSplit.Minion ? Labels.HomeMinionGroup : Labels.HomeNeedsYouGroup, shown, "needs-you"), Group(Labels.HomeMovingGroup, shown, "moving") }.OfType<HomeRowGroup>()];
+    }
+
+    private void WatchEmptyGroup(HomeRowGroup? group)
+    {
+        if (_emptyGroup is { } old)
+        {
+            old.PropertyChanged -= OnEmptyGroupChanged;
+        }
+
+        _emptyGroup = group;
+        if (_emptyGroup is not null)
+        {
+            _emptyGroup.PropertyChanged += OnEmptyGroupChanged;
+        }
+    }
+
+    private void OnEmptyGroupChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.Equals(e.PropertyName, nameof(HomeRowGroup.IsCollapsed), StringComparison.Ordinal))
+        {
+            OnChanged(nameof(IsEmptyLineShown));
+        }
+    }
+
+    // Three empty lists that must not read alike: the filters hide every row, a source could not be read (or the read stopped at its cap), and nothing is there.
     private string EmptyLineOf(int hidden)
     {
         if (hidden > 0)
@@ -225,7 +272,7 @@ internal sealed class HomeRowsViewModel : ObservableObject
             return Labels.HomeNoMatch(hidden);
         }
 
-        return SourceLine is not null && Split != HomeSplit.Messages ? Labels.HomeNothingRead : HomeSplits.EmptyLine(Split);   // why: the Messages line claims nothing about what was read
+        return (SourceLine is not null || TruncatedLine is not null) && Split != HomeSplit.Messages ? Labels.HomeNothingRead : HomeSplits.EmptyLine(Split);   // why: the Messages line claims nothing about what was read
     }
 
     // On a tab that holds rows, a group with no row under the split is not listed.
