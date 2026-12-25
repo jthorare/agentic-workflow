@@ -253,10 +253,9 @@ internal sealed partial record UiPreferences(
         && LinearUpdatesCollapsed == other.LinearUpdatesCollapsed
         && BoardHubEnabled == other.BoardHubEnabled && string.Equals(WorkLayout, other.WorkLayout, StringComparison.Ordinal)
         && WallViewEnabled == other.WallViewEnabled && string.Equals(WallDisplayMode, other.WallDisplayMode, StringComparison.Ordinal)
-        && string.Equals(Theme, other.Theme, StringComparison.Ordinal)
         && SameReviews(other);
 
-    private bool SameReviews(UiPreferences other) => SameQueue(other) && SameViewing(other);
+    private bool SameReviews(UiPreferences other) => string.Equals(Theme, other.Theme, StringComparison.Ordinal) && SameQueue(other) && SameViewing(other);
 
     private bool SameQueue(UiPreferences other) =>
         string.Equals(ReviewsBoard, other.ReviewsBoard, StringComparison.Ordinal)
