@@ -136,6 +136,13 @@ internal partial interface ISindriApi
     /// <returns>The outcome or an error.</returns>
     public Task<Result<CardReplyResult>> ReleaseCardReply(Uri api, string card, CardReplyReleaseBody body, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/agents/wake/cancel: takes back a reply that still waits.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="body">The reply's id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The outcome or an error.</returns>
+    public Task<Result<CardWakeCancelResult>> CancelCardWake(Uri api, CardWakeCancelBody body, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/board-cards/hands-off: sets a card's hands-off flag.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="card">The card's id.</param>

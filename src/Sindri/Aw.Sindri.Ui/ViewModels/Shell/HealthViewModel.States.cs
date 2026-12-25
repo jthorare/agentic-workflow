@@ -11,6 +11,7 @@ internal sealed partial class HealthViewModel
         lock (_gate)
         {
             _decisions++;
+            IsNotRunning = false;   // something answered
             Become(ShellState.Unreadable, $"{error.Code}: {error.Message}");
             Word();
         }
@@ -23,6 +24,7 @@ internal sealed partial class HealthViewModel
         lock (_gate)
         {
             _decisions++;
+            IsNotRunning = false;
             Detail.Mismatch(version);
             HealthLine = Labels.VersionMismatch;
             Become(ShellState.VersionMismatch, Labels.Versions(version, SindriApiClient.AppApiVersion));

@@ -214,10 +214,11 @@ The drawing says "about 2 seconds"; ux measured 9.9 s to serve up, so the senten
 | State | What shows | Primary | Focus |
 |---|---|---|---|
 | Not running (after a failed start, or serve gone mid-session) | as above | Start Sindri (Enter) | the button |
-| Starting (on open, with no click) | "Starting Sindri…", Details "Waiting for 127.0.0.1:7410 · 4.2 s" | none | the status line |
+| Later outage (serve goes away while the app is open) | the same card over the page you were on; its tab keeps the selected look, and the tabs stay clickable, each showing the card (#3688) | Start Sindri (Enter) | the button |
+| Starting (on open with no click, or Start Sindri or Retry) | Heading and top-bar pill "Starting" in the neutral colour with the spinner, no ✕ and no "Not running" (#3672). "Starting Sindri…", Details "Waiting for Sindri · 4 s", counted every second; from 15 s "Still starting · 17 s". The System page's Control plane card says "Starting (4 s)" (#3703) | none | the status line |
 | Started | the first question not done, or Home (decision 30); no toast | that page's own | its primary |
 | Didn't start in 30 s | "Sindri didn't start: <first line of serve.log's last error>." Details: the log path and `sindri serve` | Retry (Enter) | Retry |
-| A second serve refused | "Sindri is already starting on this machine." It keeps polling | none | the status line |
+| A second serve refused | Heading and pill "Starting". "Sindri is already starting on this machine." It keeps polling | none | the status line |
 | No installed `sindri` beside `sindri-ui` | "The Sindri program isn't installed next to this app." Details: `scripts/install-cs.sh --link` | none: this is a broken install, not a user step | Details |
 
 ### 4.2 Question 1 of 2: connect your accounts

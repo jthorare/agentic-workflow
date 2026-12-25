@@ -177,6 +177,7 @@ internal sealed partial class ContextPageViewModel
     /// <returns>True when the camera was on an answer.</returns>
     internal bool BackToWholeMap()
     {
+        DropSearch();
         var ended = Concepts.EndSearch();   // the concept layer's own search ends the same way
         if (ended)
         {
@@ -200,6 +201,7 @@ internal sealed partial class ContextPageViewModel
     // The answer's neighbourhood and the words that came with it go; the whole map is what is left.
     private void ForgetRead()
     {
+        DropSearch();
         ForgetSelection();
         Map = null;
         _questionFiles = null;   // the question went with its read, so the stage has nothing to say about it (#3844)

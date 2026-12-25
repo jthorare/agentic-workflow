@@ -119,7 +119,7 @@ public sealed class CardStatusReadTests
         var views = _h.Boards.Views.Views;
         var none = new NoCardReplies();
         var targets = new CardReplyTargets(views, _runs, _h.Boards.Slice.Store, _h.Boards.Slice.Events, none);
-        var service = new GetBoardCardService(_h.Cards(), _h.Boards.Views.Progress, _h.Boards.Slice.Callers, new CardReplyReader(new BoardReplyHistory(views), none, targets, views, new NothingSaid()), Reading());
+        var service = new GetBoardCardService(_h.Cards(), _h.Boards.Views.Progress, _h.Boards.Slice.Callers, new CardReplyReader(new BoardReplyHistory(views), none, targets, views, new NothingSaid(), new NoWakes()), Reading());
         using var human = _h.Boards.Human();
         var read = await service.Handle(new GetBoardCardRequest(_card.Value), Token);
         Assert.True(read.IsSuccess, read.IsError ? read.Error.ToString() : null);

@@ -5,6 +5,9 @@ namespace Aw.Context.Testing.Linear;
 /// <summary>The state of the fake Linear: its rows, issues, comments and attachments, a clock that moves one second per call and an id counter. Not thread-safe: <see cref="FakeLinear"/> holds its lock around every use.</summary>
 internal sealed class LinearStore
 {
+    // why: Linear always dates a project; the list and 'project(id:)' give a seeded one the same time
+    public const string SeededProjectAt = "2026-01-01T00:00:00.000Z";
+
     private static readonly DateTimeOffset _epoch = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private readonly Dictionary<string, int> _numbers = new(StringComparer.Ordinal);
     private int _tick;
@@ -68,7 +71,7 @@ internal sealed class LinearStore
     public FakeLinearProject? FindProject(string idOrSlug) =>
         Projects.Find(p => p.Id == idOrSlug || p.Id[..8] == idOrSlug) is not { } row
             ? null
-            : WrittenProjects.GetValueOrDefault(row.Id) ?? new FakeLinearProject(row.Id, row.Name, Description: "", Lead: null, StartDate: null, TargetDate: null, [.. Teams.Select(static t => t.Key).OfType<string>()], "2026-01-01T00:00:00.000Z");
+            : WrittenProjects.GetValueOrDefault(row.Id) ?? new FakeLinearProject(row.Id, row.Name, Description: "", Lead: null, StartDate: null, TargetDate: null, [.. Teams.Select(static t => t.Key).OfType<string>()], SeededProjectAt);
 
     public void Save(FakeLinearProject project)
     {

@@ -157,7 +157,11 @@ internal sealed partial class LinkKeeper(Computer computer, LinkPorts ports, Lin
                 continue;
             }
 
-            var probe = await Probe(live, stop).ConfigureAwait(false);
+            if (await ProbeUnlessMoved(live, round, stop).ConfigureAwait(false) is not { } probe)
+            {
+                continue;
+            }
+
             if (probe == ProbeResult.Good)
             {
                 box.Prove(live.LocalPort, round);
@@ -248,6 +252,9 @@ internal sealed partial class LinkKeeper(Computer computer, LinkPorts ports, Lin
     private async ValueTask<ProbeResult> Probe(LiveLink live, CancellationToken stop)
     {
         var reached = await ports.Http.Reached(live.LocalPort, stop).ConfigureAwait(false);
+
+        // why: an answer to a check that was given up notes nothing and gets no credential, also from a call that ignored the cancellation
+        stop.ThrowIfCancellationRequested();
         if (reached.Kind == ReachKind.NoAnswer)
         {
             return ProbeResult.Bad;

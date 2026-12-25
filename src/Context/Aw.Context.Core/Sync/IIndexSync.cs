@@ -1,5 +1,6 @@
 using Aw.Context.Core.ConceptSynthesis;
 using Aw.Context.Core.Engine;
+using Aw.Context.Core.Linear;
 using Aw.Context.Core.Records;
 using Aw.Context.Core.Results;
 using Aw.Context.Core.Sources;
@@ -40,6 +41,16 @@ public interface IIndexSync
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>One row per feed, in source order, or the error the scope, settings or store give.</returns>
     public ValueTask<Result<IReadOnlyList<SourceProgress>>> Progress(ContextScope scope, CancellationToken cancellationToken);
+
+    /// <summary>Reads only the Linear issue feed's row of <see cref="Progress"/>. The index answers it from the settings and the record store: it builds no feed, so it looks up no sign-in.</summary>
+    /// <param name="scope">The profile's settings and repos, and the caller.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The row, or null when the profile reads no Linear, or the error the scope, settings or store give.</returns>
+    public async ValueTask<Result<SourceProgress?>> LinearProgress(ContextScope scope, CancellationToken cancellationToken)
+    {
+        var rows = await Progress(scope, cancellationToken).ConfigureAwait(false);
+        return rows.IsError ? rows.Error : Kernel.Results.Success(rows.Value.FirstOrDefault(static p => p.Source == LinearSourceIds.Issues));
+    }
 
     /// <summary>Where concept synthesis stands, read live from the concept and record stores at call time (nothing is kept between calls).</summary>
     /// <param name="scope">The profile's settings and repos, and the caller.</param>

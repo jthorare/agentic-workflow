@@ -16,6 +16,7 @@ internal sealed partial class BoardCardViewModel
         PrimaryPr = BoardText.Clean(card.Card.PrimaryPr ?? card.Pr?.Pr);
         _decisions = card.Decisions ?? [];
         _latestRun = card.LatestRun;
+        _status = card.Status;
         AutoMoveNote = BoardText.Clean(card.Card.AutoMove?.Text);
         _sessions = card.Sessions ?? [];
         _worktrees = card.Worktrees ?? [];
@@ -28,6 +29,7 @@ internal sealed partial class BoardCardViewModel
     internal void Update(BoardPrOnlyCardView card)
     {
         PrimaryPr = BoardText.Clean(card.Pr.Pr);
+        _status = card.Status;
         _sessions = card.Sessions ?? [];
         _worktrees = card.Worktrees ?? [];
         _working = card.WorkingSessions;
@@ -98,7 +100,7 @@ internal sealed partial class BoardCardViewModel
         ForgetMoveOf(Column, column);
         (_pr, Column) = (pr, column);
         Title = BoardText.Clean(title) is { Length: > 0 } clean ? clean : Id;
-        Bucket = BoardBucket.Of(pr?.Radar);
+        Bucket = RadarBucket;
         Link = pr is null ? BoardText.GitHubLink(PrimaryPr, "pull") : BoardText.HttpsLink(pr.Url);
         (SessionCount, WorktreeCount) = work;
         RexBlock = FirstBlock(rexBlocks);
@@ -142,7 +144,7 @@ internal sealed partial class BoardCardViewModel
     }
 
     private string BuildStatusLine() =>
-        IsStarting ? "Starting agent…"
+        IsStarting ? Labels.BoardStartingAgent
         : IsFailed ? FailedStatusLine()
         : IsWaiting ? WaitingStatusLine()
         : BuildIdleOrPrStatusLine();
@@ -295,5 +297,5 @@ internal sealed partial class BoardCardViewModel
         }
     }
 
-    private string BuildName() => string.Join(", ", new[] { Title, PrText, LatestRunText }.Concat(Chips.Select(static c => c.Text)).Concat([WorkText, AutoMoveNote]).Where(static t => t.Length > 0));
+    private string BuildName() => string.Join(", ", new[] { Title, SpokenStatus, PrText, ShowsRunChip ? LatestRunText : string.Empty }.Concat(Chips.Select(static c => c.Text)).Concat([WorkText, AutoMoveNote]).Where(static t => t.Length > 0));
 }
