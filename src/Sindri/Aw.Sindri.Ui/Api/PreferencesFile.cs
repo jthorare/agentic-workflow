@@ -30,6 +30,8 @@ namespace Aw.Sindri.Ui.Api;
 /// <param name="ReviewsViewed">The files marked Viewed per PR, with their fingerprints.</param>
 /// <param name="ReviewsSeenHeads">The head each PR had when the viewer last opened it.</param>
 /// <param name="ReviewsChat">The review chat pane's width and the custom review buttons.</param>
+/// <param name="TourDone">True once the first-run tour was completed or skipped.</param>
+/// <param name="Theme">The colour theme: dark, light or system (#6112).</param>
 internal sealed record PreferencesFile(
     int Version,
     WindowBounds? Window = null,
@@ -54,4 +56,6 @@ internal sealed record PreferencesFile(
     IReadOnlyList<string>? ReviewsHiddenRepos = null,
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ReviewsViewed = null,
     IReadOnlyDictionary<string, string>? ReviewsSeenHeads = null,
-    ReviewChatPrefs? ReviewsChat = null);
+    ReviewChatPrefs? ReviewsChat = null,
+    bool? TourDone = null,
+    string? Theme = null);

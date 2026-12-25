@@ -26,6 +26,7 @@
         xmlns:ny="using:Aw.Sindri.Ui.Views.NeedsYou"
         xmlns:hv="using:Aw.Sindri.Ui.Views.Home"
         xmlns:tdv="using:Aw.Sindri.Ui.Views.Todo"
+        xmlns:tour="using:Aw.Sindri.Ui.Views.Tour"
              x:Class="Aw.Sindri.Ui.Views.Shell.ShellView"
              x:DataType="shell:ShellViewModel">
   <!-- The shell (UI spec §3.2, §4.1): a top bar, the page, and the detail sheet over it; a version mismatch takes the whole
@@ -601,6 +602,13 @@
       <controls:Deferred DataContext="{Binding Shortcuts}">
         <controls:Deferred.Template>
           <DataTemplate><root:ShortcutsSheet x:Name="ShortcutsSheet" /></DataTemplate>
+        </controls:Deferred.Template>
+      </controls:Deferred>
+    </Panel>
+    <Panel x:Name="TourLayer" IsVisible="{Binding Tour.IsOpen}">
+      <controls:Deferred DataContext="{Binding Tour}">
+        <controls:Deferred.Template>
+          <DataTemplate><tour:FirstTourOverlay x:Name="FirstTourOverlay" /></DataTemplate>
         </controls:Deferred.Template>
       </controls:Deferred>
     </Panel>

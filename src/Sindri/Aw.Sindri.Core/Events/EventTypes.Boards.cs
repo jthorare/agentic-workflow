@@ -104,4 +104,10 @@ public static partial class EventTypes
 
     /// <summary>A poll saw a merge, review, finished checks or new conflict on a pull request of a repository a card links (issue 5730); only with 'workflow.poll.observeBoardPrs'.</summary>
     public const string BoardPrObserved = "board.pr.observed";
+
+    /// <summary>A page was published or replaced with a new version on a board or card (W39, #6098).</summary>
+    public const string CanvasPublished = "canvas.published";
+
+    /// <summary>A page was removed from its board or card (W39, #6098).</summary>
+    public const string CanvasRemoved = "canvas.removed";
 }

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -173,6 +174,7 @@ public sealed partial class SindriApp : Application, IDisposable
         desktop.MainWindow = window;
         window.Show();
         ShellOpened(desktop, window, shell);
+        WatchFirstTour(shell);
         await shell.Run(CancellationToken.None).ConfigureAwait(true);
     }
 
@@ -221,7 +223,7 @@ public sealed partial class SindriApp : Application, IDisposable
     // can't be read leaves the theme's own values (the defaults) in place.
     private async Task<SettingsViewModel> Settings(ShellViewModel shell, Preferences preferences, SindriPlatform platform)
     {
-        var theme = SettingsTheme.For(Resources);
+        var theme = SettingsTheme.For(this);
         var settings = new SettingsViewModel(preferences, platform.Motion, appearance =>
         {
             theme(appearance);
@@ -233,6 +235,7 @@ public sealed partial class SindriApp : Application, IDisposable
             TodoNoteCard = shell.TodoNoteCard,
             RemoteAccess = shell.RemoteAccess,
             Banners = shell.Banners,
+            StartTour = shell.OpenTour,
         };
         shell.SettingFilterRequested += (_, e) => settings.Filter = e.Value;   // a palette Settings entry (#3362)
         settings.PropertyChanged += (_, e) =>
@@ -252,6 +255,26 @@ public sealed partial class SindriApp : Application, IDisposable
         }
 
         return settings;
+    }
+
+    // Offers the five-step tour once on a first run as soon as Sindri connects (#6111).
+    private static void WatchFirstTour(ShellViewModel shell)
+    {
+        if (shell.Tour.HasSeen || shell.OfferFirstTour())
+        {
+            return;
+        }
+
+        PropertyChangedEventHandler? handler = null;
+        handler = (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(ShellViewModel.State), StringComparison.Ordinal) && shell.State == ShellState.Normal)
+            {
+                shell.PropertyChanged -= handler;
+                _ = shell.OfferFirstTour();
+            }
+        };
+        shell.PropertyChanged += handler;
     }
 
     /// <summary>The platform wiring's hook: the shell window is shown and its view model about to follow.</summary>
