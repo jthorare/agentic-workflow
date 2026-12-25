@@ -80,13 +80,19 @@ public sealed class IdleSessionsTests
         _ = Assert.Single(_nudges.Sent);
     }
 
-    [Fact]
-    public async Task A_persons_session_whose_turn_ended_is_never_ended_as_idle()
+    // why: the launch row says whose session it is, so this holds after a restart of Sindri too: nothing here was noted when the session started
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 1)]
+    public async Task A_resumed_session_ends_as_idle_only_when_it_is_a_Step(bool step, int ended)
     {
-        _ = _s.Files.Persons.Add(A.FirstLaunchId);
+        await _s.Started(instance: step ? _step : null, mode: LaunchMode.Resume);
+        _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
+        _s.Files.EndTurn(A.FirstLaunchId, _s.Now);
+        _s.Views.Slice.Clock.Advance(TimeSpan.FromSeconds(121));
+        _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
 
-        Expect.Equal(0, await SweepAfterTurnEnded());
-        Expect.Equal(0, _s.Views.Slice.Store.Events.Count);
+        Expect.Equal(ended, await Sweeper().Sweep(Token));
     }
 
     [Fact]
