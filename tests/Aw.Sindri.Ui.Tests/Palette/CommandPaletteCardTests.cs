@@ -1,6 +1,6 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Navigation;
-using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Board;
 using Aw.Sindri.Ui.ViewModels;
@@ -19,10 +19,10 @@ public sealed class CommandPaletteCardTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private async Task<ShellViewModel> ShellWithABoard()
+    private async Task<ShellViewModel> ShellWithABoard(params BoardCardView[] more)
     {
         _server.SeedBoards(BoardSamples.Board(
-            [BoardSamples.Card("crd_9", "In Progress", "Rate limit the export", issue: "GH-4469")],
+            [BoardSamples.Card("crd_9", "In Progress", "Rate limit the export", issue: "GH-4469"), .. more],
             [BoardSamples.PrOnly(BoardSamples.Pr(43, "Add the audit log"))],
             leftBehind: 0,
             BoardSamples.Github));
@@ -64,6 +64,18 @@ public sealed class CommandPaletteCardTests
         shell.Palette.Query = "43";
 
         Assert.Equal(["#43 Add the audit log"], shell.Palette.Entries.Select(e => e.Label), StringComparer.Ordinal);
+    }, Token);
+
+    [Theory]
+    [InlineData("43")]
+    [InlineData("#43")]
+    public Task A_number_typed_whole_comes_before_a_longer_one_that_contains_it(string query) => UiThread.Run(async () =>
+    {
+        var shell = await ShellWithABoard(BoardSamples.Card("crd_10", "In Progress", "Add a dry run", issue: "GH-143"));
+
+        shell.Palette.Query = query;
+
+        Assert.Equal("#43 Add the audit log", shell.Palette.Selected?.Label);
     }, Token);
 
     [Fact]

@@ -169,7 +169,7 @@ internal sealed class PaletteEntry : ObservableObject
     internal bool Matches(string query) => query.Length == 0 || Subsequence(query, Label) || Subsequence(query, Id);
 
     /// <summary>
-    /// How well <paramref name="query"/> matches its label, best first: the whole label (0), its start (1), the start of a word in it (2),
+    /// How well <paramref name="query"/> matches its label, best first: the whole label or its card's number (0), its start (1), the start of a word in it (2),
     /// inside a word (3), then the scattered subsequence (4); a page ranks before an action at the same grade.
     /// </summary>
     /// <param name="query">The query, lower case, without spaces; not empty.</param>
@@ -178,12 +178,20 @@ internal sealed class PaletteEntry : ObservableObject
     {
         var label = Label.ToLowerInvariant();
         var squeezed = label.Replace(" ", string.Empty, StringComparison.Ordinal);
-        var grade = squeezed == query ? 0
+        var grade = squeezed == query || IsNumbered(query) ? 0
             : squeezed.StartsWith(query, StringComparison.Ordinal) ? 1
             : label.StartsWith(query, StringComparison.Ordinal) || label.Contains(" " + query, StringComparison.Ordinal) ? 2
             : squeezed.Contains(query, StringComparison.Ordinal) ? 3
             : 4;
         return (grade * 2) + (Page is null ? 1 : 0);
+    }
+
+    // True when the query is its card's issue or pull request number typed whole, with or without "#": "43" is #43 and not #143.
+    private bool IsNumbered(string query)
+    {
+        return Card is { } card && (Is(card.IssueKey) || Is(card.DisplayIssueTag) || Is(card.PrNumberText));
+
+        bool Is(string tag) => tag.Length > 0 && tag.TrimStart('#').Equals(query.TrimStart('#'), StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool Subsequence(string query, string text)
