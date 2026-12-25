@@ -51,7 +51,7 @@ internal sealed class ModelLabeler(IModelPort model, IScrubberFactory scrubbers,
         var generated = await generator.Generate([.. clusters.Where(static c => c.Candidates.Count == 0)], maxTokens, cancellationToken).ConfigureAwait(false);
         if (known.Count == 0)
         {
-            Result<Generated> fresh = generated is { IsError: false, Value.CapError: { } over } ? over : generated;
+            var fresh = generated is { IsError: false, Value.CapError: { } over } ? over : generated;
             return (fresh, false);
         }
 
