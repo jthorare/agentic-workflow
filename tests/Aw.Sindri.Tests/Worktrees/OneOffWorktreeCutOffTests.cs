@@ -130,6 +130,33 @@ public sealed class OneOffWorktreeCutOffTests
     }
 
     [Fact]
+    public async Task A_checkout_that_still_writes_after_the_upper_limit_is_given_up()
+    {
+        using var rig = await CutOffRig.WithSlowFiles("d=\"$(git rev-parse --path-format=absolute --git-common-dir)/lfs\"; mkdir -p \"$d\"; while :; do echo part >> \"$d/tmp_part\"; sleep 0.5; done");
+        var sut = new OneOffWorktrees(new GitWorktrees(), FakeToolkit.Write(rig.Home), _quiet, ceiling: TimeSpan.FromSeconds(5));
+
+        var made = await sut.Make(rig.Repo.Path, "fix-login", Token).AsTask().WaitAsync(TimeSpan.FromSeconds(30), Token);
+
+        Assert.True(made.IsError);
+        Assert.Contains("not finished in 5 s", made.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("start it again", made.Error.Message, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(rig.TreeOf("fix-login")), "the half-made tree is still there");
+        Assert.Empty(await rig.Repo.Git("branch", "--list", "fix-login*"));
+        await rig.AssertHeldShellEnds();
+    }
+
+    [Fact]
+    public async Task The_quiet_time_does_not_count_the_git_calls_before_the_add()
+    {
+        using var rig = await CutOffRig.WithSlowFiles("sleep 0.1");
+        var sut = new OneOffWorktrees(new SlowBeforeTheAdd(new GitWorktrees(), _quiet * 2.5), FakeToolkit.Write(rig.Home), _quiet);
+
+        var made = await sut.Make(rig.Repo.Path, "fix-login", Token);
+
+        Assert.True(made.IsSuccess, Why(made));
+    }
+
+    [Fact]
     public async Task A_path_script_that_is_cut_off_does_not_go_on_running()
     {
         using var rig = await CutOffRig.WithSlowFiles("sleep 60");
@@ -149,4 +176,18 @@ public sealed class OneOffWorktreeCutOffTests
     private static OneOffWorktrees Sut(CutOffRig rig) => new(new GitWorktrees(), FakeToolkit.Write(rig.Home), _quiet);
 
     private static string? Why(Result<OneOffWorktree> made) => made.IsError ? made.Error.Message : null;
+
+    /// <summary>Takes <paramref name="wait"/> before it hands the create on, as the git calls before a 'worktree add' can, and writes nothing meanwhile.</summary>
+    private sealed class SlowBeforeTheAdd(IWorktrees inner, TimeSpan wait) : IWorktrees
+    {
+        public async ValueTask<Result<WorktreeCheckout>> Create(WorktreeRequest request, CancellationToken cancellationToken)
+        {
+            await Task.Delay(wait, cancellationToken);
+            return await inner.Create(request, cancellationToken);
+        }
+
+        public ValueTask<Result<string>> Resolve(string repoRoot, string branch, CancellationToken cancellationToken) => inner.Resolve(repoRoot, branch, cancellationToken);
+
+        public ValueTask<Result<Unit>> Remove(string path, CancellationToken cancellationToken) => inner.Remove(path, cancellationToken);
+    }
 }

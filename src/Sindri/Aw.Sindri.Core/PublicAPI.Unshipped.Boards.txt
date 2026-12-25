@@ -540,3 +540,5 @@ Aw.Sindri.Core.Boards.BoardCardView.OfIssue.init -> void
 static Aw.Sindri.Core.Boards.BoardCardIds.OfIssueKey(string! issueKey) -> Aw.Sindri.Core.Events.BoardCardSource!
 Aw.Sindri.Core.Boards.BoardCardNames
 static Aw.Sindri.Core.Boards.BoardCardNames.Numbered(string? issueKey, string! title) -> string!
+Aw.Sindri.Core.Worktrees.WorktreeRequest.Adding.get -> System.Action?
+Aw.Sindri.Core.Worktrees.WorktreeRequest.Adding.init -> void
