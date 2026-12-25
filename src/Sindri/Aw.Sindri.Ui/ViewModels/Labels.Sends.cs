@@ -9,7 +9,7 @@ internal static partial class Labels
     /// <summary>What a view says when Sindri refuses or can't answer its read.</summary>
     /// <param name="error">The failure as served (a refusal's code and detail, or the client's own).</param>
     /// <returns>The detail and the code.</returns>
-    internal static string InstanceRefused(Error error) => $"{Capitalised(UntrustedText.Line(error.Message))} · {error.Code}";
+    internal static string InstanceRefused(Error error) => $"{Capitalised(UntrustedText.Block(error.Message))} · {error.Code}";
 
     /// <summary>A sentence with its first letter upper-case, so a reason reads right after a lead like "Couldn't create the workflow." Only a plain first word (letters only, up to the first space) changes.</summary>
     /// <param name="text">The sentence.</param>
