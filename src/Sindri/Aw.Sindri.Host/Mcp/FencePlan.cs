@@ -31,11 +31,11 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>workflow_list: each workflow's name, by whoever saved its newest revision, and its trigger in words (a cron with no words is shown as written; the shown revision may be the active one, not the newest, so no author).</summary>
     internal static FencePlan WorkflowList { get; } = new("sindri:workflow", [new("workflows[].name", "changedBy"), new("workflows[].trigger")]);
 
-    /// <summary>workflow_get: the names, the description, each node's title, every string of each node's config (prompts, templates, URLs) and the resource names (the graph validator checks a node type and an edge's output against the known blocks, but not these).</summary>
+    /// <summary>workflow_get: the names, the description, each node's title, every string of each node's config (prompts, templates, URLs), the payload field names cut from them and the resource names (the graph validator checks a node type and an edge's output against the known blocks, but not these).</summary>
     internal static FencePlan WorkflowGet { get; } = new("sindri:workflow",
     [
         new("name", "changedBy"), new("spec.name"), new("spec.description"),
-        new("spec.nodes[].title"), new("spec.nodes[].config", EveryString: true),
+        new("spec.nodes[].title"), new("spec.nodes[].config", EveryString: true), new("payloadReads.names[]"),
         new("spec.resources.database.name"), new("spec.resources.sandbox.memory"), new("spec.resources.sandbox.wall"),
     ]);
 
