@@ -34,7 +34,7 @@ internal sealed partial class CardTalk
                 _try.Settle(id);
                 _ = _queued.Remove(id);
                 Forget(id);
-                GiveBack(text);
+                GiveBack(text, id);
                 Note = CardLabels.TakenBack;
                 break;
             case "uncertain":
@@ -154,7 +154,7 @@ internal sealed partial class CardTalk
         _try.Settle(id);
         if (text is not null)
         {
-            GiveBack(text);
+            GiveBack(text, id);
         }
 
         if (text is not null || Is(Note, CardLabels.ReleaseNoAnswer))

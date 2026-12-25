@@ -26,6 +26,9 @@ internal sealed partial class CardTalk : ObservableObject
     private readonly Dictionary<string, string> _queued = new(StringComparer.Ordinal);
     private readonly List<(CardReplyWaitingView Entry, DateTimeOffset Until)> _answered = [];
     private IReadOnlyList<CardReplyWaitingView> _held = [];
+    // why: a text that comes back was meant for the agent it went to
+    private readonly Dictionary<string, string> _meant = new(StringComparer.Ordinal);
+    // why: empty means typed while no agent was seen, so the first one that appears is asked about
     private string? _typedFor;
     private string? _seen;
     private string? _askedRelease;
@@ -61,7 +64,7 @@ internal sealed partial class CardTalk : ObservableObject
         set
         {
             Set(ref field, value ?? string.Empty);
-            _typedFor = Draft.Length == 0 ? null : _typedFor ?? _seen;
+            _typedFor = Draft.Length == 0 ? null : _typedFor ?? _seen ?? string.Empty;
             // The last reply arrived: its line goes once the next one is typed. Anything that went wrong stays.
             Note = Draft.Length > 0 && (Is(Note, CardLabels.Delivered) || Is(Note, CardLabels.Sent)) ? null : Note;
             OnChanged(nameof(CanSend));
@@ -168,7 +171,7 @@ internal sealed partial class CardTalk : ObservableObject
         }
 
         _seen = Place.Destination ?? _seen;
-        _typedFor = Draft.Length == 0 ? null : _typedFor ?? _seen;
+        _typedFor = Draft.Length == 0 ? null : _typedFor ?? _seen ?? string.Empty;
         Show();
         await Confirm(read.Value).ConfigureAwait(true);
     }
@@ -235,6 +238,7 @@ internal sealed partial class CardTalk : ObservableObject
 
         var text = Draft;
         var id = _try.For(text, target);
+        _meant[id] = target;
         (Note, IsSending) = (null, true);
         try
         {

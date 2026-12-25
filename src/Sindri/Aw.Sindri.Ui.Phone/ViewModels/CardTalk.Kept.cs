@@ -78,11 +78,12 @@ internal sealed partial class CardTalk
     }
 
     // Into the empty box, or beside what is typed there.
-    private void GiveBack(string text)
+    private void GiveBack(string text, string id)
     {
         if (Draft.Length == 0)
         {
             Draft = text;
+            _typedFor = _meant.GetValueOrDefault(id, string.Empty);
         }
         else if (!Is(Draft, text))
         {

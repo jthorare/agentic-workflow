@@ -101,7 +101,7 @@ internal sealed partial class CardTalk
         Forget(id);
         if (own is not null)
         {
-            GiveBack(own);
+            GiveBack(own, id);
         }
         else if (entry.Text.Length > 0)
         {
