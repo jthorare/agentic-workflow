@@ -136,11 +136,13 @@ internal sealed class ProjectVerbs(ControlPlaneClient client, Output output, Fun
     private static string Counts(ProjectCard card)
     {
         var truth = card.Truth;
-        var prs = truth.OpenPrs.Count > 0 ? truth.OpenPrs.Count : card.Repos.Count > 0 ? card.OpenPrs ?? 0 : 0;
+        var prs = truth.OpenPrs.Count > 0
+            ? truth.OpenPrs.Count(static p => p.State != ProjectPrState.Draft)
+            : card.Repos.Count > 0 ? card.OpenPrs ?? 0 : 0;
         var text = new StringBuilder();
         if (prs > 0)
         {
-            _ = text.Append(CultureInfo.InvariantCulture, $"  {prs} PRs");
+            _ = text.Append(CultureInfo.InvariantCulture, $"  {prs} {(prs == 1 ? "PR" : "PRs")}");
         }
 
         if (truth.RunningAgents > 0)
@@ -216,7 +218,7 @@ internal sealed class ProjectVerbs(ControlPlaneClient client, Output output, Fun
         foreach (var pr in truth.OpenPrs)
         {
             _ = text.Append("  PR ").Append(pr.Repo).Append('#').Append(pr.Number.ToString(CultureInfo.InvariantCulture)).Append("  ").Append(ProjectWords.PrWord(pr.State))
-                .Append("  ").Append(pr.DecidedAt is { } decided ? Instant(decided) : "-").Append("  ").Append(pr.WaitingOn ?? "-").Append("  ").Append(pr.Url).AppendLine(pr.WaitsOnYou ? "  waits-on-you" : string.Empty);
+                .Append("  ").Append((pr.RedSince ?? pr.DecidedAt) is { } decided ? Instant(decided) : "-").Append("  ").Append(pr.WaitingOn ?? "-").Append("  ").Append(pr.Url).AppendLine(pr.WaitsOnYou ? "  waits-on-you" : string.Empty);
         }
     }
 

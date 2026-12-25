@@ -242,7 +242,7 @@ internal sealed partial class ShellView : UserControl
 
     private void OnCloseSheet(object? sender, RoutedEventArgs e)
     {
-        if (Shell is { } shell && !shell.AskBeforeClosingIssue())
+        if (Shell is { } shell && !shell.AskBeforeClosingIssue() && !shell.AskBeforeClosingProject())
         {
             shell.CloseSheet();
         }

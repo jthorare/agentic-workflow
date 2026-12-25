@@ -10,6 +10,13 @@ internal sealed partial class ShellViewModel
     private void InitSandbox()
     {
         Health.Follow(RefreshSandbox);
+        Health.OnTick(() =>
+        {
+            if (IsSystem || IsSettings)
+            {
+                Health.Sandbox.Age();
+            }
+        });
         PropertyChanged += (_, e) =>
         {
             if (string.Equals(e.PropertyName, nameof(CurrentPage), StringComparison.Ordinal)

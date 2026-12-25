@@ -13,7 +13,8 @@
       "source": "context",
       "state": "failing",
       "text": "Context is not answering",
-      "at": null
+      "at": null,
+      "code": "SND-PROJECT-002"
     }
   ],
   "projects": [

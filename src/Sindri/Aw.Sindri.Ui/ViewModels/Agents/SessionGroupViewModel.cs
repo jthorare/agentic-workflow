@@ -2,9 +2,10 @@ using System.Collections.ObjectModel;
 
 namespace Aw.Sindri.Ui.ViewModels.Agents;
 
-/// <summary>A group of sessions on the Agents page ("Outside a workflow", "Started by Sindri"): its rows, in the served order, expanded unless the human collapsed it.</summary>
+/// <summary>A group of sessions on the Agents page ("Needs you", "Started by Sindri", "Working", "Idle", "Other"): its rows, in order, expanded unless folded.</summary>
 /// <param name="name">The group's name.</param>
-internal sealed class SessionGroupViewModel(string name) : ObservableObject
+/// <param name="expanded">True to start expanded; false to start folded (for example Other).</param>
+internal sealed class SessionGroupViewModel(string name, bool expanded = true) : ObservableObject
 {
     /// <summary>The group's name.</summary>
     public string Name { get; } = name;
@@ -12,8 +13,11 @@ internal sealed class SessionGroupViewModel(string name) : ObservableObject
     /// <summary>The group's rows.</summary>
     public ObservableCollection<SessionRowViewModel> Rows { get; } = [];
 
+    private bool _unfolded = expanded;
+    private bool _revealed;
+
     /// <summary>True while the rows show.</summary>
-    public bool IsExpanded { get; private set => Set(ref field, value); } = true;
+    public bool IsExpanded => _unfolded || _revealed;
 
     /// <summary>The header: the name and the row count.</summary>
     public string Header => Labels.GroupHeader(Name, Rows.Count);
@@ -27,7 +31,17 @@ internal sealed class SessionGroupViewModel(string name) : ObservableObject
     /// <summary>Collapses the group to its header, or shows its rows again.</summary>
     internal void Toggle()
     {
-        IsExpanded = !IsExpanded;
+        (_unfolded, _revealed) = (!IsExpanded, false);
+        OnChanged(nameof(IsExpanded));
+        OnChanged(nameof(ToggleName));
+    }
+
+    /// <summary>Shows the rows while a filter or a search is on, without forgetting that the group was folded.</summary>
+    /// <param name="revealed">True while the list is filtered.</param>
+    internal void Reveal(bool revealed)
+    {
+        _revealed = revealed;
+        OnChanged(nameof(IsExpanded));
         OnChanged(nameof(ToggleName));
     }
 

@@ -8,6 +8,9 @@ internal static partial class Labels
     /// <summary>The most characters the API takes in a project's notes.</summary>
     internal const int ProjectNotesMax = 16_384;
 
+    /// <summary>The character count from which the notes counter shows (about 75% of the limit; #2805 item 7).</summary>
+    internal const int ProjectNotesCounterFrom = 12_000;
+
     /// <summary>The button that opens the notes for editing.</summary>
     internal const string ProjectNotesEdit = "Edit notes";
 

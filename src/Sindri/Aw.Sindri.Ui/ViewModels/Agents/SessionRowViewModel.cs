@@ -129,6 +129,18 @@ internal sealed class SessionRowViewModel : ObservableObject, ISessionRef
     /// <summary>True when the state is asking.</summary>
     public bool IsAsking => string.Equals(Row.State, "asking", StringComparison.Ordinal);
 
+    /// <summary>True when the session needs the owner (asking, limited or at the recycle mark; #3082).</summary>
+    internal bool NeedsYou => IsAsking || Row.NeedsYou is not null;
+
+    /// <summary>How soon the session needs the owner (0 asking, 1 limited, 2 recycle; <see cref="int.MaxValue"/> otherwise).</summary>
+    internal int NeedsYouRank => IsAsking ? 0 : Row.NeedsYou?.Rank ?? int.MaxValue;
+
+    /// <summary>True when the session is running.</summary>
+    internal bool IsRunning => string.Equals(Row.State, "running", StringComparison.Ordinal);
+
+    /// <summary>True when the host place is unknown and no lane names the row (#3082).</summary>
+    internal bool IsUnknownPlace => string.Equals(Row.Host.Kind, "unknown", StringComparison.OrdinalIgnoreCase) && Row.Lane is null;
+
     /// <summary>True when the row has an asking detail.</summary>
     public bool HasAsking => AskingText.Length > 0;
 
@@ -204,7 +216,8 @@ internal sealed class SessionRowViewModel : ObservableObject, ISessionRef
         }
     }
 
-    private static string AskingOf(SessionRowView row) => row.Asking is { } asking ? Labels.AskingDetail(asking.Reason, asking.Tool) : string.Empty;
+    private static string AskingOf(SessionRowView row) =>
+        row.Asking is { } asking ? Labels.AskingDetail(asking.Reason, asking.Tool) : row.NeedsYou?.Reason ?? string.Empty;
 
     private static string EstimatedOf(SessionRowView row) => row.Estimated && string.Equals(row.StateSource, "transcript", StringComparison.Ordinal) ? "estimated" : string.Empty;
 

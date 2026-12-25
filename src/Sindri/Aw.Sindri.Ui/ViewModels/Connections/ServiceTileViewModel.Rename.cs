@@ -173,6 +173,24 @@ internal sealed partial class ServiceTileViewModel
         _ => Labels.RenameFailed,
     };
 
+    private string _lastUsed = string.Empty;
+
+    /// <summary>Notifies <see cref="LastUsedText"/> when its age words move with the clock.</summary>
+    internal void Age()
+    {
+        if (_row is not { View.LastRefreshedAt: not null })
+        {
+            return;
+        }
+
+        var text = LastUsedText;
+        if (!string.Equals(_lastUsed, text, StringComparison.Ordinal))
+        {
+            _lastUsed = text;
+            OnChanged(nameof(LastUsedText));
+        }
+    }
+
     /// <summary>The one connection this tile shows, or none.</summary>
     /// <param name="row">The matching row.</param>
     internal void Bind(ConnectionRowViewModel? row) => Bind(row is null ? [] : [row]);
@@ -194,6 +212,7 @@ internal sealed partial class ServiceTileViewModel
             _target = same;   // the read made a fresh row object for the same connection
         }
 
+        _lastUsed = LastUsedText;
         Raise(nameof(IsOffered), nameof(IsConnected), nameof(NeedsAttention), nameof(ConnectionName), nameof(Account), nameof(LastUsedText), nameof(Subtitle), nameof(AccessibleName), nameof(HasMany));
         RaiseState();
         if (IsReplacing && !CanReplace)

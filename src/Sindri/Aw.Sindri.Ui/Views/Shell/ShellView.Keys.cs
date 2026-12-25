@@ -110,7 +110,7 @@ internal sealed partial class ShellView
     private static bool IsLastStopOf(Border frame, Visual focused) =>
         frame.GetVisualDescendants().OfType<InputElement>().LastOrDefault(c => c.Focusable && c.IsTabStop && c.IsEffectivelyVisible && c.IsEffectivelyEnabled) is not { } last || ReferenceEquals(last, focused);
 
-    private static bool AnyLayerOpen(ViewModels.Shell.ShellViewModel shell) => shell.Palette.IsOpen || shell.Shortcuts.IsOpen || shell.Create.IsOpen || shell.NewIssue.IsOpen || shell.QuickAdd.IsOpen || shell.NewAgent.IsOpen || shell.Mate.IsOpen;
+    private static bool AnyLayerOpen(ViewModels.Shell.ShellViewModel shell) => shell.Palette.IsOpen || shell.Shortcuts.IsOpen || shell.Create.IsOpen || shell.NewIssue.IsOpen || shell.QuickAdd.IsOpen || shell.NewAgent.IsOpen || shell.Mate.IsOpen || (shell.IsProjects && shell.Projects.RowAction.IsOpen);
 
     // The frame of the row that the focused control is in, when that row is the one the sheet shows.
     private Border? OpenRowFrame(Visual focused) =>
@@ -198,7 +198,22 @@ internal sealed partial class ShellView
             return e.Key.ToString();   // #3710: on a focused Agents row the arrows walk the rows like J and K
         }
 
-        return e.Key is >= Key.A and <= Key.Z && e.KeyModifiers == KeyModifiers.None ? e.Key.ToString() : null;
+        return ExtraKeyName(e);
+    }
+
+    private static string? ExtraKeyName(KeyEventArgs e)
+    {
+        if (e.KeyModifiers == KeyModifiers.Shift)
+        {
+            return e.Key == Key.O ? "Shift+O" : null;
+        }
+
+        if (e.KeyModifiers != KeyModifiers.None)
+        {
+            return null;
+        }
+
+        return e.Key is Key.Delete or Key.Back or (>= Key.A and <= Key.Z) ? e.Key.ToString() : null;
     }
 
     // The forms and dialogs over the shell: the new issue form, then the create form.
@@ -243,7 +258,7 @@ internal sealed partial class ShellView
         return EscapeFilter(shell);
     }
 
-    // §8: the filter is the last layer, after the sheet: Home's filters while its rows show, else the Queue page's.
+    // §8: the filter is the last layer, after the sheet: Home's filters while its rows show, Projects' search while Projects shows, else the Queue page's.
     private static bool EscapeFilter(ViewModels.Shell.ShellViewModel shell)
     {
         if (shell.IsSheetShown)
@@ -252,6 +267,11 @@ internal sealed partial class ShellView
         }
 
         if (shell.IsHomeRowsShown && shell.HomeRows.ClearFilters())
+        {
+            return true;
+        }
+
+        if (shell.IsProjects && shell.Projects.ClearSearch())
         {
             return true;
         }

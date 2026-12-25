@@ -22,7 +22,7 @@ internal sealed partial class ShellView
             return true;
         }
 
-        if (EscapeItemLayer(shell))
+        if (EscapeItemOrRowAction(shell))
         {
             return true;
         }
@@ -50,6 +50,8 @@ internal sealed partial class ShellView
         Dispatcher.UIThread.Post(KeepFocus, DispatcherPriority.Loaded);
         return true;
     }
+
+    private bool EscapeItemOrRowAction(ShellViewModel shell) => EscapeItemLayer(shell) || (shell.IsProjects && shell.Projects.EscapeAction());
 
     // The New agent form closes and keeps what was typed (agents spec §15.4).
     private static bool EscapeNewAgent(ShellViewModel shell)

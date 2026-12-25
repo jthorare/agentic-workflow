@@ -19,7 +19,8 @@ namespace Aw.Context.Features.SyncSources;
 /// <param name="store">The record store the positions are read from.</param>
 /// <param name="scrubberFactory">Builds the call's scrubbers.</param>
 /// <param name="decisions">The decision pass <see cref="Decide"/> runs; null: none.</param>
-/// <param name="steps">The other steps after a feed's tick (the Linear viewer after the projects feed); null: none. They run once the source's lock is released.</param>
+/// <param name="steps">The other steps after a feed's tick (after the projects feed the Linear viewer, then the project updates read; after the issue feed the Linear lookups); null: none. They run once the source's lock is released, under the feed's cap.
+/// A cap that fires inside the steps of a tick that worked leaves that tick's row as it is (the step that was cut asks again next tick); a cap that fires in the pull reruns the steps once, on the call's own token (see <see cref="TickOne"/>): the viewer is skipped while its stored row is fresh, but the updates and lookups read Linear again.</param>
 /// <param name="synthesis">The concept synthesis <see cref="Decide"/> runs after the per-record pass; null: none.</param>
 /// <param name="concepts">The synthesized concepts <see cref="ConceptStatus"/> counts; null: none are kept.</param>
 internal sealed class IndexSync(RecordFeedSync feeds, IRecordStore store, IScrubberFactory scrubberFactory, FeedDecisions? decisions = null, TickSteps? steps = null, ConceptSynthesisRun? synthesis = null, IConceptSynthesisStore? concepts = null) : IIndexSync
@@ -127,8 +128,8 @@ internal sealed class IndexSync(RecordFeedSync feeds, IRecordStore store, IScrub
         try
         {
             using var capped = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            capped.CancelAfter(FeedCap);
-            var row = await feeds.Run(feed, (context.Scrubbers, context.Settings), steps?.For(feed, context.Settings, capped.Token), capped.Token).ConfigureAwait(false);
+            capped.CancelAfter(feeds.TickCap);
+            var row = await feeds.Run(feed, (context.Scrubbers, context.Settings), AfterTick(steps?.For(feed, context.Settings, capped.Token), capped, cancellationToken), capped.Token).ConfigureAwait(false);
             return row.IsError ? Failed(feed.Source, row.Error.Code) : row.Value;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -144,6 +145,21 @@ internal sealed class IndexSync(RecordFeedSync feeds, IRecordStore store, IScrub
             _ = slots.Release();
         }
     }
+
+    // why: the steps run under the feed's cap, so a cap that fires inside one is not the pull's cap. The pull worked and its pages are committed; the cut step asks again next tick.
+    // Without this, the catch in TickOne would record a good tick as capped and run the whole chain a second time.
+    private static Func<SourceSync, ValueTask<SourceSync>>? AfterTick(Func<SourceSync, ValueTask<SourceSync>>? step, CancellationTokenSource capped, CancellationToken callToken) =>
+        step is null ? null : async row =>
+        {
+            try
+            {
+                return await step(row).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (capped.IsCancellationRequested && !callToken.IsCancellationRequested)
+            {
+                return row;
+            }
+        };
 
     private static SourceSync Failed(SourceId source, string code) => new(source, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, code);
 

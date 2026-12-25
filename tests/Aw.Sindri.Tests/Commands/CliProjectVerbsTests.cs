@@ -377,7 +377,25 @@ public sealed class CliProjectVerbsTests : IDisposable
 
         var code = await Verbs(api).Run(["projects"], Token);
 
-        Assert.Equal((0, $"{Id}  planned  Kitchen  -  1 PRs  off-track  blocked-on-you  -\n"), (code, _out.ToString().ReplaceLineEndings("\n")));
+        Assert.Equal((0, $"{Id}  planned  Kitchen  -  1 PR  off-track  blocked-on-you  -\n"), (code, _out.ToString().ReplaceLineEndings("\n")));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Cli_projects_counts_only_non_draft_prs_and_uses_singular_PR_for_one()
+    {
+        var oneOpenAndDraft = new ProjectTruth([Pr(1, ProjectPrState.Ready), Pr(2, ProjectPrState.Draft)], OpenItems: 0, DoneItems: 0, TotalItems: 0, RunningAgents: 0, new ProjectTruthHealth(ProjectTruthLevel.OnTrack, "On track: 1 open PR, none red"), BlockedOnYou: false);
+        var draftOnly = new ProjectTruth([Pr(3, ProjectPrState.Draft)], OpenItems: 0, DoneItems: 0, TotalItems: 0, RunningAgents: 0, Health: null, BlockedOnYou: false);
+        var api = new RoutedApi().On("/sindri/projects", HttpStatusCode.OK, new ListProjectsResponse(_fine, Empty: null, Viewer: null, [],
+        [
+            Card(Id, "Kitchen") with { Truth = oneOpenAndDraft },
+            Card("linear:project/a", "Drafts") with { Repos = ["acme/api"], OpenPrs = 1, Truth = draftOnly },
+        ], [], []));
+
+        var code = await Verbs(api).Run(["projects"], Token);
+
+        Assert.Equal(
+            (0, $"{Id}  planned  Kitchen  -  1 PR  on-track  -\nlinear:project/a  planned  Drafts  -  -\n"),
+            (code, _out.ToString().ReplaceLineEndings("\n")));
     }
 
     [Fact, Trait("Lane", "unit")]

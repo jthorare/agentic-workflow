@@ -30,7 +30,7 @@ internal sealed partial class ProjectSheetViewModel
         var change = EditedChange(card, branches.Value, items.Value);
         if (IsEmpty(change))
         {
-            IsEditing = false;   // nothing was edited
+            (IsEditing, IsConfirmingDiscard) = (false, false);   // nothing was edited
             return;
         }
 
@@ -213,7 +213,7 @@ internal sealed partial class ProjectSheetViewModel
         var hide = new ProjectHide(one.Project.Id, Hidden: false, one.Project.Version);
         if (await Send((url, ct) => Api.HideProject(url, hide, ct), cancellationToken).ConfigureAwait(true) is not null)
         {
-            Finish(ProjectDone.Unhidden, Labels.ProjectUnhidden(Heading), IsFinished(one.Project.State));
+            Finish(ProjectDone.Unhidden, Labels.ProjectUnhidden(Heading), ProjectCapabilities.IsFinished(one.Project.State));
         }
     }
 
@@ -265,7 +265,7 @@ internal sealed partial class ProjectSheetViewModel
     {
         if (closeForm)
         {
-            IsEditing = false;
+            (IsEditing, IsConfirmingDiscard) = (false, false);
         }
 
         Announcement = Labels.ProjectSaved(Heading);
@@ -277,9 +277,6 @@ internal sealed partial class ProjectSheetViewModel
         Announcement = said;
         Done?.Invoke(this, new ProjectDoneEventArgs(kind, Id, said, wentToFinished));
     }
-
-    private static bool IsFinished(string? state) =>
-        string.Equals(state, "done", StringComparison.Ordinal) || string.Equals(state, "canceled", StringComparison.Ordinal);
 
     private const string Conflict = "SND-PROJECT-409";
 }

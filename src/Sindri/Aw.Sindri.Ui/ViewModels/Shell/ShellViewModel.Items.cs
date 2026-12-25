@@ -40,6 +40,14 @@ internal sealed partial class ShellViewModel
     /// <summary>The row the sheet was opened from (its item id), where Esc returns focus; null when the sheet came from elsewhere.</summary>
     internal string? OpenerRow { get; private set; }
 
+    private void TickItem()
+    {
+        if (IsItemSheet && IsSheetOpen)
+        {
+            Item.Tick();
+        }
+    }
+
     // §3.2: the Queue tab carries the queue's count from the view's rows.
     private void OnQueueChanged(object? sender, PropertyChangedEventArgs e)
     {

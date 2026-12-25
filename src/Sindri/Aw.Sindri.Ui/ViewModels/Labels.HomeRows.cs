@@ -20,7 +20,7 @@ internal static partial class Labels
     /// <summary>The tab of mentions and messages.</summary>
     internal const string HomeTabMessages = "Messages";
 
-    /// <summary>The tab of issues, todos, runs, decisions and questions.</summary>
+    /// <summary>The tab of issues, todos, runs, decisions, questions and system rows.</summary>
     internal const string HomeTabWork = "Work";
 
     /// <summary>The tab of sessions and lanes.</summary>
@@ -57,6 +57,29 @@ internal static partial class Labels
 
     /// <summary>The page's title.</summary>
     internal const string HomeTitle = "Home";
+
+    /// <summary>The line shown while Home's rows are read for the first time (home spec §7.3).</summary>
+    internal const string HomeRowsLoading = "Reading Home…";
+
+    /// <summary>The line shown when the first read of Home failed (home spec §7.3).</summary>
+    /// <param name="reason">Why the read failed, on one line, or empty.</param>
+    /// <returns>The line.</returns>
+    internal static string HomeRowsFailed(string reason) => reason.Length == 0 ? "Couldn't read Home" : "Couldn't read Home: " + reason;
+
+    /// <summary>The quiet line shown above the old rows when a later read of Home failed.</summary>
+    /// <param name="reason">Why the read failed, on one line, or empty.</param>
+    /// <returns>The line.</returns>
+    internal static string HomeRowsRefreshFailed(string reason) => reason.Length == 0 ? "Couldn't refresh Home" : "Couldn't refresh Home: " + reason;
+
+    /// <summary>The quiet line shown when a Home read stopped at the page cap with more rows left.</summary>
+    /// <param name="loaded">How many open rows were loaded before the cap stopped the read.</param>
+    /// <returns>The line.</returns>
+    internal static string HomeRowsTruncated(int loaded) => loaded switch
+    {
+        0 => "Not all rows were loaded: Sindri reached its page limit.",
+        1 => "Showing only the first 1 row; Sindri reached its page limit.",
+        _ => string.Create(CultureInfo.InvariantCulture, $"Showing only the first {loaded} rows; Sindri reached its page limit."),
+    };
 
     /// <summary>The object cell of a row that leads with its id: the repo it is in.</summary>
     /// <param name="repo">The repo's name.</param>

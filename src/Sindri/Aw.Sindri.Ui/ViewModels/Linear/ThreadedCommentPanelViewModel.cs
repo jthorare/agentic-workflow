@@ -90,6 +90,20 @@ internal sealed class ThreadedCommentPanelViewModel(ISindriApi api, TimeProvider
         Draw();
     }
 
+    /// <summary>Re-words every comment's age from the clock now.</summary>
+    internal void Age()
+    {
+        var now = clock.GetUtcNow();
+        foreach (var thread in Threads)
+        {
+            thread.Head?.Age(now);
+            foreach (var reply in thread.Replies)
+            {
+                reply.Age(now);
+            }
+        }
+    }
+
     /// <summary>Drops every typed reply and closes the boxes; the comments stay.</summary>
     internal void Discard()
     {
@@ -170,5 +184,5 @@ internal sealed class ThreadedCommentPanelViewModel(ISindriApi api, TimeProvider
     }
 
     private LinearCommentViewModel Comment(LinearComment comment, DateTimeOffset now) =>
-        new(UntrustedText.Line(comment.Author.Name), Labels.AgoWords(now - comment.CreatedAt), LinearText.Lines(comment.Body, _open), comment.Sindri);
+        new(UntrustedText.Line(comment.Author.Name), comment.CreatedAt, now, LinearText.Lines(comment.Body, _open), comment.Sindri);
 }

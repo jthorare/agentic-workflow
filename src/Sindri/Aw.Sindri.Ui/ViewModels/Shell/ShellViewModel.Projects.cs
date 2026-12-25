@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
+using Aw.Sindri.Ui.ViewModels.Palette;
 using Aw.Sindri.Ui.ViewModels.Projects;
 
 namespace Aw.Sindri.Ui.ViewModels.Shell;
@@ -40,15 +41,30 @@ internal sealed partial class ShellViewModel
     /// <summary>True on Projects.</summary>
     public bool IsProjects => CurrentPage == PageId.Projects;
 
-    // The Projects page's own keys (1 to 4, O, B, J / K, Enter; issue 3717) belong to the page and never to the sheet.
-    private bool ProjectsKeyPressed(string key, bool inSheet) => !inSheet && IsProjects && Projects.Press(key);
+    // The Projects page's own keys (1 to 4, O, B, J / K, Enter, row keys; C adds a project on Projects, #2964); in the sheet, card keys apply to the open project (#2967).
+    private bool ProjectsKeyPressed(string key, bool inSheet)
+    {
+        if (inSheet && IsProjectSheet && IsSheetOpen && ProjectSheet.PressSheetKey(key, CancellationToken.None)) { return true; }
+        if (!IsProjects) { return false; }
+        if (string.Equals(key, "C", StringComparison.Ordinal))
+        {
+            if (!(IsSheetOpen && IsProjectAddSheet)) { Projects.RequestAdd(); }
+            return true;
+        }
+
+        return !inSheet && Projects.Press(key);
+    }
+
+    /// <summary>The sheet's close button and Back: unsaved edits on an open project sheet ask before they go (#2967).</summary>
+    /// <returns>True when the discard question is showing and the sheet stays open.</returns>
+    internal bool AskBeforeClosingProject() => IsProjectSheet && IsSheetOpen && ProjectSheet.Leaving();
 
     [MemberNotNull(nameof(Projects), nameof(ProjectSheet), nameof(ProjectAdd))]
     private void InitProjects(ILauncher launcher)
     {
-        Projects = new ProjectsPageViewModel(_api, _clock);
+        Projects = new ProjectsPageViewModel(_api, _clock, launcher);
         ProjectSheet = new ProjectSheetViewModel(_api, launcher, _clock);
-        ProjectAdd = new ProjectAddViewModel(_api, Health.ApiUrl);
+        ProjectAdd = new ProjectAddViewModel(_api, Health.ApiUrl, _clock);
         Health.Follow(Projects.Refresh);
         PropertyChanged += (_, e) =>
         {
@@ -61,6 +77,7 @@ internal sealed partial class ShellViewModel
                 Projects.IsSheetOpen = IsSheetShown;
             }
         };
+        Health.OnTick(TickProjects);
         Projects.OpenRequested += (_, e) =>
         {
             if (OpenSheet(e.Link))
@@ -68,11 +85,89 @@ internal sealed partial class ShellViewModel
                 OpenerProject = Uri.UnescapeDataString(e.Link.Subject ?? string.Empty);   // Esc comes back to this card, after the sheet's own opening cleared it
             }
         };
+        Projects.EditNotesRequested += (_, e) => OpenProjectForAction(e.Link, remove: false);
+        Projects.RemoveRequested += (_, e) => OpenProjectForAction(e.Link, remove: true);
+        Projects.AnnouncementRequested += (_, e) => _line.Say(e.Value);
+        Projects.RowDone += OnProjectRowDone;
         ProjectSheet.Done += OnProjectDone;
         ProjectSheet.BoardCreated += OnProjectBoardCreated;
+        ProjectSheet.LeaveConfirmed += (_, _) => CloseSheet();
         Projects.Laid += OnProjectsLaid;
         WireProjectAdd();
         ProjectSheet.PropertyChanged += OnProjectSheetChanged;
+    }
+
+    private void TickProjects()
+    {
+        if (IsProjects)
+        {
+            Projects.Age();
+        }
+
+        if (IsProjectSheet && IsSheetOpen)
+        {
+            ProjectSheet.Age();
+        }
+    }
+
+    private void OpenProjectForAction(DeepLink link, bool remove)
+    {
+        _ = OpenSheet(link);
+        OpenerProject = Uri.UnescapeDataString(link.Subject ?? string.Empty);
+        if (remove) { ProjectSheet.RequestRemoveOnShow(); } else { ProjectSheet.RequestEditNotesOnShow(); }
+    }
+
+    private (IReadOnlyList<PaletteEntry> Actions, IReadOnlyList<PaletteEntry> GoTo) ProjectPaletteEntries()
+    {
+        Projects.EnsureLoaded();
+        var actions = new List<PaletteEntry>();
+        var target = IsProjectSheet && IsSheetOpen ? Projects.CardOf(ProjectSheet.Id) : IsProjects ? Projects.SelectedCard : null;
+        if (target is not null) { AddTargetProjectEntries(actions, target); }
+        IReadOnlyList<PaletteEntry> goTo = [.. Projects.NonHiddenProjects().Select(card => PaletteEntry.ForAction("project:open:" + card.Id, Labels.PaletteOpenProject(card.Name), string.Empty, () => Navigate(card.Link)))];
+        return (actions, goTo);
+    }
+
+    private void AddTargetProjectEntries(List<PaletteEntry> entries, ProjectCardViewModel card)
+    {
+        var hidden = IsTargetHidden(card);
+        if (ProjectCapabilities.IsOwned(card.Card.Origin, hidden))
+        {
+            entries.Add(PaletteEntry.ForAction("project:state", Labels.PaletteProjectAction(Labels.ProjectSetState, card.Name), "S", () => RunPaletteRowAction(card, state: true)));
+            entries.Add(PaletteEntry.ForAction("project:remove", Labels.PaletteProjectAction(Labels.ProjectRemove, card.Name), "Delete", () => OpenProjectForAction(card.Link, remove: true)));
+        }
+
+        if (ProjectCapabilities.CanHide(card.Card.Origin, hidden) || ProjectCapabilities.CanUnhide(hidden))
+        {
+            entries.Add(PaletteEntry.ForAction("project:hide", Labels.PaletteProjectAction(hidden ? Labels.ProjectUnhide : Labels.ProjectHide, card.Name), "H", () => RunPaletteRowAction(card, state: false)));
+        }
+
+        if (ProjectCapabilities.CanEditNotes(card.Card.Origin, hidden))
+        {
+            entries.Add(PaletteEntry.ForAction("project:notes", Labels.PaletteProjectAction(Labels.ProjectNotesEdit, card.Name), "E", () => OpenProjectForAction(card.Link, remove: false)));
+        }
+
+        AddTargetProjectLink(entries, card);
+    }
+
+    private bool IsTargetHidden(ProjectCardViewModel card) =>
+        (IsProjectSheet && IsSheetOpen && string.Equals(ProjectSheet.Id, card.Id, StringComparison.Ordinal) && ProjectSheet.CanUnhide)
+        || Projects.IsHiddenCard(card.Id);
+
+    private void AddTargetProjectLink(List<PaletteEntry> entries, ProjectCardViewModel card)
+    {
+        if (card.Card.Links.FirstOrDefault(static l => ProjectSheetViewModel.MayOpen(l.Label, l.Url)) is { } link)
+        {
+            var verb = string.Equals(link.Label, "Linear", StringComparison.Ordinal) ? Labels.LinearOpenIn : Labels.PaletteOpenLink;
+            entries.Add(PaletteEntry.ForAction("project:link", Labels.PaletteProjectAction(verb, card.Name), "Shift+O", () => _ = Projects.OpenLink(card)));
+        }
+    }
+
+    private void RunPaletteRowAction(ProjectCardViewModel card, bool state)
+    {
+        GoTo(PageId.Projects);
+        if (IsSheetOpen) { CloseSheet(); }
+        _ = Projects.Select(card.Id);
+        _ = state ? Projects.OpenStatePicker(card) : Projects.OpenHideConfirm(card);
     }
 
     private void OnProjectsLaid(object? sender, EventArgs e)
@@ -81,6 +176,8 @@ internal sealed partial class ShellViewModel
         {
             ProjectSheet.EditNotesWith(Projects.CardOf(Uri.UnescapeDataString(subject)));   // a sheet opened before the page read gets its row now
         }
+
+        if (Palette.IsOpen) { Palette.RefreshDynamic(); }
     }
 
     private void OnProjectSheetChanged(object? sender, PropertyChangedEventArgs e)
@@ -132,6 +229,7 @@ internal sealed partial class ShellViewModel
             return;
         }
 
+        ProjectSheet.ClearPendingAction();
         ProjectSheet.Show(subject);
         ProjectSheet.EditNotesWith(Projects.CardOf(Uri.UnescapeDataString(subject)));   // the rows have no notes area: the sheet edits the notes through the project's row
         if (Health.ApiUrl() is { } url)
@@ -143,10 +241,20 @@ internal sealed partial class ShellViewModel
     // A write took the card off the page (or back): the sheet closes without an edge tab, since its card is gone, and the page reads again and moves focus.
     private void OnProjectDone(object? sender, ProjectDoneEventArgs e)
     {
+        CloseProjectSheetWithoutTab();
+        _ = Projects.Settled(e, CancellationToken.None);
+    }
+
+    private void OnProjectRowDone(object? sender, ProjectDoneEventArgs e)
+    {
+        if (IsProjectSheet && string.Equals(ProjectSheet.Id, e.Id, StringComparison.Ordinal)) { CloseProjectSheetWithoutTab(); }
+    }
+
+    private void CloseProjectSheetWithoutTab()
+    {
         CloseSheet();
         SheetLink = null;
         Changed(nameof(SheetLink), nameof(SheetSubject), nameof(HasEdgeTab), nameof(IsEdgeTabShown), nameof(IsProjectSheet), nameof(IsProjectAddSheet), nameof(SheetTitleIsMono), nameof(SheetTitle), nameof(SheetName), nameof(EdgeTabName), nameof(EdgeTabText));
-        _ = Projects.Settled(e, CancellationToken.None);
     }
 
     // Creating a project-backed board closes the sheet and navigates straight to Work -> Board on the new board.

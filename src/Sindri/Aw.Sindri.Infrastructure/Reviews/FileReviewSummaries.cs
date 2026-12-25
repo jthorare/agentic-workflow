@@ -41,6 +41,22 @@ internal sealed class FileReviewSummaries(ISindriHome home) : IReviewSummaries
         return ValueTask.FromResult(Results.Success(newest));
     }
 
+    public ValueTask<Result<IReadOnlyDictionary<ReviewPullRef, ReviewSummary>>> ReadMany(IReadOnlyDictionary<ReviewPullRef, string> heads, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(heads);
+        var found = new Dictionary<ReviewPullRef, ReviewSummary>();
+        foreach (var (pull, sha) in heads)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (HeadFolder(pull, sha) is { IsSuccess: true } folder && Load(Path.Combine(folder.Value, FileName)) is { } summary)
+            {
+                found[pull] = summary;
+            }
+        }
+
+        return ValueTask.FromResult(Results.Success<IReadOnlyDictionary<ReviewPullRef, ReviewSummary>>(found));
+    }
+
     public ValueTask<Result<Unit>> Write(ReviewPullRef pull, ReviewSummary summary, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(pull);

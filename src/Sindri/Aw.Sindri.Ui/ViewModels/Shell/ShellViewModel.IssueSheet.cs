@@ -35,6 +35,7 @@ internal sealed partial class ShellViewModel
     private void InitIssueSheet(ILauncher launcher)
     {
         IssueSheet = new LinearIssueSheetViewModel(_api, launcher, _clock, Health.ApiUrl);
+        Health.OnTick(TickIssueSheet);
         Linear.IssueRequested += (_, e) => OpenIssue(e.Key);
         ReviewPage.IssueRequested += (_, e) => OpenIssue(e.Key);
         IssueSheet.PrRequested += (_, e) =>
@@ -58,6 +59,14 @@ internal sealed partial class ShellViewModel
                 Reattend();   // the tray's tooltip carries the count
             }
         };
+    }
+
+    private void TickIssueSheet()
+    {
+        if (IsIssueSheet && IsSheetOpen)
+        {
+            IssueSheet.Age();
+        }
     }
 
     /// <summary>The sheet's close button and Back: unsaved edits on an open issue sheet ask before they go.</summary>

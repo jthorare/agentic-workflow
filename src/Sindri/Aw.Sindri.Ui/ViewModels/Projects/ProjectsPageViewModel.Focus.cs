@@ -9,9 +9,7 @@ internal sealed partial class ProjectsPageViewModel
     /// <returns>A task that completes when the list is shown and focus is asked for.</returns>
     internal async Task Settled(ProjectDoneEventArgs done, CancellationToken cancellationToken)
     {
-        var order = InReadingOrder().Select(c => c.Id).ToList();
-        var at = order.IndexOf(done.Id);
-        var candidates = at < 0 ? [] : order.Skip(at + 1).Take(1).Concat(order.Take(at).Reverse().Take(1)).ToList();   // the next card, else the previous
+        var candidates = Neighbours(done.Id);
         if (_url is { } url)
         {
             await Read(url, cancellationToken).ConfigureAwait(true);
@@ -25,6 +23,22 @@ internal sealed partial class ProjectsPageViewModel
             _ => throw new ArgumentOutOfRangeException(nameof(done), done.Kind, message: null),
         });
     }
+
+    private List<string> Neighbours(string id)
+    {
+        List<string> order = [.. InReadingOrder().Select(c => c.Id)];
+        var at = order.IndexOf(id);
+        return at < 0 ? [] : [.. order.Skip(at + 1).Take(1).Concat(order.Take(at).Reverse().Take(1))];
+    }
+
+    private ProjectFocusEventArgs FocusAfterStateSave(string id, List<string> candidates) =>
+        InReadingOrder().Any(c => string.Equals(c.Id, id, StringComparison.Ordinal)) ? new ProjectFocusEventArgs(ProjectFocus.Card, id)
+        : Finished.IsVisible && Finished.Cards.Any(c => string.Equals(c.Id, id, StringComparison.Ordinal)) ? new ProjectFocusEventArgs(ProjectFocus.FinishedFold, cardId: null)
+        : Card(candidates, id);
+
+    private ProjectFocusEventArgs FocusIfVisible(string id) =>
+        InReadingOrder().Any(c => string.Equals(c.Id, id, StringComparison.Ordinal)) ? new ProjectFocusEventArgs(ProjectFocus.Card, id)
+        : new ProjectFocusEventArgs(ProjectFocus.Add, cardId: null);
 
     // The cards as the page lays them out: the groups, then the folds that are open.
     private IEnumerable<ProjectCardViewModel> InReadingOrder() =>

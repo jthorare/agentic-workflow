@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Projects.Cards;
 using Aw.Sindri.Core.Projects.TruthSources;
 using Aw.Sindri.Core.Projects.Vocabulary;
 using Aw.Sindri.Core.Reviews;
+using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.ProjectFacts;
 using Aw.Sindri.Testing;
@@ -39,7 +40,7 @@ public sealed class ProjectTruthOwnerTests
     {
         _ = (await _v.Views.Open(ViewSchema.Version, Token)).Value;
         var reviews = new FakeReviewFacts().With(new ReviewFactsSnapshot(pulls, Github: null, new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, UnreadableRoots: [])));
-        return new SindriProjectTruthFacts(reviews, new NoSummaries(), _v.Views, new InMemorySessionSnapshot(), approvals, _account);
+        return new SindriProjectTruthFacts(reviews, new NoSummaries(), _v.Views, new InMemorySessionSnapshot(), approvals, _account, new CheckoutOrigins(new FakeRepoScanTree(), TimeProvider.System));
     }
 
     private static LoadedProfile ProfileWithLogin(string login)

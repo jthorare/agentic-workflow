@@ -13,6 +13,9 @@ namespace Aw.Context.Features.EmbedRecords;
 /// </summary>
 internal sealed class EmbedRecordsService(IRecordStore store, IChunkEmbedder embedder) : IService<EmbedRecordsRequest, EmbedRecordsReport>
 {
+    // why: each work-list read walks and sorts every chunk, so one read serves many batches
+    private const int ReadAhead = 1024;
+
     public async ValueTask<Result<EmbedRecordsReport>> Handle(EmbedRecordsRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -26,25 +29,25 @@ internal sealed class EmbedRecordsService(IRecordStore store, IChunkEmbedder emb
         string? stuckOn = null;
         while (embedded < request.MaxChunks)
         {
-            var batch = await store.ChunksToEmbed(embedder.Model, Math.Min(request.BatchSize, request.MaxChunks - embedded), cancellationToken).ConfigureAwait(false);
-            if (batch.IsError || batch.Value.Count == 0)
+            var list = await store.ChunksToEmbed(embedder.Model, Math.Min(ReadAhead, request.MaxChunks - embedded), cancellationToken).ConfigureAwait(false);
+            if (list.IsError || list.Value.Count == 0)
             {
-                return batch.IsError ? batch.Error : new EmbedRecordsReport(embedded, stored, Done: true);
+                return list.IsError ? list.Error : new EmbedRecordsReport(embedded, stored, Done: true);
             }
 
-            var worklist = Worklist(batch.Value);
+            var worklist = Worklist(list.Value);
             if (worklist == stuckOn)
             {
-                return new EmbedRecordsReport(embedded, stored, Done: false);   // the same chunks and texts as the batch that stored nothing: asking again would loop
+                return new EmbedRecordsReport(embedded, stored, Done: false);   // the same chunks and texts as the list that stored nothing: asking again would loop
             }
 
-            var kept = await EmbedAndStore(batch.Value, cancellationToken).ConfigureAwait(false);
+            var kept = await EmbedInBatches(list.Value, request.BatchSize, cancellationToken).ConfigureAwait(false);
             if (kept.IsError)
             {
                 return kept.Error;
             }
 
-            embedded += batch.Value.Count;
+            embedded += list.Value.Count;
             stored += kept.Value;
             stuckOn = kept.Value == 0 ? worklist : null;   // nothing stuck: a changed chunk gets one retry with its new text
         }
@@ -56,6 +59,24 @@ internal sealed class EmbedRecordsService(IRecordStore store, IChunkEmbedder emb
     private static bool InRange(EmbedRecordsRequest request) => request.MaxChunks is >= 1 and <= 100_000 && request.BatchSize is >= 1 and <= 32;
 
     private static string Worklist(IReadOnlyList<ChunkToEmbed> chunks) => string.Join('\n', chunks.Select(static c => c.Key + "\t" + c.TextHash));
+
+    // Each batch is stored on its own; the count is what the store kept of the whole list.
+    private async ValueTask<Result<int>> EmbedInBatches(IReadOnlyList<ChunkToEmbed> chunks, int batchSize, CancellationToken cancellationToken)
+    {
+        var stored = 0;
+        foreach (var batch in chunks.Chunk(batchSize))
+        {
+            var kept = await EmbedAndStore(batch, cancellationToken).ConfigureAwait(false);
+            if (kept.IsError)
+            {
+                return kept.Error;
+            }
+
+            stored += kept.Value;
+        }
+
+        return stored;
+    }
 
     private async ValueTask<Result<int>> EmbedAndStore(IReadOnlyList<ChunkToEmbed> chunks, CancellationToken cancellationToken)
     {

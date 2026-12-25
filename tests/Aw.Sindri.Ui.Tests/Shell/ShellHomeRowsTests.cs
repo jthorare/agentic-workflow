@@ -1,8 +1,13 @@
+using System.Net;
+using System.Text;
+using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Home;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Microsoft.Extensions.Time.Testing;
 
@@ -139,5 +144,191 @@ public sealed class ShellHomeRowsTests
 
         Assert.True(shell.HomeRows.IsFiltered);
         Assert.Equal("6", shell.Navigation.First(n => n.Page == PageId.Home).Count);
+    }, Token);
+
+    [Fact]
+    public Task An_older_overlapping_read_that_answers_last_drops_its_answer() => UiThread.Run(async () =>
+    {
+        var shell = await Connected();
+        var firstStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirst = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reads = 0;
+        _server.HomeFirstPage = RouteAnswer.Api("home", "fixture");
+        _server.BeforeHome = _ =>
+        {
+            if (Interlocked.Increment(ref reads) == 1)
+            {
+                _ = firstStarted.TrySetResult();
+                return releaseFirst.Task;
+            }
+
+            return Task.CompletedTask;
+        };
+
+        var first = shell.ShowHomeAsRows(rows: true);
+        await firstStarted.Task.WaitAsync(Token);
+
+        _server.HomeFirstPage = RouteAnswer.Api("home", "after-cursor");
+        _server.HomePagesAfter[Cursor] = RouteAnswer.Api("home", "empty");
+        await shell.Health.RefreshViews(shell.Health.ApiUrl()!, Token);
+        Assert.Equal(2, Assert.Single(shell.HomeRows.Groups).Rows.Count);
+
+        releaseFirst.SetResult();
+        await first;
+
+        Assert.Equal(2, Assert.Single(shell.HomeRows.Groups).Rows.Count);
+    }, Token);
+
+    [Fact]
+    public Task Turning_rows_off_drops_an_in_flight_read() => UiThread.Run(async () =>
+    {
+        var shell = await Connected();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.BeforeHome = _ =>
+        {
+            _ = started.TrySetResult();
+            return release.Task;
+        };
+
+        var pending = shell.ShowHomeAsRows(rows: true);
+        await started.Task.WaitAsync(Token);
+        await shell.ShowHomeAsRows(rows: false);
+        release.SetResult();
+        await pending;
+
+        Assert.False(shell.HomeRows.IsLoaded);
+        Assert.Empty(shell.HomeRows.Groups);
+    }, Token);
+
+    [Fact]
+    public Task Reaching_the_page_cap_with_a_cursor_left_shows_the_truncation_line() => UiThread.Run(async () =>
+    {
+        var shell = await Connected();
+        var page = RouteAnswer.Api("home", "after-cursor");
+        _server.HomeFirstPage = page;
+        _server.HomePagesAfter[Cursor] = page;
+
+        await shell.ShowHomeAsRows(rows: true);
+
+        Assert.Equal(40, _server.HomeReads.Count);
+        Assert.NotNull(shell.HomeRows.TruncatedLine);
+        Assert.Contains("2 rows", shell.HomeRows.TruncatedLine, StringComparison.Ordinal);
+
+        _server.HomeFirstPage = RouteAnswer.Api("home", "fixture");
+        await shell.Health.RefreshViews(shell.Health.ApiUrl()!, Token);
+
+        Assert.Null(shell.HomeRows.TruncatedLine);
+    }, Token);
+
+    [Fact]
+    public Task A_failed_first_read_shows_a_failed_line_and_Retry_loads_the_rows() => UiThread.Run(async () =>
+    {
+        var shell = await Connected();
+        Assert.True(shell.HomeRows.IsLoading);
+        Assert.False(shell.HomeRows.HasReadError);
+        _server.HomeFirstPage = RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, "SND-API-011", "Views behind");
+
+        await shell.ShowHomeAsRows(rows: true);
+
+        Assert.False(shell.HomeRows.IsLoading);
+        Assert.True(shell.HomeRows.HasReadError);
+        Assert.NotNull(shell.HomeRows.FailedLine);
+        Assert.Contains("Couldn't read Home", shell.HomeRows.FailedLine, StringComparison.Ordinal);
+        Assert.Contains("Views behind", shell.HomeRows.FailedLine, StringComparison.Ordinal);
+        Assert.Empty(shell.HomeRows.Groups);
+        Assert.Null(shell.HomeRows.EmptyLine);
+
+        _server.HomeFirstPage = RouteAnswer.Api("home", "fixture");
+        shell.HomeRows.RequestRetry();
+        await ShellWait.Until(shell, () => shell.HomeRows.IsLoaded, Token);
+
+        Assert.False(shell.HomeRows.HasReadError);
+        Assert.Null(shell.HomeRows.FailedLine);
+        Assert.Equal(6, Assert.Single(shell.HomeRows.Groups).Rows.Count);
+    }, Token);
+
+    [Fact]
+    public Task A_failed_refresh_keeps_the_old_rows_and_shows_a_refresh_error_until_the_next_read_succeeds() => UiThread.Run(async () =>
+    {
+        var shell = await Connected();
+        await shell.ShowHomeAsRows(rows: true);
+        Assert.Equal(6, Assert.Single(shell.HomeRows.Groups).Rows.Count);
+
+        _server.HomeFirstPage = RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, "SND-API-011", "Views behind");
+        await shell.Health.RefreshViews(shell.Health.ApiUrl()!, Token);
+
+        Assert.True(shell.HomeRows.IsLoaded);
+        Assert.False(shell.HomeRows.HasReadError);
+        Assert.True(shell.HomeRows.HasRefreshError);
+        Assert.NotNull(shell.HomeRows.RefreshFailedLine);
+        Assert.Contains("Couldn't refresh Home", shell.HomeRows.RefreshFailedLine, StringComparison.Ordinal);
+        Assert.Equal(6, Assert.Single(shell.HomeRows.Groups).Rows.Count);
+
+        _server.HomeFirstPage = RouteAnswer.Api("home", "fixture");
+        shell.HomeRows.RequestRetry();
+        await ShellWait.Until(shell, () => !shell.HomeRows.HasRefreshError, Token);
+
+        Assert.Null(shell.HomeRows.RefreshFailedLine);
+    }, Token);
+
+    // A page of one minion row, with this cursor.
+    private static RouteAnswer MinionPage(string? cursor) => new(
+        HttpStatusCode.OK,
+        Encoding.UTF8.GetString(AwJson.Serialize(HomePages.Of(HomePages.Row("lane:a") with { Channel = "minion" }) with { Cursor = cursor }, SindriApiClient.Json)));
+
+    [Fact]
+    public Task A_failed_minion_read_keeps_its_rows_and_says_why() => UiThread.Run(async () =>
+    {
+        var shell = await Connected();
+        _server.HomeMinionFirstPage = MinionPage(cursor: null);
+        await shell.ShowHomeAsRows(rows: true);
+
+        _server.HomeMinionFirstPage = RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, "SND-API-011", "Views behind");
+        await shell.Health.RefreshViews(shell.Health.ApiUrl()!, Token);
+
+        Assert.Contains(shell.HomeRows.Tabs, static t => t.Split == HomeSplit.Minion && t.Count == 1);
+        Assert.Contains("Views behind", shell.HomeRows.RefreshFailedLine, StringComparison.Ordinal);
+    }, Token);
+
+    [Fact]
+    public Task The_minion_queue_stops_at_the_page_cap_too() => UiThread.Run(async () =>
+    {
+        var shell = await Connected();
+        _server.HomeMinionFirstPage = MinionPage("more");
+
+        await shell.ShowHomeAsRows(rows: true);
+        shell.HomeRows.Select(HomeSplit.Minion);
+
+        Assert.Equal(40, _server.HomeMinionReads.Count);
+        Assert.NotNull(shell.HomeRows.TruncatedLine);
+    }, Token);
+
+    [Fact]
+    public Task A_read_overtaken_while_it_reads_the_minion_queue_drops_its_answer() => UiThread.Run(async () =>
+    {
+        var shell = await Connected();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reads = 0;
+        _server.BeforeHomeMinion = _ =>
+        {
+            if (Interlocked.Increment(ref reads) == 1)
+            {
+                _ = started.TrySetResult();
+                return release.Task;
+            }
+
+            return Task.CompletedTask;
+        };
+
+        var first = shell.ShowHomeAsRows(rows: true);
+        await started.Task.WaitAsync(Token);
+        _server.HomeFirstPage = RouteAnswer.Api("home", "empty");
+        await shell.Health.RefreshViews(shell.Health.ApiUrl()!, Token);
+        release.SetResult();
+        await first;
+
+        Assert.Empty(Assert.Single(shell.HomeRows.Groups).Rows);
     }, Token);
 }

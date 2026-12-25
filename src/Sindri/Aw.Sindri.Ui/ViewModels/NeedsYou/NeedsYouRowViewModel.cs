@@ -67,8 +67,10 @@ internal sealed partial class NeedsYouRowViewModel : ObservableObject
 
     private string IdShown => Entry.ShownId.Length > 0 ? Entry.ShownId : Entry.Id;
 
-    /// <summary>The title button's accessible name: "Open", the title and the id.</summary>
-    public string OpenName => Labels.OpenRow(Title, IdShown);
+    private string Subject => Title.Length > 0 ? Title : IdShown;
+
+    /// <summary>The title button's accessible name: "Open" and the title; the id only for a row with no title.</summary>
+    public string OpenName => Labels.OpenItemName(Subject);
 
     /// <summary>True only on the first listed row that has a primary action: the page's one primary button (#2780). Set by the list, recomputed whenever it changes.</summary>
     public bool IsLeadAction { get; internal set => Set(ref field, value); }
@@ -157,7 +159,7 @@ internal sealed partial class NeedsYouRowViewModel : ObservableObject
 
     private static readonly string[] _content =
     [
-        nameof(Chip), nameof(Details), nameof(PrimaryDetails), nameof(MoreDetails), nameof(HasMoreDetails), nameof(ShowsCliUpFront), nameof(ShownId), nameof(IdTip), nameof(Title), nameof(Repo), nameof(Label), nameof(Reason), nameof(HasReasonLine), nameof(Cli), nameof(Age), nameof(AccessibleName),
+        nameof(Chip), nameof(Details), nameof(PrimaryDetails), nameof(MoreDetails), nameof(HasMoreDetails), nameof(ShowsCliUpFront), nameof(ShownId), nameof(IdTip), nameof(Title), nameof(OpenName), nameof(Repo), nameof(Label), nameof(Reason), nameof(HasReasonLine), nameof(Cli), nameof(Age), nameof(AccessibleName),
         nameof(CanOpenItem), nameof(ItemLink), nameof(OpenLabel), nameof(AnswersOnRun), nameof(HasPr), nameof(OpenPrText), nameof(Notice), nameof(HasNotice), nameof(InboxLine), nameof(InboxName),
     ];
 
@@ -180,7 +182,7 @@ internal sealed partial class NeedsYouRowViewModel : ObservableObject
     private NeedsYouActionControl[] BuildControls() =>
     [
         .. Entry.Actions
-            .Select(a => new NeedsYouActionControl(a, IsPrimary(a), a.IsReady && !_rebuilding, Tooltip(a, _rebuilding), IdShown))
+            .Select(a => new NeedsYouActionControl(a, IsPrimary(a), a.IsReady && !_rebuilding, Tooltip(a, _rebuilding), Subject))
             .OrderByDescending(c => c.IsPrimary && c.Action.OptionId.Length == 0),
     ];
 

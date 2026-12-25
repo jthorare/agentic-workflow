@@ -36,6 +36,6 @@ internal sealed partial class QueueViewModel
     private void SummarizeRunning()
     {
         RunningHeader = Labels.RunningHeader(_runningItems + RunCount, _withYouItems);
-        RunningEmpty = _runningItems + _withYouItems + RunCount == 0 ? EmptyOr("running", Labels.QueueNothingRunning) : string.Empty;   // a stalled card keeps a body: the banner already says why
+        RunningEmpty = !HasProblem && _runningItems + _withYouItems + RunCount == 0 ? EmptyOr("running", Labels.QueueNothingRunning) : string.Empty;   // a failed read says so instead; a stalled card keeps a body
     }
 }

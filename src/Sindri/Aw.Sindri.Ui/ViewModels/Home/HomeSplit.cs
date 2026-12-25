@@ -12,7 +12,7 @@ internal enum HomeSplit
     /// <summary>Mentions, direct messages, thread replies and keywords.</summary>
     Messages,
 
-    /// <summary>Issues, due todos, failed runs, decisions and questions.</summary>
+    /// <summary>Issues, due todos, failed runs, decisions, questions and system rows.</summary>
     Work,
 
     /// <summary>Sessions that ask, models at their limit and lanes to recycle.</summary>

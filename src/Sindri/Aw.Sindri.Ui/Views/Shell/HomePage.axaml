@@ -123,8 +123,14 @@
               <TextBlock x:Name="NeedsYouNumber" Classes="display" Text="{Binding Attention.NeedsYouNumber}" VerticalAlignment="Bottom" AutomationProperties.AccessibilityView="Raw" />
               <TextBlock x:Name="NeedsYouSummary" Classes="caption subtle" Text="{Binding Attention.NeedsYouWord}" VerticalAlignment="Bottom" Margin="0,0,0,6" AutomationProperties.AccessibilityView="Raw" />
             </StackPanel>
-            <TextBlock x:Name="NeedsYouBanner" Classes="caption" Text="{Binding NeedsYou.Banner}" IsVisible="{Binding NeedsYou.HasBanner}" Margin="24,8"
-                       TextWrapping="Wrap" AutomationProperties.Name="{Binding NeedsYou.Banner}" />
+            <WrapPanel x:Name="NeedsYouBannerBar" IsVisible="{Binding NeedsYou.HasBanner}" Margin="24,8" ItemSpacing="8" LineSpacing="4">
+              <TextBlock x:Name="NeedsYouBanner" Classes="caption" Text="{Binding NeedsYou.Banner}" VerticalAlignment="Center"
+                         TextWrapping="Wrap" AutomationProperties.Name="{Binding NeedsYou.Banner}" />
+              <Button x:Name="NeedsYouStaleRetry" Classes="copy" Click="OnRetryNeedsYou" VerticalAlignment="Center" IsVisible="{Binding NeedsYou.IsStalled}"
+                      AutomationProperties.Name="{Binding Text.RetryNeedsYou}">
+                <TextBlock Classes="caption" Text="{Binding Text.NeedsYouRetry}" AutomationProperties.AccessibilityView="Raw" />
+              </Button>
+            </WrapPanel>
             <Button x:Name="NeedsYouHeld" Classes="held-pill" Click="OnShowNeedsYouHeld" IsVisible="{Binding NeedsYou.HasHeld}" HorizontalAlignment="Center"
                     AutomationProperties.Name="{Binding NeedsYou.HeldText}">
               <TextBlock Classes="caption" Text="{Binding NeedsYou.HeldText}" />
@@ -228,9 +234,12 @@
                   <TextBlock Grid.Column="1" x:Name="RunningEmpty" Classes="caption subtle" Margin="24,0,0,0" Text="{Binding Queue.RunningEmpty}"
                              VerticalAlignment="Center" TextWrapping="Wrap" IsVisible="{Binding Queue.RunningEmpty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                              AutomationProperties.Name="{Binding Queue.RunningEmpty}" />
-                  <StackPanel Grid.Column="2" Margin="8,0,0,0" x:Name="RunningStale" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" IsVisible="{Binding Queue.IsStale}">
+                  <StackPanel Grid.Column="2" Margin="8,0,0,0" x:Name="RunningStale" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsVisible="{Binding Queue.IsStale}">
                     <icons:StateIcon Glyph="Stale" VerticalAlignment="Center" />
                     <TextBlock Classes="caption subtle" Text="{Binding Text.Stale}" VerticalAlignment="Center" />
+                    <Button x:Name="RunningStaleRetry" Classes="copy" Click="OnRetryQueue" VerticalAlignment="Center" AutomationProperties.Name="{Binding Text.RetryRunning}">
+                      <TextBlock Classes="caption" Text="{Binding Text.NeedsYouRetry}" AutomationProperties.AccessibilityView="Raw" />
+                    </Button>
                   </StackPanel>
                 </Grid>
               </Border>
@@ -259,6 +268,12 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <StackPanel x:Name="RunningFailed" Margin="16,8" Spacing="8" IsVisible="{Binding Queue.HasProblem}">
+                  <Border x:Name="RunningFailedName" Margin="8,0,0,0" AutomationProperties.Name="{Binding Text.RunningReadFailed}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                    <TextBlock Classes="caption subtle" Text="{Binding Text.RunningReadFailed}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                  </Border>
+                  <Button x:Name="RunningRetry" Content="{Binding Text.NeedsYouRetry}" Click="OnRetryQueue" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Text.RetryRunning}" />
+                </StackPanel>
               </StackPanel>
             </DockPanel>
           </Border>
@@ -268,9 +283,12 @@
               <Border Classes="phead" DockPanel.Dock="Top">
                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                   <TextBlock Classes="section-title" VerticalAlignment="Center" Text="{Binding Queue.QueuedHeader}" AutomationProperties.Name="{Binding Queue.QueuedHeader}" />
-                  <StackPanel x:Name="QueuedStale" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" IsVisible="{Binding Queue.IsStale}">
+                  <StackPanel x:Name="QueuedStale" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsVisible="{Binding Queue.IsStale}">
                     <icons:StateIcon Glyph="Stale" VerticalAlignment="Center" />
                     <TextBlock Classes="caption subtle" Text="{Binding Text.Stale}" VerticalAlignment="Center" />
+                    <Button x:Name="QueuedStaleRetry" Classes="copy" Click="OnRetryQueue" VerticalAlignment="Center" AutomationProperties.Name="{Binding Text.RetryQueued}">
+                      <TextBlock Classes="caption" Text="{Binding Text.NeedsYouRetry}" AutomationProperties.AccessibilityView="Raw" />
+                    </Button>
                   </StackPanel>
                 </StackPanel>
               </Border>
@@ -279,16 +297,22 @@
                 <TextBlock Classes="caption" Text="{Binding Queue.ShowAllQueued}" />
               </Button>
               <Panel>
-              <ItemsControl VerticalAlignment="Top" x:Name="QueuedRows" ItemsSource="{Binding Queue.QueuedRows}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="queue:ItemRowViewModel">
-                    <rows:CompactItemRow />
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <TextBlock VerticalAlignment="Center" x:Name="QueuedEmpty" Classes="caption quiet" Text="{Binding Queue.QueuedEmpty}"
-                         IsVisible="{Binding Queue.QueuedEmpty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                         AutomationProperties.Name="{Binding Queue.QueuedEmpty}" />
+                <ItemsControl VerticalAlignment="Top" x:Name="QueuedRows" ItemsSource="{Binding Queue.QueuedRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="queue:ItemRowViewModel">
+                      <rows:CompactItemRow />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock VerticalAlignment="Center" x:Name="QueuedEmpty" Classes="caption quiet" Text="{Binding Queue.QueuedEmpty}"
+                           IsVisible="{Binding Queue.QueuedEmpty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           AutomationProperties.Name="{Binding Queue.QueuedEmpty}" />
+                <StackPanel x:Name="QueuedFailed" Margin="16,8" Spacing="8" IsVisible="{Binding Queue.HasProblem}">
+                  <Border x:Name="QueuedFailedName" Margin="8,0,0,0" AutomationProperties.Name="{Binding Text.QueuedReadFailed}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                    <TextBlock Classes="caption subtle" Text="{Binding Text.QueuedReadFailed}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                  </Border>
+                  <Button x:Name="QueuedRetry" Content="{Binding Text.NeedsYouRetry}" Click="OnRetryQueue" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Text.RetryQueued}" />
+                </StackPanel>
               </Panel>
             </DockPanel>
           </Border>
@@ -298,42 +322,49 @@
     </Grid>
 
     <!-- Sindri health (home.html .strip): the eyebrow with its G . hint, the status as labelled cells, and a trailing ›;
-         one button named by the health line, which opens Health (§4.2) on a click or Enter. -->
-    <Button x:Name="HealthStrip" Classes="health-strip" Click="OnHealthStrip"
-            AutomationProperties.Name="{Binding Health.StripName}">
-      <Grid ColumnDefinitions="Auto,*,Auto">
-        <StackPanel x:Name="HealthKeys" Classes="strip-head" Orientation="Horizontal" Spacing="8">
-          <TextBlock Classes="caption subtle" Text="{Binding Text.HealthPanel}" VerticalAlignment="Center" />
-          <!-- R3 (§4.1): while the views are stale the strip's values are marked so, as the pill is. -->
-          <StackPanel x:Name="StripStale" Orientation="Horizontal" Spacing="4" Margin="8,0,0,0" VerticalAlignment="Center"
-                      IsVisible="{Binding Pill.IsDataStale}">
-            <icons:StateIcon x:Name="StripStaleGlyph" Glyph="Stale" VerticalAlignment="Center" />
-            <TextBlock x:Name="StripStaleText" Classes="caption subtle" Text="{Binding Text.Stale}" VerticalAlignment="Center" />
+         one button named by the health line, which opens Health (§4.2) on a click or Enter. While stale, Retry sits beside it. -->
+    <Grid ColumnDefinitions="*,Auto">
+      <Button x:Name="HealthStrip" Classes="health-strip" Click="OnHealthStrip"
+              AutomationProperties.Name="{Binding Health.StripName}">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <StackPanel x:Name="HealthKeys" Classes="strip-head" Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="caption subtle" Text="{Binding Text.HealthPanel}" VerticalAlignment="Center" />
+            <!-- R3 (§4.1): while the views are stale the strip's values are marked so, as the pill is. -->
+            <StackPanel x:Name="StripStale" Orientation="Horizontal" Spacing="4" Margin="8,0,0,0" VerticalAlignment="Center"
+                        IsVisible="{Binding Pill.IsDataStale}">
+              <icons:StateIcon x:Name="StripStaleGlyph" Glyph="Stale" VerticalAlignment="Center" />
+              <TextBlock x:Name="StripStaleText" Classes="caption subtle" Text="{Binding Text.Stale}" VerticalAlignment="Center" />
+            </StackPanel>
           </StackPanel>
-        </StackPanel>
-        <ItemsControl x:Name="HealthCells" Grid.Column="1" ItemsSource="{Binding Health.Detail.Strip}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <!-- R7: cells take their own width and wrap to a second row when the window is narrow, so no value
-                   (the pid first) is ever trimmed. -->
-              <WrapPanel />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:HealthCell">
-              <Border Classes="cell">
-                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                  <icons:StateIcon Glyph="{Binding Glyph}" IsVisible="{Binding HasGlyph}" VerticalAlignment="Center" />
-                  <TextBlock Classes="caption subtle" Text="{Binding Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                  <TextBlock Classes="caption" Classes.attention="{Binding IsAttention}" Text="{Binding Value}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                </StackPanel>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <TextBlock x:Name="HealthChevron" Grid.Column="2" Classes="body-strong subtle" Text="›" Margin="12,0,24,0"
-                   VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-      </Grid>
-    </Button>
+          <ItemsControl x:Name="HealthCells" Grid.Column="1" ItemsSource="{Binding Health.Detail.Strip}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <!-- R7: cells take their own width and wrap to a second row when the window is narrow, so no value
+                     (the pid first) is ever trimmed. -->
+                <WrapPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:HealthCell">
+                <Border Classes="cell">
+                  <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <icons:StateIcon Glyph="{Binding Glyph}" IsVisible="{Binding HasGlyph}" VerticalAlignment="Center" />
+                    <TextBlock Classes="caption subtle" Text="{Binding Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock Classes="caption" Classes.attention="{Binding IsAttention}" Text="{Binding Value}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock x:Name="HealthChevron" Grid.Column="2" Classes="body-strong subtle" Text="›" Margin="12,0,24,0"
+                     VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+        </Grid>
+      </Button>
+      <Button x:Name="StripStaleRetry" Grid.Column="1" Classes="copy" Margin="8,0,0,0" Click="OnRetryHealth" VerticalAlignment="Center"
+              IsVisible="{Binding Pill.IsDataStale}" IsEnabled="{Binding Health.CanRefresh}"
+              AutomationProperties.Name="{Binding Text.RetryHealth}">
+        <TextBlock Classes="caption" Text="{Binding Text.NeedsYouRetry}" AutomationProperties.AccessibilityView="Raw" />
+      </Button>
+    </Grid>
   </StackPanel>
 </UserControl>

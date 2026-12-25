@@ -1,4 +1,3 @@
-using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Projects;
@@ -12,16 +11,21 @@ namespace Aw.Sindri.Ui.ViewModels.Projects;
 /// </summary>
 /// <param name="api">The API.</param>
 /// <param name="apiUrl">Where the API is now, or null while it is unreachable.</param>
-internal sealed partial class ProjectAddViewModel(ISindriApi api, Func<Uri?> apiUrl) : ObservableObject, ITypedSheet
+/// <param name="clock">The clock a typed target date is read against; the system clock by default.</param>
+internal sealed partial class ProjectAddViewModel(ISindriApi api, Func<Uri?> apiUrl, TimeProvider? clock = null) : ObservableObject, ITypedSheet
 {
     private readonly ISindriApi _api = api;
     private readonly Func<Uri?> _apiUrl = apiUrl;
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
     /// <summary>A project was added: the shell closes the sheet, says it, and the page reads again and focuses the new card.</summary>
     internal event EventHandler<ProjectDoneEventArgs>? Added;
 
     /// <summary>Cancel was pressed: the shell closes the sheet.</summary>
     internal event EventHandler? Cancelled;
+
+    /// <summary>The By hand tab is showing and wants focus in its Name box (#3240).</summary>
+    internal event EventHandler? NameFocusRequested;
 
 #pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
     /// <summary>The From Linear tab's word.</summary>
@@ -55,7 +59,10 @@ internal sealed partial class ProjectAddViewModel(ISindriApi api, Func<Uri?> api
     public string NotesLabel => Labels.ProjectAddNotesField;
 
     /// <summary>The target date field's label.</summary>
-    public string TargetLabel => Labels.ProjectAddTargetField;
+    public string TargetLabel => Labels.ProjectTargetField;
+
+    /// <summary>The target date field's placeholder.</summary>
+    public string TargetPlaceholder => Labels.ProjectAddTargetPlaceholder;
 
     /// <summary>The Cancel button's word.</summary>
     public string CancelText => Labels.ProjectCancelEdit;
@@ -104,9 +111,6 @@ internal sealed partial class ProjectAddViewModel(ISindriApi api, Func<Uri?> api
     /// <summary>The owner's notes.</summary>
     public string Notes { get; set => Set(ref field, value); } = string.Empty;
 
-    /// <summary>The target date, yyyy-MM-dd; empty for none.</summary>
-    public string Target { get; set => Set(ref field, value); } = string.Empty;
-
     /// <summary>True while the write is in flight.</summary>
     public bool IsSaving
     {
@@ -122,8 +126,8 @@ internal sealed partial class ProjectAddViewModel(ISindriApi api, Func<Uri?> api
     /// <summary>"Save", or "Saving…" while the write is in flight.</summary>
     public string SaveText => IsSaving ? Labels.ProjectSaving : Labels.ProjectSave;
 
-    /// <summary>True when Save can be pressed: the name is not blank and no write is in flight.</summary>
-    public bool CanSave => !IsSaving && Name.Trim().Length > 0;
+    /// <summary>True when Save can be pressed: the name is not blank, the target date is empty or reads as a date, and no write is in flight.</summary>
+    public bool CanSave => !IsSaving && Name.Trim().Length > 0 && TargetError.Length == 0;
 
     /// <summary>Under the button: why the last Save failed; empty otherwise.</summary>
     public string SaveError { get; private set => Set(ref field, value); } = string.Empty;
@@ -135,8 +139,12 @@ internal sealed partial class ProjectAddViewModel(ISindriApi api, Func<Uri?> api
         StartLinearLoad();
     }
 
-    /// <summary>Shows the By hand tab.</summary>
-    internal void SelectByHand() => IsByHand = true;
+    /// <summary>Shows the By hand tab and asks the view to focus Name (#3240).</summary>
+    internal void SelectByHand()
+    {
+        IsByHand = true;
+        NameFocusRequested?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>Leaves the sheet without saving.</summary>
     internal void Cancel() => Cancelled?.Invoke(this, EventArgs.Empty);
@@ -150,6 +158,10 @@ internal sealed partial class ProjectAddViewModel(ISindriApi api, Func<Uri?> api
         _linearGeneration++;   // why: a read still in flight belongs to the last opening
         (LinearError, LinearSearch) = (string.Empty, string.Empty);
         StartLinearLoad();
+        if (IsByHand)
+        {
+            NameFocusRequested?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     /// <summary>Adds the hand-made project the fields describe.</summary>
@@ -162,15 +174,14 @@ internal sealed partial class ProjectAddViewModel(ISindriApi api, Func<Uri?> api
             return;
         }
 
-        var target = Target.Trim();
         var typed = ProjectSourceText.Read(Branches, Items);
-        if (FieldError(target, typed) is { } refused)
+        if (typed.Problem is { } refused)
         {
             SaveError = refused;
             return;
         }
 
-        var attach = Body(target) with { Branches = typed.Branches, Items = typed.Items };
+        var attach = Body() with { Branches = typed.Branches, Items = typed.Items };
         (SaveError, IsSaving) = (string.Empty, true);
         Result<ProjectAcceptedView> answer;
         try
@@ -191,12 +202,8 @@ internal sealed partial class ProjectAddViewModel(ISindriApi api, Func<Uri?> api
         Added?.Invoke(this, new ProjectDoneEventArgs(ProjectDone.Added, answer.Value.Project, Labels.ProjectAdded(attach.Name!), wentToFinished: false));   // why: Body always sets the name
     }
 
-    // Why the fields can't be sent: a target that is not a date, or a typed line that is not a branch or an item id; null when they fit.
-    private static string? FieldError(string target, ProjectSourceText.Typed typed) =>
-        target.Length > 0 && !DateOnly.TryParseExact(target, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ? Labels.ProjectAddBadTarget : typed.Problem;
-
     // The fields as the API takes them: an empty links, notes or target is left out.
-    private ProjectAttach Body(string target)
+    private ProjectAttach Body()
     {
         var links = Links.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var notes = Notes.Trim();
@@ -205,7 +212,7 @@ internal sealed partial class ProjectAddViewModel(ISindriApi api, Func<Uri?> api
             State: SelectedState?.Value,
             Links: links.Length > 0 ? links : null,
             Notes: notes.Length > 0 ? notes : null,
-            Target: target.Length > 0 ? target : null);
+            Target: _targetRead.Iso);
     }
 
     private static ProjectStateChoice Planned => ProjectStateChoice.All.First(s => string.Equals(s.Value, "planned", StringComparison.Ordinal));

@@ -13,7 +13,7 @@
               CornerRadius="{StaticResource Radius.XS}" Padding="8,6" IsVisible="{Binding ShowsNotes}">
         <TextBlock Classes="caption muted" Text="{Binding NotesText}" TextWrapping="Wrap" />
       </Border>
-      <Button x:Name="ProjectNotesEdit" Classes="link" Content="{Binding EditText}" AutomationProperties.Name="{Binding EditName}" Click="OnEdit" IsVisible="{Binding IsReading}" HorizontalAlignment="Left" />
+      <Button x:Name="ProjectNotesEdit" Classes="accent-link" Content="{Binding EditText}" AutomationProperties.Name="{Binding EditName}" Click="OnEdit" IsVisible="{Binding IsReading}" HorizontalAlignment="Left" />
       <StackPanel x:Name="ProjectNotesForm" Spacing="6" IsVisible="{Binding IsEditing}">
         <Border x:Name="ProjectNotesNewer" IsVisible="{Binding HasNewerNotes}" Background="{DynamicResource Brush.Surface2}" BorderBrush="{DynamicResource Brush.HairlineTertiary}"
               BorderThickness="2,0,0,0" CornerRadius="{StaticResource Radius.XS}" Padding="8,6"
@@ -24,7 +24,7 @@
         </StackPanel>
       </Border>
       <TextBox x:Name="ProjectNotesBox" Text="{Binding Draft}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96" MaxHeight="320" AutomationProperties.Name="{Binding BoxName}" />
-        <TextBlock x:Name="ProjectNotesCounter" Classes="caption subtle" Classes.error="{Binding OverLimit}" Text="{Binding Counter}" HorizontalAlignment="Right" />
+        <TextBlock x:Name="ProjectNotesCounter" Classes="caption subtle" Classes.error="{Binding OverLimit}" Text="{Binding Counter}" IsVisible="{Binding ShowsCounter}" HorizontalAlignment="Right" />
         <StackPanel x:Name="ProjectNotesConflict" Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsConflict}">
           <TextBlock Classes="caption error" Text="{Binding ConflictText}" VerticalAlignment="Center" />
           <Button x:Name="ProjectNotesReload" Content="{Binding ReloadText}" AutomationProperties.Name="{Binding ReloadName}" Click="OnReload" />

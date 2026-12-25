@@ -14,4 +14,20 @@ internal sealed partial class CommandPaletteViewModel
         (PageId.Home, "G H"), (PageId.Projects, "G P"), (PageId.Work, "G Q"), (PageId.Context, "G C"), (PageId.Agents, "G A"),
         (PageId.System, "G ."), (PageId.Reviews, "G V"), (PageId.Jobs, "G J"), (PageId.Connections, "G O"), (PageId.Memory, "G M"), (PageId.Workflows, "G W"), (PageId.Resources, "G R"), (PageId.Worktrees, ""), (PageId.Settings, Labels.SettingsKey),
     ];
+
+    internal void RefreshDynamic()
+    {
+        if (!IsOpen) { return; }
+        _dynamic = ProjectEntries?.Invoke() ?? ([], []);
+        Filter();
+    }
+
+    private IEnumerable<PaletteSection> WithDynamic(IReadOnlyList<PaletteSection> sections)
+    {
+        if (_dynamic.Actions.Count == 0 && _dynamic.GoTo.Count == 0) { return sections; }
+        return sections.Select(s =>
+            string.Equals(s.Heading, Labels.PaletteActions, StringComparison.Ordinal) && _dynamic.Actions.Count > 0 ? s with { Entries = [.. s.Entries, .. _dynamic.Actions] }
+            : string.Equals(s.Heading, Labels.PaletteGoTo, StringComparison.Ordinal) && _dynamic.GoTo.Count > 0 ? s with { Entries = [.. s.Entries, .. _dynamic.GoTo] }
+            : s);
+    }
 }

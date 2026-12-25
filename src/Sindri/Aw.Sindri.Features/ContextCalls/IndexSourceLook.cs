@@ -69,9 +69,13 @@ internal static class IndexSourceLook
     {
         null => !p.Usable && !string.IsNullOrEmpty(p.LastCode),
         "failed" or "backoff" => true,
-        "idle" => p.Records == 0 && p.LastCommit is null && p.LastSync is not null,
+        "idle" => (p.Records == 0 && p.LastCommit is null && p.LastSync is not null) || StepFailed(p.LastCode),
         _ => false,
     };
+
+    // why: a step that runs after a good pull (project updates) records its code without a backoff, so the pull reads idle (#5157);
+    // a capped tick is normal work and goes on with the next one
+    private static bool StepFailed(string? code) => !string.IsNullOrEmpty(code) && !string.Equals(code, ContextErrors.SyncCapped.Code, StringComparison.Ordinal);
 
     /// <summary>The source's health problem (#4010): one line with its code, or null when the source needs no look. It asks <see cref="For"/>, so the
     /// status health and the index row never disagree.</summary>
@@ -102,6 +106,7 @@ internal static class IndexSourceLook
         {
             "backoff" => failed + ", retrying",
             "failed" => failed,
+            "idle" when StepFailed(p.LastCode) => "a step after its last pull failed",
             "idle" => "a pass ended and found nothing",
             _ => "it can't be used yet",
         };

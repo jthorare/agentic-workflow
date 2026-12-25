@@ -14,6 +14,7 @@ internal sealed partial class ProjectSheetView : UserControl
     public ProjectSheetView()
     {
         InitializeComponent();
+        WireKeys();
         DataContextChanged += (_, _) => Watch();
         ProjectNotesEditorView.EditPressed += OnEditNotes;
     }
@@ -22,10 +23,12 @@ internal sealed partial class ProjectSheetView : UserControl
 
     private void Watch()
     {
-        if (_watched is { } old)
+        var old = _watched;
+        if (old is not null)
         {
             old.KeepFocusRequested -= OnKeepFocus;
             old.RemoveFocusRequested -= OnRemoveFocus;
+            old.NotesFocusRequested -= OnNotesFocus;
         }
 
         _watched = Sheet;
@@ -33,7 +36,10 @@ internal sealed partial class ProjectSheetView : UserControl
         {
             now.KeepFocusRequested += OnKeepFocus;
             now.RemoveFocusRequested += OnRemoveFocus;
+            now.NotesFocusRequested += OnNotesFocus;
         }
+
+        WatchKeys(old, _watched);
     }
 
     // The question has just been drawn: focus goes to Keep once it is laid out.
@@ -43,6 +49,10 @@ internal sealed partial class ProjectSheetView : UserControl
     // The question has closed: focus goes back to the Remove button that asked it, not to the hidden Keep.
     private void OnRemoveFocus(object? sender, EventArgs e) =>
         Dispatcher.UIThread.Post(() => _ = this.FindControl<Button>("ProjectRemove")?.Focus(Avalonia.Input.NavigationMethod.Tab), DispatcherPriority.Loaded);
+
+    // Edit notes was asked by key: focus moves into the notes box once laid out.
+    private void OnNotesFocus(object? sender, EventArgs e) =>
+        Dispatcher.UIThread.Post(() => { if (Sheet is { IsEditing: true }) { _ = ProjectEditNotes.Focus(); } else { ProjectNotesEditorView.FocusBox(); } }, DispatcherPriority.Loaded);
 
     private void OnOpenLink(object? sender, RoutedEventArgs e)
     {

@@ -107,6 +107,7 @@ internal sealed partial class FakeSindriHandler(FakeSindriApi server) : HttpMess
             "/sindri/index/status" when request.Method == HttpMethod.Get => Answer(Counted(await server.IndexStatus(uri, cancellationToken), server.IndexStatusAnswer)),
             "/sindri/setup" when request.Method == HttpMethod.Get => Answer(Counted(await server.Setup(uri, cancellationToken), server.SetupAnswer)),
             { } path when request.Method == HttpMethod.Post && IsSetupWrite(path) => await SetupWrite(request, path, cancellationToken),
+            SindriApiClient.HomePath when request.Method == HttpMethod.Get => await HomeRoute(uri, after, cancellationToken),
             _ => Text(HttpStatusCode.NotFound, "{}", "application/json"),
         };
     }

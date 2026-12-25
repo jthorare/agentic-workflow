@@ -10,7 +10,7 @@
   "viewer": "<untrusted source=\"sindri:project\">Jo Smith</untrusted>",
   "freshness": [
     {
-      "source": "linear-projects",
+      "source": "linear",
       "state": "ok",
       "text": "synced 14 min ago",
       "at": "2025-12-31T23:45:36.0000000Z"

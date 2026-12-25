@@ -1,3 +1,4 @@
+using Aw.Context.Core;
 using Aw.Context.Core.Records;
 using Aw.Context.Core.Sources;
 using Aw.Context.Core.Sync;
@@ -18,6 +19,8 @@ public sealed class IndexSourceLookTests
         ["idle, a pass ended and committed an empty source"] = Idle(_now.AddMinutes(-5), records: 0, _now.AddMinutes(-5)),
         ["idle, a pass ended with records"] = Idle(_now.AddMinutes(-5), records: 40, _now.AddMinutes(-5)),
         ["idle, no pass ended yet, records from an earlier run"] = Idle(lastSync: null, records: 40, _now.AddDays(-1)),
+        ["idle, records, but a step of the last tick failed"] = Idle(_now.AddMinutes(-5), records: 40, _now.AddMinutes(-5)) with { LastCode = "SND-CONTEXT-071" },
+        ["idle, records, and the last tick was capped"] = Idle(_now.AddMinutes(-5), records: 40, _now.AddMinutes(-5)) with { LastCode = ContextErrors.SyncCapped.Code },
     };
 
     public static TheoryData<string, bool> Cases => new()
@@ -27,6 +30,8 @@ public sealed class IndexSourceLookTests
         { "idle, a pass ended and committed an empty source", false },
         { "idle, a pass ended with records", false },
         { "idle, no pass ended yet, records from an earlier run", false },
+        { "idle, records, but a step of the last tick failed", true },
+        { "idle, records, and the last tick was capped", false },
     };
 
     [Theory, Trait("Lane", "unit")]
@@ -76,6 +81,12 @@ public sealed class IndexSourceLookTests
         Assert.Equal(new HealthProblem("SND-CONTEXT-010", "library: a pass ended and found nothing", "the library source needs a look"), empty);
         Assert.Null(IndexSourceLook.Problem(_sources["idle, a pass ended with records"], TimeSpan.Zero, _now));
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public void An_idle_source_whose_step_failed_says_so_and_not_that_it_found_nothing() =>
+        Assert.Equal(
+            new HealthProblem("SND-CONTEXT-071", "library: a step after its last pull failed", "the library source needs a look"),
+            IndexSourceLook.Problem(_sources["idle, records, but a step of the last tick failed"], TimeSpan.Zero, _now));
 
     [Fact, Trait("Lane", "unit")]
     public void A_source_past_the_first_pass_limit_is_a_problem_with_the_limit_words_and_none_while_the_run_time_is_zero()

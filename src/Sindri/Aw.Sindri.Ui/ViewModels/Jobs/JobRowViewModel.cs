@@ -117,7 +117,17 @@ internal sealed class JobRowViewModel : ObservableObject
     }
 
     /// <summary>Re-words the age (time passes without a read).</summary>
-    internal void Age() => WhenText = When();
+    internal void Age()
+    {
+        var when = When();
+        if (string.Equals(WhenText, when, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        WhenText = when;
+        Name = RowName(Labels.JobChip(Row.State).Word);
+    }
 
     /// <summary>Gives a running job its Cancel control now that the catalog is read.</summary>
     internal void Recatalog() => Derive();
@@ -133,8 +143,7 @@ internal sealed class JobRowViewModel : ObservableObject
         (SummaryText, CodeText) = (Row.Summary ?? string.Empty, Row.Code ?? string.Empty);
         Cancel = IsLive ? Cancel ?? _cancel(Row.Id, TitleText) : null;
         DeriveModels();
-        Name = Labels.JobRowName(TitleText, word.ToLowerInvariant(), WhenText, Labels.JobStartedBy(Row.StartedBy), SummaryText);
-        Name = ModelText.Length > 0 ? Name + ", " + ModelText : Name;   // the model line reads once, after the row's other parts (its children stay raw)
+        Name = RowName(word);
         foreach (var name in (string[])[nameof(IsRunning), nameof(IsLive), nameof(HasSummary), nameof(HasWideSummary), nameof(HasCode), nameof(HasCancel), nameof(HasModelText), nameof(HasResume), nameof(HasModelRow)])
         {
             OnChanged(name);
@@ -146,6 +155,12 @@ internal sealed class JobRowViewModel : ObservableObject
     {
         ModelText = Row.Models is null && Row.WaitingOn is null ? string.Empty : ModelLines.Row(Row) ?? string.Empty;
         Resume = string.Equals(Row.WaitingOn, ModelLines.ModelLimit, StringComparison.Ordinal) ? Resume ?? _resume?.Invoke(Row.Id, TitleText) : null;
+    }
+
+    private string RowName(string word)
+    {
+        var name = Labels.JobRowName(TitleText, word.ToLowerInvariant(), WhenText, Labels.JobStartedBy(Row.StartedBy), SummaryText);
+        return ModelText.Length > 0 ? name + ", " + ModelText : name;   // the model line reads once, after the row's other parts (its children stay raw)
     }
 
     private string When() => IsLive

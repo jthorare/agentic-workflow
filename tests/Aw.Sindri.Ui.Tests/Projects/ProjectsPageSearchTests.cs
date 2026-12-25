@@ -111,4 +111,101 @@ public sealed class ProjectsPageSearchTests
         page.SetView(ProjectView.All);
         Assert.Equal("you", kitchen.BlockedOnCell);
     }
+
+    [Fact]
+    public async Task Search_counts_matches_in_the_Finished_and_Hidden_folds_on_Projects()
+    {
+        var page = await _f.Shown(Token, ProjectGrouping.None);
+
+        page.SearchText = "relaunch";
+
+        Assert.Empty(page.Groups);
+        Assert.Equal((false, "1 of 5", 1, 0), (page.IsSearchEmpty, page.SearchCount, page.Finished.Count, page.Hidden.Count));
+
+        page.SearchText = "billing";
+
+        Assert.Empty(page.Groups);
+        Assert.Equal((false, "1 of 5", 0, 1), (page.IsSearchEmpty, page.SearchCount, page.Finished.Count, page.Hidden.Count));
+
+        page.SetView(ProjectView.MyWork);
+        page.SearchText = "KITCHEN";
+
+        Assert.Equal((false, "1 of 2"), (page.IsSearchEmpty, page.SearchCount));
+    }
+
+    [Fact]
+    public async Task A_fold_row_found_only_by_its_note_says_matched_in_note()
+    {
+        var list = Golden("mixed");
+        list["finished"]![0]!["notes"] = "Waiting on legal";
+        list["hidden"]![0]!["notes"] = "Paused for audit";
+        _f.Serve(list);
+        var page = await _f.Shown(Token, ProjectGrouping.None);
+
+        page.SearchText = "legal";
+
+        Assert.Equal((false, "1 of 5", true), (page.IsSearchEmpty, page.SearchCount, page.Finished.Cards[0].MatchedInNote));
+
+        page.SearchText = "audit";
+
+        Assert.Equal((false, "1 of 5", true), (page.IsSearchEmpty, page.SearchCount, page.Hidden.Cards[0].MatchedInNote));
+        Assert.True(page.ClearSearch());
+        Assert.Equal((false, false), (page.Finished.Cards[0].MatchedInNote, page.Hidden.Cards[0].MatchedInNote));
+    }
+
+    [Fact]
+    public async Task Leaving_the_page_clears_the_search_text_while_switching_views_keeps_it()
+    {
+        var page = await _f.Shown(Token, ProjectGrouping.None);
+        page.SearchText = "kitchen";
+
+        page.SetView(ProjectView.MyWork);
+
+        Assert.Equal(("kitchen", "1 of 2"), (page.SearchText, page.SearchCount));
+
+        page.SetShown(shown: false);
+
+        Assert.Equal((string.Empty, false, string.Empty), (page.SearchText, page.IsSearching, page.SearchCount));
+    }
+
+    [Fact]
+    public async Task A_search_in_a_view_with_no_row_shows_only_the_nothing_found_block()
+    {
+        var list = Golden("mixed");
+        foreach (var project in list["projects"]!.AsArray())
+        {
+            if (project!["truth"] is JsonObject truth)
+            {
+                truth["blockedOnYou"] = false;
+            }
+        }
+
+        _f.Serve(list);
+        var page = await _f.Shown(Token, ProjectGrouping.None);
+        page.SearchText = "kitchen";
+
+        page.SetView(ProjectView.NeedsMe);
+
+        Assert.Equal((false, true), (page.IsViewEmpty, page.IsSearchEmpty));
+    }
+
+    [Fact]
+    public async Task A_folded_state_group_stays_folded_between_Health_and_State_while_facts_are_missing()
+    {
+        var list = Golden("mixed");
+        list["freshness"]!.AsArray().Add(new JsonObject { ["source"] = "sindri", ["state"] = "failing", ["text"] = "SND-REVIEWS-012: reviews.db is locked", ["at"] = null });
+        _f.Serve(list);
+        var page = await _f.Shown(Token, ProjectGrouping.Health);
+
+        Assert.Equal(("In progress", string.Empty), (page.Groups[0].Heading, page.Groups[0].Hint));
+
+        page.ToggleGroup(page.Groups[0]);
+        Assert.True(page.Groups[0].IsCollapsed);
+
+        page.SetGrouping(ProjectGrouping.State);
+        Assert.Equal((true, string.Empty), (page.Groups[0].IsCollapsed, page.Groups[0].Hint));
+
+        page.SetGrouping(ProjectGrouping.Health);
+        Assert.Equal((true, string.Empty), (page.Groups[0].IsCollapsed, page.Groups[0].Hint));
+    }
 }

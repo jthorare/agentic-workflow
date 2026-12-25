@@ -83,5 +83,5 @@ internal static class ShellWait
     }
 
     private static List<INotifyPropertyChanged> Sources(ShellViewModel shell) =>
-        [shell, shell.Health, shell.Queue, shell.Item, shell.NeedsYou, shell.NeedsYou.Seen, shell.Decision];
+        [shell, shell.Health, shell.Queue, shell.Item, shell.NeedsYou, shell.NeedsYou.Seen, shell.Decision, shell.HomeRows];
 }

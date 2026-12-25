@@ -41,7 +41,7 @@ internal sealed partial class ProjectsPageViewModel
         new(ProjectMenu.Group, (int)ProjectGrouping.None, Labels.ProjectsGroupNone, string.Empty),
     ];
 
-    /// <summary>The view shown. Until the owner picks one: Needs me when the served truth carries the blocked-on-you flag (issue 3797), else Projects (an older server).</summary>
+    /// <summary>The view shown. Until the owner picks one: Needs me when the facts are present and at least one open project waits on the owner (issue 3797), else Projects.</summary>
     public ProjectView View { get; private set => Set(ref field, value); } = ProjectView.All;
 
     /// <summary>The rows' order inside a group.</summary>
@@ -69,7 +69,7 @@ internal sealed partial class ProjectsPageViewModel
     public bool ShowsFactsMissing { get; private set => Set(ref field, value); }
 
     /// <summary>The line drawn instead of health groups when the facts are missing, with "· grouped by state until then" while the owner's pick is Health or Repo.</summary>
-    public string FactsMissingText => Grouping is ProjectGrouping.Health or ProjectGrouping.Repo
+    public string FactsMissingText => ProjectRows.Shown(Grouping, factsMissing: true) != Grouping
         ? Labels.ProjectSindriFactsMissing + Labels.ProjectsGroupedByStateUntilThen
         : Labels.ProjectSindriFactsMissing;
 
@@ -99,6 +99,9 @@ internal sealed partial class ProjectsPageViewModel
 
     /// <summary>True when the served project empty block should show (never alongside the Triage panel).</summary>
     public bool ShowsEmptyBlock => IsEmptyBlock && !IsTriageView;
+
+    /// <summary>True when at least one notice (error, Linear note, banner or missing-facts line) shows above the rows.</summary>
+    public bool HasNotices => Error.Length > 0 || ShowsLinearNote || IsBanner || ShowsFactsMissing;
 
     /// <summary>The footer's key hints.</summary>
     public IReadOnlyList<ProjectKeyHint> KeyHints { get; private set => Set(ref field, value); } = [.. Labels.ProjectsKeyHints.Select(h => new ProjectKeyHint(h.Key, h.Word))];
@@ -161,6 +164,12 @@ internal sealed partial class ProjectsPageViewModel
     private void ShowView(ProjectView view)
     {
         View = view;
+        var needsMe = view == ProjectView.NeedsMe;
+        foreach (var card in _cards.Values)
+        {
+            card.InNeedsMe = needsMe;
+        }
+
         foreach (var tab in Tabs)
         {
             tab.IsOn = tab.View == view;
@@ -224,6 +233,20 @@ internal sealed partial class ProjectsPageViewModel
         foreach (var choice in choices)
         {
             choice.IsOn = choice.Value == value;
+        }
+    }
+
+    /// <summary>Re-words every project card's activity age from the clock now (the shell's one-second beat calls it).</summary>
+    internal void Age()
+    {
+        foreach (var card in _cards.Values)
+        {
+            card.Age();
+        }
+
+        if (_list is { } list && ProjectsLinear.IsKeyMissing(list))
+        {
+            Sentence = ProjectsLinear.Sentence(list, _clock.GetUtcNow());
         }
     }
 

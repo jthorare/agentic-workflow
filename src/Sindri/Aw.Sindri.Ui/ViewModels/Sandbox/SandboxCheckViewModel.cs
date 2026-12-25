@@ -81,6 +81,15 @@ internal sealed class SandboxCheckViewModel : ObservableObject
         Live.Rest(Label);
     }
 
+    /// <summary>Re-words "Checked 12m ago" from the clock now (the shell's one-second beat calls it).</summary>
+    internal void Age()
+    {
+        if (CheckedAt is { } at)
+        {
+            CheckedText = Labels.SandboxChecked(Max(_clock.GetUtcNow() - at));
+        }
+    }
+
     private static TimeSpan Max(TimeSpan age) => age < TimeSpan.Zero ? TimeSpan.Zero : age;
 
     /// <summary>Check again: runs every probe and shows every blocker, or the Steps a resume would start. A press while one runs does nothing.</summary>

@@ -67,4 +67,20 @@ public sealed class ProjectsDefaultViewTests
 
         Assert.Equal((ProjectView.NeedsMe, 0), (page.Tabs[0].View, page.Tabs[0].Count));
     }
+
+    [Fact]
+    public async Task A_finished_project_flagged_blocked_on_you_does_not_open_Needs_me_or_bump_its_count()
+    {
+        var list = Golden("mixed");
+        var projects = list["projects"]!.AsArray();
+        (projects[0]!["truth"], projects[1]!["truth"], projects[2]!["truth"]) = (Truth(blockedOnYou: false), Truth(blockedOnYou: false), Truth(blockedOnYou: false));
+        list["finished"]![0]!["truth"] = Truth(blockedOnYou: true);
+        _f.Serve(list);
+
+        var page = await _f.Shown(Token, defaultView: true);
+
+        Assert.Equal((ProjectView.All, 0), (page.View, page.Tabs[0].Count));
+        page.SetView(ProjectView.NeedsMe);
+        Assert.Empty(page.Groups);
+    }
 }

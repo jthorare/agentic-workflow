@@ -3,6 +3,7 @@ using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Projects;
 using Aw.Sindri.Ui.Navigation;
+using Aw.Sindri.Ui.Platform;
 
 namespace Aw.Sindri.Ui.ViewModels.Projects;
 
@@ -21,9 +22,10 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
     private CancellationTokenSource? _shown;
     private Uri? _url;
 
-    internal ProjectsPageViewModel(ISindriApi api, TimeProvider clock)
+    internal ProjectsPageViewModel(ISindriApi api, TimeProvider clock, ILauncher? launcher = null)
     {
         (_api, _clock) = (api, clock);
+        InitRowActions(launcher);
         Triage = new ProjectsTriageViewModel(api, clock);
         Triage.CountChanged += (_, _) =>
         {
@@ -79,7 +81,7 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
     public bool BannerIsNote { get; private set => Set(ref field, value); }
 
     /// <summary>True when the quiet "Linear not connected" line shows instead of a red box (#3719).</summary>
-    public bool ShowsLinearNote { get; private set => Set(ref field, value); }
+    public bool ShowsLinearNote { get => field && !IsTriageView; private set => Set(ref field, value); }
 
     /// <summary>True when the served list says Linear is not set up.</summary>
     public bool IsLinearMissing { get; private set; }
@@ -181,7 +183,9 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
         else if (!shown)
         {
             _reads++;   // a read already on its way is not wanted
+            RowAction.CancelSilent();
             Dispose();
+            _ = ClearSearch();
         }
     }
 
@@ -237,16 +241,18 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
     private void Fail(Error error)
     {
         IsLoading = false;   // the last good answer stays under the line
-        Error = Labels.ProjectsFailed(error);
+        (Error, ErrorDetail) = (Labels.ProjectsFailed(error), $"{error.Code}: {UntrustedText.Block(error.Message)}");
+        OnChanged(nameof(HasNotices));
     }
 
     private void Show(ProjectList list)
     {
-        (IsLoading, Error) = (false, string.Empty);
+        (IsLoading, Error, ErrorDetail) = (false, string.Empty, null);
         // Sindri's own failing row is said once, on the line above the rows (ProjectsPageViewModel.Rows.cs FactsMissingText), so the freshness line leaves it out.
         var sources = list with { Freshness = [.. list.Freshness.Where(f => !string.Equals(f.Source, "sindri", StringComparison.Ordinal))] };
         FreshnessFailing = sources.Freshness.Any(f => string.Equals(f.State, "failing", StringComparison.Ordinal));
         Freshness = ProjectsLinear.Freshness(sources);
+        ShowFreshness(sources);
         NamesOnly = list.Freshness.Any(f => string.Equals(f.Source, "context", StringComparison.Ordinal) && string.Equals(f.State, "failing", StringComparison.Ordinal));
         (Sentence, ShowsConnect) = (ProjectsLinear.Sentence(list, _clock.GetUtcNow()), ProjectsLinear.OffersConnect(list));
         IsEmptyBlock = list.Projects.Count == 0 && list.Empty is not null;
@@ -268,13 +274,13 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
         // Every served project has its card whatever the view draws, so CardOf finds a project the current view leaves out (a sheet opened on it by link).
         foreach (var served in list.Projects.Concat(list.Finished).Concat(list.Hidden))
         {
-            _ = Card(served);
+            UpsertCard(served);
         }
 
         Arrange();
     }
 
-    private ProjectCardViewModel Card(ProjectCardView served)
+    private void UpsertCard(ProjectCardView served)
     {
         if (_cards.TryGetValue(served.Id, out var kept))
         {
@@ -288,6 +294,7 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
         kept.NamesOnly = NamesOnly;
         kept.FactsMissing = FactsMissing;
         kept.InNeedsMe = View == ProjectView.NeedsMe;
-        return kept;
     }
+
+    private ProjectCardViewModel RowCard(ProjectCardView served) => _cards[served.Id];
 }

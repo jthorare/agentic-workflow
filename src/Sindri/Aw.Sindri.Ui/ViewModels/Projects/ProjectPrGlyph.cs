@@ -10,7 +10,7 @@ internal sealed class ProjectPrGlyph
         (State, Count, AfterHairline) = (state, count, afterHairline);
     }
 
-    /// <summary>The served state: "ciRed", "waiting", "unknown", "ready" or "draft".</summary>
+    /// <summary>The served state: "conflict", "ciRed", "changesRequested", "waiting", "unknown", "ready" or "draft".</summary>
     public string State { get; }
 
     /// <summary>How many open PRs are in this state.</summary>
@@ -22,8 +22,14 @@ internal sealed class ProjectPrGlyph
     /// <summary>True for the drafts' glyph when other glyphs come before it: a hairline sets it apart, since drafts never count toward health.</summary>
     public bool AfterHairline { get; }
 
+    /// <summary>True for a merge conflict.</summary>
+    public bool IsConflict => Is("conflict");
+
     /// <summary>True for red CI.</summary>
     public bool IsCiRed => Is("ciRed");
+
+    /// <summary>True for requested changes.</summary>
+    public bool IsChangesRequested => Is("changesRequested");
 
     /// <summary>True for a PR that waits on a reviewer.</summary>
     public bool IsWaiting => Is("waiting");

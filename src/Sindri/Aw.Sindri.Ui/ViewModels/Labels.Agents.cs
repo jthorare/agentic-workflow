@@ -14,6 +14,15 @@ internal static partial class Labels
     /// <summary>The pinned group of the asking rows (#3082).</summary>
     internal const string NeedsYouGroup = "Needs you";
 
+    /// <summary>The group of running sessions not launched by Sindri (#3082).</summary>
+    internal const string WorkingGroup = "Working";
+
+    /// <summary>The group of idle sessions not launched by Sindri (#3082).</summary>
+    internal const string IdleGroup = "Idle";
+
+    /// <summary>The folded group of sessions whose host place is unknown (#3082).</summary>
+    internal const string OtherGroup = "Other";
+
     /// <summary>The page's footer: what the list can't show.</summary>
     internal const string CursorChatsNotShown = "Cursor IDE chats aren't shown";
 
@@ -40,6 +49,27 @@ internal static partial class Labels
     /// <param name="asking">Sessions waiting on the human.</param>
     /// <returns>The counts line.</returns>
     internal static string AgentsHead(int live, int asking) => AgentsCounts(live, asking);
+
+    /// <summary>The head when non-asking sessions also need the owner (#3082): "N agents · M need you"; falls back to <see cref="AgentsHead"/> otherwise.</summary>
+    /// <param name="live">Live sessions.</param>
+    /// <param name="asking">Sessions waiting on a prompt.</param>
+    /// <param name="needsYou">All sessions in Needs you (asking, limited, recycle).</param>
+    /// <returns>The counts line.</returns>
+    internal static string AgentsNeedsHead(int live, int asking, int needsYou) =>
+        needsYou > asking
+            ? string.Create(CultureInfo.InvariantCulture, $"{live} {(live == 1 ? "agent" : "agents")} · {needsYou} {(needsYou == 1 ? "needs you" : "need you")}")
+            : AgentsHead(live, asking);
+
+    /// <summary>The filtered head when non-asking sessions also need the owner (#3082); falls back to <see cref="AgentsFilteredHead"/> otherwise.</summary>
+    /// <param name="shown">Sessions matching the filters.</param>
+    /// <param name="live">All live sessions.</param>
+    /// <param name="asking">Shown asking sessions.</param>
+    /// <param name="needsYou">Shown Needs you sessions.</param>
+    /// <returns>The counts line.</returns>
+    internal static string AgentsFilteredNeedsHead(int shown, int live, int asking, int needsYou) =>
+        needsYou > asking
+            ? string.Create(CultureInfo.InvariantCulture, $"{shown} of {live} {(live == 1 ? "agent" : "agents")} · {needsYou} {(needsYou == 1 ? "needs you" : "need you")}")
+            : AgentsFilteredHead(shown, live, asking);
 
     /// <summary>The live region's text when the counts change, and the tray's line: "N agents · M asking".</summary>
     /// <param name="live">Live sessions.</param>

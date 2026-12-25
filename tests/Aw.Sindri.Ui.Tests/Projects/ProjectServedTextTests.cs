@@ -107,7 +107,7 @@ public sealed class ProjectServedTextTests
 
         var page = await _f.Projects.Shown(Token);
 
-        Assert.StartsWith("Linear projects synced 14 min ago · Linear issues ", page.Freshness, StringComparison.Ordinal);
+        Assert.StartsWith("Linear synced 14 min ago · GitHub ", page.Freshness, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -46,12 +46,6 @@ internal static partial class Labels
     internal static string NeedsYouRowName(string urgency, string chip, string title, string id, bool isNew) =>
         string.Join(", ", new[] { urgency, chip, title, id, isNew ? New : "" }.Where(part => part.Length > 0));
 
-    /// <summary>The Needs-you row's title button: opens the row's sheet.</summary>
-    /// <param name="title">The row's title.</param>
-    /// <param name="id">The id the row shows.</param>
-    /// <returns>The name.</returns>
-    internal static string OpenRow(string title, string id) => $"Open {title} {id}";
-
     /// <summary>The Needs-you panel's Mark all seen button.</summary>
     internal const string MarkAllSeen = "Mark all seen";
 

@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -24,6 +25,21 @@ internal sealed partial class HomeRowsPage : UserControl
     }
 
     /// <inheritdoc />
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        LayoutUpdated += OnLayoutUpdated;
+        PlaceEmptyLine();
+    }
+
+    /// <inheritdoc />
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        LayoutUpdated -= OnLayoutUpdated;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    /// <inheritdoc />
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
@@ -32,6 +48,7 @@ internal sealed partial class HomeRowsPage : UserControl
             old.FiltersFocusRequested -= OnFiltersFocus;
             old.RowsFocusRequested -= OnRowsFocus;
             old.FiltersHiding -= OnFiltersHiding;
+            old.ReadLinesHiding -= OnReadLinesHiding;
         }
 
         _followed = DataContext as HomeRowsViewModel;
@@ -40,8 +57,44 @@ internal sealed partial class HomeRowsPage : UserControl
             home.FiltersFocusRequested += OnFiltersFocus;
             home.RowsFocusRequested += OnRowsFocus;
             home.FiltersHiding += OnFiltersHiding;
+            home.ReadLinesHiding += OnReadLinesHiding;
         }
     }
+
+    private void OnLayoutUpdated(object? sender, EventArgs e) => PlaceEmptyLine();
+
+    // Places the empty line under the realized Needs you head on the rows' text edge, centred in a row height and following the text scale.
+    private void PlaceEmptyLine()
+    {
+        if (!HomeEmptyLine.IsEffectivelyVisible)
+        {
+            return;
+        }
+
+        var inset = Resource("Row.Inset", 24);
+        var left = inset + Resource("Row.Col.Glyph", 16) + Resource("Row.Gap", 12);
+        var top = EmptyLineTop();
+        if (Math.Abs(HomeEmptyLine.Margin.Left - left) > 0.01
+            || Math.Abs(HomeEmptyLine.Margin.Top - top) > 0.01
+            || Math.Abs(HomeEmptyLine.Margin.Right - inset) > 0.01)
+        {
+            HomeEmptyLine.Margin = new Thickness(left, top, inset, 0);
+        }
+    }
+
+    private double EmptyLineTop()
+    {
+        var head = HomeRowList.GetVisualDescendants().OfType<RowGroupHeader>().FirstOrDefault(static h => h.IsVisible && h.Group is not null);
+        var headBottom = head?.TranslatePoint(new Point(0, head.Bounds.Height), HomeRowList)?.Y is { } y && y > 0
+            ? y
+            : RowList.ListPadding + Resource("Row.GroupHeader", 28);
+        var lineHeight = Resource("Type.Body.LineHeight", 20);
+        var rowHeight = Math.Max(HomeRowList.RowHeight, lineHeight);
+        return headBottom + ((rowHeight - lineHeight) / 2);
+    }
+
+    private double Resource(string key, double fallback) =>
+        this.TryFindResource(key, ActualThemeVariant, out var value) && value is double number ? number : fallback;
 
     private void OnFiltersFocus(object? sender, EventArgs e) => _ = FirstFilter()?.Focus(NavigationMethod.Tab);
 
@@ -74,10 +127,19 @@ internal sealed partial class HomeRowsPage : UserControl
         }
     }
 
+    // A Try again that is about to hide hands its focus to the list.
+    private void OnReadLinesHiding(object? sender, EventArgs e)
+    {
+        FocusHandOff.Before(HomeRetry, HomeRowList);
+        FocusHandOff.Before(HomeRefreshRetry, HomeRowList);
+    }
+
     // Esc on a row, or in the empty list.
     private void OnBack(object? sender, RowRequestEventArgs e) => _ = _followed?.ClearFilters();
 
     private void OnClearFilters(object? sender, RoutedEventArgs e) => _ = _followed?.ClearFilters();
+
+    private void OnRetry(object? sender, RoutedEventArgs e) => _followed?.RequestRetry();
 
     private ComboBox? FirstFilter() => HomeFilters.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault(static c => c.IsEffectivelyVisible);
 

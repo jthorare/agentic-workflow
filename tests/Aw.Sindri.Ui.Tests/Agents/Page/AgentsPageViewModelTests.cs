@@ -67,9 +67,9 @@ public sealed class AgentsPageViewModelTests
         var page = await _f.Shown(Token);
 
         var outside = page.Groups[2];
-        Assert.Equal(Labels.OutsideWorkflow, outside.Name);
+        Assert.Equal(Labels.WorkingGroup, outside.Name);
         Assert.Equal([Claude], Providers(outside.Rows), StringComparer.Ordinal);
-        Assert.Equal(Labels.GroupHeader(Labels.OutsideWorkflow, 1), outside.Header);
+        Assert.Equal(Labels.GroupHeader(Labels.WorkingGroup, 1), outside.Header);
         Assert.Equal(Labels.NeedsYouGroup, page.Groups[0].Name);
         Assert.Equal([Codex], Providers(page.Groups[0].Rows), StringComparer.Ordinal);
     }

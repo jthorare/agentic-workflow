@@ -71,7 +71,7 @@ internal sealed partial class ShellViewModel
         }
     }
 
-    /// <summary>Reads the queue again, for the Retry buttons on Queue; does nothing while the API's address is unknown.</summary>
+    /// <summary>Reads the queue again, for the Retry buttons on Queue and Home; does nothing while the API's address is unknown.</summary>
     internal Task RetryQueue() => Health.ApiUrl() is { } url ? ReadQueue(url, CancellationToken.None) : Task.CompletedTask;
 
     // The queue's read, then Home's and the tray's totals again from its groups. Needs-you is read at the same time (#2775), so

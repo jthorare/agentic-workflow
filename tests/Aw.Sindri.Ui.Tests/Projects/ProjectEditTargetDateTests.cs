@@ -13,12 +13,12 @@ public sealed class ProjectEditTargetDateTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Target_label_drops_the_iso_format_hint_while_add_project_keeps_it()
+    public async Task Target_labels_carry_no_iso_format_hint()
     {
         var sheet = await _f.Opened(ProjectSheetFixture.Attached, Token);
         var add = new ProjectAddViewModel(_f.Server, () => ProjectsFixture.Url);
 
-        Assert.Equal(("Target date", "Target date (yyyy-mm-dd)"), (sheet.TargetLabel, add.TargetLabel));
+        Assert.Equal(("Target date", "Target date"), (sheet.TargetLabel, add.TargetLabel));
     }
 
     [Fact]

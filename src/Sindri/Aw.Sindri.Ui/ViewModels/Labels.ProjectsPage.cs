@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
 
 namespace Aw.Sindri.Ui.ViewModels;
 
@@ -42,15 +43,32 @@ internal static partial class Labels
     /// <summary>The longest note the card's face shows, in characters.</summary>
     internal const int ProjectNoteFaceMax = 80;
 
-    /// <summary>The page when a read failed: the reason follows.</summary>
-    internal static string ProjectsFailed(Error error) => "Couldn't read the projects just now. " + InstanceRefused(error);
+    /// <summary>The Retry button on a failed read or failing freshness line.</summary>
+    internal const string ProjectsRetry = "Retry";
+
+    /// <summary>The button beside a failing GitHub freshness row.</summary>
+    internal const string ProjectsConnectGitHub = "Connect GitHub";
+
+    /// <summary>The button beside multiple failing sources that need reconnect.</summary>
+    internal const string ProjectsOpenConnections = "Open Connections";
+
+    /// <summary>One failing source's code entry in the freshness tooltip: "Linear: SND-CONTEXT-002".</summary>
+    internal static string ProjectFreshnessDetailPart(string source, string code) =>
+        (string.Equals(source, "linear-projects", StringComparison.Ordinal) || string.Equals(source, "linear", StringComparison.Ordinal) ? "Linear"
+        : string.Equals(source, "github", StringComparison.Ordinal) ? "GitHub"
+        : string.Equals(source, "context", StringComparison.Ordinal) ? "Context"
+        : source) + ": " + code;
+
+    /// <summary>The page when a read failed: the reason follows (never the code).</summary>
+    internal static string ProjectsFailed(Error error) =>
+        "Couldn't read the projects just now. " + (SindriApiReads.IsNotAnswering(error) ? "Sindri isn't answering. Try again in a moment." : Capitalised(UntrustedText.Block(error.Message)));
 
     /// <summary>One source's part of the freshness line: its name, then its served text. Context's text already names it ("Context is not answering").
     /// Sindri's row is served only when its own PR, check and agent read failed, and its text is that error's first line, so the app says what is missing instead.</summary>
     internal static string ProjectFreshnessPart(string source, string text) => source switch
     {
         "linear-projects" => "Linear projects " + text,
-        "linear" => "Linear issues " + text,
+        "linear" => "Linear " + text,
         "github" => "GitHub " + text,
         "context" => text,
         "sindri" => ProjectSindriFactsMissing,
@@ -129,4 +147,11 @@ internal static partial class Labels
 
     /// <summary>"repos: web-app, api": each repo by its name, without the GitHub owner.</summary>
     internal static string ProjectRepos(IEnumerable<string> repos) => "repos: " + string.Join(", ", repos.Select(r => r[(r.LastIndexOf('/') + 1)..]));
+
+    internal const string ProjectStateOwnedByLinear = "Linear owns this project's state.";
+    internal const string ProjectStateHidden = "Unhide this project first to change its state.";
+    internal static string ProjectStatePickerHeading(string name) => "State for " + name;
+    internal static string ProjectHideQuestion(string name) => $"Hide {name}?";
+    internal static string ProjectUnhideQuestion(string name) => $"Unhide {name}?";
+    internal static string ProjectOpenedLink(string name) => "Opened link for " + name;
 }

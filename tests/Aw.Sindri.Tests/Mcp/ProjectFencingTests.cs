@@ -2,6 +2,7 @@ using System.Text.Json;
 using Aw.Kernel.Json;
 using Aw.Sindri.Core.Projects.Cards;
 using Aw.Sindri.Core.Projects.Facts;
+using Aw.Sindri.Core.Projects.Truth;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.GetProject;
 using Aw.Sindri.Host.Mcp;
@@ -84,5 +85,37 @@ public sealed class ProjectFencingTests
         var body = fenced.GetProperty("updates")[0].GetProperty("body").GetString();
         Assert.StartsWith("""<untrusted source="sindri:project">""", body, StringComparison.Ordinal);
         Assert.Contains(Attack, body, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void The_page_fences_open_pr_waiting_on_in_all_three_lists()
+    {
+        var body = Json($$$"""{"viewer":null,"projects":[{"id":"prj_1","name":"a","truth":{"openPrs":[{"url":"https://github.com/acme/app/pull/1","repo":"acme/app","number":1,"title":"t","state":"waiting","decidedAt":null,"waitingOn":"{{{Attack}}}","waitsOnYou":false},{"url":"https://github.com/acme/app/pull/2","repo":"acme/app","number":2,"title":"t","state":"ready","decidedAt":null,"waitingOn":null,"waitsOnYou":false}]}}],"finished":[{"id":"prj_2","name":"b","truth":{"openPrs":[{"url":"https://github.com/acme/app/pull/3","repo":"acme/app","number":3,"title":"t","state":"waiting","decidedAt":null,"waitingOn":"sam","waitsOnYou":false}]}}],"hidden":[{"id":"prj_3","name":"c","truth":{"openPrs":[{"url":"https://github.com/acme/app/pull/4","repo":"acme/app","number":4,"title":"t","state":"waiting","decidedAt":null,"waitingOn":"ana","waitsOnYou":false}]}}]}""");
+
+        var fenced = McpFencing.Apply(body, FencePlan.Projects);
+
+        var openPr = fenced.GetProperty("projects")[0].GetProperty("truth").GetProperty("openPrs")[0];
+        Assert.StartsWith("""<untrusted source="sindri:project">""", openPr.GetProperty("waitingOn").GetString(), StringComparison.Ordinal);
+        Assert.Contains(Attack, openPr.GetProperty("waitingOn").GetString(), StringComparison.Ordinal);
+        Assert.Equal(JsonValueKind.Null, fenced.GetProperty("projects")[0].GetProperty("truth").GetProperty("openPrs")[1].GetProperty("waitingOn").ValueKind);
+        Assert.StartsWith("<untrusted ", fenced.GetProperty("finished")[0].GetProperty("truth").GetProperty("openPrs")[0].GetProperty("waitingOn").GetString(), StringComparison.Ordinal);
+        Assert.StartsWith("<untrusted ", fenced.GetProperty("hidden")[0].GetProperty("truth").GetProperty("openPrs")[0].GetProperty("waitingOn").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_served_project_answer_fences_open_pr_waiting_on()
+    {
+        var pr = new ProjectTruthPr("https://github.com/acme/app/pull/1", "acme/app", 1, "Fix", ProjectPrState.Waiting, DecidedAt: null, WaitingOn: Attack, WaitsOnYou: false);
+        var truth = new ProjectTruth([pr], OpenItems: 0, DoneItems: 0, TotalItems: 0, RunningAgents: 0, Health: null, BlockedOnYou: false);
+        var card = new ProjectCard("linear:project/1", ProjectOrigin.Led, "n", Description: null, State: null, StateSetByOwner: false, Health: null, Lead: null, Target: null, OpenIssues: null,
+            Counting: false, OpenPrs: null, PrScope: null, LastActivity: null, FinishedAt: null, Repos: [], Links: [], Notes: null, Synced: true, Version: 0) with { Truth = truth };
+        var answer = new GetProjectResponse(new AsOf(7, 7, ProjectedAt: null, Rebuilding: false, Stalled: false), Viewer: null, [], card, Hidden: false, Updates: []);
+        using var served = JsonDocument.Parse(AwJson.Serialize(answer, SliceHarness.Json));
+
+        var fenced = McpFencing.Apply(served.RootElement, FencePlan.OneProject);
+
+        var waitingOn = fenced.GetProperty("project").GetProperty("truth").GetProperty("openPrs")[0].GetProperty("waitingOn").GetString();
+        Assert.StartsWith("""<untrusted source="sindri:project">""", waitingOn, StringComparison.Ordinal);
+        Assert.Contains(Attack, waitingOn, StringComparison.Ordinal);
     }
 }

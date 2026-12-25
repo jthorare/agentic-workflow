@@ -16,7 +16,7 @@ internal static class ProjectRows
     private static readonly string[] _stateOrder = ["inProgress", "planned", "paused", "backlog"];
 
     // The PRs cell's glyphs, left to right; drafts come last, after a hairline, since they never count toward health.
-    private static readonly string[] _prOrder = ["ciRed", "waiting", "unknown", "ready"];
+    private static readonly string[] _prOrder = ["conflict", "ciRed", "changesRequested", "waiting", "unknown", "ready"];
 
     /// <summary>True when Sindri couldn't read its own PR, check and agent facts: the page then has a "sindri" freshness row, and every card's truth is empty.</summary>
     /// <param name="list">The list as served.</param>
@@ -71,15 +71,22 @@ internal static class ProjectRows
             return [];
         }
 
-        return grouping switch
+        return Shown(grouping, factsMissing) switch
         {
             ProjectGrouping.None => [new ProjectRowGroup(string.Empty, string.Empty, cards)],
-            ProjectGrouping.Health when !factsMissing => ByHealth(cards),
-            ProjectGrouping.Repo when !factsMissing => ByRepo(cards),
-            ProjectGrouping.Health or ProjectGrouping.Repo or ProjectGrouping.State => ByState(cards),
+            ProjectGrouping.Health => ByHealth(cards),
+            ProjectGrouping.Repo => ByRepo(cards),
+            ProjectGrouping.State => ByState(cards),
             _ => ByState(cards),
         };
     }
+
+    /// <summary>The grouping the rows are really drawn by: health and repo read the truth, so while it is missing they are drawn by state.</summary>
+    /// <param name="grouping">The owner's pick.</param>
+    /// <param name="factsMissing">True when Sindri couldn't read its PR, check and agent facts.</param>
+    /// <returns>The grouping drawn.</returns>
+    internal static ProjectGrouping Shown(ProjectGrouping grouping, bool factsMissing) =>
+        factsMissing && grouping is ProjectGrouping.Health or ProjectGrouping.Repo ? ProjectGrouping.State : grouping;
 
     /// <summary>The PRs cell: one glyph and count per state, in the cell's order, the drafts last.</summary>
     /// <param name="truth">The project's truth; null from an older server.</param>

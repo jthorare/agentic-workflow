@@ -87,7 +87,7 @@ for attempt in $(seq 1 8); do
   [ -n "$DEC" ] || setup_fail "the request answered without a decisionId: $resp"
   open=""
   for _ in $(seq 1 60); do
-    open="$(nodes --type Button | jq -r --arg d "$DEC" '[.matches[] | select(.visible) | .name // empty | select(startswith("Open ") and contains($d))][0] // empty')"
+    open="$(nodes --type Button | jq -r --arg t "Open Check the fixture export (try $attempt)" '[.matches[] | select(.visible) | .name // empty | select(. == $t)][0] // empty')"
     [ -n "$open" ] && break
     sleep 1
   done
@@ -95,7 +95,7 @@ for attempt in $(seq 1 8); do
   drv click --type Button --name "$open" >/dev/null 2>&1 || setup_fail "the click on the Home row of $DEC was not accepted"
   drv wait-for --type TextBlock --text "Note, sent with your choice" --state visible --wait-ms 30000 >/dev/null 2>&1 \
     || setup_fail "the decision sheet of $DEC never opened (see $OUT/app.log)"
-  # The sheet's Accept is the last of the buttons with that name (Home's row has one too, earlier in the tree).
+  # Only the sheet's option is named "Accept <DEC>" (Home's row says "Accept: <title>"); take the last match all the same.
   last="$(nodes --type Button --name "Accept $DEC" | jq -r '(.matches | length) - 1')"
   [ "$last" -ge 0 ] 2>/dev/null || setup_fail "no Accept $DEC button"
   bash "$FIXTURE" decide "$DEC" decline >/dev/null 2>&1 || setup_fail "sindri-ui-fixture decide $DEC decline"

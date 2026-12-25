@@ -237,7 +237,7 @@ internal sealed partial class ProjectSheetViewModel(ISindriApi api, ILauncher la
     /// <returns>A task that ends when the read has been drawn.</returns>
     internal Task Reload(CancellationToken cancellationToken)
     {
-        (IsEditing, IsConfirmingRemove, IsConflict, SaveError) = (false, false, false, string.Empty);
+        (IsEditing, IsConfirmingRemove, IsConfirmingDiscard, IsConflict, SaveError) = (false, false, false, false, string.Empty);
         return Read(cancellationToken);
     }
 
@@ -277,13 +277,13 @@ internal sealed partial class ProjectSheetViewModel(ISindriApi api, ILauncher la
     /// <returns>True when Esc was spent on the question.</returns>
     internal bool Escape()
     {
-        if (!IsConfirmingRemove)
+        if (IsConfirmingRemove)
         {
-            return false;
+            Keep();
+            return true;
         }
 
-        Keep();
-        return true;
+        return EscapeDiscard();
     }
 
     private ISindriApi Api { get; } = api;

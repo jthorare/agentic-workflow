@@ -4,13 +4,15 @@
              xmlns:vm="using:Aw.Sindri.Ui.ViewModels"
              xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
              xmlns:rows="using:Aw.Sindri.Ui.Views.Controls.Rows"
+             xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
              x:Class="Aw.Sindri.Ui.Views.Home.HomeRowsPage"
              x:DataType="hvm:HomeRowsViewModel">
   <!-- Home as rows (home spec §7.1, U1; #3733 frames): one 48 px header with the title and the five tabs as pills with their open counts (the Projects page's
        header), then the selected tab's rows in the API's ranked order, grouped Needs you and Moving. A tab with no rows keeps the Needs you head with its 0
        and shows its one plain line under it (§7.3). The list scrolls itself. Between the header and the list (issue 5250): a 40 px bar with the repo, project and
-       urgency filters, how many rows they let through and Clear filters, shown while a filter is offered; and one quiet line that names the sources Sindri could not
-       read, shown while there is one. Tokens only. -->
+       urgency filters, how many rows they let through and Clear filters, shown while a filter is offered; and quiet lines for a failed refresh, stale or
+       unavailable sources, and page-cap truncation. Before the first read, a loading line and six static skeleton rows show; a failed first read shows its reason
+       with Try again (§7.3). Tokens only. -->
   <UserControl.Styles>
     <!-- The tabs: one segmented control; the tab shown sits on Surface3 with its word in ink. A pill is 24 px: the 18 px caption line and 3 px above and below
          (#3733 frame); the word (weight 500) and its count share that line, so they share a baseline. -->
@@ -31,6 +33,12 @@
       <Setter Property="FontWeight" Value="{DynamicResource Type.BodyStrong.Weight}" />
     </Style>
     <Style Selector="ToggleButton.home-tab:checked TextBlock.tab-word"><Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" /></Style>
+    <!-- Static loading rows (home spec §7.3): no shimmer, so reduced motion has nothing to stop. -->
+    <Style Selector="Grid.home-skrow > Border.skeleton"><Setter Property="VerticalAlignment" Value="Center" /></Style>
+    <Style Selector="Grid.home-skrow">
+      <Setter Property="Height" Value="{DynamicResource Row.Height.Default}" />
+      <Setter Property="Margin" Value="{StaticResource Row.Inset.Thickness}" />
+    </Style>
   </UserControl.Styles>
   <Grid x:Name="HomeRows" RowDefinitions="48,Auto,Auto,*" Background="{DynamicResource Brush.Canvas}">
     <Border x:Name="HomeRowsHeader" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Brush.Hairline}" Padding="{StaticResource Row.Inset.Thickness}">
@@ -83,15 +91,53 @@
       </StackPanel>
     </Border>
 
-    <!-- On the rows' edges: the glyph in their glyph column, the words on their text edge. It wraps rather than cut a source's name. -->
-    <Grid x:Name="HomeSourceLine" Grid.Row="2" ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="24,8,24,0" IsVisible="{Binding SourceLine, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <icons:StateIcon Glyph="Stale" VerticalAlignment="Top" />
-      <TextBlock x:Name="HomeSourceText" Grid.Column="1" Classes="caption subtle" TextWrapping="Wrap" Text="{Binding SourceLine}" AutomationProperties.Name="{Binding SourceLine}" />
-    </Grid>
+    <!-- Quiet lines above the list: failed refresh (old rows stay), sources Sindri could not read, and page-cap truncation. -->
+    <StackPanel Grid.Row="2">
+      <Grid x:Name="HomeRefreshFailed" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="24,8,24,0" IsVisible="{Binding HasRefreshError}">
+        <icons:StateIcon Glyph="Down" VerticalAlignment="Center" />
+        <TextBlock x:Name="HomeRefreshFailedText" Grid.Column="1" Classes="caption subtle" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding RefreshFailedLine}"
+                   AutomationProperties.Name="{Binding RefreshFailedLine}" />
+        <controls:BusyButton x:Name="HomeRefreshRetry" Grid.Column="2" Content="{x:Static hvm:HomeRowsViewModel.RetryText}" IsBusy="{Binding IsRetrying}" Click="OnRetry" VerticalAlignment="Center"
+                AutomationProperties.Name="{x:Static hvm:HomeRowsViewModel.RetryText}" />
+      </Grid>
+      <!-- On the rows' edges: the glyph in their glyph column, the words on their text edge. It wraps rather than cut a source's name. -->
+      <Grid x:Name="HomeSourceLine" ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="24,8,24,0" IsVisible="{Binding SourceLine, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <icons:StateIcon Glyph="Stale" VerticalAlignment="Top" />
+        <TextBlock x:Name="HomeSourceText" Grid.Column="1" Classes="caption subtle" TextWrapping="Wrap" Text="{Binding SourceLine}" AutomationProperties.Name="{Binding SourceLine}" />
+      </Grid>
+      <Grid x:Name="HomeTruncatedLine" ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="24,8,24,0" IsVisible="{Binding TruncatedLine, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <icons:StateIcon Glyph="Stale" VerticalAlignment="Top" />
+        <TextBlock x:Name="HomeTruncatedText" Grid.Column="1" Classes="caption subtle" TextWrapping="Wrap" Text="{Binding TruncatedLine}" AutomationProperties.Name="{Binding TruncatedLine}" />
+      </Grid>
+    </StackPanel>
 
-    <rows:RowList x:Name="HomeRowList" Grid.Row="3" ItemsSource="{Binding Groups}" Columns="{x:Static hvm:HomeRowsViewModel.Columns}" />
-    <!-- The empty tab's line: where the first row would be (8 px list padding, the 28 px Needs you head, then centred in a 32 px row), on the rows' text edge (inset 24 + glyph 16 + gap 12 = 52), in body ink. -->
+    <!-- Before the first read: loading line and six static skeleton rows (home spec §7.3). -->
+    <StackPanel x:Name="HomeLoading" Grid.Row="3" Margin="0,8,0,0" IsVisible="{Binding IsLoading}">
+      <TextBlock x:Name="HomeLoadingLine" Classes="caption subtle" Margin="24,8,24,4" Text="{x:Static hvm:HomeRowsViewModel.LoadingText}"
+                 AutomationProperties.Name="{x:Static hvm:HomeRowsViewModel.LoadingText}" />
+      <StackPanel AutomationProperties.AccessibilityView="Raw">
+        <Grid Classes="home-skrow" ColumnDefinitions="28,*,104,44"><Border Classes="skeleton" Width="16" /><Border Grid.Column="1" Classes="skeleton" Width="340" /><Border Grid.Column="2" Classes="skeleton" Width="76" /><Border Grid.Column="3" Classes="skeleton" Width="30" /></Grid>
+        <Grid Classes="home-skrow" ColumnDefinitions="28,*,104,44"><Border Classes="skeleton" Width="16" /><Border Grid.Column="1" Classes="skeleton" Width="280" /><Border Grid.Column="2" Classes="skeleton" Width="64" /><Border Grid.Column="3" Classes="skeleton" Width="28" /></Grid>
+        <Grid Classes="home-skrow" ColumnDefinitions="28,*,104,44"><Border Classes="skeleton" Width="16" /><Border Grid.Column="1" Classes="skeleton" Width="410" /><Border Grid.Column="2" Classes="skeleton" Width="82" /><Border Grid.Column="3" Classes="skeleton" Width="32" /></Grid>
+        <Grid Classes="home-skrow" ColumnDefinitions="28,*,104,44"><Border Classes="skeleton" Width="16" /><Border Grid.Column="1" Classes="skeleton" Width="250" /><Border Grid.Column="2" Classes="skeleton" Width="70" /><Border Grid.Column="3" Classes="skeleton" Width="26" /></Grid>
+        <Grid Classes="home-skrow" ColumnDefinitions="28,*,104,44"><Border Classes="skeleton" Width="16" /><Border Grid.Column="1" Classes="skeleton" Width="360" /><Border Grid.Column="2" Classes="skeleton" Width="74" /><Border Grid.Column="3" Classes="skeleton" Width="30" /></Grid>
+        <Grid Classes="home-skrow" ColumnDefinitions="28,*,104,44"><Border Classes="skeleton" Width="16" /><Border Grid.Column="1" Classes="skeleton" Width="300" /><Border Grid.Column="2" Classes="skeleton" Width="68" /><Border Grid.Column="3" Classes="skeleton" Width="28" /></Grid>
+      </StackPanel>
+    </StackPanel>
+
+    <!-- Failed first read (home spec §7.3): the reason and Try again, never the empty line. -->
+    <StackPanel x:Name="HomeFailed" Grid.Row="3" Margin="24,16" Spacing="12" VerticalAlignment="Top" IsVisible="{Binding HasReadError}">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+        <icons:StateIcon Glyph="Down" VerticalAlignment="Top" />
+        <TextBlock x:Name="HomeFailedText" Grid.Column="1" Classes="body" TextWrapping="Wrap" Text="{Binding FailedLine}" AutomationProperties.Name="{Binding FailedLine}" />
+      </Grid>
+      <controls:BusyButton x:Name="HomeRetry" Content="{x:Static hvm:HomeRowsViewModel.RetryText}" IsBusy="{Binding IsRetrying}" Click="OnRetry" HorizontalAlignment="Left"
+              AutomationProperties.Name="{x:Static hvm:HomeRowsViewModel.RetryText}" />
+    </StackPanel>
+
+    <rows:RowList x:Name="HomeRowList" Grid.Row="3" ItemsSource="{Binding Groups}" Columns="{x:Static hvm:HomeRowsViewModel.Columns}" IsVisible="{Binding IsLoaded}" />
+    <!-- The empty tab's line: placed by PlaceEmptyLine under the Needs you head on the rows' text edge, following the text scale and hiding when the empty head folds. -->
     <TextBlock x:Name="HomeEmptyLine" Grid.Row="3" Classes="body" Margin="52,42,24,0" VerticalAlignment="Top" Text="{Binding EmptyLine}"
-               IsVisible="{Binding EmptyLine, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.Name="{Binding EmptyLine}" />
+               IsVisible="{Binding IsEmptyLineShown}" AutomationProperties.Name="{Binding EmptyLine}" />
   </Grid>
 </UserControl>
