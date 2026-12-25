@@ -30,6 +30,9 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
     /// <summary>True when the text had line breaks, which the answer's note says.</summary>
     internal bool Joined { get; init; }
 
+    /// <summary>The seat's number the sender saw, or null.</summary>
+    internal long? Expect { get; init; }
+
     internal static Result<WakeAsk> From(WakeCardAgentRequest request, WakeSpeaker speaker)
     {
         if ((Shape(request) ?? Keys(request)) is { } wrong)
@@ -49,7 +52,7 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
             return SindriErrors.InvalidInput.With("that is not a card id (sindri board show <board> --json lists a board's cards)");
         }
 
-        return line.IsError ? line.Error : new WakeAsk(card, request.Request, source, line.Value, request.EventKey, Same(request)) { Joined = request.Text.AsSpan().Trim().IndexOfAny(_breaks) >= 0 };
+        return line.IsError ? line.Error : new WakeAsk(card, request.Request, source, line.Value, request.EventKey, Same(request)) { Expect = request.ExpectSeat, Joined = request.Text.AsSpan().Trim().IndexOfAny(_breaks) >= 0 };
     }
 
     /// <summary>True for 'now' and 'interrupt', which only a person may ask for.</summary>
@@ -101,9 +104,9 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
             return "Finding the card of a pull request";
         }
 
-        if (InTheTurn(request.When) || request.ExpectSeat is not null)
+        if (InTheTurn(request.When) || (request.ExpectSeat is not null && !WakeSpeaker.IsPersonWord(request.Source)))
         {
-            return "'when' now or interrupt, and 'expectSeat',";
+            return "'when' now or interrupt, and 'expectSeat' from a sender that is no person,";
         }
 
         return request.Provider is not null || request.Model is not null || request.Effort is not null || request.Attachments is { Count: > 0 }

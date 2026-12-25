@@ -60,7 +60,7 @@ internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGat
             return WakeKept.On(SindriErrors.WakeRequestIdReused.With("That request id was used for another request; nothing was sent (fix: send it under a new id)"), kept: true);
         }
 
-        var told = await live.Told(first, cancellationToken).ConfigureAwait(false);
+        var told = await live.Told(detail, first, cancellationToken).ConfigureAwait(false);
         return told.IsError ? told.Error : Answer(ask, told.Value);
     }
 
@@ -78,16 +78,15 @@ internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGat
             return own.Error;
         }
 
-        var wake = new NewCardWake(ask.Card, ask.Request, ask.Hash, ask.Line, ask.Source, ask.EventKey) { Actor = speaker.Caller.Actor };
+        var wake = new NewCardWake(ask.Card, ask.Request, ask.Hash, ask.Line, ask.Source, ask.EventKey) { Actor = speaker.Caller.Actor, Expect = ask.Expect };
         var told = await live.Tell(detail, wake, cancellationToken).ConfigureAwait(false);
         return told.IsError ? told.Error : Answer(ask, told.Value);
     }
 
-    // why: no seat row is written before the card's Mate is built, so the seat's number stays 0
     private static WakeCardAgentResponse Answer(WakeAsk ask, CardAgentTold told)
     {
         var note = ask.Joined ? string.Join(' ', new[] { told.Note, WakeAsk.OneLine }.Where(static n => n is not null)) : told.Note;
-        return new(ask.Request, told.Wake.Card, Outcome(told.Wake.State), Generation: 0, "step", told.Launch, told.Run, told.Node, "same", note);
+        return new(ask.Request, told.Wake.Card, Outcome(told.Wake.State), told.Generation, "step", told.Launch, told.Run, told.Node, "same", note);
     }
 
     private static string Outcome(CardWakeState state) => state switch

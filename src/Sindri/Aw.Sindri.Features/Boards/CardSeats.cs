@@ -38,7 +38,13 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             waiting.Add(new CardWaitingMessage(wake.Request, wake.Payload, wake.Source, wake.At ?? DateTimeOffset.UnixEpoch) { Note = stays.Value });
         }
 
-        var listed = seat.Value with { Queued = waiting.Count, Waiting = waiting };
+        var number = await CardSeatNumber.Of(views, card, cancellationToken).ConfigureAwait(false);
+        if (number.IsError)
+        {
+            return number.Error;
+        }
+
+        var listed = seat.Value with { Generation = number.Value, Queued = waiting.Count, Waiting = waiting };
 
         // why: a wake behind an uncertain message is refused (SND-WAKE-008), so the seat says so before anybody types
         return listed.Refusal is null && open.Value.FirstOrDefault(static w => w.State == CardWakeState.Uncertain) is { } lost
