@@ -70,6 +70,68 @@ public sealed class PhoneWallViewTests
         TestContext.Current.CancellationToken);
 
     [Theory]
+    [InlineData("closed", 381, 678)]
+    [InlineData("open", 866, 669)]
+    public Task While_the_computer_is_away_the_wall_keeps_its_picture_and_takes_no_key(string name, int width, int height) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneWallViewTests).Assembly).Dispatch(
+        async () =>
+        {
+            var terminals = new FakeTerminals();
+            var links = new[] { terminals.Add(), terminals.Add() };
+            SessionRowView[] sessions = [Session("sample-api", "running"), Session("sample-web", "running")];
+            using var wall = new PhoneWallViewModel(
+                _ => Task.FromResult<Result<SessionList>>(new SessionList(sessions, [], [], new SessionListCounts(sessions.Length, 0, 0), Empty: null, DateTimeOffset.UnixEpoch)),
+                target => new PhoneTerminal(terminals, static () => RemoteSindri.Address(5000), target));
+            var window = new Window { Width = width, Height = height, Content = new PhoneWallView { DataContext = wall } };
+            window.Show();
+            wall.Show();
+            await wall.Refresh(TestContext.Current.CancellationToken);
+            foreach (var link in links)
+            {
+                link.Say(Frame);
+            }
+
+            await Settle();
+            var drawn = window.GetVisualDescendants().OfType<TerminalPaneControl>().ToList();
+            await Type(window, "a");
+            Assert.Contains(window.GetVisualDescendants().OfType<Ellipse>(), dot => ReferenceEquals(Green(window), dot.Fill));
+            var sent = terminals.Sent.Count;
+            Assert.True(sent > 0, "a live terminal takes the key");
+
+            wall.Keep(picture: true);
+            wall.Shown(on: false);
+            await Settle();
+            await Type(window, "b");
+
+            Assert.Equal(sent, terminals.Sent.Count);
+            Assert.All(links.Take(drawn.Count), static link => Assert.True(link.Disposed));
+            Assert.Equal(drawn, window.GetVisualDescendants().OfType<TerminalPaneControl>().Where(static p => p.IsEffectivelyVisible));
+            Assert.All(window.GetVisualDescendants().OfType<Ellipse>(), dot => Assert.NotSame(Green(window), dot.Fill));
+            FrameFile.Save(window, "phone-wall-away-" + name);
+            window.Close();
+            return true;
+        },
+        TestContext.Current.CancellationToken);
+
+    private static object? Green(Window window) => Application.Current!.TryGetResource("Brush.Success", window.ActualThemeVariant, out var brush) ? brush : null;
+
+    // the first terminal's box, which is what a tap on it would give the keyboard
+    private static async Task Type(Window window, string key)
+    {
+        _ = window.GetVisualDescendants().OfType<TextBox>().First().Focus();
+        window.KeyTextInput(key);
+        await Settle();
+    }
+
+    private static async Task Settle()
+    {
+        for (var i = 0; i < 100; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(2, TestContext.Current.CancellationToken);
+        }
+    }
+
+    [Theory]
     [InlineData(0, "b")]     // already at the right end of the text: the drag turns the page
     [InlineData(300, "a")]   // text is left to pan to: the drag pans, the session stays
     public Task A_sideways_drag_changes_session_only_when_there_is_nothing_left_to_pan(int hidden, string shows) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneWallViewTests).Assembly).Dispatch(

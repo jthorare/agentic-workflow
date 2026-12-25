@@ -74,6 +74,11 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         }
     }
 
+    /// <inheritdoc />
+    public void Keep(bool picture)
+    {
+    }
+
     /// <summary>The screen's width changed: the phone was opened, closed or turned.</summary>
     /// <param name="width">The tab's width in points.</param>
     internal void SetWidth(double width)
