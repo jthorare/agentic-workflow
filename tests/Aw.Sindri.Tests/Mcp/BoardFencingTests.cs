@@ -126,6 +126,37 @@ public sealed class BoardFencingTests
         return new GetBoardCardResponse(new AsOf(3, 3, at, Rebuilding: false, Stalled: false), card, links, history);
     }
 
+    // issue 6030: a waiting message, the terminal's output and a question's choices can hold pull request text.
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_seat_of_a_card_is_fenced_alone_and_inside_the_card()
+    {
+        var seat = new CardAgentSeat(1, "step", "asking", "wake", Resumable: true, Queued: 1,
+            [new CardWaitingMessage("11111111-1111-4111-8111-111111111111", Attack, "pr-event", DateTimeOffset.UnixEpoch)])
+        {
+            LastTerminal = Attack,
+            Question = new CardSeatQuestion("q-1", [Attack]),
+        };
+
+        using var alone = await Render(McpFencing.JsonResult(seat, SliceHarness.Json, FencePlan.BoardCard));
+        using var inCard = await Render(new BoardFencing(SliceHarness.Json).Card(SampleCard() with { Agent = seat }));
+
+        foreach (var read in new[] { alone.RootElement, inCard.RootElement.GetProperty("agent") })
+        {
+            AssertFenced(read.GetProperty("waiting")[0].GetProperty("text").GetString());
+            AssertFenced(read.GetProperty("lastTerminal").GetString());
+            AssertFenced(read.GetProperty("question").GetProperty("choices")[0].GetString());
+            Assert.Equal("q-1", read.GetProperty("question").GetProperty("id").GetString());
+        }
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_card_without_a_seat_read_has_no_agent_field()
+    {
+        using var read = await Render(new BoardFencing(SliceHarness.Json).Card(SampleCard()));
+
+        Assert.False(read.RootElement.TryGetProperty("agent", out _));
+    }
+
     private static async Task<JsonDocument> Render(IResult result)
     {
         var http = new DefaultHttpContext { RequestServices = new ServiceCollection().AddLogging().BuildServiceProvider() };

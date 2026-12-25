@@ -126,7 +126,7 @@ public sealed class BoardCardIssueTextTests
     {
         await _h.Fold(EventTypes.BoardCreated, new BoardCreated(_board, "Work", ["Todo"], "owner/app"));
         await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, "Todo", "Ship it", issueKey, PrimaryPr: null));
-        var block = new BoardCardBlock(_h.Views, _h.Slice.Store, _h.Progress, reader, static (source, text) => UntrustedFence.Wrap(source, author: null, text));
+        var block = new BoardCardBlock(_h.Views, _h.Slice.Store, _h.Progress, issues: reader, untrusted: static (source, text) => UntrustedFence.Wrap(source, author: null, text));
         var config = new JsonObject { ["cardId"] = _card.Value };
         if (asks is { } value)
         {

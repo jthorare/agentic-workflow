@@ -13,8 +13,9 @@ The step fails if the ID is invalid, the card or board is missing, the views are
 | `handsOff` | boolean | True when the owner paused automation for this card |
 | `issueKey` | string? | Linked issue key, or null |
 | `primaryPr` | string? | Bound PR in owner/name#42 form, or null |
+| `primaryPrState` | string? | `merged` or `closed` when a stored record says so, else null |
 | `column` | string | Current column |
-| `snapshot` | object | All eight fields above, including null values |
+| `snapshot` | object | All the fields above, including null values |
 | `issueBody` | string | The issue's text inside an `<untrusted source="github:issue">` fence, or empty |
 | `issueBodyState` | string | Why `issueBody` is what it is |
 
