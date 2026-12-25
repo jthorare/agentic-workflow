@@ -86,6 +86,11 @@ public interface ILaunchFiles
     /// <returns>True while the Stop hook's marker is there.</returns>
     public bool BackgroundRunning(LaunchId launch);
 
+    /// <summary>Since when the tool call in flight runs: the time of the PreToolUse hook's file (issue 6245). A later tool call of the same session starts it again.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>The time, or null when no tool call runs.</returns>
+    public DateTimeOffset? ToolRunningSince(LaunchId launch) => null;
+
     /// <summary>Since when the session has waited for background work of its own: the time of the first turn end that left it, with no tool call since (issue 6245).</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>The time, or null when it does not wait.</returns>
