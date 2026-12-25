@@ -85,7 +85,7 @@ internal sealed class CardReplyQueue(ICardWakes wakes, ILaunchFiles files, ICall
             return SindriErrors.InvalidInput.With("stale_card: the card changed; nothing was sent (fix: read the card again)");
         }
 
-        var wake = new NewCardWake(detail.Card.Id, request.Reply, ask.Fingerprint, scrubber.Scrub(request.Text), Source(ask.Caller)) { Actor = ask.Caller, Launch = ask.Launch.Value };
+        var wake = new NewCardWake(detail.Card.Id, request.Reply, ask.Fingerprint, request.Text + scrubber.Scrub(string.Empty), Source(ask.Caller)) { Actor = ask.Caller, Launch = ask.Launch.Value };
         var added = await wakes.Add(wake, cancellationToken).ConfigureAwait(false);
         return added.IsError
             ? added.Error

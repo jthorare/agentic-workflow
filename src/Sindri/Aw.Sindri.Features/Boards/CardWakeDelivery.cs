@@ -78,7 +78,7 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
 
         // why: the order is the order of the replies, so nothing behind a message that was given up overtakes it
         // why: one given up for a gone agent is not this agent's, so it holds nothing back
-        foreach (var wake in open.Value)
+        foreach (var wake in open.Value.TakeWhile(static w => w.Tries < CardWake.MaxTries))
         {
             var ready = await Ready(detail, wake, cancellationToken).ConfigureAwait(false);
             if (ready.IsError)
