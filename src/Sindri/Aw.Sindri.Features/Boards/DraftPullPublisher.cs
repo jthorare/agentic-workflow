@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Launch;
@@ -22,10 +23,163 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="scrubber">Redacts the title and the body before they leave.</param>
 internal sealed class DraftPullPublisher(IApprovedProfile approved, IBranchTips tips, IForgeRepos forgeRepos, IPullRequests pulls, IPushScan scan, ITextScrubber scrubber) : IDraftPullPort
 {
-    public ValueTask<Result<DraftPullMade>> Publish(DraftPullAsk ask, CancellationToken cancellationToken)
+    private sealed record Outgoing(string Checkout, PullRepo Repo, string Remote, string Sha);
+
+    /// <summary>The marker a card's pull request carries in its body, so a later run finds it.</summary>
+    /// <param name="ask">The ask.</param>
+    /// <returns>The marker.</returns>
+    internal static string MarkerOf(DraftPullAsk ask) => "sindri-card:" + ask.Card.Value;
+
+    public async ValueTask<Result<DraftPullMade>> Publish(DraftPullAsk ask, CancellationToken cancellationToken)
     {
-        // The red commit of issue 6266: the tests name the behavior, and the next commit builds it.
-        _ = (approved, tips, forgeRepos, pulls, scan, scrubber);
-        throw new NotSupportedException();
+        ArgumentNullException.ThrowIfNull(ask);
+        var source = await Source(ask, cancellationToken).ConfigureAwait(false);
+        if (source.IsError)
+        {
+            return source.Error;
+        }
+
+        var found = await pulls.Find(new FindPull(source.Value.Repo, source.Value.Remote, MarkerOf(ask)), cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
+        {
+            return found.Error;
+        }
+
+        return found.Value is { } open
+            ? await Update(source.Value, open, cancellationToken).ConfigureAwait(false)
+            : await Open(source.Value, ask, cancellationToken).ConfigureAwait(false);
     }
+
+    // What goes out and where to, from the profile and the run alone.
+    private async ValueTask<Result<Outgoing>> Source(DraftPullAsk ask, CancellationToken cancellationToken)
+    {
+        var remote = OpenDraftPrBlock.BranchOf(ask.Card);
+        if (!ask.Card.Value.All(static c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-'))
+        {
+            return Refused($"the card id '{ask.Card.Value}' can't be part of a branch name");
+        }
+
+        var latest = await approved.Latest(cancellationToken).ConfigureAwait(false);
+        if (latest.IsError)
+        {
+            return latest.Error;
+        }
+
+        var holder = await Holder(latest.Value?.Profile, ask, cancellationToken).ConfigureAwait(false);
+        if (holder.IsError)
+        {
+            return holder.Error;
+        }
+
+        var (repo, tip) = holder.Value;
+        if (!AllowsPush(latest.Value?.Profile, repo.Name))
+        {
+            return Refused($"the profile doesn't allow a push for the repo '{repo.Name}' (fix: set sandbox.repos.{repo.Name}.allowPush: true)");
+        }
+
+        var forgeRepo = await forgeRepos.OfWorkspace(repo.Path, cancellationToken).ConfigureAwait(false);
+        return forgeRepo.IsError ? forgeRepo.Error : new Outgoing(repo.Path, forgeRepo.Value, remote, tip);
+    }
+
+    // The one checkout of the profile that holds the branch the launch made for the step, and the branch's commit. The agent's own report of a branch or a commit is never read.
+    private async ValueTask<Result<(RepoEntry Repo, string Sha)>> Holder(SindriProfile? profile, DraftPullAsk ask, CancellationToken cancellationToken)
+    {
+        var branch = NodeRunAddress.Of(ask.Run, ask.From).WorkBranch;
+        var holders = new List<(RepoEntry Repo, string Sha)>();
+        foreach (var repo in profile?.Repos ?? [])
+        {
+            if (await tips.Tip(repo.Path, branch, cancellationToken).ConfigureAwait(false) is { } sha)
+            {
+                holders.Add((repo, sha));
+            }
+        }
+
+        return holders.Count switch
+        {
+            1 => holders[0],
+            0 => Refused($"no repo of the profile holds the branch {branch}: '{ask.From.Value}' is not an agent step of this run, or it has not run"),
+            _ => Refused($"{holders.Count} repos of the profile hold the branch {branch}, so Sindri can't tell which one to push"),
+        };
+    }
+
+    private static bool AllowsPush(SindriProfile? profile, string repo) =>
+        profile?.Sandbox?.Repos?.TryGetValue(repo, out var settings) == true && settings.AllowPush == true;
+
+    // The card has an open pull request: nothing to do at the same commit, a leased push when this commit contains its head, a refusal otherwise.
+    private async ValueTask<Result<DraftPullMade>> Update(Outgoing source, OpenedPull open, CancellationToken cancellationToken)
+    {
+        var view = await pulls.Get(open.Link, cancellationToken).ConfigureAwait(false);
+        if (view.IsError)
+        {
+            return view.Error;
+        }
+
+        var head = view.Value.HeadSha;
+        if (string.Equals(head, source.Sha, StringComparison.OrdinalIgnoreCase))
+        {
+            return new DraftPullMade(open.Link, open.Number, source.Remote, source.Sha, DraftPullMade.Unchanged);
+        }
+
+        if (!await tips.Contains(source.Checkout, source.Sha, head, cancellationToken).ConfigureAwait(false))
+        {
+            return Refused($"the pull request's branch {source.Remote} holds a commit that the step's branch does not contain; Sindri never forces a push (fix: bring that commit into the step's branch, or close the pull request)");
+        }
+
+        var pushed = await Push(source, head, cancellationToken).ConfigureAwait(false);
+        if (pushed.IsError)
+        {
+            return pushed.Error;
+        }
+
+        return pushed.Value == PullPushOutcome.Pushed
+            ? new DraftPullMade(open.Link, open.Number, source.Remote, source.Sha, DraftPullMade.Updated)
+            : Refused(Unpushed(source, pushed.Value));
+    }
+
+    // The card has no open pull request: push a branch that must not exist yet, or prove that it already holds this commit (a cut after the push), then open the draft.
+    private async ValueTask<Result<DraftPullMade>> Open(Outgoing source, DraftPullAsk ask, CancellationToken cancellationToken)
+    {
+        var pushed = await Push(source, lease: null, cancellationToken).ConfigureAwait(false);
+        if (pushed is { IsSuccess: true, Value: PullPushOutcome.HeadMoved })
+        {
+            // why: a push of the commit with a lease on that same commit changes nothing, and passes only when the remote branch holds exactly it
+            pushed = await pulls.PushBranch(new PullBranchPush(source.Repo, source.Checkout, source.Remote, source.Sha, source.Sha), cancellationToken).ConfigureAwait(false);
+        }
+
+        if (pushed.IsError)
+        {
+            return pushed.Error;
+        }
+
+        if (pushed.Value != PullPushOutcome.Pushed)
+        {
+            return Refused(Unpushed(source, pushed.Value));
+        }
+
+        var target = await pulls.DefaultBranch(source.Repo, cancellationToken).ConfigureAwait(false);
+        if (target.IsError)
+        {
+            return target.Error;
+        }
+
+        // why Draft is a constant: this port has no way to open a pull request that is ready, to mark one ready or to merge one
+        var opened = await pulls.Open(
+            new OpenPull(source.Repo, source.Remote, target.Value, source.Sha, scrubber.Scrub(ask.Title), scrubber.Scrub(ask.Body), Draft: true, MarkerOf(ask)), cancellationToken).ConfigureAwait(false);
+        return opened.IsError ? opened.Error : new DraftPullMade(opened.Value.Link, opened.Value.Number, source.Remote, source.Sha, DraftPullMade.Opened);
+    }
+
+    // The scan first: a finding, or a scan that can't run, sends nothing.
+    private async ValueTask<Result<PullPushOutcome>> Push(Outgoing source, string? lease, CancellationToken cancellationToken)
+    {
+        var scanned = await scan.Outgoing(source.Checkout, source.Sha, lease, cancellationToken).ConfigureAwait(false);
+        return scanned.IsError
+            ? scanned.Error
+            : await pulls.PushBranch(new PullBranchPush(source.Repo, source.Checkout, source.Remote, source.Sha, lease), cancellationToken).ConfigureAwait(false);
+    }
+
+    private static string Unpushed(Outgoing source, PullPushOutcome outcome) => outcome == PullPushOutcome.HeadMoved
+        ? $"the remote branch {source.Remote} holds another commit and no open pull request of this card uses it; Sindri never forces a push (fix: delete that branch, or reopen its pull request)"
+        : $"the remote turned the push to {source.Remote} away (a rule of the repository); nothing was opened";
+
+    private static Error Refused(string why) => SindriErrors.GraphBlockFailed.With($"{OpenDraftPrBlock.TypeName}: {why}");
 }
