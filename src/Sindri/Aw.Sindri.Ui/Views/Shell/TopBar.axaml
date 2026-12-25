@@ -42,9 +42,9 @@
       </StackPanel>
 
       <!-- The segmented navigation (§3.2, home.html): one group on Surface1 with a hairline; unselected labels muted, the
-           selected segment on PrimarySoft with a Primary dot and its label in PrimaryHover. Dimmed and disabled while Sindri isn't running (states.html). -->
+           selected segment on PrimarySoft with a Primary dot and its label in PrimaryHover. The tabs stay as they are while Sindri isn't running (#3688). -->
       <Border x:Name="NavSegments" Grid.Column="1" Grid.ColumnSpan="2" Classes="seg" HorizontalAlignment="Left">
-        <StackPanel x:Name="NavigationGroup" Orientation="Horizontal" Spacing="2" IsEnabled="{Binding IsNavigationEnabled}">
+        <StackPanel x:Name="NavigationGroup" Orientation="Horizontal" Spacing="2">
           <ListBox x:Name="Navigation" Classes="nav" ItemsSource="{Binding Navigation}"
                    SelectedItem="{Binding SelectedNav}" SelectionMode="Single"
                    AutomationProperties.Name="{Binding Text.Pages}">
@@ -132,6 +132,8 @@
           <!-- S1: the 6 px gaps are the glyph's and the age's own margins, so a state with neither (Connecting) centres its word. -->
           <StackPanel Orientation="Horizontal">
             <icons:StateIcon x:Name="PillGlyph" Glyph="{Binding Pill.Glyph}" IsVisible="{Binding Pill.HasGlyph}" Margin="0,0,8,0"
+                             VerticalAlignment="Center" />
+            <icons:StateIcon x:Name="PillSpinner" Icon="Spinner" IsVisible="{Binding Pill.IsStarting}" Spins="{Binding Pill.IsStarting}" Margin="0,0,8,0"
                              VerticalAlignment="Center" />
             <TextBlock x:Name="HealthPillText" Classes="body-strong" Text="{Binding Pill.Word}" VerticalAlignment="Center" />
             <Panel x:Name="PillAge" VerticalAlignment="Center">

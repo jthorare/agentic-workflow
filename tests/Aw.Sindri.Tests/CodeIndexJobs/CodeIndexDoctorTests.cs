@@ -11,6 +11,9 @@ using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.CodeIndexJobs;
 using Aw.Sindri.Tests.Server;
 using IndexRepoHead = Aw.CodeIndex.Core.Model.RepoHead;
+using JobId = Aw.Sindri.Core.Ids.JobId;
+using JobKey = Aw.Sindri.Core.Ids.JobKey;
+using JobKind = Aw.Sindri.Core.Ids.JobKind;
 using RepoStatus = Aw.CodeIndex.Core.Facade.RepoStatus;
 
 namespace Aw.Sindri.Tests.CodeIndexJobs;
@@ -29,6 +32,18 @@ public sealed class CodeIndexDoctorTests
 
     private static DoctorCheck RepoRow(RepoStatus status, IndexRepoHead? head = null) =>
         CodeIndexDoctor.Rows(new([status], head is null ? [] : [head], []), _now).Single(static c => c.Name == "code-index:demo");
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_stale_index_whose_build_a_restart_interrupted_says_it_starts_again_gh6322()
+    {
+        var interrupted = new JobRow(JobId.From("JOB-00000000000000000000000000000001"), JobKind.From("BuildCodeIndex"), JobKey.From("index:demo"), Item: null, Repo: null, Service: null, JobState.Failed,
+            "service:code-index-main-move", _now.AddSeconds(-15), _now.AddSeconds(-10), [], Rounds: 0, Summary: null, Code: "SND-JOB-001", Result: null, CancelledBy: null, Sequence: 1);
+
+        var row = CodeIndexDoctor.Rows(new([Built(Ok(LayerName.Structure))], [new IndexRepoHead(_repo, _new, OnDefaultBranch: true)], [interrupted]), _now).Single(static c => c.Name == "code-index:demo");
+
+        Assert.Contains("a restart interrupted the build; it starts again", row.Detail, StringComparison.Ordinal);
+        Assert.Equal("none needed: the next tick builds it", row.Fix);
+    }
 
     [Fact, Trait("Lane", "unit")]
     public void A_current_index_is_ok_with_its_commit_age_and_layer_words()

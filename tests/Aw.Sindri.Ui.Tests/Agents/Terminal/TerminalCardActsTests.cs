@@ -91,6 +91,6 @@ public sealed class TerminalCardActsTests
         page.Terminal.Press(TerminalCardButton.CopyResume);
 
         Assert.Contains("focus-session " + row.Ref, jumps, StringComparer.Ordinal);
-        Assert.Equal("claude --resume x", _f.Clipboard.Text);
+        Assert.Equal("cd /work/api/.claude/worktrees/ideas && claude --resume x", _f.Clipboard.Text);   // the golden's ended session ran in that folder (#6565)
     }
 }

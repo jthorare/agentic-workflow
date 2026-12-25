@@ -2,7 +2,7 @@ using Aw.Kernel;
 
 namespace Aw.Context.Core.Linear;
 
-/// <summary>Reads the pickers' data from Linear: the states, cycles, members and labels of the profile's teams (spec 2026-11-04 §4.2). Owner-only data, read with the read key.</summary>
+/// <summary>Reads the pickers' data from Linear: the states, cycles, members and labels of the profile's teams (spec 2026-11-04 §4.2), with the read key.</summary>
 public interface ILinearLookups
 {
     /// <summary>Reads every team the settings name (every team the key sees when they name none).</summary>
