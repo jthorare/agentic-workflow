@@ -5,7 +5,6 @@ using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Features.ReadPullRequests;
 using Aw.Sindri.Testing;
 
@@ -16,7 +15,7 @@ namespace Aw.Sindri.Tests.ReadPullRequests;
 public sealed class ReadPullRequestsServiceTests
 {
     private readonly InMemoryProfiles _profiles = new();
-    private readonly Writer _writer = new();
+    private readonly FakeProfileListWriter _writer = new();
 
     private static LoadedProfile Profile(params string[] read)
     {
@@ -73,33 +72,6 @@ public sealed class ReadPullRequestsServiceTests
         var result = await Read("acme/app", Profile("acme/app"));
 
         Assert.Equal((SindriErrors.ProfileInvalid.Code, 0), (result.Error.Code, _writer.Saves));
-    }
-
-    private sealed class Writer : IProfileKeyWriter, IProfileListWriter
-    {
-        public List<(string Key, string Item)> Planned { get; } = [];
-
-        public int Saves { get; private set; }
-
-        public Result<ProfileKeyEdit> PlanAdd(string keyPath, string item)
-        {
-            Planned.Add((keyPath, item));
-            return new ProfileKeyEdit("/home/profile.yaml", "edited", Changed: true);
-        }
-
-        public Result<string> Save(ProfileKeyEdit edit)
-        {
-            Saves++;
-            return edit.Path;
-        }
-
-        public Result<ProfileKeyEdit> Plan(string keyPath, string value) => throw new NotSupportedException();
-
-        public Result<ProfileKeyEdit> PlanText(string keyPath, string value) => throw new NotSupportedException();
-
-        public Result<ProfileKeyEdit> PlanTexts(IReadOnlyList<(string KeyPath, string Value)> values) => throw new NotSupportedException();
-
-        public Result<ProfileKeyEdit> PlanRemove(string keyPath) => throw new NotSupportedException();
     }
 
     private sealed class Parser(LoadedProfile edited) : IProfileTextParser
