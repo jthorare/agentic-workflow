@@ -1,0 +1,200 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Theme;
+using Aw.Sindri.Ui.Phone.Views;
+
+namespace Aw.Sindri.Ui.Phone.Tests.Views;
+
+/// <summary>
+/// The closed phone, when a note or a question leaves no room for the list or the chat under it (issue 6568): the page scrolls as a whole,
+/// with the note or the question first and complete.
+/// </summary>
+[Trait("Lane", "integration")]
+public sealed class LargestTextScrollTests
+{
+    private const double Largest = 53d / 17;
+    private const double Edge = 0.5;
+    private const double Reach = 44;
+
+    // a wheel turns 50 points of a page at a time, and no page here is 100 turns long
+    private const int Turns = 100;
+
+    public static TheoryData<string, string> Pages => new()
+    {
+        { "6b-boards-refused", "This card changed" },
+        { "7c-needs-you-not-sent", "The list moved" },
+        { "9e-mate-asks", "The Mate is asking you something" },
+        { "9j-mate-command", "Commands that start" },
+    };
+
+    [Theory]
+    [MemberData(nameof(Pages))]
+    public Task The_first_words_are_whole_and_the_rest_is_reached_by_scrolling(string fixture, string first) => OnUi(Largest, () =>
+    {
+        var (window, view) = Open(fixture, open: false);
+        var words = First(view, first);
+        // why: the layout leaves out a line that does not fit, and counts one more for the end of the text
+        Assert.True(words.TextLayout.TextLines.Sum(static line => line.Length) >= words.Text!.Length, $"words are left out of '{words.Text}'");
+        words.BringIntoView();
+        Settle();
+        var top = Area(words, window).Top;
+
+        var rest = Rest(view, fixture);
+        rest.BringIntoView();
+        Settle();
+
+        var seen = Seen(rest, window);
+        Assert.True(seen.Height >= Math.Min(Reach, rest.Bounds.Height) && Finds(window, seen.Center, rest), $"the rest shows {seen}");
+        Assert.True(Seen(List(view, fixture), window).Height >= 2 * Reach, $"the list shows {Seen(List(view, fixture), window)}");
+
+        words.BringIntoView();
+        Settle();
+        Assert.Equal(top, Area(words, window).Top, 1.0);
+        window.Close();
+    });
+
+    [Theory]
+    [MemberData(nameof(Pages))]
+    public Task A_finger_on_the_list_does_not_keep_the_page_from_going_back(string fixture, string first) => OnUi(Largest, () =>
+    {
+        var (window, view) = Open(fixture, open: false);
+        var words = First(view, first);
+        var list = List(view, fixture);
+        var page = list.GetVisualAncestors().OfType<ScrollViewer>().FirstOrDefault(static s => s.Extent.Height > s.Viewport.Height + Edge);
+        Assert.True(page is not null, "nothing scrolls the page as a whole");
+        var down = Seen(words, window).Center;
+        Assert.True(Seen(words, window).Height > 0, "the first words do not show at the start");
+
+        Turn(window, down, -1, () => page.Offset.Y >= page.Extent.Height - page.Viewport.Height - Edge);
+        var shown = Seen(list, window);
+        Assert.True(shown.Height >= 2 * Reach, $"at its end the page shows {shown} of the list");
+        if (fixture.StartsWith('9'))
+        {
+            Assert.True(list.Offset.Y >= list.Extent.Height - list.Viewport.Height - 1, "the chat is not at its newest message");
+            var send = view.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Send", StringComparison.Ordinal));
+            Assert.True(Seen(send, window).Height >= send.Bounds.Height - Edge, $"at its end the page shows {Seen(send, window)} of Send");
+        }
+
+        Turn(window, shown.Center, 1, () => page.Offset.Y <= Edge);
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData("6b-boards-refused", false)]
+    [InlineData("6b-boards-refused", true)]
+    [InlineData("7c-needs-you-not-sent", false)]
+    [InlineData("7c-needs-you-not-sent", true)]
+    public Task At_the_normal_size_the_note_stays_under_the_list(string fixture, bool open) => OnUi(1, () =>
+    {
+        var (window, view) = Open(fixture, open);
+        var note = view.GetVisualDescendants().OfType<TapNoteView>().Single(static n => n.IsEffectivelyVisible);
+        var list = List(view, fixture);
+
+        Assert.True(Area(list, window).Bottom <= Area(note, window).Top + Edge, $"the list is at {Area(list, window)}, the note at {Area(note, window)}");
+        Assert.DoesNotContain(list.GetVisualAncestors().OfType<ScrollViewer>(), static s => s.Extent.Height > s.Viewport.Height + Edge);
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData("6b-boards-refused", "This card changed")]
+    [InlineData("7c-needs-you-not-sent", "The list moved")]
+    public Task A_closed_note_gives_the_list_its_page_back(string fixture, string first) => OnUi(Largest, () =>
+    {
+        var (window, view) = Open(fixture, open: false);
+        var list = List(view, fixture);
+        var words = First(view, first);
+        var close = words.FindAncestorOfType<TapNoteView>()!.GetVisualDescendants().OfType<Button>().Single();
+
+        close.Command!.Execute(parameter: null);
+        Settle();
+
+        var page = list.GetVisualAncestors().OfType<ScrollViewer>().LastOrDefault();
+        Assert.True(page is null || (page.Offset.Y <= Edge && page.Extent.Height <= page.Viewport.Height + Edge), "the page still scrolls");
+        Assert.True(Seen(list, window).Height >= list.Bounds.Height - Edge, "the list is cut");
+        window.Close();
+    });
+
+    private static TextBlock First(PhoneView view, string words) => view.GetVisualDescendants().OfType<TextBlock>()
+        .First(t => t.IsEffectivelyVisible && t.Text?.Contains(words, StringComparison.Ordinal) == true);
+
+    // what scrolls the cards, or the chat
+    private static ScrollViewer List(PhoneView view, string fixture)
+    {
+        var all = view.GetVisualDescendants().OfType<ScrollViewer>().Where(static s => s.IsEffectivelyVisible);
+        return fixture.StartsWith('9')
+            ? all.Single(static s => string.Equals(s.Name, "Scroll", StringComparison.Ordinal))
+            : all.First(static s => s.GetVisualDescendants().OfType<PickList>().Any() && s.TemplatedParent is null && !s.GetVisualDescendants().OfType<TapNoteView>().Any());
+    }
+
+    // the first card, or the newest message
+    private static Control Rest(PhoneView view, string fixture)
+    {
+        var inside = List(view, fixture).GetVisualDescendants().OfType<Control>().Where(static c => c.IsEffectivelyVisible && c.Bounds.Height > 0);
+        return fixture.StartsWith('9') ? inside.OfType<SelectableTextBlock>().Last() : inside.OfType<Button>().First();
+    }
+
+    private static void Turn(Window window, Point at, double way, Func<bool> done)
+    {
+        for (var turn = 0; !done(); turn++)
+        {
+            Assert.True(turn < Turns, $"the page did not move to its {(way < 0 ? "end" : "start")} in {Turns} turns of the wheel at {at}");
+            window.MouseWheel(at, new Vector(0, way));
+            Settle();
+        }
+    }
+
+    private static bool Finds(Window window, Point at, Control control) =>
+        window.InputHitTest(at) is Visual hit && (hit == control || control.IsVisualAncestorOf(hit));
+
+    private static Rect Seen(Control control, Window window)
+    {
+        var seen = Area(control, window).Intersect(new Rect(window.ClientSize));
+        foreach (var above in control.GetVisualAncestors().OfType<Control>().Where(static a => a.ClipToBounds))
+        {
+            seen = seen.Intersect(Area(above, window));
+        }
+
+        return seen;
+    }
+
+    private static Rect Area(Control control, Window window) => new(control.TranslatePoint(default, window)!.Value, control.Bounds.Size);
+
+    private static void Settle()
+    {
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static (Window Window, PhoneView View) Open(string fixture, bool open)
+    {
+        var view = new PhoneView();
+        view.Slot.Content = PhoneFixtures.Make(fixture);
+        var (width, height) = open ? (866.0, 669.0) : (381.0, 678.0);
+        var window = new Window { Width = width, Height = height, Content = view };
+        window.Show();
+        Settle();
+        return (window, view);
+    }
+
+    private static Task OnUi(double text, Action body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(LargestTextScrollTests).Assembly).Dispatch(
+        () =>
+        {
+            var resources = Application.Current!.Resources;
+            PhoneTextScale.Apply(resources, text);
+            try
+            {
+                body();
+            }
+            finally
+            {
+                PhoneTextScale.Apply(resources, 1);
+            }
+        },
+        TestContext.Current.CancellationToken);
+}
