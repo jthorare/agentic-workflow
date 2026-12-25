@@ -1,4 +1,3 @@
-using Aw.Sindri.Ui.Api.Reviews;
 using Aw.Sindri.Ui.Platform;
 
 namespace Aw.Sindri.Ui.ViewModels.Reviews;
@@ -7,12 +6,13 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 internal sealed partial class ReviewDraftViewModel : ObservableObject
 {
     private readonly List<ReviewDraftCommentViewModel> _comments = [];
+    private bool _noDiff;   // the diff could not be read, so no comment has a line
 
     internal ReviewDraftViewModel(string key, ReviewDraftPrefs? stored = null)
     {
         Key = key;
         Body = stored?.Body ?? string.Empty;
-        (_send, _sent) = (stored?.Send, stored?.Sent);
+        _tries.AddRange(stored?.Tries ?? []);
         foreach (var comment in stored?.Comments ?? [])
         {
             Keep(new ReviewDraftCommentViewModel(comment));
@@ -21,6 +21,9 @@ internal sealed partial class ReviewDraftViewModel : ObservableObject
 
     /// <summary>The words over the comments that lost their line.</summary>
     public const string AdriftText = Labels.ReviewAdrift;
+
+    /// <summary>True when the stored draft of this PR could not be read: nothing is written over it.</summary>
+    internal bool IsUnread { get; set; }
 
     /// <summary>"owner/name#N"; empty before a PR is shown.</summary>
     internal string Key { get; }
@@ -77,15 +80,16 @@ internal sealed partial class ReviewDraftViewModel : ObservableObject
     /// <summary>The words or the send's id changed.</summary>
     internal event EventHandler? Changed;
 
-    /// <summary>The comment on <paramref name="line"/>, a new empty one when it has none.</summary>
-    internal ReviewDraftCommentViewModel On(string path, ReviewDiffLineViewModel line)
+    /// <summary>The comment on <paramref name="line"/> of <paramref name="file"/>, a new empty one when it has none.</summary>
+    internal ReviewDraftCommentViewModel On(ReviewDiffFileViewModel file, ReviewDiffLineViewModel line, string head)
     {
         if (line.Comment is { } there)
         {
             return there;
         }
 
-        var made = new ReviewDraftCommentViewModel(new ReviewDraftCommentPrefs(path, line.NewNumber ?? 0, line.Text, string.Empty));
+        var around = NewSide(file).FirstOrDefault(l => ReferenceEquals(l.Line, line)).Around;
+        var made = new ReviewDraftCommentViewModel(new ReviewDraftCommentPrefs(line.Path, line.NewNumber ?? 0, line.Text, string.Empty, around, head));
         Keep(made);
         made.Put(line);
         return made;
@@ -99,19 +103,36 @@ internal sealed partial class ReviewDraftViewModel : ObservableObject
         Touch();
     }
 
-    /// <summary>Puts each comment under its line of the diff as read now: the same number and text, else the one line of the file with that text.</summary>
-    internal void Attach(IEnumerable<ReviewDiffFileViewModel> files)
+    /// <summary>Puts each comment under its line of the diff as read now; one whose line is gone, or could be several, is adrift.</summary>
+    internal void Attach(IEnumerable<ReviewDiffFileViewModel> files, string head)
     {
-        var lines = files.SelectMany(static f => f.Hunks.SelectMany(static h => h.Lines).Where(static l => l.NewNumber is not null).Select(l => (f.Path, Line: l)))
-            .ToLookup(static l => l.Path, static l => l.Line, StringComparer.Ordinal);
+        _noDiff = false;
         _ = _comments.RemoveAll(static c => !c.IsWritten);
+
+        // why: a file's lines can be costly to make, so only the commented files are asked for theirs
+        var lines = files.Where(f => _comments.Exists(c => string.Equals(c.Path, f.Path, StringComparison.Ordinal)))
+            .SelectMany(NewSide)
+            .ToLookup(static l => l.Line.Path, StringComparer.Ordinal);
         foreach (var comment in _comments)
         {
-            var same = lines[comment.Path].Where(l => l.Comment is null && string.Equals(l.Text, comment.Code, StringComparison.Ordinal)).ToList();
-            comment.Put(same.Find(l => l.NewNumber == comment.Line) ?? (same is [var only] ? only : null));
+            Place(comment, lines[comment.Path], head);
         }
 
         ShowAdrift([.. _comments.Where(static c => c.On is null)]);
+        OnChanged(nameof(PendingText));
+    }
+
+    /// <summary>The diff could not be read: the comments wait without a line, and none is called lost.</summary>
+    internal void Detach()
+    {
+        _noDiff = true;
+        _ = _comments.RemoveAll(static c => !c.IsWritten);
+        foreach (var comment in _comments)
+        {
+            comment.Put(line: null);
+        }
+
+        ShowAdrift([]);
         OnChanged(nameof(PendingText));
     }
 
@@ -119,7 +140,55 @@ internal sealed partial class ReviewDraftViewModel : ObservableObject
     internal ReviewDraftPrefs? Stored()
     {
         var comments = _comments.Where(static c => c.IsWritten).Select(static c => c.Stored()).ToList();
-        return Body.Length == 0 && comments.Count == 0 && _send is null ? null : new ReviewDraftPrefs(Body, comments, _send, _sent);
+        return Body.Length == 0 && comments.Count == 0 && _tries.Count == 0 ? null : new ReviewDraftPrefs(Body, comments, _tries.Count == 0 ? null : [.. _tries]);
+    }
+
+    /// <summary>The stored draft was read after all: its words go before the ones typed since.</summary>
+    internal void Recover(ReviewDraftPrefs? stored)
+    {
+        IsUnread = false;
+        _tries.InsertRange(0, stored?.Tries ?? []);
+        if (stored is { Body.Length: > 0 })
+        {
+            Body = Body.Length == 0 ? stored.Body : stored.Body + "\n" + Body;
+        }
+
+        foreach (var comment in stored?.Comments ?? [])
+        {
+            if (!_comments.Exists(c => c.Stored() == comment))
+            {
+                Keep(new ReviewDraftCommentViewModel(comment));
+            }
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Each line of the head's version, with the text of the lines above and below it in its hunk.
+    private static IEnumerable<(ReviewDiffLineViewModel Line, string Around)> NewSide(ReviewDiffFileViewModel file)
+    {
+        foreach (var hunk in file.Hunks)
+        {
+            var lines = hunk.Lines.Where(static l => l.NewNumber is not null).ToList();
+            for (var i = 0; i < lines.Count; i++)
+            {
+                yield return (lines[i], (i > 0 ? lines[i - 1].Text : string.Empty) + "\n" + (i + 1 < lines.Count ? lines[i + 1].Text : string.Empty));
+            }
+        }
+    }
+
+    // why: many lines have the same text, so the neighbours must agree too, and after new commits the number proves nothing
+    private static void Place(ReviewDraftCommentViewModel comment, IEnumerable<(ReviewDiffLineViewModel Line, string Around)> lines, string head)
+    {
+        var same = lines.Where(l => l.Line.Comment is null && string.Equals(l.Line.Text, comment.Code, StringComparison.Ordinal)
+                && (comment.Around is null || string.Equals(l.Around, comment.Around, StringComparison.Ordinal)))
+            .Select(static l => l.Line).ToList();
+        var there = string.Equals(comment.Head, head, StringComparison.Ordinal) ? same.Find(l => l.NewNumber == comment.Line) : null;
+        comment.Put(there ?? (same is [var only] ? only : null));
+        if (comment.On is not null)
+        {
+            comment.Head = head;
+        }
     }
 
     private void Keep(ReviewDraftCommentViewModel comment)

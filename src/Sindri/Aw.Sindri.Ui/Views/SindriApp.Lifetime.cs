@@ -67,6 +67,6 @@ public sealed partial class SindriApp
     private static Task Settle(ShellWindow window, Preferences preferences, ShellViewModel shell)
     {
         window.RememberBounds();
-        return Task.WhenAll(preferences.Flush(), shell.Board.SaveOpenCard());
+        return Task.WhenAll(shell.ReviewPage.SaveDraft(), preferences.Flush(), shell.Board.SaveOpenCard());
     }
 }

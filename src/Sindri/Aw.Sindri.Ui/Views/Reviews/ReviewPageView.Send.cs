@@ -42,7 +42,12 @@ internal sealed partial class ReviewPageView
     {
         if (sender is Control { DataContext: ReviewDraftCommentViewModel comment })
         {
+            var adrift = comment.On is null;
             Page?.RemoveComment(comment);
+            if (adrift)
+            {
+                _ = this.FindControl<TextBox>("ReviewBodyText")?.Focus(NavigationMethod.Tab);
+            }
         }
     }
 

@@ -305,13 +305,13 @@
             </ItemsControl>
           </StackPanel>
           <TextBox x:Name="ReviewBodyText" Text="{Binding Draft.Body, Mode=TwoWay}" IsEnabled="{Binding Draft.IsBound}" AcceptsReturn="True" TextWrapping="Wrap" PlaceholderText="Text of your review (optional)" AutomationProperties.Name="Text of your review (optional)" />
-          <TextBlock x:Name="ReviewSendOutcome" Classes="caption" TextWrapping="Wrap" Text="{Binding Draft.Outcome}" IsVisible="{Binding Draft.Outcome, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock x:Name="ReviewSendOutcome" AutomationProperties.LiveSetting="Polite" Classes="caption" TextWrapping="Wrap" Text="{Binding Draft.Outcome}" IsVisible="{Binding Draft.Outcome, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <TextBlock x:Name="ReviewRerunText" Classes="caption" TextWrapping="Wrap" Text="{Binding RerunText}" IsVisible="{Binding RerunText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <Button x:Name="ReviewRerun" HorizontalAlignment="Left" Click="OnRerunChecks" IsVisible="{Binding CanRerun}" Content="Run failed checks again" />
           <Grid ColumnDefinitions="*,Auto,Auto,Auto">
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <TextBlock x:Name="ReviewPending" Classes="caption subtle" Text="{Binding Draft.PendingText}" />
-              <TextBlock Classes="caption subtle" Text="{Binding Draft.SendingText}" />
+              <TextBlock x:Name="ReviewSending" AutomationProperties.LiveSetting="Polite" Classes="caption subtle" Text="{Binding Draft.SendingText}" />
             </StackPanel>
             <TextBlock x:Name="ReviewOwnPr" Grid.Column="1" Classes="caption" Margin="8,0" Text="{Binding OwnPrText}" IsVisible="{Binding OwnPrText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <ItemsControl Grid.Column="2" ItemsSource="{Binding Actions.Buttons}">
@@ -322,7 +322,7 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" Margin="4,0,0,0" IsEnabled="{Binding Draft.IsIdle}">
+            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" Margin="4,0,0,0">
               <Button x:Name="ReviewOnlyComment" Tag="comment" Click="OnSendReview" Content="Only comment" />
               <Button x:Name="ReviewRequestChanges" Tag="request-changes" Click="OnSendReview" IsEnabled="{Binding RequestChangesEnabled}" Content="Ask for changes" />
               <Button x:Name="ReviewApprove" Classes="accent" Tag="approve" Click="OnSendReview" IsEnabled="{Binding ApproveEnabled}" Content="Approve and send" />

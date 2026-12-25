@@ -30,7 +30,7 @@ namespace Aw.Sindri.Ui.Platform;
 /// <param name="ReviewsChat">The review chat pane's width and the custom buttons of the review bar (#5525 R3). Null reads as the defaults.</param>
 /// <param name="ReviewsDrafts">Per PR ("owner/name#N"), the review not sent yet (issue 3099). Null reads as none.</param>
 /// <param name="ReviewsSeenHeads">Per PR ("owner/name#N"), the head commit the viewer last opened (#5525 R2): a PR whose head differs is flagged updated. At most <see cref="MaxSeenHeads"/>, the newest last. Null reads as none.</param>
-internal sealed record UiPreferences(
+internal sealed partial record UiPreferences(
     int Version,
     WindowBounds? Window,
     double SheetWidth,
@@ -263,13 +263,7 @@ internal sealed record UiPreferences(
         && (ReviewsFoldedRepos ?? []).SequenceEqual(other.ReviewsFoldedRepos ?? [], StringComparer.Ordinal)
         && (ReviewsHiddenRepos ?? []).SequenceEqual(other.ReviewsHiddenRepos ?? [], StringComparer.Ordinal);
 
-    private bool SameViewing(UiPreferences other) => SameViewed(ReviewsViewed, other.ReviewsViewed) && SameMap(ReviewsSeenHeads, other.ReviewsSeenHeads) && ReviewChatPrefs.Same(ReviewsChat, other.ReviewsChat) && ReviewDraftPrefs.Same(ReviewsDrafts, other.ReviewsDrafts);
-
-    private static bool SameMap(IReadOnlyDictionary<string, string>? a, IReadOnlyDictionary<string, string>? b) =>
-        (a?.Count ?? 0) == (b?.Count ?? 0) && (a ?? new Dictionary<string, string>(StringComparer.Ordinal)).All(e => b is not null && b.TryGetValue(e.Key, out var v) && string.Equals(e.Value, v, StringComparison.Ordinal));
-
-    private static bool SameViewed(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? a, IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? b) =>
-        (a?.Count ?? 0) == (b?.Count ?? 0) && (a ?? new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal)).All(e => b is not null && b.TryGetValue(e.Key, out var files) && SameMap(e.Value, files));
+    private bool SameViewing(UiPreferences other) => SameViewed(ReviewsViewed, other.ReviewsViewed) && SameMap(ReviewsSeenHeads, other.ReviewsSeenHeads) && ReviewChatPrefs.Same(ReviewsChat, other.ReviewsChat) && SameMap(ReviewsDrafts, other.ReviewsDrafts);
 
     private static string ClampView(string view) => string.Equals(view, LinearView, StringComparison.Ordinal) ? LinearView : SindriView;
 

@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -60,6 +61,22 @@ public sealed class ReviewFixViewTests : FrameHost
     });
 
     [Fact]
+    public Task A_review_send_is_announced_and_focus_stays_on_its_button() => OnUi(async () =>
+    {
+        var (window, _) = await OnPage(1440);
+        Server.ReviewSendGate = new TaskCompletionSource();
+        var approve = Named<Button>(window, "ReviewApprove");
+        _ = approve.Focus(NavigationMethod.Tab);
+
+        approve.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
+        Assert.Equal((AutomationLiveSetting.Polite, AutomationLiveSetting.Polite, true),
+            (AutomationProperties.GetLiveSetting(Named<TextBlock>(window, "ReviewSending")), AutomationProperties.GetLiveSetting(Named<TextBlock>(window, "ReviewSendOutcome")), ReferenceEquals(Focused(window), approve)));
+        Server.ReviewSendGate.SetResult();
+    });
+
+    [Fact]
     public Task Send_shows_the_outcome_text_and_focus_goes_to_it() => OnUi(async () =>
     {
         var (window, shell) = await OnPage(1440);
@@ -84,5 +101,18 @@ public sealed class ReviewFixViewTests : FrameHost
         Assert.Contains("covers", sheet.Classes, StringComparer.Ordinal);
         Assert.False(window.Get<Border>("Page").IsEffectivelyEnabled);
         Assert.True(sheet.IsVisualAncestorOf(Named<TextBox>(window, "ReviewFixText")));
+    });
+
+    [Fact]
+    public Task Removing_a_comment_puts_focus_back_on_its_line() => OnUi(async () =>
+    {
+        var (window, shell) = await OnPage(1440);
+        var line = Assert.IsType<ReviewDiffLineViewModel>(FirstLine(window).DataContext);
+        shell.ReviewPage.Comment(line);
+        await Until(window, () => Visible(window, "ReviewCommentBox"), "the comment box never showed");
+
+        Named<Button>(window, "ReviewCommentRemove").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        await Until(window, () => Focused(window) is Control { Name: "ReviewDiffLine", Tag: string key } && string.Equals(key, line.Key, StringComparison.Ordinal), "focus never went back to the line");
     });
 }

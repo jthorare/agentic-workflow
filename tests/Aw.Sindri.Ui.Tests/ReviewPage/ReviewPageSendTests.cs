@@ -1,6 +1,8 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Reviews;
+using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Reviews;
@@ -12,6 +14,9 @@ namespace Aw.Sindri.Ui.Tests.ReviewPage;
 public sealed class ReviewPageSendTests
 {
     private const string File = "src/Api/A/A.Core/X.cs";
+    private const string Shifted = "@@ -10,3 +10,7 @@\n+var z = 0;\n var a = 1;\n-var b = 2;\n+var b = 3;\n+var c = 4;\n+var d = 5;\n+var e = 6;";
+    private const string Twin = "@@ -10,3 +10,9 @@\n var a = 1;\n+var x = 1;\n+var c = 4;\n+var y = 2;\n-var b = 2;\n+var b = 3;\n+var c = 4;\n+var d = 5;\n+var e = 6;";
+    private const string Gone = "@@ -10,3 +10,5 @@\n var a = 1;\n-var b = 2;\n+var b = 3;\n+var d = 5;\n+var e = 6;";
     private readonly ReviewPageFixture _f = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -149,6 +154,236 @@ public sealed class ReviewPageSendTests
         await next.SendReview("comment", Token);
 
         Assert.Equal(_f.Server.ReviewSends[0].Send, _f.Server.ReviewSends[1].Send);
+    }
+
+    [Fact]
+    public async Task A_retry_after_new_commits_does_not_say_GitHub_has_the_review()
+    {
+        var page = await _f.Opened(Token);
+        page.Draft.Body = "why";
+        Fail();
+        await page.SendReview("approve", Token);
+        var moved = ReviewPageFixture.Golden("full");
+        moved["pr"]!["head"]!["sha"] = new string('b', 40);
+        _f.Serve(moved);
+        await page.Open(ReviewPageFixture.Url, ReviewPageFixture.Repo, ReviewPageFixture.Number, Token);
+        Answer("already-sent");
+
+        await page.SendReview("approve", Token);
+
+        Assert.StartsWith("GitHub already has the review from your earlier press.", page.Draft.Outcome, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_later_try_that_did_arrive_is_not_left_to_post_twice()
+    {
+        var page = await _f.Opened(Token);
+        Fail();
+        page.Draft.Body = "v1";
+        await page.SendReview("comment", Token);
+        page.Draft.Body = "v2";
+        await page.SendReview("comment", Token);
+        Answer("already-sent");
+
+        await page.SendReview("comment", Token);
+
+        Assert.Equal((string.Empty, "GitHub already has this review."), (page.Draft.Body, page.Draft.Outcome));
+    }
+
+    [Fact]
+    public async Task A_read_of_the_preferences_that_fails_brings_no_other_draft_and_writes_over_none()
+    {
+        var store = new FailingPreferencesStore();
+        var page = await OpenedOn(new Preferences(store), ReviewPageFixture.Number);
+        page.Draft.Body = "for one";
+        await Open(page, ReviewPageFixture.Number + 1);
+        page.Draft.Body = "kept for two";
+        await page.SaveDraft();
+        var later = await OpenedOn(new Preferences(store), ReviewPageFixture.Number);
+        store.Fails = true;
+        await Open(later, ReviewPageFixture.Number + 1);
+
+        Assert.Equal(string.Empty, later.Draft.Body);
+        store.Fails = false;
+        later.Draft.Body = "new words";
+        await later.SaveDraft();
+        await Open(later, ReviewPageFixture.Number + 1);
+
+        Assert.Equal("kept for two\nnew words", later.Draft.Body);
+    }
+
+    [Fact]
+    public async Task Typing_is_saved_once_after_a_pause()
+    {
+        var store = new InMemoryPreferencesStore();
+        var preferences = new Preferences(store);
+        var page = await OpenedOn(preferences, ReviewPageFixture.Number);
+        await preferences.Flush();
+        var before = store.Writes;
+
+        page.Draft.Body = "a";
+        page.Draft.Body = "ab";
+        page.Draft.Body = "abc";
+        await preferences.Flush();
+        var during = store.Writes - before;
+        _f.Clock.Advance(TimeSpan.FromSeconds(1));
+        await preferences.Flush();
+
+        Assert.Equal((0, 1), (during, store.Writes - before));
+    }
+
+    [Fact]
+    public async Task Leaving_the_page_saves_what_was_typed_at_once()
+    {
+        var store = new InMemoryPreferencesStore();
+        var preferences = new Preferences(store);
+        var page = await OpenedOn(preferences, ReviewPageFixture.Number);
+        page.Draft.Body = "why";
+
+        page.Cancel();
+        await preferences.Flush();
+
+        var next = await OpenedOn(new Preferences(store), ReviewPageFixture.Number);
+        Assert.Equal("why", next.Draft.Body);
+    }
+
+    [Fact]
+    public async Task A_draft_stored_without_comments_is_read_and_nothing_else_is_lost()
+    {
+        var store = new InMemoryPreferencesStore();
+        await store.Write("""{"version":1,"reviewsDrafts":{"acme/api#2071":{"body":"half a review"}}}"""u8.ToArray(), Token);
+
+        var page = await OpenedOn(new Preferences(store), ReviewPageFixture.Number);
+
+        Assert.Equal("half a review", page.Draft.Body);
+    }
+
+    [Theory]
+    [InlineData(Shifted, 13)]
+    [InlineData(Twin, 15)]
+    public async Task A_comment_follows_its_line_and_not_another_one_with_the_same_text(string patch, int line)
+    {
+        var page = await _f.Opened(Token);
+        Write(page, 12, "why");
+
+        await Reread(page, patch);
+        await page.SendReview("comment", Token);
+
+        Assert.Equal([new ReviewCommentSend(File, line, "why")], Assert.Single(_f.Server.ReviewSends).Comments);
+    }
+
+    [Fact]
+    public async Task A_comment_whose_line_is_gone_is_listed_and_nothing_is_sent()
+    {
+        var page = await _f.Opened(Token);
+        Write(page, 12, "why");
+
+        await Reread(page, Gone);
+        await page.SendReview("comment", Token);
+
+        Assert.Empty(_f.Server.ReviewSends);
+        Assert.Equal("why", Assert.Single(page.Draft.Adrift).Body);
+    }
+
+    [Fact]
+    public async Task A_diff_that_could_not_be_read_loses_no_comment_and_says_why_nothing_was_sent()
+    {
+        var page = await _f.Opened(Token);
+        Write(page, 12, "why");
+        var json = ReviewPageFixture.Golden("full");
+        json["diff"]!["state"] = "error";
+        json["diff"]!["groups"] = new JsonArray();
+        _f.Serve(json);
+        await Open(page, ReviewPageFixture.Number);
+
+        await page.SendReview("approve", Token);
+
+        Assert.Empty(_f.Server.ReviewSends);
+        Assert.Empty(page.Draft.Adrift);
+        Assert.StartsWith("The diff couldn't be read", page.Draft.Outcome, StringComparison.Ordinal);
+        Assert.Equal("1 comment not sent yet", page.Draft.PendingText);
+    }
+
+    [Fact]
+    public async Task A_line_that_moves_while_the_send_is_on_its_way_leaves_no_copy_behind()
+    {
+        var page = await _f.Opened(Token);
+        Write(page, 12, "why");
+        _f.Server.ReviewSendGate = new TaskCompletionSource();
+        var send = page.SendReview("comment", Token);
+        await Reread(page, Shifted);
+
+        _f.Server.ReviewSendGate.SetResult();
+        await send;
+
+        Assert.Equal(string.Empty, page.Draft.PendingText);
+    }
+
+    [Fact]
+    public async Task A_second_comment_with_the_same_words_is_not_taken_for_the_one_that_arrived()
+    {
+        var page = await _f.Opened(Token);
+        Write(page, 11, "nit");
+        Fail();
+        await page.SendReview("comment", Token);
+        Write(page, 12, "nit");
+        Answer("already-sent");
+
+        await page.SendReview("comment", Token);
+
+        Assert.Null(Line(page, 11).Comment);
+        Assert.Equal("nit", Line(page, 12).Comment!.Body);
+    }
+
+    [Fact]
+    public async Task A_comment_stored_before_a_failed_read_comes_back()
+    {
+        var store = new FailingPreferencesStore();
+        var page = await OpenedOn(new Preferences(store), ReviewPageFixture.Number);
+        Write(page, 11, "why");
+        await page.SaveDraft();
+        var later = await OpenedOn(new Preferences(store), ReviewPageFixture.Number + 1);
+        store.Fails = true;
+        await Open(later, ReviewPageFixture.Number);
+
+        store.Fails = false;
+        later.Draft.Body = "more";
+        await later.SaveDraft();
+        await Open(later, ReviewPageFixture.Number);
+
+        Assert.Equal("why", Line(later, 11).Comment!.Body);
+    }
+
+    private async Task Reread(ReviewPageViewModel page, string patch)
+    {
+        var json = ReviewPageFixture.Golden("full");
+        json["pr"]!["head"]!["sha"] = new string('b', 40);
+        var file = json["diff"]!["groups"]!.AsArray().SelectMany(g => g!["files"]!.AsArray()).Single(f => string.Equals(f!["path"]!.GetValue<string>(), File, StringComparison.Ordinal));
+        file!["patch"] = patch;
+        _f.Serve(json);
+        await Open(page, ReviewPageFixture.Number);
+    }
+
+    private async Task<ReviewPageViewModel> OpenedOn(Preferences preferences, int number)
+    {
+        var page = new ReviewPageViewModel(_f.Server, _f.Memory, preferences, clock: _f.Clock) { IsWide = true };
+        await Open(page, number);
+        return page;
+    }
+
+    private static Task Open(ReviewPageViewModel page, int number) => page.Open(ReviewPageFixture.Url, ReviewPageFixture.Repo, number, Token);
+
+    private sealed class FailingPreferencesStore : IPreferencesStore
+    {
+        private readonly InMemoryPreferencesStore _inner = new();
+
+        public bool Fails { get; set; }
+
+        public string Location => _inner.Location;
+
+        public ValueTask<byte[]?> Read(CancellationToken cancellationToken) => Fails ? throw new IOException("made-up read failure") : _inner.Read(cancellationToken);
+
+        public ValueTask Write(byte[] contents, CancellationToken cancellationToken) => _inner.Write(contents, cancellationToken);
     }
 
     [Fact]

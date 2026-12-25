@@ -3,7 +3,10 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 /// <summary>The PR's text, the unsent review and its send (<see cref="ReviewPageViewModel"/>, continued; issue 3099).</summary>
 internal sealed partial class ReviewPageViewModel
 {
+    private static readonly TimeSpan _typingPause = TimeSpan.FromMilliseconds(500);
     private readonly Dictionary<string, ReviewDraftViewModel> _drafts = new(StringComparer.Ordinal);
+    private ReviewDraftViewModel? _unsaved;
+    private int _typed;
     private string _head = string.Empty;
 
     /// <summary>The shown PR's unsent review. A newer read of the page keeps it.</summary>
@@ -31,7 +34,8 @@ internal sealed partial class ReviewPageViewModel
             return;
         }
 
-        _ = Draft.On(line.Path, line);
+        var file = Diff.Groups.SelectMany(static g => g.Files).First(f => string.Equals(f.Path, line.Path, StringComparison.Ordinal));
+        _ = Draft.On(file, line, _head);
         Focus = new ReviewFocus(ReviewFocusRegion.Comment, line.Key);
     }
 
@@ -47,8 +51,17 @@ internal sealed partial class ReviewPageViewModel
         Focus = line is null ? Focus : new ReviewFocus(ReviewFocusRegion.DiffLine, line.Key);
     }
 
-    /// <summary>Removes an unsent comment.</summary>
-    internal void RemoveComment(ReviewDraftCommentViewModel comment) => Draft.Remove(comment);
+    /// <summary>Removes an unsent comment; focus goes back to its line.</summary>
+    internal void RemoveComment(ReviewDraftCommentViewModel comment)
+    {
+        var line = comment.On;
+        Draft.Remove(comment);
+        if (line is not null)
+        {
+            Focus = ReviewFocus.None;   // why: the same focus as before would not be noticed
+            Focus = new ReviewFocus(ReviewFocusRegion.DiffLine, line.Key);
+        }
+    }
 
     /// <summary>Sends the draft as one review. A press while one is on its way does nothing.</summary>
     /// <param name="verdict">approve, request-changes or comment.</param>
@@ -83,22 +96,67 @@ internal sealed partial class ReviewPageViewModel
         }
     }
 
+    /// <summary>Writes what was typed and not saved yet (leaving the page, the app ending).</summary>
+    internal Task SaveDraft() => _unsaved is { } draft ? KeepDraft(draft) : _preferences?.Flush() ?? Task.CompletedTask;
+
     private void BindDraft(string head)
     {
         _head = head;
         if (!_drafts.TryGetValue(PullKey, out var draft))
         {
-            draft = new ReviewDraftViewModel(PullKey, _storedDraft);
-            draft.Changed += (_, _) => _ = KeepDraft(draft);
+            draft = new ReviewDraftViewModel(PullKey, _storedDraft) { IsUnread = _viewedUnread };
+            draft.Changed += (_, _) => SaveSoon(draft);
             _drafts[PullKey] = draft;
+        }
+        else if (draft.IsUnread && !_viewedUnread)
+        {
+            draft.Recover(_storedDraft);
         }
 
         Draft = draft;
-        draft.Attach(Diff.Groups.SelectMany(static g => g.Files));
+        if (Diff.State is ReviewPanelState.Ready or ReviewPanelState.Empty)
+        {
+            draft.Attach(Diff.Groups.SelectMany(static g => g.Files), head);
+        }
+        else
+        {
+            draft.Detach();
+        }
+    }
+
+    // why: each write rewrites and syncs the whole preferences file, so typing waits for a pause
+    private void SaveSoon(ReviewDraftViewModel draft)
+    {
+        if (_unsaved is { } other && !ReferenceEquals(other, draft))
+        {
+            _ = KeepDraft(other);
+        }
+
+        _unsaved = draft;
+        _ = SaveAfterPause(++_typed);
+    }
+
+    private async Task SaveAfterPause(int turn)
+    {
+        await Task.Delay(_typingPause, Clock, CancellationToken.None).ConfigureAwait(true);
+        if (turn == _typed)
+        {
+            await SaveDraft().ConfigureAwait(true);
+        }
     }
 
     private Task KeepDraft(ReviewDraftViewModel draft)
     {
+        if (ReferenceEquals(_unsaved, draft))
+        {
+            _unsaved = null;
+        }
+
+        if (draft.IsUnread)
+        {
+            return Task.CompletedTask;
+        }
+
         var (key, stored) = (draft.Key, draft.Stored());
         return _preferences?.Update(p => p with { ReviewsDrafts = Platform.ReviewDraftPrefs.With(p.ReviewsDrafts, key, stored) }) ?? Task.CompletedTask;
     }

@@ -5,7 +5,8 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 /// <summary>An unsent comment on one line (issue 3099), shown under its line.</summary>
 internal sealed class ReviewDraftCommentViewModel : ObservableObject
 {
-    internal ReviewDraftCommentViewModel(ReviewDraftCommentPrefs stored) => (Path, Line, Code, Body) = (stored.Path, stored.Line, stored.Code, stored.Body);
+    internal ReviewDraftCommentViewModel(ReviewDraftCommentPrefs stored) =>
+        (Path, Line, Code, Body, Around, Head) = (stored.Path, stored.Line, stored.Code, stored.Body, stored.Around, stored.Head);
 
     /// <summary>The file.</summary>
     public string Path { get; }
@@ -15,6 +16,12 @@ internal sealed class ReviewDraftCommentViewModel : ObservableObject
 
     /// <summary>The line's text.</summary>
     public string Code { get; }
+
+    /// <summary>The text of its neighbours (<see cref="ReviewDraftCommentPrefs"/>).</summary>
+    internal string? Around { get; }
+
+    /// <summary>The head commit its line was last found at.</summary>
+    internal string? Head { get; set; }
 
     /// <summary>"src/A.cs:12".</summary>
     public string Place => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Path}:{Line}");
@@ -44,7 +51,7 @@ internal sealed class ReviewDraftCommentViewModel : ObservableObject
     /// <summary>The text changed.</summary>
     internal event EventHandler? Changed;
 
-    internal ReviewDraftCommentPrefs Stored() => new(Path, Line, Code, Body);
+    internal ReviewDraftCommentPrefs Stored() => new(Path, Line, Code, Body, Around, Head);
 
     /// <summary>Puts the comment under <paramref name="line"/>, or under none.</summary>
     internal void Put(ReviewDiffLineViewModel? line)
