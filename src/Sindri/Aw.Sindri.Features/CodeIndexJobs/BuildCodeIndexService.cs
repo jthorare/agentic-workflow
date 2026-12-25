@@ -1,3 +1,4 @@
+using Aw.CodeIndex.Core;
 using Aw.CodeIndex.Core.Facade;
 using Aw.CodeIndex.Core.Model;
 using Aw.CodeIndex.Core.Ports;
@@ -28,6 +29,12 @@ internal sealed class BuildCodeIndexService(CodeIndexJobScopes scopes, ICodeInde
         if (!RepoName.TryFrom(request.Repo, out var repo) || !CommitSha.TryFrom(request.Commit, out var commit))
         {
             return SindriErrors.InvalidInput.With("repo or commit: not a repo name or a 40-digit lower-case commit (fix: sindri jobs show on the job that started this)");
+        }
+
+        // asked when the job's turn comes, so a build queued before the key was set doesn't start
+        if (await scopes.Off(cancellationToken).ConfigureAwait(false))
+        {
+            return CodeIndexErrors.IndexOff.With($"{request.Repo}: no index is built (fix: set index.code.enabled: true in the profile)");
         }
 
         var scope = await scopes.Current(cancellationToken).ConfigureAwait(false);

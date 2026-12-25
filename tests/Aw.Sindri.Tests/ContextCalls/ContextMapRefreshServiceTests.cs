@@ -317,6 +317,17 @@ public sealed class ContextMapRefreshServiceTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task With_the_code_index_off_the_first_map_waits_for_no_index_gh6561()
+    {
+        _engine.Heads = [Head("a", "1")];
+        var service = await Service(context: false, indexed: false);
+        _outlooks.Disabled = true;
+
+        Assert.False((await Run(service)).Value.Idle);
+        _ = Assert.Single(_start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_removed_repo_alone_does_not_start_a_refresh()
     {
         Job(JobState.Succeeded, TimeSpan.FromHours(1), ("a", "1"), ("b", "2"));

@@ -140,6 +140,11 @@ internal sealed class CodeIndexCardViewModel(ISindriApi api, TimeProvider clock)
     // and a build queued "build queued"; everything else is "ok". A repo with no health row (a server that predates it) is not a look.
     private static string WordOf(List<(CodeIndexRepoView Repo, CodeIndexHealthView? Health)> views)
     {
+        if (views.Count > 0 && views.TrueForAll(static v => Is(v, "off")))
+        {
+            return Labels.CodeIndexOff;
+        }
+
         if (views.Exists(static v => v.Health?.NeedsLook == true))
         {
             return Labels.CodeIndexNeedsLook;
@@ -165,9 +170,9 @@ internal sealed class CodeIndexCardViewModel(ISindriApi api, TimeProvider clock)
 
     private static bool One(string state, params string[] words) => words.Contains(state, StringComparer.Ordinal);
 
-    // stale, building, waiting, queued and unbuildable override the file state; the other health states are the file's own.
+    // stale, building, waiting, queued, unbuildable and off override the file state; the other health states are the file's own.
     private static string StateOf(CodeIndexRepoView repo, CodeIndexHealthView? health) =>
-        health is { } h && One(h.State, "stale", "building", "waiting", "queued", "unbuildable") ? h.State : repo.State;
+        health is { } h && One(h.State, "stale", "building", "waiting", "queued", "unbuildable", "off") ? h.State : repo.State;
 
     private string Line(CodeIndexRepoView repo, CodeIndexHealthView? health)
     {

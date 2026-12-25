@@ -3,6 +3,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Jobs;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Testing;
 
@@ -281,6 +282,17 @@ public sealed class SetupFactsTests
         Assert.Equal((MapPhase.Building, MapStage.Index), (map.Phase, map.Stage));
         Assert.Equal(new SetupProgress(7000, 15223, "files"), map.Progress);
         Assert.Equal(SetupState.Running, Assert.Single(map.Items.Lines).State);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Map_step_says_nothing_of_an_index_job_while_the_code_index_is_off_gh6561()
+    {
+        await using var rig = new SetupFactsRig();
+        var loaded = SetupFactsRig.ProfileWithRepos();
+        await rig.Approve(loaded with { Profile = loaded.Profile with { Index = new IndexSettings(Code: new CodeSettings(Enabled: false)) } });
+        rig.IndexJob("demo", JobState.Failed, ["snapshot"]);
+
+        Assert.Equal(MapPhase.NotBuilt, (await rig.Facts.Map(Token)).Value.Phase);
     }
 
     [Fact, Trait("Lane", "unit")]

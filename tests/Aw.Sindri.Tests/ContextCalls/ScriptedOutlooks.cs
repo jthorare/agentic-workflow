@@ -18,6 +18,9 @@ internal sealed class ScriptedOutlooks : IIndexOutlooks
     /// <summary>When set, the read fails with it.</summary>
     internal Error? Failure { get; set; }
 
+    /// <summary>Whether the code index reads as off.</summary>
+    internal bool Disabled { get; set; }
+
     /// <summary>How many holds were read.</summary>
     internal int Reads { get; private set; }
 
@@ -33,6 +36,8 @@ internal sealed class ScriptedOutlooks : IIndexOutlooks
             static r => r, r => new IndexOutlookDetail(ByRepo.GetValueOrDefault(r, All), RepoWait.None, RetryAt: null), StringComparer.Ordinal);
         return ValueTask.FromResult(Results.Success(answer));
     }
+
+    public ValueTask<bool> Off(CancellationToken cancellationToken) => ValueTask.FromResult(Disabled);
 
     public ValueTask<Result<IReadOnlyDictionary<string, string>>> IndexCommits(IReadOnlyList<string> repos, CancellationToken cancellationToken)
     {

@@ -27,6 +27,11 @@ internal sealed class EmbedCodeIndexService(CodeIndexJobScopes scopes, ICodeInde
             return SindriErrors.InvalidInput.With("repo: not a repo name (fix: sindri jobs show on the job that started this)");
         }
 
+        if (await scopes.Off(cancellationToken).ConfigureAwait(false))
+        {
+            return CodeIndexErrors.IndexOff.With($"{request.Repo}: nothing is embedded (fix: set index.code.enabled: true in the profile)");
+        }
+
         var scope = await scopes.Current(cancellationToken).ConfigureAwait(false);
         if (scope.IsError)
         {

@@ -16,6 +16,9 @@ public sealed class NoIndexOutlooks : IIndexOutlooks
     }
 
     /// <inheritdoc/>
+    public ValueTask<bool> Off(CancellationToken cancellationToken) => ValueTask.FromResult(false);
+
+    /// <inheritdoc/>
     public ValueTask<Result<IReadOnlyDictionary<string, string>>> IndexCommits(IReadOnlyList<string> repos, CancellationToken cancellationToken)
     {
         IReadOnlyDictionary<string, string> none = new Dictionary<string, string>(StringComparer.Ordinal);
