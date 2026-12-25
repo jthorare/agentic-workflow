@@ -9,6 +9,16 @@
        the Finished and Hidden folds (on Projects only), and the key hints. As the page narrows, Agents goes first, then Items and the legacy health reason
        (the col-* styles below, set from ShowsAgents and ShowsWide). Add opens the Add project sheet. Every named line is a Border wrapper (a TextBlock's peer
        ignores AutomationProperties.Name). -->
+  <UserControl.Resources>
+    <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="{StaticResource Color.Surface1}" />
+    <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="{StaticResource Color.Surface2}" />
+    <Thickness x:Key="ExpanderHeaderBorderThickness">0</Thickness>
+    <Thickness x:Key="ExpanderHeaderPadding">24,0</Thickness>
+    <x:Double x:Key="ExpanderMinHeight">28</x:Double>
+    <SolidColorBrush x:Key="ExpanderContentBackground" Color="Transparent" />
+    <Thickness x:Key="ExpanderContentDownBorderThickness">0</Thickness>
+    <Thickness x:Key="ExpanderContentPadding">0</Thickness>
+  </UserControl.Resources>
   <UserControl.Styles>
     <Style Selector="ItemsControl.rows">
       <Setter Property="ItemTemplate">
@@ -55,6 +65,39 @@
       <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <!-- Finished and Hidden folds (#2973): match Button.group-head (Surface1, 28 px, 24 px inset, no border) and keep their rows flush on the same grid (no box, no 16 px inset). -->
+    <Style Selector="Expander.projects-fold">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="Expander.projects-fold /template/ ToggleButton#ExpanderHeader, Expander.projects-fold:expanded /template/ ToggleButton#ExpanderHeader">
+      <Setter Property="Height" Value="{StaticResource Row.GroupHeader}" />
+      <Setter Property="MinHeight" Value="{StaticResource Row.GroupHeader}" />
+      <Setter Property="Padding" Value="{StaticResource Row.Inset.Thickness}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <Style Selector="Expander.projects-fold:pointerover /template/ ToggleButton#ExpanderHeader, Expander.projects-fold /template/ ToggleButton#ExpanderHeader:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Hover}" />
+    </Style>
+    <Style Selector="Expander.projects-fold /template/ ToggleButton#ExpanderHeader:pressed">
+      <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Pressed}" />
+    </Style>
+    <Style Selector="Expander.projects-fold /template/ ToggleButton#ExpanderHeader /template/ Border#ExpandCollapseChevronBorder">
+      <Setter Property="Width" Value="20" />
+      <Setter Property="Height" Value="20" />
+      <Setter Property="Margin" Value="0" />
+    </Style>
+    <Style Selector="Expander.projects-fold /template/ Border#ExpanderContent, Expander.projects-fold:expanded /template/ Border#ExpanderContent">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="0" />
     </Style>
     <Style Selector="Border.skeleton-row">
       <Setter Property="Height" Value="{StaticResource Row.Height.Comfortable}" />
@@ -288,23 +331,23 @@
       </ItemsControl>
     </StackPanel>
 
-    <Expander x:Name="ProjectsFinished" DataContext="{Binding Finished}" x:DataType="pvm:ProjectFoldViewModel" IsVisible="{Binding IsVisible}"
+    <Expander x:Name="ProjectsFinished" Classes="projects-fold" DataContext="{Binding Finished}" x:DataType="pvm:ProjectFoldViewModel" IsVisible="{Binding IsVisible}"
               IsExpanded="{Binding IsOpen, Mode=TwoWay}" TemplateApplied="OnFoldTemplate" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Heading}">
       <Expander.Header>
-        <Grid ColumnDefinitions="Auto,*" x:DataType="pvm:ProjectFoldViewModel">
-          <TextBlock Classes="body muted" Text="{Binding Heading}" />
-          <TextBlock Grid.Column="1" Classes="caption" Foreground="{DynamicResource Brush.InkSubtle}" HorizontalAlignment="Right" Text="{Binding Why}" />
+        <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center" x:DataType="pvm:ProjectFoldViewModel">
+          <TextBlock Classes="caption" Foreground="{DynamicResource Brush.InkMuted}" FontWeight="Medium" VerticalAlignment="Center" Text="{Binding Heading}" />
+          <TextBlock Grid.Column="1" Classes="caption subtle" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding Why}" TextTrimming="CharacterEllipsis" />
         </Grid>
       </Expander.Header>
       <ItemsControl Classes="rows" ItemsSource="{Binding Cards}" />
     </Expander>
 
-    <Expander x:Name="ProjectsHidden" DataContext="{Binding Hidden}" x:DataType="pvm:ProjectFoldViewModel" IsVisible="{Binding IsVisible}"
+    <Expander x:Name="ProjectsHidden" Classes="projects-fold" DataContext="{Binding Hidden}" x:DataType="pvm:ProjectFoldViewModel" IsVisible="{Binding IsVisible}"
               IsExpanded="{Binding IsOpen, Mode=TwoWay}" TemplateApplied="OnFoldTemplate" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Heading}">
       <Expander.Header>
-        <Grid ColumnDefinitions="Auto,*" x:DataType="pvm:ProjectFoldViewModel">
-          <TextBlock Classes="body muted" Text="{Binding Heading}" />
-          <TextBlock Grid.Column="1" Classes="caption" Foreground="{DynamicResource Brush.InkSubtle}" HorizontalAlignment="Right" Text="{Binding Why}" />
+        <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center" x:DataType="pvm:ProjectFoldViewModel">
+          <TextBlock Classes="caption" Foreground="{DynamicResource Brush.InkMuted}" FontWeight="Medium" VerticalAlignment="Center" Text="{Binding Heading}" />
+          <TextBlock Grid.Column="1" Classes="caption subtle" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding Why}" TextTrimming="CharacterEllipsis" />
         </Grid>
       </Expander.Header>
       <ItemsControl Classes="rows" ItemsSource="{Binding Cards}" />
