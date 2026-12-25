@@ -70,6 +70,20 @@ internal sealed partial class ShellViewModel
         return true;
     }
 
+    // the open board's repo, asked when the palette opens: the board's own view model is made after the palette
+    private string? HeldBoardRepo() => Board.Repo;
+
+    // The palette's cards (issue 6445): the ones the board has read, those its filter hides too.
+    private List<BoardCardViewModel> HeldCards() => [.. Board.Columns.SelectMany(static column => column.All)];
+
+    private void OpenHeldCard(BoardCardViewModel card)
+    {
+        if (OpenBoard())
+        {
+            Board.SelectCard(card);
+        }
+    }
+
     // V flips Work between the board and the list (outside a sheet). On the board the list's keys (J, K, Enter, /, Y and the Sindri / Linear switch's L)
     // have no row to act on, so they are swallowed even when focus is in a side sheet (so / never opens the hidden Queue filter and L never flips the hidden Linear switch).
     private bool BoardKeyPressed(string key, bool inSheet)

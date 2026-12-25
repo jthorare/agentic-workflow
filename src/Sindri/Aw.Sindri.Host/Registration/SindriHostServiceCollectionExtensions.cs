@@ -29,6 +29,7 @@ internal static class SindriHostServiceCollectionExtensions
         .AddSingleton<Endpoints.IRunFencing, Mcp.RunFencing>()   // and a run's outcome sentence
         .AddSingleton<Endpoints.IMemoryFencing, Mcp.MemoryFencing>()   // a session memory read is fenced like the memory tools answers
         .AddSingleton<Endpoints.ITodoFencing, Mcp.TodoFencing>()   // a session's todo text, a piped CLI's and the ledger's todo events are fenced (todo spec §4.4)
+        .AddSingleton<Endpoints.ISessionFencing, Mcp.SessionFencing>()   // a session's titles are fenced like on the board
         .AddSingleton<Endpoints.IReviewFencing, Mcp.ReviewFencing>()   // a session's Reviews list is fenced the same way
         .AddSingleton<Endpoints.IProposalFencing, Mcp.ProposalFencing>()   // a proposal's text is model output (#4219)
         .AddSingleton<Endpoints.IWorkflowWaitFencing, Mcp.WorkflowWaitFencing>()
