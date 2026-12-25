@@ -6,7 +6,7 @@ namespace Aw.Sindri.Ui.ViewModels;
 internal static partial class Labels
 {
     /// <summary>The line when no card waits.</summary>
-    internal const string BoardTopNobody = "Nothing needs you";
+    public const string BoardTopNobody = "Nothing needs you";
 
     /// <summary>The button of a question.</summary>
     internal const string BoardTopAnswer = "Answer";
@@ -21,7 +21,7 @@ internal static partial class Labels
     internal const string BoardTopLeftBehind = " is left behind";
 
     /// <summary>The name of the menu button.</summary>
-    internal const string BoardTopMenuName = "More board actions";
+    public const string BoardTopMenuName = "More board actions";
 
     /// <summary>After the title: the question.</summary>
     internal static string BoardTopAsks(string question) => " asks: " + question;
