@@ -395,6 +395,9 @@
                                 <!-- The status the server made -->
                                 <boardViews:BoardCardLine x:Name="BoardCardLine" IsVisible="{Binding HasServedStatus}" />
 
+                                <!-- Its parent and its subtasks: one quiet line -->
+                                <TextBlock Classes="board-card-status" Text="{Binding Family.Line}" IsVisible="{Binding Family.HasLine}" TextWrapping="Wrap" />
+
                                 <!-- Live Status Line -->
                                 <TextBlock Classes="board-card-status" Classes.active="{Binding IsStatusActive}" Classes.waiting="{Binding IsStatusWaiting}"
                                            Classes.failed="{Binding IsStatusFailed}" Classes.ok="{Binding IsStatusOk}" Classes.done="{Binding IsStatusDone}"
