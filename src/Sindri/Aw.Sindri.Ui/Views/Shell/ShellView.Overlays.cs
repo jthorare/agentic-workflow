@@ -27,7 +27,7 @@ internal sealed partial class ShellView
             return false;
         }
 
-        if (MateByKey(e, shell) || QuickAddByKey(e))
+        if (UnderTour(e, shell) || MateByKey(e, shell) || QuickAddByKey(e))
         {
             return true;
         }
@@ -50,6 +50,10 @@ internal sealed partial class ShellView
 
         return OpenSettingsByKey(e, shell);
     }
+
+    // The tour covers the window: the Mate and quick-add chords are swallowed rather than opening a layer under it (#6111).
+    private static bool UnderTour(KeyEventArgs e, ShellViewModel shell) =>
+        shell.Tour.IsOpen && e.Key is Key.M or Key.N && e.KeyModifiers == (_command | KeyModifiers.Shift);
 
     // Cmd+Shift+M (Ctrl+Shift+M off macOS) opens and closes the Centralized Mate's drawer, from any page and from inside its own terminal (Boards PR 8).
     private static bool MateByKey(KeyEventArgs e, ShellViewModel shell) =>

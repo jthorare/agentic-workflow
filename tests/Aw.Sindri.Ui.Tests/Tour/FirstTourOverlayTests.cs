@@ -85,6 +85,22 @@ public sealed class FirstTourOverlayTests : IDisposable
         return focused is not null && (focused == card || card.IsVisualAncestorOf(focused));
     }
 
+    [Theory]
+    [InlineData(Key.M, PhysicalKey.M)]
+    [InlineData(Key.N, PhysicalKey.N)]
+    public Task The_Mate_and_quick_add_chords_open_nothing_under_the_tour(Key key, PhysicalKey physical) => OnUi(async () =>
+    {
+        var (window, shell) = await Connected();
+        shell.OpenTour();
+        Settle(window);
+        var command = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+
+        window.KeyPress(key, command | RawInputModifiers.Shift, physical, keySymbol: null);
+        Settle(window);
+
+        Assert.Equal((true, false, false), (shell.Tour.IsOpen, shell.Mate.IsOpen, shell.QuickAdd.IsOpen));
+    });
+
     [Fact]
     public Task Opening_the_tour_shows_step_one_and_keys_walk_all_five_steps_to_Done() => OnUi(async () =>
     {
