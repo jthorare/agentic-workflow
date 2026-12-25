@@ -141,7 +141,7 @@ internal sealed class SqliteGraphStore(ContextDatabase database, ContextStoreSet
         var upgraded = await SqliteQueries.One(session, new SqlStatement(GraphSql.HasReviewColumns), GraphRows.Id, cancellationToken).ConfigureAwait(false);
         return upgraded.IsError
             ? upgraded.Error
-            : await SqliteQueries.List(session, new SqlStatement(upgraded.Value > 0 ? GraphSql.SelectOverrides : GraphSql.SelectOverridesBefore0004), GraphRows.Override, cancellationToken).ConfigureAwait(false);
+            : await SqliteQueries.List(session, new SqlStatement(upgraded.Value > 0 ? GraphSql.SelectOverrides : GraphSql.SelectOverridesBefore0004), GraphRows.Override(new GraphPool()), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>A read-only session when the file exists and has the graph tables; null for 'no map yet'.</summary>
