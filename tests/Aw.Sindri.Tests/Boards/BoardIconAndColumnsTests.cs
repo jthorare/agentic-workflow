@@ -100,20 +100,21 @@ public sealed class BoardIconAndColumnsTests
     [Fact(Timeout = 120_000), Trait("Lane", "integration")]
     public async Task Http_sets_board_icon_and_updates_columns_preserving_workflows_and_attribution()
     {
-        await using var host = await JobHost.Start(Token);
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await JobHost.Start(ct);
         LaunchSecrets.Write(host.App.Services.GetRequiredService<LauncherOptions>().SecretsDirectory, LaunchId.From(Launch), "proof");
-        await BuiltViews.Wait(host.App.Services, Token);
-        await SeedWorkflow(host, "WF-00000000000000000000000000006105", "bug-to-pr", Token);
+        await BuiltViews.Wait(host.App.Services, ct);
+        await SeedWorkflow(host, "WF-00000000000000000000000000006105", "bug-to-pr", ct);
 
-        var boardId = await CreateBoard(host, "Flow Board", Token);
-        _ = await PostOk(host, "/sindri/board-cards", $$"""{"board":"{{boardId}}","title":"Keep me","column":"In Progress","localKey":"keep-1"}""", Token);
-        var bindingBody = await PostOk(host, $"/sindri/boards/{boardId}/bindings", """{"column":"In Progress","event":"enter","workflow":"bug-to-pr","outcomeDestination":"In Review"}""", Token);
+        var boardId = await CreateBoard(host, "Flow Board", ct);
+        _ = await PostOk(host, "/sindri/board-cards", $$"""{"board":"{{boardId}}","title":"Keep me","column":"In Progress","localKey":"keep-1"}""", ct);
+        var bindingBody = await PostOk(host, $"/sindri/boards/{boardId}/bindings", """{"column":"In Progress","event":"enter","workflow":"bug-to-pr","outcomeDestination":"In Review"}""", ct);
         var bindingId = JsonDocument.Parse(bindingBody).RootElement.GetProperty("binding").GetProperty("id").GetString();
 
-        var iconBody = await PostOk(host, $"/sindri/boards/{boardId}/layout", """{"setIcon":true,"icon":"🚀"}""", Token);
+        var iconBody = await PostOk(host, $"/sindri/boards/{boardId}/layout", """{"setIcon":true,"icon":"🚀"}""", ct);
         Assert.Equal("🚀", JsonDocument.Parse(iconBody).RootElement.GetProperty("board").GetProperty("icon").GetString());
 
-        var colsBody = await PostOk(host, $"/sindri/boards/{boardId}/layout", """{"columns":["Backlog","To Do","Building","QA","Done"],"renames":{"In Progress":"Building","In Review":"QA"}}""", Token);
+        var colsBody = await PostOk(host, $"/sindri/boards/{boardId}/layout", """{"columns":["Backlog","To Do","Building","QA","Done"],"renames":{"In Progress":"Building","In Review":"QA"}}""", ct);
         string?[] cols = [.. JsonDocument.Parse(colsBody).RootElement.GetProperty("board").GetProperty("columns").EnumerateArray().Select(static e => e.GetString())];
         Assert.Equal(["Backlog", "To Do", "Building", "QA", "Done"], cols, StringComparer.Ordinal);
 
@@ -124,40 +125,41 @@ public sealed class BoardIconAndColumnsTests
         var savedBinding = JsonDocument.Parse(bindingsRead.Body).RootElement.GetProperty("bindings")[0];
         Assert.Equal((bindingId, "Building", "QA", "bug-to-pr"), (savedBinding.GetProperty("id").GetString(), savedBinding.GetProperty("column").GetString(), savedBinding.GetProperty("outcomeDestination").GetString(), savedBinding.GetProperty("workflow").GetString()));
 
-        var saveAgain = await PostOk(host, $"/sindri/boards/{boardId}/bindings", """{"column":"Building","event":"enter","workflow":"bug-to-pr","outcomeDestination":"QA"}""", Token);
+        var saveAgain = await PostOk(host, $"/sindri/boards/{boardId}/bindings", """{"column":"Building","event":"enter","workflow":"bug-to-pr","outcomeDestination":"QA"}""", ct);
         Assert.Equal(bindingId, JsonDocument.Parse(saveAgain).RootElement.GetProperty("binding").GetProperty("id").GetString());
 
-        _ = await PostOk(host, $"/sindri/boards/{boardId}/layout", """{"columns":["Backlog","To Do","In Progress","Building","QA","Done"]}""", Token);
-        var onNewColumn = await PostOk(host, $"/sindri/boards/{boardId}/bindings", """{"column":"In Progress","event":"enter","workflow":"bug-to-pr","outcomeDestination":"QA"}""", Token);
+        _ = await PostOk(host, $"/sindri/boards/{boardId}/layout", """{"columns":["Backlog","To Do","In Progress","Building","QA","Done"]}""", ct);
+        var onNewColumn = await PostOk(host, $"/sindri/boards/{boardId}/bindings", """{"column":"In Progress","event":"enter","workflow":"bug-to-pr","outcomeDestination":"QA"}""", ct);
         Assert.NotEqual(bindingId, JsonDocument.Parse(onNewColumn).RootElement.GetProperty("binding").GetProperty("id").GetString(), StringComparer.Ordinal);
 
         var boardRead = await host.Http.Ask(Get($"/sindri/boards/{boardId}", JobHost.Human(host)));
         Assert.Equal("Building", JsonDocument.Parse(boardRead.Body).RootElement.GetProperty("board").GetProperty("cards")[0].GetProperty("card").GetProperty("column").GetString());
 
-        var events = (await host.App.Services.GetRequiredService<ILedgerStore>().ReadAfter(0, 1000, Token)).Value;
+        var events = (await host.App.Services.GetRequiredService<ILedgerStore>().ReadAfter(0, 1000, ct)).Value;
         Assert.Contains(events, static e => string.Equals(e.Envelope.Type, EventTypes.BoardLayoutUpdated, StringComparison.Ordinal) && string.Equals(e.Envelope.Actor, "session:launch:" + Launch, StringComparison.Ordinal));
     }
 
     [Fact(Timeout = 60_000), Trait("Lane", "integration")]
     public async Task Mcp_board_set_icon_sets_clears_fences_and_refuses_too_long_icon()
     {
-        await using var host = await JobHost.Start(Token);
-        await BuiltViews.Wait(host.App.Services, Token);
-        await using var mcp = await McpSession.Open(host, "alpha", Token);
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await JobHost.Start(ct);
+        await BuiltViews.Wait(host.App.Services, ct);
+        await using var mcp = await McpSession.Open(host, "alpha", ct);
 
-        var created = await mcp.Call("board_create", """{"name":"MCP Icon Board"}""", Token);
+        var created = await mcp.Call("board_create", """{"name":"MCP Icon Board"}""", ct);
         Assert.NotEqual(true, created.IsError);
         var boardId = created.StructuredContent!.Value.GetProperty("board").GetProperty("id").GetString()!;
 
-        var mcpIcon = await mcp.Call("board_set_icon", $$"""{"board":"{{boardId}}","icon":"⚡"}""", Token);
+        var mcpIcon = await mcp.Call("board_set_icon", $$"""{"board":"{{boardId}}","icon":"⚡"}""", ct);
         Assert.NotEqual(true, mcpIcon.IsError);
         Assert.StartsWith(Fence, mcpIcon.StructuredContent!.Value.GetProperty("board").GetProperty("icon").GetString(), StringComparison.Ordinal);
 
-        var mcpClear = await mcp.Call("board_set_icon", $$"""{"board":"{{boardId}}","icon":""}""", Token);
+        var mcpClear = await mcp.Call("board_set_icon", $$"""{"board":"{{boardId}}","icon":""}""", ct);
         Assert.NotEqual(true, mcpClear.IsError);
         Assert.False(mcpClear.StructuredContent!.Value.GetProperty("board").TryGetProperty("icon", out _));
 
-        var mcpTooLong = await mcp.Call("board_set_icon", $$"""{"board":"{{boardId}}","icon":"12345678901234567"}""", Token);
+        var mcpTooLong = await mcp.Call("board_set_icon", $$"""{"board":"{{boardId}}","icon":"12345678901234567"}""", ct);
         Assert.Equal(true, mcpTooLong.IsError);
     }
 
