@@ -22,6 +22,12 @@ internal sealed class ContextMapWorld : Canvas
 
     private ContextMapViewModel? _watched;
 
+    /// <summary>Initializes a new instance of the <see cref="ContextMapWorld"/> class.</summary>
+    public ContextMapWorld()
+    {
+        ActualThemeVariantChanged += (_, _) => Rebuild();   // the brushes are set on the children, so a theme switch builds them again
+    }
+
     static ContextMapWorld()
     {
         _ = MapProperty.Changed.AddClassHandler<ContextMapWorld>((w, _) => w.Rebuild());
