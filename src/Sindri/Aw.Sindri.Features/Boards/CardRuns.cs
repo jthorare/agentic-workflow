@@ -68,7 +68,7 @@ internal static class CardRuns
         var read = progress?.Runs is { } kept
             ? await kept.WithAgent(views, cancellationToken).ConfigureAwait(false)
             : await CardRunIndex.FreshWithAgent(views, cancellationToken).ConfigureAwait(false);
-        return read.IsError ? FrozenSet<string>.Empty : read.Value;
+        return read.IsError ? [] : read.Value;
     }
 
     // says of each failed run on a done card whether it is old news or a failure of what Done started
