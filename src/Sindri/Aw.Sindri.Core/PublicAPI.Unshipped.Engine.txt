@@ -234,6 +234,7 @@ Aw.Sindri.Core.Worktrees.WorktreeAccess.Repos(System.Threading.CancellationToken
 const Aw.Sindri.Core.Setup.RepoHookState.PrePushMarker = "# aw-sindri pre-push guard (LN-LCH1)" -> string!
 Aw.Sindri.Core.Setup.RepoHookState.OwnPrePush.get -> bool
 Aw.Sindri.Core.Setup.RepoHookState.OwnPrePush.init -> void
+Aw.Sindri.Core.Graph.Blocks.ICardAgentLinks
 Aw.Sindri.Core.Launch.LaunchRequest.EarlierSessions.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.LaunchId>?
 Aw.Sindri.Core.Launch.LaunchRequest.EarlierSessions.init -> void
 const Aw.Sindri.Core.Launch.LaunchFiles.BackgroundSinceSuffix = ".background-since" -> string!
@@ -247,9 +248,11 @@ Aw.Sindri.Core.Launches.IWaitingSteps
 Aw.Sindri.Core.Launches.IWaitingSteps.Sweep(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
 Aw.Sindri.Core.Events.WorkflowNotifyPayload.Waiting.get -> bool
 Aw.Sindri.Core.Events.WorkflowNotifyPayload.Waiting.init -> void
+Aw.Sindri.Core.Events.WorkflowNotifyPayload.Item.get -> int
+Aw.Sindri.Core.Events.WorkflowNotifyPayload.Item.init -> void
 Aw.Sindri.Core.Profile.WorkflowSettings.WaitingNoticeMinutes.get -> int?
 Aw.Sindri.Core.Profile.WorkflowSettings.WaitingNoticeMinutes.init -> void
-static Aw.Sindri.Core.NeedsYou.NeedsYouRowIds.WorkflowWaiting(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node) -> Aw.Sindri.Core.Ids.NeedsYouRowId
+static Aw.Sindri.Core.NeedsYou.NeedsYouRowIds.WorkflowWaiting(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int item = 0) -> Aw.Sindri.Core.Ids.NeedsYouRowId
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.HalfMade(string! path) -> string?
 const Aw.Sindri.Core.Profile.ProfileRules.MaxAgentRules = 4000 -> int
 Aw.Sindri.Core.Profile.RepoWorkflowSettings.AgentRules.get -> string?
@@ -311,6 +314,25 @@ Aw.Sindri.Core.Launches.LaunchRevival.SweepSilent(Aw.Sindri.Core.Views.IViewRead
 Aw.Sindri.Core.Launches.LaunchRevival.Revive(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<long>!>
 static Aw.Sindri.Core.NeedsYou.NeedsYouRowIds.AgentBack(Aw.Sindri.Core.Launch.LaunchId launch) -> Aw.Sindri.Core.Ids.NeedsYouRowId
 static Aw.Sindri.Core.NeedsYou.NeedsYouRows.ForAgentBack(Aw.Sindri.Core.Events.LaunchReturned! back, System.DateTimeOffset since) -> Aw.Kernel.Result<Aw.Sindri.Core.NeedsYou.NeedsYouRow!>!
+Aw.Sindri.Core.Graph.Blocks.CardAgentStart
+Aw.Sindri.Core.Graph.Blocks.CardAgentStart.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.CardAgentStart!
+Aw.Sindri.Core.Graph.Blocks.CardAgentStart.CardAgentStart(Aw.Sindri.Core.Launch.LaunchId Launch, Aw.Sindri.Core.Launch.AgentId Agent, string! Checkout, string! Branch) -> void
+Aw.Sindri.Core.Graph.Blocks.CardAgentStart.Launch.get -> Aw.Sindri.Core.Launch.LaunchId
+Aw.Sindri.Core.Graph.Blocks.CardAgentStart.Launch.init -> void
+Aw.Sindri.Core.Graph.Blocks.CardAgentStart.Agent.get -> Aw.Sindri.Core.Launch.AgentId
+Aw.Sindri.Core.Graph.Blocks.CardAgentStart.Agent.init -> void
+Aw.Sindri.Core.Graph.Blocks.CardAgentStart.Checkout.get -> string!
+Aw.Sindri.Core.Graph.Blocks.CardAgentStart.Checkout.init -> void
+Aw.Sindri.Core.Graph.Blocks.CardAgentStart.Branch.get -> string!
+Aw.Sindri.Core.Graph.Blocks.CardAgentStart.Branch.init -> void
+Aw.Sindri.Core.Graph.Blocks.CardAgentStart.Deconstruct(out Aw.Sindri.Core.Launch.LaunchId Launch, out Aw.Sindri.Core.Launch.AgentId Agent, out string! Checkout, out string! Branch) -> void
+Aw.Sindri.Core.Graph.Blocks.CardAgentStart.Equals(Aw.Sindri.Core.Graph.Blocks.CardAgentStart? other) -> bool
+override Aw.Sindri.Core.Graph.Blocks.CardAgentStart.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Blocks.CardAgentStart.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Blocks.CardAgentStart.ToString() -> string!
+static Aw.Sindri.Core.Graph.Blocks.CardAgentStart.operator !=(Aw.Sindri.Core.Graph.Blocks.CardAgentStart? left, Aw.Sindri.Core.Graph.Blocks.CardAgentStart? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.CardAgentStart.operator ==(Aw.Sindri.Core.Graph.Blocks.CardAgentStart? left, Aw.Sindri.Core.Graph.Blocks.CardAgentStart? right) -> bool
+Aw.Sindri.Core.Graph.Blocks.ICardAgentLinks.Link(Aw.Sindri.Core.Graph.Runs.WorkflowRun! run, Aw.Sindri.Core.Graph.Blocks.CardAgentStart! start, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 Aw.Sindri.Core.Profile.WorkflowAgentSettings.MinFreeMemory.get -> string?
 Aw.Sindri.Core.Profile.WorkflowAgentSettings.MinFreeMemory.init -> void
 Aw.Sindri.Core.Launch.MemoryWaits
