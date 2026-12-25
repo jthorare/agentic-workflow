@@ -25,7 +25,7 @@ internal sealed class GitWorktreeChanges : IWorktreeChanges
 
     // why: a plain 'git status' refreshes and rewrites the index, which would move the stamp (it holds the index time) and make every read cause the next one. The option is a global one, so it goes before the subcommand
     private static Task<GitRun> Git(string path, string[] args, CancellationToken cancellationToken) =>
-        GitProcess.Run(path, ["--no-optional-locks", .. args], cancellationToken, hardened: true);
+        GitProcess.RunKeepingSystemConfig(path, ["--no-optional-locks", .. args], cancellationToken);
 
     // The index file moves on 'git add', a commit and a checkout. A tree with no readable index, or one git can't locate, counts as 0 and the folder time stands alone.
     private static async Task<long> IndexTicks(string path, CancellationToken cancellationToken)

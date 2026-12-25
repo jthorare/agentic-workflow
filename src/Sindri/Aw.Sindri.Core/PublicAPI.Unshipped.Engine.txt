@@ -249,3 +249,11 @@ static Aw.Sindri.Core.Boards.NewCardWake.operator ==(Aw.Sindri.Core.Boards.NewCa
 Aw.Sindri.Core.Boards.ICardWakes.Requeue(string! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Boards.NewCardWake.Source.get -> string!
 Aw.Sindri.Core.Boards.NewCardWake.Source.init -> void
+Aw.Sindri.Core.Launches.LaunchEndFile
+const Aw.Sindri.Core.Launches.LaunchEndFile.Unsupervised = "unsupervised" -> string!
+static Aw.Sindri.Core.Launches.LaunchEndFile.PathFor(string! sindriHome, Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+static Aw.Sindri.Core.Launches.LaunchRules.Lease.get -> System.TimeSpan
+Aw.Sindri.Core.Connections.GitHubHosts
+static Aw.Sindri.Core.Connections.GitHubHosts.IsGitHubCom(string? host) -> bool
+Aw.Sindri.Core.Worktrees.WorktreeAccess.Repos(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<(string! Name, string! Root)>!>
+Aw.Sindri.Core.Worktrees.IWorktreeInspector.HalfMade(string! path) -> string?
