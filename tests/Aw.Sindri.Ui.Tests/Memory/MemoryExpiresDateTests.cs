@@ -1,8 +1,9 @@
+using System.Globalization;
 using Aw.Kernel.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Memory;
 
-/// <summary>#3244: Memory Expires reads date words ("Dec 5", "next fri", "2026-12-05") live, disables Write on bad input, and sends UTC midnight.</summary>
+/// <summary>#3244: Memory Expires reads date words ("Dec 5", "next fri", "2026-12-05") against the local day, disables Write on bad input, and sends the start of that day (UTC midnight, or the local one where that is later).</summary>
 [Lane(TestLane.Unit)]
 public sealed class MemoryExpiresDateTests
 {
@@ -83,20 +84,23 @@ public sealed class MemoryExpiresDateTests
         Assert.Equal("That expiry has already passed. Pick a later date.", store.WriteResult);
     }
 
-    [Fact]
-    public async Task Negative_utc_offset_after_utc_midnight_previews_and_sends_tomorrow_in_utc()
+    [Theory]
+    [InlineData(-8, "2026-01-02T02:00:00Z", "tomorrow", "Fri 2 Jan 2026", "2026-01-02T00:00:00-08:00")]   // Thursday 18:00 there
+    [InlineData(-8, "2026-01-02T02:00:00Z", "fri", "Fri 2 Jan 2026", "2026-01-02T00:00:00-08:00")]
+    [InlineData(11, "2026-01-01T22:00:00Z", "tomorrow", "Sat 3 Jan 2026", "2026-01-03T00:00:00Z")]   // Friday 09:00 there
+    public async Task A_date_word_is_read_against_the_local_day(int hours, string now, string typed, string preview, string sent)
     {
-        var zone = TimeZoneInfo.CreateCustomTimeZone("UTC-8", TimeSpan.FromHours(-8), "UTC-8", "UTC-8");
-        _f.Clock.SetLocalTimeZone(zone);
-        _f.Clock.SetUtcNow(new DateTimeOffset(2026, 1, 2, 2, 0, 0, TimeSpan.Zero));   // 2026-01-01 18:00-08:00 local, 2026-01-02 UTC
+        var offset = TimeSpan.FromHours(hours);
+        _f.Clock.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("test", offset, "test", "test"));
+        _f.Clock.SetUtcNow(DateTimeOffset.Parse(now, CultureInfo.InvariantCulture));
         var page = await _f.Shown(Token);
         var store = Assert.Single(page.Stores);
         store.WriteText = "Standup moves on Mondays";
 
-        store.WriteExpires = "tomorrow";
+        store.WriteExpires = typed;
 
-        Assert.Equal(("Sat 3 Jan 2026", string.Empty, true), (store.WriteExpiresPreview, store.WriteExpiresError, store.CanWrite));
+        Assert.Equal((preview, string.Empty, true), (store.WriteExpiresPreview, store.WriteExpiresError, store.CanWrite));
         await store.Write(Token);
-        Assert.Equal(new DateTimeOffset(2026, 1, 3, 0, 0, 0, TimeSpan.Zero), Assert.Single(_f.Server.WrittenFacts).Body.ExpiresAt);
+        Assert.Equal(DateTimeOffset.Parse(sent, CultureInfo.InvariantCulture), Assert.Single(_f.Server.WrittenFacts).Body.ExpiresAt);
     }
 }
