@@ -83,9 +83,10 @@ internal sealed class WfReadVerbs(ControlPlaneClient client, Output output, Func
         }
 
         var answer = await client.Get<GetWorkflowRunResponse>("/sindri/workflow-runs/" + Uri.EscapeDataString(run.Value), ct).ConfigureAwait(false);
-        // why: a run's raw is an agent's own text, its terminal's last lines included, so whoever reads it through a pipe gets it fenced, as 'workflow_run_get' does (#6168)
+        // why: a run's raw is an agent's own text, its terminal's last lines included, so whoever reads it through a pipe gets it fenced (#6168).
+        //      A session's answer comes fenced from the server already, and is not wrapped a second time.
         var fence = !(stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected);
-        if (fence && answer.IsSuccess && answer.Value.Value.Nodes.Any(static node => node.Raw is not null))
+        if (fence && answer.IsSuccess && answer.Value.Value.Nodes.Any(static node => node.Raw is not null) && !FencedByServer(answer.Value.Body))
         {
             answer = Fenced(answer.Value);
         }
@@ -140,6 +141,13 @@ internal sealed class WfReadVerbs(ControlPlaneClient client, Output output, Func
         var query = UrlQuery.Of([("question", words.Count == 0 ? null : string.Join(' ', words)), ("page", page)]);
         var answer = await client.Get<SearchWorkflowDocsResponse>("/sindri/workflows/docs" + query, ct).ConfigureAwait(false);
         return await Print(answer, args, WfReadText.Docs, ct).ConfigureAwait(false);
+    }
+
+    // why: the server marks each object that holds fenced text; a node has no such member of its own, so agent text can't claim it
+    private static bool FencedByServer(ReadOnlyMemory<byte> body)
+    {
+        using var document = JsonDocument.Parse(body);
+        return document.RootElement.GetProperty("nodes").EnumerateArray().Any(static node => node.TryGetProperty(McpFencing.TrustMember, out _));
     }
 
     private static ApiAnswer<GetWorkflowRunResponse> Fenced(ApiAnswer<GetWorkflowRunResponse> answer)
