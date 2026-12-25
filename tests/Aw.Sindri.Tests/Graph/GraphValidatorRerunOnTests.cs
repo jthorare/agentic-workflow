@@ -25,7 +25,7 @@ public sealed class GraphValidatorRerunOnTests
     {
         var result = Check(Line("revise", "plan"));
 
-        Assert.DoesNotContain(result.Findings, static f => f.Field is "config.rerunOn" or "config.rerunFrom");
+        Assert.DoesNotContain(result.Findings, static f => string.Equals(f.Field, "config.rerunOn", StringComparison.Ordinal) || string.Equals(f.Field, "config.rerunFrom", StringComparison.Ordinal));
     }
 
     [Theory]
