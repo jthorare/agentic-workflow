@@ -51,4 +51,12 @@ internal static class CardQuestionSamples
         };
         server.WorkflowRunAnswers[run] = new RouteAnswer(HttpStatusCode.OK, served.ToJsonString());
     }
+
+    /// <summary>Changes the steps of the run being served.</summary>
+    public static void Edit(FakeSindriApi server, Action<JsonArray> nodes)
+    {
+        var served = JsonNode.Parse(server.WorkflowRunAnswers[Run].Body)!;   // why: what Serve wrote
+        nodes(served["nodes"]!.AsArray());
+        server.WorkflowRunAnswers[Run] = new RouteAnswer(HttpStatusCode.OK, served.ToJsonString());
+    }
 }

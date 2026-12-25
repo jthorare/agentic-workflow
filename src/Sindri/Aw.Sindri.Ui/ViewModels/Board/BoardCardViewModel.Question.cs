@@ -6,6 +6,12 @@ internal sealed partial class BoardCardViewModel
     private CardOpenQuestion? _question;
     private CardOpenQuestion? _answered;
 
+    /// <summary>The whole question the buttons answer: the card's own line is cut short.</summary>
+    public string AnswerQuestionText { get; private set; } = string.Empty;
+
+    /// <summary>What was seen that led to the question, or empty.</summary>
+    public string AnswerObservedText { get; private set; } = string.Empty;
+
     /// <summary>One button per choice of the open question.</summary>
     public IReadOnlyList<CardReplyChoice> AnswerChoices { get; private set; } = [];
 
