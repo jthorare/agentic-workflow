@@ -266,3 +266,4 @@ Aw.Sindri.Core.Boards.BoardDefinitionEntry.BoardDefinitionEntry(string! Definiti
 Aw.Sindri.Core.Reviews.ReviewPageStrip.At.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Reviews.ReviewPageStrip.At.init -> void
 Aw.Sindri.Core.Reviews.IReviewFacts.OpenPulls(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.ReviewPull!>!>!>
+static Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.MoreLines(string! refusal) -> string!
