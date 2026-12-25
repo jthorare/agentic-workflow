@@ -135,15 +135,15 @@ public sealed class KeyboardAwayTests
         window.Close();
     });
 
-    // why: the first tap puts the keyboard away and the page moves, so the second tap of a double tap meets something else: on the closed phone it
-    // can select a word of the message that moved under the finger. It must not send, open or bring the keyboard back.
+    // why: the first tap puts the keyboard away and the page moves, so the second tap of a double tap meets something else. It must not send, open
+    // or bring the keyboard back. A double tap on the words themselves keeps the keyboard and copies (LargestTextScrollTests).
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public Task A_double_tap_on_a_word_puts_the_keyboard_away_and_presses_nothing(bool open) => OnUi(1, () =>
+    public Task A_double_tap_beside_the_words_puts_the_keyboard_away_and_presses_nothing(bool open) => OnUi(1, () =>
     {
         var (window, view, box) = Typing("9-mate", open);
-        var spot = Spot(window, view, "letters");
+        var spot = Spot(window, view, "bubble");
         var pressed = 0;
         view.AddHandler(Button.ClickEvent, (_, _) => pressed++);
 
@@ -242,8 +242,10 @@ public sealed class KeyboardAwayTests
             case "bubble":
                 var bubble = chat!.GetVisualDescendants().OfType<Border>().Last(static b => b.IsEffectivelyVisible && b.Classes.Contains("bubble"));
                 return bubble.TranslatePoint(new Point(4, bubble.Bounds.Height / 2), window)!.Value;
-            default:
+            case "empty chat":
                 return chat!.TranslatePoint(new Point(chat!.Bounds.Width / 2, 80), window)!.Value;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(spot), spot, "no such spot");
         }
     }
 

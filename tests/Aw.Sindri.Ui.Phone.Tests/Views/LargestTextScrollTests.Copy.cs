@@ -218,10 +218,12 @@ public sealed partial class LargestTextScrollTests
         window.Close();
     });
 
-    [Fact]
-    public Task One_tap_on_words_still_puts_the_keyboard_away() => OnUiAsync(1, async () =>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task One_tap_on_words_still_puts_the_keyboard_away(bool open) => OnUiAsync(1, async () =>
     {
-        var (window, view, words, _) = Words(fixture: "9-mate");
+        var (window, view, words, _) = Words(open, "9-mate");
         var box = Type(window, view);
         words.BringIntoView();
         Settle();
@@ -231,6 +233,7 @@ public sealed partial class LargestTextScrollTests
         Settle();
 
         Assert.False(box.IsFocused);
+        Assert.Equal("half a thought", box.Text);
         window.Close();
     });
 
@@ -289,6 +292,49 @@ public sealed partial class LargestTextScrollTests
                 await Light(window, time.TranslatePoint(new Point(time.Bounds.Width / 2, time.Bounds.Height / 2), window)!.Value, dragged: false);
                 break;
         }
+    }
+
+    // why: there is no room for the menu above, so it opens below, and it must not open under the finger that is still down
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_long_press_at_the_top_copies_nothing_when_the_finger_lifts(bool onWord) => OnUiAsync(1, async () =>
+    {
+        var (window, words) = ChatAtTheTop();
+        var bubble = words.GetVisualAncestors().OfType<Border>().First(static b => b.Classes.Contains("bubble"));
+        var line = words.TranslatePoint(new Point(12, 10), window)!.Value;
+        var at = onWord ? line : new Point(bubble.TranslatePoint(new Point(4, 0), window)!.Value.X, line.Y);
+        await window.Clipboard!.SetTextAsync("before");
+
+        var finger = await Hold(window, at);
+        window.TouchEnd(finger, at);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        Settle();
+
+        var copy = Copy(window);
+        Assert.True(copy.TranslatePoint(default, window)!.Value.Y > at.Y, "the menu did not flip below the finger");
+        Assert.Equal("before", await window.Clipboard!.TryGetTextAsync());
+        window.Close();
+    });
+
+    // The chat alone, so that it begins at the window's top, with its first message's bubble against that edge.
+    private static (Window Window, SelectableTextBlock Words) ChatAtTheTop()
+    {
+        var (first, view) = Open("9-mate", open: false);
+        var chat = view.GetVisualDescendants().OfType<MateChatView>().Single().DataContext;
+        first.Close();
+        var alone = new MateChatView { DataContext = chat };
+        var window = new Window { Width = 381, Height = 300, Content = alone };
+        window.Show();
+        Settle();
+        var words = alone.GetVisualDescendants().OfType<SelectableTextBlock>().First();
+        words.Background = Avalonia.Media.Brushes.Transparent;
+        var bubble = words.GetVisualAncestors().OfType<Border>().First(static b => b.Classes.Contains("bubble"));
+        var scroll = words.FindAncestorOfType<ScrollViewer>()!;
+        scroll.Offset = new Vector(0, scroll.Offset.Y + bubble.TranslatePoint(default, window)!.Value.Y);
+        Settle();
+        Settle();
+        return (window, words);
     }
 
     private static TextBox Type(Window window, PhoneView view)
