@@ -63,7 +63,7 @@ internal sealed class ListWorkflowRunsService(IWorkflowStore workflows, IWorkflo
     private async ValueTask<Result<List<WorkflowRunSummary>>> Page(WorkflowId workflow, List<WorkflowRun> rows, CancellationToken cancellationToken)
     {
         var titles = await Titles(workflow, rows, cancellationToken).ConfigureAwait(false);
-        var waiting = await Waiting(rows, cancellationToken).ConfigureAwait(false);
+        var waiting = await QuestionAsks.Waiting(asks, runs, rows, cancellationToken).ConfigureAwait(false);
         if (waiting.IsError)
         {
             return waiting.Error;
@@ -76,42 +76,6 @@ internal sealed class ListWorkflowRunsService(IWorkflowStore workflows, IWorkflo
         }
 
         return rows.Select(r => new WorkflowRunSummary(r.Id, r.Revision, RunWords.Of(waiting.Value.Contains(r.Id) ? WorkflowRunStatus.Waiting : r.Status), RunWords.TriggerWord(r.Trigger), r.StartedAt, r.EndedAt, r.Error, Sentence(r, titles)) { Seconds = RunWords.Seconds(r.StartedAt, r.EndedAt), Result = RunWords.Result(r), Outcome = undone.Value.GetValueOrDefault(r.Id) }).ToList();
-    }
-
-    // The runs of the page with a step whose question is open: they read as waiting, not running (issue 5895).
-    private async ValueTask<Result<HashSet<WorkflowRunId>>> Waiting(List<WorkflowRun> page, CancellationToken cancellationToken)
-    {
-        var waiting = new HashSet<WorkflowRunId>();
-        if (asks is null)
-        {
-            return waiting;
-        }
-
-        foreach (var run in page.Where(static r => r.Status == WorkflowRunStatus.Running))
-        {
-            var rows = await runs.NodeRuns(run.Id, cancellationToken).ConfigureAwait(false);
-            if (rows.IsError)
-            {
-                return rows.Error;
-            }
-
-            foreach (var row in rows.Value.Where(static r => r.Status == NodeRunStatus.Running))
-            {
-                var open = await asks.Open(new GraphAnswer(run.Id, row.NodeId, Text: null, Choice: null, By: string.Empty) { Item = row.ItemIndex > 0 ? row.ItemIndex : null }, cancellationToken).ConfigureAwait(false);
-                if (open.IsError)
-                {
-                    return open.Error;
-                }
-
-                if (open.Value is not null)
-                {
-                    _ = waiting.Add(run.Id);
-                    break;
-                }
-            }
-        }
-
-        return waiting;
     }
 
     // why: the row says why in the §6.1 words, naming the step by its title (#3304); one revision read per revision a failed run on this page walked, never one per run

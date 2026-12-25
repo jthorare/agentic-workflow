@@ -254,6 +254,15 @@ Aw.Sindri.Core.Profile.WorkflowSettings.WaitingNoticeMinutes.get -> int?
 Aw.Sindri.Core.Profile.WorkflowSettings.WaitingNoticeMinutes.init -> void
 static Aw.Sindri.Core.NeedsYou.NeedsYouRowIds.WorkflowWaiting(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int item = 0) -> Aw.Sindri.Core.Ids.NeedsYouRowId
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.HalfMade(string! path) -> string?
+Aw.Sindri.Core.Launch.LaunchFolders
+static Aw.Sindri.Core.Launch.LaunchFolders.Of(string! repoPath, Aw.Sindri.Core.Launch.LaunchId launch, string? recorded, bool sandboxed) -> string!
+static Aw.Sindri.Core.Launch.LaunchFolders.Opened(string! repoPath, Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+Aw.Sindri.Core.Events.LaunchStarted.Folder.get -> string?
+Aw.Sindri.Core.Events.LaunchStarted.Folder.init -> void
+Aw.Sindri.Core.Launches.LaunchRow.Folder.get -> string?
+Aw.Sindri.Core.Launches.LaunchRow.Folder.init -> void
+Aw.Sindri.Core.Launch.StartedLaunch.Folder.get -> string?
+Aw.Sindri.Core.Launch.StartedLaunch.Folder.init -> void
 const Aw.Sindri.Core.Profile.ProfileRules.MaxAgentRules = 4000 -> int
 Aw.Sindri.Core.Profile.RepoWorkflowSettings.AgentRules.get -> string?
 Aw.Sindri.Core.Profile.RepoWorkflowSettings.AgentRules.init -> void
