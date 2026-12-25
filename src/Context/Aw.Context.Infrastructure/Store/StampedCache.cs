@@ -86,6 +86,8 @@ internal sealed class StampedCache<T>
                 return running;
             }
 
+            // Let go of what a write made stale before loading its successor, not after: a map snapshot is large (#5852).
+            Drop(held => held < stamp);
             var flight = new Flight(stamp, new Lazy<Task<Result<T?>>>(load, LazyThreadSafetyMode.ExecutionAndPublication));
             _flights[key] = flight;
             return flight;
@@ -119,12 +121,17 @@ internal sealed class StampedCache<T>
         lock (_gate)
         {
             // What was kept at another stamp can't be answered again: drop it, so at most the loads of one stamp are held.
-            foreach (var stale in _held.Where(h => h.Value.Stamp != now).Select(h => h.Key).ToList())
-            {
-                _ = _held.Remove(stale);
-            }
-
+            Drop(held => held != now);
             _held[key] = (now, value);
+        }
+    }
+
+    // Called under the gate.
+    private void Drop(Func<long, bool> stale)
+    {
+        foreach (var key in _held.Where(h => stale(h.Value.Stamp)).Select(h => h.Key).ToList())
+        {
+            _ = _held.Remove(key);
         }
     }
 
