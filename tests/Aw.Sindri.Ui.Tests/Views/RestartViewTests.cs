@@ -11,7 +11,7 @@ namespace Aw.Sindri.Ui.Tests.Views;
 
 /// <summary>
 /// The window from a click on Restart Sindri (issue 6615): the old Sindri can stop answering before it has answered the
-/// stop call. AW_UI_FRAMES=1 keeps the frames as 6615-*.png.
+/// stop call, or give the app no status it can read at all (issue 6635). AW_UI_FRAMES=1 keeps the frames as 6615-*.png.
 /// </summary>
 [Lane(TestLane.Integration)]
 public sealed class RestartViewTests : FrameHost
@@ -88,6 +88,43 @@ public sealed class RestartViewTests : FrameHost
             },
             "Start Sindri never came back");
         Assert.Equal(("Not running", Labels.StartSentence), (Text(window, "NotRunningText"), Text(window, "StartMessageText")));
+    });
+
+    [Fact]
+    public Task An_app_that_never_read_a_status_restarts_the_Sindri_that_gave_the_unreadable_answer() => OnUi(async () =>
+    {
+        (Starter, Server.UnreadableStatus) = (_starter, true);
+        var (window, _) = await Connected(width: 1000, height: 700);
+
+        Named<Button>(window, "UnreadableRestart").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(window, () => _starter.Starts == 1, "the new Sindri was never started");
+        Assert.Equal(A.Record().Url, Server.RestartedAt);
+    });
+
+    [Fact]
+    public Task The_restart_goes_to_the_address_of_the_unreadable_answer_not_to_the_last_good_one() => OnUi(async () =>
+    {
+        Starter = _starter;
+        var (window, shell) = await Connected(width: 1000, height: 700);
+        var second = A.Record(port: 7411);
+        Server.UnreadableStatus = true;
+        Records.Write(second);
+        await Advancing(window, () => shell.State == ShellState.Unreadable);
+
+        Named<Button>(window, "UnreadableRestart").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(window, () => _starter.Starts == 1, "the new Sindri was never started");
+        Assert.Equal(second.Url, Server.RestartedAt);
+    });
+
+    [Fact]
+    public Task With_no_address_to_ask_the_restart_names_the_command_instead_of_doing_nothing() => OnUi(async () =>
+    {
+        (ServeUp, Starter) = (false, _starter);
+        var (_, shell) = await Connected();
+
+        await shell.RestartSindri();
+        Assert.Contains("sindri restart", shell.Start.RestartProblem, StringComparison.Ordinal);
+        Assert.Null(Server.RestartedAt);
     });
 
     private static string Text(Avalonia.Visual within, string name) => Named<TextBlock>(within, name).Text ?? string.Empty;

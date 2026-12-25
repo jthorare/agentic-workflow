@@ -32,7 +32,7 @@ internal static partial class Labels
     /// <summary>A purge the API refused or that failed: the reason follows. The rows stay.</summary>
     /// <param name="error">The failure.</param>
     /// <returns>The words.</returns>
-    internal static string ResourcePurgeFailed(Error error) => "Couldn't purge. " + InstanceRefused(error);
+    internal static string ResourcePurgeFailed(Error error) => "Couldn't purge. " + PlainRefusal(error);
 
     /// <summary>A purge that worked: "Purged 2 resources of workflow:triage."</summary>
     /// <param name="owner">The owner.</param>

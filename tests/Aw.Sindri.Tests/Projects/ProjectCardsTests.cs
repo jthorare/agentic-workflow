@@ -329,6 +329,18 @@ public sealed class ProjectCardsTests
     }
 
     [Fact]
+    public void Build_has_no_syncing_sentence_and_codes_linear_missing_for_a_never_connected_home_with_a_by_hand_project()
+    {
+        ProjectAttachedRow[] byHand = [Row(ProjectRows.HandMadeId, linear: null, name: "Hiring loop")];
+
+        var beforeFirstRead = Page(attached: byHand, configured: false, firstRead: false);
+        var afterFirstRead = Page(attached: byHand, configured: false, firstRead: true);
+
+        Expect.True(beforeFirstRead is { Empty: null, EmptyTone: null, EmptyCode: ProjectsEmptyCode.LinearMissing });
+        Expect.True(afterFirstRead is { Empty: null, EmptyTone: null, EmptyCode: ProjectsEmptyCode.LinearMissing });
+    }
+
+    [Fact]
     public void Build_has_no_empty_code_for_the_other_sentences()
     {
         (string Case, ProjectsPage Page, bool HasSentence)[] cases =
@@ -338,7 +350,7 @@ public sealed class ProjectCardsTests
             ("leads nothing, owner named", Page(), true),
             ("leads nothing, owner unnamed", Page(owner: new ProjectPerson("linear:user/me", Name: null)), true),
             ("cards shown", Page([Fact()]), false),
-            ("attached only", Page(attached: [Row(ProjectRows.HandMadeId, linear: null, name: "Kitchen")], configured: false), false),
+            ("by-hand only with Linear configured", Page(attached: [Row(ProjectRows.HandMadeId, linear: null, name: "Kitchen")], configured: true), false),
         ];
 
         foreach (var (name, page, hasSentence) in cases)

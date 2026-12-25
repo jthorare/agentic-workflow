@@ -31,8 +31,6 @@ public sealed class NamedControlsTests
 
     public static TheoryData<string> Views => [.. _views.Select(v => v.Path)];
 
-    internal static Control Build(string view) => Construct(view);
-
     private static Control Construct(string view) =>
         (Control)Activator.CreateInstance(_views.Single(v => v.Path == view).Type, nonPublic: true)!;
 
