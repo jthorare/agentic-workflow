@@ -13,7 +13,8 @@ internal static partial class Labels
 
     /// <summary>The advice when sessions run and the picked board holds none of them.</summary>
     internal const string WallElsewhereText = "A repo board with no Linear project shows the sessions in its repo. Other boards show the sessions linked to an open card. "
-        + "Pick another board, or ask the agent to run sindri session bind with the issue or PR of a card on this one.";
+        + "Pick another board. An agent that Sindri started, or one in Rex, can also join this one: ask it to run sindri session bind "
+        + "with the issue or PR of a card here. In Rex it adds --rex-block \"$REX_BLOCK\".";
 
     /// <summary>The body of a pane whose session runs outside tmux and Rex.</summary>
     /// <param name="host">Where the session runs, as served.</param>
