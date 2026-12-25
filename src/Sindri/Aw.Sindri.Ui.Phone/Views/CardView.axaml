@@ -66,15 +66,17 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:CardWaitingLine">
               <StackPanel Margin="0,0,0,6" Spacing="2">
-                <TextBlock Classes="phone-caption" Text="{Binding Text}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" IsVisible="{Binding Text, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <TextBlock Classes="phone-caption" Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding Text, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <TextBlock Classes="phone-caption" Text="{Binding From}" TextWrapping="Wrap" IsVisible="{Binding From, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <TextBlock Classes="phone-text" Text="{Binding Note}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                <Button Classes="phone small" Content="Take back" Command="{Binding TakeBack}" />
               </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <TextBlock Classes="phone-caption" Text="{Binding Talk.Status}" IsVisible="{Binding Talk.Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.LiveSetting="Polite" />
         <StackPanel Spacing="4" IsVisible="{Binding Talk.Kept, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
-          <TextBlock Classes="phone-caption" Text="Your earlier reply" />
+          <TextBlock Classes="phone-caption" Text="{Binding Talk.KeptHead, FallbackValue=Your earlier reply}" />
           <TextBlock Classes="phone-text" Text="{Binding Talk.Kept}" />
           <Button Classes="phone small" Content="{Binding Talk.CopyLabel, FallbackValue=Copy it}" Click="OnCopy" />
           <Button Classes="phone small" Content="Dismiss" Command="{Binding Talk.Dismiss}" />

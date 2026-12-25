@@ -70,6 +70,11 @@ internal static class CardLabels
 
     internal const string ForeignShortened = "A reply you took back, shortened";
 
+    /// <summary>Why a waiting reply wasn't taken back.</summary>
+    /// <param name="why">What Sindri says.</param>
+    /// <returns>A sentence.</returns>
+    internal static string NotTakenBack(string why) => $"Not taken back. {why}";
+
     /// <summary>Where a reply goes, or why none can be sent.</summary>
     /// <param name="state">What Sindri says, or null before the first read.</param>
     /// <param name="typed">Whether the box shows.</param>
@@ -82,6 +87,7 @@ internal static class CardLabels
         { Availability: "ready" } => another ? AnotherAgent : ToTerminal,
         { Availability: "busy" } => Busy,
         { Availability: "uncertain" } => Uncertain,
+        { CanWait: true } => CanWait,
         _ => BoardText.Clean(state.Reason ?? "This card has no agent to reply to."),
     };
 

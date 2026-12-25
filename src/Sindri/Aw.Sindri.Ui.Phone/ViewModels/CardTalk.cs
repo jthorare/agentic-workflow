@@ -170,6 +170,7 @@ internal sealed partial class CardTalk : ObservableObject
         _seen = Place.Destination ?? _seen;
         _typedFor = Draft.Length == 0 ? null : _typedFor ?? _seen;
         Show();
+        await Confirm(read.Value).ConfigureAwait(true);
     }
 
     private static bool Is(string? word, string expected) => string.Equals(word, expected, StringComparison.Ordinal);
@@ -199,9 +200,12 @@ internal sealed partial class CardTalk : ObservableObject
     private void ShowSaid()
     {
         var cut = !_whole && _said.Length > Short;
-        LastMessage = _said.Length == 0 ? null : cut ? _said[..(char.IsHighSurrogate(_said[Short - 1]) ? Short - 1 : Short)].TrimEnd() + "…" : _said;
+        LastMessage = _said.Length == 0 ? null : cut ? Cut(_said, Short) : _said;
         HasMore = cut;
     }
+
+    // why: never half of a surrogate pair
+    private static string Cut(string text, int length) => text[..(char.IsHighSurrogate(text[length - 1]) ? length - 1 : length)].TrimEnd() + "…";
 
     // why: the same replies keep their drawing, so a read every few seconds moves nothing
     private void ShowHistory()
