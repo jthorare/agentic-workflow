@@ -388,10 +388,20 @@ public sealed partial class CardReplyServiceTests : IDisposable
         /// <summary>The launches that don't exist yet.</summary>
         public HashSet<LaunchId> Unborn { get; } = [];
 
+        private int _reads;
+
+        /// <summary>When set, a change that happens right after that many reads of the launches: whoever reads next sees another card.</summary>
+        public (int Reads, Action Then)? Change { get; set; }
+
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
             where TRow : class
         {
             TRow[] rows = [.. new[] { Row(_launch, sequence: 1), Row(_runLaunch, sequence: 2) }.Where(r => !Unborn.Contains(r.Id)).Select(r => r with { SessionId = Session, Ended = Ended.Contains(r.Id) ? new LaunchEnd(SessionEndReason.Exit, ExitCode: 0, KnownInstants.Epoch) : null }).OfType<TRow>()];
+            if (Change is { } change && typeof(TRow) == typeof(LaunchRow) && ++_reads == change.Reads)
+            {
+                change.Then();
+            }
+
             return ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>(rows));
         }
 

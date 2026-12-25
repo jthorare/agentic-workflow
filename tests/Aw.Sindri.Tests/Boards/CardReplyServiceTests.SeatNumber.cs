@@ -105,4 +105,58 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal("SND-WAKE-099", refused.Error.Code);
         Assert.Null((await w.Wakes.Find(First, Token)).Value);
     }
+
+    // one agent ends and the next one is there, between any two reads of the launches: the number must never be newer than the agent beside it
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public async Task A_seat_read_while_the_agent_is_replaced_never_gives_the_old_agent_the_new_number(int after)
+    {
+        var w = await World.Start(_home.Path);
+        ReplacedAfter(w, after);
+
+        var seat = (await Seat(w)).Value;
+
+        Assert.False(seat.Generation == 2 && string.Equals(seat.Launch, _launch.Value, StringComparison.Ordinal), "the old agent has the new number");
+        Assert.False(seat.Generation == 2 && seat.Launch is null);
+    }
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(true, 2)]
+    [InlineData(true, 3)]
+    [InlineData(true, 4)]
+    [InlineData(true, 5)]
+    [InlineData(false, 1)]
+    [InlineData(false, 2)]
+    [InlineData(false, 3)]
+    [InlineData(false, 4)]
+    [InlineData(false, 5)]
+    public async Task A_wake_while_the_agent_is_replaced_is_never_kept_for_the_agent_its_sender_did_not_see(bool takesALine, int after)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(Caller("phone"));
+        _ = w.Files.Reporting.Add(_launch);
+        ReplacedAfter(w, after);
+        var waker = takesALine ? Waker(w) : DeafWaker(w);
+
+        _ = await waker.Handle(Wake(First) with { ExpectSeat = 1 }, Token);
+
+        var kept = (await w.Wakes.Find(First, Token)).Value;
+        Assert.True(kept is null || string.Equals(kept.Launch, _launch.Value, StringComparison.Ordinal), "the message is kept for " + kept?.Launch);
+    }
+
+    // the card has one agent; after that many reads of the launches it has ended and a second one runs
+    private static void ReplacedAfter(World w, int reads)
+    {
+        _ = w.Views.Unborn.Add(_runLaunch);
+        w.Views.Change = (reads, () =>
+        {
+            _ = w.Views.Ended.Add(_launch);
+            w.Views.Unborn.Clear();
+        });
+    }
 }
