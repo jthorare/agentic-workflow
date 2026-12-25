@@ -8,6 +8,9 @@ internal static class ReviewRoutes
     /// <summary>POST: save review.login.</summary>
     internal const string Login = "/sindri/reviews/login";
 
+    /// <summary>POST: read a repo's pull requests.</summary>
+    internal const string Repos = "/sindri/reviews/repos";
+
     /// <summary>GET (?project=) and PUT: one project's review settings (Ph9).</summary>
     internal const string Settings = "/sindri/reviews/settings";
 

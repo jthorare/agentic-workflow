@@ -18,17 +18,17 @@ internal sealed partial class ReviewsPageViewModel
         StaleDetail = stale?.Code;
         ShowHeader(list, groupCount, stale is null ? github : null);
         var verified = stale is null && string.Equals(github?.State, "ok", StringComparison.Ordinal);
-        EmptyLines = groupCount == 0 ? EmptyMessage(list.Empty, verified) : null;
+        EmptyLines = groupCount == 0 ? EmptyMessage(list, github, verified) : null;
     }
 
-    private static IReadOnlyList<string>? EmptyMessage(ReviewEmptyView? empty, bool verified)
+    private IReadOnlyList<string>? EmptyMessage(ReviewList list, ReviewFreshnessView? github, bool verified)
     {
-        if (empty is null)
+        if (list.Empty is not { } empty)
         {
             return null;
         }
 
-        return verified ? [empty.Text, empty.Hint, empty.Teams] : [Labels.ReviewsUnverified];
+        return ShowOffers(list, github) ?? (verified ? [empty.Text, empty.Hint, empty.Teams] : [Labels.ReviewsUnverified]);
     }
 
     /// <summary>The last read's failure line; empty when the last read worked.</summary>

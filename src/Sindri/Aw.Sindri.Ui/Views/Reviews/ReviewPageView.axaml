@@ -57,6 +57,7 @@
             </ItemsControl>
           </StackPanel>
           <TextBlock x:Name="ReviewOffline" Classes="caption" Foreground="{DynamicResource Brush.Attention}" Text="{Binding OfflineText}" IsVisible="{Binding OfflineText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <Button x:Name="ReviewRetry" HorizontalAlignment="Left" Click="OnTryAgain" IsVisible="{Binding ShowsRetry}" Content="{Binding ReloadText}" AutomationProperties.Name="{Binding ReloadText}" />
           <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}" IsVisible="{Binding MovingText, Converter={x:Static ObjectConverters.IsNotNull}}">
             <TextBlock x:Name="ReviewMoving" Classes="caption" Foreground="{DynamicResource Brush.Attention}" Text="{Binding MovingText}" VerticalAlignment="Center" />
             <Button x:Name="ReviewReload" Click="OnTryAgain" Content="{Binding ReloadText}" AutomationProperties.Name="{Binding ReloadText}" />
@@ -276,7 +277,7 @@
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="rvm:ReviewActionButtonViewModel">
-                  <Button x:Name="ReviewCustomAction" Click="OnRunAction" IsEnabled="{Binding !$parent[ItemsControl].((rvm:ReviewPageViewModel)DataContext).Actions.IsRunning}" Content="{Binding Label}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding AutomationName}" />
+                  <Button x:Name="ReviewCustomAction" Click="OnRunAction" IsEnabled="{Binding $parent[ItemsControl].((rvm:ReviewPageViewModel)DataContext).Actions.CanRun}" Content="{Binding Label}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding AutomationName}" />
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>

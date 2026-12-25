@@ -232,6 +232,7 @@ public sealed partial class SindriApp : Application, IDisposable
             LinearConnection = shell.LinearConnection,
             TodoNoteCard = shell.TodoNoteCard,
             RemoteAccess = shell.RemoteAccess,
+            Banners = shell.Banners,
         };
         shell.SettingFilterRequested += (_, e) => settings.Filter = e.Value;   // a palette Settings entry (#3362)
         settings.PropertyChanged += (_, e) =>
