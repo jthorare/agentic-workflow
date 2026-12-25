@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
@@ -26,6 +27,31 @@ public sealed class EndedRunTreesTests
         Assert.Equal(1, removed);
         Assert.False(Directory.Exists(path));
         Assert.Contains(branch, await rig.Trees.Repo.Git("branch", "--list", branch), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_tree_that_a_process_works_in_stays_until_the_process_ends()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "the process scan reads /proc");
+        using var rig = await BoardSettleRig.Start();
+        var (path, _) = await rig.RunTree(Trigger());
+        var kept = new EndedRunKept();
+        using var holder = Process.Start(new ProcessStartInfo("sleep", ["60"]) { WorkingDirectory = path, UseShellExecute = false })!;   // why: Start returns a process for a command it found
+
+        try
+        {
+            Assert.Equal(0, await Pass(rig, kept));
+            Assert.True(Directory.Exists(path));
+            Assert.Contains("still works in", kept.For(path), StringComparison.Ordinal);
+        }
+        finally
+        {
+            holder.Kill();
+            await holder.WaitForExitAsync(Token);
+        }
+
+        Assert.Equal(1, await Pass(rig, kept));
+        Assert.False(Directory.Exists(path));
     }
 
     [Theory]
