@@ -48,4 +48,62 @@ internal static class ProjectsLinear
 
         return string.Join(" · ", parts);
     }
+
+    /// <summary>The failing sources joined with " · "; empty when none fail.</summary>
+    /// <param name="list">The served list.</param>
+    /// <returns>The failing source parts.</returns>
+    internal static string FreshnessProblems(ProjectList list) =>
+        string.Join(" · ", list.Freshness.Where(IsFailing).Select(static f => Labels.ProjectFreshnessPart(f.Source, f.Text)));
+
+    /// <summary>The non-failing sources and the viewer joined with " · "; shown in subtle text beside failing sources.</summary>
+    /// <param name="list">The served list.</param>
+    /// <returns>The non-failing parts and viewer.</returns>
+    internal static string FreshnessOk(ProjectList list)
+    {
+        List<string> parts = [.. list.Freshness.Where(static f => !IsFailing(f)).Select(static f => Labels.ProjectFreshnessPart(f.Source, f.Text))];
+        if (list.Viewer is { } served)
+        {
+            var viewer = UntrustedText.Line(served);
+            parts.Add(IsKeyMissing(list) ? Labels.ProjectViewerLastSeen(viewer) : Labels.ProjectViewer(viewer));
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>The failing sources' error codes for a tooltip; null when no failing source carries a code.</summary>
+    /// <param name="list">The served list.</param>
+    /// <returns>The codes joined with " · ", or null.</returns>
+    internal static string? FreshnessDetail(ProjectList list)
+    {
+        List<string> parts = [];
+        foreach (var row in list.Freshness)
+        {
+            if (IsFailing(row) && row.Code is { Length: > 0 } code)
+            {
+                parts.Add(Labels.ProjectFreshnessDetailPart(row.Source, code));
+            }
+        }
+
+        return parts.Count > 0 ? string.Join(" · ", parts) : null;
+    }
+
+    /// <summary>The Connect button's words when any failing source asks for reconnect; null otherwise.</summary>
+    /// <param name="list">The served list.</param>
+    /// <returns>"Connect Linear", "Connect GitHub", "Open Connections", or null.</returns>
+    internal static string? FreshnessReconnectText(ProjectList list)
+    {
+        List<ProjectFreshnessView> needing = [.. list.Freshness.Where(static f => IsFailing(f) && f.Reconnect)];
+        if (needing.Count == 0)
+        {
+            return null;
+        }
+
+        return needing.TrueForAll(static f => string.Equals(f.Source, "linear", StringComparison.Ordinal) || string.Equals(f.Source, "linear-projects", StringComparison.Ordinal))
+            ? Labels.LinearConnect
+            : needing.TrueForAll(static f => string.Equals(f.Source, "github", StringComparison.Ordinal))
+                ? Labels.ProjectsConnectGitHub
+                : Labels.ProjectsOpenConnections;
+    }
+
+    private static bool IsFailing(ProjectFreshnessView row) => string.Equals(row.State, "failing", StringComparison.Ordinal);
 }

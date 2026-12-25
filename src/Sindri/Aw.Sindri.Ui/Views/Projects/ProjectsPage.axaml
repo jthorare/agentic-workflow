@@ -161,7 +161,17 @@
         <Button x:Name="ProjectsAdd" Content="{Binding AddText}" Click="OnAdd" AutomationProperties.Name="{Binding AddText}" />
       </StackPanel>
     </Grid>
-    <TextBlock x:Name="ProjectsFreshness" Classes="caption subtle" Classes.failing="{Binding FreshnessFailing}" Text="{Binding Freshness}" TextWrapping="Wrap" />
+    <TextBlock x:Name="ProjectsFreshness" Classes="caption subtle" Text="{Binding Freshness}" TextWrapping="Wrap" IsVisible="{Binding !FreshnessFailing}" />
+    <StackPanel x:Name="ProjectsFreshnessAlert" Spacing="4" IsVisible="{Binding FreshnessFailing}">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.SM}">
+        <TextBlock x:Name="ProjectsFreshnessProblems" Classes="caption failing" Text="{Binding FreshnessProblems}" ToolTip.Tip="{Binding FreshnessDetail}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.XS}" VerticalAlignment="Center">
+          <Button x:Name="ProjectsFreshnessReconnect" Content="{Binding FreshnessReconnectText}" Click="OnConnect" IsVisible="{Binding FreshnessNeedsReconnect}" AutomationProperties.Name="{Binding FreshnessReconnectText}" />
+          <Button x:Name="ProjectsFreshnessRetry" Content="{Binding RetryText}" Click="OnRetry" IsVisible="{Binding FreshnessCanRetry}" AutomationProperties.Name="{Binding RetryText}" />
+        </StackPanel>
+      </Grid>
+      <TextBlock x:Name="ProjectsFreshnessOk" Classes="caption subtle" Text="{Binding FreshnessOk}" TextWrapping="Wrap" IsVisible="{Binding FreshnessOk, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    </StackPanel>
 
     <Grid x:Name="ProjectsErrorRow" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.SM}" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
       <TextBlock x:Name="ProjectsError" Classes="caption subtle" Text="{Binding Error}" ToolTip.Tip="{Binding ErrorDetail}" TextWrapping="Wrap" VerticalAlignment="Center" />

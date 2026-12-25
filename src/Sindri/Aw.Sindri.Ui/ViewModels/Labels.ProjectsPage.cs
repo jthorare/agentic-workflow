@@ -46,6 +46,19 @@ internal static partial class Labels
     /// <summary>The Retry button on a failed read or failing freshness line.</summary>
     internal const string ProjectsRetry = "Retry";
 
+    /// <summary>The button beside a failing GitHub freshness row.</summary>
+    internal const string ProjectsConnectGitHub = "Connect GitHub";
+
+    /// <summary>The button beside multiple failing sources that need reconnect.</summary>
+    internal const string ProjectsOpenConnections = "Open Connections";
+
+    /// <summary>One failing source's code entry in the freshness tooltip: "Linear: SND-CONTEXT-002".</summary>
+    internal static string ProjectFreshnessDetailPart(string source, string code) =>
+        (string.Equals(source, "linear-projects", StringComparison.Ordinal) || string.Equals(source, "linear", StringComparison.Ordinal) ? "Linear"
+        : string.Equals(source, "github", StringComparison.Ordinal) ? "GitHub"
+        : string.Equals(source, "context", StringComparison.Ordinal) ? "Context"
+        : source) + ": " + code;
+
     /// <summary>The page when a read failed: the reason follows (never the code).</summary>
     internal static string ProjectsFailed(Error error) =>
         "Couldn't read the projects just now. " + (SindriApiReads.IsNotAnswering(error) ? "Sindri isn't answering. Try again in a moment." : Capitalised(UntrustedText.Block(error.Message)));
