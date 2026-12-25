@@ -21,9 +21,6 @@ public static class UnreadPullRepos
     public static bool InProfile(string repo, IReadOnlyCollection<string> profileRepos)
     {
         ArgumentNullException.ThrowIfNull(repo);
-        var parts = repo.Split('/');
-        return parts.Length == 2
-            && parts.All(static p => p.Length > 0 && p.All(static c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-'))
-            && profileRepos.Contains(parts[1], StringComparer.OrdinalIgnoreCase);
+        return ReviewPullRef.TryParse(repo, number: 1) is { } pull && profileRepos.Contains(pull.Repo, StringComparer.OrdinalIgnoreCase);
     }
 }
