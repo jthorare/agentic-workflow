@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Shell;
@@ -43,7 +44,7 @@ public sealed class RunNowKeyTests : IDisposable
         PressEnter(window, RawInputModifiers.Control);
         await Until(() => !shell.Workflows.HasRunInput);
 
-        Assert.Single(_f.Server.StartedWorkflows);
+        _ = Assert.Single(_f.Server.StartedWorkflows);
         Assert.Equal(typed, form.Json);
     });
 
@@ -58,7 +59,7 @@ public sealed class RunNowKeyTests : IDisposable
 
         PressEnter(window, RawInputModifiers.None);
 
-        Assert.NotEqual(typed, form.Json);
+        Assert.NotEqual(typed, form.Json, StringComparer.Ordinal);
         Assert.Empty(_f.Server.StartedWorkflows);
     });
 
