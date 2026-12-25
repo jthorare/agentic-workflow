@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Aw.Sindri.Ui.Navigation;
+using Aw.Sindri.Ui.ViewModels.Board;
 using Aw.Sindri.Ui.ViewModels.Controls;
 
 namespace Aw.Sindri.Ui.ViewModels.Palette;
@@ -95,6 +96,19 @@ internal sealed class PaletteEntry : ObservableObject
 
     /// <summary>For a Settings entry, the words that filter the Settings page to its setting; empty otherwise (#3362).</summary>
     public string SettingWords { get; private init; } = string.Empty;
+
+    /// <summary>A card entry's card, or null.</summary>
+    internal BoardCardViewModel? Card { get; private init; }
+
+    /// <summary>A board card's entry, under its issue's number, else its pull request's.</summary>
+    /// <param name="card">The card.</param>
+    /// <returns>The entry.</returns>
+    internal static PaletteEntry ForCard(BoardCardViewModel card)
+    {
+        var tag = card.HasIssue ? card.DisplayIssueTag : card.PrNumberText;
+        var label = tag.Length == 0 ? card.DisplayTitle : tag + " " + card.DisplayTitle;
+        return new("card:" + card.Id, label, key: string.Empty, enabled: true, control: null, page: null) { Card = card };
+    }
 
     /// <summary>A page entry's page, or null.</summary>
     public PageId? Page { get; }
