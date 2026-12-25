@@ -16,6 +16,13 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="gate">The card's lock.</param>
 internal sealed class PastedIssueCard(PastedIssue pasted, IBoardCards cards, ICardAutomationGate gate)
 {
+    /// <summary>Whether the title is nothing but an issue key or link on this board.</summary>
+    /// <param name="board">The board.</param>
+    /// <param name="title">What was typed.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>True when it names an issue, or the error of the read.</returns>
+    internal ValueTask<Result<bool>> Names(BoardId board, string title, CancellationToken cancellationToken) => pasted.Names(board, title, cancellationToken);
+
     /// <summary>Puts the issue on the board.</summary>
     /// <param name="board">The board.</param>
     /// <param name="title">What was typed.</param>
