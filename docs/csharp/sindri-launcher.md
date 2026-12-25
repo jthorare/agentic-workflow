@@ -422,7 +422,21 @@ viewers, detection, `launch init` and `show`) and `Aw.Sindri.Features/Launching`
 
 `Launcher.Stop` kills the tmux session (one already gone counts as stopped), and only then records `session.ended` with reason `exit` (exit code null) through `LaunchStopEnd`, so the launch stops being live at once and the 120 s silence sweep never marks it `lost`. It records nothing when the host stop failed (the agent may still run: its heartbeat or the sweep decides), when the launch's row isn't live (never started, failed, or already ended), or when the sweep ended it first.
 
-When `sindri serve` stops, it stops the Temporal worker and, while it still holds the lease, ends every session it launched on its own tmux socket (`ILaunchShutdown.StopAll`, bounded to 20 s), each through the same `Stop`, so none outlives the process that supervises it. These ends are recorded with reason `interrupted`, not `exit`, and a graph step whose session ended that way fails as interrupted with its branch and saved question. A host it can't ask (a terminal window) is left to the heartbeat sweep.
+When `sindri serve` stops, the agent sessions keep running (issue 6025). Each goes on in its tmux session under `sindri session wrap`, which sends a heartbeat every 30 s and reads the new port from `control.json` after one fails. The wrap holds a 30 minute lease: when no Sindri answers it for 30 minutes, it ends its agent. The next start finds the launch live in the ledger and watches it again.
+
+A stop still ends some sessions. `SessionsToEnd` picks them by `LaunchRules.EndsOnStop`:
+
+| Case | What ends |
+|------|-----------|
+| `sindri stop`, a signal, `sindri restart` | Each sandboxed session: its network can't outlive the process yet, and its wrap has no lease |
+| `sindri stop --agents` | Every session of this home: the launches the view shows, the ones this process started or is starting, and every launch with this home's secret file whose tmux session exists (`ILaunchShutdown.StopEvery`) |
+| The profile's `launch.keepOnStop: false` | The same, on every stop |
+
+Serve ends them while it still holds the lease (`ILaunchShutdown.StopAll`, bounded to 20 s), each through the same `Stop`, also a session that a process before this one started. It records these ends with reason `interrupted`, not `exit`, and a graph step whose session ended that way fails as interrupted with its branch and saved question. The heartbeat sweep decides for a host that serve can't ask (a terminal window).
+
+A stop of every session never says that all ended when nobody saw one end. The response names the launches whose session tmux still has (`agentsLeft`) and the launches that tmux gave no answer about (`agentsUnchecked`), or says that the 20 s ran out (`agentsUnconfirmed`). `sindri stop` prints them and exits 1. A launch that Sindri recorded as lost is asked and ended like any other while its session still runs. A session of another home, or one a person started on the same tmux server, is not this home's launch and stays.
+
+While Sindri is stopped, nobody listens: a hook report or the agent's exit that arrives then is dropped (the wrap tries the exit 3 times, 1 s apart). A session that ended in the gap ends as `lost` after the next start.
 
 ## Claude Code's trust prompt
 
