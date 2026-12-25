@@ -10,7 +10,7 @@ namespace Aw.Sindri.Tests.Boards;
 
 /// <summary>The board's add box takes an issue key or link (issue 5952): the card stands for that issue, with its title and key; a plain title stays one.</summary>
 [Lane(TestLane.Unit)]
-public sealed class PastedIssueCardTests
+public sealed partial class PastedIssueCardTests
 {
     private static readonly BoardId _repoBoard = BoardId.From("brd-repo");
     private static readonly BoardCardSource _linearSource = BoardCardIds.Linear(BoardCardsHarness.Issue)!;
