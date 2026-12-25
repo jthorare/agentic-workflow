@@ -20,9 +20,9 @@ internal static partial class RunResult
     /// <returns>The link and its number.</returns>
     internal static (Uri Url, string Number)? PullRequest(IReadOnlyList<JsonElement> answers)
     {
-        var named = answers.SelectMany(Texts).SelectMany(static t => PrAddress().Matches(t)).ToList();
+        var named = answers.SelectMany(Texts).SelectMany(static t => PrAddress.Matches(t)).ToList();
         var own = named.FirstOrDefault(static m => m.Groups["label"].Success)
-            ?? (named.Select(static m => m.Groups["url"].Value).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1 ? named[0] : null);
+            ?? (named.Select(static m => m.Groups["url"].Value).Distinct(StringComparer.OrdinalIgnoreCase).Take(2).Count() == 1 ? named[0] : null);
         return own is null ? null : (new Uri(own.Groups["url"].Value), own.Groups["number"].Value);
     }
 
@@ -96,5 +96,5 @@ internal static partial class RunResult
             : [];
 
     [GeneratedRegex(@"(?<label>pull request:\s*)?(?<url>https://github\.com/[\w.-]+/[\w.-]+/pull/(?<number>\d+))", RegexOptions.ExplicitCapture | RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex PrAddress();
+    private static partial Regex PrAddress { get; }
 }
