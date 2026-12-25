@@ -29,7 +29,7 @@ internal sealed partial class GraphAgentLoop
     {
         if (ending.Failure is not null || outcome is null)
         {
-            return Failed(input, ending.Failure ?? NoOutcome, ending.FailureOutput) with { Tokens = closed.Tokens };
+            return Failed(input, ending.Failure ?? NoOutcome, ending.FailureOutput) with { Tokens = closed.Tokens, Raw = TerminalText(ending.Terminal) };
         }
 
         if (closed.Unpublished && string.Equals(outcome, SkillReport.NoCodeOutcome, StringComparison.Ordinal))
@@ -136,10 +136,11 @@ internal sealed partial class GraphAgentLoop
 
         if (ended.Session.EndedAs is AgentSessionEnd.UsageLimit or AgentSessionEnd.SwitchRequested)
         {
-            return (new AgentNodeEnding(Outputs: null, NoResult(ended.Session), Continuable: true), null);
+            return (new AgentNodeEnding(Outputs: null, NoResult(ended.Session), Continuable: true) { Terminal = ended.Session.Terminal }, null);
         }
 
-        return (LostEnding(ended, reference) ?? new AgentNodeEnding(Outputs: null, Unfinished(ended)), null);
+        var ending = LostEnding(ended, reference) ?? new AgentNodeEnding(Outputs: null, Unfinished(ended));
+        return (ending with { Terminal = ended.Session.Terminal }, null);
     }
 
     // How a lost or interrupted session with something left to say reads, or null.
