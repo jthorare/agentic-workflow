@@ -16,6 +16,7 @@ public sealed class ReviewPageSendTests
     private const string File = "src/Api/A/A.Core/X.cs";
     private const string Shifted = "@@ -10,3 +10,7 @@\n+var z = 0;\n var a = 1;\n-var b = 2;\n+var b = 3;\n+var c = 4;\n+var d = 5;\n+var e = 6;";
     private const string Twin = "@@ -10,3 +10,9 @@\n var a = 1;\n+var x = 1;\n+var c = 4;\n+var y = 2;\n-var b = 2;\n+var b = 3;\n+var c = 4;\n+var d = 5;\n+var e = 6;";
+    private const string Edited = "@@ -10,3 +10,6 @@\n var a = 1;\n-var b = 2;\n+var b = 3;\n+var c = 4;\n+var d = 50;\n+var e = 6;";
     private const string Gone = "@@ -10,3 +10,5 @@\n var a = 1;\n-var b = 2;\n+var b = 3;\n+var d = 5;\n+var e = 6;";
     private readonly ReviewPageFixture _f = new();
 
@@ -300,6 +301,7 @@ public sealed class ReviewPageSendTests
     }
 
     [Theory]
+    [InlineData(Edited, 12)]
     [InlineData(Shifted, 13)]
     [InlineData(Twin, 15)]
     public async Task A_comment_follows_its_line_and_not_another_one_with_the_same_text(string patch, int line)
@@ -377,6 +379,22 @@ public sealed class ReviewPageSendTests
     }
 
     [Fact]
+    public async Task A_comment_moved_to_another_line_is_not_taken_for_the_one_that_arrived()
+    {
+        var page = await _f.Opened(Token);
+        Write(page, 11, "typo");
+        Fail();
+        await page.SendReview("comment", Token);
+        page.RemoveComment(Line(page, 11).Comment!);
+        Write(page, 12, "typo");
+        Answer("already-sent");
+
+        await page.SendReview("comment", Token);
+
+        Assert.Equal("typo", Line(page, 12).Comment?.Body);
+    }
+
+    [Fact]
     public async Task A_comment_stored_before_a_failed_read_comes_back()
     {
         var store = new FailingPreferencesStore();
@@ -390,6 +408,8 @@ public sealed class ReviewPageSendTests
         store.Fails = false;
         later.Draft.Body = "more";
         await later.SaveDraft();
+
+        Assert.Equal("why", Line(later, 11).Comment?.Body);
         await Open(later, ReviewPageFixture.Number);
 
         Assert.Equal("why", Line(later, 11).Comment!.Body);
