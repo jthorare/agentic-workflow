@@ -98,6 +98,7 @@ public sealed class CodeIndexOffTests
 
     // Any call fails the test: off means the command chain is never asked to start a job.
     private sealed class Unreached<TRequest> : IService<TRequest, JobStartedResponse>
+        where TRequest : notnull
     {
         public ValueTask<Result<JobStartedResponse>> Handle(TRequest request, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("a job was started with the code index off");

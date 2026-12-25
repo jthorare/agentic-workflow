@@ -44,7 +44,6 @@ public sealed class DiffCoversHashedKeysCheckTests
             ("repo index.maxFileKB", WithRepoIndex(new IndexSettings(MaxFileKB: 8))),
             ("repo index.embeddings", WithRepoIndex(new IndexSettings(Embeddings: new EmbeddingSettings(Model: "m")))),
             ("repo index.graph", WithRepoIndex(new IndexSettings(Graph: new GraphSettings(MaxMB: 2)))),
-            ("index.code.enabled", _approved with { Index = new IndexSettings(Code: new CodeSettings(Enabled: false)) }),
             ("index.denyPaths", _approved with { Index = new IndexSettings(DenyPaths: ["private/**"]) }),
             ("index.utilityGlobs", _approved with { Index = new IndexSettings(UtilityGlobs: ["**/util/**"]) }),
             ("index.maxTotalMB", _approved with { Index = new IndexSettings(MaxTotalMB: 9) }),
@@ -106,6 +105,10 @@ public sealed class DiffCoversHashedKeysCheckTests
 
         Array.ForEach(changed, c => AssertDiffSees(c.Key, c.Live));
     }
+
+    [Fact]
+    public void Every_change_to_the_code_index_switch_changes_the_diff() =>
+        AssertDiffSees("index.code.enabled", _approved with { Index = new IndexSettings(Code: new CodeSettings(Enabled: false)) });
 
     [Fact]
     public void Every_change_to_a_worktrees_key_changes_the_diff()
