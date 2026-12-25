@@ -10,6 +10,7 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Projects.Facts;
 using Aw.Sindri.Core.Reviews;
@@ -188,6 +189,16 @@ public sealed class CardStatusReadTests
                 await Link("ses-1");
                 Observe("ses-1", SessionState.Running, Now);
                 break;
+            default:
+                await ArrangeRun(row);
+                break;
+        }
+    }
+
+    private async Task ArrangeRun(string row)
+    {
+        switch (row)
+        {
             case "live-run":
                 await Run(WorkflowRunStatus.Running, "build", NodeRunStatus.Running);
                 break;
