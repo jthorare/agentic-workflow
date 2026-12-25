@@ -78,17 +78,20 @@ public sealed class RowWholeClickTests : FrameHost
     });
 
     [Fact]
+    public Task Clicking_a_Queue_rows_action_area_text_does_not_open_its_sheet() => OnUi(async () =>
+    {
+        var (window, shell, row) = await OnQueue("extra-p4-waiting");
+
+        Click(window, Named<TextBlock>(row, "CliText"));
+
+        Assert.False(shell.IsSheetOpen);
+    });
+
+    [Fact]
     public Task Dragging_off_a_Queue_row_before_releasing_does_not_open_its_sheet() => OnUi(async () =>
     {
         var (window, shell, row) = await OnQueue();
-        var at = Centre(Named<TextBlock>(row, "StateText"), window);
-        var away = new Point(1, 1);
-
-        window.MouseMove(at, RawInputModifiers.None);
-        window.MouseDown(at, MouseButton.Left, RawInputModifiers.None);
-        window.MouseMove(away, RawInputModifiers.LeftMouseButton);
-        window.MouseUp(away, MouseButton.Left, RawInputModifiers.None);
-        Settle(window);
+        DragOff(window, Named<TextBlock>(row, "StateText"));
 
         Assert.False(shell.IsSheetOpen);
     });
@@ -124,4 +127,63 @@ public sealed class RowWholeClickTests : FrameHost
         Assert.False(shell.IsConnectionSheet);
         Assert.False(shell.IsSheetOpen);
     });
+
+    [Fact]
+    public Task Clicking_a_Connections_rows_confirm_prompt_does_not_open_its_sheet() => OnUi(async () =>
+    {
+        var (window, shell, row) = await OnConnections();
+        Click(window, Named<Button>(row, "ConnRemove"));
+        Assert.True(Visible(row, "ConnConfirmAsk"));
+
+        Click(window, Named<Border>(row, "ConnConfirmAsk"));
+
+        Assert.False(shell.IsConnectionSheet);
+        Assert.False(shell.IsSheetOpen);
+    });
+
+    [Fact]
+    public Task Clicking_a_Connections_rows_disabled_action_button_does_not_open_its_sheet() => OnUi(async () =>
+    {
+        var (window, shell, row) = await OnConnections();
+        var test = Named<Button>(row, "ConnTest");
+        test.IsEnabled = false;
+        Settle(window);
+
+        Click(window, test);
+
+        Assert.False(shell.IsConnectionSheet);
+        Assert.False(shell.IsSheetOpen);
+    });
+
+    [Fact]
+    public Task Dragging_off_a_Connections_row_before_releasing_does_not_open_its_sheet() => OnUi(async () =>
+    {
+        var (window, shell, row) = await OnConnections();
+        DragOff(window, Named<Border>(row, "ConnectionRowChip"));
+
+        Assert.False(shell.IsConnectionSheet);
+        Assert.False(shell.IsSheetOpen);
+    });
+
+    [Fact]
+    public Task Right_clicking_a_Connections_row_does_not_open_its_sheet() => OnUi(async () =>
+    {
+        var (window, shell, row) = await OnConnections();
+
+        Click(window, Named<Border>(row, "ConnectionRowChip"), MouseButton.Right);
+
+        Assert.False(shell.IsConnectionSheet);
+        Assert.False(shell.IsSheetOpen);
+    });
+
+    private static void DragOff(Window window, Control control)
+    {
+        var at = Centre(control, window);
+        var away = new Point(1, 1);
+        window.MouseMove(at, RawInputModifiers.None);
+        window.MouseDown(at, MouseButton.Left, RawInputModifiers.None);
+        window.MouseMove(away, RawInputModifiers.LeftMouseButton);
+        window.MouseUp(away, MouseButton.Left, RawInputModifiers.None);
+        Settle(window);
+    }
 }
