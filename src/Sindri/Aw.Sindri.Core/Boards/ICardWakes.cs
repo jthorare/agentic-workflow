@@ -1,0 +1,55 @@
+using Aw.Kernel;
+using Aw.Sindri.Core.Ids;
+
+namespace Aw.Sindri.Core.Boards;
+
+/// <summary>The messages waiting for the agent of a card (issue 6030). Every call is one write transaction.</summary>
+public interface ICardWakes
+{
+    /// <summary>
+    /// Keeps a message. The same request id with the same hash, or an event key the card already has, keeps nothing and gives the
+    /// first row. Refuses another hash (SND-WAKE-005), an uncertain message of the card (SND-WAKE-008) and a full queue (SND-WAKE-006).
+    /// </summary>
+    /// <param name="wake">The message.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>The row, and whether it was there before.</returns>
+    public ValueTask<Result<CardWakeAdded>> Add(NewCardWake wake, CancellationToken cancellationToken);
+
+    /// <summary>Marks the card's oldest waiting message as being sent. Nothing while one is being sent or is uncertain.</summary>
+    /// <param name="card">The card.</param>
+    /// <param name="ownerOnly">Only a message of the owner or the phone: the agent waits on a question, and nothing else may answer it.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>The message to send, or null.</returns>
+    public ValueTask<Result<CardWake?>> Take(BoardCardId card, bool ownerOnly, CancellationToken cancellationToken);
+
+    /// <summary>Ends the send of a message: delivered, or uncertain when the arrival is not proven.</summary>
+    /// <param name="request">The message's request id.</param>
+    /// <param name="proven">Whether the arrival is proven.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>Success.</returns>
+    public ValueTask<Result<Unit>> Settle(string request, bool proven, CancellationToken cancellationToken);
+
+    /// <summary>Puts a message back to waiting: the host refused it before anything was typed.</summary>
+    /// <param name="request">The message's request id.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>Success.</returns>
+    public ValueTask<Result<Unit>> Requeue(string request, CancellationToken cancellationToken);
+
+    /// <summary>Takes a waiting message back. A message taken back already answers the same. Else SND-WAKE-013 or SND-WAKE-014.</summary>
+    /// <param name="request">The message's request id.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>The row.</returns>
+    public ValueTask<Result<CardWake>> Cancel(string request, CancellationToken cancellationToken);
+
+    /// <summary>A person has looked at an uncertain message: the queue goes on and the message is never sent again.</summary>
+    /// <param name="card">The card.</param>
+    /// <param name="request">The message's request id.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>True when that message of the card is released; false when the card has no uncertain or released message with that id.</returns>
+    public ValueTask<Result<bool>> Release(BoardCardId card, string request, CancellationToken cancellationToken);
+
+    /// <summary>At start: a message that was being sent when the process stopped is uncertain. It is never sent again.</summary>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>How many became uncertain.</returns>
+    public ValueTask<Result<int>> Restarted(CancellationToken cancellationToken);
+}
