@@ -27,8 +27,10 @@
 # builds are kept, plus the one `current` names, and any build a running control plane executes (the pid in control.json,
 # alive, its command line naming the build dir) or a live `sindri session wrap` runs from (issue 6025: the wrap still loads
 # files of its build): that one is neither pruned nor rebuilt (it says to run `sindri stop`).
-# A publish while a control plane runs first lists the open agent runs (scripts/lib/sindri-open-runs.sh): they keep running,
-# so it does not ask and does not stop.
+# A publish while a control plane runs first lists the open agent runs (scripts/lib/sindri-open-runs.sh). They keep running
+# when that Sindri stops (issue 6025), so it does not ask. A Sindri from before that change still ends them with its stop:
+# then, and when the running build's own commit doesn't say, it asks go/wait/stop on a terminal, and stops without one
+# unless AW_SINDRI_STOP_OK=1.
 # One publish at a time per state dir (a lock dir holding the owner's pid, made in one rename; a dead owner's lock, and
 # a pidless one older than 60 s, is taken over).
 # A killed publish leaves tree.*, sdk-tree.*, verify.* and .stage.* (its EXIT trap never ran). The next publish
@@ -506,18 +508,19 @@ publish() {
     return 0
   fi
 
-  # Open agent runs: listed, never asked about (issue 6025: they keep running when the plane stops). Read with the running
-  # build's own sindri (the build its command line names, else the current one).
-  local pid guard_bin="" d
+  # Open agent runs (#1000, issue 6025): listed; asked about only when the plane that runs would end them with its stop.
+  # Read with the running build's own sindri (the build its command line names, else the current one), and that build's
+  # own commit says whether it keeps them. A plane that runs from no build here can't be placed, so the guard asks.
+  local pid guard_bin="" guard_dir="" d
   pid="$(serve_pid)"
   if [ -n "$pid" ]; then
     for d in "$base"/*; do
-      if [ -d "$d" ] && [ ! -L "$d" ] && [ -x "$d/sindri" ] && serve_uses "$(basename "$d")"; then guard_bin="$d/sindri"; break; fi
+      if [ -d "$d" ] && [ ! -L "$d" ] && [ -x "$d/sindri" ] && serve_uses "$(basename "$d")"; then guard_bin="$d/sindri"; guard_dir="$d"; break; fi
     done
     if [ -z "$guard_bin" ] && [ -x "$base/current/sindri" ]; then guard_bin="$base/current/sindri"; fi
     # shellcheck source=lib/sindri-open-runs.sh
     source "$here/lib/sindri-open-runs.sh"
-    if [ -n "$guard_bin" ]; then sindri_open_runs_guard "$guard_bin"; fi
+    if [ -n "$guard_bin" ] && ! sindri_open_runs_guard "$guard_bin" "$(sindri_serve_keeps_agents "$guard_dir" "$root")"; then exit 1; fi
   fi
 
   take_lock
