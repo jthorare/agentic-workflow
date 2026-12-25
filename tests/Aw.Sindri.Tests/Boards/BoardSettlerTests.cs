@@ -73,6 +73,21 @@ public sealed class BoardSettlerTests
     }
 
     [Fact]
+    public async Task A_file_that_appears_after_the_settle_looked_still_keeps_a_tracked_tree()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree();
+        await rig.Ignore(".env");
+        rig.Trees.LateFile = ".env";
+
+        var settled = await rig.Settle(run, card);
+
+        await SettledButKept(rig, card, settled, tree.Path);
+        Assert.True(File.Exists(Path.Combine(tree.Path, ".env")));
+    }
+
+    [Fact]
     public async Task A_tracked_tree_whose_only_ignored_files_are_build_output_is_removed()
     {
         using var rig = await BoardSettleRig.Start();
