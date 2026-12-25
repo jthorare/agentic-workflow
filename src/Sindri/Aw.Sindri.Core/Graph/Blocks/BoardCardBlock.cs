@@ -13,10 +13,10 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <param name="progress">Waits for the projector to reach that head.</param>
 /// <param name="pulls">Says which pull requests merged or closed, or null when nothing can.</param>
 /// <param name="issues">Reads the card's issue text for a node with 'issueText'; null reads as no connected account.</param>
-/// <param name="untrusted">Fences that text (source, text); needed with <paramref name="issues"/>.</param>
+/// <param name="model">Fences that text; needed with <paramref name="issues"/>.</param>
 public sealed class BoardCardBlock(
     IViewReader views, ILedgerReader ledger, IProjectorStatus progress, IOpenPrIndex? pulls = null,
-    IGitHubIssueBodyReader? issues = null, Func<string, string, string>? untrusted = null) : IGraphBlock
+    IGitHubIssueBodyReader? issues = null, IGraphModelPort? model = null) : IGraphBlock
 {
     private static readonly BlockOutputs _outputs = new(new Dictionary<string, string>(StringComparer.Ordinal)
     {
@@ -195,7 +195,7 @@ public sealed class BoardCardBlock(
     {
         outputs["snapshot"] = new JsonObject(outputs.Select(static pair => KeyValuePair.Create(pair.Key, pair.Value?.DeepClone())));
         var (body, state) = asked
-            ? await BoardCardIssueText.ForCard(issues, untrusted, card.IssueKey, repo, cancellationToken).ConfigureAwait(false)
+            ? await BoardCardIssueText.ForCard(issues, model is null ? null : model.Untrusted, card.IssueKey, repo, cancellationToken).ConfigureAwait(false)
             : (string.Empty, "not-asked");
         outputs["issueBody"] = body;
         outputs["issueBodyState"] = state;

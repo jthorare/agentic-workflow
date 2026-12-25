@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Aw.Context.Core.Trust;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
@@ -126,7 +127,7 @@ public sealed class BoardCardIssueTextTests
     {
         await _h.Fold(EventTypes.BoardCreated, new BoardCreated(_board, "Work", ["Todo"], "owner/app"));
         await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, "Todo", "Ship it", issueKey, PrimaryPr: null));
-        var block = new BoardCardBlock(_h.Views, _h.Slice.Store, _h.Progress, issues: reader, untrusted: static (source, text) => UntrustedFence.Wrap(source, author: null, text));
+        var block = new BoardCardBlock(_h.Views, _h.Slice.Store, _h.Progress, issues: reader, model: new FencingPort());
         var config = new JsonObject { ["cardId"] = _card.Value };
         if (asks is { } value)
         {
@@ -145,5 +146,12 @@ public sealed class BoardCardIssueTextTests
             Asked.Add(issue);
             return ValueTask.FromResult(answer);
         }
+    }
+
+    private sealed class FencingPort : IGraphModelPort
+    {
+        public ValueTask<Result<string>> Ask(string prompt, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public string Untrusted(string source, string text) => UntrustedFence.Wrap(source, author: null, text);
     }
 }
