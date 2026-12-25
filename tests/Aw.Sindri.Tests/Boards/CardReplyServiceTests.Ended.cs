@@ -177,6 +177,27 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal([asked.Launch], w.Terminal.SentTo);
     }
 
+    [Fact]
+    public async Task A_message_kept_for_an_ended_agent_reaches_its_resume_and_never_a_new_agent()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var views = new Launches(Ended(SessionEndReason.Exit));
+        _ = await Waker(w, views).Handle(Wake(First), Token);
+        var asked = Assert.Single(await Requests(w));
+        var another = Ended(SessionEndReason.Exit) with { Id = _runLaunch, SessionId = SessionId.From("0c0c0c0c-0c0c-4c0c-8c0c-0c0c0c0c0c0c"), Ended = null, Sequence = 2 };
+        views.Rows.Add(another);
+
+        Assert.True((await Delivery(w, views).Pass(Token)).IsSuccess);
+        Assert.Empty(w.Terminal.SentTo);
+
+        views.Rows.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Mode = LaunchMode.Resume, Ended = null, Sequence = 3 });
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(1));   // past the pause after a refusal
+        Assert.True((await Delivery(w, views).Pass(Token)).IsSuccess);
+
+        Assert.Equal([asked.Launch], w.Terminal.SentTo);
+    }
+
     private static LaunchRow Ended(SessionEndReason reason) => new(
         _launch, A.FirstItemId, Repo: null, LaunchMode.Open, AgentId.From("claude-code"), "click", LaunchState.Started,
         KnownInstants.Epoch, OutcomeAt: KnownInstants.Epoch, Code: null, Message: null, Stage: null, SessionId.From(EndedConversation), ReportedSessionId: null,
