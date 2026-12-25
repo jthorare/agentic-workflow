@@ -83,6 +83,12 @@ internal sealed class LinearSinceRowViewModel : ObservableObject
     /// <summary>True when the issue's priority is Urgent: the chip takes the attention colour.</summary>
     public bool IsUrgent { get; private set => Set(ref field, value); }
 
+    /// <summary>The list row's pull request words; empty without one.</summary>
+    public string PrText { get; } = string.Empty;
+
+    /// <summary>The linked item's state; empty when no item works the issue.</summary>
+    public string RunState { get; } = string.Empty;
+
     /// <summary>True when there is a state chip.</summary>
     public bool HasStateChip => StateChip.Length > 0;
 

@@ -17,6 +17,12 @@ internal sealed class LinearGroupViewModel(string heading) : ObservableObject
     /// <summary>The rows the list draws: the loaded ones the since-you-looked card does not show.</summary>
     public ObservableCollection<LinearIssueRowViewModel> ShownRows { get; } = [];
 
+    /// <summary>True when the card shows a loaded row of the group, so the group draws fewer than it counts.</summary>
+    public bool HasAbove { get; }
+
+    /// <summary>Where the rows the group doesn't draw are.</summary>
+    public string AboveText { get; } = string.Empty;
+
     /// <summary>True when the card shows every loaded row of the group: the group says where they are.</summary>
     public bool IsAllAbove => Rows.Count > 0 && ShownRows.Count == 0;
 
