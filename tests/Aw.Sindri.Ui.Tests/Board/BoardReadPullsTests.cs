@@ -20,9 +20,9 @@ public sealed class BoardReadPullsTests
 
     private static ComposedBoardView Board(BoardSourceView? github) => BoardSamples.Board([], [], leftBehind: 0, github);
 
-    private async Task<BoardHubViewModel> Shown(ComposedBoardView board)
+    private async Task<BoardHubViewModel> Shown(params ComposedBoardView[] boards)
     {
-        _server.SeedBoards(board);
+        _server.SeedBoards(boards);
         var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()));
         hub.ConnectRequested += (_, _) => _connects++;
         await hub.Refresh(_url, Token);
@@ -67,7 +67,7 @@ public sealed class BoardReadPullsTests
         var hub = await Shown(_unread);
         await hub.PressConnect(Token);
 
-        await Serve(hub, Board(new BoardSourceView("github", Usable: false, LastSync: null, "SND-INDEX-401")));
+        await Serve(hub, Board(new BoardSourceView("github", Usable: false, BoardSamples.Noon, "SND-INDEX-401")));
 
         // GitHub is connected: the repo was added with it
         Assert.Equal((false, "GitHub isn't syncing (SND-INDEX-401). The radar may be out of date."), (hub.ShowsConnect, hub.SourceText));
@@ -79,7 +79,7 @@ public sealed class BoardReadPullsTests
         var hub = await Shown(_unread);
         await hub.PressConnect(Token);
 
-        await Serve(hub, Board(new BoardSourceView("github", Usable: false, LastSync: null, "AW-CONNECTORS-002")));
+        await Serve(hub, Board(new BoardSourceView("github", Usable: false, BoardSamples.Noon, "AW-CONNECTORS-002")));
 
         Assert.Equal((true, "Connect GitHub for PR Radar"), (hub.ShowsConnect, hub.ConnectText));
     }
@@ -90,7 +90,7 @@ public sealed class BoardReadPullsTests
         var hub = await Shown(_unread);
         await hub.PressConnect(Token);
 
-        await Serve(hub, Board(new BoardSourceView("github", Usable: false, LastSync: null, "SND-CONTEXT-059")));
+        await Serve(hub, Board(new BoardSourceView("github", Usable: false, BoardSamples.Noon, "SND-CONTEXT-059")));   // the server records when a capped read ended
 
         Assert.Equal((false, Reading), (hub.ShowsConnect, hub.SourceText));
     }
@@ -98,8 +98,25 @@ public sealed class BoardReadPullsTests
     [Fact]
     public async Task A_board_opened_during_a_capped_read_does_not_ask_to_connect()
     {
-        var hub = await Shown(Board(new BoardSourceView("github", Usable: false, LastSync: null, "SND-CONTEXT-059")));
+        var hub = await Shown(Board(new BoardSourceView("github", Usable: false, BoardSamples.Noon, "SND-CONTEXT-059")));
 
+        Assert.Equal((false, string.Empty), (hub.ShowsConnect, hub.SourceText));
+    }
+
+    [Fact]
+    public async Task A_second_repo_added_leaves_the_first_board_asking_for_no_connection()
+    {
+        var other = _unread with { Board = BoardSamples.Row with { Id = "brd_2", Repo = "acme/other" }, ReadPulls = "acme/other" };
+        var hub = await Shown(_unread, other);
+        _server.SeedBoards(Board(github: null), other);
+        await hub.PressConnect(Token);
+        await hub.Pick("brd_2", Token);
+        _server.SeedBoards(Board(github: null), other with { ReadPulls = null });
+        await hub.PressConnect(Token);
+
+        await hub.Pick("brd_1", Token);
+
+        Assert.Equal(["acme/app", "acme/other"], _server.ReadPullsRepos, StringComparer.Ordinal);
         Assert.False(hub.ShowsConnect);
     }
 
