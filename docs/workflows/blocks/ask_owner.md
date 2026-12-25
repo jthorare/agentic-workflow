@@ -46,9 +46,11 @@ The owner can also settle the question on its Home row (`POST /sindri/home/rows/
 
 ## Re-run on an answer
 
-With `rerunOn` and `rerunFrom`, the answer alone starts the [re-run](../../csharp/sindri-graph.md). Sindri starts it once the run has succeeded. A run that failed or was cancelled after the answer starts nothing. A timeout never starts one, and neither does a test run.
+With `rerunOn` and `rerunFrom`, a person's answer alone starts the [re-run](../../csharp/sindri-graph.md): the owner's, or a paired phone's. Sindri starts it once the run has succeeded. A run that failed or was cancelled after the answer starts nothing. A timeout never starts one, and neither does a test run.
 
-The new run walks the same revision and keeps the same card. It runs as whoever answered, so a session gets the refusals of its own `sindri wf rerun`. Its input is `{"plan": "<the question as shown>", "reason": "<the note>"}`, within 16,000 characters. A cut text says so.
+An answer from an agent session or a workflow is stored with its note, and starts nothing: one note on Needs you says how to start the run by hand.
+
+The new run walks the same revision and keeps the same card. It runs as the person who answered. Its input is `{"plan": "<the question as shown>", "reason": "<the note>"}`, within 16,000 characters. A cut text says so.
 
 Sindri starts nothing when the run already has a re-run from that step, by hand or not. A start that is refused leaves one note on Needs you, with the command to run by hand. Sindri does not try it again. While another run of the workflow holds its place, Sindri tries again each minute. It stops looking at a run seven days after its end.
 

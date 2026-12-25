@@ -6,8 +6,8 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Ledger;
+using Aw.Sindri.Core.Remote;
 
 namespace Aw.Sindri.Features.RerunWorkflowRun;
 
@@ -20,13 +20,12 @@ namespace Aw.Sindri.Features.RerunWorkflowRun;
 /// <param name="runs">Finds the re-runs there already are.</param>
 /// <param name="rerun">The hand re-run's service; the gate it normally runs behind is taken here.</param>
 /// <param name="callers">Takes the answerer as the caller, for the service's guards.</param>
-/// <param name="notify">Posts the note of a refused start.</param>
+/// <param name="notify">Posts the note of a start that does not happen.</param>
 /// <param name="ledger">Says whether that note was posted.</param>
 /// <param name="ids">The caller's ids.</param>
 internal sealed class AnswerRerunStarter(ICommandGate gate, IWorkflowRunStore runs, RerunWorkflowRunService rerun, ICallerContextAccessor callers, INotifyPort notify, ILedgerStore ledger, IIdGenerator ids)
 {
     private const int Page = 200;
-    private const string LaunchPrefix = "session:launch:";
 
     internal async ValueTask<Result<bool>> Start(DueRerun due, CancellationToken cancellationToken)
     {
@@ -42,7 +41,14 @@ internal sealed class AnswerRerunStarter(ICommandGate gate, IWorkflowRunStore ru
             return dealt.IsError ? dealt.Error : false;
         }
 
-        var started = await AsAnswerer(due, cancellationToken).ConfigureAwait(false);
+        // why: the new run asks again; were any caller's answer enough, an agent that answers the same way would spend a run each round with no end
+        var phone = Phone(due.By);
+        if (phone is null && !due.By.StartsWith("human:", StringComparison.Ordinal))
+        {
+            return await Note(due, "no new run starts by itself", $"Only a person's answer starts one. To start it, run: {Command(due)}", cancellationToken).ConfigureAwait(false);
+        }
+
+        var started = await AsAnswerer(due, phone, cancellationToken).ConfigureAwait(false);
         if (started.IsError)
         {
             return await Refused(due, started.Error, cancellationToken).ConfigureAwait(false);
@@ -89,38 +95,16 @@ internal sealed class AnswerRerunStarter(ICommandGate gate, IWorkflowRunStore ru
         }
     }
 
-    private async ValueTask<Result<RerunWorkflowRunResponse>> AsAnswerer(DueRerun due, CancellationToken cancellationToken)
+    // the paired device of a 'remote:dev_…' answer; a pairing in progress has none
+    private static DeviceId? Phone(string by) =>
+        by.StartsWith("remote:", StringComparison.Ordinal) && DeviceId.TryFrom(by["remote:".Length..], out var device) ? device : null;
+
+    // why: there is no ambient caller here, and none would mean no guard, so the service's guards take the person who answered
+    private async ValueTask<Result<RerunWorkflowRunResponse>> AsAnswerer(DueRerun due, DeviceId? phone, CancellationToken cancellationToken)
     {
-        using var caller = callers.Enter(Answerer(due.By));
+        var kind = phone is null ? CallerClass.Human : CallerClass.RemoteHuman;
+        using var caller = callers.Enter(new CallerContext(kind, Terminal: false, due.By, ids.New<CommandId>(), ids.New<CorrelationId>(), Repo: null) { RemoteDevice = phone });
         return await rerun.Handle(new RerunWorkflowRunRequest(due.Source.Id, due.From, due.Input, due.By), cancellationToken).ConfigureAwait(false);
-    }
-
-    // why: there is no ambient caller here, and none would mean no guard. An actor that can't be read is a service, which the guards refuse the most.
-    private CallerContext Answerer(string by)
-    {
-        LaunchId? launch = null;
-        var kind = CallerClass.Service;
-        if (by.StartsWith(LaunchPrefix, StringComparison.Ordinal))
-        {
-            if (LaunchId.TryFrom(by[LaunchPrefix.Length..], out var started))
-            {
-                (kind, launch) = (CallerClass.Session, started);
-            }
-        }
-        else if (by.StartsWith("session:", StringComparison.Ordinal))
-        {
-            kind = CallerClass.Session;
-        }
-        else if (by.StartsWith("human:", StringComparison.Ordinal))
-        {
-            kind = CallerClass.Human;
-        }
-        else if (by.StartsWith("remote:", StringComparison.Ordinal))
-        {
-            kind = CallerClass.RemoteHuman;
-        }
-
-        return new CallerContext(kind, Terminal: false, by, ids.New<CommandId>(), ids.New<CorrelationId>(), Repo: null, launch);
     }
 
     // why: a busy store, a missing lease or engine, a launch not yet on record and a taken run number can all be different a minute later
@@ -143,9 +127,17 @@ internal sealed class AnswerRerunStarter(ICommandGate gate, IWorkflowRunStore ru
             return there.IsError ? there.Error : false;
         }
 
-        // why: the command comes first, because the row cuts a long body
-        var command = $"sindri wf rerun {due.Source.Id.Value} --from {due.From} --input '{{\"plan\":\"<the earlier plan>\",\"reason\":\"<your note, stored on step {due.Question.Value}>\"}}'";
-        var posted = await notify.Post(due.Source.Id, due.Question, $"The answer was '{due.Answer}', but the new run did not start", $"Run: {command} Refused: {error.Code} {error.Message}", cancellationToken).ConfigureAwait(false);
+        return await Note(due, "but the new run did not start", $"Run: {Command(due)} Refused: {error.Code} {error.Message}", cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: the command comes first in a body, because the row cuts a long one
+    private static string Command(DueRerun due) =>
+        $"sindri wf rerun {due.Source.Id.Value} --from {due.From} --input '{{\"plan\":\"<the earlier plan>\",\"reason\":\"<your note, stored on step {due.Question.Value}>\"}}'";
+
+    // one Needs-you line for the run and the question; its ledger key also stops another try
+    private async ValueTask<Result<bool>> Note(DueRerun due, string title, string body, CancellationToken cancellationToken)
+    {
+        var posted = await notify.Post(due.Source.Id, due.Question, $"The answer was '{due.Answer}', {title}", body, cancellationToken).ConfigureAwait(false);
         return posted.IsError ? posted.Error : false;
     }
 }
