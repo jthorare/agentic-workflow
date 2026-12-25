@@ -323,7 +323,7 @@
             <DataTemplate x:DataType="vm:HealthCell">
               <Border Classes="cell">
                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                  <icons:StateIcon Glyph="{Binding Glyph}" IsVisible="{Binding HasGlyph}" VerticalAlignment="Center" />
+                  <icons:StateIcon Glyph="{Binding Glyph}" VerticalAlignment="Center" />
                   <TextBlock Classes="caption subtle" Text="{Binding Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                   <TextBlock Classes="caption" Classes.attention="{Binding IsAttention}" Text="{Binding Value}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                 </StackPanel>
