@@ -11,9 +11,10 @@ internal sealed class GetMateAskService(MateAskGate gate, MateAskRights rights) 
     public async ValueTask<Result<MateAskView>> Handle(GetMateAskRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (rights.CanRead() is not { IsSuccess: true, Value: var caller } c)
+        var caller = rights.CanRead();
+        if (caller.IsError)
         {
-            return c.Error;
+            return caller.Error;
         }
 
         if (!MateMessageId.TryFrom(request.Id, out var id))
@@ -26,7 +27,7 @@ internal sealed class GetMateAskService(MateAskGate gate, MateAskRights rights) 
             return SindriErrors.MateAskNotFound.With($"No question {id.Value}");
         }
 
-        var owned = await rights.OwnsCard(caller, ask.Card, cancellationToken).ConfigureAwait(false);
+        var owned = await rights.OwnsCard(caller.Value, ask.Card, cancellationToken).ConfigureAwait(false);
         return owned.IsError ? owned.Error : ask;
     }
 }

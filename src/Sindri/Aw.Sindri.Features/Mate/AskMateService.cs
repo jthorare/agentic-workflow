@@ -17,18 +17,20 @@ internal sealed class AskMateService(MateSeats seats, IMateTerminal terminal, Ma
     public async ValueTask<Result<MateAskView>> Handle(AskMateRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (rights.CanAsk() is not { IsSuccess: true, Value: var caller } c)
+        var caller = rights.CanAsk();
+        if (caller.IsError)
         {
-            return c.Error;
+            return caller.Error;
         }
 
-        if (Parse(request) is not { IsSuccess: true, Value: var input } p)
+        var input = Parse(request);
+        if (input.IsError)
         {
-            return p.Error;
+            return input.Error;
         }
 
-        var owned = await rights.OwnsCard(caller, input.Card, cancellationToken).ConfigureAwait(false);
-        return owned.IsError ? owned.Error : await SendAndWait(input, caller, owned.Value, cancellationToken).ConfigureAwait(false);
+        var owned = await rights.OwnsCard(caller.Value, input.Value.Card, cancellationToken).ConfigureAwait(false);
+        return owned.IsError ? owned.Error : await SendAndWait(input.Value, caller.Value, owned.Value, cancellationToken).ConfigureAwait(false);
     }
 
     private Result<(MateMessageId Id, BoardCardId Card, string Question, int Timeout)> Parse(AskMateRequest request)
