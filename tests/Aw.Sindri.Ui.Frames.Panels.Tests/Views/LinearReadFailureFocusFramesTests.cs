@@ -9,6 +9,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
+using Aw.Sindri.Ui.ViewModels.Linear;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Shell;
 
@@ -27,6 +28,11 @@ public sealed class LinearReadFailureFocusFramesTests : FrameHost
         pressed.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Settle(window);
     }
+
+    // The first issue's row where it is drawn: in the since-you-looked card when the open card shows it, else in the list.
+    private static bool OnFirstIssue(Window window, ShellViewModel shell) =>
+        window.FocusManager?.GetFocusedElement() is Button { DataContext: var row } button && (string.Equals(button.Name, "LinearRowTitle", StringComparison.Ordinal) || string.Equals(button.Name, "LinearSinceRowOpen", StringComparison.Ordinal)) &&
+        string.Equals(row is LinearSinceRowViewModel changed ? changed.Key : (row as LinearIssueRowViewModel)?.Key, shell.Linear.Mine.Rows[0].Key, StringComparison.Ordinal);
 
     [Fact]
     public Task A_failed_Show_more_moves_focus_to_the_lines_Retry_and_a_Retry_that_works_moves_it_to_the_first_row() => OnUi(async () =>
@@ -50,7 +56,7 @@ public sealed class LinearReadFailureFocusFramesTests : FrameHost
 
         Press(window, "LinearReadRetry");
 
-        await Until(window, () => !shell.Linear.ShowsReadProblem && Named<Button>(window, "LinearRowTitle").IsFocused, "focus was dropped after Retry");
+        await Until(window, () => !shell.Linear.ShowsReadProblem && OnFirstIssue(window, shell), "focus was dropped after Retry");
     });
 
     private static ComboBox Elsewhere(Window window) => Named<Control>(window, "LinearFilterBar").GetVisualDescendants().OfType<ComboBox>().First();
@@ -131,7 +137,7 @@ public sealed class LinearReadFailureFocusFramesTests : FrameHost
         newer.SetResult();
         await refresh;
 
-        await Until(window, () => !shell.Linear.ShowsReadProblem && Named<Button>(window, "LinearRowTitle").IsFocused, "focus was dropped after an overtaken Retry");
+        await Until(window, () => !shell.Linear.ShowsReadProblem && OnFirstIssue(window, shell), "focus was dropped after an overtaken Retry");
     });
 
     [Fact]
