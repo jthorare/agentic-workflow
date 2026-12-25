@@ -112,7 +112,7 @@ public sealed class BoardIconAndColumnsTests
         var bindingId = JsonDocument.Parse(bindingBody).RootElement.GetProperty("binding").GetProperty("id").GetString();
 
         var iconBody = await PostOk(host, $"/sindri/boards/{boardId}/layout", """{"setIcon":true,"icon":"🚀"}""", ct);
-        Assert.Equal("🚀", JsonDocument.Parse(iconBody).RootElement.GetProperty("board").GetProperty("icon").GetString());
+        Assert.Equal(Fence + "🚀</untrusted>", JsonDocument.Parse(iconBody).RootElement.GetProperty("board").GetProperty("icon").GetString());   // board text is fenced for a session
 
         var colsBody = await PostOk(host, $"/sindri/boards/{boardId}/layout", """{"columns":["Backlog","To Do","Building","QA","Done"],"renames":{"In Progress":"Building","In Review":"QA"}}""", ct);
         string?[] cols = [.. JsonDocument.Parse(colsBody).RootElement.GetProperty("board").GetProperty("columns").EnumerateArray().Select(static e => e.GetString())];
@@ -134,7 +134,7 @@ public sealed class BoardIconAndColumnsTests
 
         var boardRead = await host.Http.Ask(Get($"/sindri/boards/{boardId}", JobHost.Human(host)));
         Assert.Equal("Building", JsonDocument.Parse(boardRead.Body).RootElement.GetProperty("board").GetProperty("cards")[0].GetProperty("card").GetProperty("column").GetString());
-
+        Assert.Equal("🚀", JsonDocument.Parse(boardRead.Body).RootElement.GetProperty("board").GetProperty("board").GetProperty("icon").GetString());   // and plain for a person
         var events = (await host.App.Services.GetRequiredService<ILedgerStore>().ReadAfter(0, 1000, ct)).Value;
         Assert.Contains(events, static e => string.Equals(e.Envelope.Type, EventTypes.BoardLayoutUpdated, StringComparison.Ordinal) && string.Equals(e.Envelope.Actor, "session:launch:" + Launch, StringComparison.Ordinal));
     }
