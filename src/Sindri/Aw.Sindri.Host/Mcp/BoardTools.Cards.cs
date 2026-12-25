@@ -56,7 +56,8 @@ internal static partial class BoardTools
             return SindriErrors.InvalidInput.With("a PR is named owner/name#42");
         }
 
-        return new UpsertBoardCardRequest(board.Value, title.Value, linearIssue.Value, issueKey.Value, workspace.Value, localKey.Value, column.Value, pr.Value);
+        // why: an agent has an issue's key, not its id (issue 6102): a title that is only a key or a link brings that issue in, as in a board's add box
+        return new UpsertBoardCardRequest(board.Value, title.Value, linearIssue.Value, issueKey.Value, workspace.Value, localKey.Value, column.Value, pr.Value) { TitleMayNameIssue = source.Value is null };
     }
 
     private static async ValueTask<CallToolResult> CallCardLink(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
@@ -222,6 +223,7 @@ internal static partial class BoardTools
         return McpResults.From(services, result, CardSummary, FencePlan.BoardCard);
     }
 
-    private static string CardSummary(BoardCardResponse r) =>
-        string.Create(CultureInfo.InvariantCulture, $"{(r.Changed ? "wrote" : "unchanged")} card {r.Card.Id.Value} ({r.Card.Column}, v{r.Card.Version})");
+    private static string CardSummary(BoardCardResponse r) => r is { Changed: false, Card.Removed: true }
+        ? $"card {r.Card.Id.Value} was removed from its board and stays removed (board_card_remove with restore true puts it back)"
+        : string.Create(CultureInfo.InvariantCulture, $"{(r.Changed ? "wrote" : "unchanged")} card {r.Card.Id.Value} ({r.Card.Column}, v{r.Card.Version})");
 }

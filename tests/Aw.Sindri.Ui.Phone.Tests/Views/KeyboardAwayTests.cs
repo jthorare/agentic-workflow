@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -62,8 +63,11 @@ public sealed class KeyboardAwayTests
     {
         var (window, view, box) = Typing("9k-mate-long-message", open);
         var scroll = view.GetVisualDescendants().OfType<MateChatView>().Single().GetVisualDescendants().OfType<ScrollViewer>().First(static s => string.Equals(s.Name, "Scroll", StringComparison.Ordinal));
+        window.UpdateLayout();
         var from = scroll.TranslatePoint(new Point(40, 30), window)!.Value;
         var before = scroll.Offset.Y;
+        // why: only a chat that stands at its newest line, with more than the drag above it, shows what the drag does
+        Assert.True(before > 120 && Math.Abs(before - (scroll.Extent.Height - scroll.Viewport.Height)) < 1, Where("before the drag"));
 
         var finger = window.TouchBegin(from);
         for (var step = 1; step <= 6; step++)
@@ -75,10 +79,13 @@ public sealed class KeyboardAwayTests
         window.TouchEnd(finger, from + new Point(0, 120));
         Dispatcher.UIThread.RunJobs();
 
-        Assert.True(scroll.Offset.Y < before, "the chat did not scroll");
+        Assert.True(scroll.Offset.Y < before, Where("the chat did not scroll"));
         Assert.True(box.IsFocused);
         Assert.Equal(Typed, box.Text);
         window.Close();
+
+        // why: it failed once on a loaded computer and no pause brings that back (issue 6621), so a failure says where the chat stood
+        string Where(string what) => string.Create(CultureInfo.InvariantCulture, $"{what}: offset {scroll.Offset.Y}, extent {scroll.Extent.Height}, viewport {scroll.Viewport.Height}");
     });
 
     [Fact]

@@ -107,8 +107,10 @@ public sealed class CardReplyServiceTests : IDisposable
         _ = Assert.Single(w.Terminal.Sent);
 
         var released = await w.Release(First);
+        var after = await w.Reply(First);
         var next = await w.Reply(Second);
 
+        Assert.Equal(SindriErrors.ReplyNeedsNewId.Code, after.Error.Code);
         Assert.Equal("released", released.Value.Outcome);
         Assert.Equal("delivered", next.Value.Outcome);
         Assert.Equal(2, w.Terminal.Sent.Count);
@@ -176,8 +178,12 @@ public sealed class CardReplyServiceTests : IDisposable
         w.Terminal.Next = CardReplySend.Sent;
         var next = await w.Reply(Second);
 
+        var repeated = await w.Reply(First);
+
         Assert.True(refused.IsError);
         Assert.Equal(SindriErrors.InvalidInput.Code, refused.Error.Code);
+        Assert.Equal(SindriErrors.ReplyNeedsNewId.Code, repeated.Error.Code);
+        Assert.EndsWith("this reply was refused; send it again with a new id", repeated.Error.Message, StringComparison.Ordinal);
         Assert.Equal(1, await w.Count(EventTypes.BoardCardReplyRejected));
         Assert.Equal("delivered", next.Value.Outcome);
     }
