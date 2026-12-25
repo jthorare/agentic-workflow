@@ -48,7 +48,7 @@ internal sealed class ListSessionsBoardScope(IViewReader views, IApprovedProfile
     /// <summary>A board and its linked sessions.</summary>
     /// <param name="Board">The board.</param>
     /// <param name="Linked">The ids of the sessions linked to an open card of it.</param>
-    /// <param name="Clone">The profile repo cloned from the board's repo, when one matches.</param>
+    /// <param name="ClonedAs">The profile repo cloned from the board's repo, when one matches.</param>
     // why: the board names its repo 'owner/name', a session names the profile repo, which takes its folder's name (issue 6468)
     private async ValueTask<string?> Clone(string? boardRepo, CancellationToken cancellationToken)
     {
@@ -63,5 +63,5 @@ internal sealed class ListSessionsBoardScope(IViewReader views, IApprovedProfile
             : null;
     }
 
-    internal sealed record BoardScope(BoardRow Board, IReadOnlySet<string> Linked, string? Clone);
+    internal sealed record BoardScope(BoardRow Board, IReadOnlySet<string> Linked, string? ClonedAs);
 }
