@@ -36,7 +36,7 @@ internal sealed class BoardLiveSessions
         }
 
         var (linkedHere, linkedElsewhere) = PartitionLinks(inputs.BoardCards, inputs.UnboundPrs, inputs.Local);
-        var relevant = CollectRelevant(snapshot.Sessions, inputs.Board, linkedHere, linkedElsewhere);
+        var relevant = CollectRelevant(snapshot.Sessions, inputs, linkedHere, linkedElsewhere);
         if (relevant.Count == 0)
         {
             return _empty;
@@ -142,7 +142,7 @@ internal sealed class BoardLiveSessions
 
     private static List<ObservedSession> CollectRelevant(
         IReadOnlyList<ObservedSession> sessions,
-        BoardRow board,
+        BoardLiveSessionInputs inputs,
         HashSet<string> linkedHere,
         HashSet<string> linkedElsewhere)
     {
@@ -150,7 +150,7 @@ internal sealed class BoardLiveSessions
         var list = new List<ObservedSession>();
         foreach (var session in sessions)
         {
-            if (seen.Add(session.Ref) && IsRelevant(session, board, linkedHere, linkedElsewhere))
+            if (seen.Add(session.Ref) && IsRelevant(session, inputs, linkedHere, linkedElsewhere))
             {
                 list.Add(session);
             }
@@ -159,10 +159,10 @@ internal sealed class BoardLiveSessions
         return list;
     }
 
-    private static bool IsRelevant(ObservedSession session, BoardRow board, HashSet<string> linkedHere, HashSet<string> linkedElsewhere) =>
+    private static bool IsRelevant(ObservedSession session, BoardLiveSessionInputs inputs, HashSet<string> linkedHere, HashSet<string> linkedElsewhere) =>
         linkedHere.Contains(session.Ref.Id.Value)
         || (!linkedElsewhere.Contains(session.Ref.Id.Value)
-            && (board.Repo is null || BoardWallCollector.MatchesRepo(session.Repo?.Value, board.Repo)));
+            && (inputs.Board.Repo is null || BoardSessionScope.MatchesRepo(session.Repo?.Value, inputs.Board.Repo, inputs.Clones)));
 
     // why: HostInfo.RexBlock comes directly from the live process environment (preferred), and aw:fleet's REX_BLOCK is the fallback when HostInfo didn't capture it.
     private static Dictionary<string, string> ResolveRexBlocks(List<ObservedSession> sessions, IFleetStates fleet, CancellationToken cancellationToken)

@@ -90,7 +90,7 @@ internal sealed partial class TerminalSession(ITerminalConnector connector, Term
             return;
         }
 
-        view.SocketClosed(link.CloseCode ?? 1006);
+        view.SocketClosed(link.CloseCode ?? 1006, link.CloseReason);
     }
 
     // The connect: null when it was cancelled (nothing to report) or the socket could not open (a drop, reported here).
