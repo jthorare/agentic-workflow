@@ -751,7 +751,7 @@ and the tests read their expected values from the recorded goldens under `tests/
   runs, and the `calm` rows. Failed runs are grouped by workflow: the workflow that failed last comes first, its newest run first. Home heads
   each group with the workflow and its count, and the Needs-you page groups them under "<workflow> · failed runs".
 - **Notices (Home).** A workflow's plain notes are not rows of Needs you and are not in its count, the tray or the badge. They sit in their own
-  panel under it (`NoticesViewModel`), newest first, five shown until "all N →". Each has Dismiss. "Clear all N" says how many there are and clears
+  panel under it (`NoticesViewModel`), newest first, five shown until "all N →". Each names its workflow under the title and has Dismiss. "Clear all N" says how many there are and clears
   every one of them, drawn or not, in one request (`POST /sindri/needs-you/notices/clear`); a note that arrives meanwhile stays. A clear that fails
   says why in the panel, and the notes that were not cleared stay listed.
 - **Decide.** The decision sheet shows the served question, one button per option (the recommended one is the option the decision serves as
