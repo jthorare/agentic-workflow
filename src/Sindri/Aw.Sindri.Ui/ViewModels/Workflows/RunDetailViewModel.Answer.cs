@@ -51,7 +51,7 @@ internal sealed partial class RunDetailViewModel
         try
         {
             var body = question.Choices?.Contains(value, StringComparer.Ordinal) == true ? new AnswerStepBody(Choice: value) : new AnswerStepBody(Text: value);
-            var sent = await api.AnswerStep(url, id, node.Node, body with { Item = node.ItemIndex > 0 ? node.ItemIndex : null, Ask = question.Ask }, cancellationToken).ConfigureAwait(true);
+            var sent = await api.AnswerStep(url, id, node.Node, body with { Item = AnswerStepBody.LoopItem(node.ItemIndex), Ask = question.Ask }, cancellationToken).ConfigureAwait(true);
             if (!string.Equals(Id, id, StringComparison.Ordinal))
             {
                 return;   // another run is open now

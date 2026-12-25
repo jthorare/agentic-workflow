@@ -1919,6 +1919,24 @@
       "confirm": null
     },
     {
+      "action": "ReadPullRequests",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/reviews/repos",
+      "cli": "sindri review read <repo>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "RebuildViews",
       "class": "desk",
       "allowedCallers": [
@@ -2851,6 +2869,24 @@
       "method": "POST",
       "route": "/sindri/sessions/{launchId}/heartbeat",
       "cli": "sindri session wrap --launch <launchId>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "SetBanners",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/notifications",
+      "cli": "sindri profile set <key> <value>",
       "ui": "ready",
       "destructive": false,
       "readsViews": false,

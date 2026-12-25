@@ -3,6 +3,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Forge;
+using Aw.Sindri.Core.Projects.Facts;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Features.ListReviews;
 using Aw.Sindri.Testing;
@@ -50,6 +51,19 @@ public sealed class ListReviewsServiceTests
 
         _ = Assert.Single(result.Value.Groups.SelectMany(static g => g.Sections).SelectMany(static s => s.Rows));
         Assert.Empty(_forge.Calls);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]   // a repo is read already: the list has its own state
+    public async Task The_list_offers_the_repos_it_could_read_while_none_is_read(bool synced, bool offered)
+    {
+        var github = synced ? new ProjectSourceFreshness("github", Usable: true, KnownInstants.Epoch, LastCode: null) : null;
+        _ = _facts.With(new ReviewFactsSnapshot([], github, new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, UnreadableRoots: [])) { Unread = ["acme/app"] });
+
+        var result = await Service().Handle(new ListReviewsRequest(), Token);
+
+        Assert.Equal(offered ? ["acme/app"] : null, result.Value.Unread);
     }
 
     private sealed class NoSummaries : IReviewSummaries

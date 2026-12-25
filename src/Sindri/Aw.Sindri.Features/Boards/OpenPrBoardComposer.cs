@@ -9,19 +9,24 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// Composes a board at read time (D14 open-PR radar): the stored cards (views.db 0018) with the live state of the open PR each is bound to, and the open PRs no card on any board
-/// is bound to as PR-only cards. An assigned-to-me board shows only its current assignments, with no PR-only or session-only cards. The PRs are Context's stored open PR records (<see cref="IReviewFacts"/>: <c language="text">IContextEngine.OpenPulls</c>, the records with
+/// is bound to as PR-only cards. An assigned-to-me board shows only its current assignments, with no PR-only or session-only cards. The PRs are Context's stored open PR records (<see cref="BoardPullReads"/>: <c language="text">IContextEngine.OpenPulls</c>, the records with
 /// removed_at IS NULL AND blocked = 0, under the caller's audience); a PR's CI is the cached per-head review summary, and a head with none reads as "CI unknown". Nothing here
 /// calls GitHub or writes a row, so a 'views rebuild' loses nothing: the radar is never stored.
 /// </summary>
 /// <param name="views">The boards, cards, worktrees and session links.</param>
-/// <param name="facts">The open PR records and the GitHub source's state.</param>
+/// <param name="pulls">The open PR records with the GitHub source's state, and the closed ones.</param>
 /// <param name="summaries">The per-head review summaries (CI), read from the cache only.</param>
 /// <param name="approvals">The profile: 'boards.prSync' and 'review.login'.</param>
 /// <param name="clock">The read time the radar measures idle time against.</param>
 /// <param name="sources">The live sessions and the Rex block each runs in: a fleet file's block is served only while its session runs in it.</param>
 internal sealed class OpenPrBoardComposer(
-    IViewReader views, IReviewFacts facts, IReviewSummaries summaries, IApprovedProfile approvals, TimeProvider clock, BoardLiveSources sources)
+    IViewReader views, BoardPullReads pulls, IReviewSummaries summaries, IApprovedProfile approvals, TimeProvider clock, BoardLiveSources sources)
 {
+    internal OpenPrBoardComposer(IViewReader views, IReviewFacts facts, IReviewSummaries summaries, IApprovedProfile approvals, TimeProvider clock, BoardLiveSources sources)
+        : this(views, new BoardPullReads(facts, closed: null), summaries, approvals, clock, sources)
+    {
+    }
+
     /// <summary>Composes the board.</summary>
     /// <param name="board">The board.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
@@ -78,7 +83,7 @@ internal sealed class OpenPrBoardComposer(
             return profile.Error;
         }
 
-        var read = await facts.ReadPulls(cancellationToken).ConfigureAwait(false);
+        var read = await pulls.Open(cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {
             return read.Error;
@@ -107,8 +112,9 @@ internal sealed class OpenPrBoardComposer(
         var (cards, handsOff) = await Cards(bound, local, (inputs.Sync, now, live, running), statuses, cancellationToken).ConfigureAwait(false);
         var prOnly = await PrOnly(only is null ? unbound : [], local, (inputs.Sync, now, live, running), statuses, cancellationToken).ConfigureAwait(false);
         var leftBehind = statuses.Values.Count(s => s.Radar is not null && !handsOff.Contains(s.Pr));
-        var composed = new ComposedBoard(board, cards, prOnly, leftBehind, inputs.Snapshot.Github) { SessionOnly = board.Assignee is null && live.SessionOnly.Count > 0 ? live.SessionOnly : null };
-        return WithTheRest(composed, local, stored);
+        var known = await WithClosedPulls(cards, cancellationToken).ConfigureAwait(false);
+        var composed = new ComposedBoard(board, known, prOnly, leftBehind, inputs.Snapshot.Github) { SessionOnly = board.Assignee is null && live.SessionOnly.Count > 0 ? live.SessionOnly : null };
+        return WithPulls(WithTheRest(composed, local, stored), inputs.Snapshot);
     }
 
     // the open PRs no card is bound to, none on an assigned-to-me board. A one-card read composes none of them, but their sessions are still theirs, not the card's
@@ -127,6 +133,10 @@ internal sealed class OpenPrBoardComposer(
         var saved = stored.Where(c => !board.Shows(c.Id)).ToList();
         return composed with { Removed = removed.Count > 0 ? removed : null, Saved = saved.Count > 0 ? saved : null };
     }
+
+    // the offer to read the pull requests of the board's repo
+    private static ComposedBoard WithPulls(ComposedBoard composed, ReviewFactsSnapshot snapshot) =>
+        composed with { ReadPulls = snapshot.Unread.Contains(composed.Board.Repo ?? string.Empty, StringComparer.OrdinalIgnoreCase) ? composed.Board.Repo : null };
 
     private static Dictionary<string, ReviewPull> OpenPulls(BoardRow board, ReviewFactsSnapshot snapshot) =>
         snapshot.Pulls
@@ -157,6 +167,16 @@ internal sealed class OpenPrBoardComposer(
         }
 
         return (cards, handsOff);
+    }
+
+    // why: a bound PR that isn't open merged, was closed or has no record, and only the stored records tell which (issue 6340)
+    private async ValueTask<List<BoardCardView>> WithClosedPulls(List<BoardCardView> cards, CancellationToken cancellationToken)
+    {
+        var gone = cards.Where(static c => c.Pr is null).Select(static c => c.Card.PrimaryPr).OfType<string>().Select(Key).Distinct(StringComparer.Ordinal).ToList();
+        var closed = await pulls.Closed(gone, cancellationToken).ConfigureAwait(false);
+        return closed.Count == 0
+            ? cards
+            : [.. cards.Select(c => c is { Pr: null, Card.PrimaryPr: { } pr } && closed.TryGetValue(Key(pr), out var pull) ? c with { PrMerged = pull.Merged } : c)];
     }
 
     // open PRs no card is bound to, newest first: a draft parks in Drafts, the rest wait In Review

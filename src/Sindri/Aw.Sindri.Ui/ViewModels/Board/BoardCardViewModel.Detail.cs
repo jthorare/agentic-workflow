@@ -186,7 +186,7 @@ internal sealed partial class BoardCardViewModel
             return;
         }
 
-        _moving = true;
+        SetMoving(moving: true);
         try
         {
             NoteText = string.Empty;
@@ -197,7 +197,7 @@ internal sealed partial class BoardCardViewModel
         }
         finally
         {
-            _moving = false;
+            SetMoving(moving: false);
         }
     }
 

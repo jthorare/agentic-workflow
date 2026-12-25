@@ -274,7 +274,7 @@ public sealed partial class LargestTextScrollTests
         {
             Assert.True(box.Focus(), "the box did not take the focus");
             Settle();
-            _ = window.FocusManager!.Focus(element: null);
+            _ = window.FocusManager.Focus(element: null);
             Settle();
         }
 

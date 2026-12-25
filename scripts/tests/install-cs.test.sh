@@ -6,7 +6,7 @@
 # current and does not publish; the verify step runs each binary in a scratch AW_STATE_DIR; a failed publish and a build that
 # does not answer leave nothing behind; --link needs a build for this source, switches `current`, writes the six wrappers over
 # an existing TS wrapper, and the sindri wrapper exports the three binary paths (AW_UI_EVIDENCE_BIN among them) as resolved
-# paths; a non-git tree fails; pruning keeps the newest two, `current` and the build a running serve executes; --rebuild of that build is declined.
+# paths; a non-git tree fails; pruning keeps the newest two, `current`, the build a running serve executes and one a live session wrap runs from; --rebuild of that build is declined.
 # Run: bash scripts/tests/install-cs.test.sh
 set -uo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -400,6 +400,35 @@ kill "$serve_pid" 2> /dev/null; serve_pid=""
 sleep 0.3
 bash "$INSTALL" --publish --rebuild > /dev/null 2>&1; check "--rebuild with no serve exits 0" "$?" "0"
 check "and publishes the nine binaries again" "$(wc -l < "$FAKE_LOG" | tr -d ' ')" "9"
+
+# --- a live session wrap keeps the build it runs from (issue 6025) ---
+# shellcheck disable=SC2012  # build names are 16 hex digits
+W="$(basename "$(ls -td "$B"/*/ | head -1)")"   # the newest build; no serve runs now
+bash -c 'sleep 60; :' "$B/$W/sindri session wrap --launch LCH-1 -- claude" > /dev/null 2>&1 &
+serve_pid=$!   # cleanup ends it
+for n in wrap-1 wrap-2 wrap-3; do
+  # shellcheck disable=SC2046  # build names are 16 hex digits
+  age "$W" $(others "$W"); bump "$n"; bash "$INSTALL" --publish > /dev/null 2>&1
+done
+check "the wrap's build is not the one current names" "$([ "$(readlink "$B/current")" != "$W" ] && echo yes || echo no)" "yes"
+check "a build a live session wrap runs from survives three later builds" "$([ -d "$B/$W" ] && echo yes || echo no)" "yes"
+# ps cuts its lines at COLUMNS, also into a pipe: at 60 columns the words "session wrap" of this long path are cut off,
+# the wrap was not seen and its build was pruned (review of pull request 6641).
+# shellcheck disable=SC2046
+age "$W" $(others "$W"); bump wrap-narrow; COLUMNS=60 bash "$INSTALL" --publish > /dev/null 2>&1
+check "the test's own ps is cut at COLUMNS, so the row can fail" "$(COLUMNS=60 ps -o args= -p "$serve_pid" | grep -c 'session wrap')" "0"
+check "and survives a build in a window of 60 columns" "$([ -d "$B/$W" ] && echo yes || echo no)" "yes"
+kill "$serve_pid" 2> /dev/null; wait "$serve_pid" 2> /dev/null; serve_pid=""
+# shellcheck disable=SC2046
+age "$W" $(others "$W"); bump wrap-4; bash "$INSTALL" --publish > /dev/null 2>&1
+check "and is pruned once the wrap has ended" "$([ -d "$B/$W" ] && echo yes || echo no)" "no"
+# In doubt it keeps: with a process list that can't be read, no build is pruned.
+before="$(stamps)"; bump wrap-5; AW_INSTALL_CS_PS=false bash "$INSTALL" --publish > /dev/null 2>&1
+# shellcheck disable=SC2086  # build names are 16 hex digits
+check "an unreadable process list prunes nothing" "$(others $before | wc -w | tr -d ' ')" "1"
+check "and every earlier build is still there" "$(for d in $before; do [ -d "$B/$d" ] || echo gone; done)" ""
+bump wrap-6; bash "$INSTALL" --publish > /dev/null 2>&1   # a readable list prunes again
+check "a readable process list prunes again: newest two plus current" "$(stamps | wc -w | tr -d ' ')" "3"
 
 # A profile this build can't validate: --link says the one command and still exits 0.
 bash "$INSTALL" --publish > /dev/null 2>&1   # --link needs a build to link

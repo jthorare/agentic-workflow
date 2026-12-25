@@ -61,7 +61,8 @@ internal static class BoardSignature
     {
         var row = card.Card;
         _ = text.Append(CultureInfo.InvariantCulture, $"c\t{row.Id}\t{row.Column}\t{row.Title}\t{row.IssueKey}\t{row.PrimaryPr}\t{row.HandsOff}\t{row.Version}\t{row.AutoMove?.Text}\t{row.Notes}\t{row.Priority}\t{row.Due}\t{row.Labels}\t");
-        _ = text.Append(CultureInfo.InvariantCulture, $"{Joined(card.Sessions)}\t{card.WorkingSessions}\t{Joined(card.Worktrees)}\t{Joined(card.RexBlocks)}\t{Joined(card.Decisions)}\t{card.Status}\t");
+        _ = text.Append(CultureInfo.InvariantCulture, $"{Joined(card.Sessions)}\t{card.WorkingSessions}\t{Joined(card.Worktrees)}\t{Joined(card.RexBlocks)}\t{Joined(card.Decisions)}\t{card.Status}\t{card.PrMerged}\t{card.HadAgent}\t");
+        _ = text.Append(CultureInfo.InvariantCulture, $"{card.PartOf}\t{card.Subtasks?.SyncedAt:O}\t{string.Join(';', card.Subtasks?.Children ?? [])}\t");
         Run(text, card.LatestRun);
         Pr(text, card.Pr);
     }

@@ -39,7 +39,7 @@ public static class DigestOpens
         row.Decision is { } decision ? decision.AnsweredOn is null : row.Kind is HomeKind.Decision or HomeKind.Question or HomeKind.AgentAsking;
 
     private static bool IsDecision(NeedsYouKind kind) =>
-        kind is NeedsYouKind.Decision or NeedsYouKind.Question or NeedsYouKind.Park or NeedsYouKind.Profile or NeedsYouKind.Setup or NeedsYouKind.Recipe;
+        kind is NeedsYouKind.Decision or NeedsYouKind.Question or NeedsYouKind.Park or NeedsYouKind.Profile or NeedsYouKind.Setup or NeedsYouKind.Recipe or NeedsYouKind.AgentBack;
 
     private static bool IsFailure(NeedsYouKind kind) => kind is NeedsYouKind.Failure or NeedsYouKind.Connection;
 

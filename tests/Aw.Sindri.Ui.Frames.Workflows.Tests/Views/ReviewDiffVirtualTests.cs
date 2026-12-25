@@ -134,6 +134,26 @@ public sealed class ReviewDiffVirtualTests : FrameHost
     });
 
     [Fact]
+    public Task A_clicked_line_holds_keyboard_focus_through_a_newer_read_of_the_page() => OnUi(async () =>
+    {
+        var (window, shell) = await OnBigPage();
+        // why: not Reload, which moves focus to the summary strip itself; opening the shown pull request again reads it anew and leaves focus alone
+        Server.ReviewPageFreshGate = new TaskCompletionSource();
+        shell.Navigate(DeepLink.ForReview("acme/api", 2071));
+        Settle(window);
+        Assert.False(string.IsNullOrEmpty(shell.ReviewPage.OfflineText));   // the newer read is running
+        var clicked = window.GetVisualDescendants().OfType<Control>().Where(c => c.Name == "ReviewDiffLine" && c.IsEffectivelyVisible).ElementAt(2);
+        var key = Assert.IsType<ReviewDiffLineViewModel>(clicked.DataContext, exactMatch: false).Key;
+        Assert.True(clicked.Focus(NavigationMethod.Pointer));
+
+        Server.ReviewPageFreshGate.SetResult();
+        await Until(window, () => string.IsNullOrEmpty(shell.ReviewPage.OfflineText), "the newer read never showed");
+        Settle(window);
+
+        await Until(window, () => HoldsLine(window, key), "the clicked line lost keyboard focus when the page was read again");
+    });
+
+    [Fact]
     public Task Scrolling_to_the_end_while_the_focused_row_is_not_built_still_shows_the_review_buttons() => OnUi(async () =>
     {
         var (window, _, _) = await FocusedFirstLine();

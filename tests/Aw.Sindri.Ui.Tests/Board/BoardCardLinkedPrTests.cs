@@ -30,7 +30,7 @@ public sealed class BoardCardLinkedPrTests
         var card = Linked("acme/app#42");
 
         Assert.False(card.ShowStart);
-        Assert.Equal([BoardStageState.Done, BoardStageState.Done, BoardStageState.Open, BoardStageState.Pending], card.Stages.Select(static s => s.State));
+        Assert.Equal([BoardStageState.Done, BoardStageState.Pending, BoardStageState.Done, BoardStageState.Unknown], card.Stages.Select(static s => s.State));
     }
 
     [Fact]
