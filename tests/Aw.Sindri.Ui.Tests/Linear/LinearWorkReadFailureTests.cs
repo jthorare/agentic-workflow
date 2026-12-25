@@ -96,6 +96,24 @@ public sealed class LinearWorkReadFailureTests
     }
 
     [Fact]
+    public async Task A_project_filter_picked_from_another_page_drops_the_old_list_s_Show_more()
+    {
+        var first = LinearFixture.Golden("mine");
+        (first["next"], first["total"]) = ("m50", 60);
+        _f.Mine = LinearFixture.Served(first);
+        var work = await _f.Shown(Token);
+        Assert.True(work.HasMore);
+        work.SetShown(shown: false);
+        ListAnswers(Refusal());
+
+        work.FilterByProject("00000000-0000-4000-8000-000000000001", "Checkout rewrite");
+        work.SetShown(shown: true);
+        await work.Reading;
+
+        Assert.False(work.HasMore);
+    }
+
+    [Fact]
     public async Task A_read_that_works_again_after_a_refused_first_read_shows_the_rows_and_drops_the_line()
     {
         ListAnswers(Refusal());
