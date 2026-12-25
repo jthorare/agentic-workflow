@@ -56,7 +56,7 @@ public static class PlatformSandboxServiceCollectionExtensions
                 sp.GetRequiredService<SystemEgressNetwork>(), sp.GetRequiredService<SystemEgressNetwork>(), environment, EgressLogDirectory(sp.GetRequiredService<SindriSettings>().Home)))
             .AddSingleton<LaunchSandboxRegistry>()
             .AddSingleton<ISandboxLaunchStages>(StagesFor)
-            .AddSingleton<ISandboxLaunchInputs>(sp => InputsFor(sp, environment))
+            .AddLaunchInputs(environment)
             .AddSandboxVerbs(environment)
             .AddSingleton<ISandboxLaunch>(sp => new SandboxLaunch(sp.GetRequiredService<ISandbox>(), sp.GetRequiredService<ISessionCap>(), sp.GetRequiredService<ISandboxLaunchStages>(), LaunchOptions(sp, environment), sp.GetRequiredService<LaunchSecretRegistry>()));
     }
@@ -109,7 +109,7 @@ public static class PlatformSandboxServiceCollectionExtensions
                 sp.GetRequiredService<SystemEgressNetwork>(), sp.GetRequiredService<SystemEgressNetwork>(), environment, EgressLogDirectory(sp.GetRequiredService<SindriSettings>().Home)))
             .AddSingleton(sp => new LaunchSandboxRegistry(sp.GetRequiredService<EgressService>(), loopback: true))
             .AddSingleton<ISandboxLaunchStages>(StagesFor)
-            .AddSingleton<ISandboxLaunchInputs>(sp => InputsFor(sp, environment))
+            .AddLaunchInputs(environment)
             .AddSingleton<ISandboxLogin>(sp => new SandboxLoginRunner(sp.GetRequiredService<SindriSettings>().Home, environment))
             .AddSingleton<ISandboxExec>(ExecMac)   // why: the same group files the launch counts, so exec counts against the session cap
             .AddSingleton<ISandboxLaunch>(sp =>
@@ -122,6 +122,11 @@ public static class PlatformSandboxServiceCollectionExtensions
                 }, sp.GetRequiredService<LaunchSecretRegistry>());
             });
     }
+
+    // The box's facts a launch reads, and the folders a skill's result may name, computed from the same facts.
+    private static IServiceCollection AddLaunchInputs(this IServiceCollection services, Func<string, string?> environment) => services
+        .AddSingleton<ISandboxLaunchInputs>(sp => InputsFor(sp, environment))
+        .AddSingleton<ISkillResultFolders, SandboxSkillResultFolders>();
 
     // The verbs' ports: 'sandbox exec' and 'sandbox login'.
     private static IServiceCollection AddSandboxVerbs(this IServiceCollection services, Func<string, string?> environment) => services

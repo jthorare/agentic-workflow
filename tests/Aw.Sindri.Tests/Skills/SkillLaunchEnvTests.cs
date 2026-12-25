@@ -30,6 +30,14 @@ public sealed class SkillLaunchEnvTests
     }
 
     [Fact]
+    public void A_result_may_name_files_in_the_worktree_the_run_folder_AW_DIR_and_the_repos_bugfix_state()
+    {
+        Assert.Equal(
+            ["/work/web", RunDirectory, "/home/u/.agentic-workflow/acme-api", "/home/u/.agentic-workflow/bugfix/acme-api"],
+            SkillLaunchEnv.ResultFoldersOf("/work/web", RunDirectory, StateDirectory + "/", "acme-api"));
+    }
+
+    [Fact]
     public void The_result_file_is_per_launch_so_a_loops_second_round_never_reads_the_first()
     {
         var second = LaunchId.From("LCH-" + new string('b', 32));

@@ -490,3 +490,15 @@ Aw.Sindri.Core.Profile.IndexSettings.Code.get -> Aw.Sindri.Core.Profile.CodeSett
 Aw.Sindri.Core.Profile.IndexSettings.Code.init -> void
 Aw.Sindri.Core.Scheduling.IIndexOutlooks.Off(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 Aw.Sindri.Core.Scheduling.NoIndexOutlooks.Off(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+Aw.Sindri.Core.Launch.ISkillResultFolders
+Aw.Sindri.Core.Launch.ISkillResultFolders.For(string! repoPath, string! workFolder, string! runDirectory, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<string!>!>
+static Aw.Sindri.Core.Launch.SkillLaunchEnv.ResultFoldersOf(string! workFolder, string! runDirectory, string! stateDirectory, string! repoSlug) -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Skills.SkillPathBounds
+Aw.Sindri.Core.Skills.SkillPathBounds.SkillPathBounds(System.Collections.Generic.IReadOnlyList<string!>! folders, System.Func<string!, string?>! realPath) -> void
+Aw.Sindri.Core.Skills.SkillPathBounds.Folders.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Skills.SkillPathBounds.RealPath.get -> System.Func<string!, string?>!
+Aw.Sindri.Core.Skills.SkillPathBounds.Allows(string! path) -> bool
+Aw.Sindri.Core.Skills.SkillResultInput.Bounds.get -> Aw.Sindri.Core.Skills.SkillPathBounds?
+Aw.Sindri.Core.Skills.SkillResultInput.Bounds.init -> void
+Aw.Sindri.Core.Skills.SkillWatch.ResultFolders.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Skills.SkillWatch.ResultFolders.init -> void

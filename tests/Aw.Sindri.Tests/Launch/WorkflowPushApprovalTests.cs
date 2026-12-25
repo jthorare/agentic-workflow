@@ -154,11 +154,12 @@ public sealed class WorkflowPushApprovalTests
         return launcher;
     }
 
-    private static async Task<(AgentNodeLaunching Agent, SkillNodeLaunching Skill, FakeLauncher Launcher, WorkflowRunId RunId, NodeId NodeId)> Setup(
+    internal static async Task<(AgentNodeLaunching Agent, SkillNodeLaunching Skill, FakeLauncher Launcher, WorkflowRunId RunId, NodeId NodeId)> Setup(
         GraphNode node,
         bool? repoAllowPush,
         string mode,
-        SkillPrResolver? prResolver = null)
+        SkillPrResolver? prResolver = null,
+        ISkillResultFolders? folders = null)
     {
         var slice = new SliceHarness();
         _ = await slice.HoldLease();
@@ -186,7 +187,7 @@ public sealed class WorkflowPushApprovalTests
         var agentLaunching = new AgentNodeLaunching(reading, new GraphResourceEnsurer(provisioner: null, workflows), new Approved(new LoadedProfile(profile, ProfileHashing.Of("profile"u8), "/home/profile.yaml")), starting);
         var prChampion = SkillFixtures.Review with { Name = "pr-champion", Pushes = true };
         var addressReview = SkillFixtures.Review with { Name = "address-review", Pushes = true };
-        var skillLaunching = new SkillNodeLaunching(reading, agentLaunching, workflows, new SkillBlocksStub(SkillFixtures.BugFixOrchestrator, SkillFixtures.Review, prChampion, addressReview), new GraphModelPortAdapter(new FakeModelPort()), starting) { PrResolver = prResolver };
+        var skillLaunching = new SkillNodeLaunching(reading, agentLaunching, workflows, new SkillBlocksStub(SkillFixtures.BugFixOrchestrator, SkillFixtures.Review, prChampion, addressReview), new GraphModelPortAdapter(new FakeModelPort()), starting) { PrResolver = prResolver, ResultFolders = folders };
         return (agentLaunching, skillLaunching, launcher, runId, node.Id);
     }
 
