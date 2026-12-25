@@ -502,9 +502,9 @@ public sealed class ShellStateTests : IDisposable
         Assert.True(healthy.Pill.HasGlyph);
     }
 
-    // I7 (states.html Not running): the navigation is dimmed and disabled while nothing runs; it comes back when it does.
+    // I7 (states.html Not running): the pill and the page keys take no input while nothing runs; they come back when it does (the tabs stay, #3688).
     [Fact]
-    public async Task The_navigation_is_disabled_only_while_not_running()
+    public async Task The_pill_and_the_page_keys_are_off_only_while_not_running()
     {
         Assert.True(new ShellViewModel(_records, _server, _clock, new Preferences(_preferences), new FakeClipboard()).IsNavigationEnabled);
         var shell = await Running(ShellState.NotRunning);

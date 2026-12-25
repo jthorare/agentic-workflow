@@ -26,6 +26,9 @@ internal sealed partial class NeedsYouViewModel
     /// <summary>The row whose sheet is open; null for none.</summary>
     internal string? SheetRowId { get; private set; }
 
+    /// <summary>Whether the row's open sheet is on screen: the shell says no while it waits on another page.</summary>
+    internal Func<bool> SheetIsSeen { get; set; } = static () => true;
+
     /// <summary>Selects a row and notes its sheet is open (a deep link opened it).</summary>
     /// <param name="id">The row's id.</param>
     internal void OpenSheetOn(string id)
@@ -111,12 +114,12 @@ internal sealed partial class NeedsYouViewModel
     }
 
     // A runs the row's primary control when the app may: ready, not behind a rebuild, and for a decision only with its sheet
-    // open (the sheet shows what is being accepted). A disabled primary is never run.
+    // open and on screen (the sheet shows what is being accepted). A disabled primary is never run.
     private bool RunPrimary(NeedsYouRowViewModel row)
     {
         var decision = row.Entry.DecisionId is not null;
         var primary = row.Controls.FirstOrDefault(c => c.IsPrimary && c.IsEnabled);
-        return primary is not null && (!decision || (primary.Action.OptionId.Length > 0 && string.Equals(SheetRowId, row.Id, StringComparison.Ordinal))) && Act(row, primary.Action);
+        return primary is not null && (!decision || (primary.Action.OptionId.Length > 0 && string.Equals(SheetRowId, row.Id, StringComparison.Ordinal) && SheetIsSeen())) && Act(row, primary.Action);
     }
 
     // X picks the option the API marks rejectLike; a row without one has no X.
