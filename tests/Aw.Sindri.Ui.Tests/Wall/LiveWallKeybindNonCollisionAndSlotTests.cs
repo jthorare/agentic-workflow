@@ -171,6 +171,17 @@ public sealed class LiveWallKeybindNonCollisionAndSlotTests
     }
 
     [Fact]
+    public void Jump_to_it_on_a_wall_pane_asks_Rex_for_the_session()
+    {
+        using var wall = new LiveWallViewModel(_server, new WallLayoutStore(new Preferences(_store)), new FakeTimeProvider(A.Noon), isMac: true);
+        wall.SyncSessions([Session("claude-code", "s1")], _url);
+
+        wall.Panes[0].Terminal.Press(Aw.Sindri.Ui.ViewModels.Agents.TerminalCardButton.Jump);
+
+        Assert.Contains("focus-session claude-code/s1", _server.BoardCallLog, StringComparer.Ordinal);
+    }
+
+    [Fact]
     public void Grid_button_label_shows_the_real_columns_and_rows()
     {
         using var wall = new LiveWallViewModel(_server, new WallLayoutStore(new Preferences(_store)), new FakeTimeProvider(A.Noon), isMac: true);
