@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
@@ -282,6 +283,19 @@ public sealed class CardStatusReadTests
         await Start();
 
         Assert.Null((await OnTheBoard())!.Since);
+    }
+
+    // The terminal reads the server's own record back, and there a field that is left out is an error.
+    [Fact]
+    public async Task A_status_without_a_time_can_be_read_back_by_the_terminal()
+    {
+        await Start();
+        var status = (await OnTheBoard())!;
+
+        var read = AwJson.Deserialize<CardStatus>(JsonSerializer.SerializeToUtf8Bytes(status, SliceHarness.Json), SliceHarness.Json);
+
+        Assert.True(read.IsSuccess);
+        Assert.Equal(status, read.Value);
     }
 
     [Fact]
