@@ -179,6 +179,7 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         Graph = null;
         (Status, Tone, NoticeText) = (string.Empty, ChipTone.Neutral, string.Empty);
         (ChipWord, ChipGlyph, ChipToneWord) = (string.Empty, string.Empty, "neutral");
+        OutcomeText = string.Empty;
         (IsFailed, FailedText) = (false, string.Empty);
         (TriggerText, RevisionText, WhenText, ErrorText, OutputsText) = (string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
         Failure = null;
@@ -203,10 +204,7 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
 
     private void Show(WorkflowRunView run)
     {
-        var (glyph, word) = Labels.WfChip(run.Status);
-        (ChipWord, ChipGlyph) = (word, glyph);
-        (Status, Tone) = (run.Status, RunStatus.Tone(run.Status));
-        ChipToneWord = RunStatus.ToneWord(run.Status);
+        ShowStatus(run);
         TriggerText = Labels.WfStartedBy(TriggerKindOf(run));
         RevisionText = Labels.WfRunRevision(run.Revision);
         TokensText = Labels.WfRunTokensLine(run.Tokens);
