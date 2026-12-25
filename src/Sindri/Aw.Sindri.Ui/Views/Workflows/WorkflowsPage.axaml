@@ -573,7 +573,7 @@
                 <TextBlock Classes="body-strong" Text="{Binding QuestionHeading}" TextWrapping="Wrap" />
                 <StackPanel Name="StepQuestion" Spacing="6">
                   <SelectableTextBlock Name="StepQuestionText" Text="{Binding QuestionText}" TextWrapping="Wrap" AutomationProperties.Name="Question" />
-                  <SelectableTextBlock Name="StepQuestionObserved" Classes="caption subtle" Text="{Binding ObservedText}" IsVisible="{Binding HasObserved}" TextWrapping="Wrap" />
+                  <SelectableTextBlock Name="StepQuestionObserved" Classes="body" Text="{Binding ObservedText}" IsVisible="{Binding HasObserved}" TextWrapping="Wrap" />
                   <ItemsControl ItemsSource="{Binding Choices}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate>
