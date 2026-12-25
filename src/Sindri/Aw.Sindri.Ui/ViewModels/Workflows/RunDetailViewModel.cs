@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Workflows;
 using Aw.Sindri.Ui.Platform;
@@ -88,7 +87,10 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
     public string OutputsText { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>True when the run has outputs.</summary>
-    public bool HasOutputs => OutputsText.Length > 0;
+    public bool HasOutputs => OutputsText.Length > 0 || HasPullRequest || HasVerdict;
+
+    /// <summary>True when the run's outputs have text of their own.</summary>
+    public bool HasOutputsText => OutputsText.Length > 0;
 
     /// <summary>The heading over the outputs.</summary>
 #pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
@@ -183,6 +185,7 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         (IsFailed, FailedText) = (false, string.Empty);
         (TriggerText, RevisionText, WhenText, ErrorText, OutputsText) = (string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
         Failure = null;
+        ShowResult(run: null, new Dictionary<string, string>(StringComparer.Ordinal));
         (_rerunnable, _loopOf, _rerunning) = ([], [], false);
         ClearRerunOf();
         Changed();
@@ -219,8 +222,9 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         _rerunnable.ExceptWith(_loopOf.Keys);   // the engine refuses a step of a loop; its for_each is the step to re-run from
         ShowRerunOf(run);
         Failure = KeepingNote(Failure, FailureOf(run));
-        OutputsText = WorkflowJson.Pretty(Produced(run.Outputs));
+        OutputsText = WorkflowJson.Pretty(RunResult.Produced(run.Outputs));
         var (types, titles) = (NodeTypes(Shape), NodeTitles(Shape));
+        ShowResult(run, types);
         Groups = [.. run.Nodes.GroupBy(n => n.Node, StringComparer.Ordinal).Select(g => new NodeGroupViewModel(g.Key, [.. g], ControlNode, (node, token) => EditStep?.Invoke(node, token) ?? Task.CompletedTask, types.GetValueOrDefault(g.Key, string.Empty), RerunFor(g.Key), AnswerNode).Titled(titles.GetValueOrDefault(g.Key, g.Key)))];
         SyncQuestions();
         MarkReused();
@@ -228,21 +232,6 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         // No next-run time on purpose (#4188): this page shows a past run, so its Schedule card carries no "next ..." chip.
         Graph = Shape is { } shape && shape.Revision == run.Revision ? WorkflowGraphViewModel.Keeping(Graph, new WorkflowGraphViewModel(shape, Statuses(run))) : null;
         Changed();
-    }
-
-    // A step that produced nothing (null or {}) is not listed (#6549); null when no step produced anything.
-    private static JsonElement? Produced(JsonElement? outputs)
-    {
-        if (outputs is not { ValueKind: JsonValueKind.Object } steps)
-        {
-            return outputs;
-        }
-
-        var kept = steps.EnumerateObject()
-            .Where(static p => p.Value.ValueKind == JsonValueKind.Object ? p.Value.GetPropertyCount() > 0 : p.Value.ValueKind != JsonValueKind.Null)
-            .Select(static p => $"\"{JsonEncodedText.Encode(p.Name)}\":{p.Value.GetRawText()}")
-            .ToList();
-        return kept.Count == 0 ? null : JsonElement.Parse("{" + string.Join(',', kept) + "}");
     }
 
     /// <summary>The run's graph with each node's status, or null when the run walked another revision than the one read (positions belong to a revision).</summary>
@@ -267,6 +256,7 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         OnChanged(nameof(HasError));
         OnChanged(nameof(HasFailure));
         OnChanged(nameof(HasOutputs));
+        OnChanged(nameof(HasOutputsText));
         OnChanged(nameof(IsError));
         OnChanged(nameof(CanCancel));
         OnChanged(nameof(CanPressCancel));

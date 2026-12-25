@@ -22,10 +22,45 @@ internal sealed class WorktreeAgents(ISessionSnapshot sessions, IRepoScanTree fo
             return $"Sindri has not looked for agents in {path} in the last minute";
         }
 
-        var root = Real(path);
-        var working = seen.Sessions.FirstOrDefault(s => s.Cwd is { } cwd && (Real(cwd) + "/").StartsWith(root + "/", StringComparison.Ordinal));
-        return working is null ? null : $"the agent {working.Ref} still works in {path}";
+        if (Real(path) is not { } root)
+        {
+            return $"Sindri can't find where {path} really is, so it can't tell whether an agent works in it";
+        }
+
+        foreach (var session in seen.Sessions)
+        {
+            if (session.Cwd is not { } cwd)
+            {
+                continue;
+            }
+
+            if (Real(cwd) is not { } at)
+            {
+                return $"Sindri can't find where the folder {cwd} of the agent {session.Ref} really is, so it may be in {path}";
+            }
+
+            if ((at + "/").StartsWith(root + "/", StringComparison.Ordinal))
+            {
+                return $"the agent {session.Ref} still works in {path}";
+            }
+        }
+
+        return null;
     }
 
-    private string Real(string path) => (folders.Real(path) ?? path).TrimEnd('/');
+    // why the climb: a folder that is gone or can't be read has no real path of its own, and its written path never matches a tree's real one through a link.
+    // The nearest folder above it that resolves gives the real start, and the rest is kept as written. Nothing resolves: null, and the tree stays.
+    private string? Real(string path)
+    {
+        var folder = path.TrimEnd('/');
+        for (var cut = folder.Length; cut > 0; cut = folder.LastIndexOf('/', cut - 1))
+        {
+            if (folders.Real(folder[..cut]) is { } above)
+            {
+                return above.TrimEnd('/') + folder[cut..];
+            }
+        }
+
+        return folders.Real("/") is null ? null : folder;
+    }
 }

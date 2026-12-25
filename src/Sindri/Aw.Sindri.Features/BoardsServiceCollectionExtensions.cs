@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.BindAgent;
@@ -54,7 +55,7 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<IValidator<AnswerForOwnerRequest>, AcceptAllValidator<AnswerForOwnerRequest>>().AddCommand<AnswerForOwnerRequest, AnswerForOwnerResponse, AnswerForOwnerService>().AddScoped<IValidator<ListBoardDefinitionsRequest>, AcceptAllValidator<ListBoardDefinitionsRequest>>().AddQuery<ListBoardDefinitionsRequest, ListBoardDefinitionsResponse, ListBoardDefinitionsService>().AddScoped<IValidator<ApplyBoardDefinitionRequest>, AcceptAllValidator<ApplyBoardDefinitionRequest>>().AddCommand<ApplyBoardDefinitionRequest, ApplyBoardDefinitionResponse, ApplyBoardDefinitionService>()
             .AddScoped<IValidator<SetBoardMergePermissionRequest>, AcceptAllValidator<SetBoardMergePermissionRequest>>().AddCommand<SetBoardMergePermissionRequest, SetBoardMergePermissionResponse, SetBoardMergePermissionService>().AddScoped<IValidator<SetCardMergePermissionRequest>, AcceptAllValidator<SetCardMergePermissionRequest>>().AddCommand<SetCardMergePermissionRequest, SetCardMergePermissionResponse, SetCardMergePermissionService>().AddScoped<IValidator<MergeCardRequest>, AcceptAllValidator<MergeCardRequest>>().AddCommand<MergeCardRequest, MergeCardResponse, MergeCardService>()
             .AddScoped<IValidator<MoveBoardCardRequest>, AcceptAllValidator<MoveBoardCardRequest>>().AddUngatedCommand<MoveBoardCardRequest, BoardCardResponse, MoveBoardCardService>()
-            .AddScoped<CardStatuses>().AddScoped<CardSubtasks>().AddScoped<BoardReading>().AddScoped<BoardReplyHistory>().AddScoped<CardReplyTargets>().AddScoped<CardReplyReader>().AddScoped<CardReplySender>().AddSingleton<CardWakeTurns>().AddScoped<CardReplyQueue>().AddScoped<CardWakePorts>().AddScoped<CardWakeDelivery>().AddScoped<ICardWakeDelivery>(sp => sp.GetRequiredService<CardWakeDelivery>()).AddScoped<CardAgentResume>().AddScoped<CardStepResume>().AddScoped<ICardLiveAgent, CardLiveAgent>().AddScoped<ICardSeats, CardSeats>().AddScoped<CardReplyRecords>()
+            .AddScoped<CardStatuses>().AddScoped<CardSubtasks>().AddScoped<BoardReading>().AddScoped<BoardReplyHistory>().AddScoped<CardReplyTargets>().AddScoped<CardReplyReader>().AddScoped<CardReplySender>().AddSingleton<CardWakeTurns>().AddScoped<ISessionMessages, CardWakeMessages>().AddScoped<CardReplyQueue>().AddScoped<CardWakePorts>().AddScoped<CardWakeDelivery>().AddScoped<ICardWakeDelivery>(sp => sp.GetRequiredService<CardWakeDelivery>()).AddScoped<CardAgentResume>().AddScoped<CardStepResume>().AddScoped<ICardLiveAgent, CardLiveAgent>().AddScoped<ICardSeats, CardSeats>().AddScoped<CardReplyRecords>()
             .AddScoped<IValidator<ReplyToCardRequest>, AcceptAllValidator<ReplyToCardRequest>>().AddUngatedCommand<ReplyToCardRequest, ReplyToCardResponse, ReplyToCardService>()   // ungated: a terminal or workflow send must not hold the command gate
             .AddScoped<IValidator<ReleaseCardReplyRequest>, AcceptAllValidator<ReleaseCardReplyRequest>>().AddUngatedCommand<ReleaseCardReplyRequest, ReplyToCardResponse, ReleaseCardReplyService>()
             .AddScoped<WorkflowBoardCreator>().AddScoped<WorkflowBoardCardUpserter>().AddScoped<WorkflowBoardCardLinker>().AddScoped<WorkflowBoardWriter>()
@@ -94,7 +95,7 @@ internal static class BoardsServiceCollectionExtensions
     /// <returns>The same collection.</returns>
     private static IServiceCollection AddTrackerPorts(this IServiceCollection services) =>
         services
-            .AddScoped<BoardSettleAuthority>().AddScoped<BoardSettleLookup>().AddScoped<WorktreeAgents>().AddScoped<CardRunWorktrees>().AddScoped<BoardSettleWorktrees>().AddScoped<BoardSettler>()
+            .AddScoped<BoardSettleAuthority>().AddScoped<BoardSettleLookup>().AddScoped<WorktreeAgents>().AddScoped<CardRunWorktrees>().AddScoped<BoardSettleWorktrees>().AddScoped<EndedRunList>().AddScoped<EndedRunChecks>().AddScoped<EndedRunTrees>().AddSingleton<EndedRunKept>().AddScoped<BoardSettler>()
             .AddSingleton<IBoardSettlePort>(static sp => new ScopedBoardSettlePort((run, card, ct) => SettleScoped(sp, run, card, ct), (run, pr, ct) => SettleByPrScoped(sp, run, pr, ct)))   // 'board_settle' (REQ-10)
             .AddScoped<BoardWakeRuns>().AddScoped<BoardWakeMessenger>().AddScoped<BoardCardWaker>().AddSingleton<IBoardWakePort>(static sp => new ScopedBoardWakePort((ask, ct) => InBoardScope(sp, (BoardCardWaker waker) => waker.Wake(ask, ct))))   // 'board_card_wake' (issue 5979)
             .AddScoped<LinearStateMover>().AddSingleton<ILinearStatePort>(static sp => new ScopedLinearStatePort((move, ct) => MoveScoped(sp, move, ct)))   // 'linear_move_state' (REQ-9, REQ-10)

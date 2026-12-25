@@ -229,6 +229,10 @@ jobs:
         # tests/ui-checks/phone-host is not in the solution, so a changed interface broke it unseen (#5911). It restores
         # itself, in locked mode.
         run: dotnet build tests/ui-checks/phone-host --configuration Release
+      - name: An empty commit compiles nothing again
+        if: steps.sln.outputs.run == 'true'
+        # The commit id in every assembly made each commit and merge recompile the whole solution (#6399). Three small projects, in a clone.
+        run: scripts/check-commit-recompile.sh
       - name: Fetch the pinned Temporal binaries
         if: steps.sln.outputs.run == 'true'
         # binaries.lock (engine spec rev 8 §0): the Sindri integration tests start the dev server (temporal) and the
@@ -292,7 +296,7 @@ jobs:
           done
       - name: Remove bubblewrap after the smoke steps
         if: always() && steps.sln.outputs.run == 'true'
-        # Only the smokes get bwrap, so the hook contract and install steps below run on the runner as it ships. The
+        # The hook contract and install steps below run on the runner as it ships; the sandbox tests install it again after them. The
         # lane budgets job never installs it: with bwrap present the BubblewrapSandbox* contract tests stop skipping and
         # need a network forwarder and hooks this runner doesn't have (7 failed on run 42977822531).
         run: |
@@ -322,6 +326,20 @@ jobs:
         # AW_STATE_DIR and CLAUDE_LOCAL_BIN, never the runner's real ones), drives the installed binaries and the removal
         # script, and fails if anything installed still points at a TS build.
         run: bash scripts/cutover-prove.sh
+      - name: Tests that need a real sandbox
+        if: steps.sln.outputs.run == 'true'
+        # #5640: "dotnet test" runs without bwrap and socat, so it skips these in a green run. They run here, last, because
+        # they need the hooks and a C# build installed in the runner's home, which the steps above must not see.
+        run: |
+          sudo apt-get install -y -qq bubblewrap socat
+          printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile bwrap /usr/bin/bwrap flags=(unconfined) {\n  userns,\n  include if exists <local/bwrap>\n}\n' | sudo tee /etc/apparmor.d/bwrap >/dev/null
+          sudo apparmor_parser -r /etc/apparmor.d/bwrap
+          bash providers/claude/install-hooks.sh
+          stamp="$HOME/.agentic-workflow/bin/cs/ci-sandbox"
+          mkdir -p "$stamp"
+          cp -r artifacts/aot-judge-smoke/bin/. artifacts/aot-sindri-smoke/bin/. "$stamp/"
+          ln -s "$stamp" "$HOME/.agentic-workflow/bin/cs/current"
+          bash scripts/ci/sandbox-tests.sh TestResults TestResults-sandbox
       - name: Upload test and AOT smoke output on failure
         if: failure() && steps.sln.outputs.run == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -329,6 +347,7 @@ jobs:
           name: dotnet-results
           path: |
             TestResults
+            TestResults-sandbox
             artifacts/aot-smoke
             artifacts/aot-*/*.txt
             artifacts/aot-*/publish.log

@@ -14,12 +14,28 @@ internal static partial class BoardPipeline
 
     private const string Verify =
         "var pair = JsonNode.Parse(input!.GetValue<string>())!;\n" +
+        "var before = pair[\"before\"] as JsonObject ?? new JsonObject();\n" +
+        "var after = pair[\"after\"] as JsonObject ?? new JsonObject();\n" +
+        "foreach (var card in new[] { before, after })\n" +
+        "{\n" +
         // why: the state comes from a synced record, not from the card, and a failed sync must not end a run a person approved
-        "(pair[\"before\"] as JsonObject)?.Remove(\"primaryPrState\");\n" +
-        "(pair[\"after\"] as JsonObject)?.Remove(\"primaryPrState\");\n" +
-        "if (pair[\"after\"]?[\"handsOff\"]?.GetValue<bool>() != false ||\n" +
-        "    !JsonNode.DeepEquals(pair[\"before\"], pair[\"after\"]))\n" +
-        "    throw new InvalidOperationException(\"Card changed. Start a fresh plan\");\n" +
+        "    card.Remove(\"primaryPrState\");\n" +
+        // why: a run links its own step's session and branch to the card while it works (#6704); a link added by anyone else still counts
+        "    var links = card[\"links\"] as JsonArray;\n" +
+        "    for (var i = (links?.Count ?? 0) - 1; i >= 0; i--)\n" +
+        "    {\n" +
+        "        if (links![i]?[\"kind\"]?.GetValue<string>() is \"session\" or \"branch\"\n" +
+        "            && links[i]?[\"from\"]?.GetValue<string>()?.StartsWith(\"run \", StringComparison.Ordinal) == true)\n" +
+        "            links.RemoveAt(i);\n" +
+        "    }\n" +
+        "}\n" +
+        // why: the error names the fields only; a card's text is private and untrusted
+        "var changed = before.Select(static f => f.Key).Union(after.Select(static f => f.Key))\n" +
+        "    .Where(name => !JsonNode.DeepEquals(before[name], after[name])).ToList();\n" +
+        "if (after[\"handsOff\"]?.GetValue<bool>() != false && !changed.Contains(\"handsOff\"))\n" +
+        "    changed.Add(\"handsOff\");\n" +
+        "if (changed.Count > 0)\n" +
+        "    throw new InvalidOperationException(\"Card changed: \" + string.Join(\", \", changed) + \". Start a fresh plan\");\n" +
         "return JsonValue.Create(true);";
 
     // Keep the mapping in the revision the owner reviews. A profile name need not match the repository basename.
