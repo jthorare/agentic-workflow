@@ -104,7 +104,8 @@ internal sealed partial class TmuxTerminalPaneSource
         /// </summary>
         private async ValueTask<TmuxOutput?> Piped(IReadOnlyList<IReadOnlyList<string>> calls, CancellationToken cancellationToken)
         {
-            if (Control?.Client is not { } client)
+            // why: a client stays on the server it attached to; one that attached to another server than the pane's is never used
+            if (Control?.Attached is not { Client: var client, ServerPid: var server } || (_server != 0 && server != _server))
             {
                 return null;
             }

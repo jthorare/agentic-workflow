@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Infrastructure.Processes;
 
@@ -167,7 +168,7 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
                 OwnTmuxClients.Add(process.Id);   // before it can show up in 'list-clients'
             }
 
-            return process is null ? null : Watch(process, (target.Socket, target.SocketIsPath, target.Session));
+            return process is null ? null : Watch(process, (target.Socket, target.SocketIsPath, target.Session), target);
         }
         catch (Win32Exception)
         {
@@ -175,13 +176,13 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
         }
     }
 
-    private Attachment Watch(Process process, (string Socket, bool IsPath, string Session) key)
+    private Attachment Watch(Process process, (string Socket, bool IsPath, string Session) key, TerminalTarget viewed)
     {
 #pragma warning disable CA2000 // the client ends with its process (Kill, then its read loop closes it); nothing else in it needs a dispose
         var client = new TmuxControlClient(process.StandardOutput.BaseStream, process.StandardInput.BaseStream, () => Kill(process), pane => Tell(key, pane), time);
         var attachment = new Attachment(process, client);
 #pragma warning restore CA2000
-        attachment.Attached = Report(attachment, process);
+        attachment.Attached = Report(attachment, process, viewed);
         _ = Finish(attachment, process, key);
         return attachment;
     }
@@ -201,7 +202,7 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
     }
 
     // A tmux that refused the attach says why on stderr; a client Sindri killed says nothing.
-    private async Task<bool> Report(Attachment attachment, Process process)
+    private async Task<bool> Report(Attachment attachment, Process process, TerminalTarget viewed)
     {
         var errors = process.StandardError.ReadToEndAsync();
         bool attached;
@@ -214,6 +215,11 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
             attachment.End();   // it would hold one of the places without ever being used
             attached = await attachment.Client.Ready.ConfigureAwait(false);
         }
+        if (attached)
+        {
+            attachment.ServerPid = await ServerOf(attachment.Client, viewed).ConfigureAwait(false);
+        }
+
         attachment.UpAt = attached ? time.GetTimestamp() : null;
         if (!attached)
         {
@@ -225,6 +231,18 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
         }
 
         return attached;
+    }
+
+    // Asked once, of the client itself: it keeps its server while it lives. 0 (no clear answer) matches no pane's server.
+    private static async Task<int> ServerOf(TmuxControlClient client, TerminalTarget viewed)
+    {
+        if (TmuxControlLine.From(viewed.Foreign ? TmuxList.Foreign : TmuxList.Launch, ["display-message", "-p", "-t", viewed.Pane, "#{pid}"]) is not { } line)
+        {
+            return 0;
+        }
+
+        var answer = await client.Run([line], CancellationToken.None).ConfigureAwait(false);
+        return answer is { Ok: true, Replies: [{ Lines: [var text] }] } && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var pid) ? pid : 0;
     }
 
     private async Task Finish(Attachment attachment, Process process, (string Socket, bool IsPath, string Session) key)
@@ -271,6 +289,9 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
         public TmuxControlClient Client { get; } = client;
 
         public Task<bool> Attached { get; set; } = Task.FromResult(false);
+
+        /// <summary>Gets or sets the pid of the server the client attached to; 0 when it did not say.</summary>
+        public int ServerPid { get; set; }
 
         /// <summary>Gets or sets when tmux took the attach, or null while it has not.</summary>
         public long? UpAt { get; set; }

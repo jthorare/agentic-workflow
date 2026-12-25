@@ -111,6 +111,10 @@ internal sealed partial class TmuxTerminalPaneSource
             return sent;
         }
 
+        /// <summary>
+        /// A call that writes into the pane or its window. Over the control client it reaches the server that client was asked about when it attached; a spawned call
+        /// goes by the socket path, so tmux is asked by path first, and only the pane's own server is sent to.
+        /// </summary>
         private async ValueTask<Result<Unit>> Typed(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
         {
             if (Volatile.Read(ref _gone))
@@ -118,20 +122,43 @@ internal sealed partial class TmuxTerminalPaneSource
                 return SindriErrors.AgentPaneGone.With("another tmux server answers on the pane's socket");
             }
 
-            // why: a capture may be long ago (a hidden pane has none), and the path may be another server's by now
-            var server = await Call(["display-message", "-p", "-t", target.Pane, "#{pid}"], stdin: null, cancellationToken).ConfigureAwait(false);
-            if (server.ExitCode is TimedOut or NotStarted)
+            var run = await ViaClient(args, stdin, cancellationToken).ConfigureAwait(false);
+            if (run is null)
             {
-                return Sent(server);
+                var same = await SameServer(cancellationToken).ConfigureAwait(false);
+                if (same.IsError)
+                {
+                    return same;
+                }
+
+                run = await Spawn(args, stdin, cancellationToken).ConfigureAwait(false);
             }
 
-            if (server.ExitCode == 0 && int.TryParse(server.Output, NumberStyles.None, CultureInfo.InvariantCulture, out var answering) && _server != 0 && answering != _server)
+            Volatile.Write(ref _unanswered, run.Value.ExitCode is TimedOut or NotStarted);
+            return Sent(run.Value);
+        }
+
+        private async ValueTask<Result<Unit>> SameServer(CancellationToken cancellationToken)
+        {
+            if (_server == 0)
+            {
+                return Unit.Value;
+            }
+
+            var run = await Spawned(["display-message", "-p", "-t", target.Pane, "#{pid}"], stdin: null, cancellationToken).ConfigureAwait(false);
+            Volatile.Write(ref _unanswered, run.ExitCode is TimedOut or NotStarted);
+            if (run.ExitCode != 0 || !int.TryParse(run.Output, NumberStyles.None, CultureInfo.InvariantCulture, out var answering))
+            {
+                return SindriErrors.AgentPaneUnknown.With("tmux did not say which server answers on the pane's socket");
+            }
+
+            if (answering != _server)
             {
                 Volatile.Write(ref _gone, true);
                 return SindriErrors.AgentPaneGone.With("another tmux server answers on the pane's socket");
             }
 
-            return Sent(await Call(args, stdin, cancellationToken).ConfigureAwait(false));
+            return Unit.Value;
         }
 
         private static Result<Unit> Sent(TmuxOutput run)
@@ -168,29 +195,37 @@ internal sealed partial class TmuxTerminalPaneSource
             return run;
         }
 
-        private async Task<TmuxOutput> Run(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
+        private async Task<TmuxOutput> Run(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken) =>
+            await ViaClient(args, stdin, cancellationToken).ConfigureAwait(false) ?? await Spawn(args, stdin, cancellationToken).ConfigureAwait(false);
+
+        // keys and a paste are the person's own input: it goes to the live screen, never to copy mode (the wheel asks tmux itself, and leaves it)
+        private IReadOnlyList<IReadOnlyList<string>> Calls(IReadOnlyList<string> args) =>
+            string.Equals(args[0], "send-keys", StringComparison.Ordinal) || string.Equals(args[0], "paste-buffer", StringComparison.Ordinal) ? [TmuxControlCommand.LeaveMode(target.Pane), args] : [args];
+
+        /// <summary>The call's answer without a new process, a refusal included, or null when it has to be spawned.</summary>
+        private async ValueTask<TmuxOutput?> ViaClient(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
         {
+            var calls = Calls(args);
             var list = target.Foreign ? TmuxList.Foreign : TmuxList.Launch;
-            // keys and a paste are the person's own input: it goes to the live screen, never to copy mode (the wheel asks tmux itself, and leaves it)
-            IReadOnlyList<IReadOnlyList<string>> calls = string.Equals(args[0], "send-keys", StringComparison.Ordinal) || string.Equals(args[0], "paste-buffer", StringComparison.Ordinal) ? [TmuxControlCommand.LeaveMode(target.Pane), args] : [args];
             if (calls.Any(call => TmuxAllowlist.Check(list, call).IsError))
             {
                 return new TmuxOutput(2, string.Empty);
             }
 
-            if (stdin is null && args is not [.., "-l", "--", _] and ["display-message" or "capture-pane" or "send-keys", ..]
-                && await Piped(calls, cancellationToken).ConfigureAwait(false) is { } piped)
-            {
-                return piped;
-            }
+            return stdin is null && args is not [.., "-l", "--", _] and ["display-message" or "capture-pane" or "send-keys", ..]
+                ? await Piped(calls, cancellationToken).ConfigureAwait(false)
+                : null;
+        }
 
-            // one tmux command: ';' as its own argument joins the two, so nothing comes between them
-            return await Spawned([.. calls[0], .. calls.Skip(1).SelectMany(static call => (string[])[";", .. call])], stdin, cancellationToken).ConfigureAwait(false);
+        // one tmux command: ';' as its own argument joins the two, so nothing comes between them
+        private Task<TmuxOutput> Spawn(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
+        {
+            var calls = Calls(args);
+            return Spawned([.. calls[0], .. calls.Skip(1).SelectMany(static call => (string[])[";", .. call])], stdin, cancellationToken);
         }
 
         private async Task<TmuxOutput> Spawned(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
         {
-
             var socketArgs = target.SocketIsPath ? new[] { "-S", target.Socket } : ["-L", target.Socket];
             var extra = options.TmuxTmpDir is { } tmp ? new Dictionary<string, string?>(StringComparer.Ordinal) { ["TMUX_TMPDIR"] = tmp } : null;
             var start = ChildEnvironment.Start(options.Executable, [.. socketArgs, .. args], extra);
