@@ -19,6 +19,19 @@ internal sealed record LinearProjectOpenedValue(string Field, string? Value, boo
         return string.Equals(Hashed ? LinearProjectWriteView.Hash(now) : now, Value, StringComparison.Ordinal);
     }
 
+    /// <summary>The value of a field as a read of this request had it, hashed where the caller is shown no text of Linear's.</summary>
+    /// <param name="seen">The project as that read had it.</param>
+    /// <param name="field">The field's name.</param>
+    /// <param name="session">Whether an agent session calls.</param>
+    /// <returns>The value.</returns>
+    internal static LinearProjectOpenedValue Seen(LinearProjectView seen, string field, bool session)
+    {
+        var value = LinearProjectFields.Live(seen, field);
+        return session && Hashable(field)
+            ? new LinearProjectOpenedValue(field, LinearProjectWriteView.Hash(value), Hashed: true)
+            : new LinearProjectOpenedValue(field, value, Hashed: false);
+    }
+
     /// <summary>Reads the opened values of a request: the plain ones and the hashed ones.</summary>
     /// <param name="request">The request.</param>
     /// <param name="session">Whether an agent session calls: it has no name or description of Linear's, so it sends their hashes.</param>

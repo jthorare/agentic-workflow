@@ -91,9 +91,6 @@ internal sealed partial class LinearWorkViewModel : ObservableObject, IDisposabl
     /// <summary>The button that turns every filter off.</summary>
     public string ClearFiltersText => Labels.LinearClearFilters;
 
-    /// <summary>The line when the API cannot be reached.</summary>
-    public string SindriDownText => Labels.LinearSindriDown;
-
     /// <summary>The button that loads the next page.</summary>
     public string ShowMoreText => Labels.LinearShowMore;
 

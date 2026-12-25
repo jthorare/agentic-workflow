@@ -72,6 +72,27 @@ public sealed class BoardFencingTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task The_fields_of_saved_and_removed_cards_are_fenced_on_a_board()
+    {
+        var at = DateTimeOffset.UnixEpoch;
+        var board = new BoardRow(BoardId.From("brd-1"), "Board", ["Todo"], Repo: null, at);
+        var card = SampleRow(board.Id, at) with { Notes = Attack, Priority = Attack, Due = Attack, Labels = Attack };
+        var composed = new ComposedBoard(board, [], [], 0, Github: null) { Saved = [card], Removed = [card] };
+        var answer = new GetBoardsResponse(new AsOf(0, 0, ProjectedAt: null, Rebuilding: false, Stalled: false), [board], composed, []);
+
+        using var read = await Render(new BoardFencing(SliceHarness.Json).Boards(answer));
+
+        foreach (var list in (string[])["saved", "removed"])
+        {
+            var shown = read.RootElement.GetProperty("board").GetProperty(list)[0];
+            foreach (var field in (string[])["notes", "priority", "due", "labels"])
+            {
+                AssertFenced(shown.GetProperty(field).GetString());
+            }
+        }
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task BoardCard_wraps_every_free_text_field_and_leaves_ids_and_metadata_plain()
     {
         var status = new CardStatus(CardStatusWord.Running, CardStatusTone.Active, Attack, DateTimeOffset.UnixEpoch, NeedsYou: false, Stage: Attack, Step: 3, Steps: 6);

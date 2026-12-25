@@ -10,7 +10,7 @@ namespace Aw.Context.Features.WriteLinear;
 
 /// <summary>
 /// The Linear project writes (boards spec D5, issue 4980), in the order the issue writes go (<see cref="ContextLinearWrites"/>): the caller (a session is refused, SND-CONTEXT-020), the profile's Linear settings (SND-CONTEXT-002 when none), the local checks
-/// (SND-LINEAR-015), one live read of the project for an edit or a status update (SND-LINEAR-005 when Linear has none in the profile's teams, 010 when it can't be reached), and the mutation. When the mutation was sent and got no answer (SND-LINEAR-011)
+/// (SND-LINEAR-015), one live read of the project for an edit or a status update (SND-LINEAR-005 when Linear has none in the profile's teams, 010 when it can't be reached), for an edit the comparison with what its caller read (<see cref="LinearProjectWriteConflict"/>), and the mutation. When the mutation was sent and got no answer (SND-LINEAR-011)
 /// the project or the status update is read once more: found counts as applied, not found or unreadable is <see cref="LinearProjectWriteUnknown"/>. A repeated client id that Linear refuses goes through the same re-read, so a retry of a write that landed answers it and never makes a second one.
 /// A status update Linear took is put into the store as Linear answered it, so a read shows it before the feed's next tick; a created or edited project waits for the projects feed.
 /// </summary>
@@ -66,6 +66,11 @@ internal sealed class ContextLinearProjectWrites(ILinearProjectWrites writes, IL
         }
 
         var (settings, project) = prepared.Value;
+        if (change.Overwrites(project))
+        {
+            return new LinearProjectWriteConflict(project);
+        }
+
         var sent = await writes.UpdateProject(settings, project.Id, change, cancellationToken).ConfigureAwait(false);
         var landed = await LinearWritePipeline.Landed(
             sent, byClientId: false, async () => await ReadProject(settings, project.Id, cancellationToken).ConfigureAwait(false) is { } now && LinearProjectChangeApplied.In(change, now) ? now : null).ConfigureAwait(false);
