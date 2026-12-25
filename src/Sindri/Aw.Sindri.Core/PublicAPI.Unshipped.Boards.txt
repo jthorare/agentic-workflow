@@ -535,3 +535,6 @@ Aw.Sindri.Core.Boards.BoardCardView.PartOf.get -> string?
 Aw.Sindri.Core.Boards.BoardCardView.PartOf.init -> void
 Aw.Sindri.Core.Reviews.ReviewPageStrip.At.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Reviews.ReviewPageStrip.At.init -> void
+Aw.Sindri.Core.Boards.BoardCardView.OfIssue.get -> bool
+Aw.Sindri.Core.Boards.BoardCardView.OfIssue.init -> void
+static Aw.Sindri.Core.Boards.BoardCardIds.OfIssueKey(string! issueKey) -> Aw.Sindri.Core.Events.BoardCardSource!

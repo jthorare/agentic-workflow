@@ -28,9 +28,14 @@ internal sealed class PastedIssueCard(PastedIssue pasted, IBoardCards cards, ICa
             return read.Error;
         }
 
-        return read.Value is { } named
-            ? await gate.Owner(named.Card, ct => Write(named, column, ct), cancellationToken).ConfigureAwait(false)
-            : Results.Success<BoardCardWritten?>(value: null);
+        if (read.Value is not { } named)
+        {
+            return Results.Success<BoardCardWritten?>(value: null);
+        }
+
+        // why: an add takes the lock of the issue key's card, which a project sync takes too, so the two make one card
+        var locked = named.Add is { IssueKey: { } key } ? BoardCardIds.For(board, BoardCardIds.OfIssueKey(key)) : named.Card;
+        return await gate.Owner(locked, ct => Write(named, column, ct), cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<BoardCardWritten?>> Write(PastedIssue.Named named, string? column, CancellationToken cancellationToken)
@@ -47,6 +52,8 @@ internal sealed class PastedIssueCard(PastedIssue pasted, IBoardCards cards, ICa
             {
                 return await Hold(added.Value, named.Hold, cancellationToken).ConfigureAwait(false);
             }
+
+            named = named with { Card = added.Value.Card.Id };
         }
 
         return await BringBack(named, column, cancellationToken).ConfigureAwait(false);

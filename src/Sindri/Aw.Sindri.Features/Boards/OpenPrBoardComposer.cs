@@ -137,9 +137,8 @@ internal sealed class OpenPrBoardComposer(
     private static ComposedBoard WithTheRest(ComposedBoard composed, LocalWork local, List<BoardCardRow> stored)
     {
         var board = composed.Board;
-        var removed = Removed(local, board.Id);
         var saved = stored.Where(c => !board.Shows(c.Id)).ToList();
-        return composed with { Removed = removed.Count > 0 ? removed : null, Saved = saved.Count > 0 ? saved : null };
+        return WithOffBoard(composed with { Saved = saved.Count > 0 ? saved : null }, local);
     }
 
     private static Dictionary<string, ReviewPull> OpenPulls(BoardRow board, ReviewFactsSnapshot snapshot) =>
@@ -148,8 +147,17 @@ internal sealed class OpenPrBoardComposer(
             .GroupBy(static p => BoardPr.Format(p.Repo, p.Number), StringComparer.Ordinal)
             .ToDictionary(static g => g.Key, static g => g.First(), StringComparer.Ordinal);
 
-    private static List<BoardCardRow> Removed(LocalWork local, BoardId board) =>
-        [.. local.Cards.Where(c => c.Board == board && c.Removed).OrderByDescending(static c => c.UpdatedAt).ThenBy(static c => c.Id.Value, StringComparer.Ordinal)];
+    // why: a card a person removed is on its own list; the other cards off the board are the ones cleanup archived (issue 5999). An assigned-to-me board draws members only, so a restore brings back nothing else
+    private static ComposedBoard WithOffBoard(ComposedBoard composed, LocalWork local)
+    {
+        var off = local.Cards.Where(c => c.Board == composed.Board.Id && (c.Archived || c.Removed)).ToList();
+        var removed = NewestFirst(off.Where(static c => c.Removed));
+        var finished = NewestFirst(off.Where(c => !c.Removed && composed.Board.Shows(c.Id)));
+        return composed with { Removed = removed.Count > 0 ? removed : null, Finished = finished.Count > 0 ? finished : null, FinishedCount = finished.Count };
+    }
+
+    private static List<BoardCardRow> NewestFirst(IEnumerable<BoardCardRow> cards) =>
+        [.. cards.OrderByDescending(static c => c.UpdatedAt).ThenBy(static c => c.Id.Value, StringComparer.Ordinal)];
 
     // the board's own cards, each with its open PR's state; also the PRs a hands-off card holds, which don't count as left behind
     private async ValueTask<(List<BoardCardView> Cards, HashSet<string> HandsOff)> Cards(
@@ -167,7 +175,7 @@ internal sealed class OpenPrBoardComposer(
             }
 
             var sessions = at.Live.SessionsFor(card.Id, local.SessionsOf(card.Id, card.PrimaryPr, card.IssueKey));
-            cards.Add(new BoardCardView(card, pr, local.WorktreesOf(card.Id, card.PrimaryPr), sessions) { RexBlocks = at.Live.BlocksOf(sessions), WorkingSessions = BoardWorkingSessions.Count(sessions, at.Running) });
+            cards.Add(new BoardCardView(card, pr, local.WorktreesOf(card.Id, card.PrimaryPr), sessions) { RexBlocks = at.Live.BlocksOf(sessions), WorkingSessions = BoardWorkingSessions.Count(sessions, at.Running), OfIssue = BoardCardStanding.OfIssue(card) });
         }
 
         return (cards, handsOff);
