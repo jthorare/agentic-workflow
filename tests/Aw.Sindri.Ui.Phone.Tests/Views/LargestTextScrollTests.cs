@@ -25,6 +25,9 @@ public sealed class LargestTextScrollTests
     private const double Edge = 0.5;
     private const double Reach = 44;
 
+    // why: about what the keyboard takes of the phone's height
+    private const double Keyboard = 0.4;
+
     // a wheel turns 50 points of a page at a time, and no page here is 100 turns long
     private const int Turns = 100;
 
@@ -262,6 +265,29 @@ public sealed class LargestTextScrollTests
         button.Command!.Execute(button.CommandParameter);
         Settle();
     }
+
+    [Theory]
+    [InlineData(1.5, false)]
+    [InlineData(1.75, false)]
+    [InlineData(2.0, false)]
+    [InlineData(1.5, true)]
+    [InlineData(2.0, true)]
+    public Task The_answer_box_shows_when_the_keyboard_makes_a_page_with_a_note_long(double size, bool open) => OnUi(size, () =>
+    {
+        var (window, view) = Open("7c-needs-you-not-sent", open);
+        var box = view.GetVisualDescendants().OfType<TextBox>().First(static b => b.IsEffectivelyVisible);
+        box.BringIntoView();
+        Settle();
+
+        Assert.True(box.Focus(), "the box did not take the focus");
+        view.Fit(default, view.Bounds.Height * Keyboard);
+        Settle();
+        Settle();
+
+        var seen = Seen(box, window);
+        Assert.True(seen.Height >= Math.Min(Reach, box.Bounds.Height) && seen.Bottom <= (window.Height * (1 - Keyboard)) + Edge, $"the box shows {seen} of {Area(box, window)}");
+        window.Close();
+    });
 
     private static void Resize(Window window, bool open)
     {
