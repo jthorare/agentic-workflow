@@ -144,4 +144,64 @@ public sealed class BoardCardStartTests
         Assert.Equal(2, _server.Woken.Count);
         Assert.Equal(_server.Woken[0], _server.Woken[1]);
     }
+
+    [Theory]
+    [InlineData("SND-WAKE-001", true, true)]
+    [InlineData("SND-JOB-001", null, true)]
+    [InlineData("SND-WAKE-009", false, false)]
+    [InlineData("SND-WAKE-005", null, false)]
+    [InlineData("SND-WAKE-099", null, false)]
+    public async Task The_next_press_keeps_the_request_id_unless_the_refusal_says_nothing_was_kept(string code, bool? kept, bool same)
+    {
+        var (hub, card) = await Selected();
+        using var owned = hub;
+        var refused = new Error(code, ErrorKind.Conflict, "refused");
+        Answer(kept is { } held ? KeptRefusal.Extend(refused, held ? "{\"kept\":true}"u8.ToArray() : "{\"kept\":false}"u8.ToArray()) : refused);
+
+        await card.Start(Token);
+        await card.Start(Token);
+
+        Assert.Equal(2, _server.Woken.Count);
+        Assert.Equal(same, string.Equals(_server.Woken[0].RequestId, _server.Woken[1].RequestId, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_lost_answer_says_the_agent_may_have_started()
+    {
+        var (hub, card) = await Selected();
+        using var owned = hub;
+        Answer(SindriUiErrors.Unreachable.With("127.0.0.1:7410 didn't answer within 120 s"));
+
+        await card.Start(Token);
+
+        Assert.Equal((Labels.CardStartNoAnswer, true), (card.NoteText, card.ShowStart));
+    }
+
+    [Fact]
+    public async Task A_Sindri_that_is_not_running_is_a_plain_failure()
+    {
+        var (hub, card) = await Selected();
+        using var owned = hub;
+        Answer(SindriUiErrors.NotRunning.With("Sindri is not running"));
+
+        await card.Start(Token);
+
+        Assert.NotEqual(Labels.CardStartNoAnswer, card.NoteText);
+        Assert.Contains("SND-UI-001", card.NoteText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_cancelled_start_says_so_keeps_Start_and_the_next_press_asks_anew()
+    {
+        var (hub, card) = await Selected();
+        using var owned = hub;
+        Answer(new CardWakeResult("earlier", "cancelled"));
+
+        await card.Start(Token);
+        var said = (card.NoteText, card.StartLine, card.ShowStart);
+        await card.Start(Token);
+
+        Assert.Equal((Labels.CardStartCancelled, string.Empty, true), said);
+        Assert.NotEqual(_server.Woken[0].RequestId, _server.Woken[1].RequestId, StringComparer.Ordinal);
+    }
 }
