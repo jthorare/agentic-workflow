@@ -1,5 +1,7 @@
+using System.Net;
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Workflows;
 
 namespace Aw.Sindri.Ui.Tests.Workflows;
@@ -77,7 +79,7 @@ public sealed class RunResultTests
     {
         var list = WorkflowsFixture.Golden("workflows-slug-runs", "list-three");
         list["runs"]![0]!["result"] = served;
-        _f.Server.WorkflowRunsAnswers[WorkflowsFixture.Slug] = new Aw.Sindri.Ui.Testing.RouteAnswer(System.Net.HttpStatusCode.OK, list.ToJsonString());
+        _f.Server.WorkflowRunsAnswers[WorkflowsFixture.Slug] = new RouteAnswer(HttpStatusCode.OK, list.ToJsonString());
 
         var page = await _f.Shown(Token);
         await page.OpenWorkflow(WorkflowsFixture.Slug, Token);
