@@ -2,7 +2,6 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
-using Aw.Sindri.Ui.ViewModels.Reviews;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Microsoft.Extensions.Time.Testing;
 
@@ -18,7 +17,10 @@ public sealed class ShellOutageTests : IDisposable
     private readonly FakeTimeProvider _clock = new(A.Noon);
     private readonly ShellViewModel _shell;
 
-    public ShellOutageTests() => _shell = new ShellViewModel(_records, _server, _clock, new Preferences(new InMemoryPreferencesStore()), new FakeClipboard());
+    public ShellOutageTests()
+    {
+        _shell = new ShellViewModel(_records, _server, _clock, new Preferences(new InMemoryPreferencesStore()), new FakeClipboard());
+    }
 
     public void Dispose() => _ui.Dispose();
 
