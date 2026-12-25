@@ -200,7 +200,10 @@ internal sealed partial class AgentsPageViewModel
     private TerminalViewViewModel NewTerminal()
     {
         var paneControl = control ?? (stopper is null ? null : new PaneControl(stopper, () => Url, token => _session?.Interrupt(token) ?? Task.FromResult(false)));
-        var view = new TerminalViewViewModel(_clock, OperatingSystem.IsMacOS(), paneControl);
+        var view = new TerminalViewViewModel(_clock, OperatingSystem.IsMacOS(), paneControl)
+        {
+            Acts = new TerminalCardActs(TerminalCardActs.Rex(Api, () => Url), Clipboard, ResumeOf),
+        };
         if (!_terminalWired)
         {
             _terminalWired = true;

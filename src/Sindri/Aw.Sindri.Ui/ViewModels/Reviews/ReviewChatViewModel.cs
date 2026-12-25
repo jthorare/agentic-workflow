@@ -31,7 +31,7 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
     internal ReviewChatViewModel(ISindriApi api, Preferences? preferences, ITerminalConnector? connector, Func<string> newActId)
     {
         (_api, _preferences, _connector, _newActId) = (api, preferences, connector, newActId);
-        Terminal = new TerminalViewViewModel(TimeProvider.System, OperatingSystem.IsMacOS());
+        Terminal = new TerminalViewViewModel(TimeProvider.System, OperatingSystem.IsMacOS()) { Acts = new TerminalCardActs(TerminalCardActs.Rex(api, () => _url)) };
         Terminal.SocketRequested += (_, _) => Attach();
         Terminal.PropertyChanged += (_, _) => OnChanged(nameof(TerminalStatusText));
     }
@@ -198,7 +198,7 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
         }
 
         StopSocket();
-        Terminal.Open(new TerminalTarget { Key = Key, Name = _repo + "#" + _number.ToString(System.Globalization.CultureInfo.InvariantCulture), Kind = TerminalKind.Listed, SocketKind = "tmux" }, TerminalOpenIntent.Look);
+        Terminal.Open(new TerminalTarget { Key = Key, Name = _repo + "#" + _number.ToString(System.Globalization.CultureInfo.InvariantCulture), Kind = TerminalKind.Listed, SocketKind = "tmux", JumpSession = session.Provider + "/" + session.Id }, TerminalOpenIntent.Look);
 #pragma warning disable CA2000 // StopSocket cancels and disposes _socketEnds
         var ends = new CancellationTokenSource();
 #pragma warning restore CA2000

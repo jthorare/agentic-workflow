@@ -29,7 +29,7 @@ public sealed class AgentsPageRetryTests
     }
 
     [Fact]
-    public async Task A_retry_asks_the_server_when_the_row_is_no_longer_live_and_says_Gone()
+    public async Task A_retry_asks_the_server_when_the_row_is_no_longer_live_and_Gone_offers_the_resume_command()
     {
         var (page, socket) = await Opened(4017);
         await Reaches(page, TerminalState.CantTell);
@@ -40,7 +40,7 @@ public sealed class AgentsPageRetryTests
         await Reaches(page, TerminalState.Gone);
 
         Assert.Equal([Ref, Ref], socket.Connected);
-        Assert.Equal(TerminalState.Gone, page.Terminal.State);
+        Assert.Equal((TerminalState.Gone, true), (page.Terminal.State, page.Terminal.CanCopyResume));
     }
 
     [Fact]
