@@ -383,9 +383,9 @@ Rows are stored PR records (kind `pr`, open or draft) of the repos in `context.s
 
 | Where | Loading | Empty | Error |
 |---|---|---|---|
-| Reviews list | skeleton rows | "Nothing waiting on you and no open PRs of yours." plus where repos are set (Settings → Connections), and "Reviews asked of a team don't show here yet." With no `review.login`: the one-field login prompt. Before Ph2b: §5.6's line | "PR list is from <time>: <source> failed: <reason>", above the last rows |
+| Reviews list | skeleton rows | "Nothing waiting on you and no open PRs of yours." plus where repos are set (Settings → Connections), and "Reviews asked of a team don't show here yet." With no `review.login`: the one-field login prompt. Before Ph2b: §5.6's line | "PR list is from <time>. GitHub didn't answer." (a refused sign-in says to reconnect GitHub), above the last rows |
 | Library count and errors sheet | "Library: reading…" | "Library: no design docs yet" and a link to the convention page | "Library: <root> couldn't be read: <reason>" per root |
-| `requiredChecks` | a one-line placeholder in the panel's place, so the column doesn't jump (the same for every panel) | "No required checks for this project" | "Couldn't decide checks: <source> failed: <reason>" |
+| `requiredChecks` | a one-line placeholder in the panel's place, so the column doesn't jump (the same for every panel) | "No required checks for this project"; "No required checks apply to this PR" when the settings name checks and none applies | "Couldn't decide checks: <source> failed: <reason>" |
 | `docMap` | placeholder | "This PR names no design doc", plus the project's docs | "Couldn't read the library: <reason>" |
 | `testPlan` | placeholder | "No test plan rows for the claimed items" | as `docMap` |
 | `ci` | placeholder | "No CI runs on <sha7> yet" | "Couldn't read CI: <forge reason>" |
