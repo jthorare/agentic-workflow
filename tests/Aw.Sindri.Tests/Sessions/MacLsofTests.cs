@@ -83,6 +83,6 @@ public sealed class MacLsofTests
         var host = HostRules.Detect(new HostQuery(byPid, agent, new Dictionary<string, string>(StringComparer.Ordinal)), sources);
 
         Assert.Equal("tmux", host.Kind);
-        Assert.Equal(new TmuxFacts(socket, "sindri", "snd-LCH-1", "%0") { AttachedClients = 0 }, host.Tmux);
+        Assert.Equal(new TmuxFacts(socket, "sindri", "snd-LCH-1", "%0") { AttachedClients = 0, ServerPid = 400 }, host.Tmux);
     }
 }
