@@ -91,6 +91,45 @@ public sealed class RunNowInputTests : IDisposable
     }
 
     [Fact]
+    public async Task A_key_written_twice_shows_a_message_and_starts_nothing()
+    {
+        var page = await OnRuns(["title"], whole: false);
+        await page.RunNow(Token);
+        page.RunInput!.Json = """{"title":"a","title":"b"}""";
+
+        Assert.False(page.RunInput.CanStart);
+        Assert.Equal("Write one JSON object.", page.RunInput.ErrorText);
+        await page.StartWithInput(Token);
+        Assert.Empty(_f.Server.StartedWorkflows);
+    }
+
+    [Fact]
+    public async Task A_refused_start_keeps_what_was_typed()
+    {
+        _f.Server.StartWorkflowRunAnswer = RouteAnswer.Problem("workflows-slug-runs", "not-active");
+        var page = await OnRuns(["title"], whole: false);
+        await page.RunNow(Token);
+        page.RunInput!.Json = """{"title":"kept"}""";
+
+        await page.StartWithInput(Token);
+
+        Assert.Equal("""{"title":"kept"}""", page.RunInput?.Json);
+    }
+
+    [Fact]
+    public async Task Run_now_while_the_form_is_open_keeps_what_was_typed()
+    {
+        var page = await OnRuns(["title"], whole: false);
+        await page.RunNow(Token);
+        var form = page.RunInput!;
+        form.Json = """{"title":"kept"}""";
+
+        await page.RunNow(Token);
+
+        Assert.Same(form, page.RunInput);
+    }
+
+    [Fact]
     public async Task Cancel_closes_the_form_and_starts_nothing()
     {
         var page = await OnRuns(["title"], whole: false);
