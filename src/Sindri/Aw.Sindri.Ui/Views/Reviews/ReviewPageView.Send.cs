@@ -5,7 +5,7 @@ using Aw.Sindri.Ui.ViewModels.Reviews;
 
 namespace Aw.Sindri.Ui.Views.Reviews;
 
-/// <summary>The send buttons (issue 3099). In the review's text box, Cmd+Enter (Ctrl+Enter) sends it as a comment.</summary>
+/// <summary>Comments on lines and the send buttons (issue 3099). In a review box, Cmd+Enter (Ctrl+Enter) sends as a comment and Esc leaves a line's comment.</summary>
 internal sealed partial class ReviewPageView
 {
     // why: tunnel, because the text box takes Enter before it bubbles here
@@ -13,10 +13,36 @@ internal sealed partial class ReviewPageView
 
     private void OnReviewKey(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && e.KeyModifiers is KeyModifiers.Meta or KeyModifiers.Control && e.Source is TextBox box && string.Equals(box.Name, "ReviewBodyText", StringComparison.Ordinal))
+        if (e.Source is not TextBox box || !(string.Equals(box.Name, "ReviewCommentBox", StringComparison.Ordinal) || string.Equals(box.Name, "ReviewBodyText", StringComparison.Ordinal)))
+        {
+            return;
+        }
+
+        if (e.Key == Key.Enter && e.KeyModifiers is KeyModifiers.Meta or KeyModifiers.Control)
         {
             e.Handled = true;
             _ = Page?.SendReview("comment", CancellationToken.None);
+        }
+        else if (e.Key == Key.Escape && box.DataContext is ReviewDraftCommentViewModel comment)
+        {
+            e.Handled = true;
+            Page?.LeaveComment(comment);
+        }
+    }
+
+    private void OnComment(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: ReviewDiffLineViewModel line })
+        {
+            Page?.Comment(line);
+        }
+    }
+
+    private void OnRemoveComment(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: ReviewDraftCommentViewModel comment })
+        {
+            Page?.RemoveComment(comment);
         }
     }
 

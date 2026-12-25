@@ -5,7 +5,8 @@ internal sealed class ReviewDiffLineViewModel : ObservableObject
 {
     internal ReviewDiffLineViewModel(ReviewDiffLineKind kind, int? oldNumber, int? newNumber, string text, string path)
     {
-        (Kind, OldNumber, NewNumber, Text) = (kind, oldNumber, newNumber, text);
+        (Kind, OldNumber, NewNumber, Text, Path) = (kind, oldNumber, newNumber, text, path);
+        CommentName = Labels.ReviewCommentOn(newNumber ?? 0);
         Sign = kind switch
         {
             ReviewDiffLineKind.Added => "+",
@@ -19,6 +20,15 @@ internal sealed class ReviewDiffLineViewModel : ObservableObject
 
     /// <summary>The unsent comment on this line; null for none.</summary>
     public ReviewDraftCommentViewModel? Comment { get; set => Set(ref field, value); }
+
+    /// <summary>The file.</summary>
+    public string Path { get; }
+
+    /// <summary>True for a line of the head's version: GitHub takes comments there only.</summary>
+    public bool CanComment => NewNumber is not null;
+
+    /// <summary>The comment button's name: "Comment on line 12".</summary>
+    public string CommentName { get; }
 
     /// <summary>Context, added or removed.</summary>
     public ReviewDiffLineKind Kind { get; }

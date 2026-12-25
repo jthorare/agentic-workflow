@@ -8,7 +8,7 @@ internal sealed partial class ReviewPageViewModel
 
     /// <summary>
     /// A diff key: j and k next and previous file, n and p next and previous hunk, o fold or unfold the focused file's group,
-    /// Enter open a folded group whose header has focus, c send the focused line as a fix task. Keys work only when focus is in the diff
+    /// Enter open a folded group whose header has focus, m comment on the focused line, c send the focused line as a fix task. Keys work only when focus is in the diff
     /// and no text box has it.
     /// </summary>
     /// <param name="key">The key as typed ("j", "Enter").</param>
@@ -27,6 +27,7 @@ internal sealed partial class ReviewPageViewModel
             "o" => ToggleGroup(onlyIfFolded: false),
             "Enter" => ToggleGroup(onlyIfFolded: true),
             "c" => RequestLineFix(),
+            "m" => CommentFocusedLine(),
             _ => Navigate(key),
         };
     }
@@ -107,6 +108,17 @@ internal sealed partial class ReviewPageViewModel
         return true;
     }
 
+    private bool CommentFocusedLine()
+    {
+        if (Diff.FocusedLine is not { CanComment: true } line)
+        {
+            return false;
+        }
+
+        Comment(line);
+        return true;
+    }
+
     // o folds or unfolds the group whose header has focus, else the focused file's; Enter only opens a folded header. Focus lands on the header.
     private bool ToggleGroup(bool onlyIfFolded)
     {
@@ -126,7 +138,7 @@ internal sealed partial class ReviewPageViewModel
     private bool Exists(ReviewFocus focus) => focus.Region switch
     {
         ReviewFocusRegion.Panel => focus.Key.Split(':') is [var panel, var row] ? RowExists(panel, row) : Panels.Any(p => string.Equals(p.Id, focus.Key, StringComparison.Ordinal)),
-        ReviewFocusRegion.DiffLine => Diff.VisibleFiles.Any(f => !f.IsFolded && f.Hunks.Any(h => h.Lines.Any(l => string.Equals(l.Key, focus.Key, StringComparison.Ordinal)))),
+        ReviewFocusRegion.DiffLine or ReviewFocusRegion.Comment => Diff.VisibleFiles.Any(f => !f.IsFolded && f.Hunks.Any(h => h.Lines.Any(l => string.Equals(l.Key, focus.Key, StringComparison.Ordinal)))),
         ReviewFocusRegion.FileNote => Diff.VisibleFiles.Any(f => string.Equals(f.Path, focus.Key, StringComparison.Ordinal)),
         ReviewFocusRegion.GroupHeader => Diff.Groups.Any(g => string.Equals(g.Name, focus.Key, StringComparison.Ordinal)),
         ReviewFocusRegion.None or ReviewFocusRegion.StateHeading or ReviewFocusRegion.StripFirst or ReviewFocusRegion.FixText or ReviewFocusRegion.FixOutcome => true,

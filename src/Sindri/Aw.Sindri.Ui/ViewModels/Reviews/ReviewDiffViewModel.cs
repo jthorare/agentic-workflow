@@ -10,7 +10,7 @@ internal sealed partial class ReviewDiffViewModel : ObservableObject
     /// <summary>"Files changed".</summary>
     public string TitleText => Labels.ReviewDiffTitle;
 
-    /// <summary>The keys line: "j/k file · n/p hunk · c fix task · o fold".</summary>
+    /// <summary>The keys line: "j/k file · n/p hunk · m comment · c fix task · o fold".</summary>
     public string KeysText => Labels.ReviewDiffKeys;
 #pragma warning restore CA1822, MA0041
 

@@ -1,0 +1,8 @@
+namespace Aw.Sindri.Ui.Platform;
+
+/// <summary>One unsent comment on one line (<see cref="ReviewDraftPrefs"/>).</summary>
+/// <param name="Path">The file.</param>
+/// <param name="Line">The line in the head's version.</param>
+/// <param name="Code">The line's text when the comment was written: how it finds its line again.</param>
+/// <param name="Body">The person's text.</param>
+internal sealed record ReviewDraftCommentPrefs(string Path, int Line, string Code, string Body);

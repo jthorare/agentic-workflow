@@ -12,14 +12,15 @@ internal sealed partial class ReviewDraftViewModel
     /// <summary>The review to send; null, with the reason in <see cref="Outcome"/>, when it can't go.</summary>
     internal ReviewSend? Begin(string verdict, string head)
     {
+        var comments = _comments.Where(static c => c.IsWritten).Select(static c => new ReviewCommentSend(c.Path, c.Line, c.Body)).ToList();
         var body = string.IsNullOrWhiteSpace(Body) ? null : Body;
-        if (body is null && !string.Equals(verdict, "approve", StringComparison.Ordinal))
+        if (HasAdrift || (body is null && comments.Count == 0 && !string.Equals(verdict, "approve", StringComparison.Ordinal)))
         {
-            Outcome = Labels.ReviewNothingToSend;
+            Outcome = HasAdrift ? Labels.ReviewAdrift : Labels.ReviewNothingToSend;
             return null;
         }
 
-        var send = new ReviewSend(verdict, head, _send ?? Guid.NewGuid().ToString("D"), body, []);
+        var send = new ReviewSend(verdict, head, _send ?? Guid.NewGuid().ToString("D"), body, comments);
         if (_send is null)
         {
             (_send, _sent) = (send.Send, Held(send));
@@ -47,7 +48,7 @@ internal sealed partial class ReviewDraftViewModel
         }
 
         Outcome = Words(outcome, held);
-        Changed?.Invoke(this, EventArgs.Empty);
+        Touch();
         return !string.Equals(outcome, "line-refused", StringComparison.Ordinal);
     }
 
@@ -59,14 +60,20 @@ internal sealed partial class ReviewDraftViewModel
         _ => Labels.ReviewLineRefused,
     };
 
-    // Takes out what GitHub has now; text typed while the send was on its way stays.
+    // Takes out what GitHub has now; words typed while the send was on its way stay.
     private void Clear(ReviewSend send)
     {
         if (string.Equals(Body, send.Body, StringComparison.Ordinal))
         {
             Body = string.Empty;
         }
+
+        foreach (var comment in _comments.Where(c => send.Comments.Contains(new ReviewCommentSend(c.Path, c.Line, c.Body))).ToList())
+        {
+            Remove(comment);
+        }
     }
 
-    private static string Held(ReviewSend send) => send.Verdict + "\u001f" + send.Body;
+    private static string Held(ReviewSend send) =>
+        string.Join('\u001f', send.Comments.SelectMany(static c => new[] { c.Path, c.Line.ToString(System.Globalization.CultureInfo.InvariantCulture), c.Body }).Prepend(send.Body ?? string.Empty).Prepend(send.Verdict));
 }

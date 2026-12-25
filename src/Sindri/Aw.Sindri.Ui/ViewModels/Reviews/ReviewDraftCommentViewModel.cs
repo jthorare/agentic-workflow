@@ -1,7 +1,63 @@
+using Aw.Sindri.Ui.Platform;
+
 namespace Aw.Sindri.Ui.ViewModels.Reviews;
 
-/// <summary>A comment not sent yet (stub).</summary>
+/// <summary>An unsent comment on one line (issue 3099), shown under its line.</summary>
 internal sealed class ReviewDraftCommentViewModel : ObservableObject
 {
-    public string Body { get; set; } = string.Empty;
+    internal ReviewDraftCommentViewModel(ReviewDraftCommentPrefs stored) => (Path, Line, Code, Body) = (stored.Path, stored.Line, stored.Code, stored.Body);
+
+    /// <summary>The file.</summary>
+    public string Path { get; }
+
+    /// <summary>The line in the head's version.</summary>
+    public int Line { get; private set; }
+
+    /// <summary>The line's text.</summary>
+    public string Code { get; }
+
+    /// <summary>"src/A.cs:12".</summary>
+    public string Place => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Path}:{Line}");
+
+    /// <summary>The person's text.</summary>
+    public string Body
+    {
+        get;
+        set
+        {
+            if (string.Equals(field, value, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            Set(ref field, value ?? string.Empty);
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    } = string.Empty;
+
+    /// <summary>True when there are words to send.</summary>
+    internal bool IsWritten => !string.IsNullOrWhiteSpace(Body);
+
+    /// <summary>The diff line it stands under; null when the diff has no such line.</summary>
+    internal ReviewDiffLineViewModel? On { get; private set; }
+
+    /// <summary>The text changed.</summary>
+    internal event EventHandler? Changed;
+
+    internal ReviewDraftCommentPrefs Stored() => new(Path, Line, Code, Body);
+
+    /// <summary>Puts the comment under <paramref name="line"/>, or under none.</summary>
+    internal void Put(ReviewDiffLineViewModel? line)
+    {
+        if (On is not null)
+        {
+            On.Comment = null;
+        }
+
+        On = line;
+        if (line is not null)
+        {
+            (Line, line.Comment) = (line.NewNumber ?? Line, this);
+        }
+    }
 }

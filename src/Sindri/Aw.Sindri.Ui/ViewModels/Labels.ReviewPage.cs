@@ -110,7 +110,7 @@ internal static partial class Labels
 
     internal const string ReviewDiffShow = "Show";
 
-    internal const string ReviewDiffKeys = "j/k file · n/p hunk · c fix task · o fold";
+    internal const string ReviewDiffKeys = "j/k file · n/p hunk · m comment · c fix task · o fold";
 
     /// <summary>The settings chip: "Settings: sindri".</summary>
     /// <param name="name">The settings name.</param>

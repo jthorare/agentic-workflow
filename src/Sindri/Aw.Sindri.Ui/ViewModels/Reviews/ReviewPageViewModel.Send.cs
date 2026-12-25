@@ -23,7 +23,32 @@ internal sealed partial class ReviewPageViewModel
     /// <summary>True when the PR has a text.</summary>
     public bool HasPrText => PrText.Length > 0;
 
-    internal void Comment(ReviewDiffLineViewModel line) => _ = (line, Draft);
+    /// <summary>Opens the comment on a line of the head's version and moves focus to it; a removed line takes none.</summary>
+    internal void Comment(ReviewDiffLineViewModel line)
+    {
+        if (line.NewNumber is null || !Draft.IsBound)
+        {
+            return;
+        }
+
+        _ = Draft.On(line.Path, line);
+        Focus = new ReviewFocus(ReviewFocusRegion.Comment, line.Key);
+    }
+
+    /// <summary>Esc in a comment's box: focus goes back to the line, and an empty comment goes away.</summary>
+    internal void LeaveComment(ReviewDraftCommentViewModel comment)
+    {
+        var line = comment.On;
+        if (!comment.IsWritten)
+        {
+            Draft.Remove(comment);
+        }
+
+        Focus = line is null ? Focus : new ReviewFocus(ReviewFocusRegion.DiffLine, line.Key);
+    }
+
+    /// <summary>Removes an unsent comment.</summary>
+    internal void RemoveComment(ReviewDraftCommentViewModel comment) => Draft.Remove(comment);
 
     /// <summary>Sends the draft as one review. A press while one is on its way does nothing.</summary>
     /// <param name="verdict">approve, request-changes or comment.</param>
@@ -69,6 +94,7 @@ internal sealed partial class ReviewPageViewModel
         }
 
         Draft = draft;
+        draft.Attach(Diff.Groups.SelectMany(static g => g.Files));
     }
 
     private Task KeepDraft(ReviewDraftViewModel draft)

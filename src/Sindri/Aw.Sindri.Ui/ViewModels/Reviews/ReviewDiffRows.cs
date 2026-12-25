@@ -65,7 +65,7 @@ internal static class ReviewDiffRows
 
     private static bool Names(ReviewDiffRow row, ReviewFocusRegion region, string key) => (region, row) switch
     {
-        (ReviewFocusRegion.DiffLine, ReviewDiffLineRow line) => string.Equals(line.Line.Key, key, StringComparison.Ordinal),
+        (ReviewFocusRegion.DiffLine or ReviewFocusRegion.Comment, ReviewDiffLineRow line) => string.Equals(line.Line.Key, key, StringComparison.Ordinal),
         (ReviewFocusRegion.FileNote, ReviewDiffFileRow file) => string.Equals(file.File.Path, key, StringComparison.Ordinal),
         (ReviewFocusRegion.GroupHeader, ReviewDiffGroupRow group) => string.Equals(group.Group.Name, key, StringComparison.Ordinal),
         _ => false,

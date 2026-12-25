@@ -114,6 +114,7 @@ internal sealed partial class ReviewPageView : UserControl
         Key.P => "p",
         Key.O => "o",
         Key.C => "c",
+        Key.M => "m",
         Key.Enter => "Enter",
         _ => null,
     };
@@ -165,6 +166,7 @@ internal sealed partial class ReviewPageView : UserControl
         ReviewFocusRegion.StripFirst => all.FirstOrDefault(c => c.Name == "ReviewStripSegment" && c.IsEnabled) ?? all.FirstOrDefault(c => c.Name == "ReviewTitle"),
         ReviewFocusRegion.Panel => PanelTarget(all, focus.Key),
         ReviewFocusRegion.DiffLine => all.FirstOrDefault(c => c.Name == "ReviewDiffLine" && string.Equals(c.Tag as string, focus.Key, StringComparison.Ordinal)),
+        ReviewFocusRegion.Comment => all.FirstOrDefault(c => c.Name == "ReviewCommentBox" && c.DataContext is ReviewDraftCommentViewModel comment && string.Equals(comment.On?.Key, focus.Key, StringComparison.Ordinal)),
         ReviewFocusRegion.StateHeading => all.FirstOrDefault(c => c.Name == "ReviewStateHeading"),
         ReviewFocusRegion.FileNote => all.FirstOrDefault(c => c.Name == "ReviewDiffFile" && string.Equals(c.Tag as string, focus.Key, StringComparison.Ordinal)),
         ReviewFocusRegion.GroupHeader => all.FirstOrDefault(c => c.Name == "ReviewDiffGroupHeader" && string.Equals(c.Tag as string, focus.Key, StringComparison.Ordinal)),
