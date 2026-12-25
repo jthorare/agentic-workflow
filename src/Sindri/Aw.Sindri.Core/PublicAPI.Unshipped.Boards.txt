@@ -193,4 +193,54 @@ const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Choice = "choice" -> st
 const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Logins = "logins" -> string!
 Aw.Sindri.Core.Reviews.ReviewPageStrip.At.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Reviews.ReviewPageStrip.At.init -> void
+Aw.Sindri.Core.Commands.CommandRow.OwnerOnly.get -> bool
+Aw.Sindri.Core.Commands.CommandRow.OwnerOnly.init -> void
+Aw.Sindri.Core.Boards.AppliedWorkflow.Changed.get -> bool
+Aw.Sindri.Core.Boards.AppliedWorkflow.Changed.init -> void
+Aw.Sindri.Core.Boards.AppliedWorkflow.Slug.get -> string!
+Aw.Sindri.Core.Boards.AppliedWorkflow.Slug.init -> void
+Aw.Sindri.Core.Boards.AppliedWorkflow
+override Aw.Sindri.Core.Boards.AppliedWorkflow.ToString() -> string!
+static Aw.Sindri.Core.Boards.AppliedWorkflow.operator !=(Aw.Sindri.Core.Boards.AppliedWorkflow? left, Aw.Sindri.Core.Boards.AppliedWorkflow? right) -> bool
+static Aw.Sindri.Core.Boards.AppliedWorkflow.operator ==(Aw.Sindri.Core.Boards.AppliedWorkflow? left, Aw.Sindri.Core.Boards.AppliedWorkflow? right) -> bool
+override Aw.Sindri.Core.Boards.AppliedWorkflow.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.AppliedWorkflow.Equals(object? obj) -> bool
+Aw.Sindri.Core.Boards.AppliedWorkflow.Equals(Aw.Sindri.Core.Boards.AppliedWorkflow? other) -> bool
+Aw.Sindri.Core.Boards.AppliedWorkflow.<Clone>$() -> Aw.Sindri.Core.Boards.AppliedWorkflow!
+Aw.Sindri.Core.Boards.AppliedWorkflow.Deconstruct(out string! Slug, out bool Changed) -> void
+Aw.Sindri.Core.Boards.BoardDefinitionEntry
+Aw.Sindri.Core.Boards.BoardDefinitionEntry.Definition.get -> string!
+Aw.Sindri.Core.Boards.BoardDefinitionEntry.Definition.init -> void
+Aw.Sindri.Core.Boards.BoardDefinitionEntry.Version.get -> int
+override Aw.Sindri.Core.Boards.BoardDefinitionEntry.ToString() -> string!
+Aw.Sindri.Core.Boards.BoardDefinitionEntry.Version.init -> void
+static Aw.Sindri.Core.Boards.BoardDefinitionEntry.operator !=(Aw.Sindri.Core.Boards.BoardDefinitionEntry? left, Aw.Sindri.Core.Boards.BoardDefinitionEntry? right) -> bool
+static Aw.Sindri.Core.Boards.BoardDefinitionEntry.operator ==(Aw.Sindri.Core.Boards.BoardDefinitionEntry? left, Aw.Sindri.Core.Boards.BoardDefinitionEntry? right) -> bool
+override Aw.Sindri.Core.Boards.BoardDefinitionEntry.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardDefinitionEntry.Equals(object? obj) -> bool
+Aw.Sindri.Core.Boards.BoardDefinitionEntry.Equals(Aw.Sindri.Core.Boards.BoardDefinitionEntry? other) -> bool
+Aw.Sindri.Core.Boards.BoardDefinitionEntry.<Clone>$() -> Aw.Sindri.Core.Boards.BoardDefinitionEntry!
+Aw.Sindri.Core.Boards.BoardDefinitionEntry.Deconstruct(out string! Definition, out int Version) -> void
+Aw.Sindri.Core.Boards.BoardSetup.Definition.get -> string!
+Aw.Sindri.Core.Boards.BoardSetup.Version.get -> int
+Aw.Sindri.Core.Boards.BoardSetup.Version.init -> void
+Aw.Sindri.Core.Boards.BoardSetup.Definition.init -> void
+Aw.Sindri.Core.Boards.BoardSetup.Hash.get -> string!
+Aw.Sindri.Core.Boards.BoardSetup.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>!
+Aw.Sindri.Core.Boards.BoardSetup.Settings.init -> void
+Aw.Sindri.Core.Boards.BoardSetup
+override Aw.Sindri.Core.Boards.BoardSetup.ToString() -> string!
+static Aw.Sindri.Core.Boards.BoardSetup.operator !=(Aw.Sindri.Core.Boards.BoardSetup? left, Aw.Sindri.Core.Boards.BoardSetup? right) -> bool
+static Aw.Sindri.Core.Boards.BoardSetup.operator ==(Aw.Sindri.Core.Boards.BoardSetup? left, Aw.Sindri.Core.Boards.BoardSetup? right) -> bool
+override Aw.Sindri.Core.Boards.BoardSetup.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.BoardSetup.Equals(object? obj) -> bool
+Aw.Sindri.Core.Boards.BoardSetup.Hash.init -> void
+Aw.Sindri.Core.Boards.BoardSetup.Equals(Aw.Sindri.Core.Boards.BoardSetup? other) -> bool
+Aw.Sindri.Core.Boards.BoardSetup.<Clone>$() -> Aw.Sindri.Core.Boards.BoardSetup!
+Aw.Sindri.Core.Boards.BoardSetup.Deconstruct(out string! Definition, out int Version, out string! Hash, out System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>! Settings) -> void
+Aw.Sindri.Core.Boards.AppliedWorkflow.AppliedWorkflow(string! Slug, bool Changed) -> void
+Aw.Sindri.Core.Boards.ComposedBoard.Setup.get -> Aw.Sindri.Core.Boards.BoardSetup?
+Aw.Sindri.Core.Boards.ComposedBoard.Setup.init -> void
+Aw.Sindri.Core.Boards.BoardSetup.BoardSetup(string! Definition, int Version, string! Hash, System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>! Settings) -> void
+Aw.Sindri.Core.Boards.BoardDefinitionEntry.BoardDefinitionEntry(string! Definition, int Version) -> void
 static Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.MoreLines(string! refusal) -> string!

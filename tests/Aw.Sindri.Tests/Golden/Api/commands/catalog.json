@@ -148,6 +148,24 @@
       "confirm": null
     },
     {
+      "action": "ApplyBoardDefinition",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/boards/{board}/definition",
+      "cli": "sindri board definition apply <definition> --board <board>",
+      "ui": "pending:W3",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "ApplyWorkflowOps",
       "class": "desk",
       "allowedCallers": [
@@ -2898,8 +2916,7 @@
       "class": "desk",
       "allowedCallers": [
         "human+terminal",
-        "human",
-        "session"
+        "human"
       ],
       "terminal": false,
       "method": "POST",
@@ -2934,8 +2951,7 @@
       "class": "desk",
       "allowedCallers": [
         "human+terminal",
-        "human",
-        "session"
+        "human"
       ],
       "terminal": false,
       "method": "POST",
