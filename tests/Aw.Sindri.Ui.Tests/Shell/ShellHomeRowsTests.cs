@@ -154,7 +154,7 @@ public sealed class ShellHomeRowsTests
         var releaseFirst = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var reads = 0;
         _server.HomeFirstPage = RouteAnswer.Api("home", "fixture");
-        _server.BeforeHome = _ =>
+        _server.BeforeHome = asked =>
         {
             if (Interlocked.Increment(ref reads) == 1)
             {
@@ -185,7 +185,7 @@ public sealed class ShellHomeRowsTests
         var shell = await Connected();
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _server.BeforeHome = _ =>
+        _server.BeforeHome = asked =>
         {
             _ = started.TrySetResult();
             return release.Task;
@@ -311,7 +311,7 @@ public sealed class ShellHomeRowsTests
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var reads = 0;
-        _server.BeforeHomeMinion = _ =>
+        _server.BeforeHomeMinion = asked =>
         {
             if (Interlocked.Increment(ref reads) == 1)
             {
