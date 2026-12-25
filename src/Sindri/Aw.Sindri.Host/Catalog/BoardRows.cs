@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.BindAgent;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.FocusRexSession;
+using Aw.Sindri.Features.Instructions;
 using Aw.Sindri.Features.Mate;
 
 namespace Aw.Sindri.Host.Catalog;
@@ -42,6 +43,9 @@ internal static class BoardRows
         Card("MoveBoardCard", typeof(MoveBoardCardRequest), "/sindri/board-cards/move", "sindri board card move <card> --column <column> [--version <n>]"),
         Card("ReplyToCard", typeof(ReplyToCardRequest), "/sindri/boards/cards/{card}/reply", "sindri board card reply <card> [--text <text>] [--reply-id <uuid>] [--json]"),
         Card("ReleaseCardReply", typeof(ReleaseCardReplyRequest), "/sindri/boards/cards/{card}/reply/release", "sindri board card reply <card> --release <uuid> [--json]"),
+        new(ActionId.From("SetStandingInstructions"), typeof(SetStandingInstructionsRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
+            "POST", "/sindri/instructions", ShellRows.Form("sindri instructions set [--board <id>] [--text <text>] [--stdin]"), "pending:W5"),
         new(ActionId.From("SetBoardMergePermission"), typeof(SetBoardMergePermissionRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/boards/{board}/merge-permission", ShellRows.Form("sindri board merge-permission <board> <permission>"), "pending:W11") { OwnerOnly = true },
