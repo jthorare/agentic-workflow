@@ -56,16 +56,30 @@ internal sealed class CutOffRig : IDisposable
     {
         var rig = new CutOffRig(await TempGitRepo.Create());
         await rig.CommitFiles();
-        var hooks = Directory.CreateDirectory(Path.Combine(rig.Repo.Path, ".git", "slow-hooks")).FullName;
-        var hook = Path.Combine(hooks, "post-checkout");
-        await File.WriteAllTextAsync(hook, "#!/bin/sh\n" + rig.Held(hold) + "\n", Token);
+        await rig.Hook("post-checkout", rig.Held(hold));
+        return rig;
+    }
+
+    /// <summary>A repo with 'a.txt' where the first branch that git writes is held by <paramref name="hold"/>: 'worktree add -b' writes it before it makes the folder.</summary>
+    internal static async Task<CutOffRig> WithSlowBranch(string hold)
+    {
+        var rig = new CutOffRig(await TempGitRepo.Create());
+        await rig.CommitFiles();
+        await rig.Hook("reference-transaction", $"[ \"$1\" = committed ] && [ ! -f '{rig.HeldPid}' ] || exit 0\n{rig.Held(hold)}");
+        return rig;
+    }
+
+    private async Task Hook(string name, string body)
+    {
+        var hooks = Directory.CreateDirectory(Path.Combine(Repo.Path, ".git", "slow-hooks")).FullName;
+        var hook = Path.Combine(hooks, name);
+        await File.WriteAllTextAsync(hook, "#!/bin/sh\n" + body + "\n", Token);
         if (!OperatingSystem.IsWindows())
         {
             File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
 
-        _ = await rig.Repo.Git("config", "core.hooksPath", hooks);
-        return rig;
+        _ = await Repo.Git("config", "core.hooksPath", hooks);
     }
 
     private async Task CommitFiles()

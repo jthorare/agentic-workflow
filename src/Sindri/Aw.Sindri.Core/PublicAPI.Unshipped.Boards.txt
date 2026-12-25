@@ -442,3 +442,5 @@ Aw.Sindri.Core.Boards.BoardCardView.HadAgent.get -> bool
 Aw.Sindri.Core.Boards.BoardCardView.HadAgent.init -> void
 Aw.Sindri.Core.Boards.BoardCardView.PrMerged.get -> bool?
 Aw.Sindri.Core.Boards.BoardCardView.PrMerged.init -> void
+Aw.Sindri.Core.Worktrees.IgnoredFiles
+static Aw.Sindri.Core.Worktrees.IgnoredFiles.KeptFor(Aw.Sindri.Core.Worktrees.IWorktreeInspector! inspector, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>

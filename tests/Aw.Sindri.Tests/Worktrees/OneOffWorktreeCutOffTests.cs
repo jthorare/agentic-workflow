@@ -69,6 +69,20 @@ public sealed class OneOffWorktreeCutOffTests
     }
 
     [Fact]
+    public async Task A_worktree_add_that_hangs_before_the_folder_exists_is_given_up()
+    {
+        using var rig = await CutOffRig.WithSlowBranch("sleep 60");
+
+        var made = await Sut(rig).Make(rig.Repo.Path, "fix-login", Token).AsTask().WaitAsync(TimeSpan.FromSeconds(30), Token);
+
+        Assert.True(made.IsError);
+        Assert.Contains("no file was written for 3 s", made.Error.Message, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(rig.TreeOf("fix-login")), "a tree was made");
+        Assert.Empty(await rig.Repo.Git("branch", "--list", "fix-login*"));
+        await rig.AssertHeldShellEnds();
+    }
+
+    [Fact]
     public async Task A_half_made_folder_that_git_does_not_list_is_named_and_not_called_gone()
     {
         using var rig = await CutOffRig.WithSlowFiles("rm -rf \"$(git rev-parse --path-format=absolute --git-dir)\"; sleep 60");
