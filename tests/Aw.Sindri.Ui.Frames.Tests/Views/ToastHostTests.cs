@@ -53,7 +53,7 @@ public sealed class ToastHostTests : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static Color BrushColor(string key) => Assert.IsAssignableFrom<ISolidColorBrush>(Application.Current!.FindResource(key)).Color;
+    private static Color BrushColor(string key) => Assert.IsType<ISolidColorBrush>(Application.Current!.FindResource(key), exactMatch: false).Color;
 
     private static T Named<T>(Visual within, string name)
         where T : Control => within.GetVisualDescendants().OfType<T>().First(c => c.Name == name);
