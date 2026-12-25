@@ -20,7 +20,7 @@ internal sealed partial class GraphAgentLoop
             Workflow.CancellationToken.ThrowIfCancellationRequested();   // why: the launch is not cancelled with the workflow (_agentLaunch); a cancel that came during it stops here, and the catch closes what it made
             if (started.Launched.Waiting)
             {
-                await events.Record(NodeAgentStates.WaitingForSlot, NodeAgentRecorder.SlotWait).ConfigureAwait(true);
+                await events.Record(NodeAgentStates.WaitingForSlot, NodeAgentStates.SlotWait).ConfigureAwait(true);
             }
         }
         while (started.Launched.Waiting);
