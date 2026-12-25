@@ -699,6 +699,14 @@ Proving a phase isn't a user feature, so its recipe isn't here: it is in API spe
 wrapper's modes are in the header of `scripts/sindri-prove.sh`, and the API golden harness is in
 `tests/Aw.Sindri.Tests/ApiGoldens/`.
 
+## A banner when something waits
+
+A Needs You row that blocks work (a workflow's question or a decision) and has waited 20 seconds is told once (issue 3026). Serve looks every 5 seconds, so the banner comes 20 to 25 seconds after the row. Rows that are due at the same look make one banner. The banner names the board of the row's run, never the question; a row on no board names none, and a banner for several rows then says that only some are on the board. A click opens the run or the decision on macOS, and the list when there are several. On Linux the banner has no click.
+
+The rule (`Core/WaitingNotices/WaitingRule.cs`) stands apart from the banner: the banner is one `IWaitingTeller`, and the phone is meant to be the second. What was told is kept in `$AW_SINDRI_HOME/waiting-told.txt`, so a restart tells nothing twice.
+
+The banner needs `terminal-notifier` on macOS and `notify-send` on Linux; `sindri doctor` says when it is missing. Turn it off in Settings, or with `sindri profile set notifications.banners false`. The row is told all the same, only no banner shows. On Linux `notify-send` also shows the other desk notices that interrupt, and the switch does not turn those off.
+
 ## Event stream
 
 API P5 (API spec §5). `GET /sindri/events` is the "go re-read" signal: the ledger's public events as server-sent events, for the app, `status --follow` and a prover's `curl -N` (`scripts/sindri-prove.sh curl --stream`). It carries no state to apply; a consumer re-queries the views the catalog's `invalidates` names.
