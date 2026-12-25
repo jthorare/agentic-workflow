@@ -81,6 +81,25 @@ public sealed class WorkflowToolsTests
     }
 
     [Fact]
+    public async Task workflow_run_tells_the_caller_to_wait_with_workflow_wait()
+    {
+        var run = WorkflowRunId.Of(WorkflowSlug.From("drift-check"), 3, 12);
+        var callers = new AsyncLocalCallerContextAccessor(new SequentialIdGenerator());
+        await using var services = Services(s => s.AddSingleton<ICallerContextAccessor>(callers).AddSingleton<IService<RunWorkflowRequest, RunWorkflowResponse>>(new Started(run)));
+
+        var result = await Host.Mcp.WorkflowTools.Call(Host.Mcp.WorkflowTools.Run, services, Arguments(("slug", "drift-check")), Token);
+
+        Assert.Contains("workflow_wait", Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text, StringComparison.Ordinal);
+        Assert.Contains("workflow_wait", Host.Mcp.WorkflowTools.All.Single(static t => t.Name == "workflow_run").Description, StringComparison.Ordinal);
+    }
+
+    private sealed class Started(WorkflowRunId run) : IService<RunWorkflowRequest, RunWorkflowResponse>
+    {
+        public ValueTask<Result<RunWorkflowResponse>> Handle(RunWorkflowRequest request, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Result<RunWorkflowResponse>>(new RunWorkflowResponse(run, "started", Reason: null));
+    }
+
+    [Fact]
     public async Task workflow_run_refuses_a_session_a_run_of_the_same_workflow_launched()
     {
         var slug = WorkflowSlug.From("drift-check");
