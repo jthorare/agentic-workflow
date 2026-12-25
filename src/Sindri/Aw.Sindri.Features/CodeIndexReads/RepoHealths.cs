@@ -38,7 +38,7 @@ internal sealed class RepoHealths(IRepoHeads heads, IJobViews jobs, IServicePaus
 
     // why: a build waits for a quiet main (#6417), so behind is the normal state for a while; a paused service or a checkout it can't build from still is a problem
     private RepoHealth Paced(bool active, RepoHealth health) =>
-        active && health is { State: "stale", OffDefaultNoTip: false } && pace?.Expected(health.Repo) == true ? health with { BehindExpected = true } : health;
+        active && string.Equals(health.State, "stale", StringComparison.Ordinal) && !health.OffDefaultNoTip && pace?.Expected(health.Repo) == true ? health with { BehindExpected = true } : health;
 
     // why: doctor's rule is the one rule, so the System card and `sindri doctor` can't disagree (#3430); its words go with it, so the card's line says why (#3515)
     // why: a queued repo with no problem says what its build waits for, the service's next tick (#3515); one queued too long is a look, and its words say why instead
