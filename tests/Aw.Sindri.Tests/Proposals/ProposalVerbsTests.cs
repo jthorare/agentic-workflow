@@ -85,6 +85,19 @@ public sealed class ProposalVerbsTests
         Assert.DoesNotContain("&lt;untrusted", text, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Two_files_the_route_fenced_are_each_fenced_once()
+    {
+        var shown = new GetProposalResponse(
+            _held, "why", "change", ["<untrusted source=\"sindri:proposal\">skills/review/SKILL.md</untrusted>", "<untrusted source=\"sindri:proposal\">skills/ship/SKILL.md</untrusted>"],
+            [], [], "workflow:steering-miner", KnownInstants.Epoch, Draft: null);
+
+        var text = ProposalVerbs.ShowText(shown, fence: false);
+
+        Assert.Contains("files:     <untrusted source=\"proposal\">skills/review/SKILL.md</untrusted>, <untrusted source=\"proposal\">skills/ship/SKILL.md</untrusted>\n", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("&lt;untrusted", text, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(false, "GET /sindri/proposals?fence=1")]
     [InlineData(true, "GET /sindri/proposals")]
