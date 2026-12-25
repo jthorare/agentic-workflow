@@ -88,6 +88,11 @@ internal sealed class AskMateService(MateSeats seats, IMateTerminal terminal, Ma
             return SindriErrors.MateAskRefused.With("this id is older than every question Sindri remembers; send it under a new id");
         }
 
+        if (gate.HasOpen(input.Card))
+        {
+            return SindriErrors.MateAskRefused.With("this card has a question without an answer; wait for it under its id");
+        }
+
         return detail.Card.Archived
             ? SindriErrors.CardHandsOff.With($"The card {input.Card.Value} is off its board; nothing was sent")
             : await NotifyOnce(new MateAskView(input.Id, input.Card, "waiting", input.Question, caller.Actor, gate.Now(), "uncertain"), cancellationToken).ConfigureAwait(false);

@@ -7,6 +7,7 @@ namespace Aw.Sindri.Features.Mate;
 internal sealed class MateAskGate(TimeProvider clock) : IDisposable
 {
     internal const int Most = 500;
+    private static readonly TimeSpan _openFor = TimeSpan.FromMinutes(10);
     private readonly SemaphoreSlim _lock = new(1, 1);
     private readonly ConcurrentDictionary<string, MateAskView> _kept = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, TaskCompletionSource<MateAskView>> _waiters = new(StringComparer.Ordinal);
@@ -17,6 +18,9 @@ internal sealed class MateAskGate(TimeProvider clock) : IDisposable
     internal void ReleaseLock() => _ = _lock.Release();
     internal MateAskView? Find(MateMessageId id) => _kept.GetValueOrDefault(id.Value);
     internal bool IsTooOld(MateMessageId id) => _floor is { } floor && string.CompareOrdinal(id.Value, floor.Value) <= 0;
+    // why: each new ask types a line into the Mate's terminal, so a card waits for its open one; an ignored ask stops counting after a while
+    internal bool HasOpen(BoardCardId card) => _kept.Values.Any(a => a.Card == card && a.Answer is null && Now() - a.AskedAt < _openFor);
+
     internal void Remove(MateMessageId id) => _ = _kept.TryRemove(id.Value, out _);
     internal Task<MateAskView> Watch(MateMessageId id) => _waiters.GetOrAdd(id.Value, static _ => new TaskCompletionSource<MateAskView>(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
     public void Dispose() => _lock.Dispose();
@@ -27,6 +31,7 @@ internal sealed class MateAskGate(TimeProvider clock) : IDisposable
         if (_kept.Count > Most && _kept.TryRemove(_kept.Keys.Order(StringComparer.Ordinal).First(), out var evicted) && !IsTooOld(evicted.Id))
         {
             _floor = evicted.Id;
+            _ = _waiters.TryRemove(evicted.Id.Value, out _);
         }
     }
 

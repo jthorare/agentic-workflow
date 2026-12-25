@@ -67,6 +67,16 @@ public sealed class AskMateTests
     }
 
     [Fact]
+    public async Task A_card_with_an_open_question_cannot_type_a_second_line()
+    {
+        _ = await _world.Ask(AskMateWorld.CardAgent()).Handle(new AskMateRequest(Id(1), AskMateWorld.CardId, "First question", TimeoutSeconds: 0), Token);
+
+        var second = await _world.Ask(AskMateWorld.CardAgent()).Handle(new AskMateRequest(Id(2), AskMateWorld.CardId, "Second question", TimeoutSeconds: 0), Token);
+
+        Assert.Equal("SND-MATE-015", second.Error.Code);
+    }
+
+    [Fact]
     public async Task Waiting_past_the_timeout_returns_timed_out_and_a_retry_gets_the_later_answer()
     {
         var id = Id(1);
