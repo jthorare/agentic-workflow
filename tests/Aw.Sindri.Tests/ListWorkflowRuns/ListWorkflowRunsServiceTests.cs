@@ -100,6 +100,19 @@ public sealed class ListWorkflowRunsServiceTests
     }
 
     [Fact]
+    public async Task A_succeeded_run_whose_revision_no_longer_exists_is_listed_as_before()
+    {
+        await Create();
+        _ = await Insert(1, WorkflowRunStatus.Succeeded, "manual", error: null);
+        var service = new ListWorkflowRunsService(new RevisionCountingWorkflowStore(_workflows) { Gone = 1 }, _runs);
+
+        var row = Assert.Single((await service.Handle(new ListWorkflowRunsRequest(_slug), Token)).Value.Runs);
+
+        Assert.Equal("succeeded", row.Status);
+        Assert.Null(row.Outcome);
+    }
+
+    [Fact]
     public async Task A_run_with_an_open_question_reads_as_waiting()
     {
         await Create();

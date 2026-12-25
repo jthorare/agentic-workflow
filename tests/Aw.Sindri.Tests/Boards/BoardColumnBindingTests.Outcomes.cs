@@ -94,6 +94,20 @@ public sealed partial class BoardColumnBindingTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_run_whose_revision_no_longer_exists_moves_its_card_as_before()
+    {
+        var (rig, card, run) = await AutoMoveRig();
+        await End(rig, run, WorkflowRunStatus.Succeeded);
+        var gone = new BoardRunOutcomes(rig.Bindings, rig.Runs, new RevisionCountingWorkflowStore(rig.Workflows) { Gone = 1 }, rig.Cards, rig.Gate, rig.Dispatcher, new BoardRunPass());
+
+        var settled = await gone.Settle(run, Token);
+        await rig.CatchUp();
+
+        Assert.True(settled.IsSuccess);
+        Assert.Equal("In Review", (await rig.Harness.Detail(card.Id)).Card.Column);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_stopped_run_on_a_board_with_auto_move_off_says_auto_move_is_off()
     {
         var (rig, card, run) = await AutoMoveRig();

@@ -5,12 +5,15 @@ using Aw.Sindri.Core.Graph.Ids;
 
 namespace Aw.Sindri.Tests.ListWorkflows;
 
-/// <summary>A workflow store that counts the revision reads, can't read <see cref="Broken"/>, and passes everything to <paramref name="inner"/>.</summary>
+/// <summary>A workflow store that counts the revision reads, can't read <see cref="Broken"/>, doesn't have <see cref="Gone"/>, and passes everything to <paramref name="inner"/>.</summary>
 /// <param name="inner">The store behind it.</param>
 internal sealed class RevisionCountingWorkflowStore(IWorkflowStore inner) : IWorkflowStore
 {
     /// <summary>The revision that can't be read, or null.</summary>
     public int? Broken { get; set; }
+
+    /// <summary>The revision that no longer exists, or null.</summary>
+    public int? Gone { get; set; }
 
     /// <summary>How many revision reads it got.</summary>
     public int RevisionReads { get; private set; }
@@ -18,6 +21,11 @@ internal sealed class RevisionCountingWorkflowStore(IWorkflowStore inner) : IWor
     public ValueTask<Result<WorkflowRevision>> GetRevision(WorkflowId id, int? revision, CancellationToken cancellationToken)
     {
         RevisionReads++;
+        if (Gone is { } gone && revision == gone)
+        {
+            return ValueTask.FromResult<Result<WorkflowRevision>>(SindriErrors.GraphNotFound.With("no workflow"));
+        }
+
         return Broken is { } broken && revision == broken
             ? ValueTask.FromResult<Result<WorkflowRevision>>(SindriErrors.LedgerUnavailable.With("ledger.db: database is locked"))
             : inner.GetRevision(id, revision, cancellationToken);

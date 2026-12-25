@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
@@ -50,7 +51,7 @@ internal static class UndoneRuns
         return words;
     }
 
-    // why: an unread revision fails the list, or a stopped run would show as succeeded; one with no 'run_outcome' step leaves its runs as they are
+    // why: an unread revision fails the list, or a stopped run would show as succeeded; one that no longer exists, or has no 'run_outcome' step, leaves its runs as they are
     private static async ValueTask<Result<Dictionary<int, GraphSpec>>> Specs(IWorkflowStore workflows, IReadOnlyList<WorkflowRevision> read, List<WorkflowRun> succeeded, CancellationToken cancellationToken)
     {
         var specs = new Dictionary<int, GraphSpec>();
@@ -59,12 +60,12 @@ internal static class UndoneRuns
             var walked = read.FirstOrDefault(r => r.Revision == run.Revision) is { } held
                 ? Results.Success(held)
                 : await workflows.GetRevision(run.WorkflowId, run.Revision, cancellationToken).ConfigureAwait(false);
-            if (walked.IsError)
+            if (walked.IsError && !string.Equals(walked.Error.Code, SindriErrors.GraphNotFound.Code, StringComparison.Ordinal))
             {
                 return walked.Error;
             }
 
-            if (walked.Value.Spec.Nodes.Any(static n => string.Equals(n.Type, "run_outcome", StringComparison.Ordinal)))
+            if (walked.IsSuccess && walked.Value.Spec.Nodes.Any(static n => string.Equals(n.Type, "run_outcome", StringComparison.Ordinal)))
             {
                 specs[run.Revision] = walked.Value.Spec;
             }
