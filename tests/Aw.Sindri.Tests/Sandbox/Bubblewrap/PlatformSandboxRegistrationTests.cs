@@ -33,20 +33,18 @@ public sealed class PlatformSandboxRegistrationTests
 
         _ = Assert.Single(services, d => d.ServiceType == typeof(ISandbox));
         _ = Assert.IsType<BubblewrapSandbox>(provider.GetRequiredService<ISandbox>());
-        _ = Assert.IsType<FileSessionCap>(provider.GetRequiredService<ISessionCap>());
         _ = Assert.IsType<CgroupSliceScopes>(provider.GetRequiredService<ISliceScopes>());
         Assert.Same(provider.GetRequiredService<LaunchSandboxRegistry>(), provider.GetRequiredService<LaunchSandboxRegistry>());
         Assert.EndsWith("/sandbox/egress", PlatformSandboxServiceCollectionExtensions.EgressLogDirectory("/h"), StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Other_platforms_keep_UnavailableSandbox_and_register_no_cap()
+    public void Other_platforms_keep_UnavailableSandbox()
     {
         var services = Core().AddSindriPlatformSandbox(Env, linux: false, uid: 501);
         using var provider = services.BuildServiceProvider();
 
         _ = Assert.IsType<UnavailableSandbox>(provider.GetRequiredService<ISandbox>());
-        Assert.Null(provider.GetService<ISessionCap>());
     }
 
     private static LaunchRequest Step(string dir) =>
@@ -103,9 +101,8 @@ public sealed class PlatformSandboxRegistrationTests
     }
 
     [Fact]
-    public void The_lock_sits_under_the_real_home_and_the_slice_under_the_users_manager()
+    public void The_slice_sits_under_the_users_manager()
     {
-        Assert.Equal("/home/owner/.agentic-workflow/sindri-app/locks/sessions.lock", PlatformSandboxServiceCollectionExtensions.LockFile("/home/owner/.agentic-workflow/sindri-app"));
         Assert.Equal("/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/sindri.slice/sindri-steps.slice", PlatformSandboxServiceCollectionExtensions.SliceDirectory(1000));
     }
 }

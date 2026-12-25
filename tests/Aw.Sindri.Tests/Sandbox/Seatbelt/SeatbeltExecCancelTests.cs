@@ -73,7 +73,7 @@ public sealed class SeatbeltExecCancelTests : IDisposable
         var registry = new LaunchSandboxRegistry(egress, loopback: true);   // as the macOS registration builds it: a loopback proxy, no socat
 #pragma warning restore CA2000
         return new SandboxExec(
-            new PassThroughSandbox(), new InlineCap(), egress,
+            new PassThroughSandbox(), egress,
             new NoApprovedProfile(), new BoxFacts(8L << 30, 4), new ExecPlatform(ExecScope.Mac(pgroups), ExecScope.MacEnded(pgroups), registry), () => launches);
     }
 
@@ -94,11 +94,6 @@ public sealed class SeatbeltExecCancelTests : IDisposable
 
             await Task.Delay(50, Token);
         }
-    }
-
-    private sealed class InlineCap : ISessionCap
-    {
-        public Task<Result<T>> Start<T>(int cap, Func<CancellationToken, Task<Result<T>>> start, CancellationToken cancellationToken) => start(cancellationToken);
     }
 
     private sealed class NoApprovedProfile : IApprovedProfile

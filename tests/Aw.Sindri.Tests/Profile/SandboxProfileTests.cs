@@ -74,8 +74,8 @@ public sealed class SandboxProfileTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public void The_defaults_are_the_specs()
     {
-        Assert.Equal(("auto", "50%", 2048, 3, "60%", "10m", "256MiB", "24h", "off"),
-            (SandboxDefaults.Memory, SandboxDefaults.Cpu, SandboxDefaults.Tasks, SandboxDefaults.Sessions, SandboxDefaults.Total,
+        Assert.Equal(("auto", "50%", 2048, "60%", "10m", "256MiB", "24h", "off"),
+            (SandboxDefaults.Memory, SandboxDefaults.Cpu, SandboxDefaults.Tasks, SandboxDefaults.Total,
              SandboxDefaults.WallGrace, SandboxDefaults.HomeTmpfs, SandboxDefaults.ParkMax, SandboxDefaults.AttendedWall));
         Assert.Equal((ModelLoginSource.OwnerCopy, NetworkMode.Enforce, InnerSandbox.Auto, GithubCredentials.None, SandboxMode.Enforce),
             (SandboxDefaults.Login, SandboxDefaults.Network, SandboxDefaults.Inner, SandboxDefaults.Github, SandboxDefaults.Mode));

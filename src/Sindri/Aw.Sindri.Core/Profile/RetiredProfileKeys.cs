@@ -18,6 +18,8 @@ public static class RetiredProfileKeys
     public static string? For(SindriProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        return null;   // red: the line comes with the fix
+        return profile.Sandbox?.Limits?.Sessions is null
+            ? null
+            : "sandbox.limits.sessions does nothing: Sindri no longer counts agents, and a new start waits only for memory or disk (fix: remove the key)";
     }
 }

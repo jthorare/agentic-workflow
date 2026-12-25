@@ -117,7 +117,7 @@ public sealed class CheckAgainFindsWhatALaunchFindsTests : IDisposable
             .AddSingleton<ILaunchSetup>(new Setup(installed))
             .AddSingleton(approved);
         return services
-            .AddScoped<ISandboxLoginCheck, NoBlockers>().AddScoped<ISandboxParks, NoParks>().AddScoped<ISandboxSlots, FreeSlots>();
+            .AddScoped<ISandboxLoginCheck, NoBlockers>().AddScoped<ISandboxParks, NoParks>();
     }
 
     private ServiceProvider Build(IServiceCollection services)
@@ -174,11 +174,6 @@ public sealed class CheckAgainFindsWhatALaunchFindsTests : IDisposable
     private sealed class NoParks : ISandboxParks
     {
         public ValueTask<IReadOnlyList<ParkedOnSandbox>> Parked(CancellationToken cancellationToken) => ValueTask.FromResult<IReadOnlyList<ParkedOnSandbox>>([]);
-    }
-
-    private sealed class FreeSlots : ISandboxSlots
-    {
-        public ValueTask<int> Free(CancellationToken cancellationToken) => ValueTask.FromResult(3);
     }
 
     private sealed class FixedFixture(SandboxRequest request) : ISandboxFixture

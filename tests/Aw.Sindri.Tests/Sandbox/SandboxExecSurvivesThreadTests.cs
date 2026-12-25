@@ -27,10 +27,10 @@ public sealed class SandboxExecSurvivesThreadTests
         using var area = new TempRunArea();
         var network = new SystemEgressNetwork();
         var exec = new SandboxExec(
-            BubblewrapBox.Create(), new InlineCap(), new EgressService(network, network, Environment.GetEnvironmentVariable, Path.Combine(area.Root, "egress")),
+            BubblewrapBox.Create(), new EgressService(network, network, Environment.GetEnvironmentVariable, Path.Combine(area.Root, "egress")),
             new NoApprovedProfile(), new BoxFacts(8L << 30, 4), new ExecPlatform(ExecScope.Linux("systemd-run")), () => Path.Combine(area.Root, "launches"));
 
-        // Everything before Process.Start completes synchronously (InlineCap, NoApprovedProfile), so Run forks on this thread and returns the pending wait.
+        // Everything before Process.Start completes synchronously (NoApprovedProfile), so Run forks on this thread and returns the pending wait.
         Task<Result<int>>? running = null;
         var starter = new Thread(() =>
         {
@@ -44,11 +44,6 @@ public sealed class SandboxExecSurvivesThreadTests
 
         Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
         Assert.Equal(0, result.Value);
-    }
-
-    private sealed class InlineCap : ISessionCap
-    {
-        public Task<Result<T>> Start<T>(int cap, Func<CancellationToken, Task<Result<T>>> start, CancellationToken cancellationToken) => start(cancellationToken);
     }
 
     private sealed class NoApprovedProfile : IApprovedProfile

@@ -7783,7 +7783,6 @@ const Aw.Sindri.Core.Profile.SandboxDefaults.Login = Aw.Sindri.Core.Sandbox.Mode
 const Aw.Sindri.Core.Profile.SandboxDefaults.Memory = "auto" -> string!
 const Aw.Sindri.Core.Profile.SandboxDefaults.Network = Aw.Sindri.Core.Sandbox.NetworkMode.Enforce -> Aw.Sindri.Core.Sandbox.NetworkMode
 const Aw.Sindri.Core.Profile.SandboxDefaults.ParkMax = "24h" -> string!
-const Aw.Sindri.Core.Profile.SandboxDefaults.Sessions = 3 -> int
 const Aw.Sindri.Core.Profile.SandboxDefaults.Tasks = 2048 -> int
 const Aw.Sindri.Core.Profile.SandboxDefaults.Total = "60%" -> string!
 const Aw.Sindri.Core.Profile.SandboxDefaults.WallGrace = "10m" -> string!
@@ -11918,7 +11917,7 @@ Aw.Sindri.Core.Sandbox.Plan.PlanLimits
 Aw.Sindri.Core.Sandbox.Plan.PlanLimits.<Clone>$() -> Aw.Sindri.Core.Sandbox.Plan.PlanLimits!
 Aw.Sindri.Core.Sandbox.Plan.PlanLimits.CpuQuotaPercent.get -> int
 Aw.Sindri.Core.Sandbox.Plan.PlanLimits.CpuQuotaPercent.init -> void
-Aw.Sindri.Core.Sandbox.Plan.PlanLimits.Deconstruct(out long MemoryMaxBytes, out long MemoryHighBytes, out int CpuQuotaPercent, out int TasksMax, out int Sessions, out long TotalMemoryBytes, out long HomeTmpfsBytes, out System.TimeSpan WallGrace, out System.TimeSpan ParkMax, out System.TimeSpan? Wall, out System.TimeSpan? RuntimeMax) -> void
+Aw.Sindri.Core.Sandbox.Plan.PlanLimits.Deconstruct(out long MemoryMaxBytes, out long MemoryHighBytes, out int CpuQuotaPercent, out int TasksMax, out long TotalMemoryBytes, out long HomeTmpfsBytes, out System.TimeSpan WallGrace, out System.TimeSpan ParkMax, out System.TimeSpan? Wall, out System.TimeSpan? RuntimeMax) -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanLimits.Equals(Aw.Sindri.Core.Sandbox.Plan.PlanLimits? other) -> bool
 Aw.Sindri.Core.Sandbox.Plan.PlanLimits.HomeTmpfsBytes.get -> long
 Aw.Sindri.Core.Sandbox.Plan.PlanLimits.HomeTmpfsBytes.init -> void
@@ -11928,11 +11927,9 @@ Aw.Sindri.Core.Sandbox.Plan.PlanLimits.MemoryMaxBytes.get -> long
 Aw.Sindri.Core.Sandbox.Plan.PlanLimits.MemoryMaxBytes.init -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanLimits.ParkMax.get -> System.TimeSpan
 Aw.Sindri.Core.Sandbox.Plan.PlanLimits.ParkMax.init -> void
-Aw.Sindri.Core.Sandbox.Plan.PlanLimits.PlanLimits(long MemoryMaxBytes, long MemoryHighBytes, int CpuQuotaPercent, int TasksMax, int Sessions, long TotalMemoryBytes, long HomeTmpfsBytes, System.TimeSpan WallGrace, System.TimeSpan ParkMax, System.TimeSpan? Wall, System.TimeSpan? RuntimeMax) -> void
+Aw.Sindri.Core.Sandbox.Plan.PlanLimits.PlanLimits(long MemoryMaxBytes, long MemoryHighBytes, int CpuQuotaPercent, int TasksMax, long TotalMemoryBytes, long HomeTmpfsBytes, System.TimeSpan WallGrace, System.TimeSpan ParkMax, System.TimeSpan? Wall, System.TimeSpan? RuntimeMax) -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanLimits.RuntimeMax.get -> System.TimeSpan?
 Aw.Sindri.Core.Sandbox.Plan.PlanLimits.RuntimeMax.init -> void
-Aw.Sindri.Core.Sandbox.Plan.PlanLimits.Sessions.get -> int
-Aw.Sindri.Core.Sandbox.Plan.PlanLimits.Sessions.init -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanLimits.TasksMax.get -> int
 Aw.Sindri.Core.Sandbox.Plan.PlanLimits.TasksMax.init -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanLimits.TotalMemoryBytes.get -> long
@@ -13112,8 +13109,6 @@ const Aw.Sindri.Core.Events.PickWhy.PickOff = "pick-off" -> string!
 static Aw.Sindri.Core.Events.PickWhy.Sentence(Aw.Sindri.Core.Events.ModelPicked! pick) -> string!
 Aw.Sindri.Core.Sandbox.ISliceScopes
 Aw.Sindri.Core.Sandbox.ISliceScopes.Live(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string!>!>!
-Aw.Sindri.Core.Sandbox.ISessionCap
-Aw.Sindri.Core.Sandbox.ISessionCap.Start<T>(int cap, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<Aw.Kernel.Result<T>!>!>! start, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Aw.Kernel.Result<T>!>!
 Aw.Sindri.Core.Locks.IHeavyLockSweep
 Aw.Sindri.Core.Locks.IHeavyLockSweep.Sweep(string! locksDir) -> int
 Aw.Sindri.Core.Launches.LaunchSessionEvents.LimitHit(Aw.Sindri.Core.Launch.LaunchId launch, Aw.Sindri.Core.Launches.LaunchSecret secret, Aw.Sindri.Core.Events.LimitHitKind kind, long peak, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
@@ -13374,8 +13369,6 @@ Aw.Sindri.Core.Sandbox.Plan.ISandboxFixture.WriteScopeRequest() -> Aw.Sindri.Cor
 Aw.Sindri.Core.Launch.ISandboxParks
 Aw.Sindri.Core.Launch.ISandboxParks.Parked(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.ParkedOnSandbox!>!>
 Aw.Sindri.Core.Launch.ParkedOnSandbox
-Aw.Sindri.Core.Sandbox.ISandboxSlots
-Aw.Sindri.Core.Sandbox.ISandboxSlots.Free(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
 Aw.Sindri.Core.Sandbox.SandboxCopy
 static Aw.Sindri.Core.Sandbox.SandboxCopy.For(string! code, string! reason, string? source = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? values = null, bool attended = false) -> Aw.Sindri.Core.Sandbox.OwnerCopy?
 Aw.Sindri.Core.Sandbox.OwnerCopy
