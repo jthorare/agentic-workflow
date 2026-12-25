@@ -38,8 +38,7 @@ internal sealed partial class ReviewPageViewModel
             return;   // why: nothing is sent that the person has not seen
         }
 
-        var allowed = !IsYours || string.Equals(verdict, "comment", StringComparison.Ordinal);
-        if (_url is not { } url || State != ReviewPageState.Ready || !draft.IsIdle || !allowed || draft.Begin(verdict, _head) is not { } send)
+        if (_url is not { } url || !MaySend(draft, verdict) || draft.Begin(verdict, _head) is not { } send)
         {
             return;
         }
@@ -63,6 +62,9 @@ internal sealed partial class ReviewPageViewModel
             await Read(cancellationToken).ConfigureAwait(true);
         }
     }
+
+    private bool MaySend(ReviewDraftViewModel draft, string verdict) =>
+        State == ReviewPageState.Ready && draft.IsIdle && (!IsYours || string.Equals(verdict, "comment", StringComparison.Ordinal));
 
     /// <summary>Writes what was typed and not saved yet (leaving the page, the app ending).</summary>
     internal Task SaveDraft() => _unsaved is { } draft ? KeepDraft(draft) : _preferences?.Flush() ?? Task.CompletedTask;
