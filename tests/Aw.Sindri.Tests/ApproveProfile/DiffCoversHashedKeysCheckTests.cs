@@ -78,6 +78,10 @@ public sealed class DiffCoversHashedKeysCheckTests
     }
 
     [Fact]
+    public void The_launch_keepOnStop_key_shows_in_the_diff() =>
+        AssertDiffSees("launch.keepOnStop", _approved with { Launch = new LaunchSettings(KeepOnStop: false) });
+
+    [Fact]
     public void The_waiting_notice_minutes_show_in_the_diff() =>
         AssertDiffSees("workflow.waitingNoticeMinutes", _approved with { Workflow = new WorkflowSettings { WaitingNoticeMinutes = 45 } });
 
@@ -111,6 +115,7 @@ public sealed class DiffCoversHashedKeysCheckTests
     {
         AssertDiffSees("worktrees.strategy", _approved with { Worktrees = new WorktreeSettings(Strategy: WorktreeSettings.Clove) });
         AssertDiffSees("worktrees.root", _approved with { Worktrees = new WorktreeSettings(Root: "~/repos/aw-wt") });
+        AssertDiffSees("worktrees.keep_after_run", _approved with { Worktrees = new WorktreeSettings { KeepAfterRun = "24h" } });
     }
 
     [Fact]

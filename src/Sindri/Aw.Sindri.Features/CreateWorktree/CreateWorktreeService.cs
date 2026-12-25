@@ -169,7 +169,7 @@ internal sealed partial class CreateWorktreeService(WorktreeAccess access, ILaun
 
     private async ValueTask<Result<Spot>> Place(CreateWorktreeRequest request, (string Name, string Root) repo, CancellationToken cancellationToken)
     {
-        var invalid = (request.Base is { } named ? WorktreeNames.CheckBase(named) : null) ?? WorktreeNames.CheckBranch(request.Branch) ?? (request.Issue is { } issue ? WorktreeNames.CheckBranch(issue) : null);
+        var invalid = (request.Base is { } named ? WorktreeNames.CheckBase(named) : null) ?? WorktreeNames.CheckNewBranch(request.Branch) ?? (request.Issue is { } issue ? WorktreeNames.CheckBranch(issue) : null);
         if (invalid is not null)
         {
             return invalid;

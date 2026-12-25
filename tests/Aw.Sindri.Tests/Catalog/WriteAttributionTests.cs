@@ -27,7 +27,7 @@ public sealed class WriteAttributionTests
     // Write routes ("METHOD /route/template") this check skips, each with the reason: it writes no ledger event, or no golden scenario makes it write one as a launched session.
     private static readonly Dictionary<string, string> _notSwept = new(StringComparer.Ordinal)
     {
-        ["POST /sindri/worktrees/sweep"] = "no golden scenario makes it append an event as a launched session; SweepWorktreesTests covers the person's sweep",
+        ["POST /sindri/worktrees/sweep"] = "no attribution fixture has a merged tree to sweep (git deletes, D13): a session's sweep drops only the trees it made (WorktreeSweepKeepsTests), and 'worktree.released' takes the caller as on a remove",
         ["POST /sindri/triage/{key}/reopen"] = "no golden scenario makes it append an event as a launched session; TriageReopenAndMetaBridgeTests covers the owner's reopen",
         ["POST /sindri/stop"] = "stops the host, so the ledger can't be read after it; its actor is covered by the stop tests",
         ["POST /sindri/sessions"] = "no golden scenario makes it append an event as a launched session; StartSessionTests covers the person's agent.op",
@@ -56,6 +56,12 @@ public sealed class WriteAttributionTests
         ["POST /sindri/proposals/{id}/release"] = "sets proposal.state, released_by and released_at, writing no ledger event",
         ["POST /sindri/workflows/{slug}/test"] = "a Workflows page P0 stub (#3191): refuses SND-GRAPH-119 and writes no event until the test phase builds it",
         ["POST /sindri/workflows/{slug}/pins"] = "a Workflows page P0 stub (#3191): refuses SND-GRAPH-119 and writes no event until the pins phase builds it",
+        ["POST /sindri/missions/{id}/approve"] = "a contract stub (W26): refuses SND-MISSION-020 and writes no event until the mission card builds it",
+        ["PUT /sindri/missions/{id}/merge"] = "a contract stub (W26): refuses SND-MISSION-020 and writes no event until the mission card builds it",
+        ["POST /sindri/missions/{id}/pause"] = "a contract stub (W26): refuses SND-MISSION-020 and writes no event until the mission card builds it",
+        ["POST /sindri/missions/{id}/resume"] = "a contract stub (W26): refuses SND-MISSION-020 and writes no event until the mission card builds it",
+        ["POST /sindri/missions/{id}/cancel"] = "a contract stub (W26): refuses SND-MISSION-020 and writes no event until the mission card builds it",
+        ["POST /sindri/missions/{id}/retry"] = "a contract stub (W26): refuses SND-MISSION-020 and writes no event until the mission card builds it",
         ["POST /sindri/boards/{board}/merge-permission"] = "a contract stub (work seam B): refuses SND-BOARD-012 and writes no event until W11 builds it",
         ["POST /sindri/board-cards/merge-permission"] = "a contract stub (work seam B): refuses SND-BOARD-012 and writes no event until W11 builds it",
         ["POST /sindri/board-cards/merge"] = "a contract stub (work seam B): refuses SND-BOARD-012 and merges nothing until W11 builds it",
