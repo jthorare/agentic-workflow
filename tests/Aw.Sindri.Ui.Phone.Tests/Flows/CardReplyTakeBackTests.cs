@@ -44,7 +44,7 @@ public sealed class CardReplyTakeBackTests : IDisposable
     {
         await Queue("typed here");
 
-        Says(Waits("a", "Run\\u001b[31m\\nthe tests", from));
+        Says(Waits(IdOf(0), "Run\\u001b[31m\\nthe tests", from));
         await _talk.Read();
 
         var row = Assert.Single(_talk.Waiting);
