@@ -4,7 +4,7 @@ using Aw.Sindri.Ui.Api.Context;
 namespace Aw.Sindri.Ui.ViewModels.Context.Concepts;
 
 /// <summary>The sheet's writes and its Esc (<see cref="PinSheetViewModel"/>, continued): one profile write through the shared flow, the question before Unpin, and the question before a discard.</summary>
-internal sealed partial class PinSheetViewModel
+internal sealed partial class PinSheetViewModel : ITypedSheet
 {
     /// <summary>Pins (or saves) the sheet's fields in one profile write; the sheet closes when it went through, and stays with every field kept when it didn't.</summary>
     /// <param name="cancellationToken">Cancels the wait for the write's job (the write itself is sent once).</param>
@@ -215,4 +215,14 @@ internal sealed partial class PinSheetViewModel
     }
 
     private void Close(bool written) => Closed?.Invoke(this, new PinSheetClosedEventArgs(written));
+
+    bool ITypedSheet.HoldsTypedText => IsDirty;
+
+    void ITypedSheet.AskToDiscard()
+    {
+        if (!IsConfirmingDiscard)
+        {
+            _ = Escape();
+        }
+    }
 }

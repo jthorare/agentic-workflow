@@ -125,7 +125,7 @@ internal sealed partial class ProjectCardViewModel
     {
         var truth = Card.Truth;
         HealthLevel = truth?.Health?.Level;
-        HealthReason = truth?.Health?.Reason ?? string.Empty;
+        HealthReason = UntrustedText.Line(truth?.Health?.Reason ?? string.Empty);
         HasHealth = HealthLevel is not null;
         IsOffTrack = string.Equals(HealthLevel, "offTrack", StringComparison.Ordinal);
         IsAtRisk = string.Equals(HealthLevel, "atRisk", StringComparison.Ordinal);

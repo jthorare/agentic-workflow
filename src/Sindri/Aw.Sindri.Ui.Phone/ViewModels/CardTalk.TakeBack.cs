@@ -9,16 +9,20 @@ internal sealed partial class CardTalk
 {
     // why: the answer to these got lost. Until Sindri says more, a gap in a read proves nothing about them.
     private readonly HashSet<string> _asked = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _going = new(StringComparer.Ordinal);
+    // why: "already sent" also answers for a released reply. The time is since when a read names it nowhere.
+    private readonly Dictionary<string, DateTimeOffset> _going = new(StringComparer.Ordinal);
     private readonly HashSet<string> _back = new(StringComparer.Ordinal);
 
-    private bool StaysListed(string id) => _asked.Contains(id) || _going.Contains(id);
+    // the texts of rows that went without a word from Sindri
+    private readonly Dictionary<string, string> _unsaid = new(StringComparer.Ordinal);
+
+    private bool StaysListed(string id) => _asked.Contains(id) || _going.ContainsKey(id);
 
     private Task<Result<CardWakeCancelResult>> Cancel(string id) => _api.CancelCardWake(_address(), new CardWakeCancelBody(id), CancellationToken.None);
 
     private async Task TakeBack(string id)
     {
-        if (Listed.FirstOrDefault(w => Is(w.ReplyId, id)) is not { } entry)
+        if (Listed.FirstOrDefault(w => Is(w.ReplyId, id)) is not { } entry || !IsSafe(entry))
         {
             return;
         }
@@ -31,6 +35,11 @@ internal sealed partial class CardTalk
     private void Ruled(CardReplyWaitingView entry, Result<CardWakeCancelResult> answer)
     {
         var id = entry.ReplyId;
+        if (_back.Contains(id))
+        {
+            return;
+        }
+
         if (answer.IsError && IsLost(answer.Error))
         {
             _ = _asked.Add(id);
@@ -43,7 +52,7 @@ internal sealed partial class CardTalk
         {
             if (Is(answer.Value.Outcome, "cancelled"))
             {
-                Back(entry);
+                Back(entry, answer.Value.Text);
             }
             else
             {
@@ -52,12 +61,71 @@ internal sealed partial class CardTalk
         }
         else if (Is(answer.Error.Code, "SND-WAKE-013"))
         {
-            _ = _going.Add(id);
+            _going[id] = DateTimeOffset.MaxValue;
             Note = CardLabels.OnItsWay;
         }
         else
         {
             Note = CardLabels.NotTakenBack(BoardText.Clean(answer.Error.Message));
+        }
+    }
+
+    // "Already sent" covers delivered, uncertain and released. A row that stays on no list goes, and nothing is claimed about it.
+    private void FollowGoing(HashSet<string> arrived, string[] open, CardReplyPlace place)
+    {
+        ArrivedLate(arrived);
+        var now = _clock.GetUtcNow();
+        foreach (var (id, since) in _going.ToArray())
+        {
+            if (arrived.Contains(id) || Is(place.Pending, id))
+            {
+                _ = _going.Remove(id);
+            }
+            else if (open.Contains(id, StringComparer.Ordinal) || MayHide(place))
+            {
+                _going[id] = DateTimeOffset.MaxValue;
+            }
+            else if (since == DateTimeOffset.MaxValue)
+            {
+                _going[id] = now + _unnamed;
+            }
+            else if (since <= now)
+            {
+                _ = _going.Remove(id);
+                GiveUp(id);
+            }
+        }
+    }
+
+    // why: the text goes beside the box and never into it, so one tap can't send it a second time
+    private void GiveUp(string id)
+    {
+        var entry = Listed.FirstOrDefault(w => Is(w.ReplyId, id));
+        var own = _queued.Remove(id, out var queued) ? queued : _try.Text(id);
+        _try.Settle(id);
+        Forget(id);
+        if (own is not null)
+        {
+            Keep(own);
+            _unsaid[id] = own;
+        }
+        else if (entry is { Text.Length: > 0 })
+        {
+            Offer(entry, entry.Text);
+            _unsaid[id] = CardReplyLine.Clean(entry.Text);
+        }
+
+        Note = CardLabels.NotKnown;
+    }
+
+    // The history can name it after all.
+    private void ArrivedLate(HashSet<string> arrived)
+    {
+        foreach (var (id, text) in _unsaid.Where(pair => arrived.Contains(pair.Key)).ToArray())
+        {
+            _ = _unsaid.Remove(id);
+            Unkeep(text);
+            Note = CardLabels.Delivered;
         }
     }
 
@@ -86,7 +154,7 @@ internal sealed partial class CardTalk
     private void Decided(string note) => Note = Is(Note, CardLabels.TakeBackNoAnswer) ? note : Note;
 
     // why: two answers can say "taken back" for one reply, and its text comes back once
-    private void Back(CardReplyWaitingView entry)
+    private void Back(CardReplyWaitingView entry, string? whole)
     {
         var id = entry.ReplyId;
         if (!_back.Add(id))
@@ -101,11 +169,11 @@ internal sealed partial class CardTalk
         Forget(id);
         if (own is not null)
         {
-            GiveBack(own);
+            GiveBack(own, id);
         }
-        else if (entry.Text.Length > 0)
+        else
         {
-            Offer(entry);
+            Offer(entry, whole is { Length: > 0 } ? whole : entry.Text);
         }
 
         Note = CardLabels.TookBack;

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -23,13 +24,14 @@ public sealed class CardReplyTakeBackTests : IDisposable
     private readonly CannedSindri _sindri = new();
     private readonly HttpClient _http;
     private readonly CardTalk _talk;
+    private readonly SindriApiClient _api;
     private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
 
     public CardReplyTakeBackTests()
     {
         _http = new HttpClient(_sindri);
-        var api = RemoteSindri.Client(_http, new InMemoryLinkSecrets(new FakeStepGate()), ComputerId.Create("studio").Value, _clock);
-        _talk = new CardTalk(api, static () => RemoteSindri.Address(5000), "card_1", _clock);
+        _api = RemoteSindri.Client(_http, new InMemoryLinkSecrets(new FakeStepGate()), ComputerId.Create("studio").Value, _clock);
+        _talk = new CardTalk(_api, static () => RemoteSindri.Address(5000), "card_1", _clock);
         Says(Ready);
     }
 
@@ -90,22 +92,165 @@ public sealed class CardReplyTakeBackTests : IDisposable
         Assert.True(_talk.ShowsBox);
     }
 
+    // why: a read tells only the start of a longer text, so a take back would destroy the rest
     [Theory]
-    [InlineData(80, "owner", true, CardLabels.EarlierShortened)]
-    [InlineData(12, "phone", false, CardLabels.Earlier)]
-    [InlineData(80, "session:x", true, CardLabels.ForeignShortened)]
-    [InlineData(12, "session:x", false, CardLabels.Foreign)]
-    public async Task A_text_this_phone_no_longer_has_is_offered_beside_the_box(int length, string from, bool cut, string head)
+    [InlineData(79)]
+    [InlineData(80)]
+    public async Task A_text_this_phone_holds_only_the_start_of_cannot_be_taken_back(int length)
     {
-        var text = new string('x', length);
-        Says(Waits("a", text, from));
+        Says(Waits("a", new string('x', length), "owner"));
+        await _talk.Read();
+        Answers("cancelled");
+
+        Assert.False(Assert.Single(_talk.Waiting).CanTakeBack);
+        await TakeBack();
+
+        Assert.Empty(_sindri.Sent);
+    }
+
+    [Theory]
+    [InlineData("phone", CardLabels.Earlier)]
+    [InlineData("owner", CardLabels.Earlier)]
+    [InlineData("session:x", CardLabels.Foreign)]
+    public async Task A_short_text_this_phone_does_not_hold_is_offered_beside_the_box(string from, string head)
+    {
+        Says(Waits("a", "rebase first", from));
         await _talk.Read();
         Answers("cancelled");
         Says(Ready);
 
+        Assert.True(_talk.Waiting[0].CanTakeBack);
         await TakeBack();
 
-        Assert.Equal((string.Empty, cut ? text + "…" : text, head), (_talk.Draft, _talk.Kept, _talk.KeptHead));
+        Assert.Equal((string.Empty, "rebase first", head), (_talk.Draft, _talk.Kept, _talk.KeptHead));
+    }
+
+    [Fact]
+    public async Task The_text_in_the_answer_of_a_take_back_is_used()
+    {
+        Says(Waits("a", "rebase", "owner"));
+        await _talk.Read();
+        _sindri.On(Cancel, """{"requestId":"a","outcome":"cancelled","text":"rebase first\nthen push"}""");
+        Says(Ready);
+
+        await TakeBack();
+
+        Assert.Equal("rebase first\nthen push", _talk.Kept);
+    }
+
+    [Fact]
+    public async Task A_second_tap_asks_only_once()
+    {
+        await Waiting("go on");
+        Answers("cancelled");
+        var held = _sindri.Hold(Cancel);
+        var row = _talk.Waiting[0];
+
+        var first = row.TakeBack.Run();
+        await row.TakeBack.Run();
+        held.SetResult();
+        await first;
+
+        Assert.Equal(2, _sindri.Sent.Count);   // the reply and one take back
+        Assert.Equal(("go on", null), (_talk.Draft, _talk.Kept));
+    }
+
+    // why: two reads that overlap both ask again about a lost take back
+    [Fact]
+    public async Task A_second_answer_changes_nothing()
+    {
+        await Waiting("go on");
+        _sindri.Drop(Detail);
+        await TakeBack();
+        Says(Ready);
+        Refuses("SND-WAKE-013");
+        var held = _sindri.Hold(Cancel);
+        var slow = _talk.Read();
+        Answers("cancelled");
+        await _talk.Read();
+
+        held.SetResult();
+        await slow.WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, TestContext.Current.CancellationToken);
+
+        Assert.Equal(("go on", null, CardLabels.TookBack), (_talk.Draft, _talk.Kept, _talk.Note));
+        Assert.Empty(_talk.Waiting);
+    }
+
+    [Fact]
+    public async Task A_take_back_under_way_leaves_the_next_cards_page_alone()
+    {
+        const string Row = """{"id":"brd_1","name":"Sprint","columns":["In Progress"],"autoMove":false}""";
+        const string Cards = """{"card":{"id":"card_1","column":"In Progress","title":"First","version":1}},{"card":{"id":"card_2","column":"In Progress","title":"Second","version":1}}""";
+        _sindri.On("GET /sindri/boards", $$"""{"boards":[{{Row}}]}""");
+        _sindri.On("GET /sindri/boards/brd_1", $$$"""{"boards":null,"board":{"board":{{{Row}}},"cards":[{{{Cards}}}],"prOnly":[],"leftBehind":0}}""");
+        _sindri.On("GET /sindri/board-cards/card_2", $$"""{"card":{"version":1},"replies":[],"reply":{{Ready}}}""");
+        Says(Waits("a", "go on", "owner"));
+        var tab = new BoardsViewModel(_api, static () => RemoteSindri.Address(5000), doors: null, _clock);
+        await tab.Load();
+        var first = await Picked(tab, "card_1");
+        Answers("cancelled");
+        var held = _sindri.Hold(Cancel);
+        var taking = first.Waiting[0].TakeBack.Run();
+
+        var next = await Picked(tab, "card_2");
+        Says(Ready);
+        held.SetResult();
+        await taking.WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, TestContext.Current.CancellationToken);
+
+        Assert.Equal((string.Empty, null, null), (next.Draft, next.Note, next.Kept));
+        var back = await Picked(tab, "card_1");
+        Assert.Equal(("go on", CardLabels.TookBack), (back.Kept, back.Note));
+    }
+
+    // why: "already sent" also answers for a reply that was released on the computer, and for one the history names late
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_row_that_stays_on_no_list_keeps_its_text_beside_the_box(bool arrivesLate)
+    {
+        await Going("go on");
+
+        _clock.Advance(TimeSpan.FromSeconds(15));
+        await _talk.Read();
+
+        Assert.Equal((string.Empty, "go on", CardLabels.NotKnown), (_talk.Draft, _talk.Kept, _talk.Note));
+        Assert.Empty(_talk.Waiting);
+        if (arrivesLate)
+        {
+            Says(Ready, Arrived(IdOf(0), "go on"));
+            await _talk.Read();
+            Assert.Equal((string.Empty, null, CardLabels.Delivered), (_talk.Draft, _talk.Kept, _talk.Note));
+        }
+    }
+
+    [Fact]
+    public async Task Another_pending_reply_keeps_the_row()
+    {
+        await Going("go on");
+        Says("""{"availability":"busy","pendingReplyId":"another"}""");
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        await _talk.Read();
+
+        Assert.Equal((null, 1), (_talk.Kept, _talk.Waiting.Count));
+        Says(Ready);
+        await _talk.Read();
+        Assert.Equal((null, 1), (_talk.Kept, _talk.Waiting.Count));
+    }
+
+    [Fact]
+    public async Task A_short_text_of_somebody_else_stays_when_its_row_goes()
+    {
+        Says(Waits("a", "rebase first", "session:x"));
+        await _talk.Read();
+        Refuses("SND-WAKE-013");
+        Says(Ready);
+        await TakeBack();
+
+        _clock.Advance(TimeSpan.FromSeconds(15));
+        await _talk.Read();
+
+        Assert.Equal((string.Empty, "rebase first", CardLabels.Foreign), (_talk.Draft, _talk.Kept, _talk.KeptHead));
+        Assert.Empty(_talk.Waiting);
     }
 
     [Fact]
@@ -116,7 +261,7 @@ public sealed class CardReplyTakeBackTests : IDisposable
         Says(Ready);
 
         await TakeBack();
-        _clock.Advance(TimeSpan.FromMinutes(1));
+        _clock.Advance(TimeSpan.FromSeconds(14));
         await _talk.Read();
 
         Assert.Equal((string.Empty, null, CardLabels.OnItsWay), (_talk.Draft, _talk.Kept, _talk.Note));
@@ -212,6 +357,79 @@ public sealed class CardReplyTakeBackTests : IDisposable
         Assert.Equal("t9", body.RootElement.GetProperty("expectedTarget").GetString());
         Assert.Equal(["queued"], body.RootElement.GetProperty("accepts").EnumerateArray().Select(static a => a.GetString()), StringComparer.Ordinal);
         Assert.Empty(_talk.Draft);
+    }
+
+    // why: the text was meant for the agent it was first sent to, not for the one on the card when it comes back
+    [Fact]
+    public async Task A_taken_back_text_asks_before_it_goes_to_another_agent()
+    {
+        await Waiting("go on");
+        Says(Ready.Replace("t1", "t2", StringComparison.Ordinal));
+        await _talk.Read();
+        Answers("cancelled");
+        await TakeBack();
+        var sent = _sindri.Sent.Count;
+
+        await _talk.Send.Run();
+
+        Assert.Equal(("go on", CardLabels.TapAgain, sent), (_talk.Draft, _talk.Note, _sindri.Sent.Count));
+        await _talk.Send.Run();
+        using var body = JsonDocument.Parse(_sindri.Sent[^1]);
+        Assert.Equal("t2", body.RootElement.GetProperty("expectedTarget").GetString());
+    }
+
+    [Theory]
+    [InlineData("""{"availability":"unavailable","reason":"No agent of this card is running."}""")]
+    [InlineData("""{"availability":"busy","pendingReplyId":"another"}""")]
+    [InlineData("""{"availability":"uncertain","pendingReplyId":"another"}""")]
+    public async Task A_text_typed_while_no_agent_was_seen_asks_once_when_one_appears(string first)
+    {
+        Says(first);
+        await _talk.Read();
+        _talk.Draft = "go on";
+        Says(Ready);
+        await _talk.Read();
+
+        await _talk.Send.Run();
+
+        Assert.Equal(("go on", CardLabels.TapAgainUnseen, 0), (_talk.Draft, _talk.Note, _sindri.Sent.Count));
+        Assert.NotEqual(CardLabels.AnotherAgent, _talk.Status, StringComparer.Ordinal);
+        await _talk.Send.Run();
+        _ = Assert.Single(_sindri.Sent);
+    }
+
+    [Fact]
+    public async Task The_ask_about_an_unseen_agent_goes_with_the_emptied_box()
+    {
+        Says("""{"availability":"unavailable","reason":"No agent of this card is running."}""");
+        await _talk.Read();
+        _talk.Draft = "go on";
+        Says(Ready);
+        await _talk.Read();
+        await _talk.Send.Run();
+
+        _talk.Draft = string.Empty;
+
+        Assert.Null(_talk.Note);
+    }
+
+    // A take back whose answer got lost, then "already sent", and a row that no read names.
+    private async Task Going(string text)
+    {
+        await Waiting(text);
+        _sindri.Drop(Detail);
+        await TakeBack();
+        Refuses("SND-WAKE-013");
+        Says(Ready);
+        await _talk.Read();
+        await _talk.Read();   // the first read after that answer starts the wait
+    }
+
+    private static async Task<CardTalk> Picked(BoardsViewModel tab, string card)
+    {
+        tab.Panes.Pick(card);
+        await tab.Reading.WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, TestContext.Current.CancellationToken);
+        return Assert.IsType<PhoneBoardCard>(Assert.Single(tab.Panes.Beside)).Talk!;
     }
 
     private static string Waits(string id, string text, string from) =>

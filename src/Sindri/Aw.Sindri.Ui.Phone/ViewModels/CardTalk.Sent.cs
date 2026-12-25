@@ -34,7 +34,7 @@ internal sealed partial class CardTalk
                 _try.Settle(id);
                 _ = _queued.Remove(id);
                 Forget(id);
-                GiveBack(text);
+                GiveBack(text, id);
                 Note = CardLabels.TakenBack;
                 break;
             case "uncertain":
@@ -85,6 +85,7 @@ internal sealed partial class CardTalk
         var arrived = (read.Replies ?? []).Select(static r => r.ReplyId).ToHashSet(StringComparer.Ordinal);
         string[] open = [.. waiting.Select(static w => w.ReplyId), .. place.Pending is { } pending ? [pending] : (string[])[]];
         LetGo(arrived, open, place);
+        FollowGoing(arrived, open, place);
         Rows(waiting, arrived, place);
         Remember(open, arrived);
         Draw();
@@ -95,8 +96,7 @@ internal sealed partial class CardTalk
     {
         if (_unsure is { } unsure && !arrived.Contains(unsure) && !open.Contains(unsure, StringComparer.Ordinal))
         {
-            // Sindri names one pending reply, so another one can hide this one.
-            if (place.Pending is not null)
+            if (MayHide(place))
             {
                 return;
             }
@@ -107,6 +107,9 @@ internal sealed partial class CardTalk
 
         _unsure = place.CanRelease ? place.Pending : null;
     }
+
+    // why: Sindri names one pending reply, so another one can hide the reply that is asked about
+    private static bool MayHide(CardReplyPlace place) => place.Pending is not null;
 
     private void NoDoubt(string id) => _unsure = Is(_unsure, id) ? null : _unsure;
 
@@ -154,7 +157,7 @@ internal sealed partial class CardTalk
         _try.Settle(id);
         if (text is not null)
         {
-            GiveBack(text);
+            GiveBack(text, id);
         }
 
         if (text is not null || Is(Note, CardLabels.ReleaseNoAnswer))
@@ -169,7 +172,7 @@ internal sealed partial class CardTalk
         var now = _clock.GetUtcNow();
         _ = _answered.RemoveAll(a => a.Until <= now && !StaysListed(a.Entry.ReplyId));
         var before = _waiting.Count;
-        _waiting.Follow([.. Listed.Select(Line)], static l => $"{l.Id}\n{l.Note}\n{l.Text}\n{l.From}");
+        _waiting.Follow([.. Listed.Select(Line)], static l => $"{l.Id}\n{l.Note}\n{l.Text}\n{l.From}\n{l.CanTakeBack}");
         if (_waiting.Count != before)
         {
             OnChanged(nameof(Waiting));

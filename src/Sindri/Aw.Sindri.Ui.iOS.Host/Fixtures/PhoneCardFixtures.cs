@@ -29,9 +29,9 @@ internal static class PhoneCardFixtures
     /// <summary>Sindri took a reply back.</summary>
     internal const string Cancelled = """{"requestId":"w1","outcome":"cancelled"}""";
 
-    /// <summary>Takes the first waiting reply back.</summary>
+    /// <summary>Takes the first waiting reply back that can be.</summary>
     /// <param name="talk">The talk of a card with waiting replies.</param>
-    internal static void TakeBackFirst(CardTalk talk) => talk.Waiting[0].TakeBack.Execute(parameter: null);
+    internal static void TakeBackFirst(CardTalk talk) => talk.Waiting.First(static w => w.CanTakeBack).TakeBack.Execute(parameter: null);
 
     /// <summary>Adds the card's pages to the screens.</summary>
     /// <param name="opened">Opens a card with what Sindri says about its replies.</param>
