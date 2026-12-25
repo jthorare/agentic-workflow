@@ -56,13 +56,19 @@ internal sealed partial class GraphCanvas
                 DrawNode(context, node);
             }
 
-            foreach (var edge in graph.Edges.Where(IsMerged))
-            {
-                DrawEdgeLabel(context, edge);   // after the cards: a long exit name is wider than the gap, and no card may cover it (#6587)
-            }
+            DrawMergedLabels(context, graph);
         }
 
         DrawScrollbars(context);
+    }
+
+    // Drawn after the cards: a long exit name is wider than the gap, and no card may cover it (#6587).
+    private void DrawMergedLabels(DrawingContext context, WorkflowGraphViewModel graph)
+    {
+        foreach (var edge in graph.Edges.Where(IsMerged))
+        {
+            DrawEdgeLabel(context, edge);
+        }
     }
 
     private void DrawEdge(DrawingContext context, GraphEdgeViewModel edge)
