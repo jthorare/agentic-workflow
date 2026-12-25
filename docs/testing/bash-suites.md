@@ -174,6 +174,7 @@ bash scripts/tests/ci-runner-parity.test.sh   # the macos-15 runner's conditions
 bash scripts/tests/tmp-leak-check.test.sh   # scripts/ci/tmp-leak-check.sh: a new aw-*, sindri-* or tmp.* entry the command leaves is named and exits 1, a clean command exits 0, the command's own exit code wins, old entries are ignored, nothing is deleted, usage exits 2 (#3262)
 bash scripts/tests/shm-tmp.test.sh          # scripts/ci/shm-tmp.sh: the command gets a TMPDIR in the memory mount, the folder is gone after it, its exit code wins, a missing or too full mount exits 3 before the command runs, an aw-* leak there still turns the step red, and ci.yml uses it on exactly the two .NET test steps (#5561)
 bash scripts/tests/ci-lane-budgets.test.sh
+bash scripts/tests/ci-sandbox-tests.test.sh  # scripts/ci/sandbox-tests.sh, CI's step for the tests that need bwrap or socat: a skipped test, a listed class that ran nothing, an unlisted class skipped for want of a tool, or no report of the main run fails it, and every listed class exists (#5640)
 bash scripts/tests/tmux-isolation.test.sh   # scripts/ci/tmux-isolation.sh: no test runs a tmux outside scripts/test-tmux.sh, -L, -S or AW_TMUX
 bash scripts/tests/test-ports.test.sh   # scripts/ci/test-ports.sh: no *.test.sh binds a literal listener port or assigns digits to a *PORT variable without a "test-ports: ok <reason>" waiver (#2597)
 bash scripts/tests/ui-checks-xvfb-lib.test.sh   # tests/ui-checks/xvfb-lib.sh with a fake Xvfb: the display is stopped by pid on exit and an existing EXIT trap still runs
