@@ -3,6 +3,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Host.Endpoints;
 
 namespace Aw.Sindri.Host;
 

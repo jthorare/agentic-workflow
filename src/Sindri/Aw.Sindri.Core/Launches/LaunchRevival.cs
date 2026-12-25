@@ -54,8 +54,9 @@ public sealed class LaunchRevival(ILaunchFiles files, LaunchLiveness liveness, I
         await Remember(shown, cancellationToken).ConfigureAwait(false);
         foreach (var launch in liveness.ReturnedSilent(clock.GetUtcNow(), LaunchRules.LostAfter))
         {
-            if (await Lost(launch, cancellationToken).ConfigureAwait(false) is { } row
-                && (await Report(row, running: false, cancellationToken).ConfigureAwait(false)).IsSuccess)
+            // why: one that is no longer lost is forgotten too, or its next loss would not be its first return
+            if (await Lost(launch, cancellationToken).ConfigureAwait(false) is not { } row
+                || (await Report(row, running: false, cancellationToken).ConfigureAwait(false)).IsSuccess)
             {
                 liveness.Left(launch);
             }
@@ -156,9 +157,10 @@ public sealed class LaunchRevival(ILaunchFiles files, LaunchLiveness liveness, I
             return all.Error;
         }
 
-        return all.Value.Any(other => other.Id != row.Id && other.Mode != LaunchMode.Attach && other.State != LaunchState.Failed && other.RequestedAt >= row.RequestedAt)
-            ? SindriErrors.InvalidInput.With("this item has a later launch, so the lost agent stays ended")
-            : Unit.Value;
+        var later = all.Value.FirstOrDefault(other => other.Id != row.Id && other.Mode != LaunchMode.Attach && other.State != LaunchState.Failed && other.RequestedAt >= row.RequestedAt);
+        return later is null
+            ? Unit.Value
+            : SindriErrors.InvalidInput.With($"this item has a later launch ({later.Id.Value}), so the lost agent stays ended");
     }
 
     private async ValueTask<LaunchRow?> Lost(LaunchId launch, CancellationToken cancellationToken)

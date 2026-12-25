@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
@@ -95,5 +96,19 @@ public sealed class LaunchRevivalTests
 
         Assert.True(revived.IsError);
         Assert.DoesNotContain(EventTypes.LaunchReturned, Types);
+    }
+
+    [Fact]
+    public async Task A_later_launch_of_the_item_keeps_the_lost_one_ended_and_is_named()
+    {
+        await Lost();
+        await Revival().Refused(A.FirstLaunchId, _secret, Token);
+        var later = LaunchId.From("LCH-00000000000000000000000000000002");
+        await _s.Views.Request(later, AgentId.From("claude-code"));
+
+        var revived = await Revival().Revive(A.FirstLaunchId, Token);
+
+        Assert.True(revived.IsError);
+        Assert.Contains(later.Value, revived.Error.Message, StringComparison.Ordinal);
     }
 }
