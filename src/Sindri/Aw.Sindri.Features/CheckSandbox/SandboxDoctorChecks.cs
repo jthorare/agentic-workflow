@@ -42,11 +42,35 @@ internal sealed class SandboxDoctorChecks(ISandboxChecks checks, ISandbox sandbo
             ];
         }
 
+        // why: the checks take about 20 s (#6288). With every repo off only the mechanism is probed: code nodes and launches outside the profile still use it. Check again runs them all.
+        if (AllOff(settings, profile.IsSuccess ? profile.Value?.Profile.Repos : null))
+        {
+            return
+            [
+                Mechanism(),
+                .. ModeRow(globalOff, enforcedRepos, offRepos),
+                Limits(settings),
+                Hooks(),
+                Inner(settings),
+            ];
+        }
+
         var started = clock.GetTimestamp();
         var report = await checks.Run(cancellationToken).ConfigureAwait(false);
         // why: sessions the human opens are sandboxed only when the sandbox works, so the row follows the ready line (a blocked or unsupported box says nothing about them).
         return [.. Probe(report, started), .. ModeRow(globalOff, enforcedRepos, offRepos), Limits(settings), Hooks(), Inner(settings), .. Attended(report)];
     }
+
+    private DoctorCheck Mechanism()
+    {
+        var probe = sandbox.Probe();
+        return probe.IsSuccess
+            ? new DoctorCheck("sandbox", CheckState.Ok, $"sandbox checks not run: off for every repo of the profile (Code steps still use {probe.Value.Detail ?? "it"})", Fix: null)
+            : Row(SandboxBlockerLine.From(SandboxBlocker.Of(probe.Error)));
+    }
+
+    private static bool AllOff(SandboxSettings? settings, IReadOnlyList<RepoEntry>? repos) =>
+        repos is { Count: > 0 } && repos.All(r => SandboxModeResolver.For(settings, r.Name) == SandboxMode.Off);
 
     private static List<string> ReposInMode(SandboxSettings? settings, SandboxMode mode) =>
         settings?.Repos is { Count: > 0 } repos

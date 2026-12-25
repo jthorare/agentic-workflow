@@ -59,9 +59,9 @@ internal sealed class AgentLaunchStart(AgentLaunchWaiting launcher, AgentLaunchR
 
         request = resolved;
         var result = await launcher.Launch(request, cancellationToken).ConfigureAwait(false);
-        if (result is null)
+        if (AgentLaunched.Waits(result))
         {
-            return new AgentLaunched(Worktree: null, StartHead: null, Failure: null, Waiting: true);   // the cap is still reached: nothing is recorded, the workflow asks again
+            return AgentLaunched.StillWaiting(result as FailedLaunch);
         }
 
         switch (result)

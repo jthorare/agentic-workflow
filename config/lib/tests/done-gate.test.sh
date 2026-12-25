@@ -802,3 +802,49 @@ JEOF
   echo "PASS: test_ask_check_diff_lines_count_untracked_files_and_a_non_git_cwd_sends_none"
 }
 test_ask_check_diff_lines_count_untracked_files_and_a_non_git_cwd_sends_none
+
+# #6550: Claude Code lists the session's own running work in the Stop input as background_tasks. Its end wakes the session, so a
+# session that only waits for it is never pushed on. Sets RC, ERR, BIN and SESS from one Stop with the given reply and task list;
+# the fake judge always answers "continue" and writes $BIN/session-id when ask-check runs.
+stop_with_background_tasks() {
+  local transcript err_file; transcript="$(mktemp)"; err_file="$(mktemp)"
+  BIN="$(setup_fake_judge_ask_check 2)"; SESS="$(mktemp -d)"; RC=0
+  write_transcript_with_assistant_text "$transcript" "$1"
+  jq -c --arg t "$transcript" '{transcript_path:$t, session_id:"s1", background_tasks:.}' <<< "$2" \
+    | PATH="$BIN:$PATH" AW_JUDGE_SESSIONS_DIR="$SESS" bash "$HOOK" 2> "$err_file" || RC=$?
+  ERR="$(cat "$err_file")"
+}
+
+test_an_empty_background_task_list_still_auto_continues() {
+  stop_with_background_tasks "still waiting for the build" '[]'
+  [ "$RC" -eq 2 ] && [[ "$ERR" == "Next step already authorized"* ]] || { echo "FAIL: an empty list must auto-continue as before, got exit $RC, '$ERR'"; exit 1; }
+  echo "PASS: test_an_empty_background_task_list_still_auto_continues"
+}
+
+test_a_done_claim_is_still_checked_while_a_background_task_runs() {
+  stop_with_background_tasks "Done, all good." '[{"id":"b1","type":"shell","status":"running"}]'
+  [ "$RC" -eq 2 ] && [[ "$ERR" == *"Show the proof"* ]] || { echo "FAIL: a bare done claim must stay blocked, got exit $RC, '$ERR'"; exit 1; }
+  echo "PASS: test_a_done_claim_is_still_checked_while_a_background_task_runs"
+}
+
+# Returns 1 instead of ending the suite, so one run shows both rows.
+check_waiting_session_is_left_alone() {
+  local name="$1" problem=""
+  stop_with_background_tasks "still waiting for the build" "$2"
+  [ "$RC" -eq 0 ] || problem="exit $RC, want 0"
+  [ -z "$ERR" ] || problem="$problem; stderr '$ERR'"
+  [ ! -e "$BIN/session-id" ] || problem="$problem; ask-check was called"
+  [ ! -e "$SESS/s1.json" ] || problem="$problem; auto_continued_at was written"
+  [ -z "$problem" ] || { echo "FAIL: $name: $problem"; return 1; }
+  echo "PASS: $name"
+}
+
+test_an_empty_background_task_list_still_auto_continues
+test_a_done_claim_is_still_checked_while_a_background_task_runs
+waiting_rc=0
+check_waiting_session_is_left_alone test_a_running_background_task_stops_the_auto_continue \
+  '[{"id":"b1","type":"shell","status":"running","description":"dotnet build"}]' || waiting_rc=1
+# 200 KB: past Linux's 128 KiB limit for one argument.
+check_waiting_session_is_left_alone test_a_200kb_background_task_list_stops_the_auto_continue \
+  "$(jq -nc --rawfile d <(head -c 204800 /dev/zero | tr '\0' x) '[{id:"b1", type:"shell", status:"running", description:$d}]')" || waiting_rc=1
+[ "$waiting_rc" -eq 0 ] || exit 1
