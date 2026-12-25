@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Infrastructure.Sandbox;
 
@@ -15,6 +16,7 @@ internal sealed partial class LaunchFileStore
     {
         var groups = ProcessGroupFiles.Directory(options.LaunchDirectory);
         var sweep = seams ?? new StaleSweepSeams();
+        SweepAgentFiles(now, olderThan, live);   // after SweepSessionHomes, so a dead launch's session home is already gone
         var removed = Directory.Exists(groups) ? StaleSandboxFiles.SweepGroupFiles(groups, live, sweep.Alive ?? ProcessGroupFiles.Alive) : 0;
         if (!sweep.Mac)
         {
@@ -38,11 +40,42 @@ internal sealed partial class LaunchFileStore
     }
 
     /// <summary>Removes the session homes (sandbox spec §3.1) of launches that are not live and older than the limit: a launch just prepared has no live view row yet.</summary>
-    private int SweepSessionHomes(DateTimeOffset now, TimeSpan olderThan, Func<LaunchId, bool> live) =>
-        options.SindriHome is { } home
-            ? SessionHome.Sweep(home, id => (LaunchId.TryParse(id, provider: null, out var launch) && live(launch))
-                || now - new DateTimeOffset(Directory.GetLastWriteTimeUtc(Path.Combine(SessionHomePaths.Sessions(home), id))) <= olderThan).Count
-            : 0;
+    private int SweepSessionHomes(DateTimeOffset now, TimeSpan olderThan, Func<LaunchId, bool> live)
+    {
+        if (options.SindriHome is not { } home)
+        {
+            return 0;
+        }
+
+        var removed = SessionHome.Sweep(home, id => (LaunchId.TryParse(id, provider: null, out var launch) && live(launch))
+            || now - new DateTimeOffset(Directory.GetLastWriteTimeUtc(Path.Combine(SessionHomePaths.Sessions(home), id))) <= olderThan);
+        return removed.Count;
+    }
+
+    /// <summary>
+    /// #6167: on Seatbelt the launch's settings file and MCP config are in its run area, which stays. They are found there, not through the session home,
+    /// so a crash between the release's two deletes leaves nothing behind.
+    /// </summary>
+    private void SweepAgentFiles(DateTimeOffset now, TimeSpan olderThan, Func<LaunchId, bool> live)
+    {
+        var areas = LaunchPaths.Areas(options.LaunchDirectory);
+        if (!Directory.Exists(areas))
+        {
+            return;
+        }
+
+        foreach (var area in Directory.EnumerateDirectories(areas))
+        {
+            var files = SandboxPaths.SeatbeltAgentFiles(area);
+            if (LaunchId.TryParse(Path.GetFileName(area), provider: null, out var launch) && Directory.Exists(files)
+                && !live(launch) && !HasSessionHome(launch) && now - new DateTimeOffset(Directory.GetLastWriteTimeUtc(files)) > olderThan)
+            {
+                AgentFilesFolder.Remove(files);
+            }
+        }
+    }
+
+    private bool HasSessionHome(LaunchId launch) => options.SindriHome is { } home && Directory.Exists(SessionHomePaths.For(home, launch));
 
     /// <summary>Deletes secret files that no wrap read (it never ran): older than the limit and not of a live launch.</summary>
     private int SweepSecrets(DateTimeOffset now, TimeSpan olderThan, Func<LaunchId, bool> live)
@@ -50,6 +83,7 @@ internal sealed partial class LaunchFileStore
         var stale = new Staleness(now, olderThan, live);
         return SweepOwned(options.SecretsDirectory, "*.secret", stale)
             + SweepOwned(options.SecretsDirectory, "*.hash", stale)
+            + SweepOwned(options.SecretsDirectory, "*.lost", stale with { OlderThan = LaunchRules.Lease })   // why: a serve restart must not take the hash a lost agent can still come back with
             + SweepOwned(options.PolicyDirectory, "LCH-*.settings.json", stale)
             + SweepOwned(options.PolicyDirectory, "LCH-*.cursor-path", stale, CursorPolicyFile.DeleteSidecar);   // a cursor-config launch whose host died: its cli.json goes with its sidecar, or the reused worktree refuses every later cursor Step
     }

@@ -42,7 +42,7 @@ internal partial interface ISindriApi
     /// <returns>Where the task went (a half-done send says so in the answer), or SND-UI-002/003.</returns>
     public Task<Result<ReviewFixSent>> SendReviewFix(Uri api, string repo, int number, ReviewFixSend send, CancellationToken cancellationToken);
 
-    /// <summary>POST /sindri/reviews/{owner}/{repo}/{number}/action (#5525 R3): runs a custom shell action on one PR; Sindri quotes the PR's values into the script. The human's only.</summary>
+    /// <summary>POST /sindri/reviews/{owner}/{repo}/{number}/action (#5525 R3): runs a custom shell action on one PR; Sindri quotes the PR's values into the script. For a person or an agent session.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="repo">owner/name.</param>
     /// <param name="number">The PR number.</param>

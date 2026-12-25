@@ -33,7 +33,7 @@ internal sealed partial class Launcher
             _trialTrees[effective.Launch] = (effective.RepoPath, made);   // removed when the launch ends, whatever the outcome (Cleanup)
         }
 
-        if (await GuardAndPrepare(effective, entry, (workDir, created), cancellationToken).ConfigureAwait(false) is { } refusedStart)
+        if (await GuardAndPrepare(effective, entry, (workDir, created), sandboxEnabled, cancellationToken).ConfigureAwait(false) is { } refusedStart)
         {
             return refusedStart;   // the guard's refusal, or SND-LAUNCH-021 (a step failure; nothing started)
         }
@@ -82,6 +82,11 @@ internal sealed partial class Launcher
         WriteCaptureRule(request.Launch, entry);
         var prior = await MintSecret(request.Launch, cancellationToken).ConfigureAwait(false);
         var env = await Environment(request, located.WorkDir, located.Pr?.Branch, cancellationToken).ConfigureAwait(false);
+        if (!sandboxEnabled && request is { Attended: true, Worktree: { } own })
+        {
+            env[LaunchEnvironment.Worktree] = own;   // the pre-push guard acts only where this is set; with a sandbox the plan sets it
+        }
+
         var confined = sandboxEnabled
             ? await Confine(request, composed.Value.Argv, env, composed.Value.Session, cancellationToken).ConfigureAwait(false)
             : Results.Success(new Confined(composed.Value.Argv, env, Summary: null));
@@ -174,7 +179,8 @@ internal sealed partial class Launcher
         return (argv, session, seed);
     }
 
-    // #2151: a sandboxed agent is given the config's final place, in its read-only session home (the sandbox moves the staged file there once it has made the home, as it does a policy file);
+    // #2151: a sandboxed agent is given a place in its read-only session home; the sandbox moves the staged file there once it has made the home, as it does a policy file
+    // (on Seatbelt both go to the run area's agent-files folder instead, and the sandbox points the argv there, #6167);
     // the Sindri-home mask hides launch/, where the file is staged.
     private (string? Path, IReadOnlyList<string> Arguments) InSessionHome(string? staged, IReadOnlyList<string> arguments, LaunchId launch, bool sandboxEnabled)
     {

@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Net;
-using System.Net.Sockets;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Remote;
@@ -29,6 +28,8 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
     // why: a person who lost a phone waits for this, and an 'on' that holds the command gate may wait behind it
     private static readonly TimeSpan _grace = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan _step = TimeSpan.FromMilliseconds(25);
+    // why: Kestrel binds a config change in milliseconds; after this long an unlisted port was refused
+    private static readonly TimeSpan _refused = TimeSpan.FromMilliseconds(500);
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private volatile int _port = options.Port;
@@ -112,7 +113,7 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
 
         if (!options.Named)
         {
-            _port = Free();   // another program took the port between the look and the bind
+            _port = LoopbackPortProbe.Free();   // another program took the port between the look and the bind
             if (await Bind(cancellationToken).ConfigureAwait(false))
             {
                 return Unit.Value;
@@ -127,14 +128,14 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
     private Result<Unit> Choose(ICollection<string> addresses)
     {
         var refusal = Refusal(addresses);
-        if (refusal is null && !(Started() && (options.Taken ?? Taken)(_port)))
+        if (refusal is null && !(Started() && (options.Taken ?? LoopbackPortProbe.Held)(_port)))
         {
             return Unit.Value;
         }
 
         if (!options.Named)
         {
-            _port = Free();   // nobody named a port, so any free one serves: a client reads the number from 'sindri remote status --json'
+            _port = LoopbackPortProbe.Free();   // nobody named a port, so any free one serves: a client reads the number from 'sindri remote status --json'
             return Unit.Value;
         }
 
@@ -144,17 +145,30 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
                 $"another program holds 127.0.0.1:{_port} (fix: close that program, or set {RemotePorts.Variable} to another port, then run 'sindri restart')"));
     }
 
+    // Asks Kestrel to bind and waits for it to list the address: only that says the listener is ours, since any program that holds the port answers a connection too.
+    // Kestrel binds a config change in milliseconds and tells nobody when the bind is refused (#6234), so a port that is still unlisted after a moment was refused.
+    // When another program still holds it, the rest of the wait is not spent on it. When it is free again, whatever held it is gone, and Kestrel is asked once more (#6572):
+    // a program that was closing, or a child process that still held a copy of a socket of this one until its exec.
     private async ValueTask<bool> Bind(CancellationToken cancellationToken)
     {
-        source.Set(Url);
-        if (!Started() || await Until(listening: true, _wait, cancellationToken).ConfigureAwait(false))
+        var deadline = clock.GetUtcNow() + _wait;
+        while (true)
         {
-            Record(_port);
-            return true;   // before the server starts, Kestrel binds the endpoint with its own listener
-        }
+            source.Set(Url);
+            var listed = !Started() || await Until(listening: true, _refused, cancellationToken).ConfigureAwait(false);   // before the server starts, Kestrel binds the endpoint with its own listener
+            var held = !listed && LoopbackPortProbe.Held(_port);
+            if (listed || Listening)   // a bind that was only late holds the port too
+            {
+                Record(_port);
+                return true;
+            }
 
-        source.Set(url: null);
-        return false;
+            source.Set(url: null);   // Kestrel drops the refused endpoint, so the same address is a new one to it
+            if (held || clock.GetUtcNow() >= deadline)
+            {
+                return false;
+            }
+        }
     }
 
     // why: 'sindri doctor' runs in another process and probes the port that is open, which may not be the default one
@@ -184,29 +198,6 @@ internal sealed class RemoteListener(RemoteEndpointSource source, IServiceProvid
         {
             // the same
         }
-    }
-
-    // why: asked before Kestrel is told to bind, so a port another program holds is an answer at once and never a failed bind in the server's log
-    private static bool Taken(int port)
-    {
-        try
-        {
-            using var probe = new TcpListener(IPAddress.Loopback, port);
-            probe.Start();
-            probe.Stop();
-            return false;
-        }
-        catch (SocketException)
-        {
-            return true;
-        }
-    }
-
-    private static int Free()
-    {
-        using var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        return ((IPEndPoint)probe.LocalEndpoint).Port;
     }
 
     // Kestrel stopped listening at once and waits for its connections; one that didn't end by itself is cut.

@@ -262,6 +262,10 @@ internal sealed partial class AgentsPageViewModel(ISindriApi api, IClipboard cli
         RefreshColumns(kept);
         OnChanged(nameof(HasColumns));
         ShowEnded(list);
+        if (IsTerminalOpen)
+        {
+            Terminal.ActsChanged();
+        }
         IsEmpty = kept.Count == 0;
         EmptyText = IsEmpty ? (list.Sessions.Count == 0 ? list.Empty ?? Labels.NoSessionsMatch : Labels.NoSessionsMatch) : string.Empty;
         OnChanged(nameof(ShowsClearFilters));

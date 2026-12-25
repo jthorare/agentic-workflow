@@ -171,6 +171,42 @@ public sealed class StartCommandTests : IDisposable
         Assert.DoesNotContain("  ui ", stdout.ToString(), StringComparison.Ordinal);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_start_says_when_the_serve_it_started_is_held_in_the_background(bool held)
+    {
+        var stderr = new StringWriter();
+        var launcher = new FakeControlPlaneLauncher();
+        if (held)
+        {
+            _ = launcher.Background.Add(_found.Item2.Pid);
+        }
+
+        _probe.Answers.Enqueue(SindriErrors.NotRunning.With("no control plane is recorded"));
+        _probe.Answers.Enqueue(_found);
+        var command = new StartCommand(_probe, launcher, _client, new Output(TextWriter.Null, stderr, SliceHarness.Json), _clock);
+
+        _ = await Drive(command.FindOrLaunch(Token));
+
+        Assert.Equal(held, stderr.ToString().Contains("background class", StringComparison.Ordinal));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_failed_start_from_a_background_command_says_that_this_may_be_why()
+    {
+        var stderr = new StringWriter();
+        var launcher = FakeControlPlaneLauncher.ExitingWith("SND-CLI-002 the Temporal dev server didn't start");
+        _ = launcher.Background.Add(Environment.ProcessId);
+        _probe.Answers.Enqueue(SindriErrors.NotRunning.With("no control plane is recorded"));
+        var command = new StartCommand(_probe, launcher, _client, new Output(TextWriter.Null, stderr, SliceHarness.Json), _clock);
+
+        var found = await Drive(command.FindOrLaunch(Token));
+
+        Assert.True(found.IsError);
+        Assert.Contains("may be why it failed", stderr.ToString(), StringComparison.Ordinal);
+    }
+
     private static Features.GetStatus.GetStatusResponse Status(bool withProblem) =>
         new(Running: true, 42, 3, LeaseExpiresAt: null,
             new Features.GetStatus.ProfileStatus(Live: null, Problem: withProblem ? "p" : null, Source: null), []);

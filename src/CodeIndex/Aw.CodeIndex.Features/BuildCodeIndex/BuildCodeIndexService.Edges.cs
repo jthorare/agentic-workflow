@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.CodeIndex.Core.Model;
+using Aw.CodeIndex.Core.Planning;
 using Aw.CodeIndex.Core.Ports;
 using Aw.CodeIndex.Core.Resolution;
 using Aw.Kernel;
@@ -8,6 +9,28 @@ namespace Aw.CodeIndex.Features.BuildCodeIndex;
 
 public sealed partial class BuildCodeIndexService
 {
+    // Edges come from the code files and the project directories alone, so a build that changed neither keeps them: resolving reads every call of the repo (#6417).
+    private async ValueTask<Result<EdgeShares>> Edges(BuildContext context, BuildPlan plan, CancellationToken cancellationToken)
+    {
+        var projects = ProjectManifests.Directories(context.Inventory.Files.Select(static f => f.Path));
+        return await Unchanged(context, plan, projects, cancellationToken).ConfigureAwait(false)
+            ? await context.Build.ReadEdgeShares(cancellationToken).ConfigureAwait(false)
+            : await WriteEdges(context.Build, context.Request, projects, cancellationToken).ConfigureAwait(false);
+    }
+
+    // A resumed build may have read files that its edges don't know yet. The last published build's commit says which projects its edges were resolved with.
+    private async ValueTask<bool> Unchanged(BuildContext context, BuildPlan plan, IReadOnlySet<string> projects, CancellationToken cancellationToken)
+    {
+        if (context.Build is not { Incremental: true, Resumed: false, Previous: { } previous } || plan.ToParse.Count > 0 || plan.ToDrop.Count > 0)
+        {
+            return false;
+        }
+
+        var repo = context.Request.Repo;
+        var then = await snapshot.Inventory(repo, previous.Meta.Commit, repo.Settings.SnapshotLimits(), cancellationToken).ConfigureAwait(false);
+        return then.IsSuccess && projects.SetEquals(ProjectManifests.Directories(then.Value.Files.Select(static f => f.Path)));
+    }
+
     private static async ValueTask<Result<EdgeShares>> WriteEdges(IIndexBuild build, BuildCodeIndexRequest request, IReadOnlySet<string> projectDirectories, CancellationToken cancellationToken)
     {
         request.Progress.Report("resolving calls");
@@ -30,21 +53,7 @@ public sealed partial class BuildCodeIndexService
             return synced.Error;
         }
 
-        request.Progress.Report(string.Create(CultureInfo.InvariantCulture, $"calls: {synced.Value.Inserted} of {edges.Count} edges written, {synced.Value.Deleted} removed"));
+        request.Progress.Report(string.Create(CultureInfo.InvariantCulture, $"calls: {synced.Value.Inserted} of {edges.Count} edges written, {synced.Value.Deleted} removed, {synced.Value.Updated} recounted"));
         return EdgeShares.Of(edges);
-    }
-
-    /// <summary>Of the call sites, the share that resolved to nothing and the share that stayed ambiguous.</summary>
-    private sealed record EdgeShares(double UnresolvedShare, double AmbiguousShare)
-    {
-        public static EdgeShares Of(IReadOnlyList<EdgeRecord> edges)
-        {
-            var sites = edges.GroupBy(e => (e.Source, e.TargetName, e.Kind, e.Line)).ToList();
-            return sites.Count == 0
-                ? new EdgeShares(0, 0)
-                : new EdgeShares(
-                    sites.Count(g => g.All(e => e.Confidence == Confidence.Unresolved)) / (double)sites.Count,
-                    sites.Count(g => g.Any(e => e.Confidence == Confidence.Ambiguous)) / (double)sites.Count);
-        }
     }
 }

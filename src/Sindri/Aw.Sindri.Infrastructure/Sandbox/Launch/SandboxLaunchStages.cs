@@ -186,7 +186,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
 
     // The branch namespace the session may write refs in: an open's own, a Step's run, or none.
     private static string RunNamespace(LaunchRequest request) =>
-        request.Attended ? AttendedOpen.RunNamespace(request.Launch)
+        request.Attended ? AttendedOpen.RunNamespace(request)
         : (request.Continues ?? request.Node) is { } node ? node.RefNamespace   // why: the node's work branch 'wf/<slug>/<short run>/work' sits inside it, so the session can commit and push it and no other branch
         : request.Instance is { } instance && request.Run is { } token ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"sindri/{WorkflowInstanceId.Of(instance).Value}/{token.Number}")
         : string.Empty;
@@ -212,7 +212,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         if (form == PolicyForm.ClaudeSettingsFile)
         {
             var from = StepPolicyFile.PathFor(inputs.PolicyDirectory(), plan.Launch);
-            var to = StepPolicyFile.Write(sessionHome, plan.Launch, policy, SandboxPolicyOverlay.From(plan));
+            var to = StepPolicyFile.Write(PolicyFiles.FolderFor(plan, sessionHome), plan.Launch, policy, SandboxPolicyOverlay.From(plan));
             StepPolicyFile.Delete(inputs.PolicyDirectory(), plan.Launch);   // the launcher's copy has no plan in it and the sandbox can't read it
             return Done(new PolicyFiles([], from, to));
         }

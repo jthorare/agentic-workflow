@@ -33,6 +33,12 @@ internal sealed class ContextReviewFacts(IApprovedProfile approvals, ICallerCont
 
     public ValueTask<Result<ReviewFactsSnapshot>> ReadPulls(CancellationToken cancellationToken) => ReadCore(includeLibrary: false, cancellationToken);
 
+    public async ValueTask<Result<IReadOnlyList<ReviewPull>>> OpenPulls(CancellationToken cancellationToken)
+    {
+        var read = await ReviewScopes.Read(approvals, callers, engine, cancellationToken).ConfigureAwait(false);
+        return read.IsError ? read.Error : await Pulls(read.Value.Settings.GitHub?.Repos ?? [], read.Value.Audience, includeClaims: false, cancellationToken).ConfigureAwait(false);
+    }
+
     private async ValueTask<Result<ReviewFactsSnapshot>> ReadCore(bool includeLibrary, CancellationToken cancellationToken)
     {
         if (callers.Current is null)
@@ -104,6 +110,7 @@ internal sealed class ContextReviewFacts(IApprovedProfile approvals, ICallerCont
             head, requested, reviews, ReviewersRead: record.Pull is not null, Claims: [], record.Url, mergeable, headRef, labels, comments)
         {
             ProfileRepo = Named(record),
+            HeadRepo = record.Pull?.HeadRepo,
         };
     }
 

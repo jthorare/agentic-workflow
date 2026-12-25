@@ -7,7 +7,7 @@ internal sealed partial class BoardHubViewModel
     public bool HasReplyQuestion => _replyDetail?.Reply is { } reply && string.Equals(reply.Availability, "ready", StringComparison.Ordinal) && string.Equals(reply.Route, "question", StringComparison.Ordinal);
 
     /// <summary>The question.</summary>
-    public string ReplyQuestionText => HasReplyQuestion ? BoardText.Clean(_replyDetail?.Reply?.Question ?? string.Empty) : string.Empty;
+    public string ReplyQuestionText => HasReplyQuestion ? BoardText.CleanLines(_replyDetail?.Reply?.Question ?? string.Empty) : string.Empty;
 
     /// <summary>What was seen that led to the question.</summary>
     public string ReplyObservedText => HasReplyQuestion ? BoardText.Clean(_replyDetail?.Reply?.Observed ?? string.Empty) : string.Empty;
@@ -28,7 +28,7 @@ internal sealed partial class BoardHubViewModel
     {
         if (!_replySending && ReplyChoices.Any(c => string.Equals(c.Value, choice.Value, StringComparison.Ordinal)))
         {
-            await Deliver(choice.Value, cancellationToken).ConfigureAwait(true);
+            await Deliver(choice.Value, chosen: true, cancellationToken).ConfigureAwait(true);
         }
     }
 }

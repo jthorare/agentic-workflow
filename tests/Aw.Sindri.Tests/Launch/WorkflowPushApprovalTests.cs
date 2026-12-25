@@ -183,7 +183,7 @@ public sealed class WorkflowPushApprovalTests
         var starting = new AgentLaunchStart(
             new AgentLaunchWaiting(launcher, new AgentRuntimeOptions(TimeSpan.FromSeconds(5)), recorder),
             recorder, new FakeRunDiff(), new AgentLaunchEnded(new NoLaunches(), new FakeAgentSessions(), new FakeSindriHome("/home/sindri"), slice.Store));
-        var agentLaunching = new AgentNodeLaunching(reading, workflows, new Approved(new LoadedProfile(profile, ProfileHashing.Of("profile"u8), "/home/profile.yaml")), starting);
+        var agentLaunching = new AgentNodeLaunching(reading, new GraphResourceEnsurer(provisioner: null, workflows), new Approved(new LoadedProfile(profile, ProfileHashing.Of("profile"u8), "/home/profile.yaml")), starting);
         var prChampion = SkillFixtures.Review with { Name = "pr-champion", Pushes = true };
         var addressReview = SkillFixtures.Review with { Name = "address-review", Pushes = true };
         var skillLaunching = new SkillNodeLaunching(reading, agentLaunching, workflows, new SkillBlocksStub(SkillFixtures.BugFixOrchestrator, SkillFixtures.Review, prChampion, addressReview), new GraphModelPortAdapter(new FakeModelPort()), starting) { PrResolver = prResolver };

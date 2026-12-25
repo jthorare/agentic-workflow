@@ -20,7 +20,7 @@ public interface IContextMap : IScopeProposals
     /// <returns>The preview, or SND-CONTEXT-001/005/031/032.</returns>
     public ValueTask<Result<MapFilePreview>> PreviewMap(string path, ContextScope scope, CancellationToken cancellationToken);
 
-    /// <summary>Imports a map file as the current version (a protected command: Sindri checks the caller first).</summary>
+    /// <summary>Imports a map file as the current version (Sindri checks the caller first).</summary>
     /// <param name="path">The file.</param>
     /// <param name="confirmedHash">The content hash the owner confirmed.</param>
     /// <param name="scope">The profile's context section and repos: the file's repo must be one the profile maps.</param>
@@ -117,14 +117,14 @@ public interface IContextMap : IScopeProposals
     /// <returns>The file, or SND-CONTEXT-001/004/005/033/044.</returns>
     public ValueTask<Result<ReviewExported>> ExportReview(string? path, ContextScope scope, CancellationToken cancellationToken);
 
-    /// <summary>Checks a review file and answers its hash and counts, writing nothing: what the protected apply shows before the human's typed confirmation.</summary>
+    /// <summary>Checks a review file and answers its hash and counts, writing nothing: what the apply shows first.</summary>
     /// <param name="path">The file.</param>
     /// <param name="scope">The profile's context section and repos, and the caller.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The preview, or SND-CONTEXT-001/005/020/031.</returns>
     public ValueTask<Result<ReviewFilePreview>> PreviewReviewFile(string path, ContextScope scope, CancellationToken cancellationToken);
 
-    /// <summary>Applies a review file (a protected command: Sindri checks the caller first). Entries that match nothing in the latest draft are listed as skipped.</summary>
+    /// <summary>Applies a review file (Sindri checks the caller first). Entries that match nothing in the latest draft are listed as skipped.</summary>
     /// <param name="path">The file.</param>
     /// <param name="scope">The profile's context section and repos, and the caller.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
@@ -134,7 +134,7 @@ public interface IContextMap : IScopeProposals
     /// <summary>
     /// The cleanup agent (owner F1, 2026-10-19): settles every entry of the latest draft's review queue so the draft can be promoted with no human step.
     /// Deterministic entries are accepted, orphaned overrides dropped, model entries at or above <see cref="CleanupPolicy.KeepAt"/> accepted, and the ones
-    /// below it judged by a model (keep: accept, remove: reject); when no model answers they are rejected. Every row is written as the caller. A session is refused.
+    /// below it judged by a model (keep: accept, remove: reject); when no model answers they are rejected. Every row is written as the caller, a session too.
     /// </summary>
     /// <param name="scope">The profile's context section and repos, and the caller.</param>
     /// <param name="cancellationToken">Cancels the pass; the rows already written stay (each is an ordinary review decision).</param>
@@ -152,7 +152,7 @@ public interface IContextMap : IScopeProposals
     /// <returns>What the scan did, or SND-CONTEXT-001/004/044/190.</returns>
     public ValueTask<Result<ConceptScanReport>> ScanConcepts(ContextScope scope, CancellationToken cancellationToken, int? expectedVersion = null);
 
-    /// <summary>Makes the latest draft current (a protected command with the typed challenge: Sindri checks the caller first).</summary>
+    /// <summary>Makes the latest draft current (Sindri checks the caller first; no typed challenge).</summary>
     /// <param name="scope">The profile's context section and repos, and the caller.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <param name="expectedVersion">The draft the caller means, or null for whichever is latest (the human path, which is never held). Bound to the draft read at the start of the call.</param>

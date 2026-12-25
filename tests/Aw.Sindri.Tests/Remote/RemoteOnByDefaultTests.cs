@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
@@ -12,6 +13,7 @@ using Aw.Sindri.Tests.Ledger;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Tests.Remote;
 
@@ -113,7 +115,7 @@ public sealed class RemoteOnByDefaultTests
         using var remote = new HttpClient { BaseAddress = Local(port), Timeout = TimeSpan.FromSeconds(15) };
 
         Assert.NotEqual(taken, port);
-        Assert.Equal((true, true, JsonValueKind.Null), (status.GetProperty("enabled").GetBoolean(), status.GetProperty("listening").GetBoolean(), status.GetProperty("closedReason").ValueKind));
+        AssertListening(status);
         Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"-L {port}:127.0.0.1:{port} "), status.GetProperty("tunnel").GetString(), StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.OK, (await remote.Ask(CallerRequests.Get("/app/ready"))).Status);
         Assert.Equal(port, RemoteListenerOptions.Recorded(Path.Combine(home.Path, RemoteListenerOptions.PortFileName), fallback: -1));   // what 'sindri doctor' probes
@@ -128,27 +130,53 @@ public sealed class RemoteOnByDefaultTests
         var taken = ((IPEndPoint)other.LocalEndpoint).Port;
 
         // the look says the port is free; the bind then meets the other program
-        await using var app = await Start(home.Path, taken, new RemoteListenerOptions(taken, Named: false, Taken: static _ => false));
+        var opening = new Stopwatch();
+        await using var app = await Start(home.Path, taken, new RemoteListenerOptions(taken, Named: false, Taken: static _ => false), opening);
+        opening.Stop();
         using var owner = Owner(app);
         var status = await Status(owner);
 
         Assert.NotEqual(taken, status.GetProperty("remotePort").GetInt32());
-        Assert.Equal((true, true), (status.GetProperty("enabled").GetBoolean(), status.GetProperty("listening").GetBoolean()));
+        AssertListening(status);
+        // why: the listener waits 6 s for an address to show up (#6234); a refused one must not cost that wait. 5 s leaves room for a loaded machine
+        Assert.True(opening.Elapsed < TimeSpan.FromSeconds(5), string.Create(CultureInfo.InvariantCulture, $"the port took {opening.Elapsed.TotalSeconds:0.0} s to open"));
+    }
+
+    // A program that was closing, or a child process that still held a copy of a socket of this one, refuses the bind and is gone a moment later (#6572). Kestrel tells nobody.
+    [Fact]
+    public async Task A_port_that_refuses_the_bind_and_is_free_a_moment_later_opens_all_the_same()
+    {
+        using var home = new TempHome();
+        var port = TestPort.Free();
+        using var other = new TcpListener(IPAddress.Loopback, port);
+        other.Start();
+        using var refused = new AtLogLine("Unable to bind", other.Stop);   // the other program is gone as soon as Kestrel's bind was refused
+
+        await using var app = await Start(home.Path, port, new RemoteListenerOptions(port, Named: true, Taken: static _ => false), logs: refused);
+        using var owner = Owner(app);
+        var status = await Status(owner);
+
+        Assert.True(refused.Seen, "Kestrel's bind was not refused, so the test staged nothing");
+        Assert.Equal(port, status.GetProperty("remotePort").GetInt32());
+        AssertListening(status);
+        Assert.True(Answers(port));
     }
 
     // The host the API tests use, plus the service 'sindri serve' adds to open the remote port; it answers once that one attempt is over.
-    private static async Task<WebApplication> Start(string home, int port, RemoteListenerOptions? listener = null)
+    private static async Task<WebApplication> Start(string home, int port, RemoteListenerOptions? listener = null, Stopwatch? opening = null, ILoggerFactory? logs = null)
     {
         var app = await CallerHost.Start(n => n switch { "AW_SINDRI_HOME" => home, RemotePorts.Variable => port.ToString(CultureInfo.InvariantCulture), _ => null }, _token,
             more: services =>
             {
                 _ = services.AddHostedService<RemoteStart>().AddHostedService<BeforeApplicationStarted>();
+                _ = logs is null ? services : services.AddSingleton(logs);
                 if (listener is not null)
                 {
                     // why: the variable above always names a port; a test of "nobody named one" passes the listener its own options
                     _ = services.AddSingleton<IRemoteListener>(sp => new RemoteListener(sp.GetRequiredService<RemoteEndpointSource>(), sp, sp.GetRequiredService<TimeProvider>(), listener));
                 }
             });
+        opening?.Start();   // from here the host only has the port left to open
         await app.Services.GetServices<IHostedService>().OfType<RemoteStart>().Single().Opened;
         return app;
     }
@@ -179,6 +207,44 @@ public sealed class RemoteOnByDefaultTests
         public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task StoppedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    // The host's only logger: runs an action at the first error line that holds a text.
+    private sealed class AtLogLine(string text, Action then) : ILoggerFactory, ILogger
+    {
+        private int _seen;
+
+        public bool Seen => Volatile.Read(ref _seen) == 1;
+
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public void AddProvider(ILoggerProvider provider)
+        {
+        }
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Error;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel) && formatter(state, exception).Contains(text, StringComparison.Ordinal) && Interlocked.Exchange(ref _seen, 1) == 0)
+            {
+                then();
+            }
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+
+    // why: the failure names closedReason, so a red run on a CI machine says why the port stayed closed (#6234)
+    private static void AssertListening(JsonElement status)
+    {
+        var (enabled, listening, reason) = (status.GetProperty("enabled").GetBoolean(), status.GetProperty("listening").GetBoolean(), status.GetProperty("closedReason").GetString());
+        Assert.True(enabled && listening && reason is null, $"enabled {enabled}, listening {listening}, closedReason: {reason ?? "none"}");
     }
 
     private static async Task<JsonElement> Status(HttpClient owner) =>

@@ -50,6 +50,8 @@ Answer `200` (repeated requests too) or `202` while the agent starts:
 | `warning` | text or null, from L31 on: a start by the owner or the phone goes on with low memory or a nearly full disk and says so here |
 | `generation` | the seat's number after this call; it grows with each new session |
 
+**A lost agent, and an uncertain message (#6386).** An agent that Sindri lost and whose session is still there keeps the seat: a wake answers `SND-WAKE-001` with the launch, says what the person can do, and keeps the message in the queue. The seat is free when a finished scan no longer has the session; no scan, a failed scan or a timeout means "can't tell". `POST /sindri/boards/cards/{card}/reply/release` also takes the `requestId` of an uncertain wake, from the owner or the paired phone only; that message is never sent again.
+
 **Take a message back.** `POST /sindri/agents/wake/cancel` with `{requestId}`. Only the owner and the paired phone may call it. It works while the message waits, and answers `200` with `requestId`, `card` and the outcome `cancelled`.
 
 - It takes the same card lock as the delivery. So a message is delivered or taken back, never both.
@@ -57,7 +59,7 @@ Answer `200` (repeated requests too) or `202` while the agent starts:
 - A wake that comes again with the `requestId` of a message taken back sends nothing. It answers `cancelled`.
 - "Send now" on a waiting message is this call, then a wake with `when: now`, `expectSeat` and a new id. The app keeps the text until the second call has answered.
 
-The phone may make these calls. It has no button for `now`, `interrupt`, taking back or `effort` today. Who adds one posts its picture first.
+The phone may make these calls. It can take a waiting message back (`cancel`) when it holds the whole text. It has no button for `now`, `interrupt` or `effort` today. Who adds one posts its picture first.
 
 What the server does, in this order, under the card's lock (`CardAutomationGate`):
 
@@ -180,6 +182,8 @@ A new step agent has priority: when a workflow step starts on the card, the card
 | `reason` | one line in plain words |
 | `check` | for `needs-check`: `{what, found, question}` |
 
+A missing `recovery` and `null` both mean: no recovery. A reader accepts both. `conversation`, `nextAt` and `check` are written as `null` when they are empty.
+
 Words to show. All screens use these words:
 
 | `state` | Text |
@@ -207,9 +211,11 @@ A block declares its `effect` in its manifest:
 
 Default for a block without the field: `once`. A shell command (`command_gate`) is `once`, unless the node sets `effect: read`. Merge, push, open a PR, comment and Linear writes are `checked`. A model call is `read` with a cost: it counts against the run's budget again.
 
-Every block in the code and every step that needs it in a shipped template gets its `effect` in L3, the same PR that adds the field. A check fails when a shipped template has a `command_gate` step without `effect`. The work team does the same for each board workflow it brings into the repo, and never works around it with a retry node.
+The field comes first, on a node only. The words per block and the `effect` of each step in a shipped template come with L3's engine PR. Until that PR nothing acts on `effect`. The default `once` for every block is not yet a statement about that block: no page may say that a block asks the owner after a cut.
 
-A node may set `effect` too, beside `type` and `config`, not inside `config`. Before L3 no workflow file may hold the field: a node with an unknown field is refused today (`GraphNode.cs`, `JsonUnmappedMemberHandling.Disallow`). So `work` may merge its W2 before L3 and names each effect in the PR text. A small second PR adds the field right after L3. A build from before L3 can't read such a workflow, so going back past L3 needs the field taken out first.
+L3's engine PR gives every block in the code and every step that needs it in a shipped template its `effect`. A check fails when a shipped template has a `command_gate` step without `effect`. The work team does the same for each board workflow it brings into the repo, and never works around it with a retry node.
+
+A node may set `effect` too, beside `type` and `config`, not inside `config`. A workflow file may hold the field once the PR that adds it is on main. A build from before that PR refuses a node with an unknown field (`GraphNode.cs`, `JsonUnmappedMemberHandling.Disallow`). So going back past it needs the field taken out first. A `work` board workflow that merged before it names each effect in its PR text.
 
 How many steps would still ask, if they are cut in the middle? Counted by reading the 14 templates on main, 107 steps:
 
@@ -248,7 +254,15 @@ These rules hold for every change of the Mate's routes:
 6. The Rex session is looked up with the label of its own home, or the build breaks.
 
 New later, additive: `POST /sindri/mate/stop` (L5). A stopped Mate stays stopped.
-The first message of every terminal stream gets `startedBySindri` (boolean), in the first commit of L16. `mac` needs it for #6008. A client that does not find the field treats it as unknown.
+The first message of every terminal stream gets `startedBySindri` (boolean), in the first commit of L16. `mac` needs it for #6008. A client that does not find the field treats it as unknown. It says who started the session, nothing else: `true` does not mean that the size can change. A Rex block never changes its size.
+
+The same message has `resizable` (boolean). It comes from the same decision as the resize itself, so the two cannot drift apart. The phone reads it for "Fit to phone":
+
+| `resizable` | When | The phone |
+|---|---|---|
+| `true` | a `size` message resizes the window: a tmux session on Sindri's own server | "Fit to phone" works |
+| `false` | a `size` message would not change the session: a tmux server that Sindri did not create, a Rex block, or a session you may only watch | the button is off, with the line "This terminal keeps the size it has on your computer." |
+| missing | an older Sindri | the button stays as before |
 
 ## 8. Shared files
 
@@ -258,7 +272,7 @@ The same table is in all three packets. This is the original.
 |---|---|---|
 | `Infrastructure/Ledger/Migrations/00NN_*.sql` | the merger | Work with the name `00NN_<topic>.sql` in the PR text. Take the next free number only in the last commit before the merge. After the merge the file never changes, comments included. |
 | `Core/Views/ViewSchema.cs`, `ViewRowShapeTests.cs` | the merger | Take main's number plus 1 at the merge. Never two version steps in one PR. |
-| `*/PublicAPI.Unshipped.txt` | nobody | Merged by union. After a merge of main, build and fix what the analyzer names. |
+| `*/PublicAPI.Unshipped*.txt` | nobody | In `Aw.Sindri.Core` and `Aw.Sindri.Features`, a new line goes into your team's file: `PublicAPI.Unshipped.Engine.txt` (linux), `PublicAPI.Unshipped.Boards.txt` (work), `PublicAPI.Unshipped.Remote.txt` (mac). Merged by union. After a merge of main, build and fix what the analyzer names. |
 | `Host/SindriJsonContext.cs` | linux | Closed for new types from L0 on. New types go in the context of your area: `SindriBoardsJsonContext.cs` (work), `SindriRemoteJsonContext.cs` (mac), `SindriEngineJsonContext.cs` (linux). Until L0 is merged: linux only. |
 | `Core/Events/EventCatalog.cs`, `Core/SindriErrors.cs`, `Host/Mcp/FencePlan.cs`, `Ui/ViewModels/Labels.Actions.cs`, `Host/Commands/Usage.cs` | linux | Add your lines in a partial file of your area. If the class has none, make one. Touch the main file only with one line. |
 | `SindriApiContract.cs` | the merger | Take main's version plus 1 at the merge. |

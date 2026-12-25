@@ -17,7 +17,7 @@ namespace Aw.Sindri.Features.CodeIndexJobs;
 /// The 'code-index-embed' background service (code index spec §6.3): for each repo of the profile whose index has its embeddings layer pending, it starts an 'EmbedCodeIndex' job of key 'embed:&lt;repo&gt;'
 /// as itself, through the command chain, and keeps doing so until the layer is ok, so a repo is fully embedded without any HEAD move (a move leaves only the changed files' symbols pending). The job takes no heavy-job slot.
 /// Each repo is decided on its own by <see cref="EmbedDecision"/>. A repo whose last jobs failed is named in the summary, and the run stays ok: a model that is not there is a layer state, not a needs-you item.
-/// A tick reads the index status and the jobs once.
+/// A tick first deletes the index files nothing uses, then reads the index status and the jobs once.
 /// </summary>
 /// <param name="scopes">The profile's scope and the caller.</param>
 /// <param name="index">The code index: its status.</param>
@@ -34,7 +34,7 @@ internal sealed partial class CodeIndexEmbedService(CodeIndexJobScopes scopes, I
     /// <summary>What the service does, as GET /sindri/services says it.</summary>
     public const string Description = "Embeds the code-index chunks that are not embedded yet.";
 
-    /// <summary>Runs without a profile entry, every minute: a tick is one status read and one jobs read.</summary>
+    /// <summary>Runs without a profile entry, every minute: a tick is one sweep of old index files, one status read and one jobs read.</summary>
     internal static BuiltInService BuiltIn { get; } = new(ServiceId, new Cadence(TimeSpan.FromMinutes(1)), Description);
 
     public ServiceName Identity() => ServiceId;
@@ -49,7 +49,7 @@ internal sealed partial class CodeIndexEmbedService(CodeIndexJobScopes scopes, I
             return scope.IsError && scope.Error.Code != SindriErrors.ProfileMissing.Code ? scope.Error : ScheduledResult.Quiet;
         }
 
-        var status = await index.Status(scope.Value, cancellationToken).ConfigureAwait(false);
+        var status = await SweptStatus(scope.Value, cancellationToken).ConfigureAwait(false);
         var embeds = await jobs.List(state: null, IndexJobs.EmbedKind, cancellationToken).ConfigureAwait(false);
         if (status.IsError || embeds.IsError)
         {
@@ -58,6 +58,13 @@ internal sealed partial class CodeIndexEmbedService(CodeIndexJobScopes scopes, I
 
         var swept = await Sweep(status.Value, embeds.Value, cancellationToken).ConfigureAwait(false);
         return swept.IsError ? swept.Error : new ScheduledResult(swept.Value.Started.Count == 0 && swept.Value.Failing.Count == 0, Summary(swept.Value.Started, swept.Value.Failing));
+    }
+
+    // the files go here, and not only after a publish: a file a reader held then, or one a crash or a restart left, goes on a later tick (issue 6149)
+    private async ValueTask<Result<StatusAnswer>> SweptStatus(CodeIndexScope scope, CancellationToken cancellationToken)
+    {
+        var removed = await index.SweepFiles(scope, cancellationToken).ConfigureAwait(false);
+        return removed.IsError ? removed.Error : await index.Status(scope, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<Sweeps>> Sweep(StatusAnswer status, IReadOnlyList<JobRow> embeds, CancellationToken cancellationToken)
@@ -115,7 +122,7 @@ internal sealed partial class CodeIndexEmbedService(CodeIndexJobScopes scopes, I
     // The ended jobs that count as tries, newest first, each read as an attempt: a pending job is "no progress" when it ended with no more vectors than the job before it.
     private static List<EmbedAttempt> Attempts(List<JobRow> mine)
     {
-        var finished = IndexJobs.Tries(mine.Where(static j => j.State is JobState.Failed or JobState.Succeeded)).Take(RecentRuns + 1).ToList();
+        var finished = IndexBuildTries.Of(mine.Where(static j => j.State is JobState.Failed or JobState.Succeeded)).Take(RecentRuns + 1).ToList();
         var attempts = new List<EmbedAttempt>();
         for (var i = 0; i < Math.Min(finished.Count, RecentRuns); i++)
         {

@@ -22,6 +22,8 @@
 # own, so they don't queue behind the builds of an agent session. A pass run by hand in a session does: one heavy job at a
 # time per session. All still share the computer's slots (one for the whole-solution build, the light ones for a test
 # project). heavy gives up after 90 minutes, then this ends with exit 75 and the next run tries again.
+# A part of full-run.json with "each" takes a heavy entry per item and gives the slot back in between: the style check
+# runs project by project in a light slot, so a big build never waits for all of it (#6254).
 #
 # One pass builds the newest origin/main. It built: main-builds moves to it, forward only and never forced. Then it runs the
 # tests of the projects that changed (with all that reference them; a change to a shared build file runs all). A change in
@@ -66,6 +68,9 @@
 set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO=$(dirname "$HERE") GITHUB="" STATE_ISSUE=6031
+# affected: the test projects a change can reach
+# shellcheck source=ci/affected-tests.sh
+. "$HERE/ci/affected-tests.sh" || exit 75 # without it a pass would test nothing and say green
 MIN_FREE_GB=10
 STATE_DIR=${AW_STATE_DIR:-$HOME/.agentic-workflow}
 W=$STATE_DIR/main-watch
@@ -140,6 +145,19 @@ fi
 # the timer's runs are heavy sessions of their own, however they were started. The jobs they start don't inherit it.
 case "$MODE" in tick | full) export AW_HEAVY_SESSION_PID=$$ ;; esac
 JOB=(env -u AW_HEAVY_SESSION_PID)
+# "${LIMITED[@]}" <minutes>m <command>: the time limit of a step, inside its heavy entry so that waiting doesn't count.
+# 124: it ran into the limit; timeout alone answers 137 when it had to KILL. The step has a process group of its own, so
+# that all of it can be stopped without stopping this shell (set -m, which also keeps the step open to interrupts).
+# The whole group goes at the limit, and when heavy ends the job: heavy signals only its own group, and it KILLs that
+# 5 s after TERM, so end() has less than that.
+# shellcheck disable=SC2016
+LIMITED=(bash -c 'set -m; timeout -k 30 "$0" "$@" & p=$!; set +m
+end() { trap "" TERM INT HUP; kill -TERM -- -$p; for i in {1..15}; do kill -0 -- -$p || break; sleep 0.1; done; kill -KILL -- -$p; exit 143; }
+trap "end 2> /dev/null" TERM INT HUP
+wait $p; rc=$?
+[ $rc != 137 ] || ! awk -v s=$SECONDS -v m="${0%m}" "BEGIN { exit !(s >= m * 60) }" || rc=124
+[ $rc != 124 ] || kill -KILL -- -$p 2> /dev/null
+exit $rc')
 for c in git jq gh flock; do command -v "$c" > /dev/null || die "$c is missing"; done
 
 # Neither git nor gh, nor anything they leave running, keeps the lock; a call over the network has a time limit.
@@ -175,9 +193,17 @@ mkdir -p "$W/stubs" "$W/outbox" || die "can't make $W"
 # the clone's main folder, also when --repo is a worktree of it: only git's own commands run there, never a checkout
 REPO=$(dirname "$(git -C "$REPO" rev-parse --path-format=absolute --git-common-dir)") || die "$REPO is no git repository"
 # no model and no GitHub call can come from a test: these names fail at once
+real_claude=$(command -v claude) || real_claude=
 for c in claude codex cursor-agent agy gh; do
   printf '#!/bin/sh\necho "main-watch stub: %s is off" >&2\nexit 97\n' "$c" > "$W/stubs/$c" && chmod +x "$W/stubs/$c"
 done
+# why: mods.test.sh checks the mods with "claude plugin validate|test", which call no model. Only these two go through, and
+# only with a HOME that exists and isn't the owner's, also not through a link
+if [ -n "$real_claude" ] && [ "$real_claude" != "$W/stubs/claude" ]; then
+  # shellcheck disable=SC2016  # the stub reads its own arguments
+  printf '#!/bin/sh\ncase "$1 $2" in\n  "plugin validate" | "plugin test") [ ! -d "$HOME" ] || [ "$HOME" -ef %s ] || exec env -u CLAUDE_CONFIG_DIR -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u CLAUDE_CODE_OAUTH_TOKEN %s "$@" ;;\nesac\necho "main-watch stub: claude is off" >&2\nexit 97\n' \
+    "$(printf %q "$HOME")" "$(printf %q "$real_claude")" > "$W/stubs/claude"
+fi
 
 # --- what is posted: it waits in the outbox until both steps went through ---
 # the repo is public: no path of this computer in anything posted
@@ -312,7 +338,7 @@ out_of_space() { # log
 free_gb() { df -Pk "$W" | awk 'NR == 2 { print int($4 / 1048576) }'; }
 need_disk() {
   [ "$(free_gb)" -ge "$MIN_FREE_GB" ] && return 0
-  [ ! -d "$TREE" ] || { say "low disk: cleaning the loop's own build" >&2; (cd "$TREE" && AW_HEAVY_STATUS_FD=3 "$HEAVY" --light dotnet clean AgenticWorkflow.slnx -c Release 3>&2 > /dev/null 2>&1 9>&-); }
+  [ ! -d "$TREE" ] || { say "low disk: cleaning the loop's own build" >&2; (cd "$TREE" && AW_HEAVY_STATUS_FD=3 "$HEAVY" --light "${LIMITED[@]}" 15m dotnet clean AgenticWorkflow.slnx -c Release 3>&2 > /dev/null 2>&1 9>&-); }
   local free; free=$(free_gb)
   [ "$free" -ge "$MIN_FREE_GB" ] || fault "$free GB free on the disk, $MIN_FREE_GB needed"
 }
@@ -389,11 +415,12 @@ run() {
   need_disk
   (cd "$TREE" && PATH="$W/stubs:$PATH" "$@") > "$log" 2>&1 < /dev/null 9>&-
 }
+BUILD_LIMIT=45m # of a build, of the whole solution or of one project
 LOCKED=-p:RestoreLockedMode=true # else a stale packages.lock.json is rewritten and the build passes
 # build <log> [more arguments]: 0 built, 1 it did not build (BUILD_RC)
 build() {
   local rc
-  run "$1" "$HEAVY" --expensive "${JOB[@]}" dotnet build AgenticWorkflow.slnx -c Release -warnaserror "$LOCKED" "${@:2}" && return 0
+  run "$1" "$HEAVY" --expensive "${JOB[@]}" "${LIMITED[@]}" "$BUILD_LIMIT" dotnet build AgenticWorkflow.slnx -c Release -warnaserror "$LOCKED" "${@:2}" && return 0
   rc=$?
   BUILD_RC=$rc
   ! machine_fault "$rc" "$1" || fault "the build of main ended with $rc"
@@ -421,7 +448,7 @@ test_project() {
   mkdir -p "$out/ctrf"
   # not through shm-tmp.sh: it sets a long TMPDIR of its own over ours
   [ ! -f "$TREE/scripts/ci/tmp-leak-check.sh" ] || wrap=(env "TMPDIR=$TEST_TMP" bash scripts/ci/tmp-leak-check.sh --)
-  run "$out/test.log" "$HEAVY" --light "${JOB[@]}" timeout 45m "${wrap[@]}" dotnet test --project "$dir" -c Release "$LOCKED" \
+  run "$out/test.log" "$HEAVY" --light "${JOB[@]}" "${LIMITED[@]}" 45m "${wrap[@]}" dotnet test --project "$dir" -c Release "$LOCKED" \
     --filter-not-trait Lane=heavy --ignore-exit-code 8 --results-directory "$out/ctrf" --report-xunit-ctrf
   rc=$?
   echo "$rc" > "$out/rc"
@@ -454,14 +481,36 @@ name_crashes() { # log of the bash suites
     else echo "($s ended with $code)"; fi
   done
 }
+# each_item <name> <outdir> <slot> <minutes> <command> <list command>: a part with "each" (#6254). Its command runs once
+# per line that the list command prints, as "$1", and every time in a heavy entry of its own: the slot is free in between,
+# so no other job waits for the whole part. One log, with a "  failed: <item>" line per item that did not pass. The answer
+# is 0, 1 when an item failed, or the code of the item that ended with a fault of the computer (no item starts after it).
+each_item() {
+  local name=$1 out=$2 slot=$3 limit=$4 cmd=$5 items item one rc=0 n=0
+  : > "$out/$name.log"
+  items=$(cd "$TREE" && bash -c "$6" 2>> "$out/$name.log" < /dev/null) || { echo "the list of $name could not be made" >> "$out/$name.log"; return 2; }
+  while IFS= read -r item; do
+    [ -n "$item" ] || continue
+    n=$((n + 1))
+    run "$out/$name.item" "$HEAVY" "--$slot" "${JOB[@]}" "${LIMITED[@]}" "${limit}m" bash -c "$cmd" "$name" "$item"; one=$?
+    { echo "== $item"; cat "$out/$name.item"; } >> "$out/$name.log"
+    # a format run that printed errors and left with 0 has happened
+    if [ "$name" = format ] && [ "$one" = 0 ]; then ! grep -q ' error ' "$out/$name.item" || one=log; fi
+    [ "$one" != 0 ] || continue
+    if [ "$one" != log ] && machine_fault "$one" "$out/$name.item"; then return "$one"; fi
+    echo "  failed: $item" >> "$out/$name.log"; rc=1
+  done <<< "$items"
+  [ "$n" -gt 0 ] || { echo "the list of $name is empty" >> "$out/$name.log"; return 2; }
+  return "$rc"
+}
 script_part() {
-  local name=$1 out=$2 rc cmd slot failed s i=0; shift 2
+  local name=$1 out=$2 rc cmd slot limit failed each s i=0; shift 2
   mkdir -p "$out"
   cmd=$(part_field "$name" run) slot=$(part_field "$name" slot)
   if [ "$name" = bash-suites ] && [ $# -gt 0 ] && ! printf '%s\n' "$@" | grep -q '^('; then
     for s in "$@"; do # only the suites that failed, each in the runner's own sandbox
       i=$((i + 1))
-      run "$out/$i.run" "$HEAVY" --light "${JOB[@]}" bash scripts/ci/bash-tests.sh --run-one ser "$s" "$out" "$i"
+      run "$out/$i.run" "$HEAVY" --light "${JOB[@]}" "${LIMITED[@]}" 45m bash scripts/ci/bash-tests.sh --run-one ser "$s" "$out" "$i"
       rc=$(cat "$out/$i.rc" 2> /dev/null)
       [ "$rc" != 0 ] || { echo "$s" >> "$out/suites-passed"; continue; }
       ! machine_fault "${rc:-137}" "$out/$i.log" || fault "the suite $s ended with ${rc:-no result}"
@@ -470,8 +519,12 @@ script_part() {
     return
   fi
   [ -n "$cmd" ] || { echo "(no such part in full-run.json)"; return; }
-  run "$out/$name.log" "$HEAVY" "--${slot:-light}" "${JOB[@]}" bash -c "$cmd"
+  limit=$(part_field "$name" minutes) each=$(part_field "$name" each)
+  if [ -n "$each" ]; then each_item "$name" "$out" "${slot:-light}" "${limit:-45}" "$cmd" "$each"
+  else run "$out/$name.log" "$HEAVY" "--${slot:-light}" "${JOB[@]}" "${LIMITED[@]}" "${limit:-45}m" bash -c "$cmd"; fi
   rc=$?
+  # out of time says nothing about main: neither a failure nor a pass
+  [ "$rc" != 124 ] || fault "the part $name ran into its time limit of ${limit:-45} minutes"
   forgot "$name"
   # a format run that printed errors and left with 0 has happened
   if [ "$name" = format ] && [ "$rc" = 0 ] && grep -q ' error ' "$out/$name.log"; then rc=log; fi
@@ -484,43 +537,6 @@ script_part() {
   echo "${failed:-(the run ended with $rc)}"
   # the leak check only prints its finding when a suite failed too: it must not pass with that suite's second run
   ! grep -q '^tmp-leak-check:' "$out/$name.log" || echo "(left temp files)"
-}
-
-# The test projects that the changes between two commits can reach, one directory a line. The tree stands at the newer one.
-affected() { # base head
-  local file all="" changed=" " d
-  while IFS= read -r file; do
-    case "$file" in
-      Directory.* | global.json | nuget.config | .editorconfig | BannedSymbols* | *.slnx | tests/fixtures/* | tests/*.props | src/*.props) all=1 ;;
-      src/* | tests/*)
-        d=$(dirname "$file")
-        while [ "$d" != . ] && ! compgen -G "$TREE/$d/*.csproj" > /dev/null; do d=$(dirname "$d"); done
-        if [ "$d" = . ]; then all=1; else changed="$changed$d "; fi ;;
-    esac
-  done < <(git -C "$TREE" diff --name-only "$1" "$2")
-  local t
-  for t in "$TREE"/tests/*.Tests; do
-    [ -d "$t" ] || continue
-    t=${t#"$TREE"/}
-    if [ -n "$all" ] || reaches "$t" "$changed"; then echo "$t"; fi
-  done
-}
-reaches() { # project dir, " changed dirs ": it, or one it references, changed
-  local queue=("$1") seen=" " d proj ref
-  while [ ${#queue[@]} -gt 0 ]; do
-    d=${queue[0]} queue=("${queue[@]:1}")
-    case "$seen" in *" $d "*) continue ;; esac
-    seen="$seen$d "
-    case "$2" in *" $d "*) return 0 ;; esac
-    for proj in "$TREE/$d"/*.csproj; do
-      [ -f "$proj" ] || continue
-      while IFS= read -r ref; do
-        ref=$(realpath -m "$TREE/$d/${ref//\\//}")
-        queue+=("$(dirname "${ref#"$(realpath -m "$TREE")"/}")")
-      done < <(sed -n 's/.*<ProjectReference Include="\([^"]*\)".*/\1/p' "$proj")
-    done
-  done
-  return 1
 }
 
 # rerun <sha> <part> <items file> <outdir>: runs only that part at that commit, and sorts the items into <outdir>/failed,
@@ -556,7 +572,7 @@ rerun() {
   fi
   # a project that a commit before the head doesn't have has none of the items; at the head that proves nothing
   [ -d "$TREE/$2" ] || { [ "$1" = "$HEAD_SHA" ] || cp "$3" "$out/absent"; return 0; }
-  run "$out/build.log" "$HEAVY" --light "${JOB[@]}" dotnet build "$2" -c Release -warnaserror "$LOCKED" || rc=$?
+  run "$out/build.log" "$HEAVY" --light "${JOB[@]}" "${LIMITED[@]}" "$BUILD_LIMIT" dotnet build "$2" -c Release -warnaserror "$LOCKED" || rc=$?
   if [ "$rc" != 0 ]; then
     ! machine_fault "$rc" "$out/build.log" || fault "the build of $2 ended with $rc"
     return 1
@@ -889,6 +905,22 @@ publish_tag() {
   say "good: $tag on ${sha:0:12}"
 }
 
+# Open issues without a row in docs/teams/ownership.tsv: their numbers, never their titles (text from strangers), go to State
+# of main, each number once. It reports on the issues, not on main: nothing here is red, and a failure says nothing and is
+# tried again on the next pass.
+ownerless_note() {
+  local dir=$W/ownership told=$W/ownerless.told new
+  mkdir -p "$dir" || return 0
+  # main's own script and table, so a row merged since this clone's checkout counts
+  git -C "$REPO" show "$HEAD_SHA:docs/teams/check-ownership.py" > "$dir/check-ownership.py" 2> /dev/null || return 0
+  git -C "$REPO" show "$HEAD_SHA:docs/teams/ownership.tsv" > "$dir/ownership.tsv" 2> /dev/null || return 0
+  new=$(timeout 150 python3 -I "$dir/check-ownership.py" 2> /dev/null 9>&- | sed -n 's/^error: open issue without an owner: #\([0-9]*\) .*/\1/p' \
+    | grep -vxF -f <(cat "$told" 2> /dev/null; echo none))
+  [ -n "$new" ] || return 0
+  printf 'Team: linux | news\n\nOpen issues without a row in docs/teams/ownership.tsv: %s\n' "$(sed 's/^/#/' <<< "$new" | paste -sd ' ')" > "$dir/note.md"
+  ! gh issue comment "$STATE_ISSUE" -R "$GITHUB" --body-file "$dir/note.md" > /dev/null 2>&1 || echo "$new" >> "$told"
+}
+
 # --- one pass ---
 pass() {
   local unsent=0
@@ -901,6 +933,7 @@ pass() {
   newest_main
   if [ "$HEAD_SHA" = "$(cat "$W/seen" 2> /dev/null)" ]; then
     [ ! -f "$W/unpushed" ] || publish "$(cat "$W/unpushed")" || unsent=2
+    ownerless_note
     exit "$unsent"
   fi
 
@@ -974,6 +1007,7 @@ pass() {
   echo "$HEAD_SHA" > "$W/seen"
   no_fault pass
   flush_outbox || unsent=2
+  ownerless_note
   exit "$unsent"
 }
 
@@ -1107,7 +1141,7 @@ full_run() {
   no_fault full
   flush_outbox || unsent=2
   checkout "$HEAD_SHA"
-  (cd "$TREE" && AW_HEAVY_STATUS_FD=3 "$HEAVY" --light dotnet clean AgenticWorkflow.slnx -c Release 3>&2 > "$LOGS/clean.log" 2>&1 9>&-)
+  (cd "$TREE" && AW_HEAVY_STATUS_FD=3 "$HEAVY" --light "${LIMITED[@]}" 15m dotnet clean AgenticWorkflow.slnx -c Release 3>&2 > "$LOGS/clean.log" 2>&1 9>&-)
   exit "$unsent"
 }
 

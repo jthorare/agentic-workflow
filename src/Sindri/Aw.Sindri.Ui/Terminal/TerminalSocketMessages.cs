@@ -165,7 +165,7 @@ internal static class TerminalSocketMessages
             var root = doc.RootElement;
             return (root.TryGetProperty("t", out var t) ? t.GetString() : null) switch
             {
-                "ready" => unknown with { Kind = TerminalServerKind.Ready, ReadOnly = root.TryGetProperty("readOnly", out var readOnly) && readOnly.ValueKind == JsonValueKind.True },
+                "ready" => unknown with { Kind = TerminalServerKind.Ready, ReadOnly = Flag(root, "readOnly") is true, StartedBySindri = Flag(root, "startedBySindri"), Resizable = Flag(root, "resizable") },
                 "ping" => unknown with { Kind = TerminalServerKind.Ping },
                 "frame" => Frame(root),
                 _ => unknown,
@@ -176,6 +176,10 @@ internal static class TerminalSocketMessages
             return unknown;
         }
     }
+
+    // null when the message does not say, or says something that is no boolean
+    private static bool? Flag(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False ? value.GetBoolean() : null;
 
     private static TerminalServerMessage Frame(JsonElement root)
     {

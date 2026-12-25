@@ -31,9 +31,11 @@
     <!-- The iPhone head's screens with made-up data. That project builds only on a Mac; these files have no iPhone type. -->
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneFixtures.cs" Link="Shared/PhoneFixtures.cs" />
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/MateFixtures.cs" Link="Shared/MateFixtures.cs" />
+    <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/WallFixtures.cs" Link="Shared/WallFixtures.cs" />
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneCardFixtures.cs" Link="Shared/PhoneCardFixtures.cs" />
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/StillClock.cs" Link="Shared/StillClock.cs" />
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneQuestionFixtures.cs" Link="Shared/PhoneQuestionFixtures.cs" />
+    <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/YesOwner.cs" Link="Shared/YesOwner.cs" />
   </ItemGroup>
 
   <!-- Our own rules (AW1001 to AW1009) for those screens, so a break of one is red here and not first on the Mac (issue 6040).

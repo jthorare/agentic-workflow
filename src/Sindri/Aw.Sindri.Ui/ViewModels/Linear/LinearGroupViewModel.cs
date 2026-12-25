@@ -14,6 +14,20 @@ internal sealed class LinearGroupViewModel(string heading) : ObservableObject
     /// <summary>The loaded rows.</summary>
     public ObservableCollection<LinearIssueRowViewModel> Rows { get; } = [];
 
+    /// <summary>The rows the list draws: the loaded ones the since-you-looked card does not show.</summary>
+    public ObservableCollection<LinearIssueRowViewModel> ShownRows { get; } = [];
+
+    /// <summary>True when the card shows a loaded row of the group, so the group draws fewer than it counts.</summary>
+    public bool HasAbove => Rows.Count > ShownRows.Count;
+
+    /// <summary>Where the rows the group doesn't draw are.</summary>
+    public string AboveText => IsAllAbove ? Labels.LinearAllAbove : HasAbove ? Labels.LinearSomeAbove(Rows.Count - ShownRows.Count) : string.Empty;
+
+    /// <summary>True when the card shows every loaded row of the group: the group says where they are.</summary>
+    public bool IsAllAbove => Rows.Count > 0 && ShownRows.Count == 0;
+
+    private HashSet<string> _above = new(StringComparer.Ordinal);
+
     /// <summary>The line shown while the group has no row; empty when it says nothing.</summary>
     public string Empty { get; private set => Set(ref field, value); } = string.Empty;
 
@@ -28,6 +42,7 @@ internal sealed class LinearGroupViewModel(string heading) : ObservableObject
     {
         Patch.To(Rows, rows);
         (Count, Empty) = (Labels.LinearGroupCount(total, rows.Count), rows.Count == 0 ? empty : string.Empty);
+        Fit();
         OnChanged(nameof(IsVisible));
     }
 
@@ -38,6 +53,7 @@ internal sealed class LinearGroupViewModel(string heading) : ObservableObject
     {
         Patch.To(Rows, [.. Rows, .. more.Where(r => !Rows.Contains(r))]);
         Count = Labels.LinearGroupCount(total, Rows.Count);
+        Fit();
         OnChanged(nameof(IsVisible));
     }
 
@@ -49,6 +65,22 @@ internal sealed class LinearGroupViewModel(string heading) : ObservableObject
         Count = string.Empty;
     }
 
+    /// <summary>Leaves these issues out of what the list draws; they stay loaded and counted.</summary>
+    /// <param name="keys">The issues the card shows.</param>
+    internal void Hide(IEnumerable<string> keys)
+    {
+        _above = new HashSet<string>(keys, StringComparer.Ordinal);
+        Fit();
+    }
+
     /// <summary>Shows the group before its first answer: nothing, and no line.</summary>
     internal void Clear() => Show([], total: 0, empty: string.Empty);
+
+    private void Fit()
+    {
+        Patch.To(ShownRows, [.. Rows.Where(r => !_above.Contains(r.Key))]);
+        OnChanged(nameof(IsAllAbove));
+        OnChanged(nameof(HasAbove));
+        OnChanged(nameof(AboveText));
+    }
 }

@@ -31,6 +31,11 @@ public interface IWorktreeInspector
     /// <returns>True when it has; false for a folder that is gone, is empty or lost its '.git'.</returns>
     public bool HasGit(string path) => FolderExists(path);
 
+    /// <summary>Why the folder is a tree 'git worktree add' has not finished, or never will (issue 6016): such a tree is not handed out.</summary>
+    /// <param name="path">The worktree's absolute path.</param>
+    /// <returns>The reason with what to do, or null for a finished tree and for a folder that is no linked worktree.</returns>
+    public string? HalfMade(string path) => null;
+
     /// <summary>What the worktree is like now.</summary>
     /// <param name="worktree">The tracked record.</param>
     /// <param name="cancellationToken">Cancels the git calls.</param>

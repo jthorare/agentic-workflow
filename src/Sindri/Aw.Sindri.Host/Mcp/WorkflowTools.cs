@@ -160,7 +160,7 @@ internal static partial class WorkflowTools
             ["run"] = ContextTools.Property("string", "The ended run to start from, '<slug>@<revision>:<occurrence>'"),
             ["from"] = ContextTools.Property("string", "The node id of the step to run first again"),
             ["input"] = ContextTools.Property("object", "A JSON object that replaces the step's stored input (the engine does not read it yet)"),
-            ["continue"] = ContextTools.Property("boolean", "Finish an interrupted or lost agent step on its saved worktree and branch instead of starting it over. Refused (SND-GRAPH-136) while its session may still run"),
+            ["continue"] = ContextTools.Property("boolean", "Finish an interrupted, lost or idle agent step on its saved worktree and branch instead of starting it over. Refused (SND-GRAPH-136) while its session may still run"),
         }, required: ["run", "from"]),
         Annotations = Write(),
     };
@@ -215,14 +215,14 @@ internal static partial class WorkflowTools
     {
         Name = Test,
         Description = "Start a test run of a workflow's newest saved revision (revision names another) after it passes the activation checks. The workflow may be off. Nothing real is sent or written: notifications, items, writes and agents are recorded as 'would have' rows. "
-            + "It answers the run at once (mode 'test'); read it with workflow_run_get. A session may not turn on withModel or withAgents (they spend the owner's usage; SND-AUTH-002). Picking a real event and pinning outputs are not built yet.",
+            + "It answers the run at once (mode 'test'); read it with workflow_run_get. withModel and withAgents spend the owner's usage. Picking a real event and pinning outputs are not built yet.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["slug"] = ContextTools.Property("string", SlugText),
             ["revision"] = ContextTools.Property("integer", "A saved revision to test; the newest when left out", minimum: 1),
             ["trigger"] = ContextTools.Property("object", "The trigger payload the test hands the workflow, a JSON object; empty when left out"),
-            ["withModel"] = ContextTools.Property("boolean", "True to let 'prompt' steps call the model for real (owner only)"),
-            ["withAgents"] = ContextTools.Property("boolean", "True to let 'run_agent' steps start a real agent in the sandbox (owner only)"),
+            ["withModel"] = ContextTools.Property("boolean", "True to let 'prompt' steps call the model for real (spends the owner's usage)"),
+            ["withAgents"] = ContextTools.Property("boolean", "True to let 'run_agent' steps start a real agent in the sandbox (spends the owner's usage)"),
         }, required: ["slug"]),
         Annotations = Write(),
     };

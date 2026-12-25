@@ -15,7 +15,7 @@ internal sealed class AgentLaunchWaiting(ILauncher launcher, AgentRuntimeOptions
     /// <summary>Launches, asking again while the cap is full.</summary>
     /// <param name="request">The launch.</param>
     /// <param name="cancellationToken">Cancels the launch and the wait.</param>
-    /// <returns>The launcher's answer; null when the slice ended with the cap still reached.</returns>
+    /// <returns>The launcher's answer; a resource wait when the slice ended and it still waits.</returns>
     public async Task<LaunchResult?> Launch(LaunchRequest request, CancellationToken cancellationToken)
     {
         for (var waited = TimeSpan.Zero; ; waited += options.SlotRetry)
@@ -29,7 +29,7 @@ internal sealed class AgentLaunchWaiting(ILauncher launcher, AgentRuntimeOptions
             await recorder.Waiting(request, failed, cancellationToken).ConfigureAwait(false);   // idempotent: the first wait is the one recorded
             if (waited + options.SlotRetry > options.SlotSlice)
             {
-                return null;
+                return result;
             }
 
             await Task.Delay(options.SlotRetry, cancellationToken).ConfigureAwait(false);

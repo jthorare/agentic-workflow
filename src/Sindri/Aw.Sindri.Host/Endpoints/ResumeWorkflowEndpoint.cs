@@ -7,7 +7,7 @@ using Aw.Sindri.Features.WorkflowResume;
 
 namespace Aw.Sindri.Host.Endpoints;
 
-/// <summary>POST /sindri/workflow-runs/{run}/nodes/{node}/resume (issue 5252): owner-only exact-once resume of a waiting 'ask_owner' node.</summary>
+/// <summary>POST /sindri/workflow-runs/{run}/nodes/{node}/resume (issue 5252): exact-once resume of a waiting 'ask_owner' node, by a person or an agent session.</summary>
 internal static class ResumeWorkflowEndpoint
 {
     internal static RouteGroupBuilder MapResumeWorkflow(this RouteGroupBuilder group)
@@ -19,7 +19,9 @@ internal static class ResumeWorkflowEndpoint
             IService<ResumeWorkflowRequest, ResumeWorkflowResponse> service,
             CancellationToken ct) =>
         {
-            var request = ParseRequest(run, node, body);
+            var request = string.IsNullOrWhiteSpace(body?.Note)
+                ? ParseRequest(run, node, body)
+                : SindriErrors.InvalidInput.With("resume takes no 'note'; nothing was sent (fix: POST .../answer with the note)");
             return request.IsError
                 ? ((Result<ResumeWorkflowResponse>)request.Error).ToHttpResult()
                 : (await service.Handle(request.Value, ct).ConfigureAwait(false)).ToHttpResult();

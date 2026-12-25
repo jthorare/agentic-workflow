@@ -9,7 +9,7 @@ using Aw.Sindri.Core.Secrets;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Infrastructure.Launch;
-using Aw.Sindri.Infrastructure.Sessions;
+using Aw.Sindri.Infrastructure.Processes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -123,7 +123,7 @@ public static class PlatformSandboxServiceCollectionExtensions
             });
     }
 
-    // The human-only verbs' ports: 'sandbox exec' and 'sandbox login'.
+    // The verbs' ports: 'sandbox exec' and 'sandbox login'.
     private static IServiceCollection AddSandboxVerbs(this IServiceCollection services, Func<string, string?> environment) => services
         .AddSingleton<ISandboxExec>(sp => ExecFor(sp, environment))
         .AddSingleton<ISandboxLogin>(sp => new SandboxLoginRunner(sp.GetRequiredService<SindriSettings>().Home, environment));

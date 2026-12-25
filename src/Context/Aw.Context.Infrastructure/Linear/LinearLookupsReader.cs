@@ -11,6 +11,7 @@ namespace Aw.Context.Infrastructure.Linear;
 internal sealed class LinearLookupsReader(LinearClient client, TimeSpan deadline, TimeProvider clock)
 {
     private const int MaxTeams = 50;
+    private const int TotalDeadlines = 4;   // why: 50 teams are 7 pages; all of them together end after this many page deadlines, so the tick stays bounded
 
     /// <summary>Reads every team the settings name (every team the key sees when they name none).</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
@@ -20,7 +21,7 @@ internal sealed class LinearLookupsReader(LinearClient client, TimeSpan deadline
         var teams = client.Settings.Teams;
         var list = new LinearList<LinearLookupsData, LinearLookupsTeam>("Lookups", teams.Count > 0 ? LinearFilters.TeamKeys(teams) : null, MaxTeams, static d => d.Teams);
         var started = clock.GetTimestamp();
-        var nodes = await client.Pages(list, () => deadline - clock.GetElapsedTime(started), cancellationToken).ConfigureAwait(false);
+        var nodes = await client.Pages(list, () => PageDeadline(started), cancellationToken).ConfigureAwait(false);
         if (nodes.IsError)
         {
             return nodes.Error;
@@ -28,6 +29,12 @@ internal sealed class LinearLookupsReader(LinearClient client, TimeSpan deadline
 
         var now = clock.GetUtcNow();
         return nodes.Value.Select(t => Team(t, now)).OfType<LinearTeamLookups>().ToList();
+    }
+
+    private TimeSpan PageDeadline(long started)
+    {
+        var left = (deadline * TotalDeadlines) - clock.GetElapsedTime(started);
+        return left < deadline ? left : deadline;
     }
 
     /// <summary>Reads the workspace's URL key.</summary>

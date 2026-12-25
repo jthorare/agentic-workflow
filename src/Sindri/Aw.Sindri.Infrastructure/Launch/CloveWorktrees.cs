@@ -7,6 +7,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Workflow;
+using Aw.Sindri.Infrastructure.Worktrees;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
@@ -91,15 +92,16 @@ internal sealed class CloveWorktrees(IWorktrees git, string clove = "clove") : I
     /// <summary>Why the clone must stay: uncommitted or untracked files, or (unless <paramref name="allowUnpushed"/> is true because HEAD matched a merged PR's head commit) commits no remote branch has. Null when it can go.</summary>
     private static async Task<Error?> Unsafe(string path, bool allowUnpushed, CancellationToken cancellationToken)
     {
-        var status = await GitProcess.Run(path, ["--no-optional-locks", "status", "--porcelain", "--untracked-files=all"], cancellationToken, hardened: true).ConfigureAwait(false);
+        var status = await GitProcess.RunKeepingSystemConfig(path, ["--no-optional-locks", "status", "--porcelain", "--untracked-files=all"], cancellationToken).ConfigureAwait(false);
         if (status.Exit != 0)
         {
             return SindriErrors.WorktreeGitFailed.With($"{path} is not a git worktree, or its status can't be read: {Reason(status)}");
         }
 
-        if (status.Output.Length > 0)
+        var dirty = status.Output.Length > 0 ? Dirty(path, "it has uncommitted or untracked files") : null;
+        if (await WorktreeUnfinished.Judge(path, dirty, cancellationToken).ConfigureAwait(false) is { } kept)
         {
-            return Dirty(path, "it has uncommitted or untracked files");
+            return kept;
         }
 
         if (allowUnpushed)

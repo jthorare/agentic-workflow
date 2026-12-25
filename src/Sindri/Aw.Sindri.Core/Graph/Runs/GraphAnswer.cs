@@ -10,6 +10,9 @@ namespace Aw.Sindri.Core.Graph.Runs;
 /// <param name="By">Who answers: the caller's actor: 'human:&lt;client&gt;', 'session:launch:&lt;launch id&gt;' or 'session:&lt;client&gt;'.</param>
 public sealed record GraphAnswer(WorkflowRunId Run, NodeId Node, string? Text, string? Choice, string By)
 {
+    /// <summary>Words kept beside the answer, or null. A note is never an answer by itself.</summary>
+    public string? Note { get; init; }
+
     /// <summary>The item inside a 'for_each' body the answer is for, or null for a node outside a loop.</summary>
     public int? Item { get; init; }
 
