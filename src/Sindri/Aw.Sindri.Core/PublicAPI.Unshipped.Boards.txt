@@ -191,3 +191,7 @@ const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Branch = "branch" -> st
 const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Command = "command" -> string!
 const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Choice = "choice" -> string!
 const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Logins = "logins" -> string!
+Aw.Sindri.Core.Events.HomeRowChanged.Since.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Events.HomeRowChanged.Since.init -> void
+Aw.Sindri.Core.Home.HomeRaise.Restarted.get -> bool
+Aw.Sindri.Core.Home.HomeRaise.Restarted.init -> void
