@@ -9,8 +9,6 @@ namespace Aw.Sindri.Tests.Worktrees;
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class WorktreeSystemConfigTests
 {
-    private const string Variable = "GIT_CONFIG_SYSTEM";
-
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -20,23 +18,16 @@ public sealed class WorktreeSystemConfigTests
         var view = (await rig.Create(WorktreeRig.Human(), "feat/excluded")).Value;
         var tracked = (await rig.Tracked()).Single();
         var excludes = Path.Combine(rig.Repo.Path, "..", "system-excludes");
-        var system = Path.Combine(rig.Repo.Path, "..", "system.gitconfig");
         await File.WriteAllTextAsync(excludes, "*.log\n", Token);
-        await File.WriteAllTextAsync(system, $"[core]\n\texcludesFile = {excludes}\n", Token);
         await File.WriteAllTextAsync(Path.Combine(view.Path, "build.log"), "log\n", Token);
-        var before = Environment.GetEnvironmentVariable(Variable);
-        Environment.SetEnvironmentVariable(Variable, system);
-        try
+
+        await SystemGitConfig.Under(Path.Combine(rig.Repo.Path, ".."), $"[core]\n\texcludesFile = {excludes}\n", async () =>
         {
             var inspector = new GitWorktreeInspector();
             Assert.False((await inspector.Inspect(tracked, Token)).Dirty);
             Assert.Empty(await inspector.StatusSummary(view.Path, Token));
             var removed = await new GitWorktrees().Remove(view.Path, Token);
             Assert.True(removed.IsSuccess, removed.IsError ? removed.Error.Message : null);
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable(Variable, before);
-        }
+        });
     }
 }
