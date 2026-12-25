@@ -56,17 +56,35 @@ internal sealed partial class LinkKeeper(Computer computer, LinkPorts ports, Lin
     /// <returns>The sentence.</returns>
     internal static string KeyRefused(Exception refused) => $"This device couldn't use its saved key: {refused.Message}.";
 
+    /// <summary>
+    /// Readies a keeper that has no link: a dial that no person asked for failed, and the run goes on from there. Call it before that run, so
+    /// that a person's "try now" is taken from the start.
+    /// </summary>
+    /// <param name="round">The <see cref="LinkStateBox.Round"/> the failed dial began in: a return or a changed network since then ends the first wait.</param>
+    /// <param name="keyRefused">True when the phone's own key was refused, which counts as one of the <see cref="RefusedTries"/>.</param>
+    internal void GoingOn(int round, bool keyRefused)
+    {
+        (_dialRound, _refused) = (round, keyRefused ? 1 : 0);
+        TryBegins();
+    }
+
     /// <summary>Keeps the link until the token is cancelled or something only a person can fix happens.</summary>
-    /// <param name="first">The link that works now.</param>
+    /// <param name="first">The link that works now, or null when there is none yet.</param>
+    /// <param name="lost">With no link: what the failed dial met. Otherwise null.</param>
     /// <param name="stop">Ends the keeping; whatever the keeper holds is released.</param>
     /// <returns>A task that ends when the keeper has.</returns>
-    internal async Task Run(LiveLink first, CancellationToken stop)
+    internal async Task Run(LiveLink? first, WatchEnd? lost, CancellationToken stop)
     {
         var live = first;
         var ended = false;
         try
         {
-            while (true)
+            if (lost is not null)
+            {
+                live = await Reconnect(lost, stop).ConfigureAwait(false);
+            }
+
+            while (live is not null)
             {
                 var end = await Watch(live, stop).ConfigureAwait(false);
                 live.Release();
@@ -77,15 +95,10 @@ internal sealed partial class LinkKeeper(Computer computer, LinkPorts ports, Lin
                     return;
                 }
 
-                var next = end.Next ?? await Reconnect(end, stop).ConfigureAwait(false);
-                if (next is null)
-                {
-                    ended = true;
-                    return;
-                }
-
-                live = next;
+                live = end.Next ?? await Reconnect(end, stop).ConfigureAwait(false);
             }
+
+            ended = true;
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
@@ -94,7 +107,7 @@ internal sealed partial class LinkKeeper(Computer computer, LinkPorts ports, Lin
         finally
         {
             TryEnded(another: false);
-            live.Release();
+            live?.Release();
             if (!ended)
             {
                 box.Set(LinkState.Failed(LinkFailure.Other, "the link ended unexpectedly"));
