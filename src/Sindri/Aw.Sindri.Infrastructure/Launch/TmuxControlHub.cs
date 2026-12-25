@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Globalization;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Infrastructure.Processes;
 
@@ -11,7 +10,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// (ten minutes; one for a session Sindri did not start), so the user's attach hooks run once per viewed session and not per view. A client that is lost or can't attach (tmux older than 3.2) is
 /// tried again after a pause that grows to a minute; its viewers, and sessions over the cap, spawn tmux for each call.
 /// </summary>
-internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time, Action<string>? warn, int cap) : IDisposable
+internal sealed partial class TmuxControlHub(TmuxHostOptions options, TimeProvider time, Action<string>? warn, int cap) : IDisposable
 {
     private static readonly TimeSpan _linger = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan _foreignLinger = TimeSpan.FromMinutes(1);   // tmux attach prefers a session nobody is on, so the user's own are let go soon
@@ -233,18 +232,6 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
         return attached;
     }
 
-    // Asked once, of the client itself: it keeps its server while it lives. 0 (no clear answer) matches no pane's server.
-    private static async Task<int> ServerOf(TmuxControlClient client, TerminalTarget viewed)
-    {
-        if (TmuxControlLine.From(viewed.Foreign ? TmuxList.Foreign : TmuxList.Launch, ["display-message", "-p", "-t", viewed.Pane, "#{pid}"]) is not { } line)
-        {
-            return 0;
-        }
-
-        var answer = await client.Run([line], CancellationToken.None).ConfigureAwait(false);
-        return answer is { Ok: true, Replies: [{ Lines: [var text] }] } && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var pid) ? pid : 0;
-    }
-
     private async Task Finish(Attachment attachment, Process process, (string Socket, bool IsPath, string Session) key)
     {
         await attachment.Client.Ended.ConfigureAwait(false);
@@ -281,27 +268,5 @@ internal sealed class TmuxControlHub(TmuxHostOptions options, TimeProvider time,
         {
             // it already ended
         }
-    }
-
-    /// <summary>One client process and what reads it.</summary>
-    internal sealed class Attachment(Process process, TmuxControlClient client)
-    {
-        public TmuxControlClient Client { get; } = client;
-
-        public Task<bool> Attached { get; set; } = Task.FromResult(false);
-
-        /// <summary>Gets or sets the pid of the server the client attached to; 0 when it did not say.</summary>
-        public int ServerPid { get; set; }
-
-        /// <summary>Gets or sets when tmux took the attach, or null while it has not.</summary>
-        public long? UpAt { get; set; }
-
-        /// <summary>Gets or sets when the client was gone, or null while it lives.</summary>
-        public long? LostAt { get; set; }
-
-        /// <summary>Gets a value indicating whether tmux took the attach.</summary>
-        public bool Up => UpAt is not null;
-
-        public void End() => Kill(process);
     }
 }

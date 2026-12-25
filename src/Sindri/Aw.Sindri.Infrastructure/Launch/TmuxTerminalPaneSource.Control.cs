@@ -87,6 +87,9 @@ internal sealed partial class TmuxTerminalPaneSource
             _captured = TimeProvider.System.GetTimestamp();
         }
 
+        // why: a client stays on the server it attached to; one that attached to another server than the pane's is never used
+        private TmuxControlClient? OwnClient => Control?.Attached is { } live && (_server == 0 || live.ServerPid == _server) ? live.Client : null;
+
         // Typed text is hex on the pipe, so none of it can be read as a command; spawned it is one literal argument.
         private async ValueTask<Result<Unit>> Literal(string text, CancellationToken cancellationToken)
         {
@@ -104,8 +107,7 @@ internal sealed partial class TmuxTerminalPaneSource
         /// </summary>
         private async ValueTask<TmuxOutput?> Piped(IReadOnlyList<IReadOnlyList<string>> calls, CancellationToken cancellationToken)
         {
-            // why: a client stays on the server it attached to; one that attached to another server than the pane's is never used
-            if (Control?.Attached is not { Client: var client, ServerPid: var server } || (_server != 0 && server != _server))
+            if (OwnClient is not { } client)
             {
                 return null;
             }
