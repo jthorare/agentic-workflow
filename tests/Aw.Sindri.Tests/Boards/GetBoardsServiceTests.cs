@@ -35,7 +35,7 @@ public sealed class GetBoardsServiceTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private GetBoardsService Service(bool caller = true, CallerContext? who = null) => new(
-        _h.Views, new BoardReading(_h.Views, new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, new BoardLiveSources(_fleet, _snapshot)), new CardStatuses(_pulls, _snapshot, _h.Slice.Clock), _launchFiles),
+        _h.Views, new BoardReading(_h.Views, new OpenPrBoardComposer(_h.Views, new BoardPullReads(_facts, _pulls), new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, new BoardLiveSources(_fleet, _snapshot)), new CardStatuses(_snapshot, _h.Slice.Clock), _launchFiles),
         new DefaultBoards(new BoardRepos(_h.Slice.Profiles, new FakeRepoScanTree(), _h.Slice.Clock, new DefaultBoardsSeen()), new BoardWriter(_h.Slice.Store, _h.Slice.Held, _h.Slice.Events), _h.Progress, new DefaultBoardsSeen()), _h.Progress,
         new FixedCallerContextAccessor(who ?? (caller ? A.Caller().Human().Build() : null)));
 

@@ -53,7 +53,7 @@ public sealed class CardRunProgressTests
         new BoardReading(
             _h.Views,
             new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, new BoardLiveSources(_fleet, _snapshot)),
-            new CardStatuses(new FakeOpenPrIndex(), _snapshot, _h.Slice.Clock),
+            new CardStatuses(_snapshot, _h.Slice.Clock),
             _launchFiles,
             new CardRunProgressReader(_liveness, _runStore, _workflowStore, _h.Slice.Clock, new QuestionAsks(_h.Views, _h.Slice.Store, _h.Slice.Events))),
         new DefaultBoards(new BoardRepos(_h.Slice.Profiles, new FakeRepoScanTree(), _h.Slice.Clock, new DefaultBoardsSeen()), new BoardWriter(_h.Slice.Store, _h.Slice.Held, _h.Slice.Events), _h.Progress, new DefaultBoardsSeen()),

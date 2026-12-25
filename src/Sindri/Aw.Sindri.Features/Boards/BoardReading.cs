@@ -46,6 +46,6 @@ internal sealed class BoardReading(IViewReader views, OpenPrBoardComposer compos
             return withRuns.Error;
         }
 
-        return await statuses.Fill(withRuns.Value, cancellationToken).ConfigureAwait(false);
+        return statuses.Fill(withRuns.Value);
     }
 }
