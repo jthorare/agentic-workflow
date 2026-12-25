@@ -23,7 +23,11 @@ internal sealed class SessionProcessTree
     private readonly HashSet<int> _seen = [Environment.ProcessId];
     private IReadOnlyList<SessionProcess> _last = [];
 
-    private SessionProcessTree(ISessionProcesses processes, TimeProvider clock) => (_processes, _clock) = (processes, clock);
+    private SessionProcessTree(ISessionProcesses processes, TimeProvider clock)
+    {
+        _processes = processes;
+        _clock = clock;
+    }
 
     /// <summary>How many processes still running were left because their command line could not be read.</summary>
     internal int Unread => _last.Count(process => _unread.TryGetValue(process.Pid, out var started) && started == process.Started);

@@ -7,13 +7,13 @@ internal sealed partial class TmuxSessionHost
 {
     private static readonly TimeSpan _collectBudget = TimeSpan.FromSeconds(5);
 
-    private TimeProvider Clock => clock ?? TimeProvider.System;
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
     // The processes under the session's live panes, read before the session is ended; null when there are none to find.
     private async ValueTask<SessionProcessTree?> Processes(string name, string target, CancellationToken cancellationToken)
     {
         // why: a budget of its own, so many slow reads can't use up the caller's time and leave the session unkilled
-        using var budget = new CancellationTokenSource(_collectBudget, Clock);
+        using var budget = new CancellationTokenSource(_collectBudget, _clock);
         using var collect = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, budget.Token);
         var pids = await PanePids(name, target, collect.Token, cancellationToken).ConfigureAwait(false);
         if (pids.Count == 0)
@@ -21,7 +21,7 @@ internal sealed partial class TmuxSessionHost
             return null;
         }
 
-        var tree = SessionProcessTree.Under(_processes, pids, Clock, collect.Token);
+        var tree = SessionProcessTree.Under(_processes, pids, _clock, collect.Token);
         if (tree is null)
         {
             Warn($"the processes of {name} could not be read; only the session itself is ended");
