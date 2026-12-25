@@ -56,10 +56,10 @@ public sealed class BannerLayoutTests : IDisposable
                 return true;
             }, Token);
 
-    private async Task<ShellWindow> Show(double width, Func<ShellViewModel, bool> ready)
+    private async Task<ShellWindow> Show(double width, Func<ShellViewModel, bool> ready, ISindriStarter? starter = null)
     {
         await new Preferences(_preferences).Update(_ => UiPreferences.Defaults with { Window = new WindowBounds(0, 0, width, 600) });
-        var shell = new ShellViewModel(_records, _server, _clock, new Preferences(_preferences), new FakeClipboard());
+        var shell = new ShellViewModel(_records, _server, _clock, new Preferences(_preferences), new FakeClipboard(), window: WindowPorts.None with { Starter = starter });
         await shell.Restore(Token);
         var window = new ShellWindow { DataContext = shell };
         _windows.Add(window);
@@ -111,7 +111,7 @@ public sealed class BannerLayoutTests : IDisposable
         _records.Write(A.Record());
         _server.UnreadableStatus = true;
         _server.UnreadableReason = LongReason;
-        var window = await Show(width, s => s.State == ShellState.Unreadable);
+        var window = await Show(width, s => s.State == ShellState.Unreadable, new FakeSindriStarter());
 
         var banner = Named<Border>(window, "UnreadableBanner");
         var reason = Named<TextBlock>(window, "UnreadableText");
