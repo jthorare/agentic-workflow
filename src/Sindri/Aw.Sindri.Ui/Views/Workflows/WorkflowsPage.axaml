@@ -602,7 +602,7 @@
       </Border>
       <StackPanel x:Name="RunOutputs" Spacing="4" IsVisible="{Binding Run.HasOutputs}">
         <TextBlock Classes="caption subtle" Text="{Binding Run.OutputsHeading}" />
-        <Button x:Name="RunPullRequest" Classes="link" Padding="0" HorizontalAlignment="Left" Content="{Binding Run.PullRequestText}" Click="OnOpenPullRequest" IsVisible="{Binding Run.HasPullRequest}" AutomationProperties.Name="{Binding Run.PullRequestText}" />
+        <Button x:Name="RunPullRequest" Classes="link accent-link" Padding="0" HorizontalAlignment="Left" Content="{Binding Run.PullRequestText}" Click="OnOpenPullRequest" IsVisible="{Binding Run.HasPullRequest}" AutomationProperties.Name="{Binding Run.PullRequestText}" />
         <SelectableTextBlock Classes="body" Text="{Binding Run.VerdictText}" TextWrapping="Wrap" IsVisible="{Binding Run.HasVerdict}" />
         <SelectableTextBlock Classes="mono" Text="{Binding Run.OutputsText}" TextWrapping="Wrap" IsVisible="{Binding Run.HasOutputsText}" />
       </StackPanel>
