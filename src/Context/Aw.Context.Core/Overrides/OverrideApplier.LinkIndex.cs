@@ -15,6 +15,21 @@ public static partial class OverrideApplier
             }
         }
 
+        // The first entry still in place under a key, in graph order. No iterator: a replay asks several times per override.
+        private static T? First<T>(Dictionary<string, List<int>> index, string key, List<T?> items)
+            where T : class
+        {
+            foreach (var i in Slots(index, key))
+            {
+                if (items[i] is { } item)
+                {
+                    return item;
+                }
+            }
+
+            return null;
+        }
+
         private Dictionary<string, List<int>> EdgesByLink()
         {
             if (_edgesByLink is null)
