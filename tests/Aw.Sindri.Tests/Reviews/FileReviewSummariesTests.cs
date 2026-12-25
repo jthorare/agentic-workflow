@@ -134,6 +134,15 @@ public sealed class FileReviewSummariesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_cancelled_batch_read_throws_instead_of_answering()
+    {
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        _ = await Assert.ThrowsAsync<OperationCanceledException>(async () => await _cache.ReadMany(new Dictionary<ReviewPullRef, string> { [Pr] = Head }, cancelled.Token));
+    }
+
+    [Fact]
     public async Task ReadMany_reads_each_requested_head_and_skips_misses_and_bad_names()
     {
         var second = new ReviewPullRef("acme", "web", 9);

@@ -23,8 +23,8 @@ namespace Aw.Sindri.Features.ProjectFacts;
 /// <param name="sessions">The collector's snapshot.</param>
 /// <param name="approvals">The approved profile, for 'review.login' and the repo checkouts.</param>
 /// <param name="account">The GitHub connection.</param>
-/// <param name="tree">Reads each profile checkout's git origin to match sessions by owner/name.</param>
-internal sealed class SindriProjectTruthFacts(IReviewFacts reviews, IReviewSummaries summaries, IViewReader views, ISessionSnapshot sessions, IApprovedProfile approvals, IGitHubAccount account, IRepoScanTree tree) : IProjectTruthFacts
+/// <param name="origins">Each profile checkout's owner/name, to match sessions by it.</param>
+internal sealed class SindriProjectTruthFacts(IReviewFacts reviews, IReviewSummaries summaries, IViewReader views, ISessionSnapshot sessions, IApprovedProfile approvals, IGitHubAccount account, CheckoutOrigins origins) : IProjectTruthFacts
 {
     public async ValueTask<Result<ProjectTruthFacts>> Read(ProjectSources union, CancellationToken cancellationToken)
     {
@@ -159,7 +159,7 @@ internal sealed class SindriProjectTruthFacts(IReviewFacts reviews, IReviewSumma
 
         foreach (var checkout in profile?.Repos ?? [])
         {
-            if (needed.Contains(checkout.Name) && RepoScanRules.Origin(await tree.Origin(checkout.Path, cancellationToken).ConfigureAwait(false))?.Slug is { } slug)
+            if (needed.Contains(checkout.Name) && await origins.Of(checkout.Path, cancellationToken).ConfigureAwait(false) is { } slug)
             {
                 slugs[checkout.Name] = slug;
             }

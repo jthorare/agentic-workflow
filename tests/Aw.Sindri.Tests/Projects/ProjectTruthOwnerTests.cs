@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Projects.Cards;
 using Aw.Sindri.Core.Projects.TruthSources;
 using Aw.Sindri.Core.Projects.Vocabulary;
 using Aw.Sindri.Core.Reviews;
+using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.ProjectFacts;
 using Aw.Sindri.Testing;
@@ -39,7 +40,7 @@ public sealed class ProjectTruthOwnerTests
     {
         _ = (await _v.Views.Open(ViewSchema.Version, Token)).Value;
         var reviews = new FakeReviewFacts().With(new ReviewFactsSnapshot(pulls, Github: null, new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, UnreadableRoots: [])));
-        return new SindriProjectTruthFacts(reviews, new NoSummaries(), _v.Views, new InMemorySessionSnapshot(), approvals, _account, new FakeRepoScanTree());
+        return new SindriProjectTruthFacts(reviews, new NoSummaries(), _v.Views, new InMemorySessionSnapshot(), approvals, _account, new CheckoutOrigins(new FakeRepoScanTree(), TimeProvider.System));
     }
 
     private static LoadedProfile ProfileWithLogin(string login)
@@ -166,8 +167,6 @@ public sealed class ProjectTruthOwnerTests
         public ValueTask<Result<ReviewSummary?>> Read(ReviewPullRef pull, string sha, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<ReviewSummary?>(value: null));
 
         public ValueTask<Result<ReviewSummary?>> Newest(ReviewPullRef pull, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<ReviewSummary?>(value: null));
-
-        public ValueTask<Result<IReadOnlyDictionary<ReviewPullRef, ReviewSummary>>> ReadMany(IReadOnlyDictionary<ReviewPullRef, string> heads, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<IReadOnlyDictionary<ReviewPullRef, ReviewSummary>>(new Dictionary<ReviewPullRef, ReviewSummary>()));
 
         public ValueTask<Result<Unit>> Write(ReviewPullRef pull, ReviewSummary summary, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(Unit.Value));
     }

@@ -711,3 +711,6 @@ Aw.Sindri.Core.Projects.Truth.ProjectTruthPr.ChangesRequested.get -> bool?
 Aw.Sindri.Core.Projects.Truth.ProjectTruthPr.ChangesRequested.init -> void
 Aw.Sindri.Core.Projects.Truth.ProjectTruthPr.RedSince.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Projects.Truth.ProjectTruthPr.RedSince.init -> void
+Aw.Sindri.Core.Setup.CheckoutOrigins
+Aw.Sindri.Core.Setup.CheckoutOrigins.CheckoutOrigins(Aw.Sindri.Core.Setup.IRepoScanTree! tree, System.TimeProvider! clock) -> void
+Aw.Sindri.Core.Setup.CheckoutOrigins.Of(string! checkout, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>

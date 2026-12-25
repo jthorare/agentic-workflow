@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Projects.TruthSources;
 using Aw.Sindri.Core.Reviews;
+using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.ProjectFacts;
@@ -47,7 +48,7 @@ public sealed class ProjectTruthFactsTests
         var profiles = new FixedProfile(ProfileWithRepos(new RepoEntry("app", "/work/o2-app")));
         var tree = new FakeRepoScanTree("/work").Checkout("/work/o2-app", "https://github.com/o2/app.git");
         var reviews = new FakeReviewFacts().With(new ReviewFactsSnapshot([], Github: null, new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, UnreadableRoots: [])));
-        var facts = new SindriProjectTruthFacts(reviews, new BatchSummaries(), _v.Views, sessions, profiles, _account, tree);
+        var facts = new SindriProjectTruthFacts(reviews, new BatchSummaries(), _v.Views, sessions, profiles, _account, new CheckoutOrigins(tree, TimeProvider.System));
 
         var read = (await facts.Read(new ProjectSources(["o1/app", "o2/app"], []), Token)).Value;
 
@@ -68,7 +69,7 @@ public sealed class ProjectTruthFactsTests
         summaries.Put(new ReviewPullRef("acme", "api", 2), s2);
         summaries.Put(new ReviewPullRef("acme", "web", 3), s3);
         var reviews = new FakeReviewFacts().With(new ReviewFactsSnapshot([Pull("acme/api", 1, "1111111"), Pull("acme/api", 2, "2222222"), Pull("acme/web", 3, "3333333")], Github: null, new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, UnreadableRoots: [])));
-        var facts = new SindriProjectTruthFacts(reviews, summaries, _v.Views, new InMemorySessionSnapshot(), _v.Slice.Profiles, _account, new FakeRepoScanTree("/work"));
+        var facts = new SindriProjectTruthFacts(reviews, summaries, _v.Views, new InMemorySessionSnapshot(), _v.Slice.Profiles, _account, new CheckoutOrigins(new FakeRepoScanTree("/work"), TimeProvider.System));
 
         var read = (await facts.Read(new ProjectSources(["acme/api", "acme/web"], []), Token)).Value;
 

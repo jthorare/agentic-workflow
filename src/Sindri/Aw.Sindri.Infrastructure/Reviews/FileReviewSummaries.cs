@@ -47,6 +47,7 @@ internal sealed class FileReviewSummaries(ISindriHome home) : IReviewSummaries
         var found = new Dictionary<ReviewPullRef, ReviewSummary>();
         foreach (var (pull, sha) in heads)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (HeadFolder(pull, sha) is { IsSuccess: true } folder && Load(Path.Combine(folder.Value, FileName)) is { } summary)
             {
                 found[pull] = summary;

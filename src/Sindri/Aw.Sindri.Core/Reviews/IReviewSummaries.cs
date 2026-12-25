@@ -25,7 +25,20 @@ public interface IReviewSummaries
     /// <param name="heads">The PRs and head commits to read.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The summaries found, keyed by PR; a head with no stored summary or an invalid name is left out.</returns>
-    public ValueTask<Result<IReadOnlyDictionary<ReviewPullRef, ReviewSummary>>> ReadMany(IReadOnlyDictionary<ReviewPullRef, string> heads, CancellationToken cancellationToken);
+    public async ValueTask<Result<IReadOnlyDictionary<ReviewPullRef, ReviewSummary>>> ReadMany(IReadOnlyDictionary<ReviewPullRef, string> heads, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(heads);
+        var found = new Dictionary<ReviewPullRef, ReviewSummary>();
+        foreach (var (pull, sha) in heads)
+        {
+            if (await Read(pull, sha, cancellationToken).ConfigureAwait(false) is { IsSuccess: true, Value: { } summary })
+            {
+                found[pull] = summary;
+            }
+        }
+
+        return Results.Success<IReadOnlyDictionary<ReviewPullRef, ReviewSummary>>(found);
+    }
 
     /// <summary>Writes the summary of its head, replacing one already there.</summary>
     /// <param name="pull">The PR.</param>
