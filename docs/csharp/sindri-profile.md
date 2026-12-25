@@ -84,6 +84,7 @@ not in the profile: they live in `launcher.json` (`docs/csharp/sindri-launcher.m
 | `http` | object (`hosts`) | no | none | What a workflow `http` node may reach (agent-first PR 9; see `workflow.http.hosts` below) |
 | `callDepth` | integer, 1 to 10 | no | `3` | How many calls deep one workflow may start another through `run_workflow` (see `workflow.callDepth` below) |
 | `editor` | `sheet` or `steps` | no | `sheet` | Which workflow editor the app opens (Workflows page spec decision 14; `workflow.editor`, below) |
+| `waitingNoticeMinutes` | integer, 0 to 10080 | no | `60` | After how long an agent step that waits for its own background command gets a line on Needs you (`workflow.waitingNoticeMinutes`, below) |
 | `forEach` | object (`maxItems`, `batchSize`) | no | none | The item cap (a node may only lower it) and the default batch size of the `for_each` workflow block (`workflow.forEach`, below) |
 | `budget` | object (`tokens`) | no | none | The token budget of a workflow run whose spec sets no `budget` (`workflow.budget.tokens`, below) |
 
@@ -100,6 +101,7 @@ Which model an agent step runs on (model-pick spec `2026-10-26-sindri-model-pick
 | `agent.cap` | object: agent id to a model id | no | none | No pick goes above this model |
 | `agent.pick` | `on` or `off` | no | absent = `off` | `off` is the privacy switch and the old behaviour: nothing is picked and nothing is sent to Jev. `on` takes effect on save: writing it is the consent to send candidate names to Jev |
 | `agent.switchOnLimit` | `off` or `on` | no | absent = `on` | `off` stops Sindri continuing a node on another agent when its agent runs out of usage; absent or `on` continues |
+| `agent.minFreeMemory` | a size such as `2GiB`, or `0` | no | `2GiB` | a workflow's start waits while less memory than this is available; `0` turns the brake off. It is not a limit on agents. |
 
 Edit one scalar key without opening the file: `sindri profile set <dotted.key> <value>` (for example `sindri profile set context.models.labeling.pick jev`) changes that line only, checks the result with the same rules as `profile validate`, and the change applies on save. See `docs/csharp/sindri.md`.
 
@@ -141,6 +143,7 @@ Line spec Appendix D and LN-WF9. Every key is optional and applies on save. A pr
 | `workflow.callDepth` | integer, 1 to 10 | no | `3` | The deepest `run_workflow` chain: a top-level run is depth 0, the run it calls is 1. A call that would pass this is `SND-GRAPH-120`. A run can't start its own workflow or the one that called it (`SND-GRAPH-121`) whatever this says |
 | `workflow.budget.tokens` | integer, above 0 | no | none (no cap) | The most tokens one workflow run's `prompt`, `run_agent` and `run_skill` nodes may use when the workflow's spec sets no `budget.tokens` (#3805). A node that would start at or over it fails with `SND-GRAPH-135`. The spec's own budget wins. 0 or less is refused when you save it. A change needs a re-approval (it is in the profile diff) |
 | `workflow.editor` | `sheet` or `steps` | no | `sheet` | Which workflow editor the app opens. Any other value is a profile error that names both. `sindri profile set workflow.editor steps` sets it; `GET /sindri/profile` serves it as `workflowEditor` (null when unset) |
+| `workflow.waitingNoticeMinutes` | integer, 0 to 10080 | no | `60` | An agent step that ended its turn on its own background command and has waited this many minutes gets one line on Needs you (issue 6245, `docs/csharp/sindri-graph.md` "A long wait"). `0` is off. Anything outside 0 to 10080 is refused when you save it |
 | `workflow.docs.globs` | string[] | no | `docs/**`, `*.md` | The paths docs sync may write (BD5): repo-relative globs with `/` separators and no `..`, as `index.denyPaths` takes them |
 | `workflow.docs.livingDocs` | string[] | no | unset (off) | Repo-relative globs of git-tracked living docs, such as `infra/projects/**/*.md`. The repo-docs pass indexes the files they match beside the default doc globs, once per path, and `index.denyPaths` still wins. Same glob rules as `index.denyPaths`. Unset leaves the key out of the canonical JSON, so an existing profile's hash holds. The doc stays a `doc` record: there is no separate `living-doc` kind |
 

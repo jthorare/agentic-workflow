@@ -46,6 +46,16 @@ public abstract class ScrubberContract
         Check(title.Text == "A title here", $"a title collapses to one line without comments (got '{title.Text}')");
     }
 
+    /// <summary>A name that says its value is a secret is told apart from an ordinary one.</summary>
+    [Fact]
+    public void A_secret_name_is_told_from_an_ordinary_one()
+    {
+        var (egress, _) = Create();
+
+        Check(egress.IsSecretName("password") && egress.IsSecretName("api_key"), "password and api_key are secret names");
+        Check(!egress.IsSecretName("note") && !egress.IsSecretName("source"), "note and source are not");
+    }
+
     private void Check(bool holds, string what)
     {
         if (!holds)
