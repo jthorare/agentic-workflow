@@ -295,7 +295,7 @@ public sealed partial class CardReplyServiceTests : IDisposable
 
     private sealed partial record World(SliceHarness Slice, SqliteLedger Ledger, Terminal Terminal, CardReplyTargets Targets, ReplyToCardService Replies, ReleaseCardReplyService Releases, SqliteCardWakes Wakes, FakeLaunchFiles Files, CardWakeDelivery Delivery)
     {
-        public static async Task<World> Start(string home)
+        public static async Task<World> Start(string home, ILaunchFiles? real = null, string? session = null)
         {
             var slice = new SliceHarness();
             var probe = new FakeProcessProbe();
@@ -316,10 +316,11 @@ public sealed partial class CardReplyServiceTests : IDisposable
             // why: a card whose agent runs in a terminal never asks the workflow, so these two ports are never called
             var wakes = new SqliteCardWakes(database);
             var files = new FakeLaunchFiles();
-            var targets = new CardReplyTargets(views, null!, reader, slice.Events, terminal, files);
-            var replies = new ReplyToCardService(new OneCard(), targets, new CardReplySender(null!, terminal), records, slice.Callers, wakes, new CardReplyQueue(wakes, files, slice.Callers, targets, new HidesOnePassword()));
-            var cards = new OneCard();
-            var delivery = new CardWakeDelivery(new CardWakePorts(wakes, new CardWakeHistory(ledger, slice.Events, new PassThroughScrubber(), slice.Held), cards, files, terminal), targets, new CardWakeTurns(), slice.Clock);
+            var hooks = real ?? files;
+            var targets = new CardReplyTargets(views, null!, reader, slice.Events, terminal, hooks);
+            var replies = new ReplyToCardService(new OneCard(session), targets, new CardReplySender(null!, terminal), records, slice.Callers, wakes, new CardReplyQueue(wakes, hooks, slice.Callers, targets, new HidesOnePassword()));
+            var cards = new OneCard(session);
+            var delivery = new CardWakeDelivery(new CardWakePorts(wakes, new CardWakeHistory(ledger, slice.Events, new PassThroughScrubber(), slice.Held), cards, hooks, terminal), targets, new CardWakeTurns(), slice.Clock);
             return new World(slice, ledger, terminal, targets, replies, new ReleaseCardReplyService(records, wakes, slice.Callers), wakes, files, delivery) { Views = views, Cards = cards };
         }
 
@@ -381,10 +382,16 @@ public sealed partial class CardReplyServiceTests : IDisposable
         /// <summary>When set, both launches report this session: one conversation, resumed.</summary>
         public SessionId? Session { get; set; }
 
+        /// <summary>The launches whose session has ended.</summary>
+        public HashSet<LaunchId> Ended { get; } = [];
+
+        /// <summary>The launches that don't exist yet.</summary>
+        public HashSet<LaunchId> Unborn { get; } = [];
+
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
             where TRow : class
         {
-            TRow[] rows = [.. new[] { Row(_launch, sequence: 1), Row(_runLaunch, sequence: 2) }.Select(r => r with { SessionId = Session }).OfType<TRow>()];
+            TRow[] rows = [.. new[] { Row(_launch, sequence: 1), Row(_runLaunch, sequence: 2) }.Where(r => !Unborn.Contains(r.Id)).Select(r => r with { SessionId = Session, Ended = Ended.Contains(r.Id) ? new LaunchEnd(SessionEndReason.Exit, ExitCode: 0, KnownInstants.Epoch) : null }).OfType<TRow>()];
             return ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>(rows));
         }
 
