@@ -12,6 +12,12 @@ internal partial interface ISindriApi
     /// <returns>The list, or SND-UI-002/003.</returns>
     public Task<Result<WorkflowList>> Workflows(Uri api, CancellationToken cancellationToken);
 
+    /// <summary>GET /sindri/workflows, read for Home's Running panel: the runs under way are in each row's recent runs (#6180).</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The list, or SND-UI-002/003.</returns>
+    public Task<Result<WorkflowList>> RunningRuns(Uri api, CancellationToken cancellationToken);
+
     /// <summary>GET /sindri/workflows?includeArchived=true: every workflow, archived ones too. An archived slug stays reserved, so the create form checks a new short id against these; the page's own list stays live workflows only.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
@@ -89,9 +95,10 @@ internal partial interface ISindriApi
     /// <param name="api">The base URL.</param>
     /// <param name="slug">The workflow.</param>
     /// <param name="revision">The saved revision to run.</param>
+    /// <param name="payloadJson">The payload as one JSON object, or null for none.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>What the trigger became, SND-GRAPH-105 for a workflow that is off, SND-GRAPH-008 for an unknown revision, SND-GRAPH-002 for one that fails the activation checks, or SND-UI-002/003.</returns>
-    public Task<Result<WorkflowRunStarted>> StartWorkflowRevisionRun(Uri api, string slug, int revision, CancellationToken cancellationToken);
+    public Task<Result<WorkflowRunStarted>> StartWorkflowRevisionRun(Uri api, string slug, int revision, string? payloadJson, CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/workflow-runs/{run}/cancel: asks a run in flight to stop. Sent once.</summary>
     /// <param name="api">The base URL.</param>
