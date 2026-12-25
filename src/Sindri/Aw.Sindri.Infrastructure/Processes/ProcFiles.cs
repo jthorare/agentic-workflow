@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace Aw.Sindri.Infrastructure.Sessions;
+namespace Aw.Sindri.Infrastructure.Processes;
 
 /// <summary>Reads the small /proc/&lt;pid&gt; files. A file that vanishes or isn't ours reads as null: a process can exit between two reads.</summary>
 internal static class ProcFiles

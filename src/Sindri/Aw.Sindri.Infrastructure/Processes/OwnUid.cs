@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace Aw.Sindri.Infrastructure.Sessions;
+namespace Aw.Sindri.Infrastructure.Processes;
 
 /// <summary>The uid this process runs as: the real uid from /proc/self/status on Linux (as the collector reads other processes'), getuid on macOS.</summary>
 internal static partial class OwnUid

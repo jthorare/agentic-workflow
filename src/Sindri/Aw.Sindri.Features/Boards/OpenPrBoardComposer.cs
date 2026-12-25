@@ -3,7 +3,6 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Reviews;
-using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
@@ -19,10 +18,9 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="summaries">The per-head review summaries (CI), read from the cache only.</param>
 /// <param name="approvals">The profile: 'boards.prSync' and 'review.login'.</param>
 /// <param name="clock">The read time the radar measures idle time against.</param>
-/// <param name="fleet">The aw:fleet state files: the Rex block each session runs in.</param>
-/// <param name="collector">The session collector's latest pass: a fleet file's block is served only while its session runs in it.</param>
+/// <param name="sources">The live sessions and the Rex block each runs in: a fleet file's block is served only while its session runs in it.</param>
 internal sealed class OpenPrBoardComposer(
-    IViewReader views, IReviewFacts facts, IReviewSummaries summaries, IApprovedProfile approvals, TimeProvider clock, IFleetStates fleet, ISessionSnapshot collector)
+    IViewReader views, IReviewFacts facts, IReviewSummaries summaries, IApprovedProfile approvals, TimeProvider clock, BoardLiveSources sources)
 {
     /// <summary>Composes the board.</summary>
     /// <param name="board">The board.</param>
@@ -101,9 +99,9 @@ internal sealed class OpenPrBoardComposer(
         // why: a card read asks for one card, so an assigned board composes it even when its assignment no longer shows it
         var boardCards = stored.Where(c => board.Shows(c.Id) || (c.Id == only && !c.Removed)).ToList();
         var unbound = Unbound(board, open, local, inputs.Mine);
-        var live = BoardLiveSessions.Resolve(new BoardLiveSessionInputs(board, boardCards, unbound, local, inputs.Repos), collector.Current, fleet, cancellationToken);
+        var live = BoardLiveSessions.Resolve(new BoardLiveSessionInputs(board, boardCards, unbound, local, inputs.Repos, BoardRepoClones.Of(board.Repo, inputs.Repos, sources.Origins)), sources.Sessions.Current, sources.Fleet, cancellationToken);
         var statuses = new Dictionary<string, BoardPrStatus>(StringComparer.Ordinal);
-        var running = BoardWorkingSessions.Running(collector.Current, now);
+        var running = BoardWorkingSessions.Running(sources.Sessions.Current, now);
 
         var bound = Bound(boardCards, only, open);
         var (cards, handsOff) = await Cards(bound, local, (inputs.Sync, now, live, running), statuses, cancellationToken).ConfigureAwait(false);
