@@ -418,7 +418,7 @@ viewers, detection, `launch init` and `show`) and `Aw.Sindri.Features/Launching`
 
 `Launcher.Stop` kills the tmux session (one already gone counts as stopped), and only then records `session.ended` with reason `exit` (exit code null) through `LaunchStopEnd`, so the launch stops being live at once and the 120 s silence sweep never marks it `lost`. It records nothing when the host stop failed (the agent may still run: its heartbeat or the sweep decides), when the launch's row isn't live (never started, failed, or already ended), or when the sweep ended it first.
 
-When `sindri serve` stops, the agent sessions keep running (issue 6025). Each goes on in its tmux session under `sindri session wrap`, which sends a heartbeat every 30 s and reads the new port from `control.json` after one fails. The wrap holds a 30 minute lease: when no Sindri answers it for 30 minutes, it ends its agent. The next start finds the launch live in the ledger and watches it again.
+When `sindri serve` stops, the agent sessions keep running (issue 6025). Each goes on in its tmux session under `sindri session wrap`, which sends a heartbeat every 30 s and reads the new port from `control.json` after one fails. The wrap holds a 30 minute lease: when no Sindri answers it for 30 minutes, it ends its agent. A heartbeat that is refused or fails is noted in `launch/wraps/<launch>.log` under Sindri's home, never on the agent's terminal (issue 6707). The next start finds the launch live in the ledger and watches it again.
 
 A stop still ends some sessions. `SessionsToEnd` picks them by `LaunchRules.EndsOnStop`:
 
