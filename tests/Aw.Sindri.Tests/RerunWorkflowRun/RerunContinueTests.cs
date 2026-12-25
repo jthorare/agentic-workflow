@@ -193,15 +193,18 @@ public sealed class RerunContinueTests
     // The actor the host records for the owner at a terminal: it composes it from the request's caller, as 'sindri wf rerun' sends it.
     private static string Person() => new CallerContextBuilder().AtTerminal().Client(ClientLabel.Cli).Build().Actor;
 
-    // why: the question may ask for a person's yes
-    [Fact]
-    public async Task A_session_cannot_answer_a_stopped_steps_question()
+    // why: the question may ask for a person's yes; the home Mate is an agent, though its actor reads 'human:mate'
+    [Theory]
+    [InlineData("session:s1")]
+    [InlineData("human:mate")]
+    public async Task An_agent_cannot_answer_a_stopped_steps_question(string by)
     {
         await EndedRun("waiting: May I publish?");
 
-        var result = await Continue(_guard, """{"answer":"yes"}""");
+        var result = await Continue(_guard, """{"answer":"yes"}""", by);
 
         Assert.Equal(SindriErrors.GraphContinueRefused.Code, result.Error.Code);
+        Assert.Contains("a person has to answer", result.Error.Message, StringComparison.Ordinal);
         Assert.Empty(_starter.Requests);
     }
 
