@@ -86,8 +86,8 @@ internal static partial class Labels
     /// <summary>The open PRs heading in a project's sheet (#2971).</summary>
     internal const string ProjectOpenPrsHeading = "Open PRs";
 
-    /// <summary>"5/12 items done" in a project's sheet (#2971).</summary>
-    internal static string ProjectItemsDone(int done, int total) => string.Create(CultureInfo.InvariantCulture, $"{done}/{total} items done");
+    /// <summary>"Sindri work items: 5 of 12 done" in a project's sheet (#2971): the items are Sindri's, not the Linear issues the line above counts.</summary>
+    internal static string ProjectItemsDone(int done, int total) => string.Create(CultureInfo.InvariantCulture, $"Sindri work items: {done} of {total} done");
 
     /// <summary>The state line's mark for a state the owner set.</summary>
     internal const string ProjectSetByYou = "set by you";

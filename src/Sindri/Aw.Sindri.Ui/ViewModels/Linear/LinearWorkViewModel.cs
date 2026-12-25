@@ -168,6 +168,8 @@ internal sealed partial class LinearWorkViewModel : ObservableObject, IDisposabl
             filter.Reset();
         }
 
+        (_mineNext, _teamsNext) = (null, null);   // the next pages were the old filter's, and the pick below reads nothing while Work isn't shown
+        OnChanged(nameof(HasMore));
         var project = Filter("project");
         project.Offer(projectId, projectName);
         project.Pick(projectId);

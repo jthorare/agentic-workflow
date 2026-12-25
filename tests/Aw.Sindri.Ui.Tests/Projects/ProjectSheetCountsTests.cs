@@ -65,7 +65,7 @@ public sealed class ProjectSheetCountsTests
 
         var sheet = await _f.Opened(Led, Token);
 
-        Assert.Equal("5/12 items done", sheet.ProgressText);
+        Assert.Equal("Sindri work items: 5 of 12 done", sheet.ProgressText);
     }
 
     [Fact]
@@ -111,57 +111,55 @@ public sealed class ProjectSheetCountsTests
     }
 
     [Fact]
-    public async Task PRs_count_links_to_the_first_failing_PR_else_first_open_PR_else_first_repo()
+    public async Task PRs_count_goes_to_the_listed_PRs_and_opens_none_of_them()
     {
-        _f.Serve(Led, c =>
-        {
-            c["openPrs"] = 2;
-            c["truth"] = Truth(done: 1, total: 2, Pr("acme/api", 9, "Ready", "ready"), Pr("acme/api", 7, "Red CI", "ciRed"));
-        });
+        _f.Serve(Led, c => c["truth"] = Truth(done: 1, total: 2, Pr("acme/api", 9, "Ready", "ready"), Pr("acme/api", 7, "Red CI", "ciRed")));
         var sheet = await _f.Opened(Led, Token);
-        var opened = new List<(string Repo, int Number)>();
+        var (asked, opened) = (0, new List<(string Repo, int Number)>());
+        sheet.OpenPrsFocusRequested += (_, _) => asked++;
         sheet.PrRequested += (_, e) => opened.Add((e.Repo, e.Number));
 
         Assert.True(sheet.CanOpenPrs);
         await sheet.OpenPrs(Token);
-        Assert.Equal([("acme/api", 7)], opened);
 
+        Assert.Equal((1, 0, 0), (asked, opened.Count, _f.Launcher.Opened.Count));
+    }
+
+    [Fact]
+    public async Task PRs_count_with_no_listed_PR_opens_the_one_repo_and_is_no_link_for_several()
+    {
         _f.Serve(Attached, c =>
         {
             c["openPrs"] = 1;
             c["repos"] = new JsonArray("acme/web");
             c["truth"] = Truth(done: 0, total: 0);
         });
-        await sheet.Open(ProjectsFixture.Url, Subject(Attached), Token);
+        var sheet = await _f.Opened(Attached, Token);
 
         Assert.True(sheet.CanOpenPrs);
         await sheet.OpenPrs(Token);
         Assert.Equal(["https://github.com/acme/web/pulls"], _f.Launcher.Opened);
+
+        _f.Serve(Attached, c =>
+        {
+            c["openPrs"] = 3;
+            c["repos"] = new JsonArray("acme/web", "acme/api");
+            c["truth"] = Truth(done: 0, total: 0);
+        });
+        await sheet.Reload(Token);
+
+        Assert.False(sheet.CanOpenPrs);
     }
 
     [Fact]
-    public async Task PRs_count_opens_the_first_PR_the_grouped_list_shows_and_refresh_keeps_instances()
+    public async Task A_refresh_keeps_the_PR_rows_and_their_groups()
     {
-        _f.Serve(Led, c =>
-        {
-            c["openPrs"] = 2;
-            c["truth"] = Truth(done: 1, total: 2, Pr("acme/api", 9, "Ready", "ready"), Pr("acme/api", 5, "Needs review", "waiting"));
-        });
+        _f.Serve(Led, c => c["truth"] = Truth(done: 1, total: 2, Pr("acme/api", 9, "Ready", "ready"), Pr("acme/api", 5, "Needs review", "waiting")));
         var sheet = await _f.Opened(Led, Token);
-        var opened = new List<(string Repo, int Number)>();
-        sheet.PrRequested += (_, e) => opened.Add((e.Repo, e.Number));
         var group = sheet.OpenPrGroups[0];
         var item = group.Prs[0];
 
-        await sheet.OpenPrs(Token);
-
-        Assert.Equal([("acme/api", 5)], opened);
-
-        _f.Serve(Led, c =>
-        {
-            c["openPrs"] = 2;
-            c["truth"] = Truth(done: 1, total: 2, Pr("acme/api", 9, "Ready", "ready"), Pr("acme/api", 5, "Needs review (v2)", "waiting"));
-        });
+        _f.Serve(Led, c => c["truth"] = Truth(done: 1, total: 2, Pr("acme/api", 9, "Ready", "ready"), Pr("acme/api", 5, "Needs review (v2)", "waiting")));
         await sheet.Refresh(ProjectsFixture.Url, Token);
 
         Assert.Same(group, sheet.OpenPrGroups[0]);
@@ -203,7 +201,7 @@ public sealed class ProjectSheetCountsTests
         shell.Navigate(new DeepLink(DeepLinkKind.Project, Subject(Led)));
         await Until(() => shell.ProjectSheet.IsShown, Token);
 
-        await shell.ProjectSheet.OpenPrs(Token);
+        shell.ProjectSheet.OpenPr(shell.ProjectSheet.OpenPrGroups[0].Prs[0]);
         await Until(() => server.ReviewPageReads.Count > 0, Token);
         Assert.Equal((PageId.Reviews, true, false), (shell.CurrentPage, shell.IsReviewPageShown, shell.IsSheetOpen));
         Assert.Equal([("acme/api", 11)], server.ReviewPageReads);

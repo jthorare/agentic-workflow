@@ -13,21 +13,24 @@ internal sealed partial class ProjectSheetViewModel
     /// <summary>The issues count asked to open Work → Linear filtered to this project.</summary>
     internal event EventHandler<ProjectIssuesRequestedEventArgs>? IssuesRequested;
 
-    /// <summary>The PRs count or an open PR row asked to open that PR's review page.</summary>
+    /// <summary>An open PR row asked to open that PR's review page.</summary>
     internal event EventHandler<ProjectPrRequestedEventArgs>? PrRequested;
+
+    /// <summary>The PRs count asked for the list it counts: focus moves to the sheet's open PRs.</summary>
+    internal event EventHandler? OpenPrsFocusRequested;
 
 #pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
     /// <summary>The open PRs section heading.</summary>
     public string OpenPrsHeading => Labels.ProjectOpenPrsHeading;
 #pragma warning restore CA1822, MA0041
 
-    /// <summary>"5/12 items done" when the project's truth carries items; null otherwise.</summary>
+    /// <summary>"Sindri work items: 5 of 12 done" when the project's truth carries items; null otherwise.</summary>
     public string? ProgressText { get; private set => Set(ref field, value); }
 
     /// <summary>True when the issues count links to a Linear project filter or Linear URL.</summary>
     public bool CanOpenIssues { get; private set => Set(ref field, value); }
 
-    /// <summary>True when the PRs count links to a PR review page or a repo's pull list.</summary>
+    /// <summary>True when the PRs count links to the open PRs listed below it, or to the one repo's pull list when none is listed.</summary>
     public bool CanOpenPrs { get; private set => Set(ref field, value); }
 
     /// <summary>The project's open PRs from truth, grouped by state and patched in place across refreshes.</summary>
@@ -50,7 +53,7 @@ internal sealed partial class ProjectSheetViewModel
         return LinearLink() is { } link ? link.Open(cancellationToken) : Task.CompletedTask;
     }
 
-    /// <summary>Opens the first PR the grouped list shows, else the first repo's pull list.</summary>
+    /// <summary>Goes to the grouped list behind the PRs count; with no list, opens the only repo's pull list.</summary>
     internal Task OpenPrs(CancellationToken cancellationToken)
     {
         if (_one is null || !CanOpenPrs)
@@ -58,9 +61,9 @@ internal sealed partial class ProjectSheetViewModel
             return Task.CompletedTask;
         }
 
-        if (FirstOpenPr() is { } pr)
+        if (OpenPrGroups.Count > 0)
         {
-            PrRequested?.Invoke(this, new ProjectPrRequestedEventArgs(pr.Repo, pr.Number));
+            OpenPrsFocusRequested?.Invoke(this, EventArgs.Empty);
             return Task.CompletedTask;
         }
 
@@ -85,7 +88,7 @@ internal sealed partial class ProjectSheetViewModel
         }
 
         CanOpenIssues = IssuesText is not null && !card.Counting && (ProjectCardView.LinearProjectId(card.Id) is not null || LinearLink() is not null);
-        CanOpenPrs = PrsText is not null && (FirstOpenPr() is not null || Repos.Any(r => r.CanOpen));
+        CanOpenPrs = PrsText is not null && (OpenPrGroups.Count > 0 || Repos.Count(r => r.CanOpen) == 1);   // several repos hold the count between them
     }
 
     private void ClearCounts()
@@ -93,8 +96,6 @@ internal sealed partial class ProjectSheetViewModel
         (ProgressText, CanOpenIssues, CanOpenPrs) = (null, false, false);
         SyncOpenPrs(prs: null);
     }
-
-    private ProjectSheetPrItem? FirstOpenPr() => OpenPrGroups.FirstOrDefault()?.Prs.FirstOrDefault();
 
     private ProjectLinkItem? LinearLink() =>
         Links.FirstOrDefault(l => l.CanOpen && string.Equals(l.Text, Labels.OpenIn("Linear"), StringComparison.Ordinal));

@@ -51,7 +51,7 @@
         </Border>
         <Border x:Name="ProjectPrs" IsVisible="{Binding PrsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
           <Panel>
-            <HyperlinkButton x:Name="ProjectPrsLink" Padding="0" Click="OnOpenPrs" IsVisible="{Binding CanOpenPrs}" AutomationProperties.Name="{Binding PrsText}"><TextBlock Classes="body" Text="{Binding PrsText}" TextWrapping="Wrap" /></HyperlinkButton>
+            <HyperlinkButton x:Name="ProjectPrsLink" Padding="0" Click="OnOpenPrs" IsVisible="{Binding CanOpenPrs}" IsEnabled="{Binding ShowsReadBlock}" AutomationProperties.Name="{Binding PrsText}"><TextBlock Classes="body" Text="{Binding PrsText}" TextWrapping="Wrap" /></HyperlinkButton>
             <Border IsVisible="{Binding !CanOpenPrs}" AutomationProperties.Name="{Binding PrsText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text"><TextBlock Classes="body" Text="{Binding PrsText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" /></Border>
           </Panel>
         </Border>
