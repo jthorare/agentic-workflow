@@ -2,7 +2,7 @@ using Aw.Sindri.Core.Sessions;
 
 namespace Aw.Sindri.Features.Sessions;
 
-/// <summary>What host detection reads in one pass, each source under the pass's deadline. A source that fails or runs late is a problem row and an empty answer.</summary>
+/// <summary>What host detection reads in one pass, each source under the pass's deadline. A source that fails or runs late is a problem row and its last answer, or an empty one.</summary>
 internal sealed class PassHostSources(SourcePass pass, IProcessTable processes, IUnixSockets sockets, ITmuxServers tmux, ITeamNames teams, ITerminalNames terminals) : IHostSources
 {
     private static readonly IReadOnlyDictionary<string, string> _noEnvironment = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -51,6 +51,23 @@ internal sealed class PassHostSources(SourcePass pass, IProcessTable processes, 
         }
 
         return view;
+    }
+
+    /// <summary>A tmux session whose server didn't answer keeps the place it had, under the same server process only. A server that answered is believed, also when the pane is not in its answer.</summary>
+    internal HostInfo Hold(IReadOnlyDictionary<int, ProcessEntry> table, ProcessEntry agent, HostInfo host)
+    {
+        if (host.Tmux is not { } facts || HostChain.Classify(HostChain.Ancestors(table, agent), Terminals, allowTmux: true)?.Process is not { } server)
+        {
+            return host;
+        }
+
+        if (facts.Socket is { } socket && View(socket) is not null)
+        {
+            pass.Answers.Keep("tmux-place", agent.Pid, new HeldPlace(server.Pid, server.StartTicks, host));
+            return host;
+        }
+
+        return pass.Answers.Find<HeldPlace>("tmux-place", agent.Pid) is { } held && held.IsUnder(server, facts.Socket) ? held.Host with { RexBlock = host.RexBlock } : host;
     }
 
     private string? Find(int serverPid)

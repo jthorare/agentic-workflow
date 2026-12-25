@@ -7,7 +7,8 @@ namespace Aw.Sindri.Features.Sessions;
 
 /// <summary>
 /// The sources of one pass, each read on its own task under its own deadline. A source that times out (the late row) or throws (the failed row) is one problem row and an empty answer for the rest of
-/// the pass; one whose earlier read is still running is not started again (no pile-up) and is reported the same way.
+/// the pass; one whose earlier read is still running is not started again (no pile-up) and is reported the same way. In place of the empty answer goes what the source
+/// last answered, where <see cref="Answers"/> has one.
 /// </summary>
 internal sealed class SourcePass(Dictionary<string, Task> abandoned, Dictionary<string, LateRun> lateRuns, TimeSpan budget, List<SessionProblem> problems, TimeProvider time, CancellationToken shutdown)
 {
@@ -17,6 +18,9 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, Dictionary<
     private readonly HashSet<string> _failed = new(StringComparer.Ordinal);
     private readonly HashSet<string> _late = new(StringComparer.Ordinal);
     private readonly HashSet<string> _answered = new(StringComparer.Ordinal);
+
+    /// <summary>What the sources answered in earlier passes.</summary>
+    internal LastAnswers Answers { get; init; } = new();
 
     /// <summary>Reads one source (for one process, when <paramref name="pid"/> is given) under its own deadline; abandonment is keyed by source and pid, so one stuck pid blocks only itself.</summary>
     internal (SourceOutcome Outcome, T? Value) Run<T>(string name, int? pid, Func<CancellationToken, T> read)
@@ -100,36 +104,31 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, Dictionary<
         var (outcome, result) = Run(name, pid: null, read);
         if (outcome == SourceOutcome.Done && result is { IsSuccess: true } ok)
         {
+            Answers.Keep(name, pid: null, ok.Value);
             return ok.Value;
         }
 
         Note(name, outcome == SourceOutcome.Done ? SourceOutcome.Failed : outcome);   // an answer that is an error is a failed read, not a late one
-        return [];
+        return Answers.Find<IReadOnlyList<T>>(name, pid: null) ?? [];
     }
 
-    internal T Value<T>(string name, int pid, Func<CancellationToken, T> read, T fallback)
+    internal T Value<T>(string name, int pid, Func<CancellationToken, T> read, T fallback) => Read(name, pid, read, fallback);
+
+    /// <summary>A source read once for the whole pass (no pid): its answer, or what it answered last (else <paramref name="fallback"/>) with a problem row when it fails or runs late.</summary>
+    internal T Value<T>(string name, Func<CancellationToken, T> read, T fallback) => Read(name, pid: null, read, fallback);
+
+    private T Read<T>(string name, int? pid, Func<CancellationToken, T> read, T fallback)
     {
         var (outcome, value) = Run(name, pid, read);
         if (outcome == SourceOutcome.Done)
         {
-            return value ?? fallback;   // a source that answers "nothing" (no cwd) is not a problem
+            var answer = value ?? fallback;   // a source that answers "nothing" (no cwd) is not a problem
+            Answers.Keep(name, pid, answer);
+            return answer;
         }
 
         Note(name, outcome);
-        return fallback;
-    }
-
-    /// <summary>A source read once for the whole pass (no pid): its answer, or <paramref name="fallback"/> with a problem row when it fails or runs late.</summary>
-    internal T Value<T>(string name, Func<CancellationToken, T> read, T fallback)
-    {
-        var (outcome, value) = Run(name, pid: null, read);
-        if (outcome == SourceOutcome.Done)
-        {
-            return value ?? fallback;
-        }
-
-        Note(name, outcome);
-        return fallback;
+        return Answers.Find<T>(name, pid) ?? fallback;
     }
 
     private static (bool Ok, T? Value) Try<T>(Func<CancellationToken, T> read, CancellationToken cancellationToken)
