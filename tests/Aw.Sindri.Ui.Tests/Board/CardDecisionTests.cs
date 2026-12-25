@@ -107,6 +107,21 @@ public sealed class CardDecisionTests
     }
 
     [Fact]
+    public async Task Confirm_with_an_emptied_box_says_words_are_needed_and_sends_nothing()
+    {
+        var decision = await Read();
+        decision.Text = "Which instance?";
+        decision.Pick(Move(decision, "clarify"));
+        decision.Text = "  ";
+
+        await decision.Confirm(Token);
+
+        Assert.Empty(_server.DecisionActs);
+        Assert.NotEmpty(decision.ErrorText);
+        Assert.False(decision.IsPending);
+    }
+
+    [Fact]
     public async Task A_newer_question_drops_what_was_picked()
     {
         var decision = await Read();

@@ -67,6 +67,23 @@ public sealed class CardDecisionQuestionTests
         Assert.True(hub.Decision.IsShown);
     }
 
+    // why: the answered decision leaves the card on the next board read, and what the answer did must outlive that read
+    [Fact]
+    public async Task What_an_answer_did_outlives_the_board_read_that_drops_the_decision()
+    {
+        using var hub = await Selected("other-flow@1:1");
+        hub.Decision.Pick(hub.Decision.Moves.Single(m => string.Equals(m.Action, "defer", StringComparison.Ordinal)));
+        await hub.Decision.Confirm(Token);
+        var did = hub.Decision.DoneText;
+        _server.SeedBoards(BoardSamples.Board([CardQuestionSamples.Waiting()], [], leftBehind: 0, BoardSamples.Github));
+
+        await hub.Refresh(_url, Token);
+
+        Assert.NotEmpty(did);
+        Assert.Empty(hub.SelectedCard!.DecisionIds);
+        Assert.Equal((did, true), (hub.Decision.DoneText, hub.Decision.IsShown));
+    }
+
     // why: the reply box and the decision's buttons must not both answer one question, and a decision about anything else must not take the box away
     [Theory]
     [InlineData("other-flow@1:1", "ask", null, false)]
