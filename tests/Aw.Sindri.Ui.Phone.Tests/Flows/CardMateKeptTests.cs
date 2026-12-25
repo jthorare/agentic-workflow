@@ -65,7 +65,7 @@ public sealed class CardMateKeptTests : IDisposable
 
     // Sindri couldn't look whether it has the message: the request was unreadable, the caller was refused, or the views lag.
     [Theory]
-    [InlineData("SND-INPUT-001", HttpStatusCode.BadRequest)]
+    [InlineData("SND-CLI-003", HttpStatusCode.BadRequest)]
     [InlineData("SND-WAKE-007", HttpStatusCode.Forbidden)]
     [InlineData("SND-WAKE-012", HttpStatusCode.Forbidden)]
     [InlineData("SND-API-010", HttpStatusCode.ServiceUnavailable)]

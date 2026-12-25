@@ -126,7 +126,7 @@ public sealed class CardReplyTests : IDisposable
     [Fact]
     public async Task A_refusal_says_why_keeps_the_text_and_frees_its_id()
     {
-        _sindri.On(Reply, """{"type":"about:blank","title":"SND-API-002","status":400,"detail":"a terminal takes one line"}""", HttpStatusCode.BadRequest);
+        _sindri.On(Reply, """{"type":"about:blank","title":"SND-CLI-003","status":400,"detail":"a terminal takes one line without control characters; nothing was sent"}""", HttpStatusCode.BadRequest);
         await Type("Ship it");
 
         await _talk.Send.Run();
@@ -192,7 +192,7 @@ public sealed class CardReplyTests : IDisposable
     {
         Says(Uncertain(Pending));
         await _talk.Read();
-        _sindri.On(Release, $$"""{"title":"SND-INPUT-001","detail":"{{detail}}"}""", HttpStatusCode.BadRequest);
+        _sindri.On(Release, $$"""{"title":"SND-CLI-003","detail":"{{detail}}"}""", HttpStatusCode.BadRequest);
 
         await _talk.AskRelease.Run();
         await _talk.Release.Run();

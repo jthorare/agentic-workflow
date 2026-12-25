@@ -78,7 +78,7 @@ public sealed class CardMateAimTests : IDisposable
     public async Task A_lost_reply_that_Sindri_never_took_is_settled_and_then_asks_before_it_goes_to_the_cards_agent(string detail, string words)
     {
         await LoseReply();
-        _sindri.On(SeatJson.Reply, SeatJson.Refusal("SND-INPUT-001", detail), HttpStatusCode.BadRequest);
+        _sindri.On(SeatJson.Reply, SeatJson.Refusal("SND-CLI-003", detail), HttpStatusCode.BadRequest);
         _sindri.On(SeatJson.Wake, SeatJson.Woke("started"));
 
         await Send();
@@ -97,7 +97,7 @@ public sealed class CardMateAimTests : IDisposable
     public async Task A_lost_reply_that_Sindri_is_saving_right_now_keeps_its_id()
     {
         await LoseReply();
-        _sindri.On(SeatJson.Reply, SeatJson.Refusal("SND-INPUT-001", "reply_conflict: this reply id was used for another reply; nothing was sent"), HttpStatusCode.BadRequest);
+        _sindri.On(SeatJson.Reply, SeatJson.Refusal("SND-CLI-003", "reply_conflict: this reply id was used for another reply; nothing was sent"), HttpStatusCode.BadRequest);
         _sindri.On(SeatJson.Wake, SeatJson.Woke("started"));
 
         await Send();

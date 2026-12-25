@@ -32,21 +32,21 @@ public sealed class CardMateRefusalTests : IDisposable
 
     // The detail is the same made-up sentence for every code, so only the code can pick the words. These refusals don't say whether Sindri holds the message.
     [Theory]
-    [InlineData("SND-WAKE-004", "Nothing was sent, because another agent took over on this card. Check your text and send it again.")]
-    [InlineData("SND-WAKE-005", "Nothing was sent, because another text already waits under this reply. Tap Send again to send yours as a new one.")]
-    [InlineData("SND-WAKE-006", "Nothing was sent, because too many messages already wait for this card's agent. Send yours when they went in.")]
-    [InlineData("SND-WAKE-008", "Nothing was sent, because Sindri can't tell whether an earlier message reached the agent. Look at the agent's terminal on the computer first.")]
-    [InlineData("SND-WAKE-009", "Nothing was sent, because the card's agent is not installed or not signed in on the computer.")]
-    [InlineData("SND-WAKE-010", "Nothing was sent, because the card's agent is out of usage.")]
-    [InlineData("SND-WAKE-011", "Nothing was sent, because three tries on this card failed. Look at the card on the computer.")]
-    [InlineData("SND-WAKE-012", "Nothing was sent, because Sindri doesn't take this phone as the owner's. Pair it again.")]
-    [InlineData("SND-WAKE-099", "Nothing was sent, because the Sindri on this computer can't wake a card's agent yet.")]
-    [InlineData("SND-BOARD-003", "Nothing was sent, because the card is hands-off or was removed.")]
-    [InlineData("SND-API-010", "Nothing was sent, because Sindri is catching up. Try again in a moment.")]
-    [InlineData("SND-WAKE-777", "Nothing was sent: made-up detail (fix: made-up fix)")]
-    public async Task Every_wake_refusal_has_its_words(string code, string words)
+    [InlineData("SND-WAKE-004", HttpStatusCode.Conflict, "Nothing was sent, because another agent took over on this card. Check your text and send it again.")]
+    [InlineData("SND-WAKE-005", HttpStatusCode.Conflict, "Nothing was sent, because another text already waits under this reply. Tap Send again to send yours as a new one.")]
+    [InlineData("SND-WAKE-006", HttpStatusCode.Conflict, "Nothing was sent, because too many messages already wait for this card's agent. Send yours when they went in.")]
+    [InlineData("SND-WAKE-008", HttpStatusCode.Conflict, "Nothing was sent, because Sindri can't tell whether an earlier message reached the agent. Look at the agent's terminal on the computer first.")]
+    [InlineData("SND-WAKE-009", HttpStatusCode.Conflict, "Nothing was sent, because the card's agent is not installed or not signed in on the computer.")]
+    [InlineData("SND-WAKE-010", HttpStatusCode.Conflict, "Nothing was sent, because the card's agent is out of usage.")]
+    [InlineData("SND-WAKE-011", HttpStatusCode.Conflict, "Nothing was sent, because three tries on this card failed. Look at the card on the computer.")]
+    [InlineData("SND-WAKE-012", HttpStatusCode.Forbidden, "Nothing was sent, because Sindri doesn't take this phone as the owner's. Pair it again.")]
+    [InlineData("SND-WAKE-099", HttpStatusCode.ServiceUnavailable, "Nothing was sent, because the Sindri on this computer can't wake a card's agent yet.")]
+    [InlineData("SND-BOARD-003", HttpStatusCode.Forbidden, "Nothing was sent, because the card is hands-off or was removed.")]
+    [InlineData("SND-API-010", HttpStatusCode.ServiceUnavailable, "Nothing was sent, because Sindri is catching up. Try again in a moment.")]
+    [InlineData("SND-WAKE-777", HttpStatusCode.Conflict, "Nothing was sent: made-up detail (fix: made-up fix)")]
+    public async Task Every_wake_refusal_has_its_words(string code, HttpStatusCode status, string words)
     {
-        _sindri.On(SeatJson.Wake, SeatJson.Refusal(code), HttpStatusCode.Conflict);
+        _sindri.On(SeatJson.Wake, SeatJson.Refusal(code), status);
 
         await Type();
 
