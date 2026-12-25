@@ -119,9 +119,14 @@ internal sealed partial class ReviewPageViewModel
         }
 
         Draft = draft;
+        PlaceComments(draft);
+    }
+
+    private void PlaceComments(ReviewDraftViewModel draft)
+    {
         if (Diff.State is ReviewPanelState.Ready or ReviewPanelState.Empty)
         {
-            draft.Attach(Diff.Groups.SelectMany(static g => g.Files), head);
+            draft.Attach(Diff.Groups.SelectMany(static g => g.Files), _head);
         }
         else
         {
@@ -161,7 +166,13 @@ internal sealed partial class ReviewPageViewModel
         try
         {
             var stored = await _preferences.Load(CancellationToken.None).ConfigureAwait(true);
-            return draft.IsUnread && draft.Recover(stored.ReviewsDrafts?.GetValueOrDefault(draft.Key));
+            var words = draft.IsUnread && draft.Recover(stored.ReviewsDrafts?.GetValueOrDefault(draft.Key));
+            if (ReferenceEquals(draft, Draft))
+            {
+                PlaceComments(draft);
+            }
+
+            return words;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

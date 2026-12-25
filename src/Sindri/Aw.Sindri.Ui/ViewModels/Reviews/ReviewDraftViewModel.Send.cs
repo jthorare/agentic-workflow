@@ -103,7 +103,7 @@ internal sealed partial class ReviewDraftViewModel
         // one draft comment per sent one, the one on its line first: a newer read may have moved it since
         foreach (var sent in send.Comments)
         {
-            var same = _comments.FindAll(c => SameComment(new ReviewCommentSend(c.Path, c.Line, c.Body), sent));
+            var same = _comments.FindAll(c => SameComment(new ReviewCommentSend(c.Path, c.Line, c.Body), sent, sameHead: false));
             if ((same.Find(c => c.Line == sent.Line) ?? (same is [var any, ..] ? any : null)) is { } held)
             {
                 Remove(held);
@@ -128,7 +128,9 @@ internal sealed partial class ReviewDraftViewModel
 
     private static bool SameContent(ReviewSend a, ReviewSend b) =>
         string.Equals(a.Verdict, b.Verdict, StringComparison.Ordinal) && string.Equals(a.Head, b.Head, StringComparison.Ordinal) && string.Equals(a.Body, b.Body, StringComparison.Ordinal)
-        && a.Comments.Count == b.Comments.Count && a.Comments.Zip(b.Comments).All(static c => SameComment(c.First, c.Second));
+        && a.Comments.Count == b.Comments.Count && a.Comments.Zip(b.Comments).All(static c => SameComment(c.First, c.Second, sameHead: true));
 
-    private static bool SameComment(ReviewCommentSend a, ReviewCommentSend b) => string.Equals(a.Path, b.Path, StringComparison.Ordinal) && string.Equals(a.Body, b.Body, StringComparison.Ordinal);
+    // why: under one head the line tells two comments apart; new commits move lines, so across heads only the file and the words can
+    private static bool SameComment(ReviewCommentSend a, ReviewCommentSend b, bool sameHead) =>
+        string.Equals(a.Path, b.Path, StringComparison.Ordinal) && string.Equals(a.Body, b.Body, StringComparison.Ordinal) && (!sameHead || a.Line == b.Line);
 }
