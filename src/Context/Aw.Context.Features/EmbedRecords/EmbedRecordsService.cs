@@ -78,7 +78,7 @@ internal sealed class EmbedRecordsService(IRecordStore store, IChunkEmbedder emb
         return stored;
     }
 
-    private async ValueTask<Result<int>> EmbedAndStore(IReadOnlyList<ChunkToEmbed> chunks, CancellationToken cancellationToken)
+    private async ValueTask<Result<int>> EmbedAndStore(ChunkToEmbed[] chunks, CancellationToken cancellationToken)
     {
         var vectors = await embedder.Embed([.. chunks.Select(c => c.Text)], cancellationToken).ConfigureAwait(false);
         if (vectors.IsError)
@@ -86,9 +86,9 @@ internal sealed class EmbedRecordsService(IRecordStore store, IChunkEmbedder emb
             return vectors.Error;
         }
 
-        if (vectors.Value.Vectors.Count != chunks.Count)
+        if (vectors.Value.Vectors.Count != chunks.Length)
         {
-            return ContextErrors.EmbedderUnavailable.With($"the model answered {vectors.Value.Vectors.Count} vectors for {chunks.Count} texts");
+            return ContextErrors.EmbedderUnavailable.With($"the model answered {vectors.Value.Vectors.Count} vectors for {chunks.Length} texts");
         }
 
         var writes = chunks.Select((c, i) => new VectorWrite(VectorSpace.Chunk, c.Key, vectors.Value.Model, c.TextHash, vectors.Value.Vectors[i])).ToList();
