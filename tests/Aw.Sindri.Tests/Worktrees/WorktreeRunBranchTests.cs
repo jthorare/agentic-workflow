@@ -20,15 +20,18 @@ public sealed class WorktreeRunBranchTests
         Assert.Empty(await rig.Tracked());
     }
 
-    [Fact, Trait("Lane", "integration")]
-    public async Task A_steps_tree_whose_folder_is_100_characters_is_not_taken_over()
+    [Theory, Trait("Lane", "integration")]
+    [InlineData(51, 99)]
+    [InlineData(52, 100)]
+    public async Task A_steps_tree_with_a_long_folder_name_is_not_taken_over(int stepLength, int folderLength)
     {
         using var rig = await WorktreeRig.Create();
         var workflow = new string('a', 40);
-        var step = new string('b', 52);
+        var step = new string('b', stepLength);
         var folder = $"wf-{workflow}-1-1-{step}";
         var branch = $"wf/{workflow}/1-1-{step}/work";
-        Assert.Equal(folder, WorktreeNames.Slug(branch));   // the cut at 100 characters drops "-work", so both names are one
+        Assert.Equal(folderLength, folder.Length);
+        Assert.NotEqual(folder, WorktreeNames.Slug(branch), StringComparer.Ordinal);   // the cut keeps the two names apart
         var path = Path.Combine(rig.Root, folder);
         _ = await rig.Repo.Git("worktree", "add", "-q", "-b", branch, path);   // as a run makes it: at main's head, in no record
 
@@ -38,5 +41,19 @@ public sealed class WorktreeRunBranchTests
         Assert.Equal(SindriErrors.WorktreeInvalid.Code, view.Error.Code);
         Assert.Empty(await rig.Tracked());
         Assert.True(Directory.Exists(path));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_folder_that_holds_another_branch_is_refused_and_stays_that_branchs()
+    {
+        using var rig = await WorktreeRig.Create();
+        var first = (await rig.Create(WorktreeRig.Human(), "feat/a")).Value;
+
+        var second = await rig.Create(WorktreeRig.Human(), "feat-a");   // both names make the folder 'feat-a'
+
+        Assert.True(second.IsError);
+        Assert.Equal(SindriErrors.WorktreeConflict.Code, second.Error.Code);
+        Assert.Equal("feat/a", (await rig.Repo.Git("-C", first.Path, "branch", "--show-current")).Trim());
+        Assert.Equal("feat/a", Assert.Single(await rig.Tracked()).Branch);
     }
 }
