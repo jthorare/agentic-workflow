@@ -30,6 +30,14 @@ internal sealed partial class SindriApiClient
     // A conditional read also carries the tag it holds (If-None-Match, quoted as the server's ETag) and the view that tag stands for, which a 304 returns.
     private readonly record struct CallOptions(bool View = false, byte[]? Content = null, string? IfNoneMatch = null, object? Kept = null);
 
+    /// <summary>
+    /// Gets what words a call that reached nothing, or passed its deadline, for this app's screens. Null keeps the words here, which name the address:
+    /// the desktop app's person can act on it, a phone's can't.
+    /// </summary>
+    internal Func<Error, Error>? Reword { get; init; }
+
+    private Error Worded(Error lost) => Reword?.Invoke(lost) ?? lost;
+
     private Task<Result<T>> Get<T>(Uri api, string path, CancellationToken cancellationToken, bool view = false) =>
         Call<T>(api, HttpMethod.Get, path, cancellationToken, new CallOptions(view));
 
@@ -56,12 +64,12 @@ internal sealed partial class SindriApiClient
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return SindriUiErrors.Unreachable.With(SindriUiErrors.DeadlineMessage(api.Authority, CallTimeout.TotalSeconds));
+            return Worded(SindriUiErrors.Unreachable.With(SindriUiErrors.DeadlineMessage(api.Authority, CallTimeout.TotalSeconds)));
         }
         catch (HttpRequestException)
         {
             // The platform's message repeats the address in its own words ("Connection refused (127.0.0.1:61879)"): I7.
-            return SindriUiErrors.Unreachable.With($"nothing answered at {api.Authority}");
+            return Worded(SindriUiErrors.Unreachable.With($"nothing answered at {api.Authority}"));
         }
     }
 

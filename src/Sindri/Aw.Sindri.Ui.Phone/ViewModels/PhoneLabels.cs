@@ -75,6 +75,12 @@ internal static class PhoneLabels
 
     internal static string Reconnecting(string name) => $"Reconnecting to {name}…";
 
+    internal const string NoAnswerYet = "no answer yet";
+    internal const string KeyUnusable = "this phone can't use its key";
+    internal const string Trying = "Trying…";
+
+    internal static string StillReconnecting(string name, string why) => $"Reconnecting to {name}: {why}";
+
     internal static string Lost(string? detail) => string.IsNullOrEmpty(detail) ? LostConnection : $"Lost the connection: {detail}";
 
     internal static string Filled(HostParts parts)
