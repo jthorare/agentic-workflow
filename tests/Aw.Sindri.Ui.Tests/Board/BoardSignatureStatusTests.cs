@@ -21,4 +21,12 @@ public sealed class BoardSignatureStatusTests
         Assert.NotEqual(BoardSignature.Of(pr), BoardSignature.Of(pr with { Status = _status }), StringComparer.Ordinal);
         Assert.NotEqual(BoardSignature.Of(session), BoardSignature.Of(session with { Status = _status }), StringComparer.Ordinal);
     }
+    [Fact, Trait("Lane", "unit")]
+    public void A_merge_a_close_and_a_past_agent_each_change_the_signature_of_a_card()
+    {
+        var card = BoardSamples.Card("crd_1", "In Review", "Spec");
+        string[] drawn = [BoardSignature.Of(card), BoardSignature.Of(card with { PrMerged = true }), BoardSignature.Of(card with { PrMerged = false }), BoardSignature.Of(card with { HadAgent = true })];
+
+        Assert.Equal(4, drawn.Distinct(StringComparer.Ordinal).Count());
+    }
 }
