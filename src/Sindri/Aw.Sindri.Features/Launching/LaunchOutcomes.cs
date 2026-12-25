@@ -24,9 +24,14 @@ internal sealed class LaunchOutcomes(ILedgerStore ledger, EventFactory events, I
     /// <returns>The title.</returns>
     public static string TabTitle(ItemId item) => "sindri " + item.Value;
 
-    /// <summary>Starts a live session's silence clock now: a restart adopts the sessions it finds, whose wraps may be alive or dead.</summary>
-    /// <param name="launch">The launch.</param>
-    public void Adopt(LaunchId launch) => liveness.Beat(launch, clock.GetUtcNow());
+    /// <summary>
+    /// Starts a live session's silence clock: a restart adopts the sessions it finds (issue 6025). A session that its host says is gone gets a clock that has already run out, so the next
+    /// silence sweep ends it as lost and not 120 s later. One that is on another host, or whose host can't say, gets the full time: its wrap may be alive.
+    /// </summary>
+    /// <param name="row">The live launch.</param>
+    /// <param name="cancellationToken">Cancels the question to the host.</param>
+    /// <returns>When the clock is started.</returns>
+    public ValueTask Adopt(LaunchRow row, CancellationToken cancellationToken) => throw new NotSupportedException("issue 6025: not written yet");
 
     /// <summary>The viewer part of 'launch.started'.</summary>
     /// <param name="outcome">What the viewer did.</param>
