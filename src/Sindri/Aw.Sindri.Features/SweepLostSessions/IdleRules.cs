@@ -16,7 +16,8 @@ public static class IdleRules
     public static IdleAction Decide(IdleInputs inputs, TimeSpan stalledAfter)
     {
         ArgumentNullException.ThrowIfNull(inputs);
-        if (inputs.ToolRunning)
+        // why: a message that was just typed in starts the idle time over, also while the old turn-ended mark is still there (issue 6030)
+        if (inputs.ToolRunning || (inputs.Delivered is { } delivered && inputs.Now - delivered < LaunchRules.IdleAfter))
         {
             return IdleAction.None;
         }

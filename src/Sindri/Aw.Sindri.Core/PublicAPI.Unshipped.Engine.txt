@@ -492,3 +492,4 @@ Aw.Sindri.Core.Launch.ISessionMessages
 Aw.Sindri.Core.Launch.ISessionMessages.DeliveredAt(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
 Aw.Sindri.Core.Launch.ISessionMessages.Waiting(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 Aw.Sindri.Core.Boards.ICardWakes.OpenFor(string! launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.CardWake!>!>!>
+Aw.Sindri.Core.Launches.LaunchSessionEvents.EndIfIdle(Aw.Sindri.Core.Launch.LaunchId launch, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<bool>>! still, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>

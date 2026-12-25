@@ -44,7 +44,7 @@ internal sealed class IdleSessions(LaunchLiveness liveness, LaunchSessionEvents 
                 _ = await nudges.Send(launch, inputs.BackgroundRunning ? Reminder : Reprompt, cancellationToken).ConfigureAwait(false);   // a host that can't type still counts as nudged: the session then ends StalledAfter later
                 reads.Nudged(launch, now, inputs.BackgroundRunning);
             }
-            else if ((await session.End(launch, SessionEndReason.Idle, exitCode: null, cancellationToken).ConfigureAwait(false)).IsSuccess)
+            else if (await session.EndIfIdle(launch, ct => StillIdle(launch, ct), cancellationToken).ConfigureAwait(false))
             {
                 hosted.Forget(launch);
                 ended++;
@@ -53,4 +53,10 @@ internal sealed class IdleSessions(LaunchLiveness liveness, LaunchSessionEvents 
 
         return ended;
     }
+
+    // why: the end is recorded seconds after the decision, and a message may have arrived or been kept meanwhile (issue 6030). The queue is read first: a message leaves it only after its
+    // delivery time is noted, so one of the two reads sees it.
+    private async ValueTask<bool> StillIdle(LaunchId launch, CancellationToken cancellationToken) =>
+        !await reads.MessageWaits(launch, cancellationToken).ConfigureAwait(false) && !nudges.Busy(launch)
+            && IdleRules.Decide(reads.Read(launch, clock.GetUtcNow()), LaunchRules.StalledAfter) == IdleAction.End;
 }
