@@ -64,13 +64,20 @@ internal static class WorkflowJson
         return (code.GetString() ?? string.Empty, text);
     }
 
-    private static bool HasLines(JsonElement element) => element.ValueKind switch
+    private static bool HasLines(JsonElement element)
     {
-        JsonValueKind.String => element.GetString()?.Contains('\n', StringComparison.Ordinal) == true,
-        JsonValueKind.Object => element.EnumerateObject().Any(static p => HasLines(p.Value)),
-        JsonValueKind.Array => element.EnumerateArray().Any(HasLines),
-        _ => false,
-    };
+        if (element.ValueKind == JsonValueKind.String)
+        {
+            return element.GetString()?.Contains('\n', StringComparison.Ordinal) == true;
+        }
+
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            return element.EnumerateObject().Any(static p => HasLines(p.Value));
+        }
+
+        return element.ValueKind == JsonValueKind.Array && element.EnumerateArray().Any(HasLines);
+    }
 
     // "name: value" for a short field; "name:" over its lines for a long text; a field inside another is "outer.inner" or "outer[0]"
     private static string Readable(string name, JsonElement element)
