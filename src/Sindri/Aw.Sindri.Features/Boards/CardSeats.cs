@@ -27,7 +27,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         }
 
         var waiting = open.Value.Where(static w => w.State is CardWakeState.Waiting or CardWakeState.Dispatched)
-            .Select(static w => new CardWaitingMessage(w.Request, w.Payload, w.Source, w.At ?? DateTimeOffset.UnixEpoch)).ToList();
+            .Select(w => new CardWaitingMessage(w.Request, w.Payload, w.Source, w.At ?? DateTimeOffset.UnixEpoch) { Note = Stays(w, seat.Value.Launch) }).ToList();
         var listed = seat.Value with { Queued = waiting.Count, Waiting = waiting };
 
         // why: a wake behind an uncertain message is refused (SND-WAKE-008), so the seat says so before anybody types
@@ -35,6 +35,14 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             ? listed with { Route = None, Refusal = Refused(SindriErrors.WakeUncertainEarlier, "An earlier message to this card may not have arrived.", $"Look at the agent's terminal, then release it: sindri board card reply {card.Card.Id.Value} --release {lost.Request}") }
             : listed;
     }
+
+    // a person's message goes only to the agent that person saw (CardWakes.Next), so the card says why it does not go to the one that runs now
+    private static string? Stays(CardWake wake, string? live) =>
+        wake.Launch is null || live is null || string.Equals(wake.Launch, live, StringComparison.Ordinal) || !IsPerson(wake.Source)
+            ? null
+            : "Written for an agent that no longer runs, so it is not sent to this one. Take it back, or send it again.";
+
+    private static bool IsPerson(string source) => string.Equals(source, "owner", StringComparison.Ordinal) || string.Equals(source, "phone", StringComparison.Ordinal);
 
     private async ValueTask<Result<CardAgentSeat>> Occupant(BoardCardDetail card, CancellationToken cancellationToken)
     {

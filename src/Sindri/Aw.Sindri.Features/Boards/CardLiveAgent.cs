@@ -35,7 +35,8 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
             return SindriErrors.WakeNotBuilt.With("The card's run asks a question, and answering it through a wake is not built yet; nothing was sent (fix: answer with 'sindri board card reply')");
         }
 
-        var kept = await wakes.Add(clean, cancellationToken).ConfigureAwait(false);
+        // why: a person's message goes only to the agent that person saw, so the launch is kept with it
+        var kept = await wakes.Add(clean with { Launch = target.Value.Terminal?.Value }, cancellationToken).ConfigureAwait(false);
         if (kept.IsError)
         {
             return kept.Error;

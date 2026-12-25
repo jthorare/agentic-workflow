@@ -76,7 +76,7 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
         }
 
         // why: no cancellation from the mark on: a caller that hangs up must not leave a message marked and never typed
-        var taken = await ports.Wakes.Take(card, ownerOnly: false, CancellationToken.None).ConfigureAwait(false);
+        var taken = await ports.Wakes.Next(card, at.Launch.Value, CancellationToken.None).ConfigureAwait(false);
         if (taken.IsError || taken.Value is not { } wake)
         {
             return taken.IsError ? taken.Error : Unit.Value;

@@ -66,6 +66,8 @@ public sealed class BoardCardSlicesTests
 
         public ValueTask<Result<CardWake?>> Take(BoardCardId card, bool ownerOnly, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+        public ValueTask<Result<CardWake?>> Next(BoardCardId card, string launch, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public ValueTask<Result<Unit>> Settle(string request, bool proven, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public ValueTask<Result<Unit>> Requeue(string request, CancellationToken cancellationToken) => throw new NotSupportedException();

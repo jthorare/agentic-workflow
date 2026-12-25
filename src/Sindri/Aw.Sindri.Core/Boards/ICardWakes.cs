@@ -35,6 +35,16 @@ public interface ICardWakes
     /// <returns>Success.</returns>
     public ValueTask<Result<Unit>> Requeue(string request, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Takes the oldest waiting message that <paramref name="launch"/> may get and marks it as being sent. A person's message that was written for
+    /// another launch stays waiting, and it does not hold back the messages behind it.
+    /// </summary>
+    /// <param name="card">The card.</param>
+    /// <param name="launch">The launch that takes a line now.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>The message, or null when none may go.</returns>
+    public ValueTask<Result<CardWake?>> Next(BoardCardId card, string launch, CancellationToken cancellationToken);
+
     /// <summary>Notes the launch a message being sent goes to.</summary>
     /// <param name="request">The message's request id.</param>
     /// <param name="launch">The launch.</param>
