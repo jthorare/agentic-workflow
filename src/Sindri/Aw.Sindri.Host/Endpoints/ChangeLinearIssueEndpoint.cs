@@ -40,7 +40,7 @@ internal static class ChangeLinearIssueEndpoint
         JsonSerializer.SerializeToElement(conflict.Issue, json.GetTypeInfo(typeof(GetLinearIssueResponse))));
 
     private static string Detail(LinearChangeConflict conflict) => conflict.LeftOut is { } fields
-        ? $"{conflict.Issue.Key}: Linear's {fields} holds more than the text you edited (Sindri's copy leaves out link addresses, images, hidden text and secrets), so sending it would delete that; nothing was sent (fix: start from Linear's text in the fields below, then send with it as the opened value)"
+        ? $"{conflict.Issue.Key}: Linear's {fields} {(fields.Contains(" and ", StringComparison.Ordinal) ? "hold" : "holds")} more than the text you edited (Sindri's copy leaves out link addresses, images, hidden text and secrets), so sending it would delete that; nothing was sent (fix: start from Linear's text in the fields below, then send with it as the opened value)"
         : $"{conflict.Issue.Key} changed in Linear at {conflict.ChangedAt.UtcDateTime.ToString("HH:mm", CultureInfo.InvariantCulture)}; nothing was sent (fix: review the fields below, then save yours anyway or take Linear's)";
 
     // why: 'leftOut' is written only when it says something, so every other 409 is as before
