@@ -213,7 +213,9 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
     {
         // why: IsLink keeps only the lines that name a target
         var sessions = links.Select(static l => CardSessionLinks.Id(BoardCardTarget.Reference(l.Target!))).ToHashSet(StringComparer.Ordinal);
-        return CardSessionLinks.Follow(launches, sessions).Where(static l => l.Live).OrderByDescending(static l => l.Sequence).FirstOrDefault();
+        var live = launches.Where(static l => l.Live).OrderByDescending(static l => l.Sequence).ToList();
+        // why: a launch a link names wins; only when none of them runs does the message follow the conversation into the launch that continues it
+        return live.Find(l => CardSessionLinks.Names(l, sessions)) ?? CardSessionLinks.Follow(launches, sessions).Where(static l => l.Live).OrderByDescending(static l => l.Sequence).FirstOrDefault();
     }
 
     private async ValueTask<Result<CardReplyTarget>> Terminal(BoardCardDetail detail, WorkflowRunRow? run, bool automatic, CancellationToken cancellationToken)
