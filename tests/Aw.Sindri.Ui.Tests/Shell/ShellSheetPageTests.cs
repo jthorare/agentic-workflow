@@ -2,6 +2,8 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Context.Concepts;
+using Aw.Sindri.Ui.ViewModels.Context.Whole;
 using Aw.Sindri.Ui.ViewModels.NeedsYou;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Microsoft.Extensions.Time.Testing;
@@ -120,8 +122,103 @@ public sealed class ShellSheetPageTests
         shell.IssueSheet.Discard();
 
         Assert.Equal((true, true, true, PageId.Work), asked);
-        Assert.Equal((true, true, PageId.Connections), (shell.IsConnectionSheet, shell.IsSheetOpen, shell.CurrentPage));
+        Assert.False(shell.IsSheetOpen);
     }, Token);
+
+    [Fact]
+    public Task A_waiting_page_sheet_with_changes_is_shown_and_asked_about_not_replaced() => UiThread.Run(async () =>
+    {
+        var shell = await Connected();
+        shell.GoTo(PageId.Context);
+        var page = await PageSheet(shell);
+        page.Name = "Checkout";
+        shell.GoTo(PageId.Connections);
+
+        shell.OpenSheet(new DeepLink(DeepLinkKind.Connection, "github"));
+
+        Assert.Equal((true, true, true, PageId.Context), (shell.IsPageSheet, shell.IsSheetOpen, page.IsConfirmingDiscard, shell.CurrentPage));
+        Assert.Same(page, shell.Context.PageSheet);
+    }, Token);
+
+    [Fact]
+    public Task A_page_sheet_nothing_was_typed_in_gives_way() => UiThread.Run(async () =>
+    {
+        var shell = await Connected();
+        shell.GoTo(PageId.Context);
+        _ = await PageSheet(shell);
+        shell.GoTo(PageId.Connections);
+
+        shell.OpenSheet(new DeepLink(DeepLinkKind.Connection, "github"));
+
+        Assert.Equal((true, true), (shell.IsConnectionSheet, shell.IsSheetOpen));
+    }, Token);
+
+    [Fact]
+    public Task A_Context_sheet_held_back_is_not_left_behind_unseen() => UiThread.Run(async () =>
+    {
+        var shell = await Connected();
+        shell.GoTo(PageId.Work);
+        shell.Navigate(Link("linear/ENG-12"));
+        await ShellWait.Until(shell, () => shell.IssueSheet.CanEdit, Token);
+        shell.IssueSheet.CommentText = "Budget resets at midnight UTC: agreed.";
+        shell.GoTo(PageId.Context);
+
+        shell.Context.OpenAddSeveralPages(noConcept: false);
+        var asked = shell.IssueSheet.IsConfirmingDiscard;
+        shell.IssueSheet.KeepEditing();
+
+        Assert.True(asked);
+        Assert.Null(shell.Context.AddSeveralPages);
+    }, Token);
+
+    [Fact]
+    public Task A_typed_add_several_pins_sheet_is_not_replaced_by_a_new_pin() => UiThread.Run(async () =>
+    {
+        var shell = await Connected();
+        shell.OpenPinSheet(new PinSheetOpen("api", Card: null, Pin: null, Pins: [], Several: true));
+        var several = Assert.IsType<PinSeveralViewModel>(shell.PinSheetContent);
+        several.Text = "Payments: how we take money";
+
+        shell.OpenPinSheet(new PinSheetOpen("api", Card: null, Pin: null, Pins: []));
+
+        Assert.Same(several, shell.PinSheetContent);
+        Assert.True(several.IsConfirmingDiscard);
+    }, Token);
+
+    [Fact]
+    public Task A_typed_decision_note_is_not_replaced() => UiThread.Run(async () =>
+    {
+        var shell = await Connected();
+        shell.ShowNeedsYou(new NeedsYouFeed([NeedsYouRows.Decision()], ""));
+        shell.Navigate(new DeepLink(DeepLinkKind.Decision, "DEC-1"));
+        shell.Decision.Note = "half written";
+        shell.GoTo(PageId.Connections);
+
+        shell.OpenSheet(new DeepLink(DeepLinkKind.Connection, "github"));
+
+        Assert.Equal((true, true, "half written"), (shell.IsDecisionSheet, shell.IsSheetOpen, shell.Decision.Note));
+    }, Token);
+
+    [Fact]
+    public Task A_typed_Add_project_form_is_not_started_over_by_its_own_link_from_elsewhere() => UiThread.Run(async () =>
+    {
+        var shell = await Connected();
+        shell.Navigate(DeepLink.ProjectAdd);
+        shell.ProjectAdd.Name = "Kitchen";
+        shell.GoTo(PageId.Home);
+
+        shell.Navigate(DeepLink.ProjectAdd);
+
+        Assert.Equal((true, "Kitchen"), (shell.IsSheetOpen, shell.ProjectAdd.Name));
+    }, Token);
+
+    private static async Task<PageSheetViewModel> PageSheet(ShellViewModel shell)
+    {
+        var sheet = new PageSheetViewModel(new FakePageWrites(), [], [], openConcept: null);
+        shell.Context.Show(sheet);
+        await sheet.OpenNew(Token);
+        return sheet;
+    }
 
     [Fact]
     public Task A_closed_sheets_edge_tab_shows_only_on_its_page() => UiThread.Run(async () =>

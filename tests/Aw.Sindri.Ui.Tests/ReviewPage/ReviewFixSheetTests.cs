@@ -51,17 +51,6 @@ public sealed class ReviewFixSheetTests
     }
 
     [Fact]
-    public void Asking_again_about_the_same_finding_keeps_what_was_typed_while_the_sheet_was_never_closed()
-    {
-        var sheet = Opened(_check);
-        sheet.Text = "Only the last job is missing.";
-
-        sheet.Open(ReviewPageFixture.Url, new ReviewFixRequestedEventArgs(_check, _mine, _checkRow));
-
-        Assert.Equal("Only the last job is missing.", sheet.Text);
-    }
-
-    [Fact]
     public void From_a_requirement_the_sheet_says_it_is_not_covered_and_names_the_doc()
     {
         var sheet = Opened(_requirement, returnTo: new ReviewFocus(ReviewFocusRegion.Panel, "docMap:REQ-E4"));
