@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -185,7 +186,7 @@ public sealed class LargestTextScrollTests
 
         var chat = List(view, "9e-mate-asks");
         var page = chat.GetVisualAncestors().OfType<ScrollViewer>().First();
-        Assert.True(chat.Bounds.Height <= page.Viewport.Height - Reach + Edge, $"the talk is {chat.Bounds.Height} high in a page of {page.Viewport.Height}");
+        Assert.True(chat.Bounds.Height <= page.Viewport.Height - Reach + Edge, string.Create(CultureInfo.InvariantCulture, $"the talk is {chat.Bounds.Height} high in a page of {page.Viewport.Height}"));
         window.Close();
     });
 
