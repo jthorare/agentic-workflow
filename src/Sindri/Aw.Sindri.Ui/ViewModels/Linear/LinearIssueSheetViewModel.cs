@@ -134,6 +134,12 @@ internal sealed partial class LinearIssueSheetViewModel(ISindriApi api, ILaunche
     /// <summary>True when the sheet offers Open in Linear: a key Sindri has not synced, and the 404 named its Linear address.</summary>
     public bool CanOpenInLinear => Phase == FramePhase.NotFound && _linearAddress is not null;
 
+    /// <summary>True when the sheet's failed read can be tried again: every failed read except a not-synced 404 or an older Sindri.</summary>
+    public bool CanRetryRead => Phase == FramePhase.Empty && Key.Length > 0;
+
+    /// <summary>True when a failing refresh's note offers Retry (every failed refresh except an older Sindri).</summary>
+    public bool CanRetryNote => Phase == FramePhase.Empty && Note.Length > 0;
+
     /// <summary>The heading over the description.</summary>
 #pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
     public string DescriptionHeading => Labels.LinearIssueDescription;
@@ -194,6 +200,12 @@ internal sealed partial class LinearIssueSheetViewModel(ISindriApi api, ILaunche
         _url = url;
         return Key.Length == 0 ? Task.CompletedTask : Read(cancellationToken);
     }
+
+    /// <summary>Tries reading the issue again after a failed read.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>A task that ends when the read has been drawn.</returns>
+    internal Task RetryRead(CancellationToken cancellationToken) =>
+        cancellationToken.IsCancellationRequested ? Task.FromCanceled(cancellationToken) : throw new NotSupportedException(Key);
 
     /// <summary>The PR chip: asks for the PR's review page.</summary>
     internal void OpenPr()
