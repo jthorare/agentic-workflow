@@ -226,9 +226,9 @@ internal sealed partial class LinearWorkViewModel
         }
     }
 
-    // The line under "Assigned to you" while it has no row: finding the viewer, or nothing assigned; with filters on, the box says it.
+    // The line under the first group while it has no row: finding the viewer, or nothing in the active scope; with filters on, the box says it.
     private string MineEmpty(LinearIssueList mine) =>
-        !mine.Connected ? string.Empty : mine.Viewer is null ? Labels.LinearFinding : HasFilters ? string.Empty : Labels.LinearNoneAssigned;
+        !mine.Connected ? string.Empty : mine.Viewer is null ? Labels.LinearFinding : HasFilters ? string.Empty : Labels.LinearScopeEmpty(ActiveScope);
 
     private LinearIssueRowViewModel Row(LinearIssueRow served) => Row(served, _rows);
 

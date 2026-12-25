@@ -21,7 +21,8 @@ internal sealed partial class LinearWorkViewModel
         Priority: int.TryParse(Filter("priority").Value, NumberStyles.None, CultureInfo.InvariantCulture, out var priority) ? priority : null,
         Label: Filter("label").Value,
         After: after,
-        Limit: limit);
+        Limit: limit,
+        Scope: ActiveScope);
 
     // A refresh asks for as many rows as the group shows (up to the cap), so an event never folds "Show more" back to the first page and the cursor stays right;
     // a filter change starts from the first page.

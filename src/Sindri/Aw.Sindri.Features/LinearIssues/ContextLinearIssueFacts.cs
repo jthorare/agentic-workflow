@@ -66,7 +66,7 @@ internal sealed class ContextLinearIssueFacts(LinearScopes scopes, IContextEngin
         }
 
         // why: an id that can't be one matches no issue, as an id nothing has does
-        if (Unreadable(filter.Assignee) || Unreadable(filter.Project) || Unreadable(filter.Cycle))
+        if (HasUnreadableId(filter))
         {
             return new LinearIssueFactsPage([], More: false);
         }
@@ -76,7 +76,11 @@ internal sealed class ContextLinearIssueFacts(LinearScopes scopes, IContextEngin
             return SindriErrors.InvalidQuery.With($"after '{after.Record}' is not a record Sindri stores");
         }
 
-        var context = new LinearIssueFilter(filter.Team, Id(filter.Assignee), filter.StateTypes, Id(filter.Project), Id(filter.Cycle), filter.Limit);
+        var context = new LinearIssueFilter(filter.Team, Id(filter.Assignee), filter.StateTypes, Id(filter.Project), Id(filter.Cycle), filter.Limit)
+        {
+            ProjectLead = Id(filter.ProjectLead),
+            IncludeAssignedToLead = filter.IncludeAssignedToLead,
+        };
         var page = await engine.IssueList(context, Cursor(after), caller.Value, cancellationToken).ConfigureAwait(false);
         if (page.IsError)
         {
@@ -137,6 +141,9 @@ internal sealed class ContextLinearIssueFacts(LinearScopes scopes, IContextEngin
 
     private static LinearIssueCursor? Cursor(LinearIssuePosition? after) =>
         after is not null && RecordKey.TryFrom(after.Record, out var key) ? new LinearIssueCursor(after.UpdatedAt, key) : null;
+
+    private static bool HasUnreadableId(LinearIssueFactsFilter filter) =>
+        Unreadable(filter.Assignee) || Unreadable(filter.Project) || Unreadable(filter.Cycle) || Unreadable(filter.ProjectLead);
 
     private static bool Unreadable(string? text) => text is not null && !ExternalId.TryFrom(text, out _);
 

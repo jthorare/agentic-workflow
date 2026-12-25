@@ -42,11 +42,17 @@
     </Style>
   </UserControl.Styles>
   <Grid x:Name="LinearRoot" RowDefinitions="Auto,*">
-    <!-- The filter row (#5256): outside the scroller, so it stays put. The drop-downs wrap onto more lines when the row is narrow (a picked value is never clipped);
-         Clear filters keeps its place at the right. Column 0 is kept for My work and its scope picker (#5258), which come first and never wrap away. -->
+    <!-- The filter row (#5256, #5258): outside the scroller, so it stays put. Column 0 holds My work's scope picker, which comes first and never wraps away;
+         the other drop-downs wrap onto more lines when the row is narrow (a picked value is never clipped), and Clear filters keeps its place at the right. -->
     <Grid x:Name="LinearFilterBar" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,16" IsVisible="{Binding !ShowsConnect}" AutomationProperties.Name="{Binding FilterBarName}"
           AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
-      <ItemsControl x:Name="LinearFilters" Grid.Column="1" ItemsSource="{Binding Filters}">
+      <ComboBox x:Name="LinearScopeFilter" Grid.Column="0" ItemsSource="{Binding Scope.Choices}" SelectedItem="{Binding Scope.Selected, Mode=TwoWay}"
+                MinWidth="130" Height="28" VerticalAlignment="Top" AutomationProperties.Name="{Binding Scope.Label}">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:FilterChoice"><TextBlock Text="{Binding Text}" /></DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <ItemsControl x:Name="LinearFilters" Grid.Column="1" Margin="8,0,0,0" ItemsSource="{Binding Filters}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
@@ -235,7 +241,7 @@
                     <DataTemplate x:DataType="lvm:LinearIssueRowViewModel">
                       <Border x:Name="LinearRowFrame" Classes="item-row clickable" Classes.selected="{Binding IsSelected}" Focusable="True" GotFocus="OnRowFocused" AutomationProperties.Name="{Binding Name}"
                               AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
-                        <Grid ColumnDefinitions="*,130,130,100,Auto,Auto" VerticalAlignment="Center">
+                        <Grid ColumnDefinitions="*,130,130,100,Auto,Auto,Auto" VerticalAlignment="Center">
                           <Button x:Name="LinearRowTitle" Classes="row-title" Margin="0,0,8,0" ClipToBounds="True" Click="OnOpenIssue" AutomationProperties.Name="{Binding Title}">
                             <Grid ColumnDefinitions="*,Auto">
                               <TextBlock Classes="body-strong" Text="{Binding Title}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
@@ -247,10 +253,13 @@
                           <Border Grid.Column="3" Classes="badge" VerticalAlignment="Center" HorizontalAlignment="Left">
                             <TextBlock Classes="caption" Text="{Binding PriorityText}" AutomationProperties.AccessibilityView="Raw" />
                           </Border>
-                          <Border Grid.Column="4" Classes="badge" Margin="8,0,0,0" IsVisible="{Binding HasPr}" VerticalAlignment="Center">
+                          <Border x:Name="LinearRowReason" Grid.Column="4" Classes="badge" Margin="8,0,0,0" MaxWidth="180" IsVisible="{Binding HasMatchReason}" VerticalAlignment="Center">
+                            <TextBlock Classes="caption" Text="{Binding MatchReasonText}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                          </Border>
+                          <Border Grid.Column="5" Classes="badge" Margin="8,0,0,0" IsVisible="{Binding HasPr}" VerticalAlignment="Center">
                             <TextBlock Classes="caption" Text="{Binding PrText}" AutomationProperties.AccessibilityView="Raw" />
                           </Border>
-                          <TextBlock Grid.Column="5" Margin="8,0,0,0" Classes="caption subtle" Text="{Binding RunState}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                          <TextBlock Grid.Column="6" Margin="8,0,0,0" Classes="caption subtle" Text="{Binding RunState}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                         </Grid>
                       </Border>
                     </DataTemplate>

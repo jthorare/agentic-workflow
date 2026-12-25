@@ -36,7 +36,8 @@ internal sealed partial class LinearWorkViewModel : ObservableObject, IDisposabl
     internal LinearWorkViewModel(ISindriApi api, Preferences preferences, TimeProvider clock)
     {
         (_api, _preferences, _clock) = (api, preferences, clock);
-        Mine = new LinearGroupViewModel(Labels.LinearAssigned);
+        Scope = BuildScope();
+        Mine = new LinearGroupViewModel(Labels.LinearScopeHeading(ActiveScope));
         Teams = new LinearGroupViewModel(Labels.LinearTeams);
         Groups = [Mine, Teams];
         Filters = [.. _filterKeys.Select(k => new LinearFilterViewModel(k))];
@@ -45,6 +46,7 @@ internal sealed partial class LinearWorkViewModel : ObservableObject, IDisposabl
             filter.Picked += OnFilterPicked;
         }
 
+        Filter("state").Offer("all", Labels.LinearStateAll, rank: int.MaxValue - 1);
         foreach (var priority in _priorityOrder)
         {
             Filter("priority").Offer(priority.ToString(System.Globalization.CultureInfo.InvariantCulture), Labels.LinearPriority(priority), rank: Array.IndexOf(_priorityOrder, priority));
@@ -180,6 +182,7 @@ internal sealed partial class LinearWorkViewModel : ObservableObject, IDisposabl
 
         _marker = stored.LinearSince;
         SetStripCollapsed(stored.LinearUpdatesCollapsed);
+        ApplyStoredScope(stored.LinearScope);
         if (stored.WorkView == UiPreferences.LinearView && !IsLinear)
         {
             IsLinear = true;

@@ -6,7 +6,11 @@ namespace Aw.Sindri.Ui.ViewModels.Linear;
 internal sealed class LinearGroupViewModel(string heading) : ObservableObject
 {
     /// <summary>The heading.</summary>
-    public string Heading { get; } = heading;
+    public string Heading { get; private set => Set(ref field, value); } = heading;
+
+    /// <summary>Updates the heading when the active scope changes.</summary>
+    /// <param name="heading">The new heading.</param>
+    internal void SetHeading(string heading) => Heading = heading;
 
     /// <summary>How many issues match, not only the loaded ones.</summary>
     public string Count { get; private set => Set(ref field, value); } = Labels.LinearGroupCount(0, shown: 0);

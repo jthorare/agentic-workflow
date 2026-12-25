@@ -60,10 +60,14 @@ internal abstract class ChoiceFilter : ObservableObject
     internal event EventHandler? Picked;
 
     /// <summary>Turns the filter off without raising <see cref="Picked"/>, so clearing several filters updates once.</summary>
-    internal void Reset()
+    internal void Reset() => SelectQuiet(Off);
+
+    /// <summary>Selects <paramref name="choice"/> without raising <see cref="Picked"/>.</summary>
+    /// <param name="choice">The choice to select.</param>
+    protected void SelectQuiet(FilterChoice choice)
     {
         _quiet = true;
-        Selected = Off;
+        Selected = choice;
         _quiet = false;
     }
 

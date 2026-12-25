@@ -61,7 +61,7 @@ public sealed class LinearWorkStatesTests
 
         var work = await _f.Shown(Token);
 
-        Assert.Equal(("No open issues assigned to you", false, false), (work.Mine.Empty, work.ShowsNoMatch, work.ShowsFinding));
+        Assert.Equal(("No open issues assigned to you or in projects you lead", false, false), (work.Mine.Empty, work.ShowsNoMatch, work.ShowsFinding));
     }
 
     [Fact]

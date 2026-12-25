@@ -7,10 +7,15 @@ internal sealed class LinearFilterViewModel : ChoiceFilter
     private readonly Dictionary<string, string> _served = new(StringComparer.Ordinal);   // the name as served: the choices sort by it, and draw it plain
 
     internal LinearFilterViewModel(string key)
-        : base(Labels.LinearFilterAny(key), StringComparer.Ordinal)
+        : this(key, Labels.LinearFilterLabel(key), Labels.LinearFilterAny(key))
+    {
+    }
+
+    internal LinearFilterViewModel(string key, string label, string any)
+        : base(any, StringComparer.Ordinal)
     {
         Key = key;
-        Label = Labels.LinearFilterLabel(key);
+        Label = label;
     }
 
     /// <summary>team, project, cycle, state, assignee, priority or label.</summary>
@@ -30,6 +35,20 @@ internal sealed class LinearFilterViewModel : ChoiceFilter
         else if (TryGetChoice(value, out var choice))
         {
             Selected = choice;
+        }
+    }
+
+    /// <summary>Picks the choice with this value without raising <see cref="ChoiceFilter.Picked"/>.</summary>
+    /// <param name="value">The value; null turns the filter off.</param>
+    internal void PickQuiet(string? value)
+    {
+        if (value is null)
+        {
+            Reset();
+        }
+        else if (TryGetChoice(value, out var choice))
+        {
+            SelectQuiet(choice);
         }
     }
 

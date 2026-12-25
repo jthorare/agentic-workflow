@@ -166,11 +166,14 @@ public sealed class LinearPinnedFiltersFramesTests : FrameHost
 
         var bar = Named<Grid>(window, "LinearFilterBar");
         var filters = Filters(window);
-        Assert.Equal(shell.Linear.Filters.Count, filters.Count);
-        // The window can't go below 1000, so the row itself is made too narrow for one line, whatever the box's font makes of the widths.
+        Assert.Equal(shell.Linear.Filters.Count + 1, filters.Count);
+        // The window can't go below 1000; if the wrapping filters still fit on one line, narrow the row until they wrap.
         var clear = Named<Button>(window, "LinearClearFilters");
-        bar.Width = bar.Bounds.Width - (clear.TranslatePoint(default, bar)!.Value.X - Right(filters[^1], bar)) - filters[^1].Bounds.Width;
-        Settle(window);
+        if (!filters.Skip(1).Select(f => Math.Round(Top(f, bar), MidpointRounding.AwayFromZero)).Distinct().Skip(1).Any())
+        {
+            bar.Width = bar.Bounds.Width - (clear.TranslatePoint(default, bar)!.Value.X - Right(filters[^1], bar)) - filters[^1].Bounds.Width;
+            Settle(window);
+        }
         foreach (var filter in filters)
         {
             Assert.True(filter.IsEffectivelyVisible, "every filter is reachable");
@@ -178,8 +181,9 @@ public sealed class LinearPinnedFiltersFramesTests : FrameHost
             Assert.True(filter.Bounds.Width >= filter.DesiredSize.Width - 0.5, "a filter is as wide as its picked value needs");
         }
 
-        Assert.Same(shell.Linear.Filter("team").Selected, filters[0].SelectedItem);
-        Assert.True(filters.Select(f => Math.Round(Top(f, bar), MidpointRounding.AwayFromZero)).Distinct().Skip(1).Any(), "the filters wrap onto a second line");
+        Assert.Same(shell.Linear.Scope.Selected, filters[0].SelectedItem);
+        Assert.Same(shell.Linear.Filter("team").Selected, filters[1].SelectedItem);
+        Assert.True(filters.Skip(1).Select(f => Math.Round(Top(f, bar), MidpointRounding.AwayFromZero)).Distinct().Skip(1).Any(), "the filters wrap onto a second line");
         Assert.True(clear.IsEffectivelyVisible && clear.Bounds.Width >= clear.DesiredSize.Width - clear.Margin.Left - clear.Margin.Right - 0.5, "Clear filters shows whole");   // DesiredSize counts the margin, Bounds doesn't
         Assert.True(Right(clear, bar) <= bar.Bounds.Width + 0.5 && Right(clear, window) <= window.ClientSize.Width, "Clear filters is inside the row and the window");
         Assert.All(filters, f => Assert.True(Right(f, bar) <= clear.TranslatePoint(default, bar)!.Value.X + 0.5, "no filter runs under Clear filters"));
@@ -195,7 +199,7 @@ public sealed class LinearPinnedFiltersFramesTests : FrameHost
         Assert.True(Named<ToggleButton>(window, "WorkTabLinear").Focus(NavigationMethod.Tab));
         Settle(window);
 
-        string[] expected = [.. shell.Linear.Filters.Select(f => "filter:" + f.Key), "LinearClearFilters", "LinearStripToggle", "LinearStripMarkAllSeen"];
+        string[] expected = ["LinearScopeFilter", .. shell.Linear.Filters.Select(f => "filter:" + f.Key), "LinearClearFilters", "LinearStripToggle", "LinearStripMarkAllSeen"];
         var stops = new List<string>();
         for (var i = 0; i < expected.Length; i++)
         {
@@ -287,7 +291,7 @@ public sealed class LinearPinnedFiltersFramesTests : FrameHost
         ShowAll(window);
         await Pick(window, shell.Linear, "ENG");
         var scroll = Named<ScrollViewer>(window, "LinearScroll");
-        var team = Filters(window)[0];
+        var team = Filters(window)[1];
         var picked = team.SelectedItem;
         scroll.Offset = new Vector(0, 400);
         Settle(window);

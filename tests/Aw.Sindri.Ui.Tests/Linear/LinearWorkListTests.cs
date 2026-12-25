@@ -16,20 +16,20 @@ public sealed class LinearWorkListTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task The_list_opens_on_Assigned_to_you_with_the_first_issue_first()
+    public async Task The_list_opens_on_My_work_with_the_first_issue_first()
     {
         var work = await _f.Shown(Token);
 
-        Assert.Equal("Assigned to you", work.Groups[0].Heading);
+        Assert.Equal("My work", work.Groups[0].Heading);
         Assert.Equal(["ENG-12", "ENG-31", "OPS-40"], work.Mine.Rows.Select(r => r.Key), StringComparer.Ordinal);
     }
 
     [Fact]
-    public async Task The_groups_are_Assigned_to_you_then_Your_teams_and_each_is_read_with_50_to_a_page()
+    public async Task The_groups_are_My_work_then_Your_teams_and_each_is_read_with_50_to_a_page()
     {
         var work = await _f.Shown(Token);
 
-        Assert.Equal(["Assigned to you", "Your teams"], work.Groups.Select(g => g.Heading), StringComparer.Ordinal);
+        Assert.Equal(["My work", "Your teams"], work.Groups.Select(g => g.Heading), StringComparer.Ordinal);
         Assert.Equal(["ENG-57", "ENG-44"], work.Teams.Rows.Select(r => r.Key), StringComparer.Ordinal);
         Assert.Equal(("52", "3"), (work.Teams.Count, work.Mine.Count));
         Assert.Equal([("mine", 50), ("teams", 50)], _f.Server.LinearQueries.Select(q => (q.Group, q.Limit ?? 0)).Order());

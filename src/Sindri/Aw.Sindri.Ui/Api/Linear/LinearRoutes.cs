@@ -20,6 +20,7 @@ internal static class LinearRoutes
         Add(parts, "label", query.Label);
         Add(parts, "after", query.After);
         Add(parts, "limit", query.Limit?.ToString(CultureInfo.InvariantCulture));
+        Add(parts, "scope", query.Scope);
         return Issues + "?" + string.Join('&', parts);
     }
 

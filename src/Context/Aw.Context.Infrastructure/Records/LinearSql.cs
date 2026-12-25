@@ -45,10 +45,20 @@ internal static class LinearSql
         "i.key, r.title, r.url, r.state_raw, r.author, r.created_at, r.closed_at, r.audience_key, " +
         "i.team_id, i.identifier, i.state_id, i.state_type, i.assignee_id, i.priority, i.estimate, i.cycle_id, i.project_id, i.parent_id, i.labels, i.due_date, i.sort_order, i.updated_at, i.description";
 
+    private const string VisibleProject =
+        "(p.audience_key IN (SELECT value FROM json_each(@audiences)) OR (p.key IN (SELECT value FROM json_each(@records)) AND coalesce(p.audience_key, '') NOT LIKE 'owner:%'))";
+
+    private const string LedByProject =
+        "EXISTS (SELECT 1 FROM source_record p JOIN record_link l ON l.from_key = p.key " +
+        "WHERE p.key = 'linear:project/' || i.project_id AND p.source = 'linear-projects' AND p.kind = 'project' " +
+        "AND p.removed_at IS NULL AND p.blocked = 0 AND " + VisibleProject + " " +
+        "AND l.kind = 'led-by' AND l.to_ref = 'linear:user/' || @projectLead)";
+
     // why: one filter for the list and the count, so what a count says is what the list pages through
     private const string IssueFilter =
         "AND (@team IS NULL OR r.audience_key = 'linear:' || @team) AND (@assignee IS NULL OR i.assignee_id = @assignee) " +
-        "AND (@states IS NULL OR i.state_type IN (SELECT value FROM json_each(@states))) AND (@project IS NULL OR i.project_id = @project) AND (@cycle IS NULL OR i.cycle_id = @cycle) ";
+        "AND (@states IS NULL OR i.state_type IN (SELECT value FROM json_each(@states))) AND (@project IS NULL OR i.project_id = @project) AND (@cycle IS NULL OR i.cycle_id = @cycle) " +
+        "AND (@projectLead IS NULL OR (@includeAssigned = 1 AND i.assignee_id = @projectLead) OR " + LedByProject + ") ";
 
     /// <summary>Issues newest first by Linear's update time, then key; a page continues after (@afterAt, @afterKey). A filter that is NULL does not narrow.</summary>
     internal const string ListIssues =

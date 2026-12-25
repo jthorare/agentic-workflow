@@ -89,15 +89,7 @@ internal sealed class FakeLinearIssueFacts : ILinearIssueFacts
     }
 
     /// <inheritdoc/>
-    public ValueTask<Result<LinearSourceFacts>> Source(CancellationToken cancellationToken)
-    {
-        if (_source.IsSuccess && _source.Value.Viewer is { } viewer && _source.Value.LedProjects.Count == 0 && _ledProjects.TryGetValue(viewer.Id, out var ids))
-        {
-            return ValueTask.FromResult(Results.Success(_source.Value with { LedProjects = [.. ids] }));
-        }
-
-        return ValueTask.FromResult(_source);
-    }
+    public ValueTask<Result<LinearSourceFacts>> Source(CancellationToken cancellationToken) => ValueTask.FromResult(_source);
 
     /// <inheritdoc/>
     public ValueTask<Result<LinearIssueFactsPage>> Issues(LinearIssueFactsFilter filter, LinearIssuePosition? after, CancellationToken cancellationToken)

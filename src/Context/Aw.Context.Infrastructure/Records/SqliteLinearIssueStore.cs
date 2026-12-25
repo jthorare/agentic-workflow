@@ -116,7 +116,9 @@ internal sealed class SqliteLinearIssueStore(ContextDatabase database) : ILinear
         .Bind("@assignee", filter.Assignee?.Value)
         .Bind("@states", filter.StateTypes is { Count: > 0 } types ? SqliteLexicalLeg.JsonArray(types) : null)
         .Bind("@project", filter.Project?.Value)
-        .Bind("@cycle", filter.Cycle?.Value);
+        .Bind("@cycle", filter.Cycle?.Value)
+        .Bind("@projectLead", filter.ProjectLead?.Value)
+        .Bind("@includeAssigned", filter.IncludeAssignedToLead ? 1 : 0);
 
     private static SqliteCommand Audience(SqliteCommand command, RecordAudience audience) => command
         .Bind("@audiences", SqliteLexicalLeg.JsonArray(audience.Allowed.Select(static k => k.Value)))
