@@ -29,10 +29,7 @@ public sealed class MissionShapeTests
         };
 
         Assert.Equal(
-            """{"mission":{"id":"msn_00000000000000000000000001","repo":"acme/web","goal":"Ship it","state":"replanning","revision":1,"version":7,"merged":2,"total":5,"needsYou":3"""
-            + ""","board":"brd-1","proposedRevision":2,"cap":1,"redMain":{"pull":"acme/web#7","check":"build"}},"""
-            + """"stages":[{"stage":"S2","title":"Server","wave":2,"deps":["S1"],"state":"pr-open","attempt":1,"merge":"auto","suggested":"me","""
-            + """"mergeSetBy":"human:sam","card":"crd-1","pull":"acme/web#8","why":"checks fail"}]}""",
+            """{"mission":{"id":"msn_00000000000000000000000001","repo":"acme/web","goal":"Ship it","state":"replanning","revision":1,"version":7,"merged":2,"total":5,"needsYou":3,"board":"brd-1","proposedRevision":2,"cap":1,"redMain":{"pull":"acme/web#7","check":"build"}},"stages":[{"stage":"S2","title":"Server","wave":2,"deps":["S1"],"state":"pr-open","attempt":1,"merge":"auto","suggested":"me","mergeSetBy":"human:sam","card":"crd-1","pull":"acme/web#8","why":"checks fail"}]}""",
             JsonSerializer.Serialize(new MissionResponse(mission, [stage]), _json));
     }
 
