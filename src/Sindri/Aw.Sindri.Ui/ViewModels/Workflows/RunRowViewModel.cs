@@ -9,9 +9,10 @@ internal sealed class RunRowViewModel : ObservableObject
     internal RunRowViewModel(WorkflowRunRowView row, TimeProvider clock)
     {
         (Id, Status) = (row.Id, row.Status);
-        var (glyph, word) = Labels.WfChip(row.Status);
-        Tone = RunStatus.Tone(row.Status);
-        (ChipWord, ChipGlyph, ChipToneWord) = (word, glyph, RunStatus.ToneWord(row.Status));
+        var undone = string.Equals(row.Status, "succeeded", StringComparison.Ordinal) ? row.Outcome : null;   // why: it succeeded and did not do the work, so it is not drawn as a success
+        var (glyph, word) = undone is null ? Labels.WfChip(row.Status) : Labels.WfRunEnded(undone);
+        Tone = undone is null ? RunStatus.Tone(row.Status) : ChipTone.Neutral;
+        (ChipWord, ChipGlyph, ChipToneWord) = (word, glyph, undone is null ? RunStatus.ToneWord(row.Status) : "neutral");
         TriggerText = Labels.WfTriggerWord(row.Trigger);
         RevisionText = Labels.WfRunRevision(row.Revision);
         var live = RunStatus.IsLive(row.Status);

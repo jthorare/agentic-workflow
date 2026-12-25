@@ -18,7 +18,9 @@ internal sealed class RunBarViewModel
     internal static RunBarViewModel Of(Api.Workflows.WorkflowRecentRunView run, TimeProvider clock)
     {
         var status = run.Status.ToLowerInvariant();
-        var kind = string.Equals(status, "queued", StringComparison.Ordinal) || string.Equals(status, "waiting", StringComparison.Ordinal) ? "running" : status;
+        var undone = string.Equals(status, "succeeded", StringComparison.Ordinal) ? run.Outcome : null;
+        var kind = string.Equals(status, "queued", StringComparison.Ordinal) || string.Equals(status, "waiting", StringComparison.Ordinal) ? "running" : undone is null ? status : "ended";
+        var said = undone is null ? status : Labels.WfRunEnded(undone).Word.ToLowerInvariant();
         var number = run.Run[(run.Run.LastIndexOf(':') + 1)..];
         var local = TimeZoneInfo.ConvertTime(run.StartedAt, clock.LocalTimeZone);
         var culture = System.Globalization.CultureInfo.InvariantCulture;
@@ -28,10 +30,10 @@ internal sealed class RunBarViewModel
             detail += string.Create(culture, $" \u00b7 {Math.Round(seconds, MidpointRounding.AwayFromZero)} s");
         }
 
-        return new RunBarViewModel(kind, $"Run {number} \u00b7 {status} \u00b7 {Labels.AgoWords(clock.GetUtcNow() - run.StartedAt)}", detail);
+        return new RunBarViewModel(kind, $"Run {number} \u00b7 {said} \u00b7 {Labels.AgoWords(clock.GetUtcNow() - run.StartedAt)}", detail);
     }
 
-    /// <summary>The outcome: succeeded, failed, cancelled, running or empty.</summary>
+    /// <summary>The outcome: succeeded, ended (succeeded without doing the work), failed, cancelled, running or empty.</summary>
     public string Kind { get; }
 
     /// <summary>True for a failed run: a tall bar.</summary>
@@ -39,6 +41,9 @@ internal sealed class RunBarViewModel
 
     /// <summary>True for a cancelled run: a hollow bar.</summary>
     public bool IsHollow => string.Equals(Kind, "cancelled", StringComparison.Ordinal);
+
+    /// <summary>True for a run that succeeded without doing the work: a short bar in a quiet colour.</summary>
+    public bool IsEnded => string.Equals(Kind, "ended", StringComparison.Ordinal);
 
     /// <summary>True for an empty slot.</summary>
     public bool IsEmpty => string.Equals(Kind, "empty", StringComparison.Ordinal);
