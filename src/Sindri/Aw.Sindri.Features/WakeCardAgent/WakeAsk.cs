@@ -55,6 +55,9 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
     /// <summary>True for 'now' and 'interrupt', which only a person may ask for.</summary>
     internal static bool InTheTurn(string? when) => string.Equals(when, _whens[1], StringComparison.Ordinal) || string.Equals(when, _whens[2], StringComparison.Ordinal);
 
+    /// <summary>True for 'pr-event' and 'workflow', which only Sindri's own services send.</summary>
+    internal static bool IsServiceWord(string source) => string.Equals(source, PrEvent, StringComparison.Ordinal) || string.Equals(source, Workflow, StringComparison.Ordinal);
+
     private static string? Shape(WakeCardAgentRequest request)
     {
         if (!BoardReplyId.TryFrom(request.Request, out _))

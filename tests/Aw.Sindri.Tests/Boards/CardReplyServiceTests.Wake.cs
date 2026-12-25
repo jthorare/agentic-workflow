@@ -61,12 +61,17 @@ public sealed partial class CardReplyServiceTests
     [InlineData("mate", "phone", null)]
     [InlineData("workflow", "workflow", "now")]
     [InlineData("mate", "mate", "interrupt")]
+    [InlineData("session", "pr-event", null)]
+    [InlineData("session", "workflow", null)]
+    [InlineData("mate", "mate", "key")]
+    [InlineData("owner", "workflow", null)]
     public async Task Only_a_person_speaks_as_one_or_asks_for_now(string who, string source, string? when)
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(Caller(who));
 
-        var refused = await Waker(w).Handle(Wake(First, source, when: when), Token);
+        var key = string.Equals(when, "key", StringComparison.Ordinal) || string.Equals(source, "pr-event", StringComparison.Ordinal) ? "ci_failed:abc" : null;
+        var refused = await Waker(w).Handle(Wake(First, source, key: key, when: key is null ? when : null), Token);
 
         Assert.Equal("SND-WAKE-012", refused.Error.Code);
         Assert.Empty(w.Terminal.Sent);
@@ -143,6 +148,24 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal("delivered", told.Value.Outcome);
         Assert.Contains("may be in the middle of one", told.Value.Note, StringComparison.Ordinal);
         Assert.Equal([Line], w.Terminal.Sent);
+    }
+
+    [Fact]
+    public async Task A_message_the_terminal_refused_is_tried_again_by_the_pass_also_without_turn_ends()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        w.Terminal.Next = CardReplySend.Refused;
+
+        var kept = await Waker(w).Handle(Wake(First), Token);
+        w.Terminal.Next = CardReplySend.Sent;
+        Assert.True((await w.Delivery.Pass(Token)).IsSuccess);
+        var paused = w.Terminal.Sent.Count;
+        w.Slice.Clock.Advance(TimeSpan.FromSeconds(31));
+        Assert.True((await w.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal(("queued", 1, 2), (kept.Value.Outcome, paused, w.Terminal.Sent.Count));
+        Assert.Equal(CardWakeState.Delivered, (await w.Wakes.Find(First, Token)).Value!.State);
     }
 
     [Fact]
@@ -223,6 +246,7 @@ public sealed partial class CardReplyServiceTests
     {
         "session" => A.Caller().Launched(_launch.Value).Build(),
         "mate" => A.Caller().Mate().Build(),
+        "owner" => A.Caller().Human().Build(),
         "phone" => CallerContext.Remote(DeviceId.From("dev_" + new string('0', 32)), new SequentialIdGenerator()),
         _ => A.Caller().Service("workflow").Build(),
     };
