@@ -20,7 +20,7 @@ namespace Aw.Sindri.Ui.Tests.Board;
 /// <summary>Issue 6076: the top line is one row at every width, its button keeps the focus, and the rare actions are in its menu.</summary>
 [Lane(TestLane.Integration)]
 [Collection(HeadlessWindows.Name)]
-public sealed class BoardTopLineViewTests
+public sealed partial class BoardTopLineViewTests
 {
     private static readonly Uri _url = new("http://127.0.0.1:7410/");
     private static readonly string[] _topLineParts = ["BoardName", "BoardUrgentText", "BoardUrgentButton", "BoardMoreButton", "BoardFacts", "BoardFilterBox", "BoardSettingsButton", "BoardMenuButton"];
