@@ -21,6 +21,7 @@ internal sealed partial class WorkflowsPage
 
     private void OnRunInputCancel(object? sender, RoutedEventArgs e) => CloseRunInput();
 
+#pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
     private async void OnRunInputStart(object? sender, RoutedEventArgs e)
     {
         if (DataContext is WorkflowsPageViewModel page)
@@ -47,6 +48,7 @@ internal sealed partial class WorkflowsPage
             await page.StartWithInput(CancellationToken.None).ConfigureAwait(true);
         }
     }
+#pragma warning restore MA0155
 
     // Cancel and Esc: the focus goes back to the button that opened the form
     private void CloseRunInput()

@@ -52,7 +52,7 @@ internal sealed partial class WorkflowsPageViewModel
         var shown = read?.Value;
         if (shown?.PayloadReads is not { } reads || !Takes(reads))
         {
-            await Start(revision, reopenRunPage, payload: null, cancellationToken).ConfigureAwait(true);
+            _ = await Start(revision, reopenRunPage, payload: null, cancellationToken).ConfigureAwait(true);
             return;
         }
 
