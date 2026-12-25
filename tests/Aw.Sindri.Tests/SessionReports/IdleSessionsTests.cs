@@ -8,9 +8,12 @@ using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Workflow;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Core.Workflow.Ids;
+using Aw.Sindri.Features.Sessions;
 using Aw.Sindri.Features.SweepLostSessions;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
+using Aw.Sindri.Tests.Sessions;
+using static Aw.Sindri.Tests.Sessions.SessionData;
 
 namespace Aw.Sindri.Tests.SessionReports;
 
@@ -284,6 +287,38 @@ public sealed class IdleSessionsTests
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task An_agent_that_was_idle_and_cannot_be_read_any_more_is_not_re_prompted_or_ended()
+    {
+        await Started_and_stopped_on_an_API_error();
+        var fake = new FakeProcessTable();
+        using var table = new StuckTable(fake);
+        var collector = new CollectorHarness(processes: table);
+        _ = fake.With(Proc(10, 1, "claude", argv0: "claude"), new Dictionary<string, string>(StringComparer.Ordinal) { ["AW_SINDRI_LAUNCH"] = A.FirstLaunchId.Value }, cwd: "/w/api");
+        _ = collector.Records.With(new ClaudeRecord(10, "100") { Session = SessionId.From("aaaaaaaa-0000-4000-8000-000000000010"), Kind = "interactive", Cwd = "/w/api", Status = "idle", StatusUpdatedAt = _s.Now });
+        _ = await collector.Pass();
+        table.StickEnvironment(10);
+        var pass = collector.Pass(TimeSpan.FromSeconds(1));
+        await table.Environments.Reached(1);
+        collector.Base.Clock.Advance(TimeSpan.FromMilliseconds(250));
+        _ = await pass;
+        table.Release();
+        var read = collector.Snapshot.Current!;
+
+        var sent = 0;
+        foreach (var wait in (TimeSpan[])[TimeSpan.FromMinutes(11), TimeSpan.FromMinutes(11)])
+        {
+            _s.Views.Slice.Clock.Advance(wait);
+            _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
+            _snapshot.Publish(read with { ObservedAt = _s.Now });   // every later pass looks like this one
+            _s.Files.StartTurn(A.FirstLaunchId);                   // it works again: no failed-turn marker
+            sent += await Sweeper().Sweep(Token);
+        }
+
+        Assert.Equal(A.FirstLaunchId, Assert.Single(read.Sessions).LaunchId);   // the row stays
+        Expect.Equal((SessionState.Unknown, 0, 0), (read.Sessions[0].State, sent, _nudges.Sent.Count));
+    }
 
     private IdleSessions Sweeper() => new(_s.Liveness, _s.Events(), _s.Views.Slice.Clock, _hosted, _nudges, new IdleReads(_s.Files, _snapshot), new StepTakeovers(new LaunchViews(_s.Views.Views), _instances));
 }
