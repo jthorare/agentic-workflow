@@ -59,7 +59,7 @@ internal sealed partial class QueueViewModel
             return;   // nothing was read: the next opening tries again
         }
 
-        _closedRead = true;
+        _closedRead = done.IsSuccess && cancelled.IsSuccess;   // a half that failed is asked for again at the next refresh
         _closedAt = _idsVersion;
         var now = clock.GetUtcNow();
         var items = (done.IsSuccess ? done.Value.Items : []).Concat(cancelled.IsSuccess ? cancelled.Value.Items : []).OrderByDescending(i => i.Since);
