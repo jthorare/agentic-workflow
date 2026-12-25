@@ -13,6 +13,7 @@ using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Features.ReviewListFacts;
 using Aw.Sindri.Testing.Connections;
 using Aw.Sindri.Tests.Connections;
@@ -85,6 +86,14 @@ public sealed class UnreadPullReposTests
 
         Assert.Empty(await Unread());
     }
+
+    [Theory]
+    [InlineData("acme/app", true)]
+    [InlineData("my_group/app", false)]
+    [InlineData("my.org/app", false)]
+    [InlineData("-acme/app", false)]
+    [InlineData("acme\n/app", false)]
+    public void Only_a_name_the_profile_reader_takes_is_offered(string repo, bool offered) => Assert.Equal(offered, UnreadPullRepos.InProfile(repo, ["app"]));
 
     // An index with no source: Sindri has read nothing from GitHub yet.
     private sealed class NotSynced : IIndexSync
