@@ -36,12 +36,10 @@ internal static class SessionNeedsRules
         return best;
     }
 
-    private static SessionNeedsYou? Candidate(HomeRow row, string? sessionLane) => row.Kind switch
-    {
-        HomeKind.AgentLimited => new SessionNeedsYou("limited", LimitedRank, ReasonOf(row, sessionLane)),
-        HomeKind.LaneRecycle => new SessionNeedsYou("recycle", RecycleRank, ReasonOf(row, sessionLane)),
-        _ => null,
-    };
+    private static SessionNeedsYou? Candidate(HomeRow row, string? sessionLane) =>
+        row.Kind == HomeKind.AgentLimited ? new SessionNeedsYou("limited", LimitedRank, ReasonOf(row, sessionLane))
+        : row.Kind == HomeKind.LaneRecycle ? new SessionNeedsYou("recycle", RecycleRank, ReasonOf(row, sessionLane))
+        : null;
 
     // why: a row that names a session is about that session only, also when another session now holds its lane
     private static bool Matches(ObservedSession session, HomeRow row)
