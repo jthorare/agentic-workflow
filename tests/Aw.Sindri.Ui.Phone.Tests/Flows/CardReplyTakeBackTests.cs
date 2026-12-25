@@ -3,7 +3,6 @@ using System.Text.Json;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
-using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -121,7 +120,7 @@ public sealed class CardReplyTakeBackTests : IDisposable
         await _talk.Read();
 
         Assert.Equal((string.Empty, null, CardLabels.OnItsWay), (_talk.Draft, _talk.Kept, _talk.Note));
-        Assert.Single(_talk.Waiting);
+        _ = Assert.Single(_talk.Waiting);
         Says(Ready, Arrived(IdOf(0), "go on"));
         await _talk.Read();
         Assert.Empty(_talk.Waiting);
@@ -137,7 +136,7 @@ public sealed class CardReplyTakeBackTests : IDisposable
         await TakeBack();
 
         Assert.StartsWith("Not taken back.", _talk.Note, StringComparison.Ordinal);
-        Assert.Single(_talk.Waiting);
+        _ = Assert.Single(_talk.Waiting);
         Assert.Empty(_talk.Draft);
     }
 
@@ -248,5 +247,5 @@ public sealed class CardReplyTakeBackTests : IDisposable
         await _talk.Read();
     }
 
-    private Task TakeBack() => _talk.Waiting[0].TakeBack.Run().WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+    private Task TakeBack() => _talk.Waiting[0].TakeBack.Run().WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, TestContext.Current.CancellationToken);
 }
