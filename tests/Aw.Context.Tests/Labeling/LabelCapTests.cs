@@ -1,4 +1,3 @@
-using System.Globalization;
 using Aw.Context.Core.Extract;
 using Aw.Context.Core.Models;
 using Aw.Context.Infrastructure.Labeling;
@@ -6,6 +5,7 @@ using Aw.Context.Infrastructure.Scrubbing;
 using Aw.Context.Testing.Engine;
 using Aw.Context.Testing.Extract;
 using Microsoft.Extensions.Time.Testing;
+using static Aw.Context.Tests.Labeling.LabelClusters;
 
 namespace Aw.Context.Tests.Labeling;
 
@@ -26,8 +26,6 @@ public sealed class LabelCapTests
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-
-    private static string Id(int i) => string.Create(CultureInfo.InvariantCulture, $"c{i:D2}");
 
     [Fact]
     public async Task A_pass_that_reaches_its_cap_keeps_the_labels_it_has_and_says_incomplete()
@@ -87,12 +85,6 @@ public sealed class LabelCapTests
         Assert.Equal("SND-CONTEXT-042", pass.Error.Code);
         Assert.StartsWith("the model answered and named no cluster", pass.Error.Message, StringComparison.Ordinal);
     }
-
-    private static List<FileCluster> Clusters(int count) =>
-        [.. Enumerable.Range(0, count).Select(static i => new FileCluster(ClusterId.From(Id(i)), [string.Create(CultureInfo.InvariantCulture, $"src/f{i}/a.ts")], 0.7) { FileName = "tabs" })];
-
-    private static List<string> Asked(ModelRequest request) =>
-        [.. Enumerable.Range(0, 100).Select(Id).Where(id => request.Prompt.Contains('\n' + id + ": ", StringComparison.Ordinal))];
 
     private static string Named(List<string> ids) => "[" + string.Join(',', ids.Select(static id => $$"""{"id":"{{id}}","label":"Feature {{id}}"}""")) + "]";
 }

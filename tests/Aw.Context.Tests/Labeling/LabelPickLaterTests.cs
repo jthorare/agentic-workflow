@@ -1,12 +1,13 @@
-using System.Globalization;
 using Aw.Context.Core;
 using Aw.Context.Core.Extract;
 using Aw.Context.Core.Models;
+using Aw.Context.Core.Trust;
 using Aw.Context.Infrastructure.Labeling;
 using Aw.Context.Infrastructure.Scrubbing;
 using Aw.Context.Testing.Engine;
 using Aw.Context.Testing.Extract;
 using Microsoft.Extensions.Time.Testing;
+using static Aw.Context.Tests.Labeling.LabelClusters;
 
 namespace Aw.Context.Tests.Labeling;
 
@@ -28,9 +29,9 @@ public sealed class LabelPickLaterTests
     // The model's first answer takes the whole cap, so there is no room left to ask Jev.
     private CachingLabeler Labeler() => new(new ModelLabeler(new CostlyModel(_fake, Cap), _scrubbers, _jev), _cache, _scrubbers, _jev);
 
-    private async Task<LabelPass> Refresh(int clusters, int maxTokens)
+    private async Task<LabelPass> Refresh(int clusters, int maxTokens, params ScrubPattern[] patterns)
     {
-        var pass = await Labeler().Label(Clusters(clusters), [], maxTokens, _pick, Ct);
+        var pass = await Labeler().Label(Clusters(clusters), patterns, maxTokens, _pick, Ct);
         Assert.True(pass.IsSuccess, pass.IsError ? pass.Error.Message : null);
         return pass.Value;
     }
@@ -103,13 +104,73 @@ public sealed class LabelPickLaterTests
         Assert.Equal(0, JevQuestions());
     }
 
-    private static string Id(int i) => string.Create(CultureInfo.InvariantCulture, $"c{i:D2}");
+    [Fact]
+    public async Task A_waiting_name_is_scrubbed_with_the_patterns_of_the_refresh_that_sends_it_to_Jev()
+    {
+        _ = await Refresh(1, Cap);
 
-    private static List<FileCluster> Clusters(int count) =>
-        [.. Enumerable.Range(0, count).Select(static i => new FileCluster(ClusterId.From(Id(i)), [string.Create(CultureInfo.InvariantCulture, $"src/f{i}/a.ts")], 0.7) { FileName = "tabs" })];
+        var second = await Refresh(1, Raised, new ScrubPattern("word", "Feature"));
 
-    private static List<string> Asked(ModelRequest request) =>
-        [.. Enumerable.Range(0, 100).Select(Id).Where(id => request.Prompt.Contains('\n' + id + ": ", StringComparison.Ordinal))];
+        var options = Assert.Single(Assert.Single(_jev.Asked).Questions).Options;
+        Assert.DoesNotContain(options, static o => o.Contains("Feature", StringComparison.Ordinal));
+        Assert.DoesNotContain("Feature", Assert.Single(second.Labels).Label, StringComparison.Ordinal);
+    }
+
+    // The model's answer for the new clusters names nothing and takes the cap, so their second pack is never sent.
+    [Fact]
+    public async Task A_cap_reached_before_a_new_cluster_is_named_keeps_its_042_and_its_tokens_beside_a_waiting_pick()
+    {
+        _ = await Refresh(1, Cap);
+        _fake.Responder = static _ => "no labels here";
+
+        var second = await Refresh(61, Cap + 10);
+
+        Assert.Contains("named no cluster", second.Unavailable, StringComparison.Ordinal);
+        Assert.Equal(Cap, second.Spent);
+        Assert.Equal(0, JevQuestions());
+        Assert.Equal("Feature c00", Assert.Single(second.Labels).Label);
+    }
+
+    [Fact]
+    public async Task A_pick_that_Jev_could_not_answer_for_another_reason_is_finished()
+    {
+        _jev.Script = FakeChoicePort.Failing(rejected: false, "network-error");
+        var first = await Refresh(1, Raised);
+        Assert.Equal("network-error", first.PickUnavailable);
+        _jev.Script = null;
+
+        var second = await Refresh(1, Raised);
+
+        Assert.Equal("Feature c00", Assert.Single(second.Labels).Label);
+        _ = Assert.Single(_jev.Asked);
+        _ = Assert.Single(_fake.Requests);
+    }
+
+    // A small Jev input cap makes a pack of each question, and the token cap has room for one of them.
+    [Fact]
+    public async Task Only_the_questions_that_never_went_out_are_asked_later()
+    {
+        _jev.Cap = 300;
+        var first = await Refresh(2, Cap + 90);
+        Assert.Equal("token-cap", first.PickUnavailable);
+        _ = Assert.Single(_jev.Asked);
+
+        _ = await Refresh(2, Raised);
+
+        Assert.Equal(2, _jev.Asked.Count);
+        Assert.Equal("c01", Assert.Single(_jev.Asked[1].Questions).Key);
+        _ = Assert.Single(_fake.Requests);
+    }
+
+    [Fact]
+    public async Task A_refresh_of_finished_labels_looks_up_no_waiting_key()
+    {
+        _ = await Refresh(1, Raised);
+
+        _ = await Refresh(1, Raised);
+
+        Assert.DoesNotContain(_cache.Asked[^1], static k => k.EndsWith("/pick", StringComparison.Ordinal));
+    }
 
     private static string Named(List<string> ids) =>
         "[" + string.Join(',', ids.Select(static id => $$"""{"id":"{{id}}","labels":["Feature {{id}}","Other {{id}}"]}""")) + "]";
