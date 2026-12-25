@@ -28226,6 +28226,8 @@ Aw.Sindri.Core.Boards.IOpenPrIndex
 Aw.Sindri.Core.Boards.IOpenPrIndex.Closed(System.Collections.Generic.IReadOnlyList<string!>! prs, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Boards.ClosedPull!>?>!>
 Aw.Sindri.Core.Reviews.ReviewPull.ProfileRepo.get -> Aw.Sindri.Core.Ids.RepoName?
 Aw.Sindri.Core.Reviews.ReviewPull.ProfileRepo.init -> void
+Aw.Sindri.Core.Reviews.ReviewPull.HeadRepo.get -> string?
+Aw.Sindri.Core.Reviews.ReviewPull.HeadRepo.init -> void
 Aw.Sindri.Core.HomeReads.HomeServedRow
 Aw.Sindri.Core.HomeReads.HomeServedRow.<Clone>$() -> Aw.Sindri.Core.HomeReads.HomeServedRow!
 Aw.Sindri.Core.HomeReads.HomeServedRow.Equals(Aw.Sindri.Core.HomeReads.HomeServedRow? other) -> bool

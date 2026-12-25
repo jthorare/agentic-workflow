@@ -6650,6 +6650,7 @@ static Aw.Context.Core.Trust.ScrubRuleset.TryFrom(string? value, out Aw.Context.
 static Aw.Context.Core.Trust.ScrubRuleset.TryParse(string? s, System.IFormatProvider? provider, out Aw.Context.Core.Trust.ScrubRuleset result) -> bool
 static Aw.Context.Core.Trust.UntrustedFence.CapOnWord(string! text, int max = 200) -> string!
 static Aw.Context.Core.Trust.UntrustedFence.Cap(string! text, int max = 200) -> string!
+static Aw.Context.Core.Trust.UntrustedFence.Holds(string! source, string! text) -> bool
 static Aw.Context.Core.Trust.UntrustedFence.Escape(string! text) -> string!
 static Aw.Context.Core.Trust.UntrustedFence.Prefix(string! text, int length) -> string!
 static Aw.Context.Core.Trust.UntrustedFence.Unwrap(string! source, string! fenced) -> string?
@@ -12957,3 +12958,4 @@ static Aw.Context.Core.Linear.LinearAssignedIssue.operator !=(Aw.Context.Core.Li
 static Aw.Context.Core.Linear.LinearAssignedIssue.operator ==(Aw.Context.Core.Linear.LinearAssignedIssue? left, Aw.Context.Core.Linear.LinearAssignedIssue? right) -> bool
 static Aw.Context.Core.Linear.LinearAssignmentSet.operator !=(Aw.Context.Core.Linear.LinearAssignmentSet? left, Aw.Context.Core.Linear.LinearAssignmentSet? right) -> bool
 static Aw.Context.Core.Linear.LinearAssignmentSet.operator ==(Aw.Context.Core.Linear.LinearAssignmentSet? left, Aw.Context.Core.Linear.LinearAssignmentSet? right) -> bool
+static readonly Aw.Context.Core.ContextErrors.MapKeySecret -> Aw.Kernel.ErrorDefinition!
