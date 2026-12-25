@@ -711,40 +711,47 @@ internal sealed partial class FakeSindriApi
                 return Held<BoardSettingsResult>(call, new Error("SND-BOARD-404", ErrorKind.NotFound, "no such board"));
             }
 
-            var composed = _boards[idx];
-            var row = composed.Board;
-            if (body.SetIcon)
-            {
-                row = row with { Icon = string.IsNullOrWhiteSpace(body.Icon) ? null : body.Icon.Trim() };
-            }
+            _boards[idx] = WithLayout(_boards[idx], board, body);
+            return Held<BoardSettingsResult>(call, new BoardSettingsResult(_boards[idx].Board, Sequence: 1));
+        }
+    }
 
-            var cards = composed.Cards;
-            if (body.Columns is { Count: > 0 } cols)
-            {
-                row = row with { Columns = [.. cols] };
-                var renames = body.Renames is { Count: > 0 } r ? new Dictionary<string, string>(r, StringComparer.OrdinalIgnoreCase) : null;
-                if (renames is not null)
-                {
-                    if (cards is not null)
-                    {
-                        cards = [.. cards.Select(c => renames.TryGetValue(c.Card.Column, out var next) ? c with { Card = c.Card with { Column = next } } : c)];
-                    }
+    // called under _gate
+    private ComposedBoardView WithLayout(ComposedBoardView composed, string board, SetBoardLayoutBody body)
+    {
+        var row = composed.Board;
+        if (body.SetIcon)
+        {
+            row = row with { Icon = string.IsNullOrWhiteSpace(body.Icon) ? null : body.Icon.Trim() };
+        }
 
-                    if (_boardBindings.TryGetValue(board, out var rows))
-                    {
-                        for (var i = 0; i < rows.Count; i++)
-                        {
-                            var b = rows[i];
-                            var col = renames.TryGetValue(b.Column, out var nc) ? nc : b.Column;
-                            var dest = b.OutcomeDestination is { } d && renames.TryGetValue(d, out var nd) ? nd : b.OutcomeDestination;
-                            rows[i] = b with { Column = col, OutcomeDestination = dest };
-                        }
-                    }
-                }
-            }
+        if (body.Columns is not { Count: > 0 } columns)
+        {
+            return composed with { Board = row };
+        }
 
-            _boards[idx] = composed with { Board = row, Cards = cards };
-            return Held<BoardSettingsResult>(call, new BoardSettingsResult(row, Sequence: 1));
+        var renames = new Dictionary<string, string>(body.Renames ?? new Dictionary<string, string>(StringComparer.Ordinal), StringComparer.OrdinalIgnoreCase);
+        RenameInBindings(board, renames);
+        return composed with
+        {
+            Board = row with { Columns = [.. columns] },
+            Cards = composed.Cards is { } cards ? [.. cards.Select(c => c with { Card = c.Card with { Column = Renamed(renames, c.Card.Column) } })] : null,
+        };
+    }
+
+    private static string Renamed(Dictionary<string, string> renames, string column) => renames.GetValueOrDefault(column, column);
+
+    // called under _gate
+    private void RenameInBindings(string board, Dictionary<string, string> renames)
+    {
+        if (!_boardBindings.TryGetValue(board, out var rows))
+        {
+            return;
+        }
+
+        for (var i = 0; i < rows.Count; i++)
+        {
+            rows[i] = rows[i] with { Column = Renamed(renames, rows[i].Column), OutcomeDestination = rows[i].OutcomeDestination is { } to ? Renamed(renames, to) : null };
         }
     }
 
