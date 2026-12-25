@@ -54,7 +54,7 @@ internal sealed partial class BoardHubViewModel
     private async Task ReadOne(Uri url, string board, int read, CancellationToken cancellationToken)
     {
         var asked = ++_asked;
-        var boardTask = _api.GetBoard(url, board, cancellationToken);
+        var boardTask = ReadBoard(url, board, cancellationToken);
         var bindingsTask = _api.ListBoardBindings(url, board, cancellationToken);
         var workflowsTask = LoadAvailableWorkflowsForQuickActionsAsync(url, cancellationToken);
         var one = await boardTask.ConfigureAwait(true);
@@ -168,6 +168,7 @@ internal sealed partial class BoardHubViewModel
         ShowSource(composed.Github);
         cards.ForEach(c => c.SetRadarStale(_radarStale));
         ShowColumns(composed.Board.Columns ?? [], cards);
+        ShowFinished(composed);
         ShowBuckets(cards);
         LeftBehind = _radarStale ? 0 : composed.LeftBehind;
         (BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly));
@@ -184,7 +185,9 @@ internal sealed partial class BoardHubViewModel
     {
         var prOnly = (composed.PrOnly ?? []).Select(Card).ToList();
         var sessionOnly = (composed.SessionOnly ?? []).Select(Card).ToList();
-        return ([.. (composed.Cards ?? []).Select(Card), .. prOnly, .. sessionOnly], prOnly.Count);
+        List<BoardCardViewModel> cards = [.. (composed.Cards ?? []).Select(Card), .. prOnly, .. sessionOnly];
+        NameTwins(cards);
+        return (cards, prOnly.Count);
     }
 
     // The board's own columns in its order, then any column only a card names (a PR-only card's "In Review" or "Drafts" on a board without one). A column already drawn stays, with its scroll position.

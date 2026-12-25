@@ -82,7 +82,17 @@ internal sealed partial class FakeSindriApi
 
     public Task<Result<BoardsView>> ListBoards(Uri api, CancellationToken cancellationToken) => Held("list", Boards(api, "list", board: null));
 
-    public Task<Result<BoardsView>> GetBoard(Uri api, string board, CancellationToken cancellationToken) => Held("get " + board, Boards(api, "get " + board, board));
+    public Task<Result<BoardsView>> GetBoard(Uri api, string board, CancellationToken cancellationToken) => Held("get " + board, FirstFinished(Boards(api, "get " + board, board), 2));
+
+    public Task<Result<BoardsView>> GetBoard(Uri api, string board, int finished, CancellationToken cancellationToken)
+    {
+        var call = string.Create(CultureInfo.InvariantCulture, $"get {board} finished {finished}");
+        return Held(call, FirstFinished(Boards(api, call, board), finished));
+    }
+
+    // as the server does: a read sends the newest finished cards it was asked for, and counts them all
+    private static Result<BoardsView> FirstFinished(Result<BoardsView> read, int take) =>
+        read.IsSuccess && read.Value.Board is { Finished: { } finished } board ? read.Value with { Board = board with { Finished = [.. finished.Take(take)] } } : read;
 
     public Task<Result<FocusRexResult>> FocusRex(Uri api, string block, CancellationToken cancellationToken)
     {

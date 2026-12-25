@@ -23,6 +23,17 @@ internal sealed partial class BoardHubViewModel
         }
     }
 
+    // why: two stored cards of one issue are never joined by a guess (issue 5983), so each names the other
+    private static void NameTwins(List<BoardCardViewModel> cards)
+    {
+        var stored = cards.Where(static c => c.CardKind == 0).ToList();
+        foreach (var card in stored)
+        {
+            var other = card.HasIssue ? stored.Find(c => c != card && string.Equals(c.IssueKey, card.IssueKey, StringComparison.OrdinalIgnoreCase)) : null;
+            card.TwinNote = other is null ? string.Empty : Labels.BoardSameIssue(other.Title, other.Column);
+        }
+    }
+
     private BoardCardViewModel Card(BoardCardView served) =>
         Drawn((0, served.Card.Id), BoardSignature.Of(served), () => new BoardCardViewModel(served, _ports), card => card.Update(served));
 

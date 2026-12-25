@@ -31,7 +31,7 @@ namespace Aw.Sindri.Tests.Boards;
 /// idempotent sync via IContextEngine.IssueList, hands-off and PR-link preservation, scheduled service, workflow block,
 /// HTTP route with session fencing, and session attribution.
 /// </summary>
-public sealed class BoardLinearProjectSyncTests
+public sealed partial class BoardLinearProjectSyncTests
 {
     private const string ProjectUuid = "11111111-1111-4111-8111-111111111111";
     private const string ProjectKey = "linear:project/" + ProjectUuid;

@@ -135,7 +135,13 @@ internal sealed partial class BoardLinearProjectSync(
     {
         var issueWorkspace = target.Workspace ?? WorkspaceFromUrl(issue.Url);
         var source = BoardCardIds.Linear(issue.Key.Value, issueWorkspace) ?? BoardCardIds.Local(issue.Key.Value);
-        var cardId = BoardCardIds.For(target.Board.Id, source);
+        var standing = await Standing(target, source, issue.Fields.Identifier, cancellationToken).ConfigureAwait(false);
+        if (standing.IsError)
+        {
+            return standing.Error;
+        }
+
+        var cardId = standing.Value;
         var hasCard = target.Existing.TryGetValue(cardId, out var current);
         var column = BoardLinearColumnMap.Map(issue.Fields.StateType, target.Board.Columns, hasCard);
         if (column is null || (!hasCard && WasRemoved(target, issue.Fields.Identifier)) || current is { HandsOff: true } or { Archived: true })
@@ -143,6 +149,7 @@ internal sealed partial class BoardLinearProjectSync(
             return IssueOutcome.Skip();
         }
 
+        column = KeptColumn(target, source, issue, current) ?? column;
         var upsert = Wanted(target.Board.Id, source, new IssueText(issue.Title, issue.Fields.Identifier, issue.Key.Value), column);
         return hasCard
             ? await UpdateExisting(cardId, upsert, column, cancellationToken).ConfigureAwait(false)
@@ -162,8 +169,7 @@ internal sealed partial class BoardLinearProjectSync(
             title = SafeText.Line(SafeText.Escape(fallback), BoardCardRules.MaxTitle);
         }
 
-        var issueKey = string.IsNullOrWhiteSpace(identifier) ? null : SafeText.Line(SafeText.Escape(identifier), 40);
-        return new BoardCardUpsert(board, source, title, issueKey, column);
+        return new BoardCardUpsert(board, source, title, IssueKeyOf(identifier), column);
     }
 
     private async ValueTask<Result<IssueOutcome>> AddNew(BoardCardUpsert upsert, CancellationToken cancellationToken)
