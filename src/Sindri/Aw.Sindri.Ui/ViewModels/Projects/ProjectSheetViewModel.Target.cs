@@ -3,7 +3,7 @@ namespace Aw.Sindri.Ui.ViewModels.Projects;
 /// <summary>The sheet's target date input (#3244, <see cref="ProjectSheetViewModel"/> continued): live date preview, error, and Save gating.</summary>
 internal sealed partial class ProjectSheetViewModel
 {
-    private TargetDateReading _targetRead;
+    private TargetDateReading _targetRead = TargetDateReader.Empty;
 
     /// <summary>The form's target date, typed as a date word or yyyy-MM-dd; empty for none.</summary>
     public string EditTarget
@@ -49,7 +49,7 @@ internal sealed partial class ProjectSheetViewModel
 
     private void ClearTarget()
     {
-        _targetRead = default;
+        _targetRead = TargetDateReader.Empty;
         EditTarget = string.Empty;
         EditTargetPreview = string.Empty;
         EditTargetError = string.Empty;

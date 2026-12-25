@@ -53,4 +53,16 @@ public sealed class MemoryExpiresDateTests
 
         Assert.Equal((string.Empty, string.Empty, true), (store.WriteExpiresPreview, store.WriteExpiresError, store.CanWrite));
     }
+
+    [Fact]
+    public async Task Writing_without_setting_expiry_succeeds_with_no_expiry()
+    {
+        var page = await _f.Shown(Token);
+        var store = Assert.Single(page.Stores);
+        store.WriteText = "Standup moves on Mondays";
+
+        await store.Write(Token);
+
+        Assert.Null(Assert.Single(_f.Server.WrittenFacts).Body.ExpiresAt);
+    }
 }

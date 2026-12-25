@@ -11,5 +11,5 @@ namespace Aw.Sindri.Ui.ViewModels;
 internal readonly record struct TargetDateReading(DateOnly? Date, string? Iso, string Preview, string Error)
 {
     /// <summary>True when the box is empty or read as a date.</summary>
-    internal bool IsValid => Error.Length == 0;
+    internal bool IsValid => string.IsNullOrEmpty(Error);
 }

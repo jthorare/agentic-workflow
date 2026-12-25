@@ -14,7 +14,7 @@ internal sealed class MemoryStoreRowViewModel : ObservableObject
     private readonly TimeProvider _clock;
     private readonly BusyFlag _writing = new();
     private readonly BusyFlag _forgetting = new();
-    private TargetDateReading _expiresRead;
+    private TargetDateReading _expiresRead = TargetDateReader.Empty;
 
     /// <summary>The row over a served store.</summary>
     /// <param name="store">The store.</param>
