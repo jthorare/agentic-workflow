@@ -17,11 +17,11 @@ public sealed class AfterATapFlowTests
         var home = await LostForGood();
         _rig.Machine.Reachable = true;
         _rig.Transport.FailNextOpen(Refused);
-        await home.Retry.Run();
+        await Soon(home.Retry.Run(), "Retry");
         Assert.Equal(LinkFailure.ConnectionRefused, _rig.App.Session.StateOf(PhoneRig.Studio.Id).Failure);
 
         await LeaveUntilLocked();
-        await _rig.On<LockViewModel>().Unlock.Run();
+        await Unlock();
 
         await _rig.Until(() => _rig.LinkPhaseOf(0) == LinkPhase.Connected, clock: true);
     });
@@ -32,8 +32,8 @@ public sealed class AfterATapFlowTests
         var home = await LostForGood();
         _rig.Machine.Reachable = true;
         _rig.Transport.FailNextOpen(Refused);
-        await home.Retry.Run();
-        await _rig.App.Session.Stop();
+        await Soon(home.Retry.Run(), "Retry");
+        await Soon(_rig.App.Session.Stop(), "the disconnect");
 
         await NothingIsDialledAtTheUnlock();
     });
@@ -46,14 +46,14 @@ public sealed class AfterATapFlowTests
     {
         await _rig.Paired(PhoneRig.Studio);
         _rig.Machine.Reachable = false;
-        await _rig.Tap();
+        await Soon(_rig.Tap(), "the tap");
         _ = await _rig.Until<FailureViewModel>();
-        await _rig.App.Leave();
-        await _rig.App.Return();
+        await Soon(_rig.App.Leave(), "leaving the app");
+        await Soon(_rig.App.Return(), "the return");
         await _rig.Until(() => !_rig.App.Session.LinkOf(PhoneRig.Studio.Id)!.IsDialPending && _rig.LinkPhaseOf(0) == LinkPhase.Failed, clock: true);
         _rig.Machine.Reachable = true;
         Arrange(cause);
-        await _rig.App.Session.Connect();
+        await Soon(_rig.App.Session.Connect(), "the connect");
         Assert.NotEqual(LinkPhase.Connected, _rig.LinkPhaseOf(0));
 
         await NothingIsDialledAtTheUnlock();
@@ -63,11 +63,11 @@ public sealed class AfterATapFlowTests
     public void A_lost_computer_is_not_dialled_after_the_person_picked_another() => _rig.Run(async () =>
     {
         var home = await LostForGood();
-        await home.OpenComputers.Run();
+        await Soon(home.OpenComputers.Run(), "the computers list");
         _rig.Machine.Reachable = true;
 
         // The computer behind the fakes doesn't have this one's key, so it ends at once.
-        await _rig.Tap(1);
+        await Soon(_rig.Tap(1), "the tap on the second computer");
         _ = await _rig.Until<FailureViewModel>();
 
         await NothingIsDialledAtTheUnlock();
@@ -78,20 +78,21 @@ public sealed class AfterATapFlowTests
     public void A_late_word_from_the_link_after_the_lock_keeps_the_computer_to_dial() => _rig.Run(async () =>
     {
         await _rig.Paired(PhoneRig.Studio);
-        await _rig.Tap();
+        await Soon(_rig.Tap(), "the tap");
         _ = await _rig.Until<HomeViewModel>();
         using var reading = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
         var cancel = TestContext.Current.CancellationToken;
         _rig.Secrets.Reading = () =>
         {
-            if (_rig.LinkPhaseOf(0) != LinkPhase.Reconnecting)
+            // why: only the link's own read is held, and never the UI thread's
+            if (SynchronizationContext.Current is not null || _rig.LinkPhaseOf(0) != LinkPhase.Reconnecting)
             {
                 return;
             }
 
             reading.Set();
-            release.Wait(cancel);
+            _ = release.Wait(TimeSpan.FromSeconds(10), cancel);
         };
 
         // why: nothing is awaited from here to the lock's close, so what the link says meanwhile waits in the UI thread's line
@@ -108,7 +109,7 @@ public sealed class AfterATapFlowTests
         await Task.Yield();   // the late word arrives now, while the link still reads reconnecting
         _rig.Secrets.Reading = null;
         release.Set();
-        await closed;
+        await Soon(closed, "the close of the links at the lock");
 
         _rig.App.Session.Resume();
 
@@ -137,7 +138,7 @@ public sealed class AfterATapFlowTests
     private async Task<HomeViewModel> LostForGood(bool refused = false)
     {
         await _rig.Paired(PhoneRig.Studio);
-        await _rig.Tap();
+        await Soon(_rig.Tap(), "the tap");
         var home = await _rig.Until<HomeViewModel>();
         _rig.Machine.Reachable = refused;
         for (var i = 0; refused && i < LinkRules.ReconnectTries; i++)
@@ -170,17 +171,26 @@ public sealed class AfterATapFlowTests
     {
         await LeaveUntilLocked();
         var opens = _rig.Transport.Opens;
-        await _rig.On<LockViewModel>().Unlock.Run();
+        await Unlock();
 
         // why: the link decides in the call whether a dial follows, so there is nothing to wait for
         Assert.Equal((false, opens), (_rig.App.Session.LinkOf(PhoneRig.Studio.Id)!.IsDialPending, _rig.Transport.Opens));
     }
 
+    private static async Task Soon(Task step, string what)
+    {
+        var first = await Task.WhenAny(step, Task.Delay(TimeSpan.FromSeconds(10), TimeProvider.System, TestContext.Current.CancellationToken));
+        Assert.True(first == step, $"{what} didn't end within 10 s");
+        await step;
+    }
+
+    private Task Unlock() => Soon(_rig.On<LockViewModel>().Unlock.Run(), "the unlock");
+
     private async Task LeaveUntilLocked()
     {
-        await _rig.App.Leave();
+        await Soon(_rig.App.Leave(), "leaving the app");
         _rig.Clock.Advance(TimeSpan.FromMinutes(6));
-        await _rig.App.Return();
+        await Soon(_rig.App.Return(), "the return to the lock");
         _ = _rig.On<LockViewModel>();
     }
 }
