@@ -20,6 +20,9 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
     /// <summary>For tests: runs when the file of a new build is there and before the live index is copied into it.</summary>
     internal Func<ValueTask> BuildFileCreated { get; set; } = static () => ValueTask.CompletedTask;
 
+    /// <summary>For tests: runs with the path of a new build file when the live index has just been copied into it.</summary>
+    internal Action<string> BuildFileCopied { get; set; } = static _ => { };
+
     /// <summary>For tests: runs before a build checks the whole live file.</summary>
     internal Action Checking { get; set; } = static () => { };
 
@@ -202,21 +205,21 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
         return await reader.QuickCheck(cancellationToken).ConfigureAwait(false);
     }
 
+    // The copy is the file system's own: where it can (APFS, Btrfs, XFS) it shares the blocks of the live file, so a batch of an embed run writes what
+    // it changes and not the whole index (issue 6335). Elsewhere it is a plain copy. Either way the new file is private and as new as this build.
     private async Task CreateBuildFile(string? copyFrom, string path, CancellationToken cancellationToken)
     {
-        var target = IndexFiles.CreatePrivate(path);
-        await using (target.ConfigureAwait(false))
+        await IndexFiles.CreatePrivate(path).DisposeAsync().ConfigureAwait(false);
+        await BuildFileCreated().ConfigureAwait(false);
+        if (copyFrom is null)
         {
-            await BuildFileCreated().ConfigureAwait(false);
-            if (copyFrom is not null)
-            {
-                var source = new FileStream(copyFrom, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                await using (source.ConfigureAwait(false))
-                {
-                    await source.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
-                }
-            }
+            return;
         }
+
+        await Task.Run(() => File.Copy(copyFrom, path, overwrite: true), cancellationToken).ConfigureAwait(false);
+        BuildFileCopied(path);
+        IndexFiles.MakePrivate(path);
+        File.SetLastWriteTimeUtc(path, time.GetUtcNow().UtcDateTime);
     }
 
     private sealed record LiveIndex(string Path, IndexHeader Header);
