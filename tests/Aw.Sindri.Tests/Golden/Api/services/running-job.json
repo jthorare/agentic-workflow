@@ -22,7 +22,7 @@
       "actions": [
         "run"
       ],
-      "description": "Marks the tracked worktrees of a closed PR reclaimable, so the clean worktree sweep can remove them."
+      "description": "Marks the tracked worktrees of a closed PR reclaimable, so the clean worktree sweep can remove them, and removes the worktrees of ended workflow runs that hold no work. Pause it to stop those removals."
     },
     {
       "name": "code-index-embed",
