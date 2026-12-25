@@ -23,6 +23,9 @@ internal sealed record WaitForWorkflowRunResponse(
     string Reason,
     int WaitedSeconds)
 {
+    /// <summary>How an ended run says it ended (its 'run_outcome' step), as the run read gives it; null without one and while the run goes on. A run answered "stop" has the status 'succeeded', and only this says that the work was not done (issue 6358).</summary>
+    public RunOutcome? Outcome { get; init; }
+
     /// <summary>The run asks something.</summary>
     internal const string Question = "question";
 

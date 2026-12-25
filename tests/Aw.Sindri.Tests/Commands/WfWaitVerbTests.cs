@@ -4,6 +4,7 @@ using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
@@ -51,6 +52,19 @@ public sealed class WfWaitVerbTests : IDisposable
         Assert.Contains("Ship?", _out.ToString(), StringComparison.Ordinal);
         Assert.Contains("sindri answer sum@1:2/signoff", _out.ToString(), StringComparison.Ordinal);
         Assert.Contains("--after 42", _out.ToString(), StringComparison.Ordinal);
+    }
+
+    // #6358: a run answered "stop" ends as succeeded; the waiting session must read that nothing was built
+    [Fact]
+    public async Task An_ended_run_prints_how_it_says_it_ended()
+    {
+        var stopped = new WaitForWorkflowRunResponse(_run, "succeeded", [], Outputs: null, Error: null, TimedOut: false, "ended", 3) { Outcome = new RunOutcome("stopped", "Nothing was built.", "person") };
+        var api = new Api(Encoding.UTF8.GetString(AwJson.Serialize(stopped, SliceHarness.Json)));
+
+        var code = await Verb(api).Run(["sum@1:2"], Token);
+
+        Assert.Equal(0, code);
+        Assert.Equal("sum@1:2  succeeded\noutcome: stopped (said by person)  Nothing was built.\n", _out.ToString().ReplaceLineEndings("\n"));
     }
 
     [Fact]
