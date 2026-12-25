@@ -1,0 +1,22 @@
+schema: 1
+blocks:
+  - id: ship-release
+    sentence: Syncs a finished branch with its base, runs the tests and coverage, then pushes it and opens a draft pull request.
+    inputs:
+      branch:      { type: text, label: "The finished branch to ship", required: true }
+      base:        { type: text, label: "Base branch of the pull request (default main)", required: false }
+      minCoverage: { type: text, label: "Lowest coverage percentage that may ship, for example 80 (default no limit)", required: false }
+    args:
+      - { flag: --branch, input: branch }
+      - { flag: --base, input: base }
+      - { flag: --min-coverage, input: minCoverage }
+    outputs:
+      pr:      { type: text, from: pr_url }
+      headSha: { type: text, from: tip_sha }
+      summary: { type: text, from: summary }
+    outcomes:
+      from: verdict
+      map: { shipped: shipped, blocked: blocked }
+      success: shipped
+    pushes: true
+    maxDuration: 3h
