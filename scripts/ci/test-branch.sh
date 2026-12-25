@@ -144,7 +144,7 @@ report() { # results dir, folders
     case $status in
       passed | "no test matched the filter") ;;
       *refused*) bad=1; why+="Wrong filter: the test runner refused its arguments (exit 5). A '*' goes only at the start or the end of a class name."$'\n' ;;
-      *failed) bad=1; why+="A test failed."$'\n' ;;
+      *" test failed" | *" tests failed") bad=1; why+="A test failed."$'\n' ;;
       *) bad=1 ;;
     esac
     table+=$'\n'"| $name | $passed | $skipped | $failed | $status |"
