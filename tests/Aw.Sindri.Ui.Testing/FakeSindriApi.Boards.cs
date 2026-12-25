@@ -383,6 +383,14 @@ internal sealed partial class FakeSindriApi
     public Task<Result<CardReplyResult>> ReleaseCardReply(Uri api, string card, CardReplyReleaseBody body, CancellationToken cancellationToken) =>
         Task.FromResult<Result<CardReplyResult>>(new CardReplyResult(body.ReplyId, "released"));
 
+    internal List<CardWakeBody> Woken { get; } = [];
+
+    public Task<Result<CardWakeResult>> WakeCardAgent(Uri api, CardWakeBody body, CancellationToken cancellationToken)
+    {
+        Woken.Add(body);
+        return Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(body.RequestId, "started"));
+    }
+
     internal List<string> TakenBack { get; } = [];
 
     public string? TakenBackText { get; set; }

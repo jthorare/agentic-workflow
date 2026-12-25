@@ -186,6 +186,6 @@ public sealed class GraphRunLatencyTests : IDisposable
     // why: the notify block's own write is a ledger append the run does not wait on beyond one call; the timing is the walk's, so the port only answers
     private sealed class QuietNotify : INotifyPort
     {
-        public ValueTask<Result<Unit>> Post(WorkflowRunId runId, NodeId node, string title, string? body, CancellationToken cancellationToken) => ValueTask.FromResult<Result<Unit>>(Unit.Value);
+        public ValueTask<Result<Unit>> Post(NotifySource source, string title, string? body, CancellationToken cancellationToken) => ValueTask.FromResult<Result<Unit>>(Unit.Value);
     }
 }
