@@ -214,6 +214,36 @@ public sealed class ReturnDuringCheckTests
         }
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_link_reconnected_after_an_unlock_ends_its_waiting_check_at_a_return()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        await using var link = f.Link;
+        _ = f.Link.Suspend();
+        _ = await f.Link.Disconnect();
+        f.Transport.FailNextOpen(new SshOpenFailure(SshOpenFailureKind.Refused, "connection refused"));
+        _ = f.Link.Resume();
+        await f.UntilPhase(LinkPhase.Reconnecting);
+        await f.Until(() => f.Link.State.Phase == LinkPhase.Connected);
+        var (port, opens) = (f.Link.State.LocalPort!.Value, f.Transport.Opens);
+        var waiting = f.Http.Hang(port);
+        await f.Clock.Step(LinkRules.ProbeEvery);
+        await waiting.Asked;
+        var again = f.Http.Hang(port);
+
+        _ = f.Link.Suspend();
+        _ = f.Link.Resume();
+        await again.Asked;
+        await LinkFixture.Eventually(() => waiting.Cancelled);
+        await f.Clock.Step(LinkRules.ReturnPatience);
+        await LinkFixture.Eventually(() => f.Link.State.Phase == LinkPhase.Connected);
+
+        Assert.Equal(opens + 1, f.Transport.Opens);
+        Assert.NotEqual(port, f.Link.State.LocalPort);
+        OneTunnel(f);
+    }
+
     // Connected, and the check that runs every 15 s waits for its answer.
     private static async Task<(LinkFixture Fixture, FakeHang Waiting)> Checking()
     {
