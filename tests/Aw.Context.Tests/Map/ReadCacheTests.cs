@@ -69,20 +69,25 @@ public sealed class ReadCacheTests : IDisposable
         Assert.Equal(3, builds);
     }
 
-    // #5852: 278k override rows are loaded and held once, not once for each snapshot.
+    // #5852: 278k override rows are loaded and held once, not once for each snapshot. On the SQLite store: the fake copies its rows per read.
     [Fact, Trait("Lane", "integration")]
     public async Task The_current_and_draft_snapshots_of_one_stamp_share_their_override_rows()
     {
-        _ = await _world.ImportFixture();
-        var opened = await _world.Store.OpenDraft(DateTimeOffset.UnixEpoch, MapWorld.None);
-        var node = (await _world.Store.Snapshot(draft: false, MapWorld.None)).Value!.Graph.Nodes[0].Key;
-        _ = await _world.Store.AppendOverrides([new MapOverride(OverrideAction.Rename, node, "avery", DateTimeOffset.UnixEpoch, "Renamed")], MapWorld.None);
+        using var home = new TempHome();
+        var settings = SettingsFromEnvironment.Read(home.Environment);
+        using var database = new ContextDatabase(settings, new FakeTimeProvider());
+        var store = new SqliteGraphStore(database, settings);
+        var node = NodeKey.From("feature:tabs");
+        _ = await store.SaveCurrent(new MapImport(ContextRepoName.From(FixtureMap.Repo), "abc", new GraphSnapshot([new GraphNode(node, "Tabs")], [], [], []), []), DateTimeOffset.UnixEpoch, MapWorld.None);
+        var opened = await store.OpenDraft(DateTimeOffset.UnixEpoch, MapWorld.None);
+        _ = await store.AppendOverrides([new MapOverride(OverrideAction.Rename, node, "avery", DateTimeOffset.UnixEpoch, "Renamed")], MapWorld.None);
 
-        var current = (await _world.Store.Snapshot(draft: false, MapWorld.None)).Value!;
-        var draft = (await _world.Store.Snapshot(draft: true, MapWorld.None)).Value!;
+        var current = (await store.Snapshot(draft: false, MapWorld.None)).Value!;
+        var draft = (await store.Snapshot(draft: true, MapWorld.None)).Value!;
 
         Assert.True(opened.IsSuccess);
-        Assert.Contains(current.Overrides, o => o.Label == "Renamed");   // beside the rows the fixture imports
+        Assert.NotEqual(current.Version.Number, draft.Version.Number);
+        Assert.Equal("Renamed", Assert.Single(current.Overrides).Label);
         Assert.Same(current.Overrides, draft.Overrides);
     }
 
