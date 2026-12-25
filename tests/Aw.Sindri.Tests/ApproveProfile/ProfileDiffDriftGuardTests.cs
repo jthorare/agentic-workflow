@@ -15,7 +15,7 @@ public sealed class ProfileDiffDriftGuardTests
     [
         (typeof(SindriProfile), ["SchemaVersion", "User", "Tenant", "Repos", "Services", "Api", "Workflow", "Context", "Index", "Launch", "Agents", "Setup", "Sandbox", "Review", "Todo", "Worktrees", "Boards", "Digest", "Mcp", "Harness", "Remote"]),
         (typeof(RepoEntry), ["Name", "Path", "Index", "Workflow"]),
-        (typeof(RepoWorkflowSettings), ["Judge"]),
+        (typeof(RepoWorkflowSettings), ["Judge", "AgentRules"]),
         (typeof(IndexSettings), ["DenyPaths", "UtilityGlobs", "MaxFileKB", "MaxTotalMB", "Embeddings", "Graph", "Roles", "Concepts", "Ignore", "Demote", "Pages"]),
         (typeof(EmbeddingSettings), ["Enabled", "Url", "Model"]),
         (typeof(GraphSettings), ["Enabled", "MaxMB"]),

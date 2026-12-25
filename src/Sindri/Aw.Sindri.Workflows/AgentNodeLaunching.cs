@@ -215,8 +215,12 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
             return agent.IsError ? agent.Error : readOnly.Error;
         }
 
-        return new Placed(new AgentStepTarget(row.ItemId ?? ItemOf(row.Id.Value), agent.Value, path, RepoName.TryFrom(config.Repo, out var repo) ? repo : null), readOnly.Value, RepoAllowsPush(profile, config.Repo));
+        var target = new AgentStepTarget(row.ItemId ?? ItemOf(row.Id.Value), agent.Value, path, RepoName.TryFrom(config.Repo, out var repo) ? repo : null) { RepoRules = RulesOf(profile, config.Repo) };
+        return new Placed(target, readOnly.Value, RepoAllowsPush(profile, config.Repo));
     }
+
+    private static string? RulesOf(SindriProfile? profile, string name) =>
+        profile?.Repos?.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.Ordinal))?.Workflow?.AgentRules;
 
     private static bool RepoAllowsPush(SindriProfile? profile, string repo) =>
         profile?.Sandbox?.Repos?.TryGetValue(repo, out var repoSettings) == true && repoSettings.AllowPush == true;
