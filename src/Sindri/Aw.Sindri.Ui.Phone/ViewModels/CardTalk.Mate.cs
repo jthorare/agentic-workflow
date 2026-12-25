@@ -93,7 +93,6 @@ internal sealed partial class CardTalk
             return;
         }
 
-        _ = _unanswered.Remove(id);
         switch (woke.Value.Outcome)
         {
             case "resumed" or "started" or "answered":
@@ -102,6 +101,7 @@ internal sealed partial class CardTalk
                 break;
             case "uncertain":
                 // Nobody knows whether it arrived. The text and its id stay, so the same tap again asks Sindri and sends nothing new.
+                Doubt(id);
                 Note = CardLabels.Uncertain;
                 break;
             case "delivered" or "queued":
@@ -110,7 +110,17 @@ internal sealed partial class CardTalk
                 break;
             default:
                 Settle(new CardReplyResult(id, woke.Value.Outcome, woke.Value.Note), id, text);
+                Doubt(id);
                 break;
+        }
+    }
+
+    // An answer that proves nothing, such as "uncertain" or an outcome this app doesn't know: a later refusal that can't tell says nothing about this try.
+    private void Doubt(string id)
+    {
+        if (_try.Holds(id))
+        {
+            _ = _unanswered.Add(id);
         }
     }
 

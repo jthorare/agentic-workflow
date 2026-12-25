@@ -1,4 +1,6 @@
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -50,6 +52,10 @@ internal sealed partial class CardTalk
         return IsSending ? Task.CompletedTask : Again() is { } again ? again() : Seat.Wakes ? Wake() : Deliver();
     }
 
+    // why: Sindri looks a known id up before it compares the target (ReplyToCardService), so this answer to the same request says that the first try
+    // never arrived and that its agent is gone. The id is settled, the text stays, and the next tap asks before it goes the card's new way.
+    private static bool IsGone(Result<CardReplyResult> sent) => sent.IsError && !IsLost(sent.Error) && sent.Error.Message.StartsWith("stale_target:", StringComparison.Ordinal);
+
     private async Task ReplyAgain(CardReplyBody first)
     {
         _ = _try.For(first.Text, first.ExpectedTarget);
@@ -57,12 +63,21 @@ internal sealed partial class CardTalk
         try
         {
             var sent = await _api.ReplyToCard(_address(), _card, first, CancellationToken.None).ConfigureAwait(true);
-            if (_try.Holds(first.ReplyId))
+            if (IsGone(sent))
+            {
+                _try.Settle(first.ReplyId);
+                Note = CardLabels.NotSent(BoardText.Clean(sent.Error.Message));
+            }
+            else if (_try.Holds(first.ReplyId))
             {
                 Settle(sent, first.ReplyId, first.Text);
             }
 
             await Read().ConfigureAwait(true);
+            if (!sent.IsError && Is(sent.Value.Outcome, "uncertain") && !CanRelease)
+            {
+                Note ??= CardLabels.Uncertain;
+            }
         }
         finally
         {
