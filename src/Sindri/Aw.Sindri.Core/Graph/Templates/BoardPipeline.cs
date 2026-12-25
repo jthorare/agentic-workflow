@@ -59,13 +59,18 @@ internal static partial class BoardPipeline
         if (kind == Plan)
         {
             Step("finished", "condition", "Did the build finish?", new JsonObject { ["when"] = "build.blocked == false" });
-            AddRevision(nodes, edges);
-            AddTimeout(nodes, edges);
-            AddNothingToDo(nodes, edges);
-            AddOutcomes(nodes, edges);
+            AddEndings(nodes, edges);
         }
 
         return new JsonObject { ["version"] = 1, ["name"] = kind, ["nodes"] = nodes, ["edges"] = edges }.ToJsonString();
+    }
+
+    private static void AddEndings(JsonArray nodes, JsonArray edges)
+    {
+        AddRevision(nodes, edges);
+        AddTimeout(nodes, edges);
+        AddNothingToDo(nodes, edges);
+        AddOutcomes(nodes, edges);
     }
 
     private static string Scoped(string kind) => kind == FollowUp ? string.Empty : Brief;
