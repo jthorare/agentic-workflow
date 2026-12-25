@@ -176,14 +176,14 @@ public sealed class CliRequestVerbsTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Cli_decide_as_a_session_prints_the_servers_refusal_and_exits_2()
+    public async Task Cli_decide_prints_the_servers_refusal_and_exits_2()
     {
-        var api = new RoutedApi().OnRaw("/sindri/decisions/" + A.FirstDecisionId.Value, HttpStatusCode.Forbidden, """{"type":"about:blank","title":"SND-AUTH-002","status":403,"detail":"only a human decides"}""");
+        var api = new RoutedApi().OnRaw("/sindri/decisions/" + A.FirstDecisionId.Value, HttpStatusCode.Forbidden, """{"type":"about:blank","title":"SND-AUTH-002","status":403,"detail":"Decide needs a caller"}""");
 
         var code = await Verbs(api, NoToken).Run(["decide", A.FirstDecisionId.Value, "accept"], Token);
 
         Assert.Equal(2, code);
-        Assert.StartsWith("SND-AUTH-002 only a human decides", _error.ToString(), StringComparison.Ordinal);
+        Assert.StartsWith("SND-AUTH-002 Decide needs a caller", _error.ToString(), StringComparison.Ordinal);
         Assert.Equal("session", Assert.Single(api.Calls).Headers[SindriHeaders.Caller]);
     }
 

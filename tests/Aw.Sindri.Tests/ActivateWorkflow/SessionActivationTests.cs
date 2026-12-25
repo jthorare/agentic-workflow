@@ -11,9 +11,9 @@ using static Aw.Sindri.Tests.WorkflowWrites.WorkflowWriteRig;
 
 namespace Aw.Sindri.Tests.ActivateWorkflow;
 
-/// <summary>A session and the owner can each activate and pause a workflow through the service.</summary>
+/// <summary>A session and the owner can each activate and pause a workflow through the service; a session also resumes it after a pause.</summary>
 [Lane(TestLane.Unit)]
-public sealed class SessionRefusalTests : IDisposable
+public sealed class SessionActivationTests : IDisposable
 {
     private readonly WorkflowWriteRig _rig = new();
 
