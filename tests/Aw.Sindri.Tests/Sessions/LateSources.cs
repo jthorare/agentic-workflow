@@ -1,0 +1,100 @@
+using Aw.Kernel;
+using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Testing;
+
+namespace Aw.Sindri.Tests.Sessions;
+
+/// <summary>Every source of a pass over the fakes; the one named <see cref="Late"/> waits until released, so a test can make exactly it run past its share.</summary>
+internal sealed class LateSources : IProcessTable, IUnixSockets, ITmuxServers, IClaudeSessionRecords, IFleetStates, IDisposable
+{
+    private readonly ManualResetEventSlim _gate = new(initialState: false);
+    private int _skip;
+
+    public FakeProcessTable Table { get; } = new();
+
+    public FakeTmuxServers Tmux { get; } = new();
+
+    public FakeClaudeSessionRecords Records { get; } = new();
+
+    public FakeFleetStates Fleet { get; } = new();
+
+    public Dictionary<long, string> Sockets { get; } = [];
+
+    public string? Late { get; private set; }
+
+    public int? LatePid { get; private set; }
+
+    public ReadSignal Stuck { get; } = new();
+
+    /// <summary>Makes reads of one source wait, for one process when <paramref name="pid"/> is given, after letting <paramref name="skip"/> of them through.</summary>
+    public void Stick(string source, int? pid = null, int skip = 0)
+    {
+        _gate.Reset();
+        (Late, LatePid, _skip) = (source, pid, skip);
+    }
+
+    public void Release()
+    {
+        Late = null;
+        _gate.Set();
+    }
+
+    private void Wait(string source, int? pid = null)
+    {
+        if (string.Equals(source, Late, StringComparison.Ordinal) && (LatePid is null || LatePid == pid) && _skip-- <= 0)
+        {
+            Stuck.Increment();
+            _ = _gate.Wait(TimeSpan.FromSeconds(10), CancellationToken.None);
+        }
+    }
+
+    Result<IReadOnlyList<ProcessEntry>> IProcessTable.Read(CancellationToken cancellationToken) => Table.Read(cancellationToken);
+
+    public IReadOnlyDictionary<string, string> Environment(int pid)
+    {
+        Wait("environment", pid);
+        return Table.Environment(pid);
+    }
+
+    public string? Cwd(int pid)
+    {
+        Wait("cwd", pid);
+        return Table.Cwd(pid);
+    }
+
+    public IReadOnlyList<string> OpenFiles(int pid)
+    {
+        Wait("open-files", pid);
+        return Table.OpenFiles(pid);
+    }
+
+    IReadOnlyDictionary<long, string> IUnixSockets.Read()
+    {
+        Wait("unix-sockets");
+        return new Dictionary<long, string>(Sockets);
+    }
+
+    Result<TmuxServerView> ITmuxServers.Read(string socket, CancellationToken cancellationToken)
+    {
+        Wait("tmux");
+        return Tmux.Read(socket, cancellationToken);
+    }
+
+    Result<IReadOnlyList<ClaudeRecord>> IClaudeSessionRecords.Read(CancellationToken cancellationToken)
+    {
+        Wait("claude-records");
+        return Records.Read(cancellationToken);
+    }
+
+    Result<IReadOnlyList<FleetStateFile>> IFleetStates.Read(CancellationToken cancellationToken)
+    {
+        Wait("fleet-states");
+        return Fleet.Read(cancellationToken);
+    }
+
+    Result<IReadOnlyList<FleetStateFile>> IFleetStates.Read(IReadOnlyCollection<SessionRef> sessions, CancellationToken cancellationToken) => Fleet.Read(sessions, cancellationToken);
+
+    int IFleetStates.Prune(IReadOnlyCollection<SessionRef> live, DateTimeOffset now) => 0;
+
+    public void Dispose() => _gate.Dispose();
+}
