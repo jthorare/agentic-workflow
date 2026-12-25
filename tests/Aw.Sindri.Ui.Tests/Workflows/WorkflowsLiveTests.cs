@@ -55,7 +55,7 @@ public sealed class WorkflowsLiveTests
 
         await Until(() => !string.Equals(shell.Workflows.Runs.Rows[0].WhenText, before, StringComparison.Ordinal));
         Assert.StartsWith("Started ", shell.Workflows.Runs.Rows[0].WhenText, StringComparison.Ordinal);
-        Assert.NotEqual(cell, shell.Workflows.Runs.Rows[0].TimeText);
+        Assert.NotEqual(cell, shell.Workflows.Runs.Rows[0].TimeText, StringComparer.Ordinal);
     }, Token);
 
     [Fact]
