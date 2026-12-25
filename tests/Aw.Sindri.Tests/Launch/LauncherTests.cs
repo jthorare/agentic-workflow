@@ -260,6 +260,7 @@ public sealed class LauncherTests : IDisposable
 
         Expect.True(!File.Exists(path));
         Expect.True(new LaunchFileStore(Options).ReportsTurnEnds(request.Launch));   // an ended session can still be offered to wait for (issue 6030)
+        Expect.True(!new LaunchFileStore(Options).Launches().Contains(request.Launch));   // and its id is not an open one: the note alone never lets a caller in
     }
 
     [Fact]

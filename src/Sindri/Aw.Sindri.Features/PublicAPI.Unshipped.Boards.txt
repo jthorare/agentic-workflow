@@ -1,4 +1,6 @@
 #nullable enable
+Aw.Sindri.Features.GetReviewPage.GetReviewPageRequest.Cached.get -> bool
+Aw.Sindri.Features.GetReviewPage.GetReviewPageRequest.Cached.init -> void
 Aw.Sindri.Features.Boards.MergeAllowedBy.How.get -> Aw.Sindri.Core.Boards.MergeAllowance
 Aw.Sindri.Features.Boards.MergeAllowedBy.How.init -> void
 Aw.Sindri.Features.Boards.MergeAllowedBy.At.get -> System.DateTimeOffset

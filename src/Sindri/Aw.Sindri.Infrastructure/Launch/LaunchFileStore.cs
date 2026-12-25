@@ -203,7 +203,6 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         AddNamed(found, options.SecretsDirectory, "*.secret");
         AddNamed(found, options.PolicyDirectory, "LCH-*.settings.json");
         AddNamed(found, options.PolicyDirectory, "LCH-*.cursor-path");
-        AddNamed(found, options.PolicyDirectory, "LCH-*.turn-hooks");
         return [.. found];
     }
 
