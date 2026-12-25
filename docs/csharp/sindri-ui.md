@@ -1004,6 +1004,10 @@ Two list pages whose rows and actions are what the `connection_*` and `memory_*`
 
 **Tests.** Unit: `tests/Aw.Sindri.Ui.Tests/Connections/` (page, add form, sheet, shell wiring), `Memory/` (page, view), `Api/ConnectionsClientTests`, `Api/MemoryClientTests`. Integration: `Views/ConnectionsFramesTests`, `Views/MemoryFramesTests` (Frames.Tests), `ConnectionsApiGoldenTests`, `MemoriesApiGoldenTests` (Sindri.Tests).
 
+## Projects: search (#2965)
+
+**Search (`/`).** `ProjectsPageViewModel.Search.cs` filters rows and folds by name, lead, state (display word and raw value), led Linear key (the suffix after `linear:project/`, never `prj_` ids), and note; rows matched only by note keep the `matched in note` marker. `ProjectFoldViewModel.SetSearchOpen` opens `Finished` and `Hidden` folds that have matches while filtering, keeps any fold the user toggles during search across refreshes and after clearing, and restores untouched folds once search clears. `Down` from the search box focuses the first matching row (`FocusFirstMatch`); `Esc` clears the query first and then returns focus to the row selected before filtering (`LeaveSearch`).
+
 ## Phone: the screens over the ssh link
 
 `src/Sindri/Aw.Sindri.Ui.Phone` holds the phone's screens. A head shows `PhoneApp`'s view in its single-view lifetime. `src/Sindri/Aw.Sindri.Ui.iOS.Host` is the iPhone head. It builds with Xcode 27.1 and runs in the iPhone Duo simulator. No real phone has run it yet. The layout rules are in `.agents/rules/iphone-duo.md`.
