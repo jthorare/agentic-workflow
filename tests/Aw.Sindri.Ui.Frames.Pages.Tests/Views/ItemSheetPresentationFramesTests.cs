@@ -29,13 +29,11 @@ public sealed class ItemSheetPresentationFramesTests : FrameHost
         var live = Named<TextBlock>(window, "ItemBlockedAnnouncement");
         var heading = blocked.GetVisualDescendants().OfType<TextBlock>().First(t => string.Equals(t.Text, shell.Item.Blocked.Heading, StringComparison.Ordinal));
         var summary = Named<Border>(window, "ItemBlockedSummary");
-        var headingBottom = heading.TranslatePoint(new Point(0, heading.Bounds.Height), blocked);
-        var summaryTop = summary.TranslatePoint(default, blocked);
+        var headingBottom = Assert.NotNull(heading.TranslatePoint(new Point(0, heading.Bounds.Height), blocked));
+        var summaryTop = Assert.NotNull(summary.TranslatePoint(default, blocked));
 
-        Assert.NotNull(headingBottom);
-        Assert.NotNull(summaryTop);
         Assert.Equal((0d, 0d, 0d), (live.Width, live.Height, live.Opacity));
-        Assert.True(summaryTop.Value.Y - headingBottom.Value.Y <= 10d, "expected no empty line between Blocked heading and summary");
+        Assert.True(summaryTop.Y - headingBottom.Y <= 10d, "expected no empty line between Blocked heading and summary");
         window.Close();
     });
 
