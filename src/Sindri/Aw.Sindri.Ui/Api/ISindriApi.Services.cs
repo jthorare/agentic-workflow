@@ -31,4 +31,10 @@ internal partial interface ISindriApi
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The process told to stop, SND-AUTH-002 for an agent session, or SND-UI-002/003.</returns>
     public Task<Result<StopAcceptedView>> StopSindri(Uri api, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/restart (RestartProcess): stops Sindri so the caller can start the installed build. Refused while anything is open.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The process told to stop, SND-SETUP-009 when runs are open, SND-AUTH-002 for an agent session, or SND-UI-002/003.</returns>
+    public Task<Result<StopAcceptedView>> RestartSindri(Uri api, CancellationToken cancellationToken);
 }

@@ -68,7 +68,7 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
             return SindriErrors.CardNotFound.With($"No card {fresh.Card.Value}");
         }
 
-        var target = await Target(detail, request, cancellationToken).ConfigureAwait(false);
+        var target = await Target(detail, request, CardSessionLinks.ByService(fresh.Caller), cancellationToken).ConfigureAwait(false);
         if (target.IsError)
         {
             return target.Error;
@@ -80,9 +80,9 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
     }
 
     // where the reply goes now, when it is still where the sender saw and takes this text
-    private async ValueTask<Result<CardReplyTarget>> Target(BoardCardDetail detail, ReplyToCardRequest request, CancellationToken cancellationToken)
+    private async ValueTask<Result<CardReplyTarget>> Target(BoardCardDetail detail, ReplyToCardRequest request, bool automatic, CancellationToken cancellationToken)
     {
-        var target = await targets.Resolve(detail, cancellationToken).ConfigureAwait(false);
+        var target = await targets.Resolve(detail, automatic, cancellationToken).ConfigureAwait(false);
         if (target.IsError)
         {
             return target.Error;
@@ -108,8 +108,8 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
         return saved.Outcome switch
         {
             EventTypes.BoardCardReplied => new ReplyToCardResponse(saved.Request.ReplyId, saved.Unconfirmed ? "sent" : "delivered"),
-            EventTypes.BoardCardReplyRejected => SindriErrors.InvalidInput.With($"{saved.Code}: this reply was refused; send it again with a new id"),
-            EventTypes.BoardCardReplyReconciled => SindriErrors.InvalidInput.With("This reply was released without proof of delivery; send it again with a new id."),
+            EventTypes.BoardCardReplyRejected => SindriErrors.ReplyNeedsNewId.With($"{saved.Code}: this reply was refused; send it again with a new id"),
+            EventTypes.BoardCardReplyReconciled => SindriErrors.ReplyNeedsNewId.With("This reply was released without proof of delivery; send it again with a new id."),
             _ => new ReplyToCardResponse(saved.Request.ReplyId, "uncertain"),
         };
     }

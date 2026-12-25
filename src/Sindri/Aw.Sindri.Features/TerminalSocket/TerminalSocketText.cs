@@ -7,7 +7,7 @@ namespace Aw.Sindri.Features.TerminalSocket;
 /// <summary>The server messages of the terminal WebSocket (docs/sindri/agents.md, the message table): 'ready' and 'frame', as UTF-8 JSON text.</summary>
 internal static class TerminalSocketText
 {
-    internal static string Ready(TerminalHost host, bool startedBySindri, bool readOnly = false)
+    internal static string Ready(TerminalHost host, bool startedBySindri, bool resizable, bool readOnly = false)
     {
         using var stream = new MemoryStream();
         using (var json = new Utf8JsonWriter(stream))
@@ -21,6 +21,7 @@ internal static class TerminalSocketText
             json.WriteString("pane", host.Pane);
             json.WriteEndObject();
             json.WriteBoolean("startedBySindri", startedBySindri);
+            json.WriteBoolean("resizable", resizable);
             if (readOnly)
             {
                 json.WriteBoolean("readOnly", value: true);   // only a read-only preview names it, so a tmux pane's ready is what it was

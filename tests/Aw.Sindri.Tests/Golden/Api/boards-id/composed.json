@@ -1,0 +1,142 @@
+{
+  "asOf": {
+    "cursor": 5,
+    "ledgerHead": 5,
+    "projectedAt": "2026-01-01T00:00:00.0000000Z",
+    "rebuilding": false,
+    "stalled": false
+  },
+  "boards": [
+    {
+      "id": "brd-golden",
+      "name": "Golden",
+      "columns": [
+        "To Do",
+        "Done",
+        "Shipped"
+      ],
+      "repo": null,
+      "createdAt": "2026-01-01T00:00:00.0000000Z",
+      "autoMove": false,
+      "projectKey": null,
+      "archived": false,
+      "assignee": null,
+      "members": null,
+      "snapshot": 0,
+      "syncedAt": null
+    }
+  ],
+  "board": {
+    "board": {
+      "id": "brd-golden",
+      "name": "Golden",
+      "columns": [
+        "To Do",
+        "Done",
+        "Shipped"
+      ],
+      "repo": null,
+      "createdAt": "2026-01-01T00:00:00.0000000Z",
+      "autoMove": false,
+      "projectKey": null,
+      "archived": false,
+      "assignee": null,
+      "members": null,
+      "snapshot": 0,
+      "syncedAt": null
+    },
+    "cards": [
+      {
+        "card": {
+          "id": "crd-done",
+          "board": "brd-golden",
+          "column": "Done",
+          "title": "Finished",
+          "issueKey": null,
+          "primaryPr": null,
+          "handsOff": false,
+          "version": 1,
+          "updatedAt": "2026-01-01T00:00:00.0000000Z",
+          "source": null,
+          "conflicts": null,
+          "reopened": null
+        },
+        "pr": null,
+        "worktrees": [],
+        "sessions": [],
+        "rexBlocks": [],
+        "status": {
+          "word": "Done",
+          "tone": "quiet",
+          "line": "Done",
+          "needsYou": false,
+          "stage": null,
+          "step": null,
+          "steps": null
+        }
+      },
+      {
+        "card": {
+          "id": "crd-idle",
+          "board": "brd-golden",
+          "column": "To Do",
+          "title": "Nothing runs here",
+          "issueKey": null,
+          "primaryPr": null,
+          "handsOff": false,
+          "version": 1,
+          "updatedAt": "2026-01-01T00:00:00.0000000Z",
+          "source": null,
+          "conflicts": null,
+          "reopened": null
+        },
+        "pr": null,
+        "worktrees": [],
+        "sessions": [],
+        "rexBlocks": [],
+        "status": {
+          "word": "Idle",
+          "tone": "quiet",
+          "line": "Idle",
+          "needsYou": false,
+          "stage": null,
+          "step": null,
+          "steps": null
+        }
+      },
+      {
+        "card": {
+          "id": "crd-shipped",
+          "board": "brd-golden",
+          "column": "Shipped",
+          "title": "Out",
+          "issueKey": null,
+          "primaryPr": null,
+          "handsOff": false,
+          "version": 1,
+          "updatedAt": "2026-01-01T00:00:00.0000000Z",
+          "source": null,
+          "conflicts": null,
+          "reopened": null
+        },
+        "pr": null,
+        "worktrees": [],
+        "sessions": [],
+        "rexBlocks": [],
+        "status": {
+          "word": "Shipped",
+          "tone": "ok",
+          "line": "Shipped",
+          "needsYou": false,
+          "stage": null,
+          "step": null,
+          "steps": null
+        }
+      }
+    ],
+    "prOnly": [],
+    "leftBehind": 0,
+    "github": null
+  },
+  "sessions": []
+}

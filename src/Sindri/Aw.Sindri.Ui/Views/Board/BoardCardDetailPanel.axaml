@@ -22,6 +22,9 @@
                   AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailCloseName}" />
         </Grid>
 
+        <!-- The status the server made: the same line as the card's -->
+        <boardViews:BoardCardLine x:Name="DetailCardLine" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" IsVisible="{Binding HasServedStatus}" />
+
         <!-- Workflow Run Status Chip, One-Click Run Link, and Compact Step Progress Strip -->
         <StackPanel Spacing="6" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" IsVisible="{Binding HasLatestRun}">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -220,6 +223,16 @@
             <TextBlock Classes="caption subtle" Text="{Binding IssueNote}" IsVisible="{Binding HasIssueNote}" TextWrapping="Wrap" />
           </StackPanel>
 
+          <!-- PULL REQUEST: only for a card that has none yet -->
+          <StackPanel x:Name="DetailPrSection" Spacing="6" DataContext="{Binding $parent[UserControl].DataContext}" x:DataType="board:BoardHubViewModel" IsVisible="{Binding ShowLinkPr}">
+            <TextBlock Classes="eyebrow subtle" Text="{Binding DetailPrTitle}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+              <TextBox x:Name="DetailPrBox" Text="{Binding PrDraft, Mode=TwoWay}" IsReadOnly="{Binding IsSendingPr}" PlaceholderText="{Binding DetailPrPrompt}" KeyDown="OnPrKeyDown" AutomationProperties.Name="{Binding DetailPrName}" />
+              <Button x:Name="DetailPrLink" Grid.Column="1" Content="{Binding DetailPrLinkText}" Click="OnLinkPr" IsEnabled="{Binding CanLinkPr}" />
+            </Grid>
+            <TextBlock x:Name="DetailPrNote" Classes="caption" Classes.error="{Binding IsPrRefused}" Classes.subtle="{Binding !IsPrRefused}" Text="{Binding PrNote}" IsVisible="{Binding HasPrNote}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+          </StackPanel>
+
           <!-- NOTES Section -->
           <StackPanel Spacing="6">
             <TextBlock Classes="eyebrow subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailNotesTitle}" />
@@ -264,7 +277,7 @@
                           <TextBlock Classes="caption mono subtle" Text="{Binding PrDiffText}" IsVisible="{Binding HasPrDiff}" />
                         </StackPanel>
                       </StackPanel>
-                      <Button Grid.Column="1" Content="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailOpenText}" Click="OnOpenLink" IsEnabled="{Binding CanOpenLink}" VerticalAlignment="Center"
+                      <Button x:Name="DetailPrOpen" Grid.Column="1" Content="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailOpenText}" Click="OnOpenLink" IsEnabled="{Binding CanOpenLink}" VerticalAlignment="Center"
                               AutomationProperties.Name="{Binding OpenLinkText}" />
                     </Grid>
                   </Border>

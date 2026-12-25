@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
@@ -116,7 +117,7 @@ internal static class CardRuns
         }
 
         var worktreeTokens = cardRuns
-            .Where(static r => IsActive(r.Status))
+            .Where(static r => RunWords.IsActive(r.Status))
             .Select(static r => CardRunWorktrees.FolderOf(r.Id))
             .ToList();
         var claimedIds = new HashSet<string>(StringComparer.Ordinal);
@@ -144,7 +145,7 @@ internal static class CardRuns
 
     private static async ValueTask<Dictionary<string, LaunchRow>> IndexLiveLaunches(IEnumerable<WorkflowRunRow> runs, IViewReader views, CancellationToken cancellationToken)
     {
-        var activeRunIds = runs.Where(static r => IsActive(r.Status)).Select(static r => r.Id.Value).ToHashSet(StringComparer.Ordinal);
+        var activeRunIds = runs.Where(static r => RunWords.IsActive(r.Status)).Select(static r => r.Id.Value).ToHashSet(StringComparer.Ordinal);
         if (activeRunIds.Count == 0)
         {
             return new Dictionary<string, LaunchRow>(StringComparer.Ordinal);
@@ -175,15 +176,16 @@ internal static class CardRuns
 
     private static BoardCardView AttachRun(BoardCardView card, WorkflowRunRow run, AttachContext env)
     {
-        var active = IsActive(run.Status);
+        var active = RunWords.IsActive(run.Status);
         var launch = active && env.LaunchesByRun.TryGetValue(run.Id.Value, out var live) ? live : null;
         var sessionWaits = IsOwnerWaiting(launch, env.LaunchFiles);
         var launchSession = launch is null ? null : $"{launch.Target.Value}/{LaunchSessionName.For(launch.Id)}";
         var baseSummary = WithWait(Summarize(run), env.Lookup.QuestionFor(run), sessionWaits, launch, env) with { LaunchSession = launchSession };
         var input = new CardRunProgressInput(run, env.Lookup.SpecFor(run), env.Lookup.NodesFor(run), launch, env.LaunchFiles, env.Liveness, active, sessionWaits);
+        var summary = CardRunProgress.Enrich(baseSummary, input) with { Outcome = RunOutcomes.Of(env.Lookup.SpecFor(run), env.Lookup.NodesFor(run)) };
         return card with
         {
-            LatestRun = CardRunProgress.Enrich(baseSummary, input),
+            LatestRun = summary,
             Sessions = launchSession is null ? card.Sessions : PrependSession(card.Sessions, launchSession),
             HadAgent = env.Runs.Of(card.Card.Id.Value).Any(r => env.WithAgent.Contains(r.Id.Value)),
         };
@@ -199,6 +201,7 @@ internal static class CardRuns
 
         return summary with
         {
+            AsksOwner = true,
             Status = RunWords.Of(WorkflowRunStatus.Waiting),
             WaitingQuestion = question ?? launch?.OwnerWait?.Text,
         };
@@ -243,8 +246,8 @@ internal static class CardRuns
 
     private static bool IsNewer(WorkflowRunRow candidate, WorkflowRunRow existing)
     {
-        var candidateActive = IsActive(candidate.Status);
-        var existingActive = IsActive(existing.Status);
+        var candidateActive = RunWords.IsActive(candidate.Status);
+        var existingActive = RunWords.IsActive(existing.Status);
         if (candidateActive != existingActive)
         {
             return candidateActive;
@@ -254,11 +257,6 @@ internal static class CardRuns
             ? candidate.StartedAt > existing.StartedAt
             : candidate.Sequence > existing.Sequence;
     }
-
-    private static bool IsActive(string status) =>
-        string.Equals(status, RunWords.Of(WorkflowRunStatus.Running), StringComparison.Ordinal)
-        || string.Equals(status, RunWords.Of(WorkflowRunStatus.Waiting), StringComparison.Ordinal)
-        || string.Equals(status, RunWords.Of(WorkflowRunStatus.Queued), StringComparison.Ordinal);
 
     private static BoardCardRunSummary Summarize(WorkflowRunRow run) =>
         new(run.Id, WorkflowSlugOf(run.Id.Value), run.Status, run.Error, run.StartedAt, run.EndedAt);
