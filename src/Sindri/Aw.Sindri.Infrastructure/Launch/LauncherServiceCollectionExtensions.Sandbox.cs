@@ -2,6 +2,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sandbox;
+using Aw.Sindri.Core.Sandbox.Plan;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Infrastructure.Launch;
@@ -37,6 +38,7 @@ internal static partial class LauncherServiceCollectionExtensions
     private static Func<CancellationToken, ValueTask<long>> LeastFreeMemory(IServiceProvider sp) => async ct =>
     {
         var latest = await sp.GetRequiredService<IApprovedProfile>().Latest(ct).ConfigureAwait(false);
-        return (latest.IsError ? null : latest.Value?.Profile.Workflow?.Agent)?.MinFreeMemoryBytes ?? WorkflowAgentSettings.DefaultMinFreeMemoryBytes;
+        var text = (latest.IsError ? null : latest.Value?.Profile.Workflow?.Agent)?.MinFreeMemory;
+        return string.Equals(text, "0", StringComparison.Ordinal) ? 0 : SandboxUnits.TryParseSize(text, out var bytes) ? bytes : 2L * 1024 * 1024 * 1024;   // 2 GiB, low on purpose: a higher number would be a limit on agents again
     };
 }

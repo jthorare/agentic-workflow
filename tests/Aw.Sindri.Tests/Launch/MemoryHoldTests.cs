@@ -2,7 +2,6 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Infrastructure.Launch;
-using Aw.Sindri.Testing;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Launch;
@@ -93,15 +92,15 @@ public sealed class MemoryHoldTests
     [Fact]
     public void A_mac_counts_free_inactive_and_purgeable_pages()
     {
-        const string recorded = """
-            Mach Virtual Memory Statistics: (page size of 16384 bytes)
-            Pages free:                               10000.
-            Pages active:                            400000.
-            Pages inactive:                           20000.
-            Pages speculative:                         5000.
-            Pages wired down:                        100000.
-            Pages purgeable:                           3000.
-            """;
+        const string recorded =
+            "Mach Virtual Memory Statistics: (page size of 16384 bytes)\n"
+            + "Pages free:                               10000.\n"
+            + "Pages active:                            400000.\n"
+            + "Pages inactive:                           20000.\n"
+            + "Pages speculative:                         5000.\n"
+            + "Pages wired down:                        100000.\n"
+            + "Pages purgeable:                           3000.\n";
+
 
         Assert.Equal(33_000L * 16384, FreeMemory.FromVmStat(recorded));
         Assert.Null(FreeMemory.FromVmStat("something else"));

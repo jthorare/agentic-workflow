@@ -1,4 +1,3 @@
-using Aw.Sindri.Core.Sandbox;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Judge;
@@ -73,7 +72,7 @@ internal sealed class AgentLaunching(AgentLaunchWaiting launcher, AgentPlacing p
     private async Task<AgentLaunched> Start(LaunchRequest request, bool canEscalate, CancellationToken cancellationToken)
     {
         var result = await launcher.Launch(request, cancellationToken).ConfigureAwait(false);
-        if (result is null || (result is FailedLaunch held && SandboxCodes.KindOf(held.Error.Code) == LaunchCodeKind.ResourceWait))
+        if (AgentLaunched.Waits(result))
         {
             return AgentLaunched.StillWaiting(result as FailedLaunch);
         }

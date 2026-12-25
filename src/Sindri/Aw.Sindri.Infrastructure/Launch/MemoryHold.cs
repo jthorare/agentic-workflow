@@ -7,7 +7,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>
 /// The memory brake (L31, #6342): a start by a workflow waits while the computer is low on memory. It is no limit on agents: with memory enough, any number start at once. Starts that did
-/// wait go one at a time, oldest first, and the next one reads the memory again only <see cref="Growth"/> later: an agent just started holds little of what it will take, so ten waiting
+/// wait go one at a time, oldest first, and the next one reads the memory again only <see cref="_growth"/> later: an agent just started holds little of what it will take, so ten waiting
 /// starts would otherwise all see the same free memory.
 /// </summary>
 /// <param name="available">The available memory in bytes, or null when it can't be read (nothing is held then).</param>
@@ -16,10 +16,10 @@ namespace Aw.Sindri.Infrastructure.Launch;
 internal sealed class MemoryHold(Func<CancellationToken, ValueTask<long?>> available, Func<CancellationToken, ValueTask<long>> needed, TimeProvider time)
 {
     // why: an agent reads its repo and starts its tools in the first minute; that is when its memory shows
-    private static readonly TimeSpan Growth = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan _growth = TimeSpan.FromSeconds(60);
 
     // why: a waiting start asks every 30 s; one that has not for this long was cancelled and must not block the ones behind it
-    private static readonly TimeSpan Forgotten = TimeSpan.FromMinutes(3);
+    private static readonly TimeSpan _forgotten = TimeSpan.FromMinutes(3);
 
     private readonly Lock _gate = new();
     private readonly List<(LaunchId Launch, DateTimeOffset Asked)> _waiting = [];
@@ -36,30 +36,41 @@ internal sealed class MemoryHold(Func<CancellationToken, ValueTask<long?>> avail
         lock (_gate)
         {
             var now = time.GetUtcNow();
-            _ = _waiting.RemoveAll(w => now - w.Asked > Forgotten);
+            _ = _waiting.RemoveAll(w => now - w.Asked > _forgotten);
             var place = _waiting.FindIndex(w => w.Launch == launch);
-            var enough = free is null || free >= least;
-            if (enough && (_waiting.Count == 0 || free is null || (place == 0 && now - _released >= Growth)))
+            if (MayStart(free, least, place, now))
             {
-                if (place >= 0)
-                {
-                    _waiting.RemoveAt(place);
-                    _released = now;
-                }
-
+                Release(place, now);
                 return null;
             }
 
-            if (place < 0)
-            {
-                _waiting.Add((launch, now));
-            }
-            else
-            {
-                _waiting[place] = (launch, now);
-            }
-
+            Note(place, launch, now);
             return SindriErrors.LaunchSessionWait.With($"{MemoryWaits.Sentence}{Gigabytes(free ?? 0)} available, {Gigabytes(least)} needed. It starts by itself.");
+        }
+    }
+
+    // With enough memory: at once when nothing waits, else the oldest one, a while after the one before it. Unreadable memory holds nothing.
+    private bool MayStart(long? free, long least, int place, DateTimeOffset now) =>
+        free is null || (free >= least && (_waiting.Count == 0 || (place == 0 && now - _released >= _growth)));
+
+    private void Release(int place, DateTimeOffset now)
+    {
+        if (place >= 0)
+        {
+            _waiting.RemoveAt(place);
+            _released = now;
+        }
+    }
+
+    private void Note(int place, LaunchId launch, DateTimeOffset now)
+    {
+        if (place < 0)
+        {
+            _waiting.Add((launch, now));
+        }
+        else
+        {
+            _waiting[place] = (launch, now);
         }
     }
 

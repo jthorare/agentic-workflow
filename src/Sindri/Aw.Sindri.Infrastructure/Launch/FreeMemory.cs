@@ -5,7 +5,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <summary>The memory a new process can get without swapping, in bytes; null when it can't be read, and then nothing is held.</summary>
 internal static class FreeMemory
 {
-    private static readonly string[] MacPages = ["Pages free:", "Pages inactive:", "Pages purgeable:"];
+    private static readonly string[] _macPages = ["Pages free:", "Pages inactive:", "Pages purgeable:"];
 
     /// <summary>Linux: 'MemAvailable' of /proc/meminfo (not 'MemFree', which leaves out the cache the kernel gives back).</summary>
     public static long? FromMemInfo(string meminfo) => Number(meminfo, "MemAvailable:") * 1024;
@@ -15,8 +15,8 @@ internal static class FreeMemory
     {
         var size = vmStat.IndexOf("page size of ", StringComparison.Ordinal);
         var page = size < 0 ? null : Digits(vmStat.AsSpan(size + "page size of ".Length));
-        var pages = MacPages.Select(name => Number(vmStat, name)).ToArray();
-        return page is null || pages.Any(static p => p is null) ? null : pages.Sum(static p => p!.Value) * page;
+        var pages = _macPages.Select(name => Number(vmStat, name)).ToArray();
+        return page is null || pages.Any(static p => p is null) ? null : pages.Sum(static p => p.GetValueOrDefault()) * page;
     }
 
     /// <summary>This computer's available memory.</summary>
