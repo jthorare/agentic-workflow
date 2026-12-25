@@ -32,11 +32,14 @@ public sealed class BoardCardPastAgentTests
 
     private GetBoardsService Service() => new(
         _h.Views,
-        new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, new FakeFleetStates(), new InMemorySessionSnapshot()),
+        new BoardReading(
+            _h.Views,
+            new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, new FakeFleetStates(), new InMemorySessionSnapshot()),
+            new CardStatuses(new InMemorySessionSnapshot(), _h.Slice.Clock),
+            new FakeLaunchFiles()),
         new DefaultBoards(new BoardRepos(_h.Slice.Profiles, new FakeRepoScanTree(), _h.Slice.Clock, new DefaultBoardsSeen()), new BoardWriter(_h.Slice.Store, _h.Slice.Held, _h.Slice.Events), _h.Progress, new DefaultBoardsSeen()),
         _h.Progress,
-        new FixedCallerContextAccessor(A.Caller().Human().Build()),
-        new FakeLaunchFiles());
+        new FixedCallerContextAccessor(A.Caller().Human().Build()));
 
     private async Task Seed()
     {
