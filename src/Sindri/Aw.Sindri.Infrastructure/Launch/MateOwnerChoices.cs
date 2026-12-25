@@ -1,5 +1,4 @@
 using Aw.Kernel;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Instructions;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
