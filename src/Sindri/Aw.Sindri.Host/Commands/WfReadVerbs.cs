@@ -29,7 +29,7 @@ internal sealed class WfReadVerbs(ControlPlaneClient client, Output output, Func
     internal const string DocsUsage = "usage: sindri wf docs [<question words>] [--page <slug>] [--json]";
     internal const string RunShowUsage = "usage: sindri wf run-show <run> [--json]";
 
-    private static readonly FencePlan _rawOnly = new("sindri:workflow-run", [new("nodes[].raw")]);
+    private static readonly FencePlan _agentText = new("sindri:workflow-run", [new("nodes[].raw"), new("outcome.text")]);
     private static readonly string[] _runsFlags = ["--status", "--since", "--until", "--before"];
 
     internal async Task<int> List(string[] args, CancellationToken ct)
@@ -83,10 +83,11 @@ internal sealed class WfReadVerbs(ControlPlaneClient client, Output output, Func
         }
 
         var answer = await client.Get<GetWorkflowRunResponse>("/sindri/workflow-runs/" + Uri.EscapeDataString(run.Value), ct).ConfigureAwait(false);
-        // why: a run's raw is an agent's own text, its terminal's last lines included, so whoever reads it through a pipe gets it fenced (#6168).
+        // why: a run's raw is an agent's own text, its terminal's last lines included, and the sentence of its outcome may be an agent's too,
+        //      so whoever reads them through a pipe gets them fenced (#6168, #6358).
         //      A session's answer comes fenced from the server already, and is not wrapped a second time.
         var fence = !(stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected);
-        if (fence && answer.IsSuccess && answer.Value.Value.Nodes.Any(static node => node.Raw is not null) && !FencedByServer(answer.Value.Body))
+        if (fence && answer.IsSuccess && HoldsAgentText(answer.Value.Value) && !FencedByServer(answer.Value.Body))
         {
             answer = Fenced(answer.Value);
         }
@@ -147,15 +148,20 @@ internal sealed class WfReadVerbs(ControlPlaneClient client, Output output, Func
     private static bool FencedByServer(ReadOnlyMemory<byte> body)
     {
         using var document = JsonDocument.Parse(body);
-        return document.RootElement.GetProperty("nodes").EnumerateArray().Any(static node => node.TryGetProperty(McpFencing.TrustMember, out _));
+        var root = document.RootElement;
+        return (root.TryGetProperty("outcome", out var outcome) && outcome.ValueKind == JsonValueKind.Object && outcome.TryGetProperty(McpFencing.TrustMember, out _))
+            || root.GetProperty("nodes").EnumerateArray().Any(static node => node.TryGetProperty(McpFencing.TrustMember, out _));
     }
+
+    private static bool HoldsAgentText(GetWorkflowRunResponse run) => run.Outcome is not null || run.Nodes.Any(static node => node.Raw is not null);
 
     private static ApiAnswer<GetWorkflowRunResponse> Fenced(ApiAnswer<GetWorkflowRunResponse> answer)
     {
         using var document = JsonDocument.Parse(answer.Body);
-        var body = McpFencing.Apply(document.RootElement, _rawOnly);
-        var nodes = answer.Value.Nodes.Select(static node => node.Raw is { } raw ? node with { Raw = UntrustedFence.Wrap(_rawOnly.Source, author: null, raw) } : node);
-        return new ApiAnswer<GetWorkflowRunResponse>(answer.Value with { Nodes = [.. nodes] }, Encoding.UTF8.GetBytes(body.GetRawText()));
+        var body = McpFencing.Apply(document.RootElement, _agentText);
+        var nodes = answer.Value.Nodes.Select(static node => node.Raw is { } raw ? node with { Raw = UntrustedFence.Wrap(_agentText.Source, author: null, raw) } : node);
+        var outcome = answer.Value.Outcome is { } said ? said with { Text = UntrustedFence.Wrap(_agentText.Source, author: null, said.Text) } : null;
+        return new ApiAnswer<GetWorkflowRunResponse>(answer.Value with { Nodes = [.. nodes], Outcome = outcome }, Encoding.UTF8.GetBytes(body.GetRawText()));
     }
 
     private async Task<int> Print<T>(Result<ApiAnswer<T>> answer, string[] args, Func<T, string> text, CancellationToken ct)

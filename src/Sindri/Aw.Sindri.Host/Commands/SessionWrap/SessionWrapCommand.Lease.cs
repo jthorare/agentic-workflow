@@ -76,26 +76,35 @@ internal sealed partial class SessionWrapCommand
     /// <summary>Ends an agent nobody watches. The end is written down first: the control plane can't be told, and reads it from the launch folder.</summary>
     private async Task EndUnsupervised(LaunchId launch, Action end)
     {
+        _unsupervised = true;
         try
         {
             await Say(string.Create(CultureInfo.InvariantCulture, $"no Sindri answered for {LaunchRules.Lease.TotalMinutes:0} minutes: the agent is ended")).ConfigureAwait(false);
-            if (extras?.SindriHome is { Length: > 0 } home)
-            {
-                var file = LaunchEndFile.PathFor(home, launch);
-                try
-                {
-                    _ = Directory.CreateDirectory(Path.GetDirectoryName(file)!);   // why: the path has a folder
-                    await File.WriteAllTextAsync(file, LaunchEndFile.Unsupervised).ConfigureAwait(false);
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    await Say($"the end could not be written to {file}: {e.Message}").ConfigureAwait(false);
-                }
-            }
+            await WriteEnd(launch, LaunchEndFile.Unsupervised).ConfigureAwait(false);
         }
         finally
         {
             end();   // disposes the child: the agent's tree is killed and Exited completes with 137
+        }
+    }
+
+    /// <summary>Writes an end that the control plane can't be told to the launch folder, where it reads it.</summary>
+    private async Task WriteEnd(LaunchId launch, string end)
+    {
+        if (extras?.SindriHome is not { Length: > 0 } home)
+        {
+            return;
+        }
+
+        var file = LaunchEndFile.PathFor(home, launch);
+        try
+        {
+            _ = Directory.CreateDirectory(Path.GetDirectoryName(file)!);   // why: the path has a folder
+            await File.WriteAllTextAsync(file, end).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            await Say($"the end could not be written to {file}: {e.Message}").ConfigureAwait(false);
         }
     }
 
