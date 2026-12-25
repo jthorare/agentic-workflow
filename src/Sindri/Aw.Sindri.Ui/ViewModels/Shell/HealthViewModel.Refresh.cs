@@ -7,7 +7,29 @@ internal sealed partial class HealthViewModel
 {
     /// <summary>The API's base URL while connected, else null (commands and the sheet read it at the click).</summary>
     /// <returns>The URL, or null.</returns>
-    internal Uri? ApiUrl() => _url;
+    internal Uri? ApiUrl() => IsNotRunning ? null : _url;   // nothing calls a Sindri that isn't there: a page opened then reads on reconnect
+
+    private TaskCompletionSource _look = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Ends the follower's wait for its next look.</summary>
+    internal void LookNow() => _look.TrySetResult();
+
+    /// <summary>The follower's wait between two looks: <see cref="RetryEvery"/>, or less when <see cref="LookNow"/> asks.</summary>
+    /// <param name="cancellationToken">Stops following.</param>
+    /// <returns>When it is time to look.</returns>
+    internal async Task NextLook(CancellationToken cancellationToken)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var beat = Task.Delay(RetryEvery, clock, stop.Token);
+        var ended = await Task.WhenAny(beat, _look.Task).ConfigureAwait(true);
+        if (ended != beat)
+        {
+            _look = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        await stop.CancelAsync().ConfigureAwait(true);
+        cancellationToken.ThrowIfCancellationRequested();
+    }
 
     private bool _contextMapInitialized;
     private long _contextMapSeen;

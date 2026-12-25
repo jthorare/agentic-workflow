@@ -64,7 +64,7 @@ public sealed class ShellStartTests : IDisposable
         starter.Exit(1);
 
         await Eventually(() => shell.Start.Stage == StartStage.DidntStart);
-        Assert.Equal("Not running: Sindri didn't start: denied (exit code 1). Retry is on the page.", shell.NotRunningAnnouncement);
+        Assert.Equal("Not running: Sindri didn't start: exec: denied (exit code 1). Retry is on the page.", shell.NotRunningAnnouncement);
     }
 
     [Theory]

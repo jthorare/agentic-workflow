@@ -27,6 +27,9 @@ internal sealed class SindriStartViewModel(ISindriStarter? starter, TimeProvider
     private long _since;
     private string _page = "Home";
 
+    /// <summary>Asks the app to look for Sindri now instead of at its next beat; the shell sets it.</summary>
+    internal Action? LookNow { get; set; }
+
     /// <summary>Which state shows.</summary>
     public StartStage Stage { get; private set => Set(ref field, value); }
 
@@ -187,10 +190,18 @@ internal sealed class SindriStartViewModel(ISindriStarter? starter, TimeProvider
     private void ProgramExited(SindriExitedEventArgs e)
     {
         SindriStartLog.ProgramExited(_log, e.Launch, e.ExitCode, _attempt, Stage);
-        if (Stage == StartStage.Starting && e.Launch == _launch)
+        if (Stage != StartStage.Starting || e.Launch != _launch)
         {
-            Ended(_attempt, e.ExitCode);
+            return;
         }
+
+        if (e.ExitCode == 0)
+        {
+            LookNow?.Invoke();   // 'sindri --headless' ends with 0 once serve answers: no failure, the 30 s still run
+            return;
+        }
+
+        Ended(_attempt, e.ExitCode);
     }
 
     // Waits Wait; if no Reset or newer start came, says why nothing answered.
@@ -226,6 +237,16 @@ internal sealed class SindriStartViewModel(ISindriStarter? starter, TimeProvider
         }
     }
 
+    // Another start holds the lease: it gets the same wait, then the page says so and offers Retry.
+    private async Task ExpireOther(int attempt)
+    {
+        await Task.Delay(Wait, clock).ConfigureAwait(true);
+        if (attempt == _attempt && starter is not null && Stage == StartStage.AlreadyStarting)
+        {
+            Show(StartStage.DidntStart, Labels.OtherStartDidntAnswer, Labels.StartDetails(starter.LogPath), Labels.Retry);
+        }
+    }
+
     // The wait is over for this attempt (the 30 s ran out or the program ended): nothing answered, so say why. A later call for a start that already ended does nothing.
     private void Ended(int attempt, int? exitCode = null)
     {
@@ -239,6 +260,7 @@ internal sealed class SindriStartViewModel(ISindriStarter? starter, TimeProvider
         if (error is not null && error.Contains(AlreadyRunningCode, StringComparison.Ordinal))
         {
             Show(StartStage.AlreadyStarting, Labels.AlreadyStarting, string.Empty, string.Empty);
+            _ = ExpireOther(attempt);
             return;
         }
 

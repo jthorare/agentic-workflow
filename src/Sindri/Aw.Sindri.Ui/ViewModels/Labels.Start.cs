@@ -38,6 +38,15 @@ internal static partial class Labels
     /// <summary>A second serve was refused.</summary>
     internal const string AlreadyStarting = "Sindri is already starting on this machine.";
 
+    /// <summary>The other start didn't answer in the app's own wait either.</summary>
+    internal const string OtherStartDidntAnswer = "Sindri is already starting on this machine, but it didn't answer in 30 s.";
+
+    /// <summary>What a screen reader hears when a start failed: the reason, and the button when there is one.</summary>
+    /// <param name="reason">The card's line.</param>
+    /// <param name="button">The button's label, or empty.</param>
+    /// <returns>The sentence.</returns>
+    internal static string StartFailedSpoken(string reason, string button) => button.Length > 0 ? $"{NotRunning}: {reason} {button} is on the page." : $"{NotRunning}: {reason}";
+
     /// <summary>A broken install: no 'sindri' beside the app.</summary>
     internal const string NotInstalled = "The Sindri program isn't installed next to this app.";
 
