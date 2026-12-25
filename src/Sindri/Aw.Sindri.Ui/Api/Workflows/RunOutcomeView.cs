@@ -1,4 +1,4 @@
-namespace Aw.Sindri.Ui.Api.Boards;
+namespace Aw.Sindri.Ui.Api.Workflows;
 
 /// <summary>How a run says it ended, beside its status.</summary>
 /// <param name="Kind">'done', 'stopped' or 'nothing'; a newer Sindri may say another word.</param>

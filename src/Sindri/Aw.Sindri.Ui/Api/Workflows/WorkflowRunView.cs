@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.Api.Workflows;
 
