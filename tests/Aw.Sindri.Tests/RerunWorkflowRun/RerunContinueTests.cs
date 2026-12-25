@@ -181,7 +181,7 @@ public sealed class RerunContinueTests
 
         var brief = ContinuedStep.Of(Assert.Single(_starter.Requests).Trigger, N("b"), 0)!
             .Apply(A.LaunchRequest().Unattended(new StepArgs(Model: null, Policy: null, new StepRef("b", "run_skill"), "/fix")).Build() with { RepoPath = "/tmp/repo", Node = NodeRunAddress.Of(_source, N("b")) })
-            .Step!.Brief;
+            .Step!.Brief!;
 
         var open = brief.IndexOf("<untrusted source=\"sindri:earlier-step\">", StringComparison.Ordinal);
         var close = brief.IndexOf("</untrusted>", open, StringComparison.Ordinal);
