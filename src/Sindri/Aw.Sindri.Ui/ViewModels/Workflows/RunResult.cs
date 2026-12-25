@@ -8,7 +8,7 @@ namespace Aw.Sindri.Ui.ViewModels.Workflows;
 /// What a run produced, for a person (#6549): the pull request its agents named and the first line of the last agent's answer, which in a build-and-review workflow is the
 /// review's verdict. Agents answer in free text, so both are read from that text. A pure function: no Avalonia, no API calls.
 /// </summary>
-internal static partial class RunResult
+internal static class RunResult
 {
     private const int LineMax = 160;
 
@@ -95,6 +95,6 @@ internal static partial class RunResult
             ? answer.EnumerateObject().Where(static p => p.Value.ValueKind == JsonValueKind.String).Select(static p => p.Value.GetString() ?? string.Empty)
             : [];
 
-    [GeneratedRegex(@"(?<label>pull request:\s*)?(?<url>https://github\.com/[\w.-]+/[\w.-]+/pull/(?<number>\d+))", RegexOptions.ExplicitCapture | RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex PrAddress { get; }
+    private static Regex PrAddress { get; } = new(@"(?<label>pull request:\s*)?(?<url>https://github\.com/[\w.-]+/[\w.-]+/pull/(?<number>\d+))",
+        RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture | RegexOptions.IgnoreCase | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 }
