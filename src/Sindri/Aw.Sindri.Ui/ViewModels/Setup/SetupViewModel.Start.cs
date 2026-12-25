@@ -1,12 +1,10 @@
-using Aw.Sindri.Ui.ViewModels.Shell;
-
 namespace Aw.Sindri.Ui.ViewModels.Setup;
 
 /// <summary>Starting Sindri from the list (<see cref="SetupViewModel"/>, continued).</summary>
 internal sealed partial class SetupViewModel
 {
     /// <summary>The shell's start of Sindri, for the button the checklist shows when nothing answers; null when the app can't start it.</summary>
-    public SindriStartViewModel? Starter
+    public ISetupStarter? Starter
     {
         get;
         internal set
@@ -14,7 +12,7 @@ internal sealed partial class SetupViewModel
             field = value;
             value?.PropertyChanged += (_, e) =>
             {
-                if (string.Equals(e.PropertyName, nameof(SindriStartViewModel.NeedsCommand), StringComparison.Ordinal))
+                if (string.Equals(e.PropertyName, nameof(ISetupStarter.NeedsCommand), StringComparison.Ordinal))
                 {
                     OnChanged(nameof(ShowsStartCommand));
                 }
