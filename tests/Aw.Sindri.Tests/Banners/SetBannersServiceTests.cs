@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.Banners;
@@ -47,7 +48,7 @@ public sealed class SetBannersServiceTests : IDisposable
         Assert.Equal(broken, await File.ReadAllTextAsync(_files.Settings.ProfilePath, Token));
     }
 
-    private ValueTask<Aw.Kernel.Result<BannersResponse>> Set(bool banners) =>
+    private ValueTask<Result<BannersResponse>> Set(bool banners) =>
         new SetBannersService(new YamlProfileKeyWriter(_files.Settings, new NoCache()), new YamlProfileTextParser(ProfileFiles.Options))
             .Handle(new SetBannersRequest(banners), Token);
 
