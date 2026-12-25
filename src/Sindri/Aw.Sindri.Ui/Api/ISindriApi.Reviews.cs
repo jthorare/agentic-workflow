@@ -29,9 +29,10 @@ internal partial interface ISindriApi
     /// <param name="api">The base URL.</param>
     /// <param name="repo">owner/name.</param>
     /// <param name="number">The PR number.</param>
+    /// <param name="cached">True to take the newest cached page at once, marked in <c>Offline</c>, when the server has one.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The page, the API's refusal (SND-REVIEW-004, -007, -404), or SND-UI-002/003.</returns>
-    public Task<Result<ReviewPage>> ReadReviewPage(Uri api, string repo, int number, CancellationToken cancellationToken);
+    public Task<Result<ReviewPage>> ReadReviewPage(Uri api, string repo, int number, bool cached, CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/reviews/{owner}/{repo}/{number}/fix (review page spec §8.2): sends a finding as a fix task.</summary>
     /// <param name="api">The base URL.</param>
