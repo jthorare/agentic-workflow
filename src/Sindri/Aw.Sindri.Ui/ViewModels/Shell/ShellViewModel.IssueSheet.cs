@@ -68,11 +68,23 @@ internal sealed partial class ShellViewModel
     private void OpenIssue(string key) => Navigate(new DeepLink(DeepLinkKind.Issue, key));
 
     // A link that would replace or close the open issue sheet while it has unsaved edits asks first; Discard follows the link.
-    private bool AskBeforeLeavingFor(DeepLink link, bool rowSheet) =>
-        IsIssueSheet && IsSheetOpen && IssueSheet.HasUnsaved
-        && !(link.Kind == DeepLinkKind.Issue && string.Equals(link.Subject, IssueSheet.Key, StringComparison.Ordinal))
-        && !(PageOnly(link.Kind) is not null && link.Kind != DeepLinkKind.ProjectAdd)
-        && IssueSheet.Leaving(then: () => Navigate(link, rowSheet));
+    // A sheet waiting on another page is shown again first, so the question can be seen.
+    private bool AskBeforeLeavingFor(DeepLink link, bool rowSheet)
+    {
+        if (!IsIssueSheet || !_sheetOpened || !IssueSheet.HasUnsaved
+            || (link.Kind == DeepLinkKind.Issue && string.Equals(link.Subject, IssueSheet.Key, StringComparison.Ordinal))
+            || (PageOnly(link.Kind) is not null && link.Kind != DeepLinkKind.ProjectAdd))
+        {
+            return false;
+        }
+
+        if (!IsSheetOpen)
+        {
+            GoTo(_sheetPage);
+        }
+
+        return IssueSheet.Leaving(then: () => Navigate(link, rowSheet));
+    }
 
     // The issue part of opening the sheet (OnSheetOpened): the sheet names its issue at once and reads it.
     private void OnIssueSheetOpened(DeepLink link)

@@ -7,8 +7,12 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 /// <summary>The detail sheet and its subject (UI spec §3.3, §4.2): open, closed to the edge tab, reopened. <see cref="Navigate(DeepLink)"/> opens it.</summary>
 internal sealed partial class ShellViewModel
 {
-    /// <summary>True while the detail sheet is open.</summary>
-    public bool IsSheetOpen { get; private set; }
+    /// <summary>True while the detail sheet is open on the page shown: a sheet belongs to the page it opened on, and waits there while another shows.</summary>
+    public bool IsSheetOpen => _sheetOpened && _sheetPage == CurrentPage;
+
+    // Opened and not closed since, and the page it belongs to (issues 2792, 3086).
+    private bool _sheetOpened;
+    private PageId _sheetPage;
 
     /// <summary>The sheet's subject (the deep link's subject); kept after the sheet closes for the edge tab; empty before the first.</summary>
     public string SheetSubject => SheetLink?.Subject ?? string.Empty;
@@ -101,7 +105,7 @@ internal sealed partial class ShellViewModel
     internal void OpenSheet(DeepLink link)
     {
         SheetLink = link;
-        IsSheetOpen = true;
+        (_sheetOpened, _sheetPage, _edgeTabPage) = (true, CurrentPage, null);
         ForgetRowSheetUnless(link);
         OnSheetOpened(link);
         Changed(nameof(IsItemSheet), nameof(IsNeedsYouSheet), nameof(IsDecisionSheet), nameof(SheetLink), nameof(SheetSubject), nameof(SheetTitle), nameof(SheetTitleIsMono), nameof(SheetName), nameof(EdgeTabName), nameof(EdgeTabText), nameof(IsSheetOpen), nameof(HasEdgeTab), nameof(IsSheetShown), nameof(IsEdgeTabShown), nameof(IsSheetPlaceholderShown));
@@ -110,8 +114,8 @@ internal sealed partial class ShellViewModel
     /// <summary>Closes the sheet (Esc); its subject stays on the edge tab.</summary>
     internal void CloseSheet()
     {
-        IsSheetOpen = false;
-        _edgeTabPage = CurrentPage;
+        _sheetOpened = false;
+        _edgeTabPage = _sheetPage;
         if (IsLibrarySheet)
         {
             Reviews.Library.Close();
@@ -139,10 +143,32 @@ internal sealed partial class ShellViewModel
             return;
         }
 
-        (IsSheetOpen, OpenerRow, OpenerSession) = (true, null, null);
+        (_sheetOpened, _sheetPage, OpenerRow, OpenerSession) = (true, CurrentPage, null, null);
+        RefreshSheet();
+        Changed(nameof(IsSheetOpen), nameof(IsSheetShown), nameof(IsEdgeTabShown));
+    }
+
+    // A page change hides another page's sheet, and shows this page's again with what is true now.
+    private void OnSheetPageChanged()
+    {
+        if (!_sheetOpened)
+        {
+            return;
+        }
+
+        Changed(nameof(IsSheetOpen), nameof(IsSheetShown));
+        if (IsSheetOpen)
+        {
+            RefreshSheet();
+        }
+    }
+
+    // Each part reads only when the sheet is its kind.
+    private void RefreshSheet()
+    {
+        OnItemSheetReopened();
         OnJobSheetReopened();
         OnConnectionSheetReopened();
         OnProjectSheetReopened();
-        Changed(nameof(IsSheetOpen), nameof(IsSheetShown), nameof(IsEdgeTabShown));
     }
 }

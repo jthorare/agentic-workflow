@@ -28,9 +28,9 @@ internal sealed partial class ShellViewModel
     // A review link opens one PR's page over the Reviews list, not a sheet.
     private void OpenReviewPage(string repo, int number)
     {
-        if (IsSheetOpen)
+        if (IsSheetOpen || (_sheetOpened && _sheetPage == PageId.Reviews))
         {
-            CloseSheet();
+            CloseSheet();   // one waiting over Reviews would come back over this PR
         }
 
         GoTo(PageId.Reviews);
@@ -80,7 +80,7 @@ internal sealed partial class ShellViewModel
         };
         ReviewFix.Closed += (_, e) =>
         {
-            if (IsSheetOpen)
+            if (_sheetOpened && IsFixTaskSheet)
             {
                 CloseSheet();
             }

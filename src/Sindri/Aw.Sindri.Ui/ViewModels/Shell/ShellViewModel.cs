@@ -99,7 +99,7 @@ internal sealed partial class ShellViewModel : ObservableObject
         InitLinear();
         Health.Follow(ReadQueue);
         Health.Follow(ReadHomeRows);
-        Health.Follow(Item.Refresh);
+        Health.Follow(RefreshItemSheet);
         FollowSystemCards();
     }
 
