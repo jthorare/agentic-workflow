@@ -106,7 +106,7 @@ public sealed class TmuxStalledServerTests : IDisposable
         });
         Assert.False(limit.IsCancellationRequested, "the view did not end");
 
-        await Task.Delay(500, Token);   // nothing to wait for: an Enter that did get through has had its time
+        await Task.Delay(TimeSpan.FromMilliseconds(500), TimeProvider.System, Token);   // nothing to wait for: an Enter that did get through has had its time
         Assert.Equal(string.Empty, await File.ReadAllTextAsync(Got, Token));
     }
 
@@ -127,7 +127,7 @@ public sealed class TmuxStalledServerTests : IDisposable
 
         for (var i = 0; i < 200 && Runs(client); i++)
         {
-            await Task.Delay(50, Token);
+            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, Token);
         }
 
         Assert.False(Runs(client), "the client is still running");
@@ -158,10 +158,10 @@ public sealed class TmuxStalledServerTests : IDisposable
     {
         var running = call.AsTask();
         _time.Advance(TimeSpan.FromSeconds(6));   // past the client's budget
-        return await running.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        return await running.WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, Token);
     }
 
-    private static Task<T> Soon<T>(ValueTask<T> call) => call.AsTask().WaitAsync(TimeSpan.FromSeconds(30), Token);
+    private static Task<T> Soon<T>(ValueTask<T> call) => call.AsTask().WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, Token);
 
     private async Task Arrives(string expected)
     {
@@ -174,7 +174,7 @@ public sealed class TmuxStalledServerTests : IDisposable
                 return;
             }
 
-            await Task.Delay(50, Token);
+            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, Token);
         }
 
         Assert.Equal(expected, got);
@@ -194,7 +194,7 @@ public sealed class TmuxStalledServerTests : IDisposable
     private static async Task<IOpenTerminalPane> Ready(TmuxTerminalPaneSource source)
     {
         var pane = (await source.Open(new SessionRef(AgentId.From("claude-code"), SessionId.From("owners")), size: null, Token)).Value;
-        Assert.True(await TmuxTerminalPaneSource.ControlReady(pane).WaitAsync(TimeSpan.FromSeconds(30), Token));
+        Assert.True(await TmuxTerminalPaneSource.ControlReady(pane).WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, Token));
         return pane;
     }
 
@@ -208,7 +208,7 @@ public sealed class TmuxStalledServerTests : IDisposable
 
     private static void Signal(int pid, string signal)
     {
-        using var kill = Process.Start(new ProcessStartInfo("kill", [signal, pid.ToString(CultureInfo.InvariantCulture)]) { RedirectStandardError = true })!;
+        using var kill = Process.Start(new ProcessStartInfo("kill", [signal, pid.ToString(CultureInfo.InvariantCulture)]) { UseShellExecute = false, RedirectStandardError = true })!;
         _ = kill.WaitForExit(10_000);
     }
 

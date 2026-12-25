@@ -15,6 +15,8 @@ public sealed class TmuxControlClientStallTests
     private readonly Pipe _up = new();
     private int _ended;
 
+    private TaskCompletionSource Ended { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private static TmuxControlLine Key(string name) => TmuxControlLine.From(TmuxList.Foreign, ["send-keys", "-t", "%0", name])!;
@@ -44,7 +46,7 @@ public sealed class TmuxControlClientStallTests
         await using var client = Client();
         await RunOut(client, Key("Up"));
         _ = await _down.Writer.WriteAsync("%begin 1 1 1\n%end 1 1 1\n%output %0 x\n"u8.ToArray(), Token);
-        await Seen.Task.WaitAsync(TimeSpan.FromSeconds(10), Token);
+        await Seen.Task.WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, Token);
 
         var read = client.Run([Read], Token);
         _ = await _down.Writer.WriteAsync("%begin 1 2 1\nA\n%end 1 2 1\n"u8.ToArray(), Token);
@@ -65,12 +67,18 @@ public sealed class TmuxControlClientStallTests
         _time.Advance(TimeSpan.FromSeconds(31));
 
         Assert.True(client.Closed);
-        Assert.Equal(1, _ended);
+        await Ended.Task.WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, Token);
     }
 
     private TaskCompletionSource Seen { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    private TmuxControlClient Client() => new(_down.Reader.AsStream(), _up.Writer.AsStream(), () => _ended++, _ => Seen.TrySetResult(), _time);
+    private TmuxControlClient Client() => new(_down.Reader.AsStream(), _up.Writer.AsStream(), End, _ => Seen.TrySetResult(), _time);
+
+    private void End()
+    {
+        _ended++;
+        _ = Ended.TrySetResult();
+    }
 
     private async Task RunOut(TmuxControlClient client, TmuxControlLine line)
     {
@@ -79,5 +87,5 @@ public sealed class TmuxControlClientStallTests
         Assert.Equal(TmuxControlState.Unknown, (await Soon(call)).State);
     }
 
-    private static Task<TmuxControlAnswer> Soon(Task<TmuxControlAnswer> call) => call.WaitAsync(TimeSpan.FromSeconds(10), Token);
+    private static Task<TmuxControlAnswer> Soon(Task<TmuxControlAnswer> call) => call.WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, Token);
 }
