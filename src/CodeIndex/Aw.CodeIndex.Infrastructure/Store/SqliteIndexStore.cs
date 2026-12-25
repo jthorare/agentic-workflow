@@ -23,6 +23,12 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
     /// <summary>For tests: runs with the path of a new build file when the live index has just been copied into it.</summary>
     internal Action<string> BuildFileCopied { get; set; } = static _ => { };
 
+    /// <summary>For tests: runs with the bytes read when a new build file was read ahead of its use.</summary>
+    internal Action<long> BuildFileRead { get; set; } = static _ => { };
+
+    /// <summary>For tests: runs with the bytes read when a new build file was read ahead of its use.</summary>
+    internal Action<long> BuildFileRead { get; set; } = static _ => { };
+
     /// <summary>For tests: runs before a build checks the whole live file.</summary>
     internal Action Checking { get; set; } = static () => { };
 

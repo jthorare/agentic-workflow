@@ -100,6 +100,53 @@ public sealed partial class SqliteIndexStoreFilesTests
         Assert.Equal(new EmbeddingProgress(2, 4), await Counted(store));
     }
 
+    // A copy that shares the live file's blocks is not in the page cache: read in small pieces from disk, one batch took longer than before (issue 6335).
+    [Fact]
+    public async Task A_build_reads_its_copy_from_start_to_end_before_it_uses_it()
+    {
+        var store = Store();
+        await PublishThreeSymbols(store);
+        var read = 0L;
+        store.BuildFileRead = bytes => read = bytes;
+        var live = new FileInfo(LiveFile).Length;
+
+        await using var build = (await store.BeginBuild(_repo, incremental: true, _none)).Value;
+
+        Assert.Equal(live, read);
+    }
+
+    [Fact]
+    public async Task A_torn_copy_does_not_become_the_index()
+    {
+        var store = Store();
+        await PublishThreeSymbols(store);
+        var pointer = await File.ReadAllTextAsync(Pointer, _none);
+        store.BuildFileCopied = static path =>
+        {
+            using var copy = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+            copy.SetLength(copy.Length / 2);
+        };
+        _time.Advance(TimeSpan.FromMilliseconds(1));
+
+        var published = await TryPublishUnchanged(store);
+
+        Assert.False(published);
+        Assert.Equal(pointer, await File.ReadAllTextAsync(Pointer, _none));
+        Assert.Equal(new EmbeddingProgress(0, 3), await Counted(Store()));
+    }
+
+    private static async Task<bool> TryPublishUnchanged(SqliteIndexStore store)
+    {
+        var begun = await store.BeginBuild(_repo, incremental: true, _none);
+        if (begun.IsError)
+        {
+            return false;
+        }
+
+        await using var build = begun.Value;
+        return (await build.Publish(build.Previous!.Meta, _none)).IsSuccess;
+    }
+
     private static SymbolRecord Pending(string file, string qualified) => Symbol(file, qualified) with { Body = "return;" };
 
     private static EmbeddingRecord Vector(SymbolRef symbol) => new(symbol, "m", new float[] { 1, 0 });
