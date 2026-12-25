@@ -13,7 +13,7 @@ using Aw.Sindri.Ui.Views.Board;
 namespace Aw.Sindri.Ui.Tests.Board;
 
 /// <summary>
-/// Issue #6105 UI proof: setting and clearing a board's icon updates the top line and sidebar, and editing/reordering/adding/removing
+/// Issue #6105 UI proof: renaming a board and setting and clearing its icon updates the top line and sidebar, and editing/reordering/adding/removing
 /// columns in Board Settings keeps renamed columns' workflow badges intact.
 /// </summary>
 [Lane(TestLane.Integration)]
@@ -71,6 +71,22 @@ public sealed class BoardIconAndColumnsViewTests
         await hub.SetIconAsync(icon: null, Token);
         Settle(window);
         Assert.Equal((string.Empty, "Engineering", "Engineering", "Engineering"), (hub.BoardIcon, hub.BoardDisplayName, header.Text, hub.Boards[0].DisplayName));
+    }, BoardSamples.Typical);
+
+    [Fact]
+    public Task Renaming_the_board_in_settings_updates_header_and_sidebar() => OnBoard(async (window, hub) =>
+    {
+        await hub.OpenSettingsAsync(Token);
+        Settle(window);
+        Assert.Equal("Engineering", hub.DraftName);
+
+        hub.DraftName = "Platform";
+        await hub.SaveNameAsync(Token);
+        Settle(window);
+
+        var header = window.GetVisualDescendants().OfType<TextBlock>().Single(t => string.Equals(t.Name, "BoardName", StringComparison.Ordinal));
+        Assert.Equal(("Platform", "Platform", "Platform"), (hub.BoardName, header.Text, hub.Boards[0].DisplayName));
+        Assert.Contains("board-name brd_1|Platform", _server.BoardCallLog, StringComparer.Ordinal);
     }, BoardSamples.Typical);
 
     [Fact]

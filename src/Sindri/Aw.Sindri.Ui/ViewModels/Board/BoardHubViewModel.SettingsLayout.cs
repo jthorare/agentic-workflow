@@ -15,6 +15,7 @@ internal sealed partial class BoardHubViewModel
     public string BoardIcon { get; private set { if (!string.Equals(field, value, StringComparison.Ordinal)) { Set(ref field, value); OnChanged(nameof(BoardDisplayName)); } } } = string.Empty;
     public string BoardDisplayName => BoardIcon.Length > 0 ? $"{BoardIcon} {BoardName}" : BoardName;
     public string DraftIcon { get; set => Set(ref field, value); } = string.Empty;
+    public string DraftName { get; set => Set(ref field, value); } = string.Empty;
     public ObservableCollection<BoardColumnEditItem> EditableColumns { get; } = [];
     public string NewColumnName { get; set => Set(ref field, value); } = string.Empty;
     public bool CanSaveLayout => !_savingLayout && !string.IsNullOrWhiteSpace(_board);
@@ -34,6 +35,8 @@ internal sealed partial class BoardHubViewModel
         EditableColumns.Count == 0 ? Task.CompletedTask : RunLayoutWriteAsync(
             new SetBoardLayoutBody(Columns: [.. EditableColumns.Select(static c => BoardText.Clean(c.Name))], Renames: BuildRenames()),
             "update columns", static _ => Labels.BoardSettingsColumnsSaved, reloadBindings: true, cancellationToken);
+
+    internal Task SaveNameAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
 
     internal void AddDraftColumn()
     {
