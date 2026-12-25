@@ -138,6 +138,8 @@ It does not notice these:
 
 **Report.** The agent reports with `sindri workflow complete <run id> --run <token> --outcome done --output fact:<field>=<file>...` (the exact line is in its brief); the token is `<node position>.<item index + 1>` (`RunAgentWire`). `CompleteStepService` finds the node, decides who may report it (`AgentReportAuthority.DecideNode`: the launched session with its launch secret, or the human of a taken-over node; a wrong secret is `SND-AUTH-003`), checks the report against the declared outputs (`RunAgentReport`: a missing, undeclared or mistyped field is refused and named, and the agent may report again; a string output is the file's text, any other type is JSON) and sends the values to the run's workflow (`agent-report` update). A session that ended unreported completes the node from `.sindri-out` only when every declared output (except optional ones) is there (`AgentRecovery.DecideNode`).
 
+**No question at the terminal (issue 6647).** Nobody sits at the terminal of a `run_agent` step. Its brief tells the agent to write a question into an output of its report and to run the report command. A node that declares a boolean output `blocked` is told to report it as true. For Claude Code, the step's settings file also denies the tool `AskUserQuestion` (`StepPolicy.DeniedTools`, set by `RunAgentLaunches.RequestFor`). A `run_skill` session keeps the tool, because its owner answers it.
+
 **Switching agents (#5696).** A `run_agent` or `run_skill` node can continue once on another agent: `codex` after `claude-code`, else `claude-code`. The node closes the first session, confirms with the launcher that it is stopped, and starts the continuation in the same worktree and branch, with its own launch id, its own model pick, a five-line handoff and what is left of the node's timeout. If the first session left every declared output (or a finished skill result), the node completes from it instead. A node a person holds is left alone.
 
 It starts in two ways:
@@ -281,6 +283,24 @@ Four reads, each one slice (`Features/ListWorkflows`, `GetWorkflow`, `ListWorkfl
 | One run with its trigger, outputs and node runs | `GET /sindri/workflow-runs/{run}` | `workflow_run_get` (`run`) | `sindri wf run-show <run> [--json]` |
 
 A running or waiting node run carries `startedAt` and `runningSeconds` (a `pending` one has neither), and a running `run_agent` step carries `activity` (never on a `for_each` item past the first) (`doing`, `since`, `agent`, `worktree`), read from what its session's hooks last wrote (issue 6293). `doing` is one of Sindri's own sentences. A session whose hooks say nothing has no `activity`.
+
+### Waiting for a run (issue 6379)
+
+| Read | Route | MCP tool | CLI |
+|---|---|---|---|
+| Returns when the run asks something or ends | `GET /sindri/workflow-runs/{run}/wait[?timeoutSeconds=N&after=V]` | `workflow_wait` (`run`, `timeoutSeconds`, `after`) | `sindri wf wait <run> [--timeout 5m] [--after V] [--json]` |
+
+One call waits 1 to 600 seconds (default 300). The answer is `{run, status, questions, outputs, error, outcome, timedOut, reason, waitedSeconds}`. `outcome` (`kind`, `text`, `by`) is how an ended run says it ended, as the run read gives it: a run answered "stop" has the status `succeeded` and the outcome `stopped`, so read it before you take the work as done (issue 6358). A question is `{run, node, item, ask, question, choices, observed, recommended, freeText}`. `ask` is the question's version, its ledger sequence. Pass the highest one as `after`, so a question you saw does not end the next wait.
+
+| `reason` | What happened |
+|---|---|
+| `question` | The run, or a run it called, has an open question newer than `after`. |
+| `ended` | The run succeeded, failed or was cancelled. |
+| `timeout` | Neither happened in time. Call again. |
+| `stopping` | Sindri is stopping. Call again when it is back. |
+| `unreachable` | CLI only: Sindri answered, then went away for the rest of the wait. Call again. |
+
+The last three answer `timedOut: true`. The CLI waits out a restart inside its own limit. When it can't reach Sindri at the start, it exits 1 with `not running`, like the other reads. An MCP call that fails because the connection dropped is safe to repeat. The wait reads the run with the run read, so it shows the same questions. It reads the called runs too: the open runs whose trigger names this run, or one it called, as `parentRun`. A run that an agent's own tool call started names no parent, so its questions don't end the wait. A session caller gets the run's text fenced, over the route too. A paired device gets `SND-AUTH-002`, as for the run read. It writes nothing.
 
 `revision` (#3303, #3693) reads a saved revision instead of the one the workflow runs: a whole number, or `latest` for the newest saved. The route, the MCP tool and the CLI build the same `GetWorkflowRequest`; the MCP tool takes the number as a JSON number or text. A number the workflow has no revision for is `SND-GRAPH-008` (404), any other value invalid input (`SND-CLI-003`, 400).
 
