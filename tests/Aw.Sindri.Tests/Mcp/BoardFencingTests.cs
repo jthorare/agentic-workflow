@@ -149,6 +149,23 @@ public sealed class BoardFencingTests
         }
     }
 
+    // the message is cut to 80 characters before the fence goes around it, so the fence closes also with half an emoji at the cut
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_waiting_reply_is_cut_first_and_then_fenced_whole()
+    {
+        var wake = new CardWake(BoardCardId.From("crd-1"), "11111111-1111-4111-8111-111111111111", "h", new string('a', 79) + "\U0001F600 rest", CardWakeState.Waiting) { Source = Attack };
+        var reply = CardWakeSentences.Add(new CardReplyState("ready"), [wake]);
+
+        using var read = await Render(new BoardFencing(SliceHarness.Json).Card(SampleCard() with { Reply = reply }));
+
+        var waiting = read.RootElement.GetProperty("reply").GetProperty("waiting")[0];
+        AssertFenced(waiting.GetProperty("from").GetString());
+        var text = waiting.GetProperty("text").GetString()!;
+        AssertFenced(text);
+        Assert.Contains(new string('a', 79), text, StringComparison.Ordinal);
+        Assert.DoesNotContain(text, static c => char.IsSurrogate(c) || c == '\uFFFD');
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_card_without_a_seat_read_has_no_agent_field()
     {

@@ -64,9 +64,7 @@ public sealed class CardWaitingReadTests
         var files = new FakeLaunchFiles();
         await using var host = await Start(files);
         var (human, body) = await Card(host);
-        var ended = new SessionEnded(BoardWriteScenarios._launch, SessionEndReason.Exit, ExitCode: 0);
-        await ViewScenarios.Append(host, EventTypes.SessionEnded, ended, "session.ended:" + BoardWriteScenarios._launch.Value, Token);
-        await ViewScenarios.CatchUp(host, Token);
+        await Stop(host);
 
         var before = (await Read(host, human)).GetProperty("reply");
         var target = before.GetProperty("target").GetString();
@@ -75,6 +73,29 @@ public sealed class CardWaitingReadTests
 
         Assert.True(before.GetProperty("canWait").GetBoolean());
         Assert.Contains("\"queued\"", answer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_older_client_is_never_told_queued_for_a_stopped_agent()
+    {
+        var files = new FakeLaunchFiles();
+        await using var host = await Start(files);
+        var (human, body) = await Card(host);
+        await Stop(host);
+        var target = (await Read(host, human)).GetProperty("reply").GetProperty("target").GetString();
+        var sent = body[..body.IndexOf("\"expectedTarget\"", StringComparison.Ordinal)] + $"\"expectedTarget\":\"{target}\"}}";
+
+        var answer = (await host.Http.Ask(Callers.CallerRequests.Post($"/sindri/boards/cards/{BoardWriteScenarios._card.Value}/reply", sent, human))).Body;
+
+        Assert.DoesNotContain("\"queued\"", answer, StringComparison.Ordinal);
+        Assert.False((await Read(host, human)).GetProperty("reply").TryGetProperty("waiting", out var waiting) && waiting.GetArrayLength() > 0);
+    }
+
+    private static async Task Stop(GoldenHost host)
+    {
+        var ended = new SessionEnded(BoardWriteScenarios._launch, SessionEndReason.Exit, ExitCode: 0);
+        await ViewScenarios.Append(host, EventTypes.SessionEnded, ended, "session.ended:" + BoardWriteScenarios._launch.Value, Token);
+        await ViewScenarios.CatchUp(host, Token);
     }
 
     private static Task<GoldenHost> Start(FakeLaunchFiles files) =>
