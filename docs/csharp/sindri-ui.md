@@ -880,7 +880,7 @@ The contract (T0): `GET /sindri/sessions` and `GET /sindri/sessions/{provider}/{
 
 **Keys.** `G A` opens the page; `J` / `K` walk the rows; Enter or the title opens the sheet and Esc returns focus to the row that opened it; `O` moves focus to the row's copy line; `Y` copies it (an ended row's resume command); `E` opens or closes the fold.
 
-**Counts.** The Agents tab shows `status.sessions.live`, and the tray tooltip adds "N agents · M asking". The page's live region says "N agents · M asking" once when the figures change, only while the page is shown and never for the first figures (`AgentsPageViewModel.ObserveCounts`, fed by the list and by the status). The sheet's name is "Session <provider> <title or id8>".
+**Counts.** The Agents tab shows `status.sessions.live`, and the tray tooltip adds "N agents · M asking". While Sindri isn't running, is stale or is unreadable, the Agents tab keeps its last live count marked stale (`NavEntry.IsCountStale`, a tooltip that says so, and `"N, stale"` name on the count's wrapper) until a fresh status returns; an empty Agents page offers a **Start an agent** button that shows its key, N. The page's live region says "N agents · M asking" once when the figures change, only while the page is shown and never for the first figures (`AgentsPageViewModel.ObserveCounts`, fed by the list and by the status). The sheet's name is "Session <provider> <title or id8>".
 
 **Pending.** Focus is the catalog's `pending:CO-4a` control: disabled, with the CLI line `sindri agents focus <ref>` to copy; nothing is sent until U11a-f, after CO-4a serves its goldens. The live preview is CO-7c: `LivePreviewHost` exists, is silent, and nothing polls `/preview`. Recipe groups, Attach, Take over and budgets are U11.
 
