@@ -163,7 +163,11 @@ internal sealed partial class AgentsPageViewModel
     }
 
     // The pane still shows the session that ended, so no session that runs may take the highlight (#6513): it goes to the ended row when that one is drawn, else to no row.
-    private static string? EndedKeyOf(string reference, List<string> now) => now.Find(k => string.Equals(k, "ended/" + reference, StringComparison.Ordinal));
+    private static string? EndedKeyOf(string reference, List<string> now)
+    {
+        var key = "ended/" + reference;
+        return now.Contains(key, StringComparer.Ordinal) ? key : null;
+    }
 
     private void Mark()
     {
