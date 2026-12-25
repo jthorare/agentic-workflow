@@ -196,7 +196,7 @@
             <TextBlock Classes="caption subtle column-head" Text="Last 10 runs" Width="{Binding Columns.Strip}" VerticalAlignment="Center" />
             <TextBlock Classes="caption subtle column-head" Text="State" Width="{StaticResource Wf.Col.State}" VerticalAlignment="Center" />
           </StackPanel>
-          <ItemsControl x:Name="WorkflowRows" ItemsSource="{Binding Rows}">
+          <ItemsControl x:Name="WorkflowRows" ItemsSource="{Binding Rows}" controls:RowKeys.Enabled="True">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="wf:WorkflowRowViewModel">
                 <StackPanel>
@@ -433,7 +433,7 @@
             <TextBlock Grid.Column="4" Classes="caption subtle run-column-head" Text="Duration" VerticalAlignment="Center" />
             <TextBlock Grid.Column="5" Classes="caption subtle run-column-head" Text="Result" VerticalAlignment="Center" />
           </Grid>
-          <ItemsControl x:Name="RunRows" ItemsSource="{Binding Runs.Rows}">
+          <ItemsControl x:Name="RunRows" ItemsSource="{Binding Runs.Rows}" controls:RowKeys.Enabled="True">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="wf:RunRowViewModel">
                 <Border Name="RunRow" Classes="item-row clickable table-row" Focusable="True" KeyDown="OnRunRowKey" AutomationProperties.Name="{Binding Name}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
@@ -642,11 +642,14 @@
           <TextBlock Classes="caption subtle" Text="{Binding Run.Graph.UnplacedText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
         </Border>
       </StackPanel>
-      <ItemsControl x:Name="RunGroups" ItemsSource="{Binding Run.ShownGroups}" ItemTemplate="{StaticResource RunStepCard}" />
-      <!-- The steps that did not run take one line; open it for their cards. -->
-      <Expander x:Name="RunSkipped" IsVisible="{Binding Run.HasSkipped}" Header="{Binding Run.SkippedText}" AutomationProperties.Name="{Binding Run.SkippedText}">
-        <ItemsControl ItemsSource="{Binding Run.SkippedGroups}" ItemTemplate="{StaticResource RunStepCard}" />
-      </Expander>
+      <!-- One place for both lists, so Up, Down, Home and End walk from a step that ran to a skipped one. -->
+      <StackPanel x:Name="RunStepCards" Spacing="{StaticResource Size.PanelGap}">
+        <ItemsControl x:Name="RunGroups" ItemsSource="{Binding Run.ShownGroups}" ItemTemplate="{StaticResource RunStepCard}" />
+        <!-- The steps that did not run take one line; open it for their cards. -->
+        <Expander x:Name="RunSkipped" IsVisible="{Binding Run.HasSkipped}" Header="{Binding Run.SkippedText}" AutomationProperties.Name="{Binding Run.SkippedText}">
+          <ItemsControl ItemsSource="{Binding Run.SkippedGroups}" ItemTemplate="{StaticResource RunStepCard}" />
+        </Expander>
+      </StackPanel>
     </StackPanel>
   </StackPanel>
 </UserControl>
