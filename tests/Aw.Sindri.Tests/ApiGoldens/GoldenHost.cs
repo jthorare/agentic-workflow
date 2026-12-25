@@ -198,6 +198,7 @@ public sealed class GoldenHost : IAsyncDisposable
             _ = services.Replace(ServiceDescriptor.Singleton<Core.Remote.IRemoteListener>(remote));
             // why: the answer's 'sleep' comes from this computer's power and tools, so a golden would depend on the machine (and serve would start a real inhibitor)
             _ = services.Replace(ServiceDescriptor.Singleton<Host.Remote.ISleepGuard>(new NoSleepTool()));
+            _ = services.Replace(ServiceDescriptor.Singleton<Core.Sessions.ISessionSignaller>(new Sessions.ThrowingSessionSignaller()));   // why: no test host may signal a real process
             _extra?.Invoke(services);
             _ = services.Replace(ServiceDescriptor.Singleton<IIdGenerator>(_ids));
             _ = services.Replace(ServiceDescriptor.Singleton<IProcessProbe>(new FakeProcessProbe(Pid)));

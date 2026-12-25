@@ -17,7 +17,7 @@ internal sealed class FakeSessionControl : ISessionControl
     /// <summary>When true, every call answers false.</summary>
     public bool Refuse { get; set; }
 
-    public Task<bool> Stop(string sessionRef, CancellationToken cancellationToken)
+    public Task<bool> Stop(string sessionRef, SessionProcess? process, CancellationToken cancellationToken)
     {
         if (!Refuse)
         {

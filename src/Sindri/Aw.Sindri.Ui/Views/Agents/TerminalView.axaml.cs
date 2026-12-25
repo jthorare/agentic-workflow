@@ -23,10 +23,28 @@ internal sealed partial class TerminalView : UserControl
     {
         InitializeComponent();
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+        IgnoreRepeatsOfTheEnterOnStop();
         DataContextChanged += (_, _) => FollowStopAsk();
         Embedded.FitChanged += (_, e) => PaneFitChanged?.Invoke(this, e);
         Embedded.AttentionChanged += (_, e) => PaneAttentionChanged?.Invoke(this, e);
         Embedded.WheelScrolled += (_, e) => PaneWheelScrolled?.Invoke(this, e);
+    }
+
+    // why: a button clicks on every key down of Enter, so a held Enter on Stop would be both of its two presses (#3023)
+    private void IgnoreRepeatsOfTheEnterOnStop()
+    {
+        var held = false;
+        AddHandler(
+            KeyDownEvent,
+            (_, e) =>
+            {
+                if (e.Key == Key.Enter && e.Source is Button { Name: "StopButton" })
+                {
+                    (e.Handled, held) = (held, true);
+                }
+            },
+            RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, (_, e) => held &= e.Key != Key.Enter, RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 
     /// <summary>Raised when the pane gets or loses the keys, shows or hides: the page sends it to the socket, and Serve captures the pane at that rate (boards spec PR 4).</summary>

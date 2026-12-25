@@ -32,6 +32,7 @@ public static class SessionRows
         {
             Title = session.Title,
             Pid = session.Pid,
+            StartTicks = session.StartTicks,
             Launch = launch,
             Sandbox = sandbox,
         };

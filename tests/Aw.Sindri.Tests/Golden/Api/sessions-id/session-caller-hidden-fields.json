@@ -37,6 +37,7 @@
     "title": "<untrusted source=\"sindri:session\">private title</untrusted>",
     "launch": null,
     "pid": 111,
+    "startTicks": 100,
     "trust": "untrusted"
   },
   "cwd": "/work/api/.claude/worktrees/ideas",

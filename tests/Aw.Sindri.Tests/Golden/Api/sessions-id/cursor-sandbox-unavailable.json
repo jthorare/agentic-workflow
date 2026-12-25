@@ -38,6 +38,7 @@
       "attempt": 2
     },
     "pid": 333,
+    "startTicks": 100,
     "sandbox": {
       "state": "unavailable",
       "attended": false,

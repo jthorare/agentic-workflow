@@ -1,5 +1,6 @@
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Features.FocusSession;
+using Aw.Sindri.Features.StopSession;
 using Aw.Sindri.Host.Catalog;
 
 namespace Aw.Sindri.Tests.ListCommands;
@@ -18,6 +19,15 @@ public sealed class SessionCatalogTests
         Assert.Equal(typeof(FocusSessionRequest), focus.CommandType);
         Assert.Equal("sindri agents focus <ref>", focus.Cli.Text);
         Assert.True(focus.OwnerOnly);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Catalog_lists_StopSession_as_a_destructive_row_for_the_owner_only()
+    {
+        var stop = Assert.Single(Rows, r => r.Action.Value == "StopSession");
+
+        Assert.Equal((ActionClass.Desk, "ready", "/sindri/sessions/{provider}/{id}/stop", true, true), (stop.Class, stop.Ui, stop.Route, stop.Destructive, stop.OwnerOnly));
+        Assert.Equal(typeof(StopSessionRequest), stop.CommandType);
     }
 
     [Fact, Trait("Lane", "unit")]

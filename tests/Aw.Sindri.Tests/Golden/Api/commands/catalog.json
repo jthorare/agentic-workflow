@@ -1069,6 +1069,23 @@
       "confirm": null
     },
     {
+      "action": "StopSession",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/sessions/{provider}/{id}/stop",
+      "cli": "sindri agents stop <ref>",
+      "ui": "ready",
+      "destructive": true,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "ForgetMemoryFact",
       "class": "desk",
       "allowedCallers": [

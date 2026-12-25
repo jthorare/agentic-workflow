@@ -33,7 +33,7 @@ internal sealed partial class AgentsPageViewModel
 
     private void ShowEnded(SessionList list)
     {
-        var shown = list.RecentlyEnded.Where(e => Matches(e.Session)).Select(e =>
+        var shown = list.RecentlyEnded.Where(e => !_dismissedEnded.Contains(e.Session.Ref) && Matches(e.Session)).Select(e =>
         {
             if (_ended.TryGetValue(e.Session.Ref, out var kept))
             {

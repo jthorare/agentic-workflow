@@ -41,6 +41,7 @@
         "attempt": 1
       },
       "pid": 111,
+      "startTicks": 100,
       "sandbox": {
         "state": "on",
         "attended": false,
@@ -92,6 +93,7 @@
         "attempt": null
       },
       "pid": 111,
+      "startTicks": 100,
       "sandbox": {
         "state": "on",
         "attended": true,
@@ -143,6 +145,7 @@
         "attempt": 1
       },
       "pid": 111,
+      "startTicks": 100,
       "sandbox": {
         "state": "unavailable",
         "attended": false,

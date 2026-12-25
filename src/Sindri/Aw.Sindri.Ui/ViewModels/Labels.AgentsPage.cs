@@ -41,6 +41,9 @@ internal static partial class Labels
     internal const string NoResumeCommand = "no resume command";
 
     internal const string AgentsSessionChanged = "A different process has this session id now; refreshed.";
+    internal static string AgentsStopConfirm(string title) => $"Stop {title}? Press x again within 2 s.";
+    internal static string AgentsStopped(string title) => $"Stopped {title}.";
+    internal static string AgentsEndedRemoved(string title) => $"Removed {title}.";
     internal static string AgentsJumpCopied(string reason) => reason + " — Copied attach command.";
 
     /// <summary>A filter's accessible name: the choice it shows leads, then what it filters.</summary>

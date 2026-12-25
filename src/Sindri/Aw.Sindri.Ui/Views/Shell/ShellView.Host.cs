@@ -39,10 +39,12 @@ internal sealed partial class ShellView
         }
 
         _host?.RemoveHandler(KeyDownEvent, OnHostKey);
+        _host?.RemoveHandler(KeyUpEvent, ReleaseKey);
         _host?.RemoveHandler(PointerPressedEvent, OnPointerPress);
         WatchWindow(_host as Window, on: false);
         _host = host;
         _host?.AddHandler(KeyDownEvent, OnHostKey, RoutingStrategies.Tunnel);
+        _host?.AddHandler(KeyUpEvent, ReleaseKey, RoutingStrategies.Tunnel, handledEventsToo: true);
         _host?.AddHandler(PointerPressedEvent, OnPointerPress, RoutingStrategies.Tunnel);
         WatchWindow(_host as Window, on: true);
         if (_host is not null and not ShellWindow)

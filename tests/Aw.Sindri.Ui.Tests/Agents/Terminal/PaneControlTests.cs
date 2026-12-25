@@ -11,6 +11,8 @@ public sealed class PaneControlTests
 {
     private static readonly Uri _api = new("http://127.0.0.1:7410/");
 
+    private static readonly SessionProcess _process = new(4242, 100);
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -19,7 +21,7 @@ public sealed class PaneControlTests
         var stopper = new FakeSessionStopper();
         var control = new PaneControl(stopper, () => _api, _ => Task.FromResult(true));
 
-        var stopped = await control.Stop("claude-code/abc", Token);
+        var stopped = await control.Stop("claude-code/abc", _process, Token);
 
         Assert.True(stopped);
         Assert.Equal(["claude-code/abc"], stopper.Stopped);
@@ -27,19 +29,19 @@ public sealed class PaneControlTests
     }
 
     [Fact]
-    public async Task A_404_names_the_missing_route_and_the_line_shows_it()
+    public async Task A_404_says_the_session_ended_and_the_line_shows_it()
     {
         var control = new PaneControl(new FakeSessionStopper { Refuse = true }, () => _api, _ => Task.FromResult(true));
         var f = new TerminalFixture();
         var view = new TerminalViewViewModel(f.Clock, isMac: false, control);
-        view.Open(TerminalFixture.Started(), TerminalOpenIntent.Look);
+        view.Open(TerminalFixture.Started() with { Process = _process }, TerminalOpenIntent.Look);
         view.SocketOpening();
         _ = view.Ready();
 
         _ = await view.PressStop(Token);
         _ = await view.PressStop(Token);
 
-        Assert.Equal("Couldn't stop it (404: this Sindri has no stop route yet).", view.ControlLine);
+        Assert.Equal("Couldn't stop it (404: it has ended).", view.ControlLine);
     }
 
     [Fact]
@@ -48,7 +50,7 @@ public sealed class PaneControlTests
         var stopper = new FakeSessionStopper();
         var control = new PaneControl(stopper, () => null, _ => Task.FromResult(true));
 
-        Assert.False(await control.Stop("claude-code/abc", Token));
+        Assert.False(await control.Stop("claude-code/abc", _process, Token));
         Assert.Empty(stopper.Stopped);
     }
 

@@ -38,7 +38,8 @@
       },
       "title": null,
       "launch": null,
-      "pid": 222
+      "pid": 222,
+      "startTicks": 100
     }
   ],
   "recentlyEnded": [
@@ -80,7 +81,8 @@
         },
         "title": "private title",
         "launch": null,
-        "pid": 111
+        "pid": 111,
+        "startTicks": 100
       },
       "endedAt": "2026-10-16T12:04:00.0000000Z",
       "resume": [

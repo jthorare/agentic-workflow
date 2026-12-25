@@ -10,14 +10,18 @@ internal sealed class FakeSessionStopper : ISessionStopper
     /// <summary>Sessions stopped, provider/id, in order.</summary>
     public IReadOnlyList<string> Stopped => _stopped;
 
+    /// <summary>The process each stop named, in order.</summary>
+    public List<SessionProcess> Processes { get; } = [];
+
     /// <summary>When true, every stop is refused.</summary>
     public bool Refuse { get; set; }
 
-    public Task<int> Stop(Uri api, string provider, string id, CancellationToken cancellationToken)
+    public Task<int> Stop(Uri api, string provider, string id, SessionProcess process, CancellationToken cancellationToken)
     {
         if (!Refuse)
         {
             _stopped.Add(provider + "/" + id);
+            Processes.Add(process);
         }
 
         return Task.FromResult(Refuse ? 404 : 200);

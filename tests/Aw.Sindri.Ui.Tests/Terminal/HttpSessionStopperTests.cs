@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Platform;
+using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Terminal;
@@ -21,6 +22,6 @@ public sealed class HttpSessionStopperTests
         using var http = new HttpClient(new Throwing(new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout.")));
         var stopper = new HttpSessionStopper(http, new InMemoryHumanToken("tok"));
 
-        Assert.Equal(0, await stopper.Stop(_api, "claude-code", "ideas", TestContext.Current.CancellationToken));
+        Assert.Equal(0, await stopper.Stop(_api, "claude-code", "ideas", new SessionProcess(4242, 100), TestContext.Current.CancellationToken));
     }
 }

@@ -7,6 +7,7 @@ namespace Aw.Sindri.Ui.ViewModels.Agents;
 internal sealed partial class TerminalViewViewModel
 {
     private DateTimeOffset? _armedUntil;
+    private (string Key, SessionProcess? Process)? _armedOn;
 
     /// <summary>Raised on the first Stop press: the view calls <see cref="Tick"/> after the window so the label goes back.</summary>
     internal event EventHandler? StopArmed;
@@ -59,9 +60,9 @@ internal sealed partial class TerminalViewViewModel
             return false;
         }
 
-        if (!IsStopArmed)
+        if (!IsStopArmed || _armedOn != (target.Key, target.Process))
         {
-            _armedUntil = Clock.GetUtcNow() + StopWindow;
+            (_armedUntil, _armedOn) = (Clock.GetUtcNow() + StopWindow, (target.Key, target.Process));
             ControlLine = string.Empty;
             Refresh();
             Raise(StopArmed);
@@ -69,7 +70,7 @@ internal sealed partial class TerminalViewViewModel
         }
 
         _armedUntil = null;
-        var stopped = _control is not null && await _control.Stop(target.Key, cancellationToken).ConfigureAwait(false);
+        var stopped = _control is not null && await _control.Stop(target.Key, target.Process, cancellationToken).ConfigureAwait(false);
         ControlLine = stopped ? string.Empty : _control is PaneControl { Failure.Length: > 0 } pane ? Labels.TerminalStopFailed[..^1] + " (" + pane.Failure + ")." : Labels.TerminalStopFailed;
         Refresh();
         return stopped;

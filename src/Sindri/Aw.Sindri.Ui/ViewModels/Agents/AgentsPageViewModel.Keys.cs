@@ -45,6 +45,7 @@ internal sealed partial class AgentsPageViewModel
             return false;
         }
 
+        _ = DisarmStop(key);
         SelectedKey = key;
         Mark();
         FollowSelection();
@@ -60,7 +61,8 @@ internal sealed partial class AgentsPageViewModel
         "K" or "Up" => Move(-1),
         "E" => HasEnded && Toggled(),
         "Enter" or "O" => PressOnLive(key, SelectedLive),
-        "Esc" => IsTerminalOpen && Terminal.Route("Esc") == TerminalKeyRoute.Handled,
+        "X" => PressX(),
+        "Esc" => CancelStop() || (IsTerminalOpen && Terminal.Route("Esc") == TerminalKeyRoute.Handled),
         "Y" => Copied(),
         "N" => NewAgent(),
         _ => NeedsKey(key),
@@ -129,6 +131,7 @@ internal sealed partial class AgentsPageViewModel
 
         var at = keys.FindIndex(k => string.Equals(k, SelectedKey, StringComparison.Ordinal));
         var to = at >= 0 ? Math.Clamp(at + step, 0, keys.Count - 1) : (step > 0 ? 0 : keys.Count - 1);
+        _ = DisarmStop(keys[to]);
         SelectedKey = keys[to];
         Mark();
         FollowSelection();

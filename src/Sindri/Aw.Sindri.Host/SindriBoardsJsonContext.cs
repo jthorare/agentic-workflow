@@ -18,5 +18,6 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.Boards.ListBoardDefinitionsRequest)), JsonSerializable(typeof(Features.Boards.ListBoardDefinitionsResponse)), JsonSerializable(typeof(Features.Boards.ApplyBoardDefinitionRequest)), JsonSerializable(typeof(Features.Boards.ApplyBoardDefinitionResponse)), JsonSerializable(typeof(BoardDefinitionEndpoints.ApplyBoardDefinitionBody))]   // work seam C: shared boards
 [JsonSerializable(typeof(Features.LinearIssues.GetLiveLinearProjectRequest))]   // the live project read (#5489)
 [JsonSerializable(typeof(Mcp.McpRepoList))]   // repo_list (#6102)
-[JsonSerializable(typeof(Features.FocusSession.FocusSessionRequest)), JsonSerializable(typeof(SessionFocusOutcome)), JsonSerializable(typeof(SessionControlEndpoints.Body))]   // jump to an agent's window (#3023)
+[JsonSerializable(typeof(Features.FocusSession.FocusSessionRequest)), JsonSerializable(typeof(SessionFocusOutcome)), JsonSerializable(typeof(SessionControlEndpoints.Body))]
+[JsonSerializable(typeof(Features.StopSession.StopSessionRequest)), JsonSerializable(typeof(SessionControlEndpoints.StopBody))]   // jump to an agent's window (#3023)
 internal sealed partial class SindriBoardsJsonContext : JsonSerializerContext;

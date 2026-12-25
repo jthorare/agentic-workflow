@@ -37,6 +37,9 @@ public sealed record SessionRow(
     /// <summary>The agent's process id (human callers only).</summary>
     public int? Pid { get; init; }
 
+    /// <summary>When the process started, as the process table says it: with <see cref="Pid"/> it names the one process Stop may end.</summary>
+    public long? StartTicks { get; init; }
+
     /// <summary>What the sandbox says about the session (sandbox spec §8); null, and left out, for a session whose launch was not sandboxed or that has no launch of Sindri's.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Sandbox.SessionSandbox? Sandbox { get; init; }

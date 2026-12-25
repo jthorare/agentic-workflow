@@ -729,3 +729,9 @@ static Aw.Sindri.Core.Sessions.SessionFocusRules.CopyText(Aw.Sindri.Core.Session
 static Aw.Sindri.Core.Sessions.SessionFocusRules.FindLive(Aw.Sindri.Core.Sessions.SessionSnapshot? current, Aw.Sindri.Core.Sessions.SessionRef reference, System.DateTimeOffset? expectStartedAt) -> Aw.Kernel.Result<Aw.Sindri.Core.Sessions.ObservedSession!>!
 static Aw.Sindri.Core.Sessions.SessionFocusRules.IsSafeSocket(string! socket) -> bool
 static Aw.Sindri.Core.Sessions.SessionFocusRules.IsSafeWarpUrl(string! url) -> bool
+Aw.Sindri.Core.Sessions.ISessionSignaller
+Aw.Sindri.Core.Sessions.ISessionSignaller.Terminate(int pid) -> bool
+Aw.Sindri.Core.Sessions.SessionStopRules
+static Aw.Sindri.Core.Sessions.SessionStopRules.StillRuns(Aw.Sindri.Core.Sessions.SessionRef reference, Aw.Sindri.Core.Sessions.ProcessEntry! process, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.ClaudeRecord!>! records, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.FleetStateFile!>! hooks) -> bool
+Aw.Sindri.Core.Sessions.SessionRow.StartTicks.get -> long?
+Aw.Sindri.Core.Sessions.SessionRow.StartTicks.init -> void

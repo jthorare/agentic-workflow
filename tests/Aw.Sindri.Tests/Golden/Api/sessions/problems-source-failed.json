@@ -37,7 +37,8 @@
       },
       "title": "private title",
       "launch": null,
-      "pid": 111
+      "pid": 111,
+      "startTicks": 100
     },
     {
       "ref": "codex/bbbbbbbb-0000-4000-8000-000000000002",
@@ -77,7 +78,8 @@
       },
       "title": null,
       "launch": null,
-      "pid": 222
+      "pid": 222,
+      "startTicks": 100
     },
     {
       "ref": "cursor/pid-333-100",
@@ -113,7 +115,8 @@
       },
       "title": null,
       "launch": null,
-      "pid": 333
+      "pid": 333,
+      "startTicks": 100
     }
   ],
   "recentlyEnded": [],

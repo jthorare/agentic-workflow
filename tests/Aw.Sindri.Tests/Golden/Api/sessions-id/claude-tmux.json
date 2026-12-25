@@ -36,7 +36,8 @@
     },
     "title": "private title",
     "launch": null,
-    "pid": 111
+    "pid": 111,
+    "startTicks": 100
   },
   "cwd": "/work/api/.claude/worktrees/ideas",
   "stateHistory": [

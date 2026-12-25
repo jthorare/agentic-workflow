@@ -213,6 +213,7 @@ internal static partial class Labels
         ["StartInstance"] = "Start workflow",
         ["StartSkillRun"] = "Run skill",
         ["StopProcess"] = "Stop Sindri",
+        ["StopSession"] = "Stop agent",
         ["SyncIndexSource"] = "Sync index source",
         ["SyncSources"] = "Sync context sources",
         ["AttachArtifact"] = "Attach artifact",

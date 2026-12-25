@@ -44,9 +44,19 @@ internal sealed partial class ShellView : UserControl
         AddHandler(OpenerNote.NotedEvent, NoteInvoker);
         PagePanel.SizeChanged += (_, e) => PageLayout.SetTier(PagePanel, PageLayout.For(e.NewSize.Width));
         TopBar.Get<ListBox>("Navigation").AddHandler(GotFocusEvent, OnNavigationGotFocus, RoutingStrategies.Bubble);
+        AddHandler(KeyUpEvent, ReleaseKey, RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 
     private ShellViewModel? Shell => DataContext as ShellViewModel;
+
+    // A held X is one press: it counts again only after it came up (#3023).
+    private void ReleaseKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.X)
+        {
+            Shell?.Agents.ReleaseX();
+        }
+    }
 
     private Border SheetPanel => this.Get<Border>("Sheet");
 

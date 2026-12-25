@@ -37,7 +37,8 @@
       "state": "build",
       "attempt": 2
     },
-    "pid": 333
+    "pid": 333,
+    "startTicks": 100
   },
   "cwd": null,
   "stateHistory": [],

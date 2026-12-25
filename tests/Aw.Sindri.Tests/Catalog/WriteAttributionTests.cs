@@ -136,6 +136,7 @@ public sealed class WriteAttributionTests
         ["POST /sindri/index/purge"] = NoGoldenReason,
         ["POST /sindri/sandbox/learn-off"] = NoGoldenReason,
         ["POST /sindri/sessions/{provider}/{id}/focus"] = NoGoldenReason,
+        ["POST /sindri/sessions/{provider}/{id}/stop"] = NoGoldenReason,
         ["POST /sindri/launches/{launchId}/limit-hit"] = NoGoldenReason,
         ["POST /sindri/workflow/challenges"] = NoGoldenReason,
         ["POST /sindri/workflow/instances/{instanceId}/runs/{run}/complete"] = NoGoldenReason,

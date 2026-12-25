@@ -37,7 +37,8 @@
     },
     "title": null,
     "launch": null,
-    "pid": 222
+    "pid": 222,
+    "startTicks": 100
   },
   "cwd": "/work/web",
   "stateHistory": [],

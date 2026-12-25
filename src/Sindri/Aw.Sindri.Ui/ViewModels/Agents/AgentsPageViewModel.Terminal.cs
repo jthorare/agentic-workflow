@@ -226,9 +226,13 @@ internal sealed partial class AgentsPageViewModel
             StartedBySindri = row.IsLaunched,
             SocketKind = host.SocketKind ?? string.Empty,
             CanAttach = canAttach,
+            Process = ProcessOf(row),
             CantAttachReason = canAttach ? string.Empty : host.Label + ": " + Labels.TerminalNoPane,
         };
     }
+
+    private static SessionProcess? ProcessOf(SessionRowViewModel row) =>
+        row.Row is { Pid: { } pid, StartTicks: { } ticks } ? new SessionProcess(pid, ticks) : null;
 
     // why: a tmux row without a pane is one the scan did not read, so the server is asked (#6438)
     private static bool Attaches(SessionHostView host) => host.Pane is { Length: > 0 } || string.Equals(host.Kind, "tmux", StringComparison.Ordinal);

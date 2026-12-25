@@ -1,10 +1,12 @@
 using Aw.Kernel.Services;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Features.FocusSession;
 using Aw.Sindri.Features.GetLastStart;
 using Aw.Sindri.Features.RemoveSessionWorktree;
 using Aw.Sindri.Features.StartSession;
+using Aw.Sindri.Features.StopSession;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Features;
@@ -26,6 +28,7 @@ internal static class StartSessionServiceCollectionExtensions
             .AddScoped<IValidator<GetLastStartRequest>, AcceptAllValidator<GetLastStartRequest>>().AddQuery<GetLastStartRequest, LastStartView, GetLastStartService>()
             .AddScoped<IValidator<StartSessionRequest>, AcceptAllValidator<StartSessionRequest>>().AddUngatedCommand<StartSessionRequest, StartedSession, StartSessionService>()
             .AddScoped<IValidator<RemoveSessionWorktreeRequest>, AcceptAllValidator<RemoveSessionWorktreeRequest>>().AddUngatedCommand<RemoveSessionWorktreeRequest, RemovedWorktree, RemoveSessionWorktreeService>()
-            .AddScoped<IValidator<FocusSessionRequest>, AcceptAllValidator<FocusSessionRequest>>().AddCommand<FocusSessionRequest, SessionFocusOutcome, FocusSessionService>();
+            .AddScoped<IValidator<FocusSessionRequest>, AcceptAllValidator<FocusSessionRequest>>().AddCommand<FocusSessionRequest, SessionFocusOutcome, FocusSessionService>()
+            .AddScoped<IValidator<StopSessionRequest>, AcceptAllValidator<StopSessionRequest>>().AddCommand<StopSessionRequest, CommandAccepted, StopSessionService>();
     }
 }

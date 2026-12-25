@@ -1,3 +1,5 @@
+using Aw.Sindri.Ui.Terminal;
+
 namespace Aw.Sindri.Ui.ViewModels.Agents;
 
 /// <summary>The session the terminal view shows, as the page knows it (agents spec §15.3, §15.5).</summary>
@@ -44,4 +46,7 @@ internal sealed record TerminalTarget
 
     /// <summary>The session ref "Jump to it" asks for, where <see cref="Key"/> is not one.</summary>
     public string JumpSession { get; init; } = string.Empty;
+
+    /// <summary>The process behind the row the pane was opened on; Stop names it.</summary>
+    public SessionProcess? Process { get; init; }
 }

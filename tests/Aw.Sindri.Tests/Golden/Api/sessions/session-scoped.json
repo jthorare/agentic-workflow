@@ -38,6 +38,7 @@
       "title": "<untrusted source=\"sindri:session\">private title</untrusted>",
       "launch": null,
       "pid": 111,
+      "startTicks": 100,
       "trust": "untrusted"
     },
     {
@@ -78,7 +79,8 @@
       },
       "title": null,
       "launch": null,
-      "pid": 222
+      "pid": 222,
+      "startTicks": 100
     },
     {
       "ref": "cursor/pid-333-100",
@@ -114,7 +116,8 @@
       },
       "title": null,
       "launch": null,
-      "pid": 333
+      "pid": 333,
+      "startTicks": 100
     }
   ],
   "recentlyEnded": [],
