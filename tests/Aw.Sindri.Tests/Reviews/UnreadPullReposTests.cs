@@ -65,7 +65,7 @@ public sealed class UnreadPullReposTests
         Assert.Empty(await Unread());
 
         await Connect();
-        Assert.Equal(["acme/app"], await Unread());
+        Assert.Equal(["acme/app"], await Unread(), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public sealed class UnreadPullReposTests
         await Boards(("b1", "acme/app", false), ("b2", "acme/web", false));
         await Connect();
 
-        Assert.Equal(["acme/web"], await Unread("""{"sources":{"github":{"repos":["Acme/App"]}}}"""));
+        Assert.Equal(["acme/web"], await Unread("""{"sources":{"github":{"repos":["Acme/App"]}}}"""), StringComparer.Ordinal);
     }
 
     [Fact]

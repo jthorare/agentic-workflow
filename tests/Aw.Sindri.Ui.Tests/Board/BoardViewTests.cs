@@ -95,7 +95,7 @@ public sealed class BoardViewTests
         button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Settle(window);
 
-        Assert.Equal(["acme/app"], _server.ReadPullsRepos);
+        Assert.Equal(["acme/app"], _server.ReadPullsRepos, StringComparer.Ordinal);
         return Task.CompletedTask;
     }, BoardSamples.Board([], [], leftBehind: 0, github: null) with { ReadPulls = "acme/app" });
 

@@ -67,6 +67,7 @@ internal sealed class ContextReviewFacts(IApprovedProfile approvals, ICallerCont
         return new ReviewFactsSnapshot(pulls.Value, github is null ? null : new ProjectSourceFreshness(github.Source.Value, github.Usable, github.LastSync, github.LastCode), libraryFacts)
         {
             Unread = await Unread(settings, scope, cancellationToken).ConfigureAwait(false),
+            ReadRepos = Listed(settings),
         };
     }
 
@@ -83,8 +84,10 @@ internal sealed class ContextReviewFacts(IApprovedProfile approvals, ICallerCont
         }
 
         var boards = await views.List<BoardRow>(ViewNames.Boards, cancellationToken).ConfigureAwait(false);
-        return boards.IsError ? [] : UnreadPullRepos.Of(boards.Value.Where(static b => !b.Archived).Select(static b => b.Repo), settings.GitHub?.Repos ?? [], [.. scope.Repos.Select(static r => r.Name.Value)]);
+        return boards.IsError ? [] : UnreadPullRepos.Of(boards.Value.Where(static b => !b.Archived).Select(static b => b.Repo), Listed(settings), [.. scope.Repos.Select(static r => r.Name.Value)]);
     }
+
+    private static IReadOnlyList<string> Listed(ContextSettings settings) => settings.GitHub?.Repos ?? [];
 
     private async ValueTask<Result<IReadOnlyList<ReviewPull>>> Pulls(IReadOnlyList<string> repos, AudienceScope audience, bool includeClaims, CancellationToken cancellationToken)
     {

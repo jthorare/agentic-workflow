@@ -32,7 +32,7 @@ public sealed class ReviewsReadPullsTests
         _f.Serve(List(unread: true));
         var page = await _f.Shown(Token);
 
-        Assert.Equal([Reason], page.EmptyLines);
+        Assert.Equal([Reason], page.EmptyLines, StringComparer.Ordinal);
         Assert.Equal(["Read pull requests of acme/app", "Read pull requests of acme/web"], page.Offers.Select(static o => o.Text), StringComparer.Ordinal);
     }
 
@@ -48,8 +48,8 @@ public sealed class ReviewsReadPullsTests
         _f.Serve("empty");
         await page.Refresh(ReviewsFixture.Url, Token);
 
-        Assert.Equal(["acme/app"], sent);
-        Assert.Equal([Reading], lines);
+        Assert.Equal(["acme/app"], sent, StringComparer.Ordinal);
+        Assert.Equal([Reading], lines, StringComparer.Ordinal);
         Assert.Equal(0, offers);
         Assert.Contains("Nothing waiting on you and no open PRs of yours.", page.EmptyLines!, StringComparer.Ordinal);
     }

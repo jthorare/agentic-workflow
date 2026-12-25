@@ -72,6 +72,9 @@ internal static partial class Labels
     /// <summary>The note of a linked PR that Sindri has no state for.</summary>
     internal const string BoardPrStateUnknown = "PR state unknown";
 
+    /// <summary>The note of a linked pull request whose repo is read and doesn't hold it among the open ones.</summary>
+    internal const string BoardPrNotOpen = "PR no longer open";
+
     /// <summary>The line when the system refused the link.</summary>
     internal const string BoardLinkRefused = "Couldn't open the link.";
 

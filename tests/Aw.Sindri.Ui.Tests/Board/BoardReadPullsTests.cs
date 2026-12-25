@@ -44,7 +44,7 @@ public sealed class BoardReadPullsTests
         _server.SeedBoards(Board(new BoardSourceView("github", Usable: false, LastSync: null)));
         await hub.PressConnect(Token);
 
-        Assert.Equal(["acme/app"], _server.ReadPullsRepos);
+        Assert.Equal(["acme/app"], _server.ReadPullsRepos, StringComparer.Ordinal);
         Assert.Equal((false, Reading, 0), (hub.ShowsConnect, hub.SourceText, _connects));
     }
 

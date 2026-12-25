@@ -81,7 +81,7 @@ public sealed class ReviewsPageViewTests : FrameHost
         var button = window.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && AutomationProperties.GetName(b) == "Read pull requests of acme/app");
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
-        Assert.Equal(["acme/app"], Server.ReadPullsRepos);
+        Assert.Equal(["acme/app"], Server.ReadPullsRepos, StringComparer.Ordinal);
     });
 
     [Fact]

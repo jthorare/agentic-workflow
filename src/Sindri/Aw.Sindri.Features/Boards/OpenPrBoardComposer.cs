@@ -93,11 +93,22 @@ internal sealed class OpenPrBoardComposer(
         var prOnly = await PrOnly(unbound, local, (inputs.Sync, now, live, running), statuses, cancellationToken).ConfigureAwait(false);
         var leftBehind = statuses.Values.Count(s => s.Radar is not null && !handsOff.Contains(s.Pr));
         var removed = Removed(local, board.Id);
-        return new ComposedBoard(board, cards, prOnly, leftBehind, inputs.Snapshot.Github)
+        return WithPulls(new ComposedBoard(board, cards, prOnly, leftBehind, inputs.Snapshot.Github)
         {
             Removed = removed.Count > 0 ? removed : null,
             SessionOnly = board.Assignee is null && live.SessionOnly.Count > 0 ? live.SessionOnly : null,
             Saved = stored.Count > boardCards.Count ? [.. stored.Where(c => !board.Shows(c.Id))] : null,
+        }, inputs.Snapshot);
+    }
+
+    // what Sindri knows of the pull requests of the board's repo: the offer to read them, or that it holds all the open ones
+    private static ComposedBoard WithPulls(ComposedBoard composed, ReviewFactsSnapshot snapshot)
+    {
+        var repo = composed.Board.Repo ?? string.Empty;
+        return composed with
+        {
+            ReadPulls = snapshot.Unread.Contains(repo, StringComparer.OrdinalIgnoreCase) ? composed.Board.Repo : null,
+            PullsRead = snapshot.Github is { Usable: true, LastSync: not null, LastCode: null } && snapshot.ReadRepos.Contains(repo, StringComparer.OrdinalIgnoreCase),
         };
     }
 

@@ -1,4 +1,32 @@
 #nullable enable
+Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest
+Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest.<Clone>$() -> Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest!
+Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest.Deconstruct(out string! Repo) -> void
+Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest.Equals(Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest? other) -> bool
+Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest.Repo.get -> string!
+Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest.Repo.init -> void
+Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest.ReadPullRequestsRequest(string! Repo) -> void
+Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse
+Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.<Clone>$() -> Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse!
+Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.Equals(Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse? other) -> bool
+Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.Repo.get -> string!
+Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.Repo.init -> void
+override Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest.GetHashCode() -> int
+override Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest.ToString() -> string!
+override Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.GetHashCode() -> int
+override Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.ToString() -> string!
+static Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest.operator !=(Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest? left, Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest? right) -> bool
+static Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest.operator ==(Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest? left, Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest? right) -> bool
+static Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.operator !=(Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse? left, Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse? right) -> bool
+static Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.operator ==(Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse? left, Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse? right) -> bool
+Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.Deconstruct(out string! Repo, out bool Changed) -> void
+Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.ReadPullRequestsResponse(string! Repo, bool Changed) -> void
+Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.Changed.get -> bool
+Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.Changed.init -> void
+Aw.Sindri.Features.ListReviews.ListReviewsResponse.Unread.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Features.ListReviews.ListReviewsResponse.Unread.init -> void
 Aw.Sindri.Features.Boards.MergeAllowedBy.How.get -> Aw.Sindri.Core.Boards.MergeAllowance
 Aw.Sindri.Features.Boards.MergeAllowedBy.How.init -> void
 Aw.Sindri.Features.Boards.MergeAllowedBy.At.get -> System.DateTimeOffset
@@ -111,31 +139,3 @@ Aw.Sindri.Features.Boards.MergeCardRequest.Deconstruct(out string! Head, out Aw.
 Aw.Sindri.Features.Boards.MergeCardRequest.MergeCardRequest(string! Head, Aw.Sindri.Core.Ids.MergeRequestId RequestId, string? Card = null, string? Pull = null, Aw.Sindri.Core.Boards.MergeGesture How = Aw.Sindri.Core.Boards.MergeGesture.Press) -> void
 Aw.Sindri.Features.Boards.MergeCardRequest.How.get -> Aw.Sindri.Core.Boards.MergeGesture
 Aw.Sindri.Features.Boards.MergeCardRequest.How.init -> void
-Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest
-Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest.<Clone>$() -> Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest!
-Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest.Deconstruct(out string! Repo) -> void
-Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest.Equals(Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest? other) -> bool
-Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest.Repo.get -> string!
-Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest.Repo.init -> void
-Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest.ReadPullRequestsRequest(string! Repo) -> void
-Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse
-Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.<Clone>$() -> Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse!
-Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.Equals(Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse? other) -> bool
-Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.Repo.get -> string!
-Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.Repo.init -> void
-override Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest.Equals(object? obj) -> bool
-override Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest.GetHashCode() -> int
-override Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest.ToString() -> string!
-override Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.Equals(object? obj) -> bool
-override Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.GetHashCode() -> int
-override Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.ToString() -> string!
-static Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest.operator !=(Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest? left, Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest? right) -> bool
-static Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest.operator ==(Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest? left, Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsRequest? right) -> bool
-static Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.operator !=(Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse? left, Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse? right) -> bool
-static Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.operator ==(Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse? left, Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse? right) -> bool
-Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.Deconstruct(out string! Repo, out bool Changed) -> void
-Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.ReadPullRequestsResponse(string! Repo, bool Changed) -> void
-Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.Changed.get -> bool
-Aw.Sindri.Features.ReadPullRequests.ReadPullRequestsResponse.Changed.init -> void
-Aw.Sindri.Features.ListReviews.ListReviewsResponse.Unread.get -> System.Collections.Generic.IReadOnlyList<string!>?
-Aw.Sindri.Features.ListReviews.ListReviewsResponse.Unread.init -> void
