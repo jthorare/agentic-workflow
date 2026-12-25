@@ -60,7 +60,7 @@ internal sealed class ListWorkflowsService(IWorkflowStore workflows, IWorkflowRu
             return recent.Error;
         }
 
-        var last = await Last(recent.Value, cancellationToken).ConfigureAwait(false);
+        var last = await Last(recent.Value, [newest, shown.Value], cancellationToken).ConfigureAwait(false);
         if (last.IsError)
         {
             return last.Error;
@@ -80,7 +80,7 @@ internal sealed class ListWorkflowsService(IWorkflowStore workflows, IWorkflowRu
     }
 
     // the newest run of the strip, with whether it did the work
-    private async ValueTask<Result<WorkflowLastRun?>> Last(IReadOnlyList<WorkflowRun> recent, CancellationToken cancellationToken)
+    private async ValueTask<Result<WorkflowLastRun?>> Last(IReadOnlyList<WorkflowRun> recent, WorkflowRevision[] read, CancellationToken cancellationToken)
     {
         if (recent.Count == 0)
         {
@@ -88,20 +88,25 @@ internal sealed class ListWorkflowsService(IWorkflowStore workflows, IWorkflowRu
         }
 
         var newest = recent[0];
-        var ended = await Undone(newest, cancellationToken).ConfigureAwait(false);
+        var ended = await Undone(newest, read, cancellationToken).ConfigureAwait(false);
         return ended.IsError ? ended.Error : Results.Success<WorkflowLastRun?>(new WorkflowLastRun(newest.Id, RunWords.Of(newest.Status), newest.StartedAt) { Outcome = ended.Value });
     }
 
     // why: a run that succeeded may still say the work was not done; only that word is served, never the run's sentence, so the list holds no text from outside
-    private async ValueTask<Result<string?>> Undone(WorkflowRun run, CancellationToken cancellationToken)
+    private async ValueTask<Result<string?>> Undone(WorkflowRun run, WorkflowRevision[] read, CancellationToken cancellationToken)
     {
         if (run.Status != WorkflowRunStatus.Succeeded)
         {
             return Results.Success<string?>(value: null);
         }
 
-        var walked = await workflows.GetRevision(run.WorkflowId, run.Revision, cancellationToken).ConfigureAwait(false);
-        if (walked.IsError || !walked.Value.Spec.Nodes.Any(static n => string.Equals(n.Type, "run_outcome", StringComparison.Ordinal)))
+        var walked = await Walked(run, read, cancellationToken).ConfigureAwait(false);
+        if (walked.IsError)
+        {
+            return walked.Error;
+        }
+
+        if (!walked.Value.Spec.Nodes.Any(static n => string.Equals(n.Type, "run_outcome", StringComparison.Ordinal)))
         {
             return Results.Success<string?>(value: null);
         }
@@ -114,6 +119,12 @@ internal sealed class ListWorkflowsService(IWorkflowStore workflows, IWorkflowRu
 
         return Results.Success<string?>(RunOutcomes.Of(walked.Value.Spec, rows.Value) is { } said && !said.SaysDone() ? Word(said.Kind) : null);
     }
+
+    // the revision the run walked: one the row already read, else read now
+    private async ValueTask<Result<WorkflowRevision>> Walked(WorkflowRun run, WorkflowRevision[] read, CancellationToken cancellationToken) =>
+        Array.Find(read, r => r.Revision == run.Revision) is { } held
+            ? Results.Success(held)
+            : await workflows.GetRevision(run.WorkflowId, run.Revision, cancellationToken).ConfigureAwait(false);
 
     private static string Word(string kind) =>
         string.Equals(kind, "stopped", StringComparison.Ordinal) || string.Equals(kind, "nothing", StringComparison.Ordinal) ? kind : "other";
