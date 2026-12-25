@@ -31,7 +31,7 @@ public sealed class ChainRegistrationTests : IDisposable
             var commands = Registered(services, typeof(ICommand<>));
 
             Assert.NotEmpty(commands);
-            Assert.All(commands.Where(type => !IsStop(type) && !IsRestart(type) && !IsTestConnection(type) && !IsSignInConnection(type) && !IsStartSession(type) && !IsWorkflowWrite(type) && !IsBoardCardGateCommand(type) && !IsWorktreeWrite(type) && !IsRemoteOff(type) && !IsMateCommand(type) && !IsSendReview(type)), type => Assert.Equal(
+            Assert.All(commands.Where(type => !IsStop(type) && !IsRestart(type) && !IsTestConnection(type) && !IsSignInConnection(type) && !IsStartSession(type) && !IsWorkflowWrite(type) && !IsBoardCardGateCommand(type) && !IsWorktreeWrite(type) && !IsRemoteOff(type) && !IsMateCommand(type) && !IsReviewForgeWrite(type)), type => Assert.Equal(
                 [typeof(CommandGate<,>), typeof(AuditingService<,>), typeof(AuthorizingService<,>), typeof(ValidatingService<,>), typeof(AwaitingViews<,>), null],
                 Chain(scope.ServiceProvider.GetRequiredService(type))));
         }
@@ -154,6 +154,14 @@ public sealed class ChainRegistrationTests : IDisposable
     public void A_review_send_does_not_hold_the_command_gate() => AssertUngatedCommands(IsSendReview, expectedCount: 1);
 
     private static bool IsSendReview(Type service) => service.GenericTypeArguments[0] == typeof(Features.SendReview.SendReviewRequest);
+
+    // Running checks again reads the PR and asks GitHub once per failed check; presses wait for each other behind RerunGate (issue 3099).
+    [Fact, Trait("Lane", "unit")]
+    public void A_check_rerun_does_not_hold_the_command_gate() => AssertUngatedCommands(IsRerunChecks, expectedCount: 1);
+
+    private static bool IsRerunChecks(Type service) => service.GenericTypeArguments[0] == typeof(Features.RerunReviewChecks.RerunReviewChecksRequest);
+
+    private static bool IsReviewForgeWrite(Type service) => IsSendReview(service) || IsRerunChecks(service);
 
     private static bool IsMateMessage(Type service) => service.GenericTypeArguments[0] == typeof(Features.Mate.MessageMateRequest);
 
