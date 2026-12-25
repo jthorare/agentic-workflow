@@ -137,6 +137,7 @@ internal sealed partial class BoardHubViewModel
         var signature = BoardSignature.Of(composed);
         if (HasBoard && string.Equals(signature, _shown, StringComparison.Ordinal))
         {
+            ShowSource(composed);   // the last sync isn't in the signature, and it ends the reading line
             return;
         }
 
@@ -157,7 +158,7 @@ internal sealed partial class BoardHubViewModel
         List<BoardCardViewModel> cards = [.. (composed.Cards ?? []).Select(Card), .. prOnly, .. sessionOnly];
         PruneRemovedCards(cards);
         ShowRemoved(composed.Removed);
-        ShowSource(composed.Github);
+        ShowSource(composed);
         ShowColumns(composed.Board.Columns ?? [], cards);
         ShowBuckets(cards);
         LeftBehind = composed.LeftBehind;
@@ -200,17 +201,6 @@ internal sealed partial class BoardHubViewModel
             {
                 Buckets.Add(new BoardChip(Labels.BoardBucketCount(bucket.Label, count), bucket.Tone, bucket.Glyph));
             }
-        }
-    }
-
-    // No GitHub source, or one that can't be used: the call to action, with why when there is a source. It takes the place of the pill, the only control that turns the filter off, so the filter goes off.
-    private void ShowSource(BoardSourceView? github)
-    {
-        ShowsConnect = github is not { Usable: true };
-        SourceText = github is { Usable: false } ? Labels.BoardGithubStale(github.LastCode) : string.Empty;
-        if (ShowsConnect)
-        {
-            SetRadar(on: false);
         }
     }
 
