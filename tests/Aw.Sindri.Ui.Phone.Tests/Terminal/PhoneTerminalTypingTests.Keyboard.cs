@@ -158,7 +158,10 @@ public sealed partial class PhoneTerminalTypingTests
 
             window.KeyTextInput(new string('a', 300_000));
 
-            var said = terminal.View.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.IsEffectivelyVisible && string.Equals(t.Text, "That is too long to paste.", StringComparison.Ordinal));
+            // why: the sentence is on the screen, and has its size, one layout pass after the paste
+            TextBlock[] Said() => [.. terminal.View.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible && string.Equals(t.Text, "That is too long to paste.", StringComparison.Ordinal))];
+            await Until(() => Said().Any(static t => t.Bounds is { Width: > 0, Height: > 0 }));
+            var said = Said().Single();
             Assert.True(said.Bounds.Width >= 90 && said.Bounds.Height <= 100, string.Create(CultureInfo.InvariantCulture, $"at {width}: {said.Bounds}"));
             window.Close();
         }
