@@ -41,6 +41,7 @@ public sealed partial class GraphValidator(GraphValidationContext context)
             .Where(static r => r.IsSuccess)
             .Select(static r => r.Value)
             .ToList();
+        RerunsOnAnswer(spec, structure, loops, found);
         foreach (var node in spec.Nodes)
         {
             References(new NodeScope(node, structure, structure.Upstream(node.Id.Value), loops), found);
