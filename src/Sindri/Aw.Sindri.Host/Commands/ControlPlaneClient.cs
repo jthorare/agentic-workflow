@@ -6,6 +6,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.GetStatus;
+using Aw.Sindri.Features.LinearIssues;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -270,6 +271,7 @@ internal sealed partial class ControlPlaneClient(IControlPlaneProbe probe, JsonS
         }
 
         var error = new Error(code, Kind(status), (problem.Value.Detail ?? code) + RunningJob(code, problem.Value.Detail, problem.Value.RunningJob) + ProblemWords.Of(problem.Value));
+        error = problem.Value.Shortened is { } shortened ? error.WithExtension("shortened", LinearChangeFields.Text(shortened)) : error;
         return problem.Value.Fields is { } fields ? error.WithExtension("fields", fields) : error;
     }
 

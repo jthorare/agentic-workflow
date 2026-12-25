@@ -1,9 +1,13 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Aw.Context.Core;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Facade;
 using Aw.Context.Core.Linear;
 using Aw.Context.Core.Sources;
+using Aw.Context.Core.Sync;
+using Aw.Context.Core.Trust;
+using Aw.Context.Testing.Engine;
 using Aw.Kernel;
 
 namespace Aw.Context.Testing.Linear;
@@ -14,7 +18,7 @@ namespace Aw.Context.Testing.Linear;
 /// An unscripted write answers Applied with a view built from the input: Create makes 'ENG-1', 'ENG-2'... (see <see cref="DefaultTeamKey"/>) with the draft's fields and an id derived from the client id; Change applies the sent fields to the key's live view
 /// (or a plain one); Comment, EditComment and Attach answer the key's live view unchanged, and EditComment of a comment <see cref="SetComment"/> put on another issue answers SND-LINEAR-005. A view a Create or Change made becomes that key's live view. An unscripted <see cref="Live"/> answers SND-LINEAR-005.
 /// </summary>
-public sealed class FakeContextLinearWrites : IContextLinearWrites
+public sealed partial class FakeContextLinearWrites : IContextLinearWrites
 {
     private static readonly DateTimeOffset _updatedAt = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private readonly Lock _gate = new();
@@ -24,6 +28,9 @@ public sealed class FakeContextLinearWrites : IContextLinearWrites
     private readonly Dictionary<ExternalId, LinearIssueKey> _comments = [];
     private LinearWriteKeyStatus _keyStatus = new LinearWriteKeyResolves();
     private int _created;
+
+    /// <summary>The clean <see cref="AsStored"/> puts a markdown link's text through; a test of a whole host sets the host's own.</summary>
+    public Scrubbers Scrubbers { get; set; } = new FakeScrubberFactory().For([]).Value;
 
     /// <summary>The team key of issues the fake creates.</summary>
     public string DefaultTeamKey { get; init; } = "ENG";
@@ -140,6 +147,23 @@ public sealed class FakeContextLinearWrites : IContextLinearWrites
             return ValueTask.FromResult(_live.TryGetValue(key, out var answer) ? answer : LinearHubErrors.IssueNotFound.With($"No issue {key} in your teams"));
         }
     }
+
+    /// <inheritdoc />
+    public Result<LinearIssueView> AsStored(LinearIssueView live, ContextScope scope)
+    {
+        ArgumentNullException.ThrowIfNull(live);
+        if (Refuse(scope) is { } refused)
+        {
+            return refused;
+        }
+
+        var description = live.Description is { } text ? Link.Replace(text, "${text}") : null;
+        var (title, stored) = RecordBatches.StoredIssue(Link.Replace(live.Title, "${text}"), description, "linear:issue/" + live.Id.Value, Scrubbers);
+        return live with { Title = title, Description = stored };
+    }
+
+    [GeneratedRegex(@"\[(?<text>[^\]]*)\]\([^)]*\)", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Link { get; }
 
     /// <inheritdoc />
     public ValueTask<Result<LinearWriteKeyStatus>> WriteKeyStatus(ContextScope scope, CancellationToken cancellationToken)

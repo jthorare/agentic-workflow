@@ -90,6 +90,22 @@ public static class RecordBatches
         return (Title(cleaned, blocked, withheld), Description(description, blocked, scrubbers));
     }
 
+    /// <summary>A Linear issue's title and description as a write-through stores them, for a caller that shows Linear's live issue where only the stored copy's cleaning may be seen.</summary>
+    /// <param name="title">The title as Linear has it.</param>
+    /// <param name="description">The description as Linear has it, or null.</param>
+    /// <param name="withheld">The title a withheld record keeps: its key.</param>
+    /// <param name="scrubbers">The call's scrubbers.</param>
+    /// <returns>The stored title and description. When the clean blocks either one, the title is <paramref name="withheld"/> and a description is <see cref="WithheldComment"/>.</returns>
+    public static (string Title, string? Description) StoredIssue(string title, string? description, string withheld, Scrubbers scrubbers)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        ArgumentNullException.ThrowIfNull(scrubbers);
+        var cleaned = scrubbers.Ingest.Clean(title, singleLine: true);
+        var blocked = cleaned.Blocked || (description is { Length: > 0 } && scrubbers.Ingest.Clean(description, singleLine: false).Blocked);
+        var stored = description is { Length: > 0 } raw ? blocked ? WithheldComment : CleanDescription(raw, scrubbers) : null;
+        return (Title(cleaned, blocked, withheld), stored);
+    }
+
     private static string Title(ScrubbedField title, bool blocked, string withheld) => blocked ? withheld : UntrustedFence.Cap(title.Text);
 
     // why: only doc records of the two doc feeds are itemized (spec 2026-11-04 §5.3); the library feed does not exist yet, its id is matched here so it works the day it lands

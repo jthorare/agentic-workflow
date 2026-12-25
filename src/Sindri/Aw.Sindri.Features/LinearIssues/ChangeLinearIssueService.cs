@@ -13,7 +13,7 @@ namespace Aw.Sindri.Features.LinearIssues;
 
 /// <summary>
 /// Edits a stored Linear issue (Linear hub spec 2026-11-04 §3, §5.3, D6), in this order: the write gate (the write key, a picked team); the set fields read and every id checked against the team's stored lookups
-/// (SND-LINEAR-006, nothing is sent); Linear's live read; a change Linear already holds is applied with nothing sent; a field Linear changed since the sheet opened is a conflict with nothing sent (line endings, and a title's runs of spaces, aside: <see cref="LinearStoredCopy"/>); then Context's Change.
+/// (SND-LINEAR-006, nothing is sent); Linear's live read; a change Linear already holds is applied with nothing sent; a field Linear changed since the sheet opened is a conflict with nothing sent (line endings, and a title's runs of spaces, aside: <see cref="LinearStoredCopy"/>; an agent session's conflict: <see cref="LinearShownConflict"/>); then Context's Change.
 /// What Context answers is the ending: applied (the stored issue is re-read for the answer), applied but stored late (the same, with SND-LINEAR-013 and Linear's fields laid over the stored ones, as for a change Linear already held), unknown (SND-LINEAR-011, the one re-read already ran) or its error.
 /// An edit Linear took is 'applied' even when its ledger event failed: the answer then carries that error's code as its warning (#5485).
 /// </summary>
@@ -59,7 +59,7 @@ internal sealed class ChangeLinearIssueService(
 
         var differing = Conflicts(edit.Live, edit.Opened);
         return differing.Count > 0
-            ? await Conflict(key, edit.Live, differing, cancellationToken).ConfigureAwait(false)
+            ? await Conflict(key, edit, differing, request.Cleaned, cancellationToken).ConfigureAwait(false)
             : await Send(key, edit, cancellationToken).ConfigureAwait(false);
     }
 
@@ -218,7 +218,7 @@ internal sealed class ChangeLinearIssueService(
     private async ValueTask<GetLinearIssueResponse> Ahead(LinearIssueKey key, GetLinearIssueResponse stored, Newer newer, CancellationToken cancellationToken)
     {
         var team = await lookups.LookupsForWrite(key.Team, cancellationToken).ConfigureAwait(false);
-        var now = Overlay(stored, newer.Linear, team.IsError ? null : team.Value);
+        var now = LinearLiveOverlay.On(stored, newer.Linear, team.IsError ? null : team.Value);
         return now with
         {
             Title = Sends(newer, LinearChangeFields.Title) ? now.Title : stored.Title,
@@ -229,7 +229,7 @@ internal sealed class ChangeLinearIssueService(
     private static bool Sends(Newer newer, string field) => newer.Set.Any(f => string.Equals(f.Key, field, StringComparison.Ordinal));
 
     // why: the stored copy may be older than Linear's, so the conflict carries the stored issue with the fields Linear has now laid over it (names from the team's lookups)
-    private async ValueTask<Result<LinearChangeResult>> Conflict(LinearIssueKey key, LinearIssueView live, List<LinearFieldConflict> fields, CancellationToken cancellationToken)
+    private async ValueTask<Result<LinearChangeResult>> Conflict(LinearIssueKey key, Edit edit, List<LinearFieldConflict> fields, bool clean, CancellationToken cancellationToken)
     {
         var stored = await reread.Handle(new GetLinearIssueRequest(key.ToString()), cancellationToken).ConfigureAwait(false);
         var team = await lookups.LookupsForWrite(key.Team, cancellationToken).ConfigureAwait(false);
@@ -238,42 +238,22 @@ internal sealed class ChangeLinearIssueService(
             return stored.IsError ? stored.Error : team.Error;
         }
 
-        return new LinearChangeResult(Applied: null, new LinearChangeConflict(live.UpdatedAt, fields, Overlay(stored.Value, live, team.Value), LinearStoredCopy.LeftOut(fields, stored.Value, live)));
+        var shown = LinearShownConflict.Raw(edit.Live, fields);
+        if (clean)
+        {
+            var cleaned = writes.AsStored(edit.Live, edit.Owner);
+            if (cleaned.IsError)
+            {
+                return cleaned.Error;
+            }
+
+            shown = LinearShownConflict.Cleaned(edit.Live, cleaned.Value, fields);
+        }
+
+        var issue = LinearLiveOverlay.On(stored.Value, shown.Linear, team.Value);
+        var leftOut = LinearStoredCopy.LeftOut(fields, stored.Value, edit.Live);
+        return new LinearChangeResult(Applied: null, new LinearChangeConflict(edit.Live.UpdatedAt, shown.Fields, issue, leftOut, shown.Shortened));
     }
-
-    private static GetLinearIssueResponse Overlay(GetLinearIssueResponse stored, LinearIssueView live, LinearLookupsResponse? team) => stored with
-    {
-        Title = live.Title,
-        Description = live.Description ?? string.Empty,
-        State = StateOf(stored, live, team),
-        Priority = live.Priority,
-        Assignee = AssigneeOf(stored, live, team),
-        Project = ProjectOf(stored, live),
-        Cycle = CycleOf(stored, live, team),
-        Labels = [.. live.LabelIds.Select(id => LabelOf(stored, id.Value, team))],
-        UpdatedAt = live.UpdatedAt,
-    };
-
-    private static LinearPersonView? AssigneeOf(GetLinearIssueResponse stored, LinearIssueView live, LinearLookupsResponse? team) =>
-        live.AssigneeId is not { } who ? null
-            : stored.Assignee is { } known && known.Id == who.Value ? known
-            : new LinearPersonView(who.Value, team?.Members.FirstOrDefault(m => m.Uuid == who.Value)?.Name ?? who.Value);
-
-    private static LinearCycleView? CycleOf(GetLinearIssueResponse stored, LinearIssueView live, LinearLookupsResponse? team) =>
-        live.CycleId is not { } cycle ? null
-            : stored.Cycle is { } known && known.Id == cycle.Value ? known
-            : team?.Cycles.Where(c => c.Uuid == cycle.Value).Select(static c => new LinearCycleView(c.Uuid, c.Number, c.Name)).FirstOrDefault();
-
-    private static LinearNamedView? ProjectOf(GetLinearIssueResponse stored, LinearIssueView live) =>
-        live.ProjectId is not { } project ? null : stored.Project is { } known && known.Id == project.Value ? known : new LinearNamedView(project.Value, project.Value);
-
-    private static LinearStateView StateOf(GetLinearIssueResponse stored, LinearIssueView live, LinearLookupsResponse? team) =>
-        team?.States.FirstOrDefault(s => s.Uuid == live.StateId.Value) is { } state ? new LinearStateView(state.Uuid, state.Name, state.Type) : new LinearStateView(live.StateId.Value, live.StateName, stored.State.Type);
-
-    private static LinearLabelView LabelOf(GetLinearIssueResponse stored, string id, LinearLookupsResponse? team) =>
-        stored.Labels.FirstOrDefault(l => l.Id == id)
-        ?? team?.Labels.Where(l => l.Uuid == id).Select(static l => new LinearLabelView(l.Uuid, l.Name, l.Color)).FirstOrDefault()
-        ?? new LinearLabelView(id, id, Color: null);
 
     private static Error NoAnswer(LinearIssueKey key) =>
         LinearHubErrors.NoAnswer.With($"Linear didn't confirm the change to {key}, and the re-read couldn't tell (fix: retry; the same edit is safe to send twice)").WithExtension("outcome", LinearChangeFields.Text("unknown"));

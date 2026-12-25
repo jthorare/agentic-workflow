@@ -70,11 +70,29 @@ public abstract class ContextLinearWritesContract<TWrites>
     private ContextScope Scope(ContextCallerKind kind) =>
         new(kind == ContextCallerKind.Human ? HumanSettings : null, [], new ContextCaller(kind, kind == ContextCallerKind.Session ? ContextRepoName.From("split-panes") : null, ContextClient.Cli));
 
+    private LinearIssueView Raw() =>
+        new(ExternalId.From("11111111-1111-1111-1111-111111111111"), IssueKey, "ENG", "Retry [budget](https://example.com/b)", "Read the [plan](https://example.com/p) first.<!-- draft -->", ExternalId.From("state-1"), "Todo",
+            AssigneeId: null, Priority: 1, Estimate: null, CycleId: null, ProjectId: null, ParentId: null, [], new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+
     private LinearIssueDraft Draft(string title = "A title", string? description = null) => new(TeamId, title, description);
 
     private static LinearIssueChange ChangeTitle(string title) => new(Title: LinearFieldChange.Set(title));
 
     private static LinearIssueChange ChangeDescription(string? description) => new(Description: LinearFieldChange.Set<string?>(description));
+
+    /// <summary>A live issue reads as the feed would store it: a link keeps its text in the title and the description, a comment goes, and nothing else changes.</summary>
+    [Fact]
+    public void A_live_issue_as_stored_has_its_title_and_description_cleaned()
+    {
+        var writes = Create();
+        var raw = Raw();
+
+        var stored = ContractCheck.Ok(_owner, writes.AsStored(raw, Scope(ContextCallerKind.Human)));
+
+        ContractCheck.That(_owner, stored == raw with { Title = "Retry budget", Description = "Read the plan first." }, "the title and the description are cleaned and nothing else changes");
+        ContractCheck.That(_owner, ContractCheck.Ok(_owner, writes.AsStored(raw with { Description = null }, Scope(ContextCallerKind.Human))).Description is null, "no description stays none");
+        ContractCheck.That(_owner, Sent(writes) == 0, "reading an issue as stored sent nothing");
+    }
 
     /// <summary>A session is refused on every method, and nothing is sent.</summary>
     /// <returns>A task.</returns>
@@ -86,6 +104,7 @@ public abstract class ContextLinearWritesContract<TWrites>
         var ct = CancellationToken.None;
 
         ContractCheck.Fails(_owner, await writes.Live(IssueKey, session, ct), "SND-CONTEXT-020");
+        ContractCheck.Fails(_owner, writes.AsStored(Raw(), session), "SND-CONTEXT-020");
         ContractCheck.Fails(_owner, await writes.WriteKeyStatus(session, ct), "SND-CONTEXT-020");
         ContractCheck.Fails(_owner, await writes.Create(Draft(), _clientId, session, ct), "SND-CONTEXT-020");
         ContractCheck.Fails(_owner, await writes.Change(IssueKey, ChangeTitle("New"), session, ct), "SND-CONTEXT-020");

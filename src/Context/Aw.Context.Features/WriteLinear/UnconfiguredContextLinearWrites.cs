@@ -12,6 +12,8 @@ internal sealed class UnconfiguredContextLinearWrites : IContextLinearWrites
 {
     public ValueTask<Result<LinearIssueView>> Live(LinearIssueKey key, ContextScope scope, CancellationToken cancellationToken) => ValueTask.FromResult(Unwired<LinearIssueView>(scope));
 
+    public Result<LinearIssueView> AsStored(LinearIssueView live, ContextScope scope) => Unwired<LinearIssueView>(scope);
+
     public ValueTask<Result<LinearWriteKeyStatus>> WriteKeyStatus(ContextScope scope, CancellationToken cancellationToken) => ValueTask.FromResult(Unwired<LinearWriteKeyStatus>(scope));
 
     public ValueTask<Result<LinearWriteOutcome>> Create(LinearIssueDraft draft, LinearClientId clientId, ContextScope scope, CancellationToken cancellationToken) => ValueTask.FromResult(Unwired<LinearWriteOutcome>(scope));

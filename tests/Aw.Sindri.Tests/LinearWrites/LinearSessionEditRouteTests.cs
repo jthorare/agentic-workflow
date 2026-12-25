@@ -88,11 +88,11 @@ public sealed class LinearSessionEditRouteTests
         Assert.DoesNotContain(writes.Calls, static c => c.Method == "Change");
     }
 
-    // nobody edited the issue, but the copy a session read has no link address: the first send must not delete it, the second replaces it knowingly
+    // nobody edited the issue, but the copy a session reads has no link address, so sending would delete it: the edit is made in Linear
     [Theory(Timeout = 30_000), Trait("Lane", "integration")]
     [InlineData("--title", "New title")]
     [InlineData("--description", "New words")]
-    public async Task A_sessions_linear_edit_of_text_with_a_link_shows_linears_text_and_sends_the_second_time(string flag, string value)
+    public async Task A_sessions_linear_edit_of_text_with_a_link_shows_the_copy_without_the_address_and_sends_nothing(string flag, string value)
     {
         var writes = Writes(LinkedTitle, LinkedDescription);
         await using var host = await Start(writes, TestContext.Current.CancellationToken, LinkedDescription, LinkedTitle);
@@ -100,16 +100,30 @@ public sealed class LinearSessionEditRouteTests
         var (code, stdout, stderr) = await EditAsSession(host, flag, value, TestContext.Current.CancellationToken);
 
         Assert.Equal((1, string.Empty), (code, stdout));
-        Assert.StartsWith("SND-LINEAR-409 ENG-12: Linear's " + flag[2..] + " holds more than the text you edited", stderr, StringComparison.Ordinal);
-        Assert.Contains(Fenced(flag == "--title" ? LinkedTitle : LinkedDescription), stderr, StringComparison.Ordinal);
+        Assert.StartsWith($"SND-LINEAR-409 ENG-12: nothing was sent; the {flag[2..]} shown here is Sindri's copy", stderr, StringComparison.Ordinal);
+        Assert.Contains("edit it in Linear", stderr, StringComparison.Ordinal);
+        Assert.DoesNotContain("example.com", stderr, StringComparison.Ordinal);
+        Assert.DoesNotContain("--over", stderr, StringComparison.Ordinal);
         Assert.DoesNotContain(writes.Calls, static c => c.Method == "Change");
+    }
 
-        await ViewScenarios.CatchUp(host, TestContext.Current.CancellationToken);   // why: no projector runs here, and the second edit reads after the first one's events
-        var again = await EditAsSession(host, flag, value, TestContext.Current.CancellationToken, "--over", Over(stderr));
+    [Fact(Timeout = 30_000), Trait("Lane", "integration")]
+    public async Task A_sessions_conflict_has_linears_title_and_description_cleaned_as_the_stored_copy_is()
+    {
+        var writes = Writes(LinkedTitle, "Cap it at 9 tries. [the board](https://example.com/b)<!-- draft -->", Updated.AddMinutes(5));
+        await using var host = await Start(writes, TestContext.Current.CancellationToken);
+        const string Edit = """{"opened":{"description":"An older text"},"set":{"description":"New words"}}""";
 
-        Assert.Equal((0, "edited ENG-12\n", string.Empty), again);
-        var change = Assert.Single(writes.Calls, static c => c.Method == "Change").Change!;   // why: the fake records the fields of every Change
-        Assert.Equal(value, flag == "--title" ? change.Title.Value : change.Description.Value);
+        var answer = await host.Http.Ask(Post(Route, Edit, ItemScenarios.Session("demo")));
+
+        Assert.Equal((HttpStatusCode.Conflict, "SND-LINEAR-409"), (answer.Status, answer.Code));
+        Assert.DoesNotContain("example.com", answer.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("draft", answer.Body, StringComparison.Ordinal);
+        using var document = JsonDocument.Parse(answer.Body);
+        var (field, _, description, _) = LinearText(answer.Body);
+        Assert.Equal((description, "description"), (field, Text(document.RootElement, "shortened")));
+        Assert.Contains("Cap it at 9 tries.", field, StringComparison.Ordinal);
+        Assert.DoesNotContain(writes.Calls, static c => c.Method == "Change");
     }
 
     // the copy differs from Linear only in line endings or in a title's runs of spaces, so sending deletes nothing
@@ -225,7 +239,12 @@ public sealed class LinearSessionEditRouteTests
         var host = await GoldenHost.Start(temporary: true, token, ItemScenarios.ProfileYaml, extra: services =>
         {
             LinearWriteScenarios.Wire(services, writes);
-            _ = services.Replace(ServiceDescriptor.Singleton<ILinearIssueFacts>(p => Stored(p.GetRequiredService<IScrubberFactory>().For([]).Value, description, title)));
+            _ = services.Replace(ServiceDescriptor.Singleton<ILinearIssueFacts>(p =>
+            {
+                var scrubbers = p.GetRequiredService<IScrubberFactory>().For([]).Value;
+                writes.Scrubbers = scrubbers;   // why: the fake cleans a live issue with the host's own clean, as the real writes do
+                return Stored(scrubbers, description, title);
+            }));
         });
         await ViewScenarios.Approve(host, token);
         await ViewScenarios.CatchUp(host, token);

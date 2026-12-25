@@ -128,8 +128,8 @@ public static partial class ContextFeaturesServiceCollectionExtensions
 
     // why: Features cannot see Infrastructure, so the choice is made when the first caller asks: the real writes when both Linear ports are registered, else the unwired ones
     private static IContextLinearWrites LinearWritesOf(IServiceProvider services) =>
-        services.GetService<ILinearWrites>() is { } writes && services.GetService<ILinearLiveReads>() is { } reads
-            ? new ContextLinearWrites(writes, reads, services.GetRequiredService<ILinearWriteThrough>())
+        services.GetService<ILinearWrites>() is { } writes && services.GetService<ILinearLiveReads>() is { } reads && services.GetService<IScrubberFactory>() is { } scrubbers
+            ? new ContextLinearWrites(writes, reads, services.GetRequiredService<ILinearWriteThrough>(), scrubbers)
             : new UnconfiguredContextLinearWrites();
 
     private static IContextLinearProjectWrites LinearProjectWritesOf(IServiceProvider services) =>

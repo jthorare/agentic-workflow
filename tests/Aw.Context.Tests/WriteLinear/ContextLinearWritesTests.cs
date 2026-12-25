@@ -6,6 +6,7 @@ using Aw.Context.Core.Linear;
 using Aw.Context.Core.Sources;
 using Aw.Context.Features.LinearWriteThrough;
 using Aw.Context.Features.WriteLinear;
+using Aw.Context.Testing.Engine;
 using Aw.Kernel;
 
 namespace Aw.Context.Tests.WriteLinear;
@@ -32,7 +33,7 @@ public sealed class ContextLinearWritesTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private ContextLinearWrites Facade() => new(_writes, _reads, _through);
+    private ContextLinearWrites Facade() => new(_writes, _reads, _through, new FakeScrubberFactory());
 
     private static ContextScope Human(JsonElement? settings = null) => new(settings ?? _linear, [], new ContextCaller(ContextCallerKind.Human, Repo: null, ContextClient.Cli));
 
@@ -374,7 +375,7 @@ public sealed class ContextLinearWritesTests
     {
         _reads.Issues["ENG-12"] = Results.Success<LinearIssueView?>(View());
         _writes.Answer = View("New title");
-        var facade = new ContextLinearWrites(_writes, _reads, new ScopedLinearWriteThrough(static (_, _) => throw new InvalidOperationException("the store is gone")));
+        var facade = new ContextLinearWrites(_writes, _reads, new ScopedLinearWriteThrough(static (_, _) => throw new InvalidOperationException("the store is gone")), new FakeScrubberFactory());
 
         var result = await facade.Change(_key, Title("New title"), Human(), Ct);
 
@@ -392,7 +393,7 @@ public sealed class ContextLinearWritesTests
         {
             seen = token;
             return ValueTask.FromResult(Results.Success(new LinearWriteThroughResponse(Key: null, Written: false)));
-        }));
+        }), new FakeScrubberFactory());
 
         await cancel.CancelAsync();
         _ = await facade.Change(_key, Title("New title"), Human(), cancel.Token);

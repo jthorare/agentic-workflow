@@ -20,6 +20,12 @@ public interface IContextLinearWrites
     /// <returns>The issue as Linear has it now; SND-LINEAR-005 when there is none, 010 when Linear is unreachable; SND-CONTEXT-020 for a session.</returns>
     public ValueTask<Result<LinearIssueView>> Live(LinearIssueKey key, ContextScope scope, CancellationToken cancellationToken);
 
+    /// <summary>A live issue with its title and description as the issues feed would store them (<see cref="Sync.RecordBatches.StoredIssue"/>). Nothing is read or sent.</summary>
+    /// <param name="live">The issue as Linear has it.</param>
+    /// <param name="scope">The profile's settings and repos, and the caller.</param>
+    /// <returns>The same issue with the cleaned title and description; SND-CONTEXT-020 for a session.</returns>
+    public Result<LinearIssueView> AsStored(LinearIssueView live, ContextScope scope);
+
     /// <summary>Where the write key stands. Reads the profile and the secret store only; nothing is sent to Linear.</summary>
     /// <param name="scope">The profile's settings and repos, and the caller.</param>
     /// <param name="cancellationToken">Cancels the read.</param>

@@ -12,7 +12,7 @@ namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
 /// The way on after 'linear edit' met a conflict (#6175). The verb asks the route again with opened values Linear can't hold, so the refusal carries Linear's own title or description (fenced for a session) and nothing is
-/// written. It prints that text and a code of exactly that text. The same edit with '--over &lt;code&gt;' asks the same way first and writes only when Linear's text still has that code, with that text as the opened value.
+/// written. It prints that text and a code of exactly that text; no code when the text shown to a session has less than Linear's. The same edit with '--over &lt;code&gt;' asks the same way first and writes only when Linear's text still has that code, with that text as the opened value.
 /// </summary>
 internal static class LinearEditConflict
 {
@@ -40,7 +40,7 @@ internal static class LinearEditConflict
     public static Dictionary<string, JsonElement>? Confirmed(Error error, string code, bool hidden)
     {
         var linear = Shown(error);
-        return linear.Count == 0 || hidden || Secret(linear) || !string.Equals(Code(linear), code, StringComparison.Ordinal)
+        return linear.Count == 0 || hidden || Shortened(error) || Secret(linear) || !string.Equals(Code(linear), code, StringComparison.Ordinal)
             ? null
             : linear.ToDictionary(static f => f.Field, static f => f.Text, StringComparer.Ordinal);
     }
@@ -63,6 +63,11 @@ internal static class LinearEditConflict
             return null;
         }
 
+        if (Shortened(error))
+        {
+            return "what was shown leaves out some of Linear's text, so this edit can't be sent from here (fix: edit it in Linear)";
+        }
+
         if (hidden || Secret(linear))
         {
             return "Linear's text has a secret or a withheld part, so this edit can't be sent from here (fix: edit it in Linear)";
@@ -77,6 +82,8 @@ internal static class LinearEditConflict
 
         return help.Append("to put yours in its place, run the same edit again with --over ").Append(Code(linear)).Append(" (what yours leaves out is deleted in Linear)").ToString();
     }
+
+    private static bool Shortened(Error error) => error.Extensions?.Any(static m => string.Equals(m.Key, "shortened", StringComparison.Ordinal)) == true;
 
     private static List<(string Field, JsonElement Text)> Shown(Error error)
     {

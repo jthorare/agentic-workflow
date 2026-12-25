@@ -1,5 +1,6 @@
 using Aw.Context.Core.Sync;
 using Aw.Context.Core.Trust;
+using Aw.Sindri.Tests.ApiGoldens;
 using static Aw.Sindri.Tests.LinearWrites.LinearSessionEditRouteTests;
 
 namespace Aw.Sindri.Tests.LinearWrites;
@@ -11,12 +12,12 @@ public sealed class LinearSessionEditOverRouteTests
 
     // Linear changed after the text was shown; the second case has the store synced too, so the stored copy would match Linear
     [Theory(Timeout = 30_000), Trait("Lane", "integration")]
-    [InlineData(LinkedDescription, RetargetedDescription)]
-    [InlineData("Plain words from a later edit.", "Plain words from a later edit.")]
+    [InlineData("Cap it at 5 tries.", "Words from a later edit.")]
+    [InlineData("Words from a later edit.", "Words from a later edit.")]
     public async Task A_sessions_linear_edit_over_a_text_linear_has_changed_again_shows_the_new_text_and_sends_nothing(string stored, string live)
     {
-        var shown = Writes(Title, LinkedDescription);
-        await using var first = await Start(shown, TestContext.Current.CancellationToken, LinkedDescription);
+        var shown = Writes(Title, "Words from the first edit.", Updated.AddMinutes(1));
+        await using var first = await Start(shown, TestContext.Current.CancellationToken, "Cap it at 5 tries.");
         var (_, _, stderr) = await EditAsSession(first, "--description", "New words", TestContext.Current.CancellationToken);
         var writes = Writes(Title, live, Updated.AddMinutes(5));
         await using var host = await Start(writes, TestContext.Current.CancellationToken, stored);
@@ -29,6 +30,21 @@ public sealed class LinearSessionEditOverRouteTests
         Assert.Contains(UntrustedFence.Wrap("sindri:linear", author: null, live), again, StringComparison.Ordinal);
         Assert.NotEqual(Over(stderr), Over(again), StringComparer.Ordinal);
         Assert.DoesNotContain(writes.Calls, static c => c.Method == "Change");
+    }
+
+    [Fact(Timeout = 30_000), Trait("Lane", "integration")]
+    public async Task A_sessions_linear_edit_over_the_text_it_was_shown_reaches_linear()
+    {
+        var writes = Writes(Title, "Words from a later edit.", Updated.AddMinutes(5));
+        await using var host = await Start(writes, TestContext.Current.CancellationToken, "Cap it at 5 tries.");
+        var (_, _, stderr) = await EditAsSession(host, "--description", "New words", TestContext.Current.CancellationToken);
+        await ViewScenarios.CatchUp(host, TestContext.Current.CancellationToken);   // why: no projector runs here, and the second edit reads after the first one's events
+
+        var again = await EditAsSession(host, "--description", "New words", TestContext.Current.CancellationToken, "--over", Over(stderr));
+
+        Assert.Equal((0, "edited ENG-12\n", string.Empty), again);
+        var change = Assert.Single(writes.Calls, static c => c.Method == "Change").Change!;   // why: the fake records the fields of every Change
+        Assert.Equal("New words", change.Description.Value);
     }
 
     // a token the copy marks, one the clean finds only after it drops a comment, one inside a link address and a quoted one inside a comment: the last two leave no mark

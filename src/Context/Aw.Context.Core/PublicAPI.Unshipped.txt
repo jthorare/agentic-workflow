@@ -13009,3 +13009,5 @@ override Aw.Context.Core.Linear.LinearProjectWriteConflict.ToString() -> string!
 override sealed Aw.Context.Core.Linear.LinearProjectWriteConflict.Equals(Aw.Context.Core.Linear.LinearProjectWriteOutcome? other) -> bool
 static Aw.Context.Core.Linear.LinearProjectWriteConflict.operator !=(Aw.Context.Core.Linear.LinearProjectWriteConflict? left, Aw.Context.Core.Linear.LinearProjectWriteConflict? right) -> bool
 static Aw.Context.Core.Linear.LinearProjectWriteConflict.operator ==(Aw.Context.Core.Linear.LinearProjectWriteConflict? left, Aw.Context.Core.Linear.LinearProjectWriteConflict? right) -> bool
+Aw.Context.Core.Facade.IContextLinearWrites.AsStored(Aw.Context.Core.Linear.LinearIssueView! live, Aw.Context.Core.Engine.ContextScope! scope) -> Aw.Kernel.Result<Aw.Context.Core.Linear.LinearIssueView!>!
+static Aw.Context.Core.Sync.RecordBatches.StoredIssue(string! title, string? description, string! withheld, Aw.Context.Core.Trust.Scrubbers! scrubbers) -> (string! Title, string? Description)

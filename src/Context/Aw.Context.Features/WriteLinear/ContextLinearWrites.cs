@@ -3,6 +3,8 @@ using Aw.Context.Core.Engine;
 using Aw.Context.Core.Facade;
 using Aw.Context.Core.Linear;
 using Aw.Context.Core.Sources;
+using Aw.Context.Core.Sync;
+using Aw.Context.Core.Trust;
 using Aw.Kernel;
 
 namespace Aw.Context.Features.WriteLinear;
@@ -17,13 +19,29 @@ namespace Aw.Context.Features.WriteLinear;
 /// <param name="writes">The mutations, sent with the write key.</param>
 /// <param name="reads">The live reads, sent with the read key.</param>
 /// <param name="through">The write-through into the store.</param>
-internal sealed class ContextLinearWrites(ILinearWrites writes, ILinearLiveReads reads, ILinearWriteThrough through) : IContextLinearWrites
+/// <param name="scrubbers">Builds the ingest clean <see cref="AsStored"/> uses, with the profile's extra patterns.</param>
+internal sealed class ContextLinearWrites(ILinearWrites writes, ILinearLiveReads reads, ILinearWriteThrough through, IScrubberFactory scrubbers) : IContextLinearWrites
 {
     /// <inheritdoc />
     public ValueTask<Result<LinearIssueView>> Live(LinearIssueKey key, ContextScope scope, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(key);
         return LinearWritePipeline.Live(scope, settings => reads.Issue(settings, key.ToString(), cancellationToken), Missing(key));
+    }
+
+    /// <inheritdoc />
+    public Result<LinearIssueView> AsStored(LinearIssueView live, ContextScope scope)
+    {
+        ArgumentNullException.ThrowIfNull(live);
+        var settings = LinearWritePipeline.Read(scope);
+        var made = settings.IsError ? settings.Error : scrubbers.For(settings.Value.ExtraPatterns);
+        if (made.IsError)
+        {
+            return made.Error;
+        }
+
+        var (title, description) = RecordBatches.StoredIssue(live.Title, live.Description, LinearRecordKeys.Issue(live.Id)?.Value ?? live.Id.Value, made.Value);
+        return live with { Title = title, Description = description };
     }
 
     /// <inheritdoc />

@@ -10,4 +10,5 @@ namespace Aw.Sindri.Host;
 /// <param name="Building">The 'building' extension of the whole map's "no map yet" answer while a map build runs, else null.</param>
 /// <param name="NoMap">The 'noMap' extension of the whole map's "no map yet" answer, else null.</param>
 /// <param name="Fields">The 'fields' extension of a Linear edit's 409, else null.</param>
-internal sealed record ApiProblem(string? Title, string? Detail, int? Status, string? RunningJob = null, ApiProblemBuilding? Building = null, ApiProblemNoMap? NoMap = null, JsonElement? Fields = null);
+/// <param name="Shortened">The 'shortened' extension of a Linear edit's 409 (the fields shown with less than Linear's text), else null.</param>
+internal sealed record ApiProblem(string? Title, string? Detail, int? Status, string? RunningJob = null, ApiProblemBuilding? Building = null, ApiProblemNoMap? NoMap = null, JsonElement? Fields = null, string? Shortened = null);
