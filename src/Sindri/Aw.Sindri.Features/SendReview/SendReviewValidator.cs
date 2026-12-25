@@ -44,5 +44,5 @@ internal sealed class SendReviewValidator : IValidator<SendReviewRequest>
     }
 
     private static bool Sound(SendReviewComment comment) =>
-        comment is { Line: >= 1, Path: { Length: > 0 and <= MaxPath }, Body.Length: <= MaxText } && !string.IsNullOrWhiteSpace(comment.Body) && !comment.Path.Any(char.IsControl);
+        comment is { Line: >= 1, Path.Length: > 0 and <= MaxPath, Body.Length: <= MaxText } && !string.IsNullOrWhiteSpace(comment.Body) && !comment.Path.Any(char.IsControl);
 }
