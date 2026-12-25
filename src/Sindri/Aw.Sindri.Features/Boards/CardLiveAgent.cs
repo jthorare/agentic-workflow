@@ -29,6 +29,11 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
             return await NoTerminal(card, clean, target.Error, cancellationToken).ConfigureAwait(false);
         }
 
+        if (clean.Payload.Length == 0)
+        {
+            return await Nothing(card, clean, target, cancellationToken).ConfigureAwait(false);
+        }
+
         // why: only the owner's or the phone's text answers an open question (CardSeat, NoStrayAnswer); every other text waits behind it
         if (target.Value.Terminal is null && FromPerson(message.Source))
         {
@@ -53,11 +58,40 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
         return now.IsError ? now.Error : await Answer(now.Value ?? kept.Value.Wake, (target.Terminal, waits), cancellationToken).ConfigureAwait(false);
     }
 
-    public ValueTask<Result<CardAgentTold>> Told(CardWake wake, CancellationToken cancellationToken)
+    public async ValueTask<Result<CardAgentTold>> Told(CardWake wake, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(wake);
-        return Answer(wake, (Seat: null, CardWakeSentences.Waiting), cancellationToken);
+        var opened = first is null ? Results.Success(value: false) : await first.Opened(wake, cancellationToken).ConfigureAwait(false);
+        var told = opened.IsError ? opened.Error : await Answer(wake, (Seat: null, CardWakeSentences.Waiting), cancellationToken).ConfigureAwait(false);
+        return told.IsError ? told.Error : told.Value with { Started = opened.Value };
     }
+
+    public async ValueTask<Result<bool>> Never(BoardCardDetail card, CancellationToken cancellationToken) =>
+        first is not null && await first.Never(card, cancellationToken).ConfigureAwait(false) is var never
+            ? never
+            : Results.Success(value: false);
+
+    // why: no text says nothing to an agent that is there, so the answer names it; without one only a first start has something to say
+    private async ValueTask<Result<CardAgentTold>> Nothing(BoardCardDetail card, NewCardWake message, Result<CardReplyTarget> target, CancellationToken cancellationToken)
+    {
+        if (target.IsSuccess && target.Value.Terminal is { } live)
+        {
+            return CardFirstAgent.Same(message, live.Value);
+        }
+
+        var started = await First(card, message, cancellationToken).ConfigureAwait(false);
+        if (started.IsError)
+        {
+            return started.Error;
+        }
+
+        return started.Value is { } told ? told : SindriErrors.InvalidInput.With("text needs 1 to 4,000 characters; nothing was sent");
+    }
+
+    private async ValueTask<Result<CardAgentTold?>> First(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken) =>
+        first is null || !message.MayStart
+            ? Results.Success<CardAgentTold?>(value: null)
+            : await first.Tell(card, message, scrubber.Scrub, cancellationToken).ConfigureAwait(false);
 
     public async ValueTask<Result<bool>> Has(BoardCardDetail card, LaunchId launch, CancellationToken cancellationToken)
     {
@@ -108,7 +142,13 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
 
         if (found.Value is not { } conversation)
         {
-            return SindriErrors.WakeNotBuilt.With("No agent of this card runs, and continuing a workflow step's agent or starting a new one is not built yet; nothing was sent or started");
+            var started = await First(card, message, cancellationToken).ConfigureAwait(false);
+            if (started.IsError)
+            {
+                return started.Error;
+            }
+
+            return started.Value is { } told ? told : SindriErrors.WakeNotBuilt.With("No agent of this card runs, and bringing this one back is not built yet; nothing was sent or started");
         }
 
         // why: a person's message is for the agent they saw, so it is aimed at it: only a launch that continues that conversation takes it

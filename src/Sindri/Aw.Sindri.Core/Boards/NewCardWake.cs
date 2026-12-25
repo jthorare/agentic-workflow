@@ -19,4 +19,7 @@ public sealed record NewCardWake(BoardCardId Card, string Request, string Hash, 
 
     /// <summary>The repo a person named for a card that has none, for its first agent. Not stored.</summary>
     public string? Repo { get; init; }
+
+    /// <summary>Whether the caller may start a card's first agent: the owner, the paired phone or an agent session. Not stored.</summary>
+    public bool MayStart { get; init; }
 }

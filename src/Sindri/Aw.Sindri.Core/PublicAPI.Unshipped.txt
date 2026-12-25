@@ -33380,3 +33380,6 @@ Aw.Sindri.Core.Events.ItemOpenRequested.Say.init -> void
 Aw.Sindri.Core.Launch.LaunchRequest.Opening.get -> string?
 Aw.Sindri.Core.Launch.LaunchRequest.Opening.init -> void
 static readonly Aw.Sindri.Core.SindriErrors.WakeNoRepo -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Boards.NewCardWake.MayStart.get -> bool
+Aw.Sindri.Core.Boards.NewCardWake.MayStart.init -> void
+Aw.Sindri.Core.Boards.ICardLiveAgent.Never(Aw.Sindri.Core.Boards.BoardCardDetail! card, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>>
