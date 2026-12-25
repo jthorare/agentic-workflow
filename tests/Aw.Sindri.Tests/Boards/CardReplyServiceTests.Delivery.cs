@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
-using Aw.Kernel.Testing;
+using Aw.Sindri.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Features.WakeCardAgent;
@@ -17,7 +17,7 @@ public sealed partial class CardReplyServiceTests
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
-        w.Files.Reporting.Add(_launch);
+        _ = w.Files.Reporting.Add(_launch);
 
         var first = await w.Reply(First, Line, _queued);
         var older = await w.Reply(Second, "later");
@@ -124,7 +124,7 @@ public sealed partial class CardReplyServiceTests
 
         public async Task Keep(string id)
         {
-            Files.Reporting.Add(_launch);
+            _ = Files.Reporting.Add(_launch);
             var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Line)));
             _ = await Wakes.Add(new NewCardWake(_card, id, hash, Line, "owner") { Actor = "human:cli" }, Token);
         }

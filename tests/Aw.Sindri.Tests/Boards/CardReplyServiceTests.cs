@@ -265,7 +265,7 @@ public sealed partial class CardReplyServiceTests : IDisposable
             var targets = new CardReplyTargets(views, null!, reader, slice.Events, terminal);
             var wakes = new SqliteCardWakes(database);
             var files = new FakeLaunchFiles();
-            var replies = new ReplyToCardService(new OneCard(), targets, new CardReplySender(null!, terminal), records, slice.Callers, wakes, files);
+            var replies = new ReplyToCardService(new OneCard(), targets, new CardReplySender(null!, terminal), records, slice.Callers, wakes, new CardReplyQueue(wakes, files, slice.Callers));
             var delivery = new CardWakeDelivery(new CardWakePorts(wakes, new CardWakeHistory(ledger, slice.Events, new PassThroughScrubber(), slice.Held), new OneCard(), files, terminal), targets, new CardWakeTurns(), slice.Clock);
             return new World(slice, ledger, terminal, targets, replies, new ReleaseCardReplyService(records, wakes, slice.Callers), wakes, files, delivery);
         }

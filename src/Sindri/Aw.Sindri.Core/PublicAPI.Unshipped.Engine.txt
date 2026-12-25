@@ -277,4 +277,4 @@ Aw.Sindri.Core.Boards.ICardWakeHistory.Record(Aw.Sindri.Core.Boards.CardWake! wa
 Aw.Sindri.Core.Boards.ICardWakeDelivery
 Aw.Sindri.Core.Boards.ICardWakeDelivery.Start(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Boards.ICardWakeDelivery.Pass(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
-Aw.Sindri.Core.Launches.ILaunchFiles.ReportsTurnEnds(Aw.Sindri.Core.Ids.LaunchId launch) -> bool
+Aw.Sindri.Core.Launches.ILaunchFiles.ReportsTurnEnds(Aw.Sindri.Core.Launch.LaunchId launch) -> bool

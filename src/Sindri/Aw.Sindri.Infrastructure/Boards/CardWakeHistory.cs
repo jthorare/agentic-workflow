@@ -4,13 +4,13 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Lease;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Infrastructure.Ledger;
-using Aw.Redaction;
 
 namespace Aw.Sindri.Infrastructure.Boards;
 
 /// <summary>The history line of a delivered message is the same 'board.card.replied' event, under the same key, as a reply sent at once.</summary>
-internal sealed class CardWakeHistory(SqliteLedger ledger, EventFactory events, IScrubber scrubber, HeldLease held) : ICardWakeHistory
+internal sealed class CardWakeHistory(SqliteLedger ledger, EventFactory events, ITextScrubber scrubber, HeldLease held) : ICardWakeHistory
 {
     private const string Route = "terminal";
 

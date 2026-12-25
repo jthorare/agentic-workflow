@@ -1,12 +1,9 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Features.Boards;
-
-/// <summary>What the delivery reads and writes.</summary>
-internal sealed record CardWakePorts(ICardWakes Wakes, ICardWakeHistory History, IBoardCards Cards, ILaunchFiles Files, ICardReplyTerminal Terminal);
 
 /// <summary>
 /// Types a waiting message into the card's agent when its turn has ended (issue 6030). The message is marked before it is typed: after a stop in
@@ -96,14 +93,18 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
 
         // a card with no agent, or one that asks through its run, keeps the message
         var target = await targets.Resolve(detail, cancellationToken).ConfigureAwait(false);
-        if (target.IsError || target.Value.Terminal is not { } launch || !ports.Files.ReportsTurnEnds(launch) || ports.Files.TakenOver(launch))
+        return target.IsError || target.Value.Terminal is not { } launch || EndedTurn(launch) is not { } turn ? none : (launch, turn);
+    }
+
+    // the turn that takes a message now, or null: a session a person holds is left alone
+    private DateTimeOffset? EndedTurn(LaunchId launch)
+    {
+        if (!ports.Files.ReportsTurnEnds(launch) || ports.Files.TakenOver(launch))
         {
-            return none;
+            return null;
         }
 
-        return (ports.Files.TurnEndedAt(launch) ?? ports.Files.TurnFailedAt(launch)) is { } turn && turns.Due(launch, turn, clock.GetUtcNow())
-            ? (launch, turn)
-            : none;
+        return (ports.Files.TurnEndedAt(launch) ?? ports.Files.TurnFailedAt(launch)) is { } turn && turns.Due(launch, turn, clock.GetUtcNow()) ? turn : null;
     }
 
     // why: no cancellation from here on: a caller that stops must not turn a delivery into an unknown one
