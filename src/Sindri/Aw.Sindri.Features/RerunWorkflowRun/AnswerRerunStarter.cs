@@ -43,7 +43,9 @@ internal sealed class AnswerRerunStarter(ICommandGate gate, IWorkflowRunStore ru
 
         // why: the new run asks again; were any caller's answer enough, an agent that answers the same way would spend a run each round with no end
         var phone = Phone(due.By);
-        if (phone is null && !due.By.StartsWith("human:", StringComparison.Ordinal))
+        // the home Mate is an agent, though its actor reads as a person's
+        var person = due.By.StartsWith("human:", StringComparison.Ordinal) && !string.Equals(due.By, "human:mate", StringComparison.Ordinal);
+        if (phone is null && !person)
         {
             return await Note(due, "no new run starts by itself", $"Only a person's answer starts one. To start it, run: {Command(due)}", cancellationToken).ConfigureAwait(false);
         }
