@@ -34,6 +34,9 @@ internal sealed class LateSources : IProcessTable, IUnixSockets, ITmuxServers, I
     /// <summary>Spends a part of the pass, on the fake clock, in every read of a process's open files.</summary>
     public Action<int>? OpeningFiles { get; set; }
 
+    /// <summary>Every read about one process answers nothing, as a failed lsof or sysctl does on macOS.</summary>
+    public bool Blind { get; set; }
+
     /// <summary>Makes reads of one source wait, for one process when <paramref name="pid"/> is given, after letting <paramref name="skip"/> of them through.</summary>
     public void Stick(string source, int? pid = null, int skip = 0)
     {
@@ -61,13 +64,13 @@ internal sealed class LateSources : IProcessTable, IUnixSockets, ITmuxServers, I
     public IReadOnlyDictionary<string, string> Environment(int pid)
     {
         Wait("environment", pid);
-        return Table.Environment(pid);
+        return Blind ? new Dictionary<string, string>(StringComparer.Ordinal) : Table.Environment(pid);
     }
 
     public string? Cwd(int pid)
     {
         Wait("cwd", pid);
-        return Table.Cwd(pid);
+        return Blind ? null : Table.Cwd(pid);
     }
 
     public IReadOnlyList<string> OpenFiles(int pid)
@@ -75,7 +78,7 @@ internal sealed class LateSources : IProcessTable, IUnixSockets, ITmuxServers, I
         FileReads[pid] = FileReads.GetValueOrDefault(pid) + 1;
         OpeningFiles?.Invoke(pid);
         Wait("open-files", pid);
-        return Table.OpenFiles(pid);
+        return Blind ? [] : Table.OpenFiles(pid);
     }
 
     IReadOnlyDictionary<long, string> IUnixSockets.Read()

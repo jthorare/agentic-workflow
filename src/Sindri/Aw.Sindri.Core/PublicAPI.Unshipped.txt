@@ -33341,3 +33341,7 @@ Aw.Sindri.Core.Graph.Runs.GraphAnswer.Note.init -> void
 Aw.Sindri.Core.Events.WorkflowAnsweredPayload.Note.get -> string?
 Aw.Sindri.Core.Events.WorkflowAnsweredPayload.Note.init -> void
 const Aw.Sindri.Core.Answers.QuestionDelivery.NoteMax = 16000 -> int
+Aw.Sindri.Core.Sessions.TmuxFacts.ServerPid.get -> int?
+Aw.Sindri.Core.Sessions.TmuxFacts.ServerPid.init -> void
+Aw.Sindri.Core.Launch.TerminalTarget.ServerPid.get -> int?
+Aw.Sindri.Core.Launch.TerminalTarget.ServerPid.init -> void

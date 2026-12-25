@@ -180,4 +180,15 @@ public sealed class HostRulesTests
         Assert.Null(HostChain.Classify([helper], [], allowTmux: true));
         Assert.Null(HostChain.Classify([macServer], [], allowTmux: false));
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_pane_that_only_the_record_names_carries_the_server_of_the_process_chain()
+    {
+        ProcessEntry[] table = [SessionData.Proc(400, 1, "tmux: server"), SessionData.Proc(410, 400, "claude", argv0: "claude")];
+        var sources = new FakeHostSources { Sockets = { [400] = "/tmp/tmux-1000/default" } };
+
+        var host = HostRules.Detect(new HostQuery(table.ToDictionary(static p => p.Pid), table[1], new Dictionary<string, string>(StringComparer.Ordinal)) { RecordTmux = "work:@0.%0" }, sources);
+
+        Assert.Equal(("%0", 400), (host.Tmux?.Pane, host.Tmux?.ServerPid));
+    }
 }

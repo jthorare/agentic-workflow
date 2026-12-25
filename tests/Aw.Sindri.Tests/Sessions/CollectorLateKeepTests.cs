@@ -209,6 +209,23 @@ public sealed class CollectorLateKeepTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task An_empty_answer_about_a_process_does_not_replace_a_kept_one()
+    {
+        var c = Collector();
+        Server();
+        const string Id = "aaaaaaaa-0000-4000-8000-000000000010";
+        Agent("codex", files: ["/h/.codex/sessions/rollout-" + Id + ".jsonl"], environment: ("AW_META_LANE", "lane-a"));
+        _ = await c.Pass(_budget);
+
+        _sources.Blind = true;
+        _ = await c.After(TimeSpan.FromSeconds(2));
+
+        var kept = Listed(c);
+        Assert.Equal((SessionId.From(Id), "/w/api", "lane-a"), (kept.Ref.Id, kept.Cwd, kept.Lane));
+        NothingEnded(c);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_second_environment_read_that_runs_late_keeps_the_lane()
     {
         var c = Collector();
