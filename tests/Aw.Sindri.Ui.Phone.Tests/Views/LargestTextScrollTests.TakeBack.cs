@@ -3,9 +3,12 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media.TextFormatting;
 using Avalonia.VisualTree;
+using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.Phone.Views;
 using Aw.Sindri.Ui.Tests.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
@@ -79,6 +82,55 @@ public sealed partial class LargestTextScrollTests
         var send = view.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Send", StringComparison.Ordinal));
         var at = Area(send, window);
         Assert.True(send.Bounds.Height >= Reach && at.Left >= 0 && at.Right <= window.Width + Edge, $"Send is at {at}");
+        window.Close();
+    });
+
+    [Fact]
+    public Task Take_back_of_a_reply_without_text_is_called_plainly() => OnUi(1, static () =>
+        Assert.Equal("Take back", new CardWaitingLine("w1", "Waiting.", Text: null, From: null, CanTakeBack: true, new PhoneCommand(static () => { })).Spoken));
+
+    [Fact]
+    public Task The_answer_is_in_view_after_the_card_was_drawn_again_before_it_came() => OnUi(Largest, () =>
+    {
+        var (window, view) = Open("6n-card-reply-others", open: false);
+        var button = view.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Take back", StringComparison.Ordinal));
+        var page = view.GetVisualDescendants().OfType<CardView>().Single(static c => c.IsEffectivelyVisible);
+        var card = (PhoneBoardCard)page.DataContext!;
+
+        // why: a tap is told before it is carried out, so the card can be drawn again in between
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        page.DataContext = null;
+        Settle();
+        page.DataContext = card;
+        Settle();
+        PhoneCardFixtures.TakeBackFirst(card.Talk!);
+        Settle();
+        Settle();
+
+        var said = First(view, CardLabels.TookBack);
+        var seen = Seen(said, window);
+        Assert.True(seen.Height >= said.Bounds.Height - Edge, $"the answer shows {seen} of {Area(said, window)}");
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(1.5, true)]
+    [InlineData(Largest, false)]
+    public Task A_card_left_open_on_Boards_leaves_the_Mate_its_row_for_the_computer(double text, bool shows) => OnUi(text, () =>
+    {
+        var (window, view) = Open("6c-card", open: false);
+        var mate = view.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && string.Equals(AutomationProperties.GetName(b), "Mate", StringComparison.Ordinal));
+        mate.Command!.Execute(mate.CommandParameter);
+        Settle();
+        var box = view.GetVisualDescendants().OfType<TextBox>().Single(static b => b.IsEffectivelyVisible);
+
+        Assert.True(box.Focus(), "the box did not take the focus");
+        view.Fit(default, view.Bounds.Height * Keyboard);
+        Settle();
+        Settle();
+
+        Assert.Equal("Message Mate", AutomationProperties.GetName(box));
+        Assert.Equal(shows, view.GetVisualDescendants().OfType<NameRow>().Any(static r => r.IsEffectivelyVisible));
         window.Close();
     });
 

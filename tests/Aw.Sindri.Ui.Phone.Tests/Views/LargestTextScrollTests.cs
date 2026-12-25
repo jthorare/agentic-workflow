@@ -162,11 +162,8 @@ public sealed partial class LargestTextScrollTests
     public Task With_a_note_up_the_closed_phone_opens_at_the_note(string fixture, string first, bool picks) => OnUi(Largest, () =>
     {
         var (window, view) = Open(fixture, open: picks);
-        if (picks)
-        {
-            _ = PickLast(view);
-        }
-        else
+        var picked = picks ? PickLast(view) : null;
+        if (!picks)
         {
             Resize(window, open: true);
         }
@@ -178,8 +175,27 @@ public sealed partial class LargestTextScrollTests
         var words = First(view, first);
         var seen = Seen(words, window);
         Assert.True(page.Offset.Y <= Edge && seen.Height >= Reach, string.Create(CultureInfo.InvariantCulture, $"the page is at {page.Offset.Y} of {page.Extent.Height - page.Viewport.Height}, the note shows {seen}"));
+        if (picked is not null)
+        {
+            ClosingTheNoteShowsTheCardPicked(window, view, picked);
+        }
+
         window.Close();
     });
+
+    // the card picked on the open phone is still there under the note, and still the choice when the phone is opened again
+    private static void ClosingTheNoteShowsTheCardPicked(Window window, PhoneView view, string title)
+    {
+        Note(view).Close.Execute(parameter: null);
+        Settle();
+        var card = view.GetVisualDescendants().OfType<TextBlock>().First(t => t.IsEffectivelyVisible && string.Equals(t.Text, title, StringComparison.Ordinal));
+        var seen = Seen(card, window);
+        Assert.True(seen.Height >= Math.Min(Reach, card.Bounds.Height), $"'{title}' shows {seen} of {Area(card, window)}");
+
+        Resize(window, open: true);
+        var row = view.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && b.DataContext is ListRow { IsOn: true });
+        Assert.Equal(title, ((ListRow)row.DataContext!).Title);
+    }
 
     [Theory]
     [InlineData("6b-boards-refused")]
