@@ -49,7 +49,7 @@ public sealed class BoardCardSlicesTests
         var targets = new CardReplyTargets(views, new InMemoryWorkflowRunStore(h.Boards.Slice.Clock), h.Boards.Slice.Store, h.Boards.Slice.Events, none, new FakeLaunchFiles());
         var composer = new OpenPrBoardComposer(views, new FakeReviewFacts(), new NoSummaries(), h.Boards.Slice.Profiles, h.Boards.Slice.Clock, new BoardLiveSources(new FakeFleetStates(), new InMemorySessionSnapshot()));
         var boards = new BoardReading(views, composer, new CardStatuses(new InMemorySessionSnapshot(), h.Boards.Slice.Clock));
-        return new(h.Cards(), h.Boards.Views.Progress, h.Boards.Slice.Callers, new CardReplyReader(new BoardReplyHistory(views), none, targets, views, new NothingSaid(), wakes ?? new NoWakes()), boards);
+        return new(h.Cards(), h.Boards.Views.Progress, h.Boards.Slice.Callers, new CardReplyReader(new BoardReplyHistory(views), none, targets, views, new NothingSaid(), wakes ?? new NoWakes()), boards, new CardSeats());
     }
 
     [Fact, Trait("Lane", "integration")]

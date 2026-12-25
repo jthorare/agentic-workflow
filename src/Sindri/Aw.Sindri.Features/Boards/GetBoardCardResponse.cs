@@ -20,7 +20,7 @@ public sealed record GetBoardCardResponse(AsOf AsOf, BoardCardRow Card, IReadOnl
     /// <summary>Where a new reply would go.</summary>
     public CardReplyState? Reply { get; init; }
 
-    /// <summary>The card's seat, as GET /sindri/boards/cards/{card}/agent answers it; null while that read is not built (issue 6030).</summary>
+    /// <summary>The card's seat (issue 6030; docs/teams/linux/seams.md section 2). Until the wake service reads it, its route is 'none' with SND-WAKE-099.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CardAgentSeat? Agent { get; init; }
 

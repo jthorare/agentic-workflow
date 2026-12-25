@@ -13,7 +13,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="callers">The caller; a read needs one.</param>
 /// <param name="replies">The reply history and destination.</param>
 /// <param name="boards">Reads the card's board, so the card's status is the one the board shows.</param>
-internal sealed class GetBoardCardService(IBoardCards cards, IProjectorStatus status, ICallerContextAccessor callers, CardReplyReader replies, BoardReading boards) : IService<GetBoardCardRequest, GetBoardCardResponse>
+/// <param name="seats">Who works on the card (issue 6030).</param>
+internal sealed class GetBoardCardService(IBoardCards cards, IProjectorStatus status, ICallerContextAccessor callers, CardReplyReader replies, BoardReading boards, ICardSeats seats) : IService<GetBoardCardRequest, GetBoardCardResponse>
 {
     public async ValueTask<Result<GetBoardCardResponse>> Handle(GetBoardCardRequest request, CancellationToken cancellationToken)
     {
@@ -42,14 +43,16 @@ internal sealed class GetBoardCardService(IBoardCards cards, IProjectorStatus st
 
         var shown = await Status(detail.Card, caller, cancellationToken).ConfigureAwait(false);
         var reply = await replies.Read(detail, request.BeforeSeq, request.Limit, cancellationToken).ConfigureAwait(false);
-        return reply.IsError
-            ? reply.Error
+        var seat = reply.IsError ? reply.Error : await seats.Read(detail, cancellationToken).ConfigureAwait(false);
+        return seat.IsError
+            ? seat.Error
             : new GetBoardCardResponse(status.Current.AsOf, detail.Card, detail.Links, detail.History)
             {
                 Status = shown,
                 Replies = reply.Value.Page.Rows,
                 NextBeforeSeq = reply.Value.Page.Next,
                 Reply = reply.Value.State,
+                Agent = seat.Value,
             };
     }
 
