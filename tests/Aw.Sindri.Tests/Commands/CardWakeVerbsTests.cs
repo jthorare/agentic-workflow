@@ -157,7 +157,7 @@ public sealed class CardWakeVerbsTests : IDisposable
 
         Assert.StartsWith("sindri " + CardWakeVerbs.Usage.Split(" | ")[0], line.TrimStart(), StringComparison.Ordinal);
         Assert.DoesNotContain("all three refuse", line, StringComparison.Ordinal);
-        Assert.Contains("exit 0 delivered or waiting, 3 delivery unknown, 2 refused and nothing sent", line, StringComparison.Ordinal);
+        Assert.Contains("exit 0 delivered or waiting, 3 delivery unknown, 2 refused and nothing sent now: SND-WAKE-001 keeps the message", line, StringComparison.Ordinal);
     }
 
     [Theory, Trait("Lane", "unit")]

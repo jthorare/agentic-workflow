@@ -16,6 +16,9 @@ public sealed record CardWake(BoardCardId Card, string Request, string Hash, str
     /// <summary>How often the agent's terminal refused it.</summary>
     public int Tries { get; init; }
 
+    /// <summary>Sindri has stopped trying to send it: it waits, and its tries are used up.</summary>
+    public bool GivenUp => State == CardWakeState.Waiting && Tries >= MaxTries;
+
     /// <summary>Where it came from: 'owner', 'phone' or the caller's id.</summary>
     public string Source { get; init; } = string.Empty;
 

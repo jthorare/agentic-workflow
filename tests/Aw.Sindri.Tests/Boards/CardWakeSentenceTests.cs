@@ -27,7 +27,7 @@ public sealed class CardWakeSentenceTests
     {
         var state = CardWakeSentences.Add(new CardReplyState("ready"), [new CardWake(_card, Id, "h", "go on", CardWakeState.Waiting)], stranded: new HashSet<string>(StringComparer.Ordinal) { Id });
 
-        Assert.Equal("Another agent works on this card now. Send it to that one, or take it back.", Assert.Single(state.Waiting!).Note);
+        Assert.Equal("Another agent works on this card now, so this isn't sent to it. You can take it back.", Assert.Single(state.Waiting!).Note);
     }
 
     [Fact]
@@ -39,6 +39,27 @@ public sealed class CardWakeSentenceTests
 
         var waiting = Assert.Single(state.Waiting!);
         Assert.Equal((new string('a', 79), "phone"), (waiting.Text, waiting.From));
+    }
+
+    [Theory]
+    [InlineData(CardWake.MaxTries, false, true)]
+    [InlineData(CardWake.MaxTries, true, true)]    // why: written for another agent as well, and still given up
+    [InlineData(CardWake.MaxTries - 1, false, false)]
+    [InlineData(0, false, false)]
+    public void A_row_says_when_Sindri_has_stopped_trying(int tries, bool stranded, bool givenUp)
+    {
+        var other = new HashSet<string>(stranded ? [Id] : [], StringComparer.Ordinal);
+        var state = CardWakeSentences.Add(new CardReplyState("ready"), [new CardWake(_card, Id, "h", "go on", CardWakeState.Waiting) { Tries = tries, Source = "workflow" }], stranded: other);
+
+        Assert.Equal(givenUp, Assert.Single(state.Waiting!).GivenUp);
+    }
+
+    [Fact]
+    public void A_message_on_its_last_try_is_not_given_up()
+    {
+        var state = CardWakeSentences.Add(new CardReplyState("ready"), [new CardWake(_card, Id, "h", "go on", CardWakeState.Dispatched) { Tries = CardWake.MaxTries }]);
+
+        Assert.False(Assert.Single(state.Waiting!).GivenUp);
     }
 
     [Fact]

@@ -12,4 +12,7 @@ public sealed record CardWaitingMessage([property: JsonPropertyName("requestId")
     /// <summary>Why it still waits when the card's agent takes messages, or null: it was written for an agent that no longer runs.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Note { get; init; }
+
+    /// <summary>Sindri has stopped trying to send it. It stays, and holds back what comes after it, until a person takes it back.</summary>
+    public bool GivenUp { get; init; }
 }

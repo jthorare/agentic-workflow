@@ -14,7 +14,7 @@ public sealed partial class CardReplyServiceTests
 {
     private const string NoAgent = "Waiting, no agent runs. You can take the message back.";
     private const string AgentTakesIt = "Your message is waiting and goes in when the agent takes it.";
-    private const string AnotherAgent = "Another agent works on this card now. Send it to that one, or take it back.";
+    private const string AnotherAgent = "Another agent works on this card now, so this isn't sent to it. You can take it back.";
 
     [Fact]
     public async Task A_waiting_reply_stays_on_the_card_when_its_agent_ended_and_is_taken_back()

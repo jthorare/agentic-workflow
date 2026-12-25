@@ -35,7 +35,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
                 return stays.Error;
             }
 
-            waiting.Add(new CardWaitingMessage(wake.Request, wake.Payload, wake.Source, wake.At ?? DateTimeOffset.UnixEpoch) { Note = stays.Value });
+            waiting.Add(new CardWaitingMessage(wake.Request, wake.Payload, wake.Source, wake.At ?? DateTimeOffset.UnixEpoch) { Note = stays.Value, GivenUp = wake.GivenUp });
         }
 
         var listed = seat.Value with { Queued = waiting.Count, Waiting = waiting };
