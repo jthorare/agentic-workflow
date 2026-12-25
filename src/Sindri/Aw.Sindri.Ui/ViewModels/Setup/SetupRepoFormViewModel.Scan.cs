@@ -126,6 +126,7 @@ internal sealed partial class SetupRepoFormViewModel
         SendingText = AddText;
         Sending(on: true);
         var (added, failed) = (0, 0);
+        string? unfinished = null;   // the note when a job gave no result: nothing after it is sent
         try
         {
             foreach (var row in chosen)
@@ -133,8 +134,14 @@ internal sealed partial class SetupRepoFormViewModel
                 row.SetError(string.Empty);
                 var written = await _writes.Run((url, token) => _api.AddRepo(url, new AddRepoRequest(row.Path), token), cancellationToken).ConfigureAwait(true);
                 if (written.State == ProfileWriteState.Applied) { row.MarkAdded(); added++; continue; }
+                if (string.Equals(written.Code, ProfileWriteFlow.TimedOut, StringComparison.Ordinal))
+                {
+                    row.SetError(Labels.SetupRepoStillAdding);
+                    unfinished = Labels.SetupReposUnfinished(added, failed, row.Path, [.. chosen.SkipWhile(r => r != row).Skip(1).Select(static r => r.Path)]);
+                    break;
+                }
+
                 failed++;
-                if (string.Equals(written.Code, ProfileWriteFlow.TimedOut, StringComparison.Ordinal)) { row.SetError(Labels.SetupRepoStillAdding); break; }
                 row.SetError(Labels.SetupRefusal(written.Code ?? string.Empty) ?? Labels.SetupRepoFailed);
             }
         }
@@ -143,7 +150,8 @@ internal sealed partial class SetupRepoFormViewModel
             SendingText = null;
             Sending(on: false);
             Notify(_scanAll);
-            if (added > 0) { _started(failed > 0 ? Labels.SetupReposAddingPartial(added, failed) : added == 1 ? Labels.SetupRepoAdding : Labels.SetupReposAdding(added)); }
+            if (unfinished is not null) { _started(unfinished); }
+            else if (added > 0) { _started(failed > 0 ? Labels.SetupReposAddingPartial(added, failed) : added == 1 ? Labels.SetupRepoAdding : Labels.SetupReposAdding(added)); }
         }
     }
 
