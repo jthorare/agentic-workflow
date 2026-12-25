@@ -97,6 +97,23 @@ public sealed class LinearIssueEditOutcomeTests
         Assert.Equal((false, true), (sheet.IsLocked, sheet.HasChanges));
     }
 
+    [Theory]
+    [InlineData("description", "Linear's description of ENG-12 holds more than the text you edited. Saving would delete that.")]
+    [InlineData("title and description", "Linear's title and description of ENG-12 hold more than the text you edited. Saving would delete that.")]
+    public async Task A_conflict_over_what_the_copy_left_out_says_so_and_save_mine_anyway_sends_linears_text_as_opened(string leftOut, string headline)
+    {
+        var sheet = await _f.Opened(Token);
+        _f.Server.QueueLinearChange(LinearIssueEditFixture.LeftOutConflict(leftOut, "See [the board](https://example.com/b)."));
+        sheet.DescriptionField.Text = "Cap it.";
+
+        await sheet.Save(Token);
+        Assert.Equal(headline, sheet.ConflictHeadline);
+        await sheet.SaveMineAnyway(Token);
+
+        Assert.Equal(2, _f.Server.LinearChanges.Count);
+        Assert.Equal("See [the board](https://example.com/b).", _f.Server.LinearChanges[1].Body.Opened["description"]?.GetValue<string>());
+    }
+
     [Fact]
     public async Task A_conflicting_field_shows_linears_value_beside_yours_and_untouched_fields_take_the_live_issue()
     {

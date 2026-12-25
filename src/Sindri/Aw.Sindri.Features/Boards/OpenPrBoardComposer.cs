@@ -114,7 +114,7 @@ internal sealed class OpenPrBoardComposer(
         var leftBehind = statuses.Values.Count(s => s.Radar is not null && !handsOff.Contains(s.Pr));
         var known = await WithClosedPulls(cards, cancellationToken).ConfigureAwait(false);
         var composed = new ComposedBoard(board, known, prOnly, leftBehind, inputs.Snapshot.Github) { SessionOnly = board.Assignee is null && live.SessionOnly.Count > 0 ? live.SessionOnly : null };
-        return WithTheRest(composed, local, stored);
+        return WithPulls(WithTheRest(composed, local, stored), inputs.Snapshot);
     }
 
     // the open PRs no card is bound to, none on an assigned-to-me board. A one-card read composes none of them, but their sessions are still theirs, not the card's
@@ -133,6 +133,10 @@ internal sealed class OpenPrBoardComposer(
         var saved = stored.Where(c => !board.Shows(c.Id)).ToList();
         return composed with { Removed = removed.Count > 0 ? removed : null, Saved = saved.Count > 0 ? saved : null };
     }
+
+    // the offer to read the pull requests of the board's repo
+    private static ComposedBoard WithPulls(ComposedBoard composed, ReviewFactsSnapshot snapshot) =>
+        composed with { ReadPulls = snapshot.Unread.Contains(composed.Board.Repo ?? string.Empty, StringComparer.OrdinalIgnoreCase) ? composed.Board.Repo : null };
 
     private static Dictionary<string, ReviewPull> OpenPulls(BoardRow board, ReviewFactsSnapshot snapshot) =>
         snapshot.Pulls
