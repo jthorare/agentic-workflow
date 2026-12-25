@@ -88,7 +88,7 @@ public sealed record LaunchRow(
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public LaunchOwnerWait? OwnerWait { get; init; }
 
-    /// <summary>The folder a session the owner opened works in, from 'launch.started'; null for a Step's and for launches recorded before the field.</summary>
+    /// <summary>The folder the session works in, from 'launch.started'; null for a recipe's Step and for launches recorded before the field.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? Folder { get; init; }
 }
