@@ -188,6 +188,7 @@ Aw.Sindri.Core.Commands.IQuery<TView>
 Aw.Sindri.Core.Commands.IRefusalCli
 Aw.Sindri.Core.Commands.IRefusalCli.RefusalCli.get -> string?
 Aw.Sindri.Core.Commands.OwnerCaller
+static Aw.Sindri.Core.Commands.OwnerCaller.IsPerson(Aw.Sindri.Core.Commands.CallerContext! caller) -> bool
 Aw.Sindri.Core.Commands.SindriApi
 Aw.Sindri.Core.Control.ControlEndpoint
 Aw.Sindri.Core.Control.ControlEndpoint.<Clone>$() -> Aw.Sindri.Core.Control.ControlEndpoint!
