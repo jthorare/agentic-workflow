@@ -1,3 +1,4 @@
+using Aw.Context.Core;
 using Aw.Context.Core.Records;
 using Aw.Context.Core.Sources;
 using Aw.Context.Core.Sync;
@@ -18,6 +19,8 @@ public sealed class IndexSourceLookTests
         ["idle, a pass ended and committed an empty source"] = Idle(_now.AddMinutes(-5), records: 0, _now.AddMinutes(-5)),
         ["idle, a pass ended with records"] = Idle(_now.AddMinutes(-5), records: 40, _now.AddMinutes(-5)),
         ["idle, no pass ended yet, records from an earlier run"] = Idle(lastSync: null, records: 40, _now.AddDays(-1)),
+        ["idle, records, but a step of the last tick failed"] = Idle(_now.AddMinutes(-5), records: 40, _now.AddMinutes(-5)) with { LastCode = "SND-CONTEXT-071" },
+        ["idle, records, and the last tick was capped"] = Idle(_now.AddMinutes(-5), records: 40, _now.AddMinutes(-5)) with { LastCode = ContextErrors.SyncCapped.Code },
     };
 
     public static TheoryData<string, bool> Cases => new()
@@ -27,6 +30,8 @@ public sealed class IndexSourceLookTests
         { "idle, a pass ended and committed an empty source", false },
         { "idle, a pass ended with records", false },
         { "idle, no pass ended yet, records from an earlier run", false },
+        { "idle, records, but a step of the last tick failed", true },
+        { "idle, records, and the last tick was capped", false },
     };
 
     [Theory, Trait("Lane", "unit")]
