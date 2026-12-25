@@ -89,7 +89,7 @@ public sealed class TerminalTwoComputersTests
         var run = LiveStream.Run(
             _terminals,
             () => new TerminalOpen(_studio!.Address(), _session.Provider, _session.Id, Cols: 200, Rows: 200),
-            new LiveEvents(static (_, _) => { }, static _ => { }, static () => { }, _rig.Clock),
+            new LiveEvents(static (_, _) => { }, static _ => { }, static () => { }, static () => { }, _rig.Clock),
             closed.Token);
         link.Say(FakeTerminals.Frame);
         link.Say(Ping);
