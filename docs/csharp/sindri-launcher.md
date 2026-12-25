@@ -325,6 +325,12 @@ approved argv (`argvHash`) need a process Sindri starts itself.
   Sindri or archive the thread.
 - **Stop.** `Launcher.Stop` asks every host, so a T3 launch's stop calls `t3_thread_interrupt` (the running turn stops; the
   thread stays in T3 for you to continue). `sindri serve` stopping leaves T3 threads alone.
+- **Stop ends what a tmux session started (#6289).** Before it ends the session, the tmux host takes the processes under the
+  session's panes: the pane programs and all their descendants, in whatever process group. After `kill-session` they get 3 s to
+  end on the hang-up, then SIGTERM, then 2 s later SIGKILL, each by process id and only while the id still has the start time it
+  was collected with. A server that other builds share is left with what it started: the C# compiler server, a reusable or
+  server MSBuild node, the Razor server, and `sindri serve`. A process whose parent ended before the stop is not found.
+  A failed process read ends nothing extra and is logged. Rex and T3 sessions are not covered.
 - **State.** One 0600 file per session under `<home>/launch/t3/` maps the session name to its thread and environment, so a
   stop, an attach or the sweep finds the thread after a restart.
 - **Reaching T3.** `userdata/server-runtime.json` in T3's home (`T3CODE_HOME`, default `~/.t3`) names the running server; its
