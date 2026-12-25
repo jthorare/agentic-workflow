@@ -24,6 +24,12 @@ internal static class PullErrors
             return SindriErrors.ForgeRepoRefused.With(message);
         }
 
+        // why (#5289): SSO is one organization's rule, not a dead credential or an outage; its own code lets the page say the fix
+        if (error.Code == ForgeErrors.SsoRequired.Code)
+        {
+            return SindriErrors.ForgeSsoRequired.With(message);
+        }
+
         return error.Code == ForgeErrors.Invalid.Code || error.Code == ForgeErrors.HostNotAllowed.Code
             || error.Code == ForgeErrors.Unauthorized.Code || error.Code == ForgeErrors.Rejected.Code
             ? SindriErrors.ForgeRefused.With(message)

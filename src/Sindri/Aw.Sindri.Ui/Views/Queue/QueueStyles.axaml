@@ -67,16 +67,23 @@
   </Style>
   <Style Selector="ToggleButton.group-head">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
-    <Setter Property="BorderThickness" Value="0,1,0,0" />
     <Setter Property="CornerRadius" Value="0" />
     <Setter Property="Padding" Value="24,0" />
     <Setter Property="MinHeight" Value="{StaticResource Row.Height.Default}" />
     <Setter Property="Margin" Value="0,12,0,0" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <!-- The divider is the template's own, not the presenter's: the presenter's border is Fluent's state border, and a hairline must never be one (#3190), so without this the line goes when the group is open (#2737). -->
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border x:Name="GroupRule" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,1,0,0">
+          <ContentPresenter x:Name="PART_ContentPresenter" Background="{TemplateBinding Background}" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                            CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}" VerticalContentAlignment="Center" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
   </Style>
-  <Style Selector="ToggleButton.group-head:checked /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ToggleButton.group-head:checked /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.group-head:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.group-head:checked:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
   </Style>
   <Style Selector="Border.timeline-row">

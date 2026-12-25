@@ -43,7 +43,7 @@ internal sealed partial class CardTalk : ObservableObject
     internal CardTalk(ISindriApi api, Func<Uri> address, string card, TimeProvider clock)
     {
         (_api, _address, _card, _clock) = (api, address, card, clock);
-        Send = new PhoneCommand(Deliver);
+        Send = new PhoneCommand(Press);
         AskRelease = new PhoneCommand(() => Ask(Place.Pending));
         KeepWaiting = new PhoneCommand(() => Ask(reply: null));
         Release = new PhoneCommand(Free);
@@ -106,7 +106,7 @@ internal sealed partial class CardTalk : ObservableObject
     }
 
     /// <summary>Gets a value indicating whether Send does something.</summary>
-    public bool CanSend => !IsSending && Place.TakesText && !string.IsNullOrWhiteSpace(Draft);
+    public bool CanSend => !IsSending && !string.IsNullOrWhiteSpace(Draft) && (TakesText || Again() is not null);
 
     /// <summary>Gets a value indicating whether a send of unknown fate holds the agent.</summary>
     public bool CanRelease { get; private set => Set(ref field, value); }
@@ -137,7 +137,7 @@ internal sealed partial class CardTalk : ObservableObject
 
     private CardReplyPlace Place => new(_read?.Reply);
 
-    private bool IsForAnother => _aim.IsForAnother(Place.Destination);
+    private bool IsForAnother => _aim.IsForAnother(Aimed);
 
     // why: a text typed while no agent was seen was not for another one
     private bool WasForAnother => IsForAnother && !_aim.TypedForNobody;
@@ -160,22 +160,22 @@ internal sealed partial class CardTalk : ObservableObject
             return;
         }
 
-        _read = read.Value;
-        if (_try.Arrived(read.Value, Draft) is { } arrived)
+        _read = Seated(read.Value);
+        if (_try.Arrived(_read, Draft) is { } arrived)
         {
             Arrived(arrived, CardLabels.Delivered);
         }
 
-        Hold(read.Value);
+        Hold(_read);
         if (_try.Waits(_held, Draft) is { } waits)
         {
             Arrived(waits, note: null);
         }
 
-        _aim.Shows(Place.Destination, Draft.Length > 0);
+        _aim.Shows(Aimed, Draft.Length > 0);
         DropStaleAsk();
         Show();
-        await Confirm(read.Value).ConfigureAwait(true);
+        await Confirm(_read).ConfigureAwait(true);
     }
 
     // why: the ask for a second tap ends with what it says, when that agent is gone or the box was emptied
@@ -193,8 +193,8 @@ internal sealed partial class CardTalk : ObservableObject
         }
 
         Question = place.Question;
-        ShowsBox = Draft.Length > 0 || place.HasBox;
-        Status = CardLabels.Status(place.State, ShowsBox, WasForAnother);
+        ShowsBox = Draft.Length > 0 || HasBox;
+        Status = Seat.Status() ?? CardLabels.Status(place.State, ShowsBox, WasForAnother);
         ShowHistory();
         if (place.Said is { } said && !Is(said, _said))
         {
@@ -241,11 +241,11 @@ internal sealed partial class CardTalk : ObservableObject
 
         var text = Draft;
         var id = _try.For(text, target);
-        _meant[id] = target;
+        var body = First(new CardReplyBody(id, text, card.Version, target, CardReplyTry.Accepts));
         (Note, IsSending) = (null, true);
         try
         {
-            var sent = await _api.ReplyToCard(_address(), _card, new CardReplyBody(id, text, card.Version, target, CardReplyTry.Accepts), CancellationToken.None).ConfigureAwait(true);
+            var sent = await _api.ReplyToCard(_address(), _card, body, CancellationToken.None).ConfigureAwait(true);
             if (_try.Holds(id))
             {
                 Settle(sent, id, text);

@@ -719,3 +719,4 @@ override Aw.Sindri.Core.Projects.ProjectBranchFromLink.ToString() -> string!
 static Aw.Sindri.Core.Projects.ProjectBranchFromLink.operator !=(Aw.Sindri.Core.Projects.ProjectBranchFromLink? left, Aw.Sindri.Core.Projects.ProjectBranchFromLink? right) -> bool
 static Aw.Sindri.Core.Projects.ProjectBranchFromLink.operator ==(Aw.Sindri.Core.Projects.ProjectBranchFromLink? left, Aw.Sindri.Core.Projects.ProjectBranchFromLink? right) -> bool
 static Aw.Sindri.Core.Projects.ProjectDecisions.RefilledFromLinks(Aw.Sindri.Core.Projects.ProjectAttachedRow? project, Aw.Sindri.Core.Projects.ProjectEdit! edit) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.ProjectBranchFromLink!>?
+static readonly Aw.Sindri.Core.SindriErrors.ForgeSsoRequired -> Aw.Kernel.ErrorDefinition!
