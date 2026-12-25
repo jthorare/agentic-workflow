@@ -111,6 +111,24 @@ public sealed class LinearProjectLiveEditRouteTests
         Assert.Equal("Theirs", (await Live(host)).GetProperty("name").GetString());
     }
 
+    // the window after the route's own read: the change arrives with the write itself (#5602)
+    [Theory(Timeout = 30_000), Trait("Lane", "integration")]
+    [InlineData(false, "Sync worker", "Theirs")]
+    [InlineData(true, null, "<untrusted source=\"sindri:linear\">Theirs</untrusted>")]
+    public async Task A_change_somebody_made_after_the_routes_read_is_refused_too(bool session, string? opened, string shown)
+    {
+        var writes = Writes(LinearProjectWriteScenarios.Live());
+        writes.BeforeChange = () => writes.SetLive(LinearProjectWriteScenarios.Live() with { Name = "Theirs" });
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await LinearProjectWriteScenarios.Start(writes, ct);
+
+        var answer = await Edit(host, "name", "\"Mine\"", session);
+
+        Assert.Equal((HttpStatusCode.Conflict, "name", opened ?? Hash("Sync worker"), shown), Conflict(answer));
+        Assert.DoesNotContain(writes.Calls, static c => c.Method == "ChangeProject");
+        Assert.Equal("Theirs", (await Live(host)).GetProperty("name").GetString());
+    }
+
     [Fact(Timeout = 30_000), Trait("Lane", "integration")]
     public async Task The_owner_reads_Linears_own_text_and_an_agent_session_reads_hashes_of_it()
     {
