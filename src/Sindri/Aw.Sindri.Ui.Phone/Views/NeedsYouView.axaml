@@ -36,7 +36,7 @@
   </UserControl.Resources>
   <DockPanel>
     <!-- Under the list, not above it: a line that comes or goes there would move the cards under a finger. -->
-    <Border DockPanel.Dock="Bottom" Classes="phone-card" Padding="12" Margin="16,8,16,0" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+    <Border DockPanel.Dock="Bottom" Classes="phone-card alarm" Padding="12" Margin="16,8,16,0" Classes.shown="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
         <TextBlock Classes="phone-text" VerticalAlignment="Center" Text="{Binding Problem}" />
         <Button Grid.Column="1" Classes="phone small" VerticalAlignment="Center" Content="Retry" Command="{Binding Reload}" />
@@ -50,7 +50,7 @@
       <Panel MinHeight="120" IsVisible="{Binding IsEmpty}" />
       <StackPanel Margin="8,24,8,0" Spacing="10" IsVisible="{Binding IsEmpty}">
         <Border Classes="glyph ok"><Path Data="M 0,6 L 5,11 L 15,0" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
-        <TextBlock Classes="phone-heading" Text="Nothing needs you" />
+        <v:TitleText Classes="phone-heading" Text="Nothing needs you" />
         <TextBlock Classes="phone-text" Text="Decisions and approvals from your agents show here." />
       </StackPanel>
       <v:PickList DataContext="{Binding Panes}" x:DataType="vm:ListDetail" IsVisible="{Binding IsSplit}" />

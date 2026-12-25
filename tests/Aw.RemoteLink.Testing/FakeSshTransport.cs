@@ -27,6 +27,9 @@ public sealed class FakeSshTransport(FakeComputer computer, FakeStepGate gate) :
     /// <summary>Gets or sets an exception every open throws, to prove that a failure in background work reaches the observer.</summary>
     public Exception? ThrowOnOpen { get; set; }
 
+    /// <summary>Gets or sets the local port of the next forward, for a test that listens there itself; null counts up from 50001.</summary>
+    public int? PortOfNextForward { get; set; }
+
     /// <summary>Gets how many opens were asked for, failed ones included.</summary>
     public int Opens => Volatile.Read(ref _opens);
 
@@ -175,7 +178,9 @@ public sealed class FakeSshTransport(FakeComputer computer, FakeStepGate gate) :
         }
 
         _ = Interlocked.Increment(ref _forwardsOpened);
-        return new FakeSshForward(this, Interlocked.Increment(ref _nextPort));
+        var port = PortOfNextForward ?? Interlocked.Increment(ref _nextPort);
+        PortOfNextForward = null;
+        return new FakeSshForward(this, port);
     }
 
     internal void CountSessionDisposed() => _ = Interlocked.Increment(ref _sessionsDisposed);

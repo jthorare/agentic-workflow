@@ -24,7 +24,7 @@ internal sealed partial class ShellViewModel
     public bool IsDecisionSheet => SheetLink?.Kind == DeepLinkKind.Decision;
 
     /// <summary>True when Home's selected Needs-you row is the one whose sheet is open.</summary>
-    internal bool IsSelectedNeedsYouRowOpen => IsHome && NeedsYou.SelectedId is { } id && string.Equals(NeedsYou.SheetRowId, id, StringComparison.Ordinal);
+    internal bool IsSelectedNeedsYouRowOpen => IsHome && IsSheetOpen && NeedsYou.SelectedId is { } id && string.Equals(NeedsYou.SheetRowId, id, StringComparison.Ordinal);
 
     /// <summary>True when the selected row (a queue row or a Needs-you row) is the one whose sheet is open.</summary>
     internal bool IsSelectedSheetOpen => IsSelectedRowOpen || IsSelectedNeedsYouRowOpen;
@@ -49,6 +49,7 @@ internal sealed partial class ShellViewModel
     private void InitNeedsYou(IClipboard clipboard)
     {
         Health.Follow(ReadNeedsYou);
+        NeedsYou.SheetIsSeen = () => IsSheetOpen;
         NeedsYou.SheetRequested += (_, e) => OpenNeedsYouRow(e.RowId);
         NeedsYou.ActionRequested += (_, e) => Decide(e);
         Decision.Refused += (_, _) => Navigate(new DeepLink(DeepLinkKind.Decision, Decision.DecisionId));
@@ -76,6 +77,12 @@ internal sealed partial class ShellViewModel
         if (NeedsYou.Row(rowId) is not { } row)
         {
             return "";
+        }
+
+        // why: the sheet's one form takes this row's decision, which would reset the note typed for the one it shows
+        if (!Decision.Shows(row.Id) && IsDecisionSheet && KeepsTypedSheet())
+        {
+            return Labels.SheetHoldsText;
         }
 
         Decision.Show(row);
@@ -163,14 +170,9 @@ internal sealed partial class ShellViewModel
 
     private bool OpenRouteOf(string? rowId)
     {
-        if (rowId is null || NeedsYou.Row(rowId) is not { RouteLink: { } link } row || link.Kind == DeepLinkKind.NeedsYou)
+        if (rowId is null || NeedsYou.Row(rowId)?.RouteLink is not { } link || link.Kind == DeepLinkKind.NeedsYou)
         {
             return false;
-        }
-
-        if (string.Equals(row.Entry.Kind, NeedsYouKinds.Question, StringComparison.Ordinal))
-        {
-            return false;   // why: a workflow's question is answered from its row, which says what is asked and the 'sindri answer' command; its route, the run page, has neither (#5368)
         }
 
         Navigate(link);

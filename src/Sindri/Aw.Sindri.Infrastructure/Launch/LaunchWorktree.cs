@@ -3,6 +3,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Skills;
 using Aw.Sindri.Core.Worktrees;
+using Aw.Sindri.Infrastructure.Worktrees;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
@@ -32,6 +33,11 @@ internal static class LaunchWorktree
 
         if (Directory.Exists(worktree))
         {
+            if (HalfMadeWorktree.Why(worktree) is { } halfMade)
+            {
+                return SindriErrors.LaunchRepoMissing.With(halfMade);
+            }
+
             return request.Continues is { } saved ? await OnBranch(worktree, saved.WorkBranch, cancellationToken).ConfigureAwait(false) : null;
         }
 
@@ -128,11 +134,10 @@ internal static class LaunchWorktree
         return null;
     }
 
-    /// <summary>Removes a trial's worktree with plain 'git worktree remove' (never forced): a tree with changes in it, or commits on no branch (it is detached, so a plain remove would drop them), is kept, and the warning names it so the agent's work is never lost.</summary>
-    /// <param name="repoPath">The repo.</param>
+    /// <summary>Removes a trial's worktree as every other worktree is removed (<see cref="GitWorktrees"/>, never forced), after one check of its own: commits on no branch (it is detached, so a remove would drop them) keep it. The warning names a kept tree, so the agent's work is never lost.</summary>
     /// <param name="worktree">The worktree.</param>
     /// <param name="warn">Where the one warning line goes.</param>
-    internal static async ValueTask Remove(string repoPath, string worktree, Action<string> warn)
+    internal static async ValueTask Remove(string worktree, Action<string> warn)
     {
         var count = await ViewerProcess.Output("git", ["-C", worktree, "rev-list", "--count", "HEAD", "--not", "--branches", "--remotes"], _gitBudget, CancellationToken.None).ConfigureAwait(false);
         if (count is null)
@@ -152,10 +157,10 @@ internal static class LaunchWorktree
             return;
         }
 
-        var removed = await ViewerProcess.Output("git", ["-C", repoPath, "-c", "status.showUntrackedFiles=all", "worktree", "remove", worktree], _gitBudget, CancellationToken.None).ConfigureAwait(false);
-        if (removed is null && Directory.Exists(worktree))
+        var removed = await new GitWorktrees().Remove(worktree, CancellationToken.None).ConfigureAwait(false);
+        if (removed.IsError && Directory.Exists(worktree))
         {
-            warn($"warn: the skill trial's worktree {worktree} was kept: git would not remove it (changes in it?); remove it by hand with git worktree remove --force when you have looked");
+            warn($"warn: the skill trial's worktree was kept: {removed.Error.Message}; remove it by hand with git worktree remove --force when you have looked");
         }
     }
 

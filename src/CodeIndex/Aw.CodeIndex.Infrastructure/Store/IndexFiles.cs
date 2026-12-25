@@ -10,15 +10,23 @@ namespace Aw.CodeIndex.Infrastructure.Store;
 /// pointer <c lang="text">&lt;repo&gt;.current</c> that names the live ULID, <c lang="text">&lt;repo&gt;.building</c>, which names the running build's file,
 /// and <c lang="text">&lt;repo&gt;.interrupted</c>, which names the build file the next build goes on with when its own build never ends.
 /// </summary>
-internal sealed class IndexFiles(string directory)
+internal sealed partial class IndexFiles(string directory)
 {
     private static readonly TimeSpan _leftoverAge = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan _interruptedAge = TimeSpan.FromDays(7);
     private const string InterruptedSuffix = ".interrupted";
+    private const int LeaseAttempts = 3;
+    private const string LeaseSuffix = ".lock";
     private const UnixFileMode PrivateFile = UnixFileMode.UserRead | UnixFileMode.UserWrite;
     private const UnixFileMode PrivateDirectory = PrivateFile | UnixFileMode.UserExecute;
 
     internal string Root { get; } = directory;
+
+    /// <summary>For tests: runs each time the sweep has read the pointer to judge the file of a ULID, where a publish can fall.</summary>
+    internal Action<string>? LiveRead { get; set; }
+
+    /// <summary>For tests: runs between reading the pointer and taking the lease, where a publish and a sweep can fall.</summary>
+    internal Func<ValueTask> PointerRead { get; set; } = static () => ValueTask.CompletedTask;
 
     internal string DbPath(RepoName repo, string ulid) => Path.Combine(Root, $"{repo.Value}.{ulid}.db");
 
@@ -75,6 +83,15 @@ internal sealed class IndexFiles(string directory)
         return new FileStream(path, options);
     }
 
+    /// <summary>Leaves a file readable and writable by the owner only, whatever it was copied from.</summary>
+    internal static void MakePrivate(string path)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(path, PrivateFile);
+        }
+    }
+
     /// <summary>Publishes a new live ULID: writes <c lang="text">.current.tmp</c> beside the pointer, then renames it over the pointer.</summary>
     internal async Task SwapPointer(RepoName repo, string ulid, CancellationToken cancellationToken)
     {
@@ -94,6 +111,7 @@ internal sealed class IndexFiles(string directory)
     {
         DeleteSidecars(path);
         File.Delete(path);
+        File.Delete(LeasePath(path));
     }
 
     internal static void DeleteSidecars(string path)
@@ -102,39 +120,82 @@ internal sealed class IndexFiles(string directory)
         File.Delete(path + "-shm");
     }
 
-    /// <summary>Deletes index files of the repo (exactly the index file pattern) that no pointer names, that are not the running or the interrupted build's file and that are older than 10 minutes. An interrupted build of any repo goes after 7 days: its repo may have left the profile.</summary>
-    internal void Sweep(RepoName repo, DateTimeOffset now)
+    /// <summary>
+    /// A shared lease on an index file: while it is held, no sweep of any process deletes the file. It is a lock on a file beside the index,
+    /// never on the index itself, which SQLite locks its own way. Null when a sweep holds the file right now, or the lease file can't be made.
+    /// </summary>
+    internal static IAsyncDisposable? TryLease(string path) => TryLock(path, FileAccess.Read, FileShare.Read);
+
+    /// <summary>The lease of a build on its own file.</summary>
+    /// <exception cref="IOException">Another process holds the file alone.</exception>
+    internal static IAsyncDisposable Lease(string path) => TryLease(path) ?? throw new IOException("The build file is locked by another process.");
+
+    /// <summary>The live index file, with a lease on it so that it stays while it is read. The caller owns the lease.
+    /// Where no lease can be made (a folder that can't be written), the file is read without one: no sweep can lock it there either.</summary>
+    /// <returns>Null when there is no pointer, or SND-CODEIDX-010 as <see cref="LivePath"/>.</returns>
+    internal async ValueTask<Result<(string Path, IAsyncDisposable? Lease)?>> LeaseLive(RepoName repo)
     {
-        if (!Directory.Exists(Root))
+        // A publish and a sweep can fall between reading the pointer and taking the lease: the pointer names another file then.
+        for (var attempt = 1; ; attempt++)
         {
-            return;
-        }
-
-        DropExpired(now);
-        var pattern = IndexFilePattern(repo);
-        var keep = new HashSet<string>(StringComparer.Ordinal);
-        if (LiveUlid(repo) is { } live)
-        {
-            _ = keep.Add(live);
-        }
-
-        if (RecordedBuild(repo) is { } building)
-        {
-            _ = keep.Add(building);
-        }
-
-        if (InterruptedBuild(repo) is { } interrupted)
-        {
-            _ = keep.Add(interrupted);
-        }
-
-        foreach (var file in new DirectoryInfo(Root).EnumerateFiles($"{repo.Value}.*"))
-        {
-            var match = pattern.Match(file.Name);
-            if (match.Success && !keep.Contains(match.Groups["ulid"].Value) && now - new DateTimeOffset(file.LastWriteTimeUtc) > _leftoverAge)
+            var live = LivePath(repo);
+            await PointerRead().ConfigureAwait(false);
+            if (live.IsSuccess && live.Value is null)
             {
-                file.Delete();
+                return ((string, IAsyncDisposable?)?)null;
             }
+
+            var last = attempt == LeaseAttempts;
+            if (live is { IsSuccess: true, Value: { } path } && await Hold(path, last).ConfigureAwait(false) is { Held: true } held)
+            {
+                return ((string, IAsyncDisposable?)?)(path, held.Lease);
+            }
+
+            if (last)
+            {
+                return live.IsError ? live.Error : Damaged("the live file could not be held for reading");
+            }
+        }
+    }
+
+    // Whether the file can be read now, and under which lease: only the last try reads without one.
+    private static async ValueTask<(bool Held, IAsyncDisposable? Lease)> Hold(string path, bool last)
+    {
+        var lease = TryLease(path);
+        if ((lease is not null || last) && File.Exists(path))
+        {
+            return (true, lease);
+        }
+
+        if (lease is not null)
+        {
+            await lease.DisposeAsync().ConfigureAwait(false);
+        }
+
+        return (false, null);
+    }
+
+    // A lease file says when somebody first read the index, not how old it is: alone, it is a leftover of a deleted one.
+    private static DateTime WrittenAt(FileInfo file)
+        => file.Name.EndsWith(LeaseSuffix, StringComparison.Ordinal) ? DateTime.UnixEpoch : file.LastWriteTimeUtc;
+
+    private static string LeasePath(string path) => path + LeaseSuffix;
+
+    private static FileStream? TryLock(string path, FileAccess access, FileShare share)
+    {
+        var options = new FileStreamOptions { Mode = FileMode.OpenOrCreate, Access = access, Share = share };
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = PrivateFile;
+        }
+
+        try
+        {
+            return new FileStream(LeasePath(path), options);
+        }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or (IOException and not (DirectoryNotFoundException or PathTooLongException)))
+        {
+            return null;
         }
     }
 
@@ -162,22 +223,8 @@ internal sealed class IndexFiles(string directory)
 
     private static TimeSpan Age(string path, DateTimeOffset now) => now - new DateTimeOffset(File.GetLastWriteTimeUtc(path));
 
-    // A build never goes on with an expired file (SqliteIndexStore.OpenInterrupted), so this never deletes one that a running build uses.
-    private void DropExpired(DateTimeOffset now)
-    {
-        foreach (var record in new DirectoryInfo(Root).EnumerateFiles("*" + InterruptedSuffix))
-        {
-            if (RepoName.TryFrom(record.Name[..^InterruptedSuffix.Length], out var repo) && InterruptedBuild(repo) is { } ulid && Expired(DbPath(repo, ulid), now))
-            {
-                DropInterrupted(repo, ulid);
-            }
-        }
-    }
-
     /// <summary>The live ULID, or null when there is none or the pointer is unusable.</summary>
     internal string? LiveUlid(RepoName repo) => ReadPointer(repo) is { IsSuccess: true } pointer ? pointer.Value : null;
-
-    private string? RecordedBuild(RepoName repo) => Recorded(BuildingPath(repo));
 
     private static void Clear(string record, string ulid)
     {
@@ -191,7 +238,7 @@ internal sealed class IndexFiles(string directory)
         => File.Exists(record) && File.ReadAllText(record).Trim() is { } text && Ulid.IsValid(text) ? text : null;
 
     private static Regex IndexFilePattern(RepoName repo)
-        => new($"^{Regex.Escape(repo.Value)}\\.(?<ulid>[0-9A-HJKMNP-TV-Z]{{26}})\\.db(-wal|-shm)?$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+        => new($"^{Regex.Escape(repo.Value)}\\.(?<ulid>[0-9A-HJKMNP-TV-Z]{{26}})\\.db(-wal|-shm|\\.lock)?$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     private static Error Damaged(string why) => CodeIndexErrors.IndexDamaged.With($"The index pointer is unusable: {why}.");
 }

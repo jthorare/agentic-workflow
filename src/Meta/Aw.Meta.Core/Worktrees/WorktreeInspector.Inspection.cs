@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Kernel;
 using Aw.Meta.Core.Config;
 using Aw.Meta.Core.Github;
 using Aw.Meta.Core.Ports;
@@ -17,6 +18,9 @@ public sealed partial class WorktreeInspector
 
         // The one tree a --path scope looks at; null for any other scope, or when the path names none.
         internal WorktreeEntry? Named { get; init; }
+
+        // Each listed tree's directories by its listed path (PlacesOf), or why they couldn't be asked.
+        internal Dictionary<string, Result<List<string>>> Places { get; init; } = [];
 
         // The team's shared checkout as the config spells it, and with its links followed.
         internal IReadOnlyList<string> SharedCheckout { get; init; } = [];

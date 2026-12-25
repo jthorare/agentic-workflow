@@ -79,6 +79,7 @@ using Aw.Sindri.Features.ReplaceWorkflow;
 using Aw.Sindri.Features.ResumeJob;
 using Aw.Sindri.Features.ResumeService;
 using Aw.Sindri.Features.RetireInstancesOnStart;
+using Aw.Sindri.Features.ReviveSession;
 using Aw.Sindri.Features.RunDoctor;
 using Aw.Sindri.Features.RunWorkflow;
 using Aw.Sindri.Features.SampleSessionUsage;
@@ -199,7 +200,8 @@ public static class SindriFeaturesServiceCollectionExtensions
         _ = services.AddScoped<IFixItemCloser, FixItemCloser>();
         _ = services.AddScoped<IValidator<OpenItemRequest>, OpenItemValidator>().AddCommand<OpenItemRequest, LaunchRequested, OpenItemService>().AddScoped<OpenChecks>().AddSingleton<OpenRequests>().AddScoped<OpenTarget>();
         _ = services.AddScoped<ISessionUsageSampler, SessionUsageSampler>();   // API P10a U11: the 60 s sample of what a live session has used
-        _ = services.AddScoped<IIdleSessions, IdleSessions>().AddScoped<IdleReads>().AddScoped<StepTakeovers>().AddScoped<IStalledAgentRuns, StalledAgentRuns>();   // a Step session whose agent ended its turn with no report
+        _ = services.AddScoped<IIdleSessions, IdleSessions>().AddScoped<IWaitingSteps, WaitingSteps>().AddScoped<WaitingLines>().AddScoped<IdleReads>().AddScoped<StepTakeovers>().AddScoped<IStalledAgentRuns, StalledAgentRuns>();   // a Step session whose agent ended its turn with no report
+        _ = services.AddScoped<IValidator<ReviveSessionRequest>, AcceptAllValidator<ReviveSessionRequest>>().AddCommand<ReviveSessionRequest, CommandAccepted, ReviveSessionService>();
         _ = services.AddScoped<ILostSessions, LostSessions>()   // API P10a U10: 'session wrap' says the session is alive and when it exited (issues, proven by the launch secret)
             .AddScoped<IValidator<SessionHeartbeatRequest>, AcceptAllValidator<SessionHeartbeatRequest>>()
             .AddSessionIssue<SessionHeartbeatRequest, SessionHeartbeatResponse, SessionHeartbeatService>()
@@ -207,7 +209,7 @@ public static class SindriFeaturesServiceCollectionExtensions
             .AddSessionIssue<SessionExitRequest, SessionExitResponse, SessionExitService>();
         _ = services.AddScoped<IValidator<DecideRequest>, DecideValidator>().AddCommand<DecideRequest, CommandAccepted, DecideService>();
         _ = services.AddScoped<IValidator<FileRequestRequest>, FileRequestValidator>().AddCommand<FileRequestRequest, RequestFiledResponse, FileRequestService>();
-        _ = services.AddProjectCommands().AddMessagesSlices().AddConnectionSlices().AddMemorySlices().AddToolkitCallSlices().AddTodoSlices().AddHomeSlices().AddDigestSlices().AddBoardSlices().AddGatewaySlices().AddLinearReads().AddLinearConnection().AddReviewCommands().AddScoped<IValidator<CreateItemRequest>, CreateItemValidator>().AddCommand<CreateItemRequest, ItemCreatedResponse, CreateItemService>().AddScoped<IItemMaker, FixItemMaker>().AddScoped<IValidator<CreateHandoffItemRequest>, CreateHandoffItemValidator>().AddCommand<CreateHandoffItemRequest, HandoffItemCreatedResponse, CreateHandoffItemService>().AddScoped<WorkflowItemMaker>().AddScoped<RunItemLinker>().AddScoped<RunItemRepair>().AddRunItemRepair()
+        _ = services.AddProjectCommands().AddMessagesSlices().AddConnectionSlices().AddMemorySlices().AddToolkitCallSlices().AddTodoSlices().AddHomeSlices().AddDigestSlices().AddBoardSlices().AddWakeCardAgentSlices().AddGatewaySlices().AddLinearReads().AddLinearConnection().AddReviewCommands().AddScoped<IValidator<CreateItemRequest>, CreateItemValidator>().AddCommand<CreateItemRequest, ItemCreatedResponse, CreateItemService>().AddScoped<IItemMaker, FixItemMaker>().AddScoped<IValidator<CreateHandoffItemRequest>, CreateHandoffItemValidator>().AddCommand<CreateHandoffItemRequest, HandoffItemCreatedResponse, CreateHandoffItemService>().AddScoped<WorkflowItemMaker>().AddScoped<RunItemLinker>().AddScoped<RunItemRepair>().AddRunItemRepair()
             .AddSingleton<ICreateItemPort>(static sp => new ScopedCreateItemPort(async (item, ct) =>
             {
                 var scope = sp.CreateAsyncScope();   // why: the engine's blocks are singletons, the create-item handler is scoped

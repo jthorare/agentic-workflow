@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.Phone.Terminal;
@@ -12,19 +13,32 @@ internal static class LiveStream
     /// <summary>The longest a live link may say nothing. The computer pings every 15 seconds.</summary>
     private static readonly TimeSpan _silence = TimeSpan.FromSeconds(20);
 
-    /// <summary>Streams until the socket ends. A break after a picture is dialled once more, so that a refusal then says why it broke.</summary>
+    /// <summary>Streams until the socket ends. A break after a picture is dialled once more, so that a refusal then says why it broke. A break is dialled again too when
+    /// the address changed meanwhile. A computer that didn't answer in time is asked again, after a growing pause and also over a break, until it draws, says why not,
+    /// or the view closes.</summary>
     /// <param name="connector">Opens the socket.</param>
-    /// <param name="open">Which session.</param>
+    /// <param name="open">Which session, and where to dial. Asked before each dial: a new connection to the computer may forward another port.</param>
     /// <param name="events">What is told as it goes.</param>
     /// <param name="cancellationToken">Closes the view.</param>
     /// <returns>Why it ended.</returns>
-    internal static async Task<LiveEnd> Run(ITerminalConnector connector, TerminalOpen open, LiveEvents events, CancellationToken cancellationToken)
+    internal static async Task<LiveEnd> Run(ITerminalConnector connector, Func<TerminalOpen> open, LiveEvents events, CancellationToken cancellationToken)
     {
+        var unanswered = 0;   // in a row, since the last picture
         while (true)
         {
-            var (end, drawn) = await Once(connector, open, events, cancellationToken).ConfigureAwait(true);
+            var dialled = open();
+            var (end, drawn) = await Once(connector, dialled, events, cancellationToken).ConfigureAwait(true);
+            cancellationToken.ThrowIfCancellationRequested();   // a view that closed says nothing more
             events.Stale();
-            if (end != LiveEnd.Dropped || !drawn)
+            unanswered = drawn ? 0 : unanswered;
+
+            // why: a break while the computer is being asked says nothing about the session
+            if (end == LiveEnd.NoAnswer || (end == LiveEnd.Dropped && unanswered > 0))
+            {
+                events.Unanswered();
+                await Task.Delay(LinkRules.Backoff(++unanswered), events.Clock, cancellationToken).ConfigureAwait(true);
+            }
+            else if (end != LiveEnd.Dropped || (!drawn && open().Api == dialled.Api))
             {
                 return end;
             }
@@ -91,6 +105,7 @@ internal static class LiveStream
     {
         4015 => LiveEnd.NoTerminal,
         4016 => LiveEnd.Gone,
+        4017 => LiveEnd.NoAnswer,
         4019 => LiveEnd.TooMany,
         4401 => LiveEnd.AccessEnded,
         4503 => LiveEnd.RemoteOff,

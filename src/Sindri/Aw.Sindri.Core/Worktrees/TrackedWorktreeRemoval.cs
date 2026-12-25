@@ -158,7 +158,16 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
         }
 
         var summary = removed.Error.Code == SindriErrors.WorktreeDirty.Code ? await inspector.StatusSummary(worktree.Path, CancellationToken.None).ConfigureAwait(false) : string.Empty;
-        return summary.Length > 0 ? SindriErrors.WorktreeDirty.With($"{worktree.Path} has changes and was left as it is:\n{summary}") : removed.Error;
+        return summary.Length > 0 ? SindriErrors.WorktreeDirty.With($"{worktree.Path} has changes and was left as it is:\n{summary}{MoreLines(removed.Error.Message)}") : removed.Error;
+    }
+
+    /// <summary>What a refusal says below its first line (an operation under way): a message that puts the status lines in its place keeps that.</summary>
+    /// <param name="refusal">The refusal's message.</param>
+    /// <returns>From the first line break on, or empty.</returns>
+    public static string MoreLines(string refusal)
+    {
+        var at = refusal.IndexOf('\n', StringComparison.Ordinal);
+        return at < 0 ? string.Empty : refusal[at..];
     }
 
     // step 3, under the gate: the tree is gone, so a caller that left meanwhile must not leave its record behind

@@ -140,7 +140,7 @@ public sealed class TokenTests
     // §14.2 and the 2026-11 measured pass (docs/csharp/sindri-ui-design.md): size, line height and weight at scale 1.0.
     public static TheoryData<string, double, double, string> Ramp => new()
     {
-        { "Display", 40, 44, "SemiBold" },
+        { "Display", 40, 48, "SemiBold" },
         { "PageTitle", 24, 32, "SemiBold" },
         { "SectionTitle", 15, 22, "SemiBold" },
         { "DetailTitle", 20, 28, "SemiBold" },
@@ -254,7 +254,7 @@ public sealed class TokenTests
     // §14.3.
     public static TheoryData<string, double> Numbers => new()
     {
-        { "Space.XXS", 4 }, { "Space.XS", 8 }, { "Space.SM", 12 }, { "Space.MD", 16 }, { "Space.LG", 24 }, { "Space.XL", 32 }, { "Space.XXL", 48 },
+        { "Space.XXS", 4 }, { "Space.XS", 8 }, { "Space.XSM", 6 }, { "Space.SM", 12 }, { "Space.MD", 16 }, { "Space.LG", 24 }, { "Space.XL", 32 }, { "Space.XXL", 48 },
         { "Size.PanelHeader", 36 }, { "Size.TopBar", 48 }, { "Size.Sheet", 520 }, { "Size.SheetMin", 420 }, { "Size.SheetMax", 760 },
         { "Size.SheetCoversBelow", 1100 }, { "Size.WindowMinWidth", 1000 }, { "Size.WindowMinHeight", 600 },
         { "Size.PanelGap", 16 }, { "Size.Control", 30 }, { "Size.FocusRing", 2 },

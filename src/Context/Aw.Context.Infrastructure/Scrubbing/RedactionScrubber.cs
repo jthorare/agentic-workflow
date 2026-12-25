@@ -25,6 +25,8 @@ internal sealed class RedactionScrubber(IRedactor redactor) : IEgressScrubber, I
             : new ScrubbedField(result.Text, result.Outcome == ScrubOutcome.Redacted, Blocked: false);
     }
 
+    public bool IsSecretName(string name) => redactor.IsSecretName(name);
+
     public ScrubbedField Clean(string raw, bool singleLine)
     {
         ArgumentNullException.ThrowIfNull(raw);

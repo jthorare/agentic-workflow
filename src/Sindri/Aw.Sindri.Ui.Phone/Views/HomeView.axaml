@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
              xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             xmlns:l="using:Aw.Sindri.Ui.Phone.Layout"
              x:Class="Aw.Sindri.Ui.Phone.Views.HomeView"
              x:DataType="vm:HomeViewModel">
   <UserControl.Styles>
@@ -9,13 +10,31 @@
     <Style Selector="v|PhoneView.typing Panel.tabs">
       <Setter Property="IsVisible" Value="False" />
     </Style>
+    <!-- Return makes a new line in such a box, and a screen reader finds no other way out of it. -->
+    <Style Selector="Button.hide-keyboard">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="v|PhoneView.composing Button.hide-keyboard">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <!-- At the largest text the row is as tall as what the keyboard leaves to type in, and it can wait until the keyboard closes. -->
+    <Style Selector="v|PhoneView.cramped v|NameRow">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
   </UserControl.Styles>
   <DockPanel>
     <Border DockPanel.Dock="Top" Classes="banner" Classes.error="{Binding CanRetry}" IsVisible="{Binding !IsLive}" Margin="{DynamicResource Edge.Banner.Bleed}">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="{DynamicResource Edge.Banner.Inset}">
-        <TextBlock VerticalAlignment="Center" Text="{Binding Banner}" AutomationProperties.LiveSetting="Polite" />
-        <Button Grid.Column="1" Classes="phone small" Content="Retry" Command="{Binding Retry}" IsVisible="{Binding CanRetry}" />
-      </Grid>
+      <!-- As high as its button from the start, so that at the normal text size nothing under a line of one row moves when the button shows. -->
+      <l:BesideOrUnder Spacing="8" MinHeight="44" Margin="{DynamicResource Edge.Banner.Inset}">
+        <TextBlock Classes="banner-words" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Banner}" AutomationProperties.LiveSetting="Polite" />
+        <Button Classes="phone small" FontSize="{DynamicResource Phone.Size.BannerButton}" Command="{Binding Retry}" IsVisible="{Binding OffersRetry}" IsEnabled="{Binding !IsTrying}" AutomationProperties.Name="{Binding RetryLabel}">
+          <!-- The longest of its words holds the button's width, so the line beside it never wraps anew when they change. -->
+          <Panel>
+            <v:WordRoom Word="Try again" />
+            <TextBlock Text="{Binding RetryLabel}" HorizontalAlignment="Center" />
+          </Panel>
+        </Button>
+      </l:BesideOrUnder>
     </Border>
     <Panel DockPanel.Dock="Bottom" Classes="tabs">
     <Border Classes="tab-bar" IsVisible="{Binding !HasSheet}" Margin="{DynamicResource Edge.Tabs.Bleed}">
@@ -84,6 +103,11 @@
         <ContentControl.ContentTemplate><v:PhonePageTemplate /></ContentControl.ContentTemplate>
       </ContentControl>
     </DockPanel>
+    <!-- In the title's row, which is free on the right, so it takes no room. Not focusable: the focus would leave the box before the click. -->
+    <Button Classes="phone nav hide-keyboard" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,8,0" Focusable="False" Click="OnHideKeyboard" AutomationProperties.Name="Hide keyboard">
+      <Path Width="24" Height="20" Stretch="Uniform" Stroke="{DynamicResource Brush.Link}" StrokeThickness="1.8" StrokeJoin="Round" StrokeLineCap="Round"
+            Data="M2,3 H22 V15 H2 Z M6,7 H7 M11,7 H13 M17,7 H18 M8,11 H16 M9,19 L12,22 L15,19" />
+    </Button>
     </Panel>
   </DockPanel>
 </UserControl>

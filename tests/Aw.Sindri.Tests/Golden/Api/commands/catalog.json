@@ -367,6 +367,24 @@
       "confirm": null
     },
     {
+      "action": "CancelCardWake",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/agents/wake/cancel",
+      "cli": "sindri board card wake --cancel <uuid> [--json]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "CancelJob",
       "class": "job",
       "allowedCallers": [
@@ -1421,6 +1439,24 @@
       "cli": "sindri wf seen <run>",
       "ui": "ready",
       "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "MergeCard",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/merge",
+      "cli": "sindri board card merge <card> --head <sha>",
+      "ui": "pending:W11",
+      "destructive": true,
       "readsViews": false,
       "shortcut": null,
       "confirm": null
@@ -2642,6 +2678,24 @@
       "confirm": null
     },
     {
+      "action": "ReviveSession",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/launches/{launchId}/revive",
+      "cli": "sindri agents revive <launch>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "RevokeDevice",
       "class": "desk",
       "allowedCallers": [
@@ -2930,6 +2984,24 @@
       "confirm": null
     },
     {
+      "action": "SetBoardMergePermission",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/boards/{board}/merge-permission",
+      "cli": "sindri board merge-permission <board> <permission>",
+      "ui": "pending:W11",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "SetBoardSettings",
       "class": "desk",
       "allowedCallers": [
@@ -2944,6 +3016,24 @@
       "ui": "ready",
       "destructive": false,
       "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "SetCardMergePermission",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/merge-permission",
+      "cli": "sindri board card merge-permission <card> <permission>",
+      "ui": "pending:W11",
+      "destructive": false,
+      "readsViews": false,
       "shortcut": null,
       "confirm": null
     },
@@ -3429,6 +3519,24 @@
       "ui": "ready",
       "destructive": false,
       "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "WakeCardAgent",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/agents/wake",
+      "cli": "sindri board card wake <card> [--text <text>] [--request-id <uuid>] [--json]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
       "shortcut": null,
       "confirm": null
     },

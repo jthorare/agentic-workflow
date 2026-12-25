@@ -372,6 +372,14 @@ overrides:                                  # human decisions that outlive rebui
   status, and applies again if the node comes back.
 - The file is all or nothing: `SND-CONTEXT-031` names each shape problem by key path (`edges[3].type: 'reads' doesn't
   go from a feature to a thing`), `SND-CONTEXT-032` each reference to a node the file doesn't define. Nothing is written.
+- `SND-CONTEXT-262` refuses a file where the scrubber would redact or block a field that no answer cleans: a key, an
+  attribute, an evidence record or span, or an override's machine text and proposal. Labels, decision quotes and wording
+  are not refused: they are stored as written and every answer cleans them. The message names the field and the rule id (`edges[2].evidence[0].span matches a scrub rule (fake)`),
+  never the text, and nothing is written. The check runs before the file's other checks, so their messages can't quote
+  such a key. `context map import` and its preview both refuse it, before the hash is confirmed. Fix: rename it, or take
+  the secret out of the field. A text value under an attribute whose name says secret (`password`, `token`, `api_key`, the
+  redactor's own rule) is refused too, whatever it looks like (`password_policy` counts: rename it). The map build does not refuse: it leaves
+  such a value out (below).
 
 ### Importing
 
@@ -586,7 +594,7 @@ index:
 repos:
   - { name: work-app, path: /path/to/work-app, index: { denyPaths: ["private/**"] } }   # this repo's own, added to the above
 context:
-  labeling: { enabled: true, maxTokens: 400000, maxTokensPerSync: 50000 }  # on by default (owner decision 2026-10-24; `enabled: false` turns it off): names clusters with a model and sends file paths to it, and extracts decisions per sync; with no model to ask (no agent CLI logged in) a build still succeeds and carries one degraded `labels: SND-CONTEXT-042: …` note naming the fix: log in to claude, codex or cursor-agent, or set `enabled: false` (the note shows on every build until then); a concept namer that is over the cap or whose model call fails leaves a `concepts: <code>: <why>` note the same way; over the cap is SND-CONTEXT-042; maxTokensPerSync caps decision extraction in one sync (the rest stays queued); a record whose extraction prompt alone is over it can never be extracted, so it is skipped: counted in `refused`, no decisions, not queued (raise the cap to extract it; it is retried when its version changes)
+  labeling: { enabled: true, maxTokens: 400000, maxTokensPerSync: 50000 }  # on by default (owner decision 2026-10-24; `enabled: false` turns it off): names clusters with a model and sends file paths to it, and extracts decisions per sync; with no model to ask (no agent CLI logged in) a build still succeeds and carries one degraded `labels: SND-CONTEXT-042: …` note naming the fix: log in to claude, codex or cursor-agent, or set `enabled: false` (the note shows on every build until then); a concept namer that is over the cap or whose model call fails leaves a `concepts: <code>: <why>` note the same way; a labeling pass that reaches maxTokens keeps the labels it has (`degraded: labels`), and is SND-CONTEXT-042 only when its first batch doesn't fit; maxTokensPerSync caps decision extraction in one sync (the rest stays queued); a record whose extraction prompt alone is over it can never be extracted, so it is skipped: counted in `refused`, no decisions, not queued (raise the cap to extract it; it is retried when its version changes)
   extract: { graphify: { timeoutMinutes: 60, maxSnapshotMB: 2048, maxFileMB: 16, maxGraphMB: 256 } }   # the cluster pass's limits (these are the defaults; 0 is no limit); the surface recognizers are context.extract.recognizers
 services:
   context-rebuild: { every: 24h }                  # proposes the map on a cadence; runs only when named here
@@ -598,6 +606,8 @@ services:
 - `index.roles` names file roles a repo does not index: `roles: { cron: ["**/*cron*"], fixture: ["**/fixtures/**"] }`, a role name to repo-relative globs (same rules as `denyPaths`; set under a repo's `index`, never at the profile top: a profile-level `index.roles` is refused). The files of a named role are denied like `denyPaths` globs: never extracted, clustered, cited or searched, and cut from an existing map on approval. A glob that matches a directory denies everything under it, so `**/*cron*` covers `src/crons/run.ts` and `src/nightly-cron.ts`. An entry may be `prefix:`, `suffix:` or `regex:` text matched against one path segment, ignoring case. A role added later removes its files from the next map and code-index build (each index is built from one commit's file list, so an index already built keeps its files until it is rebuilt), and the context engine already filters them on read. Roles apply at build and on every read (a role added after the map exists filters its code nodes and evidence at query time, like a late `denyPaths` glob). There are no built-in roles: roles come only from a repo's own `index.roles`, and a repo that names none excludes nothing.
 - Labeling is off by default. When on, it runs through your own agent CLIs (Claude Code, Codex or Cursor, in that order), which send the scrubbed file paths to their provider, as any session does; it never uses Judge's remote API. It asks the CLI to name each cluster from its file paths, scrubbed (with your `context.scrub.extraPatterns` too), in batches of twenty, inside `maxTokens`. If no CLI
   answers, the build goes on with unnamed clusters and reports `degraded: labels`.
+- A labeling pass that reaches `maxTokens` stops there. The build saves the map with the labels it has and reports `degraded: labels`. The labels are remembered, so the next build asks only about the clusters
+  that have none. When not even the first batch fits under `maxTokens` and no cluster has a remembered label, the build fails with `SND-CONTEXT-042` and saves nothing.
 - Clusters need graphify (pinned) under a working sandbox: `bwrap` on Linux, `sandbox-exec` on macOS. Without either,
   the build still proposes the deterministic anchors and reports `degraded: clusters: <reason>` (`clusters: no sandbox`, `clusters: graphify not found`, and the other reasons under "Building a draft"); it is not an error. On Linux
   with an AppArmor profile that blocks unprivileged user namespaces, `bwrap` fails and so do clusters until the
@@ -620,6 +630,17 @@ job (the engine's step lines are the job's progress), and exits 0, 1 or 2 as `so
 - the `context-rebuild` service (name it under `services:`), which runs the same build on its cadence and records
   `context.map.built`;
 - a scoping run's surfaces: `context map propose <file>` (below).
+
+**Secret-shaped text (#4842).** Keys, attributes and evidence are stored and answered raw, so the build keeps out what the
+scrubber (the profile's `extraPatterns` included) would redact or block there, for instance a token in a file path or in a route
+a recognizer read out of code, or in a title it read. A label, quote or wording the current map already holds stays: every
+answer cleans it. A node or edge with such a key, attribute or extracted title is dropped, with every edge, alias and decision at a
+dropped node. A node whose attribute name says secret stays and loses its attributes. A kept node or edge only loses the piece of evidence that holds one, and stays when none is left. Override rows
+about a dropped node, or holding such a value, are left out. The build does not fail. The build report's `SecretKeysDropped`
+counts the distinct values withheld; the job result carries it as `secretKeysDropped` (left out of the JSON when 0) and the CLI prints
+`withheld: N map keys looked like secrets and were left out of the draft`. The key text is in no report, log or error. A bad
+`extraPatterns` entry fails the build with `SND-CONTEXT-001`, as in `show`. The same check refuses a hand-written map file
+(`SND-CONTEXT-262`, "S-3a: map import").
 
 ### Refreshing the map with no human step
 
@@ -814,7 +835,7 @@ the store, a usage error · `75` the heavy-job lock stayed busy (`040`).
 | Code | Meaning | Fix |
 |---|---|---|
 | `SND-CONTEXT-040` | The heavy-job lock stayed busy (names the holder) | Retry when the other job finishes |
-| `SND-CONTEXT-042` | Labeling is on and the pass would pass `maxTokens`, or labeling is off with decisions still queued (`sources status` shows it per source while records wait; a query that reaches such a record lists `decisions` as degraded) | Raise `context.labeling.maxTokens`, turn labeling on, then run `sindri context sources sync` or wait for the next context-sync slot |
+| `SND-CONTEXT-042` | Labeling is on and not even the first batch of clusters fits under `maxTokens`, or labeling is off with decisions still queued (`sources status` shows it per source while records wait; a query that reaches such a record lists `decisions` as degraded) | Raise `context.labeling.maxTokens`, turn labeling on, then run `sindri context sources sync` or wait for the next context-sync slot |
 | `SND-CONTEXT-043` | No entry in the review file matches the latest draft | `review --export` again |
 | `SND-CONTEXT-044` | A draft is needed and none exists (`--draft`, or `map review`) | `context map build`, `context map propose <file>` or the `context-rebuild` service, then retry; or drop `--draft` |
 | `SND-CONTEXT-045` | The repo is not in the profile, or is outside the session's repo | Name a listed repo |

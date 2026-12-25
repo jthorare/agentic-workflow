@@ -11,17 +11,18 @@
     </v:NavPanel>
     <ScrollViewer>
       <StackPanel Classes="centered">
-        <TextBlock Classes="phone-heading" Text="Connecting…" />
+        <v:TitleText Classes="phone-heading" Text="Connecting…" />
         <ItemsControl ItemsSource="{Binding Steps}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:ConnectStep">
-              <StackPanel Orientation="Horizontal" MinHeight="40" Spacing="12" Classes="step" Classes.done="{Binding IsDone}" Classes.now="{Binding IsNow}">
+              <!-- A grid, so that a long step wraps beside its tick. -->
+              <Grid ColumnDefinitions="Auto,*" MinHeight="40" ColumnSpacing="12" Classes="step" Classes.done="{Binding IsDone}" Classes.now="{Binding IsNow}">
                 <Panel Classes="tick">
                   <Border Classes="ring" />
                   <Path Classes="check" Data="{StaticResource Icon.Ok}" />
                 </Panel>
-                <TextBlock Text="{Binding Text}" />
-              </StackPanel>
+                <TextBlock Grid.Column="1" Text="{Binding Text}" />
+              </Grid>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

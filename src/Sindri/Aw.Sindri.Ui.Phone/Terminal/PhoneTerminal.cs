@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Terminal;
@@ -45,14 +46,8 @@ internal sealed class PhoneTerminal : IWallTerminal
         Keyboard = new TerminalKeyboard(_typing.Input.Box);
         _type = Keyboard.Button;
         _fit.Click += (_, _) => FitTapped();
-        var bar = new DockPanel { Margin = new(0, 8, 0, 0) };   // as far from the top as a pane's session name
-        foreach (var button in new Control[] { _fit, _type, _retry })
-        {
-            DockPanel.SetDock(button, Dock.Right);
-            bar.Children.Add(button);
-        }
-
-        bar.Children.Add(_status);
+        var buttons = new WrapPanel { Children = { _retry, _type, _fit } };
+        var bar = new BesideOrUnder { Margin = new(0, 8, 0, 0), WrappedEnd = 8, Children = { _status, buttons } };   // as far from the top as a pane's session name; "Type" brings 8 of the 16 at the right
         DockPanel.SetDock(bar, Dock.Top);
         _typing.Input.Box.GotFocus += (_, _) => Marked(on: true);
         _typing.Input.Box.LostFocus += (_, _) => Marked(on: false);
@@ -70,7 +65,11 @@ internal sealed class PhoneTerminal : IWallTerminal
         _scroll.Tapped += (_, _) => Keyboard.Open();
         View = layout;
         _pane.SizeChanged += (_, _) => Fit();   // the first layout measures a cell, which sizes the pane
-        _retry.Click += (_, _) => Streaming = Stream();
+        _retry.Click += (_, _) =>
+        {
+            _hangUp();   // a stream that waits to ask again ends, and the new one dials at once
+            Streaming = Stream();
+        };
         Streaming = Stream();
     }
 
@@ -93,6 +92,7 @@ internal sealed class PhoneTerminal : IWallTerminal
     public void Dispose()
     {
         _typing.Use(link: null);   // a paste question, or a clipboard still being read, ends with the view
+        _retry.Opacity = 0;   // a picture that stays offers no retry of its own; not IsVisible, which would move the terminal
         _closed.Cancel();
         _closed.Dispose();
     }
@@ -107,8 +107,8 @@ internal sealed class PhoneTerminal : IWallTerminal
         try
         {
             // why: a hello resizes nothing. A Rex block is drawn only as wide and as tall as asked here; tmux ignores it
-            var open = new TerminalOpen(_address(), _target.Provider, _target.Id, Cols: 200, Rows: 200);
-            var end = await LiveStream.Run(_connector, open, new LiveEvents(Draw, Live, Stale, _clock), stream.Token).ConfigureAwait(true);
+            TerminalOpen Open() => new(_address(), _target.Provider, _target.Id, Cols: 200, Rows: 200);
+            var end = await LiveStream.Run(_connector, Open, new LiveEvents(Draw, Live, Stale, Unanswered, _clock), stream.Token).ConfigureAwait(true);
             Ended(Words(end), retry: end != LiveEnd.AccessEnded);
         }
         catch (OperationCanceledException)
@@ -126,7 +126,7 @@ internal sealed class PhoneTerminal : IWallTerminal
         _hangUp = static () => { };   // the stream's source is disposed when the stream returns
         Off();
         Say(words);
-        _retry.IsVisible = retry;
+        (_retry.Content, _retry.IsVisible) = ("Retry", retry);
         _type.IsVisible = _fit.IsVisible = false;   // neither can do anything now, and the message needs the width
     }
 
@@ -148,9 +148,18 @@ internal sealed class PhoneTerminal : IWallTerminal
         }
 
         _typing.Use(link);
+        (_retry.IsVisible, _fit.IsVisible) = (false, true);
         _type.IsEnabled = _fit.IsEnabled = link is not null;
         _type.IsVisible = link is not null;   // view only: there is no keyboard to open, and the words need the width
         Say(link is null ? "View only. Type into this one on the computer." : null);
+    }
+
+    // The stream goes on asking by itself; the button asks now. The last picture stays.
+    private void Unanswered()
+    {
+        Say(Words(LiveEnd.NoAnswer));
+        (_retry.Content, _retry.IsVisible) = ("Try again", true);
+        _type.IsVisible = _fit.IsVisible = false;   // as after an end: the words need the width
     }
 
     private void Off()
@@ -269,6 +278,7 @@ internal sealed class PhoneTerminal : IWallTerminal
     private static string Words(LiveEnd end) => end switch
     {
         LiveEnd.Gone => "This session ended.",
+        LiveEnd.NoAnswer => "Your computer didn't answer in time.",
         LiveEnd.NoTerminal => "This session has no terminal to show.",
         LiveEnd.AccessEnded => "This phone's access ended. Pair it again on the computer.",
         LiveEnd.RemoteOff => "Remote access is off on the computer.",

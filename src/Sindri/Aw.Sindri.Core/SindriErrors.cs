@@ -292,6 +292,6 @@ public static partial class SindriErrors
         .. EveryHome(),
         .. EveryMessages(),
         .. EveryMissions(),
-        .. EveryAgentStart(), .. EveryBoards(), .. EveryOutcomes(), .. EveryRemote(), .. EveryTunnel(), .. EveryMate(),
+        .. EveryAgentStart(), .. EveryBoards(), .. EveryOutcomes(), .. EveryRemote(), .. EveryTunnel(), .. EveryMate(), .. EveryWake(),
     ];
 }
