@@ -48,12 +48,11 @@ internal static class PhoneFixtures
         ["6e-card-uncertain"] = () => Opened(PhoneCardFixtures.Uncertain, then: static talk => talk.AskRelease.Execute(parameter: null)),
         ["6f-card-question"] = () => Opened(PhoneCardFixtures.Question),
         ["6g-card-no-agent"] = () => Opened(PhoneCardFixtures.NoAgent, "card_2"),
-        ["6h-card-refused"] = () => Opened(PhoneCardFixtures.Terminal, then: static talk =>
-        {
-            talk.Draft = "Yes, retry three times and then give up";
-            talk.Send.Execute(parameter: null);
-        }),
+        ["6h-card-refused"] = () => Opened(PhoneCardFixtures.Terminal, then: PhoneCardFixtures.SendRefused),
         ["6j-card-longest-title"] = () => Opened(PhoneCardFixtures.Long, "card_4"),
+        ["6k-card-reply-waits"] = () => Opened(PhoneCardFixtures.Waiting),
+        ["6l-card-reply-waits-ready"] = () => Opened(PhoneCardFixtures.WaitingReady),
+        ["6m-card-reply-kept"] = () => Opened(PhoneCardFixtures.Terminal, then: PhoneCardFixtures.Released),
         ["8-live-wall"] = () => Home(LinkState.Connected(7415), "Wall"),
         ["8c-live-wall-away"] = static () => WallFixtures.Away(Home(LinkState.Connected(7415), "Wall")),
         ["8b-live-wall-older"] = () => Home(LinkState.Connected(7415), "Wall", sample: new Sample(Older: true)),
