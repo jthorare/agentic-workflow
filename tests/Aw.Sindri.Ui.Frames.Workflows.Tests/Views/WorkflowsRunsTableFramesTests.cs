@@ -136,9 +136,9 @@ public sealed class WorkflowsRunsTableFramesTests : FrameHost
         Assert.Empty(ClassVisibles(window, "run-column-head"));
     });
 
-    // #3360 (#3239 sweep): a run row has one focus stop on its frame like WorkflowRow, not a second stop on its time button, and Enter opens the run.
+    // #3360 (#3239 sweep): a run row has one focus stop on its frame like WorkflowRow, not a second stop on its time button, and Enter or Space opens the run.
     [Fact]
-    public Task A_run_row_has_one_focus_stop_on_its_frame_and_Enter_opens_the_run() => OnUi(async () =>
+    public Task A_run_row_has_one_focus_stop_on_its_frame_and_Enter_or_Space_opens_the_run() => OnUi(async () =>
     {
         Server.WorkflowRunAnswers["morning-check@2:3"] = RouteAnswer.Api("workflow-runs-run", "finished");
         var (window, shell) = await Opened(1440);
@@ -153,5 +153,8 @@ public sealed class WorkflowsRunsTableFramesTests : FrameHost
 
         Named<Button>(window, "WorkflowsBack").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await Until(window, () => shell.Workflows.IsRuns && window.FocusManager?.GetFocusedElement() is Border focused && string.Equals(focused.Name, "RunRow", StringComparison.Ordinal), "Back never returned focus to the first run row");
+
+        window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, keySymbol: null);
+        await Until(window, () => shell.Workflows.IsRun, "Space on the run row never opened the run");
     });
 }
