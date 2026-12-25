@@ -197,6 +197,7 @@ internal static class Usage
         "       sindri wf clear-notes [--json]   clear the workflow notes on Needs you; questions and failed runs stay (exit 0 ok, 1 not running, 2 refused)",
         "       sindri wf seen <run> [--json]   mark a run seen: a failed run leaves Home, a run's notes leave Needs you (exit 0 ok, 1 not running, 2 refused or unknown)",
         "       sindri wf run-show <run> [--json]   one run with what each node did (exit 0 ok, 1 not running, 2 unknown)",
+        "       sindri wf wait <run> [--timeout 5m] [--after <version>] [--json]   wait until the run asks something or ends; up to 10m, waits out a restart, --after skips the questions already seen (exit 0 answered, run it again included, 2 unknown or invalid)",
         "       sindri wf create <slug> (--template <name> | --file <spec.json>) [--json]   make a workflow, off, at revision 1, from a starter template or a spec file (exit 0 ok, 1 not running, 2 refused)",
         "       sindri wf edit <slug> --base <revision> (--ops <json> | --ops-file <file> | --file <spec.json>) [--json]   edit by ops (all apply or none) or replace the whole graph; a stale --base is refused with the current revision",
         "       sindri wf validate --slug <slug> [--revision <n>] [--json]   check a stored workflow as if it were being activated (the file form above runs in process)",

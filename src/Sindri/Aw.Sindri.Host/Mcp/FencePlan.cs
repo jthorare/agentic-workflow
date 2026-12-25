@@ -56,6 +56,13 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
         new("nodes[].recovery.reason"), new("nodes[].recovery.check.what"), new("nodes[].recovery.check.found"), new("nodes[].recovery.check.question"),
     ]);
 
+    /// <summary>workflow_wait: the failure text, the outputs and each question's text, as workflow_run_get fences them.</summary>
+    internal static FencePlan WorkflowWait { get; } = new("sindri:workflow-run",
+    [
+        new("error"), new("outputs", EveryString: true),
+        new("questions[].question"), new("questions[].observed"), new("questions[].choices[]"), new("questions[].recommended"),
+    ]);
+
     /// <summary>sindri_projects: the Linear-sourced text of every card (name, description, lead's name) in the three lists, and the viewer's name; the owner's notes (free text a session reads) and each open PR's title (forge text); the owner's links stay plain.</summary>
     internal static FencePlan Projects { get; } = new("sindri:project",
     [

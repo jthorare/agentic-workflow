@@ -20,7 +20,7 @@ namespace Aw.Sindri.Host.Mcp;
 internal static class McpToolTable
 {
     private static readonly IReadOnlyList<Tool> _tools = [ContextTools.QueryTool, ContextTools.SourcesTool, ContextTools.LensesTool, ConceptTools.Tool, PageTools.Tool, GraphTools.NodeTool, GraphTools.NeighborsTool,
-        SindriTools.StatusTool, SindriTools.QueueTool, SindriTools.ItemTool, SindriTools.TimelineTool, SindriTools.PendingDecisionsTool, SindriTools.JobTool, SindriTools.ProjectsTool, SindriTools.RequestTool, SindriTools.HandoffTool, SindriTools.TodosTool, SindriTools.TodoTool, .. BoardTools.All, .. ConnectionTools.All, .. MemoryTools.All, .. WorkflowReadTools.All, .. WorkflowTools.All, WorkflowAnswerTool.Tool, BindAgentTool.Tool, .. ResourceTools.All, .. WorktreeTools.All, PrWaitTool.Tool, .. AgentTools.All, .. ToolkitTools.Management];
+        SindriTools.StatusTool, SindriTools.QueueTool, SindriTools.ItemTool, SindriTools.TimelineTool, SindriTools.PendingDecisionsTool, SindriTools.JobTool, SindriTools.ProjectsTool, SindriTools.RequestTool, SindriTools.HandoffTool, SindriTools.TodosTool, SindriTools.TodoTool, .. BoardTools.All, .. ConnectionTools.All, .. MemoryTools.All, .. WorkflowReadTools.All, .. WorkflowTools.All, WorkflowAnswerTool.Tool, WorkflowWaitTool.Tool, BindAgentTool.Tool, .. ResourceTools.All, .. WorktreeTools.All, PrWaitTool.Tool, .. AgentTools.All, .. ToolkitTools.Management];
 
     // why: the context and graph tools read one repo's map and the worktree_* tools act on one repo's worktrees (D13); the sindri_* tools answer for every repo, as the same call does for a human
     private static readonly FrozenSet<string> _repoScoped = FrozenSet.Create(StringComparer.Ordinal,
@@ -112,8 +112,16 @@ internal static class McpToolTable
             return ValueTask.FromResult(refused);
         }
 
-        return call.Name == PrWaitTool.Name ? PrWaitTool.Call(services, call.Arguments, cancellationToken) : Dispatch(services, call, cancellationToken);
+        return Route(services, call, cancellationToken);
     }
+
+    // why: the tools that block for minutes are routed here, so Dispatch's table stays within a method's length
+    private static ValueTask<CallToolResult> Route(IServiceProvider services, CallToolRequestParams call, CancellationToken cancellationToken) => call.Name switch
+    {
+        PrWaitTool.Name => PrWaitTool.Call(services, call.Arguments, cancellationToken),
+        WorkflowWaitTool.Name => WorkflowWaitTool.Call(services, call.Arguments, cancellationToken),
+        _ => Dispatch(services, call, cancellationToken),
+    };
 
     /// <summary>Calls the handler of a known tool.</summary>
     /// <param name="services">The request's services.</param>

@@ -264,6 +264,24 @@ Four reads, each one slice (`Features/ListWorkflows`, `GetWorkflow`, `ListWorkfl
 | A workflow's runs, newest first, 50 a page (`offset`, `limit`; `more` true when older ones are left), filtered by status and start time, paged by `before` | `GET /sindri/workflows/{slug}/runs[?status=&since=&until=&before=&offset=N&limit=M]` | `workflow_runs` (`slug`, `status`, `since`, `until`, `before`, `offset`, `limit`) | `sindri wf runs <slug> [--status S] [--since T] [--until T] [--before R] [--json]` |
 | One run with its trigger, outputs and node runs | `GET /sindri/workflow-runs/{run}` | `workflow_run_get` (`run`) | `sindri wf run-show <run> [--json]` |
 
+### Waiting for a run (issue 6379)
+
+| Read | Route | MCP tool | CLI |
+|---|---|---|---|
+| Returns when the run asks something or ends | `GET /sindri/workflow-runs/{run}/wait[?timeoutSeconds=N&after=V]` | `workflow_wait` (`run`, `timeoutSeconds`, `after`) | `sindri wf wait <run> [--timeout 5m] [--after V] [--json]` |
+
+One call waits 1 to 600 seconds (default 300). The answer is `{run, status, questions, outputs, error, timedOut, reason, waitedSeconds}`. A question is `{node, item, ask, question, choices, observed, recommended, freeText}`. `ask` is the question's version, its ledger sequence. Pass the highest one as `after`, so a question you saw does not end the next wait.
+
+| `reason` | What happened |
+|---|---|
+| `question` | The run has an open question newer than `after`. |
+| `ended` | The run succeeded, failed or was cancelled. |
+| `timeout` | Neither happened in time. Call again. |
+| `stopping` | Sindri is stopping. Call again when it is back. |
+| `unreachable` | CLI only: Sindri gave no answer for the whole wait. Call again. |
+
+The last three answer `timedOut: true`. The CLI waits out a restart inside its own limit. An MCP call that fails because the connection dropped is safe to repeat. The wait reads the run with the run read, so it shows the same questions: those of the run's own steps, not those of a run that a `run_workflow` step called. A session caller gets the run's text fenced, over the route too. A paired device gets `SND-AUTH-002`, as for the run read. It writes nothing.
+
 `revision` (#3303, #3693) reads a saved revision instead of the one the workflow runs: a whole number, or `latest` for the newest saved. The route, the MCP tool and the CLI build the same `GetWorkflowRequest`; the MCP tool takes the number as a JSON number or text. A number the workflow has no revision for is `SND-GRAPH-008` (404), any other value invalid input (`SND-CLI-003`, 400).
 
 `nextRunAt` is the soonest tick of the active revision's schedule trigger after now, computed by one Core helper (`Core/Graph/Schedule/WorkflowNextRun.cs`), so the list row and the single read always agree. It is null when the workflow is off, archived, run by hand or by an event, or when its schedule has no tick (#3756); `sindri wf show` prints a `next run` line only when it is set.
