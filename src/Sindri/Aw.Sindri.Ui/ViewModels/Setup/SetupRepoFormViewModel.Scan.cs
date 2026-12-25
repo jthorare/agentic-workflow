@@ -42,7 +42,8 @@ internal sealed partial class SetupRepoFormViewModel
         (_hasScanned, var scan) = (true, ++_scanId);
         _cancelScan?.Invoke();
         using var current = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        Action cancel = () => CancelQuietly(current);
+        void Cancel() => CancelQuietly(current);
+        Action cancel = Cancel;   // one delegate: the compare at the end needs the same one
         (_cancelScan, ScanRoot) = (cancel, string.IsNullOrWhiteSpace(root) ? "~" : root.Trim());
         ScannedRepos.Clear();
         FinishScan(Labels.SetupScanning(ScanRoot, 0), error: string.Empty, knownFailed: false, scanning: true);
@@ -122,7 +123,7 @@ internal sealed partial class SetupRepoFormViewModel
     private async Task AddTicked(CancellationToken cancellationToken)
     {
         SetupScanRepoViewModel[] chosen = [.. ScannedRepos.Where(static r => r.IsTicked && !r.InProfile)];
-        _sendingText = AddText;
+        SendingText = AddText;
         Sending(on: true);
         var (added, failed) = (0, 0);
         try
@@ -139,7 +140,7 @@ internal sealed partial class SetupRepoFormViewModel
         }
         finally
         {
-            _sendingText = null;
+            SendingText = null;
             Sending(on: false);
             Notify(_scanAll);
             if (added > 0) { _started(failed > 0 ? Labels.SetupReposAddingPartial(added, failed) : added == 1 ? Labels.SetupRepoAdding : Labels.SetupReposAdding(added)); }
