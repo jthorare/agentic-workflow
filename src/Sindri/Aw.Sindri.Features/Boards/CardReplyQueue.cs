@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Text;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -12,7 +13,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Keeps a reply for the end of the agent's turn (issue 6030). The order of a card's replies is the order they arrive in: while one waits, a later
 /// one waits too or is refused, and an uncertain one blocks all until a person releases it, so that none overtakes it unseen.
 /// </summary>
-internal sealed class CardReplyQueue(ICardWakes wakes, ILaunchFiles files, ICallerContextAccessor callers, CardReplyTargets targets)
+internal sealed class CardReplyQueue(ICardWakes wakes, ILaunchFiles files, ICallerContextAccessor callers, CardReplyTargets targets, ITextScrubber scrubber)
 {
     private const string NoHook = "Sent now: this agent does not report the end of its turn, so a message can't wait for it.";
 
@@ -84,7 +85,7 @@ internal sealed class CardReplyQueue(ICardWakes wakes, ILaunchFiles files, ICall
             return SindriErrors.InvalidInput.With("stale_card: the card changed; nothing was sent (fix: read the card again)");
         }
 
-        var wake = new NewCardWake(detail.Card.Id, request.Reply, ask.Fingerprint, request.Text, Source(ask.Caller)) { Actor = ask.Caller, Launch = ask.Launch.Value };
+        var wake = new NewCardWake(detail.Card.Id, request.Reply, ask.Fingerprint, scrubber.Scrub(request.Text), Source(ask.Caller)) { Actor = ask.Caller, Launch = ask.Launch.Value };
         var added = await wakes.Add(wake, cancellationToken).ConfigureAwait(false);
         return added.IsError
             ? added.Error

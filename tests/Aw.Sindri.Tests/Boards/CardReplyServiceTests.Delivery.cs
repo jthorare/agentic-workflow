@@ -222,6 +222,37 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
+    public async Task A_message_given_up_for_a_gone_agent_holds_nothing_back()
+    {
+        var w = await World.Start(_home.Path);
+        await w.Keep(First, _runLaunch);
+        for (var i = 0; i < CardWake.MaxTries; i++)
+        {
+            _ = await w.Wakes.Take(_card, ownerOnly: false, Token);
+            _ = await w.Wakes.Requeue(First, Token);
+        }
+
+        await w.Keep(Second, _launch);
+        w.EndTurn();
+
+        Assert.True((await w.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal([Line], w.Terminal.Sent);
+    }
+
+    [Fact]
+    public async Task A_waiting_reply_is_stored_redacted()
+    {
+        var w = await World.Start(_home.Path);
+        _ = w.Files.Reporting.Add(_launch);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        _ = await w.Reply(First, "the password is hunter2", _queued);
+
+        Assert.Equal("the password is [redacted]", (await w.Wakes.Find(First, Token)).Value!.Payload);
+    }
+
+    [Fact]
     public async Task A_send_that_throws_leaves_the_message_uncertain_and_not_stuck()
     {
         var w = await World.Start(_home.Path);

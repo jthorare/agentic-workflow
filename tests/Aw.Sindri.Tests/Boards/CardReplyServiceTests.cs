@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Infrastructure;
@@ -316,7 +317,7 @@ public sealed partial class CardReplyServiceTests : IDisposable
             var wakes = new SqliteCardWakes(database);
             var files = new FakeLaunchFiles();
             var targets = new CardReplyTargets(views, null!, reader, slice.Events, terminal, files);
-            var replies = new ReplyToCardService(new OneCard(), targets, new CardReplySender(null!, terminal), records, slice.Callers, wakes, new CardReplyQueue(wakes, files, slice.Callers, targets));
+            var replies = new ReplyToCardService(new OneCard(), targets, new CardReplySender(null!, terminal), records, slice.Callers, wakes, new CardReplyQueue(wakes, files, slice.Callers, targets, new HidesOnePassword()));
             var cards = new OneCard();
             var delivery = new CardWakeDelivery(new CardWakePorts(wakes, new CardWakeHistory(ledger, slice.Events, new PassThroughScrubber(), slice.Held), cards, files, terminal), targets, new CardWakeTurns(), slice.Clock);
             return new World(slice, ledger, terminal, targets, replies, new ReleaseCardReplyService(records, wakes, slice.Callers), wakes, files, delivery) { Views = views, Cards = cards };
@@ -332,6 +333,11 @@ public sealed partial class CardReplyServiceTests : IDisposable
         public async Task<Result<ReplyToCardResponse>> Release(string id) => await Releases.Handle(new ReleaseCardReplyRequest(_card.Value, id), Token);
 
         public async Task<int> Count(string type) => (await Ledger.ReadAfter(0, 1000, Token)).Value.Count(e => string.Equals(e.Envelope.Type, type, StringComparison.Ordinal));
+    }
+
+    private sealed class HidesOnePassword : ITextScrubber
+    {
+        public string Scrub(string text) => text.Replace("hunter2", "[redacted]", StringComparison.Ordinal);
     }
 
     private sealed class OneCard(string? session = null) : IBoardCards
