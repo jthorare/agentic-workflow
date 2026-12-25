@@ -22,9 +22,13 @@
         <Border x:Name="MemoryReadingName" Margin="16,8" IsVisible="{Binding IsReading}" AutomationProperties.Name="{Binding ReadingText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
           <TextBlock Classes="caption quiet" Text="{Binding ReadingText}" AutomationProperties.AccessibilityView="Raw" />
         </Border>
-        <Border x:Name="MemoryUnreadableName" Margin="16,8" IsVisible="{Binding IsUnreadable}" AutomationProperties.Name="{Binding UnreadableText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-          <TextBlock Classes="caption quiet" Text="{Binding UnreadableText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-        </Border>
+        <StackPanel x:Name="MemoryUnreadable" Margin="16,8" Spacing="8" IsVisible="{Binding IsUnreadable}">
+          <Border x:Name="MemoryUnreadableName" AutomationProperties.Name="{Binding UnreadableText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+            <TextBlock Classes="caption quiet" Text="{Binding UnreadableText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+          <Button x:Name="MemoryRestart" Content="{Binding Restart.Text}" IsVisible="{Binding Restart.CanShow}" IsEnabled="{Binding Restart.CanRestart}" Click="OnRestart" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Restart.Text}" />
+          <TextBlock x:Name="MemoryRestartNote" Classes="caption quiet" Text="{Binding Restart.Problem}" IsVisible="{Binding Restart.HasProblem}" TextWrapping="Wrap" />
+        </StackPanel>
         <StackPanel x:Name="MemoryFailed" Margin="16,8" Spacing="8" IsVisible="{Binding ShowRetry}">
           <Border AutomationProperties.Name="{Binding FailedText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
             <TextBlock Classes="caption quiet" Text="{Binding FailedText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
@@ -58,9 +62,12 @@
                     </StackPanel>
 
                     <StackPanel DataContext="{Binding Search}" x:DataType="mm:MemorySearchViewModel" Spacing="8">
-                      <Border x:Name="MemorySearchErrorName" IsVisible="{Binding HasError}" AutomationProperties.Name="{Binding Error}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-                        <TextBlock Classes="caption" Text="{Binding Error}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-                      </Border>
+                      <Grid x:Name="MemorySearchError" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasError}">
+                        <Border x:Name="MemorySearchErrorName" VerticalAlignment="Center" AutomationProperties.Name="{Binding Error}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                          <TextBlock Classes="caption" Text="{Binding Error}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                        </Border>
+                        <Button x:Name="MemorySearchRetry" Grid.Column="1" Content="{Binding RetryText}" Click="OnSearch" VerticalAlignment="Center" AutomationProperties.Name="{Binding RetryText}" />
+                      </Grid>
                       <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasSearched}">
                         <Border x:Name="MemoryModeChip" AutomationProperties.Name="{Binding ModeText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
                           <TextBlock Classes="body-strong" Text="{Binding ModeText}" AutomationProperties.AccessibilityView="Raw" />
@@ -134,9 +141,12 @@
         <TextBox x:Name="MemoryNewName" Text="{Binding NewName, Mode=TwoWay}" PlaceholderText="{Binding NameFieldName}" AutomationProperties.Name="{Binding NameFieldName}" />
         <TextBox x:Name="MemoryNewDescription" Text="{Binding NewDescription, Mode=TwoWay}" PlaceholderText="{Binding DescriptionFieldName}" AutomationProperties.Name="{Binding DescriptionFieldName}" />
         <Button x:Name="MemoryCreateButton" Content="{Binding CreateText}" Click="OnCreate" IsEnabled="{Binding CanCreate}" HorizontalAlignment="Left" AutomationProperties.Name="{Binding CreateText}" />
-        <Border x:Name="MemoryCreateErrorName" IsVisible="{Binding HasCreateError}" AutomationProperties.Name="{Binding CreateError}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-          <TextBlock Classes="caption" Text="{Binding CreateError}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-        </Border>
+        <Grid x:Name="MemoryCreateError" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasCreateError}">
+          <Border x:Name="MemoryCreateErrorName" VerticalAlignment="Center" AutomationProperties.Name="{Binding CreateError}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+            <TextBlock Classes="caption" Text="{Binding CreateError}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+          <Button x:Name="MemoryCreateRetry" Grid.Column="1" Content="{Binding RetryText}" Click="OnCreate" IsEnabled="{Binding CanCreate}" IsVisible="{Binding ShowCreateRetry}" VerticalAlignment="Center" AutomationProperties.Name="{Binding RetryText}" />
+        </Grid>
       </StackPanel>
     </Border>
   </StackPanel>

@@ -29,6 +29,14 @@ internal sealed partial class ResourcesPage : UserControl
         }
     }
 
+    private async void OnRetryPurge(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ResourcesPageViewModel page)
+        {
+            await page.RetryPurge(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
     private async void OnConfirm(object? sender, RoutedEventArgs e)
     {
         if (Row(sender) is { } row)
