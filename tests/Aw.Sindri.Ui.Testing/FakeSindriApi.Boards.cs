@@ -385,10 +385,12 @@ internal sealed partial class FakeSindriApi
 
     internal List<string> TakenBack { get; } = [];
 
+    public string? TakenBackText { get; set; }
+
     public Task<Result<CardWakeCancelResult>> CancelCardWake(Uri api, CardWakeCancelBody body, CancellationToken cancellationToken)
     {
         TakenBack.Add(body.RequestId);
-        return Task.FromResult<Result<CardWakeCancelResult>>(new CardWakeCancelResult(body.RequestId, "cancelled"));
+        return Task.FromResult<Result<CardWakeCancelResult>>(new CardWakeCancelResult(body.RequestId, "cancelled", TakenBackText));
     }
 
     public Task<Result<BoardCardChangedResult>> MoveBoardCard(Uri api, string card, string column, long? version, CancellationToken cancellationToken)
