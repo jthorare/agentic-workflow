@@ -28,6 +28,7 @@ namespace Aw.Sindri.Ui.Platform;
 /// <param name="ReviewsHiddenRepos">The repos the viewer hid from the Reviews queue (owner/name). Null reads as none.</param>
 /// <param name="ReviewsViewed">Per PR ("owner/name#N"), the files the viewer marked Viewed: path to the fingerprint of the file's diff when it was marked (#5525 R2). A file whose diff changed since reads as not viewed. At most <see cref="MaxViewedPulls"/> PRs of <see cref="MaxViewedFiles"/> files, the newest last. Null reads as none.</param>
 /// <param name="ReviewsChat">The review chat pane's width and the custom buttons of the review bar (#5525 R3). Null reads as the defaults.</param>
+/// <param name="ReviewsDrafts">Per PR ("owner/name#N"), the review not sent yet (issue 3099). Null reads as none.</param>
 /// <param name="ReviewsSeenHeads">Per PR ("owner/name#N"), the head commit the viewer last opened (#5525 R2): a PR whose head differs is flagged updated. At most <see cref="MaxSeenHeads"/>, the newest last. Null reads as none.</param>
 internal sealed record UiPreferences(
     int Version,
@@ -53,7 +54,8 @@ internal sealed record UiPreferences(
     IReadOnlyList<string>? ReviewsHiddenRepos = null,
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ReviewsViewed = null,
     IReadOnlyDictionary<string, string>? ReviewsSeenHeads = null,
-    ReviewChatPrefs? ReviewsChat = null)
+    ReviewChatPrefs? ReviewsChat = null,
+    IReadOnlyDictionary<string, ReviewDraftPrefs>? ReviewsDrafts = null)
 {
     /// <summary>The most PRs whose Viewed files are kept (the oldest go first).</summary>
     internal const int MaxViewedPulls = 200;
@@ -175,7 +177,8 @@ internal sealed record UiPreferences(
         FirstEach(ReviewsHiddenRepos, MaxReviewRepos),
         ClampViewed(ReviewsViewed),
         ClampSeenHeads(ReviewsSeenHeads),
-        (ReviewsChat ?? new ReviewChatPrefs()).Clamp());
+        (ReviewsChat ?? new ReviewChatPrefs()).Clamp(),
+        ReviewDraftPrefs.With(ReviewsDrafts, string.Empty, draft: null));
 
     private static WindowBounds? ClampWindow(WindowBounds? window) =>
         window is { } w && double.IsFinite(w.X) && double.IsFinite(w.Y) && double.IsFinite(w.Width) && double.IsFinite(w.Height)
@@ -260,7 +263,7 @@ internal sealed record UiPreferences(
         && (ReviewsFoldedRepos ?? []).SequenceEqual(other.ReviewsFoldedRepos ?? [], StringComparer.Ordinal)
         && (ReviewsHiddenRepos ?? []).SequenceEqual(other.ReviewsHiddenRepos ?? [], StringComparer.Ordinal);
 
-    private bool SameViewing(UiPreferences other) => SameViewed(ReviewsViewed, other.ReviewsViewed) && SameMap(ReviewsSeenHeads, other.ReviewsSeenHeads) && ReviewChatPrefs.Same(ReviewsChat, other.ReviewsChat);
+    private bool SameViewing(UiPreferences other) => SameViewed(ReviewsViewed, other.ReviewsViewed) && SameMap(ReviewsSeenHeads, other.ReviewsSeenHeads) && ReviewChatPrefs.Same(ReviewsChat, other.ReviewsChat) && ReviewDraftPrefs.Same(ReviewsDrafts, other.ReviewsDrafts);
 
     private static bool SameMap(IReadOnlyDictionary<string, string>? a, IReadOnlyDictionary<string, string>? b) =>
         (a?.Count ?? 0) == (b?.Count ?? 0) && (a ?? new Dictionary<string, string>(StringComparer.Ordinal)).All(e => b is not null && b.TryGetValue(e.Key, out var v) && string.Equals(e.Value, v, StringComparison.Ordinal));

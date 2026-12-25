@@ -4,8 +4,8 @@
              xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
              x:Class="Aw.Sindri.Ui.Views.Reviews.ReviewPageView"
              x:DataType="rvm:ReviewPageViewModel">
-  <!-- One PR's review page (review page spec §6.2-6.4, §16; mockups review-a-1440, review-a-1000, review-a-page-*): the header, the summary strip, the panels in a column beside the diff
-       (420 px at 1,280 px and wider, else stacked above it), and the action bar whose buttons open GitHub. Release 1 posts nothing. -->
+  <!-- One PR's review page (review page spec §6.2-6.4, §16; mockups review-a-1440, review-a-1000, review-a-page-*): the header, the PR's text, the summary strip, the panels in a column beside the diff
+       (420 px at 1,280 px and wider, else stacked above it), and the action bar that sends one review (issue 3099). -->
   <UserControl.Styles>
     <Style Selector="Border.diff-line:focus-within, Border.diff-line:focus"><Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" /></Style>
     <Style Selector="Border.diff-line.added"><Setter Property="Background" Value="{DynamicResource Brush.SuccessSoft}" /></Style>
@@ -67,6 +67,10 @@
           <Button x:Name="ReviewOpenGitHub" Click="OnOpenGitHub" Content="{Binding OpenOnGitHubArrowText}" AutomationProperties.Name="{Binding OpenOnGitHubText}" />
         </StackPanel>
       </Grid>
+
+      <ScrollViewer x:Name="ReviewPrTextScroll" MaxHeight="200" IsVisible="{Binding HasPrText}">
+        <SelectableTextBlock x:Name="ReviewPrText" Classes="body" Text="{Binding PrText}" TextWrapping="Wrap" MaxWidth="720" HorizontalAlignment="Left" />
+      </ScrollViewer>
 
       <!-- The summary strip: each part jumps to its panel. -->
       <ItemsControl x:Name="ReviewStrip" ItemsSource="{Binding Strip}">
@@ -269,8 +273,12 @@
 
       <Border BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,1,0,0" Padding="0,8">
         <StackPanel Spacing="{StaticResource Space.XS}">
-          <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
-            <TextBlock x:Name="ReviewActionNote" Classes="caption subtle" TextWrapping="Wrap" Text="{Binding ActionNote}" />
+          <TextBox x:Name="ReviewBodyText" Text="{Binding Draft.Body, Mode=TwoWay}" IsEnabled="{Binding Draft.IsBound}" AcceptsReturn="True" TextWrapping="Wrap" PlaceholderText="Text of your review (optional)" AutomationProperties.Name="Text of your review (optional)" />
+          <TextBlock x:Name="ReviewSendOutcome" Classes="caption" TextWrapping="Wrap" Text="{Binding Draft.Outcome}" IsVisible="{Binding Draft.Outcome, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <TextBlock Classes="caption subtle" Text="{Binding Draft.SendingText}" />
+            </StackPanel>
             <TextBlock x:Name="ReviewOwnPr" Grid.Column="1" Classes="caption" Margin="8,0" Text="{Binding OwnPrText}" IsVisible="{Binding OwnPrText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <ItemsControl Grid.Column="2" ItemsSource="{Binding Actions.Buttons}">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -280,8 +288,11 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <Button x:Name="ReviewRequestChanges" Grid.Column="3" Margin="4,0" Click="OnOpenReviewBox" IsEnabled="{Binding RequestChangesEnabled}" Content="Request changes on GitHub ↗" AutomationProperties.Name="Request changes on GitHub" />
-            <Button x:Name="ReviewApprove" Grid.Column="4" Click="OnOpenReviewBox" IsEnabled="{Binding ApproveEnabled}" Content="Approve on GitHub ↗" AutomationProperties.Name="Approve on GitHub" />
+            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" Margin="4,0,0,0" IsEnabled="{Binding Draft.IsIdle}">
+              <Button x:Name="ReviewOnlyComment" Tag="comment" Click="OnSendReview" Content="Only comment" />
+              <Button x:Name="ReviewRequestChanges" Tag="request-changes" Click="OnSendReview" IsEnabled="{Binding RequestChangesEnabled}" Content="Ask for changes" />
+              <Button x:Name="ReviewApprove" Classes="accent" Tag="approve" Click="OnSendReview" IsEnabled="{Binding ApproveEnabled}" Content="Approve and send" />
+            </StackPanel>
           </Grid>
           <TextBlock x:Name="ReviewActionRunning" Classes="caption muted" Text="Running…" IsVisible="{Binding Actions.IsRunning}" />
           <TextBlock x:Name="ReviewActionOutcome" Classes="caption" TextWrapping="Wrap" Text="{Binding Actions.Outcome}" IsVisible="{Binding Actions.Outcome, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

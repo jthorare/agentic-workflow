@@ -5,6 +5,8 @@ internal sealed partial class ReviewPageViewModel
 {
     private readonly Preferences? _preferences;
 
+    private Platform.ReviewDraftPrefs? _storedDraft;
+
     // True when the stored marks of the shown PR could not be read: the page shows none, so it must not write its empty set over them.
     private bool _viewedUnread;
 
@@ -37,6 +39,7 @@ internal sealed partial class ReviewPageViewModel
             await _preferences.Flush().ConfigureAwait(true);
             var stored = await _preferences.Load(cancellationToken).ConfigureAwait(true);
             _viewedUnread = false;
+            _storedDraft = stored.ReviewsDrafts?.GetValueOrDefault(PullKey);
             return stored.ReviewsViewed is { } all && all.TryGetValue(PullKey, out var marks) ? marks : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

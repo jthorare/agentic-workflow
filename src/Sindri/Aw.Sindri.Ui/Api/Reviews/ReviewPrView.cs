@@ -13,4 +13,5 @@ internal sealed record ReviewPrView(
     string Base,
     string Url,
     IReadOnlyList<ReviewIssueView> Issues,
-    bool PostsFixThreads = false);
+    bool PostsFixThreads = false,
+    string Body = "");

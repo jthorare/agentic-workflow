@@ -9,8 +9,7 @@ using Aw.Sindri.Ui.ViewModels.Reviews;
 namespace Aw.Sindri.Ui.Views.Reviews;
 
 /// <summary>
-/// One PR's review page: the two layouts by window width (the panel column 420 px beside the diff from 1,280 px, else stacked above it), the diff keys (§6.4), the buttons
-/// that open GitHub, and focus moving where the view model says.
+/// One PR's review page: the two layouts by window width (the panel column 420 px beside the diff from 1,280 px, else stacked above it), the diff keys (§6.4), "Open on GitHub", and focus moving where the view model says.
 /// </summary>
 internal sealed partial class ReviewPageView : UserControl
 {
@@ -22,6 +21,7 @@ internal sealed partial class ReviewPageView : UserControl
         InitializeComponent();
         AddHandler(KeyDownEvent, OnKeyDown);
         HookCitations();
+        HookReview();
         DataContextChanged += (_, _) =>
         {
             if (Page is { } page)
@@ -212,8 +212,6 @@ internal sealed partial class ReviewPageView : UserControl
     }
 
     private void OnOpenGitHub(object? sender, RoutedEventArgs e) => Launch(this, Page?.PrUrl);
-
-    private void OnOpenReviewBox(object? sender, RoutedEventArgs e) => Launch(this, Page?.ReviewUrl);
 
     private void OnStripSegment(object? sender, RoutedEventArgs e)
     {

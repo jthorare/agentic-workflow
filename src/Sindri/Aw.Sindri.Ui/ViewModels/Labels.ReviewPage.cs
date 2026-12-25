@@ -65,8 +65,6 @@ internal static partial class Labels
 
     internal const string ReviewOwnPr = "You can't approve or request changes on your own PR: GitHub takes a comment only";
 
-    internal const string ReviewActionNote = "Release 1: both buttons open this PR's review box on GitHub. Your ticks are saved on this head.";
-
     /// <summary>The page's whole-page states (mockups review-a-page-*).</summary>
     internal const string ReviewNotFoundHeading = "PR not found";
 

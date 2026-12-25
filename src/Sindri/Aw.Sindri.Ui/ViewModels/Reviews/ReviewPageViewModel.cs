@@ -6,7 +6,7 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 
 /// <summary>
 /// One PR's review page (review page spec §6.2-6.4, §16): the header, the summary strip, the panels in settings order and the diff, in every state of §6.3.
-/// Release 1 posts nothing: the review buttons open GitHub.
+/// The review buttons send one GitHub review through Sindri (issue 3099).
 /// </summary>
 internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposable
 {
@@ -136,17 +136,14 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         }
     }
 
-    /// <summary>True when Approve on GitHub can be pressed (not on the owner's own PR).</summary>
+    /// <summary>True when Approve and send can be pressed (not on the owner's own PR).</summary>
     public bool ApproveEnabled { get; private set => Set(ref field, value); }
 
-    /// <summary>True when Request changes on GitHub can be pressed (not on the owner's own PR).</summary>
+    /// <summary>True when Ask for changes can be pressed (not on the owner's own PR).</summary>
     public bool RequestChangesEnabled { get; private set => Set(ref field, value); }
 
     /// <summary>"You can't approve or request changes on your own PR: GitHub takes a comment only" on the owner's own PR; empty otherwise.</summary>
     public string OwnPrText { get; private set => Set(ref field, value); } = string.Empty;
-
-    /// <summary>Where the review buttons go: the PR's review box on GitHub.</summary>
-    public string ReviewUrl { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>Where focus goes next (review page spec §6.4 "Focus after"); the view moves it there.</summary>
     public ReviewFocus Focus
@@ -271,12 +268,13 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         (OfflineText, MovingText) = (page.Offline?.Text, page.Moving?.Text);
         (ApproveEnabled, RequestChangesEnabled) = (!pr.Yours, !pr.Yours);
         OwnPrText = pr.Yours ? Labels.ReviewOwnPr : string.Empty;
-        ReviewUrl = pr.Url + "/files";
+        PrText = pr.Body;
         FixTarget = new ReviewFixTarget(pr.Repo, pr.Number, pr.Head.Sha, pr.Head.Sha7, pr.Head.Branch, pr.Author, pr.PostsFixThreads, DocIdOf(page));
         ShowPanels(page);
         ShowGuide(page.Guide);
         BindSide(pr);
         Diff.Show(page.Diff, viewed);
+        BindDraft(pr.Head.Sha);
         if (page.Offline is null)
         {
             Opened?.Invoke(this, new ReviewOpenedEventArgs(pr.Repo, pr.Number, pr.Head.Sha));

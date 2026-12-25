@@ -39,7 +39,7 @@ public static partial class ReviewPageBuilder
         var posts = yours || (facts.SelfLogin is { } self && string.Equals(pr.Author, self, StringComparison.OrdinalIgnoreCase));
         var header = new ReviewPagePr(
             facts.Repo, facts.Number, pr.Title, pr.Author, yours, pr.Draft, pr.State, new ReviewPageHead(pr.HeadSha, Short(pr.HeadSha), pr.HeadRef), pr.Base, pr.Url,
-            [.. pr.IssueKeys.Select(static k => new ReviewPageIssue(k, "sindri://linear/" + k))], posts);
+            [.. pr.IssueKeys.Select(static k => new ReviewPageIssue(k, "sindri://linear/" + k))], posts, pr.Body ?? string.Empty);
         var settings = new ReviewPageSettings(facts.Settings.Name, facts.Settings.From, facts.Settings.Choices.Count > 0 ? new ReviewPagePick(facts.Settings.Choices) : null);
         return new ReviewPageModel(facts.AsOf, header, settings, facts.Moving ? new ReviewPageMoving(MovingText) : null, Offline: null, strip, panels, ReviewPageDiffs.Build(facts));
     }

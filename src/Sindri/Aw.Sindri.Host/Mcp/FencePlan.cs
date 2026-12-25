@@ -93,7 +93,7 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>GET /sindri/reviews/{owner}/{repo}/{number} for a session: the PR's forge text (title, author, branch, patches, thread bodies, run names) and the docs' own words (item titles, claim errors, test rows, evidence labels).</summary>
     internal static FencePlan ReviewPage { get; } = new("sindri:review",
     [
-        new("pr.title"), new("pr.author"), new("pr.head.branch"),
+        new("pr.title"), new("pr.author"), new("pr.head.branch"), new("pr.body"),
         new("panels[].data.checks[].title"), new("panels[].data.checks[].detail"),
         new("panels[].data.claims[].error"), new("panels[].data.doc.title"), new("panels[].data.doc.path"), new("panels[].data.doc.items[].title"),
         new("panels[].data.projectDocs[].title"), new("panels[].data.projectDocs[].path"),

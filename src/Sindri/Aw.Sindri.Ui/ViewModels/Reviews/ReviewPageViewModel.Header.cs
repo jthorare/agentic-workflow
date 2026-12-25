@@ -4,9 +4,6 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 internal sealed partial class ReviewPageViewModel
 {
 #pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
-    /// <summary>"Release 1: both buttons open this PR's review box on GitHub. Your ticks are saved on this head."</summary>
-    public string ActionNote => Labels.ReviewActionNote;
-
     /// <summary>The Reload button's words.</summary>
     public string ReloadText => Labels.ReviewReload;
 
@@ -46,7 +43,7 @@ internal sealed partial class ReviewPageViewModel
     {
         (Title, Author, HeadText, Branch, Ref, SettingsText) = (string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
         PrUrl = _repo.Length > 0 ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"https://github.com/{_repo}/pull/{_number}") : string.Empty;
-        (ReviewUrl, OwnPrText) = (string.Empty, string.Empty);
+        (OwnPrText, PrText, _head, Draft) = (string.Empty, string.Empty, string.Empty, new ReviewDraftViewModel(string.Empty));
         (IssueKeys, IsDraft, IsYours) = ([], false, false);
         (OfflineText, MovingText) = (null, null);
         (ApproveEnabled, RequestChangesEnabled) = (false, false);
