@@ -142,6 +142,12 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
         new("items[].cycle.name", Mark: false), new("items[].labels[].name", Mark: false),
     ]);
 
+    /// <summary>GET /sindri/linear/lookups/{team} for a session: the team's name and each state's, member's, label's and cycle's name.</summary>
+    internal static FencePlan LinearLookups { get; } = new("sindri:linear", [new("team.name"), new("states[].name"), new("members[].name"), new("labels[].name"), new("cycles[].name")]);
+
+    /// <summary>GET /sindri/linear/since for a session: each item's title, then the names beside it (who, the old and the new state), inside an item the title already marks.</summary>
+    internal static FencePlan LinearSince { get; } = new("sindri:linear", [new("items[].title"), new("items[].actor.name", Mark: false), new("items[].from", Mark: false), new("items[].to", Mark: false)]);
+
     /// <summary>POST /sindri/linear/issues/{key}/change for a session: the re-read issue, fenced as GET serves it.</summary>
     internal static FencePlan LinearIssueChanged { get; } = new("sindri:linear", [.. LinearIssue.Fields.Select(static f => f with { Path = "issue." + f.Path })]);
 

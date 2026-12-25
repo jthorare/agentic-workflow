@@ -10,7 +10,7 @@ namespace Aw.Context.Features.ReadIssues;
 
 /// <summary>
 /// The Linear hub's reads behind the facade (Linear hub spec 2026-11-04 §4.3): stored issues, their comments, the pickers' lists and the strip's changes. They read the store only. The audience rule is the one every record read applies
-/// (a session sees only its own repo's audiences, a human every repo of the profile), and the side tables take it from the issue's record. The pickers and the strip are the owner's: a session is refused (SND-CONTEXT-020).
+/// (a session sees only its own repo's audiences, a human every repo of the profile), and the side tables take it from the issue's record. A session reads the pickers and the strip too (#6145), unless 'context.sessions.enabled' is false. The workspace's URL key is the owner's.
 /// </summary>
 /// <param name="issues">The stored issues, comments and changes.</param>
 /// <param name="lookups">The pickers' lists; a host that wired none has none to read.</param>
@@ -48,7 +48,7 @@ internal sealed class IssueReads(ILinearIssueStore issues, ILinearLookupStore? l
 
     public async ValueTask<Result<LinearTeamLookups?>> Lookups(string team, ContextScope scope, CancellationToken cancellationToken)
     {
-        if (OwnerOnly(scope, "the pickers' lists") is { } refused)
+        if (SessionsOff(scope) is { } refused)
         {
             return refused;
         }
@@ -86,7 +86,7 @@ internal sealed class IssueReads(ILinearIssueStore issues, ILinearLookupStore? l
 
     public async ValueTask<Result<LinearSince>> Since(DateTimeOffset marker, ExternalId viewer, ContextScope scope, CancellationToken cancellationToken)
     {
-        if (OwnerOnly(scope, "what changed since you last looked") is { } refused)
+        if (SessionsOff(scope) is { } refused)
         {
             return refused;
         }
@@ -107,6 +107,11 @@ internal sealed class IssueReads(ILinearIssueStore issues, ILinearLookupStore? l
 
     private static Error? OwnerOnly(ContextScope scope, string what) =>
         scope.Caller.Kind == ContextCallerKind.Session ? ContextErrors.SessionsDisabled.With($"{what} are the owner's, not an agent session's") : null;
+
+    private static Error? SessionsOff(ContextScope scope) =>
+        scope.Caller.Kind == ContextCallerKind.Session && SettingsReader.Read(scope.Settings) is { IsSuccess: true, Value.SessionsEnabled: false }
+            ? ContextErrors.SessionsDisabled.With("context reads from agent sessions are off (context.sessions.enabled: false in the profile)")
+            : null;
 
     // why: a session reads only its own repo's audiences, a human every repo of the profile; the policy gives a repo the profile doesn't name nothing
     private static async ValueTask<Result<RecordAudience>> AudienceOf(ContextScope scope, CancellationToken cancellationToken)
