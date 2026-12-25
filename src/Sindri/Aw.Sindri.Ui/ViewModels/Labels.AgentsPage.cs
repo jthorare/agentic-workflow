@@ -23,6 +23,9 @@ internal static partial class Labels
     /// <summary>The page width under which only Status, Agent and For stay (agents spec §2).</summary>
     internal const double AgentsWideFrom = 640;
 
+    /// <summary>The list width under which a row is its glyph, its name and its status word (agents spec §15.3: the 360 px list beside an open terminal).</summary>
+    internal const double AgentsNarrowUnder = 480;
+
     /// <summary>The button that drops every filter when none of the sessions match them.</summary>
     internal const string ClearFilters = "Clear filters";
 

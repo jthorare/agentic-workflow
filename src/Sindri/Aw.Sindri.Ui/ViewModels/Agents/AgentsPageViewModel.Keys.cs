@@ -3,7 +3,7 @@ namespace Aw.Sindri.Ui.ViewModels.Agents;
 /// <summary>
 /// The Agents page's keys (<see cref="AgentsPageViewModel"/>, continued; collector spec CU-1, Q6): J / K walk the drawn rows, Enter opens the
 /// selected session's sheet, O opens the frame of the Step it works on (else moves focus to its Focus line), Y copies the selected ended row's resume command (or the Focus line's CLI) and
-/// E folds the recently ended. The selection is a key: a re-read keeps it on the same row and moves it to the neighbour when its row is gone.
+/// E folds the recently ended. The selection is a key: a re-read keeps it on the same row and moves it to the neighbour when its row is gone, except while the pane shows that row.
 /// </summary>
 internal sealed partial class AgentsPageViewModel
 {
@@ -144,8 +144,7 @@ internal sealed partial class AgentsPageViewModel
             var now = WalkKeys();
             if (!now.Contains(at, StringComparer.Ordinal))
             {
-                var i = before.ToList().FindIndex(k => string.Equals(k, at, StringComparison.Ordinal));
-                SelectedKey = i < 0 ? null : before.Skip(i + 1).FirstOrDefault(now.Contains) ?? before.Take(i).Reverse().FirstOrDefault(now.Contains);
+                SelectedKey = IsTerminalOpen && string.Equals(TerminalKey, at, StringComparison.Ordinal) ? EndedKeyOf(at, now) : Neighbour(at, before, now);
             }
 
             if (SelectedKey is { } still)
@@ -156,6 +155,15 @@ internal sealed partial class AgentsPageViewModel
 
         Mark();
     }
+
+    private static string? Neighbour(string at, IReadOnlyList<string> before, List<string> now)
+    {
+        var i = before.ToList().FindIndex(k => string.Equals(k, at, StringComparison.Ordinal));
+        return i < 0 ? null : before.Skip(i + 1).FirstOrDefault(now.Contains) ?? before.Take(i).Reverse().FirstOrDefault(now.Contains);
+    }
+
+    // The pane still shows the session that ended, so no session that runs may take the highlight (#6513): it goes to the ended row when that one is drawn, else to no row.
+    private static string? EndedKeyOf(string reference, List<string> now) => now.Find(k => string.Equals(k, "ended/" + reference, StringComparison.Ordinal));
 
     private void Mark()
     {

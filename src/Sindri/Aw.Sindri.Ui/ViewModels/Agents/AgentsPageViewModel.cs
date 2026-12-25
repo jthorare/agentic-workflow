@@ -112,8 +112,8 @@ internal sealed partial class AgentsPageViewModel(ISindriApi api, IClipboard cli
     /// <summary>The column captions above the rows.</summary>
     public AgentColumns Columns { get; } = new(Labels.ColumnStatus, Labels.ColumnAgent, Labels.ColumnRepository, Labels.ColumnWhere, Labels.ColumnDoing, Labels.ColumnFor);
 
-    /// <summary>True when there are rows to put the captions over.</summary>
-    public bool HasColumns => Groups.Count > 0;
+    /// <summary>True when there are rows to put the captions over, and the list is not the narrow one beside a terminal (it has no captions).</summary>
+    public bool HasColumns => Groups.Count > 0 && !IsNarrow;
 
     /// <summary>The stale note's words.</summary>
     public string StaleText => Labels.AgentsOutOfDate;
