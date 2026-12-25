@@ -99,9 +99,9 @@ internal sealed class WaitingLines(ILaunchViews launches, IWorkflowRunStore runs
     private async ValueTask<(WorkflowRunId Run, NodeId Node, int Item)?> NodeOf(LaunchId launch, CancellationToken cancellationToken)
     {
         var row = await launches.Get(launch, cancellationToken).ConfigureAwait(false);
-        return row.IsSuccess && row.Value?.Step is { Run: { } run, Node: { } node }
+        return row.IsSuccess && row.Value?.Step is { Run: { } run, Node: { } node } step
             && WorkflowRunId.TryParse(run, provider: null, out var runId) && NodeId.TryParse(node, provider: null, out var nodeId)
-                ? (runId, nodeId, row.Value.Step.LoopItem > 0 ? row.Value.Step.LoopItem : ItemOf(runId, nodeId, launch))
+                ? (runId, nodeId, step.LoopItem > 0 ? step.LoopItem : ItemOf(runId, nodeId, launch))
                 : null;
     }
 
