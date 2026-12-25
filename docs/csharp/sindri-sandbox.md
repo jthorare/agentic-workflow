@@ -22,7 +22,7 @@ mistakes, not a deliberate escape (spec §2).
 | **Check again** | The button and the `sindri sandbox check` command: re-runs the box probe, the form check and the login check, shows every blocker on one card and lists the parked Steps it would resume (oldest first, up to the free session slots). |
 | **Credential source** | The adapter behind `IModelCredentialSource` that supplies the model login: `owner-copy` (the default) or `separate-login`. |
 | **Node run** | One `run_agent` node of a graph run (`docs/csharp/sindri-graph.md`): it plays a Step run's part. Its launch has a `NodeRunAddress` instead of an instance and run token, its worktree sits on `wf/<slug>/<short run>/work`, the session may write refs under `wf/<slug>/<short run>/` only, and the plan adds the host group `github` (and its connections' groups from PR 10) through `GroupsInput.AddGroups`. |
-| **Attended session** | A session the owner opens with `sindri open` (no Step run). Sandboxed from SB-5b on. |
+| **Attended session** | A session the owner opens with `sindri open` (no Step run). Sandboxed from SB-5b on. It works in a worktree of its own (`.claude/worktrees/sindri-open-<launch>`), also with the sandbox off; there it gets the Step's pre-push guard too, and a Resume starts in the folder where the conversation began; when that worktree is gone it is refused, and the item is opened again. |
 
 ## Types (`Aw.Sindri.Core`)
 
@@ -222,9 +222,9 @@ so only a hand-written entry can lose a guard this way.
 so Prepare rewrites its `settings.json` (Claude Code) or `hooks.json` (Codex) in place when it holds a dropped hook; a file with none is not touched. A hook file there that
 is not JSON refuses the launch (`-017 no-login`, the detail names the file). The rewrite is one-way: if the plan later stops dropping a hook, that home gets it back only after `sindri sandbox login <target>` reinstalls the hooks. Not filtered yet: a repo's own `.claude/settings.json` (and `.codex/hooks.json`), which the Step
 reads from its worktree.
-**`rtk-rewrite` is strict in Steps (owner, 2026-10-18; enforced in SB-5a).** The hook still rewrites commands to their `rtk` form, but its `allow` grants no permission inside a Step:
-a Step runs only what its own tool list names, so `npm test` or `cargo build` in their `rtk` form don't run in a read-only Step whose list doesn't name them. SB-1 records the rule;
-SB-5a's rendered settings put it into effect.
+**`rtk-rewrite` in Steps.** The hook rewrites commands to their `rtk` form. A workflow's agent step runs in `default` mode, without permission prompts (#5772).
+
+**A person's own hooks (#6182).** A hook the inventory doesn't list is never removed, since it may be a guard. When it is one plain command (words only: no quotes, variables, pipes or separators), the Step's copy runs it as `command -v <program> >/dev/null 2>&1 || exit 0; <command>`, so a program the sandbox lacks no longer errors on every tool call. A program that is there runs as before, with its own exit code. An entry with `args`, `onFailure` or `shell` also stays as written: it says how it runs or what a failure means, and a check could turn a block into a pass. The launch adds one note per missing program to the stored plan (`sindri sandbox show`, a `Note:` line, the program's name only). The check is made on the host against the plan's mounts and `PATH`. Anything else, and a `WorktreeCreate` hook, stays as written and gets no note. The owner's own file is never changed; a `separate-login` agent home is rewritten in place, as for a drop.
 
 | Hook | Runs on | Answers permissions | Rewrites | Treatment | Why |
 |---|---|---|---|---|---|
@@ -250,7 +250,7 @@ SB-5a's rendered settings put it into effect.
 | `record-teammate-name` | PreToolUse Agent | allow | no | **drop** | always answers 'allow' to Agent, so every dispatch would pass 'dontAsk'; without it subagent-start-map uses its dispatch-order fallback |
 | `retry-gate` | PreToolUse * | no | no | keep | denies a call that already failed while its cause stands (exit 2) or adds advice: a guard that tightens; answers no permission |
 | `retry-record` | PostToolUse *, PostToolUseFailure * | no | no | keep | records and clears the session's failed calls; prints nothing, answers nothing |
-| `rtk-rewrite` | PreToolUse Bash | allow | yes | **keep, deny the rewritten forms; strict in Steps** | rewrites commands to their 'rtk' form for token savings (the owner keeps it); every denied command is also denied in its 'rtk' form, so 'git push' can't pass as 'rtk git push'; its 'allow' grants nothing inside a Step, which runs only what its own list names (owner, 2026-10-18; enforced in SB-5a) |
+| `rtk-rewrite` | PreToolUse Bash | allow | yes | **keep, deny the rewritten forms** | rewrites commands to their 'rtk' form for token savings (the owner keeps it); every denied command is also denied in its 'rtk' form, so 'git push' can't pass as 'rtk git push'; a workflow's agent step runs in `default` mode, without permission prompts (#5772) |
 | `scope-gate` | PreToolUse Agent | allow | no | **drop** | answers 'allow' to an Agent dispatch with a good brief, so dispatches would pass 'dontAsk' |
 | `send-gate` | PreToolUse SendMessage | allow | yes | **drop** | answers 'allow' to SendMessage (and rewrites the message), so messages would pass 'dontAsk' |
 | `session-id-report` | SessionStart (Codex and Cursor) | no | no | keep | reports the session id to Sindri's launcher; answers nothing |
@@ -382,7 +382,7 @@ Bad JSON lines are skipped, never thrown; input is bounded (1 MiB per line, 20,0
 - **Words**: `SandboxCopy` carries the `copy.json` sentences, the blockers' and the `notChecked` one (a test pins them together); a blocker's open values (`<which>`, `<target>`, `<tool>`, `<path>`) come from the refusal's extensions, the `-017` wording from its source. A blocker also carries the refusal's scrubbed `detail` (the canary's observed line, the failing tool line) when it has one: `detail` in the `GET /sindri/sandbox/check` blocker (omitted when null), `saw:` under the sentence in `sindri sandbox check`, in brackets after the sentence in the `sindri doctor` row.
 - **`notChecked`** (last field of the `GET /sindri/sandbox/check` answer): always present, `[]` when every check ran. When the fixture plan has no login (no agent is picked for Steps) the hooks canary is skipped and it holds `"The hooks weren't checked: no agent is picked for Steps."` once. Informational: it changes neither `ready` nor `blockers`.
 - **`sindri sandbox check [--json]`**: `GET /sindri/sandbox/check` through the running control plane (never started by it); exit 0 ready, 1 blocked. **`sindri sandbox show [--plan <file>]`** reads only the plan file, like `explain`: four lines (Can write, Can read, Network, Limits), then the whole plan.
-- **Doctor**: a `sandbox` row (`sandbox ready: <mechanism>, 4 checks passed in <ms> ms`, or one row per blocker with its command as the fix; `sandbox:login` for `-017`; the gray macOS sentence is information). The aot-smoke normalizer drops these rows because they depend on the box.
+- **Doctor**: a `sandbox` row (`sandbox ready: <mechanism>, 4 checks passed in <ms> ms`, or one row per blocker with its command as the fix; `sandbox:login` for `-017`; the gray macOS sentence is information). The aot-smoke normalizer drops these rows because they depend on the box. Where every repo of the profile has the sandbox off, only the mechanism is probed, because code nodes and launches outside the profile still use it (#6288): the row reads `sandbox checks not run: off for every repo of the profile (...)`, or names the probe's blocker. Check again still runs all checks.
 
 ## GitHub (`agent-app` and `profile-token`) (SB-7)
 

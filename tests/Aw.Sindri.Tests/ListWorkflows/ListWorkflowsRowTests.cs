@@ -1,10 +1,13 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Answers;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Features.ListWorkflows;
 using Aw.Sindri.Testing.Workflow;
+using Aw.Sindri.Tests.Views;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.ListWorkflows;
@@ -153,6 +156,25 @@ public sealed class ListWorkflowsRowTests
     private static GraphSpec Spec(string name, string type, string? cron, JsonNode? timezone = null) =>
         new(Version: 1, name, Description: null, Concurrency: null, Resources: null,
             Nodes: [new GraphNode(NodeId.From("start"), type, Title: null, cron is null ? [] : new JsonObject { ["cron"] = cron, ["timezone"] = timezone ?? "UTC" })], Edges: []);
+
+    // why: the run's stored status stays 'running' while its question is open, and Home counted it as work under way (#6180)
+    [Fact]
+    public async Task A_run_with_an_open_question_reads_as_waiting_in_the_list()
+    {
+        var id = await Create(1, "w", "manual", cron: null);
+        var run = await Insert(id, "w", 1, WorkflowRunStatus.Running, _now.AddMinutes(-3));
+        var node = NodeId.From("fix");
+        _ = (await _runs.RecordNodeRun(new NodeRun(run.Id, node, 0, NodeRunStatus.Running, Input: null, Output: null, Truncated: false, Error: null, Usage: null), Token)).Value;
+        var slice = new SliceHarness();
+        var grant = await slice.HoldLease();
+        var asked = new WorkflowQuestionPayload(run.Id, node, "Rerun?", [], Default: null, TimeoutAt: null, "service:workflow");
+        _ = (await slice.Store.Append(slice.Events.Entry(EventTypes.WorkflowQuestion, asked, QuestionAsks.Key(EventTypes.WorkflowQuestion, run.Id, node)), grant, Token)).Value;
+        var service = new ListWorkflowsService(_workflows, _runs, _clock, new QuestionAsks(new ViewsHarness().Views, slice.Store, slice.Events));
+
+        var row = (await service.Handle(new ListWorkflowsRequest(), Token)).Value.Workflows.Single();
+
+        Assert.Equal(("waiting", "waiting"), (row.LastRun!.Status, Assert.Single(row.Recent).Status));
+    }
 
     private async Task<WorkflowId> Create(int number, string slug, string type, string? cron, JsonNode? timezone = null)
     {

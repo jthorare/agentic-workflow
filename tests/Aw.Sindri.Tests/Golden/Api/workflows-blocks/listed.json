@@ -408,6 +408,13 @@
               "required": false,
               "caption": "Pull request",
               "advanced": false
+            },
+            {
+              "name": "issueText",
+              "type": "boolean",
+              "required": false,
+              "caption": "Read the issue's text",
+              "advanced": false
             }
           ],
           "outputs": {
@@ -423,9 +430,12 @@
             "labels": "string?",
             "issueKey": "string?",
             "primaryPr": "string?",
+            "primaryPrState": "string?",
             "column": "string",
             "links": "array",
-            "snapshot": "object"
+            "snapshot": "object",
+            "issueBody": "string",
+            "issueBodyState": "string"
           },
           "branches": [
             "out"
@@ -1373,7 +1383,7 @@
             "skill": "review",
             "repo": "web",
             "inputs": {
-              "pr": "{{trigger.number}}"
+              "pr": "{{trigger.url}}"
             },
             "timeout": "2h"
           },
@@ -2669,7 +2679,8 @@
           ],
           "outputs": {
             "answer": "string",
-            "answeredBy": "string"
+            "answeredBy": "string",
+            "note": "string"
           },
           "branches": [
             "answered",
@@ -3046,6 +3057,115 @@
               {
                 "from": "start",
                 "to": "move"
+              }
+            ]
+          }
+        },
+        {
+          "type": "run_outcome",
+          "title": "Record how the run ended",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "kind",
+              "type": "text",
+              "required": true,
+              "caption": "How it ended",
+              "choices": [
+                {
+                  "value": "done",
+                  "label": "Done"
+                },
+                {
+                  "value": "stopped",
+                  "label": "Stopped"
+                },
+                {
+                  "value": "nothing",
+                  "label": "Nothing to do"
+                }
+              ],
+              "advanced": false
+            },
+            {
+              "name": "text",
+              "type": "text",
+              "required": true,
+              "caption": "In one sentence",
+              "advanced": false
+            },
+            {
+              "name": "by",
+              "type": "text",
+              "required": false,
+              "caption": "Who decided",
+              "advanced": false
+            }
+          ],
+          "outputs": {
+            "kind": "string",
+            "text": "string",
+            "by": "string"
+          },
+          "branches": [
+            "out"
+          ],
+          "exampleConfig": {
+            "kind": "stopped",
+            "text": "Stopped at Review the plan. Nothing was built.",
+            "by": "{{ask.answeredBy}}"
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Ship or stop",
+            "nodes": [
+              {
+                "id": "start",
+                "type": "manual",
+                "config": {}
+              },
+              {
+                "id": "ask",
+                "type": "ask_owner",
+                "config": {
+                  "question": "Ship the release?",
+                  "choices": [
+                    "yes",
+                    "no"
+                  ]
+                }
+              },
+              {
+                "id": "shipped",
+                "type": "condition",
+                "config": {
+                  "when": "ask.answer == \"no\""
+                }
+              },
+              {
+                "id": "stopped",
+                "type": "run_outcome",
+                "config": {
+                  "kind": "stopped",
+                  "text": "The release was not shipped.",
+                  "by": "{{ask.answeredBy}}"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "start",
+                "to": "ask"
+              },
+              {
+                "from": "ask",
+                "output": "answered",
+                "to": "shipped"
+              },
+              {
+                "from": "shipped",
+                "output": "true",
+                "to": "stopped"
               }
             ]
           }

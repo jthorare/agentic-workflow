@@ -14,6 +14,9 @@ internal static partial class BoardPipeline
 
     private const string Verify =
         "var pair = JsonNode.Parse(input!.GetValue<string>())!;\n" +
+        // why: the state comes from a synced record, not from the card, and a failed sync must not end a run a person approved
+        "(pair[\"before\"] as JsonObject)?.Remove(\"primaryPrState\");\n" +
+        "(pair[\"after\"] as JsonObject)?.Remove(\"primaryPrState\");\n" +
         "if (pair[\"after\"]?[\"handsOff\"]?.GetValue<bool>() != false ||\n" +
         "    !JsonNode.DeepEquals(pair[\"before\"], pair[\"after\"]))\n" +
         "    throw new InvalidOperationException(\"Card changed. Start a fresh plan\");\n" +
@@ -62,7 +65,10 @@ internal static partial class BoardPipeline
         "if (string.IsNullOrWhiteSpace(card[\"issueKey\"]?.GetValue<string>()))\n" +
         "    throw new InvalidOperationException(\"Bind a tracker issue before planning\");\n" +
         "var draft = card[\"primaryPr\"]?.GetValue<string>();\n" +
-        "if (!string.IsNullOrWhiteSpace(draft)) return new JsonObject { [\"act\"] = false, [\"draft\"] = draft };\n" +
+        "var state = card[\"primaryPrState\"]?.GetValue<string>();\n" +
+        "if (!string.IsNullOrWhiteSpace(draft) && state != \"merged\")\n" +
+        "    return new JsonObject { [\"act\"] = false, [\"draft\"] = draft, [\"reason\"] = \"Nothing was built. The card's pull request \" + draft\n" +
+        "        + (state == \"closed\" ? \" was closed without being merged.\" : \" is not known to be merged.\") };\n" +
         "task = \"plan\";";
 
     private const string Feedback =
