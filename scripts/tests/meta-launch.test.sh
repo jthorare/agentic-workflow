@@ -465,7 +465,10 @@ check "viewer print with --lanes: only that lane" "$(grep -c '^tmux -L t1 attach
 # viewer: exec-template — one window per lane, the placeholders expanded into separate arguments.
 cat > "$WORK/viewer" <<'EOF'
 #!/usr/bin/env bash
-printf '%s|' "$@" >> "$VIEWER_CALLS"; echo >> "$VIEWER_CALLS"
+# The windows start side by side: each record is written on its own, then appended in one write.
+{ printf '%s|' "$@"; echo; } > "$VIEWER_CALLS.$$"
+cat "$VIEWER_CALLS.$$" >> "$VIEWER_CALLS"
+rm -f "$VIEWER_CALLS.$$"
 EOF
 chmod +x "$WORK/viewer"; export VIEWER_CALLS="$WORK/viewer-calls"
 jq -n --arg v "$WORK/viewer" '{schema:1, viewer:{kind:"exec-template", name:"rec", argv:[$v,"--title","{title}","--directory","{cwd}","--","{cmd...}"]}}' > "$LCFG"
