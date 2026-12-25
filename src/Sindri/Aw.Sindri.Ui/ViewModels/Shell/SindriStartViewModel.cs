@@ -14,12 +14,11 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 /// <param name="starter">Starts the program; null when the head has none.</param>
 /// <param name="clock">The clock for the wait.</param>
 /// <param name="log">The app's log; none when null.</param>
-internal sealed class SindriStartViewModel(ISindriStarter? starter, TimeProvider clock, ILogger? log = null) : ObservableObject
+internal sealed partial class SindriStartViewModel(ISindriStarter? starter, TimeProvider clock, ILogger? log = null) : ObservableObject
 {
     /// <summary>How long the app waits for Sindri to answer after a start.</summary>
     internal static readonly TimeSpan Wait = TimeSpan.FromSeconds(30);
 
-    private static readonly TimeSpan StopPoll = TimeSpan.FromMilliseconds(200);
     private const string AlreadyRunningCode = "SND-LEASE-001";
     private readonly ILogger _log = log ?? NullLogger.Instance;
     private SynchronizationContext? _ui;
@@ -145,72 +144,6 @@ internal sealed class SindriStartViewModel(ISindriStarter? starter, TimeProvider
 
         Show(StartStage.Starting, Labels.StartingSindri, string.Empty, string.Empty);
         _ = Expire(attempt);
-    }
-
-    /// <summary>True while a restart is in flight.</summary>
-    public bool IsRestarting { get; private set => Set(ref field, value); }
-
-    /// <summary>Why the last restart didn't happen, or empty.</summary>
-    public string RestartProblem { get; private set => Set(ref field, value); } = string.Empty;
-
-    /// <summary>Restarts a Sindri that answers but can't be read.</summary>
-    /// <param name="stop">Asks the running one to stop for a restart.</param>
-    /// <returns>A task that ends when the new one was started, or the restart failed.</returns>
-    public async Task Restart(Func<Task<Result<StopAcceptedView>>> stop)
-    {
-        if (starter is null || IsRestarting)
-        {
-            return;
-        }
-
-        (IsRestarting, RestartProblem) = (true, string.Empty);
-        try
-        {
-            var stopped = await stop().ConfigureAwait(true);
-            if (stopped.IsError)
-            {
-                RestartProblem = Labels.RestartRefused(stopped.Error);
-                return;
-            }
-
-            await StartAfter(starter, stopped.Value.Pid).ConfigureAwait(true);
-        }
-        finally
-        {
-            IsRestarting = false;
-        }
-    }
-
-    // The old serve stops answering before its process ends, so the Not running card shows meanwhile: it says so and has no button.
-    private async Task StartAfter(ISindriStarter running, int pid)
-    {
-        Show(StartStage.Starting, Labels.RestartingSindri, string.Empty, string.Empty);
-        if (await Gone(running, pid).ConfigureAwait(true))
-        {
-            running.Release();
-            Start();
-            return;
-        }
-
-        RestartProblem = Labels.StillStopping(pid);
-        Show(StartStage.DidntStart, RestartProblem, string.Empty, Labels.Retry);
-    }
-
-    // The old serve holds its lease until its process ends: a start before that is refused. True once it ended, false after Wait.
-    private async Task<bool> Gone(ISindriStarter running, int pid)
-    {
-        var until = clock.GetUtcNow() + Wait;
-        while (running.IsRunning(pid))
-        {
-            if (clock.GetUtcNow() >= until)
-            {
-                return false;
-            }
-
-            await Task.Delay(StopPoll, clock).ConfigureAwait(true);
-        }
-
-        return true;
     }
 
     // Home keeps its own sentence (what Home loads); any other page is named.
