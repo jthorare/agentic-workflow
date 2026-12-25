@@ -101,9 +101,12 @@ internal sealed partial class LinearWorkViewModel
 
     /// <summary>Loads the next page of the first group that has one, after its rows, and moves focus to the first new row.</summary>
     /// <returns>A task that completes when the rows are added.</returns>
-    internal async Task ShowMore()
+    internal Task ShowMore() => ShowMore(Query("mine", after: null), again: true);
+
+    // One press. A full read that overtakes its page brings a newer list: the press stands for that list's next page, once.
+    private async Task ShowMore(LinearIssueQuery pressedOn, bool again)
     {
-        if (_url is not { } url || NextPage() is not var (mine, cursor))
+        if (!await PressStands(pressedOn).ConfigureAwait(true) || _url is not { } url || NextPage() is not var (mine, cursor))
         {
             return;
         }
@@ -113,6 +116,11 @@ internal sealed partial class LinearWorkViewModel
         var page = await _api.LinearIssues(url, Query(mine ? "mine" : "teams", cursor), token).ConfigureAwait(true);
         if (read != _reads)
         {
+            if (again && IsActive && IsLinear)
+            {
+                await ShowMore(pressedOn, again: false).ConfigureAwait(true);
+            }
+
             return;
         }
 
@@ -156,47 +164,6 @@ internal sealed partial class LinearWorkViewModel
             Reading = Observed(ReadList(url, _shown?.Token ?? CancellationToken.None, keepLoaded: false));
         }
     }
-
-    // The most rows a refresh asks for per group, so it keeps what "Show more" loaded without growing without bound.
-    private const int RefreshCap = 200;
-
-    private LinearIssueQuery Query(string group, string? after, int limit = PageSize) => new(
-        group,
-        Team: Filter("team").Value,
-        Project: Filter("project").Value,
-        Cycle: Filter("cycle").Value,
-        State: Filter("state").Value,
-        Assignee: Filter("assignee").Value,
-        Priority: int.TryParse(Filter("priority").Value, NumberStyles.None, CultureInfo.InvariantCulture, out var priority) ? priority : null,
-        Label: Filter("label").Value,
-        After: after,
-        Limit: limit);
-
-    // A refresh asks for as many rows as the group shows (up to the cap), so an event never folds "Show more" back to the first page and the cursor stays right;
-    // a filter change starts from the first page.
-    private async Task ReadList(Uri url, CancellationToken cancellationToken, bool keepLoaded = true)
-    {
-        var read = ++_reads;
-        var mineRead = _api.LinearIssues(url, Query("mine", after: null, Loaded(Mine, keepLoaded)), cancellationToken);
-        var teamsRead = _api.LinearIssues(url, Query("teams", after: null, Loaded(Teams, keepLoaded)), cancellationToken);
-        var (mine, teams) = (await mineRead.ConfigureAwait(true), await teamsRead.ConfigureAwait(true));
-        if (read != _reads)
-        {
-            return;   // a newer read was asked for since, or Work was left: its answer is the one to show
-        }
-
-        if (mine.IsError || teams.IsError)
-        {
-            Unanswered(mine.IsError ? mine.Error : teams.Error);
-            Missed();
-            return;
-        }
-
-        Show(mine.Value, teams.Value);
-        await Lookups(url, cancellationToken).ConfigureAwait(true);
-    }
-
-    private static int Loaded(LinearGroupViewModel group, bool keep) => keep ? Math.Clamp(group.Rows.Count, PageSize, RefreshCap) : PageSize;
 
     // Both groups from one pair of answers; the rows already shown are updated in place.
     private void Show(LinearIssueList mine, LinearIssueList teams)
