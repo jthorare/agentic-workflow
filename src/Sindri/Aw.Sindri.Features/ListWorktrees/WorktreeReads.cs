@@ -15,7 +15,7 @@ namespace Aw.Sindri.Features.ListWorktrees;
 internal sealed partial class WorktreeReads(IWorktreeInspector inspector, WorktreeReadLimits limits, TimeProvider clock, IWorktreeStates known, ILogger<WorktreeReads> logger)
 {
     /// <summary>The last background reads, for a list from memory (issue 6005).</summary>
-    internal IWorktreeStates Known => known;
+    internal IWorktreeStates Known { get; } = known;
 
     private readonly long _started = clock.GetTimestamp();   // why: one instance per list call, so the whole list's limit runs from here
 
