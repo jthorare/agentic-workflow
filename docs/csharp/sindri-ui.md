@@ -764,6 +764,7 @@ and the tests read their expected values from the recorded goldens under `tests/
   are one list, replaced only when an option differs, so a re-read keeps the button the user tabbed to; an accepted decision disables the
   options and `DecisionSheet.RestoreFocus` moves focus to the sheet heading (the ring follows the way the press was made). An accepted outcome shows for 2 s. A row that clears under an
   open sheet disables the form and shows the cleared line from `GET /decisions?pending=false`, else "<id> cleared". A needs-you link whose row is a decision (the tray, a deep link) is canonicalized to `decision/<id>` in `Navigate`, so it opens the same sheet as a click.
+- **One read.** Needs you is one `GET /needs-you` per refresh: a decision row carries its decision. The desktop sends the last ETag as `If-None-Match`; on a 304 the rows stay and only their ages move. The phone reads without it: it waits for the list's cursor, which a 304 does not move.
 - **Requests.** The item sheet lists the item's pending decisions (option buttons) and the requests filed against it, or the served
   empty sentence. Filing a request from the UI is not built; the fixture's `request` verb files one as a session.
 - **Failure and profile rows** open the sheets built by `FailureDetails` and `ProfileDetails` (static builders, computed when the row or its age changes): the served reason sentence (`reason`, as "Why" and "Changed"; the served `label` is the row's secondary line) and CLI, no action the app may
