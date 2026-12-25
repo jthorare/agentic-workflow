@@ -1,4 +1,5 @@
 using Aw.Context.Core.Sync;
+using Aw.Context.Core.Trust;
 using static Aw.Sindri.Tests.LinearWrites.LinearSessionEditRouteTests;
 
 namespace Aw.Sindri.Tests.LinearWrites;
@@ -23,17 +24,19 @@ public sealed class LinearSessionEditOverRouteTests
         var (code, _, again) = await EditAsSession(host, "--description", "New words", TestContext.Current.CancellationToken, "--over", Over(stderr));
 
         Assert.Equal(1, code);
-        Assert.StartsWith("SND-LINEAR-409", again, StringComparison.Ordinal);
-        Assert.Contains(live, again, StringComparison.Ordinal);
+        Assert.StartsWith("SND-LINEAR-409 ENG-12: nothing was sent; --over doesn't confirm the text Linear has now", again, StringComparison.Ordinal);
+        Assert.DoesNotContain("changed in Linear at", again, StringComparison.Ordinal);
+        Assert.Contains(UntrustedFence.Wrap("sindri:linear", author: null, live), again, StringComparison.Ordinal);
         Assert.NotEqual(Over(stderr), Over(again));
         Assert.DoesNotContain(writes.Calls, static c => c.Method == "Change");
     }
 
-    // a token the copy marks, one the clean finds only after it drops a comment, and one inside a link address, which leaves no mark
+    // a token the copy marks, one the clean finds only after it drops a comment, one inside a link address and a quoted one inside a comment: the last two leave no mark
     [Theory(Timeout = 30_000), Trait("Lane", "integration")]
     [InlineData("Key {0} here.", "ghp_")]
     [InlineData("Key {0} here.", "ghp_<!-- x -->")]
     [InlineData("See [the board](https://example.com/?token={0}).", "ghp_")]
+    [InlineData("Cap it. <!-- dbPassword: \"{0}\" -->", "")]
     public async Task A_sessions_linear_edit_of_a_description_with_a_secret_prints_no_text_and_no_code(string shape, string prefix)
     {
         var description = shape.Replace("{0}", prefix + SecretTail, StringComparison.Ordinal);

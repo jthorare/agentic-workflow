@@ -92,9 +92,11 @@ internal sealed class LinearVerbs(ControlPlaneClient client, Output output, Func
         // why: with --over nothing may be written before Linear's text is checked against the code, so the first send is one Linear can't match
         var probe = opened.Keys.ToDictionary(static k => k, static _ => Text(LinearEditConflict.Unmatchable), StringComparer.Ordinal);
         var sent = await Send(command.Key, command.Over is null ? opened : probe, set, ct).ConfigureAwait(false);
-        if (sent.IsError && command.Over is { } over && LinearEditConflict.Confirmed(sent.Error, over, hidden) is { } confirmed)
+        if (command.Over is { } over && sent.IsError && LinearEditConflict.Concerns(sent.Error))
         {
-            sent = await Send(command.Key, confirmed, set, ct).ConfigureAwait(false);
+            sent = LinearEditConflict.Confirmed(sent.Error, over, hidden) is { } confirmed
+                ? await Send(command.Key, confirmed, set, ct).ConfigureAwait(false)
+                : LinearEditConflict.Unconfirmed(command.Key, sent.Error);
         }
 
         if (sent.IsError)

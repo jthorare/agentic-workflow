@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Aw.Context.Core.Sync;
+using Aw.Context.Core.Trust;
 using Aw.Kernel;
 using Aw.Redaction;
 using Aw.Sindri.Core.Text;
@@ -44,6 +45,12 @@ internal static class LinearEditConflict
             : linear.ToDictionary(static f => f.Field, static f => f.Text, StringComparer.Ordinal);
     }
 
+    /// <summary>The refusal of an '--over' that wrote nothing, in the verb's words: the route's own says Linear changed the issue, which the unmatchable values can't tell.</summary>
+    /// <param name="key">The issue.</param>
+    /// <param name="refusal">The refusal of the values Linear can't hold.</param>
+    /// <returns>The same error with what was checked as its message.</returns>
+    public static Error Unconfirmed(string key, Error refusal) => refusal with { Message = $"{key}: nothing was sent; --over doesn't confirm the text Linear has now" };
+
     /// <summary>The lines to print under a conflict.</summary>
     /// <param name="error">The refusal of the values Linear can't hold.</param>
     /// <param name="hidden">What <see cref="Hidden"/> said.</param>
@@ -81,9 +88,11 @@ internal static class LinearEditConflict
                 .Where(static f => f.Text.ValueKind == JsonValueKind.String && (string.Equals(f.Field, "title", StringComparison.Ordinal) || string.Equals(f.Field, "description", StringComparison.Ordinal)))];
     }
 
-    // why: the clean drops link addresses and comments before it redacts, so a secret in one leaves no mark in the stored copy; Linear's own text is checked as it is
+    // why: the clean drops link addresses and comments before it redacts, so a secret in one leaves no mark in the stored copy. A session's text is fenced and escaped, so it is checked as Linear holds it
     private static bool Secret(List<(string Field, JsonElement Text)> linear) =>
-        linear.Exists(static f => Redactor.Default.Scrub(f.Text.GetString()!).Outcome != ScrubOutcome.Clean);   // why: Shown keeps strings only
+        linear.Exists(static f => Redactor.Default.Scrub(Plain(f.Text.GetString()!)).Outcome != ScrubOutcome.Clean);   // why: Shown keeps strings only
+
+    private static string Plain(string text) => UntrustedFence.Unwrap("sindri:linear", text) ?? text;
 
     private static string Code(List<(string Field, JsonElement Text)> linear) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\0', linear.Select(static f => f.Field + '\0' + f.Text.GetString())))))[..12];
