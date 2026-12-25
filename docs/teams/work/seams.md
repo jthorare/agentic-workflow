@@ -1,6 +1,6 @@
 # Seams of the work team
 
-Version 4, 2026-12-23. Written against `main` at 451af9508d, with the merges up to fef41f835f worked in. `work` owns this file.
+Version 5, 2026-12-24. Written against `main` at 451af9508d, with the merges up to fef41f835f worked in. `work` owns this file.
 `linux/seams.md` comes first: it holds the wake contract, the seat of a card and the shared files table. This file adds only what `work` builds and others read.
 To change a seam here: open an issue titled `[seam] <name>` with the label `team:work`.
 Everything here is an agent default unless it says "owner decision".
@@ -12,6 +12,7 @@ Everything here is an agent default unless it says "owner decision".
 | C | The shared board: file format and settings | work W1, W3 | linux (runs the same board), all (improvements) |
 | D | The result of a stage | work W12 | templates, the card's Mate, linux (run page may show it) |
 | E | The check for public text | work W1 | all three teams may run it; `work` must |
+| F | A mission and its stages | work (types and routes), W26 (the service) | work (board, review page, chat), mac (phone, later) |
 
 ## A. The status line of a card
 
@@ -97,6 +98,31 @@ A folder `templates/boards/<id>/`: `board.yaml`, `workflows/<slug>.yaml`, `CHANG
 
 `sindri public check <file or folder>... [--board <id>] [--json]`: exit 0 clean, 1 hits, 2 could not check. Exit 2 stops a push, like a hit.
 It prints the file, the line and the rule. It never prints the text it found.
+
+## F. A mission and its stages
+
+`GET /sindri/missions` gives `missions[]`, the newest first. `GET /sindri/missions/{id}` and every write on a mission give `mission` and `stages[]`, by wave and then by id. A field marked "may be absent" is left out when it has no value.
+
+| `mission` field | Meaning |
+|---|---|
+| `id`, `repo`, `goal` | `goal` comes from the packet, so it is fenced for an agent session |
+| `state` | `planning`, `to-approve`, `building`, `paused`, `replanning`, `closing-checks`, `done`, `cancelled` |
+| `revision` | the plan revision in force, from 1 |
+| `version` | every write sends the one it saw |
+| `merged`, `total`, `needsYou` | counts of stages merged, stages, and rows that wait for the owner |
+| `board` | may be absent until the approval |
+| `proposedRevision` | may be absent; set while `replanning` |
+| `cap` | may be absent. The mission's own limit on stages that run at once, set at import; null means no limit. |
+| `redMain` | may be absent; `pull` and `check` while the base is red |
+
+| Stage field | Meaning |
+|---|---|
+| `stage`, `title`, `wave`, `deps`, `attempt` | from the plan |
+| `state` | `waiting`, `running`, `pr-open`, `proven`, `merged`, `held`, `failed` |
+| `merge`, `suggested` | `me` or `auto` |
+| `mergeSetBy`, `card`, `pull`, `why` | may be absent |
+
+Writes: `POST .../approve`, `pause`, `resume`, `cancel` with `{version}`, `POST .../retry` with `{version, stage}`, and `PUT .../merge` with `{version, merge}` and exactly one of `stage` or `wave`. Approve accepts the first plan or the proposed revision. Resume lets a paused mission go on. Approve, resume and cancel are the owner's: an agent session, the Mate included, gets `SND-MISSION-013`. Missions are closed to a paired phone; opening reads, pause and cancel is a later change with `linux`.
 
 ## Shared files
 
