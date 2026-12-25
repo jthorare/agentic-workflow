@@ -55,7 +55,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
             RequestOpenWorkflowRun,
             _clock,
             RemoveCardAsync,
-            RerunFailedStepAsync);
+            RerunFailedStepAsync, AnswerCardQuestionAsync, ReadQuestionAgain);
         WirePeekTerminal();
         WireDetailTerminal();
     }
@@ -149,10 +149,10 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     /// <summary>How many cards the columns show under the filter.</summary>
     public int VisibleCards => Columns.Sum(static c => c.Cards.Count);
 
-    /// <summary>True when the radar has no GitHub source it can use: the pill gives way to the call to action.</summary>
+    /// <summary>True when the radar has no GitHub source it can use, or Sindri doesn't read the board's repo: the pill gives way to the call to action.</summary>
     public bool ShowsConnect { get; private set => Set(ref field, value); }
 
-    /// <summary>The line beside the call to action when a GitHub source exists but isn't syncing; empty otherwise.</summary>
+    /// <summary>The line beside the call to action when a GitHub source exists but isn't syncing, while the repo picked is read for the first time, or why that click failed; empty otherwise.</summary>
     public string SourceText
     {
         get;
@@ -188,9 +188,6 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     /// <summary>The sentence for a filter nothing passes.</summary>
     public string RadarEmptyText => Labels.BoardRadarEmpty;
 
-    /// <summary>The call to action's words.</summary>
-    public string ConnectText => Labels.BoardConnectGithub;
-
     /// <summary>The Try again button's words.</summary>
     public string RetryText => Labels.TryAgain;
 #pragma warning restore CA1822, MA0041
@@ -218,9 +215,6 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
 
         Changed(nameof(IsRadarOn), nameof(LeftBehindName), nameof(VisibleCards), nameof(ShowsRadarEmpty));
     }
-
-    /// <summary>The call to action was pressed.</summary>
-    internal void RequestConnect() => ConnectRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary>The control plane connected or an event came: remembers where the API is, and reads only while the board is shown.</summary>
     /// <param name="url">The API's base URL.</param>

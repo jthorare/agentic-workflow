@@ -35,6 +35,17 @@ internal static partial class NotifierCommand
     internal static BannerProcess For(string title, string text, string deepLink, string terminalNotifier, string uiBinary) =>
         new(terminalNotifier, ["-title", title, "-message", text, "-execute", Quote(uiBinary) + " " + deepLink]);
 
+    /// <summary>
+    /// The command for a Linux banner. It has no click: 'notify-send' only learns of one while it waits for it. 'notify-send' decodes backslash escapes in
+    /// the body and some notification servers read it as markup, so each backslash is doubled and the three markup characters are written as entities.
+    /// </summary>
+    /// <param name="title">The title.</param>
+    /// <param name="text">The body.</param>
+    /// <param name="notifySend">The full path of notify-send.</param>
+    /// <returns>The command.</returns>
+    internal static BannerProcess ForNotifySend(string title, string text, string notifySend) =>
+        new(notifySend, ["--app-name=Sindri", "--", title, Plain(text)]);
+
     /// <summary>Where the app's binary is: the one AW_SINDRI_UI names, else 'sindri-ui' next to this program.</summary>
     /// <param name="environment">Reads an environment variable.</param>
     /// <param name="baseDirectory">The directory this program runs from.</param>
@@ -48,6 +59,9 @@ internal static partial class NotifierCommand
     internal static string? OnPath(string name) =>
         (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             .Select(directory => Path.Combine(directory, name)).FirstOrDefault(File.Exists);
+
+    private static string Plain(string text) => text.Replace("\\", "\\\\", StringComparison.Ordinal)
+        .Replace("&", "&amp;", StringComparison.Ordinal).Replace("<", "&lt;", StringComparison.Ordinal).Replace(">", "&gt;", StringComparison.Ordinal);
 
     private static string Quote(string path) => "'" + path.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
 
