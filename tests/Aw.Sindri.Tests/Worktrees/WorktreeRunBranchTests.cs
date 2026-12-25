@@ -31,7 +31,7 @@ public sealed class WorktreeRunBranchTests
         var folder = $"wf-{workflow}-1-1-{step}";
         var branch = $"wf/{workflow}/1-1-{step}/work";
         Assert.Equal(folderLength, folder.Length);
-        Assert.NotEqual(folder, WorktreeNames.Slug(branch));   // the cut keeps the two names apart
+        Assert.NotEqual(folder, WorktreeNames.Slug(branch), StringComparer.Ordinal);   // the cut keeps the two names apart
         var path = Path.Combine(rig.Root, folder);
         _ = await rig.Repo.Git("worktree", "add", "-q", "-b", branch, path);   // as a run makes it: at main's head, in no record
 
