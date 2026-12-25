@@ -43,6 +43,13 @@ public sealed record CommandRequest(IReadOnlyList<string> Argv, TimeSpan Timeout
     /// <summary>The default for <see cref="TailCharacters"/>.</summary>
     public const int DefaultTailCharacters = 64 * 1024;
 
+    /// <summary>
+    /// When set, only the standard output lines it accepts are kept, and <see cref="TailCharacters"/> counts what is kept. It is called once
+    /// per line, in order, without the newline; the log file still gets everything. What follows the last newline is kept without asking, so output
+    /// that ended inside a line still shows it.
+    /// </summary>
+    public Func<string, bool>? KeepStdoutLine { get; init; }
+
     /// <summary>How long the command gets to exit after SIGTERM before it and what it started are killed; null for the runner's default (45 seconds).</summary>
     public TimeSpan? TermGrace { get; init; }
 }

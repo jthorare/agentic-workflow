@@ -195,3 +195,4 @@ Aw.Sindri.Core.Events.HomeRowChanged.Since.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Events.HomeRowChanged.Since.init -> void
 Aw.Sindri.Core.Home.HomeRaise.Restarted.get -> bool
 Aw.Sindri.Core.Home.HomeRaise.Restarted.init -> void
+static Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.MoreLines(string! refusal) -> string!

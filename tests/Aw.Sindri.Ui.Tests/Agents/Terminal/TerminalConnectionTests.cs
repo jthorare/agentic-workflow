@@ -122,6 +122,81 @@ public sealed class TerminalConnectionTests
     }
 
     [Fact]
+    public void Close_code_4017_keeps_trying_and_never_says_gone_or_unreachable()
+    {
+        var f = new TerminalFixture().Attached(TerminalFixture.Lane());
+
+        for (var i = 0; i < 20; i++)
+        {
+            f.View.SocketClosed(4017);
+            f.Clock.Advance(TimeSpan.FromSeconds(20));
+            f.View.Tick();
+            Assert.Contains(f.View.State, new[] { TerminalState.Connecting, TerminalState.CantTell });
+        }
+
+        f.View.SocketClosed(4017);
+
+        Assert.Equal((TerminalState.CantTell, "Can't tell yet", 20), (f.View.State, f.View.StateWord, f.Requests));
+    }
+
+    [Fact]
+    public void After_a_minute_of_4017_the_pane_says_what_was_not_reached_and_offers_the_way_out()
+    {
+        var f = new TerminalFixture().Attached(TerminalFixture.Lane());
+        const string Reason = "SND-AGENT-020: tmux did not answer";
+        f.View.SocketClosed(4017, Reason);
+        var early = (f.View.CardReason, f.View.CardButtons.Count);
+
+        f.Clock.Advance(TimeSpan.FromSeconds(61));
+        f.View.SocketClosed(4017, Reason);
+        var late = f.View.CardButtons;
+        f.Clock.Advance(TimeSpan.FromSeconds(20));
+        f.View.Tick();
+        f.View.SocketOpening();
+
+        Assert.Equal(("Sindri can't tell yet whether the session is there. Trying again.", 1), early);
+        Assert.Equal([TerminalCardButton.RetryNow, TerminalCardButton.Jump, TerminalCardButton.CopyResume], late);
+        // the retry runs behind the card: it does not come and go with every try
+        Assert.Equal((TerminalState.CantTell, 1, "Still no answer after a minute: tmux did not answer. Sindri keeps trying."), (f.View.State, f.Requests, f.View.CardReason));
+        Assert.Equal(late, f.View.CardButtons);
+    }
+
+    [Fact]
+    public void Focus_stays_on_the_card_from_one_4017_to_the_next()
+    {
+        var f = new TerminalFixture().Attached(TerminalFixture.Lane());
+        f.View.SocketClosed(4017);
+        f.Clock.Advance(TimeSpan.FromSeconds(61));
+        f.View.SocketClosed(4017);
+        f.View.ClickPane();
+        var before = f.View.Side;
+
+        f.View.SocketClosed(4017);
+
+        Assert.Equal((TerminalSide.Card, TerminalSide.Card), (before, f.View.Side));
+    }
+
+    [Fact]
+    public void The_minute_starts_over_once_the_terminal_was_back()
+    {
+        var f = new TerminalFixture().Attached(TerminalFixture.Lane());
+        f.View.SocketClosed(4017);
+        f.Clock.Advance(TimeSpan.FromSeconds(61));
+        f.View.SocketClosed(4017);
+        var stuck = (f.View.CardReason, f.View.CardButtons.Count);
+        f.View.Press(TerminalCardButton.Jump);
+        var pressed = f.View.ActNote.Length;
+
+        _ = f.View.Ready();
+        f.View.SocketClosed(4017);
+
+        Assert.Equal(("Still no answer after a minute. Sindri keeps trying.", 3), stuck);
+        Assert.True(pressed > 0);
+        Assert.Equal(string.Empty, f.View.ActNote);
+        Assert.Equal([TerminalCardButton.RetryNow], f.View.CardButtons);
+    }
+
+    [Fact]
     public void Keys_before_ready_wait_up_to_one_second_then_release_in_order()
     {
         var f = new TerminalFixture();

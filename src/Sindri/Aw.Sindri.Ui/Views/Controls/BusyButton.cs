@@ -90,33 +90,30 @@ public sealed class BusyButton : Button
         DescribeHelp(button, key);
     }
 
-    private static void DescribeKey(Button button, string? key)
-    {
-        if (IsCallers(AutomationProperties.GetAcceleratorKey(button), button.GetValue(_hintKeyProperty)))
-        {
-            return;
-        }
-
-        var written = string.IsNullOrEmpty(key) ? null : key;
-        AutomationProperties.SetAcceleratorKey(button, written ?? string.Empty);
-        _ = button.SetValue(_hintKeyProperty, written);
-    }
+    private static void DescribeKey(Button button, string? key) =>
+        Write(button, _hintKeyProperty, AutomationProperties.GetAcceleratorKey(button), string.IsNullOrEmpty(key) ? null : key, static (b, text) => AutomationProperties.SetAcceleratorKey(b, text ?? string.Empty));
 
     private static void DescribeHelp(Button button, string? key)
     {
-        if (IsCallers(AutomationProperties.GetHelpText(button), button.GetValue(_hintHelpProperty)))
-        {
-            return;
-        }
-
         string? help = null;
         if (!string.IsNullOrEmpty(key))
         {
             help = ToolTip.GetTip(button) is string tip ? $"{tip} (Key {key})" : $"Key {key}";
         }
 
-        AutomationProperties.SetHelpText(button, help);
-        _ = button.SetValue(_hintHelpProperty, help);
+        Write(button, _hintHelpProperty, AutomationProperties.GetHelpText(button), help, AutomationProperties.SetHelpText);
+    }
+
+    // Sets one screen-reader text from the hint, unless the caller owns it, and remembers what was written.
+    private static void Write(Button button, AttachedProperty<string?> written, string? current, string? text, Action<Button, string?> set)
+    {
+        if (IsCallers(current, button.GetValue(written)))
+        {
+            return;
+        }
+
+        set(button, text);
+        _ = button.SetValue(written, text);
     }
 
     // Text that is there and that the hint did not write is the caller's.
