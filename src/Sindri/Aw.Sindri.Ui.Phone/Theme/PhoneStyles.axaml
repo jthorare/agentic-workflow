@@ -32,6 +32,11 @@
     <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Body}" />
     <Setter Property="FontWeight" Value="Medium" />
   </Style>
+  <!-- A v:TitleText: a row's name shrinks, as a title does, before a word of it breaks. -->
+  <Style Selector="TextBlock.phone-strong.fits">
+    <Setter Property="v:TitleText.WantedSize" Value="{DynamicResource Phone.Size.Body}" />
+    <Setter Property="v:TitleText.LeastSize" Value="{DynamicResource Phone.Size.Caption}" />
+  </Style>
   <Style Selector="TextBlock.phone-body">
     <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Body}" />
   </Style>
@@ -181,22 +186,22 @@
     <Setter Property="Stroke" Value="{DynamicResource Brush.Canvas}" />
     <Setter Property="StrokeThickness" Value="2" />
   </Style>
-  <Style Selector="StackPanel.step > TextBlock">
+  <Style Selector="Grid.step > TextBlock">
     <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Text}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="StackPanel.step.done > TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" /></Style>
-  <Style Selector="StackPanel.step.now > TextBlock">
+  <Style Selector="Grid.step.done > TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" /></Style>
+  <Style Selector="Grid.step.now > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
-  <Style Selector="StackPanel.step.done Border.ring">
+  <Style Selector="Grid.step.done Border.ring">
     <Setter Property="Background" Value="{DynamicResource Brush.Success}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Success}" />
   </Style>
-  <Style Selector="StackPanel.step.done Path.check"><Setter Property="IsVisible" Value="True" /></Style>
-  <Style Selector="StackPanel.step.now Border.ring"><Setter Property="BorderBrush" Value="{DynamicResource Brush.Link}" /></Style>
+  <Style Selector="Grid.step.done Path.check"><Setter Property="IsVisible" Value="True" /></Style>
+  <Style Selector="Grid.step.now Border.ring"><Setter Property="BorderBrush" Value="{DynamicResource Brush.Link}" /></Style>
   <Style Selector="Path.chosen">
     <Setter Property="Width" Value="16" />
     <Setter Property="Height" Value="16" />
