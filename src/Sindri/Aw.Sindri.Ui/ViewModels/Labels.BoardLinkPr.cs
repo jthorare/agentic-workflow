@@ -15,6 +15,9 @@ internal static partial class Labels
     /// <summary>The button.</summary>
     internal const string BoardDetailPrLink = "Link pull request";
 
+    /// <summary>The note after a link, until a read of the board draws the pull request.</summary>
+    internal const string BoardDetailPrLinked = "The pull request is linked. The card shows it when the board is read again.";
+
     /// <summary>The note for text that names no pull request.</summary>
     internal const string BoardDetailPrUnread = "This is no pull request: type owner/name#42 or paste its GitHub address.";
 
