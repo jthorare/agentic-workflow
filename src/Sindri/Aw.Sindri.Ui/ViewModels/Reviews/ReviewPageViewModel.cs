@@ -32,8 +32,6 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         ShowLoading();
     }
 
-    internal TimeProvider Clock { get; }
-
     /// <summary>What the page shows: loading, the page, or one of the whole-page refusals.</summary>
     public ReviewPageState State
     {
@@ -271,7 +269,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         (IsDraft, IsYours) = (pr.Draft, pr.Yours);
         _settings = page.Settings?.Name ?? string.Empty;
         SettingsText = page.Settings is { } settings ? Labels.ReviewSettings(settings.Name) : string.Empty;
-        (OfflineText, MovingText) = (page.Offline?.Text, page.Moving?.Text);
+        (OfflineText, MovingText) = (OfflineNote(page.Offline), page.Moving?.Text);
         (ApproveEnabled, RequestChangesEnabled) = (!pr.Yours, !pr.Yours);
         OwnPrText = pr.Yours ? Labels.ReviewOwnPr : string.Empty;
         ReviewUrl = pr.Url + "/files";
