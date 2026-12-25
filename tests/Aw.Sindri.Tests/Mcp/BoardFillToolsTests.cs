@@ -1,3 +1,7 @@
+using Aw.Sindri.Core;
+using Aw.Sindri.Features.LinearConnection;
+using Aw.Sindri.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Protocol;
 using static Aw.Sindri.Tests.Mcp.McpFenceAssertions;
 
@@ -66,6 +70,61 @@ public sealed class BoardFillToolsTests
         Assert.Contains("AW-12", Card(first).GetProperty("issueKey").GetString(), StringComparison.Ordinal);
         Assert.Equal(Card(first).GetProperty("id").GetString(), Card(again).GetProperty("id").GetString());
         Assert.False(Card(plain).TryGetProperty("issueKey", out var key) && key.GetString() is not null);
+    }
+
+    [Fact(Timeout = 60_000), Trait("Lane", "integration")]
+    public async Task An_upsert_by_key_leaves_a_removed_card_removed_and_says_so()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var world = await McpWorld.Start(ct);
+        await using var mcp = await McpSession.Open(world.Host, "alpha", ct);
+        var board = (await mcp.Call("board_create", """{"name":"Removed"}""", ct)).StructuredContent!.Value.GetProperty("board").GetProperty("id").GetString()!;
+        var id = Card(await mcp.Call("board_card_upsert", $$"""{"board":"{{board}}","title":"AW-12"}""", ct)).GetProperty("id").GetString();
+        var removed = await mcp.Call("board_card_remove", $$"""{"card":"{{id}}"}""", ct);
+        Assert.NotEqual(true, removed.IsError);
+
+        var again = await mcp.Call("board_card_upsert", $$"""{"board":"{{board}}","title":"AW-12"}""", ct);
+
+        Assert.NotEqual(true, again.IsError);
+        Assert.True(Card(again).GetProperty("removed").GetBoolean());
+        Assert.False(again.StructuredContent!.Value.GetProperty("changed").GetBoolean());
+        Assert.Contains("removed from its board", string.Concat(again.Content.OfType<TextContentBlock>().Select(static b => b.Text)), StringComparison.Ordinal);
+    }
+
+    [Theory(Timeout = 60_000), Trait("Lane", "integration")]
+    [InlineData("\"pr\":\"acme/api#7\"")]
+    [InlineData("\"localKey\":\"k-1\"")]
+    [InlineData("\"issueKey\":\"AW-12\"")]
+    public async Task A_key_title_beside_a_pr_or_a_key_of_its_own_is_refused_and_writes_no_card(string extra)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var world = await McpWorld.Start(ct);
+        await using var mcp = await McpSession.Open(world.Host, "alpha", ct);
+        var board = (await mcp.Call("board_create", """{"name":"Both"}""", ct)).StructuredContent!.Value.GetProperty("board").GetProperty("id").GetString()!;
+
+        var sent = await mcp.Call("board_card_upsert", $$"""{"board":"{{board}}","title":"AW-12",{{extra}}}""", ct);
+        var read = await mcp.Call("board_get", $$"""{"board":"{{board}}"}""", ct);
+
+        Assert.Equal(SindriErrors.InvalidInput.Code, Code(sent));
+        Assert.Equal(0, read.StructuredContent!.Value.GetProperty("board").GetProperty("cards").GetArrayLength());
+    }
+
+    [Fact(Timeout = 60_000), Trait("Lane", "integration")]
+    public async Task Linear_team_list_names_each_team_and_fences_its_name()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var unset = new LinearKeyStateView("notSet", CheckedAt: null);
+        var facts = new FakeLinearConnectionFacts().Answering(new LinearConnectionView(unset, unset, [new LinearConnectionTeamView("team-1", "ENG", Canary)]));
+        await using var world = await McpWorld.Start(ct, extra: services => services.AddSingleton<ILinearConnectionFacts>(facts));
+        await using var mcp = await McpSession.Open(world.Host, "alpha", ct);
+
+        var teams = await mcp.Call("linear_team_list", "{}", ct);
+
+        Assert.NotEqual(true, teams.IsError);
+        var team = teams.StructuredContent!.Value.GetProperty("teams")[0];
+        Assert.Equal("ENG", team.GetProperty("key").GetString());
+        Assert.Contains(Canary, team.GetProperty("name").GetString(), StringComparison.Ordinal);
+        AssertNoCanaryOutsideAFence(teams, Canary);
     }
 
     [Fact(Timeout = 60_000), Trait("Lane", "integration")]
