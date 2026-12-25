@@ -98,5 +98,5 @@ internal sealed class FirstThenRest : Panel
         return finalSize;
     }
 
-    private (Control First, Control Rest, Control? Last) Parts() => (Children[0], Children[1], Children.Count > 2 ? Children[2] : null);
+    private (Control, Control, Control?) Parts() => (Children[0], Children[1], Children.Count > 2 ? Children[2] : null);
 }
