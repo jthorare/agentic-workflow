@@ -366,6 +366,14 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
     }
 
     [Fact]
+    public void The_review_asks_who_reads_what_the_change_names()
+    {
+        var prompt = GraphTemplates.Find(Plan)!.Spec.Nodes.Single(static node => node.Id.Value == "review").Config["prompt"]!.GetValue<string>();
+        Assert.Contains("who reads it", prompt, StringComparison.Ordinal);
+        Assert.Contains("two of the same name", prompt, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Requires_a_human_and_the_same_card_after_the_wait()
     {
         Assert.True(Read(Route(Plan, Unbound(), Request))["act"]!.GetValue<bool>());

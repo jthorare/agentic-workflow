@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -73,7 +74,7 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         await _continuing.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var continued = await _continuation.Check(source.Value, plan.Value.Spec, request.FromNode, cancellationToken).ConfigureAwait(false);
+            var continued = await _continuation.Check(source.Value, plan.Value.Spec, request.FromNode, Answered(request, input.Value), cancellationToken).ConfigureAwait(false);
             return continued.IsError ? continued.Error : await Start(request, source.Value, plan.Value, new Inputs(input.Value, continued.Value), cancellationToken).ConfigureAwait(false);
         }
         finally
@@ -188,6 +189,12 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         CardBoundRun.Inherit(trigger, parent);
         return trigger.ToJsonString();
     }
+
+    // the owner's answer to the question a stopped step ended with; null from anyone else. The home Mate is an agent, though its actor reads as a person's
+    private static string? Answered(RerunWorkflowRunRequest request, JsonObject? input) =>
+        BoardAutoChain.IsPerson(request.By) && !string.Equals(request.By, "human:mate", StringComparison.Ordinal) && input?["answer"] is JsonValue value && value.TryGetValue<string>(out var answer) && !string.IsNullOrWhiteSpace(answer)
+            ? answer
+            : null;
 
     private static Result<JsonObject?> Input(string? text)
     {
