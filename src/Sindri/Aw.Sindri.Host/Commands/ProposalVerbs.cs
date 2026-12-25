@@ -79,7 +79,7 @@ internal sealed class ProposalVerbs(ControlPlaneClient client, Output output, Fu
             .Append("title:     ").Append(Untrusted(p.Title, fence)).Append('\n')
             .Append("rationale: ").Append(Untrusted(shown.Rationale, fence)).Append('\n')
             .Append("change:    ").Append(Untrusted(shown.Change, fence)).Append('\n')
-            .Append("files:     ").Append(Untrusted(string.Join(", ", shown.Files), fence)).Append('\n')
+            .Append("files:     ").AppendJoin(", ", shown.Files.Select(f => Untrusted(f, fence))).Append('\n')
             .Append("evidence:  ").AppendJoin(", ", shown.Evidence.Select(e => Untrusted(e, fence))).Append('\n')
             .Append("sessions:  ").AppendJoin(", ", shown.Sessions).Append('\n')
             .Append("origin:    ").Append(shown.Origin).Append('\n');
