@@ -11,6 +11,7 @@ using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Core.Scheduling;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Features.ActivateWorkflow;
 using Aw.Sindri.Features.AgentNodeControl;
