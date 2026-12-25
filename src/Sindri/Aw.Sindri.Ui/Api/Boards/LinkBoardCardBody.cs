@@ -5,4 +5,5 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="Kind">'pr' for a pull request, 'evidence' for an issue URL.</param>
 /// <param name="Reference">'owner/name#42' for a pull request, the URL for evidence.</param>
 /// <param name="Primary">True makes the pull request the one the card draws.</param>
-internal sealed record LinkBoardCardBody(string Card, string Kind, string Reference, bool Primary = false);
+/// <param name="Version">The card version the app shows; Sindri refuses with SND-CARD-409 when the card has moved on. Null skips the check.</param>
+internal sealed record LinkBoardCardBody(string Card, string Kind, string Reference, bool Primary = false, long? Version = null);

@@ -38,8 +38,11 @@ internal sealed partial class BoardHubViewModel
     /// <summary>True for a stored card with no pull request yet.</summary>
     public bool ShowLinkPr => IsStoredCard && SelectedCard is { ShowsPr: false };
 
+    /// <summary>True while the selected card's link is on its way.</summary>
+    public bool IsSendingPr => SelectedCard is { } card && _linking.Contains((card.Id, "pr"));
+
     /// <summary>True when there is something to link.</summary>
-    public bool CanLinkPr => !string.IsNullOrWhiteSpace(PrDraft);
+    public bool CanLinkPr => !IsSendingPr && !string.IsNullOrWhiteSpace(PrDraft);
 
 #pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
     /// <summary>The box's heading.</summary>
@@ -64,7 +67,7 @@ internal sealed partial class BoardHubViewModel
     /// <summary>Links the selected card to the typed pull request as its primary one and reads the board again.</summary>
     internal async Task LinkPr(CancellationToken cancellationToken)
     {
-        if (!CanLinkPr || !ShowLinkPr || SelectedCard?.Id is not { } card)
+        if (!CanLinkPr || !ShowLinkPr || SelectedCard is not { } card)
         {
             return;
         }
@@ -76,7 +79,9 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
-        await SendLink(new LinkBoardCardBody(card, "pr", reference, Primary: true), note => SayAboutPr(note, refused: true), ShowPrLinked, cancellationToken).ConfigureAwait(true);
+        // the version makes Sindri refuse when somebody else changed the card, so their pull request is not replaced unseen
+        var link = new LinkBoardCardBody(card.Id, "pr", reference, Primary: true, Version: card.Version > 0 ? card.Version : null);
+        await SendLink(link, note => SayAboutPr(note, refused: true), ShowPrLinked, cancellationToken).ConfigureAwait(true);
     }
 
     // the note is seen until a read draws the pull request and the row goes; it stays when that read fails
@@ -107,7 +112,7 @@ internal sealed partial class BoardHubViewModel
     private void ClearPrDraft()
     {
         (PrDraft, PrNote) = (string.Empty, string.Empty);
-        Changed(nameof(ShowLinkPr));
+        Changed(nameof(ShowLinkPr), nameof(IsSendingPr), nameof(CanLinkPr));
     }
 
     // 'owner/name#42', or null and the sentence that says why the text can't be read
