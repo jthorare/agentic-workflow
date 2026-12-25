@@ -42,6 +42,11 @@ report "Aw.Sindri.Tests.Sandbox.NewSandboxTests.A_test(path: \"a.b\")" "no root-
 check "an unlisted class that skips for want of bwrap fails the step" 1 "Aw.Sindri.Tests.Sandbox.NewSandboxTests is not listed"
 report "Aw.Sindri.Tests.Sessions.MacTests.A_test" "the macOS sources run on macOS"
 check "a skip for another reason is left alone" 0 "none skipped"
+plan=Aw.Sindri.Tests.PlanSandbox.PlanSandboxTests
+report "$plan.PlanSandbox_in_the_product_host_on_an_unsupported_platform_is_refused_with_014" "Linux registers bubblewrap and macOS registers Seatbelt"
+check "the one test that always skips on Linux is expected" 0 "none skipped"
+report "$plan.Another_test" "Linux registers bubblewrap"
+check "another test of that class is not expected" 1 "$plan is not listed"
 rm "$T/main/main.ctrf"
 check "no report of the main run fails the step" 1 "no CTRF report"
 
