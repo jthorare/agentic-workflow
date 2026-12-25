@@ -25,10 +25,10 @@
 # covers everything, so a change to scripts/heavy.sh alone makes a new build dir whose binaries are all copies. --rebuild, a first
 # build, and a `current` build made before this (no inputs/ folder) publish all nine. Each publish still takes its own heavy slot. The newest two
 # builds are kept, plus the one `current` names, and any build a running control plane executes (the pid in control.json,
-# alive, its command line naming the build dir) or a live `sindri session wrap` runs from (issue 6025: its agent goes on when
-# Sindri stops): that one is neither pruned nor rebuilt (it says to run `sindri stop`).
-# A publish while a control plane runs first lists the open agent runs (scripts/lib/sindri-open-runs.sh): they keep running,
-# so it does not ask and does not stop.
+# alive, its command line naming the build dir) or a live `sindri session wrap` runs from (issue 6025: the wrap still loads
+# files of its build): that one is neither pruned nor rebuilt (it says to run `sindri stop`).
+# A publish while a control plane runs first checks for open agent runs (scripts/lib/sindri-open-runs.sh, #1000): it lists
+# them and asks go/wait/stop on a terminal, and stops without one unless AW_SINDRI_STOP_OK=1.
 # One publish at a time per state dir (a lock dir holding the owner's pid, made in one rename; a dead owner's lock, and
 # a pidless one older than 60 s, is taken over).
 # A killed publish leaves tree.*, sdk-tree.*, verify.* and .stage.* (its EXIT trap never ran). The next publish
@@ -210,13 +210,16 @@ serve_cmd() { # $1 = pid: its executable (Linux, " (deleted)" stripped) and its 
   if [ -d /proc/self ]; then exe="$(readlink "/proc/$1/exe" 2> /dev/null || true)"; exe="${exe% (deleted)}"; fi
   printf '%s\n%s\n' "$exe" "$(ps -o args= -p "$1" 2> /dev/null || true)"
 }
-wrap_uses() { # $1 = a stamp: does a live `sindri session wrap` run from it? Its agent goes on when Sindri stops (issue 6025),
-  # and the wrap still loads files of its build then. Reads the process list only.
-  local pid args
+wrap_uses() { # $1 = a stamp: does a live `sindri session wrap` run from it (issue 6025)? The wrap still loads files of its
+  # build, also after a newer build became current. Reads the process list only. In doubt the build is in use: when the
+  # process list can't be read, every build counts as used, so nothing is pruned or rebuilt.
+  local pid args list
+  list="$("${AW_INSTALL_CS_PS:-ps}" -A -o pid=,args= 2> /dev/null)" || return 0
+  [ -n "$list" ] || return 0
   while read -r pid args; do
     case "$args" in *" session wrap "*) ;; *) continue ;; esac
     case "$(serve_cmd "$pid")" in *"$base/$1/"*) return 0 ;; esac
-  done < <(ps -A -o pid=,args= 2> /dev/null || true)
+  done <<< "$list"
   return 1
 }
 serve_uses() { # $1 = a stamp: does the running control plane execute from it?
@@ -492,8 +495,8 @@ publish() {
     return 0
   fi
 
-  # Open agent runs: listed, never asked about (issue 6025: they keep running when the plane stops). Read with the running
-  # build's own sindri (the build its command line names, else the current one).
+  # Open agent runs (#1000): a publish under a running plane can stop it mid-Step. Checked with the running build's own
+  # sindri (the build its command line names, else the current one).
   local pid guard_bin="" d
   pid="$(serve_pid)"
   if [ -n "$pid" ]; then
@@ -503,7 +506,7 @@ publish() {
     if [ -z "$guard_bin" ] && [ -x "$base/current/sindri" ]; then guard_bin="$base/current/sindri"; fi
     # shellcheck source=lib/sindri-open-runs.sh
     source "$here/lib/sindri-open-runs.sh"
-    if [ -n "$guard_bin" ]; then sindri_open_runs_guard "$guard_bin"; fi
+    if [ -n "$guard_bin" ] && ! sindri_open_runs_guard "$guard_bin"; then exit 1; fi
   fi
 
   take_lock
