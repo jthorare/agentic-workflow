@@ -23,7 +23,7 @@ internal sealed partial class SindriApiClient
     /// <inheritdoc />
     public async IAsyncEnumerable<Result<RepoScanLineView>> ScanRepos(Uri api, string? root, int? depth, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var opened = await Open(new Uri(api, SetupRoutes.Scan(root, depth)), "application/x-ndjson", cancellationToken).ConfigureAwait(false);
+        var opened = await Open(new Uri(api, SetupRoutes.Scan(root, depth)), "application/x-ndjson", CallTimeout, cancellationToken).ConfigureAwait(false);
         if (opened.IsError) { yield return opened.Error; yield break; }
         using var response = opened.Value;
         var stream = await Body(response, cancellationToken).ConfigureAwait(false);
