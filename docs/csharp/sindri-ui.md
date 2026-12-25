@@ -140,8 +140,9 @@ only, never the message, which can name the home), with a line that names the ex
 The pre-API states (`ShellState`, highest first): **version mismatch** (the status's `apiVersion` differs from
 `AppApiVersion`: a full-window panel with both versions and "quit both and run" around `sindri` in the command chip, no top bar), **not running**
 (S1b's panel and reasons, closing with "Looks again every 2 s", the follower's retry wait), **connecting** (skeleton rows, first load only), **unreadable** (`SND-UI-003`, or Sindri's own 403 after the token retry with its code and detail: a banner with
-the code and `sindri doctor`, its parts in a wrap panel so a long reason wraps and the command moves to its own line
-rather than past the window's edge at 900 px, as the not-responding banner's does; the page keeps its last data and the pill reads "Unreadable · stale"), **stale** (30 s
+the code and **Restart Sindri**, its parts in a wrap panel so a long reason wraps and the button moves to its own line
+rather than past the window's edge at 900 px, as the not-responding banner's does. The button sends `POST /sindri/restart`,
+waits for the old process to end and starts the installed build; a refusal (runs still open) shows in the banner; the page keeps its last data and the pill reads "Unreadable · stale"), **stale** (30 s
 without an event, a status or an answered ping, on the injected clock: the pill reads "⌛ stale · updated Ns ago" with
 **Refresh** beside it; otherwise "✓ Running · updated Ns ago", re-worded every second). Refresh follows §4.1's command
 lifecycle: while it is in flight it is disabled with its label kept and a spinner in its icon's place (still under
@@ -149,7 +150,7 @@ reduced motion), "Sending…" is announced after 300 ms through a polite live re
 nothing. Its answer counts only when the follow decided no state while it was in flight, the views are still normal or
 stale, and it came from the pid and epoch the follow checked with ping; otherwise it is dropped, so a late answer never
 shows Running over Not running or Unreadable. After three failed refreshes the pill keeps "stale" and a banner under
-the top bar reads "Sindri not responding: run `sindri doctor`" in full, since the sentence doesn't fit the pill at
+the top bar reads "Sindri not responding" in full with **Refresh**, since the sentence doesn't fit the pill at
 1,000 px. The view models carry no Avalonia types; views bind the app's copy through `ShellText` (compiled bindings
 resolve public members only, and `Labels` is internal). F6 / Shift+F6 cycle top bar, page and sheet; on macOS ⌘⌥→ / ⌘⌥← do the same (owner decision, 2026-10-12;
 UI spec §8), since with the default "Use F1, F2, etc. keys as standard function keys" off F6 is the Focus key there and

@@ -477,6 +477,24 @@
       ]
     },
     {
+      "type": "launch.returned",
+      "keyShape": "launch.returned:<launch>:<time>:<running>",
+      "invalidates": [
+        "item"
+      ]
+    },
+    {
+      "type": "launch.revived",
+      "keyShape": "launch.revived:<launch>:<n>",
+      "invalidates": [
+        "launch",
+        "launch-picks",
+        "item",
+        "items",
+        "timeline"
+      ]
+    },
+    {
       "type": "launch.session-reported",
       "keyShape": "launch.session-reported:<launch>",
       "invalidates": [

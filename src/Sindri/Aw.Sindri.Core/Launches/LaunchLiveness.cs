@@ -12,6 +12,7 @@ public sealed class LaunchLiveness
     private readonly Dictionary<LaunchId, DateTimeOffset> _last = [];
     private readonly HashSet<LaunchId> _reported = [];
     private readonly HashSet<LaunchId> _interrupting = [];
+    private readonly Dictionary<LaunchId, DateTimeOffset> _returned = [];
     private DateTimeOffset? _sweptAt;
 
     // Shared by the scoped session handlers. Separate from the launcher's gate: Stop itself ends a session.
@@ -142,6 +143,53 @@ public sealed class LaunchLiveness
             }
 
             return [.. _last.Where(l => now - l.Value >= silence).OrderBy(static l => l.Value).Select(static l => l.Key)];
+        }
+    }
+
+    /// <summary>Records a heartbeat of a lost launch (issue 6385).</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="at">When.</param>
+    /// <returns>True for the first one since the launch was not known as returned.</returns>
+    public bool Return(LaunchId launch, DateTimeOffset at)
+    {
+        lock (_gate)
+        {
+            var first = !_returned.ContainsKey(launch);
+            _returned[launch] = at;
+            return first;
+        }
+    }
+
+    /// <summary>When a lost launch last sent a heartbeat, or null.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>The time, or null.</returns>
+    public DateTimeOffset? ReturnedAt(LaunchId launch)
+    {
+        lock (_gate)
+        {
+            return _returned.TryGetValue(launch, out var at) ? at : null;
+        }
+    }
+
+    /// <summary>Forgets that the launch returned.</summary>
+    /// <param name="launch">The launch.</param>
+    public void Left(LaunchId launch)
+    {
+        lock (_gate)
+        {
+            _ = _returned.Remove(launch);
+        }
+    }
+
+    /// <summary>The returned launches with no heartbeat for <paramref name="silence"/>.</summary>
+    /// <param name="now">The time now.</param>
+    /// <param name="silence">How long without a heartbeat.</param>
+    /// <returns>The launches, in no set order.</returns>
+    public IReadOnlyList<LaunchId> ReturnedSilent(DateTimeOffset now, TimeSpan silence)
+    {
+        lock (_gate)
+        {
+            return [.. _returned.Where(l => now - l.Value >= silence).Select(static l => l.Key)];
         }
     }
 }
