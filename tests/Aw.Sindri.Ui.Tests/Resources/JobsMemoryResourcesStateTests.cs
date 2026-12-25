@@ -78,6 +78,20 @@ public sealed class JobsMemoryResourcesStateTests
     }
 
     [Fact]
+    public async Task Memory_create_error_drops_bidirectional_overrides_from_the_served_message()
+    {
+        var f = new MemoryFixture();
+        var page = await f.Shown(Token);
+        f.Server.MemoryWriteError = new Error("SND-MEM-002", ErrorKind.Conflict, "name \u202Eextra is taken.");
+        page.NewName = "team-notes";
+
+        await page.CreateStore(Token);
+
+        Assert.DoesNotContain("\u202E", page.CreateError, StringComparison.Ordinal);
+        Assert.Contains("extra is taken.", page.CreateError, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Memory_create_with_blank_name_offers_no_retry_button()
     {
         var f = new MemoryFixture();
@@ -90,7 +104,7 @@ public sealed class JobsMemoryResourcesStateTests
     }
 
     [Fact]
-    public async Task Resources_purge_failure_hides_raw_code_and_RetryPurge_retries_that_owner()
+    public async Task Resources_purge_failure_hides_raw_code_and_RetryPurge_asks_that_owner_again()
     {
         var server = new FakeSindriApi();
         server.SeedResources(new ResourceView("workflow:triage", "database", "triage.db", 1024, "/state/triage.db"));
@@ -107,7 +121,12 @@ public sealed class JobsMemoryResourcesStateTests
         Assert.DoesNotContain("SND-RES-003", page.NoteText, StringComparison.Ordinal);
 
         server.PurgeResourcesError = null;
-        await page.RetryPurge(Token);
+        page.RetryPurge();
+
+        Assert.True(row.IsConfirming);
+        Assert.Equal(["list", "purge workflow:triage"], server.ResourceCallLog);   // why: a retry never deletes without the question
+
+        await row.ConfirmPurge(Token);
 
         Assert.False(page.ShowPurgeRetry);
         Assert.Empty(page.Rows);
