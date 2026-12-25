@@ -73,6 +73,21 @@ public sealed class BoardSettlerTests
     }
 
     [Fact]
+    public async Task A_tracked_tree_with_an_agent_in_a_folder_of_it_stays_and_the_card_names_the_agent()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree();
+        rig.Sessions = rig.Seen(Path.Combine(tree.Path, "src"));
+
+        var settled = await rig.Settle(run, card);
+
+        await SettledButKept(rig, card, settled, tree.Path);
+        var note = Assert.Single((await rig.Cards.H.Detail(card)).History, l => string.Equals(l.Target, "evidence:" + tree.Path, StringComparison.Ordinal));
+        Assert.Contains("claude-code/s-1", note.From, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_file_that_appears_after_the_settle_looked_still_keeps_a_tracked_tree()
     {
         using var rig = await BoardSettleRig.Start();
