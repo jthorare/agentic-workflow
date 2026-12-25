@@ -98,7 +98,7 @@ public sealed class MateDrawerTests : IDisposable
 
         drawer.Terminal.RetryNow();
 
-        Assert.Single(socket.Connected);   // nothing shows the terminal of a Mate that is not running
+        _ = Assert.Single(socket.Connected);   // nothing shows the terminal of a Mate that is not running
     }
 
     [Fact]
