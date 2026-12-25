@@ -9,6 +9,9 @@ internal sealed class RunInputViewModel : ObservableObject
 {
     private const string CardName = "cardId";
     private static readonly JsonSerializerOptions _indented = new() { WriteIndented = true };
+
+    // why: a key written twice would parse, and then throw at the first use of the object
+    private static readonly JsonDocumentOptions _once = new() { AllowDuplicateProperties = false };
     private readonly string[] _others;
 
     public RunInputViewModel(string slug, int? revision, bool reopenRunPage, WorkflowPayloadReadsView reads, JsonElement spec)
@@ -117,7 +120,7 @@ internal sealed class RunInputViewModel : ObservableObject
     {
         try
         {
-            return JsonNode.Parse(Json) as JsonObject;
+            return JsonNode.Parse(Json, documentOptions: _once) as JsonObject;
         }
         catch (JsonException)
         {

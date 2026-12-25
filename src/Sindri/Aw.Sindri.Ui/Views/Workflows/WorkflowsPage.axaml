@@ -230,7 +230,7 @@
         </Button>
       </StackPanel>
       <!-- What Run now asks for (issue 6397): a card when the workflow reads cardId, one JSON field for the other names. Ctrl+Enter starts, Esc closes. -->
-      <Border x:Name="RunInputForm" Classes="panel" IsVisible="{Binding HasRunInput}" KeyDown="OnRunInputKey" AutomationProperties.Name="{x:Static vm:Labels.WfRunInputHead}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+      <Border x:Name="RunInputForm" Classes="panel" IsVisible="{Binding HasRunInput}" KeyDown="OnRunInputKey" PropertyChanged="OnRunInputShown" AutomationProperties.Name="{x:Static vm:Labels.WfRunInputHead}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
         <StackPanel Spacing="8" Margin="16,8" DataContext="{Binding RunInput}" x:DataType="wf:RunInputViewModel">
           <TextBlock Classes="body" Text="{x:Static vm:Labels.WfRunInputHead}" />
           <StackPanel Spacing="4" IsVisible="{Binding HasCardPicker, FallbackValue=False}">

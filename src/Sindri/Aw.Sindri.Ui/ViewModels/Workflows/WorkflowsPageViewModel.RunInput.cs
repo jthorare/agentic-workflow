@@ -21,14 +21,17 @@ internal sealed partial class WorkflowsPageViewModel
             return;
         }
 
-        RunInput = null;
-        await Start(form.Revision, form.ReopenRunPage, form.Payload(), cancellationToken).ConfigureAwait(true);
+        // a refused start keeps the form, so nothing typed is lost
+        if (await Start(form.Revision, form.ReopenRunPage, form.Payload(), cancellationToken).ConfigureAwait(true) && ReferenceEquals(RunInput, form))
+        {
+            RunInput = null;
+        }
     }
 
     // Run now, Run revision N once and Retry: the revision's own read says whether it takes anything. One that takes nothing starts at once.
     private async Task AskOrStart(int? revision, bool reopenRunPage, CancellationToken cancellationToken)
     {
-        if (_url is not { } url || Runs.IsStarting || !Runs.CanRun || Runs.Slug.Length == 0)
+        if (AskUrl(revision) is not { } url)
         {
             return;
         }
@@ -60,6 +63,13 @@ internal sealed partial class WorkflowsPageViewModel
         {
             await OfferCards(form, url, cancellationToken).ConfigureAwait(true);
         }
+    }
+
+    // where to ask; null when no run can start now, or the form for this run is open already with what was typed
+    private Uri? AskUrl(int? revision)
+    {
+        var open = RunInput is { } form && form.Revision == revision && string.Equals(form.Slug, Runs.Slug, StringComparison.Ordinal);
+        return !open && !Runs.IsStarting && Runs.CanRun && Runs.Slug.Length > 0 ? _url : null;
     }
 
     // the read of the revision about to run: the one on screen, or that revision's own when the page shows another
