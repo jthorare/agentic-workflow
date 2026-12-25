@@ -92,6 +92,20 @@ public sealed class CardDecisionTests
     }
 
     [Fact]
+    public async Task A_settled_decision_keeps_what_it_did_on_screen()
+    {
+        var decision = await Read();
+        decision.Pick(Move(decision, "defer"));
+        var settled = JsonNode.Parse(GoldenFiles.Api("home-rows-id", "decision"))!;
+        settled.AsObject().Remove("ask");
+        _server.HomeRowAnswer = new RouteAnswer(HttpStatusCode.OK, settled.ToJsonString());
+
+        await decision.Confirm(Token);
+
+        Assert.Equal((false, true, true), (decision.HasAsk, decision.HasDone, decision.IsShown));
+    }
+
+    [Fact]
     public async Task A_newer_question_drops_what_was_picked()
     {
         var decision = await Read();

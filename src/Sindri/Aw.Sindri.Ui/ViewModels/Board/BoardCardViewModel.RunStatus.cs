@@ -21,6 +21,9 @@ internal sealed partial class BoardCardViewModel
     private BoardCardRunSummaryView? _latestRun;
     private IReadOnlyList<string> _decisions = [];
 
+    /// <summary>The card's first open decision, or null.</summary>
+    internal string? DecisionId => _decisions.Count > 0 ? _decisions[0] : null;
+
     private DateTimeOffset RunClockNow => (_ports.Clock ?? TimeProvider.System).GetUtcNow();
 
     private bool IsActivityStale =>
