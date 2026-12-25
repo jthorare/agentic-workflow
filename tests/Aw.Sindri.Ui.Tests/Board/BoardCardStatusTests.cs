@@ -150,16 +150,20 @@ public sealed class BoardCardStatusTests
     {
         var started = new TaskCompletionSource<Error?>();
         var card = new BoardCardViewModel(
-            Card("To Do", Status("Stopped", "failed", "Stopped · Build failed")) with { Sessions = [] },
+            Card("To Do", Status("Stopped", "failed", "Stopped · Build failed")) with { Sessions = [], LatestRun = Run("failed") },
             new BoardCardPorts(static (_, _) => Task.FromResult<Error?>(result: null), new FakeLauncher().OpenUri, Clock: _clock) { StartCard = (_, _) => started.Task });
 
         var start = card.Start(Token);
         var during = (card.StatusWord, card.CardLine, card.IsActive, card.IsFailed, card.IsLineQuiet);
+        var (chip, name) = (card.ShowsRunChip, card.Name);
         started.SetResult(result: null);
         await start;
 
         Assert.Equal(("Starting", "Starting agent…", true, false, false), during);
         Assert.Equal(("Stopped", true), (card.StatusWord, card.IsFailed));
+        Assert.False(chip);
+        Assert.StartsWith("Rate limit the export, Starting agent…", name, StringComparison.Ordinal);
+        Assert.StartsWith("Rate limit the export, Stopped · Build failed", card.Name, StringComparison.Ordinal);
     }
 
     [Theory]
