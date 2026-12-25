@@ -235,4 +235,10 @@ internal static partial class Labels
 
         return ("○", string.Equals(kind, "nothing", StringComparison.Ordinal) ? "Nothing to do" : "Ended");
     }
+
+    /// <summary>The runs table's Result cell of a run that did not do the work: the word, in front of any outputs.</summary>
+    /// <param name="word">"Stopped", "Nothing to do" or "Ended".</param>
+    /// <param name="result">The run's one-line outputs, or null.</param>
+    /// <returns>The cell's text.</returns>
+    internal static string WfRunEndedResult(string word, string? result) => string.IsNullOrEmpty(result) ? word : word + " \u00b7 " + result;
 }

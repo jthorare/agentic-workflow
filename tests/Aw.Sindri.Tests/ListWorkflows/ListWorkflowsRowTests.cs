@@ -108,7 +108,7 @@ public sealed class ListWorkflowsRowTests
 
         var row = (await _service.Handle(new ListWorkflowsRequest(), Token)).Value.Workflows.Single();
 
-        Assert.Equal(told, row.LastRun?.Outcome);
+        Assert.Equal((told, told), (row.LastRun?.Outcome, row.Recent[0].Outcome));
     }
 
     [Fact]

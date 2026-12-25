@@ -1,4 +1,3 @@
-using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Workflows;
 using Aw.Sindri.Ui.ViewModels.Board;
 
@@ -17,11 +16,9 @@ internal sealed partial class RunDetailViewModel
     private void ShowStatus(WorkflowRunView run)
     {
         var said = run.Outcome;
-        var undone = said?.Undone(run.Status) == true;
-        var (glyph, word) = undone ? Labels.WfRunEnded(said!.Kind) : Labels.WfChip(run.Status);   // why: undone is true only with an outcome
-        (ChipWord, ChipGlyph) = (word, glyph);
-        (Status, Tone) = (run.Status, undone ? ChipTone.Neutral : RunStatus.Tone(run.Status));
-        ChipToneWord = undone ? "neutral" : RunStatus.ToneWord(run.Status);
+        var (tone, word, glyph, toneWord, _) = RunStatus.Chip(run.Status, said?.Kind);
+        (ChipWord, ChipGlyph, ChipToneWord) = (word, glyph, toneWord);
+        (Status, Tone) = (run.Status, tone);
         OutcomeText = BoardText.Clean(said?.Text);
     }
 }
