@@ -151,11 +151,14 @@ internal sealed partial class LinearWorkViewModel
             Notify();
         }
 
-        if (!(mayFocus?.Invoke() ?? true))
+        if (mayFocus?.Invoke() ?? true)
         {
-            return;
+            FocusAdded(group, added);
         }
+    }
 
+    private void FocusAdded(LinearGroupViewModel group, List<LinearIssueRowViewModel> added)
+    {
         if (added.Find(group.ShownRows.Contains) is { } drawn)   // the card may show the first new ones, or all of them
         {
             FocusRequested?.Invoke(this, new FocusRequestedEventArgs(drawn.Key, onlyIfLost: false));
