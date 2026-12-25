@@ -152,6 +152,11 @@ internal sealed class FirstThenRest : Panel
             _wasDown = false;
             Dispatcher.UIThread.Post(() => ToEnd(Parent as ScrollViewer), DispatcherPriority.Background);
         }
+        else if (!wasLong && _long && Parent is ScrollViewer page)
+        {
+            // why: a short page asked to show a card keeps an offset it can't show, and would open there once it is long
+            page.Offset = default;
+        }
     }
 
     // the first part's height, and whether it leads a page that scrolls

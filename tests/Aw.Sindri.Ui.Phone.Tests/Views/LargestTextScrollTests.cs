@@ -59,7 +59,7 @@ public sealed class LargestTextScrollTests
         Settle();
 
         var seen = Seen(rest, window);
-        Assert.True(seen.Height >= Math.Min(Reach, rest.Bounds.Height) && Finds(window, seen.Center, rest), $"the rest shows {seen}, and a finger there meets {window.InputHitTest(seen.Center)?.GetType().Name} {(window.InputHitTest(seen.Center) as StyledElement)?.DataContext?.GetType().Name} of {rest.GetType().Name} '{(rest as TextBlock)?.Text}'");
+        Assert.True(seen.Height >= Math.Min(Reach, rest.Bounds.Height) && Finds(window, seen.Center, rest), $"the rest shows {seen}");
         Assert.True(Seen(List(view, fixture), window).Height >= 2 * Reach, $"the list shows {Seen(List(view, fixture), window)}");
 
         page.Offset = default;
@@ -286,7 +286,8 @@ public sealed class LargestTextScrollTests
     private static Control Rest(PhoneView view, string fixture)
     {
         var inside = List(view, fixture).GetVisualDescendants().OfType<Control>().Where(static c => c.IsEffectivelyVisible && c.Bounds.Height > 0);
-        return fixture.StartsWith('9') ? inside.OfType<SelectableTextBlock>().Last() : inside.OfType<Button>().First();
+        // why: a finger between two words meets the message's bubble, not its text
+        return fixture.StartsWith('9') ? inside.OfType<SelectableTextBlock>().Last().GetVisualAncestors().OfType<Border>().First() : inside.OfType<Button>().First();
     }
 
     private static ScrollViewer Page(Control inside)
