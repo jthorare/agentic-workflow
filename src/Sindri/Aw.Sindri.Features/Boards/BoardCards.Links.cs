@@ -147,18 +147,46 @@ internal sealed partial class BoardCards
     {
         if (alreadyLinked)
         {
-            return new BoardCardWritten(card, Sequence: null, Changed: false);
+            return write.Link.Kind == BoardCardLinkKind.Session
+                ? await Choose(card, write, cancellationToken).ConfigureAwait(false)
+                : new BoardCardWritten(card, Sequence: null, Changed: false);
         }
 
         var linked = await Record(write.Link, write.Target, write.Grant, cancellationToken).ConfigureAwait(false);
         return linked.IsError ? linked.Error : new BoardCardWritten(card, linked.Value, linked.Value is not null);
     }
 
+    // why: a person who links an agent the card holds already picks it for the replies (issue 6393), so that pick is recorded; a repeat of the newest pick is not
+    private async ValueTask<Result<BoardCardWritten?>> Choose(BoardCardRow card, LinkTarget write, CancellationToken cancellationToken)
+    {
+        var history = await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, cancellationToken).ConfigureAwait(false);
+        if (history.IsError)
+        {
+            return history.Error;
+        }
+
+        var links = history.Value.Where(CardSessionLinks.IsLink).ToList();
+        var picked = links.Where(static l => CardSessionLinks.ByPerson(l.Actor)).MaxBy(static l => l.Sequence);
+        // why: the newest link's sequence makes one pick per state of the card, so picking the first agent again after the second is a new event
+        var key = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{LinkKey(write.Link.Card, write.Target)}:{links.Select(static l => l.Sequence).DefaultIfEmpty().Max()}");
+        var entry = events.Entry(EventTypes.BoardCardLinked, new BoardCardLinked(write.Link.Card, write.Link.Kind, write.Link.Reference, write.Link.From), key);
+        if (!CardSessionLinks.ByPerson(entry.Envelope.Actor) || string.Equals(picked?.Target, write.Target, StringComparison.Ordinal))
+        {
+            return new BoardCardWritten(card, Sequence: null, Changed: false);
+        }
+
+        var appended = await ledger.Append(entry, write.Grant, cancellationToken).ConfigureAwait(false);
+        return appended.IsError
+            ? appended.Error
+            : new BoardCardWritten(card, appended.Value.AlreadyRecorded ? null : appended.Value.Sequence, !appended.Value.AlreadyRecorded);
+    }
+
+    private static string LinkKey(BoardCardId card, string target) => $"{EventTypes.BoardCardLinked}:{card.Value}:{BoardCardTarget.Kind(target)}:{Hash(target)}";
+
     // the link, keyed by the card and the target: the sequence it was recorded at, or null when an earlier delivery recorded it
     private async ValueTask<Result<long?>> Record(BoardCardLinking link, string target, LeaseGrant grant, CancellationToken cancellationToken)
     {
-        var key = $"{EventTypes.BoardCardLinked}:{link.Card.Value}:{BoardCardTarget.Kind(target)}:{Hash(target)}";
-        var appended = await ledger.Append(events.Entry(EventTypes.BoardCardLinked, new BoardCardLinked(link.Card, link.Kind, link.Reference, link.From), key), grant, cancellationToken).ConfigureAwait(false);
+        var appended = await ledger.Append(events.Entry(EventTypes.BoardCardLinked, new BoardCardLinked(link.Card, link.Kind, link.Reference, link.From), LinkKey(link.Card, target)), grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error : Results.Success<long?>(appended.Value.AlreadyRecorded ? null : appended.Value.Sequence);
     }
 

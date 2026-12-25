@@ -24,7 +24,7 @@ public sealed class NetworkChangeFlowTests
         await _rig.Until(() => _rig.LinkPhaseOf(0) == LinkPhase.Connected, clock: true);
 
         Assert.Equal(2, _rig.Transport.Opens);
-        Assert.True(old.Cancelled);
+        await _rig.Until(() => old.Cancelled);
     });
 
     [Fact]

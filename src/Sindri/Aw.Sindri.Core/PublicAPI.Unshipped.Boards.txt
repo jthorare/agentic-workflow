@@ -194,3 +194,4 @@ const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Logins = "logins" -> st
 Aw.Sindri.Core.Boards.BoardCardView.OfIssue.get -> bool
 Aw.Sindri.Core.Boards.BoardCardView.OfIssue.init -> void
 static Aw.Sindri.Core.Boards.BoardCardIds.OfIssueKey(string! issueKey) -> Aw.Sindri.Core.Events.BoardCardSource!
+static Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.MoreLines(string! refusal) -> string!

@@ -14,7 +14,7 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) : IGraphBlock
 {
     private static readonly BlockOutputs _outputs = new(
-        new Dictionary<string, string>(StringComparer.Ordinal) { ["answer"] = "string", ["answeredBy"] = "string" },
+        new Dictionary<string, string>(StringComparer.Ordinal) { ["answer"] = "string", ["answeredBy"] = "string", ["note"] = "string" },
         ["answered", "timeout"]);
 
     // The fields that must hold one of the choices when there are any.
@@ -132,13 +132,14 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
     /// <param name="config">The node's config.</param>
     /// <param name="answer">The answer, or null when the timeout passed with none.</param>
     /// <param name="answeredBy">Who answered (the caller's actor: 'human:&lt;client&gt;', 'session:launch:&lt;launch id&gt;' or 'session:&lt;client&gt;'); ignored when <paramref name="answer"/> is null (the timeout branch).</param>
+    /// <param name="note">The note sent with the answer, or null. The 'note' output is empty text without one, and always at the timeout.</param>
     /// <returns>The outputs and the branch taken.</returns>
-    public static AskOwnerOutcome Resolve(JsonObject config, string? answer, string answeredBy)
+    public static AskOwnerOutcome Resolve(JsonObject config, string? answer, string answeredBy, string? note = null)
     {
         ArgumentNullException.ThrowIfNull(config);
         return answer is null
-            ? new AskOwnerOutcome(new JsonObject { ["answer"] = Text(config["default"]) ?? string.Empty, ["answeredBy"] = "timeout" }, "timeout")
-            : new AskOwnerOutcome(new JsonObject { ["answer"] = answer, ["answeredBy"] = answeredBy }, "answered");
+            ? new AskOwnerOutcome(new JsonObject { ["answer"] = Text(config["default"]) ?? string.Empty, ["answeredBy"] = "timeout", ["note"] = string.Empty }, "timeout")
+            : new AskOwnerOutcome(new JsonObject { ["answer"] = answer, ["answeredBy"] = answeredBy, ["note"] = note ?? string.Empty }, "answered");
     }
 
     /// <inheritdoc />
