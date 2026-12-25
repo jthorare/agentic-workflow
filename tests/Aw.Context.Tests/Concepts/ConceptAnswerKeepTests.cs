@@ -21,7 +21,7 @@ public sealed class ConceptAnswerKeepTests : IDisposable
 
     private static ConceptsQuery FirstPage => new(MapRead.Current, new ConceptPage());
 
-    // What the app asks for, and so what a publish prepares.
+    // The variant a publish prepares: without links.
     private static ConceptsQuery AppPage => FirstPage with { Links = false };
 
     private void CountLoads() => _world.Store.AfterSnapshot = _ => _loads++;
@@ -61,6 +61,23 @@ public sealed class ConceptAnswerKeepTests : IDisposable
 
         Assert.Equal((100, 50), (first.Value.Concepts.Count, second.Value.Concepts.Count));
         Assert.Equal(0, _loads);
+    }
+
+    [Fact]
+    public async Task A_fill_loads_the_map_once_for_all_of_its_pages()
+    {
+        var one = _app with { Repos = [MapWorld.Repos[0]] };
+        _ = await Saved(ManyConcepts(250));   // written straight to the store, so only the fill below has read it
+        CountLoads();
+
+        await _world.Service<ConceptAnswers>().Fill(one, MapWorld.None);
+        var filled = _loads;
+        var first = await _world.Engine.Concepts(AppPage, one, MapWorld.None);
+        var second = await _world.Engine.Concepts(AppPage with { Page = new ConceptPage(first.Value.Next) }, one, MapWorld.None);
+        var third = await _world.Engine.Concepts(AppPage with { Page = new ConceptPage(second.Value.Next) }, one, MapWorld.None);
+
+        Assert.Equal((1, 1), (filled, _loads));
+        Assert.Equal((100, 100, 50), (first.Value.Concepts.Count, second.Value.Concepts.Count, third.Value.Concepts.Count));
     }
 
     private static ConceptGraph ManyConcepts(int count)
