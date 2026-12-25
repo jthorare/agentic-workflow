@@ -52,6 +52,25 @@ internal sealed partial class LinkSession
     /// <returns>True for a paired computer when no other one is connected.</returns>
     internal bool ConnectsByItself(Computer computer) => (Up is not { } up || up.Id == computer.Id) && _links.Find(computer.Id)?.HadCredential == true;
 
+    private void TakeOver(Computer computer)
+    {
+        WasConnected = true;
+        var before = _up;
+        _up = computer;
+
+        // why: a late word can arrive after the lock began to close the links, and then what the lock stored is what the unlock dials
+        if (!_away)
+        {
+            _wanted = null;
+        }
+
+        if (before is not null && before.Id != computer.Id)
+        {
+            // Not waited for: the new computer is up, and closing the old link only ever ends in idle.
+            _ = _links.Do(before.Id, static (link, _) => link.Disconnect(), CancellationToken.None).AsTask();
+        }
+    }
+
     // A refused key, a changed or unknown host key, a revoked device and another Sindri.
     private static bool IsForThePerson(LinkState state) => state.Phase == LinkPhase.CheckingHostKey || state.Failure is LinkFailure.KeyRejected
         or LinkFailure.KeyRejectedAfterInstall or LinkFailure.HostKeyChanged or LinkFailure.ComputerChanged or LinkFailure.AccessEnded;

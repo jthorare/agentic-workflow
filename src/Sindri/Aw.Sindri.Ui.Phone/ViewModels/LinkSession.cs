@@ -284,23 +284,4 @@ internal sealed partial class LinkSession
             ForgetPassword();
         }
     }
-
-    private void TakeOver(Computer computer)
-    {
-        WasConnected = true;
-        var before = _up;
-        _up = computer;
-
-        // why: a late word can arrive after the lock began to close the links, and then what the lock stored is what the unlock dials
-        if (!_away)
-        {
-            _wanted = null;
-        }
-
-        if (before is not null && before.Id != computer.Id)
-        {
-            // Not waited for: the new computer is up, and closing the old link only ever ends in idle.
-            _ = _links.Do(before.Id, static (link, _) => link.Disconnect(), CancellationToken.None).AsTask();
-        }
-    }
 }
