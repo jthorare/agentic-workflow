@@ -11,4 +11,5 @@ namespace Aw.Sindri.Ui.Api.Workflows;
 /// <param name="Seconds">How long it took, or null while it runs or from a Sindri that does not say (#3683).</param>
 /// <param name="Result">The one-line result ("tell failed: ..."), or null (#3683).</param>
 /// <param name="FailureSentence">Why it failed in words, naming the step by its title, or null (absent when the error has none).</param>
+/// <param name="Subject">The key and title of the card the run is about, or null (#6443).</param>
 internal sealed record WorkflowRunRowView(string Id, int Revision, string Status, string Trigger, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, string? Error, double? Seconds = null, string? Result = null, string? FailureSentence = null, string? Subject = null);

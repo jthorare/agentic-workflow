@@ -116,6 +116,24 @@ public sealed class ReviewChatTests
     }
 
     [Fact]
+    public async Task A_retry_keeps_counting_the_minute_of_cant_tell_yet()
+    {
+        _terminal.Script = [];
+        _terminal.EndsWith = 4017;
+        _terminal.StaysOpen = false;
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        var chat = new ReviewChatViewModel(_fake, _prefs, _terminal, () => "act0123456789abc", clock);
+        chat.Bind(_api, "acme/demo", 7, "https://github.com/acme/demo/pull/7", "Add retry budget");
+        await chat.Start(Token);
+        await Eventually(() => chat.Terminal.State == ViewModels.Agents.TerminalState.CantTell);
+
+        clock.Advance(TimeSpan.FromSeconds(61));
+        chat.Terminal.RetryNow();
+
+        await Eventually(() => chat.Terminal.CardReason.StartsWith("Still no answer after a minute", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Send_pastes_the_text_with_its_citation_then_presses_Enter_and_empties_the_box()
     {
         var chat = Chat();
