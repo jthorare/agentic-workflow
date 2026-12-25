@@ -73,6 +73,60 @@ public sealed class AfterATapFlowTests
         await NothingIsDialledAtTheUnlock();
     });
 
+    [Theory]
+    [InlineData(true)]   // the first one's dial is under way
+    [InlineData(false)]   // it waits out the 2 s after the last dial
+    public void A_first_computer_that_is_not_up_again_yet_is_let_go_when_another_is_picked(bool dialling)
+    {
+        _rig.Store.Data = _rig.Store.Data with { LockAfter = TimeSpan.Zero };   // every return locks, with the clock standing still
+        _rig.Run(async () =>
+        {
+            await _rig.Paired(PhoneRig.Studio);
+            await _rig.Known(PhoneRig.Work);
+            await Soon(_rig.Tap(), "the tap");
+            _ = await _rig.Until<HomeViewModel>();
+            if (!dialling)
+            {
+                // why: the dial of this unlock holds the next one back for 2 s, and the clock stands still
+                _rig.Transport.FailNextOpen(Refused);
+                await LockAtOnce();
+                await Unlock();
+                await _rig.Until(() => _rig.LinkPhaseOf(0) == LinkPhase.Reconnecting);
+            }
+
+            await LockAtOnce();
+            if (dialling)
+            {
+                _rig.Gate.PauseAt(FakeStep.Open, skip: _rig.Transport.Opens, once: true);
+            }
+
+            await Unlock();
+            if (dialling)
+            {
+                await Soon(_rig.Gate.Reached(FakeStep.Open), "the dial at the unlock");
+            }
+
+            await PickTheSecondAndLetTheFirstDial();
+        });
+    }
+
+    [Fact]
+    public void A_first_computer_that_was_never_up_is_let_go_when_another_is_picked() => _rig.Run(async () =>
+    {
+        await _rig.Paired(PhoneRig.Studio);
+        await _rig.Known(PhoneRig.Work);
+        _rig.Machine.Reachable = false;
+        await Soon(_rig.Tap(), "the tap");
+        _ = await _rig.Until<FailureViewModel>();
+        _rig.Machine.Reachable = true;
+        _rig.Gate.PauseAt(FakeStep.Open, skip: _rig.Transport.Opens, once: true);
+        await LeaveUntilLocked();
+        await Unlock();
+        await Soon(_rig.Gate.Reached(FakeStep.Open), "the dial at the unlock");
+
+        await PickTheSecondAndLetTheFirstDial();
+    });
+
     // why: a change of the link that was told from its own thread can reach the UI thread after the lock began to close the links
     [Fact]
     public void A_late_word_from_the_link_after_the_lock_keeps_the_computer_to_dial() => _rig.Run(async () =>
@@ -106,7 +160,14 @@ public sealed class AfterATapFlowTests
 
         _rig.App.Session.Suspend();
         var closed = _rig.App.Session.StopAll();
+        var (told, arrived) = (_rig.App.Session.Listener, false);
+        _rig.App.Session.Listener = id =>
+        {
+            arrived = true;
+            told?.Invoke(id);
+        };
         await Task.Yield();   // the late word arrives now, while the link still reads reconnecting
+        Assert.True(arrived, "the late word from the link didn't arrive after the close began");
         _rig.Secrets.Reading = null;
         release.Set();
         await Soon(closed, "the close of the links at the lock");
@@ -175,6 +236,33 @@ public sealed class AfterATapFlowTests
 
         // why: the link decides in the call whether a dial follows, so there is nothing to wait for
         Assert.Equal((false, opens), (_rig.App.Session.LinkOf(PhoneRig.Studio.Id)!.IsDialPending, _rig.Transport.Opens));
+    }
+
+    // From the first computer's tabs or from the list, with its dial not through yet.
+    private async Task PickTheSecondAndLetTheFirstDial()
+    {
+        if (_rig.App.Screen is HomeViewModel home)
+        {
+            await Soon(home.OpenComputers.Run(), "the computers list");
+        }
+
+        await Soon(_rig.Tap(1), "the tap on the second computer");
+        await _rig.Until(() => _rig.LinkPhaseOf(1) == LinkPhase.Connected);
+        _rig.Gate.Release(FakeStep.Open);
+        for (var i = 0; i < 10; i++)
+        {
+            _rig.Clock.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal((LinkPhase.Idle, LinkPhase.Connected), (_rig.LinkPhaseOf(0), _rig.LinkPhaseOf(1)));
+    }
+
+    private async Task LockAtOnce()
+    {
+        await Soon(_rig.App.Leave(), "leaving the app");
+        await Soon(_rig.App.Return(), "the return to the lock");
+        _ = _rig.On<LockViewModel>();
     }
 
     private static async Task Soon(Task step, string what)
