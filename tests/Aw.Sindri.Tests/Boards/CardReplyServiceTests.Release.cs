@@ -26,7 +26,8 @@ public sealed partial class CardReplyServiceTests
     [Theory]
     [InlineData("mate")]
     [InlineData("session")]
-    public async Task A_mate_and_an_agent_session_release_no_uncertain_message_and_are_told_who_does(string who)
+    [InlineData("workflow")]
+    public async Task Only_a_person_releases_an_uncertain_message_and_others_are_told_who_does(string who)
     {
         var w = await World.Start(_home.Path);
         await LoseWake(w);
