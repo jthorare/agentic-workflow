@@ -17,7 +17,7 @@ public sealed class GraphValidatorRunTimeRefusalTests
     private static GraphNode Skill(string pr) => new(NodeId.From("review"), "run_skill", Title: null, new JsonObject { ["repo"] = "aw", ["inputs"] = new JsonObject { ["pr"] = pr } });
 
     private static GraphValidation Validate(string pr) =>
-        Validator(blocks: new Dictionary<string, IGraphBlockType>(Blocks, StringComparer.Ordinal) { ["run_skill"] = Blocks["run_agent"] })
+        Validator(blocks: new Dictionary<string, IGraphBlockType>(GraphFixtures.Blocks, StringComparer.Ordinal) { ["run_skill"] = GraphFixtures.Blocks["run_agent"] })
             .Validate(Spec([Trigger("daily"), Agent("agent", "aw"), Skill(pr)], [Edge("daily", "agent"), Edge("agent", "review")]), GraphMode.Activate);
 
     [Theory]
