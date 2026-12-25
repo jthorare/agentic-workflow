@@ -24,6 +24,8 @@ public sealed class WaitingRowsTests
 
     private LedgerEvent Waiting() => Event(EventTypes.WorkflowNotify, new WorkflowNotifyPayload(_run, _draft, "Step draft has waited", Body: null, "service:workflow") { Waiting = true });
 
+    private LedgerEvent Waiting(int item) => Event(EventTypes.WorkflowNotify, new WorkflowNotifyPayload(_run, _draft, "Step draft has waited", Body: null, "service:workflow") { Waiting = true, Item = item });
+
     private LedgerEvent Note() => Event(EventTypes.WorkflowNotify, new WorkflowNotifyPayload(_run, NodeId.From("tell"), "Drifted", Body: null, "service:workflow"));
 
     private async Task<string[]> Ids() => [.. (await _v.Views.List<NeedsYouRowRecord>(ViewNames.NeedsYou, Token)).Value.Select(static r => r.Row.Id.Value).Order(StringComparer.Ordinal)];
@@ -62,6 +64,18 @@ public sealed class WaitingRowsTests
         await _v.Apply([Waiting(), Event(EventTypes.WorkflowNodeFailed, new WorkflowNodeFailedPayload(_run, _draft, 0, "boom", "service:workflow"))]);
 
         Assert.Empty(await Ids());
+    }
+
+    [Fact]
+    public async Task Two_items_of_a_loop_each_keep_their_own_line_until_that_item_ends()
+    {
+        await _v.Apply([Waiting(1), Waiting(2)]);
+        var both = await Ids();
+
+        await _v.Apply([Event(EventTypes.WorkflowNodeFinished, new WorkflowNodeFinishedPayload(_run, _draft, 1, "succeeded", Truncated: false, "service:workflow"))]);
+
+        Assert.Equal(["workflow-waiting:nightly@3:12:draft:1", "workflow-waiting:nightly@3:12:draft:2"], both, StringComparer.Ordinal);
+        Assert.Equal(["workflow-waiting:nightly@3:12:draft:2"], await Ids(), StringComparer.Ordinal);
     }
 
     [Fact]

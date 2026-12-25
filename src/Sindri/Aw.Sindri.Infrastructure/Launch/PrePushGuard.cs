@@ -8,14 +8,14 @@ using Aw.Sindri.Core.Launch;
 namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>
-/// The pre-push hook of a launched agent Step: the Step pushes with the owner's own GitHub login, but never straight to main, master or the remote's default branch, and only commits the secret
+/// The pre-push hook of a launched agent Step, and of a session opened with the sandbox off: it pushes with the owner's own GitHub login, but never straight to main, master or the remote's default branch, and only commits the secret
 /// scan ('sindri scrub --pushed') passed. It sits in the hooks directory git resolves for the Step's working directory (a linked worktree shares its repo's), so it acts only where
 /// <see cref="LaunchEnvironment.Worktree"/> is set: the owner's own pushes pass. It replaces the earlier hook with the same marker, which refused every push. A hook that isn't Sindri's is left alone.
 /// Installs serialize per hook path in-process and write via a unique temp file + atomic rename so concurrent Step launches never observe a truncated or partial hook.
 /// </summary>
 internal static class PrePushGuard
 {
-    private const string Marker = "# aw-sindri pre-push guard (LN-LCH1)";
+    private const string Marker = Core.Setup.RepoHookState.PrePushMarker;
     private const int MaxTransientRetries = 5;
     private static readonly TimeSpan _retryDelay = TimeSpan.FromMilliseconds(15);
 
