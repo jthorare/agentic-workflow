@@ -219,6 +219,24 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(First, Token)).Value!.State);
     }
 
+    [Fact]
+    public async Task Take_back_and_delivery_at_once_do_one_of_them()
+    {
+        var w = await World.Start(_home.Path);
+        for (var i = 0; i < 100; i++)
+        {
+            var id = $"00000000-0000-4000-8000-{i:d12}";
+            await w.Keep(id);
+
+            var take = Task.Run(async () => await w.Wakes.Take(_card, ownerOnly: false, Token), Token);
+            var cancel = Task.Run(async () => await w.Wakes.Cancel(id, Token), Token);
+            var (taken, cancelled) = (await take, await cancel);
+
+            Assert.True(taken.Value is null == cancelled.IsSuccess, $"round {i}: the message was delivered and taken back, or neither");
+            _ = await w.Wakes.Settle(id, proven: true, Token);
+        }
+    }
+
     private static CallerContext Caller(string who) => who switch
     {
         "session" => A.Caller().Launched(_launch.Value).Build(),

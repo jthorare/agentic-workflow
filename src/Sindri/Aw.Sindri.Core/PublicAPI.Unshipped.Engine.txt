@@ -314,3 +314,5 @@ Aw.Sindri.Core.Boards.CardWake.At.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Boards.CardWake.At.init -> void
 Aw.Sindri.Core.Boards.ICardSeats
 Aw.Sindri.Core.Boards.ICardSeats.Read(Aw.Sindri.Core.Boards.BoardCardDetail! card, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.CardAgentSeat!>!>
+Aw.Sindri.Core.Events.ItemOpenRequested.Resumes.get -> Aw.Sindri.Core.Launch.LaunchId?
+Aw.Sindri.Core.Events.ItemOpenRequested.Resumes.init -> void

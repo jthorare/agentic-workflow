@@ -10,4 +10,9 @@ namespace Aw.Sindri.Core.Events;
 /// <param name="Mode">Open, attach or resume.</param>
 /// <param name="Target">The agent to run (checked against the pattern at the request, against the catalog at the launch).</param>
 /// <param name="ChosenBy">'default' when the person took the remembered target, 'click' when they picked one.</param>
-public sealed record ItemOpenRequested([property: JsonPropertyName("launchId")] LaunchId Launch, ItemId Item, LaunchMode Mode, AgentId Target, string ChosenBy);
+public sealed record ItemOpenRequested([property: JsonPropertyName("launchId")] LaunchId Launch, ItemId Item, LaunchMode Mode, AgentId Target, string ChosenBy)
+{
+    /// <summary>The ended launch whose conversation this one continues (a wake of a card, issue 6030), or null: the item's newest one then.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LaunchId? Resumes { get; init; }
+}
