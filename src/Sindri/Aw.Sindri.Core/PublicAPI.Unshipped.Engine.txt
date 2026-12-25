@@ -186,6 +186,31 @@ Aw.Sindri.Core.Launches.ILaunchFiles.MarkReminded(Aw.Sindri.Core.Launch.LaunchId
 Aw.Sindri.Core.Launch.IOpenTerminalPane.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.init -> void
+Aw.Sindri.Core.Boards.IGitHubIssueBodyReader
+Aw.Sindri.Core.Boards.IGitHubIssueBodyReader.Body(Aw.Sindri.Core.Boards.BoardIssueRef! issue, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Boards.IssueBodyRead!>
+Aw.Sindri.Core.Boards.IssueBodyRead
+Aw.Sindri.Core.Boards.IssueBodyRead.<Clone>$() -> Aw.Sindri.Core.Boards.IssueBodyRead!
+Aw.Sindri.Core.Boards.IssueBodyRead.Deconstruct(out Aw.Sindri.Core.Boards.IssueBodyStatus Status, out string! Text) -> void
+Aw.Sindri.Core.Boards.IssueBodyRead.Equals(Aw.Sindri.Core.Boards.IssueBodyRead? other) -> bool
+Aw.Sindri.Core.Boards.IssueBodyRead.IssueBodyRead(Aw.Sindri.Core.Boards.IssueBodyStatus Status, string! Text = "") -> void
+Aw.Sindri.Core.Boards.IssueBodyRead.Status.get -> Aw.Sindri.Core.Boards.IssueBodyStatus
+Aw.Sindri.Core.Boards.IssueBodyRead.Status.init -> void
+Aw.Sindri.Core.Boards.IssueBodyRead.Text.get -> string!
+Aw.Sindri.Core.Boards.IssueBodyRead.Text.init -> void
+Aw.Sindri.Core.Boards.IssueBodyStatus
+Aw.Sindri.Core.Boards.IssueBodyStatus.Read = 1 -> Aw.Sindri.Core.Boards.IssueBodyStatus
+Aw.Sindri.Core.Boards.IssueBodyStatus.NoIssue = 2 -> Aw.Sindri.Core.Boards.IssueBodyStatus
+Aw.Sindri.Core.Boards.IssueBodyStatus.NoAccount = 3 -> Aw.Sindri.Core.Boards.IssueBodyStatus
+Aw.Sindri.Core.Boards.IssueBodyStatus.Missing = 4 -> Aw.Sindri.Core.Boards.IssueBodyStatus
+Aw.Sindri.Core.Boards.IssueBodyStatus.Unreachable = 5 -> Aw.Sindri.Core.Boards.IssueBodyStatus
+override Aw.Sindri.Core.Boards.IssueBodyRead.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.IssueBodyRead.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.IssueBodyRead.ToString() -> string!
+static Aw.Sindri.Core.Boards.IssueBodyRead.operator !=(Aw.Sindri.Core.Boards.IssueBodyRead? left, Aw.Sindri.Core.Boards.IssueBodyRead? right) -> bool
+static Aw.Sindri.Core.Boards.IssueBodyRead.operator ==(Aw.Sindri.Core.Boards.IssueBodyRead? left, Aw.Sindri.Core.Boards.IssueBodyRead? right) -> bool
+Aw.Sindri.Core.Boards.IssueBodyStatus.UntrustedAuthor = 6 -> Aw.Sindri.Core.Boards.IssueBodyStatus
+Aw.Sindri.Core.Profile.BoardSettings.TrustedIssueAuthors.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Profile.BoardSettings.TrustedIssueAuthors.init -> void
 Aw.Sindri.Core.Events.SessionEnded.Terminal.get -> string?
 Aw.Sindri.Core.Events.SessionEnded.Terminal.init -> void
 Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionState.Terminal.get -> string?

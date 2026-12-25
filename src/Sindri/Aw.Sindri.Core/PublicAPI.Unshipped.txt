@@ -27420,7 +27420,7 @@ Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Execute(Aw.Sindri.Core.Graph.Blocks.B
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Group.get -> Aw.Sindri.Core.Graph.Blocks.BlockGroup
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.IsTrigger.get -> bool
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.OutputsFor(System.Text.Json.Nodes.JsonObject! config) -> Aw.Sindri.Core.Graph.Blocks.BlockOutputs!
-Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.BoardCardBlock(Aw.Sindri.Core.Views.IViewReader! views, Aw.Sindri.Core.Ledger.ILedgerReader! ledger, Aw.Sindri.Core.Views.IProjectorStatus! progress, Aw.Sindri.Core.Boards.IOpenPrIndex? pulls = null) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.BoardCardBlock(Aw.Sindri.Core.Views.IViewReader! views, Aw.Sindri.Core.Ledger.ILedgerReader! ledger, Aw.Sindri.Core.Views.IProjectorStatus! progress, Aw.Sindri.Core.Boards.IOpenPrIndex? pulls = null, Aw.Sindri.Core.Boards.IGitHubIssueBodyReader? issues = null, Aw.Sindri.Core.Graph.Blocks.IGraphModelPort? model = null) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Title.get -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Type.get -> string!
 Aw.Sindri.Core.Boards.BoardCardConflict

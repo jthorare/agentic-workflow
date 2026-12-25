@@ -37,7 +37,7 @@ public sealed class BoardCardBlockTests
         Assert.True(JsonNode.DeepEquals(
             JsonNode.Parse("""{"cardId":"crd-1","boardId":"brd-1","boardRepo":"owner/app","title":"Ship login fix","column":"Todo","handsOff":true,"notes":null,"priority":null,"due":null,"labels":null,"version":3,"issueKey":"ENG-123","primaryPr":"owner/app#42","primaryPrState":null,"links":[{"kind":"pr","reference":"owner/app#42","primary":true,"from":null},{"kind":"evidence","reference":"pre-scoped:https://github.com/owner/app/issues/1","primary":false,"from":"owner"}]}"""),
             snapshot));
-        Assert.Equal(16, fields.Count);
+        Assert.Equal(18, fields.Count);
         foreach (var field in snapshot!.AsObject())
         {
             Assert.True(JsonNode.DeepEquals(fields[field.Key], field.Value));
