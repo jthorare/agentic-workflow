@@ -14,6 +14,7 @@ internal sealed partial class ProjectSheetView : UserControl
     public ProjectSheetView()
     {
         InitializeComponent();
+        WireKeys();
         DataContextChanged += (_, _) => Watch();
         ProjectNotesEditorView.EditPressed += OnEditNotes;
     }
@@ -22,7 +23,8 @@ internal sealed partial class ProjectSheetView : UserControl
 
     private void Watch()
     {
-        if (_watched is { } old)
+        var old = _watched;
+        if (old is not null)
         {
             old.KeepFocusRequested -= OnKeepFocus;
             old.RemoveFocusRequested -= OnRemoveFocus;
@@ -36,6 +38,8 @@ internal sealed partial class ProjectSheetView : UserControl
             now.RemoveFocusRequested += OnRemoveFocus;
             now.NotesFocusRequested += OnNotesFocus;
         }
+
+        WatchKeys(old, _watched);
     }
 
     // The question has just been drawn: focus goes to Keep once it is laid out.

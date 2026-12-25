@@ -53,7 +53,7 @@ internal sealed partial class ProjectSheetViewModel : ITypedSheet
     public string EditNotes { get; set => Set(ref field, value); } = string.Empty;
 
     /// <summary>Closes the form without saving.</summary>
-    internal void CancelEdit() => (IsEditing, SaveError, IsConflict) = (false, string.Empty, false);
+    internal void CancelEdit() => (IsEditing, IsConfirmingDiscard, SaveError, IsConflict) = (false, false, string.Empty, false);
 
     /// <summary>True when the read block (links, chips, repos) is drawn: not while the form is open, whose boxes hold the same values (#4702 item 10).</summary>
     public bool ShowsReadBlock => !IsEditing;
@@ -65,8 +65,13 @@ internal sealed partial class ProjectSheetViewModel : ITypedSheet
         OnChanged(nameof(HasNotesPlace));
     }
 
-    bool ITypedSheet.HoldsTypedText => ReviewSettings.HasChanges
-        || (IsEditing && !string.Equals(Form(), _openedForm, StringComparison.Ordinal))
+    bool ITypedSheet.HoldsTypedText => ReviewSettings.HasChanges || HasUnsavedEdits;
+
+    void ITypedSheet.AskToDiscard() => _ = Leaving();
+
+    /// <summary>True when the edit form or notes box holds changes not saved yet.</summary>
+    internal bool HasUnsavedEdits =>
+        (IsEditing && !string.Equals(Form(), _openedForm, StringComparison.Ordinal))
         || (NotesCard is { IsEditing: true } card && !string.Equals(card.Draft, card.NotesText, StringComparison.Ordinal));
 
     private string Form() => string.Join('\0', EditName, EditTarget, EditLinks, EditNotes, EditBranches, EditItems);

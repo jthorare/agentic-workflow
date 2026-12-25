@@ -13,6 +13,11 @@ internal sealed partial class ShellViewModel
             return;   // unsaved edits on a Linear issue: the question comes first, and Discard closes the sheet
         }
 
+        if (AskBeforeClosingProject())
+        {
+            return;
+        }
+
         CloseSheet();
     }
 

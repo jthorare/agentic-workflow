@@ -162,6 +162,6 @@ internal sealed partial class ProjectSheetViewModel
         (Links, Repos, Sources, SelectedState) = ([], [], [], null);
         (CanEdit, CanEditName, CanSetState, CanClearState, CanRemove, CanHide, CanUnhide) = (false, false, false, false, false, false, false);
         (CanEditSources, EditsInLinear, CanCreateBoard) = (false, false, false);
-        (IsEditing, IsConflict, IsConfirmingRemove) = (false, false, false);
+        (IsEditing, IsConflict, IsConfirmingRemove, IsConfirmingDiscard) = (false, false, false, false);
     }
 }

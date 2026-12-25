@@ -39,9 +39,10 @@ internal sealed partial class ShellViewModel
     /// <summary>True on Projects.</summary>
     public bool IsProjects => CurrentPage == PageId.Projects;
 
-    // The Projects page's own keys (1 to 4, O, B, J / K, Enter, row keys; C adds a project on Projects, #2964).
+    // The Projects page's own keys (1 to 4, O, B, J / K, Enter, row keys; C adds a project on Projects, #2964); in the sheet, card keys apply to the open project (#2967).
     private bool ProjectsKeyPressed(string key, bool inSheet)
     {
+        if (inSheet && IsProjectSheet && IsSheetOpen && ProjectSheet.PressSheetKey(key, CancellationToken.None)) { return true; }
         if (!IsProjects) { return false; }
         if (string.Equals(key, "C", StringComparison.Ordinal))
         {
@@ -51,6 +52,10 @@ internal sealed partial class ShellViewModel
 
         return !inSheet && Projects.Press(key);
     }
+
+    /// <summary>The sheet's close button and Back: unsaved edits on an open project sheet ask before they go (#2967).</summary>
+    /// <returns>True when the discard question is showing and the sheet stays open.</returns>
+    internal bool AskBeforeClosingProject() => IsProjectSheet && IsSheetOpen && ProjectSheet.Leaving();
 
     [MemberNotNull(nameof(Projects), nameof(ProjectSheet), nameof(ProjectAdd))]
     private void InitProjects(ILauncher launcher)
@@ -79,6 +84,7 @@ internal sealed partial class ShellViewModel
         Projects.RowDone += OnProjectRowDone;
         ProjectSheet.Done += OnProjectDone;
         ProjectSheet.BoardCreated += OnProjectBoardCreated;
+        ProjectSheet.LeaveConfirmed += (_, _) => CloseSheet();
         Projects.Laid += OnProjectsLaid;
         WireProjectAdd();
         ProjectSheet.PropertyChanged += OnProjectSheetChanged;

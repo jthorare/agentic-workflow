@@ -30,7 +30,7 @@ internal sealed partial class ProjectSheetViewModel
         var change = EditedChange(card, branches.Value, items.Value);
         if (IsEmpty(change))
         {
-            IsEditing = false;   // nothing was edited
+            (IsEditing, IsConfirmingDiscard) = (false, false);   // nothing was edited
             return;
         }
 
@@ -250,7 +250,7 @@ internal sealed partial class ProjectSheetViewModel
     {
         if (closeForm)
         {
-            IsEditing = false;
+            (IsEditing, IsConfirmingDiscard) = (false, false);
         }
 
         Announcement = Labels.ProjectSaved(Heading);
