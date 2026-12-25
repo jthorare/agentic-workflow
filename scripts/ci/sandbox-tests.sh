@@ -14,6 +14,7 @@ classes='
 Aw.Sindri.Tests Sandbox.Bubblewrap.BubblewrapSandboxContractTests
 Aw.Sindri.Tests Sandbox.Bubblewrap.BubblewrapLoginCanaryTests
 Aw.Sindri.Tests Sandbox.Bubblewrap.BubblewrapHumanTokenCanaryTests
+Aw.Sindri.Tests Sandbox.Bubblewrap.BubblewrapLinkedPathsTests
 Aw.Sindri.Tests Sandbox.Bubblewrap.BubblewrapSecretsTests
 Aw.Sindri.Tests Sandbox.Bubblewrap.SeparateLoginHooksRunCanaryTests
 Aw.Sindri.Tests Sandbox.SandboxExecSurvivesThreadTests
@@ -22,6 +23,11 @@ Aw.Sindri.Tests Sandbox.Egress.EgressInitRunTests
 Aw.Sindri.Tests Sandbox.Egress.EgressIntegrationTests
 Aw.Context.Tests Infrastructure.GraphifyProcessDieWithParentTests
 Aw.CodeIndex.Tests Graph.GraphProcessDieWithParentTests
+'
+# Tests of classes not listed here whose skip names one of the tools and is right on Linux. One exact test name a line.
+#   PlanSandbox..._unsupported_platform_...: runs only where neither bubblewrap nor Seatbelt is registered.
+expected='
+Aw.Sindri.Tests.PlanSandbox.PlanSandboxTests.PlanSandbox_in_the_product_host_on_an_unsupported_platform_is_refused_with_014
 '
 listed="$(awk 'NF { print $1 "." $2 }' <<<"$classes")"
 fail=0
@@ -54,6 +60,7 @@ before="$(rows "$main")"
 while IFS=$'\t' read -r status class name message; do
   [ "$status" = skipped ] || continue
   grep -qiE 'bwrap|bubblewrap|socat' <<<"$message" || continue
+  grep -qxF "$name" <<<"$expected" && continue
   grep -qxF "$class" <<<"$listed" || { echo "sandbox-tests: $name is skipped for want of a tool ($message) and $class is not listed"; fail=1; }
 done <<<"$before"
 
