@@ -627,7 +627,9 @@
       </Border>
       <StackPanel x:Name="RunOutputs" Spacing="4" IsVisible="{Binding Run.HasOutputs}">
         <TextBlock Classes="caption subtle" Text="{Binding Run.OutputsHeading}" />
-        <SelectableTextBlock Classes="mono" Text="{Binding Run.OutputsText}" TextWrapping="Wrap" />
+        <Button x:Name="RunPullRequest" Classes="link accent-link" Padding="0" HorizontalAlignment="Left" Content="{Binding Run.PullRequestText}" Click="OnOpenPullRequest" IsVisible="{Binding Run.HasPullRequest}" AutomationProperties.Name="{Binding Run.PullRequestText}" />
+        <SelectableTextBlock Classes="body" Text="{Binding Run.VerdictText}" TextWrapping="Wrap" IsVisible="{Binding Run.HasVerdict}" />
+        <SelectableTextBlock Classes="mono" Text="{Binding Run.OutputsText}" TextWrapping="Wrap" IsVisible="{Binding Run.HasOutputsText}" />
       </StackPanel>
       <!-- The graph at the positions Sindri served (the app lays nothing out); a node with no position is named, not drawn. -->
       <StackPanel x:Name="RunGraph" Spacing="4" IsVisible="{Binding Run.Graph, Converter={x:Static ObjectConverters.IsNotNull}}">

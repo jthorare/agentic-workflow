@@ -51,7 +51,7 @@ internal sealed class RunRowViewModel : ObservableObject
     private static string ResultOf(WorkflowRunRowView row, string word) =>
         string.Equals(row.Status, "failed", StringComparison.Ordinal) && row.FailureSentence is { Length: > 0 } sentence
             ? sentence
-            : row.Result ?? row.Error ?? (string.Equals(row.Status, "starting", StringComparison.Ordinal) ? word : string.Empty);
+            : row.Result is { } result ? RunResult.ListResult(result) : row.Error ?? (string.Equals(row.Status, "starting", StringComparison.Ordinal) ? word : string.Empty);
 
     /// <summary>True when this Starting placeholder waited 10 s and no run row came: it says the run did not start and offers Retry.</summary>
     public bool DidNotStart { get; private set { Set(ref field, value); OnChanged(nameof(IsShownStatus)); } }
