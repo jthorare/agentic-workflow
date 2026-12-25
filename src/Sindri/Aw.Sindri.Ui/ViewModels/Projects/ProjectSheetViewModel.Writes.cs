@@ -51,7 +51,7 @@ internal sealed partial class ProjectSheetViewModel
         await Saved(cancellationToken).ConfigureAwait(true);
         if (accepted.BranchesFromLinks is { Count: > 0 } moved && IsShown && string.Equals(Id, projectId, StringComparison.Ordinal))
         {
-            SourcesNote = string.Join('\n', moved.Select(static m => Labels.ProjectBranchFromLink(m.Branch, m.Link)));
+            SourcesNote = string.Join('\n', moved.Select(static m => Labels.ProjectBranchFromLink(UntrustedText.Line(m.Branch), UntrustedText.Line(m.Link))));
         }
     }
 
