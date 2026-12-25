@@ -37,6 +37,13 @@ public interface IContextIssues
     /// <returns>The counts (empty when the caller sees none); SND-CONTEXT-001/004.</returns>
     public ValueTask<Result<LinearIssueCounts>> IssueCounts(LinearIssueFilter filter, ContextScope scope, CancellationToken cancellationToken);
 
+    /// <summary>Reads the stored issues that have a parent and are either named or a child of a named one, removed ones left out.</summary>
+    /// <param name="identifiers">Issue identifiers, 'ENG-12'; one nothing has matches nothing.</param>
+    /// <param name="scope">The profile's settings and repos, and the caller: an issue or a parent the caller may not see is left out.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The sub-issues with their parents' identifiers; SND-CONTEXT-001/004.</returns>
+    public ValueTask<Result<IReadOnlyList<LinearSubtask>>> IssueSubtasks(IReadOnlyList<string> identifiers, ContextScope scope, CancellationToken cancellationToken);
+
     /// <summary>Reads an issue's stored comments (the newest 50), newest first.</summary>
     /// <param name="key">The record key.</param>
     /// <param name="scope">The profile's settings and repos, and the caller.</param>

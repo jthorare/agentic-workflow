@@ -18,7 +18,7 @@ public sealed class BoardCardOutcomeTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private static async Task<BoardCardViewModel> Drawn(string kind, bool movedSince = false)
+    private static async Task<BoardCardViewModel> Drawn(string kind, bool movedSince = false, bool hadAgent = false)
     {
         var run = new BoardCardRunSummaryView("build@1:1", "build", "succeeded", CompletedSteps: 3, TotalSteps: 3,
             Steps: [new("plan", "Plan", "succeeded"), new("build", "Build", "skipped"), new("review", "Review", "skipped")])
@@ -27,7 +27,7 @@ public sealed class BoardCardOutcomeTests
             MovedSince = movedSince,
         };
         var server = new FakeSindriApi();
-        server.SeedBoards(BoardSamples.Board([BoardSamples.Card("crd_1", "In Progress", "Rate limit the export") with { LatestRun = run }], [], leftBehind: 0, BoardSamples.Github));
+        server.SeedBoards(BoardSamples.Board([BoardSamples.Card("crd_1", "In Progress", "Rate limit the export") with { LatestRun = run, HadAgent = hadAgent }], [], leftBehind: 0, BoardSamples.Github));
         var hub = new BoardHubViewModel(server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), clock: new FakeTimeProvider(BoardSamples.Noon));
         await hub.Refresh(_url, Token);
         return Assert.Single(hub.Columns.SelectMany(static c => c.All));
@@ -62,6 +62,16 @@ public sealed class BoardCardOutcomeTests
     [InlineData("stopped", "failed", false)]
     public void A_run_is_undone_when_it_succeeded_and_does_not_say_done(string kind, string status, bool undone) =>
         Assert.Equal(undone, new RunOutcomeView(kind, Said, "person").Undone(status));
+
+    [Theory]
+    [InlineData("stopped", false)]
+    [InlineData("done", true)]
+    public async Task The_agent_step_is_done_after_its_agent_left_only_when_the_run_did_the_work(string kind, bool done)
+    {
+        var card = await Drawn(kind, hadAgent: true);
+
+        Assert.Equal(done, card.Stages[1].IsDone);
+    }
 
     [Fact]
     public async Task A_run_that_says_done_stays_green_and_offers_the_next_column()

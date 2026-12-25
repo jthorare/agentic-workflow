@@ -923,7 +923,7 @@ context:
   index: { windowDays: 183 }           # only records updated inside this window are synced and embedded
 ```
 
-- `github.repos`: the `owner/name` repos to read (issues and PRs); `github.host` is optional (GitHub Enterprise).
+- `github.repos`: the `owner/name` repos to read (issues and PRs); `github.host` is optional (GitHub Enterprise). The button "Read pull requests of owner/name" on a board and on Reviews adds a repo here.
 - `slack.channels`: each channel as `{ id, name }`; `slack.workspace` names the workspace.
 - `github.token` and `slack.token`: a **secret pointer** to a read-only token, never the token itself. `sindri index connect github|slack`
   asks for the token once at a terminal (or reads it from `--token-env`) and writes the pointer here (an agent session may run it); changing a source or a

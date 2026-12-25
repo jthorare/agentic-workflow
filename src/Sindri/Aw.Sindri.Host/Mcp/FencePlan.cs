@@ -3,7 +3,7 @@ namespace Aw.Sindri.Host.Mcp;
 /// <summary>The free-text fields of one tool's result and where the text comes from (context spec §7, API spec §8).</summary>
 /// <param name="Source">The fence's source id.</param>
 /// <param name="Fields">The fields to fence.</param>
-internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields)
+internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField> Fields)
 {
     /// <summary>pr_wait: the names of the failing checks (forge text).</summary>
     internal static FencePlan PrWait { get; } = new("sindri:pr", [new("failing[]")]);
@@ -192,7 +192,7 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>GET /sindri/boards for a fenced caller: board and card names, the PR titles and authors Context stored from GitHub, the live session titles/issue keys/worktrees, and the issue keys, workspaces, reopen reasons, conflict notes/targets and PR refs of cards and session links.</summary>
     internal static FencePlan Boards { get; } = new("sindri:board",
     [
-        new("boards[].name"), new("board.board.name"), new("board.cards[].card.title"), new("board.cards[].card.issueKey"), new("board.cards[].card.primaryPr"),
+        new("boards[].name"), new("board.board.name"), new("board.cards[].card.title"), new("board.cards[].partOf"), new("board.cards[].subtasks.children[].issueKey"), new("board.cards[].subtasks.children[].title"), new("board.cards[].subtasks.children[].state"), new("board.cards[].subtasks.children[].board"), new("board.cards[].card.issueKey"), new("board.cards[].card.primaryPr"),
         new("board.cards[].card.source.workspace"), new("board.cards[].card.notes"), new("board.cards[].card.priority"), new("board.cards[].card.due"), new("board.cards[].card.labels"), new("board.cards[].card.reopened.reason"), new("board.cards[].card.reopened.revertPr"),
         new("board.cards[].card.conflicts[].target"), new("board.cards[].card.conflicts[].from"), new("board.cards[].pr.title"), new("board.cards[].pr.author"),
         new("board.removed[].title"), new("board.removed[].issueKey"), new("board.removed[].primaryPr"), new("board.removed[].source.workspace"), new("board.removed[].notes"), new("board.removed[].priority"), new("board.removed[].due"), new("board.removed[].labels"),

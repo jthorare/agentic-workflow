@@ -57,6 +57,7 @@ internal sealed partial class BoardHubViewModel
             _answered = asked;   // an event's read asked for earlier holds older data
             _boardCache[composed.Board.Id] = composed;
             Show(composed);
+            LoadQuestions(url);
         }
     }
 }
