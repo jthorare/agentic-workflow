@@ -147,6 +147,11 @@ public interface ILaunchFiles
     /// <param name="at">When it was sent.</param>
     public void MarkNudged(LaunchId launch, DateTimeOffset at);
 
+    /// <summary>Whether the launch's session kept a report without outputs, because Sindri was stopped when it reported.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>True when a kept report waits.</returns>
+    public bool ReportKept(LaunchId launch) => false;
+
     /// <summary>When the idle sweep reminded the session that waits for background work, or null.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>The time.</returns>

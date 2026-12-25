@@ -234,7 +234,19 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
         return await ended.Task.ConfigureAwait(false);
     }
 
-    public Task<AgentNodeRecovered> Recover(AgentNodeRecover recover, CancellationToken cancellationToken) => Task.FromResult(Recovered);
+    /// <summary>When set, recovery runs this (such as the real one over a real folder) in place of answering <see cref="Recovered"/>.</summary>
+    public Func<AgentNodeRecover, CancellationToken, Task<AgentNodeRecovered>>? RecoverWith { get; set; }
+
+    private int _recovers;
+
+    /// <summary>How often the workflow asked for a recovery.</summary>
+    public int Recovers => Volatile.Read(ref _recovers);
+
+    public Task<AgentNodeRecovered> Recover(AgentNodeRecover recover, CancellationToken cancellationToken)
+    {
+        _ = Interlocked.Increment(ref _recovers);
+        return RecoverWith is { } real ? real(recover, cancellationToken) : Task.FromResult(Recovered);
+    }
 
     public Task<AgentNodeClosed> Close(AgentCloseRun run, CancellationToken cancellationToken)
     {

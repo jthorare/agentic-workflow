@@ -182,6 +182,24 @@ public sealed class IdleSessionsTests
         Expect.Equal(SessionEndReason.Idle, payload.Reason);
     }
 
+    // why: an agent that stays at its prompt reported while Sindri was stopped (issue 6716); without outputs only its live report counts, so it is asked for it before it is ended
+    [Fact]
+    public async Task A_session_that_kept_a_report_without_outputs_is_asked_to_report_again_before_it_ends_as_idle()
+    {
+        await _s.Started(instance: _step);
+        _ = _s.Files.KeptReports.Add(A.FirstLaunchId);
+        _s.Files.EndTurn(A.FirstLaunchId, _s.Now);
+
+        var asked = await SweepAfter(TimeSpan.FromSeconds(121));
+        var (launch, text) = Assert.Single(_nudges.Sent);
+        var ended = await SweepAfter(TimeSpan.FromMinutes(10));
+
+        Expect.Equal((0, 1, 1), (asked, ended, _nudges.Sent.Count));
+        Expect.Equal(A.FirstLaunchId, launch);
+        Assert.Contains("sindri workflow complete", text, StringComparison.Ordinal);
+        Assert.Contains("again", text, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task A_session_that_works_again_after_the_re_prompt_is_not_ended()
     {

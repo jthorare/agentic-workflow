@@ -15,6 +15,9 @@ internal static class AgentRecovery
     /// <summary>The folder in the run directory the agent writes its outputs to (the launcher makes it; the agent brief names the same folder).</summary>
     public const string OutputFolder = ".sindri-out";
 
+    /// <summary>The file 'workflow complete' leaves in the folder for a report it did not send because Sindri was stopped: the names of the outputs it kept, one per line, so it is empty for a report without outputs. No output can have this name.</summary>
+    public const string ReportedMarker = ".reported";
+
     private const string FactPrefix = "fact:";
 
     /// <summary>Decides what to do with the run.</summary>

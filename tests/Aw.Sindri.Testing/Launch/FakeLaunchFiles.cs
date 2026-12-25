@@ -66,6 +66,12 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     /// <param name="at">When.</param>
     public void EndTurn(LaunchId launch, DateTimeOffset at) => _turns[launch] = at;
 
+    /// <summary>The launches whose session kept a report without outputs.</summary>
+    public ISet<LaunchId> KeptReports { get; } = new HashSet<LaunchId>();
+
+    /// <inheritdoc/>
+    public bool ReportKept(LaunchId launch) => KeptReports.Contains(launch);
+
     /// <summary>Says an API error ended <paramref name="launch"/>'s turn at <paramref name="at"/> (the StopFailure hook touched its file).</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="at">When.</param>

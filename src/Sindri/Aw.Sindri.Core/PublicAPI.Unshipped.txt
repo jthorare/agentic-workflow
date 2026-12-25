@@ -32233,6 +32233,7 @@ const Aw.Sindri.Core.Launch.LaunchFiles.SwitchSuffix = ".switch" -> string!
 const Aw.Sindri.Core.Launch.LaunchFiles.SessionNoteSuffix = ".session-note" -> string!
 Aw.Sindri.Core.Launches.ICodexLimits
 Aw.Sindri.Core.Launches.ICodexLimits.Stopped(string! worktree, System.DateTimeOffset since) -> bool
+Aw.Sindri.Core.Launches.ILaunchFiles.ReportKept(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
 Aw.Sindri.Core.Launches.ILaunchFiles.RequestSwitch(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
 Aw.Sindri.Core.Launches.ILaunchFiles.SwitchRequested(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
 Aw.Sindri.Core.Launches.ILaunchFiles.IsOpen(Aw.Sindri.Core.Launch.LaunchId launch) -> bool

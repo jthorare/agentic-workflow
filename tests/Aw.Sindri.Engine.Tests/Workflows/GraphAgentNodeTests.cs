@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
@@ -86,6 +87,62 @@ public sealed class GraphAgentNodeTests
 
         Assert.Equal(WorkflowRunStatus.Succeeded, final.Status);
         Assert.False(JsonNode.Parse((await AgentNodeRig.Row(rig, run)).Output!)!["drifted"]!.GetValue<bool>());
+    }
+
+    /// <summary>An agent that stays at its prompt wrote its outputs while Sindri was stopped (issue 6716): the idle sweep ends the session, the step completes and the session is closed.</summary>
+    [Fact]
+    public async Task An_idle_session_with_its_outputs_in_the_folder_completes_the_node_and_is_closed()
+    {
+        var runtime = new FakeAgentNodeRuntime { Recovered = new AgentNodeRecovered("""{"drifted":false}""", Reason: null) };
+        await using var rig = await GraphRig.StartAsync(runtime);
+        var run = await AgentNodeRig.Start(rig, """{"drifted":"boolean"}""");
+        await runtime.Watching.WaitAsync(TimeSpan.FromSeconds(30), Token);
+
+        runtime.End(new AgentSessionState(AgentSessionEnd.Idle));
+        var final = await rig.Final(run);
+
+        Assert.Equal(WorkflowRunStatus.Succeeded, final.Status);
+        _ = Assert.Single(runtime.Closes);
+    }
+
+    /// <summary>A step with a pending timer waits for it when its session ends, but not when the agent already reported the step as done while Sindri was stopped (issue 6716).</summary>
+    [Fact]
+    public async Task A_report_kept_while_Sindri_was_stopped_ends_a_node_that_has_a_timer()
+    {
+        var runtime = new FakeAgentNodeRuntime { Recovered = new AgentNodeRecovered("""{"drifted":false}""", Reason: null, Reported: true) };
+        await using var rig = await GraphRig.StartAsync(runtime);
+        var run = await StartWithTimer(rig, runtime);
+
+        runtime.End(new AgentSessionState(AgentSessionEnd.Exit, ExitCode: 0));
+        var final = await rig.Final(run, TimeSpan.FromSeconds(30));
+
+        Assert.Equal(WorkflowRunStatus.Succeeded, final.Status);
+        _ = Assert.Single(runtime.Launches);
+    }
+
+    [Fact]
+    public async Task Files_without_a_kept_report_leave_a_node_with_a_timer_waiting()
+    {
+        var runtime = new FakeAgentNodeRuntime { Recovered = new AgentNodeRecovered("""{"drifted":false}""", Reason: null) };
+        await using var rig = await GraphRig.StartAsync(runtime);
+        var run = await StartWithTimer(rig, runtime);
+
+        runtime.End(new AgentSessionState(AgentSessionEnd.Exit, ExitCode: 0));
+        await Task.Delay(TimeSpan.FromSeconds(2), Token);   // time enough to end the node from the folder, were that wrongly done
+        var report = await rig.Control.Report(run, new AgentNodeReport(AgentNodeRig.Agent, 0, """{"drifted":true}""", Human: false), Token);
+        var final = await rig.Final(run);
+
+        Assert.True(report.IsSuccess, report.IsError ? report.Error.Message : null);
+        Assert.Equal(WorkflowRunStatus.Succeeded, final.Status);
+        Assert.True(JsonNode.Parse((await AgentNodeRig.Row(rig, run)).Output!)!["drifted"]!.GetValue<bool>());
+    }
+
+    private static async Task<WorkflowRunId> StartWithTimer(GraphRig rig, FakeAgentNodeRuntime runtime)
+    {
+        var run = await AgentNodeRig.Start(rig, """{"drifted":"boolean"}""");
+        await runtime.Watching.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        await rig.Client.GetWorkflowHandle(run.Value).SignalAsync("agent-timer", [new AgentTimerSignal(AgentNodeRig.Agent.Value, 0, "TMR-" + new string('a', 32), Fired: false)]);
+        return run;
     }
 
     [Fact]

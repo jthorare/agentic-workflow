@@ -30,15 +30,16 @@ internal sealed partial class GraphRig : IAsyncDisposable
     private static readonly TimeSpan _cancelHangLimit = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan _patience = TimeSpan.FromSeconds(30);
     private readonly string _taskQueue;
-    private readonly CancellationTokenSource _stop = new();
-    private readonly TemporalWorker _worker;
-    private readonly Task _loop;
+    private readonly TemporalWorkerOptions _options;
+    private CancellationTokenSource _stop = new();
+    private TemporalWorker _worker;
+    private Task _loop;
     private readonly RigLog _log;
     private readonly GraphRunStarter _starter;
     private readonly InMemorySindriStore _ledger;
     private readonly SindriTimeSkippingServer _server;
 
-    private GraphRig(SindriTimeSkippingServer server, RigLog log, IAgentNodeRuntime? agents, ForEachLimits? forEachLimits, int agentLaunchAttempts = 0, IReadOnlyList<IGraphBlock>? moreBlocks = null)
+    private GraphRig(SindriTimeSkippingServer server, RigLog log, IAgentNodeRuntime? agents, ForEachLimits? forEachLimits, int agentLaunchAttempts = 0, IReadOnlyList<IGraphBlock>? moreBlocks = null, bool restarts = false)
     {
         _server = server;
         _log = log;
@@ -66,7 +67,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
         var caller = new GraphWorkflowCaller(Workflows, Runs, starter, new InMemoryProfiles(), TimeProvider.System);
         Seen = new GraphTestBlocks.MemorySeen();
         var registry = Registry(caller, clock, forEachLimits, moreBlocks);
-        var options = new TemporalWorkerOptions(_taskQueue) { LoggerFactory = _log }
+        var options = new TemporalWorkerOptions(_taskQueue) { LoggerFactory = _log, MaxCachedWorkflows = restarts ? 0 : 10_000 }
             .AddWorkflow<GraphWorkflow>()
             .AddWorkflow<GraphIterationWorkflow>()
             .AddAllActivities(new GraphRunActivities(RunFaults, Workflows, starter, mirror, new GraphRunAftermath(new GraphRunItemRepair(ItemRepair, NullLogger<GraphRunItemRepair>.Instance), new GraphRunBoardOutcome(BoardOutcomes, NullLogger<GraphRunBoardOutcome>.Instance)), new GraphRunBudget(Budgets, FrozenBudgets)))
@@ -77,7 +78,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
         }
 
         Control = new TemporalAgentNodeControl(_ => ValueTask.FromResult(Results.Success(Client)));
-        _worker = new TemporalWorker(Client, options);
+        _worker = new TemporalWorker(Client, _options = options);
         _loop = _worker.ExecuteAsync(_stop.Token);
     }
 
@@ -144,7 +145,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
     /// <returns>The started rig.</returns>
     public static Task<GraphRig> StartAsync(IAgentNodeRuntime agents, IReadOnlyList<IGraphBlock> moreBlocks) => StartAsync(agents, forEachLimits: null, moreBlocks: moreBlocks);
 
-    private static async Task<GraphRig> StartAsync(IAgentNodeRuntime? agents, ForEachLimits? forEachLimits, int agentLaunchAttempts = 0, IReadOnlyList<IGraphBlock>? moreBlocks = null)
+    private static async Task<GraphRig> StartAsync(IAgentNodeRuntime? agents, ForEachLimits? forEachLimits, int agentLaunchAttempts = 0, IReadOnlyList<IGraphBlock>? moreBlocks = null, bool restarts = false)
     {
         // why: the SDK core's own warnings (e.g. 'Error while completing workflow activation ... ACTIVITY_UNKNOWN') go to the runtime of the server's client, so the rig's log is that runtime's logger (issue 2877)
         var log = new RigLog();
@@ -152,7 +153,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
         await server.InitializeAsync();
         try
         {
-            return new GraphRig(server, log, agents, forEachLimits, agentLaunchAttempts, moreBlocks);
+            return new GraphRig(server, log, agents, forEachLimits, agentLaunchAttempts, moreBlocks, restarts);
         }
         catch
         {
@@ -382,18 +383,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         Blocks.Release();
-        await _stop.CancelAsync();
-        try
-        {
-            await _loop;
-        }
-        catch (OperationCanceledException)
-        {
-            // the worker stopped
-        }
-
-        _worker.Dispose();
-        _stop.Dispose();
+        await StopWorker();
         // why: a task the worker held when it stopped keeps time skipping locked on its server (issue 2574); the server is the rig's own, so it dies with the rig
         await _server.DisposeAsync();
     }
