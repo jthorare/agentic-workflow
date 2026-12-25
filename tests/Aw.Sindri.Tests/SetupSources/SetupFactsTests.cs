@@ -545,7 +545,7 @@ public sealed class SetupFactsTests
         var fact = (await rig.Facts.Sources(Token)).Value;
 
         Assert.Equal([(preset, SetupState.Done, "connected")], fact.Items.Lines.Select(static i => (i.Repo, i.State, i.Detail)));
-        Assert.Equal(SetupState.Done, Core.Setup.SetupSteps.Sources(fact).State);
+        Assert.Equal(SetupState.Done, SetupSteps.Sources(fact).State);
     }
 
     [Fact, Trait("Lane", "unit")]
