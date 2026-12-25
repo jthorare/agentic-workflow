@@ -26,6 +26,8 @@ internal sealed partial class CardTalk
                 break;
             case "delivered" or "sent":
                 _try.Settle(id);
+                NoDoubt(id);
+                _ = _queued.Remove(id);
                 Arrived(text, Is(sent.Value.Outcome, "sent") ? CardLabels.Sent : CardLabels.Delivered);
                 break;
             case "cancelled":
@@ -81,22 +83,31 @@ internal sealed partial class CardTalk
         var waiting = read.Reply?.Waiting ?? [];
         var arrived = (read.Replies ?? []).Select(static r => r.ReplyId).ToHashSet(StringComparer.Ordinal);
         string[] open = [.. waiting.Select(static w => w.ReplyId), .. place.Pending is { } pending ? [pending] : (string[])[]];
-        LetGo(arrived, open);
+        LetGo(arrived, open, place);
         Rows(waiting, arrived, place);
-        _unsure = place.CanRelease ? place.Pending : null;
         Remember(open, arrived);
         Draw();
     }
 
     // why: Sindri couldn't tell what became of it, and now names it nowhere, so it was released: here with the answer lost, or on another device
-    private void LetGo(HashSet<string> arrived, string[] open)
+    private void LetGo(HashSet<string> arrived, string[] open, CardReplyPlace place)
     {
         if (_unsure is { } unsure && !arrived.Contains(unsure) && !open.Contains(unsure, StringComparer.Ordinal))
         {
+            // Sindri names one pending reply, so another one can hide this one.
+            if (place.Pending is not null)
+            {
+                return;
+            }
+
             Freed(unsure);
             Forget(unsure);
         }
+
+        _unsure = place.CanRelease ? place.Pending : null;
     }
+
+    private void NoDoubt(string id) => _unsure = Is(_unsure, id) ? null : _unsure;
 
     // A send whose answer got lost is named among the open ones first.
     private void Remember(string[] open, HashSet<string> arrived)
@@ -194,7 +205,8 @@ internal sealed partial class CardTalk
         {
             Freed(reply);
             Forget(reply);
-            (_unsure, Note) = (null, CardLabels.Released);
+            NoDoubt(reply);
+            Note = CardLabels.Released;
         }
 
         await Read().ConfigureAwait(true);
