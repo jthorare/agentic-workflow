@@ -37,9 +37,7 @@ internal sealed partial class SnapshotTerminalPaneLocator(ISessionSnapshot snaps
 
         if (SessionRows.Find(pass, session) is not { } found)
         {
-            return CouldNotLook(pass)
-                ? SindriErrors.AgentPaneUnknown.With("the last scan could not look at every session")
-                : SindriErrors.AgentPaneGone.With("no live session has that ref");
+            return Missing(pass);
         }
 
         var discovered = Discovered(found);
@@ -51,6 +49,11 @@ internal sealed partial class SnapshotTerminalPaneLocator(ISessionSnapshot snaps
 
         return discovered.IsSuccess ? await MatesOwn(discovered.Value, cancellationToken).ConfigureAwait(false) : discovered;
     }
+
+    private static Error Missing(SessionSnapshot pass) =>
+        CouldNotLook(pass)
+            ? SindriErrors.AgentPaneUnknown.With("the last scan could not look at every session")
+            : SindriErrors.AgentPaneGone.With("no live session has that ref");
 
     // why: a pass that could not read tmux or the processes, or had no collector at all, lists too few sessions, so a missing one is not proven gone (#6261)
     private static bool CouldNotLook(SessionSnapshot pass) =>
