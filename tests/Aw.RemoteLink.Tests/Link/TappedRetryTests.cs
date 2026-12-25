@@ -1,5 +1,4 @@
 using Aw.RemoteLink.Core;
-using Aw.RemoteLink.Testing;
 using Aw.RemoteLink.Tests.Support;
 
 namespace Aw.RemoteLink.Tests.Link;
@@ -96,20 +95,21 @@ public sealed class TappedRetryTests
 
     private static async Task Arrange(LinkFixture f, LinkFailure? cause)
     {
-        switch (cause)
+        if (cause == LinkFailure.KeyRejected)
         {
-            case LinkFailure.KeyRejected:
-                f.Machine.AuthorizedKeys = string.Empty;
-                break;
-            case LinkFailure.HostKeyChanged:
-                f.Machine.HostKey = new HostKeyOffer("ssh-ed25519", "SHA256other", 256);
-                break;
-            case LinkFailure.AccessEnded:
-                f.Http.RevokeAll();
-                break;
-            default:
-                await f.Rig.Secrets.Save(f.Link.Computer.Id, StoredLink.Empty, LinkFixture.Ct);
-                break;
+            f.Machine.AuthorizedKeys = string.Empty;
+        }
+        else if (cause == LinkFailure.HostKeyChanged)
+        {
+            f.Machine.HostKey = new HostKeyOffer("ssh-ed25519", "SHA256other", 256);
+        }
+        else if (cause == LinkFailure.AccessEnded)
+        {
+            f.Http.RevokeAll();
+        }
+        else
+        {
+            await f.Rig.Secrets.Save(f.Link.Computer.Id, StoredLink.Empty, LinkFixture.Ct);
         }
     }
 }
