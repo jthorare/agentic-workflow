@@ -90,15 +90,13 @@ public sealed class ProjectSheetKeysViewTests : FrameHost
         }));
 
     [Fact]
-    public Task Sheet_keys_run_from_a_button_and_are_ignored_in_a_text_box() => OnUi(() => Shown(configure: null, async (window, fixture, sheet) =>
+    public Task Sheet_keys_run_from_a_button_and_are_ignored_in_a_text_box() => OnUi(async () =>
     {
+        var (window, shell) = await OpenAttachedInShell();
+        var sheet = shell.ProjectSheet;
         var edit = Named<Button>(window, "ProjectEdit");
         _ = edit.Focus();
         await Until(window, () => edit.IsFocused, "the Edit button never took focus");
-
-        window.KeyPressQwerty(PhysicalKey.O, RawInputModifiers.None);
-        Settle(window);
-        Assert.Equal(["https://linear.app/acme/project/5"], fixture.Launcher.Opened, StringComparer.Ordinal);
 
         window.KeyPressQwerty(PhysicalKey.S, RawInputModifiers.None);
         await Until(window, () => Named<ItemsControl>(window, "ProjectStateChips").GetVisualDescendants().OfType<Button>().Any(static b => b.IsFocused), "S never focused the state chips");
@@ -115,10 +113,32 @@ public sealed class ProjectSheetKeysViewTests : FrameHost
         _ = target.Focus();
         await Until(window, () => target.IsFocused, "the target box never took focus");
 
-        window.KeyPressQwerty(PhysicalKey.O, RawInputModifiers.None);
+        window.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, keySymbol: null);
         Settle(window);
-        _ = Assert.Single(fixture.Launcher.Opened);
-    }));
+        Assert.False(sheet.IsConfirmingRemove);
+    });
+
+    [Fact]
+    public Task G_then_H_with_focus_in_the_sheet_goes_Home_and_hides_nothing() => OnUi(async () =>
+    {
+        var led = new ProjectSheetFixture();
+        led.Serve(ProjectSheetFixture.Led, static c => (c["origin"], c["name"], c["version"]) = ("led", "Checkout rewrite", 0));
+        Server.ProjectAnswers[ProjectSheetFixture.Led] = led.Server.ProjectAnswers[ProjectSheetFixture.Led];
+        var (window, shell) = await Connected();
+        shell.GoTo(PageId.Projects);
+        shell.Navigate(new DeepLink(DeepLinkKind.Project, Uri.EscapeDataString(ProjectSheetFixture.Led)));
+        await Until(window, () => shell.ProjectSheet.IsShown && Visible(window, "ProjectHide"), "the project sheet never opened");
+        var hide = Named<Button>(window, "ProjectHide");
+        _ = hide.Focus();
+        await Until(window, () => hide.IsFocused, "the Hide button never took focus");
+
+        window.KeyPressQwerty(PhysicalKey.G, RawInputModifiers.None);
+        window.KeyPressQwerty(PhysicalKey.H, RawInputModifiers.None);
+        Settle(window);
+
+        Assert.Equal(PageId.Home, shell.CurrentPage);
+        Assert.Empty(Server.ProjectWrites);
+    });
 
     [Fact]
     public Task Esc_with_unsaved_edits_asks_Discard_changes_with_focus_on_Keep_editing_and_Discard_closes_the_sheet() => OnUi(async () =>
