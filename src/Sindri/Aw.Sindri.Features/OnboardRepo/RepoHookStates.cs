@@ -6,7 +6,8 @@ namespace Aw.Sindri.Features.OnboardRepo;
 /// <summary><see cref="IRepoHookStates"/> over the profile's repos: each repo's pre-commit file, classified by the installer.</summary>
 /// <param name="approvals">The profile.</param>
 /// <param name="installer">Classifies a repo's hook.</param>
-internal sealed class RepoHookStates(IApprovedProfile approvals, IPreCommitInstaller installer) : IRepoHookStates
+/// <param name="git">Where git says the hooks are, and their text.</param>
+internal sealed class RepoHookStates(IApprovedProfile approvals, IPreCommitInstaller installer, IPreCommitGit git) : IRepoHookStates
 {
     public async ValueTask<IReadOnlyList<RepoHookState>> Read(CancellationToken cancellationToken)
     {
@@ -15,6 +16,7 @@ internal sealed class RepoHookStates(IApprovedProfile approvals, IPreCommitInsta
             return [];
         }
 
+        _ = git.RunningBin;   // stub: the pre-push hook is not read yet
         List<RepoHookState> states = [];
         foreach (var entry in approved.Profile.Repos ?? [])
         {
