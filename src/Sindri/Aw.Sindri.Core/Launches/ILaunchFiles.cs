@@ -81,6 +81,23 @@ public interface ILaunchFiles
     /// <returns>True while the Stop hook's marker is there.</returns>
     public bool BackgroundRunning(LaunchId launch);
 
+    /// <summary>Since when the session has waited for background work of its own: the time of the first turn end that left it, with no tool call since (issue 6245).</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>The time, or null when it does not wait.</returns>
+    public DateTimeOffset? BackgroundSince(LaunchId launch) => null;
+
+    /// <summary>The ledger sequence of the launch's waiting line.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>The sequence; null when nothing was recorded.</returns>
+    public long? WaitingNoted(LaunchId launch) => null;
+
+    /// <summary>Records that sequence, or with null forgets it (a launch with no files directory is left alone).</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="sequence">The sequence.</param>
+    public void MarkWaitingNoted(LaunchId launch, long? sequence)
+    {
+    }
+
     /// <summary>Whether a person holds the launch's session (PR 7): the engine marks a graph node's launch from its takeover until its handback, and the idle sweep leaves it alone.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>True while the marker exists.</returns>
@@ -133,6 +150,23 @@ public interface ILaunchFiles
     /// <summary>Deletes the launch's hash, capture rule and reported-id files; whatever is already gone is fine.</summary>
     /// <param name="launch">The launch.</param>
     public void Forget(LaunchId launch);
+
+    /// <summary>Keeps a lost launch's secret hash aside, where <see cref="Verify"/> no longer accepts it (issue 6385). Call it before <see cref="Forget"/>.</summary>
+    /// <param name="launch">The launch.</param>
+    public void Retire(LaunchId launch)
+    {
+    }
+
+    /// <summary>Whether the secret is the one of a retired launch.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="secret">The secret the call carried.</param>
+    /// <returns>True when it matches the hash that <see cref="Retire"/> kept.</returns>
+    public bool VerifyRetired(LaunchId launch, LaunchSecret secret) => false;
+
+    /// <summary>Puts a retired launch's hash back, so <see cref="Verify"/> accepts its secret again.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>False when nothing was retired.</returns>
+    public bool Restore(LaunchId launch) => false;
 
     /// <summary>The launches that have a capture rule or a reported-id file on disk.</summary>
     /// <returns>Their ids, each once.</returns>

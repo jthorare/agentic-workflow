@@ -64,6 +64,10 @@ public sealed class ShellStartTests : IDisposable
         {
         }
 
+        public DateTimeOffset? StartedAt(int pid) => null;
+
+        public bool IsRunning(int pid, DateTimeOffset? startedAt) => false;
+
         public string? LastError() => null;
 
         public Result<SindriStartOutcome> Start()

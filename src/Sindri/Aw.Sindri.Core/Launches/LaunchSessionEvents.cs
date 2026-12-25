@@ -21,7 +21,7 @@ namespace Aw.Sindri.Core.Launches;
 /// <param name="ledger">Appends the events.</param>
 /// <param name="events">Builds the entries.</param>
 /// <param name="clock">The time.</param>
-public sealed class LaunchSessionEvents(ILaunchFiles files, LaunchLiveness liveness, ReportedIdAdmission admission, HeldLease held,
+public sealed partial class LaunchSessionEvents(ILaunchFiles files, LaunchLiveness liveness, ReportedIdAdmission admission, HeldLease held,
     ILedgerStore ledger, EventFactory events, TimeProvider clock) : ISandboxDenials
 {
     /// <summary>How long the end of a session waits for the token totals before it ends without them.</summary>
@@ -247,11 +247,22 @@ public sealed class LaunchSessionEvents(ILaunchFiles files, LaunchLiveness liven
 
         var admitted = await admission.Admit(launch, id: null, cancellationToken).ConfigureAwait(false);
         var (input, output) = await TokensWithin(launch, cancellationToken).ConfigureAwait(false);
-        var entry = events.Entry(EventTypes.SessionEnded, ended with { InputTokens = input, OutputTokens = output }, $"{EventTypes.SessionEnded}:{launch.Value}", admitted.Item);
+        var key = await LaunchRevival.EndKey(ledger, launch, cancellationToken).ConfigureAwait(false);
+        if (key.IsError)
+        {
+            return key.Error;
+        }
+
+        var entry = events.Entry(EventTypes.SessionEnded, ended with { InputTokens = input, OutputTokens = output }, key.Value, admitted.Item);
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         if (appended.IsError)
         {
             return appended.Error;
+        }
+
+        if (ended.Reason == SessionEndReason.Lost)
+        {
+            files.Retire(launch);   // issue 6385: its agent may still run, and a person can bring it back
         }
 
         files.Forget(launch);
@@ -272,22 +283,5 @@ public sealed class LaunchSessionEvents(ILaunchFiles files, LaunchLiveness liven
         {
             return (null, null);
         }
-    }
-
-    /// <summary>Appends one private 'session.usage' sample.</summary>
-    /// <param name="item">The launch's item.</param>
-    /// <param name="usage">The launch, the sample's number and the totals so far.</param>
-    /// <param name="cancellationToken">Cancels the append.</param>
-    /// <returns>Success, or why the ledger refused.</returns>
-    public async ValueTask<Result<Unit>> Usage(string item, SessionUsage usage, CancellationToken cancellationToken)
-    {
-        if (held.Current is not { } grant)
-        {
-            return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
-        }
-
-        var key = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{EventTypes.SessionUsage}:{usage.Launch.Value}:{usage.Sample}");
-        var appended = await ledger.Append(events.Entry(EventTypes.SessionUsage, usage, key, item), grant, cancellationToken).ConfigureAwait(false);
-        return appended.IsError ? appended.Error : Unit.Value;
     }
 }

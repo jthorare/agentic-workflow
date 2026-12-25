@@ -194,7 +194,7 @@ internal static class McpSummaries
     internal static string Decisions(ListDecisionsResponse decisions)
     {
         var questions = decisions.Questions?.Count ?? 0;
-        var asked = questions == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $"{questions} workflow questions in 'questions': answer one with workflow_answer (only a person may answer a Board pipeline plan with 'build' or 'revise').\n");
+        var asked = questions == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $"{questions} workflow questions in 'questions': answer one with workflow_answer (the built-in Board pipeline takes 'build' or 'revise' on its plan from a person only; a saved copy follows its own steps).\n");
         return string.Create(CultureInfo.InvariantCulture,
             $"{decisions.Decisions.Count} pending{(decisions.Decisions.Count == 0 ? string.Empty : ": " + string.Join(' ', decisions.Decisions.Select(d => $"{d.Id.Value} ({DecisionKindWord(d)})")))}\n"
             + $"A person or an agent session decides these: 'sindri decide …' in a terminal or the Sindri app. To ask for a change, file a sindri_request.\n{asked}{Fenced}");
