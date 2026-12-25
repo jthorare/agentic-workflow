@@ -7,7 +7,6 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Graph.Templates;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Features.RerunWorkflowRun;
 using Aw.Sindri.Host.Models;
@@ -153,20 +152,38 @@ public sealed class AnswerRerunTests : IDisposable
         Assert.Empty(_starter.Requests);
     }
 
-    [Fact]
-    public async Task A_session_of_another_card_gets_the_hand_rerun_refusal()
+    // why: a "revise" nobody's person gave would ask again, be answered the same way, and spend an agent each round with no end
+    [Theory]
+    [InlineData("session:mcp")]
+    [InlineData("session:launch:LCH-00000000000000000000000000000001")]
+    [InlineData("service:inbox-triage")]
+    [InlineData("remote:pairing")]
+    public async Task Only_a_persons_answer_starts_the_new_run(string by)
     {
-        const string Launch = "LCH-00000000000000000000000000000001";
-        var other = WorkflowRunId.Of(_slug, 1, 7);
-        await Ended(by: "session:launch:" + Launch);
-        _ = (await _runs.Insert(Run(other, "crd-2", WorkflowRunStatus.Succeeded), Token)).Value;
-        _launches.Record(LaunchId.From(Launch), other);
+        await Ended(by: by);
 
-        var started = await Reruns().Start(_source, Token);
+        var first = await Reruns().Start(_source, Token);
+        var again = await Reruns().StartEnded(Token);
 
-        Assert.False(started.Value);
+        Assert.Equal((false, 0), (first.Value, again.Value));
         Assert.Empty(_starter.Requests);
-        Assert.Contains(SindriErrors.CardHandsOff.Code, Text(Assert.Single(Notices())["body"]), StringComparison.Ordinal);
+        var notice = Assert.Single(Notices());
+        Assert.Equal((_source.Value, "decision"), (Text(notice["run"]), Text(notice["node"])));
+        Assert.Contains($"sindri wf rerun {_source.Value} --from work --input", Text(notice["body"]), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_paired_phones_answer_starts_exactly_one()
+    {
+        const string Phone = "remote:dev_01a2ab71d4a5743f91a959493b142a11";
+        await Ended(by: Phone);
+
+        var first = await Reruns().Start(_source, Token);
+        var again = await Reruns().StartEnded(Token);
+
+        Assert.Equal((true, 0), (first.Value, again.Value));
+        Assert.Equal(Phone, Text(JsonNode.Parse(Assert.Single(_starter.Requests).Trigger)!["by"]));
+        Assert.Empty(Notices());
         Assert.Null(_h.Callers.Current);
     }
 
