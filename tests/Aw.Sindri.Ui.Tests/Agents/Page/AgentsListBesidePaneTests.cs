@@ -18,7 +18,7 @@ public sealed class AgentsListBesidePaneTests
 {
     private const string LongName = "a name long enough to fill the whole list";
     private const double LiveNameAtLeast = 140;
-    private const double EndedNameAtLeast = 100;
+    private const double EndedNameAtLeast = 200;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -62,7 +62,7 @@ public sealed class AgentsListBesidePaneTests
                 var live = window.GetVisualDescendants().OfType<SessionRow>().Where(r => r.IsEffectivelyVisible)
                     .Select(r => NameWidth(r, ((SessionRowViewModel)r.DataContext!).TitleText)).ToList();   // why: a drawn row has its view model
                 var ended = window.GetVisualDescendants().OfType<EndedSessionRow>().Where(r => r.IsEffectivelyVisible)
-                    .Select(r => NameWidth(r, ((EndedSessionViewModel)r.DataContext!).TitleText)).ToList();   // why: a drawn row has its view model
+                    .Select(r => NameWidth(r, ((EndedSessionViewModel)r.DataContext!).NameText)).ToList();   // why: a drawn row has its view model
 
                 Assert.True(page.IsTerminalOpen);
                 Assert.Equal(3, live.Count);

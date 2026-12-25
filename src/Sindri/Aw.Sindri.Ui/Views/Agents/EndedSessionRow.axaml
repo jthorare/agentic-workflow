@@ -16,7 +16,10 @@
         <ColumnDefinition Width="2*" /><ColumnDefinition Width="1.2*" /><ColumnDefinition Width="2*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
       </Grid.ColumnDefinitions>
       <TextBlock x:Name="EndedStatus" Classes="body-strong" Margin="0,0,8,0" Text="{Binding StatusText}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-      <TextBlock x:Name="EndedTitle" Grid.Column="1" Classes="body-strong" Text="{Binding TitleText}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+      <Grid x:Name="EndedTitle" ColumnDefinitions="Auto,*" Margin="0,0,8,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+        <TextBlock Classes="body-strong provider" Text="{Binding ProviderPrefix}" AutomationProperties.AccessibilityView="Raw" />
+        <TextBlock Grid.Column="1" Classes="body-strong" Text="{Binding NameText}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+      </Grid>
       <TextBlock x:Name="EndedRepo" Grid.Column="2" Classes="caption subtle" Text="{Binding RepoText}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
       <TextBlock x:Name="EndedResume" Grid.Column="3" Classes="caption mono" Text="{Binding ResumeText}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
       <TextBlock x:Name="EndedAgo" Grid.Column="4" Classes="caption subtle" Text="{Binding EndedText}" Margin="8,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />

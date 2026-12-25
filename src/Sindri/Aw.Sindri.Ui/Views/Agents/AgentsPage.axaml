@@ -14,7 +14,6 @@
     <Style Selector="Button#AgentsSortStatus"><Setter Property="MinWidth" Value="128" /></Style>
     <Style Selector="StackPanel.pane-open Button#AgentsSortStatus"><Setter Property="MinWidth" Value="0" /></Style>
     <Style Selector="StackPanel.pane-open Border#SessionRowChip"><Setter Property="MinWidth" Value="0" /></Style>
-    <Style Selector="StackPanel.pane-open TextBlock#EndedStatus"><Setter Property="MinWidth" Value="0" /></Style>
     <Style Selector="StackPanel.pane-open TextBlock.provider"><Setter Property="IsVisible" Value="False" /></Style>
     <Style Selector="StackPanel.pane-open TextBlock.estimated"><Setter Property="Opacity" Value="0" /><Setter Property="Width" Value="0" /></Style>
     <!-- The age column is as wide as its cells: beside the pane only status and name stay (agents spec §15.3), so the name has the room. -->
@@ -25,7 +24,10 @@
     <Style Selector="StackPanel.pane-open TextBlock#EndedRepo"><Setter Property="IsVisible" Value="False" /></Style>
     <Style Selector="StackPanel.pane-open TextBlock#EndedResume"><Setter Property="IsVisible" Value="False" /></Style>
     <Style Selector="StackPanel.pane-open TextBlock#EndedAgo"><Setter Property="IsVisible" Value="False" /></Style>
-    <Style Selector="StackPanel.pane-open TextBlock#EndedTitle"><Setter Property="Grid.ColumnSpan" Value="3" /></Style>
+    <!-- An ended row beside the pane is its name: the section header says "ended", so the status gives its room too. -->
+    <Style Selector="Grid#EndedTitle"><Setter Property="Grid.Column" Value="1" /></Style>
+    <Style Selector="StackPanel.pane-open TextBlock#EndedStatus"><Setter Property="IsVisible" Value="False" /></Style>
+    <Style Selector="StackPanel.pane-open Grid#EndedTitle"><Setter Property="Grid.Column" Value="0" /><Setter Property="Grid.ColumnSpan" Value="4" /></Style>
     <!-- A guessed state keeps a mark there: "?" in place of the word "estimated". -->
     <Style Selector="Border.guess"><Setter Property="IsVisible" Value="False" /></Style>
     <Style Selector="StackPanel.pane-open Border.guess"><Setter Property="IsVisible" Value="True" /></Style>
