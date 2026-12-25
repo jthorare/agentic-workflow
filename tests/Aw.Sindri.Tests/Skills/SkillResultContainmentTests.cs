@@ -32,9 +32,9 @@ public sealed class SkillResultContainmentTests : IDisposable
 
     private string Link(string name, string target) => Directory.CreateSymbolicLink(Path.Combine(_root, name), target).FullName;
 
-    private IReadOnlyList<string> Allowed() => [Folder("worktree"), Folder("run"), Folder("state/acme-api"), Folder("state/bugfix/acme-api")];
+    private string[] Allowed() => [Folder("worktree"), Folder("run"), Folder("state/acme-api"), Folder("state/bugfix/acme-api")];
 
-    private static SkillResultDecision Decide(string path, IReadOnlyList<string>? folders)
+    private static SkillResultDecision Decide(string path, string[]? folders)
     {
         var file = new SkillResultFile(Encoding.UTF8.GetBytes($$"""{"skill":"review","verdict":"PASS","review_file":"{{path}}"}"""), _started.AddMinutes(30));
         return SkillResultReader.Decide(new SkillResultInput(file, "review", SkillFixtures.Review, _started, LastHandledTurnEnd: null, static p => File.Exists(p) || Directory.Exists(p))

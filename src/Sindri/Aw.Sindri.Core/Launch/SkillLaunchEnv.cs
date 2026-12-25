@@ -34,7 +34,7 @@ public static class SkillLaunchEnv
             ["AW_RESULT"] = "1",
             ["AW_RESULT_SKILL"] = skill,
             ["AW_RESULT_FILE"] = ResultFileOf(runDirectory, launch),
-            ["AW_DIR"] = $"{stateDirectory.TrimEnd('/')}/{repoSlug}/",
+            ["AW_DIR"] = StateFolderOf(stateDirectory, repoSlug) + "/",
         };
     }
 
@@ -44,7 +44,17 @@ public static class SkillLaunchEnv
     /// <param name="stateDirectory">The toolkit state directory (AW_STATE_DIR).</param>
     /// <param name="repoSlug">The repo's slug.</param>
     /// <returns>The folders.</returns>
-    public static IReadOnlyList<string> ResultFoldersOf(string workFolder, string runDirectory, string stateDirectory, string repoSlug) => [workFolder, runDirectory, stateDirectory, repoSlug];
+    public static IReadOnlyList<string> ResultFoldersOf(string workFolder, string runDirectory, string stateDirectory, string repoSlug)
+    {
+        ArgumentNullException.ThrowIfNull(workFolder);
+        ArgumentNullException.ThrowIfNull(runDirectory);
+        ArgumentNullException.ThrowIfNull(stateDirectory);
+        ArgumentNullException.ThrowIfNull(repoSlug);
+        var state = stateDirectory.TrimEnd('/');
+        return [workFolder, runDirectory, StateFolderOf(state, repoSlug), $"{state}/bugfix/{repoSlug}"];
+    }
+
+    private static string StateFolderOf(string stateDirectory, string repoSlug) => $"{stateDirectory.TrimEnd('/')}/{repoSlug}";
 
     /// <summary>The three variables that need no repo slug (a launch with no sandbox plan carries these; AW_DIR then stays the skill's own default).</summary>
     /// <param name="skill">The skill's folder name.</param>

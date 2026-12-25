@@ -105,9 +105,23 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
         var (request, repoPath, item, pushApproved, continued) = planned.Value;
         var launched = await starting.Start(request, ct => _resources.Ensure(read.Run.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
         var watch = launched.Failure is null && !launched.Waiting
-            ? new SkillWatch(request.Launch.Value, item, prepared.Loaded.Skill, prepared.Loaded.Manifest, launched.RunDirectory ?? launched.Worktree ?? repoPath, read.Run.StartedAt) { ReportVersion = prepared.Config.ReportVersion, Asks = new SkillQuestionTarget(prepared.Node.Run, prepared.Node.Node, prepared.Node.ItemIndex > 0 ? prepared.Node.ItemIndex : null) }
+            ? await WatchOf(read, prepared, request, item, launched.RunDirectory, cancellationToken).ConfigureAwait(false)
             : null;
         return new SkillNodeLaunched(new AgentNodeLaunched(launched, input.Text, prepared.Config.Timeout, InputCut: input.Cut) { Branch = continued?.Origin.WorkBranch }, watch, Publication: pushApproved ? PublicationOf(prepared, repoPath) : null);
+    }
+
+    // What the result watch of the node's session is given; its result's paths may lie in the folders named here (issue 4967).
+    private async ValueTask<SkillWatch> WatchOf(AgentNodeRead read, Prepared prepared, LaunchRequest request, ItemId item, string? runDirectory, CancellationToken cancellationToken)
+    {
+        var work = request.Worktree ?? request.RepoPath;
+        var directory = runDirectory ?? work;
+        var folders = ResultFolders is { } named ? await named.For(request.RepoPath, work, directory, cancellationToken).ConfigureAwait(false) : null;
+        return new SkillWatch(request.Launch.Value, item, prepared.Loaded.Skill, prepared.Loaded.Manifest, directory, read.Run.StartedAt)
+        {
+            ReportVersion = prepared.Config.ReportVersion,
+            Asks = new SkillQuestionTarget(prepared.Node.Run, prepared.Node.Node, prepared.Node.ItemIndex > 0 ? prepared.Node.ItemIndex : null),
+            ResultFolders = folders,
+        };
     }
 
     // The node's config as a 'run_agent' config; a continuation first stops the earlier session and takes the other agent.

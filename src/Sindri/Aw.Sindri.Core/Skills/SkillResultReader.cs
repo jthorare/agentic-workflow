@@ -140,16 +140,18 @@ public static partial class SkillResultReader
             }
         }
 
-        return output.Type == SkillValueType.Path && PathProblem(value, input.PathExists) is { } problem
+        return output.Type == SkillValueType.Path && PathProblem(value, input) is { } problem
             ? Fail($"{input.Skill}'s output '{output.Key}' {problem}")
             : (value, null);
     }
 
-    private static string? PathProblem(string path, Func<string, bool> exists) => path switch
+    // why: containment comes before existence, so a refusal says nothing about what lies outside the folders
+    private static string? PathProblem(string path, SkillResultInput input) => path switch
     {
         _ when path.Contains('\n', StringComparison.Ordinal) || path.Contains('\r', StringComparison.Ordinal) => "holds a newline",
         _ when !path.StartsWith('/') => $"is not an absolute path ('{path}')",
-        _ when !exists(path) => $"names '{path}', which is not on disk",
+        _ when input.Bounds is { } bounds && !bounds.Allows(path) => $"names '{path}', which is outside the folders a result may use ({string.Join(", ", bounds.Folders)})",
+        _ when !input.PathExists(path) => $"names '{path}', which is not on disk",
         _ => null,
     };
 

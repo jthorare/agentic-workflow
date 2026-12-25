@@ -31,7 +31,8 @@ blocks:
   `label: The bug (a Linear id, a link or the report)` turns into extra keys. Write `label: "The bug (a Linear id, a link or the report)"`.
 - **Outputs** read the result JSON: a top-level key (`feature_dir`, `review_file`, `pr`) or one artifact by file name,
   `artifacts[resolution.md]` (the one path in `artifacts` that ends in `/resolution.md`). A path output must be absolute,
-  exist and hold no newline.
+  exist and hold no newline. Its real path (every symlink and `..` resolved) must lie in the launch's worktree, its run
+  folder, `AW_DIR` or `<state>/bugfix/<slug>` (the four places a skill writes); a box with no sandbox checks none.
 - **Fact keys** are derived, `fact:<block id in camelCase><Output capitalised>`: `fact:reviewFindings`,
   `fact:bugFixOrchestratorPr`. They must be unique across all manifests and at most 64 characters.
 - **`pushes: true`** pins the skill folder's hash: editing any file in it needs a re-approval before the run finishes
@@ -93,7 +94,7 @@ skill that also wrote an unmapped `status` is still a waiting row.
 | Not valid JSON | Waiting on you, with the parse error on the row | SND-SKILL-001 |
 | `skill` names another skill | Waiting on you, "the result came from <other>" | SND-SKILL-002 |
 | A verdict missing from the map | `step.failed` | SND-SKILL-003 |
-| A mapped output missing, or a path output that is relative, missing on disk or holds a newline | `step.failed` | SND-SKILL-004 |
+| A mapped output missing, or a path output that is relative, outside the launch's folders, missing on disk or holds a newline | `step.failed` | SND-SKILL-004 |
 | (before launch) `requires.yaml` names a bin, MCP server, skill or agent the agent home lacks | `step.failed` before any session starts, naming each | SND-SKILL-005 |
 | (at the start) a `pr` input that is not a PR number or a link to one | `step.failed` before launch | SND-SKILL-006 |
 | (before launch) a link or `owner/repo#n` names a repository that isn't the checkout's `origin`, or `origin` can't be read | `step.failed` before any forge lookup or fetch, naming the PR's repository. A bare number is scoped to the checkout's `origin` | SND-SKILL-006 |

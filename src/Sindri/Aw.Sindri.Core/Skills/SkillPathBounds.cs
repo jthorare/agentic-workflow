@@ -14,5 +14,10 @@ public sealed class SkillPathBounds(IReadOnlyList<string> folders, Func<string, 
     /// <summary>Whether the real path of a file is one of the real folders, or lies under one.</summary>
     /// <param name="path">An absolute path.</param>
     /// <returns>True when it does.</returns>
-    public bool Allows(string path) => Folders.Count >= 0 && path.Length > 0;
+    public bool Allows(string path) =>
+        RealPath(path) is { } real && Folders.Any(folder => RealPath(folder) is { } root && Under(real, root));
+
+    // why: the separator keeps a sibling whose name only starts with the folder's ('run-2' beside 'run') outside
+    private static bool Under(string path, string folder) =>
+        string.Equals(path, folder, StringComparison.Ordinal) || path.StartsWith(folder.TrimEnd('/') + "/", StringComparison.Ordinal);
 }

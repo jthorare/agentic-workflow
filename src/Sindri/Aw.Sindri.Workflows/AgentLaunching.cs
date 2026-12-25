@@ -82,7 +82,7 @@ internal sealed class AgentLaunching(AgentLaunchWaiting launcher, AgentPlacing p
             case StartedLaunch started:
                 await recorder.Started(request, started, cancellationToken).ConfigureAwait(false);
                 var head = await diff.Head(request.Worktree!, cancellationToken).ConfigureAwait(false);   // why: RequestFor always names the worktree
-                return new AgentLaunched(request.Worktree, head.IsError ? null : head.Value, Failure: null, request.Step?.Model, canEscalate, Agent: request.Agent.Value, RunDirectory: started.RunDirectory, Skill: SkillWatchOf(request, started));   // a worktree with no HEAD leaves the diff signal unmeasured
+                return new AgentLaunched(request.Worktree, head.IsError ? null : head.Value, Failure: null, request.Step?.Model, canEscalate, Agent: request.Agent.Value, RunDirectory: started.RunDirectory, Skill: await SkillWatchOf(request, started, cancellationToken).ConfigureAwait(false));   // a worktree with no HEAD leaves the diff signal unmeasured
             case FailedLaunch failed:
                 await recorder.Failed(request, failed, cancellationToken).ConfigureAwait(false);
                 return new AgentLaunched(Worktree: null, StartHead: null, AgentLaunchFailures.Of(failed));
@@ -91,11 +91,19 @@ internal sealed class AgentLaunching(AgentLaunchWaiting launcher, AgentPlacing p
         }
     }
 
-    // What the watch of a skill block's session is given: the launch, the block to read its result against and the run directory the result file sits in; null for every other Step.
-    private SkillWatch? SkillWatchOf(LaunchRequest request, StartedLaunch started) =>
-        request.Skill is { } skill
-            ? new SkillWatch(request.Launch.Value, request.Item, skill.Skill, skill.Block, started.RunDirectory ?? request.Worktree ?? request.RepoPath, inputs.Clock.GetUtcNow(), request.Instance?.Value, request.Step?.Ref.State, request.Run?.Number)
-            : null;
+    // What the watch of a skill block's session is given: the launch, the block to read its result against, the run directory the result file sits in and the folders its paths may lie in; null for every other Step.
+    private async ValueTask<SkillWatch?> SkillWatchOf(LaunchRequest request, StartedLaunch started, CancellationToken cancellationToken)
+    {
+        if (request.Skill is not { } skill)
+        {
+            return null;
+        }
+
+        var work = request.Worktree ?? request.RepoPath;
+        var directory = started.RunDirectory ?? work;
+        var folders = inputs.ResultFolders is { } named ? await named.For(request.RepoPath, work, directory, cancellationToken).ConfigureAwait(false) : null;
+        return new SkillWatch(request.Launch.Value, request.Item, skill.Skill, skill.Block, directory, inputs.Clock.GetUtcNow(), request.Instance?.Value, request.Step?.Ref.State, request.Run?.Number) { ResultFolders = folders };
+    }
 
     // The launcher's request: the Step's brief and policy, its pack, and its declared read facts as files (read and scrubbed here); the failure when a fact can't be read.
     private async ValueTask<Result<PreparedLaunch>> Request(AgentLaunchRun run, AgentStepTarget target, string? workspace, CancellationToken cancellationToken)
