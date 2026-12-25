@@ -22,7 +22,9 @@ internal static class CardLabels
 
     internal const string Sent = "Your reply was sent. Look at the agent's terminal to see that it arrived.";
 
-    internal const string Released = "Released. Nothing was sent. If the agent didn't get your last reply, send it again.";
+    internal const string Released = "Released. Sindri has no proof that your last reply arrived. If the agent didn't get it, send it again.";
+
+    internal const string Unlisted = "Sindri no longer lists your last reply, so it was released here or on the computer. Sindri has no proof that it arrived. Look at the agent's terminal before you send it again.";
 
     internal const string ReleaseNoAnswer = "The computer didn't answer, so this phone can't tell whether the reply was released.";
 
@@ -66,10 +68,6 @@ internal static class CardLabels
 
     internal const string FromComputer = "From the computer";
 
-    internal const string Earlier = "Your earlier reply";
-
-    internal const string Foreign = "A reply you took back";
-
     /// <summary>Why a waiting reply wasn't taken back.</summary>
     /// <param name="why">What Sindri says.</param>
     /// <returns>A sentence.</returns>
@@ -106,6 +104,8 @@ internal static class CardLabels
     /// <returns>A sentence.</returns>
     internal static string NotReleased(string why) => why.Split(':')[0] switch
     {
+        // why: Sindri also answers this for a send it won't let this phone release, so nothing is claimed about the reply's fate
+        _ when why == "reply_not_active: no send with that id" => "This reply was not released.",
         "drain_unverified" => "Not released, because Sindri can't tell yet whether the agent's terminal is done with your reply. Try again in a moment.",
         "reply_not_active" => "Nothing to release: Sindri already knows what became of this reply.",
         _ => why,
@@ -119,6 +119,7 @@ internal static class CardLabels
         "stale_target" => "Nothing was sent, because another agent or question took over on this card. Check your text and send it again.",
         "stale_card" => "Nothing was sent, because the card changed in the meantime. Send it again.",
         "target_busy" => "Nothing was sent, because another reply is on its way to the agent. Send yours after it.",
+        "queue_first" => "Nothing was sent, because an earlier message still waits for this agent. Send yours after it.",
         "reply_conflict" => "Nothing was sent, because Sindri knows this reply with another text. Look at the agent's terminal before you send it again.",
         _ when IsRuled(why) => "Sindri refused or released this reply before. Send it again.",
         _ => why,
