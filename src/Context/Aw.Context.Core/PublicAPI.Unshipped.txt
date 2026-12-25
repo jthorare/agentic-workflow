@@ -11683,11 +11683,15 @@ Aw.Context.Core.Linear.LinearIssueFilter.Cycle.get -> Aw.Context.Core.Sources.Ex
 Aw.Context.Core.Linear.LinearIssueFilter.Cycle.init -> void
 Aw.Context.Core.Linear.LinearIssueFilter.Deconstruct(out string? Team, out Aw.Context.Core.Sources.ExternalId? Assignee, out System.Collections.Generic.IReadOnlyList<string!>? StateTypes, out Aw.Context.Core.Sources.ExternalId? Project, out Aw.Context.Core.Sources.ExternalId? Cycle, out int Limit) -> void
 Aw.Context.Core.Linear.LinearIssueFilter.Equals(Aw.Context.Core.Linear.LinearIssueFilter? other) -> bool
+Aw.Context.Core.Linear.LinearIssueFilter.IncludeAssignedToLead.get -> bool
+Aw.Context.Core.Linear.LinearIssueFilter.IncludeAssignedToLead.init -> void
 Aw.Context.Core.Linear.LinearIssueFilter.Limit.get -> int
 Aw.Context.Core.Linear.LinearIssueFilter.Limit.init -> void
 Aw.Context.Core.Linear.LinearIssueFilter.LinearIssueFilter(string? Team = null, Aw.Context.Core.Sources.ExternalId? Assignee = null, System.Collections.Generic.IReadOnlyList<string!>? StateTypes = null, Aw.Context.Core.Sources.ExternalId? Project = null, Aw.Context.Core.Sources.ExternalId? Cycle = null, int Limit = 50) -> void
 Aw.Context.Core.Linear.LinearIssueFilter.Project.get -> Aw.Context.Core.Sources.ExternalId?
 Aw.Context.Core.Linear.LinearIssueFilter.Project.init -> void
+Aw.Context.Core.Linear.LinearIssueFilter.ProjectLead.get -> Aw.Context.Core.Sources.ExternalId?
+Aw.Context.Core.Linear.LinearIssueFilter.ProjectLead.init -> void
 Aw.Context.Core.Linear.LinearIssueFilter.StateTypes.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Context.Core.Linear.LinearIssueFilter.StateTypes.init -> void
 Aw.Context.Core.Linear.LinearIssueFilter.Team.get -> string?

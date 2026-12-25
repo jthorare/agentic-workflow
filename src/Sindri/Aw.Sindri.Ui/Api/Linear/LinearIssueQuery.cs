@@ -11,4 +11,5 @@ namespace Aw.Sindri.Ui.Api.Linear;
 /// <param name="Label">A label id.</param>
 /// <param name="After">The cursor of the page wanted.</param>
 /// <param name="Limit">The page size.</param>
-internal sealed record LinearIssueQuery(string Group, string? Team = null, string? Project = null, string? Cycle = null, string? State = null, string? Assignee = null, int? Priority = null, string? Label = null, string? After = null, int? Limit = null);
+/// <param name="Scope">my-work, assigned, or projects; null omits the parameter.</param>
+internal sealed record LinearIssueQuery(string Group, string? Team = null, string? Project = null, string? Cycle = null, string? State = null, string? Assignee = null, int? Priority = null, string? Label = null, string? After = null, int? Limit = null, string? Scope = null);

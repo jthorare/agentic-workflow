@@ -10,6 +10,8 @@ internal sealed class LinearIssueRowViewModel : ObservableObject
         nameof(Title), nameof(StateName), nameof(AssigneeName), nameof(PriorityText), nameof(PrText), nameof(HasPr), nameof(RunState), nameof(Name),
     ];
 
+    private readonly string _matchReason = string.Empty;
+
     internal LinearIssueRowViewModel(LinearIssueRow row)
     {
         Issue = row;
@@ -38,6 +40,12 @@ internal sealed class LinearIssueRowViewModel : ObservableObject
 
     /// <summary>True when a PR is linked.</summary>
     public bool HasPr => Issue.Pr is not null;
+
+    /// <summary>Why the row matched the active scope; empty when not served.</summary>
+    public string MatchReasonText => _matchReason;
+
+    /// <summary>True when the row carries a match reason to show.</summary>
+    public bool HasMatchReason => _matchReason.Length > 0;
 
     /// <summary>The linked item's state; empty when no item works the issue.</summary>
     public string RunState => Issue.Link?.ItemState ?? string.Empty;

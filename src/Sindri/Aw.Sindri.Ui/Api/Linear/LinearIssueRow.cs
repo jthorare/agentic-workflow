@@ -15,4 +15,8 @@ namespace Aw.Sindri.Ui.Api.Linear;
 /// <param name="UpdatedAt">When Linear last changed it.</param>
 /// <param name="Link">The Sindri item on it, or null.</param>
 /// <param name="Pr">The linked pull request, or null.</param>
-internal sealed record LinearIssueRow(string Key, string Record, string? Url, string Title, LinearTeamRef Team, LinearStateRef State, int Priority, LinearPerson? Assignee, LinearNamedRef? Project, LinearCycleRef? Cycle, IReadOnlyList<LinearLabel> Labels, DateTimeOffset UpdatedAt, LinearItemLink? Link, LinearPrRef? Pr);
+internal sealed record LinearIssueRow(string Key, string Record, string? Url, string Title, LinearTeamRef Team, LinearStateRef State, int Priority, LinearPerson? Assignee, LinearNamedRef? Project, LinearCycleRef? Cycle, IReadOnlyList<LinearLabel> Labels, DateTimeOffset UpdatedAt, LinearItemLink? Link, LinearPrRef? Pr)
+{
+    /// <summary>Which ownership scopes matched this row ('assigned', 'project'); null when not served.</summary>
+    public IReadOnlyList<string>? MatchedBy { get; init; }
+}

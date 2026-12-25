@@ -12,6 +12,7 @@ namespace Aw.Sindri.Testing;
 internal sealed class FakeLinearIssueFacts : ILinearIssueFacts
 {
     private readonly List<(LinearIssueFactsFilter Filter, LinearIssuePosition? After)> _asked = [];
+    private readonly Dictionary<string, HashSet<string>> _ledProjects = new(StringComparer.Ordinal);
     private Result<LinearSourceFacts> _source = new LinearSourceFacts(Connected: true, Viewer: null, new LinearFeedView("ok", LastSyncedAt: null, Code: null, Reread: null));
     private IReadOnlyList<LinearIssueRowView> _issues = [];
     private IReadOnlyList<string>? _visibleTeams;
@@ -49,6 +50,16 @@ internal sealed class FakeLinearIssueFacts : ILinearIssueFacts
         return this;
     }
 
+    /// <summary>Stores the Linear project ids led by <paramref name="leadId"/>.</summary>
+    /// <param name="leadId">The lead's Linear user id.</param>
+    /// <param name="projectIds">The Linear project ids they lead.</param>
+    /// <returns>The same instance.</returns>
+    public FakeLinearIssueFacts WithLedProjects(string leadId, params string[] projectIds)
+    {
+        _ledProjects[leadId] = new HashSet<string>(projectIds, StringComparer.Ordinal);
+        return this;
+    }
+
     /// <summary>Limits the issue reads to these teams, as a session of a repo mapped to them sees only those.</summary>
     /// <param name="teams">Team keys.</param>
     /// <returns>The same instance.</returns>
@@ -78,7 +89,15 @@ internal sealed class FakeLinearIssueFacts : ILinearIssueFacts
     }
 
     /// <inheritdoc/>
-    public ValueTask<Result<LinearSourceFacts>> Source(CancellationToken cancellationToken) => ValueTask.FromResult(_source);
+    public ValueTask<Result<LinearSourceFacts>> Source(CancellationToken cancellationToken)
+    {
+        if (_source.IsSuccess && _source.Value.Viewer is { } viewer && _source.Value.LedProjects.Count == 0 && _ledProjects.TryGetValue(viewer.Id, out var ids))
+        {
+            return ValueTask.FromResult(Results.Success(_source.Value with { LedProjects = [.. ids] }));
+        }
+
+        return ValueTask.FromResult(_source);
+    }
 
     /// <inheritdoc/>
     public ValueTask<Result<LinearIssueFactsPage>> Issues(LinearIssueFactsFilter filter, LinearIssuePosition? after, CancellationToken cancellationToken)
@@ -114,11 +133,17 @@ internal sealed class FakeLinearIssueFacts : ILinearIssueFacts
 
     private bool Visible(LinearIssueRowView issue) => _visibleTeams is null || _visibleTeams.Contains(issue.Team.Key, StringComparer.Ordinal);
 
-    private static bool Narrows(LinearIssueRowView issue, LinearIssueFactsFilter filter) =>
+    private bool Narrows(LinearIssueRowView issue, LinearIssueFactsFilter filter) =>
         (filter.Team is null || string.Equals(issue.Team.Key, filter.Team, StringComparison.Ordinal))
         && (filter.Assignee is null || string.Equals(issue.Assignee?.Id, filter.Assignee, StringComparison.Ordinal))
         && (filter.StateTypes is null || filter.StateTypes.Contains(issue.State.Type, StringComparer.Ordinal))
-        && InProjectAndCycle(issue, filter);
+        && InProjectAndCycle(issue, filter)
+        && MatchesLead(issue, filter);
+
+    private bool MatchesLead(LinearIssueRowView issue, LinearIssueFactsFilter filter) =>
+        filter.ProjectLead is null
+        || (filter.IncludeAssignedToLead && string.Equals(issue.Assignee?.Id, filter.ProjectLead, StringComparison.Ordinal))
+        || (issue.Project is { } p && _ledProjects.TryGetValue(filter.ProjectLead, out var projects) && projects.Contains(p.Id));
 
     private static bool InProjectAndCycle(LinearIssueRowView issue, LinearIssueFactsFilter filter) =>
         (filter.Project is null || string.Equals(issue.Project?.Id, filter.Project, StringComparison.Ordinal))

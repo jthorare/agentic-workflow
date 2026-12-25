@@ -16,4 +16,10 @@ public sealed record LinearIssueFilter(string? Team = null, ExternalId? Assignee
 
     /// <summary>The largest page.</summary>
     public const int MaxLimit = 200;
+
+    /// <summary>A Linear user id whose led projects narrow the list (only issues in a visible project led by this user); combined with <see cref="IncludeAssignedToLead"/> to match issues assigned to them as well.</summary>
+    public ExternalId? ProjectLead { get; init; }
+
+    /// <summary>When true and <see cref="ProjectLead"/> is set, matches issues assigned to <see cref="ProjectLead"/> OR in a visible project they lead.</summary>
+    public bool IncludeAssignedToLead { get; init; }
 }

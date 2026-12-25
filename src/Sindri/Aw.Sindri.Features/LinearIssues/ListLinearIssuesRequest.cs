@@ -10,12 +10,13 @@ namespace Aw.Sindri.Features.LinearIssues;
 /// <param name="Team">A team key; null for every team.</param>
 /// <param name="Project">A project's Linear id.</param>
 /// <param name="Cycle">A cycle's Linear id.</param>
-/// <param name="State">open (the default) or a state's Linear id.</param>
+/// <param name="State">open (the default), all, or a state's Linear id.</param>
 /// <param name="Assignee">A user's Linear id.</param>
 /// <param name="Priority">0 to 4.</param>
 /// <param name="Label">A label's Linear id.</param>
 /// <param name="After">The previous page's next cursor.</param>
 /// <param name="Limit">The page size, 1 to 200; null is 50.</param>
+/// <param name="Scope">my-work (assigned or led projects), assigned, or projects; null keeps the legacy assigned-only behavior.</param>
 internal sealed record ListLinearIssuesRequest(
     string? Group = null,
     string? Team = null,
@@ -26,4 +27,5 @@ internal sealed record ListLinearIssuesRequest(
     string? Priority = null,
     string? Label = null,
     string? After = null,
-    string? Limit = null) : IQuery<ListLinearIssuesResponse>;
+    string? Limit = null,
+    string? Scope = null) : IQuery<ListLinearIssuesResponse>;

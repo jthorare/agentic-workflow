@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Aw.Sindri.Features.LinearIssues;
 
 /// <summary>One issue of the Work page's Linear list (Linear hub spec §3). Title and the names inside are Linear text: fenced for a session.</summary>
@@ -29,4 +31,9 @@ internal sealed record LinearIssueRowView(
     IReadOnlyList<LinearLabelView> Labels,
     DateTimeOffset UpdatedAt,
     LinearItemLinkView? Link,
-    LinearPrView? Pr);
+    LinearPrView? Pr)
+{
+    /// <summary>Which ownership scopes matched this row when queried with a scope ('assigned', 'project'); null when no scope was asked.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? MatchedBy { get; init; }
+}
