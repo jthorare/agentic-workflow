@@ -17,6 +17,11 @@ internal interface IWrapCalls
     /// <returns>Success, or why the control plane refused or was unreachable.</returns>
     public ValueTask<Result<Unit>> Heartbeat(LaunchId launch, LaunchSecret proof, SessionId? session, CancellationToken cancellationToken);
 
+    /// <summary>Whether the control plane recorded in this home answers right now. The record is read each time, so a restarted one is found.</summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>True when it answers with the recorded pid and epoch; another program on its port does not.</returns>
+    public ValueTask<bool> ServeAnswers(CancellationToken cancellationToken);
+
     /// <summary>Says the agent exited.</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="proof">The launch secret.</param>
