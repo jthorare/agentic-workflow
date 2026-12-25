@@ -31,10 +31,10 @@ internal sealed partial class AgentsPageViewModel
     public bool ShowsClearFilters => IsEmpty && IsFiltered && _list is { Sessions.Count: > 0 };
 
     /// <summary>True when the list has no sessions at all (not hidden by filters): offers to start an agent (#4001).</summary>
-    public bool ShowsStartAgent { get; }
+    public bool ShowsStartAgent => IsEmpty && !ShowsClearFilters;
 
     /// <summary>Opens the New agent form from the empty page's button (#4001).</summary>
-    internal void RequestNewAgent() => _ = IsEmpty;
+    internal void RequestNewAgent() => NewAgentRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary>What resumes a recently ended session, for its sheet.</summary>
     /// <param name="reference">The session's ref.</param>

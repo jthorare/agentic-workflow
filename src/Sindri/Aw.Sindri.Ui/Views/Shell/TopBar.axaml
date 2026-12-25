@@ -73,7 +73,7 @@
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Ellipse Classes="nav-dot" VerticalAlignment="Center" />
                   <TextBlock Classes="body-strong nav-label" Text="{Binding Label}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Label}" />
-                  <TextBlock Classes="caption subtle nav-count" Classes.has="{Binding HasCount}" VerticalAlignment="Center" Text="{Binding Count}" AutomationProperties.Name="{Binding Count}" AutomationProperties.AutomationId="{Binding CountAutomationId}" />
+                  <TextBlock Classes="caption subtle nav-count" Classes.has="{Binding HasCount}" Classes.stale="{Binding IsCountStale}" VerticalAlignment="Center" Text="{Binding Count}" ToolTip.Tip="{Binding CountTip}" AutomationProperties.Name="{Binding CountAccessibleName}" AutomationProperties.AutomationId="{Binding CountAutomationId}" />
                 </StackPanel>
               </DataTemplate>
             </ListBox.ItemTemplate>

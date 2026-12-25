@@ -42,7 +42,7 @@ internal static partial class Labels
 
     internal const string ColumnDoing = "What it is doing";
 
-    internal const string ColumnFor = "For";
+    internal const string ColumnFor = "Age";
 
     internal const string RecentlyEnded = "Recently ended";
 

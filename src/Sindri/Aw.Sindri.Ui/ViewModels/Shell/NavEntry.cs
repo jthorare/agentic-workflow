@@ -26,7 +26,7 @@ internal sealed class NavEntry(PageId page, string label, string key, string cou
         get;
         internal set
         {
-            if (field == value)
+            if (string.Equals(field, value, StringComparison.Ordinal))
             {
                 return;
             }
@@ -35,6 +35,8 @@ internal sealed class NavEntry(PageId page, string label, string key, string cou
             OnChanged(nameof(Count));
             OnChanged(nameof(HasCount));
             OnChanged(nameof(AccessibleName));
+            OnChanged(nameof(CountAccessibleName));
+            OnChanged(nameof(CountTip));
         }
     } = count;
 
@@ -45,11 +47,26 @@ internal sealed class NavEntry(PageId page, string label, string key, string cou
     public bool HasCount => Count.Length > 0;
 
     /// <summary>True while the tab's count is the last read from before Sindri stopped (#4001).</summary>
-    public bool IsCountStale { get; }
+    public bool IsCountStale
+    {
+        get;
+        internal set
+        {
+            if (field == value)
+            {
+                return;
+            }
+
+            field = value;
+            OnChanged(nameof(IsCountStale));
+            OnChanged(nameof(CountAccessibleName));
+            OnChanged(nameof(CountTip));
+        }
+    }
 
     /// <summary>The count text's screen-reader name: the count, with "stale" while it is out of date.</summary>
-    public string CountAccessibleName => Count;
+    public string CountAccessibleName => IsCountStale && HasCount ? Labels.StaleCount(Count) : Count;
 
     /// <summary>Tooltip explaining a stale count; null while the count is fresh.</summary>
-    public string? CountTip => IsCountStale ? Labels.StaleCountTip : null;
+    public string? CountTip => IsCountStale && HasCount ? Labels.StaleCountTip : null;
 }
