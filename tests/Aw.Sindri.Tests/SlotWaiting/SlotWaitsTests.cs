@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Infrastructure.Locks;
 
 namespace Aw.Sindri.Tests.SlotWaiting;
@@ -40,7 +41,7 @@ public sealed class SlotWaitsTests
         var locks = Directory.CreateTempSubdirectory("aw-slot-waits-").FullName;
         try
         {
-            Assert.Equal(TimeSpan.Zero, new SlotWaitFiles(Path.Combine(locks, "none")).Waited("/r/wt", _start, _start.AddSeconds(10)));
+            Assert.Equal(TimeSpan.Zero, new SlotWaitFiles(Path.Combine(locks, "none"), new Writers()).Waited("/r/wt", _start, _start.AddSeconds(10)));
         }
         finally
         {
@@ -59,11 +60,19 @@ public sealed class SlotWaitsTests
             File.WriteAllText(Path.Combine(locks, "heavy-wait", "7"), """{"pid":7,"since":"1970-01-12T14:01:40Z","cwd":"/r/wt"}""");
             File.WriteAllText(Path.Combine(locks, "heavy-wait", "8"), "{half");
 
-            Assert.Equal(TimeSpan.FromSeconds(200), new SlotWaitFiles(locks).Waited("/r/wt", _start, _start.AddSeconds(1000)));
+            Assert.Equal(TimeSpan.FromSeconds(200), new SlotWaitFiles(locks, new Writers()).Waited("/r/wt", _start, _start.AddSeconds(1000)));
         }
         finally
         {
             Directory.Delete(locks, recursive: true);
         }
+    }
+
+    // Every writer runs, and started before any wait.
+    private sealed class Writers : IProcessProbe
+    {
+        public LeaseHolder Self() => throw new NotSupportedException();
+
+        public ProcessFacts Facts(int pid) => new(Running: true, DateTimeOffset.UnixEpoch);
     }
 }

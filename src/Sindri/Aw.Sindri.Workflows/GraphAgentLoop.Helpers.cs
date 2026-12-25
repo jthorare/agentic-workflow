@@ -35,7 +35,7 @@ internal sealed partial class GraphAgentLoop
 
     internal static AgentNodeEnding TimedOut(TimeSpan timeout, (TimeSpan Added, TimeSpan Waited) slot = default) =>
         new(Outputs: null, slot.Waited > TimeSpan.Zero
-            ? string.Create(CultureInfo.InvariantCulture, $"timeout: the node ran past its limit of {timeout.TotalSeconds:0} s: {(timeout + slot.Added - slot.Waited).TotalSeconds:0} s worked and {slot.Waited.TotalSeconds:0} s waited for a build slot (time a person held it does not count)")
+            ? string.Create(CultureInfo.InvariantCulture, $"timeout: the node ran past its limit of {timeout.TotalSeconds:0} s: {Math.Max(0, (timeout + slot.Added - slot.Waited).TotalSeconds):0} s worked and {slot.Waited.TotalSeconds:0} s waited for a build slot (time a person held it does not count)")
             : string.Create(CultureInfo.InvariantCulture, $"timeout: the node ran past its limit of {timeout.TotalSeconds:0} s (time a person held it does not count)"));
 
     // At the end of the time limit: what the step's jobs waited for a build slot is given back, at most the limit again, and the deadline moves.
