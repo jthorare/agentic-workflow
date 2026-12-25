@@ -14,6 +14,20 @@ internal static class PhoneCardFixtures
     /// <summary>Nobody knows whether the last reply arrived.</summary>
     internal const string Uncertain = """{"card":{"version":1},"replies":[],"reply":{"availability":"uncertain","pendingReplyId":"6f1c1e0e-0000-4000-8000-000000000001","reason":"Reply may not have been submitted."}}""";
 
+    /// <summary>Two replies wait until the agent runs again.</summary>
+    internal const string Waiting = """{"card":{"version":1},"replies":[],"reply":{"availability":"unavailable","reason":"No agent of this card is running.","waiting":[{"replyId":"w1","note":"The agent is being continued. Your message goes in after that."},{"replyId":"w2","note":"Sindri couldn't start the agent yet. It tries again by itself, and your message stays here until the agent runs."}]}}""";
+
+    /// <summary>A reply waits although the agent takes the next one.</summary>
+    internal const string WaitingReady = """{"card":{"version":1},"replies":[],"reply":{"availability":"ready","route":"terminal","target":"t1","waiting":[{"replyId":"w1","note":"Your message is waiting and goes in when the agent takes it."}]}}""";
+
+    /// <summary>A released reply stands below the box, which holds what was typed since.</summary>
+    /// <param name="talk">The talk of a card whose agent waits in its terminal.</param>
+    internal static void Released(CardTalk talk)
+    {
+        talk.Draft = "And tell me when it is done";
+        talk.Keep("Run every test of the order export again and tell me which of them are still slow");
+    }
+
     /// <summary>The run asks a question.</summary>
     internal const string Question = """{"card":{"version":1},"replies":[],"reply":{"availability":"ready","route":"question","target":"q1","question":"The migration drops a column that two reports still read. Go on?","choices":["Go on","Stop"]}}""";
 
@@ -22,6 +36,14 @@ internal static class PhoneCardFixtures
 
     /// <summary>Sindri didn't take a reply.</summary>
     internal const string Refusal = """{"type":"about:blank","title":"SND-INPUT-001","status":400,"detail":"stale_target: where this reply goes has changed; nothing was sent (fix: read the card again)"}""";
+
+    /// <summary>Sends a reply, which the fixtures' Sindri refuses.</summary>
+    /// <param name="talk">The talk of a card whose agent waits in its terminal.</param>
+    internal static void SendRefused(CardTalk talk)
+    {
+        talk.Draft = "Yes, retry three times and then give up";
+        talk.Send.Execute(parameter: null);
+    }
 
     /// <summary>A card with a title of several lines.</summary>
     internal const string LongCard = """{"card":{"id":"card_3","column":"In Progress","title":"Move every reader of the customer table to the new address column, then drop the old one without stopping the nightly importer","issueKey":"acme/warehouse-reports#1204","primaryPr":"acme/warehouse-reports#1210","version":1},"latestRun":{"runId":"build@1:2","workflow":"build","status":"running","launchSession":"claude-code/snd-2","currentStepTitle":"Move the readers and check each report against last night's numbers","completedSteps":2,"totalSteps":5}}""";
