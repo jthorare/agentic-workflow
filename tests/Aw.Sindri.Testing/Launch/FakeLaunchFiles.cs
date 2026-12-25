@@ -12,6 +12,8 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     public const string DefaultProof = "launch-proof-for-tests";
 
     private readonly Dictionary<LaunchId, string> _open = [];
+
+    private readonly Dictionary<LaunchId, string> _retired = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _turns = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _failed = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _nudged = [];
@@ -190,6 +192,31 @@ public sealed class FakeLaunchFiles : ILaunchFiles
         _open.TryGetValue(launch, out var proof) && string.Equals(proof, secret.Value, StringComparison.Ordinal)
             ? Unit.Value
             : SindriErrors.AuthLaunchSecret.With("the launch secret doesn't match an open launch");
+
+    /// <inheritdoc/>
+    public void Retire(LaunchId launch)
+    {
+        if (_open.TryGetValue(launch, out var proof))
+        {
+            _retired[launch] = proof;
+        }
+    }
+
+    /// <inheritdoc/>
+    public bool VerifyRetired(LaunchId launch, LaunchSecret secret) =>
+        _retired.TryGetValue(launch, out var proof) && string.Equals(proof, secret.Value, StringComparison.Ordinal);
+
+    /// <inheritdoc/>
+    public bool Restore(LaunchId launch)
+    {
+        if (!_retired.Remove(launch, out var proof))
+        {
+            return false;
+        }
+
+        _open[launch] = proof;
+        return true;
+    }
 
     /// <inheritdoc/>
     public void Forget(LaunchId launch)

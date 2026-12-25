@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Infrastructure.Sandbox;
 
@@ -82,6 +83,7 @@ internal sealed partial class LaunchFileStore
         var stale = new Staleness(now, olderThan, live);
         return SweepOwned(options.SecretsDirectory, "*.secret", stale)
             + SweepOwned(options.SecretsDirectory, "*.hash", stale)
+            + SweepOwned(options.SecretsDirectory, "*.lost", stale with { OlderThan = LaunchRules.Lease })   // why: a serve restart must not take the hash a lost agent can still come back with
             + SweepOwned(options.PolicyDirectory, "LCH-*.settings.json", stale)
             + SweepOwned(options.PolicyDirectory, "LCH-*.cursor-path", stale, CursorPolicyFile.DeleteSidecar);   // a cursor-config launch whose host died: its cli.json goes with its sidecar, or the reused worktree refuses every later cursor Step
     }
