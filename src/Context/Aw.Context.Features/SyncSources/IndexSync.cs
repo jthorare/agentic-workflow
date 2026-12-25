@@ -178,8 +178,8 @@ internal sealed class IndexSync(RecordFeedSync feeds, IRecordStore store, IScrub
             return resolved.Error;
         }
 
-        // why: the feed catalog gives a Linear feed exactly when the profile names Linear and a repo is in scope; asking it would build the other feeds too, and each of those looks up its sign-in
-        if (resolved.Value.Settings.Linear is null || resolved.Value.Repos.Count == 0)
+        // why: the catalog's own rule for a Linear feed; asking the catalog would build the other feeds too, and each of those looks up its sign-in
+        if (resolved.Value.Settings.LinearFeeds(resolved.Value.Repos.Count) is null)
         {
             return Results.Success<SourceProgress?>(value: null);
         }

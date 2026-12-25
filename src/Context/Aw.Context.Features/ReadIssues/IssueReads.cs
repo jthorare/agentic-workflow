@@ -18,7 +18,6 @@ namespace Aw.Context.Features.ReadIssues;
 /// <param name="lookups">The pickers' lists; a host that wired none has none to read.</param>
 internal sealed class IssueReads(ILinearIssueStore issues, ISourceIdentityStore identities, IRecordStore records, ILinearLookupStore? lookups = null)
 {
-    private const string UserPrefix = "linear:user/";
 
     public async ValueTask<Result<LinearIssuePage>> List(LinearIssueFilter filter, LinearIssueCursor? after, ContextScope scope, CancellationToken cancellationToken)
     {
@@ -112,7 +111,7 @@ internal sealed class IssueReads(ILinearIssueStore issues, ISourceIdentityStore 
     public async ValueTask<Result<UserRef?>> Viewer(CancellationToken cancellationToken)
     {
         var identity = await identities.Read(LinearSourceIds.Identity, cancellationToken).ConfigureAwait(false);
-        return identity.Map(static i => i is { } known ? new UserRef(ExternalId.From(known.UserRef.StartsWith(UserPrefix, StringComparison.Ordinal) ? known.UserRef[UserPrefix.Length..] : known.UserRef), known.Name) : (UserRef?)null);
+        return identity.Map(static i => i is { } known ? new UserRef(LinearSourceIds.UserId(known.UserRef), known.Name) : (UserRef?)null);
     }
 
     // why: the rule of the projects read (live, not withheld, its own audience allowed), so a title is never shown that the Projects page would hide

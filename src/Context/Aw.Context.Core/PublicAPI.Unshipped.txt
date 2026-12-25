@@ -12962,3 +12962,5 @@ static Aw.Context.Core.Linear.LinearAssignedIssue.operator ==(Aw.Context.Core.Li
 static Aw.Context.Core.Linear.LinearAssignmentSet.operator !=(Aw.Context.Core.Linear.LinearAssignmentSet? left, Aw.Context.Core.Linear.LinearAssignmentSet? right) -> bool
 static Aw.Context.Core.Linear.LinearAssignmentSet.operator ==(Aw.Context.Core.Linear.LinearAssignmentSet? left, Aw.Context.Core.Linear.LinearAssignmentSet? right) -> bool
 static readonly Aw.Context.Core.ContextErrors.MapKeySecret -> Aw.Kernel.ErrorDefinition!
+Aw.Context.Core.Engine.ContextSettings.LinearFeeds(int repos) -> Aw.Context.Core.Linear.LinearSettings?
+static Aw.Context.Core.Linear.LinearSourceIds.UserId(string! reference) -> Aw.Context.Core.Sources.ExternalId
