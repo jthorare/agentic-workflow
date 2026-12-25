@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Sindri.Ui.Api.Reviews;
 
 namespace Aw.Sindri.Ui.ViewModels;
@@ -23,5 +24,5 @@ internal static partial class Labels
     };
 
     private static string Took(ReviewRerun answer) =>
-        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"GitHub is running {answer.Accepted} of {answer.Asked} failed checks again.");
+        string.Create(CultureInfo.InvariantCulture, $"GitHub is running {answer.Accepted} of {answer.Asked} failed checks again.");
 }
