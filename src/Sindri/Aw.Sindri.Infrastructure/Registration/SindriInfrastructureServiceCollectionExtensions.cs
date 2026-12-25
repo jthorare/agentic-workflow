@@ -207,6 +207,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<ICommandOrigins, LedgerCommandOrigins>()   // engine P4 unit (d): the bridge's causation route
             .AddRecipeAdapters(environment)
             .AddSingleton<IChallenges, ProcessChallenges>()
+            .AddSingleton<ISlotWaits>(static sp => new SlotWaitFiles(Path.GetDirectoryName(sp.GetRequiredService<HeavyLockSettings>().Path)!))
             .AddSingleton(sp => HeavyLockSettings.Read(environment, sp.GetRequiredService<SindriSettings>().StateDirectory))
             .AddSingleton<IHeavySlots, DirectoryHeavySlots>()
             .AddToolkitInfrastructure(environment).AddTunnelInfrastructure(environment).AddSingleton<IProposalStore, SqliteProposalStore>()   // issue 3787: the evolve proposals in the ledger

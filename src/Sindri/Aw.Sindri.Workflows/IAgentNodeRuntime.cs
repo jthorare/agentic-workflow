@@ -52,6 +52,8 @@ internal interface IAgentNodeRuntime
     /// <param name="node">The node run.</param>
     /// <param name="cancellationToken">Cancels the launch.</param>
     /// <returns>The outcome and what the result watch needs.</returns>
+    public Task<TimeSpan> SlotWaited(AgentSlotWait ask, CancellationToken cancellationToken);
+
     public Task<SkillNodeLaunched> LaunchSkill(AgentNodeRef node, CancellationToken cancellationToken);
 
     /// <summary>Waits for a 'run_skill' session's finished result, a block-author bug or the session's end, reading the result file at each settled turn end (#4915).</summary>

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Temporalio.Exceptions;
 using Temporalio.Workflows;
@@ -32,8 +33,29 @@ internal sealed partial class GraphAgentLoop
         : state.EndedAs == AgentSessionEnd.Limit ? $"limit: the sandbox killed the session ({state.Limit?.Detail})"
         : null;
 
-    internal static AgentNodeEnding TimedOut(TimeSpan timeout) =>
-        new(Outputs: null, string.Create(CultureInfo.InvariantCulture, $"timeout: the node ran past its limit of {timeout.TotalSeconds:0} s (time a person held it does not count)"));
+    internal static AgentNodeEnding TimedOut(TimeSpan timeout, (TimeSpan Added, TimeSpan Waited) slot = default) =>
+        new(Outputs: null, slot.Waited > TimeSpan.Zero
+            ? string.Create(CultureInfo.InvariantCulture, $"timeout: the node ran past its limit of {timeout.TotalSeconds:0} s: {(timeout + slot.Added - slot.Waited).TotalSeconds:0} s worked and {slot.Waited.TotalSeconds:0} s waited for a build slot (time a person held it does not count)")
+            : string.Create(CultureInfo.InvariantCulture, $"timeout: the node ran past its limit of {timeout.TotalSeconds:0} s (time a person held it does not count)"));
+
+    // At the end of the time limit: what the step's jobs waited for a build slot is given back, at most the limit again, and the deadline moves.
+    private static async Task<TimeSpan> ForSlotWait(AgentWait wait, TimeSpan timeout, Session session)
+    {
+        if (wait.Since is not { } since || session.Launched.Worktree is not { } worktree || !Workflow.Patched("graph-slot-wait-1"))
+        {
+            return TimeSpan.Zero;
+        }
+
+        var waited = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.SlotWaitedAsync(new AgentSlotWait(worktree, since, new DateTimeOffset(Workflow.UtcNow))), _agentRead).ConfigureAwait(true);
+        var extra = SlotWaits.Extra(waited, timeout, wait.SlotWait.Added);
+        wait.SlotWait = (wait.SlotWait.Added + extra, waited);
+        if (extra > TimeSpan.Zero)
+        {
+            await session.Events.MoveDeadline(new DateTimeOffset(Workflow.UtcNow) + extra).ConfigureAwait(true);
+        }
+
+        return extra;
+    }
 
     // The watch ends by its own cancel or by the session's end; either way its outcome was read already or is not wanted, so a cancelled or failed watch is not an error here.
     private static async Task Observe(Task watch)
