@@ -60,6 +60,7 @@ internal static partial class BoardPipeline
         {
             AddRevision(nodes, edges);
             AddTimeout(nodes, edges);
+            AddNothingToDo(nodes, edges);
         }
 
         return new JsonObject { ["version"] = 1, ["name"] = kind, ["nodes"] = nodes, ["edges"] = edges }.ToJsonString();
@@ -151,6 +152,19 @@ internal static partial class BoardPipeline
         edges.Add((JsonNode)new JsonObject { ["from"] = "approved", ["output"] = "false", ["to"] = "revise" });
         edges.Add((JsonNode)new JsonObject { ["from"] = "revise", ["output"] = "true", ["to"] = "replan" });
         edges.Add((JsonNode)new JsonObject { ["from"] = "replan", ["to"] = "revised" });
+    }
+
+    // why: a run that skips every agent step succeeds, and without this note nobody learns why nothing happened (#6346).
+    private static void AddNothingToDo(JsonArray nodes, JsonArray edges)
+    {
+        nodes.Add((JsonNode)new JsonObject
+        {
+            ["id"] = "idle",
+            ["type"] = "notify",
+            ["title"] = "Say why nothing was done",
+            ["config"] = new JsonObject { ["title"] = "Card {{card.cardId}} v{{card.version}}: nothing to do", ["body"] = "{{route.result.reason}}" },
+        });
+        edges.Add((JsonNode)new JsonObject { ["from"] = "act", ["output"] = "false", ["to"] = "idle" });
     }
 
     // why: without this edge the run ended in silence a day later and the owner never learned the plan had lapsed.
