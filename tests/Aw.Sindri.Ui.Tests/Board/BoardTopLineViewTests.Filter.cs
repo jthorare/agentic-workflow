@@ -30,7 +30,10 @@ public sealed partial class BoardTopLineViewTests
 
             _ = menu.Focus();
             Settle(window);
-            Assert.False(box.IsEffectivelyVisible, "an empty box goes again");
+            Assert.True(box.IsEffectivelyVisible, "leaving the box moves nothing, so a press on the line lands");
+            window.Width = 990;
+            Settle(window);
+            Assert.False(box.IsEffectivelyVisible, "an empty box goes at the next refit");
 
             entry.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             Settle(window);

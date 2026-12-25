@@ -28,17 +28,6 @@ internal sealed partial class BoardView
     private void WireTopLine()
     {
         BoardStrip.SizeChanged += (_, _) => FitTopLine();
-
-        // why: an empty box that was only here to be typed in goes again; the box's own menu takes the focus and leaves it
-        BoardFilterBox.LostFocus += (_, _) => Dispatcher.UIThread.Post(
-            () =>
-            {
-                if (BoardFilterBox.ContextFlyout?.IsOpen != true)
-                {
-                    FitTopLine();
-                }
-            },
-            DispatcherPriority.Loaded);
         IgnoreRepeatsOfTheEnterThatPressed();
         BoardUrgentButton.AddHandler(PointerPressedEvent, (_, _) => _pressed = Hub?.FirstWaiting, RoutingStrategies.Tunnel);
         BoardUrgentButton.AddHandler(
