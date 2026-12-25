@@ -23,6 +23,15 @@ internal static partial class Labels
     /// <summary>The target list's heading.</summary>
     internal const string WfEditPickTarget = "Connect the selected step to:";
 
+    /// <summary>The picker's line on a workflow that has a trigger.</summary>
+    internal const string WfEditReplaceTrigger = "A workflow has one trigger. Picking a trigger replaces it.";
+
+    /// <summary>The exit list's heading.</summary>
+    internal const string WfEditPickExit = "Leave the selected step by which exit?";
+
+    /// <summary>The exit a step takes when none is named.</summary>
+    internal const string WfEditUsualExit = "The usual one";
+
     /// <summary>The remove confirm's yes.</summary>
     internal const string WfEditConfirmYes = "Remove step";
 

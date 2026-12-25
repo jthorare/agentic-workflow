@@ -10,10 +10,14 @@ internal sealed partial class OpsEditor
     private PendingStep? _pending;
 
     // A step the person is filling in: nothing of it exists on the server until Save sends the add_node.
-    private sealed record PendingStep(string Id, string Type, string? After);
+    // Replaces holds the block's title when the step takes an existing node's place (the trigger), else null.
+    private sealed record PendingStep(string Id, string Type, string? After, string? Exit, string? Replaces);
 
     /// <summary>True while the form is for a step that does not exist yet.</summary>
     internal bool HasPendingStep => _pending is not null;
+
+    /// <summary>True when the step being filled in takes the old trigger's place.</summary>
+    internal bool ReplacesTrigger => _pending?.Replaces is not null;
 
     /// <summary>True when every required field of the form has text.</summary>
     internal bool RequiredFilled => Fields.All(f => !f.IsRequired || !string.IsNullOrWhiteSpace(f.Text));
@@ -25,10 +29,12 @@ internal sealed partial class OpsEditor
     /// <param name="block">The block picked.</param>
     /// <param name="id">The id the new node gets.</param>
     /// <param name="after">The node the new one follows, or null for none.</param>
-    internal void BeginNewStep(WorkflowBlock block, string id, string? after)
+    /// <param name="exit">The exit it follows that node by, or null for the usual one.</param>
+    internal void BeginNewStep(WorkflowBlock block, string id, string? after, string? exit = null)
     {
         ClearRefusal();   // a refusal belongs to the save that caused it: the new step's sheet opens without it (#3999)
-        _pending = new PendingStep(id, block.Type, after);
+        var replaces = block.IsTrigger && Nodes.Any(n => string.Equals(n.Id, id, StringComparison.Ordinal));   // why: a new step's id is free, so a taken one is the trigger to replace
+        _pending = new PendingStep(id, block.Type, after, exit, replaces ? block.Title : null);
         Fields.Clear();
         var example = block.ExampleConfig ?? default;   // the block's example settings: only ever a hint, never a value, so Save can't send a title nobody typed ("Drifted" before #4330, #4272)
         var steps = Upstream(after);   // the validator lets a step read only steps upstream of it (GRAPH-REF-003 a missing one, GRAPH-REF-001 one that runs later)
@@ -41,7 +47,7 @@ internal sealed partial class OpsEditor
             AddWatched(form);
         }
 
-        NodeHeading = Labels.WfEditorNewStep(block.Title);
+        NodeHeading = replaces ? Labels.WfEditorReplaceTrigger(block.Title) : Labels.WfEditorNewStep(block.Title);
         NodeIdLine = string.Empty;   // a new step has no id until it is saved
         AdvancedOpen = false;   // a new Code step gets the code box and a shut Advanced group, like an existing one (#3682)
         OnChanged(nameof(HasAdvancedFields));
@@ -172,15 +178,25 @@ internal sealed partial class OpsEditor
             return false;
         }
 
-        var add = new JsonObject { ["op"] = "add_node", ["id"] = step.Id, ["type"] = step.Type };
+        var add = step.Replaces is { } title
+            ? new JsonObject { ["op"] = "replace_node", ["node"] = step.Id, ["type"] = step.Type, ["title"] = title }   // why: with no title the node keeps the old trigger's
+            : new JsonObject { ["op"] = "add_node", ["id"] = step.Id, ["type"] = step.Type };
         if (config.Count > 0)
         {
             add["config"] = config;
         }
 
-        var ops = step.After is null
-            ? new JsonArray((JsonNode)add)
-            : new JsonArray(add, new JsonObject { ["op"] = "connect", ["from"] = step.After, ["to"] = step.Id });
+        var ops = new JsonArray((JsonNode)add);
+        if (step.After is not null)
+        {
+            var connect = new JsonObject { ["op"] = "connect", ["from"] = step.After, ["to"] = step.Id };
+            if (step.Exit is not null)
+            {
+                connect["output"] = step.Exit;
+            }
+
+            ops.Add((JsonNode)connect);
+        }
         return await Send(ops, cancellationToken).ConfigureAwait(true);
     }
 }
