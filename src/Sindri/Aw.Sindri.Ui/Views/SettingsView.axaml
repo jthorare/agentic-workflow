@@ -151,6 +151,30 @@
           <Border Height="1" Background="{DynamicResource Brush.Hairline}" />
         </StackPanel>
 
+        <!-- Theme: Dark, Light or System (#6112). -->
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.MD}">
+          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}" MinHeight="24" VerticalAlignment="Center">
+            <TextBlock x:Name="ThemeText" Classes="body-strong" VerticalAlignment="Center" Text="{Binding ThemeLabel}"
+                       AutomationProperties.Name="{Binding ThemeLabel}" />
+            <Border x:Name="ThemeChanged" Classes="status-chip" IsVisible="{Binding ThemeChanged}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+              <TextBlock Text="{Binding ChangedMark}" />
+            </Border>
+            <Button x:Name="ThemeReset" Classes="reset" Content="{Binding ResetLabel}" Click="OnResetTheme" IsVisible="{Binding ThemeChanged}" VerticalAlignment="Center"
+                    AutomationProperties.Name="{Binding ResetThemeName}" />
+          </StackPanel>
+          <StackPanel x:Name="ThemeSwitch" Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.XXS}" VerticalAlignment="Center"
+                      AutomationProperties.Name="{Binding ThemeName}">
+            <Button x:Name="ThemeDarkButton" Classes="segment" Classes.selected="{Binding IsDarkTheme}" Content="{Binding DarkThemeLabel}" Click="OnThemeDark"
+                    AutomationProperties.Name="{Binding DarkThemeLabel}" />
+            <Button x:Name="ThemeLightButton" Classes="segment" Classes.selected="{Binding IsLightTheme}" Content="{Binding LightThemeLabel}" Click="OnThemeLight"
+                    AutomationProperties.Name="{Binding LightThemeLabel}" />
+            <Button x:Name="ThemeSystemButton" Classes="segment" Classes.selected="{Binding IsSystemTheme}" Content="{Binding SystemThemeLabel}" Click="OnThemeSystem"
+                    AutomationProperties.Name="{Binding SystemThemeLabel}" />
+          </StackPanel>
+        </Grid>
+
+        <Border Height="1" Background="{DynamicResource Brush.Hairline}" />
+
         <!-- Reduce motion: the switch, and a note while the OS already reduces motion (§11.4). -->
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.MD}">
           <StackPanel VerticalAlignment="Center" Spacing="{StaticResource Space.XXS}">

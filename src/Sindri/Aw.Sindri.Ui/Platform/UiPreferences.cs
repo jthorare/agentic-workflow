@@ -30,7 +30,8 @@ namespace Aw.Sindri.Ui.Platform;
 /// <param name="ReviewsChat">The review chat pane's width and the custom buttons of the review bar (#5525 R3). Null reads as the defaults.</param>
 /// <param name="ReviewsSeenHeads">Per PR ("owner/name#N"), the head commit the viewer last opened (#5525 R2): a PR whose head differs is flagged updated. At most <see cref="MaxSeenHeads"/>, the newest last. Null reads as none.</param>
 /// <param name="TourDone">True once the first-run tour was completed or skipped (#6111).</param>
-internal sealed record UiPreferences(
+/// <param name="Theme">The colour theme: <see cref="ThemeDark"/>, <see cref="ThemeLight"/> or <see cref="ThemeSystem"/> (#6112).</param>
+internal sealed partial record UiPreferences(
     int Version,
     WindowBounds? Window,
     double SheetWidth,
@@ -55,7 +56,8 @@ internal sealed record UiPreferences(
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ReviewsViewed = null,
     IReadOnlyDictionary<string, string>? ReviewsSeenHeads = null,
     ReviewChatPrefs? ReviewsChat = null,
-    bool TourDone = false)
+    bool TourDone = false,
+    string Theme = UiPreferences.ThemeDark)
 {
     /// <summary>The most PRs whose Viewed files are kept (the oldest go first).</summary>
     internal const int MaxViewedPulls = 200;
@@ -178,7 +180,8 @@ internal sealed record UiPreferences(
         ClampViewed(ReviewsViewed),
         ClampSeenHeads(ReviewsSeenHeads),
         (ReviewsChat ?? new ReviewChatPrefs()).Clamp(),
-        TourDone);
+        TourDone,
+        ClampTheme(Theme));
 
     private static WindowBounds? ClampWindow(WindowBounds? window) =>
         window is { } w && double.IsFinite(w.X) && double.IsFinite(w.Y) && double.IsFinite(w.Width) && double.IsFinite(w.Height)
@@ -254,6 +257,7 @@ internal sealed record UiPreferences(
         && BoardHubEnabled == other.BoardHubEnabled && string.Equals(WorkLayout, other.WorkLayout, StringComparison.Ordinal)
         && WallViewEnabled == other.WallViewEnabled && string.Equals(WallDisplayMode, other.WallDisplayMode, StringComparison.Ordinal)
         && TourDone == other.TourDone
+        && string.Equals(Theme, other.Theme, StringComparison.Ordinal)
         && SameReviews(other);
 
     private bool SameReviews(UiPreferences other) => SameQueue(other) && SameViewing(other);
