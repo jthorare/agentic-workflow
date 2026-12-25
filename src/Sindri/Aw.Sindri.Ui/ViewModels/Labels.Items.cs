@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Globalization;
+using Aw.Sindri.Ui.Api;
 
 namespace Aw.Sindri.Ui.ViewModels;
 
@@ -210,4 +211,19 @@ internal static partial class Labels
     /// <param name="age">The age as the rows show it ("2h 56m").</param>
     /// <returns>"Running for 2h 56m".</returns>
     internal static string StatusFor(string state, string age) => state + " for " + age;
+
+    /// <summary>The Queue page when its first read failed: plain words with no raw code.</summary>
+    /// <param name="code">The served failure code.</param>
+    /// <param name="detail">The served failure message.</param>
+    /// <returns>The sentence. A views-behind refusal gets the app's own words: its served detail can hold a command and a raw code.</returns>
+    internal static string QueueFailed(string code, string detail)
+    {
+        const string lead = "Couldn't load the queue.";
+        if (string.Equals(code, SindriApiClient.ViewsBehind, StringComparison.Ordinal))
+        {
+            return lead + " Sindri's views are behind.";
+        }
+
+        return string.IsNullOrWhiteSpace(detail) ? lead : lead + " " + Capitalised(detail);
+    }
 }
