@@ -1004,6 +1004,10 @@ Two list pages whose rows and actions are what the `connection_*` and `memory_*`
 
 **Tests.** Unit: `tests/Aw.Sindri.Ui.Tests/Connections/` (page, add form, sheet, shell wiring), `Memory/` (page, view), `Api/ConnectionsClientTests`, `Api/MemoryClientTests`. Integration: `Views/ConnectionsFramesTests`, `Views/MemoryFramesTests` (Frames.Tests), `ConnectionsApiGoldenTests`, `MemoriesApiGoldenTests` (Sindri.Tests).
 
+## Projects: sheet links and grouped PRs (#2971)
+
+Opening a project row opens `ProjectSheetView` (`ViewModels/Projects/ProjectSheetViewModel.Counts.cs`, `Views/Projects/ProjectSheetView.axaml`). When `Truth` carries items, the sheet shows `done/total items done` under the issue count. Its open PRs are grouped in `ProjectRows.PrStateOrder` (`CI red`, `Waiting on review`, `CI not checked`, `Ready`, `Draft`) and patched in place (`Patch.To`) across refreshes so unchanged rows keep focus. The issue count links to Work → Linear filtered to that project (`LinearWorkViewModel.FilterByProject`) for Linear-led projects, or opens the project's Linear link for attached projects, and is plain text while counting. The PR count opens the first PR the grouped list shows on Reviews (falling back to the first repo's pull list), and each PR row opens its own review page.
+
 ## Phone: the screens over the ssh link
 
 `src/Sindri/Aw.Sindri.Ui.Phone` holds the phone's screens. A head shows `PhoneApp`'s view in its single-view lifetime. `src/Sindri/Aw.Sindri.Ui.iOS.Host` is the iPhone head. It builds with Xcode 27.1 and runs in the iPhone Duo simulator. No real phone has run it yet. The layout rules are in `.agents/rules/iphone-duo.md`.
