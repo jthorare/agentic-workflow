@@ -112,11 +112,11 @@
   <Style Selector="Border.item-row TextBlock.raw">
     <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
   </Style>
-  <!-- The All / Running segments. -->
+  <!-- The All / Running segments; MinHeight lets the button grow with the 1.3 text size instead of clipping descenders (#2817). -->
   <Style Selector="Button.segment">
     <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
     <Setter Property="Padding" Value="12,4" />
-    <Setter Property="Height" Value="28" />
+    <Setter Property="MinHeight" Value="28" />
   </Style>
   <Style Selector="Button.segment.selected">
     <Setter Property="Background" Value="{DynamicResource Brush.Surface3}" />
