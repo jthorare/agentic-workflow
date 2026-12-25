@@ -2,11 +2,12 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Instructions;
 
 namespace Aw.Sindri.Features.WakeCardAgent;
 
 /// <summary>The plain brief until the work team's own: the Mate reads the card and its pull request and writes nothing. The card's title stays out of the instructions, since it is untrusted text.</summary>
-internal sealed class DefaultCardMateBrief(IBoardCards cards) : ICardMateBrief
+internal sealed class DefaultCardMateBrief(IBoardCards cards, IStandingInstructions? standing = null) : ICardMateBrief
 {
     private static readonly string[] _tools = ["board_card_get"];
 
@@ -19,10 +20,19 @@ internal sealed class DefaultCardMateBrief(IBoardCards cards) : ICardMateBrief
             return read.Error;
         }
 
-        return read.Value is null
-            ? SindriErrors.CardNotFound.With($"No card {card.Value}")
-            : new CardMateBrief(
-                $"You are the agent of board card {card.Value}. Read the card with board_card_get, and its pull request. Write nothing: no file change, commit, push or comment.",
-                cause.Text, _tools, Worktree: null, AllowPush: false, Provider: null, Model: null);
+        if (read.Value is not { } found)
+        {
+            return SindriErrors.CardNotFound.With($"No card {card.Value}");
+        }
+
+        var texts = standing is null ? Results.Success(StandingTexts.None) : await standing.Read(found.Card.Board, cancellationToken).ConfigureAwait(false);
+        if (texts.IsError)
+        {
+            return texts.Error;
+        }
+
+        return new CardMateBrief(
+            texts.Value.Appended($"You are the agent of board card {card.Value}. Read the card with board_card_get, and its pull request. Write nothing: no file change, commit, push or comment."),
+            cause.Text, _tools, Worktree: null, AllowPush: false, Provider: null, Model: null);
     }
 }
