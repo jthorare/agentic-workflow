@@ -11,6 +11,15 @@ internal static partial class Labels
     /// <returns>The detail and the code.</returns>
     internal static string InstanceRefused(Error error) => $"{Capitalised(UntrustedText.Block(error.Message))} · {error.Code}";
 
+    /// <summary>A refusal or failure in plain words, with no raw error code.</summary>
+    /// <param name="error">The failure.</param>
+    /// <returns>The detail sentence alone, cleaned as untrusted text.</returns>
+    internal static string PlainRefusal(Error error)
+    {
+        var text = UntrustedText.Block(error.Message);
+        return string.IsNullOrWhiteSpace(text) ? "Something went wrong." : Capitalised(text);
+    }
+
     /// <summary>A sentence with its first letter upper-case, so a reason reads right after a lead like "Couldn't create the workflow." Only a plain first word (letters only, up to the first space) changes.</summary>
     /// <param name="text">The sentence.</param>
     /// <returns>"no run 'x'" becomes "No run 'x'"; unchanged when the first word holds anything but letters: "review.login is ...", "workflow:triage ...", "gh_token ...", "gh-2550 ...", "'docs' ...", "v2 ...", "2 runs ...".</returns>

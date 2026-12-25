@@ -47,7 +47,7 @@ internal static partial class Labels
     internal const string MemoryNameNeeded = "Give the store a name first.";
 
     /// <summary>A create that failed: the reason follows.</summary>
-    internal static string MemoryCreateFailed(Error error) => "Couldn't create the store. " + InstanceRefused(error);
+    internal static string MemoryCreateFailed(Error error) => "Couldn't create the store. " + PlainRefusal(error);
 
     /// <summary>The control that opens a store.</summary>
     internal const string MemoryOpen = "Open";
@@ -92,7 +92,7 @@ internal static partial class Labels
     internal static string MemoryFound(int count) => Facts(count) + " found";
 
     /// <summary>A search that failed: the reason follows.</summary>
-    internal static string MemorySearchFailed(Error error) => "Couldn't search the store. " + InstanceRefused(error);
+    internal static string MemorySearchFailed(Error error) => "Couldn't search the store. " + PlainRefusal(error);
 
     /// <summary>The write form's heading.</summary>
     internal const string MemoryWriteHeading = "Write a fact";

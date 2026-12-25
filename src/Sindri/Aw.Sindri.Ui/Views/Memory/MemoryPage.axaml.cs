@@ -18,6 +18,8 @@ internal sealed partial class MemoryPage : UserControl
     private static T? Context<T>(object? sender)
         where T : class => (sender as StyledElement)?.DataContext as T;
 
+    private void OnRestart(object? sender, RoutedEventArgs e) => (DataContext as MemoryPageViewModel)?.Restart.Request();
+
 #pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
     private async void OnRetry(object? sender, RoutedEventArgs e)
     {
