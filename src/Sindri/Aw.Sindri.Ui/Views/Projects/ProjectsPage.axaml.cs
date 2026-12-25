@@ -84,10 +84,10 @@ internal sealed partial class ProjectsPage : UserControl
         }
     }
 
-    // Focus on a row's frame makes it the row the keys act on.
+    // Focus on a row's frame or a control inside it makes that row the one the keys act on.
     private void OnRowFocused(object? sender, RoutedEventArgs e)
     {
-        if (e.Source is Border { DataContext: ProjectCardViewModel card } frame && string.Equals(frame.Name, "ProjectRowFrame", StringComparison.Ordinal) && DataContext is ProjectsPageViewModel page)
+        if (RowFrameOf(e.Source as Visual) is { DataContext: ProjectCardViewModel card } && DataContext is ProjectsPageViewModel page)
         {
             _ = page.Select(card.Id);
         }
@@ -105,6 +105,11 @@ internal sealed partial class ProjectsPage : UserControl
         if (e.Key == Key.Enter && !ReferenceEquals(e.Source, frame))
         {
             return;
+        }
+
+        if (frame.DataContext is ProjectCardViewModel card)
+        {
+            _ = page.Select(card.Id);
         }
 
         e.Handled = PressRowKey(page, frame, e.Key);

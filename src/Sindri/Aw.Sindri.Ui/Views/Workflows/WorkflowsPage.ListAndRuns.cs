@@ -1,6 +1,8 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Aw.Sindri.Ui.ViewModels.Workflows;
+using Aw.Sindri.Ui.Views.Controls;
 
 namespace Aw.Sindri.Ui.Views.Workflows;
 
@@ -25,6 +27,7 @@ internal sealed partial class WorkflowsPage
                 page.SetListWidth(WorkflowsListLevel.Bounds.Width);
             }
         };
+        RunStepCards.AddHandler(KeyDownEvent, (_, e) => _ = RowKeys.HandleVisible(RunStepCards, e, static c => c is Border b && b.Classes.Contains("item-row")), RoutingStrategies.Tunnel);
     }
 
     private void OnClearRunFilters(object? sender, RoutedEventArgs e)
@@ -50,6 +53,18 @@ internal sealed partial class WorkflowsPage
         if (sender is Control { DataContext: NodeRunViewModel node })
         {
             await node.EditStep(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    // Enter on a focused run row opens that run, matching clicking its time button (#2951).
+    private async void OnRunRowKey(object? sender, KeyEventArgs e)
+    {
+        if (ReferenceEquals(e.Source, sender) && e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && DataContext is WorkflowsPageViewModel page && sender is Control { DataContext: RunRowViewModel row })
+        {
+            e.Handled = true;
+            var open = page.OpenRun(row.Id, CancellationToken.None);
+            FocusLater(WorkflowsBack);
+            await open.ConfigureAwait(true);
         }
     }
 #pragma warning restore MA0155

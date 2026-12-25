@@ -142,8 +142,47 @@ internal static partial class RowKeys
         }
     }
 
-    // No modifier, and not typed into a text box.
-    private static bool IsPlain(KeyEventArgs e) => e.KeyModifiers == KeyModifiers.None && (e.Source as Visual)?.FindAncestorOfType<TextBox>(includeSelf: true) is null;
+    // No modifier, and not typed into a text box or selectable text block (their caret and selection own arrow, Home and End keys).
+    private static bool IsPlain(KeyEventArgs e) =>
+        e.KeyModifiers == KeyModifiers.None
+        && (e.Source as Visual)?.FindAncestorOfType<TextBox>(includeSelf: true) is null
+        && (e.Source as Visual)?.FindAncestorOfType<SelectableTextBlock>(includeSelf: true) is null;
+
+    /// <summary>Walks focusable visible rows matching <paramref name="isRow"/> across grouped lists under <paramref name="scope"/> on Up, Down, Home and End (#2951).</summary>
+    /// <param name="scope">The enclosing grouped list container.</param>
+    /// <param name="e">The tunnel key event.</param>
+    /// <param name="isRow">Identifies each row's focus target.</param>
+    /// <returns>True when the key came from a matched row and was handled.</returns>
+    internal static bool HandleVisible(Control scope, KeyEventArgs e, Func<Control, bool> isRow)
+    {
+        if (!IsPlain(e) || e.Key is not (Key.Up or Key.Down or Key.Home or Key.End) || e.Source is not Visual source)
+        {
+            return false;
+        }
+
+        List<Control> rows = [.. scope.GetVisualDescendants().OfType<Control>().Where(c => c.Focusable && c.IsEffectivelyVisible && isRow(c))];
+        var current = rows.FindIndex(r => ReferenceEquals(r, source) || r.IsVisualAncestorOf(source));
+        if (current < 0)
+        {
+            return false;
+        }
+
+        var target = VisibleTarget(current, rows.Count, e.Key);
+        e.Handled = true;
+        if (target != current)
+        {
+            rows[target].BringIntoView();
+            _ = rows[target].Focus(NavigationMethod.Directional);
+        }
+
+        return true;
+    }
+
+    private static int VisibleTarget(int current, int count, Key key) =>
+        key == Key.Up ? Math.Max(current - 1, 0)
+        : key == Key.Down ? Math.Min(current + 1, count - 1)
+        : key == Key.Home ? 0
+        : count - 1;
 
     private static bool IsMoveKey(Key key, ItemsControl list) => key is Key.Up or Key.Down or Key.Home or Key.End || (list is IRowKeyTarget && key is Key.J or Key.K);
 
