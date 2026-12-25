@@ -180,5 +180,5 @@ internal static class BoardEndpoints
     internal sealed record ArchiveBoardBody(bool Archived = true);
 
     // Called from the route lambdas, with ToHttpResult, so Endpoints never names the host namespace's HttpResults from a method of its own (ARCH-CYCLE-001).
-    private static bool Fenced(ICallerContextAccessor callers, string? fence) => callers.Current?.Class == CallerClass.Session || TodoWire.Piped(fence);
+    internal static bool Fenced(ICallerContextAccessor callers, string? fence) => callers.Current?.Class == CallerClass.Session || TodoWire.Piped(fence);
 }

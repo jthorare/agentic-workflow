@@ -75,6 +75,15 @@ public sealed class WorktreePullStatesTests
     }
 
     [Fact]
+    public async Task A_forks_pr_with_the_same_branch_name_gives_no_state_and_neither_does_one_of_an_unknown_head_repo()
+    {
+        Open(BoardPulls.Open(7) with { HeadRepo = "someone/fork" }, BoardPulls.Open(8) with { HeadRepo = null });
+
+        Assert.Null(await State(Tree("a", "feat/7")));
+        Assert.Null(await State(Tree("b", "feat/8")));
+    }
+
+    [Fact]
     public async Task The_bound_pr_wins_over_the_branch_and_reads_merged_or_closed_once_it_is_not_open()
     {
         await Bind("a", BoardPulls.Repo + "#7");

@@ -81,6 +81,11 @@ internal static partial class RunAreaPreparer
             _ = Directory.CreateDirectory(mount.Source ?? mount.Path);
         }
 
+        if (plan.Mechanism == SandboxMechanism.Seatbelt && RunArea(plan) is { } area)
+        {
+            OwnerOnly.EnsureDirectory(SandboxPaths.SeatbeltAgentFiles(area));   // there for the 'path-look' canary even when no file goes in it (Check again)
+        }
+
         CreateTmpfsMountPoints(plan);
         CreateLinks(plan);
     }
