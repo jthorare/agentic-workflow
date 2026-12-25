@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
@@ -247,13 +248,13 @@ public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, 
         var note = answer.Note;
         if (note.Length > NoteMax)
         {
-            return SindriErrors.InvalidInput.With($"the note is {note.Length} characters long; the most is {NoteMax}");
+            return SindriErrors.InvalidInput.With(string.Create(CultureInfo.InvariantCulture, $"the note is {note.Length} characters long; the most is {NoteMax}"));
         }
 
         // why: a node's output is cut at 64 KB, and a cut output can't be read at all, the answer included
         var bytes = Encoding.UTF8.GetByteCount(AskOwnerBlock.Resolve([], given, answer.By, note).OutputJson());
         return bytes > NodeRunLimits.PayloadBytes
-            ? SindriErrors.InvalidInput.With($"the note is too big to keep: the answer would take {bytes} bytes and the most is {NodeRunLimits.PayloadBytes} (fix: shorten the note)")
+            ? SindriErrors.InvalidInput.With(string.Create(CultureInfo.InvariantCulture, $"the note is too big to keep: the answer would take {bytes} bytes and the most is {NodeRunLimits.PayloadBytes} (fix: shorten the note)"))
             : note;
     }
 
