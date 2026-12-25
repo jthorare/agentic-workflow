@@ -52,18 +52,6 @@ internal sealed partial class ShellViewModel
         ShowPageCount(PageId.Work, count);
     }
 
-    // Nobody sees a closed sheet, so it costs no reads; reopening it, or coming back to its page, reads it again.
-    private Task RefreshItemSheet(Uri url, CancellationToken cancellationToken) =>
-        IsItemSheet && IsSheetOpen ? Item.Refresh(url, cancellationToken) : Task.CompletedTask;
-
-    private void OnItemSheetReopened()
-    {
-        if (Health.ApiUrl() is { } url)
-        {
-            _ = RefreshItemSheet(url, CancellationToken.None);
-        }
-    }
-
     // The item sheet's part of opening the sheet (OpenSheet): the item is fetched; any other kind leaves it alone.
     private void OnSheetOpened(DeepLink link)
     {

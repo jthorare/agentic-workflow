@@ -41,13 +41,8 @@ internal sealed partial class ShellViewModel
             }
         };
         AgentSheet.Wire(Health.Catalog, _clock);
-        Health.Follow((url, token) => IsSessionSheet && IsSheetOpen ? AgentSheet.Refresh(url, token) : Task.CompletedTask);
         AgentSheet.EndedResumeOf = Agents.ResumeOf;
-        Agents.OpenRequested += (_, e) =>
-        {
-            OpenSheet(e.Link);
-            OpenerSession = e.Link.Subject;   // Esc comes back to this row, after the sheet's own opening cleared it
-        };
+        Agents.OpenRequested += (_, e) => OpenSheet(e.Link, () => OpenerSession = e.Link.Subject);   // Esc comes back to this row, after the sheet's own opening cleared it
         WireNewAgent();
     }
 

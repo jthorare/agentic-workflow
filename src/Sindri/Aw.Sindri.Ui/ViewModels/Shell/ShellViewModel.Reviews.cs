@@ -70,14 +70,13 @@ internal sealed partial class ShellViewModel
 
     private void InitReviewFix()
     {
-        ReviewPage.FixRequested += (_, e) =>
+        ReviewPage.FixRequested += (_, e) => OpenSheet(DeepLink.FixTaskSheet, () =>
         {
-            OpenSheet(DeepLink.FixTaskSheet);
             if (Health.ApiUrl() is { } url)
             {
                 ReviewFix.Open(url, e);
             }
-        };
+        });
         ReviewFix.Closed += (_, e) =>
         {
             if (_sheetOpened && IsFixTaskSheet)
@@ -101,11 +100,7 @@ internal sealed partial class ShellViewModel
         ReviewPage = new ReviewPageViewModel(_api, memory: null, _store, ports.Terminal, _clock);
         ReviewPage.Opened += (_, e) => _ = Reviews.MarkSeen(e.Repo, e.Number, e.HeadSha);
         ReviewFix = new ReviewFixSheetViewModel(_api, _clock);
-        Reviews.LibraryRequested += (_, _) =>
-        {
-            OpenSheet(DeepLink.LibrarySheet);
-            OpenerLibrary = true;
-        };
+        Reviews.LibraryRequested += (_, _) => OpenSheet(DeepLink.LibrarySheet, () => OpenerLibrary = true);
         InitReviewFix();
         ReviewPage.BackRequested += (_, _) => CloseReviewPage();
         Reviews.OpenRequested += (_, e) => Navigate(e.Link);
