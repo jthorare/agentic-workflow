@@ -61,6 +61,22 @@ public sealed class TerminalSocketViewTests
     }
 
     [Fact]
+    public void Finishing_views_are_bounded_too()
+    {
+        var sockets = new TerminalSocketLimiter(maxConcurrent: 1);
+        using var first = sockets.TryAcquire();
+        first!.Finish();
+        using var second = sockets.TryAcquire();
+        second!.Finish();   // one is finishing already: this one keeps its slot
+
+        Assert.Null(sockets.TryAcquire());
+        Assert.Equal((1, 1), (sockets.Active, sockets.Finishing));
+        first.Dispose();
+        second.Dispose();
+        Assert.Equal((0, 0), (sockets.Active, sockets.Finishing));
+    }
+
+    [Fact]
     public async Task Another_view_of_the_session_types_its_line_after_the_line_being_typed()
     {
         var sockets = new TerminalSocketLimiter();

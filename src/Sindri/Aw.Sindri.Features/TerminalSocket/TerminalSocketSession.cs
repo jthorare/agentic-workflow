@@ -77,19 +77,19 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
         await using (pane.ConfigureAwait(false))
         {
             await channel.Send(TerminalSocketText.Ready(pane.Host, pane.StartedBySindri, pane.Resizable, pane.ReadOnly), cancellationToken).ConfigureAwait(false);
-            await Drive(pane, channel, session, cancellationToken).ConfigureAwait(false);
+            await Drive(pane, channel, session, slot, cancellationToken).ConfigureAwait(false);
         }
     }
 
     /// <summary>Pumps frames, pings and types the client's messages until one of them ends the socket.</summary>
-    private async ValueTask Drive(IOpenTerminalPane pane, ITerminalChannel channel, SessionRef session, CancellationToken cancellationToken)
+    private async ValueTask Drive(IOpenTerminalPane pane, ITerminalChannel channel, SessionRef session, TerminalSocketLimiter.Lease? slot, CancellationToken cancellationToken)
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         using var pong = new SemaphoreSlim(0);
         using var own = new SemaphoreSlim(1, 1);
         var turn = limiter?.Turn(session) ?? own;
         var heard = new HeardMessages();
-        using var typing = new TerminalTyping(channel, cancellationToken);
+        using var typing = new TerminalTyping(channel, cancellationToken, slot is null ? null : slot.Finish);
         var ending = stop.Token.Register(typing.End);
         await using var unregistered = ending.ConfigureAwait(false);
 #pragma warning disable CA2025 // the tasks are awaited in the finally below (Task.WhenAll) before stop, pong and typing are disposed
