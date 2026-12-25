@@ -1,0 +1,7 @@
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  "title": "SND-CLI-003",
+  "status": 400,
+  "detail": "repo must be owner/name, and the profile must have a repo of that name (fix: sindri repo add <path>)",
+  "traceId": "<trace>"
+}

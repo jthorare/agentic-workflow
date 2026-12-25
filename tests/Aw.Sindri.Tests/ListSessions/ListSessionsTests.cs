@@ -1,8 +1,10 @@
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.ListSessions;
+using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Sessions;
 using Aw.Sindri.Tests.Views;
 
@@ -13,7 +15,7 @@ public sealed class ListSessionsTests
 {
     private readonly SessionsRig _r = new();
 
-    private ListSessionsService Service() => new(_r.Snapshot, _r.Catalog, _r.Base.Profiles, _r.Base.Callers, _r.Base.Clock, new ListSessionsLaunchFacts(_r.LaunchViews, _r.Sandboxes), new ListSessionsBoardScope(new ViewsHarness().Views));
+    private ListSessionsService Service() => new(_r.Snapshot, _r.Catalog, _r.Base.Profiles, _r.Base.Callers, _r.Base.Clock, new LaunchFacts(_r.LaunchViews, _r.Sandboxes, _r.Launches.Views, new PassThroughScrubber()), new ListSessionsBoardScope(new ViewsHarness().Views));
 
     private async Task<SessionList> List(ListSessionsRequest? request = null) => (await Service().Handle(request ?? new ListSessionsRequest(), SessionsRig.Token)).Value;
 
@@ -169,8 +171,21 @@ public sealed class ListSessionsTests
         var list = await List();
 
         Assert.Equal(["claude", "--resume", SessionsRig.ClaudeId], list.RecentlyEnded[0].Resume);
+        Assert.Equal("/work/api/.claude/worktrees/ideas", list.RecentlyEnded[0].Cwd);   // the folder the resume command needs (#6565)
         Assert.Null(list.RecentlyEnded[1].Resume);   // codex has no resume form in the catalog
         Assert.Equal(SessionData.T0.AddMinutes(4), list.RecentlyEnded[0].EndedAt);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task ListSessions_gives_a_paired_device_no_folder_of_a_recently_ended_session()
+    {
+        _ = _r.Publish([], ended: [new EndedSession(SessionsRig.Claude(), SessionData.T0.AddMinutes(4))]);
+        using var device = _r.PairedDevice();
+
+        var ended = (await List()).RecentlyEnded[0];
+
+        Assert.Null(ended.Cwd);   // a path of this computer, often below the home folder (#6565)
+        Assert.Equal(["claude", "--resume", SessionsRig.ClaudeId], ended.Resume);
     }
 
     [Fact, Trait("Lane", "unit")]

@@ -1,13 +1,14 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:board="using:Aw.Sindri.Ui.ViewModels.Board"
+             xmlns:boardViews="using:Aw.Sindri.Ui.Views.Board"
              xmlns:term="using:Aw.Sindri.Ui.Views.Terminal"
              x:Class="Aw.Sindri.Ui.Views.Board.BoardCardDetailPanel"
              x:DataType="board:BoardHubViewModel">
   <!-- Right Card Detail & Live Chat Side Rail (Clawban parity):
        Clicking a card with a live session opens the interactive agent chat right in the side rail (with any waiting question highlighted above it),
        while keeping card actions in the header and full metadata/notes one click away via the Terminal | Details toggle. -->
-  <Border x:Name="BoardCardDetailRoot" Classes="board-detail-panel" Classes.chat-open="{Binding HasDetailChat}" IsVisible="{Binding HasSelectedCard}"
+  <Border x:Name="BoardCardDetailRoot" Classes="board-detail-panel" Classes.chat-open="{Binding HasDetailChat}" Classes.asking="{Binding SelectedCard.IsAskingAdvance}" IsVisible="{Binding HasSelectedCard}"
           AutomationProperties.Name="{Binding SelectedCard.Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Pane">
     <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
       <!-- Fixed Header: IssueKey + Title + Close + Workflow Run Chip + Action Bar + Terminal | Details Toggle -->
@@ -20,6 +21,9 @@
           <Button x:Name="DetailCloseButton" Grid.Column="1" Classes="board-col-icon" Content="×" Click="OnClose" VerticalAlignment="Top"
                   AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailCloseName}" />
         </Grid>
+
+        <!-- The status the server made: the same line as the card's -->
+        <boardViews:BoardCardLine x:Name="DetailCardLine" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" IsVisible="{Binding HasServedStatus}" />
 
         <!-- Workflow Run Status Chip, One-Click Run Link, and Compact Step Progress Strip -->
         <StackPanel Spacing="6" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" IsVisible="{Binding HasLatestRun}">
@@ -141,6 +145,7 @@
         </Grid>
 
         <StackPanel Spacing="2" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel">
+          <boardViews:BoardAdvanceQuestion x:Name="DetailAdvanceQuestion" Margin="0,0,0,4" />
           <TextBlock Classes="caption board-qa-feedback" Text="{Binding QuickActionStatusText}" IsVisible="{Binding HasQuickActionStatus}" TextWrapping="Wrap" />
           <TextBlock Classes="caption error" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
         </StackPanel>
@@ -162,6 +167,9 @@
       <ScrollViewer x:Name="DetailPropertiesSection" Grid.Row="1" IsVisible="{Binding ShowDetailProperties}"
                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="12" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel">
+          <!-- The subtasks of its issue: here, where they scroll, so a long list never pushes the terminal out of the panel -->
+          <boardViews:BoardCardSubtasks x:Name="DetailSubtasks" IsVisible="{Binding Family.HasRows}" />
+
           <!-- Properties Card: Status, Priority, Due, Labels -->
           <Border Classes="board-detail-section">
             <StackPanel Spacing="8">

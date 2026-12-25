@@ -12,7 +12,7 @@ namespace Aw.Sindri.Features.GetSession;
 /// <summary>
 /// One live session (collector spec CA-2). A ref that is unknown or ended answers SND-SESSION-404. Every caller gets the directory, the socket and the state history.
 /// </summary>
-internal sealed class GetSessionService(ISessionSnapshot snapshot, IAgentCatalog catalog, IApprovedProfile approvals, ICallerContextAccessor callers, ILaunchViews launches, ISessionSandboxes sandboxes)
+internal sealed class GetSessionService(ISessionSnapshot snapshot, IAgentCatalog catalog, IApprovedProfile approvals, ICallerContextAccessor callers, LaunchFacts launchFacts)
     : IService<GetSessionRequest, SessionView>
 {
     public async ValueTask<Result<SessionView>> Handle(GetSessionRequest request, CancellationToken cancellationToken)
@@ -42,10 +42,13 @@ internal sealed class GetSessionService(ISessionSnapshot snapshot, IAgentCatalog
 
     private async ValueTask<SessionRow> Row(ObservedSession session, string? path, CancellationToken cancellationToken)
     {
-        var steps = await LaunchSteps.Of(launches, session.LaunchId is { } id ? [id] : [], cancellationToken).ConfigureAwait(false);
-        var sandboxed = await LaunchSandboxes.Of(launches, sandboxes, session.LaunchId is { } sandboxId ? [sandboxId] : [], cancellationToken).ConfigureAwait(false);
-        return SessionRows.Of(session, catalog.Resolve(session.Ref.Provider), path, session.LaunchId is { } launch ? steps.GetValueOrDefault(launch) : null,
+        LaunchId[] ids = session.LaunchId is { } id ? [id] : [];
+        var steps = await launchFacts.Steps(ids, cancellationToken).ConfigureAwait(false);
+        var sandboxed = await launchFacts.Sandboxes(ids, cancellationToken).ConfigureAwait(false);
+        var names = await launchFacts.Names(steps, cancellationToken).ConfigureAwait(false);
+        var row = SessionRows.Of(session, catalog.Resolve(session.Ref.Provider), path, session.LaunchId is { } launch ? steps.GetValueOrDefault(launch) : null,
             session.LaunchId is { } sandboxLaunch ? sandboxed.GetValueOrDefault(sandboxLaunch) : null);
+        return LaunchNames.Named(row, names);
     }
 
     private async ValueTask<string?> RepoPath(ObservedSession session, CancellationToken cancellationToken)

@@ -63,6 +63,15 @@ internal static partial class Labels
     /// <summary>The Reload button beside the moving line.</summary>
     internal const string ReviewReload = "Reload";
 
+    /// <summary>Over a page kept from the last open while it is read again.</summary>
+    internal const string ReviewReadingAgain = "As last read; reading a newer copy";
+
+    /// <summary>Over a kept or cached page whose newer read was stopped by leaving it.</summary>
+    internal const string ReviewReadStopped = "As last read; Reload reads it again";
+
+    /// <summary>Over a kept or cached page whose newer read failed.</summary>
+    internal static string ReviewReadAgainFailed(string why) => "As last read; couldn't read it again: " + why;
+
     internal const string ReviewOwnPr = "You can't approve or request changes on your own PR: GitHub takes a comment only";
 
     internal const string ReviewActionNote = "Release 1: both buttons open this PR's review box on GitHub. Your ticks are saved on this head.";

@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.GetReviewPage;
 /// <summary>
 /// The PR review page (PR review page spec §6.2, §6.3, §9). Path segments are checked against GitHub's name rules first (400), then the login (<c language="text">review.login</c>, else the GitHub connection's; SND-REVIEW-007) and the synced repos (SND-REVIEW-004).
 /// The forge is read by <see cref="ReviewPageReader"/> (a head that moves is read again), the page is built by <see cref="ReviewPageBuilder"/> and cached by <see cref="ReviewPageCache"/>;
-/// when the forge can't be reached the newest cached page answers, and with none cached the answer is SND-REVIEW-503. A PR the forge does not have is SND-REVIEW-404.
+/// when the forge can't be reached the newest cached page answers (the cached answer follows the same document rules), and with none cached the answer is SND-REVIEW-503. A PR the forge does not have is SND-REVIEW-404.
 /// </summary>
 /// <param name="approvals">The approved profile.</param>
 /// <param name="store">The stored record, claims and doc map.</param>
@@ -50,7 +50,20 @@ internal sealed class GetReviewPageService(IApprovedProfile approvals, IReviewPa
             return stored.Error;
         }
 
-        return await Page(new ReviewPageAsk(pull, login, review ?? new PrReviewSettings(), stored.Value, stored.Value.Url ?? string.Create(CultureInfo.InvariantCulture, $"https://github.com/{pull.Owner}/{pull.Repo}/pull/{pull.Number}")), cancellationToken).ConfigureAwait(false);
+        var ask = new ReviewPageAsk(pull, login, review ?? new PrReviewSettings(), stored.Value, stored.Value.Url ?? string.Create(CultureInfo.InvariantCulture, $"https://github.com/{pull.Owner}/{pull.Repo}/pull/{pull.Number}"));
+        return await Answer(ask, request.Cached, cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: the cached page answers only after every refusal in Handle, and before the first forge call (#6004)
+    private async ValueTask<Result<ReviewPageModel>> Answer(ReviewPageAsk ask, bool cached, CancellationToken cancellationToken)
+    {
+        var shown = cached ? await cache.Shown(ask, cancellationToken).ConfigureAwait(false) : null;
+        if (shown is not null)
+        {
+            return shown;
+        }
+
+        return await Page(ask, cancellationToken).ConfigureAwait(false);
     }
 
     // why: 'review.login' is the owner's override; without it the GitHub connection's login stands in
@@ -79,13 +92,13 @@ internal sealed class GetReviewPageService(IApprovedProfile approvals, IReviewPa
             // why: a refused credential or host still serves the cache, but says so; "offline" alone would send the owner looking at their network
             return read.Error.Kind == ErrorKind.NotFound
                 ? SindriErrors.ReviewPrNotFound.With("PR not found")
-                : await cache.Offline(ask.Pull, read.Error.Kind == ErrorKind.Forbidden ? read.Error.Code : null, cancellationToken).ConfigureAwait(false);
+                : await cache.Offline(ask, read.Error.Kind == ErrorKind.Forbidden ? read.Error.Code : null, cancellationToken).ConfigureAwait(false);
         }
 
         var made = await facts.Read(ask, read.Value, cancellationToken).ConfigureAwait(false);
         var page = ReviewPageBuilder.Build(made);
         page = await WithGuide(ask.Pull, page, made, cancellationToken).ConfigureAwait(false);
-        return await cache.Save(ask.Pull, page, made, cancellationToken).ConfigureAwait(false);
+        return await cache.Save(ask, page, made, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<ReviewPageModel> WithGuide(ReviewPullRef pull, ReviewPageModel page, ReviewPageFacts made, CancellationToken cancellationToken)

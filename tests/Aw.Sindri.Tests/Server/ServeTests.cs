@@ -14,6 +14,7 @@ using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Host.Server;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
+using Aw.Sindri.Tests.Views;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Tests.Server;
@@ -46,6 +47,7 @@ public sealed class ServeTests : IDisposable
 
         app.Services.GetRequiredService<HeldHumanToken>().Hold(new HumanToken("token-of-this-start"));   // serve mints it; the stop needs it
         await app.StartAsync(Token);
+        await BuiltViews.Wait(app.Services, Token);
         using var http = new HttpClient { BaseAddress = new Uri(app.Urls.First()), Timeout = TimeSpan.FromSeconds(10) };
 
         var status = await http.GetFromJsonAsync("/sindri/status", HttpJson.Info<GetStatusResponse>(), Token);

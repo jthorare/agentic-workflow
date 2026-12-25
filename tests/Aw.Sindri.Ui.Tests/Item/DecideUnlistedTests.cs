@@ -37,10 +37,7 @@ public sealed class DecideUnlistedTests
 
     private static DecisionSheetViewModel DecisionSheet(CommandList catalog, FakeTimeProvider clock)
     {
-        var pending = Golden<DecisionList>("decisions", "pending");
-        var list = Golden<NeedsYouList>("needs-you", "fixture");
-        var decision = pending.Decisions[0] with { Id = list.Rows[0].Subject!.Id };
-        var entry = NeedsYouMapper.Map(list, catalog, pending with { Decisions = [decision] }, new HomeCounts(0, 0, 0)).Rows[0];
+        var entry = NeedsYouMapper.Map(Golden<NeedsYouList>("needs-you", "fixture"), catalog, new HomeCounts(0, 0, 0)).Rows[0];
         var sheet = new DecisionSheetViewModel(new FakeSindriApi(), () => null, clock, new DecisionSender(new FakeSindriApi()));
         sheet.Show(new NeedsYouRowViewModel(entry, seen: true, reducedMotion: false, arrived: false, clock));
         return sheet;
