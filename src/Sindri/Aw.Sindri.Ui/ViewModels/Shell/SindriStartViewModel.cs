@@ -25,6 +25,7 @@ internal sealed partial class SindriStartViewModel(ISindriStarter? starter, Time
     private int _attempt;
     private int _launch;
     private bool _begun;
+    private bool _down;
     private long _since;
     private string _page = "Home";
 
@@ -88,11 +89,18 @@ internal sealed partial class SindriStartViewModel(ISindriStarter? starter, Time
     /// <param name="state">The shell's new state.</param>
     public void Observe(ShellState state)
     {
+        _down = state == ShellState.NotRunning;
         switch (state)
         {
             case ShellState.Connecting:
                 break;   // nothing is known yet: not the app's first answer, and not a boot's end
             case ShellState.NotRunning:
+                if (_asking)
+                {
+                    ShowAsked();   // the old Sindri stopped answering before the stop call answered
+                    break;
+                }
+
                 Begin();   // starts only when this is the first answer the app got
                 break;
             case ShellState.Normal:
@@ -180,6 +188,10 @@ internal sealed partial class SindriStartViewModel(ISindriStarter? starter, Time
         if (Stage != StartStage.Idle)
         {
             Show(StartStage.Idle, CanStart ? Sentence() : string.Empty, string.Empty, CanStart ? Labels.StartSindri : string.Empty);
+        }
+        else if (CanStart)
+        {
+            Message = Sentence();   // a refused restart's reason does not wait for the next outage
         }
     }
 
