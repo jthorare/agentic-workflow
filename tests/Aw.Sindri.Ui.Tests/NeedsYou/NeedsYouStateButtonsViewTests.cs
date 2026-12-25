@@ -61,6 +61,7 @@ public sealed class NeedsYouStateButtonsViewTests : FrameHost
     {
         Server.ServiceView = RouteAnswer.SpecShaped("services", "stalled");
         Server.QueueView = RouteAnswer.SpecShaped("queue", "stalled");
+        Server.NeedsYouView = RouteAnswer.Api("needs-you", "stalled");
         var (window, shell) = await Connected(ready: s => s.Health.Banner.HasRebuild, width: 1200, height: 900);
         shell.OpenNeedsYouInbox();
 
