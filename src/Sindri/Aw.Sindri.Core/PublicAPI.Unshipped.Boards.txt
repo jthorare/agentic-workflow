@@ -193,3 +193,11 @@ const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Choice = "choice" -> st
 const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Logins = "logins" -> string!
 Aw.Sindri.Core.Boards.BoardCardNames
 static Aw.Sindri.Core.Boards.BoardCardNames.Numbered(string? issueKey, string! title) -> string!
+Aw.Sindri.Core.Launches.LaunchFacts
+Aw.Sindri.Core.Launches.LaunchFacts.LaunchFacts(Aw.Sindri.Core.Launches.ILaunchViews! launches, Aw.Sindri.Core.Launch.ISessionSandboxes! sandboxes, Aw.Sindri.Core.Views.IViewReader! views, Aw.Sindri.Core.Text.ITextScrubber! scrubber) -> void
+Aw.Sindri.Core.Launches.LaunchFacts.Names(System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Launch.LaunchId, Aw.Sindri.Core.Launch.LaunchStep!>! steps, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Launch.LaunchId, string!>!>
+Aw.Sindri.Core.Launches.LaunchFacts.Sandboxes(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Launch.LaunchId>! ids, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Launch.LaunchId, Aw.Sindri.Core.Sandbox.SessionSandbox!>!>
+Aw.Sindri.Core.Launches.LaunchFacts.Steps(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Launch.LaunchId>! ids, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Launch.LaunchId, Aw.Sindri.Core.Launch.LaunchStep!>!>
+Aw.Sindri.Core.Launches.LaunchNames
+static Aw.Sindri.Core.Launches.LaunchNames.Named(Aw.Sindri.Core.Sessions.SessionRow! row, System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Launch.LaunchId, string!>! names) -> Aw.Sindri.Core.Sessions.SessionRow!
+static Aw.Sindri.Core.Launches.LaunchNames.Of(Aw.Sindri.Core.Views.IViewReader! views, Aw.Sindri.Core.Text.ITextScrubber! scrubber, System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Launch.LaunchId, Aw.Sindri.Core.Launch.LaunchStep!>! steps, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Launch.LaunchId, string!>!>
