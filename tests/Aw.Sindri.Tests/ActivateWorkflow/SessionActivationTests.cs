@@ -13,7 +13,7 @@ namespace Aw.Sindri.Tests.ActivateWorkflow;
 
 /// <summary>A session and the owner can each activate and pause a workflow through the service.</summary>
 [Lane(TestLane.Unit)]
-public sealed class SessionRefusalTests : IDisposable
+public sealed class SessionActivationTests : IDisposable
 {
     private readonly WorkflowWriteRig _rig = new();
 
