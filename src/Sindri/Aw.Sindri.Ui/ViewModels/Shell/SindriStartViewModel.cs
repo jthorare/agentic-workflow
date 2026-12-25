@@ -14,7 +14,8 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 /// <param name="starter">Starts the program; null when the head has none.</param>
 /// <param name="clock">The clock for the wait.</param>
 /// <param name="log">The app's log; none when null.</param>
-internal sealed partial class SindriStartViewModel(ISindriStarter? starter, TimeProvider clock, ILogger? log = null) : ObservableObject
+/// <param name="clipboard">Where Copy puts the command that ends a stuck Sindri; no Copy button when null.</param>
+internal sealed partial class SindriStartViewModel(ISindriStarter? starter, TimeProvider clock, ILogger? log = null, IClipboard? clipboard = null) : ObservableObject
 {
     /// <summary>How long the app waits for Sindri to answer after a start.</summary>
     internal static readonly TimeSpan Wait = TimeSpan.FromSeconds(30);
@@ -117,6 +118,11 @@ internal sealed partial class SindriStartViewModel(ISindriStarter? starter, Time
         }
 
         _begun = true;
+        if (StillStuck())
+        {
+            return;   // a start now would only be refused by the old one's lease
+        }
+
         if (!_watching)
         {
             // The program's exit arrives on a pool thread: take the UI context now, on the UI thread, to answer on it.
@@ -158,6 +164,7 @@ internal sealed partial class SindriStartViewModel(ISindriStarter? starter, Time
         }
 
         RestartProblem = string.Empty;
+        ClearStuck();
         _attempt++;
         starter?.Release();
         if (Stage != StartStage.Idle)

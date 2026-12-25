@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Platform;
+using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Microsoft.Extensions.Time.Testing;
 
@@ -295,8 +296,28 @@ public sealed class SindriStartViewModelTests : IDisposable
         clock.Advance(TimeSpan.FromSeconds(31));
         await restart;
 
-        const string Stuck = "Sindri is still stopping (pid 4242). Nothing was started.";
+        const string Stuck = "The old Sindri still runs (pid 4242), so nothing was started. End it, then press Retry.";
         Assert.Equal((0, StartStage.DidntStart, Stuck, Stuck, "Retry"), (starter.Starts, model.Stage, model.Message, model.RestartProblem, model.Primary));
+    }
+
+    [Fact]
+    public async Task Retry_while_the_old_process_hangs_keeps_the_command_that_ends_it_and_starts_once_it_has_ended()
+    {
+        var clock = new FakeTimeProvider();
+        var starter = new FakeStarter { Running = true };
+        var clipboard = new FakeClipboard();
+        var model = new SindriStartViewModel(starter, clock, clipboard: clipboard);
+        var restart = model.Restart(() => Task.FromResult<Result<StopAcceptedView>>(new StopAcceptedView(4242, 1, 2)));
+        clock.Advance(TimeSpan.FromSeconds(31));
+        await restart;
+
+        model.Start();
+        await model.CopyStuck();
+
+        Assert.Equal((0, StartStage.DidntStart, "kill 4242", "Retry", "Copied"), (starter.Starts, model.Stage, model.StuckCommand, model.Primary, model.StuckCopy?.Label));
+        starter.Running = false;
+        model.Start();
+        Assert.Equal((1, StartStage.Starting, false), (starter.Starts, model.Stage, model.IsStuck));
     }
 
     private sealed class FakeStarter : ISindriStarter

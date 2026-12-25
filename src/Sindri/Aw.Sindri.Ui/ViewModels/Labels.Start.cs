@@ -29,7 +29,10 @@ internal static partial class Labels
         : error.Code + ": " + error.Message;
 
     /// <summary>The old serve didn't end in time.</summary>
-    internal static string StillStopping(int pid) => string.Create(CultureInfo.InvariantCulture, $"Sindri is still stopping (pid {pid}). Nothing was started.");
+    internal static string StillStopping(int pid) => string.Create(CultureInfo.InvariantCulture, $"The old Sindri still runs (pid {pid}), so nothing was started. End it, then press Retry.");
+
+    /// <summary>The command that ends a process that answers nothing: 'sindri stop' can't reach it.</summary>
+    internal static string EndProcess(int pid) => string.Create(CultureInfo.InvariantCulture, $"kill {pid}");
 
     /// <summary>The state while the app waits for Sindri.</summary>
     internal const string StartingSindri = "Starting Sindri…";

@@ -192,6 +192,15 @@
                            IsVisible="{Binding Start.HasMessage}" AutomationProperties.Name="{Binding Start.Message}" />
                 <TextBlock x:Name="StartDetailsText" Classes="mono subtle" Text="{Binding Start.Details}" TextWrapping="Wrap"
                            IsVisible="{Binding Start.HasDetails}" AutomationProperties.Name="{Binding Start.Details}" />
+                <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding Start.IsStuck}">
+                  <Border Classes="command">
+                    <TextBlock x:Name="StuckCommandText" Classes="mono" Text="{Binding Start.StuckCommand}"
+                               AutomationProperties.Name="{Binding Start.StuckCommand}" />
+                  </Border>
+                  <Button x:Name="CopyStuckButton" Click="OnCopyStuck" VerticalAlignment="Center" Content="{Binding Start.StuckCopy.Label}"
+                          IsVisible="{Binding Start.StuckCopy, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          AutomationProperties.Name="{Binding Start.StuckCopy.Label}" />
+                </StackPanel>
                 <Button x:Name="StartSindriButton" Classes="accent" Click="OnStartSindri" HorizontalAlignment="Left" Content="{Binding Start.Primary}"
                         IsVisible="{Binding Start.HasPrimary}" AutomationProperties.Name="{Binding Start.Primary}" />
                 <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding Start.ShowsTerminalCommand}">
