@@ -21,7 +21,6 @@ internal sealed class GetProjectFactsService(IRecordStore store, ISourceIdentity
     /// <summary>The most project updates one answer carries.</summary>
     internal const int UpdatesLimit = 20;
 
-    private const string UserPrefix = "linear:user/";
     private const string ProjectPrefix = "linear:project/";
 
     public async ValueTask<Result<ProjectFactsAnswer>> Handle(GetProjectFactsRequest request, CancellationToken cancellationToken)
@@ -46,7 +45,7 @@ internal sealed class GetProjectFactsService(IRecordStore store, ISourceIdentity
         // why: the stored cursor outlives the feed list, which has no projects feed while the profile has Linear teams but no token (#1734)
         var firstReadDone = SourceProgress.From(LinearSourceIds.Projects, position.Value.Phase, lastSync: null, lastCode: null).Usable;
         var counting = progress.Value.Any(p => p.Source == LinearSourceIds.Issues && !p.Usable);
-        var owner = identity.Value is { } known ? new UserRef(Id(known.UserRef), known.Name) : (UserRef?)null;
+        var owner = identity.Value is { } known ? new UserRef(LinearSourceIds.UserId(known.UserRef), known.Name) : (UserRef?)null;
         // why: with no GitHub repo read there are no PR records, so no count rather than a count of 0
         var prs = settings.Value.GitHub is { Repos.Count: > 0 };
         var catalog = rows.Value.Select(row => Fact(row, owner, counting, prs)).ToList();
@@ -70,15 +69,13 @@ internal sealed class GetProjectFactsService(IRecordStore store, ISourceIdentity
 
     private static ProjectFact Fact(ProjectRow row, UserRef? owner, bool counting, bool prs)
     {
-        var lead = row.LeadRef is { } reference ? new UserRef(Id(reference), row.LeadName) : (UserRef?)null;
+        var lead = row.LeadRef is { } reference ? new UserRef(LinearSourceIds.UserId(reference), row.LeadName) : (UserRef?)null;
         DateTimeOffset?[] changes = [row.UpdatedAt, row.NewestIssueAt, prs ? row.NewestPrAt : null];
         var activity = changes.Max() ?? row.UpdatedAt;
         return new ProjectFact(
             row.Key, row.Title, row.Description, row.Url, row.StateRaw, row.Health, row.DueAt is { } due ? new DateTimeOffset(due.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : null,
             lead, LeadIsOwner: lead is { } l && owner is { } o && l.Id.Equals(o.Id), row.UpdatedAt, row.ClosedAt, row.OpenIssues, prs ? row.OpenPrs : null, activity, prs ? row.PrRepos ?? [] : null, counting);
     }
-
-    private static ExternalId Id(string userRef) => ExternalId.From(userRef.StartsWith(UserPrefix, StringComparison.Ordinal) ? userRef[UserPrefix.Length..] : userRef);
 
     // why: a session reads only its own repo's audiences, a human every repo of the profile; the policy gives a repo the profile doesn't name nothing
     private static async ValueTask<Result<AudienceScope>> AudienceOf(ContextSettings settings, ContextScope scope, CancellationToken cancellationToken)

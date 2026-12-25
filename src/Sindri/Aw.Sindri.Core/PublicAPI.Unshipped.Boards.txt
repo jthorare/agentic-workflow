@@ -243,3 +243,4 @@ Aw.Sindri.Core.Boards.BoardSetup.BoardSetup(string! Definition, int Version, str
 Aw.Sindri.Core.Boards.BoardDefinitionEntry.BoardDefinitionEntry(string! Definition, int Version) -> void
 Aw.Sindri.Core.Reviews.ReviewPageStrip.At.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Reviews.ReviewPageStrip.At.init -> void
+Aw.Sindri.Core.Reviews.IReviewFacts.OpenPulls(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.ReviewPull!>!>!>
