@@ -34,7 +34,7 @@ internal sealed partial class ShellViewModel
     [MemberNotNull(nameof(IssueSheet))]
     private void InitIssueSheet(ILauncher launcher)
     {
-        IssueSheet = new LinearIssueSheetViewModel(_api, launcher, _clock);
+        IssueSheet = new LinearIssueSheetViewModel(_api, launcher, _clock, Health.ApiUrl);
         Linear.IssueRequested += (_, e) => OpenIssue(e.Key);
         ReviewPage.IssueRequested += (_, e) => OpenIssue(e.Key);
         IssueSheet.PrRequested += (_, e) =>
