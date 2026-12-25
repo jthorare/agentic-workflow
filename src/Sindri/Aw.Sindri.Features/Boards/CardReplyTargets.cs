@@ -249,8 +249,12 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         }
 
         var canonical = "launch:" + launch.Id.Value;
-        return new CardReplyTarget(TerminalRoute, canonical, Token(TerminalRoute, canonical, 0), launch.Id.Value) { Terminal = launch.Id };
+        return new CardReplyTarget(TerminalRoute, canonical, Token(TerminalRoute, canonical, 0), launch.Id.Value) { Terminal = launch.Id, Agent = Named(launch) };
     }
+
+    // why: the words of the card's session link, so a person matches the reply's agent to a line of the card (issue 6393); a step's agent also names its run
+    private static string Named(LaunchRow launch) =>
+        $"{launch.Target.Value}/{LaunchSessionName.For(launch.Id)}{(launch.Step.Run is { } run ? $" (run {run}{(launch.Step.Node is { } node ? ", step " + node : string.Empty)})" : string.Empty)}";
 
     private static bool IsSession(BoardCardLinkView link) => string.Equals(link.Kind, nameof(BoardCardLinkKind.Session), StringComparison.OrdinalIgnoreCase);
 

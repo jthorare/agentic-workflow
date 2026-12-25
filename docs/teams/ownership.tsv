@@ -591,3 +591,4 @@ issue	team	wave	size	in_flight	why	blocks_use
 6513	linux	1	S	-	the agent list highlights another session than the pane shows	-
 6527	linux	1	S	-	Jump to it fails without Rex, and its words name only Rex	-
 6500	linux	2	S	-	test host can answer 503 right after it starts	-
+6585	linux	2	S	-	sindri doctor prints nothing for a minute on a busy computer	-
