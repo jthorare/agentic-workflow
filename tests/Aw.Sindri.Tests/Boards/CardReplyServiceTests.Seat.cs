@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Launches;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
@@ -76,5 +77,5 @@ public sealed partial class CardReplyServiceTests
 
     // why: a card with no agent never reaches the run store, the ledger or the event factory
     private static CardSeats Seats(World w, bool live) =>
-        new(live ? w.Targets : new CardReplyTargets(new OneLaunch(live: false), null!, null!, null!, w.Terminal, w.Files), w.Wakes, new OneLaunch(live), w.Files, new CardAgentResume(new OneLaunch(live), w.Ledger, w.Slice.Events, w.Slice.Held));
+        new(live ? w.Targets : new CardReplyTargets(new OneLaunch(live: false), null!, null!, null!, w.Terminal, w.Files), w.Wakes, new OneLaunch(live), w.Files, new CardAgentResume(new OneLaunch(live), w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), w.Slice.Clock));
 }
