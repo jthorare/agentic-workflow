@@ -62,7 +62,7 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     internal static FencePlan WorkflowRun { get; } = new("sindri:workflow-run",
     [
         new("error"), new("trigger.payload", EveryString: true), new("outputs", EveryString: true), new("outcome.text"),
-        new("nodes[].input", EveryString: true), new("nodes[].output", EveryString: true), new("nodes[].error"), new("nodes[].failure", EveryString: true), new("nodes[].question.question"), new("nodes[].question.observed"), new("nodes[].question.choices[]"), new("nodes[].question.recommended"),
+        new("nodes[].input", EveryString: true), new("nodes[].output", EveryString: true), new("nodes[].error"), new("nodes[].raw"), new("nodes[].failure", EveryString: true), new("nodes[].question.question"), new("nodes[].question.observed"), new("nodes[].question.choices[]"), new("nodes[].question.recommended"),
         new("nodes[].recovery.reason"), new("nodes[].recovery.check.what"), new("nodes[].recovery.check.found"), new("nodes[].recovery.check.question"),
     ]);
 

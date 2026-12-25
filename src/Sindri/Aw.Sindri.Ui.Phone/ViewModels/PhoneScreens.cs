@@ -29,18 +29,18 @@ internal sealed partial class PhoneScreens
     internal PhoneScreens(PhonePorts ports, PhoneBook book, LinkSession session, Action openLock, IReadOnlyList<PhoneTabKind> tabs)
     {
         (_ports, _book, _session, _tabs) = (ports, book, session, tabs);
-        _link = new LinkScreens(session, new LinkTaps(Stop, Trust, () => Go(_session.Connect), Act, ShowComputers, () => _ports.System.AsksForLocalNetwork, () => _ports.System.HasNetwork, Sent, Pages, Live));
+        _link = new LinkScreens(session, new LinkTaps(Stop, Trust, () => Go(_session.Connect), Act, ShowComputers, () => _ports.System.AsksForLocalNetwork, () => _ports.System.HasNetwork, Sent, Pages, Live, ports.Clock));
         _computers = new ComputersViewModel(Add, Fill, openLock, SeenSetAside);
         (_session.Listener, _session.KeyGoes, _session.PasswordGoes) = (OnLink, _book.NoteKeyMayBeThere, _book.NotePasswordGoes);
         ShowComputers();
     }
 
     private LiveReads Live(Computer computer, Func<Uri> address, Func<Task<long>> readAll) =>
-        new(Sindri(computer.Id), address, _ports.Clock, readAll);
+        new(Sindri(computer), address, _ports.Clock, readAll);
 
 #pragma warning disable CA2000 // why: nothing under this client needs disposing, see RemoteSindri.Watched
-    private SindriApiClient Sindri(ComputerId computer) => RemoteSindri.Client(
-        RemoteSindri.Watched(_ports.Sindri ?? RemoteSindri.Shared, () => _session.CheckNow(computer)), _ports.Link.Secrets, computer, _ports.Clock);
+    private SindriApiClient Sindri(Computer computer) => RemoteSindri.Client(
+        RemoteSindri.Watched(_ports.Sindri ?? RemoteSindri.Shared, () => _session.CheckNow(computer.Id)), _ports.Link.Secrets, computer.Id, _ports.Clock, computer.Name);
 #pragma warning restore CA2000
 
     /// <summary>The app is back on the screen.</summary>
@@ -49,7 +49,7 @@ internal sealed partial class PhoneScreens
     private List<PhonePage> Pages(Computer computer, Func<Uri> address, Action<PhonePage> show)
     {
         var context = new PhoneTabContext(
-            computer, Sindri(computer.Id), address, _ports.Lock, _ports.Link.Secrets, _ports.Clock, show);
+            computer, Sindri(computer), address, _ports.Lock, _ports.Link.Secrets, _ports.Clock, show);
         List<PhonePage> pages = [.. _tabs.Select(kind => new PhonePage(kind.Label, kind.Make(context), kind.View) { Icon = kind.Icon, Beside = kind.Beside })];
         context.NeedsYou.Show = () => pages.Where(p => ReferenceEquals(p.Model, context.NeedsYou.Tab)).ToList().ForEach(show);
         return pages;

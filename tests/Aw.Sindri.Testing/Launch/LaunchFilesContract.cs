@@ -85,4 +85,20 @@ public abstract class LaunchFilesContract
 
         Expect.Equal((at, true), (recorded!.Value, files.NudgedAt(A.FirstLaunchId) is null));
     }
+
+    /// <summary>A retired proof is refused until it is restored, and only the retired one is recognised (issue 6385).</summary>
+    [Fact]
+    public void A_retired_proof_is_refused_until_it_is_restored()
+    {
+        var files = Create();
+        Open(files, A.FirstLaunchId, "p-1");
+        files.Retire(A.FirstLaunchId);
+        files.Forget(A.FirstLaunchId);
+
+        var retired = (files.Verify(A.FirstLaunchId, new LaunchSecret("p-1")).IsError, files.VerifyRetired(A.FirstLaunchId, new LaunchSecret("p-1")), files.VerifyRetired(A.FirstLaunchId, new LaunchSecret("p-2")));
+        var restored = files.Restore(A.FirstLaunchId);
+
+        Expect.Equal((true, true, false), retired);
+        Expect.Equal((true, true, false), (restored, files.Verify(A.FirstLaunchId, new LaunchSecret("p-1")).IsSuccess, files.Restore(A.FirstLaunchId)));
+    }
 }

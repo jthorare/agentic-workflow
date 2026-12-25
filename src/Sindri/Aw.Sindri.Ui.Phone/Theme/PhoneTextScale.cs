@@ -13,8 +13,11 @@ internal static class PhoneTextScale
     // why: a large title has no use for more of the closed phone; TitleText fits a long word to the room, down to the smaller text's size
     private const double LargeMost = 2.4;
 
+    // why: the banner and the terminal's row stand over a page that must stay usable; past this they would take half of the closed phone
+    private const double NoticeMost = 2;
+
     private static readonly Dictionary<string, double> _sizes =
-        new(StringComparer.Ordinal) { ["Large"] = 28, ["Heading"] = 22, ["Body"] = 17, ["Text"] = 16, ["Caption"] = 13.5, ["Tab"] = 11 };
+        new(StringComparer.Ordinal) { ["Large"] = 28, ["Heading"] = 22, ["Body"] = 17, ["Text"] = 16, ["Caption"] = 13.5, ["Tab"] = 11, ["Banner"] = 13.5, ["BannerButton"] = 16, ["Notice"] = 14 };
 
     /// <summary>Puts the sizes in.</summary>
     /// <param name="resources">The app's resources.</param>
@@ -23,7 +26,7 @@ internal static class PhoneTextScale
     {
         foreach (var (name, size) in _sizes)
         {
-            var most = name switch { "Tab" => TabMost, "Large" => LargeMost, _ => double.MaxValue };
+            var most = name switch { "Tab" => TabMost, "Large" => LargeMost, "Banner" or "BannerButton" or "Notice" => NoticeMost, _ => double.MaxValue };
             resources[Prefix + name] = size * Math.Clamp(scale, 1, most);
         }
     }
