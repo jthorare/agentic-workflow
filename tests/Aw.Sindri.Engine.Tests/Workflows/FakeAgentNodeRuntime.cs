@@ -31,6 +31,20 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
     private volatile NodeSessionAsk? _ask;
 
     /// <summary>The timeout the launch reports; the real one comes from the node's config, whose smallest value is a minute.</summary>
+    /// <summary>What the step's jobs waited for a build slot.</summary>
+    public TimeSpan SlotWait { get; set; }
+
+    private int _slotAsks;
+
+    /// <summary>How often the workflow asked for it.</summary>
+    public int SlotAsks => Volatile.Read(ref _slotAsks);
+
+    public Task<TimeSpan> SlotWaited(AgentSlotWait ask, CancellationToken cancellationToken)
+    {
+        _ = Interlocked.Increment(ref _slotAsks);
+        return Task.FromResult(SlotWait);
+    }
+
     public TimeSpan Timeout { get; init; } = TimeSpan.FromMinutes(10);
 
     /// <summary>How many launch calls answer "the session cap is full, ask again" before one starts (#3151).</summary>

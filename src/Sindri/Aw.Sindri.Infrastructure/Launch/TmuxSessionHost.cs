@@ -199,6 +199,35 @@ internal sealed partial class TmuxSessionHost(TmuxHostOptions options, TimeProvi
     [GeneratedRegex("^[A-Za-z_][A-Za-z0-9_]*\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ShellName { get; }
 
+    /// <summary>All of a session's pane, history and screen, wrapped lines joined; null when there is no such session.</summary>
+    /// <remarks>
+    /// The caller scrubs and then cuts. A read that starts inside a wrapped line would keep a token's tail without the prefix the redactor knows it by. So the whole
+    /// history is read, and the first line is dropped wherever it can lack its start: under a history (tmux trims a full one by rows), with no history kept, and on
+    /// the alternate screen, which keeps none of its own and is therefore read alone.
+    /// </remarks>
+    internal async Task<string?> Capture(string session, CancellationToken cancellationToken)
+    {
+        // the plain name: '=name' is no pane target; a launch's name is never the start of another's. One tmux call, so nothing scrolls between the two.
+        var shown = await Run(["display-message", "-p", "-t", session, "#{alternate_on} #{history_size} #{history_limit}", ";", "capture-pane", "-p", "-J", "-S", "-", "-t", session],
+            cancellationToken, _callBudget).ConfigureAwait(false);
+        if (shown.ExitCode != 0 || shown.Output.Split('\n', 2) is not [var facts, var text] || facts.Trim().Split(' ') is not [var alternate, var history, var limit])
+        {
+            return null;
+        }
+
+        if (string.Equals(alternate, "1", StringComparison.Ordinal))
+        {
+            var screen = await Run(["capture-pane", "-p", "-J", "-t", session], cancellationToken, _callBudget).ConfigureAwait(false);
+            return screen.ExitCode == 0 ? WithoutFirstLine(screen.Output) : null;
+        }
+
+        var whole = string.Equals(history, "0", StringComparison.Ordinal) && !string.Equals(limit, "0", StringComparison.Ordinal);
+        return whole ? text : WithoutFirstLine(text);
+    }
+
+    // trailing blank rows are already trimmed, so a lone first line has no newline behind it
+    private static string WithoutFirstLine(string text) => text.IndexOf('\n', StringComparison.Ordinal) is var end and >= 0 ? text[(end + 1)..] : string.Empty;
+
     private static string Target(HostRef host) => "=" + host.Name;   // '=' : this exact name, never a prefix
 
     private static string Short(string text) => text.Trim() is { Length: > 200 } t ? t[..200] : text.Trim();

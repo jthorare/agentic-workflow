@@ -29,7 +29,7 @@ internal sealed partial class GraphAgentLoop
     {
         if (ending.Failure is not null || outcome is null)
         {
-            return Failed(input, ending.Failure ?? NoOutcome, ending.FailureOutput) with { Tokens = closed.Tokens };
+            return Failed(input, ending.Failure ?? NoOutcome, ending.FailureOutput) with { Tokens = closed.Tokens, Raw = TerminalText(ending.Terminal) };
         }
 
         if (closed.Unpublished && string.Equals(outcome, SkillReport.NoCodeOutcome, StringComparison.Ordinal))
@@ -81,7 +81,11 @@ internal sealed partial class GraphAgentLoop
             var held = wait.TakenOver;
             if (!held && remaining <= TimeSpan.Zero)
             {
-                return (TimedOut(timeout), null);
+                remaining = await ForSlotWait(wait, timeout, session).ConfigureAwait(true);
+                if (remaining <= TimeSpan.Zero)
+                {
+                    return (TimedOut(timeout, wait.SlotWait), null);
+                }
             }
 
             await Sync(session, wait, held).ConfigureAwait(true);
@@ -100,7 +104,8 @@ internal sealed partial class GraphAgentLoop
 
             if (!met)
             {
-                return (TimedOut(timeout), null);
+                remaining = TimeSpan.Zero;   // the top of the loop ends the node, or gives a wait for a build slot back
+                continue;
             }
 
             await Settle(wait, held, remaining, session).ConfigureAwait(true);
@@ -131,10 +136,11 @@ internal sealed partial class GraphAgentLoop
 
         if (ended.Session.EndedAs is AgentSessionEnd.UsageLimit or AgentSessionEnd.SwitchRequested)
         {
-            return (new AgentNodeEnding(Outputs: null, NoResult(ended.Session), Continuable: true), null);
+            return (new AgentNodeEnding(Outputs: null, NoResult(ended.Session), Continuable: true) { Terminal = ended.Session.Terminal }, null);
         }
 
-        return (LostEnding(ended, reference) ?? new AgentNodeEnding(Outputs: null, Unfinished(ended)), null);
+        var ending = LostEnding(ended, reference) ?? new AgentNodeEnding(Outputs: null, Unfinished(ended));
+        return (ending with { Terminal = ended.Session.Terminal }, null);
     }
 
     // How a lost or interrupted session with something left to say reads, or null.
