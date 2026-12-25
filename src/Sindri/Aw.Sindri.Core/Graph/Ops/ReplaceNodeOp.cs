@@ -12,9 +12,11 @@ namespace Aw.Sindri.Core.Graph.Ops;
 /// <param name="Type">The new block type, such as 'trigger_github'.</param>
 /// <param name="Title">What the canvas shows, or null to keep the node's title.</param>
 /// <param name="Config">The new block's config; null means an empty object.</param>
+/// <param name="Effect">A <see cref="GraphEffect"/> word; it must be named when the node being replaced has one.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ReplaceNodeOp(
     [property: JsonRequired] NodeId Node,
     [property: JsonRequired] string Type,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Title = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonObject? Config = null) : GraphOp;
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonObject? Config = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Effect = null) : GraphOp;

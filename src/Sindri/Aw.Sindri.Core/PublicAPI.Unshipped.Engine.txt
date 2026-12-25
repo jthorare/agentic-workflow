@@ -376,6 +376,49 @@ Aw.Sindri.Core.Launch.ISlotWaits.Waited(string! worktree, System.DateTimeOffset 
 Aw.Sindri.Core.Launch.SlotWaits
 static Aw.Sindri.Core.Launch.SlotWaits.Waited(System.Collections.Generic.IEnumerable<string!>! finished, System.Collections.Generic.IEnumerable<(System.DateTimeOffset Since, string! Folder)>! waiting, string! worktree, System.DateTimeOffset since, System.DateTimeOffset now) -> System.TimeSpan
 static Aw.Sindri.Core.Launch.SlotWaits.Extra(System.TimeSpan waited, System.TimeSpan limit, System.TimeSpan added) -> System.TimeSpan
+static Aw.Sindri.Core.Graph.GraphEffect.IsAtLeast(string! value, string! block) -> bool
+Aw.Sindri.Core.Graph.Blocks.IGraphBlockType.Effect.get -> string!
+Aw.Sindri.Core.Graph.Blocks.IGraphBlockType.AllowsEffect(string! effect) -> bool
+Aw.Sindri.Core.Graph.Blocks.CommandGateBlock.AllowsEffect(string! effect) -> bool
+Aw.Sindri.Core.Graph.Blocks.PromptBlock.Effect.get -> string!
+Aw.Sindri.Core.Graph.Blocks.NotifyBlock.Effect.get -> string!
+Aw.Sindri.Core.Graph.Blocks.MetaGateRunBlock.Effect.get -> string!
+Aw.Sindri.Core.Graph.Blocks.LinearMoveStateBlock.Effect.get -> string!
+Aw.Sindri.Core.Graph.Ops.AddNodeOp.Effect.get -> string?
+Aw.Sindri.Core.Graph.Ops.AddNodeOp.Effect.init -> void
+Aw.Sindri.Core.Graph.Ops.SetEffectOp
+Aw.Sindri.Core.Graph.Ops.SetEffectOp.Deconstruct(out Aw.Sindri.Core.Graph.Ids.NodeId Node, out string? Effect) -> void
+Aw.Sindri.Core.Graph.Ops.SetEffectOp.Equals(Aw.Sindri.Core.Graph.Ops.SetEffectOp? other) -> bool
+Aw.Sindri.Core.Graph.Ops.SetEffectOp.Node.get -> Aw.Sindri.Core.Graph.Ids.NodeId
+Aw.Sindri.Core.Graph.Ops.SetEffectOp.Node.init -> void
+Aw.Sindri.Core.Graph.Ops.SetEffectOp.SetEffectOp(Aw.Sindri.Core.Graph.Ids.NodeId Node, string? Effect) -> void
+override Aw.Sindri.Core.Graph.Ops.SetEffectOp.<Clone>$() -> Aw.Sindri.Core.Graph.Ops.SetEffectOp!
+override Aw.Sindri.Core.Graph.Ops.SetEffectOp.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Ops.SetEffectOp.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Ops.SetEffectOp.ToString() -> string!
+override sealed Aw.Sindri.Core.Graph.Ops.SetEffectOp.Equals(Aw.Sindri.Core.Graph.Ops.GraphOp? other) -> bool
+static Aw.Sindri.Core.Graph.Ops.SetEffectOp.operator !=(Aw.Sindri.Core.Graph.Ops.SetEffectOp? left, Aw.Sindri.Core.Graph.Ops.SetEffectOp? right) -> bool
+static Aw.Sindri.Core.Graph.Ops.SetEffectOp.operator ==(Aw.Sindri.Core.Graph.Ops.SetEffectOp? left, Aw.Sindri.Core.Graph.Ops.SetEffectOp? right) -> bool
+Aw.Sindri.Core.Graph.Ops.SetEffectOp.Effect.get -> string?
+Aw.Sindri.Core.Graph.Ops.SetEffectOp.Effect.init -> void
+Aw.Sindri.Core.Graph.Ops.ReplaceNodeOp.Effect.get -> string?
+Aw.Sindri.Core.Graph.Ops.ReplaceNodeOp.Effect.init -> void
+Aw.Sindri.Core.Graph.Blocks.NotifySource
+Aw.Sindri.Core.Graph.Blocks.NotifySource.Deconstruct(out Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, out Aw.Sindri.Core.Graph.Ids.NodeId Node, out int? Item) -> void
+Aw.Sindri.Core.Graph.Blocks.NotifySource.Equals(Aw.Sindri.Core.Graph.Blocks.NotifySource? other) -> bool
+Aw.Sindri.Core.Graph.Blocks.NotifySource.Item.get -> int?
+Aw.Sindri.Core.Graph.Blocks.NotifySource.Item.init -> void
+Aw.Sindri.Core.Graph.Blocks.NotifySource.Node.get -> Aw.Sindri.Core.Graph.Ids.NodeId
+Aw.Sindri.Core.Graph.Blocks.NotifySource.Node.init -> void
+Aw.Sindri.Core.Graph.Blocks.NotifySource.NotifySource(Aw.Sindri.Core.Graph.Ids.WorkflowRunId Run, Aw.Sindri.Core.Graph.Ids.NodeId Node, int? Item) -> void
+Aw.Sindri.Core.Graph.Blocks.NotifySource.Run.get -> Aw.Sindri.Core.Graph.Ids.WorkflowRunId
+Aw.Sindri.Core.Graph.Blocks.NotifySource.Run.init -> void
+Aw.Sindri.Core.Graph.Blocks.NotifySource.<Clone>$() -> Aw.Sindri.Core.Graph.Blocks.NotifySource!
+override Aw.Sindri.Core.Graph.Blocks.NotifySource.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Graph.Blocks.NotifySource.GetHashCode() -> int
+override Aw.Sindri.Core.Graph.Blocks.NotifySource.ToString() -> string!
+static Aw.Sindri.Core.Graph.Blocks.NotifySource.operator !=(Aw.Sindri.Core.Graph.Blocks.NotifySource? left, Aw.Sindri.Core.Graph.Blocks.NotifySource? right) -> bool
+static Aw.Sindri.Core.Graph.Blocks.NotifySource.operator ==(Aw.Sindri.Core.Graph.Blocks.NotifySource? left, Aw.Sindri.Core.Graph.Blocks.NotifySource? right) -> bool
 Aw.Sindri.Core.Boards.CardWake.Source.get -> string!
 Aw.Sindri.Core.Boards.CardWake.Source.init -> void
 Aw.Sindri.Core.Events.LaunchReturned

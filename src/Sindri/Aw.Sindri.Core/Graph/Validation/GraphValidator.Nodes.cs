@@ -24,6 +24,7 @@ public sealed partial class GraphValidator
         }
 
         ContinuePath(node, block, found);
+        WeakerEffect(node, block, found);
 
         foreach (var (field, problem) in block.Config.Check(node.Config))
         {
@@ -53,6 +54,14 @@ public sealed partial class GraphValidator
         if (node.Effect is { } effect && !GraphEffect.IsKnown(effect))
         {
             found.Add(Found.At("GRAPH-NODE-006", node.Id.Value, "effect", $"'{effect}' is not an 'effect' value: use read, keyed, checked or once", "write 'read' (changes nothing outside), 'keyed' (a second call does nothing), 'checked' (the block can look first) or 'once' (ask the owner), or remove 'effect'"));
+        }
+    }
+
+    private static void WeakerEffect(GraphNode node, IGraphBlockType block, List<GraphFinding> found)
+    {
+        if (node.Effect is { } effect && GraphEffect.IsKnown(effect) && !block.AllowsEffect(effect))
+        {
+            found.Add(Found.At("GRAPH-NODE-007", node.Id.Value, "effect", $"'{node.Id.Value}' says effect '{effect}', which is weaker than the {node.Type} block's '{block.Effect}'", $"write '{block.Effect}' or a stricter word (read, keyed, checked, once), or remove 'effect'"));
         }
     }
 
