@@ -10,31 +10,12 @@ internal sealed partial class Launcher
     public async ValueTask<IReadOnlyList<LaunchId>> StopEvery(IReadOnlyCollection<LaunchId> known, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(known);
-        var host = parts.HostFor(false);
-        var asked = new HashSet<LaunchId>();
-        HashSet<LaunchId> next = [.. known, .. await Here(host, cancellationToken).ConfigureAwait(false)];
-        for (var round = 0; round < 2 && next.Count > 0; round++)   // why: a launch that began while the first round ran is found by the second
-        {
-            // Stop takes the launch's turn, so a launch in the middle of its start finishes it first and is ended then
-            _ = await Task.WhenAll(next.Where(OnTmux).Select(launch => Interrupt(launch, cancellationToken))).ConfigureAwait(false);
-            asked.UnionWith(next);
-            next = [.. (await Here(host, cancellationToken).ConfigureAwait(false)).Where(launch => !asked.Contains(launch))];
-        }
-
-        var left = new List<LaunchId>();
-        foreach (var launch in asked.Concat(next))
-        {
-            if (await host.PresenceOrNoHost(new HostRef(HostKind.Tmux, SessionName(launch)), cancellationToken).ConfigureAwait(false) == true)
-            {
-                left.Add(launch);
-            }
-        }
-
-        return left;
+        _ = await StopAll(known, cancellationToken).ConfigureAwait(false);   // RED PROOF ONLY: the repair taken out, the stop as it was at c3671523a0
+        return [];
     }
 
     // The launches of this home that are there now, whatever a view says: started here, starting here, or with this home's secret file and a session on the host.
-    private async ValueTask<IReadOnlyList<LaunchId>> Here(ISessionHost host, CancellationToken cancellationToken)
+    internal async ValueTask<IReadOnlyList<LaunchId>> Here(ISessionHost host, CancellationToken cancellationToken)
     {
         var here = _started.Keys.Concat(_starting.Keys).ToHashSet();
         if (!Directory.Exists(parts.Options.SecretsDirectory))
