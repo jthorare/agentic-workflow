@@ -264,9 +264,13 @@ internal sealed partial class ControlPlaneClient(IControlPlaneProbe probe, JsonS
     private Error Problem(byte[] bytes, int status)
     {
         var problem = AwJson.Deserialize<ApiProblem>(bytes, options);
-        return problem.IsSuccess && problem.Value.Title is { } code
-            ? new Error(code, Kind(status), (problem.Value.Detail ?? code) + RunningJob(code, problem.Value.Detail, problem.Value.RunningJob) + ProblemWords.Of(problem.Value))
-            : SindriErrors.ApiNoCode.With(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the API answered HTTP {status} without an error code"));
+        if (!problem.IsSuccess || problem.Value.Title is not { } code)
+        {
+            return SindriErrors.ApiNoCode.With(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the API answered HTTP {status} without an error code"));
+        }
+
+        var error = new Error(code, Kind(status), (problem.Value.Detail ?? code) + RunningJob(code, problem.Value.Detail, problem.Value.RunningJob) + ProblemWords.Of(problem.Value));
+        return problem.Value.Fields is { } fields ? error.WithExtension("fields", fields) : error;
     }
 
     private static ErrorKind Kind(int status) => status switch
