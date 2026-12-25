@@ -153,6 +153,7 @@ public sealed class ContextSyncTests : IDisposable
         Assert.Equal((HttpStatusCode.NotFound, "SND-CONTEXT-003"), (byId.Status, byId.Code));
         Assert.Contains("no synced record is linked", byId.Body, StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.OK, byKey.Status);
+        Assert.True(byKey.Body.Contains("\"anchors\":[\"record:linear:issue/", StringComparison.Ordinal) && byTracker.Body.Contains("\"anchors\":[\"record:linear:issue/", StringComparison.Ordinal), "KEY " + byKey.Body + " TRACKER " + byTracker.Body);
         Assert.Contains("\"anchors\":[\"record:linear:issue/", byKey.Body, StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.OK, byTracker.Status);
         Assert.Contains("\"anchors\":[\"record:linear:issue/", byTracker.Body, StringComparison.Ordinal);
