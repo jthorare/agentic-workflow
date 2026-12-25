@@ -19,8 +19,10 @@ public sealed class BuildPace(TimeProvider clock)
     /// <summary>How long behind is no health problem: <see cref="MostBehind"/>, and time for a build to wait its turn and run.</summary>
     public static readonly TimeSpan Overdue = MostBehind + TimeSpan.FromMinutes(15);
 
+    private readonly TimeProvider _clock = clock;
+
     /// <summary>The time the looks are dated with, for the service's own backoff too.</summary>
-    public DateTimeOffset Now => clock.GetUtcNow();
+    public DateTimeOffset Now => _clock.GetUtcNow();
 
     private readonly Lock _gate = new();
     private readonly Dictionary<string, Sighting> _behind = new(StringComparer.Ordinal);
