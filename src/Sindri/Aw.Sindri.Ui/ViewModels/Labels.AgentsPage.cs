@@ -29,8 +29,8 @@ internal static partial class Labels
     /// <summary>The empty Agents page's button to open the New agent form (#4001).</summary>
     internal const string StartAgent = "Start an agent (N)";
 
-    /// <summary>The tab count's tooltip while Sindri isn't running and the last count stays shown (#4001).</summary>
-    internal const string StaleCountTip = "Last count read before Sindri stopped.";
+    /// <summary>The tab count's tooltip while the count is out of date (#4001).</summary>
+    internal const string StaleCountTip = "Out of date: showing the last count Sindri read.";
 
     /// <summary>A stale tab count's screen-reader name ("3, stale").</summary>
     /// <param name="count">The last count shown.</param>

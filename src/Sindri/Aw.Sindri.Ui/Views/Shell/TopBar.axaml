@@ -58,13 +58,13 @@
                 <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
               </Style>
               <!-- A count shows when there is one, and not at all once the bar has stepped down to its last step (TopBar.Counts.cs). -->
-              <Style Selector="TextBlock.nav-count">
+              <Style Selector="Border.nav-count">
                 <Setter Property="IsVisible" Value="False" />
               </Style>
-              <Style Selector="TextBlock.nav-count.has">
+              <Style Selector="Border.nav-count.has">
                 <Setter Property="IsVisible" Value="True" />
               </Style>
-              <Style Selector="ListBox.no-counts TextBlock.nav-count">
+              <Style Selector="ListBox.no-counts Border.nav-count">
                 <Setter Property="IsVisible" Value="False" />
               </Style>
             </ListBox.Styles>
@@ -73,7 +73,11 @@
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Ellipse Classes="nav-dot" VerticalAlignment="Center" />
                   <TextBlock Classes="body-strong nav-label" Text="{Binding Label}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Label}" />
-                  <TextBlock Classes="caption subtle nav-count" Classes.has="{Binding HasCount}" Classes.stale="{Binding IsCountStale}" VerticalAlignment="Center" Text="{Binding Count}" ToolTip.Tip="{Binding CountTip}" AutomationProperties.Name="{Binding CountAccessibleName}" AutomationProperties.AutomationId="{Binding CountAutomationId}" />
+                  <Border Classes="nav-count" Classes.has="{Binding HasCount}" Classes.stale="{Binding IsCountStale}" Background="Transparent" VerticalAlignment="Center"
+                          ToolTip.Tip="{Binding CountTip}" AutomationProperties.Name="{Binding CountAccessibleName}"
+                          AutomationProperties.AutomationId="{Binding CountAutomationId}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                    <TextBlock Classes="caption subtle" Text="{Binding Count}" AutomationProperties.AccessibilityView="Raw" />
+                  </Border>
                 </StackPanel>
               </DataTemplate>
             </ListBox.ItemTemplate>

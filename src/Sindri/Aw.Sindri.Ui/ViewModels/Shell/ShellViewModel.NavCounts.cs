@@ -29,7 +29,7 @@ internal sealed partial class ShellViewModel
     private void ShowPageCount(PageId page, string count, bool stale = false)
     {
         _pageCounts[page] = count;
-        if (stale && count.Length > 0)
+        if (stale)
         {
             _ = _staleCounts.Add(page);
         }

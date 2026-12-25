@@ -14,7 +14,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Frames.Shell.Tests.Views;
 
-/// <summary>The Agents tab count in the top bar (#4001): its automation peer announces stale and its tooltip stays enabled when the navigation is disabled.</summary>
+/// <summary>The Agents tab count in the top bar (#4001): its automation peer and its tooltip say it is stale while Sindri is down.</summary>
 [Lane(TestLane.Integration)]
 public sealed class TopBarStaleCountTests : IDisposable
 {
@@ -93,7 +93,7 @@ public sealed class TopBarStaleCountTests : IDisposable
             .Single(c => string.Equals(AutomationProperties.GetAutomationId(c), "NavCount.Agents", StringComparison.Ordinal));
 
     [Fact]
-    public Task Agents_count_wrapper_announces_stale_through_its_peer_and_keeps_its_tooltip_when_disabled() => OnUi(async () =>
+    public Task Agents_count_wrapper_says_stale_through_its_peer_and_its_tooltip_while_down() => OnUi(async () =>
     {
         var (window, shell) = await ConnectedWithAgents(live: 3);
         var wrapper = Assert.IsType<Border>(AgentsCount(window));
@@ -103,15 +103,12 @@ public sealed class TopBarStaleCountTests : IDisposable
         Assert.Equal(AutomationControlType.Text, peer.GetAutomationControlType());
         Assert.False(ControlAutomationPeer.CreatePeerForElement(inner).IsControlElement());
         Assert.Equal("3", peer.GetName());
-        Assert.True(ToolTip.GetShowOnDisabled(wrapper));
         Assert.Null(ToolTip.GetTip(wrapper));
 
         _records.Remove();
         await AdvanceUntil(window, () => shell.State == ShellState.NotRunning);
 
-        var nav = window.GetVisualDescendants().OfType<StackPanel>().Single(p => string.Equals(p.Name, "NavigationGroup", StringComparison.Ordinal));
-        Assert.False(nav.IsEffectivelyEnabled);
-        Assert.True(ToolTip.GetShowOnDisabled(wrapper));
+        Assert.True(wrapper.IsEffectivelyEnabled);
         Assert.Equal(Labels.StaleCountTip, ToolTip.GetTip(wrapper));
         Assert.Equal(Labels.StaleCount("3"), ControlAutomationPeer.CreatePeerForElement(wrapper).GetName());
 

@@ -9,22 +9,24 @@ internal sealed partial class ShellViewModel
     // Every status carries the counts, whatever page is visible; the tab shows the live figure, the tray adds its line.
     partial void InitAgentCounts()
     {
-        // #4001: keep the last live figure marked stale while Sindri isn't running, and clear the stale mark when it returns.
+        // #4001: keep the last live figure marked stale whenever Sindri isn't in Normal (NotRunning, Stale, Unreadable), and clear the stale mark only on a fresh Normal status.
         PropertyChanged += (_, e) =>
         {
             if (string.Equals(e.PropertyName, nameof(State), StringComparison.Ordinal))
             {
-                ShowTabCount(LiveText(), stale: IsNotRunning);
+                ShowTabCount(LiveText(), stale: IsAgentsCountStale);
             }
         };
         Health.PropertyChanged += OnSessionsChanged;
     }
 
+    private bool IsAgentsCountStale => State != ShellState.Normal;
+
     private void OnSessionsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (string.Equals(e.PropertyName, nameof(HealthViewModel.Sessions), StringComparison.Ordinal))
         {
-            ShowTabCount(LiveText(), stale: IsNotRunning);
+            ShowTabCount(LiveText(), stale: IsAgentsCountStale);
             if (Health.Sessions is { } counts)
             {
                 Agents.ObserveCounts(counts.Live, counts.Asking);

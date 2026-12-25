@@ -95,7 +95,8 @@
   <Style Selector="ListBox.nav.no-dot > ListBoxItem:selected Ellipse.nav-dot">
     <Setter Property="IsVisible" Value="False" />
   </Style>
-  <Style Selector="TextBlock.nav-count.stale">
+  <Style Selector="Border.nav-count.stale TextBlock">
+    <Setter Property="FontStyle" Value="Italic" />
     <Setter Property="FontStyle" Value="Italic" />
   </Style>
   <Style Selector="Button.later">
