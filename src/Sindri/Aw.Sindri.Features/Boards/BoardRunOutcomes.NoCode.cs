@@ -47,7 +47,7 @@ internal sealed partial class BoardRunOutcomes
 
         var revision = await workflows.GetRevision(found.Value.WorkflowId, found.Value.Revision, cancellationToken).ConfigureAwait(false);
         var nodes = await runs.NodeRuns(run, cancellationToken).ConfigureAwait(false);
-        return nodes.IsError ? nodes.Error : Results.Success<RunOutcome?>(RunOutcomes.Of(revision.IsError ? null : revision.Value.Spec, nodes.Value));
+        return nodes.IsError ? nodes.Error : Results.Success(RunOutcomes.Of(revision.IsError ? null : revision.Value.Spec, nodes.Value));
     }
 
     // why: a called workflow's 'done' published nothing either, so its caller's card must not move as if code shipped
