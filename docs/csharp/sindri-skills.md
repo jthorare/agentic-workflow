@@ -31,7 +31,7 @@ blocks:
   `label: The bug (a Linear id, a link or the report)` turns into extra keys. Write `label: "The bug (a Linear id, a link or the report)"`.
 - **Outputs** read the result JSON: a top-level key (`feature_dir`, `review_file`, `pr`) or one artifact by file name,
   `artifacts[resolution.md]` (the one path in `artifacts` that ends in `/resolution.md`). A path output must be absolute,
-  exist and hold no newline. Its real path (every symlink and `..` resolved) must lie in the launch's worktree, its run
+  exist and hold no newline. It must have no `..` step, and its real path (every symlink resolved) must lie in the launch's worktree, its run
   folder, `AW_DIR` or `<state>/bugfix/<slug>` (the four places a skill writes); a box with no sandbox checks none.
 - **Fact keys** are derived, `fact:<block id in camelCase><Output capitalised>`: `fact:reviewFindings`,
   `fact:bugFixOrchestratorPr`. They must be unique across all manifests and at most 64 characters.

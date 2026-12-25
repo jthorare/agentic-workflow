@@ -147,24 +147,6 @@ public sealed class WorkflowPushApprovalTests
         return launcher;
     }
 
-    [Fact]
-    public async Task The_watch_of_a_run_skill_node_holds_the_folders_its_result_may_name()
-    {
-        var node = new GraphNode(NodeId.From("skill"), "run_skill", Title: null, new JsonObject { ["skill"] = "review", ["repo"] = "web", ["timeout"] = "1h", ["inputs"] = new JsonObject { ["pr"] = "7" } }, OnFailure: null);
-        var (_, skillLaunching, _, runId, nodeId) = await Setup(node, repoAllowPush: null, WorkflowRunMode.Live, folders: new FixedFolders());
-
-        var launched = await skillLaunching.Launch(new AgentNodeRef(runId, nodeId, ItemIndex: 0), Token);
-
-        Assert.NotNull(launched.Watch);
-        Assert.Equal(["/work/web", "/state/acme-web"], launched.Watch.ResultFolders);
-    }
-
-    private sealed class FixedFolders : ISkillResultFolders
-    {
-        public ValueTask<IReadOnlyList<string>> For(string repoPath, string workFolder, string runDirectory, CancellationToken cancellationToken) =>
-            ValueTask.FromResult<IReadOnlyList<string>>([repoPath, "/state/acme-web"]);
-    }
-
     private static async Task<FakeLauncher> LaunchSkill(JsonObject nodeConfig, bool? repoAllowPush, string mode)
     {
         var (_, skillLaunching, launcher, runId, nodeId) = await Setup(new GraphNode(NodeId.From("skill"), "run_skill", Title: null, nodeConfig, OnFailure: null), repoAllowPush, mode);
@@ -172,7 +154,7 @@ public sealed class WorkflowPushApprovalTests
         return launcher;
     }
 
-    private static async Task<(AgentNodeLaunching Agent, SkillNodeLaunching Skill, FakeLauncher Launcher, WorkflowRunId RunId, NodeId NodeId)> Setup(
+    internal static async Task<(AgentNodeLaunching Agent, SkillNodeLaunching Skill, FakeLauncher Launcher, WorkflowRunId RunId, NodeId NodeId)> Setup(
         GraphNode node,
         bool? repoAllowPush,
         string mode,

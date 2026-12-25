@@ -42,11 +42,13 @@ public sealed class SkillResultContainmentTests : IDisposable
         });
     }
 
-    private static void Refused(SkillResultDecision decision, string path)
+    private static void Refused(SkillResultDecision decision, string detail)
     {
         Assert.Equal((SkillResultKind.StepFailed, SindriErrors.SkillOutputInvalid.Code), (decision.Kind, decision.Error?.Code));
-        Assert.Contains($"'{path}', which is outside", decision.Detail, StringComparison.Ordinal);
+        Assert.Contains(detail, decision.Detail, StringComparison.Ordinal);
     }
+
+    private static string Outside(string path) => $"'{path}', which is outside";
 
     [Theory]
     [InlineData("worktree/review.json")]
@@ -71,28 +73,42 @@ public sealed class SkillResultContainmentTests : IDisposable
 
         var decision = Decide(path, folders);
 
-        Refused(decision, path);
+        Refused(decision, Outside(path));
         Assert.All(folders, folder => Assert.Contains(folder, decision.Detail, StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void Dots_that_lead_out_are_refused()
-    {
-        var folders = Allowed();
-        _ = Made("elsewhere/review.json");
-        var path = $"{_root}/worktree/../elsewhere/review.json";
-
-        Refused(Decide(path, folders), path);
-    }
-
-    [Fact]
-    public void Dots_that_stay_inside_complete()
+    [Theory]
+    [InlineData("worktree/../elsewhere/review.json")]
+    [InlineData("worktree/src/../review.json")]
+    public void A_path_with_dots_that_step_up_is_refused_wherever_it_leads(string name)
     {
         var folders = Allowed();
         _ = Folder("worktree/src");
         _ = Made("worktree/review.json");
+        _ = Made("elsewhere/review.json");
 
-        Assert.Equal(SkillResultKind.Complete, Decide($"{_root}/worktree/src/../review.json", folders).Kind);
+        Refused(Decide($"{_root}/{name}", folders), $"'{_root}/{name}', which has a '..' step");
+    }
+
+    // why: the file system reads this inside the worktree and .NET, which drops '..' first, above it
+    [Fact]
+    public void Dots_after_a_link_that_goes_deeper_are_refused_even_with_a_file_at_the_real_path()
+    {
+        var folders = Allowed();
+        _ = Folder("worktree/a/b/c/d");
+        _ = Made("worktree/a/x");
+        _ = Link("worktree/l", Path.Combine(_root, "worktree", "a", "b", "c", "d"));
+        var path = $"{_root}/worktree/l/../../../x";
+
+        Refused(Decide(path, folders), $"'{path}', which has a '..' step");
+    }
+
+    [Fact]
+    public void A_path_with_a_NUL_character_fails_the_step()
+    {
+        var decision = Decide($"{_root}/worktree/a\\u0000b", Allowed());
+
+        Refused(decision, "holds a newline or a NUL character");
     }
 
     [Fact]
@@ -105,20 +121,8 @@ public sealed class SkillResultContainmentTests : IDisposable
 
         var decision = Decide(path, folders);
 
-        Refused(decision, path);
+        Refused(decision, Outside(path));
         Assert.DoesNotContain($"{_root}/elsewhere", decision.Detail, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Dots_after_a_link_are_read_from_where_the_link_leads()
-    {
-        var folders = Allowed();
-        _ = Folder("elsewhere/deep");
-        _ = Made("elsewhere/review.json");
-        _ = Link("worktree/out", Path.Combine(_root, "elsewhere", "deep"));
-        var path = $"{_root}/worktree/out/../review.json";
-
-        Refused(Decide(path, folders), path);
     }
 
     [Fact]
