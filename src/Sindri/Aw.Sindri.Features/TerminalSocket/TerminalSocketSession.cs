@@ -68,8 +68,8 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
         {
             var code = opened.Error.Code;
             var closeCode = code == SindriErrors.AgentNoPane.Code ? 4015 : code == SindriErrors.AgentPaneUnknown.Code ? 4017 : 4016;
-            // why: a 4017 reason also says what could not be asked, so the client can name it (#6394); a close reason holds 123 bytes, and these are short fixed sentences
-            await channel.Close(closeCode, closeCode == 4017 ? code + ": " + opened.Error.Message : code, cancellationToken).ConfigureAwait(false);
+            // why: a 4017 reason also says what could not be asked, so the client can name it (#6394)
+            await channel.Close(closeCode, closeCode == 4017 ? Reason(code, opened.Error.Message) : code, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -188,6 +188,24 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
     {
         await sent.ConfigureAwait(false);
         await pong.WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: a close reason holds 123 bytes of UTF-8 and .NET throws above that. The code stays whole and first; the detail is cut at a whole character
+    private static string Reason(string code, string detail)
+    {
+        var head = code + ": ";
+        var (room, length) = (123 - System.Text.Encoding.UTF8.GetByteCount(head), 0);
+        foreach (var rune in detail.EnumerateRunes())
+        {
+            if ((room -= rune.Utf8SequenceLength) < 0)
+            {
+                break;
+            }
+
+            length += rune.Utf16SequenceLength;
+        }
+
+        return head + detail[..length];
     }
 
     // why: a peer that vanished may never take the close, and a stuck frame holds the channel; the close gets a moment, then the view ends without it
