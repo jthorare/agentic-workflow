@@ -5,32 +5,35 @@
     {
       "kind": "assigned",
       "key": "ENG-31",
-      "title": "Export limits: cap the CSV at 50k rows",
+      "title": "<untrusted source=\"sindri:linear\">Export limits: cap the CSV at 50k rows</untrusted>",
       "actor": null,
       "at": "2025-12-31T22:10:00.0000000Z",
       "from": null,
-      "to": null
+      "to": null,
+      "trust": "untrusted"
     },
     {
       "kind": "mentioned",
       "key": "ENG-12",
-      "title": "Retry budget for the sync worker",
+      "title": "<untrusted source=\"sindri:linear\">Retry budget for the sync worker</untrusted>",
       "actor": {
         "id": "00000000-0000-4000-8000-0000000000a2",
-        "name": "Sam Lee"
+        "name": "<untrusted source=\"sindri:linear\">Sam Lee</untrusted>"
       },
       "at": "2025-12-31T23:30:00.0000000Z",
       "from": null,
-      "to": null
+      "to": null,
+      "trust": "untrusted"
     },
     {
       "kind": "state",
       "key": "ENG-12",
-      "title": "Retry budget for the sync worker",
+      "title": "<untrusted source=\"sindri:linear\">Retry budget for the sync worker</untrusted>",
       "actor": null,
       "at": "2025-12-31T23:40:00.0000000Z",
-      "from": "Todo",
-      "to": "In Progress"
+      "from": "<untrusted source=\"sindri:linear\">Todo</untrusted>",
+      "to": "<untrusted source=\"sindri:linear\">In Progress</untrusted>",
+      "trust": "untrusted"
     }
   ]
 }

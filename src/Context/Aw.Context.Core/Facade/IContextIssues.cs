@@ -44,19 +44,19 @@ public interface IContextIssues
     /// <returns>The comments; none when the issue isn't visible; SND-CONTEXT-001/004.</returns>
     public ValueTask<Result<IReadOnlyList<LinearCommentRow>>> IssueComments(RecordKey key, ContextScope scope, CancellationToken cancellationToken);
 
-    /// <summary>Reads a team's pickers: workflow states, cycles, members and labels. Owner-only: a session is refused.</summary>
+    /// <summary>Reads a team's pickers: workflow states, cycles, members and labels. A session reads them too, for a team of its own repo's audiences.</summary>
     /// <param name="team">The team's key, 'ENG'.</param>
     /// <param name="scope">The profile's settings and repos, and the caller.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>The lists, or null when none were stored for the team (or the team's audience isn't the caller's); SND-CONTEXT-020 for a session, 001/004.</returns>
+    /// <returns>The lists, or null when none were stored for the team (or the team's audience isn't the caller's); SND-CONTEXT-020 for a session while sessions are off, 001/004.</returns>
     public ValueTask<Result<LinearTeamLookups?>> IssueLookups(string team, ContextScope scope, CancellationToken cancellationToken);
 
-    /// <summary>Reads what changed for the viewer since a marker. Owner-only: a session is refused.</summary>
+    /// <summary>Reads what changed for the viewer since a marker. A session reads it too, inside its own repo's audiences.</summary>
     /// <param name="marker">Only changes and comments after this instant count.</param>
     /// <param name="viewer">The viewer's Linear user id.</param>
     /// <param name="scope">The profile's settings and repos, and the caller.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>The changes and mentions, oldest first; SND-CONTEXT-020 for a session, 001/004.</returns>
+    /// <returns>The changes and mentions, oldest first; SND-CONTEXT-020 for a session while sessions are off, 001/004.</returns>
     public ValueTask<Result<LinearSince>> IssueSince(DateTimeOffset marker, ExternalId viewer, ContextScope scope, CancellationToken cancellationToken);
 
     /// <summary>Reads who the Linear key belongs to, as the last projects tick stored it.</summary>
