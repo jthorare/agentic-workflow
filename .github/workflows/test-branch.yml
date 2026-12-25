@@ -7,8 +7,6 @@ name: Test a branch
 run-name: "Test ${{ github.ref_name }} ${{ inputs.projects }}"
 
 on:
-  push:
-    branches: [linux/test-branch]
   workflow_dispatch:
     inputs:
       projects:
@@ -51,8 +49,8 @@ jobs:
       - id: plan
         name: Choose and split the test projects
         env:
-          PROJECTS: ${{ inputs.projects || 'Aw.Kernel.Tests Aw.Transcripts.Tests' }}
-          FILTER: ${{ inputs.filter || '*OutboxTests' }}
+          PROJECTS: ${{ inputs.projects }}
+          FILTER: ${{ inputs.filter }}
           BASE_REF: origin/${{ github.event.repository.default_branch }}
         run: |
           set -o pipefail
@@ -87,7 +85,7 @@ jobs:
       - name: Build with warnings as errors, then test
         env:
           PROJECTS: ${{ matrix.projects }}
-          FILTER: ${{ inputs.filter || '*OutboxTests' }}
+          FILTER: ${{ inputs.filter }}
         run: |
           read -r -a dirs <<< "$PROJECTS"
           bash scripts/ci/test-branch.sh run "$RUNNER_TEMP/results" "${dirs[@]}"
@@ -121,7 +119,7 @@ jobs:
         env:
           PLANNED: ${{ needs.plan.result }}
           PROJECTS: ${{ needs.plan.outputs.projects }}
-          FILTER: ${{ inputs.filter || '*OutboxTests' }}
+          FILTER: ${{ inputs.filter }}
         run: |
           if [ "$PLANNED" != success ]; then
             echo "::error::the test projects could not be chosen"
