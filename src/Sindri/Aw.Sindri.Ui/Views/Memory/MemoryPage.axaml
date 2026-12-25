@@ -88,7 +88,8 @@
                                         <Button x:Name="MemoryTagForget" Classes="caption" Content="{Binding Tag}" Click="OnForgetTag" IsEnabled="{Binding CanForget}" Margin="0,0,8,0" AutomationProperties.Name="{Binding ForgetText}">
                                           <Button.ContentTemplate>
                                             <DataTemplate x:DataType="x:String">
-                                              <TextBlock Text="{Binding}" />
+                                              <!-- why: the app's TextBlock style sets Ink, so the button's dimmed colour has to be taken from its presenter -->
+                                              <TextBlock Text="{Binding}" Foreground="{Binding $parent[ContentPresenter].Foreground}" />
                                             </DataTemplate>
                                           </Button.ContentTemplate>
                                         </Button>
