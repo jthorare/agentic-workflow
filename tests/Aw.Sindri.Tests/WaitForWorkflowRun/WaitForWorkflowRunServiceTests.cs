@@ -28,7 +28,7 @@ public sealed class WaitForWorkflowRunServiceTests
 
     private WaitForWorkflowRunService Service() => new(
         new GetWorkflowRunService(_runs, new InMemoryWorkflowStore(TimeProvider.System), new FakeLaunchFiles(), new FakeAgentNodeControl(), asks: new QuestionAsks(new ViewsHarness().Views, _slice.Store, _slice.Events)),
-        _slice.Store, _signal, TimeProvider.System);
+        _runs, _slice.Store, _signal, TimeProvider.System);
 
     private async Task Start()
     {
@@ -36,11 +36,18 @@ public sealed class WaitForWorkflowRunServiceTests
         _ = (await _runs.RecordNodeRun(new NodeRun(_run, _ask, 0, NodeRunStatus.Running, Input: null, Output: null, Truncated: false, Error: null, Usage: null), Token)).Value;
     }
 
-    private async Task Ask()
+    private async Task StartCalled(WorkflowRunId child, WorkflowRunId parent)
     {
+        _ = (await _runs.Insert(new WorkflowRun(child, WorkflowId.From("WF-00000000000000000000000000000002"), 1, $$"""{"kind":"call","parentRun":"{{parent.Value}}"}""", WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, TimeProvider.System.GetUtcNow(), EndedAt: null), Token)).Value;
+        _ = (await _runs.RecordNodeRun(new NodeRun(child, _ask, 0, NodeRunStatus.Running, Input: null, Output: null, Truncated: false, Error: null, Usage: null), Token)).Value;
+    }
+
+    private async Task Ask(WorkflowRunId? of = null)
+    {
+        var run = of ?? _run;
         var grant = await _slice.HoldLease();
-        var asked = new WorkflowQuestionPayload(_run, _ask, "Ship?", ["yes", "no"], Default: null, TimeoutAt: null, "service:workflow");
-        _ = (await _slice.Store.Append(_slice.Events.Entry(EventTypes.WorkflowQuestion, asked, QuestionAsks.Key(EventTypes.WorkflowQuestion, _run, _ask)), grant, Token)).Value;
+        var asked = new WorkflowQuestionPayload(run, _ask, "Ship?", ["yes", "no"], Default: null, TimeoutAt: null, "service:workflow");
+        _ = (await _slice.Store.Append(_slice.Events.Entry(EventTypes.WorkflowQuestion, asked, QuestionAsks.Key(EventTypes.WorkflowQuestion, run, _ask)), grant, Token)).Value;
     }
 
     [Fact]
@@ -57,6 +64,36 @@ public sealed class WaitForWorkflowRunServiceTests
         Assert.Null(question.Item);
         Assert.Equal(["yes", "no"], question.Choices);
         Assert.True(question.Ask > 0);
+    }
+
+    [Fact]
+    public async Task A_question_in_a_run_this_one_called_ends_the_wait_and_names_that_run()
+    {
+        var child = WorkflowRunId.From("check@1:1");
+        var grandchild = WorkflowRunId.From("deploy@1:1");
+        await Start();
+        await StartCalled(child, _run);
+        await StartCalled(grandchild, child);
+        await Ask(grandchild);
+
+        var answer = (await Service().Handle(new WaitForWorkflowRunRequest(_run, TimeoutSeconds: 1), Token)).Value;
+
+        Assert.Equal(("question", false, _run), (answer.Reason, answer.TimedOut, answer.Run));
+        var question = Assert.Single(answer.Questions);
+        Assert.Equal((grandchild, _ask, "Ship?"), (question.Run, question.Node, question.Question));
+    }
+
+    [Fact]
+    public async Task A_question_in_a_run_another_run_called_does_not_end_the_wait()
+    {
+        var other = WorkflowRunId.From("check@1:1");
+        await Start();
+        await StartCalled(other, WorkflowRunId.From("else@1:1"));
+        await Ask(other);
+
+        var answer = (await Service().Handle(new WaitForWorkflowRunRequest(_run, TimeoutSeconds: 1), Token)).Value;
+
+        Assert.Equal(("timeout", true), (answer.Reason, answer.TimedOut));
     }
 
     [Fact]

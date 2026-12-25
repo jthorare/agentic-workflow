@@ -34,8 +34,11 @@ public sealed class WfWaitVerbTests : IDisposable
         new Output(_out, _error, SliceHarness.Json), TimeSpan.FromMilliseconds(20));
 
     private static string Asked() => Encoding.UTF8.GetString(AwJson.Serialize(
-        new WaitForWorkflowRunResponse(_run, "waiting", [new WaitedQuestion(NodeId.From("signoff"), Item: null, 42, "Ship?", ["yes", "no"], Observed: null, Recommended: null, FreeText: false)],
+        new WaitForWorkflowRunResponse(_run, "waiting", [new WaitedQuestion(_run, NodeId.From("signoff"), Item: null, 42, "Ship?", ["yes", "no"], Observed: null, Recommended: null, FreeText: false)],
             Outputs: null, Error: null, TimedOut: false, "question", 3), SliceHarness.Json));
+
+    private static string Pending() => Encoding.UTF8.GetString(AwJson.Serialize(
+        WaitForWorkflowRunResponse.CallAgain(_run, WaitForWorkflowRunResponse.Timeout, 1), SliceHarness.Json));
 
     [Fact]
     public async Task A_question_prints_how_to_answer_and_how_to_wait_again()
@@ -44,7 +47,7 @@ public sealed class WfWaitVerbTests : IDisposable
 
         var code = await Verb(api).Run(["sum@1:2", "--timeout", "2m", "--after", "7"], Token);
 
-        Assert.Equal((0, "/sindri/workflow-runs/sum%401%3A2/wait", "?timeoutSeconds=120&after=7"), (code, api.Path, api.Query));
+        Assert.Equal((0, "/sindri/workflow-runs/sum%401%3A2/wait", "?timeoutSeconds=1&after=7"), (code, api.Path, api.Query));
         Assert.Contains("Ship?", _out.ToString(), StringComparison.Ordinal);
         Assert.Contains("sindri answer sum@1:2/signoff", _out.ToString(), StringComparison.Ordinal);
         Assert.Contains("--after 42", _out.ToString(), StringComparison.Ordinal);
@@ -53,24 +56,35 @@ public sealed class WfWaitVerbTests : IDisposable
     [Fact]
     public async Task A_dropped_connection_is_waited_out()
     {
-        var api = new Api(null, Asked());
+        var api = new Api(Pending(), null, Asked());
 
         var code = await Verb(api).Run(["sum@1:2"], Token);
 
-        Assert.Equal((0, 2, string.Empty), (code, api.Calls, _error.ToString()));
+        Assert.Equal((0, 3, string.Empty), (code, api.Calls, _error.ToString()));
         Assert.Contains("Ship?", _out.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Sindri_away_for_the_whole_wait_answers_run_it_again()
+    public async Task Sindri_gone_after_the_wait_began_answers_run_it_again()
     {
-        var api = new Api([null]);
+        var api = new Api(Pending(), null);
 
         var code = await Verb(api).Run(["sum@1:2", "--timeout", "1s", "--json"], Token);
 
         Assert.Equal((0, string.Empty), (code, _error.ToString()));
         Assert.Contains("\"timedOut\":true", _out.ToString(), StringComparison.Ordinal);
         Assert.Contains("\"reason\":\"unreachable\"", _out.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Sindri_away_from_the_start_is_not_running()
+    {
+        var api = new Api([null]);
+
+        var code = await Verb(api).Run(["sum@1:2"], Token);
+
+        Assert.Equal((1, 1, string.Empty), (code, api.Calls, _out.ToString()));
+        Assert.Contains(Core.SindriErrors.NotRunning.Code, _error.ToString(), StringComparison.Ordinal);
     }
 
     [Theory]
