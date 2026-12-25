@@ -51,6 +51,7 @@ public sealed class GoldenContractTests
         ["board-cards-card"] = As<CardReplyStateView>,
         ["boards-cards-card-reply"] = As<CardReplyResult>,
         ["boards-cards-card-reply-release"] = As<CardReplyResult>,
+        ["agents-wake-cancel"] = As<CardWakeCancelResult>,
         ["code-index-status"] = As<CodeIndexStatusView>,   // the Health card's Code index lines (CI-10b)
         ["needs-you"] = As<NeedsYouList>,
         ["decisions"] = As<DecisionList>,

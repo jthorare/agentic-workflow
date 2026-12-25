@@ -18,13 +18,14 @@ internal static class BoardWriteScenarios
     private const string Reply = "boards-cards-card-reply";
     private const string Release = "boards-cards-card-reply-release";
     private const string Read = "board-cards-card";
+    private const string Cancel = "agents-wake-cancel";
     private const string ReplyId = "11111111-1111-4111-8111-111111111111";
 
     private static readonly BoardId _board = BoardId.From("brd-golden");
     internal static readonly BoardCardId _card = BoardCardId.From("crd-golden");
     internal static readonly LaunchId _launch = LaunchId.From("LCH-" + new string('0', 31) + "7");
 
-    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [(Reply, "delivered"), (Reply, "queued"), (Release, "released"), (Read, "waiting")];
+    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [(Reply, "delivered"), (Reply, "queued"), (Release, "released"), (Read, "waiting"), (Cancel, "cancelled")];
 
     public static Task<GoldenHost> Start(string slug, CancellationToken ct)
     {
@@ -38,9 +39,14 @@ internal static class BoardWriteScenarios
         await ViewScenarios.Append(host, EventTypes.BoardCreated, new BoardCreated(_board, "Golden", DefaultBoard.Columns, Repo: null), "board.created:" + _board.Value, ct);
         var human = ItemScenarios.Human(host);
         var body = await Replying(host, human, ct);
-        if (slug == Read || scenario == "queued")
+        if (slug == Read || slug == Cancel || scenario == "queued")
         {
             await Queue(host, ct);
+        }
+
+        if (slug == Cancel)
+        {
+            return (await host.Http.Ask(Post("/sindri/agents/wake/cancel", $$"""{"requestId":"{{ReplyId}}"}""", human))).Body;
         }
 
         if (slug == Read)
