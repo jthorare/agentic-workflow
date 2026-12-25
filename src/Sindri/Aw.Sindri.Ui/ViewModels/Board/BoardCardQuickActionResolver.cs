@@ -17,7 +17,7 @@ internal static class BoardCardQuickActionResolver
     /// <summary>Resolves the 1-click primary Quick Action for a stored card in its current column.</summary>
     /// <param name="card">The board card.</param>
     /// <param name="context">The board's columns, bindings, and active workflows.</param>
-    /// <returns>The resolved primary action, or null for pinned cards or when no primary action applies.</returns>
+    /// <returns>The resolved primary action, or null for pinned cards or when no primary action applies. A card with an open question offers no move.</returns>
     internal static BoardCardQuickAction? ResolvePrimary(BoardCardViewModel card, BoardCardQuickActionContext context)
     {
         if (!card.IsDraggable)
@@ -27,7 +27,7 @@ internal static class BoardCardQuickActionResolver
 
         var boundSlug = ActiveEnterWorkflow(card.Column, context.Bindings);
         var nextColumn = NextColumn(card.Column, context.Columns);
-        return card.Column switch
+        var primary = card.Column switch
         {
             var col when IsBacklog(col) => ResolveBacklogPrimary(boundSlug, nextColumn),
             var col when IsTodo(col) => ResolveTodoPrimary(boundSlug, nextColumn),
@@ -37,6 +37,9 @@ internal static class BoardCardQuickActionResolver
             var col when BoardColumnViewModel.IsDoneName(col) => ResolveDonePrimary(card, boundSlug, context),
             _ => boundSlug.Length > 0 ? RunAction("Run", boundSlug) : nextColumn is not null ? MoveAction($"Advance → {nextColumn}", nextColumn) : null,
         };
+
+        // why: the question is what moves the work on, so no move stands in front of it (issue 6351); the menu keeps them
+        return card.HasWaitingQuestion && primary?.Kind == BoardCardQuickActionKind.MoveToColumn ? null : primary;
     }
 
     /// <summary>Resolves the secondary dropdown menu actions for a stored card.</summary>
@@ -209,7 +212,11 @@ internal static class BoardCardQuickActionResolver
     private static BoardCardQuickAction RunAction(string label, string slug) =>
         new(BoardCardQuickActionKind.RunWorkflow, label, $"Run {slug}", WorkflowSlug: slug);
 
-    private static BoardCardQuickAction MoveAction(string label, string targetColumn) =>
+    /// <summary>A move of the card to a column.</summary>
+    /// <param name="label">The words on the button.</param>
+    /// <param name="targetColumn">The column.</param>
+    /// <returns>The action.</returns>
+    internal static BoardCardQuickAction MoveAction(string label, string targetColumn) =>
         new(BoardCardQuickActionKind.MoveToColumn, label, $"Move to {targetColumn}", TargetColumn: targetColumn);
 
     private static string ActiveEnterWorkflow(string column, IReadOnlyList<BoardBindingRowView> bindings)

@@ -34,6 +34,12 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     private readonly HashSet<LaunchId> _limited = [];
     private readonly HashSet<LaunchId> _switches = [];
 
+    /// <summary>The launches whose session reports the end of a turn.</summary>
+    public ISet<LaunchId> Reporting { get; } = new HashSet<LaunchId>();
+
+    /// <inheritdoc/>
+    public bool ReportsTurnEnds(LaunchId launch) => Reporting.Contains(launch);
+
     /// <summary>The lock waits, by launch.</summary>
     public IDictionary<LaunchId, LaunchLockWait> LockWaits => _lockWaits;
 
