@@ -7,4 +7,5 @@ namespace Aw.RemoteLink.Core;
 /// <param name="Next">The new link that won the race against the old one, or null.</param>
 /// <param name="Returned">True when the drop was found right after a return or a changed network: the first try has no wait.</param>
 /// <param name="Dial">The dial that already runs beside the old link and counts as the first try, or null.</param>
-internal sealed record WatchEnd(LinkFailure? Final, string Detail, InstallChange? Change = null, LiveLink? Next = null, bool Returned = false, RaceDial? Dial = null);
+/// <param name="LastTry">Why the dial failed that the reconnect goes on from, or null after a drop.</param>
+internal sealed record WatchEnd(LinkFailure? Final, string Detail, InstallChange? Change = null, LiveLink? Next = null, bool Returned = false, RaceDial? Dial = null, LinkFailure? LastTry = null);

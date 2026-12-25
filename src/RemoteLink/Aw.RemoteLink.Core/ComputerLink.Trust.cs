@@ -12,6 +12,7 @@ public sealed partial class ComputerLink
             return RemoteLinkErrors.NotNow.With("no change of computer waits for an answer");
         }
 
+        _wasUp = false;
         var stored = await _ports.Secrets.Load(Computer.Id, cancellationToken).ConfigureAwait(false);
         await _ports.Secrets.Save(Computer.Id, stored with { Credential = null, Paired = null }, cancellationToken).ConfigureAwait(false);
         return await Begin(PendingCall.Connect, cancellationToken).ConfigureAwait(false);
@@ -24,6 +25,7 @@ public sealed partial class ComputerLink
             return RemoteLinkErrors.NotNow.With("what is saved about this computer reads fine");
         }
 
+        _wasUp = false;
         await _ports.Secrets.Save(Computer.Id, StoredLink.Empty, cancellationToken).ConfigureAwait(false);
         return await Begin(PendingCall.Connect, cancellationToken).ConfigureAwait(false);
     }
