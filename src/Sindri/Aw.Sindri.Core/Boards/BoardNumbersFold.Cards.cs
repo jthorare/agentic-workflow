@@ -10,6 +10,7 @@ public sealed partial class BoardNumbersFold
 {
     private static void CardFolds(Dictionary<string, Func<BoardNumbersFold, LedgerEvent, Error?>> folds)
     {
+        folds[EventTypes.BoardLayoutUpdated] = static (f, e) => f.Read<BoardLayoutUpdated>(e, f.Renamed);
         folds[EventTypes.BoardCardAdded] = static (f, e) => f.Read<BoardCardAdded>(e, p => f.Added(p, e));
         folds[EventTypes.BoardCardUpdated] = static (f, e) => f.Read<BoardCardUpdated>(e, p => f.On(p.Card, c => c.Title = p.Title));
         folds[EventTypes.BoardCardMoved] = static (f, e) => f.Read<BoardCardMoved>(e, p => f.On(p.Card, c => f.Moved(c, p.Column, e)));
@@ -60,14 +61,38 @@ public sealed partial class BoardNumbersFold
         _cards[added.Card] = card;
         Bound(card, added.PrimaryPr);
         Touch(card, recorded.Envelope.OccurredAt);
-        Entered(card, added.Column, recorded.Envelope.OccurredAt);
+        Entered(card, added.Column, recorded);
     }
 
-    private void Entered(BoardNumbersCard card, string column, DateTimeOffset at)
+    private void Entered(BoardNumbersCard card, string column, LedgerEvent recorded)
     {
-        var done = string.Equals(column, _done, StringComparison.OrdinalIgnoreCase);
-        card.EnteredDone |= done && !string.Equals(card.Column, column, StringComparison.OrdinalIgnoreCase) && Inside(at);
+        var at = recorded.Envelope.OccurredAt;
+        if (Inside(at))
+        {
+            card.Moves.Add(new BoardNumbersMove(card.Column, column, recorded.Envelope.Actor, at));
+        }
+
         card.Column = column;
+    }
+
+    // why: the ledger's older events hold the old names, and the board's columns are compared by the ones it has now
+    private void Renamed(BoardLayoutUpdated written)
+    {
+        if (written.Board != _board || written.Renames is not { Count: > 0 } renames)
+        {
+            return;
+        }
+
+        var map = new Dictionary<string, string>(renames, StringComparer.OrdinalIgnoreCase);
+        foreach (var card in _cards.Values)
+        {
+            card.Column = map.GetValueOrDefault(card.Column, card.Column);
+            for (var i = 0; i < card.Moves.Count; i++)
+            {
+                var move = card.Moves[i];
+                card.Moves[i] = move with { From = map.GetValueOrDefault(move.From, move.From), To = map.GetValueOrDefault(move.To, move.To) };
+            }
+        }
     }
 
     private int Position(string column)
@@ -85,14 +110,8 @@ public sealed partial class BoardNumbersFold
 
     private void Moved(BoardNumbersCard card, string column, LedgerEvent recorded)
     {
-        var (from, to, at) = (Position(card.Column), Position(column), recorded.Envelope.OccurredAt);
-        if (to >= 0 && to < from)
-        {
-            Rescue(card, BoardRescue.MovedBack, recorded.Envelope.Actor, at);
-        }
-
-        Touch(card, at);
-        Entered(card, column, at);
+        Touch(card, recorded.Envelope.OccurredAt);
+        Entered(card, column, recorded);
     }
 
     private void Reopened(BoardNumbersCard card, string column, LedgerEvent recorded)

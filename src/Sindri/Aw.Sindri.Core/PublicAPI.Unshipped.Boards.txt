@@ -241,7 +241,7 @@ Aw.Sindri.Core.Boards.BoardWait.LongestSeconds.get -> long?
 Aw.Sindri.Core.Boards.BoardWait.LongestSeconds.init -> void
 Aw.Sindri.Core.Boards.BoardWait.MedianSeconds.get -> long?
 Aw.Sindri.Core.Boards.BoardWait.MedianSeconds.init -> void
-const Aw.Sindri.Core.Boards.BoardNumbersFold.Types = "board.card.*,board.pr.*,workflow.run.*,workflow.node.*,workflow.question,workflow.answered,command.handled" -> string!
+const Aw.Sindri.Core.Boards.BoardNumbersFold.Types = "board.card.*,board.layout.updated,board.pr.*,workflow.run.*,workflow.node.*,workflow.question,workflow.answered,command.handled" -> string!
 const Aw.Sindri.Core.Boards.BoardRunContinued.Type = "workflow.run.continued" -> string!
 override Aw.Sindri.Core.Boards.BoardNumbers.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Boards.BoardNumbers.GetHashCode() -> int

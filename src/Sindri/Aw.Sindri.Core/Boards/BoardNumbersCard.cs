@@ -9,8 +9,8 @@ internal sealed class BoardNumbersCard
 
     public bool HandsOff { get; set; }
 
-    /// <summary>Whether it entered the finished column in the period.</summary>
-    public bool EnteredDone { get; set; }
+    /// <summary>Its moves in the period, under the column names the board has now.</summary>
+    public List<BoardNumbersMove> Moves { get; } = [];
 
     public bool Active { get; set; }
 

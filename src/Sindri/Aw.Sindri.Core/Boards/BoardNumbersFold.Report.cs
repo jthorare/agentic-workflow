@@ -14,12 +14,33 @@ public sealed partial class BoardNumbersFold
             Waited(step);
         }
 
+        foreach (var card in _cards.Values)
+        {
+            MovedBack(card);
+        }
+
         var cards = _cards.Values.Where(static c => c.Active).ToList();
-        var finished = cards.Count(c => c.EnteredDone && c.Prs.Overlaps(_merged));
+        var finished = cards.Count(c => c.Moves.Exists(EnteredDone) && c.Prs.Overlaps(_merged));
         var open = _asked.Values.Select(from => _now - from);
         var waiting = _slot.Values.Select(from => _now - from);
         return new BoardNumbers(cards.Count, finished, Rescues(cards, named), _continuedRecorded ? _continuedBySindri : null,
             BoardWait.Of([.. _forPerson, .. open]), BoardWait.Of([.. _forMachine, .. waiting]), Repeats(named));
+    }
+
+    private bool EnteredDone(BoardNumbersMove move) =>
+        string.Equals(move.To, _done, StringComparison.OrdinalIgnoreCase) && !string.Equals(move.From, move.To, StringComparison.OrdinalIgnoreCase);
+
+    // a person moved it to a column left of the one it was in
+    private void MovedBack(BoardNumbersCard card)
+    {
+        foreach (var move in card.Moves)
+        {
+            var to = Position(move.To);
+            if (to >= 0 && to < Position(move.From))
+            {
+                Rescue(card, BoardRescue.MovedBack, move.Actor, move.At);
+            }
+        }
     }
 
     private static BoardRescues Rescues(List<BoardNumbersCard> cards, bool named)

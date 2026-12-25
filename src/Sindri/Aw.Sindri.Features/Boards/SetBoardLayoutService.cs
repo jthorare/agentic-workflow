@@ -5,6 +5,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
@@ -40,9 +41,16 @@ internal sealed class SetBoardLayoutService(BoardBindings bindings, ITextScrubbe
         return board.IsError ? board.Error : await Apply(board.Value, request, parsed.Value, grant, cancellationToken).ConfigureAwait(false);
     }
 
+    private static Error? Unusable(SetBoardLayoutRequest request) => request switch
+    {
+        { Columns: null, Renames.Count: > 0 } => SindriErrors.InvalidInput.With("renames need columns: pass the whole new list"),
+        { SetIcon: false, Columns: null, Name: null } => SindriErrors.InvalidInput.With("pass name, setIcon or columns"),
+        _ => null,
+    };
+
     private Result<(string? Icon, IReadOnlyList<string>? Columns)> Parse(SetBoardLayoutRequest request)
     {
-        if (!request.SetIcon && request.Columns is null && request.Name is null) { return SindriErrors.InvalidInput.With("pass name, setIcon or columns"); }
+        if (Unusable(request) is { } unusable) { return unusable; }
         var icon = request.SetIcon ? CleanIcon(request.Icon) : Results.Success<string?>(value: null);
         if (icon.IsError) { return icon.Error; }
         var columns = request.Columns is not null ? CleanColumns(request.Columns) : Results.Success<IReadOnlyList<string>?>(value: null);
@@ -57,8 +65,9 @@ internal sealed class SetBoardLayoutService(BoardBindings bindings, ITextScrubbe
         if (name.IsError) { return name.Error; }
         if (parsed.Columns is not null && await CheckEmptyRemoved(board, parsed.Columns, renames.Value, cancellationToken).ConfigureAwait(false) is { } blocked) { return blocked; }
         var key = string.Create(CultureInfo.InvariantCulture, $"board.layout.updated:{board.Id.Value}:{clock.GetUtcNow().UtcTicks}");
-        var appended = await bindings.Ledger.Append(bindings.Events.Entry(EventTypes.BoardLayoutUpdated, new BoardLayoutUpdated(board.Id, parsed.Icon, request.SetIcon, parsed.Columns, renames.Value, name.Value), key), grant, cancellationToken).ConfigureAwait(false);
-        return appended.IsError ? appended.Error : new BoardSettingsResponse(board with { Name = name.Value ?? board.Name, Icon = request.SetIcon ? parsed.Icon : board.Icon, Columns = parsed.Columns ?? board.Columns }, appended.Value.Sequence);
+        var written = new BoardLayoutUpdated(board.Id, parsed.Icon, request.SetIcon, parsed.Columns, renames.Value, name.Value);
+        var appended = await bindings.Ledger.Append(bindings.Events.Entry(EventTypes.BoardLayoutUpdated, written, key), grant, cancellationToken).ConfigureAwait(false);
+        return appended.IsError ? appended.Error : new BoardSettingsResponse(With(board, written), appended.Value.Sequence);
     }
 
     // why: a board is found by its name (Triage's intake, 'board list'), so the new one is checked like a new board's
@@ -69,12 +78,17 @@ internal sealed class SetBoardLayoutService(BoardBindings bindings, ITextScrubbe
         {
             return SindriErrors.InvalidInput.With(string.Create(CultureInfo.InvariantCulture, $"a board name is 1 to {DefaultBoard.MaxName} characters on one line"));
         }
-        if (board.Assignee is not null && string.Equals(name, TriageBoardIntake.BoardName, StringComparison.OrdinalIgnoreCase))
-        {
-            return SindriErrors.InvalidInput.With("Triage receives intake; pick another name for the Assigned to me board");
-        }
+        if (Reserved(board, name) is { } reserved) { return reserved; }
         var free = await BoardNameCheck.Free(bindings.Views, board.Repo, name, board.Id, cancellationToken).ConfigureAwait(false);
         return free.IsError ? free.Error : Results.Success<string?>(name);
+    }
+
+    // why: Linear triage finds its board by the name 'Triage', so a renamed one would be made a second time, without its workflows
+    private static Error? Reserved(BoardRow board, string name)
+    {
+        var (wasTriage, isTriage) = (string.Equals(board.Name, TriageBoardIntake.BoardName, StringComparison.OrdinalIgnoreCase), string.Equals(name, TriageBoardIntake.BoardName, StringComparison.OrdinalIgnoreCase));
+        if (wasTriage && !isTriage) { return SindriErrors.InvalidInput.With("Linear triage finds this board by its name, so it stays Triage"); }
+        return isTriage && board.Assignee is not null ? SindriErrors.InvalidInput.With("Triage receives intake; pick another name for the Assigned to me board") : null;
     }
 
     private Result<string?> CleanIcon(string? raw)
@@ -119,18 +133,33 @@ internal sealed class SetBoardLayoutService(BoardBindings bindings, ITextScrubbe
     private async ValueTask<Error?> CheckEmptyRemoved(BoardRow board, IReadOnlyList<string> after, Dictionary<string, string>? renames, CancellationToken cancellationToken)
     {
         if (CheckSyncNames(board, after) is { } named) { return named; }
+        var gone = Gone(board.Columns, after, renames);
         var cards = await bindings.Views.Where<BoardCardRow>(ViewNames.BoardCards, ViewColumn.Board, board.Id.Value, cancellationToken).ConfigureAwait(false);
         if (cards.IsError) { return cards.Error; }
+        var blocker = cards.Value.FirstOrDefault(c => !c.Archived && gone.Contains(c.Column));
+        return blocker is not null
+            ? SindriErrors.InvalidInput.With($"Move cards out of '{blocker.Column}' before removing it")
+            : await BoundRefusal(board.Id, gone, cancellationToken).ConfigureAwait(false);
+    }
+
+    // the columns the board has now and won't have: one whose name another takes goes too, unless it moves to a new name itself
+    private static HashSet<string> Gone(IReadOnlyList<string> before, IReadOnlyList<string> after, Dictionary<string, string>? renames)
+    {
         var kept = new HashSet<string>(after, StringComparer.OrdinalIgnoreCase);
-        // a column whose name another one takes is removed as well, unless it moves to a new name itself
         var taken = new HashSet<string>(renames?.Values ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
-        bool Goes(string column) => (!kept.Contains(column) || taken.Contains(column)) && renames?.ContainsKey(column) != true;
-        var blocker = cards.Value.FirstOrDefault(c => !c.Archived && Goes(c.Column));
-        if (blocker is not null) { return SindriErrors.InvalidInput.With($"Move cards out of '{blocker.Column}' before removing it"); }
-        var bindingRows = await bindings.Views.Where<BoardBindingRow>(ViewNames.BoardBindings, ViewColumn.Board, board.Id.Value, cancellationToken).ConfigureAwait(false);
-        if (bindingRows.IsError) { return bindingRows.Error; }
-        // why: a workflow that starts from or moves to a column that is gone never runs or never moves its card, without a word; a disabled binding doesn't count
-        var bound = bindingRows.Value.FirstOrDefault(b => !b.Disabled && (Goes(b.Column) || (b.OutcomeDestination is { } to && Goes(to))));
+        return new HashSet<string>(before.Where(c => renames?.ContainsKey(c) != true && (!kept.Contains(c) || taken.Contains(c))), StringComparer.OrdinalIgnoreCase);
+    }
+
+    // why: a workflow that starts from or moves to a column that is gone never runs or never moves its card, without a word; a disabled binding doesn't count
+    private async ValueTask<Error?> BoundRefusal(BoardId board, HashSet<string> gone, CancellationToken cancellationToken)
+    {
+        var rows = await bindings.Views.Where<BoardBindingRow>(ViewNames.BoardBindings, ViewColumn.Board, board.Value, cancellationToken).ConfigureAwait(false);
+        if (rows.IsError) { return rows.Error; }
+        var bound = rows.Value.FirstOrDefault(b => !b.Disabled && (gone.Contains(b.Column) || (b.OutcomeDestination is { } to && gone.Contains(to))));
         return bound is null ? null : SindriErrors.InvalidInput.With($"Workflow '{bound.Workflow.Value}' uses a column this change removes; disable its binding first or rename the column");
     }
+
+    // the board as the projection will hold it
+    private static BoardRow With(BoardRow board, BoardLayoutUpdated written) =>
+        board with { Name = written.Name ?? board.Name, Icon = written.SetIcon ? written.Icon : board.Icon, Columns = written.Columns ?? board.Columns };
 }

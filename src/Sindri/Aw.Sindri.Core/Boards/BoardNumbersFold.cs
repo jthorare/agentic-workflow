@@ -44,7 +44,7 @@ public sealed partial class BoardNumbersFold
     }
 
     /// <summary>The event types the fold reads, as a ledger type filter.</summary>
-    public const string Types = "board.card.*,board.pr.*,workflow.run.*,workflow.node.*,workflow.question,workflow.answered,command.handled";
+    public const string Types = "board.card.*,board.layout.updated,board.pr.*,workflow.run.*,workflow.node.*,workflow.question,workflow.answered,command.handled";
 
     /// <summary>Takes the next event.</summary>
     /// <param name="recorded">The event.</param>

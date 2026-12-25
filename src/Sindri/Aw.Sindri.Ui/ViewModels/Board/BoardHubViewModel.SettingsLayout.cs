@@ -81,7 +81,7 @@ internal sealed partial class BoardHubViewModel
             if (updated.IsError) { RefuseLayout(body, Labels.BoardActionFailed(action, updated.Error)); return; }
             SettingsStatus = updated.Value.Board is { } row ? okText(row) : string.Empty;
             await Refresh(url, cancellationToken).ConfigureAwait(true);
-            if (body.Columns is not null) { SyncSettingsLayout(); }   // the saved names are the originals of the next rename
+            if (body.Columns is not null) { SyncSavedColumns(); }   // the saved names are the originals of the next rename
             if (reloadBindings) { await LoadBoardBindingsAsync(url, boardId, _asked, cancellationToken).ConfigureAwait(true); }
         }
         finally { _savingLayout = false; OnChanged(nameof(CanSaveLayout)); }
@@ -98,6 +98,14 @@ internal sealed partial class BoardHubViewModel
         }
         SyncColumnButtons();
         ColumnsError = said;
+    }
+
+    // why: a name typed and not saved yet stays when the columns are saved
+    private void SyncSavedColumns()
+    {
+        var typed = string.Equals(DraftName, _draftedName, StringComparison.Ordinal) ? null : DraftName;
+        SyncSettingsLayout();
+        DraftName = typed ?? DraftName;
     }
 
     private void ApplyPendingMenuAddCard() { if (!_pendingAddCard || Columns.Count == 0) { return; } _pendingAddCard = false; (Columns.FirstOrDefault(static c => c.IsTodo) ?? Columns[0]).BeginAddCard(); }
