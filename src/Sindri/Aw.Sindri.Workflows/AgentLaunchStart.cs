@@ -93,10 +93,10 @@ internal sealed class AgentLaunchStart(AgentLaunchWaiting launcher, AgentLaunchR
         return picked.Failure is null ? await Told(picked.Request, cancellationToken).ConfigureAwait(false) : picked;
     }
 
-    // the owner's general text, after the step's brief
+    // the owner's general text, after the step's brief; a skill launch keeps its one '/skill args' line, where more text would be arguments
     private async Task<(LaunchRequest Request, AgentLaunched? Failure)> Told(LaunchRequest request, CancellationToken cancellationToken)
     {
-        if (standing is null || request.Step is not { Brief: { } brief } step)
+        if (standing is null || request.Skill is not null || request.Step is not { Brief: { } brief } step)
         {
             return (request, null);
         }

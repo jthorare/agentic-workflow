@@ -808,10 +808,11 @@ Sindri adds the general text after its own words.
 |---|---|
 | The Mate | the general text, at its next start |
 | A workflow step | the general text |
+| A workflow step that runs a skill | nothing: its one line would hand the text to the skill as arguments |
 
 A board's text is stored now, but no agent gets it yet: nothing on main starts a card's Mate from the brief that adds it.
 
-Only you can write a text. Sindri refuses an agent session, the Mate and a paired phone (`SND-AUTH-002`). A text grants no permission: it changes what Sindri tells an agent, not what Sindri lets it do.
+Only you can write a text. Sindri refuses an agent session, the Mate and a paired phone (`SND-AUTH-002`). A text grants no permission: it changes what Sindri tells an agent, not what Sindri lets it do. What Sindri itself says to the agent wins over it.
 
 A text file that can't be read, or that holds more than 4,000 characters, fails the start and names the folder.
 
