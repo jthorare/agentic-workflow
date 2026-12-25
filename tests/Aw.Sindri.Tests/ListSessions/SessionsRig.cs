@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
@@ -103,6 +104,8 @@ internal sealed class SessionsRig
     }
 
     public IDisposable Human() => Base.Callers.Enter(A.Caller().Human().Build());
+
+    public IDisposable PairedDevice() => Base.Callers.Enter(A.Caller().Human().Build() with { Class = CallerClass.RemoteHuman });
 
     public IDisposable SessionOf(string repo) => Base.Callers.Enter(A.Caller().Session().InRepo(repo).Build());
 

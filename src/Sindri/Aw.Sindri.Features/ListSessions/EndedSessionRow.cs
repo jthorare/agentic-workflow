@@ -8,6 +8,6 @@ namespace Aw.Sindri.Features.ListSessions;
 /// <param name="Resume">The argv that resumes it (human callers only; null when the agent has no resume form or the id is unknown).</param>
 public sealed record EndedSessionRow(SessionRow Session, DateTimeOffset EndedAt, IReadOnlyList<string>? Resume)
 {
-    /// <summary>The folder the session ran in, or null when it is not known. An agent that finds a session by its folder resumes only from there (issue 6565).</summary>
+    /// <summary>The folder the session ran in, or null when it is not known or the caller is a paired device (the path is this computer's). An agent that finds a session by its folder resumes only from there (issue 6565).</summary>
     public string? Cwd { get; init; }
 }

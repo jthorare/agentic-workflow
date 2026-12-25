@@ -175,6 +175,18 @@ public sealed class ListSessionsTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task ListSessions_gives_a_paired_device_no_folder_of_a_recently_ended_session()
+    {
+        _ = _r.Publish([], ended: [new EndedSession(SessionsRig.Claude(), SessionData.T0.AddMinutes(4))]);
+        using var device = _r.PairedDevice();
+
+        var ended = (await List()).RecentlyEnded[0];
+
+        Assert.Null(ended.Cwd);   // a path of this computer, often below the home folder (#6565)
+        Assert.Equal(["claude", "--resume", SessionsRig.ClaudeId], ended.Resume);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task ListSessions_gives_no_resume_argv_for_an_id_the_agent_never_reported()
     {
         var unknown = SessionData.Session("claude-code", "pid-9-100") with { IdKnown = false };
