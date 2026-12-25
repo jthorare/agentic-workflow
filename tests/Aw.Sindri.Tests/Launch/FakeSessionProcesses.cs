@@ -29,7 +29,7 @@ internal sealed class FakeSessionProcesses(IReadOnlyList<SessionProcess> rows, T
     }
 
     public SessionProcess? One(int pid, CancellationToken cancellationToken) =>
-        Now ?? Rows?.Where(row => row.Pid == pid).Select(static row => (SessionProcess?)row).FirstOrDefault();
+        Now ?? Rows?.Where(row => row.Pid == pid).Cast<SessionProcess?>().FirstOrDefault();
 
     public string? CommandLine(int pid, CancellationToken cancellationToken) => Commands.TryGetValue(pid, out var line) ? line : "made-up";
 
