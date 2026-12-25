@@ -10,8 +10,8 @@ public sealed partial class ComputerLink
     private enum Redial
     {
         None,
-        Unreachable, // a changed network: only a link that failed because nothing could be reached
-        AtRest, // a return: also an idle link and a lost one
+        Unreachable, // a changed network: only a link that failed because nothing could be reached, after one try or after all of them
+        AtRest, // a return: also an idle link, a lost one and a refused one
     }
 
     /// <summary>
@@ -61,8 +61,8 @@ public sealed partial class ComputerLink
 
     /// <summary>
     /// Tells the link that the phone has another network. A connected link reads <see cref="LinkPhase.CheckingLink"/> and is raced as after a return; one that
-    /// waits to try again tries at once. After <see cref="LinkFailure.Unreachable"/>, also from a call that still runs, it dials again in the background as
-    /// <see cref="Resume"/> does. With the app off the screen, and in every other state with no link up, nothing is dialled.
+    /// waits to try again tries at once. After <see cref="LinkFailure.Unreachable"/>, also from a call that still runs, and after
+    /// <see cref="LinkFailure.ConnectionLost"/> whose last try found nothing, it dials again in the background as <see cref="Resume"/> does. With the app off the screen, and in every other state with no link up, nothing is dialled.
     /// </summary>
     /// <returns>The state now.</returns>
     public LinkState NetworkChanged()
@@ -71,7 +71,7 @@ public sealed partial class ComputerLink
         {
             CheckNow();
             // why: the call is read first. One that ends between the two reads has set its state by then
-            if (Calling() || _box.Current is { Failure: LinkFailure.Unreachable })
+            if (Calling() || NothingReached(_box.Current))
             {
                 Ask(Redial.Unreachable);
             }
@@ -84,9 +84,10 @@ public sealed partial class ComputerLink
     /// Tells the link the app is back on the screen. What was proven before this call is old, so a connected link reads <see cref="LinkPhase.CheckingLink"/> until a
     /// new probe ends. The probe starts at once. When the old link has not answered within <see cref="LinkRules.ReturnPatience"/>, a new one is
     /// dialled beside it and the first that answers stays. When the session died while the phone slept, the link goes the same way as a drop: reconnecting, then
-    /// connected again, maybe on another local port. From idle, after <see cref="LinkFailure.ConnectionLost"/> and after <see cref="LinkFailure.Unreachable"/>, it
+    /// connected again, maybe on another local port. From idle, after <see cref="LinkFailure.ConnectionLost"/>, <see cref="LinkFailure.Unreachable"/> and
+    /// <see cref="LinkFailure.ConnectionRefused"/>, it
     /// dials again in the background when a device credential is stored; with none stored, the link stays as it is. It never pairs and never needs a password. In every other state it does nothing.
-    /// When that dial fails in a way <see cref="LinkRules.Retries"/> tries again, and the link was up since the person's last connect, it goes on as after a drop:
+    /// When that dial fails in a way <see cref="LinkRules.Retries"/> tries again, and the link was up before, with no pair, install or trust call since, it goes on as after a drop:
     /// <see cref="LinkPhase.Reconnecting"/>, with the same waits and the same bound.
     /// A caller that disconnects when the app locks awaits that <see cref="Disconnect"/> before it resumes.
     /// </summary>
@@ -135,8 +136,12 @@ public sealed partial class ComputerLink
         }
     }
 
-    private bool Eligible(Redial wanted) => _box.Current is { Failure: LinkFailure.Unreachable }
-        || (wanted == Redial.AtRest && _box.Current is { Phase: LinkPhase.Idle } or { Phase: LinkPhase.Failed, Failure: LinkFailure.ConnectionLost });
+    // The tries that ran out end as lost, with what the last of them found.
+    private static bool NothingReached(LinkState state) =>
+        state is { Failure: LinkFailure.Unreachable } or { Failure: LinkFailure.ConnectionLost, LastTry: LinkFailure.Unreachable };
+
+    private bool Eligible(Redial wanted) => NothingReached(_box.Current)
+        || (wanted == Redial.AtRest && _box.Current is { Phase: LinkPhase.Idle } or { Failure: LinkFailure.ConnectionLost or LinkFailure.ConnectionRefused });
 
     // One task makes these dials, one at a time. What is asked while a dial runs makes one more after it, when that one ended unreachable.
     private void Ask(Redial wanted)

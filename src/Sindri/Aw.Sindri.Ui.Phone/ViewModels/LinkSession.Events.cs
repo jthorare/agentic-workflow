@@ -8,7 +8,8 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// </summary>
 internal sealed partial class LinkSession
 {
-    // The computer to dial at the return, as the rule said it while the links still stood: a lock closes them. A tap, a connect or a disconnect replaces it.
+    // The computer to dial at the return, as the rule said it while the links still stood: a lock closes them. A tap, a connect or a disconnect replaces it,
+    // and ToDial drops one that rests on something only the person can answer.
     private Computer? _wanted;
     private bool _away;
 
@@ -20,11 +21,13 @@ internal sealed partial class LinkSession
     // The connected computer; else the current one, while it is dialled or couldn't be reached; else the one that was connected, when it was lost that way.
     private Computer? Reached => Up ?? (IsSought(State) ? Picked : null) ?? (_up is { } last && IsSought(StateOf(last.Id)) ? last : null);
 
+    private Computer? ToDial => Reached ?? (_wanted is { } wanted && !IsForThePerson(StateOf(wanted.Id)) ? wanted : null);
+
     /// <summary>The app left the screen: no computer counts as live until <see cref="Resume"/> proved it again, and nothing dials.</summary>
     internal void Suspend()
     {
         _away = true;
-        _wanted = Reached ?? _wanted;
+        _wanted = ToDial;
         _links.Suspend();
     }
 
@@ -49,6 +52,29 @@ internal sealed partial class LinkSession
     /// <returns>True for a paired computer when no other one is connected.</returns>
     internal bool ConnectsByItself(Computer computer) => (Up is not { } up || up.Id == computer.Id) && _links.Find(computer.Id)?.HadCredential == true;
 
-    private static bool IsSought(LinkState state) => state.Failure is LinkFailure.Unreachable or LinkFailure.ConnectionLost
+    private void TakeOver(Computer computer)
+    {
+        WasConnected = true;
+        var before = _up;
+        _up = computer;
+
+        // why: a late word can arrive after the lock began to close the links, and then what the lock stored is what the unlock dials
+        if (!_away)
+        {
+            _wanted = null;
+        }
+
+        if (before is not null && before.Id != computer.Id)
+        {
+            // Not waited for: the new computer is up, and closing the old link only ever ends in idle.
+            _ = _links.Do(before.Id, static (link, _) => link.Disconnect(), CancellationToken.None).AsTask();
+        }
+    }
+
+    // A refused key, a changed or unknown host key, a revoked device and another Sindri.
+    private static bool IsForThePerson(LinkState state) => state.Phase == LinkPhase.CheckingHostKey || state.Failure is LinkFailure.KeyRejected
+        or LinkFailure.KeyRejectedAfterInstall or LinkFailure.HostKeyChanged or LinkFailure.ComputerChanged or LinkFailure.AccessEnded;
+
+    private static bool IsSought(LinkState state) => state.Failure is LinkFailure.Unreachable or LinkFailure.ConnectionRefused or LinkFailure.ConnectionLost
         || state.Phase is LinkPhase.Reaching or LinkPhase.SigningIn or LinkPhase.InstallingKey or LinkPhase.CheckingSindri or LinkPhase.Pairing or LinkPhase.OpeningPort;
 }
