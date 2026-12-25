@@ -94,7 +94,7 @@ public sealed class BoardCardSlicesTests
         var add = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "k-session"), Token);
         Assert.True(add.IsSuccess, add.IsError ? add.Error.ToString() : null);
         var card = add.Value.Card.Id.Value;
-        var link = await new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Slice.Callers).Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Run, "r1"), Token);
+        var link = await new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Views.Views, h.Boards.Slice.Callers).Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Run, "r1"), Token);
         var reopen = await new ReopenBoardCardService(h.Cards(), h.Gate(), h.Boards.Slice.Callers).Handle(new ReopenBoardCardRequest(card, "again"), Token);
         await h.Boards.CatchUp();
         var read = await Read(h).Handle(new GetBoardCardRequest(card), Token);
@@ -113,6 +113,22 @@ public sealed class BoardCardSlicesTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_session_link_to_nothing_sindri_launched_is_kept_with_a_warning()
+    {
+        var h = await BoardCardsHarness.Start();
+        using var human = h.Boards.Human();
+        var card = (await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "warned"), Token)).Value.Card.Id.Value;
+        var link = new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Views.Views, h.Boards.Slice.Callers);
+
+        var unknown = await link.Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Session, "sindri-0123456789ab"), Token);
+        var run = await link.Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Run, "r1"), Token);
+
+        Assert.True(unknown.Value.Changed);
+        Assert.Contains("No session that Sindri launched has this id", unknown.Value.Warning, StringComparison.Ordinal);
+        Assert.Null(run.Value.Warning);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task The_owner_can_upsert_link_and_reopen_a_card_and_every_event_carries_the_human_actor()
     {
         var h = await BoardCardsHarness.Start();
@@ -121,7 +137,7 @@ public sealed class BoardCardSlicesTests
 
         var added = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Login times out", LocalKey: "owner-card"), Token);
         var card = added.Value.Card.Id.Value;
-        var linked = await new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Slice.Callers)
+        var linked = await new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Views.Views, h.Boards.Slice.Callers)
             .Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Pr, "jthorare/agentic-workflow#101", Primary: true, From: "run:r1"), Token);
         var reopened = await new ReopenBoardCardService(h.Cards(), h.Gate(), h.Boards.Slice.Callers)
             .Handle(new ReopenBoardCardRequest(card, "QA regression"), Token);
@@ -155,7 +171,7 @@ public sealed class BoardCardSlicesTests
         var h = await BoardCardsHarness.Start();
         using var human = h.Boards.Human();
         var card = (await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Login times out", LocalKey: "linked"), Token)).Value.Card.Id.Value;
-        var link = new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Slice.Callers);
+        var link = new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Views.Views, h.Boards.Slice.Callers);
 
         var first = await link.Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Evidence, "https://github.com/acme/api/issues/41"), Token);
         var second = await link.Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Evidence, "https://github.com/acme/api/issues/42"), Token);
@@ -167,7 +183,7 @@ public sealed class BoardCardSlicesTests
     [Fact, Trait("Lane", "unit")]
     public void The_card_writes_are_desk_rows_a_session_may_run()
     {
-        var rows = BoardRows.All.Where(static r => r.Route?.StartsWith("/sindri/board-cards", StringComparison.Ordinal) == true).ToList();
+        var rows = BoardRows.All.Where(static r => r.Route?.StartsWith("/sindri/board-cards", StringComparison.Ordinal) == true && string.Equals(r.Ui, "ready", StringComparison.Ordinal)).ToList();
 
         Assert.Equal(["UpsertBoardCard", "LinkBoardCard", "ReopenBoardCard", "ArchiveBoardCard:remove", "ArchiveBoardCard:restore", "SetBoardCardDetails", "SetBoardCardHandsOff", "MoveBoardCard"], rows.Select(static r => r.Action.Value), StringComparer.Ordinal);
         Assert.All(rows, static r => Assert.Equal((ActionClass.Desk, true, true), (r.Class, r.SessionOk, r.ReadsViews)));

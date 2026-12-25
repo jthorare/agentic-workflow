@@ -12,28 +12,30 @@ namespace Aw.CodeIndex.Infrastructure.Store;
 /// A read-only view of one published index file (spec §4.1): opened <c lang="text">mode=ro</c> with <c lang="text">query_only</c>, never creating
 /// a file; every query is parameterized and nothing a caller passes becomes SQL or a path.
 /// </summary>
-internal sealed partial class SqliteIndexReader(SqliteConnection connection, IndexHeader header) : IIndexReader
+internal sealed partial class SqliteIndexReader(SqliteConnection connection, IndexHeader header, IAsyncDisposable? lease) : IIndexReader
 {
     // The columns of one SymbolHit, read by ReadHit at an offset; the first is the symbol's row id.
     private const string HitColumns = "s.id, s.ref, s.kind, s.name, s.file, s.start_line, s.end_line, s.signature, s.exported";
 
     public IndexHeader Header { get; } = header;
 
-    /// <summary>Opens a published file and reads its header; a file of another schema or with an unreadable header throws <see cref="InvalidDataException"/>.</summary>
-    internal static async Task<Result<SqliteIndexReader>> Open(string path, CancellationToken cancellationToken)
+    /// <summary>Opens a published file and reads its header; a file of another schema or with an unreadable header throws <see cref="InvalidDataException"/>.
+    /// The reader owns the lease and releases it, also when the open fails.</summary>
+    internal static async Task<Result<SqliteIndexReader>> Open(string path, IAsyncDisposable? lease, CancellationToken cancellationToken)
     {
-        var opened = await new SqliteConnectionFactory(new SqliteOptions(path)).OpenReadOnly(cancellationToken).ConfigureAwait(false);
-        if (opened.IsError)
-        {
-            return SqliteFailure.Translate(opened.Error, "Opening the index file");
-        }
-
-        var connection = opened.Value;
+        SqliteConnection? connection = null;
         var handedOver = false;
         try
         {
+            var opened = await new SqliteConnectionFactory(new SqliteOptions(path)).OpenReadOnly(cancellationToken).ConfigureAwait(false);
+            if (opened.IsError)
+            {
+                return SqliteFailure.Translate(opened.Error, "Opening the index file");
+            }
+
+            connection = opened.Value;
             var header = await HeaderReader.Read(connection, cancellationToken).ConfigureAwait(false);
-            var reader = new SqliteIndexReader(connection, header);
+            var reader = new SqliteIndexReader(connection, header, lease);
             handedOver = true;
             return reader;
         }
@@ -41,7 +43,12 @@ internal sealed partial class SqliteIndexReader(SqliteConnection connection, Ind
         {
             if (!handedOver)
             {
-                await connection.DisposeAsync().ConfigureAwait(false);
+                if (connection is not null)
+                {
+                    await connection.DisposeAsync().ConfigureAwait(false);
+                }
+
+                await Release(lease).ConfigureAwait(false);
             }
         }
     }
@@ -51,7 +58,13 @@ internal sealed partial class SqliteIndexReader(SqliteConnection connection, Ind
     internal async Task<bool> QuickCheck(CancellationToken cancellationToken)
         => string.Equals(await Sql.Scalar(connection, "PRAGMA quick_check(1)", cancellationToken).ConfigureAwait(false) as string, "ok", StringComparison.Ordinal);
 
-    public ValueTask DisposeAsync() => connection.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        await connection.DisposeAsync().ConfigureAwait(false);
+        await Release(lease).ConfigureAwait(false);
+    }
+
+    private static ValueTask Release(IAsyncDisposable? held) => held?.DisposeAsync() ?? ValueTask.CompletedTask;
 
     private static SymbolHit ReadHit(SqliteDataReader reader, int offset)
         => new(

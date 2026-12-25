@@ -180,6 +180,7 @@ internal sealed partial class GraphAgentLoop
     private async Task<(AgentNodeEnding Ending, string? Outcome, AgentNodeClosed Closed)> WatchSkillSession(AgentWait wait, SkillNodeLaunched started, AgentNodeRef reference, NodeAgentRecorder events, string? startHead = null)
     {
         await Announce(wait).ConfigureAwait(true);
+        wait.Since ??= new DateTimeOffset(Workflow.UtcNow);
         events.DeadlineAt(new DateTimeOffset(Workflow.UtcNow) + started.Started.Timeout);
         await events.Record(NodeAgentStates.Working).ConfigureAwait(true);
         using var stop = new CancellationTokenSource();

@@ -13,7 +13,7 @@ internal static class CliCompositions
     /// <returns>The composition.</returns>
     internal static CliComposition For(string[] args) => args switch
     {
-        ["help" or "--help" or "-h"] => CliComposition.None,
+        ["help" or "--help" or "-h"] or ["mcp", "register", "--help" or "-h"] => CliComposition.None,
         [] or ["--headless"] => CliComposition.Client,
         ["status" or "stop" or "views" or "handoff" or "open" or "ledger" or "answer" or "gateway", ..] => CliComposition.Client,
         ["queue" or "items" or "item" or "project" or "projects" or "connection" or "connections" or "memory" or "memories" or "resources" or "worktree" or "worktrees" or "toolkit" or "toolkits" or "board", ..] => CliComposition.Client,

@@ -1,4 +1,181 @@
 #nullable enable
+Aw.Sindri.Core.Graph.GraphNode.Effect.get -> string?
+Aw.Sindri.Core.Graph.GraphNode.Effect.init -> void
+Aw.Sindri.Core.Graph.GraphEffect
+static Aw.Sindri.Core.Graph.GraphEffect.IsKnown(string! value) -> bool
+const Aw.Sindri.Core.Graph.GraphEffect.Read = "read" -> string!
+const Aw.Sindri.Core.Graph.GraphEffect.Keyed = "keyed" -> string!
+const Aw.Sindri.Core.Graph.GraphEffect.Checked = "checked" -> string!
+const Aw.Sindri.Core.Graph.GraphEffect.Once = "once" -> string!
+Aw.Sindri.Core.Boards.CardSeatQuestion.Question.get -> string!
+Aw.Sindri.Core.Boards.CardSeatQuestion.Choices.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Boards.CardSeatQuestion.Question.init -> void
+Aw.Sindri.Core.Boards.CardSeatQuestion.Choices.init -> void
+Aw.Sindri.Core.Boards.CardSeatQuestion
+override Aw.Sindri.Core.Boards.CardSeatQuestion.ToString() -> string!
+Aw.Sindri.Core.Boards.CardSeatRefusal.Code.get -> string!
+static Aw.Sindri.Core.Boards.CardSeatQuestion.operator !=(Aw.Sindri.Core.Boards.CardSeatQuestion? left, Aw.Sindri.Core.Boards.CardSeatQuestion? right) -> bool
+Aw.Sindri.Core.Boards.CardSeatRefusal.Code.init -> void
+static Aw.Sindri.Core.Boards.CardSeatQuestion.operator ==(Aw.Sindri.Core.Boards.CardSeatQuestion? left, Aw.Sindri.Core.Boards.CardSeatQuestion? right) -> bool
+override Aw.Sindri.Core.Boards.CardSeatQuestion.GetHashCode() -> int
+Aw.Sindri.Core.Boards.CardSeatRefusal.Detail.get -> string!
+override Aw.Sindri.Core.Boards.CardSeatQuestion.Equals(object? obj) -> bool
+Aw.Sindri.Core.Boards.CardSeatRefusal.Detail.init -> void
+Aw.Sindri.Core.Boards.CardSeatQuestion.Equals(Aw.Sindri.Core.Boards.CardSeatQuestion? other) -> bool
+Aw.Sindri.Core.Boards.CardSeatRefusal.Fix.get -> string!
+Aw.Sindri.Core.Boards.CardSeatQuestion.<Clone>$() -> Aw.Sindri.Core.Boards.CardSeatQuestion!
+Aw.Sindri.Core.Boards.CardSeatRefusal
+Aw.Sindri.Core.Boards.CardSeatRefusal.Fix.init -> void
+Aw.Sindri.Core.Boards.CardSeatQuestion.Deconstruct(out string! Question, out System.Collections.Generic.IReadOnlyList<string!>! Choices) -> void
+override Aw.Sindri.Core.Boards.CardSeatRefusal.ToString() -> string!
+Aw.Sindri.Core.Boards.CardWaitingMessage.Request.get -> string!
+Aw.Sindri.Core.Boards.CardWaitingMessage
+Aw.Sindri.Core.Boards.CardWaitingMessage.Request.init -> void
+static Aw.Sindri.Core.Boards.CardSeatRefusal.operator !=(Aw.Sindri.Core.Boards.CardSeatRefusal? left, Aw.Sindri.Core.Boards.CardSeatRefusal? right) -> bool
+override Aw.Sindri.Core.Boards.CardWaitingMessage.ToString() -> string!
+static Aw.Sindri.Core.Boards.CardWaitingMessage.operator !=(Aw.Sindri.Core.Boards.CardWaitingMessage? left, Aw.Sindri.Core.Boards.CardWaitingMessage? right) -> bool
+static Aw.Sindri.Core.Boards.CardSeatRefusal.operator ==(Aw.Sindri.Core.Boards.CardSeatRefusal? left, Aw.Sindri.Core.Boards.CardSeatRefusal? right) -> bool
+static Aw.Sindri.Core.Boards.CardWaitingMessage.operator ==(Aw.Sindri.Core.Boards.CardWaitingMessage? left, Aw.Sindri.Core.Boards.CardWaitingMessage? right) -> bool
+Aw.Sindri.Core.Boards.CardWaitingMessage.Text.get -> string!
+override Aw.Sindri.Core.Boards.CardWaitingMessage.GetHashCode() -> int
+Aw.Sindri.Core.Boards.CardWaitingMessage.Text.init -> void
+override Aw.Sindri.Core.Boards.CardWaitingMessage.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.CardSeatRefusal.GetHashCode() -> int
+Aw.Sindri.Core.Boards.CardWaitingMessage.Equals(Aw.Sindri.Core.Boards.CardWaitingMessage? other) -> bool
+Aw.Sindri.Core.Boards.CardWaitingMessage.Source.get -> string!
+Aw.Sindri.Core.Boards.CardWaitingMessage.<Clone>$() -> Aw.Sindri.Core.Boards.CardWaitingMessage!
+Aw.Sindri.Core.Boards.CardWaitingMessage.Source.init -> void
+override Aw.Sindri.Core.Boards.CardSeatRefusal.Equals(object? obj) -> bool
+Aw.Sindri.Core.Boards.CardWaitingMessage.Deconstruct(out string! Request, out string! Text, out string! Source, out System.DateTimeOffset At) -> void
+Aw.Sindri.Core.Boards.CardWaitingMessage.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.Boards.CardSeatRefusal.Equals(Aw.Sindri.Core.Boards.CardSeatRefusal? other) -> bool
+Aw.Sindri.Core.Boards.CardWaitingMessage.At.init -> void
+Aw.Sindri.Core.Boards.CardSeatRefusal.<Clone>$() -> Aw.Sindri.Core.Boards.CardSeatRefusal!
+Aw.Sindri.Core.Boards.CardSeatRefusal.Deconstruct(out string! Code, out string! Detail, out string! Fix) -> void
+Aw.Sindri.Core.Boards.CardWakeCause.EventKey.get -> string?
+Aw.Sindri.Core.Boards.CardWakeCause.Source.get -> string!
+Aw.Sindri.Core.Boards.CardWakeCause.EventKey.init -> void
+Aw.Sindri.Core.Boards.CardWakeCause.Source.init -> void
+Aw.Sindri.Core.Boards.CardWakeCause.Text.get -> string!
+Aw.Sindri.Core.Boards.CardWakeCause.Text.init -> void
+Aw.Sindri.Core.Boards.CardWakeCause
+override Aw.Sindri.Core.Boards.CardWakeCause.ToString() -> string!
+static Aw.Sindri.Core.Boards.CardWakeCause.operator !=(Aw.Sindri.Core.Boards.CardWakeCause? left, Aw.Sindri.Core.Boards.CardWakeCause? right) -> bool
+static Aw.Sindri.Core.Boards.CardWakeCause.operator ==(Aw.Sindri.Core.Boards.CardWakeCause? left, Aw.Sindri.Core.Boards.CardWakeCause? right) -> bool
+override Aw.Sindri.Core.Boards.CardWakeCause.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.CardWakeCause.Equals(object? obj) -> bool
+Aw.Sindri.Core.Boards.CardWakeCause.Equals(Aw.Sindri.Core.Boards.CardWakeCause? other) -> bool
+Aw.Sindri.Core.Boards.CardWakeCause.<Clone>$() -> Aw.Sindri.Core.Boards.CardWakeCause!
+Aw.Sindri.Core.Boards.CardWakeCause.Deconstruct(out string! Source, out string? EventKey, out string! Text) -> void
+Aw.Sindri.Core.Boards.CardAgentSeat
+override Aw.Sindri.Core.Boards.CardAgentSeat.ToString() -> string!
+static Aw.Sindri.Core.Boards.CardAgentSeat.operator !=(Aw.Sindri.Core.Boards.CardAgentSeat? left, Aw.Sindri.Core.Boards.CardAgentSeat? right) -> bool
+Aw.Sindri.Core.Boards.CardAgentSeat.Generation.get -> long
+static Aw.Sindri.Core.Boards.CardAgentSeat.operator ==(Aw.Sindri.Core.Boards.CardAgentSeat? left, Aw.Sindri.Core.Boards.CardAgentSeat? right) -> bool
+Aw.Sindri.Core.Boards.ICardMateBrief
+override Aw.Sindri.Core.Boards.CardAgentSeat.GetHashCode() -> int
+Aw.Sindri.Core.Boards.CardAgentSeat.Generation.init -> void
+override Aw.Sindri.Core.Boards.CardAgentSeat.Equals(object? obj) -> bool
+Aw.Sindri.Core.Boards.CardAgentSeat.Occupant.get -> string!
+Aw.Sindri.Core.Boards.CardAgentSeat.Equals(Aw.Sindri.Core.Boards.CardAgentSeat? other) -> bool
+Aw.Sindri.Core.Boards.CardAgentSeat.Occupant.init -> void
+Aw.Sindri.Core.Boards.CardAgentSeat.State.get -> string!
+Aw.Sindri.Core.Boards.CardAgentSeat.<Clone>$() -> Aw.Sindri.Core.Boards.CardAgentSeat!
+Aw.Sindri.Core.Boards.CardAgentSeat.State.init -> void
+Aw.Sindri.Core.Boards.CardAgentSeat.Deconstruct(out long Generation, out string! Occupant, out string! State, out string! Route, out bool Resumable, out int Queued, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.CardWaitingMessage!>! Waiting, out Aw.Sindri.Core.Boards.CardSeatRefusal? Refusal, out string? Provider, out string? Model, out string? Effort, out string? Launch, out string? Run, out string? Node, out string? Terminal, out string? LastTerminal, out Aw.Sindri.Core.Boards.CardSeatQuestion? Question, out Aw.Sindri.Core.Boards.CardOwnerPrompt? OwnerPrompt, out System.Text.Json.JsonElement? Recovery) -> void
+Aw.Sindri.Core.Boards.CardAgentSeat.Route.get -> string!
+Aw.Sindri.Core.Boards.CardAgentSeat.Resumable.get -> bool
+Aw.Sindri.Core.Boards.CardAgentSeat.Queued.get -> int
+Aw.Sindri.Core.Boards.CardAgentSeat.Route.init -> void
+Aw.Sindri.Core.Boards.CardAgentSeat.Resumable.init -> void
+Aw.Sindri.Core.Boards.CardAgentSeat.Queued.init -> void
+Aw.Sindri.Core.Boards.CardAgentSeat.Waiting.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.CardWaitingMessage!>!
+Aw.Sindri.Core.Boards.CardAgentSeat.Refusal.get -> Aw.Sindri.Core.Boards.CardSeatRefusal?
+Aw.Sindri.Core.Boards.CardAgentSeat.Provider.get -> string?
+Aw.Sindri.Core.Boards.CardAgentSeat.Refusal.init -> void
+Aw.Sindri.Core.Boards.CardAgentSeat.Waiting.init -> void
+Aw.Sindri.Core.Boards.CardAgentSeat.Provider.init -> void
+Aw.Sindri.Core.Boards.CardAgentSeat.Effort.get -> string?
+Aw.Sindri.Core.Boards.CardAgentSeat.Model.get -> string?
+Aw.Sindri.Core.Boards.CardAgentSeat.Launch.get -> string?
+Aw.Sindri.Core.Boards.CardAgentSeat.Effort.init -> void
+Aw.Sindri.Core.Boards.CardAgentSeat.Model.init -> void
+Aw.Sindri.Core.Boards.CardAgentSeat.Launch.init -> void
+Aw.Sindri.Core.Boards.CardAgentSeat.Node.get -> string?
+Aw.Sindri.Core.Boards.CardAgentSeat.Run.get -> string?
+Aw.Sindri.Core.Boards.CardAgentSeat.Terminal.get -> string?
+Aw.Sindri.Core.Boards.CardAgentSeat.Run.init -> void
+Aw.Sindri.Core.Boards.CardAgentSeat.Node.init -> void
+Aw.Sindri.Core.Boards.CardAgentSeat.Terminal.init -> void
+Aw.Sindri.Core.Boards.CardAgentSeat.LastTerminal.get -> string?
+Aw.Sindri.Core.Boards.CardAgentSeat.Question.get -> Aw.Sindri.Core.Boards.CardSeatQuestion?
+Aw.Sindri.Core.Boards.CardAgentSeat.OwnerPrompt.get -> Aw.Sindri.Core.Boards.CardOwnerPrompt?
+Aw.Sindri.Core.Boards.CardAgentSeat.LastTerminal.init -> void
+Aw.Sindri.Core.Boards.CardAgentSeat.Question.init -> void
+Aw.Sindri.Core.Boards.CardAgentSeat.OwnerPrompt.init -> void
+Aw.Sindri.Core.Boards.CardAgentSeat.Recovery.get -> System.Text.Json.JsonElement?
+Aw.Sindri.Core.Boards.CardAgentSeat.Recovery.init -> void
+Aw.Sindri.Core.Boards.CardMateBrief.Instructions.get -> string!
+Aw.Sindri.Core.Boards.CardMateBrief.FirstLine.get -> string!
+Aw.Sindri.Core.Boards.CardMateBrief.FirstLine.init -> void
+Aw.Sindri.Core.Boards.CardMateBrief.Instructions.init -> void
+Aw.Sindri.Core.Boards.CardMateBrief.Tools.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Boards.CardMateBrief.Worktree.get -> string?
+Aw.Sindri.Core.Boards.CardMateBrief.Tools.init -> void
+Aw.Sindri.Core.Boards.CardMateBrief
+Aw.Sindri.Core.Boards.CardMateBrief.Worktree.init -> void
+override Aw.Sindri.Core.Boards.CardMateBrief.ToString() -> string!
+Aw.Sindri.Core.Boards.CardMateBrief.AllowPush.get -> bool
+static Aw.Sindri.Core.Boards.CardMateBrief.operator !=(Aw.Sindri.Core.Boards.CardMateBrief? left, Aw.Sindri.Core.Boards.CardMateBrief? right) -> bool
+Aw.Sindri.Core.Boards.CardMateBrief.AllowPush.init -> void
+Aw.Sindri.Core.Boards.CardMateBrief.Provider.get -> string?
+static Aw.Sindri.Core.Boards.CardMateBrief.operator ==(Aw.Sindri.Core.Boards.CardMateBrief? left, Aw.Sindri.Core.Boards.CardMateBrief? right) -> bool
+Aw.Sindri.Core.Boards.CardMateBrief.Provider.init -> void
+Aw.Sindri.Core.Boards.CardMateBrief.Model.get -> string?
+override Aw.Sindri.Core.Boards.CardMateBrief.GetHashCode() -> int
+Aw.Sindri.Core.Boards.CardMateBrief.Model.init -> void
+override Aw.Sindri.Core.Boards.CardMateBrief.Equals(object? obj) -> bool
+Aw.Sindri.Core.Boards.CardMateBrief.Equals(Aw.Sindri.Core.Boards.CardMateBrief? other) -> bool
+Aw.Sindri.Core.Boards.CardMateBrief.<Clone>$() -> Aw.Sindri.Core.Boards.CardMateBrief!
+Aw.Sindri.Core.Boards.CardMateBrief.Deconstruct(out string! Instructions, out string! FirstLine, out System.Collections.Generic.IReadOnlyList<string!>! Tools, out string? Worktree, out bool AllowPush, out string? Provider, out string? Model) -> void
+Aw.Sindri.Core.Boards.CardOwnerPrompt.Prompt.get -> string!
+Aw.Sindri.Core.Boards.CardOwnerPrompt.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.Boards.CardOwnerPrompt.Prompt.init -> void
+Aw.Sindri.Core.Boards.CardOwnerPrompt
+Aw.Sindri.Core.Boards.CardOwnerPrompt.At.init -> void
+override Aw.Sindri.Core.Boards.CardOwnerPrompt.ToString() -> string!
+static Aw.Sindri.Core.Boards.CardOwnerPrompt.operator !=(Aw.Sindri.Core.Boards.CardOwnerPrompt? left, Aw.Sindri.Core.Boards.CardOwnerPrompt? right) -> bool
+static Aw.Sindri.Core.Boards.CardOwnerPrompt.operator ==(Aw.Sindri.Core.Boards.CardOwnerPrompt? left, Aw.Sindri.Core.Boards.CardOwnerPrompt? right) -> bool
+override Aw.Sindri.Core.Boards.CardOwnerPrompt.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.CardOwnerPrompt.Equals(object? obj) -> bool
+Aw.Sindri.Core.Boards.CardOwnerPrompt.Equals(Aw.Sindri.Core.Boards.CardOwnerPrompt? other) -> bool
+Aw.Sindri.Core.Boards.CardOwnerPrompt.<Clone>$() -> Aw.Sindri.Core.Boards.CardOwnerPrompt!
+Aw.Sindri.Core.Boards.CardOwnerPrompt.Deconstruct(out string! Prompt, out System.DateTimeOffset At) -> void
+static readonly Aw.Sindri.Core.SindriErrors.WakeManyCardsForPull -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WakeSeatChanged -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WakeAgentUnreachable -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WakeNoCardForPull -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WakeRequestIdReused -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WakeQueueFull -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WakeNotYourCard -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WakeUncertainEarlier -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WakeAgentUnavailable -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WakeTriesUsed -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WakeOutOfUsage -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WakeOwnerOnly -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WakeAlreadySent -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WakeEffortUnknown -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WakeUnknownMessage -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WakeAttachmentUnknown -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WakeNotBuilt -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Boards.ICardMateBrief.For(Aw.Sindri.Core.Ids.BoardCardId card, Aw.Sindri.Core.Boards.CardWakeCause! cause, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.CardMateBrief!>!>
+Aw.Sindri.Core.Boards.CardWakeCause.CardWakeCause(string! Source, string? EventKey, string! Text) -> void
+Aw.Sindri.Core.Boards.CardWaitingMessage.CardWaitingMessage(string! Request, string! Text, string! Source, System.DateTimeOffset At) -> void
+Aw.Sindri.Core.Boards.CardSeatRefusal.CardSeatRefusal(string! Code, string! Detail, string! Fix) -> void
+Aw.Sindri.Core.Boards.CardSeatQuestion.CardSeatQuestion(string! Question, System.Collections.Generic.IReadOnlyList<string!>! Choices) -> void
+Aw.Sindri.Core.Boards.CardOwnerPrompt.CardOwnerPrompt(string! Prompt, System.DateTimeOffset At) -> void
+Aw.Sindri.Core.Boards.CardMateBrief.CardMateBrief(string! Instructions, string! FirstLine, System.Collections.Generic.IReadOnlyList<string!>! Tools, string? Worktree, bool AllowPush, string? Provider, string? Model) -> void
+Aw.Sindri.Core.Boards.CardAgentSeat.CardAgentSeat(long Generation, string! Occupant, string! State, string! Route, bool Resumable, int Queued, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.CardWaitingMessage!>! Waiting, Aw.Sindri.Core.Boards.CardSeatRefusal? Refusal = null, string? Provider = null, string? Model = null, string? Effort = null, string? Launch = null, string? Run = null, string? Node = null, string? Terminal = null, string? LastTerminal = null, Aw.Sindri.Core.Boards.CardSeatQuestion? Question = null, Aw.Sindri.Core.Boards.CardOwnerPrompt? OwnerPrompt = null, System.Text.Json.JsonElement? Recovery = null) -> void
 const Aw.Sindri.Core.Launch.LaunchFiles.BackgroundWorkSuffix = ".background-work" -> string!
 static Aw.Sindri.Core.Launch.LaunchFiles.BackgroundWorkName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
 Aw.Sindri.Core.Launches.ILaunchFiles.BackgroundRunning(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
@@ -9,6 +186,36 @@ Aw.Sindri.Core.Launches.ILaunchFiles.MarkReminded(Aw.Sindri.Core.Launch.LaunchId
 Aw.Sindri.Core.Launch.IOpenTerminalPane.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.init -> void
+Aw.Sindri.Core.Sandbox.Plan.PersonalHooks
+static Aw.Sindri.Core.Sandbox.Plan.PersonalHooks.Guard(string! command, string! eventName) -> string!
+static Aw.Sindri.Core.Sandbox.Plan.PersonalHooks.Notes(string! settingsJson, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sandbox.Plan.PlanMount!>! mounts, string! searchPath, string! home, System.Func<string!, string?>! executable) -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Launch.IOpenTerminalPane.Resizable.get -> bool
+Aw.Sindri.Core.Launches.LaunchEndFile
+const Aw.Sindri.Core.Launches.LaunchEndFile.Unsupervised = "unsupervised" -> string!
+static Aw.Sindri.Core.Launches.LaunchEndFile.PathFor(string! sindriHome, Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+static Aw.Sindri.Core.Launches.LaunchRules.Lease.get -> System.TimeSpan
+Aw.Sindri.Core.Connections.GitHubHosts
+static Aw.Sindri.Core.Connections.GitHubHosts.IsGitHubCom(string? host) -> bool
 Aw.Sindri.Core.Worktrees.WorktreeAccess.Repos(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<(string! Name, string! Root)>!>
 Aw.Sindri.Core.Launch.LaunchRequest.EarlierSessions.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.LaunchId>?
 Aw.Sindri.Core.Launch.LaunchRequest.EarlierSessions.init -> void
+const Aw.Sindri.Core.Launch.LaunchFiles.BackgroundSinceSuffix = ".background-since" -> string!
+const Aw.Sindri.Core.Launch.LaunchFiles.WaitingNotedSuffix = ".waiting-noted" -> string!
+static Aw.Sindri.Core.Launch.LaunchFiles.BackgroundSinceName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+static Aw.Sindri.Core.Launch.LaunchFiles.WaitingNotedName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+Aw.Sindri.Core.Launches.ILaunchFiles.BackgroundSince(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
+Aw.Sindri.Core.Launches.ILaunchFiles.WaitingNoted(Aw.Sindri.Core.Launch.LaunchId launch) -> long?
+Aw.Sindri.Core.Launches.ILaunchFiles.MarkWaitingNoted(Aw.Sindri.Core.Launch.LaunchId launch, long? sequence) -> void
+Aw.Sindri.Core.Launches.IWaitingSteps
+Aw.Sindri.Core.Launches.IWaitingSteps.Sweep(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Aw.Sindri.Core.Events.WorkflowNotifyPayload.Waiting.get -> bool
+Aw.Sindri.Core.Events.WorkflowNotifyPayload.Waiting.init -> void
+Aw.Sindri.Core.Profile.WorkflowSettings.WaitingNoticeMinutes.get -> int?
+Aw.Sindri.Core.Profile.WorkflowSettings.WaitingNoticeMinutes.init -> void
+static Aw.Sindri.Core.NeedsYou.NeedsYouRowIds.WorkflowWaiting(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node) -> Aw.Sindri.Core.Ids.NeedsYouRowId
+Aw.Sindri.Core.Worktrees.IWorktreeInspector.HalfMade(string! path) -> string?
+Aw.Sindri.Core.Launch.ISlotWaits
+Aw.Sindri.Core.Launch.ISlotWaits.Waited(string! worktree, System.DateTimeOffset since, System.DateTimeOffset now) -> System.TimeSpan
+Aw.Sindri.Core.Launch.SlotWaits
+static Aw.Sindri.Core.Launch.SlotWaits.Waited(System.Collections.Generic.IEnumerable<string!>! finished, System.Collections.Generic.IEnumerable<(System.DateTimeOffset Since, string! Folder)>! waiting, string! worktree, System.DateTimeOffset since, System.DateTimeOffset now) -> System.TimeSpan
+static Aw.Sindri.Core.Launch.SlotWaits.Extra(System.TimeSpan waited, System.TimeSpan limit, System.TimeSpan added) -> System.TimeSpan

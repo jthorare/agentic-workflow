@@ -12,13 +12,28 @@ internal sealed partial class NeedsYouProjection
     private const string NoteKind = "workflow-notify";
     private const string QuestionKind = "question";
 
-    /// <summary>A finished run can't take an answer, so its questions go. Its notes are what it has to say, so they stay until the owner clears them.</summary>
+    /// <summary>A finished run can't take an answer, so its questions and waiting lines go. Its notes are what it has to say, so they stay until the owner clears them.</summary>
     private async ValueTask<Result<Unit>> RunFinished(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
     {
         var finished = events.Payload<WorkflowRunFinishedPayload>(recorded);
-        return finished.IsError
-            ? finished.Error
+        if (finished.IsError)
+        {
+            return finished.Error;
+        }
+
+        var waiting = await DeleteWaiting(rows, finished.Value.RunId, cancellationToken).ConfigureAwait(false);
+        return waiting.IsError
+            ? waiting
             : await DeleteOfRun(rows, QuestionKind, finished.Value.RunId, clear: null, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async ValueTask<Result<Unit>> DeleteWaiting(IViewRows rows, WorkflowRunId run, CancellationToken cancellationToken)
+    {
+        var prefix = "workflow-waiting:" + run.Value + ":";
+        var held = await rows.Where<NeedsYouRowRecord>(ViewNames.NeedsYou, ViewColumn.Kind, NoteKind, cancellationToken).ConfigureAwait(false);
+        return held.IsError
+            ? held.Error
+            : await DeleteAll(rows, held.Value.Where(r => r.Row.Id.Value.StartsWith(prefix, StringComparison.Ordinal)), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>A cancelled run takes its notes and its questions with it.</summary>
