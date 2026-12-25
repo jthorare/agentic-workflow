@@ -62,6 +62,13 @@
           <Button Grid.Column="1" Classes="phone small primary" VerticalAlignment="Bottom" MinHeight="48" Content="Send" Command="{Binding Talk.Send}" IsEnabled="{Binding Talk.CanSend, FallbackValue=False}" />
         </Grid>
         <TextBlock Classes="phone-text" Text="{Binding Talk.Note}" IsVisible="{Binding Talk.Note, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
+        <ItemsControl ItemsSource="{Binding Talk.Waiting}" IsVisible="{Binding !!Talk.Waiting.Count, FallbackValue=False}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <TextBlock Classes="phone-text" Margin="0,0,0,6" Text="{Binding}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
         <TextBlock Classes="phone-caption" Text="{Binding Talk.Status}" IsVisible="{Binding Talk.Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.LiveSetting="Polite" />
         <Panel IsVisible="{Binding Talk.CanRelease, FallbackValue=False}">
           <Button Classes="phone small" Content="Release" Command="{Binding Talk.AskRelease}" IsVisible="{Binding !Talk.AsksRelease}" />

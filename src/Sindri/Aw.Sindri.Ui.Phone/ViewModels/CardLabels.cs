@@ -26,6 +26,10 @@ internal static class CardLabels
 
     internal const string ReleaseNoAnswer = "The computer didn't answer, so this phone can't tell whether the reply was released.";
 
+    internal const string TakenId = "Nothing was sent, because another text already waits under this reply. Tap Send again to send yours as a new one.";
+
+    internal const string Held = "Your reply waits for the agent.";
+
     internal const string LinkFailed = "This phone couldn't open the page.";
 
     internal const string Gone = "This card left the column. Pick another from the list.";
@@ -42,16 +46,23 @@ internal static class CardLabels
     /// <param name="state">What Sindri says, or null before the first read.</param>
     /// <param name="typed">Whether the box shows.</param>
     /// <param name="another">Whether the text was typed for the agent before this one.</param>
-    /// <returns>A sentence.</returns>
-    internal static string Status(CardReplyStateView? state, bool typed, bool another) => state switch
+    /// <param name="waits">Whether a reply waits for the agent.</param>
+    /// <returns>A sentence, or nothing when the waiting reply's own says it.</returns>
+    internal static string Status(CardReplyStateView? state, bool typed, bool another, bool waits) => state switch
     {
         null => Checking,
         { Availability: "ready", Route: "question" } => typed ? AsksNow : string.Empty,
         { Availability: "ready" } => another ? AnotherAgent : ToTerminal,
         { Availability: "busy" } => Busy,
         { Availability: "uncertain" } => Uncertain,
+        { Reason: null } when waits => string.Empty,
         _ => BoardText.Clean(state.Reason ?? "This card has no agent to reply to."),
     };
+
+    /// <summary>The sentence of a waiting reply.</summary>
+    /// <param name="note">Sindri's words, cleaned.</param>
+    /// <returns>Them, or our own when it sent none.</returns>
+    internal static string Waits(string note) => note.Length == 0 ? Held : note;
 
     /// <summary>Whether a refusal says that Sindri never takes this reply id again. Only its words tell (ReplyToCardService.Replay).</summary>
     /// <param name="why">Sindri's words.</param>
