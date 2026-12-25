@@ -53,9 +53,9 @@ public sealed partial class LargestTextScrollTests
     });
 
     // The newest message's words, and a point near the start of its last line.
-    private static (Window Window, PhoneView View, SelectableTextBlock Words, Point At) Words(bool open = false)
+    private static (Window Window, PhoneView View, SelectableTextBlock Words, Point At) Words(bool open = false, string fixture = "9q-mate-start-with-chat")
     {
-        var (window, view) = Open("9q-mate-start-with-chat", open);
+        var (window, view) = Open(fixture, open);
         var words = view.GetVisualDescendants().OfType<SelectableTextBlock>().Last(static t => t.IsEffectivelyVisible);
         // why: the phone finds a finger on text; the headless screen only on a background
         words.Background = Brushes.Transparent;

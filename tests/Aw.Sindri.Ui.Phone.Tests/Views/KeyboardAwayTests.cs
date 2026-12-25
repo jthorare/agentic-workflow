@@ -20,7 +20,7 @@ public sealed class KeyboardAwayTests
 {
     private const string Typed = "half a thought";
 
-    public static MatrixTheoryData<string, bool> Spots => new(["empty", "title", "bubble", "letters", "empty chat"], [false, true]);
+    public static MatrixTheoryData<string, bool> Spots => new(["empty", "title", "bubble", "empty chat"], [false, true]);
 
     [Theory]
     [MemberData(nameof(Spots))]
@@ -239,9 +239,6 @@ public sealed class KeyboardAwayTests
             case "empty":
                 // left of the title, where nothing is
                 return new Point(20, title.TranslatePoint(new Point(0, title.Bounds.Height / 2), window)!.Value.Y);
-            case "letters":
-                var words = chat!.GetVisualDescendants().OfType<SelectableTextBlock>().Last(static t => t.IsEffectivelyVisible);
-                return words.TranslatePoint(new Point(12, words.Bounds.Height - 8), window)!.Value;
             case "bubble":
                 var bubble = chat!.GetVisualDescendants().OfType<Border>().Last(static b => b.IsEffectivelyVisible && b.Classes.Contains("bubble"));
                 return bubble.TranslatePoint(new Point(4, bubble.Bounds.Height / 2), window)!.Value;

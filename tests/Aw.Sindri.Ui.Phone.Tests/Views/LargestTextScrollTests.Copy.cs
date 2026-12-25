@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Theme;
+using Aw.Sindri.Ui.Phone.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
@@ -87,6 +88,225 @@ public sealed partial class LargestTextScrollTests
         window.Close();
     });
 
+    [Fact]
+    public Task Copy_follows_the_word_when_the_chat_moves() => OnUiAsync(1, async () =>
+    {
+        var (window, _, words, at) = Words();
+        var finger = await Hold(window, at);
+        window.TouchEnd(finger, at);
+        Settle();
+        var before = At(window, words);
+
+        window.Height -= 60;
+        Settle();
+        Settle();
+
+        Assert.NotEqual(before, At(window, words));
+        AssertByTheWord(window, words, Copy(window));
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_long_press_on_another_message_leaves_one_selection() => OnUiAsync(1, async () =>
+    {
+        var (window, view, words, at) = Words(open: true);
+        var other = view.GetVisualDescendants().OfType<SelectableTextBlock>().Where(static t => t.IsEffectivelyVisible).Reverse().Skip(1).First();
+        other.Background = Avalonia.Media.Brushes.Transparent;
+        var finger = await Hold(window, at);
+        window.TouchEnd(finger, at);
+        Settle();
+        Assert.NotEmpty(words.SelectedText);
+
+        // a tap elsewhere closes the menu
+        Drag(window, new Point(4, 4), []);
+        Assert.Empty(words.SelectedText);
+
+        var there = At(window, other);
+        finger = await Hold(window, there);
+        window.TouchEnd(finger, there);
+        Settle();
+
+        Assert.NotEmpty(other.SelectedText);
+        Assert.Empty(words.SelectedText);
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData("cafe\u0301")]
+    [InlineData("\u0939\u093F\u0928\u094D\u0926\u0940")]
+    [InlineData("\u0E17\u0E35\u0E48\u0E19\u0E35\u0E48")]
+    public Task A_word_keeps_its_combining_marks(string word) => OnUiAsync(1, async () =>
+    {
+        var (window, _, words, _) = Words();
+        words.Text = word + " ok";
+        Settle();
+        var at = At(window, words);
+
+        var finger = await Hold(window, at);
+        window.TouchEnd(finger, at);
+        Settle();
+
+        Assert.Equal(word, words.SelectedText);
+        window.Close();
+    });
+
+    // A point near the start of the last line.
+    private static Point At(Window window, SelectableTextBlock words) => words.TranslatePoint(new Point(12, words.Bounds.Height - 8), window)!.Value;
+
+    private static void AssertByTheWord(Window window, SelectableTextBlock words, MenuItem copy)
+    {
+        var box = words.TextLayout.HitTestTextRange(Math.Min(words.SelectionStart, words.SelectionEnd), words.SelectedText.Length).First();
+        var corner = copy.TranslatePoint(default, window)!.Value;
+        var (top, bottom) = (words.TranslatePoint(box.TopLeft, window)!.Value.Y, words.TranslatePoint(box.BottomLeft, window)!.Value.Y);
+        var gap = Math.Min(Math.Abs(top - (corner.Y + copy.Bounds.Height)), Math.Abs(corner.Y - bottom));
+        Assert.True(gap <= 24, string.Create(CultureInfo.InvariantCulture, $"Copy is {gap} from the word"));
+    }
+
+    // why: the first of two taps gave the words the focus, which scrolled them, and the second tap read another word
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_double_tap_at_the_largest_text_takes_the_word_under_the_finger(bool open) => OnUiAsync(Largest, async () =>
+    {
+        var (window, view) = Open("9-mate", open);
+        var words = view.GetVisualDescendants().OfType<SelectableTextBlock>().Last(static t => t.IsEffectivelyVisible);
+        words.Background = Avalonia.Media.Brushes.Transparent;
+        Settle();
+        var at = On(window, words, "checks");
+        var chat = words.FindAncestorOfType<ScrollViewer>()!;
+        var before = chat.Offset;
+
+        Drag(window, at, []);
+        Drag(window, at, []);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+
+        Assert.Equal(("checks", before), (words.SelectedText, chat.Offset));
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task With_the_keyboard_up_the_word_is_copied_and_nothing_moves(bool open, bool twice) => OnUiAsync(1, async () =>
+    {
+        var (window, view, words, _) = Words(open, "9-mate");
+        var box = Type(window, view);
+        words.BringIntoView();
+        Settle();
+        Settle();
+        var at = At(window, words);
+
+        if (twice)
+        {
+            Drag(window, at, []);
+            Drag(window, at, []);
+        }
+        else
+        {
+            var finger = await Hold(window, at);
+            window.TouchEnd(finger, at);
+            Settle();
+        }
+
+        Assert.Equal(at, At(window, words));
+        await CopiesTheWord(window, words);
+        Assert.Same(box, window.FocusManager.GetFocusedElement());
+        Assert.Equal("half a thought", box.Text);
+        window.Close();
+    });
+
+    [Fact]
+    public Task One_tap_on_words_still_puts_the_keyboard_away() => OnUiAsync(1, async () =>
+    {
+        var (window, view, words, _) = Words(fixture: "9-mate");
+        var box = Type(window, view);
+        words.BringIntoView();
+        Settle();
+
+        Drag(window, At(window, words), []);
+        await Task.Delay(900, TestContext.Current.CancellationToken);
+        Settle();
+
+        Assert.False(box.IsFocused);
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData("copy", false)]
+    [InlineData("scroll", true)]
+    [InlineData("title", true)]
+    [InlineData("time", false)]
+    public Task The_old_highlight_goes_out(string after, bool dragged) => OnUiAsync(1, async () =>
+    {
+        var (window, view, words, at) = Words(open: true);
+        await Light(window, at, dragged);
+        Assert.NotEmpty(words.SelectedText);
+
+        await Then(after, window, view, words);
+        Settle();
+
+        Assert.Empty(words.SelectedText);
+        window.Close();
+    });
+
+    private static async Task Light(Window window, Point at, bool dragged)
+    {
+        if (dragged)
+        {
+            Drag(window, at, [new(30, 0), new(60, 1), new(90, 1)]);
+            return;
+        }
+
+        var finger = await Hold(window, at);
+        window.TouchEnd(finger, at);
+        Settle();
+    }
+
+    // What a person does next.
+    private static async Task Then(string after, Window window, PhoneView view, SelectableTextBlock words)
+    {
+        switch (after)
+        {
+            case "copy":
+                await Press(Copy(window));
+                break;
+            case "scroll":
+                var above = words.FindAncestorOfType<ScrollViewer>()!.TranslatePoint(new Point(4, 40), window)!.Value;
+                Drag(window, above, [new(0, 18), new(0, 70), new(0, 120)]);
+                break;
+            case "title":
+                var title = view.GetVisualDescendants().OfType<TextBlock>().First(static t => t.IsEffectivelyVisible && t.Classes.Contains("phone-title"));
+                Drag(window, title.TranslatePoint(new Point(4, 4), window)!.Value, []);
+                break;
+            default:
+                var other = view.GetVisualDescendants().OfType<SelectableTextBlock>().Where(static t => t.IsEffectivelyVisible).Reverse().Skip(1).First();
+                var time = other.GetVisualAncestors().OfType<StackPanel>().First(static p => p.Classes.Contains("message")).Children.OfType<TextBlock>().First();
+                time.Background = Avalonia.Media.Brushes.Transparent;
+                Drag(window, new Point(4, 4), []);
+                await Light(window, time.TranslatePoint(new Point(time.Bounds.Width / 2, time.Bounds.Height / 2), window)!.Value, dragged: false);
+                break;
+        }
+    }
+
+    private static TextBox Type(Window window, PhoneView view)
+    {
+        var box = view.GetVisualDescendants().OfType<TextBox>().Single(static t => t.IsEffectivelyVisible);
+        Assert.True(box.Focus());
+        box.Text = "half a thought";
+        view.Fit(default, window.Height * 0.4);
+        Settle();
+        return box;
+    }
+
+    // The middle of a word on the screen.
+    private static Point On(Window window, SelectableTextBlock words, string word)
+    {
+        var box = words.TextLayout.HitTestTextRange(words.Text!.IndexOf(word, StringComparison.Ordinal), word.Length).First();
+        return words.TranslatePoint(new Point(box.X + (box.Width / 4), box.Center.Y), window)!.Value;
+    }
+
     private static async Task CopiesTheWord(Window window, SelectableTextBlock words)
     {
         var word = words.SelectedText;
@@ -96,11 +316,7 @@ public sealed partial class LargestTextScrollTests
         Assert.True(copy.Bounds.Height >= 44, string.Create(CultureInfo.InvariantCulture, $"Copy is {copy.Bounds.Height} high"));
         var corner = copy.TranslatePoint(default, window)!.Value;
         Assert.True(new Rect(window.ClientSize).Contains(new Rect(corner, copy.Bounds.Size)), $"Copy is at {corner}, {copy.Bounds.Size} in {window.ClientSize}");
-        var start = Math.Min(words.SelectionStart, words.SelectionEnd);
-        var box = words.TextLayout.HitTestTextRange(start, word.Length).First();
-        var (top, bottom) = (words.TranslatePoint(box.TopLeft, window)!.Value.Y, words.TranslatePoint(box.BottomLeft, window)!.Value.Y);
-        var gap = Math.Min(Math.Abs(top - (corner.Y + copy.Bounds.Height)), Math.Abs(corner.Y - bottom));
-        Assert.True(gap <= 24, string.Create(CultureInfo.InvariantCulture, $"Copy is {gap} from the word"));
+        AssertByTheWord(window, words, copy);
 
         await Press(copy);
 

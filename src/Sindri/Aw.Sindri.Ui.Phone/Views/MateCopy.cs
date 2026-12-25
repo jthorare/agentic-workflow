@@ -1,9 +1,11 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Mate;
 
@@ -21,29 +23,61 @@ internal sealed class MateCopy
     private readonly Control _chat;
     private readonly MenuFlyout _menu;
     private IPointer? _finger;
+    private IPointer? _quiet;
+    private SelectableTextBlock? _touched;
     private SelectableTextBlock? _words;
     private Rect _spot;
+    private Point? _placedAt;
+    private bool _moving;
 
     private MateCopy(Control chat, MenuFlyout menu, MenuItem copy)
     {
         (_chat, _menu) = (chat, menu);
         menu.CustomPopupPlacementCallback = Place;
         copy.Click += (_, _) => _ = Copy();
+        menu.Closed += (_, _) =>
+        {
+            if (!_moving)
+            {
+                _words?.ClearSelection();
+            }
+        };
 
-        SelectableTextBlock? touched = null;
-        chat.AddHandler(InputElement.PointerPressedEvent, (_, e) => (_finger, touched) = (e.Pointer, e.Source as SelectableTextBlock), RoutingStrategies.Tunnel);
+        // why: a popup follows only its target's own bounds, and a message moves in the chat without them changing
+        chat.LayoutUpdated += (_, _) => Follow();
+
+        chat.AddHandler(InputElement.PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
+
+        // why: a finger takes the focus where it lifts. On words that closes the keyboard and scrolls them into view, so the lift is nobody's
+        chat.AddHandler(InputElement.PointerReleasedEvent, (_, e) => e.Handled |= e.Pointer == _quiet, RoutingStrategies.Tunnel);
         chat.AddHandler(InputElement.HoldingEvent, OnHold);
         chat.AddHandler(InputElement.DoubleTappedEvent, OnDoubleTap);
 
-        // why: a finger that lands on words starts a selection before it has moved far enough to scroll
-        chat.AddHandler(
-            InputElement.ScrollGestureEvent,
-            (_, _) =>
-            {
-                touched?.ClearSelection();
-                _menu.Hide();
-            },
-            handledEventsToo: true);
+        PutOutOnScroll();
+        PutOutElsewhere();
+    }
+
+    // why: a finger that lands on words starts a selection before it has moved far enough to scroll
+    private void PutOutOnScroll() => _chat.AddHandler(
+        InputElement.ScrollGestureEvent,
+        (_, _) =>
+        {
+            Unlight();
+            _menu.Hide();
+        },
+        handledEventsToo: true);
+
+    // why: the words never have the focus, so nothing else puts their highlight out on a press beside the chat
+    private void PutOutElsewhere()
+    {
+        TopLevel? window = null;
+        void Press(object? sender, PointerPressedEventArgs e) => Unlight();
+        _chat.AttachedToVisualTree += (_, _) =>
+        {
+            window = TopLevel.GetTopLevel(_chat);
+            window?.AddHandler(InputElement.PointerPressedEvent, Press, RoutingStrategies.Tunnel);
+        };
+        _chat.DetachedFromVisualTree += (_, _) => window?.RemoveHandler(InputElement.PointerPressedEvent, Press);
     }
 
     /// <summary>Gives the chat its copying: the menu is its resource of that name.</summary>
@@ -54,6 +88,19 @@ internal sealed class MateCopy
         {
             _ = new MateCopy(chat, menu, copy);
         }
+    }
+
+    private void OnPressed(object? sender, PointerPressedEventArgs e)
+    {
+        _finger = e.Pointer;
+        _touched = e.Source as SelectableTextBlock;
+        _quiet = _touched is null ? null : e.Pointer;
+    }
+
+    private void Unlight()
+    {
+        _touched?.ClearSelection();
+        _words?.ClearSelection();
     }
 
     private void OnHold(object? sender, HoldingRoutedEventArgs e)
@@ -85,9 +132,11 @@ internal sealed class MateCopy
     {
         // why: what the finger holds must not change when it stirs
         _finger?.Capture(control: null);
+        _quiet = _finger;
         _menu.Hide();
         _words = words;
-        _spot = new Rect(at.X, at.Y - (2 * Gap), 0, 0);
+        // why: as high as a finger, so that a menu flipped below it does not open under it
+        _spot = new Rect(at.X, at.Y - (2 * Gap), 0, 4 * Gap);
         var origin = new Point(words.Padding.Left, words.Padding.Top);
         if (onWords && WordAt(words, at - origin) is var (start, end))
         {
@@ -99,8 +148,6 @@ internal sealed class MateCopy
             words.ClearSelection();
         }
 
-        // why: the text keeps its selection only while its own menu has the focus
-        words.ContextFlyout = _menu;
         _menu.ShowAt(words);
     }
 
@@ -131,11 +178,48 @@ internal sealed class MateCopy
         return (start, end);
     }
 
-    private static bool IsOfWord(char c) => char.IsLetterOrDigit(c) || c is '_' or '\'' or '’';
+    // why: a combining mark is part of its letter's word, as in Hindi, Thai or a decomposed accent
+    private static bool IsOfWord(char c) => char.IsLetterOrDigit(c) || c is '_' or '\'' or '’'
+        || char.GetUnicodeCategory(c) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark;
+
+    private static Point? Where(Visual words) => TopLevel.GetTopLevel(words) is { } window ? words.TranslatePoint(default, window) : null;
+
+    private void Follow()
+    {
+        if (!_moving && _menu.IsOpen && _words is { } words && Where(words) is { } now && _placedAt is { } then && now != then)
+        {
+            _placedAt = now;
+            Dispatcher.UIThread.Post(MoveMenu);
+        }
+    }
+
+    // why: an open flyout can't be placed again, so it is shown again; words that left the chat lose it
+    private void MoveMenu()
+    {
+        if (!_menu.IsOpen || _words is not { } words)
+        {
+            return;
+        }
+
+        _moving = true;
+        _menu.Hide();
+        _moving = false;
+        if (words.FindAncestorOfType<ScrollViewer>() is { } scroll && words.TranslatePoint(_spot.Center, scroll) is { } middle
+            && middle.Y >= 0 && middle.Y <= scroll.Bounds.Height)
+        {
+            _menu.ShowAt(words);
+        }
+        else
+        {
+            words.ClearSelection();
+        }
+    }
 
     // why: above what was touched, inside the chat's width; the phone's own column is at its side
     private void Place(CustomPopupPlacement popup)
     {
+        _placedAt = Where(popup.Target);
+
         // why: the anchor is in the window's coordinates, not the target's
         if (TopLevel.GetTopLevel(popup.Target) is not { } window || popup.Target.TranslatePoint(_spot.Position, window) is not { } top
             || _chat.TranslatePoint(default, window) is not { } left)
