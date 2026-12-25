@@ -96,12 +96,7 @@ internal static class WfReadText
             _ = text.Append(CultureInfo.InvariantCulture, $"error: {answer.Error}\n");
         }
 
-        // why: a run answered "stop" ends as succeeded, and only this line says that nothing was built (#6358)
-        if (answer.Outcome is { } outcome)
-        {
-            _ = text.Append(CultureInfo.InvariantCulture, $"outcome: {outcome.Kind} (said by {outcome.By}){(outcome.Text.Length == 0 ? string.Empty : "  " + outcome.Text)}\n");
-        }
-
+        _ = text.Append(Outcome(answer.Outcome));
         foreach (var node in answer.Nodes)
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"node {node.Node.Value}{(node.ItemIndex == 0 ? string.Empty : "[" + node.ItemIndex.ToString(CultureInfo.InvariantCulture) + "]")}  {node.Status}{Progress(node)}{(node.Truncated ? "  (cut)" : string.Empty)}{(node.Error is null ? string.Empty : "  " + node.Error)}\n");
@@ -152,6 +147,11 @@ internal static class WfReadText
 
         return text.ToString();
     }
+
+    // why: a run answered "stop" ends as succeeded, and only this line says that nothing was built (#6358)
+    private static string Outcome(RunOutcome? outcome) => outcome is null
+        ? string.Empty
+        : $"outcome: {outcome.Kind} (said by {outcome.By}){(outcome.Text.Length == 0 ? string.Empty : "  " + outcome.Text)}\n";
 
     private static string Active(int? revision) => revision is { } r ? "active r" + r.ToString(CultureInfo.InvariantCulture) : "off";
 
