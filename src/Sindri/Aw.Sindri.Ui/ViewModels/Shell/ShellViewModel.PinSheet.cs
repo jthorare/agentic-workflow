@@ -24,6 +24,11 @@ internal sealed partial class ShellViewModel
     internal void OpenPinSheet(PinSheetOpen open)
     {
         ArgumentNullException.ThrowIfNull(open);
+        if (KeepsTypedSheet())
+        {
+            return;   // asked before the new sheet is made, so none is left behind unseen
+        }
+
         if (open.Several)
         {
             OpenSeveral(open);

@@ -55,7 +55,13 @@ internal sealed partial class ShellViewModel
                 Projects.SetShown(IsProjects);
             }
         };
-        Projects.OpenRequested += (_, e) => OpenSheet(e.Link, () => OpenerProject = Uri.UnescapeDataString(e.Link.Subject ?? string.Empty));   // Esc comes back to this card
+        Projects.OpenRequested += (_, e) =>
+        {
+            if (OpenSheet(e.Link))
+            {
+                OpenerProject = Uri.UnescapeDataString(e.Link.Subject ?? string.Empty);   // Esc comes back to this card, after the sheet's own opening cleared it
+            }
+        };
         ProjectSheet.Done += OnProjectDone;
         ProjectSheet.BoardCreated += OnProjectBoardCreated;
         Projects.Laid += OnProjectsLaid;
@@ -91,7 +97,10 @@ internal sealed partial class ShellViewModel
         Projects.AddRequested += (_, _) =>
         {
             ProjectAdd.SetLinearConnected(!Projects.IsLinearMissing);
-            OpenSheet(DeepLink.ProjectAdd, () => OpenerAdd = true);   // Esc comes back to the button, after the sheet's own opening cleared it
+            if (OpenSheet(DeepLink.ProjectAdd))
+            {
+                OpenerAdd = true;   // Esc comes back to the button, after the sheet's own opening cleared it
+            }
         };
         ProjectAdd.Cancelled += (_, _) => CloseSheet();
         ProjectAdd.Added += (sender, e) =>

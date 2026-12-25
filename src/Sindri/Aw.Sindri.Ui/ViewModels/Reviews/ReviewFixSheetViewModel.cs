@@ -8,7 +8,7 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 /// The fix-task sheet (review page spec §8.2, §6.3, §6.4, §16): a text box pre-filled for a check or a requirement, exactly what Send will do, the Sending pattern,
 /// the outcomes (session, waiting, item only), the half-done send with Retry, and where focus goes after.
 /// </summary>
-internal sealed partial class ReviewFixSheetViewModel : ObservableObject
+internal sealed partial class ReviewFixSheetViewModel : ObservableObject, ITypedSheet
 {
     private const int Limit = 2000;
     private static readonly TimeSpan _sendingAfter = TimeSpan.FromMilliseconds(300);
@@ -18,6 +18,7 @@ internal sealed partial class ReviewFixSheetViewModel : ObservableObject
     private Uri? _url;
     private ReviewFixRequestedEventArgs? _request;
     private string? _item;
+    private string _prefill = string.Empty;
     private int _opened;   // counts opens and closes: an answer for an earlier sheet is dropped
 
     internal ReviewFixSheetViewModel(ISindriApi api, TimeProvider clock)
@@ -141,22 +142,6 @@ internal sealed partial class ReviewFixSheetViewModel : ObservableObject
     /// <param name="request">The finding, the PR and where focus returns.</param>
     internal void Open(Uri url, ReviewFixRequestedEventArgs request)
     {
-        // why: another sheet can replace this one without closing it: asked again about the same finding, it keeps what was typed
-        if (Holds(request))
-        {
-            (_url, _request) = (url, request);
-            Focus = new ReviewFocus(ReviewFocusRegion.FixText);
-            return;
-        }
-
-        Prefill(url, request);
-    }
-
-    private bool Holds(ReviewFixRequestedEventArgs request) =>
-        IsOpen && _request is { } held && held.Source == request.Source && held.Target == request.Target && Outcome is ReviewFixOutcome.None or ReviewFixOutcome.Failed;
-
-    private void Prefill(Uri url, ReviewFixRequestedEventArgs request)
-    {
         (_url, _request, _item) = (url, request, null);
         _opened++;
         var (source, target) = (request.Source, request.Target);
@@ -181,6 +166,7 @@ internal sealed partial class ReviewFixSheetViewModel : ObservableObject
             ReviewFixKind.Line => string.Empty,
             _ => throw new ArgumentOutOfRangeException(nameof(request), source.Kind, message: null),
         };
+        _prefill = Text;
         Refresh();
         Focus = new ReviewFocus(ReviewFocusRegion.FixText);
     }
@@ -288,4 +274,6 @@ internal sealed partial class ReviewFixSheetViewModel : ObservableObject
         ReviewFixKind.Line => "line",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, message: null),
     };
+
+    bool ITypedSheet.HoldsTypedText => IsOpen && Outcome is ReviewFixOutcome.None or ReviewFixOutcome.Failed && !string.Equals(Text, _prefill, StringComparison.Ordinal);
 }

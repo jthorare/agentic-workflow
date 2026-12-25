@@ -131,7 +131,7 @@ public sealed class ShellSheetPageTests
         var shell = await Connected();
         shell.GoTo(PageId.Context);
         var page = await PageSheet(shell);
-        page.Name = "Checkout";
+        page.Name = "Typed name";
         shell.GoTo(PageId.Connections);
 
         shell.OpenSheet(new DeepLink(DeepLinkKind.Connection, "github"));
@@ -160,7 +160,7 @@ public sealed class ShellSheetPageTests
         shell.GoTo(PageId.Work);
         shell.Navigate(Link("linear/ENG-12"));
         await ShellWait.Until(shell, () => shell.IssueSheet.CanEdit, Token);
-        shell.IssueSheet.CommentText = "Budget resets at midnight UTC: agreed.";
+        shell.IssueSheet.CommentText = "A typed comment.";
         shell.GoTo(PageId.Context);
 
         shell.Context.OpenAddSeveralPages(noConcept: false);
@@ -177,7 +177,7 @@ public sealed class ShellSheetPageTests
         var shell = await Connected();
         shell.OpenPinSheet(new PinSheetOpen("api", Card: null, Pin: null, Pins: [], Several: true));
         var several = Assert.IsType<PinSeveralViewModel>(shell.PinSheetContent);
-        several.Text = "Payments: how we take money";
+        several.Text = "Alpha: a typed line";
 
         shell.OpenPinSheet(new PinSheetOpen("api", Card: null, Pin: null, Pins: []));
 
@@ -204,12 +204,12 @@ public sealed class ShellSheetPageTests
     {
         var shell = await Connected();
         shell.Navigate(DeepLink.ProjectAdd);
-        shell.ProjectAdd.Name = "Kitchen";
+        shell.ProjectAdd.Name = "Typed name";
         shell.GoTo(PageId.Home);
 
         shell.Navigate(DeepLink.ProjectAdd);
 
-        Assert.Equal((true, "Kitchen"), (shell.IsSheetOpen, shell.ProjectAdd.Name));
+        Assert.Equal((true, "Typed name"), (shell.IsSheetOpen, shell.ProjectAdd.Name));
     }, Token);
 
     private static async Task<PageSheetViewModel> PageSheet(ShellViewModel shell)

@@ -63,8 +63,7 @@ internal sealed partial class ShellViewModel
             GoTo(page);
         }
 
-        OpenSheet(link);
-        if (link.Kind is DeepLinkKind.NeedsYou or DeepLinkKind.Decision)
+        if (OpenSheet(link) && link.Kind is DeepLinkKind.NeedsYou or DeepLinkKind.Decision)
         {
             SelectRowOf(link);
         }
