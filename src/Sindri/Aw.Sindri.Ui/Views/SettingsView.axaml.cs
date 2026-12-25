@@ -9,7 +9,7 @@ using Aw.Sindri.Ui.Views.Setup;
 
 namespace Aw.Sindri.Ui.Views;
 
-/// <summary>The Settings page: binds to the settings view model and holds no logic beyond bringing the setup checklist into view when it is asked for.</summary>
+/// <summary>The Settings page: binds to the settings view model and holds no logic beyond where the page starts when it opens.</summary>
 internal sealed partial class SettingsView : UserControl
 {
     private SettingsViewModel? _settings;
@@ -174,7 +174,6 @@ internal sealed partial class SettingsView : UserControl
         }
     }
 
-    // Opened by a link, G U, ⌘, or Home's line: the checklist is the first section, so it is brought to the top of the page.
     private void OnCopyModelChoice(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (DataContext is SettingsViewModel { ModelChoice: { } line })
@@ -183,8 +182,18 @@ internal sealed partial class SettingsView : UserControl
         }
     }
 
+    // The page opens at its top. A way in that names setup (a link, G U, Home's line) goes to the checklist, and Continue to its step.
     private void OnRevealRequested(object? sender, SetupRevealEventArgs e) =>
-        Dispatcher.UIThread.Post(() => ((Control?)StepRow(e.StepId) ?? _checklist)?.BringIntoView(), DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (e.StepId is null && !e.AtChecklist)
+            {
+                this.FindAncestorOfType<ScrollViewer>()?.ScrollToHome();   // the title and the filter box first (#6705)
+                return;
+            }
+
+            ((Control?)StepRow(e.StepId) ?? _checklist)?.BringIntoView();
+        }, DispatcherPriority.Loaded);
 
     private SetupStepRow? StepRow(string? id) =>
         id is null ? null : _checklist?.GetVisualDescendants().OfType<SetupStepRow>().FirstOrDefault(r => r.DataContext is SetupStepViewModel step && string.Equals(step.Id, id, StringComparison.Ordinal));
