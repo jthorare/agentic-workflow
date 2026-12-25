@@ -46,18 +46,19 @@ public sealed class WaitingStepsTests
         return new WaitingSteps(liveness ?? _s.Liveness, _s.Files, _s.Views.Slice.Profiles, _s.Views.Slice.Clock, lines);
     }
 
-    private async Task Waiting(WorkflowRunStatus status = WorkflowRunStatus.Running)
+    private async Task Waiting(WorkflowRunStatus status = WorkflowRunStatus.Running, LaunchId? launch = null, int loopItem = 0)
     {
-        await _s.Started(run: _run.Value, node: "draft");
+        var id = launch ?? A.FirstLaunchId;
+        await _s.Started(launch: id, run: _run.Value, node: "draft", loopItem: loopItem);
         _ = (await _runs.Insert(new WorkflowRun(_run, WorkflowId.From("WF-00000000000000000000000000000001"), 3, """{"kind":"manual"}""", status, Outputs: null, Error: null, ItemId: null, KnownInstants.Epoch, EndedAt: null, WorkflowRunMode.Live), Token)).Value;
-        _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
-        _s.Files.Wait(A.FirstLaunchId, _s.Now);
+        _s.Liveness.Beat(id, _s.Now);
+        _s.Files.Wait(id, _s.Now);
     }
 
-    private async Task<int> SweepAfter(TimeSpan wait)
+    private async Task<int> SweepAfter(TimeSpan wait, LaunchId? launch = null)
     {
         _s.Views.Slice.Clock.Advance(wait);
-        _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
+        _s.Liveness.Beat(launch ?? A.FirstLaunchId, _s.Now);
         return await Sweeper().Sweep(Token);
     }
 
@@ -79,6 +80,30 @@ public sealed class WaitingStepsTests
         var key = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"workflow.notify:nightly@3:12:draft:waiting:{since.ToUnixTimeMilliseconds()}");
         Expect.Equal((key, true), (recorded.IdempotencyKey, note.Waiting));
         Assert.Equal(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Step draft of nightly has waited since {since:HH:mm} for its own background command"), note.Title);
+    }
+
+    [Fact]
+    public async Task A_loop_items_line_names_the_item()
+    {
+        var launch = NodeRunAddress.Of(_run, NodeId.From("draft"), 2).Launch();
+        await Waiting(launch: launch);
+
+        _ = await SweepAfter(TimeSpan.FromMinutes(61), launch);
+
+        var note = _s.Views.Slice.Events.Payload<WorkflowNotifyPayload>(Assert.Single(Recorded)).Value;
+        Assert.Equal(2, note.Item);
+        Assert.StartsWith("Step draft (item 2) of nightly has waited since ", note.Title, StringComparison.Ordinal);
+    }
+
+    // why: a timer's or a continuation's launch has an id that no node run makes, so only the recorded item tells whose it is
+    [Fact]
+    public async Task A_loop_items_later_session_still_names_the_item()
+    {
+        await Waiting(launch: A.FirstLaunchId, loopItem: 3);
+
+        _ = await SweepAfter(TimeSpan.FromMinutes(61));
+
+        Assert.Equal(3, _s.Views.Slice.Events.Payload<WorkflowNotifyPayload>(Assert.Single(Recorded)).Value.Item);
     }
 
     [Fact]
