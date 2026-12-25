@@ -1,6 +1,7 @@
 using System.Net;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Reviews;
+using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Reviews;
@@ -127,6 +128,119 @@ public sealed class ReviewPageSendTests
         await next.SendReview("comment", Token);
 
         Assert.Equal(_f.Server.ReviewSends[0].Send, _f.Server.ReviewSends[1].Send);
+    }
+
+    [Fact]
+    public async Task A_retry_after_new_commits_does_not_say_GitHub_has_the_review()
+    {
+        var page = await _f.Opened(Token);
+        page.Draft.Body = "why";
+        Fail();
+        await page.SendReview("approve", Token);
+        var moved = ReviewPageFixture.Golden("full");
+        moved["pr"]!["head"]!["sha"] = new string('b', 40);
+        _f.Serve(moved);
+        await page.Open(ReviewPageFixture.Url, ReviewPageFixture.Repo, ReviewPageFixture.Number, Token);
+        Answer("already-sent");
+
+        await page.SendReview("approve", Token);
+
+        Assert.StartsWith("GitHub already has the review from your earlier press.", page.Draft.Outcome, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_later_try_that_did_arrive_is_not_left_to_post_twice()
+    {
+        var page = await _f.Opened(Token);
+        Fail();
+        page.Draft.Body = "v1";
+        await page.SendReview("comment", Token);
+        page.Draft.Body = "v2";
+        await page.SendReview("comment", Token);
+        Answer("already-sent");
+
+        await page.SendReview("comment", Token);
+
+        Assert.Equal((string.Empty, "GitHub already has this review."), (page.Draft.Body, page.Draft.Outcome));
+    }
+
+    [Fact]
+    public async Task A_read_of_the_preferences_that_fails_brings_no_other_draft_and_writes_over_none()
+    {
+        var store = new FailingPreferencesStore();
+        var page = await OpenedOn(new Preferences(store), ReviewPageFixture.Number);
+        page.Draft.Body = "for one";
+        await Open(page, ReviewPageFixture.Number + 1);
+        page.Draft.Body = "kept for two";
+        await page.SaveDraft();
+        var later = await OpenedOn(new Preferences(store), ReviewPageFixture.Number);
+        store.Fails = true;
+        await Open(later, ReviewPageFixture.Number + 1);
+
+        Assert.Equal(string.Empty, later.Draft.Body);
+        store.Fails = false;
+        later.Draft.Body = "new words";
+        await later.SaveDraft();
+        await Open(later, ReviewPageFixture.Number + 1);
+
+        Assert.Equal("kept for two\nnew words", later.Draft.Body);
+    }
+
+    [Fact]
+    public async Task Typing_is_saved_once_after_a_pause()
+    {
+        var store = new InMemoryPreferencesStore();
+        var preferences = new Preferences(store);
+        var page = await OpenedOn(preferences, ReviewPageFixture.Number);
+        await preferences.Flush();
+        var before = store.Writes;
+
+        page.Draft.Body = "a";
+        page.Draft.Body = "ab";
+        page.Draft.Body = "abc";
+        await preferences.Flush();
+        var during = store.Writes - before;
+        _f.Clock.Advance(TimeSpan.FromSeconds(1));
+        await preferences.Flush();
+
+        Assert.Equal((0, 1), (during, store.Writes - before));
+    }
+
+    [Fact]
+    public async Task Leaving_the_page_saves_what_was_typed_at_once()
+    {
+        var store = new InMemoryPreferencesStore();
+        var preferences = new Preferences(store);
+        var page = await OpenedOn(preferences, ReviewPageFixture.Number);
+        page.Draft.Body = "why";
+
+        page.Cancel();
+        await preferences.Flush();
+
+        var next = await OpenedOn(new Preferences(store), ReviewPageFixture.Number);
+        Assert.Equal("why", next.Draft.Body);
+    }
+
+    private async Task<ReviewPageViewModel> OpenedOn(Preferences preferences, int number)
+    {
+        var page = new ReviewPageViewModel(_f.Server, _f.Memory, preferences, clock: _f.Clock) { IsWide = true };
+        await Open(page, number);
+        return page;
+    }
+
+    private static Task Open(ReviewPageViewModel page, int number) => page.Open(ReviewPageFixture.Url, ReviewPageFixture.Repo, number, Token);
+
+    private sealed class FailingPreferencesStore : IPreferencesStore
+    {
+        private readonly InMemoryPreferencesStore _inner = new();
+
+        public bool Fails { get; set; }
+
+        public string Location => _inner.Location;
+
+        public ValueTask<byte[]?> Read(CancellationToken cancellationToken) => Fails ? throw new IOException("made-up read failure") : _inner.Read(cancellationToken);
+
+        public ValueTask Write(byte[] contents, CancellationToken cancellationToken) => _inner.Write(contents, cancellationToken);
     }
 
     [Fact]

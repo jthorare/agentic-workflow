@@ -5,6 +5,8 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 /// <summary>The review page's strip and panels (<see cref="ReviewPageViewModel"/>, continued; review page spec §6.2, §6.3).</summary>
 internal sealed partial class ReviewPageViewModel
 {
+    internal TimeProvider Clock { get; }
+
     private void ShowPanels(ReviewPage page)
     {
         var strip = page.Strip.ToDictionary(s => s.Panel, s => s.Text, StringComparer.Ordinal);

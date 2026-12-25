@@ -56,6 +56,9 @@ internal sealed partial class ReviewPageViewModel
         }
     }
 
+    /// <summary>Writes what was typed and not saved yet (leaving the page, the app ending).</summary>
+    internal Task SaveDraft() => _preferences?.Flush() ?? Task.CompletedTask;
+
     private void BindDraft(string head)
     {
         _head = head;
