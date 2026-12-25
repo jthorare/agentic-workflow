@@ -5,11 +5,15 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Aw.Kernel;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
@@ -33,24 +37,72 @@ public sealed class LargeTextPagesTests
     [MemberData(nameof(Questions))]
     public Task The_message_box_makes_way_for_a_question_and_keeps_what_was_typed(string fixture, bool open, double text) => OnUi(text, () =>
     {
-        var (window, view) = Open(PhoneFixtures.Make("9-mate"), open);
-        Box(window).Text = Typed;
-        Dispatcher.UIThread.RunJobs();
-        var tab = view.GetVisualDescendants().OfType<PhoneMateView>().Single();
-
-        tab.DataContext = Asking(fixture, out var asking);
-        asking.Chat.Draft = Typed;
-        Dispatcher.UIThread.RunJobs();
+        var (window, _) = Open(PhoneFixtures.Make(fixture), open);
 
         Assert.DoesNotContain(Shown<TextBox>(window), IsMessage);
         Assert.DoesNotContain(Shown<Button>(window), static b => string.Equals(b.Content as string, "Send", StringComparison.Ordinal));
-
-        asking.Mate.Keep.Execute(parameter: null);
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.Equal(Typed, Box(window).Text);
         window.Close();
     });
+
+    [Theory]
+    [MemberData(nameof(Poses))]
+    public Task What_was_typed_is_there_after_every_way_a_question_ends(bool open, double text) => OnUi(text, () =>
+    {
+        var down = false;
+        var clock = new FakeTimeProvider(KnownInstants.Epoch);
+        Task<Result<MateStatusView>> Status() => Task.FromResult<Result<MateStatusView>>(down ? SindriUiErrors.Unreachable.With("the link dropped") : new MateStatusView("running", "snd-mate"));
+        using var tab = new MateTab(
+            new PhoneMateViewModel(_ => Status(), _ => Status(), _ => Status(), static _ => throw new NotSupportedException("No test here opens the terminal."), clock),
+            new MateChat(
+                static (_, _, _) => Task.FromResult<Result<MateMessagesView>>(new MateMessagesView(Conversation: null, "idle", [])),
+                static (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered")),
+                clock));
+        var (window, view) = Open(PhoneFixtures.Make("9-mate"), open);
+        view.GetVisualDescendants().OfType<PhoneMateView>().Single().DataContext = tab;
+        tab.Shown(on: true);
+        Run(() => _ = tab.Reload.Run());
+        Box(window).Text = Typed;
+        Dispatcher.UIThread.RunJobs();
+
+        Ends(() => tab.Mate.Keep.Execute(parameter: null));
+        Ends(() => tab.Mate.Confirm.Execute(parameter: null));
+        Ends(() =>
+        {
+            down = true;
+            _ = tab.Reload.Run();
+        });
+        down = false;
+        Run(() => _ = tab.Reload.Run());
+        Ends(() =>
+        {
+            tab.Shown(on: false);
+            tab.Shown(on: true);
+            tab.Mate.Keep.Execute(parameter: null);
+        });
+        window.Close();
+
+        // the question comes, the box makes way, and after the way out the box has the text again
+        void Ends(Action way)
+        {
+            clock.Advance(TimeSpan.FromSeconds(1));
+            Run(() => tab.Mate.Act.Execute(parameter: null));
+            Assert.True(tab.Mate.IsAsking);
+            Assert.DoesNotContain(Shown<TextBox>(window), IsMessage);
+
+            Run(way);
+            clock.Advance(TimeSpan.FromSeconds(1));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(tab.Mate.IsAsking);
+            Assert.Equal(Typed, Box(window).Text);
+        }
+    });
+
+    private static void Run(Action action)
+    {
+        action();
+        Dispatcher.UIThread.RunJobs();
+    }
 
     [Theory]
     [MemberData(nameof(Connecting))]
@@ -109,12 +161,6 @@ public sealed class LargeTextPagesTests
             .Where(static t => t.DataContext is ViewModels.TabItem && t.FindAncestorOfType<Border>()?.Classes.Contains("badge") != true)
             .Select(t => string.Create(CultureInfo.InvariantCulture, $"{t.Text}: {t.FontSize} points, {t.TextLayout.Width:0.#} wide in {Area(t, window)}")),
     ];
-
-    private static MateTab Asking(string fixture, out MateTab tab)
-    {
-        var home = (HomeViewModel)PhoneFixtures.Make(fixture);
-        return tab = home.Pages.Select(static p => p.Model).OfType<MateTab>().Single();
-    }
 
     private static bool IsMessage(TextBox box) => string.Equals(AutomationProperties.GetName(box), "Message Mate", StringComparison.Ordinal);
 

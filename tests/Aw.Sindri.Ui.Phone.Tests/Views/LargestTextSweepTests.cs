@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.Views;
 
@@ -18,6 +19,7 @@ public sealed class LargestTextSweepTests
 {
     private const double Largest = 53d / 17;
     private const double Edge = 0.5;
+    private const double Reach = 44;
 
     public static MatrixTheoryData<string, bool> Pages => new(PhoneFixtures.Names, [false, true]);
 
@@ -34,12 +36,18 @@ public sealed class LargestTextSweepTests
                 view.Slot.Content = PhoneFixtures.Make(fixture);
                 var (width, height) = open ? (866.0, 669.0) : (381.0, 678.0);
                 var window = new Window { Width = width, Height = height, Content = view };
-                window.Show();
-                Dispatcher.UIThread.RunJobs();
+                try
+                {
+                    window.Show();
+                    Dispatcher.UIThread.RunJobs();
 
-                var outside = string.Join('\n', Outside(window).Select(static line => line.ReplaceLineEndings(" ")));
-                Assert.True(outside.Length == 0, "OUT\n" + outside + "\nEND");
-                window.Close();
+                    var outside = string.Join('\n', Outside(window).Select(static line => line.ReplaceLineEndings(" ")));
+                    Assert.True(outside.Length == 0, "Cut off or out of reach at the largest text:\n" + outside);
+                }
+                finally
+                {
+                    window.Close();
+                }
             }
             finally
             {
@@ -50,7 +58,7 @@ public sealed class LargestTextSweepTests
 
     private static IEnumerable<string> Outside(Window window) => window.GetVisualDescendants().OfType<Control>()
         .Where(static c => c.IsEffectivelyVisible && (c is TextBlock { Text.Length: > 0 } || (c is Button or TextBox or ToggleSwitch && c.TemplatedParent is null)))
-        .SelectMany(c => new[] { CutShort(c), Beyond(c, window) })
+        .SelectMany(c => new[] { CutShort(c), Beyond(c, window), Squeezed(c, window) })
         .OfType<string>();
 
     private static string Named(Control control) => control is TextBlock text ? $"text '{text.Text}'" : $"{control.GetType().Name} '{(control as ContentControl)?.Content}'";
@@ -58,9 +66,52 @@ public sealed class LargestTextSweepTests
     // a text that needs more room than it was given, unless it says so with an ellipsis
     private static string? CutShort(Control control) =>
         control is TextBlock text && text.TextTrimming == TextTrimming.None
-        && (text.TextLayout.Width > text.Bounds.Width + Edge || text.TextLayout.Height > text.Bounds.Height + Edge)
-            ? string.Create(CultureInfo.InvariantCulture, $"{Named(control)} needs {text.TextLayout.Width:0}x{text.TextLayout.Height:0} and has {text.Bounds.Width:0}x{text.Bounds.Height:0}")
+        && (text.TextLayout.Width > text.Bounds.Width + Edge || text.TextLayout.Height > text.Bounds.Height + Edge || LeavesOut(text))
+            ? string.Create(CultureInfo.InvariantCulture, $"{Named(control)} needs {text.TextLayout.Width:0}x{text.TextLayout.Height:0} and has {text.Bounds.Width:0}x{text.Bounds.Height:0}, with {LaidOut(text)} of {text.Text!.Length} characters laid out")
             : null;
+
+    // why: the layout leaves out a line that does not fit, so what is left measures as whole
+    private static bool LeavesOut(TextBlock text) => LaidOut(text) < text.Text!.Length;
+
+    private static int LaidOut(TextBlock text) => text.TextLayout.TextLines.Sum(static line => line.Length);
+
+    // what a page scrolls to counts as inside it only when the part that scrolls shows enough of it at once: a button's height, or all of a smaller control
+    private static string? Squeezed(Control control, Window window)
+    {
+        foreach (var side in control.GetVisualAncestors().OfType<ScrollViewer>())
+        {
+            var (across, down) = (side.Extent.Width > side.Viewport.Width + Edge, side.Extent.Height > side.Viewport.Height + Edge);
+            if ((!across && !down) || IsChatUnderAQuestion(side))
+            {
+                continue;
+            }
+
+            var seen = Seen(side, window);
+            if ((across && seen.Width + Edge < Math.Min(Reach, control.Bounds.Width)) || (down && seen.Height + Edge < Math.Min(Reach, control.Bounds.Height)))
+            {
+                return string.Create(CultureInfo.InvariantCulture, $"{Named(control)} scrolls in a part that shows only {seen.Width:0}x{seen.Height:0} of the page");
+            }
+        }
+
+        return null;
+    }
+
+    // the named exception: the chat makes way while the Mate asks "are you sure" (issue 6309)
+    private static bool IsChatUnderAQuestion(ScrollViewer side) =>
+        side.GetVisualAncestors().OfType<Control>().Any(static c => string.Equals(c.Name, "Chat", StringComparison.Ordinal))
+        && side.FindAncestorOfType<PhoneMateView>()?.DataContext is MateTab { Mate.IsAsking: true };
+
+    // the part of a scroller that is on the page: up to the next one that scrolls, which answers for the rest
+    private static Rect Seen(ScrollViewer side, Window window)
+    {
+        var seen = new Rect(side.TranslatePoint(default, window)!.Value, side.Bounds.Size).Intersect(new Rect(window.ClientSize));
+        foreach (var above in side.GetVisualAncestors().OfType<Control>().TakeWhile(static a => a is not ScrollContentPresenter).Where(static a => a.ClipToBounds))
+        {
+            seen = seen.Intersect(new Rect(above.TranslatePoint(default, window)!.Value, above.Bounds.Size));
+        }
+
+        return seen;
+    }
 
     // what lies over the edge of the window, or of something that clips it; what a page scrolls to is inside it
     private static string? Beyond(Control control, Window window)

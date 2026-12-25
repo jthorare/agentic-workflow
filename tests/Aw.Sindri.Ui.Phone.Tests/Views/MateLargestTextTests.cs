@@ -321,7 +321,6 @@ public sealed class MateLargestTextTests
         window.Close();
     });
 
-    // PhoneTextScale's smaller text is 16 points at the default text size, and no title shrinks below it
     // why: at the default size the question fits, so nothing scrolls and the chat still shows under it. The message box makes way (issue 6309).
     private static void AssertFitsWithTheChatUnder(PhoneView view, Window window, string no)
     {
@@ -332,6 +331,7 @@ public sealed class MateLargestTextTests
         Assert.True(chat.Bounds.Height > 0 && Area(Named(window, no), window).Bottom <= Area(chat, window).Top, $"{no} is at {Area(Named(window, no), window)}, and the chat at {Area(chat, window)}");
     }
 
+    // PhoneTextScale's smaller text is 16 points at the default text size, and no title shrinks below it
     private static double LeastSize(double text) => 16 * text;
 
     private static Button ChatButton(Window window, string fixture)
