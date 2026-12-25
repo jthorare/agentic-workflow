@@ -93,7 +93,7 @@ public static class Authorization
     {
         ArgumentNullException.ThrowIfNull(row);
         var callers = CallersFor(row.Class, row.ServiceGrants);
-        return row.OwnerOnly ? [.. callers.Where(static c => c is HumanAtTerminal or HumanInApp)] : callers;
+        return row.OwnerOnly ? [.. callers.Where(static c => string.Equals(c, HumanAtTerminal, StringComparison.Ordinal) || string.Equals(c, HumanInApp, StringComparison.Ordinal))] : callers;
     }
 
     private static Who Allowed(ActionClass actionClass) => _table.GetValueOrDefault(actionClass, Who.None);
