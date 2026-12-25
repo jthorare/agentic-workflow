@@ -55,7 +55,7 @@ public sealed class NeedsYouRowIdTests
     public void A_setup_row_id_names_repo_recipes_or_mcp_only(string text, bool valid) =>
         Assert.Equal(valid, NeedsYouRowId.TryParse(text, provider: null, out _));
 
-    // #2543: an 'ask_owner' node in a 'for_each' body has one row per item, so only 'question:' takes an item part, counted from 1
+    // #2543: an 'ask_owner' node in a 'for_each' body has one row per item, and a notify note one per item too, so they take an item part, counted from 1
     [Theory, Trait("Lane", "unit")]
     [InlineData("question:nightly@3:12:ask", true)]
     [InlineData("question:nightly@3:12:ask:1", true)]
@@ -64,7 +64,7 @@ public sealed class NeedsYouRowIdTests
     [InlineData("question:nightly@3:12:ask:01", false)]
     [InlineData("question:nightly@3:12:ask:", false)]
     [InlineData("question:nightly@3:12:ask:x", false)]
-    [InlineData("workflow-notify:nightly@3:12:note:1", false)]
+    [InlineData("workflow-notify:nightly@3:12:note:1", true)]
     public void A_question_row_id_may_name_its_loop_item(string text, bool valid) =>
         Assert.Equal(valid, NeedsYouRowId.TryParse(text, provider: null, out _));
 
