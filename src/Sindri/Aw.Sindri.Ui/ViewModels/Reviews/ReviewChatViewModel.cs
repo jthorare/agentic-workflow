@@ -81,6 +81,8 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
     /// <summary>True when Send can be pressed: a live session and some text.</summary>
     public bool CanSend => !IsHeld && State == ReviewChatState.Live && !string.IsNullOrWhiteSpace(Draft);
 
+    private bool MayStart => !IsHeld && State != ReviewChatState.Starting;
+
     /// <summary>True while the page shows no current head: Start and Send do nothing.</summary>
     public bool IsHeld
     {
@@ -141,7 +143,7 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
     /// <returns>When the agent is attached or the start failed.</returns>
     internal async Task Start(CancellationToken cancellationToken)
     {
-        if (_url is not { } api || IsHeld || State == ReviewChatState.Starting)
+        if (_url is not { } api || !MayStart)
         {
             return;
         }
