@@ -30,25 +30,24 @@ internal sealed partial class WorkflowsPage
         }
     }
 
-    private async void OnRunInputKey(object? sender, KeyEventArgs e)
+    private async void OnRunInputStartKey(object? sender, KeyEventArgs e)
     {
-        if (DataContext is not WorkflowsPageViewModel page)
-        {
-            return;
-        }
-
-        if (e.Key == Key.Escape)
-        {
-            e.Handled = true;
-            CloseRunInput();
-        }
-        else if (e.Key == Key.Enter && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        if (DataContext is WorkflowsPageViewModel page && e.Key == Key.Enter && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
             e.Handled = true;
             await page.StartWithInput(CancellationToken.None).ConfigureAwait(true);
         }
     }
 #pragma warning restore MA0155
+
+    private void OnRunInputKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            CloseRunInput();
+        }
+    }
 
     // Cancel and Esc: the focus goes back to the button that opened the form
     private void CloseRunInput()
