@@ -8,7 +8,7 @@ using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Proposals;
 
-/// <summary>Rejecting is the owner's: a session is refused before the store is touched.</summary>
+/// <summary>Rejecting a proposal: the owner's call reaches the store.</summary>
 [Lane(TestLane.Unit)]
 public sealed class RejectProposalServiceTests
 {

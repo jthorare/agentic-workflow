@@ -187,7 +187,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
         return services
             .AddSingleton<IIdGenerator, GuidV7Ids>().AddSingleton<IProcessProbe, PosixProcessProbe>()
             .AddSingleton<LedgerDatabase>().AddSingleton<IStoreCheckpoints>(static sp => new SqliteStoreCheckpoints([sp.GetRequiredService<SindriSettings>().LedgerPath, sp.GetRequiredService<SindriSettings>().ViewsPath]))   // #2221: the tick that truncates both logs
-            .AddSingleton<SqliteLedger>().AddSingleton<ReplyReservations>().AddSingleton<Core.Boards.ICardReplyStore, CardReplyStore>().AddSingleton<Core.Missions.IMissionStore, SqliteMissionStore>().AddSingleton<ILedgerStore>(static sp => sp.GetRequiredService<SqliteLedger>()).AddSingleton<ILedgerReader, SqliteLedgerReader>()
+            .AddSingleton<SqliteLedger>().AddSingleton<Core.Boards.ICardWakes, Boards.SqliteCardWakes>().AddSingleton<ReplyReservations>().AddSingleton<Core.Boards.ICardReplyStore, CardReplyStore>().AddSingleton<Core.Missions.IMissionStore, SqliteMissionStore>().AddSingleton<ILedgerStore>(static sp => sp.GetRequiredService<SqliteLedger>()).AddSingleton<ILedgerReader, SqliteLedgerReader>()
             .AddSingleton<IMirroredSequences, SqliteMirroredSequences>()   // API P13: which ledger row mirrors a Temporal event
             .AddSingleton<ILease, SqliteLease>()
             .AddSingleton<ViewsDatabase>()
@@ -251,7 +251,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
     // 'profile set' (#1740): the in-place key writer and the reader that checks its result before it is written.
     private static IServiceCollection AddProfileEditing(this IServiceCollection services, Func<string, string?> environment)
         => services
-            .AddSingleton<IProfileKeyWriter, YamlProfileKeyWriter>()
+            .AddSingleton<IProfileKeyWriter, YamlProfileKeyWriter>().AddSingleton<IProfileListWriter, YamlProfileKeyWriter>()
             .AddSingleton<IProfileTextParser>(sp => new YamlProfileTextParser(sp.GetRequiredService<JsonSerializerOptions>(), () => HeavyCap.Read(environment, sp.GetRequiredService<SindriSettings>().StateDirectory)));
 
     // Connections (PR 10a): the store, the keychain secrets, the presets, the loopback sign-in and the token client.

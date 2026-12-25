@@ -1,14 +1,16 @@
+using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.Tests.Board;
 
 /// <summary>A card is drawn again only when its signature changed, so the status line must be part of it.</summary>
+[Lane(TestLane.Unit)]
 public sealed class BoardSignatureStatusTests
 {
     private static readonly CardStatusView _status = new("Running", "active", "Build · step 3 of 6", BoardSamples.Noon);
 
-    [Fact, Trait("Lane", "unit")]
+    [Fact]
     public void A_new_status_changes_the_signature_of_every_kind_of_card()
     {
         var card = BoardSamples.Card("crd_1", "To Do", "Spec");

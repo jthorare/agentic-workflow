@@ -1,7 +1,7 @@
 models: src/Sindri/Aw.Sindri.Infrastructure/Launch/CardStageLaunches.cs docs/teams/linux/seams.md
 # CardSeat
 
-- **Models:** the seat of one board card (issue 6030): wake, delivery, take back, the card's Mate giving way to a step, restart. The model was written before the engine; the engine is built to it.
+- **Models:** the seat of one board card (issue 6030): wake, delivery, take back, the card's Mate giving way to a step, restart, and how a paused seat gets free. The model was written before the engine; the engine is built to it.
 - **One agent** is one start: a stage (`step` or `mate`) and the seat's number. So two Mates are two agents.
 - **Invariants:**
   - `OneAgent`: never two agents on the card, counting a start that is still on its way. `IndexHolds` is the database constraint that stands for it.
@@ -9,10 +9,14 @@ models: src/Sindri/Aw.Sindri.Infrastructure/Launch/CardStageLaunches.cs docs/tea
   - `RightAgent`: the text reaches the start it was marked for, never a later one of the same stage.
   - `NoStrayAnswer`: only the owner's or the phone's text answers an open question.
   - `OneWakePerKey`: one event key is accepted once.
-- **Properties:** `NothingWaitsForever` (a waiting message leaves the queue) and `StepGetsSeat` (a step that asks gets the seat). Each excuses what a person must look at: an uncertain delivery, a paused row, an open question.
+  - `NeverStopsLost`, `NeverStopsTaken`: serve never stops a silent agent that still lives, or a session the owner took over.
+- **Properties:** `NothingWaitsForever` (a waiting message leaves the queue) and `StepGetsSeat` (a step that asks gets the seat). Each excuses what a person must look at: an uncertain delivery, a paused row, an open question. `GoneGetsFree` (a paused seat whose agent is really gone gets free) and `StoppedGetsFree` (so does one whose agent survived serve's own stop, unless the owner holds it) excuse none of these.
 - **What the model asks of the engine:**
   - The partial unique index covers `starting`, `live` and `stopping` only. The reservation also has to refuse while a row is `paused` (`gaps/PausedNotCounted.cfg`).
-  - A lost heartbeat pauses the row. It never ends it (`gaps/LostEndsRowMate.cfg`).
+  - A lost heartbeat pauses the row. It never ends it (`gaps/LostEndsRowMate.cfg`). The silent agent stays: serve does not stop it (`gaps/StopsALostAgent.cfg`), a wake is refused (`SND-WAKE-001`), and its own report changes nothing: only a person brings it back to live.
+  - A paused row is freed by the proof of exit, and nothing else frees it (`gaps/PausedNeverFreed.cfg`).
+  - Serve repeats a stop only for a launch it had already decided to end, and never for a session the owner took over (`gaps/StopsATakenSession.cfg`).
+  - A start that serve gives up on without that proof pauses the row (`gaps/FailedStartFrees.cfg`).
   - An exit is proven when the launch has no process and no start of it can still arrive (`gaps/ProofBeforeStart.cfg`).
   - Delivery marks the message in one transaction under the card's lock before it types, and take back changes a `pending` message only.
   - Typing names the launch the message was marked for (`gaps/TypedIntoNextAgent.cfg`).
@@ -21,8 +25,8 @@ models: src/Sindri/Aw.Sindri.Infrastructure/Launch/CardStageLaunches.cs docs/tea
   - A wake is refused while a delivery is `uncertain` (`SND-WAKE-008`).
   - The queue belongs to the card: a message that waits when the seat changes from the Mate to a step goes to the step.
 - **Assumption:** text is typed at the end of a turn, so a question can't open between the mark and the typing.
-- **Fairness:** strong fairness on dispatch, weak fairness on serve's other steps, the host's reports and the 60 s stop of a leaving Mate. None on another exit, a lost heartbeat, a restart or a person.
-- **Bounds:** 2 wake requests, 3 agent starts, 1 restart, 1 lost heartbeat, 1 step that asks for the seat.
-- **Witnesses:** ten `gaps/*.cfg` plant one wrong design each and must fail; five `gaps/Reach*.cfg` say a state is never reached and must fail.
-- **Not modelled:** more than one card (the lock and the rows are per card). A repeat of one request id (the stored answer is returned and nothing changes). `now` and `interrupt`. When `interrupt` is built, the proof that a turn ended must not count as the exit that frees the seat.
+- **Fairness:** strong fairness on dispatch, weak fairness on serve's other steps, the host's reports and the 60 s stop of a leaving Mate. Weak fairness on the repeated stop. None on another exit, a lost heartbeat, bringing an agent back, a restart or a person.
+- **Bounds:** 3 agent starts, 1 restart, 1 lost heartbeat, 1 step that asks for the seat. `CardSeat.cfg` checks the invariants with 2 wake requests, 1 end by serve and 1 take-over. Liveness costs much more, so `Release.cfg` checks it with 1 request and `TwoMessages.cfg` with 2 requests and no end, take-over or lost heartbeat.
+- **Witnesses:** fourteen `gaps/*.cfg` plant one wrong design each and must fail; six `gaps/Reach*.cfg` say a state is never reached and must fail.
+- **Not modelled:** a host that cannot say whether a session is there (the row stays paused). more than one card (the lock and the rows are per card). A repeat of one request id (the stored answer is returned and nothing changes). `now` and `interrupt`. When `interrupt` is built, the proof that a turn ended must not count as the exit that frees the seat.
 - **Run:** `scripts/tlc-check.sh --witnesses specs/tla/CardSeat`

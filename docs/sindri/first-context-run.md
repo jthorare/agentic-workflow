@@ -73,7 +73,7 @@ the index built, the map isn't held for it. The script then reads `context map s
 the publish fields beside it: `state` must be `published`, `published-without-waiting` or `published-by-hand`. While it is
 `held` or `overdue` the script waits up to 17 minutes (the 15 minute wait for the index plus two ticks); `published-stale` or
 anything else fails the step. If no model answers, the job still finishes and says `cleanup unavailable`. (`context map build`
-only makes a draft that you review and `promote` with a typed phrase; `refresh` is the no-human-step job.)
+only makes a draft that you review and `promote`; `refresh` is the no-human-step job.)
 
 The `context-map-refresh` service may get there first. It starts its own `RefreshContextMap` as soon as the repo is in the
 profile, and it doesn't wait for the code index. Then `context map refresh` answers `SND-JOB-409` with that job's id, and

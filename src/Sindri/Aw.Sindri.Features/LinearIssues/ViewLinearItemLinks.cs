@@ -83,7 +83,7 @@ internal sealed class ViewLinearItemLinks(IViewReader views, IReviewFacts pulls,
 
     private async ValueTask<ReviewWords?> ReviewStates(CancellationToken cancellationToken)
     {
-        var read = await pulls.Read(cancellationToken).ConfigureAwait(false);
+        var read = await pulls.OpenPulls(cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {
             return null;
@@ -91,7 +91,7 @@ internal sealed class ViewLinearItemLinks(IViewReader views, IReviewFacts pulls,
 
         var approved = await approvals.Latest(cancellationToken).ConfigureAwait(false);
         var login = approved.IsSuccess ? approved.Value?.Profile.Review?.Login : null;
-        return new ReviewWords(read.Value.Pulls, login);
+        return new ReviewWords(read.Value, login);
     }
 
     private sealed class ReviewWords(IReadOnlyList<ReviewPull> pulls, string? login)
