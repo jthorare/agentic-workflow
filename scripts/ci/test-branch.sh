@@ -20,8 +20,8 @@ MAX_SHARDS=6
 # test seconds one runner takes before a second one pays for its own build
 SHARD_SECONDS=240
 
-refuse() { # on GitHub also as an error line, which the run's page shows without the log
-  [ -z "${GITHUB_ACTIONS:-}" ] || echo "::error::test-branch: $*"
+refuse() { # on GitHub also as an error line, which the run's page shows without the log. Never on stdout: plan's goes to GITHUB_OUTPUT
+  [ -z "${GITHUB_ACTIONS:-}" ] || echo "::error::test-branch: $*" >&2
   echo "test-branch: $*" >&2
   exit 2
 }

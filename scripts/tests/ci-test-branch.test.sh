@@ -79,6 +79,9 @@ PROJECTS=all FILTER='x; true' plan > "$WORK/out"
 check "refused shell text is not printed again" "$(grep -c true "$WORK/out")" "0"
 PROJECTS=all FILTER='**x' GITHUB_ACTIONS=true plan > "$WORK/out"
 check "on GitHub the refusal is an error line of the run" "$(grep -c '^::error::test-branch: the filter word' "$WORK/out")" "1"
+# run 51751393365: the error line on stdout went into GITHUB_OUTPUT, and the runner called it an invalid format
+check "and nothing of a refusal is on stdout, which is the step's output file" \
+  "$(cd "$R" && PROJECTS=all FILTER='**x' GITHUB_ACTIONS=true BASE_REF=main bash "$SCRIPT" plan 2> /dev/null | wc -c | tr -d ' ')" "0"
 
 mkdir -p "$WORK/bin"
 # $WORK/nobuild names a folder that does not build, $WORK/red one with a failing test, $WORK/empty one that runs none,
