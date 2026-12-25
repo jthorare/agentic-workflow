@@ -51,16 +51,7 @@ internal sealed partial class LinearIssueSheetViewModel
 
         if (answer.IsSuccess)
         {
-            // The owner's edits, a save out or a 409 on screen stay as they are: a refresh must not replace what they are typing.
-            if (!KeepEdits())
-            {
-                Draw(answer.Value, keepEdits: false);
-            }
-            else
-            {
-                SetCanRetryRead(canRetry: false);
-                Note = string.Empty;
-            }
+            DrawUnlessEditing(answer.Value);
 
             if (fromRetry)
             {
@@ -76,6 +67,20 @@ internal sealed partial class LinearIssueSheetViewModel
             {
                 FocusAfterRetry(succeeded: false);
             }
+        }
+    }
+
+    // The owner's edits, a save out or a 409 on screen stay as they are: a refresh must not replace what they are typing.
+    private void DrawUnlessEditing(LinearIssueOne issue)
+    {
+        if (!KeepEdits())
+        {
+            Draw(issue, keepEdits: false);
+        }
+        else
+        {
+            SetCanRetryRead(canRetry: false);
+            Note = string.Empty;
         }
     }
 

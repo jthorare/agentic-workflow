@@ -84,7 +84,7 @@ internal sealed partial class LinearIssueSheetView : UserControl
         _ => null,
     };
 
-    private InputElement? RetryTarget() => Sheet switch
+    private Button? RetryTarget() => Sheet switch
     {
         { CanRetryRead: true } => this.FindControl<Button>("IssueReadRetry"),
         { CanRetryNote: true } => this.FindControl<Button>("IssueNoteRetry"),
@@ -106,6 +106,7 @@ internal sealed partial class LinearIssueSheetView : UserControl
     {
         LinearIssueFocus.Title => LinearFocus.MayMove(this, Part("IssueTitleEdit"), Part("IssueEditFields"), Part("IssueDescriptionBox"), Part("IssueConflict"), Part("IssueFooter")),
         LinearIssueFocus.CommentBox => LinearFocus.MayMove(this, Part("IssueCommentEdit")),
+        LinearIssueFocus.Form or LinearIssueFocus.Banner or LinearIssueFocus.KeepEditing => true,
         LinearIssueFocus.ReadRetry or LinearIssueFocus.Sheet => LinearFocus.MayMove(this, Part("IssueProblem"), Part("IssueNoteBar")),
         _ => true,
     };
