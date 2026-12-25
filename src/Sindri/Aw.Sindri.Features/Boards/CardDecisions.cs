@@ -39,10 +39,13 @@ internal static class CardDecisions
         var open = openRows.Value.Concat(snoozedRows.Value)
             .Where(r => r is { State: HomeState.Open or HomeState.Snoozed, Decision: { AnsweredOn: null, Card: not null } }
                 && HomeSessionCut.Sees(caller, r) && HomeSessionCut.For(caller, r).Decision is not null)
-            .ToLookup(static r => r.Decision?.Card?.Value, static r => r.Id, StringComparer.Ordinal);
+            .ToLookup(static r => r.Decision?.Card?.Value, StringComparer.Ordinal);
         return board with
         {
-            Cards = [.. board.Cards.Select(c => open["card:" + c.Card.Id.Value].OrderBy(static id => id.Value, StringComparer.Ordinal).ToList() is { Count: > 0 } ids ? c with { Decisions = ids } : c)],
+            Cards = [.. board.Cards.Select(c => With(c, [.. open["card:" + c.Card.Id.Value].OrderBy(static r => r.Id.Value, StringComparer.Ordinal)]))],
         };
     }
+
+    private static BoardCardView With(BoardCardView card, List<HomeRow> rows) =>
+        rows.Count == 0 ? card : card with { Decisions = [.. rows.Select(static r => r.Id)], DecisionsSince = rows.Min(static r => r.Since) };
 }

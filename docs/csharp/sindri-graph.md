@@ -390,6 +390,8 @@ The list row, the run list and the run read carry the fields below on top of the
 }
 ```
 
+A run that a card started also carries `subject`, the card's key and title. The run list and the run page of the app show it.
+
 ## Writing workflows (PR 8b)
 
 Seven writes, each one slice (`Features/CreateWorkflow`, `ApplyWorkflowOps`, `ReplaceWorkflow`, `ValidateWorkflow`, `ActivateWorkflow`, `PauseWorkflow`, `DeleteWorkflow`) behind a route, an MCP tool and a `sindri wf` verb. `workflow_run` and `workflow_cancel` are the existing run and cancel slices (PR 6) as tools. An agent session can activate a new revision or resume a paused workflow through HTTP, MCP or the CLI. No profile setting is required. The owner and a session go through the same activation checks. A session may also pause. The CLI verbs start the control plane first, like `wf run`.

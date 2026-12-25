@@ -76,7 +76,7 @@
                           Click="OnSidebarAgent" Margin="0,0,0,6" AutomationProperties.Name="{Binding AccessibleName}">
                     <StackPanel Spacing="2">
                       <TextBlock Classes="caption" Text="{Binding Headline}" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Classes="eyebrow subtle" Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="eyebrow subtle" Text="{Binding StatusText, StringFormat='● {0}'}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                   </Button>
                 </DataTemplate>
@@ -129,7 +129,7 @@
 
               <!-- PRs left behind (N) radar toggle pill -->
               <ToggleButton x:Name="BoardRadarPill" Classes="toggle-chip interactive status-attention board-radar" Classes.muted="{Binding IsRadarMuted}"
-                            IsChecked="{Binding IsRadarOn, Mode=OneWay}" Click="OnRadar" IsVisible="{Binding !ShowsConnect}" Margin="0,2,10,2"
+                            IsChecked="{Binding IsRadarOn, Mode=OneWay}" Click="OnRadar" IsVisible="{Binding ShowsRadarPill}" Margin="0,2,10,2"
                             AutomationProperties.Name="{Binding LeftBehindName}">
                 <TextBlock Text="{Binding LeftBehindText}" />
               </ToggleButton>
@@ -139,7 +139,7 @@
                       VerticalAlignment="Center" AutomationProperties.Name="{Binding ConnectText}" />
               <Border x:Name="BoardSourceName" IsVisible="{Binding HasSourceText}" Margin="0,2,10,2" VerticalAlignment="Center"
                       AutomationProperties.Name="{Binding SourceText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-                <TextBlock x:Name="BoardSource" Classes="caption subtle" Text="{Binding SourceText}" AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock x:Name="BoardSource" Classes="caption subtle" Text="{Binding SourceText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
               </Border>
 
               <!-- Repo + auto-move pills + Workflows settings toggle -->
@@ -378,7 +378,7 @@
                                         Classes.attention="{Binding IsRunChipStale}"
                                         Classes.error="{Binding IsRunChipFailed}"
                                         Classes.ok="{Binding IsRunChipSucceeded}"
-                                        IsVisible="{Binding HasLatestRun}"
+                                        IsVisible="{Binding ShowsRunChip}"
                                         HorizontalAlignment="Left"
                                         ToolTip.Tip="{Binding LatestRunTooltip}"
                                         AutomationProperties.Name="{Binding LatestRunText}"
@@ -392,10 +392,13 @@
                                            Text="{Binding StopReasonText}" IsVisible="{Binding HasCardStopReason}" TextWrapping="Wrap" />
                                 <TextBlock Classes="board-card-status" Text="{Binding StopNextStep}" IsVisible="{Binding HasCardStopReason}" TextWrapping="Wrap" />
 
+                                <!-- The status the server made -->
+                                <boardViews:BoardCardLine x:Name="BoardCardLine" IsVisible="{Binding HasServedStatus}" />
+
                                 <!-- Live Status Line -->
                                 <TextBlock Classes="board-card-status" Classes.active="{Binding IsStatusActive}" Classes.waiting="{Binding IsStatusWaiting}"
                                            Classes.failed="{Binding IsStatusFailed}" Classes.ok="{Binding IsStatusOk}" Classes.done="{Binding IsStatusDone}"
-                                           Text="{Binding StatusLine}" IsVisible="{Binding HasStatusLine}" TextTrimming="CharacterEllipsis" />
+                                           Text="{Binding StatusLine}" IsVisible="{Binding ShowsStatusText}" TextTrimming="CharacterEllipsis" />
 
                                 <!-- Why Auto-move left the card here (issue 5567) -->
                                 <TextBlock x:Name="AutoMoveNote" Classes="board-card-status waiting" Text="{Binding AutoMoveNote}" IsVisible="{Binding HasAutoMoveNote}"

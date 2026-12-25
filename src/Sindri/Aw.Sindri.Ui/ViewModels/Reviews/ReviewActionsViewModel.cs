@@ -47,14 +47,41 @@ internal sealed class ReviewActionsViewModel : ObservableObject
     public string Output { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>True while a button runs.</summary>
-    public bool IsRunning { get; private set => Set(ref field, value); }
+    public bool IsRunning
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(CanRun));
+        }
+    }
+
+    /// <summary>True while the page shows no current head: the buttons send nothing.</summary>
+    public bool IsHeld
+    {
+        get;
+        set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(CanRun));
+        }
+    }
+
+    /// <summary>True when a button can be pressed.</summary>
+    public bool CanRun => !IsHeld && !IsRunning;
 
     /// <summary>The page shows a PR: the buttons act on it.</summary>
     /// <param name="target">The PR.</param>
     internal void Bind(ReviewActionTarget target)
     {
+        // why: the newer read of the same PR keeps what the last press said
+        if (_target is not { } before || before.Number != target.Number || !string.Equals(before.Repo, target.Repo, StringComparison.Ordinal))
+        {
+            (Outcome, Output) = (string.Empty, string.Empty);
+        }
+
         _target = target;
-        (Outcome, Output) = (string.Empty, string.Empty);
     }
 
     /// <summary>Reads the saved buttons.</summary>
@@ -114,7 +141,7 @@ internal sealed class ReviewActionsViewModel : ObservableObject
     internal async Task Run(ReviewActionButtonViewModel button, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(button);
-        if (_target is not { } target || IsRunning)
+        if (_target is not { } target || !CanRun)
         {
             return;
         }
