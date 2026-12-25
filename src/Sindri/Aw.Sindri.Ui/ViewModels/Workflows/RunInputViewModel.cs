@@ -25,6 +25,19 @@ internal sealed class RunInputViewModel : ObservableObject
         Json = Start(spec);
     }
 
+    // the form's words: the views bind them, the app's XAML reads no static
+    public string HeadText { get; } = Labels.WfRunInputHead;
+
+    public string CardCaption { get; } = Labels.WfRunInputCardCaption;
+
+    public string CardPlaceholder { get; } = Labels.WfRunInputCardPlaceholder;
+
+    public string JsonCaption { get; } = Labels.WfRunInputJsonCaption;
+
+    public string CancelText { get; } = Labels.WfRunInputCancel;
+
+    public string StartText { get; } = Labels.WfRunInputStart;
+
     public string Slug { get; }
 
     public int? Revision { get; }

@@ -27,7 +27,7 @@ public sealed class RunNowInputTests : IDisposable
         await page.RunNow(Token);
 
         Assert.Null(page.RunInput);
-        Assert.Equal([(Slug, (string?)null)], _f.Server.StartedWorkflowPayloads);
+        Assert.Equal([(Slug, null)], _f.Server.StartedWorkflowPayloads);
     }
 
     [Fact]
