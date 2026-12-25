@@ -8,7 +8,7 @@
              x:Class="Aw.Sindri.Ui.Views.Board.BoardView"
              x:DataType="board:BoardHubViewModel">
   <!-- Work's board (boards spec PR 4 + Ph4b Clawban UI parity):
-       3-column layout: [Left Sidebar (Boards + Live Agents, collapses under 1200 px)] | [Main Board: compact stats strip + live Filter + states + 5 color-accented columns + inline Peek pane] | [Right Card Detail Panel]. -->
+       3-column layout: [Left Sidebar (Boards + Live Agents, collapses under 1200 px)] | [Main Board: one top line with the card that waits first + states + 5 color-accented columns + inline Peek pane] | [Right Card Detail Panel]. -->
   <Grid x:Name="BoardRoot" ColumnDefinitions="Auto,*,Auto">
     <!-- 1. Left Sidebar (auto-collapses under 1200 px) -->
     <Border x:Name="BoardSidebar" Grid.Column="0" Classes="board-sidebar" IsVisible="{Binding IsSidebarVisible}"
@@ -100,118 +100,97 @@
 
         <Border x:Name="BoardStrip" Grid.Column="1" Classes="panel board-strip" IsVisible="{Binding HasBoard}"
                 AutomationProperties.Name="{Binding BoardName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-              <TextBlock x:Name="BoardName" Classes="body-strong" Text="{Binding BoardName}" VerticalAlignment="Center" Margin="0,2,12,2" />
+          <!-- One row at every width: the middle gives way first, and its text is trimmed -->
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="12">
+            <TextBlock x:Name="BoardName" Classes="body-strong" Text="{Binding BoardName}" MaxWidth="200" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
 
-              <!-- Running N (blue dot) -->
-              <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center" Margin="0,2,12,2">
-                <Ellipse Classes="board-dot" Classes.active="{Binding HasRunning}" />
-                <TextBlock x:Name="BoardRunningText" Classes="caption" Text="{Binding RunningText}" VerticalAlignment="Center" />
-              </StackPanel>
-
-              <!-- Needs you: N (amber, clickable) -->
-              <Button x:Name="BoardNeedsYouButton" Classes="accent-link" Click="OnNeedsYou" IsVisible="{Binding HasNeedsYou}" Padding="0" Margin="0,2,12,2" VerticalAlignment="Center"
-                      AutomationProperties.Name="{Binding NeedsYouText}">
-                <StackPanel Orientation="Horizontal" Spacing="5">
-                  <Ellipse Classes="board-dot waiting" />
-                  <TextBlock Classes="caption" Foreground="{DynamicResource Brush.Attention}" Text="{Binding NeedsYouText}" />
-                </StackPanel>
-              </Button>
-
-              <!-- N open -->
-              <TextBlock x:Name="BoardOpenCount" Classes="caption subtle" Text="{Binding OpenCountText}" VerticalAlignment="Center" Margin="0,2,12,2" />
-
-              <!-- N PRs open · N failing -->
-              <Border Classes="status-chip" Classes.ok="{Binding !HasFailingPrs}" Classes.error="{Binding HasFailingPrs}" IsVisible="{Binding HasOpenPrs}" VerticalAlignment="Center" Margin="0,2,10,2">
-                <TextBlock x:Name="BoardPrSummary" Text="{Binding PrSummaryText}" />
-              </Border>
-
-              <!-- PRs left behind (N) radar toggle pill -->
-              <ToggleButton x:Name="BoardRadarPill" Classes="toggle-chip interactive status-attention board-radar" Classes.muted="{Binding IsRadarMuted}"
-                            IsChecked="{Binding IsRadarOn, Mode=OneWay}" Click="OnRadar" IsVisible="{Binding ShowsRadarPill}" Margin="0,2,10,2"
-                            AutomationProperties.Name="{Binding LeftBehindName}">
-                <TextBlock Text="{Binding LeftBehindText}" />
-              </ToggleButton>
-
-              <!-- Connect GitHub CTA -->
-              <Button x:Name="BoardConnect" Classes="accent-link" Content="{Binding ConnectText}" Click="OnConnect" IsVisible="{Binding ShowsConnect}" Padding="0" Margin="0,2,10,2"
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" IsVisible="{Binding NobodyWaits}">
+              <TextBlock x:Name="BoardNothingWaits" Classes="caption subtle" Text="{x:Static vm:Labels.BoardTopNobody}" VerticalAlignment="Center" />
+              <Button x:Name="BoardConnect" Classes="accent-link" Content="{Binding ConnectText}" Click="OnConnect" IsVisible="{Binding ShowsConnectOnLine}" Padding="0"
                       VerticalAlignment="Center" AutomationProperties.Name="{Binding ConnectText}" />
-              <Border x:Name="BoardSourceName" IsVisible="{Binding HasSourceText}" Margin="0,2,10,2" VerticalAlignment="Center"
-                      AutomationProperties.Name="{Binding SourceText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-                <TextBlock x:Name="BoardSource" Classes="caption subtle" Text="{Binding SourceText}" AutomationProperties.AccessibilityView="Raw" />
-              </Border>
+            </StackPanel>
+            <Grid Grid.Column="1" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" HorizontalAlignment="Left" IsVisible="{Binding HasWaiting}">
+              <Ellipse Classes="board-dot waiting" Classes.failed="{Binding IsUrgentFailed}" />
+              <TextBlock x:Name="BoardUrgentText" Grid.Column="1" Classes="caption" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                         ToolTip.Tip="{Binding UrgentName}" AutomationProperties.Name="{Binding UrgentName}">
+                <Run Text="{Binding UrgentTitle, Mode=OneWay}" Foreground="{DynamicResource Brush.Attention}" /><Run Text="{Binding UrgentFailedTitle, Mode=OneWay}" Foreground="{DynamicResource Brush.Error}" /><Run Text="{Binding UrgentReason, Mode=OneWay}" />
+              </TextBlock>
+              <Button x:Name="BoardUrgentButton" Grid.Column="2" Classes="main" Margin="0" Content="{Binding UrgentButtonText}" Click="OnUrgent"
+                      AutomationProperties.Name="{Binding UrgentButtonText}" AutomationProperties.HelpText="{Binding UrgentName}" />
+              <Button x:Name="BoardMoreButton" Grid.Column="3" Classes="accent-link" Content="{Binding MoreText}" Click="OnMore" IsVisible="{Binding HasMore}" Padding="0"
+                      VerticalAlignment="Center" AutomationProperties.Name="{Binding MoreText}" />
+            </Grid>
 
-              <!-- Repo + auto-move pills + Workflows settings toggle -->
-              <Border Classes="status-chip" IsVisible="{Binding HasRepoPill}" VerticalAlignment="Center" Margin="0,2,6,2">
-                <TextBlock Classes="mono" Text="{Binding RepoPillText}" />
-              </Border>
-              <Border x:Name="BoardAutoMovePill" Classes="status-chip ok" IsVisible="{Binding BoardAutoMove}" VerticalAlignment="Center" Margin="0,2,6,2">
-                <TextBlock Text="{Binding AutoMoveText}" />
-              </Border>
-              <Border x:Name="BoardCirclesPill" Classes="status-chip waiting" IsVisible="{Binding HasBindingCircles}" VerticalAlignment="Center" Margin="0,2,6,2"
-                      ToolTip.Tip="{Binding BindingCircles}" AutomationProperties.Name="{Binding BindingCircles}"
-                      AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-                <TextBlock Text="{Binding CirclesText}" AutomationProperties.AccessibilityView="Raw" />
-              </Border>
-              <ToggleButton x:Name="BoardSettingsButton" Classes="toggle-chip interactive board-workflows-btn"
-                            IsChecked="{Binding IsSettingsOpen, Mode=OneWay}" Click="OnToggleSettings" Margin="0,2,6,2"
-                            AutomationProperties.Name="{Binding WorkflowsButtonName}">
-                <TextBlock Text="{Binding WorkflowsButtonText}" />
-              </ToggleButton>
-              <Button x:Name="BoardMakeRexWallButton" Content="{Binding MakeRexWallText}" Click="OnMakeRexWall"
-                      IsEnabled="{Binding CanMakeRexWall}" VerticalAlignment="Center" Margin="0,2,10,2"
-                      ToolTip.Tip="Consolidate and tile this board's live Rex sessions into one native Rex.app wall"
-                      AutomationProperties.Name="{Binding MakeRexWallText}" />
-              <Button x:Name="BoardRestoreRexWallButton" Content="{Binding RestoreRexWallText}" Click="OnRestoreRexWall"
-                      IsEnabled="{Binding CanRestoreRexWall}" VerticalAlignment="Center" Margin="0,2,10,2"
-                      ToolTip.Tip="Put the Rex windows the wall moved back into the sessions they came from"
-                      AutomationProperties.Name="{Binding RestoreRexWallText}" />
-
-              <!-- Linear project badge pill + Sync Linear button -->
-              <Border x:Name="BoardProjectPill" Classes="status-chip running" IsVisible="{Binding HasProjectLink}" VerticalAlignment="Center" Margin="0,2,6,2"
-                      AutomationProperties.Name="{Binding ProjectPillText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-                <TextBlock Text="{Binding ProjectPillText}" AutomationProperties.AccessibilityView="Raw" />
-              </Border>
-              <Button x:Name="BoardSyncLinearButton" Content="{Binding SyncLinearText}" Click="OnSyncLinear" IsVisible="{Binding HasProjectLink}"
-                      IsEnabled="{Binding !IsSyncingLinear}" VerticalAlignment="Center" Margin="0,2,10,2"
-                      AutomationProperties.Name="{Binding SyncLinearText}" />
-
-              <ToggleButton x:Name="BoardRemovedButton" Classes="toggle-chip interactive" IsVisible="{Binding HasRemovedCards}"
-                            IsChecked="{Binding ShowsRemovedCards, Mode=OneWay}" Click="OnToggleRemoved" Margin="0,2,10,2"
-                            AutomationProperties.Name="{Binding RemovedText}">
-                <TextBlock Text="{Binding RemovedText}" />
-              </ToggleButton>
-
-              <!-- Radar bucket chips -->
-              <ItemsControl x:Name="BoardBuckets" ItemsSource="{Binding Buckets}" VerticalAlignment="Center">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="board:BoardChip">
-                    <StackPanel Classes="board-chip" Orientation="Horizontal" Spacing="4" Margin="0,2,8,2">
-                      <icons:StateIcon Glyph="{Binding Glyph}" IsVisible="{Binding HasGlyph}" VerticalAlignment="Center" />
-                      <Border Classes="status-chip" Classes.ok="{Binding IsOk}" Classes.waiting="{Binding IsWaiting}" Classes.error="{Binding IsError}" Classes.running="{Binding IsRunning}"
-                              AutomationProperties.Name="{Binding Text}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-                        <TextBlock Text="{Binding Text}" AutomationProperties.AccessibilityView="Raw" />
-                      </Border>
-                    </StackPanel>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </WrapPanel>
+            <Border x:Name="BoardFacts" Grid.Column="2" VerticalAlignment="Center" ToolTip.Tip="{Binding FactsDetail}"
+                    AutomationProperties.Name="{Binding FactsText}" AutomationProperties.HelpText="{Binding FactsDetail}"
+                    AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+              <TextBlock Classes="caption subtle" Text="{Binding FactsText}" AutomationProperties.AccessibilityView="Raw" />
+            </Border>
 
             <!-- Live Filter Search Box -->
-            <TextBox x:Name="BoardFilterBox" Grid.Column="1" Classes="board-filter" Text="{Binding FilterQuery, Mode=TwoWay}"
+            <TextBox x:Name="BoardFilterBox" Grid.Column="3" Classes="board-filter" Text="{Binding FilterQuery, Mode=TwoWay}"
                      PlaceholderText="{Binding FilterPrompt}" VerticalAlignment="Center"
                      AutomationProperties.Name="{Binding FilterName}" />
+
+            <Button x:Name="BoardMenuButton" Grid.Column="4" Classes="icon" Content="⋯" Margin="0" VerticalAlignment="Center"
+                    AutomationProperties.Name="{x:Static vm:Labels.BoardTopMenuName}" ToolTip.Tip="{x:Static vm:Labels.BoardTopMenuName}">
+              <Button.Flyout>
+                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                  <MenuItem x:Name="BoardMenuConnect" Header="{Binding ConnectText}" Click="OnConnect" IsVisible="{Binding ShowsConnect}" />
+                  <MenuItem x:Name="BoardMenuRadar" Header="{Binding LeftBehindText}" ToggleType="CheckBox" IsChecked="{Binding IsRadarOn, Mode=OneWay}"
+                            Click="OnRadar" IsVisible="{Binding ShowsRadarPill}" AutomationProperties.Name="{Binding LeftBehindName}" />
+                  <MenuItem x:Name="BoardMenuWorkflows" Header="{Binding WorkflowsButtonText}" ToggleType="CheckBox" IsChecked="{Binding IsSettingsOpen, Mode=OneWay}"
+                            Click="OnToggleSettings" AutomationProperties.Name="{Binding WorkflowsButtonName}" />
+                  <MenuItem x:Name="BoardMenuMakeRexWall" Header="{Binding MakeRexWallText}" Click="OnMakeRexWall" IsEnabled="{Binding CanMakeRexWall}"
+                            ToolTip.Tip="Consolidate and tile this board's live Rex sessions into one native Rex.app wall" />
+                  <MenuItem x:Name="BoardMenuRestoreRexWall" Header="{Binding RestoreRexWallText}" Click="OnRestoreRexWall" IsEnabled="{Binding CanRestoreRexWall}"
+                            ToolTip.Tip="Put the Rex windows the wall moved back into the sessions they came from" />
+                  <MenuItem x:Name="BoardMenuSyncLinear" Header="{Binding SyncLinearText}" Click="OnSyncLinear" IsVisible="{Binding HasProjectLink}"
+                            IsEnabled="{Binding !IsSyncingLinear}" />
+                  <MenuItem x:Name="BoardMenuRemoved" Header="{Binding RemovedText}" ToggleType="CheckBox" IsChecked="{Binding ShowsRemovedCards, Mode=OneWay}"
+                            Click="OnToggleRemoved" IsVisible="{Binding HasRemovedCards}" />
+                </MenuFlyout>
+              </Button.Flyout>
+            </Button>
           </Grid>
         </Border>
       </Grid>
 
       <!-- Board States (Reading, Empty, Failed, Stale, Link refusal, Radar empty) -->
       <StackPanel x:Name="BoardStates" Grid.Row="1" Spacing="8">
+        <WrapPanel x:Name="BoardRadar" Orientation="Horizontal" IsVisible="{Binding IsRadarOn}">
+          <!-- The radar is on: its pill turns it off, and the buckets say what it holds -->
+          <ToggleButton x:Name="BoardRadarPill" Classes="toggle-chip interactive status-attention board-radar" Classes.muted="{Binding IsRadarMuted}"
+                        IsChecked="{Binding IsRadarOn, Mode=OneWay}" Click="OnRadar" IsVisible="{Binding ShowsRadarPill}" Margin="0,2,10,2"
+                        AutomationProperties.Name="{Binding LeftBehindName}">
+            <TextBlock Text="{Binding LeftBehindText}" />
+          </ToggleButton>
+          <!-- Radar bucket chips -->
+          <ItemsControl x:Name="BoardBuckets" ItemsSource="{Binding Buckets}" VerticalAlignment="Center">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="board:BoardChip">
+                <StackPanel Classes="board-chip" Orientation="Horizontal" Spacing="4" Margin="0,2,8,2">
+                  <icons:StateIcon Glyph="{Binding Glyph}" IsVisible="{Binding HasGlyph}" VerticalAlignment="Center" />
+                  <Border Classes="status-chip" Classes.ok="{Binding IsOk}" Classes.waiting="{Binding IsWaiting}" Classes.error="{Binding IsError}" Classes.running="{Binding IsRunning}"
+                          AutomationProperties.Name="{Binding Text}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                    <TextBlock Text="{Binding Text}" AutomationProperties.AccessibilityView="Raw" />
+                  </Border>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </WrapPanel>
+        <Border x:Name="BoardSourceName" IsVisible="{Binding HasSourceText}" AutomationProperties.Name="{Binding SourceText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock x:Name="BoardSource" Classes="caption subtle" Text="{Binding SourceText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
+        <Border x:Name="BoardCirclesPill" Classes="status-chip waiting" IsVisible="{Binding HasBindingCircles}" HorizontalAlignment="Left"
+                ToolTip.Tip="{Binding BindingCircles}" AutomationProperties.Name="{Binding BindingCircles}"
+                AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock Text="{Binding CirclesText}" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
         <Border x:Name="BoardReadingName" IsVisible="{Binding IsReading}" AutomationProperties.Name="{Binding ReadingText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
           <TextBlock Classes="caption quiet" Text="{Binding ReadingText}" AutomationProperties.AccessibilityView="Raw" />
         </Border>

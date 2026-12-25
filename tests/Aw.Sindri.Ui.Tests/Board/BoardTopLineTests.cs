@@ -75,7 +75,7 @@ public sealed class BoardTopLineTests
     public async Task More_goes_to_the_next_waiting_card_and_round_again()
     {
         var hub = await Shown(BoardTopLineSamples.Three);
-        var opened = new List<string?>();
+        List<string?> opened = [];
 
         for (var press = 0; press < 3; press++)
         {

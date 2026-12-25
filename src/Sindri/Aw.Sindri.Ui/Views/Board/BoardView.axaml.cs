@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -24,6 +23,7 @@ internal sealed partial class BoardView : UserControl
             Hub?.DetailTerminal.Tick();
         };
         WireRunProgressTimer();
+        WireTopLine();
         DataContextChanged += OnBoardDataContextChanged;
         DetachedFromVisualTree += (_, _) => _peekTick.Stop();
         SizeChanged += OnViewportSizeChanged;
@@ -83,25 +83,6 @@ internal sealed partial class BoardView : UserControl
             e.Handled = true;
         }
     }
-
-    // A toggle flips itself on a click; the filter shown is the view model's.
-    private void OnRadar(object? sender, RoutedEventArgs e)
-    {
-        if (Hub is not { } board)
-        {
-            return;
-        }
-
-        board.ToggleRadar();
-        if (sender is ToggleButton pill)
-        {
-            pill.SetCurrentValue(ToggleButton.IsCheckedProperty, board.IsRadarOn);
-        }
-    }
-
-    private void OnConnect(object? sender, RoutedEventArgs e) => Hub?.RequestConnect();
-
-    private void OnNeedsYou(object? sender, RoutedEventArgs e) => Hub?.JumpToFirstNeedsYou();
 
     private void OnBeginAddBoard(object? sender, RoutedEventArgs e)
     {
@@ -187,9 +168,9 @@ internal sealed partial class BoardView : UserControl
         }
 
         await hub.ToggleSettingsAsync(CancellationToken.None).ConfigureAwait(true);
-        if (sender is ToggleButton toggle)
+        if (sender is MenuItem item)
         {
-            toggle.SetCurrentValue(ToggleButton.IsCheckedProperty, hub.IsSettingsOpen);
+            item.SetCurrentValue(MenuItem.IsCheckedProperty, hub.IsSettingsOpen);
         }
     }
 
