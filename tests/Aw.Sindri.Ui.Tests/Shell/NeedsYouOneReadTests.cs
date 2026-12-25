@@ -86,6 +86,7 @@ public sealed class NeedsYouOneReadTests
         await Refresh(shell, 75);
         shell.Inbox.Select("failure:service:heartbeat");
         var row = shell.NeedsYou.Seen.Rows.Single(static r => string.Equals(r.Id, "failure:service:heartbeat", StringComparison.Ordinal));
+        Assert.Contains(row.Details, static d => string.Equals(d.Value, "2m", StringComparison.Ordinal));   // the open sheet has read the lines
         List<string?> page = [];
         shell.Inbox.PropertyChanged += (_, e) => page.Add(e.PropertyName);
         List<string?> raised = [];
