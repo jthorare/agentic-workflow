@@ -12,7 +12,7 @@ internal sealed partial class ReviewDraftViewModel : ObservableObject
     {
         Key = key;
         Body = stored?.Body ?? string.Empty;
-        (_send, _sent) = (stored?.Send, stored?.Sent);
+        _tries.AddRange(stored?.Tries ?? []);
         foreach (var comment in stored?.Comments ?? [])
         {
             Keep(new ReviewDraftCommentViewModel(comment));
@@ -21,6 +21,9 @@ internal sealed partial class ReviewDraftViewModel : ObservableObject
 
     /// <summary>The words over the comments that lost their line.</summary>
     public const string AdriftText = Labels.ReviewAdrift;
+
+    /// <summary>True when the stored draft of this PR could not be read: nothing is written over it.</summary>
+    internal bool IsUnread { get; set; }
 
     /// <summary>"owner/name#N"; empty before a PR is shown.</summary>
     internal string Key { get; }
@@ -119,7 +122,20 @@ internal sealed partial class ReviewDraftViewModel : ObservableObject
     internal ReviewDraftPrefs? Stored()
     {
         var comments = _comments.Where(static c => c.IsWritten).Select(static c => c.Stored()).ToList();
-        return Body.Length == 0 && comments.Count == 0 && _send is null ? null : new ReviewDraftPrefs(Body, comments, _send, _sent);
+        return Body.Length == 0 && comments.Count == 0 && _tries.Count == 0 ? null : new ReviewDraftPrefs(Body, comments, _tries.Count == 0 ? null : [.. _tries]);
+    }
+
+    /// <summary>The stored draft was read after all: its words go before the ones typed since.</summary>
+    internal void Recover(ReviewDraftPrefs? stored)
+    {
+        IsUnread = false;
+        _tries.InsertRange(0, stored?.Tries ?? []);
+        if (stored is { Body.Length: > 0 })
+        {
+            Body = Body.Length == 0 ? stored.Body : stored.Body + "\n" + Body;
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     private void Keep(ReviewDraftCommentViewModel comment)

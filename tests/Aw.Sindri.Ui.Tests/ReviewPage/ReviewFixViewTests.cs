@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -57,6 +58,22 @@ public sealed class ReviewFixViewTests : FrameHost
         Press(box, Key.J);
 
         Assert.Null(shell.ReviewPage.Diff.FocusedFile);
+    });
+
+    [Fact]
+    public Task A_review_send_is_announced_and_focus_stays_on_its_button() => OnUi(async () =>
+    {
+        var (window, _) = await OnPage(1440);
+        Server.ReviewSendGate = new TaskCompletionSource();
+        var approve = Named<Button>(window, "ReviewApprove");
+        _ = approve.Focus(NavigationMethod.Tab);
+
+        approve.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
+        Assert.Equal((AutomationLiveSetting.Polite, AutomationLiveSetting.Polite, true),
+            (AutomationProperties.GetLiveSetting(Named<TextBlock>(window, "ReviewSending")), AutomationProperties.GetLiveSetting(Named<TextBlock>(window, "ReviewSendOutcome")), ReferenceEquals(Focused(window), approve)));
+        Server.ReviewSendGate.SetResult();
     });
 
     [Fact]
