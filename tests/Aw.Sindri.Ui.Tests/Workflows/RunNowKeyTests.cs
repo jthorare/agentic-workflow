@@ -48,6 +48,21 @@ public sealed class RunNowKeyTests : IDisposable
         Assert.Equal(typed, form.Json);
     });
 
+    [Theory]
+    [InlineData("RunInputJson")]
+    [InlineData("RunInputCard")]
+    public Task Ctrl_Enter_starts_nothing_while_Start_run_is_disabled(string field) => OnUi(async () =>
+    {
+        var (window, shell) = await WithForm();   // no card picked yet
+        Assert.False(Named<Button>(window, "RunInputStart").IsEnabled);
+        Assert.True(Named<Control>(window, field).Focus(NavigationMethod.Tab));
+
+        PressEnter(window, RawInputModifiers.Control);
+
+        Assert.True(shell.Workflows.HasRunInput);
+        Assert.Empty(_f.Server.StartedWorkflows);
+    });
+
     [Fact]
     public Task Enter_alone_in_the_JSON_field_starts_nothing() => OnUi(async () =>
     {
