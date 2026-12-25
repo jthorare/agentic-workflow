@@ -260,7 +260,7 @@ done      Run hello-sindri: hello-sindri ran once.
 6 of 8 steps done.
 exit 1
 ## sindri stop (session)
-stopped (pid PID, epoch 1 released)
+stopped (pid PID, epoch 1 released); agent sessions keep running; 'sindri stop --agents' ends them
 ## sindri status
 SND-API-001 not running: no control plane is recorded (fix: sindri)
 exit 1
