@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ledger;
@@ -14,7 +15,7 @@ namespace Aw.Sindri.Features.Boards;
 /// card's lock, then the workflows of the column it left and of the one it entered, then the recorded decision. A process that dies between two of them is caught up by the next call: the
 /// move carries the run's id, so it is found and not made again, the next workflow's start is deduplicated by its key, and the record is keyed by the run.
 /// </summary>
-internal sealed partial class BoardRunOutcomes(BoardBindings store, IWorkflowRunStore runs, IBoardCards cards, ICardAutomationGate gate, BoardBindingDispatcher dispatcher, BoardRunPass pass) : IBoardRunOutcomes
+internal sealed partial class BoardRunOutcomes(BoardBindings store, IWorkflowRunStore runs, IWorkflowStore workflows, IBoardCards cards, ICardAutomationGate gate, BoardBindingDispatcher dispatcher, BoardRunPass pass) : IBoardRunOutcomes
 {
     private const int PageSize = 500;
 

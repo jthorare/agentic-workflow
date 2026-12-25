@@ -33313,6 +33313,7 @@ Aw.Sindri.Core.Graph.Blocks.RunOutcomeBlock.Title.get -> string!
 Aw.Sindri.Core.Graph.Blocks.RunOutcomeBlock.Type.get -> string!
 Aw.Sindri.Core.Graph.Runs.RunOutcome
 Aw.Sindri.Core.Graph.Runs.RunOutcome.<Clone>$() -> Aw.Sindri.Core.Graph.Runs.RunOutcome!
+Aw.Sindri.Core.Graph.Runs.RunOutcome.SaysDone() -> bool
 Aw.Sindri.Core.Graph.Runs.RunOutcome.Deconstruct(out string! Kind, out string! Text, out string! By) -> void
 Aw.Sindri.Core.Graph.Runs.RunOutcome.Equals(Aw.Sindri.Core.Graph.Runs.RunOutcome? other) -> bool
 Aw.Sindri.Core.Graph.Runs.RunOutcome.RunOutcome(string! Kind, string! Text, string! By) -> void
