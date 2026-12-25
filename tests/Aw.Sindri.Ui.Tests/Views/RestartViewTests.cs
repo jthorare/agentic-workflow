@@ -102,6 +102,21 @@ public sealed class RestartViewTests : FrameHost
     });
 
     [Fact]
+    public Task The_restart_goes_to_the_address_of_the_unreadable_answer_not_to_the_last_good_one() => OnUi(async () =>
+    {
+        Starter = _starter;
+        var (window, shell) = await Connected(width: 1000, height: 700);
+        var second = A.Record(port: 7411);
+        Server.UnreadableStatus = true;
+        Records.Write(second);
+        await Advancing(window, () => shell.State == ShellState.Unreadable);
+
+        Named<Button>(window, "UnreadableRestart").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(window, () => _starter.Starts == 1, "the new Sindri was never started");
+        Assert.Equal(second.Url, Server.RestartedAt);
+    });
+
+    [Fact]
     public Task With_no_address_to_ask_the_restart_names_the_command_instead_of_doing_nothing() => OnUi(async () =>
     {
         (ServeUp, Starter) = (false, _starter);

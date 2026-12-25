@@ -142,8 +142,7 @@ The pre-API states (`ShellState`, highest first): **version mismatch** (the stat
 (S1b's panel and reasons, closing with "Looks again every 2 s", the follower's retry wait), **connecting** (skeleton rows, first load only), **unreadable** (`SND-UI-003`, or Sindri's own 403 after the token retry with its code and detail: a banner with
 the code and **Restart Sindri**, its parts in a wrap panel so a long reason wraps and the button moves to its own line
 rather than past the window's edge at 900 px, as the not-responding banner's does. The button sends `POST /sindri/restart`
-to the address that gave the unreadable answer, also when the app never read a status (with no address at all the banner
-names `sindri restart`),
+to the address that gave the unreadable answer, also when the app never read a status,
 waits for the old process to end and starts the installed build; a refusal (runs still open) shows in the banner; the page keeps its last data and the pill reads "Unreadable · stale"), **stale** (30 s
 without an event, a status or an answered ping, on the injected clock: the pill reads "⌛ stale · updated Ns ago" with
 **Refresh** beside it; otherwise "✓ Running · updated Ns ago", re-worded every second). Refresh follows §4.1's command
