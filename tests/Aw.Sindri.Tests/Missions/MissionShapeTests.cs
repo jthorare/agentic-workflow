@@ -52,9 +52,9 @@ public sealed class MissionShapeTests
     [Fact]
     public void A_number_is_not_a_state_or_a_switch()
     {
-        Assert.Throws<JsonException>(static () => JsonSerializer.Deserialize<CardMerge>("1", _json));
-        Assert.Throws<JsonException>(static () => JsonSerializer.Deserialize<MissionState>("0", _json));
-        Assert.Throws<JsonException>(static () => JsonSerializer.Deserialize<MissionStageState>("0", _json));
+        _ = Assert.Throws<JsonException>(static () => JsonSerializer.Deserialize<CardMerge>("1", _json));
+        _ = Assert.Throws<JsonException>(static () => JsonSerializer.Deserialize<MissionState>("0", _json));
+        _ = Assert.Throws<JsonException>(static () => JsonSerializer.Deserialize<MissionStageState>("0", _json));
     }
 
     private static string Names<TEnum>()

@@ -55,7 +55,7 @@ public sealed class MissionCallerTests
     private static async Task<string> Code<TRequest>(TRequest request, ICallerContextAccessor callers)
         where TRequest : notnull, ICommand<MissionResponse>
     {
-        IService<TRequest, MissionResponse> service = new UnbuiltOwnerMissionService<TRequest, MissionResponse>(callers);
+        var service = new UnbuiltOwnerMissionService<TRequest, MissionResponse>(callers);
         return (await service.Handle(request, Token)).Error.Code;
     }
 
