@@ -35,7 +35,7 @@ public static class DueWords
         ["december"] = 12,
     };
 
-    /// <summary>Takes a trailing due word off <paramref name="typed"/>: 'today', 'tomorrow', a weekday, short or long ('mon', 'thurs', 'friday'; the next one, never today), 'MM-dd' (the next one, so next year once passed) or 'yyyy-MM-dd'. A trailing quote mark keeps the word as text.</summary>
+    /// <summary>Takes a trailing due word or two-word date off <paramref name="typed"/>: 'today', 'tomorrow', a weekday, short or long ('mon', 'thurs', 'friday', 'next fri'; the next one, never today), '&lt;month&gt; &lt;day&gt;' ('Dec 5'), 'MM-dd' (the next one, so next year once passed) or 'yyyy-MM-dd'. A trailing quote mark keeps the word as text.</summary>
     /// <param name="typed">The typed text.</param>
     /// <param name="today">The local date today.</param>
     /// <returns>The text and the date, or SND-TODO-003 for a word that looks like a date and isn't one.</returns>
@@ -54,8 +54,13 @@ public static class DueWords
             return new DueSplit(text, Due: null);
         }
 
-        var word = text[(cut + 1)..];
         var rest = text[..cut].TrimEnd();
+        if (SplitTwoWords(text, rest, today) is { } twoWord)
+        {
+            return twoWord;
+        }
+
+        var word = text[(cut + 1)..];
         var read = Resolve(word, today);
         if (read.IsSuccess)
         {
@@ -63,6 +68,18 @@ public static class DueWords
         }
 
         return LooksLikeDate(word) ? read.Error : new DueSplit(text, Due: null);
+    }
+
+    private static DueSplit? SplitTwoWords(string text, string rest, DateOnly today)
+    {
+        var cut2 = rest.LastIndexOfAny([' ', '\t']);
+        if (cut2 < 0)
+        {
+            return Resolve(text, today).IsSuccess ? new DueSplit(text, Due: null) : null;
+        }
+
+        var read = Resolve(text[(cut2 + 1)..], today);
+        return read.IsSuccess ? new DueSplit(text[..cut2].TrimEnd(), read.Value) : null;
     }
 
     /// <summary>Reads one due word, as '--due' takes it.</summary>

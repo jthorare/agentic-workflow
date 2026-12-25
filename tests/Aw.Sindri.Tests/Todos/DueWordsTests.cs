@@ -67,6 +67,10 @@ public sealed class DueWordsTests
     [InlineData("renew the cert 11-20", "renew the cert", "2026-11-20")]
     [InlineData("pay rent 2026-12-01", "pay rent", "2026-12-01")]
     [InlineData("check flaky test FRI", "check flaky test", "2026-11-13")]
+    [InlineData("buy milk next fri", "buy milk", "2026-11-13")]
+    [InlineData("buy milk Dec 5", "buy milk", "2026-12-05")]
+    [InlineData("buy milk December 05", "buy milk", "2026-12-05")]
+    [InlineData("buy milk next wed", "buy milk", "2026-11-18")]
     public void Split_takes_a_trailing_due_word_off_the_text(string typed, string text, string due)
     {
         var split = DueWords.Split(typed, _today);
@@ -80,6 +84,10 @@ public sealed class DueWordsTests
     [InlineData("rotate the staging key", "rotate the staging key")]
     [InlineData("friday party", "friday party")]   // only a trailing word counts
     [InlineData("see the 11-10 report", "see the 11-10 report")]
+    [InlineData("next fri", "next fri")]
+    [InlineData("Dec 5", "Dec 5")]
+    [InlineData("buy milk next fri\"", "buy milk next fri")]
+    [InlineData("buy milk Dec 5\"", "buy milk Dec 5")]
     public void Split_leaves_other_text_alone_with_no_date(string typed, string text)
     {
         var split = DueWords.Split(typed, _today);

@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Projects;
+using Aw.Sindri.Ui.ViewModels.Projects;
 
 namespace Aw.Sindri.Ui.Tests.Projects;
 
@@ -12,11 +13,12 @@ public sealed class ProjectEditTargetDateTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Target_label_drops_the_iso_format_hint()
+    public async Task Target_label_drops_the_iso_format_hint_while_add_project_keeps_it()
     {
         var sheet = await _f.Opened(ProjectSheetFixture.Attached, Token);
+        var add = new ProjectAddViewModel(_f.Server, () => ProjectsFixture.Url);
 
-        Assert.Equal("Target date", sheet.TargetLabel);
+        Assert.Equal(("Target date", "Target date (yyyy-mm-dd)"), (sheet.TargetLabel, add.TargetLabel));
     }
 
     [Fact]

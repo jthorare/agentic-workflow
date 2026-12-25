@@ -65,4 +65,38 @@ public sealed class MemoryExpiresDateTests
 
         Assert.Null(Assert.Single(_f.Server.WrittenFacts).Body.ExpiresAt);
     }
+
+    [Theory]
+    [InlineData("today")]
+    [InlineData("2020-01-01")]
+    public async Task Typing_today_or_a_past_date_disables_Write_live_and_sends_nothing(string typed)
+    {
+        var page = await _f.Shown(Token);
+        var store = Assert.Single(page.Stores);
+        store.WriteText = "Standup moves on Mondays";
+
+        store.WriteExpires = typed;
+
+        Assert.Equal((string.Empty, "That expiry has already passed. Pick a later date.", false), (store.WriteExpiresPreview, store.WriteExpiresError, store.CanWrite));
+        await store.Write(Token);
+        Assert.Empty(_f.Server.WrittenFacts);
+        Assert.Equal("That expiry has already passed. Pick a later date.", store.WriteResult);
+    }
+
+    [Fact]
+    public async Task Negative_utc_offset_after_utc_midnight_previews_and_sends_tomorrow_in_utc()
+    {
+        var zone = TimeZoneInfo.CreateCustomTimeZone("UTC-8", TimeSpan.FromHours(-8), "UTC-8", "UTC-8");
+        _f.Clock.SetLocalTimeZone(zone);
+        _f.Clock.SetUtcNow(new DateTimeOffset(2026, 1, 2, 2, 0, 0, TimeSpan.Zero));   // 2026-01-01 18:00-08:00 local, 2026-01-02 UTC
+        var page = await _f.Shown(Token);
+        var store = Assert.Single(page.Stores);
+        store.WriteText = "Standup moves on Mondays";
+
+        store.WriteExpires = "tomorrow";
+
+        Assert.Equal(("Sat 3 Jan 2026", string.Empty, true), (store.WriteExpiresPreview, store.WriteExpiresError, store.CanWrite));
+        await store.Write(Token);
+        Assert.Equal(new DateTimeOffset(2026, 1, 3, 0, 0, 0, TimeSpan.Zero), Assert.Single(_f.Server.WrittenFacts).Body.ExpiresAt);
+    }
 }

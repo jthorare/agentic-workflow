@@ -138,13 +138,13 @@ internal sealed class MemoryStoreRowViewModel : ObservableObject
             return;
         }
 
-        if (!_expiresRead.IsValid)
+        if (WriteExpiresError.Length > 0)
         {
-            WriteResult = _expiresRead.Error;
+            WriteResult = WriteExpiresError;
             return;
         }
 
-        DateTimeOffset? expires = _expiresRead.Date is { } day ? new DateTimeOffset(day.Year, day.Month, day.Day, 0, 0, 0, TimeSpan.Zero) : null;
+        DateTimeOffset? expires = _expiresRead.Date is { } day ? UtcMidnight(day) : null;
         if (expires is { } at && at <= _clock.GetUtcNow())
         {
             WriteResult = Labels.MemoryExpiresPast;
@@ -194,11 +194,18 @@ internal sealed class MemoryStoreRowViewModel : ObservableObject
 
     private void ReadExpires()
     {
-        var today = DateOnly.FromDateTime(_clock.GetLocalNow().DateTime);
-        _expiresRead = TargetDateReader.Read(WriteExpires, today);
-        WriteExpiresPreview = _expiresRead.Preview;
-        WriteExpiresError = _expiresRead.Error;
+        var utcNow = _clock.GetUtcNow();
+        _expiresRead = TargetDateReader.Read(WriteExpires, DateOnly.FromDateTime(utcNow.UtcDateTime));
+        if (_expiresRead.Date is { } day && UtcMidnight(day) <= utcNow)
+        {
+            (WriteExpiresPreview, WriteExpiresError) = (string.Empty, Labels.MemoryExpiresPast);
+            return;
+        }
+
+        (WriteExpiresPreview, WriteExpiresError) = (_expiresRead.Preview, _expiresRead.Error);
     }
+
+    private static DateTimeOffset UtcMidnight(DateOnly day) => new(day.Year, day.Month, day.Day, 0, 0, 0, TimeSpan.Zero);
 
     // ---- forget (memory_forget): one fact, every fact with a tag, every expired fact ----
 
