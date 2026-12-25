@@ -50,6 +50,12 @@ internal sealed partial class TerminalViewViewModel : ObservableObject
     /// <summary>Raised by Copy resume command.</summary>
     internal event EventHandler? CopyResumeRequested;
 
+    /// <summary>What the card's buttons do; the page that shows the terminal sets it.</summary>
+    internal TerminalCardActs? Acts { get; set; }
+
+    /// <summary>What the last press of a card button came to; empty when there is nothing to say.</summary>
+    public string ActNote { get; private set => Set(ref field, value); } = string.Empty;
+
     internal TimeProvider Clock { get; }
 
     internal bool IsMac { get; }
