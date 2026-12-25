@@ -4818,6 +4818,7 @@ Aw.Context.Core.Symbols.SymbolSite.StartLine.get -> int
 Aw.Context.Core.Symbols.SymbolSite.StartLine.init -> void
 Aw.Context.Core.Symbols.SymbolSite.SymbolSite(string! Ref, string! Name, string! Kind, string! Path, int StartLine, int EndLine, string? Signature, bool Exported) -> void
 Aw.Context.Core.Trust.IEgressScrubber
+Aw.Context.Core.Trust.IEgressScrubber.IsSecretName(string! name) -> bool
 Aw.Context.Core.Trust.IEgressScrubber.Scrub(string! value) -> Aw.Context.Core.Trust.ScrubbedField!
 Aw.Context.Core.Trust.IIngestFilter
 Aw.Context.Core.Trust.IIngestFilter.Clean(string! raw, bool singleLine) -> Aw.Context.Core.Trust.ScrubbedField!
@@ -12957,3 +12958,5 @@ static Aw.Context.Core.Linear.LinearAssignedIssue.operator ==(Aw.Context.Core.Li
 static Aw.Context.Core.Linear.LinearAssignmentSet.operator !=(Aw.Context.Core.Linear.LinearAssignmentSet? left, Aw.Context.Core.Linear.LinearAssignmentSet? right) -> bool
 static Aw.Context.Core.Linear.LinearAssignmentSet.operator ==(Aw.Context.Core.Linear.LinearAssignmentSet? left, Aw.Context.Core.Linear.LinearAssignmentSet? right) -> bool
 static readonly Aw.Context.Core.ContextErrors.MapKeySecret -> Aw.Kernel.ErrorDefinition!
+Aw.Context.Core.Map.MapBuildReport.SecretKeysDropped.get -> int
+Aw.Context.Core.Map.MapBuildReport.SecretKeysDropped.init -> void

@@ -29,6 +29,10 @@ internal static partial class Labels
     /// <summary>The card's reason when tmux or the session is gone (SND-AGENT-016).</summary>
     internal const string TerminalSessionGone = "tmux session gone";
 
+    internal const string TerminalCantTell = "Can't tell yet";
+
+    internal const string TerminalCantTellReason = "Sindri can't tell yet whether the session is there. Trying again.";
+
     /// <summary>The card's reason when the server says the session has no pane (SND-AGENT-015) and the row gave none.</summary>
     internal const string TerminalNoPane = "Sindri can't show or type into this terminal.";
 

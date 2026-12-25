@@ -76,28 +76,26 @@
     <DockPanel IsVisible="{Binding IsChromeVisible}">
       <views:TopBar x:Name="TopBar" DockPanel.Dock="Top" ZIndex="1" />
 
-      <!-- Stale after three failed refreshes (§4.1): "Sindri not responding: run sindri doctor" in full under the top bar,
+      <!-- Stale after three failed refreshes (§4.1): "Sindri not responding" with Refresh under the top bar,
            since the pill keeps ⌛ stale and its Refresh at the 1,000 px minimum. -->
       <Border x:Name="NotRespondingBanner" DockPanel.Dock="Top" Classes="banner" IsVisible="{Binding IsNotRespondingBanner}"
               AutomationProperties.Name="{Binding Text.NotResponding}">
-        <!-- A WrapPanel, like Unreadable's below: at the 1,000 px minimum or a large text scale the command moves to its
+        <!-- A WrapPanel, like Unreadable's below: at the 1,000 px minimum or a large text scale the button moves to its
              own line instead of running past the window's edge. -->
         <WrapPanel ItemSpacing="10" LineSpacing="8">
           <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
             <icons:StateIcon Glyph="Stale" VerticalAlignment="Center" />
-            <TextBlock x:Name="NotRespondingText" Classes="body" Text="{Binding Text.NotRespondingLead}" VerticalAlignment="Center"
-                       AutomationProperties.Name="{Binding Text.NotRespondingLead}" />
+            <TextBlock x:Name="NotRespondingText" Classes="body" Text="{Binding Text.NotResponding}" VerticalAlignment="Center"
+                       AutomationProperties.Name="{Binding Text.NotResponding}" />
           </StackPanel>
-          <Border Classes="command" VerticalAlignment="Center">
-            <TextBlock x:Name="NotRespondingFixText" Classes="mono" Text="{Binding Text.DoctorFix}"
-                       AutomationProperties.Name="{Binding Text.DoctorFix}" />
-          </Border>
+          <Button x:Name="NotRespondingRefresh" Click="OnBannerRefresh" VerticalAlignment="Center" IsEnabled="{Binding Health.CanRefresh}"
+                  Content="{Binding Text.Refresh}" AutomationProperties.Name="{Binding Text.Refresh}" />
         </WrapPanel>
       </Border>
 
-      <!-- Unreadable (§4.1): a banner with the code and sindri doctor; the page below keeps its last data. Three units
-           in a WrapPanel: the icon with the heading, the reason, and "Check it:" with the command. They share a line
-           while they fit; a longer reason takes the full width and wraps, and the command moves to the next line whole,
+      <!-- Unreadable (§4.1): a banner with the code and Restart Sindri; the page below keeps its last data. Units
+           in a WrapPanel: the icon with the heading, the reason, and the button. They share a line
+           while they fit; a longer reason takes the full width and wraps, and the button moves to the next line whole,
            so nothing runs past the window's edge at the 1,000 px minimum. -->
       <Border x:Name="UnreadableBanner" DockPanel.Dock="Top" Classes="banner" IsVisible="{Binding IsUnreadable}">
         <WrapPanel ItemSpacing="12" LineSpacing="8">
@@ -108,14 +106,11 @@
           </StackPanel>
           <TextBlock x:Name="UnreadableText" Classes="body" Text="{Binding Reason}" TextWrapping="Wrap" VerticalAlignment="Center"
                      AutomationProperties.Name="{Binding Reason}" />
-          <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-            <TextBlock x:Name="UnreadableCheckIt" Classes="body subtle" Text="{Binding Text.CheckIt}" VerticalAlignment="Center"
-                       AutomationProperties.Name="{Binding Text.CheckIt}" />
-            <Border Classes="command">
-              <TextBlock x:Name="DoctorFixText" Classes="mono" Text="{Binding Text.DoctorFix}"
-                         AutomationProperties.Name="{Binding Text.DoctorFix}" />
-            </Border>
-          </StackPanel>
+          <Button x:Name="UnreadableRestart" Click="OnRestartSindri" VerticalAlignment="Center" IsVisible="{Binding Start.CanStart}"
+                  IsEnabled="{Binding !Start.IsRestarting}" Content="{Binding Text.RestartSindri}" AutomationProperties.Name="{Binding Text.RestartSindri}" />
+          <TextBlock x:Name="RestartProblemText" Classes="body" Text="{Binding Start.RestartProblem}" TextWrapping="Wrap" VerticalAlignment="Center"
+                     IsVisible="{Binding Start.RestartProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                     AutomationProperties.Name="{Binding Start.RestartProblem}" />
         </WrapPanel>
       </Border>
 
@@ -197,6 +192,15 @@
                            IsVisible="{Binding Start.HasMessage}" AutomationProperties.Name="{Binding Start.Message}" />
                 <TextBlock x:Name="StartDetailsText" Classes="mono subtle" Text="{Binding Start.Details}" TextWrapping="Wrap"
                            IsVisible="{Binding Start.HasDetails}" AutomationProperties.Name="{Binding Start.Details}" />
+                <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding Start.IsStuck}">
+                  <Border Classes="command">
+                    <TextBlock x:Name="StuckCommandText" Classes="mono" Text="{Binding Start.StuckCommand}"
+                               AutomationProperties.Name="{Binding Start.StuckCommand}" />
+                  </Border>
+                  <Button x:Name="CopyStuckButton" Click="OnCopyStuck" VerticalAlignment="Center" Content="{Binding Start.StuckCopy.Label}"
+                          IsVisible="{Binding Start.StuckCopy, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          AutomationProperties.Name="{Binding Start.StuckCopy.Label}" />
+                </StackPanel>
                 <Button x:Name="StartSindriButton" Classes="accent" Click="OnStartSindri" HorizontalAlignment="Left" Content="{Binding Start.Primary}"
                         IsVisible="{Binding Start.HasPrimary}" AutomationProperties.Name="{Binding Start.Primary}" />
                 <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding Start.ShowsTerminalCommand}">

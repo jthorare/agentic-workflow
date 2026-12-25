@@ -125,6 +125,8 @@ public sealed class ConnectorFeedTests
         public ScrubbedField Clean(string raw, bool singleLine) => new(raw.Replace("SECRETVALUE", "[redacted]", StringComparison.Ordinal), Redacted: true, Blocked: false);
 
         public ScrubbedField Scrub(string value) => Clean(value, singleLine: false);
+
+        public bool IsSecretName(string name) => false;
     }
 
     private sealed class StubConnector(params ConnectorItem[] items) : IConnector

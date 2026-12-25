@@ -63,6 +63,24 @@ public sealed class TerminalSocketSessionTests
         Assert.Equal(startedBySindri, ready.RootElement.GetProperty("startedBySindri").GetBoolean());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task First_message_says_whether_a_size_message_changes_the_size(bool resizable)
+    {
+        var (session, source, _) = Build();
+        source.Resizable = resizable;
+        var channel = new FakeTerminalChannel(Hello());
+
+        var run = session.Run(new SessionRef(AgentId.From("claude-code"), SessionId.From("live")), channel, Cancel).AsTask();
+        await channel.WaitForSent(1, Cancel);
+        channel.End();
+        await run;
+
+        using var ready = JsonDocument.Parse(channel.Sent[0]);
+        Assert.Equal(resizable, ready.RootElement.GetProperty("resizable").GetBoolean());
+    }
+
     [Fact]
     public async Task A_bad_token_closes_1008_with_SND_AUTH_002()
     {
@@ -91,10 +109,11 @@ public sealed class TerminalSocketSessionTests
     [Theory]
     [InlineData("SND-AGENT-015", 4015)]
     [InlineData("SND-AGENT-016", 4016)]
-    public async Task A_pane_that_cannot_open_closes_4015_or_4016(string code, int closeCode)
+    [InlineData("SND-AGENT-020", 4017)]
+    public async Task A_pane_that_cannot_open_closes_4015_4016_or_4017(string code, int closeCode)
     {
         var source = FakeTerminalPaneSource.FromFixture();
-        source.OpenFails = (code == "SND-AGENT-015" ? SindriErrors.AgentNoPane : SindriErrors.AgentPaneGone).With("fake");
+        source.OpenFails = SindriErrors.All.Single(e => string.Equals(e.Code, code, StringComparison.Ordinal)).With("fake");
         var (session, _, _) = Build(source);
         var channel = new FakeTerminalChannel(Hello());
 
@@ -133,7 +152,7 @@ public sealed class TerminalSocketSessionTests
         using var ready = JsonDocument.Parse(channel.Sent[0]);
         Assert.True(ready.RootElement.GetProperty("readOnly").GetBoolean());
         Assert.Empty(source.Sent);   // the key and the paste were refused by the pane
-        Assert.DoesNotContain("readOnly", TerminalSocketText.Ready(source.Host, startedBySindri: false), StringComparison.Ordinal);
+        Assert.DoesNotContain("readOnly", TerminalSocketText.Ready(source.Host, startedBySindri: false, resizable: false), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -180,7 +180,7 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
     public bool IsGone => Terminal.State is TerminalState.Gone or TerminalState.Ended;
 
     /// <summary>True while the WebSocket is reconnecting.</summary>
-    public bool IsReconnecting => Terminal.State == TerminalState.Reconnecting;
+    public bool IsReconnecting => Terminal.State is TerminalState.Reconnecting or TerminalState.CantTell;
 
     /// <summary>Status word for screen readers and header dot.</summary>
     public string StateLabel =>
@@ -224,7 +224,8 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
         IsTmuxBacked = !string.IsNullOrWhiteSpace(row.Host.Pane);
         RexBlock = row.Host.RexBlock;
         var hasRex = !string.IsNullOrWhiteSpace(RexBlock);
-        CanStream = IsTmuxBacked || hasRex;
+        // why: a tmux row without a pane is one the scan did not read, so the server is asked (#6438)
+        CanStream = IsTmuxBacked || hasRex || string.Equals(row.Host.Kind, "tmux", StringComparison.Ordinal);
         SourceBadge = hasRex && !IsTmuxBacked ? "Rex" : IsTmuxBacked && hasRex ? "Rex · tmux" : "tmux";
         ProviderBadge = FormatProvider(row.Provider, row.ProviderLabel);
         Title = ComputeTitle(row);

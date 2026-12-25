@@ -37,6 +37,7 @@ internal static class PhoneFixtures
             _studio, _first with { IsChanged = true, OldType = "ssh-ed25519", OldSha256 = "Qx7kUpJWGl7E1IGOnThbg6kXCspRomTxdCARLviKw6E" }, Wait, Wait),
         ["4-connecting"] = Connecting,
         ["4b-home-reconnecting"] = () => Home(LinkState.Reconnecting(1)),
+        ["4e-home-still-away"] = StillAway,
         ["4d-home-no-network"] = () => Home(LinkState.Failed(LinkFailure.Unreachable), hasNetwork: false),
         ["4c-home-lost"] = () => Home(LinkState.Failed(LinkFailure.ConnectionLost, "the network changed.")),
         ["6-home"] = () => Home(LinkState.Connected(7415)),
@@ -152,7 +153,7 @@ internal static class PhoneFixtures
         var api = new SindriApiClient(new HttpClient(new Canned(sample.Empty, sample.Offers, sample.Replies)), new NoToken(), TimeProvider.System);
 #pragma warning restore CA2000
         var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), new YesOwner(), null!, TimeProvider.System, static _ => { });   // why: a fixture answers nothing, so no secret is read; its owner check says yes to every question
-        var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, SampleTab(k.Label, context, sample) ?? k.Make(context), k.View) { Icon = k.Icon, Beside = k.Beside })], hasNetwork: () => hasNetwork);
+        var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, SampleTab(k.Label, context, sample) ?? k.Make(context), k.View) { Icon = k.Icon, Beside = k.Beside })], banner: new AwayBanner(hasNetwork: () => hasNetwork));
         foreach (var page in home.Pages)
         {
             page.Model.Reload.Execute(parameter: null);
@@ -160,6 +161,13 @@ internal static class PhoneFixtures
 
         home.Tab = tab;
         home.Follow(state);
+        return home;
+    }
+
+    private static HomeViewModel StillAway()
+    {
+        var home = Home(LinkState.Failed(LinkFailure.ConnectionRefused));
+        home.Follow(LinkState.Reconnecting(6, detail: null, LinkFailure.ConnectionRefused));
         return home;
     }
 

@@ -61,20 +61,21 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            opened = SindriErrors.AgentPaneGone.With("the pane source timed out");   // a call budget fired, not the caller: close with a code instead of throwing out of the endpoint
+            opened = SindriErrors.AgentPaneUnknown.With("the pane source timed out");   // a call budget fired, not the caller: close with a code instead of throwing out of the endpoint
         }
 
         if (opened.IsError)
         {
             var code = opened.Error.Code;
-            await channel.Close(code == SindriErrors.AgentNoPane.Code ? 4015 : 4016, code, cancellationToken).ConfigureAwait(false);
+            var closeCode = code == SindriErrors.AgentNoPane.Code ? 4015 : code == SindriErrors.AgentPaneUnknown.Code ? 4017 : 4016;
+            await channel.Close(closeCode, code, cancellationToken).ConfigureAwait(false);
             return;
         }
 
         var pane = opened.Value;
         await using (pane.ConfigureAwait(false))
         {
-            await channel.Send(TerminalSocketText.Ready(pane.Host, pane.StartedBySindri, pane.ReadOnly), cancellationToken).ConfigureAwait(false);
+            await channel.Send(TerminalSocketText.Ready(pane.Host, pane.StartedBySindri, pane.Resizable, pane.ReadOnly), cancellationToken).ConfigureAwait(false);
             await Drive(pane, channel, cancellationToken).ConfigureAwait(false);
         }
     }
@@ -173,7 +174,7 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
         catch (OperationCanceledException) when (!stop.IsCancellationRequested)
         {
             // The source's own call budget fired, not the socket closing: the screen would freeze while pings keep passing, so close with a code.
-            await CloseSoon(channel, 4016, SindriErrors.AgentPaneGone.Code).ConfigureAwait(false);
+            await CloseSoon(channel, 4017, SindriErrors.AgentPaneUnknown.Code).ConfigureAwait(false);
             await stop.CancelAsync().ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -244,7 +245,7 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             // A send hit the source's call budget while the socket was still open: close with a code, not silently.
-            await CloseSoon(channel, 4016, SindriErrors.AgentPaneGone.Code).ConfigureAwait(false);
+            await CloseSoon(channel, 4017, SindriErrors.AgentPaneUnknown.Code).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {

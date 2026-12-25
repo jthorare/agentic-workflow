@@ -85,7 +85,7 @@ internal sealed partial class TerminalViewViewModel
     }
 
     /// <summary>The server closed the socket with a code.</summary>
-    /// <param name="code">4001 replaced, 4015 no pane, 4016 gone; any other code retries like a drop.</param>
+    /// <param name="code">4001 replaced, 4015 no pane, 4016 gone, 4017 Sindri can't tell yet; any other code retries like a drop.</param>
     public void SocketClosed(int code)
     {
         _refused = false;
@@ -113,6 +113,12 @@ internal sealed partial class TerminalViewViewModel
                 IsDimmed = true;
                 Refresh();
                 break;
+            case 4017:
+                _lostAt = null;   // Sindri answered, so the 30 s rule for "can't reach Sindri" starts over
+                SocketDropped();
+                State = TerminalState.CantTell;
+                Refresh();
+                break;
             default:
                 SocketDropped();
                 break;
@@ -131,7 +137,7 @@ internal sealed partial class TerminalViewViewModel
             case TerminalState.Connecting:
                 _queued.Add((key, Clock.GetUtcNow()));
                 return TerminalKeyFate.Queued;
-            case TerminalState.Reconnecting or TerminalState.CantReachSindri or TerminalState.TakenOver or TerminalState.CantAttach or TerminalState.Gone or TerminalState.Ended:
+            case TerminalState.Reconnecting or TerminalState.CantReachSindri or TerminalState.TakenOver or TerminalState.CantAttach or TerminalState.Gone or TerminalState.Ended or TerminalState.CantTell:
             default:
                 FlashCount++;
                 Refresh();
@@ -155,7 +161,7 @@ internal sealed partial class TerminalViewViewModel
             FlashCount++;
         }
 
-        if (_retryAt is { } due && due <= now && State is TerminalState.Reconnecting or TerminalState.CantReachSindri)
+        if (_retryAt is { } due && due <= now && State is TerminalState.Reconnecting or TerminalState.CantReachSindri or TerminalState.CantTell)
         {
             _attempt++;
             _retryAt = null;
