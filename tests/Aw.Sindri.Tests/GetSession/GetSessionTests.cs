@@ -1,7 +1,9 @@
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.GetSession;
+using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.ListSessions;
 using Aw.Sindri.Tests.Sessions;
 using Aw.Sindri.Tests.Views;
@@ -15,7 +17,7 @@ public sealed class GetSessionTests
 
     private readonly SessionsRig _r = new();
 
-    private GetSessionService Service() => new(_r.Snapshot, _r.Catalog, _r.Base.Profiles, _r.Base.Callers, _r.LaunchViews, _r.Sandboxes);
+    private GetSessionService Service() => new(_r.Snapshot, _r.Catalog, _r.Base.Profiles, _r.Base.Callers, new LaunchFacts(_r.LaunchViews, _r.Sandboxes, _r.Launches.Views, new PassThroughScrubber()));
 
     private static SessionStateEntry Entry(SessionState state, int minute, AskingReason? reason = null) => new(state, reason, SessionData.T0.AddMinutes(minute), StateSource.Hook);
 

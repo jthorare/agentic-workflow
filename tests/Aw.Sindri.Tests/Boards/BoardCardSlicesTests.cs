@@ -4,13 +4,14 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
-using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Host.Catalog;
 using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Boards;
 using Aw.Sindri.Infrastructure.Ledger;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Ledger;
 using Microsoft.Extensions.Time.Testing;
@@ -32,12 +33,23 @@ public sealed class BoardCardSlicesTests
         public ValueTask<string?> Of(string agentSession, CancellationToken cancellationToken) => ValueTask.FromResult<string?>(null);
     }
 
+    private sealed class NoSummaries : IReviewSummaries
+    {
+        public ValueTask<Result<ReviewSummary?>> Read(ReviewPullRef pull, string sha, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<ReviewSummary?>(value: null));
+
+        public ValueTask<Result<ReviewSummary?>> Newest(ReviewPullRef pull, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<ReviewSummary?>(value: null));
+
+        public ValueTask<Result<Unit>> Write(ReviewPullRef pull, ReviewSummary summary, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(Unit.Value));
+    }
+
     private static GetBoardCardService Read(BoardCardsHarness h, ICardWakes? wakes = null)
     {
         var none = new NoCardReplies();
         var views = h.Boards.Views.Views;
         var targets = new CardReplyTargets(views, new InMemoryWorkflowRunStore(h.Boards.Slice.Clock), h.Boards.Slice.Store, h.Boards.Slice.Events, none);
-        return new(h.Cards(), h.Boards.Views.Progress, h.Boards.Slice.Callers, new CardReplyReader(new BoardReplyHistory(views), none, targets, views, new NothingSaid(), wakes ?? new NoWakes()));
+        var composer = new OpenPrBoardComposer(views, new FakeReviewFacts(), new NoSummaries(), h.Boards.Slice.Profiles, h.Boards.Slice.Clock, new BoardLiveSources(new FakeFleetStates(), new InMemorySessionSnapshot()));
+        var boards = new BoardReading(views, composer, new CardStatuses(new FakeOpenPrIndex(), new InMemorySessionSnapshot(), h.Boards.Slice.Clock));
+        return new(h.Cards(), h.Boards.Views.Progress, h.Boards.Slice.Callers, new CardReplyReader(new BoardReplyHistory(views), none, targets, views, new NothingSaid(), wakes ?? new NoWakes()), boards);
     }
 
     [Fact, Trait("Lane", "integration")]
@@ -56,37 +68,6 @@ public sealed class BoardCardSlicesTests
 
         var waiting = Assert.Single(read.Value.Reply!.Waiting!);   // why: a person's read holds the reply state, and one message waits
         Assert.Equal("11111111-1111-4111-8111-111111111111", waiting.ReplyId.Value);
-    }
-
-    private sealed class NoWakes : ICardWakes
-    {
-        public ValueTask<Result<IReadOnlyList<CardWake>>> Open(BoardCardId card, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<IReadOnlyList<CardWake>>([]));
-
-        public ValueTask<Result<CardWakeAdded>> Add(NewCardWake wake, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<CardWake?>> Take(BoardCardId card, bool ownerOnly, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<CardWake?>> Next(BoardCardId card, string launch, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<Unit>> Settle(string request, bool proven, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<Unit>> Requeue(string request, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<Unit>> Aim(string request, string launch, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<IReadOnlyList<BoardCardId>>> WaitingCards(CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<IReadOnlyList<CardWake>>> Unrecorded(CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<Unit>> Recorded(string request, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<CardWake?>> Find(string request, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<CardWake>> Cancel(string request, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<bool>> Release(BoardCardId card, string request, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public ValueTask<Result<int>> Restarted(CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     [Fact, Trait("Lane", "unit")]

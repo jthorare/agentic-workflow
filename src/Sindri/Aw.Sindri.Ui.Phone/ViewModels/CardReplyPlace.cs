@@ -8,13 +8,16 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed record CardReplyPlace(CardReplyStateView? State)
 {
     /// <summary>Gets a value indicating whether a typed text can go out now. A question of the run is answered with its choices.</summary>
-    internal bool TakesText => IsReady && !Asks;
+    internal bool TakesText => (IsReady || CanWait) && !Asks;
 
     /// <summary>Gets where a typed text goes now, or null while it can't go anywhere.</summary>
     internal string? Destination => TakesText ? State?.Target : null;
 
     /// <summary>Gets a value indicating whether an empty box shows.</summary>
-    internal bool HasBox => !Asks && !Is(State?.Availability, "unavailable");
+    internal bool HasBox => !Asks && (CanWait || !Is(State?.Availability, "unavailable"));
+
+    // why: no agent runs, but one can be resumed, so a text goes out and waits for it
+    private bool CanWait => State?.CanWait == true;
 
     /// <summary>Gets the question of the card's run, or null.</summary>
     internal string? Question => IsReady && Asks && BoardText.Clean(State?.Question) is { Length: > 0 } asked ? asked : null;

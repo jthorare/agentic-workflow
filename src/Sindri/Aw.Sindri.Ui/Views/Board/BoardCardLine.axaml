@@ -1,0 +1,11 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:board="using:Aw.Sindri.Ui.ViewModels.Board"
+             x:Class="Aw.Sindri.Ui.Views.Board.BoardCardLine"
+             x:DataType="board:BoardCardViewModel">
+  <!-- The one status line of a card, on the card and on top of its panel. Pointing at it says the status word. -->
+  <Border Classes="status-chip board-card-line" Classes.neutral="{Binding IsLineQuiet}" Classes.running="{Binding IsStatusActive}"
+          Classes.waiting="{Binding IsStatusWaiting}" Classes.error="{Binding IsStatusFailed}" Classes.ok="{Binding IsStatusOk}" ToolTip.Tip="{Binding StatusWord}">
+    <TextBlock Text="{Binding CardLine, StringFormat='● {0}'}" TextWrapping="Wrap" />
+  </Border>
+</UserControl>

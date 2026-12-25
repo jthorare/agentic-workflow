@@ -16,6 +16,9 @@ internal sealed class ReplyAim
     /// <summary>Gets a value indicating whether a send took the new destination and waits to be asked again.</summary>
     internal bool AsksAgain => _accepted is not null;
 
+    /// <summary>Gets a value indicating whether the text in the box was typed while no destination had been seen.</summary>
+    internal bool TypedForNobody => _typedFor is { Length: 0 };
+
     /// <summary>
     /// Takes what a read shows. A read without a destination keeps the one seen last. When none was seen yet, text typed from then on is for nobody,
     /// so the first destination asks for a second press.
@@ -39,6 +42,10 @@ internal sealed class ReplyAim
         _typedFor = typed ? _typedFor ?? _seen : null;
         _accepted = typed ? _accepted : null;
     }
+
+    /// <summary>Takes a text the app put back into the empty box: it keeps whom it was meant for, not the destination seen last.</summary>
+    /// <param name="meant">Where it was first meant to go; empty for nobody.</param>
+    internal void GivesBack(string meant) => (_typedFor, _accepted) = (meant, null);
 
     /// <summary>Tells whether the text was typed for someone else than <paramref name="now"/>.</summary>
     /// <param name="now">Where typed text goes now, or null.</param>

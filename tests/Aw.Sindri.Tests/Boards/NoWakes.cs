@@ -1,0 +1,37 @@
+using Aw.Kernel;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Ids;
+
+namespace Aw.Sindri.Tests.Boards;
+
+/// <summary>An empty queue of messages, for reads of a card.</summary>
+internal sealed class NoWakes : ICardWakes
+{
+    public ValueTask<Result<IReadOnlyList<CardWake>>> Open(BoardCardId card, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<IReadOnlyList<CardWake>>([]));
+
+    public ValueTask<Result<CardWakeAdded>> Add(NewCardWake wake, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public ValueTask<Result<CardWake?>> Take(BoardCardId card, bool ownerOnly, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public ValueTask<Result<CardWake?>> Next(BoardCardId card, string launch, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public ValueTask<Result<Unit>> Settle(string request, bool proven, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public ValueTask<Result<Unit>> Requeue(string request, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public ValueTask<Result<Unit>> Aim(string request, string launch, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public ValueTask<Result<IReadOnlyList<BoardCardId>>> WaitingCards(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public ValueTask<Result<IReadOnlyList<CardWake>>> Unrecorded(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public ValueTask<Result<Unit>> Recorded(string request, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public ValueTask<Result<CardWake?>> Find(string request, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public ValueTask<Result<CardWake>> Cancel(string request, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public ValueTask<Result<bool>> Release(BoardCardId card, string request, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public ValueTask<Result<int>> Restarted(CancellationToken cancellationToken) => throw new NotSupportedException();
+}
