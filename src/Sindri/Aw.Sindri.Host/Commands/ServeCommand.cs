@@ -172,7 +172,7 @@ internal static class ServeCommand
     {
         var runtime = app.Services.GetRequiredService<TemporalRuntime>();
         await runtime.WaitForWorker(CancellationToken.None).ConfigureAwait(false);   // bounded, and a worker fault is the worker's to log
-        await EndLaunchedSessions(app).ConfigureAwait(false);   // launched sessions end (each recorded) before the record and the lease go; a stop request has ended them already
+        await EndLaunchedSessions(app).ConfigureAwait(false);   // the sessions a stop ends (issue 6025) end, each recorded, before the record and the lease go; a stop request has ended them already
 
         if (app.Services.GetRequiredService<HeldLease>().Current is not null)
         {
@@ -186,7 +186,7 @@ internal static class ServeCommand
         return app.Services.GetRequiredService<IExitCode>().Code;
     }
 
-    /// <summary>Ends the sessions this serve launched on the sindri-launch tmux socket, so none outlives it (bounded; a failure is logged, never fatal).</summary>
+    /// <summary>Ends the sessions on the sindri-launch tmux socket that a stop ends (issue 6025: the sandboxed ones, or all under 'launch.keepOnStop: false'); the others go on (bounded; a failure is logged, never fatal).</summary>
     private static async Task EndLaunchedSessions(WebApplication app)
     {
         using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));
@@ -194,16 +194,25 @@ internal static class ServeCommand
         {
             using (app.Services.GetRequiredService<ICallerContextAccessor>().EnterService("host"))
             {
-                var ended = await app.Services.GetRequiredService<ILaunchShutdown>().StopAll(bound.Token).ConfigureAwait(false);
-                if (ended > 0)
+                var left = await End(app, bound.Token).ConfigureAwait(false);
+                if (left.Count > 0)
                 {
-                    await Console.Error.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"sindri: ended {ended} launched session(s) on stop")).ConfigureAwait(false);
+                    await Console.Error.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"sindri: {left.Count} launched session(s) could not be ended on stop: {string.Join(", ", left.Select(static l => l.Launch))}")).ConfigureAwait(false);
                 }
             }
         }
         catch (OperationCanceledException)
         {
             await Console.Error.WriteLineAsync("sindri: ending the launched sessions overran 20 s; the heartbeat sweep marks the rest lost").ConfigureAwait(false);
+        }
+    }
+
+    private static async Task<IReadOnlyList<(LaunchId Launch, bool Running)>> End(WebApplication app, CancellationToken cancellationToken)
+    {
+        var scope = app.Services.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            return await scope.ServiceProvider.GetRequiredService<SessionsToEnd>().End(agents: false, app.Services.GetRequiredService<ILaunchShutdown>(), cancellationToken).ConfigureAwait(false);
         }
     }
 

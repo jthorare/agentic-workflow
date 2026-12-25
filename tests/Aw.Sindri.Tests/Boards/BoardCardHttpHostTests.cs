@@ -131,7 +131,7 @@ public sealed class BoardCardHttpHostTests
         Assert.Equal(SindriErrors.AuthRefused.Code, noCaller.Error.Code);
     }
 
-    // the desktop and phone chat read this field. Until the wake service reads the seat, it must say that nothing takes text, never 'wake' (issue 6030)
+    // the desktop and phone chat read this field. On a card where no agent works it must say that nothing takes text, never 'wake' (issue 6030)
     [Fact(Timeout = 60_000)]
     public async Task Get_board_card_holds_the_agent_field_and_its_refusal_is_fenced_for_a_session()
     {
