@@ -152,7 +152,8 @@ public sealed class BoardSettingsPanelTests
         Settle(window);
 
         Assert.False(hub.IsSettingsOpen);
-        Assert.True(hub.HasSelectedCard);    }, BoardSamples.Typical);
+        Assert.True(hub.HasSelectedCard);
+    }, BoardSamples.Typical);
 
     private static async Task BindStage(BoardHubViewModel hub, Window window, string column, string workflow, string outcome)
     {
