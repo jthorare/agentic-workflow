@@ -114,6 +114,6 @@ public sealed class SetupRepoScanEndingTests
             await Task.Yield();
         }
 
-        await adding.WaitAsync(TimeSpan.FromSeconds(10), Token);
+        await adding.WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, Token);
     }
 }
