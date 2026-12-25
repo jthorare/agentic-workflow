@@ -136,11 +136,13 @@ internal sealed class ProjectVerbs(ControlPlaneClient client, Output output, Fun
     private static string Counts(ProjectCard card)
     {
         var truth = card.Truth;
-        var prs = truth.OpenPrs.Count > 0 ? truth.OpenPrs.Count : card.Repos.Count > 0 ? card.OpenPrs ?? 0 : 0;
+        var prs = truth.OpenPrs.Count > 0
+            ? truth.OpenPrs.Count(static p => p.State != ProjectPrState.Draft)
+            : card.Repos.Count > 0 ? card.OpenPrs ?? 0 : 0;
         var text = new StringBuilder();
         if (prs > 0)
         {
-            _ = text.Append(CultureInfo.InvariantCulture, $"  {prs} PRs");
+            _ = text.Append(CultureInfo.InvariantCulture, $"  {prs} {(prs == 1 ? "PR" : "PRs")}");
         }
 
         if (truth.RunningAgents > 0)

@@ -73,7 +73,7 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
         new("questions[].question"), new("questions[].observed"), new("questions[].choices[]"), new("questions[].recommended"),
     ]);
 
-    /// <summary>sindri_projects: the Linear-sourced text of every card (name, description, lead's name) in the three lists, and the viewer's name; the owner's notes (free text a session reads) and each open PR's title (forge text); the owner's links stay plain.</summary>
+    /// <summary>sindri_projects: the Linear-sourced text of every card (name, description, lead's name) in the three lists, and the viewer's name; the owner's notes (free text a session reads) and each open PR's title and waiting-on logins (forge text); the owner's links stay plain.</summary>
     internal static FencePlan Projects { get; } = new("sindri:project",
     [
         new("viewer"),
@@ -81,11 +81,12 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
         new("finished[].name"), new("finished[].description"), new("finished[].lead.name"), new("finished[].notes"),
         new("hidden[].name"), new("hidden[].description"), new("hidden[].lead.name"), new("hidden[].notes"),
         new("projects[].truth.openPrs[].title"), new("finished[].truth.openPrs[].title"), new("hidden[].truth.openPrs[].title"),
+        new("projects[].truth.openPrs[].waitingOn"), new("finished[].truth.openPrs[].waitingOn"), new("hidden[].truth.openPrs[].waitingOn"),
     ]);
 
-    /// <summary>sindri_projects for one project: the card's Linear-sourced text, the owner's notes, the viewer's name and each Linear project update's text.</summary>
+    /// <summary>sindri_projects for one project: the card's Linear-sourced text, the owner's notes, the viewer's name, each open PR's title and waiting-on logins, and each Linear project update's text.</summary>
     internal static FencePlan OneProject { get; } =
-        new("sindri:project", [new("viewer"), new("project.name"), new("project.description"), new("project.lead.name"), new("project.notes"), new("project.truth.openPrs[].title"), new("updates[].body")]);
+        new("sindri:project", [new("viewer"), new("project.name"), new("project.description"), new("project.lead.name"), new("project.notes"), new("project.truth.openPrs[].title"), new("project.truth.openPrs[].waitingOn"), new("updates[].body")]);
 
     /// <summary>GET /sindri/projects/linear for a session: each row's Linear name and lead's name.</summary>
     internal static FencePlan LinearProjects { get; } = new("sindri:project", [new("projects[].name"), new("projects[].lead")]);
