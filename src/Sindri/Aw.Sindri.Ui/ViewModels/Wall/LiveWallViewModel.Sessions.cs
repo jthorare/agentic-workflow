@@ -11,9 +11,10 @@ internal sealed partial class LiveWallViewModel
     /// - On initial load (`!_initialSorted`), `Waiting first` places `asking` sessions at slots 1..K.
     /// - Opens live WebSockets for up to <see cref="MaxLiveStreams"/> (12) panes while Wall is shown.
     /// </summary>
-    internal void SyncSessions(IReadOnlyList<SessionRowView> sessions, Uri? apiUrl)
+    internal void SyncSessions(IReadOnlyList<SessionRowView> sessions, Uri? apiUrl, int running = 0)
     {
         ArgumentNullException.ThrowIfNull(sessions);
+        _ = running;
         _apiUrl = apiUrl;
         var byRef = sessions.ToDictionary(static s => s.Ref, StringComparer.Ordinal);
         RemoveEnded(byRef);
@@ -33,6 +34,12 @@ internal sealed partial class LiveWallViewModel
             ConnectUpToCap();
         }
     }
+
+    /// <summary>The heading of the Wall with no pane.</summary>
+    public string EmptyTitle { get; private set => Set(ref field, value); } = Labels.WallEmptyTitle;
+
+    /// <summary>The advice under <see cref="EmptyTitle"/>.</summary>
+    public string EmptyText { get; private set => Set(ref field, value); } = Labels.WallEmptyText;
 
     private void RemoveEnded(Dictionary<string, SessionRowView> byRef)
     {
