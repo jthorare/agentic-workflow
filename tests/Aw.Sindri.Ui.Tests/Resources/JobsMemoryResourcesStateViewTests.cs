@@ -63,27 +63,8 @@ public sealed class JobsMemoryResourcesStateViewTests : FrameHost
         window.Show();
         try
         {
-            Settle(window);
-            f.Server.MemoryWriteError = new Error("SND-MEM-002", ErrorKind.Conflict, "That name is taken.");
-            Named<TextBox>(window, "MemoryNewName").Text = "team-extra";
-            Click(window, "MemoryCreateButton");
-            await Until(window, () => Visible(window, "MemoryCreateRetry"));
-
-            f.Server.MemoryWriteError = null;
-            Click(window, "MemoryCreateRetry");
-            await Until(window, () => !page.HasCreateError && page.Stores.Count == 2);
-
-            var store = Assert.Single(page.Stores, s => string.Equals(s.Name, MemoryFixture.Store, StringComparison.Ordinal));
-            store.IsOpen = true;
-            store.Search.Query = "deploys";
-            Settle(window);
-            f.Server.GoDown();
-            Click(window, "MemorySearchButton");
-            await Until(window, () => Visible(window, "MemorySearchRetry"));
-
-            f.Server.ComeUp();
-            Click(window, "MemorySearchRetry");
-            await Until(window, () => !store.Search.HasError && store.Search.HasSearched);
+            await RetriesACreate(window, f, page);
+            await RetriesASearch(window, f, page);
 
             f.Server.MemoryListError = new Error("SND-UI-003", ErrorKind.Invalid, "bad json");
             await page.Refresh(MemoryFixture.Url, Token);
@@ -99,6 +80,34 @@ public sealed class JobsMemoryResourcesStateViewTests : FrameHost
             window.Close();
         }
     });
+
+    private static async Task RetriesACreate(Window window, MemoryFixture f, MemoryPageViewModel page)
+    {
+        Settle(window);
+        f.Server.MemoryWriteError = new Error("SND-MEM-002", ErrorKind.Conflict, "That name is taken.");
+        Named<TextBox>(window, "MemoryNewName").Text = "team-extra";
+        Click(window, "MemoryCreateButton");
+        await Until(window, () => Visible(window, "MemoryCreateRetry"));
+
+        f.Server.MemoryWriteError = null;
+        Click(window, "MemoryCreateRetry");
+        await Until(window, () => !page.HasCreateError && page.Stores.Count == 2);
+    }
+
+    private static async Task RetriesASearch(Window window, MemoryFixture f, MemoryPageViewModel page)
+    {
+        var store = Assert.Single(page.Stores, s => string.Equals(s.Name, MemoryFixture.Store, StringComparison.Ordinal));
+        store.IsOpen = true;
+        store.Search.Query = "deploys";
+        Settle(window);
+        f.Server.GoDown();
+        Click(window, "MemorySearchButton");
+        await Until(window, () => Visible(window, "MemorySearchRetry"));
+
+        f.Server.ComeUp();
+        Click(window, "MemorySearchRetry");
+        await Until(window, () => !store.Search.HasError && store.Search.HasSearched);
+    }
 
     [Fact]
     public Task Memory_unreadable_restarts_through_the_shell() => OnUi(async () =>
