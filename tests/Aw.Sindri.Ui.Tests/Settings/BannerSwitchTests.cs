@@ -1,8 +1,8 @@
 using System.Net;
 using Aw.Kernel.Testing;
-using Microsoft.Extensions.Time.Testing;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Settings;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Settings;
 
