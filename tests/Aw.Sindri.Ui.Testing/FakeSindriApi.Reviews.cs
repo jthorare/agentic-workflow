@@ -172,11 +172,23 @@ internal sealed partial class FakeSindriApi
     /// <summary>The fix tasks the page asked to send, in order.</summary>
     public IReadOnlyList<ReviewFixSend> ReviewFixSends { get { lock (_gate) { return [.. _fixSends]; } } }
 
-    public async Task<Result<ReviewPage>> ReadReviewPage(Uri api, string repo, int number, CancellationToken cancellationToken)
+    /// <summary>What a read that asks for the cached page answers; null answers <see cref="ReviewPageAnswer"/>, as with nothing cached.</summary>
+    public RouteAnswer? ReviewPageCachedAnswer { get; set; }
+
+    /// <summary>When set, a read that does not ask for the cached page waits for it.</summary>
+    public TaskCompletionSource? ReviewPageFreshGate { get; set; }
+
+    /// <summary>Per page read, in order: true when it asked for the cached page.</summary>
+    public IReadOnlyList<bool> ReviewPageAsks { get { lock (_gate) { return [.. _pageAsks]; } } }
+
+    private readonly List<bool> _pageAsks = [];
+
+    public async Task<Result<ReviewPage>> ReadReviewPage(Uri api, string repo, int number, bool cached, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
             _pageReads.Add((repo, number));
+            _pageAsks.Add(cached);
         }
 
         if (ReviewPageGate is { } gate)
@@ -184,7 +196,12 @@ internal sealed partial class FakeSindriApi
             await gate.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        return Answer<ReviewPage>(api, ReviewRoutes.Page(repo, number), ReviewPageAnswer);
+        if (!cached && ReviewPageFreshGate is { } fresh)
+        {
+            await fresh.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return Answer<ReviewPage>(api, ReviewRoutes.Page(repo, number), cached ? ReviewPageCachedAnswer ?? ReviewPageAnswer : ReviewPageAnswer);
     }
 
     public async Task<Result<ReviewFixSent>> SendReviewFix(Uri api, string repo, int number, ReviewFixSend send, CancellationToken cancellationToken)

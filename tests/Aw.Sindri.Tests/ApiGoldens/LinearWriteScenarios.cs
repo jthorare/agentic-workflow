@@ -163,11 +163,19 @@ internal static class LinearWriteScenarios
         ? LinearIssueScenarios.WriteFacts(new LinearStateView(Done, "Done", "completed"), new DateTimeOffset(2026, 1, 1, 10, 1, 0, TimeSpan.Zero))
         : LinearIssueScenarios.WriteFacts(new LinearStateView(Review, "In Review", "started"), new DateTimeOffset(2026, 1, 1, 10, 5, 0, TimeSpan.Zero));
 
+    // why: where Linear already holds the edit, its issue carries the stored copy's time
+    private static DateTimeOffset ChangeLiveAt(string scenario) => scenario switch
+    {
+        "conflict" => new DateTimeOffset(2026, 1, 1, 10, 1, 0, TimeSpan.Zero),
+        "already-applied" => new DateTimeOffset(2026, 1, 1, 10, 5, 0, TimeSpan.Zero),
+        _ => new DateTimeOffset(2025, 12, 31, 23, 40, 0, TimeSpan.Zero),
+    };
+
     private static FakeContextLinearWrites ChangeContext(string scenario)
     {
         var writes = new FakeContextLinearWrites();
         var key = LinearIssueKey.Parse("ENG-12").Value;
-        var live = Live(key, scenario switch { "conflict" => Done, "already-applied" => Review, _ => Progress }, scenario == "conflict" ? new DateTimeOffset(2026, 1, 1, 10, 1, 0, TimeSpan.Zero) : new DateTimeOffset(2025, 12, 31, 23, 40, 0, TimeSpan.Zero));
+        var live = Live(key, scenario switch { "conflict" => Done, "already-applied" => Review, _ => Progress }, ChangeLiveAt(scenario));
         writes.SetLive(live);
         var landed = live with { StateId = ExternalId.From(Review), StateName = "In Review", UpdatedAt = new DateTimeOffset(2026, 1, 1, 10, 5, 0, TimeSpan.Zero) };
         switch (scenario)

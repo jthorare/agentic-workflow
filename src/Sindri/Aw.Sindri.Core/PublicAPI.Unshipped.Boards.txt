@@ -399,3 +399,12 @@ static Aw.Sindri.Core.Boards.IssueSubtaskRead.operator !=(Aw.Sindri.Core.Boards.
 static Aw.Sindri.Core.Boards.IssueSubtaskRead.operator ==(Aw.Sindri.Core.Boards.IssueSubtaskRead? left, Aw.Sindri.Core.Boards.IssueSubtaskRead? right) -> bool
 Aw.Sindri.Core.Boards.IBoardSubtaskReader
 Aw.Sindri.Core.Boards.IBoardSubtaskReader.Read(System.Collections.Generic.IReadOnlyList<string!>! keys, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.IssueSubtaskRead!>!>
+Aw.Sindri.Core.Boards.ComposedBoard.ReadPulls.get -> string?
+Aw.Sindri.Core.Boards.ComposedBoard.ReadPulls.init -> void
+Aw.Sindri.Core.Reviews.ReviewFactsSnapshot.Unread.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Reviews.ReviewFactsSnapshot.Unread.init -> void
+Aw.Sindri.Core.Reviews.UnreadPullRepos
+static Aw.Sindri.Core.Reviews.UnreadPullRepos.InProfile(string! repo, System.Collections.Generic.IReadOnlyCollection<string!>! profileRepos) -> bool
+static Aw.Sindri.Core.Reviews.UnreadPullRepos.Of(System.Collections.Generic.IEnumerable<string?>! boards, System.Collections.Generic.IReadOnlyCollection<string!>! read, System.Collections.Generic.IReadOnlyCollection<string!>! profileRepos) -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Setup.IProfileListWriter
+Aw.Sindri.Core.Setup.IProfileListWriter.PlanAdd(string! keyPath, string! item) -> Aw.Kernel.Result<Aw.Sindri.Core.Setup.ProfileKeyEdit!>!
