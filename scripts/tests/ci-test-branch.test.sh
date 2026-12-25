@@ -16,7 +16,7 @@ WORK="$(mktemp -d)"
 trap 'find "$WORK" -delete 2> /dev/null' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
-unset PROJECTS FILTER BASE_REF GITHUB_STEP_SUMMARY
+unset PROJECTS FILTER BASE_REF GITHUB_STEP_SUMMARY GITHUB_ACTIONS
 
 R="$WORK/repo"
 file() { mkdir -p "$(dirname "$R/$1")"; printf '%s\n' "${2:-x}" > "$R/$1"; }
@@ -69,21 +69,32 @@ check "a project that is no test project is refused" "$rc $(cat "$WORK/out")" "2
 PROJECTS='$(touch pwned)' plan > /dev/null; check "shell text in the projects is refused" "$? $(ls "$R/pwned" 2> /dev/null)" "2 "
 PROJECTS=all FILTER='x; true' plan > /dev/null; check "shell text in the filter is refused" "$?" "2"
 PROJECTS=all FILTER='*Tests' plan > /dev/null; check "a class pattern is taken" "$?" "0"
+PROJECTS=all FILTER='*LedgerTests Aw.Sindri.* *Ledger* A.B+C *' plan > /dev/null; check "so is every form that xUnit takes" "$?" "0"
+# run 51747463787: xUnit refused this one after a build of five and a half minutes
+PROJECTS=all FILTER='*Tests *Cli*Tests' plan > "$WORK/out"; rc=$?
+check "a star in the middle of a class name is refused before any build" "$rc $(cat "$WORK/out")" \
+  "2 test-branch: the filter word '*Cli*Tests' is refused: a '*' goes only at the start or the end of a class name, as in *CliTests, Aw.Sindri.* or *Cli*"
+PROJECTS=all FILTER='x; true' plan > "$WORK/out"
+check "refused shell text is not printed again" "$(grep -c true "$WORK/out")" "0"
+PROJECTS=all FILTER='**x' GITHUB_ACTIONS=true plan > "$WORK/out"
+check "on GitHub the refusal is an error line of the run" "$(grep -c '^::error::test-branch: the filter word' "$WORK/out")" "1"
 
 mkdir -p "$WORK/bin"
-# $WORK/nobuild names a folder that does not build, $WORK/red one with a failing test, $WORK/empty one that runs none
+# $WORK/nobuild names a folder that does not build, $WORK/red one with a failing test, $WORK/empty one that runs none,
+# $WORK/refused one whose test runner refuses its arguments. The exit codes are those of Microsoft.Testing.Platform.
 cat > "$WORK/bin/dotnet" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >> "$WORK/calls"
 if [ "$1" = build ]; then [ "$2" != "$(cat "$WORK/nobuild" 2> /dev/null)" ]; exit; fi
 dir="" out=""
 while [ $# -gt 0 ]; do case "$1" in --project) dir=$2 ;; --results-directory) out=$2 ;; esac; shift; done
+[ "$dir" != "$(cat "$WORK/refused" 2> /dev/null)" ] || { echo "Zero tests ran"; exit 5; }
 p=2 f=0 s=1 tests='[]'
 [ "$dir" != "$(cat "$WORK/red" 2> /dev/null)" ] || { f=1; tests='[{"name":"N.Red","status":"failed"}]'; }
 [ "$dir" != "$(cat "$WORK/empty" 2> /dev/null)" ] || { p=0 s=0; }
 jq -n --argjson p "$p" --argjson f "$f" --argjson s "$s" --argjson t "$tests" \
   '{results: {summary: {passed: $p, failed: $f, skipped: $s, pending: 0}, tests: $t}}' > "$out/r.ctrf"
-[ "$f" = 0 ]
+[ "$f" = 0 ] || exit 2
 STUB
 # the two wrappers only run the command after --
 chmod +x "$WORK/bin/dotnet"
@@ -106,12 +117,28 @@ check "heavy tests never run" "$(grep -c '^test .*--filter-not-trait Lane=heavy'
 echo tests/A.Tests > "$WORK/nobuild"; echo tests/B.Tests > "$WORK/red"
 check "a red build and a red test fail both steps" "$(both)" "1 1"
 check "the project that did not build says so" "$(row A.Tests)" "| A.Tests | 0 | 0 | 0 | build failed |"
-check "the red one says so and names the test" "$(row B.Tests) $(grep -c '^B.Tests: N.Red' "$WORK/report")" "| B.Tests | 2 | 1 | 1 | tests ended with 1 | 1"
+check "the red one says so and names the test" "$(row B.Tests) $(grep -c '^B.Tests: N.Red' "$WORK/report")" "| B.Tests | 2 | 1 | 1 | 1 test failed | 1"
+check "and the result says in a sentence that a test failed" "$(grep -c '^A test failed\.' "$WORK/report")" "1"
 check "and the third still answered" "$(row C.Tests)" "| C.Tests | 2 | 1 | 0 | passed |"
 rm "$WORK/nobuild" "$WORK/red"; echo tests/C.Tests > "$WORK/empty"
 check "a project that ran no test is not green" "$(both) $(row C.Tests)" "0 1 | C.Tests | 0 | 0 | 0 | ran no test |"
 check "with a filter it may match nothing" "$(FILTER='*X' both)" "0 0"
+check "and its row says that nothing matched" "$(row C.Tests)" "| C.Tests | 0 | 0 | 0 | no test matched the filter |"
 check "and the filter reaches dotnet" "$(grep -c -- '--filter-class \*X' "$WORK/calls")" "3"
+for dir in "${all[@]}"; do echo "$dir"; done > "$WORK/empty.all"
+stub_all() { sed -i "s|cat \"\$WORK/empty\"|grep -xF -- \"\$dir\" \"\$WORK/empty.all\"|" "$WORK/bin/dotnet"; }
+cp "$WORK/bin/dotnet" "$WORK/dotnet.keep"; stub_all
+check "a filter that matches nothing anywhere fails the result" "$(FILTER='LedgerTests' both)" "0 1"
+check "and says so, with the way to write a class name" "$(grep -c '^No test matched the filter\. A class name is the full name with its namespace: write \*LedgerTests, not LedgerTests\.' "$WORK/report")" "1"
+cp "$WORK/dotnet.keep" "$WORK/bin/dotnet"; rm "$WORK/empty"
+echo tests/A.Tests > "$WORK/refused"
+check "a filter that the test runner refuses fails both steps" "$(FILTER='*X' both)" "1 1"
+check "its row names the wrong filter" "$(row A.Tests)" "| A.Tests | 0 | 0 | 0 | wrong filter: the test runner refused it (exit 5) |"
+check "the result says it in a sentence" "$(grep -c '^Wrong filter: the test runner refused its arguments (exit 5)\.' "$WORK/report")" "1"
+check "and so does the log of the test step" "$(grep -c '^test-branch: A.Tests: the test runner refused its arguments (exit 5)' "$WORK/run.log")" "1"
+check "without a filter the row blames the arguments, not a filter" "$(both; row A.Tests)" "1 1
+| A.Tests | 0 | 0 | 0 | the test runner refused its arguments (exit 5) |"
+rm "$WORK/refused"; both > /dev/null
 rm "$WORK/results/B.Tests/status"
 (cd "$R" && bash "$WORK/ci/test-branch.sh" report "$WORK/results" "${all[@]}" > "$WORK/report" 2>&1)
 check "a shard that never answered fails the result" "$? $(row B.Tests)" "1 | B.Tests | 2 | 1 | 0 | no result |"
