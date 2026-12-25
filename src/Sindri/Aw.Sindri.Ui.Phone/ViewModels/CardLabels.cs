@@ -50,16 +50,14 @@ internal static class CardLabels
     /// <param name="state">What Sindri says, or null before the first read.</param>
     /// <param name="typed">Whether the box shows.</param>
     /// <param name="another">Whether the text was typed for the agent before this one.</param>
-    /// <param name="waits">Whether a reply waits for the agent.</param>
-    /// <returns>A sentence, or nothing when the waiting reply's own says it.</returns>
-    internal static string Status(CardReplyStateView? state, bool typed, bool another, bool waits) => state switch
+    /// <returns>A sentence.</returns>
+    internal static string Status(CardReplyStateView? state, bool typed, bool another) => state switch
     {
         null => Checking,
         { Availability: "ready", Route: "question" } => typed ? AsksNow : string.Empty,
         { Availability: "ready" } => another ? AnotherAgent : ToTerminal,
         { Availability: "busy" } => Busy,
         { Availability: "uncertain" } => Uncertain,
-        { Reason: null } when waits => string.Empty,
         _ => BoardText.Clean(state.Reason ?? "This card has no agent to reply to."),
     };
 

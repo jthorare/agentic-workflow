@@ -59,6 +59,7 @@ internal static class PhoneFixtures
         }),
         ["6j-card-longest-title"] = () => Opened(PhoneCardFixtures.Long, "card_4"),
         ["6k-card-reply-waits"] = () => Opened(PhoneCardFixtures.Waiting),
+        ["6l-card-reply-waits-ready"] = () => Opened(PhoneCardFixtures.WaitingReady),
         ["8-live-wall"] = () => Home(LinkState.Connected(7415), "Wall"),
         ["8b-live-wall-older"] = () => Home(LinkState.Connected(7415), "Wall", sample: new Sample(Older: true)),
         ["10-usage"] = () => Home(LinkState.Connected(7415), "Usage"),

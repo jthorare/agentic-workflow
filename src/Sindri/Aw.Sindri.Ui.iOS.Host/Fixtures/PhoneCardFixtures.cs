@@ -15,7 +15,10 @@ internal static class PhoneCardFixtures
     internal const string Uncertain = """{"card":{"version":1},"replies":[],"reply":{"availability":"uncertain","pendingReplyId":"6f1c1e0e-0000-4000-8000-000000000001","reason":"Reply may not have been submitted."}}""";
 
     /// <summary>Two replies wait until the agent runs again.</summary>
-    internal const string Waiting = """{"card":{"version":1},"replies":[],"reply":{"availability":"unavailable","waiting":[{"replyId":"w1","note":"The agent is being continued. Your message goes in after that."},{"replyId":"w2","note":"Sindri couldn't start the agent yet. It tries again by itself, and your message stays here until the agent runs."}]}}""";
+    internal const string Waiting = """{"card":{"version":1},"replies":[],"reply":{"availability":"unavailable","reason":"No agent of this card is running.","waiting":[{"replyId":"w1","note":"The agent is being continued. Your message goes in after that."},{"replyId":"w2","note":"Sindri couldn't start the agent yet. It tries again by itself, and your message stays here until the agent runs."}]}}""";
+
+    /// <summary>A reply waits although the agent takes the next one.</summary>
+    internal const string WaitingReady = """{"card":{"version":1},"replies":[],"reply":{"availability":"ready","route":"terminal","target":"t1","waiting":[{"replyId":"w1","note":"Your message is waiting and goes in when the agent takes it."}]}}""";
 
     /// <summary>The run asks a question.</summary>
     internal const string Question = """{"card":{"version":1},"replies":[],"reply":{"availability":"ready","route":"question","target":"q1","question":"The migration drops a column that two reports still read. Go on?","choices":["Go on","Stop"]}}""";

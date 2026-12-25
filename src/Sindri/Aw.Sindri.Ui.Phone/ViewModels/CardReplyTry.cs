@@ -25,6 +25,11 @@ internal sealed class CardReplyTry
         return _latest;
     }
 
+    /// <summary>The text that went under an id that still awaits a verdict.</summary>
+    /// <param name="id">The id.</param>
+    /// <returns>The text, or null.</returns>
+    internal string? Text(string id) => _pending.TryGetValue(id, out var sent) ? sent.Text : null;
+
     /// <summary>Whether the reply still awaits a verdict.</summary>
     /// <param name="id">The id.</param>
     /// <returns>True while it is unresolved.</returns>

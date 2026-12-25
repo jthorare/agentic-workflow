@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
@@ -20,6 +21,10 @@ internal sealed partial class CardTalk : ObservableObject
     private readonly TimeProvider _clock;
     private CardReplyDetailView? _read;
     private readonly CardReplyTry _try = new();
+    private readonly ObservableCollection<CardWaitingLine> _waiting = [];
+    // why: in memory only, so a released reply can be given back. It is never written or logged.
+    private readonly Dictionary<string, string> _queued = new(StringComparer.Ordinal);
+    private readonly List<(CardReplyWaitingView Entry, DateTimeOffset Until)> _answered = [];
     private IReadOnlyList<CardReplyWaitingView> _held = [];
     private string? _typedFor;
     private string? _seen;
@@ -80,7 +85,7 @@ internal sealed partial class CardTalk : ObservableObject
     public string? Note { get; private set => Set(ref field, value); }
 
     /// <summary>Gets the sentence of each reply that Sindri holds for the agent.</summary>
-    public IReadOnlyList<CardWaitingLine> Waiting { get; private set => Set(ref field, value); } = [];
+    public IReadOnlyList<CardWaitingLine> Waiting => _waiting;
 
     /// <summary>Gets a released reply's text while the box holds another one, or null.</summary>
     public string? Kept { get; private set => Set(ref field, value); }
@@ -109,7 +114,7 @@ internal sealed partial class CardTalk : ObservableObject
     public bool AsksRelease { get; private set => Set(ref field, value); }
 
     /// <summary>Gets a value indicating whether nothing of all this shows, so its frame would be empty.</summary>
-    internal bool IsBlank => LastMessage is null && Note is null && Waiting.Count == 0 && Status.Length == 0 && !ShowsBox && !CanRelease;
+    internal bool IsBlank => LastMessage is null && Note is null && Waiting.Count == 0 && Kept is null && Status.Length == 0 && !ShowsBox && !CanRelease;
 
     /// <summary>Gets the question of the card's run, or null.</summary>
     public string? Question { get; private set => Set(ref field, value); }
@@ -147,6 +152,7 @@ internal sealed partial class CardTalk : ObservableObject
         if (read.IsError)
         {
             Status = CardLabels.NotRead(BoardText.Clean(read.Error.Message));
+            Draw();
             return;
         }
 
@@ -156,7 +162,7 @@ internal sealed partial class CardTalk : ObservableObject
             Arrived(arrived, CardLabels.Delivered);
         }
 
-        Hold(read.Value.Reply?.Waiting ?? []);
+        Hold(read.Value);
         if (_try.Waits(_held, Draft) is { } waits)
         {
             Arrived(waits, note: null);
@@ -180,7 +186,7 @@ internal sealed partial class CardTalk : ObservableObject
 
         Question = place.Question;
         ShowsBox = Draft.Length > 0 || place.HasBox;
-        Status = CardLabels.Status(place.State, ShowsBox, IsForAnother, _held.Count > 0);
+        Status = CardLabels.Status(place.State, ShowsBox, IsForAnother);
         ShowHistory();
         if (place.Said is { } said && !Is(said, _said))
         {
@@ -220,7 +226,7 @@ internal sealed partial class CardTalk : ObservableObject
         {
             // why: the text was typed for the agent before this one, so one tap only takes the new one
             (_typedFor, Note) = (target, CardLabels.TapAgain);
-            Status = CardLabels.Status(Place.State, ShowsBox, IsForAnother, _held.Count > 0);
+            Status = CardLabels.Status(Place.State, ShowsBox, IsForAnother);
             return;
         }
 
@@ -252,26 +258,4 @@ internal sealed partial class CardTalk : ObservableObject
 
     private void Ask(string? reply) => (_askedRelease, AsksRelease) = (reply, reply is not null);
 
-    private async Task Free()
-    {
-        if (_askedRelease is not { } reply)
-        {
-            return;
-        }
-
-        var freed = await _api.ReleaseCardReply(_address(), _card, new CardReplyReleaseBody(reply), CancellationToken.None).ConfigureAwait(true);
-        Ask(reply: null);
-        if (freed.IsError)
-        {
-            Note = IsLost(freed.Error) ? CardLabels.ReleaseNoAnswer : CardLabels.NotReleased(BoardText.Clean(freed.Error.Message));
-        }
-        else
-        {
-            // Sindri takes a released text only under a new id.
-            _try.Settle(reply);
-            Note = CardLabels.Released;
-        }
-
-        await Read().ConfigureAwait(true);
-    }
 }
