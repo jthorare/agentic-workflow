@@ -131,8 +131,8 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
             return listed.Error;
         }
 
-        var sessions = detail.Links.Where(static l => string.Equals(l.Kind, nameof(BoardCardLinkKind.Session), StringComparison.OrdinalIgnoreCase))
-            .Select(static l => l.Reference[(l.Reference.LastIndexOf('/') + 1)..]).ToHashSet(StringComparer.Ordinal);
+        // A link is '<agent>/<id>', '<agent>:<id>' or the id alone.
+        var sessions = detail.Links.Where(IsSession).Select(static l => l.Reference[(l.Reference.LastIndexOfAny(['/', ':']) + 1)..]).ToHashSet(StringComparer.Ordinal);
         var live = listed.Value.Where(static l => l.Live).OrderByDescending(static l => l.Sequence).ToList();
         return (run is null ? null : live.Find(l => string.Equals(l.Step.Run, run.Id.Value, StringComparison.Ordinal)))
             ?? live.Find(l => sessions.Contains(LaunchSessionName.For(l.Id))
@@ -150,7 +150,9 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
 
         if (found.Value is not { } launch)
         {
-            return Unavailable("No agent of this card is running.");
+            return Unavailable(detail.Links.Any(IsSession)
+                ? "No agent that Sindri can type into is running for this card. If its linked session runs (for example one from 'sindri agents start'), write in its terminal."
+                : "No agent of this card is running.");
         }
 
         if (!await terminal.Ready(launch.Id, cancellationToken).ConfigureAwait(false))
@@ -161,6 +163,8 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         var canonical = "launch:" + launch.Id.Value;
         return new CardReplyTarget(TerminalRoute, canonical, Token(TerminalRoute, canonical, 0), launch.Id.Value) { Terminal = launch.Id };
     }
+
+    private static bool IsSession(BoardCardLinkView link) => string.Equals(link.Kind, nameof(BoardCardLinkKind.Session), StringComparison.OrdinalIgnoreCase);
 
     private static Error Unavailable(string reason) => SindriErrors.InvalidInput.With(reason);
 
