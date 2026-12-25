@@ -178,6 +178,7 @@
                       <Button Classes="row-title" Click="OnOpenNotice" AutomationProperties.Name="{Binding Title}">
                         <TextBlock Classes="body" Text="{Binding Title}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
                       </Button>
+                      <TextBlock x:Name="NoticeWorkflow" Classes="caption subtle" Text="{Binding Workflow}" IsVisible="{Binding HasWorkflow}" TextTrimming="CharacterEllipsis" />
                       <TextBlock Classes="caption subtle" Text="{Binding Reason}" IsVisible="{Binding HasReason}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                     <TextBlock Grid.Column="1" Classes="caption subtle" Text="{Binding Age}" VerticalAlignment="Center" Margin="8,0" />

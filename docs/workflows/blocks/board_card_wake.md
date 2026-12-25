@@ -32,6 +32,8 @@ The step takes `skip` in these cases:
 - A newer run of this workflow asks for the same pull request.
 - An earlier run of this workflow took `start` or `told` for the same commit.
 
+The line goes to the run's own agent while it is live. Only when no run's agent is live does it go to an agent that a person linked to the card.
+
 ## When nobody can be woken yet
 
 A red commit fires one event, so no second run comes for it. In these cases the step sleeps and asks again every 5 minutes. After 12 hours it takes `skip`.

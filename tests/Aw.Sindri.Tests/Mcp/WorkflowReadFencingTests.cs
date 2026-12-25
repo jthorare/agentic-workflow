@@ -178,6 +178,24 @@ public sealed class WorkflowReadFencingTests : IAsyncLifetime
         Assert.Contains(Leaves(viaTool), l => l.Path == "workflows[0].slug" && l.Text == "morning-check");
     }
 
+    [Fact(Timeout = 60_000), Trait("Lane", "integration")]
+    public async Task A_sessions_http_read_of_a_run_fences_what_the_tool_fences()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var mcp = await McpSession.Open(Host, repo: null, ct);
+
+        var viaTool = await mcp.Call("workflow_run_get", $"{{\"run\":\"{RunId(1)}\"}}", ct);
+        using var http = JsonDocument.Parse(await RequestCalls.Read(Host, $"/sindri/workflow-runs/{Uri.EscapeDataString(RunId(1))}", ItemScenarios.Session("alpha"), ct));
+
+        var read = new List<(string Path, string Text)>();
+        Walk(http.RootElement, string.Empty, read);
+        Assert.Equal(Fenced(Leaves(viaTool)), Fenced(read));
+        AssertEverywhereFenced(read);
+    }
+
+    private static List<string> Fenced(List<(string Path, string Text)> leaves) =>
+        [.. leaves.Where(l => l.Text.StartsWith(RunFence, StringComparison.Ordinal)).Select(l => l.Path).Order(StringComparer.Ordinal)];
+
     private static GraphSpec HostileSpec() =>
         new(Version: 1, Attack, Description: Attack, Concurrency: null,
             Resources: new GraphResources(new GraphDatabase(Attack), new GraphSandbox(Attack, Attack)),

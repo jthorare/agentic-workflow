@@ -26,6 +26,7 @@ internal static class SindriHostServiceCollectionExtensions
         .AddSingleton<Core.Missions.IMissionPlanReader, Missions.MissionPlanReader>()   // the packet rules live in Aw.Packets.Core; Features is at its project limit
         .AddSingleton<Projector>()
         .AddSingleton<Endpoints.IProjectFencing, Mcp.ProjectFencing>()   // a session's Projects answer is fenced like sindri_projects' (the fence is in Mcp; Endpoints cannot name it)
+        .AddSingleton<Endpoints.IRunFencing, Mcp.RunFencing>()   // and a run's outcome sentence
         .AddSingleton<Endpoints.IMemoryFencing, Mcp.MemoryFencing>()   // a session memory read is fenced like the memory tools answers
         .AddSingleton<Endpoints.ITodoFencing, Mcp.TodoFencing>()   // a session's todo text, a piped CLI's and the ledger's todo events are fenced (todo spec §4.4)
         .AddSingleton<Endpoints.ISessionFencing, Mcp.SessionFencing>()   // a session's titles are fenced like on the board
@@ -36,7 +37,7 @@ internal static class SindriHostServiceCollectionExtensions
         .AddSingleton<ScheduleInputs>()
         .AddScoped<Features.LinearConnection.ILinearKeyChecks>(static sp => new IndexSources.LinearKeyChecks(sp.GetRequiredService<Core.Profile.IProfileSource>(), sp.GetRequiredService<Context.Core.Facade.IContextEngine>(), IndexSources.LinearTeamReader.Create))   // Settings, Connections, Linear asks Linear about a pasted key
         .AddSingleton<Context.Core.Linear.ILinearReadCredential>(static sp => new IndexSources.LinearReadCredential(sp.GetRequiredService<Core.Connections.IConnectionCredentials>()))   // the Linear feed, viewer and lookups read with the connected Linear connection first (#2508)
-        .AddSingleton<Context.Core.Sync.IExternalRecordFeeds>(static sp => new IndexSources.GitHubRecordFeeds(sp.GetRequiredService<Core.Connections.IConnectionCredentials>(), sp.GetRequiredService<Core.Secrets.ISecretPointers>(), sp.GetRequiredService<Connectors.Core.GitHub.IGitHubConnectorFactory>(), IndexSources.GitHubReaders.Create))   // the GitHub feed `index sync` picks up through the record-feed catalog
+        .AddSingleton<Context.Core.Sync.IExternalRecordFeeds>(static sp => new IndexSources.GitHubRecordFeeds(sp.GetRequiredService<Core.Connections.IConnectionCredentials>(), sp.GetRequiredService<Core.Secrets.ISecretPointers>(), sp.GetRequiredService<Connectors.Core.GitHub.IGitHubConnectorFactory>(), IndexSources.GitHubReaders.Create, sp.GetRequiredService<Core.Forge.IRepoOrigins>()))   // the GitHub feed `index sync` picks up through the record-feed catalog
         .AddSingleton<Context.Core.Sync.IExternalRecordFeeds>(static sp => new IndexSources.SlackRecordFeeds(sp.GetRequiredService<Core.Connections.IConnectionCredentials>(), sp.GetRequiredService<Connectors.Core.Slack.ISlackConnectorFactory>(), IndexSources.SlackReaders.Create))   // the Slack feed, present only when the profile lists channels, a workspace and a token that resolves
         .AddMemoryEmbedder()   // memory's embedding port over the same pinned model (agent-first PR 13)
         .AddContextVectors()   // Context's query embedder and vector scan over Aw.Embeddings (owned-index spec §9.2)

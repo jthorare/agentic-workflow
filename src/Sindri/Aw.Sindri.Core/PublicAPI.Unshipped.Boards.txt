@@ -201,3 +201,4 @@ Aw.Sindri.Core.Launches.LaunchFacts.Steps(System.Collections.Generic.IEnumerable
 Aw.Sindri.Core.Launches.LaunchNames
 static Aw.Sindri.Core.Launches.LaunchNames.Named(Aw.Sindri.Core.Sessions.SessionRow! row, System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Launch.LaunchId, string!>! names) -> Aw.Sindri.Core.Sessions.SessionRow!
 static Aw.Sindri.Core.Launches.LaunchNames.Of(Aw.Sindri.Core.Views.IViewReader! views, Aw.Sindri.Core.Text.ITextScrubber! scrubber, System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Launch.LaunchId, Aw.Sindri.Core.Launch.LaunchStep!>! steps, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Launch.LaunchId, string!>!>
+static Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.MoreLines(string! refusal) -> string!

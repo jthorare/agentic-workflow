@@ -2,14 +2,12 @@ using System.Security.Cryptography;
 using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Handoff;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Core.Resources;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Core.Worktrees;
 using Temporalio.Exceptions;
@@ -22,20 +20,18 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// so a retry or a replay starts no second session.
 /// </summary>
 /// <param name="reading">Reads the run, the node's config and its prompt with every reference fenced as untrusted (#2447).</param>
-/// <param name="workflows">Where the workflow's declared resources are read from.</param>
+/// <param name="resources">Makes the workflow's declared resources exist before the session starts.</param>
 /// <param name="approved">The live profile: the repos and the default agent.</param>
 /// <param name="starting">Asks the launcher for the session and records the outcome.</param>
-/// <param name="provisioner">Makes the workflow's declared resources exist before the session starts; null on a build with none.</param>
 /// <param name="claims">Names the other worktree that already changes a Terraform root the launch's worktree changes (SND-WT-011); null skips the check.</param>
 /// <param name="launcher">Confirms the first session is stopped before a continuation starts; with none, no continuation starts.</param>
-internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStore workflows, IApprovedProfile approved, AgentLaunchStart starting, IResourceProvisioner? provisioner = null, ITerraformClaims? claims = null, ILauncher? launcher = null)
+/// <param name="cards">Puts a started session and its branch on the run's card (issue 6294); null links nothing.</param>
+internal sealed partial class AgentNodeLaunching(AgentNodeReading reading, GraphResourceEnsurer resources, IApprovedProfile approved, AgentLaunchStart starting, ITerraformClaims? claims = null, ILauncher? launcher = null, ICardAgentLinks? cards = null)
 {
     /// <summary>The agent that continues a node run another agent started: Codex after Claude Code, else Claude Code.</summary>
     /// <param name="from">The agent that ran first.</param>
     /// <returns>The other agent's id.</returns>
     internal static string PivotAgent(string? from) => string.Equals(from, "claude-code", StringComparison.Ordinal) ? "codex" : "claude-code";
-
-    private readonly GraphResourceEnsurer _resources = new(provisioner, workflows);
 
     /// <summary>Launches the node run's session.</summary>
     /// <param name="node">The node run.</param>
@@ -101,7 +97,8 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
         }
 
         // why: idempotent; the workflow's database and disk folders and its declared sandbox size reach the session's plan (#2532), made after the ended check so a retry never fails on them
-        var launched = await starting.Start(request, ct => _resources.Ensure(row.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
+        var launched = await starting.Start(request, ct => resources.Ensure(row.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
+        await PutOnCard(row, OnCard(launched, request, placed.Value, node, row), cancellationToken).ConfigureAwait(false);
         return new AgentNodeLaunched(launched, input.Text, run.Timeout, InputCut: input.Cut) { Branch = continued?.Origin.WorkBranch };
     }
 
@@ -111,8 +108,8 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
     /// <param name="session">The ended session to resume.</param>
     /// <param name="line">What the agent is told.</param>
     /// <param name="cancellationToken">Cancels the launch.</param>
-    /// <returns>The launch's outcome.</returns>
-    public async Task<AgentLaunched> Resume(AgentNodeRef node, LaunchId launch, SessionId session, string line, CancellationToken cancellationToken)
+    /// <returns>The launch's outcome, and what its card is to link. The caller links it: it may hold the card's lock here.</returns>
+    public async Task<AgentResumed> Resume(AgentNodeRef node, LaunchId launch, SessionId session, string line, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(node);
         var read = await reading.Read(node, cancellationToken).ConfigureAwait(false);
@@ -121,7 +118,7 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
         var placed = run.IsError ? run.Error : await Place(run.Value, read.Run, cancellationToken).ConfigureAwait(false);
         if (placed.IsError)
         {
-            return new AgentLaunched(Worktree: null, StartHead: null, new AgentLaunchFailure(AgentLaunchFailureKind.StepFailed, placed.Error.Code, placed.Error.Message));
+            return new AgentResumed(new AgentLaunched(Worktree: null, StartHead: null, new AgentLaunchFailure(AgentLaunchFailureKind.StepFailed, placed.Error.Code, placed.Error.Message)), OnCard: null);
         }
 
         var request = BuildRequest(read, node, NodeRunAddress.Of(node.Run, node.Node, node.ItemIndex), run.Value, placed.Value);
@@ -133,7 +130,8 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
             Step = request.Step is { } step ? step with { Brief = line } : null,
             Task = request.Task is { } task ? task with { Brief = line } : null,
         };
-        return await starting.Start(request, ct => _resources.Ensure(read.Run.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
+        var resumed = await starting.Start(request, ct => resources.Ensure(read.Run.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
+        return new AgentResumed(resumed, OnCard(resumed, request, placed.Value, node, read.Run));
     }
 
     // why: one agent per step. The close already stopped the earlier session, but it only logs a failed stop; this asks again and starts nothing unless every host confirms it.
@@ -215,8 +213,12 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
             return agent.IsError ? agent.Error : readOnly.Error;
         }
 
-        return new Placed(new AgentStepTarget(row.ItemId ?? ItemOf(row.Id.Value), agent.Value, path, RepoName.TryFrom(config.Repo, out var repo) ? repo : null), readOnly.Value, RepoAllowsPush(profile, config.Repo));
+        var target = new AgentStepTarget(row.ItemId ?? ItemOf(row.Id.Value), agent.Value, path, RepoName.TryFrom(config.Repo, out var repo) ? repo : null) { RepoRules = RulesOf(profile, config.Repo) };
+        return new Placed(target, readOnly.Value, RepoAllowsPush(profile, config.Repo));
     }
+
+    private static string? RulesOf(SindriProfile? profile, string name) =>
+        profile?.Repos?.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.Ordinal))?.Workflow?.AgentRules;
 
     private static bool RepoAllowsPush(SindriProfile? profile, string repo) =>
         profile?.Sandbox?.Repos?.TryGetValue(repo, out var repoSettings) == true && repoSettings.AllowPush == true;
