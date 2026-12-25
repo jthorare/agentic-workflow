@@ -188,7 +188,7 @@ internal static partial class Labels
         "SND-LINEAR-004" => "Linear refused the write key. Make a new one with write permission.",
         "SND-LINEAR-005" => $"No issue {key} in your teams (deleted, moved, or not synced yet).",
         "SND-LINEAR-010" => "Couldn't reach Linear, so nothing was changed. Try again.",
-        _ => error.Message,
+        _ => UntrustedText.Line(error.Message),
     };
 
     /// <summary>The banner for a refused Retry. The first send may have landed, so no text here says that nothing changed.</summary>
