@@ -191,7 +191,8 @@ internal sealed class HomeViewModel : ObservableObject
         Tell();
     }
 
-    private void Redraw()
+    /// <summary>Tells the view to read the link's words again.</summary>
+    internal void Redraw()
     {
         foreach (var name in (string[])[nameof(IsLive), nameof(Banner), nameof(BannerTone), nameof(CanRetry), nameof(OffersRetry), nameof(RetryLabel), nameof(IsTrying)])
         {
