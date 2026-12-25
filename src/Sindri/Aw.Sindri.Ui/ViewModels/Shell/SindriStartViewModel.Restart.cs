@@ -9,7 +9,8 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 internal sealed partial class SindriStartViewModel
 {
     private static readonly TimeSpan StopPoll = TimeSpan.FromMilliseconds(200);
-    private int? _stuckPid;
+    private static readonly TimeSpan StuckPoll = TimeSpan.FromSeconds(1);
+    private (int Pid, DateTimeOffset? StartedAt)? _stuck;
 
     /// <summary>The command that ends an old Sindri that does not end by itself, or empty. The app ends no process.</summary>
     public string StuckCommand { get; private set => Set(ref field, value); } = string.Empty;
@@ -22,7 +23,7 @@ internal sealed partial class SindriStartViewModel
 
     /// <summary>Copies <see cref="StuckCommand"/>.</summary>
     /// <returns>A task that completes once the clipboard answered.</returns>
-    public Task CopyStuck() => StuckCopy?.Run(StuckCommand, CancellationToken.None) ?? Task.CompletedTask;
+    public Task CopyStuck() => CheckStuck() && StuckCopy is { } copy ? copy.Run(StuckCommand, CancellationToken.None) : Task.CompletedTask;
 
     /// <summary>True while a restart is in flight.</summary>
     public bool IsRestarting { get; private set => Set(ref field, value); }
@@ -65,57 +66,91 @@ internal sealed partial class SindriStartViewModel
         _launch = 0;
         ClearStuck();
         Show(StartStage.Starting, Labels.RestartingSindri, string.Empty, string.Empty);
-        if (await Gone(running, pid).ConfigureAwait(true))
+        var old = (Pid: pid, StartedAt: running.StartedAt(pid));
+        if (await Gone(running, old.Pid, old.StartedAt).ConfigureAwait(true))
         {
             running.Release();
             Start();
             return;
         }
 
-        _stuckPid = pid;
-        ShowStuck(pid);
+        _stuck = old;
+        ShowStuck();
+        _ = WatchStuck(old);
     }
 
     // Retry while the old process still runs says so again; once it has ended the stuck state goes and the start goes on.
     private bool StillStuck()
     {
-        if (_stuckPid is not { } pid)
+        if (!CheckStuck())
         {
             return false;
         }
 
-        if (starter is not null && starter.IsRunning(pid))
+        ShowStuck();
+        return true;
+    }
+
+    // True while the old process still runs. Once it has ended, the command that names its id goes: the id is free for another process.
+    private bool CheckStuck()
+    {
+        if (_stuck is not { } old)
         {
-            ShowStuck(pid);
+            return false;
+        }
+
+        if (starter is not null && starter.IsRunning(old.Pid, old.StartedAt))
+        {
             return true;
         }
 
         ClearStuck();
+        starter?.Release();
+        if (Stage == StartStage.DidntStart)
+        {
+            RestartProblem = Labels.OldEnded;
+            Show(StartStage.DidntStart, Labels.OldEnded, string.Empty, Labels.Retry);
+        }
+
         return false;
     }
 
-    private void ShowStuck(int pid)
+    private async Task WatchStuck((int Pid, DateTimeOffset? StartedAt) old)
     {
-        RestartProblem = Labels.StillStopping(pid);
-        StuckCommand = Labels.EndProcess(pid);
-        StuckCopy ??= clipboard is null ? null : new CopyAction(clipboard, clock, Labels.Copy + " " + StuckCommand);
+        while (_stuck == old && CheckStuck())
+        {
+            await Task.Delay(StuckPoll, clock).ConfigureAwait(true);
+        }
+    }
+
+    // Without a start time the id can't be checked against reuse, so no command is offered.
+    private void ShowStuck()
+    {
+        if (_stuck is not { } old)
+        {
+            return;
+        }
+
+        RestartProblem = Labels.StillStopping(old.Pid);
+        StuckCommand = old.StartedAt is null ? string.Empty : Labels.EndProcess(old.Pid);
+        StuckCopy ??= clipboard is null || StuckCommand.Length == 0 ? null : new CopyAction(clipboard, clock, Labels.Copy + " " + StuckCommand);
         OnChanged(nameof(IsStuck));
         Show(StartStage.DidntStart, RestartProblem, string.Empty, Labels.Retry);
     }
 
     private void ClearStuck()
     {
-        _stuckPid = null;
+        _stuck = null;
         StuckCommand = string.Empty;
         StuckCopy = null;
         OnChanged(nameof(IsStuck));
     }
 
     // The old serve holds its lease until its process ends: a start before that is refused. True once it ended, false after Wait.
-    private async Task<bool> Gone(ISindriStarter running, int pid)
+    private async Task<bool> Gone(ISindriStarter running, int pid, DateTimeOffset? startedAt)
     {
         var until = clock.GetUtcNow() + Wait;
-        while (running.IsRunning(pid))
+        while (running.IsRunning(pid, startedAt))
         {
             if (clock.GetUtcNow() >= until)
             {

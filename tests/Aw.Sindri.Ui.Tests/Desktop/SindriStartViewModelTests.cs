@@ -320,6 +320,45 @@ public sealed class SindriStartViewModelTests : IDisposable
         Assert.Equal((1, StartStage.Starting, false), (starter.Starts, model.Stage, model.IsStuck));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_command_goes_once_its_id_no_longer_names_the_old_process(bool reused)
+    {
+        var clock = new FakeTimeProvider();
+        var starter = new FakeStarter { Running = true };
+        var clipboard = new FakeClipboard();
+        var model = new SindriStartViewModel(starter, clock, clipboard: clipboard);
+        var restart = model.Restart(() => Task.FromResult<Result<StopAcceptedView>>(new StopAcceptedView(4242, 1, 2)));
+        clock.Advance(TimeSpan.FromSeconds(31));
+        await restart;
+
+        if (reused)
+        {
+            starter.Started = DateTimeOffset.UnixEpoch.AddHours(1);
+        }
+        else
+        {
+            starter.Running = false;
+        }
+
+        await model.CopyStuck();
+
+        Assert.Equal((null, string.Empty, "The old Sindri has ended. Press Retry."), (clipboard.Text, model.StuckCommand, model.Message));
+    }
+
+    [Fact]
+    public async Task No_command_is_offered_when_the_old_process_start_time_cannot_be_read()
+    {
+        var clock = new FakeTimeProvider();
+        var model = new SindriStartViewModel(new FakeStarter { Running = true, Started = null }, clock, clipboard: new FakeClipboard());
+        var restart = model.Restart(() => Task.FromResult<Result<StopAcceptedView>>(new StopAcceptedView(4242, 1, 2)));
+        clock.Advance(TimeSpan.FromSeconds(31));
+        await restart;
+
+        Assert.Equal((StartStage.DidntStart, false, null, "Retry"), (model.Stage, model.IsStuck, model.StuckCopy, model.Primary));
+    }
+
     private sealed class FakeStarter : ISindriStarter
     {
         public event EventHandler<SindriExitedEventArgs>? Exited;
@@ -342,7 +381,11 @@ public sealed class SindriStartViewModelTests : IDisposable
 
         public bool Running { get; set; }
 
-        public bool IsRunning(int pid) => Running;
+        public DateTimeOffset? Started { get; set; } = DateTimeOffset.UnixEpoch;
+
+        public DateTimeOffset? StartedAt(int pid) => Running ? Started : null;
+
+        public bool IsRunning(int pid, DateTimeOffset? startedAt) => Running && (startedAt is null || startedAt == Started);
 
         public string LogPath => "/logs/serve.log";
 
