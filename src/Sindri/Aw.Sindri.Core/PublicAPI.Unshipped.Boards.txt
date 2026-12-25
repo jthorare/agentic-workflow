@@ -835,3 +835,5 @@ Aw.Sindri.Core.Canvases.ICanvasStore.List(Aw.Sindri.Core.Ids.BoardId board, Aw.S
 Aw.Sindri.Core.Canvases.ICanvasStore.Mark(Aw.Sindri.Core.Ids.CanvasId id, bool marked, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Canvases.CanvasPage!>!>
 Aw.Sindri.Core.Canvases.ICanvasStore.Remove(Aw.Sindri.Core.Ids.CanvasId id, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Canvases.CanvasPage!>!>
 Aw.Sindri.Core.Canvases.ICanvasStore.Save(Aw.Sindri.Core.Canvases.CanvasPage! page, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Canvases.CanvasPage!>!>
+static readonly Aw.Sindri.Core.SindriErrors.MateAskNotFound -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.MateAskRefused -> Aw.Kernel.ErrorDefinition!

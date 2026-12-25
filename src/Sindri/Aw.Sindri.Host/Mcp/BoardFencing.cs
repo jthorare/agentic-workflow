@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Features.Mate;
 using Aw.Sindri.Host.Endpoints;
 
 namespace Aw.Sindri.Host.Mcp;
@@ -32,4 +33,6 @@ internal sealed class BoardFencing(JsonSerializerOptions json) : IBoardFencing
     public IResult BoardSettings(BoardSettingsResponse settings) => McpFencing.JsonResult(settings, json, FencePlan.BoardCreated);
 
     public IResult BoardArchived(ArchiveBoardResponse archived) => McpFencing.JsonResult(archived, json, FencePlan.BoardCreated);
+
+    public IResult MateAsk(MateAskView ask) => McpFencing.JsonResult(ask, json, FencePlan.MateAsk);
 }

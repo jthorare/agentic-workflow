@@ -20,7 +20,7 @@ namespace Aw.Sindri.Host.Mcp;
 internal static class McpToolTable
 {
     private static readonly IReadOnlyList<Tool> _tools = [ContextTools.QueryTool, ContextTools.SourcesTool, ContextTools.LensesTool, ConceptTools.Tool, PageTools.Tool, GraphTools.NodeTool, GraphTools.NeighborsTool,
-        SindriTools.StatusTool, SindriTools.QueueTool, SindriTools.ItemTool, SindriTools.TimelineTool, SindriTools.PendingDecisionsTool, SindriTools.JobTool, SindriTools.ProjectsTool, SindriTools.RequestTool, SindriTools.HandoffTool, SindriTools.TodosTool, SindriTools.TodoTool, .. BoardTools.All, .. ConnectionTools.All, .. MemoryTools.All, .. WorkflowReadTools.All, .. WorkflowTools.All, WorkflowAnswerTool.Tool, WorkflowWaitTool.Tool, BindAgentTool.Tool, .. ResourceTools.All, .. WorktreeTools.All, PrWaitTool.Tool, .. AgentTools.All, .. ToolkitTools.Management];
+        SindriTools.StatusTool, SindriTools.QueueTool, SindriTools.ItemTool, SindriTools.TimelineTool, SindriTools.PendingDecisionsTool, SindriTools.JobTool, SindriTools.ProjectsTool, SindriTools.RequestTool, SindriTools.HandoffTool, SindriTools.TodosTool, SindriTools.TodoTool, .. BoardTools.All, .. MateTools.All, .. ConnectionTools.All, .. MemoryTools.All, .. WorkflowReadTools.All, .. WorkflowTools.All, WorkflowAnswerTool.Tool, WorkflowWaitTool.Tool, BindAgentTool.Tool, .. ResourceTools.All, .. WorktreeTools.All, PrWaitTool.Tool, .. AgentTools.All, .. ToolkitTools.Management];
 
     // why: the context and graph tools read one repo's map and the worktree_* tools act on one repo's worktrees (D13); the sindri_* tools answer for every repo, as the same call does for a human
     private static readonly FrozenSet<string> _repoScoped = FrozenSet.Create(StringComparer.Ordinal,
@@ -120,6 +120,7 @@ internal static class McpToolTable
     {
         PrWaitTool.Name => PrWaitTool.Call(services, call.Arguments, cancellationToken),
         WorkflowWaitTool.Name => WorkflowWaitTool.Call(services, call.Arguments, cancellationToken),
+        MateTools.Ask or MateTools.AskGet or MateTools.AskAnswer => MateTools.Call(call.Name, services, call.Arguments, cancellationToken),
         _ => Dispatch(services, call, cancellationToken),
     };
 
