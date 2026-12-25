@@ -66,7 +66,8 @@ public sealed class CardReplyWaitingTests : IDisposable
 
         await _talk.Send.Run();
 
-        Assert.Equal((string.Empty, (string?)null), (_talk.Draft, _talk.Note));
+        Assert.Empty(_talk.Draft);
+        Assert.Null(_talk.Note);
         Assert.Equal([Held], _talk.Waiting);
     }
 
@@ -113,7 +114,8 @@ public sealed class CardReplyWaitingTests : IDisposable
         await _talk.Send.Run();
 
         Assert.Equal(IdOf(0), IdOf(1));
-        Assert.Equal((string.Empty, (string?)null), (_talk.Draft, _talk.Note));
+        Assert.Empty(_talk.Draft);
+        Assert.Null(_talk.Note);
         Assert.Equal([Held], _talk.Waiting);
     }
 
@@ -126,7 +128,8 @@ public sealed class CardReplyWaitingTests : IDisposable
         Says(Waits(IdOf(0)));
         await _talk.Read();
 
-        Assert.Equal((string.Empty, (string?)null), (_talk.Draft, _talk.Note));
+        Assert.Empty(_talk.Draft);
+        Assert.Null(_talk.Note);
         Assert.Equal([Held], _talk.Waiting);
     }
 
