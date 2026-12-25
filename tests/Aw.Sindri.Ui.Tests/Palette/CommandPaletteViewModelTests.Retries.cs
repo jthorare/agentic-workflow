@@ -10,7 +10,7 @@ public sealed partial class CommandPaletteViewModelTests
     private PaletteEntry SelectRebuild()
     {
         _palette.Open();
-        for (var i = 0; i < 200 && _palette.Selected?.Id != "RebuildViews"; i++)
+        for (var i = 0; i < _palette.Entries.Count && _palette.Selected?.Id != "RebuildViews"; i++)
         {
             _palette.Move(1);
         }
