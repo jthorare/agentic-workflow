@@ -88,7 +88,7 @@ public sealed class NeedsYouHomeActionNoteTests : IDisposable
         var list = Golden<NeedsYouList>("needs-you", "fixture");
         var catalog = Golden<CommandList>("commands", "catalog");
         var failure = list.Rows.Single(r => r.Kind == NeedsYouKinds.Failure);
-        return (NeedsYouMapper.Map(list with { Rows = [failure] }, catalog, decisions: null, new HomeCounts(0, 0, 0)), failure.Subject!.Id);
+        return (NeedsYouMapper.Map(list with { Rows = [failure] }, catalog, new HomeCounts(0, 0, 0)), failure.Subject!.Id);
     }
 
     private static Button ActionButton(NeedsYouRow row, string catalogId) =>

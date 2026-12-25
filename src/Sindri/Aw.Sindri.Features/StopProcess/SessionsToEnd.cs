@@ -18,16 +18,41 @@ internal sealed class SessionsToEnd(IViewReader reader, IApprovedProfile profile
     /// <param name="agents">True when the stop asked for the agents to end.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The launches, in no set order. With no readable view: every tracked launch when all of them end, otherwise none (a sandboxed session then goes on until the next start finds it).</returns>
-    public async ValueTask<IReadOnlyCollection<LaunchId>> For(bool agents, CancellationToken cancellationToken)
+    public async ValueTask<IReadOnlyCollection<LaunchId>> For(bool agents, CancellationToken cancellationToken) => (await Pick(agents, cancellationToken).ConfigureAwait(false)).Launches;
+
+    /// <summary>The launches this stop ends, and whether it ends every session of this home.</summary>
+    /// <param name="agents">True when the stop asked for the agents to end.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The launches the view shows, and Every when the stop ends all: then the launcher adds what no view shows yet.</returns>
+    public async ValueTask<(IReadOnlyCollection<LaunchId> Launches, bool Every)> Pick(bool agents, CancellationToken cancellationToken)
     {
         var profile = await profiles.Latest(cancellationToken).ConfigureAwait(false);
         var keep = profile.IsSuccess ? profile.Value?.Profile.Launch?.KeepOnStop : null;   // a profile that can't be read keeps the sessions: their wraps' lease bounds them
         var rows = await reader.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
+        var every = agents || keep == false;
         if (rows.IsError)
         {
-            return agents || keep == false ? liveness.Active() : [];
+            return (every ? liveness.Active() : [], every);
         }
 
-        return [.. rows.Value.Where(row => LaunchRules.EndsOnStop(row, agents, keep)).Select(static row => row.Id)];
+        return ([.. rows.Value.Where(row => LaunchRules.EndsOnStop(row, agents, keep)).Select(static row => row.Id)], every);
+    }
+
+    /// <summary>Ends the sessions this stop ends.</summary>
+    /// <param name="agents">True when the stop asked for the agents to end.</param>
+    /// <param name="launches">Ends them.</param>
+    /// <param name="cancellationToken">Cancels the stops.</param>
+    /// <returns>When the stop ends every session: the launches whose session is still there. Otherwise empty.</returns>
+    public async ValueTask<IReadOnlyList<(LaunchId Launch, bool Running)>> End(bool agents, ILaunchShutdown launches, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(launches);
+        var (which, every) = await Pick(agents, cancellationToken).ConfigureAwait(false);
+        if (every)
+        {
+            return await launches.StopEvery(which, cancellationToken).ConfigureAwait(false);
+        }
+
+        _ = which.Count == 0 ? 0 : await launches.StopAll(which, cancellationToken).ConfigureAwait(false);
+        return [];
     }
 }

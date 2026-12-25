@@ -39,9 +39,9 @@ internal sealed class BesideOrUnder : Panel
         }
 
         var side = buttons.DesiredSize.Width;
-        var room = availableSize.Width - side - Spacing - words.Margin.Left - words.Margin.Right;
+        var room = availableSize.Width - _end - side - Spacing - words.Margin.Left - words.Margin.Right;
         _under = side > 0 && words.IsVisible && !string.IsNullOrEmpty(words.Text) && room < Math.Max(LongestWord(words, words.Text), LeastEms * words.FontSize);
-        words.Measure(availableSize.WithWidth(_under || side <= 0 ? availableSize.Width : Math.Max(0, availableSize.Width - side - Spacing)));
+        words.Measure(availableSize.WithWidth(_under || side <= 0 ? availableSize.Width : Math.Max(0, availableSize.Width - _end - side - Spacing)));
         var (first, second) = (words.DesiredSize, buttons.DesiredSize);
         return _under
             ? new Size(Math.Max(first.Width, second.Width), first.Height + Spacing + second.Height)

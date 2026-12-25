@@ -194,11 +194,10 @@ internal static class ServeCommand
         {
             using (app.Services.GetRequiredService<ICallerContextAccessor>().EnterService("host"))
             {
-                var which = await Ending(app, bound.Token).ConfigureAwait(false);
-                var ended = which.Count == 0 ? 0 : await app.Services.GetRequiredService<ILaunchShutdown>().StopAll(which, bound.Token).ConfigureAwait(false);
-                if (ended > 0)
+                var left = await End(app, bound.Token).ConfigureAwait(false);
+                if (left.Count > 0)
                 {
-                    await Console.Error.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"sindri: ended {ended} launched session(s) on stop")).ConfigureAwait(false);
+                    await Console.Error.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"sindri: {left.Count} launched session(s) could not be ended on stop: {string.Join(", ", left.Select(static l => l.Launch))}")).ConfigureAwait(false);
                 }
             }
         }
@@ -208,12 +207,12 @@ internal static class ServeCommand
         }
     }
 
-    private static async Task<IReadOnlyCollection<LaunchId>> Ending(WebApplication app, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<(LaunchId Launch, bool Running)>> End(WebApplication app, CancellationToken cancellationToken)
     {
         var scope = app.Services.CreateAsyncScope();
         await using (scope.ConfigureAwait(false))
         {
-            return await scope.ServiceProvider.GetRequiredService<SessionsToEnd>().For(agents: false, cancellationToken).ConfigureAwait(false);
+            return await scope.ServiceProvider.GetRequiredService<SessionsToEnd>().End(agents: false, app.Services.GetRequiredService<ILaunchShutdown>(), cancellationToken).ConfigureAwait(false);
         }
     }
 

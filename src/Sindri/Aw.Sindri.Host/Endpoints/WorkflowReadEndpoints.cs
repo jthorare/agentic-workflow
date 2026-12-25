@@ -42,10 +42,22 @@ internal static class WorkflowReadEndpoints
             var parsed = Show(slug, revision);
             return parsed.IsError ? ((Result<GetWorkflowResponse>)parsed.Error).ToHttpResult() : (await service.Handle(parsed.Value, ct).ConfigureAwait(false)).ToHttpResult();
         });
-        _ = group.MapGet("/workflows/{slug}/runs", static async (string slug, HttpRequest http, IService<ListWorkflowRunsRequest, ListWorkflowRunsResponse> service, CancellationToken ct) =>
+        return group.MapRunReads();
+    }
+
+    // The run list and one run: a session reads both with their free text fenced.
+    private static RouteGroupBuilder MapRunReads(this RouteGroupBuilder group)
+    {
+        _ = group.MapGet("/workflows/{slug}/runs", static async (string slug, HttpRequest http, IService<ListWorkflowRunsRequest, ListWorkflowRunsResponse> service, ICallerContextAccessor callers, IRunFencing fencing, CancellationToken ct) =>
         {
             var request = RunsPage(slug, http.Query);   // offset and limit (#3305), and the filter (#4334; #4466: a repeated ?status= adds to the list, like a comma list)
-            return request.IsError ? ((Result<ListWorkflowRunsResponse>)request.Error).ToHttpResult() : (await service.Handle(request.Value, ct).ConfigureAwait(false)).ToHttpResult();
+            if (request.IsError)
+            {
+                return ((Result<ListWorkflowRunsResponse>)request.Error).ToHttpResult();
+            }
+
+            var answer = await service.Handle(request.Value, ct).ConfigureAwait(false);
+            return answer.IsError || callers.Current?.Class != CallerClass.Session ? answer.ToHttpResult() : fencing.Runs(answer.Value);
         });
         _ = group.MapGet("/workflow-runs/{run}", static async (string run, IService<GetWorkflowRunRequest, GetWorkflowRunResponse> service, ICallerContextAccessor callers, IRunFencing fencing, CancellationToken ct) =>
         {

@@ -18,12 +18,12 @@ internal sealed partial class ServeWork(TemporalRuntime temporal, SessionsToEnd 
     /// held, or no end can be recorded and the sessions read as live until the silence sweep calls them lost. The worker stops first, so no workflow takes the next node on an end it sees here; the next serve reads the ends.
     /// </summary>
     /// <param name="agents">True ends every session (<c lang="bash">sindri stop --agents</c>).</param>
-    /// <returns>When the sessions ended, or their 20 seconds ran out.</returns>
-    public async ValueTask EndSessions(bool agents)
+    /// <returns>The launches that nobody saw end after a stop of all of them (still there, or the host could not be asked), and whether the 20 seconds ran out or the stop threw before that was known.</returns>
+    public async ValueTask<(IReadOnlyList<(LaunchId Launch, bool Running)> Left, bool Unconfirmed)> EndSessions(bool agents)
     {
         if (launches is null)
         {
-            return;
+            return ([], false);
         }
 
         temporal.StopWorker();
@@ -31,15 +31,11 @@ internal sealed partial class ServeWork(TemporalRuntime temporal, SessionsToEnd 
         using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         try
         {
-            var which = await ending.For(agents, bound.Token).ConfigureAwait(false);
-            if (which.Count > 0)
-            {
-                _ = await launches.StopAll(which, bound.Token).ConfigureAwait(false);
-            }
+            return (await ending.End(agents, launches, bound.Token).ConfigureAwait(false), false);
         }
         catch (OperationCanceledException)
         {
-            // overran: the rest stay live and the next serve's sweep ends the dead ones as lost
+            return ([], true);   // overran: the rest stay live and the next serve's sweep ends the dead ones as lost
         }
         catch (Exception e) when (e is not OperationCanceledException)   // boundary: the worker is stopped already, so the stop has to go on and release the lease whatever this threw
         {
@@ -47,6 +43,8 @@ internal sealed partial class ServeWork(TemporalRuntime temporal, SessionsToEnd 
             {
                 EndFailed(log, e.GetType().Name, e.Message);
             }
+
+            return ([], true);
         }
     }
 
