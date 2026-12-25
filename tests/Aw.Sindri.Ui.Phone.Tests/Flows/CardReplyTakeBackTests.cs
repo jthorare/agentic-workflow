@@ -407,6 +407,7 @@ public sealed class CardReplyTakeBackTests : IDisposable
         Refuses("SND-WAKE-013");
         Says(Ready);
         await _talk.Read();
+        await _talk.Read();   // the first read after that answer starts the wait
     }
 
     private static async Task<CardTalk> Picked(BoardsViewModel tab, string card)
