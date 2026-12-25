@@ -95,6 +95,7 @@ internal static class SindriHostServiceCollectionExtensions
         .AddHostedService<ToolkitAdoptionHost>()
         .AddHostedService<GraphRunRecoveryHost>()
         .AddHostedService<WorkflowResumeRecoveryHost>()
+        .AddHostedService<WaitingNoticeHost>()   // tells the owner about rows that have waited 20 s (#3026)
         .AddHostedService<InboxTriageDispatchHost>()   // the queued triage dispatches and their waits run here, off the request that posted the question (Boards PR 7)
         .AddHostedService<RunItemRepairHost>()
         .AddHostedService<CardWakeDeliveryHost>()   // waiting card messages (issue 6030)

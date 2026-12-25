@@ -1,4 +1,50 @@
 #nullable enable
+Aw.Sindri.Core.Profile.NotificationSettings
+Aw.Sindri.Core.Profile.NotificationSettings.<Clone>$() -> Aw.Sindri.Core.Profile.NotificationSettings!
+Aw.Sindri.Core.Profile.NotificationSettings.Banners.get -> bool?
+Aw.Sindri.Core.Profile.NotificationSettings.Banners.init -> void
+Aw.Sindri.Core.Profile.NotificationSettings.Deconstruct(out bool? Banners) -> void
+Aw.Sindri.Core.Profile.NotificationSettings.Equals(Aw.Sindri.Core.Profile.NotificationSettings? other) -> bool
+Aw.Sindri.Core.Profile.NotificationSettings.NotificationSettings(bool? Banners = null) -> void
+Aw.Sindri.Core.Profile.SindriProfile.Notifications.get -> Aw.Sindri.Core.Profile.NotificationSettings?
+Aw.Sindri.Core.Profile.SindriProfile.Notifications.init -> void
+Aw.Sindri.Core.WaitingNotices.IWaitingMarks
+Aw.Sindri.Core.WaitingNotices.IWaitingMarks.Claim(System.Collections.Generic.IReadOnlyList<string!>! marks, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<string!>!>!>
+Aw.Sindri.Core.WaitingNotices.IWaitingTeller
+Aw.Sindri.Core.WaitingNotices.IWaitingTeller.Tell(Aw.Sindri.Core.WaitingNotices.WaitingBatch! batch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Core.WaitingNotices.WaitingBatch
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.<Clone>$() -> Aw.Sindri.Core.WaitingNotices.WaitingBatch!
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.At.init -> void
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.Boards.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.Boards.init -> void
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.Count.get -> int
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.Count.init -> void
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.Deconstruct(out string! Identity, out int Count, out System.Collections.Generic.IReadOnlyList<string!>! Boards, out int Unboarded, out string! DeepLink, out System.DateTimeOffset At) -> void
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.DeepLink.get -> string!
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.DeepLink.init -> void
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.Equals(Aw.Sindri.Core.WaitingNotices.WaitingBatch? other) -> bool
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.Identity.get -> string!
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.Identity.init -> void
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.Unboarded.get -> int
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.Unboarded.init -> void
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.WaitingBatch(string! Identity, int Count, System.Collections.Generic.IReadOnlyList<string!>! Boards, int Unboarded, string! DeepLink, System.DateTimeOffset At) -> void
+Aw.Sindri.Core.WaitingNotices.WaitingRule
+const Aw.Sindri.Core.Profile.NotificationSettings.BannersKey = "notifications.banners" -> string!
+override Aw.Sindri.Core.Profile.NotificationSettings.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Profile.NotificationSettings.GetHashCode() -> int
+override Aw.Sindri.Core.Profile.NotificationSettings.ToString() -> string!
+override Aw.Sindri.Core.WaitingNotices.WaitingBatch.Equals(object? obj) -> bool
+override Aw.Sindri.Core.WaitingNotices.WaitingBatch.GetHashCode() -> int
+override Aw.Sindri.Core.WaitingNotices.WaitingBatch.ToString() -> string!
+static Aw.Sindri.Core.Profile.NotificationSettings.ShowsBanners(Aw.Sindri.Core.Profile.NotificationSettings? settings) -> bool
+static Aw.Sindri.Core.Profile.NotificationSettings.operator !=(Aw.Sindri.Core.Profile.NotificationSettings? left, Aw.Sindri.Core.Profile.NotificationSettings? right) -> bool
+static Aw.Sindri.Core.Profile.NotificationSettings.operator ==(Aw.Sindri.Core.Profile.NotificationSettings? left, Aw.Sindri.Core.Profile.NotificationSettings? right) -> bool
+static Aw.Sindri.Core.WaitingNotices.WaitingBatch.operator !=(Aw.Sindri.Core.WaitingNotices.WaitingBatch? left, Aw.Sindri.Core.WaitingNotices.WaitingBatch? right) -> bool
+static Aw.Sindri.Core.WaitingNotices.WaitingBatch.operator ==(Aw.Sindri.Core.WaitingNotices.WaitingBatch? left, Aw.Sindri.Core.WaitingNotices.WaitingBatch? right) -> bool
+static Aw.Sindri.Core.WaitingNotices.WaitingRule.Delay.get -> System.TimeSpan
+static Aw.Sindri.Core.WaitingNotices.WaitingRule.Due(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.NeedsYou.NeedsYouRow!>! rows, System.DateTimeOffset now) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.NeedsYou.NeedsYouRow!>!
+static Aw.Sindri.Core.WaitingNotices.WaitingRule.Mark(Aw.Sindri.Core.NeedsYou.NeedsYouRow! row) -> string!
 Aw.Sindri.Core.Boards.CardFacts
 Aw.Sindri.Core.Boards.CardFacts.<Clone>$() -> Aw.Sindri.Core.Boards.CardFacts!
 Aw.Sindri.Core.Boards.CardFacts.Asking.get -> bool
