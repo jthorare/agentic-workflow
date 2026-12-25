@@ -66,6 +66,9 @@
 set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO=$(dirname "$HERE") GITHUB="" STATE_ISSUE=6031
+# affected: the test projects a change can reach
+# shellcheck source=ci/affected-tests.sh
+. "$HERE/ci/affected-tests.sh"
 MIN_FREE_GB=10
 STATE_DIR=${AW_STATE_DIR:-$HOME/.agentic-workflow}
 W=$STATE_DIR/main-watch
@@ -509,43 +512,6 @@ script_part() {
   echo "${failed:-(the run ended with $rc)}"
   # the leak check only prints its finding when a suite failed too: it must not pass with that suite's second run
   ! grep -q '^tmp-leak-check:' "$out/$name.log" || echo "(left temp files)"
-}
-
-# The test projects that the changes between two commits can reach, one directory a line. The tree stands at the newer one.
-affected() { # base head
-  local file all="" changed=" " d
-  while IFS= read -r file; do
-    case "$file" in
-      Directory.* | global.json | nuget.config | .editorconfig | BannedSymbols* | *.slnx | tests/fixtures/* | tests/*.props | src/*.props) all=1 ;;
-      src/* | tests/*)
-        d=$(dirname "$file")
-        while [ "$d" != . ] && ! compgen -G "$TREE/$d/*.csproj" > /dev/null; do d=$(dirname "$d"); done
-        if [ "$d" = . ]; then all=1; else changed="$changed$d "; fi ;;
-    esac
-  done < <(git -C "$TREE" diff --name-only "$1" "$2")
-  local t
-  for t in "$TREE"/tests/*.Tests; do
-    [ -d "$t" ] || continue
-    t=${t#"$TREE"/}
-    if [ -n "$all" ] || reaches "$t" "$changed"; then echo "$t"; fi
-  done
-}
-reaches() { # project dir, " changed dirs ": it, or one it references, changed
-  local queue=("$1") seen=" " d proj ref
-  while [ ${#queue[@]} -gt 0 ]; do
-    d=${queue[0]} queue=("${queue[@]:1}")
-    case "$seen" in *" $d "*) continue ;; esac
-    seen="$seen$d "
-    case "$2" in *" $d "*) return 0 ;; esac
-    for proj in "$TREE/$d"/*.csproj; do
-      [ -f "$proj" ] || continue
-      while IFS= read -r ref; do
-        ref=$(realpath -m "$TREE/$d/${ref//\\//}")
-        queue+=("$(dirname "${ref#"$(realpath -m "$TREE")"/}")")
-      done < <(sed -n 's/.*<ProjectReference Include="\([^"]*\)".*/\1/p' "$proj")
-    done
-  done
-  return 1
 }
 
 # rerun <sha> <part> <items file> <outdir>: runs only that part at that commit, and sorts the items into <outdir>/failed,
