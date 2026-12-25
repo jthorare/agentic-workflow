@@ -52,11 +52,11 @@ public sealed class LinearListReadCostTests : IAsyncLifetime
             .AddSingleton<IConnectionSecrets>(new FakeConnectionSecrets())
             .AddSingleton<IViewReader>(_views)
             .AddSingleton<IApprovedProfile>(_profiles)
-            .AddSingleton<ICallerContextAccessor>(_slice.Callers);
+            .AddSingleton(_slice.Callers);
         var store = services.Last(static d => d.ServiceType == typeof(IRecordStore)).ImplementationType;
         Assert.NotNull(store);
         _ = services.AddSingleton(sp => CountingRecordStore.Over((IRecordStore)ActivatorUtilities.CreateInstance(sp, store)))
-            .AddSingleton<IRecordStore>(static sp => sp.GetRequiredService<CountingRecordStore>().Proxy);
+            .AddSingleton(static sp => sp.GetRequiredService<CountingRecordStore>().Proxy);
         _provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = false, ValidateScopes = true });
         _records = _provider.GetRequiredService<CountingRecordStore>();
         await Seed();
@@ -94,7 +94,7 @@ public sealed class LinearListReadCostTests : IAsyncLifetime
         var issues = new List<RecordWrite>();
         foreach (var n in Enumerable.Range(1, count))
         {
-            var id = string.Create(CultureInfo.InvariantCulture, $"00000000-0000-4000-8000-{n:x12}");
+            var id = $"00000000-0000-4000-8000-{n:x12}";
             var project = RecordSamples.Record("linear:project/" + id, source: LinearSourceIds.Projects) with { Kind = RecordKind.Project, Title = "Project " + id, Audience = AudienceKey.From("linear:ENG") };
             projects.Add(RecordSamples.Write(project, "words"));
             var fields = LinearSideSamples.Fields(LinearSideSamples.Ada, LinearSideSamples.Todo) with { ProjectId = ExternalId.From(id), Identifier = string.Create(CultureInfo.InvariantCulture, $"ENG-{n}") };
