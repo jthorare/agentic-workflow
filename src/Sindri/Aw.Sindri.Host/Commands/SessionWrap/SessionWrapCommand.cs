@@ -241,6 +241,7 @@ internal sealed partial class SessionWrapCommand(IWrapCalls calls, IChildLaunche
         // why (issue 6675): the agent finished while Sindri was stopped. The wrap stays, and with it the tmux session, so the next start finds the launch and gets the agent's own exit
         // instead of calling it lost. No Sindri for the length of the lease: the wrap ends as before.
         await Say(string.Create(CultureInfo.InvariantCulture, $"the agent ended with code {ended.ExitCode} and no Sindri answers: waiting up to {LaunchRules.Lease.TotalMinutes:0} minutes to report it to the next start")).ConfigureAwait(false);
+        await WriteEnd(launch, LaunchEndFile.Exited).ConfigureAwait(false);   // before the wait: the next Sindri types no card message into a session whose agent is gone
         var from = clock.GetTimestamp();
         while (clock.GetElapsedTime(from) < LaunchRules.Lease)
         {
