@@ -25,6 +25,21 @@ public sealed class BoardCardWakerTests
         Assert.DoesNotContain(sent.Text, char.IsControl);   // a terminal takes one line
     }
 
+    [Fact]
+    public async Task The_runs_agent_is_told_though_a_person_linked_one_of_their_own()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        await rig.Agent(await rig.StageRun(card, "build"), "build");
+        await rig.PersonsAgent(card);
+
+        _ = await rig.Red();
+
+        var runs = await rig.Destination(card, automatic: true);
+        Assert.NotEqual(await rig.Destination(card, automatic: false), runs, StringComparer.Ordinal);
+        Assert.Equal(runs, Assert.Single(rig.Replies.Sent).ExpectedTarget);
+    }
+
     // The reply path never sends one id twice, so a step the engine runs again must ask with the same id.
     [Fact]
     public async Task The_same_run_asks_with_the_same_reply_id_and_another_run_with_another_one()

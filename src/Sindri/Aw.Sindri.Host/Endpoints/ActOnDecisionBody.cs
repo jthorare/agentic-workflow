@@ -8,4 +8,5 @@ namespace Aw.Sindri.Host.Endpoints;
 /// <param name="Choice">For 'choose': one of the options.</param>
 /// <param name="Text">For 'choose' on a question without options, or 'clarify': the text.</param>
 /// <param name="Until">For 'defer': when the decision comes back.</param>
-internal sealed record ActOnDecisionBody(string? Action = null, DecisionExpect? Expect = null, string? Choice = null, string? Text = null, DateTimeOffset? Until = null);
+/// <param name="Note">Refused when not blank: a decision keeps no note.</param>
+internal sealed record ActOnDecisionBody(string? Action = null, DecisionExpect? Expect = null, string? Choice = null, string? Text = null, DateTimeOffset? Until = null, string? Note = null);

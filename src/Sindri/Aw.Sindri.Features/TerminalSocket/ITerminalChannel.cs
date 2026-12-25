@@ -15,7 +15,7 @@ internal interface ITerminalChannel
     public ValueTask Send(string json, CancellationToken cancellationToken);
 
     /// <summary>Closes the socket.</summary>
-    /// <param name="code">The WebSocket close code (4015, 4016, 4001, 1001, 1008, 1009).</param>
+    /// <param name="code">The WebSocket close code (4015, 4016, 4017, 4001, 1001, 1008, 1009).</param>
     /// <param name="reason">The reason text ('SND-AGENT-015').</param>
     /// <param name="cancellationToken">Cancels the close.</param>
     /// <returns>A task that ends when the socket is closed.</returns>
