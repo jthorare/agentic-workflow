@@ -60,6 +60,7 @@ internal static class ContextRoutes
         Add(parts, "cursor", query.Cursor);
         parts.AddRange(Limit(query.Limit));
         Add(parts, "q", query.Q);
+        parts.Add("links=false");   // the app shows no links between concepts, and they are far the largest part of the answer
         return With(Root + "/concepts", parts);
     }
 
