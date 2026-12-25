@@ -21,7 +21,7 @@ internal static class LinearProjectViews
 
     /// <summary>The row of a status update.</summary>
     /// <param name="update">The update as Linear serves it.</param>
-    /// <returns>The row, or null for an update without a usable id, project, author or health (Linear sends all four, so this happens only with a deleted author).</returns>
+    /// <returns>The row, or null for an update without a usable id, project, author or health (defensive check: skipped with no log or count; Linear's schema sends all four).</returns>
     public static LinearProjectUpdateRow? Row(LinearProjectUpdate update)
     {
         ArgumentNullException.ThrowIfNull(update);
