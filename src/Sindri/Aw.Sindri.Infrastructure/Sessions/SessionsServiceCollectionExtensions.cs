@@ -48,6 +48,7 @@ internal static class SessionsServiceCollectionExtensions
             .AddSingleton<IRexSessions>(new RexCliSessions(new ProcessToolRunner(), environment))   // Open in Rex (boards spec D6)
             .AddSingleton(new RexTerminalPaneSource(new ProcessToolRunner(), environment))   // a Rex block in an embedded pane (boards spec PR 4)
             .AddSingleton<ITerminalPaneSource, DualTerminalPaneSource>()   // dual-source live wall: tmux + Rex (boards spec PR 12)
+            .AddSingleton<ISessionFocuser>(static sp => new SessionFocuser(new ProcessToolRunner(), sp.GetRequiredService<IProcessTable>(), sp.GetRequiredService<ITerminalViewer>(), sp.GetRequiredService<IRexSessions>()))
             .AddSingleton<ISessionSnapshot, SessionSnapshotStore>()
             .AddSingleton<Core.Gateway.IGatewayTokens, Gateway.InMemoryGatewayTokens>();   // the gateway endpoint's short-lived tokens
     }

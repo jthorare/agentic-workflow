@@ -15,7 +15,7 @@ public static class RemoteScope
         // pairing itself, before a device exists, and a paired page's ticket for one WebSocket
         "PairDevice", "IssueSocketTicket",
         // boards and the wall
-        "MoveBoardCard", "ReopenBoardCard", "UpsertBoardCard", "LinkBoardCard", "SetBoardCardHandsOff", "SyncBoardLinear", "SyncRexWall", "FocusRexSession", "FocusSession", "ReplyToCard", "ReleaseCardReply",
+        "MoveBoardCard", "ReopenBoardCard", "UpsertBoardCard", "LinkBoardCard", "SetBoardCardHandsOff", "SyncBoardLinear", "SyncRexWall", "FocusRexSession", "ReplyToCard", "ReleaseCardReply",
         // what needs you
         "ActOnDecision", "Decide", "AnswerQuestion",
         // a card's agent (issue 6030): wake it, and take a waiting message back

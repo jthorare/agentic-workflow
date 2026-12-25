@@ -24,21 +24,10 @@ internal static class PendingRows
         Mission("ResumeMission", typeof(ResumeMissionRequest), "POST", "/sindri/missions/{id}/resume", "sindri mission resume <id> --version <n>"),
         Mission("CancelMission", typeof(CancelMissionRequest), "POST", "/sindri/missions/{id}/cancel", "sindri mission cancel <id> --version <n>") with { Destructive = true },
         Mission("RetryMissionStage", typeof(RetryMissionStageRequest), "POST", "/sindri/missions/{id}/retry", "sindri mission retry <id> --stage <stage> --version <n>") with { SessionOk = true },
-        Pending("FocusSession", ActionClass.Desk, "POST /sindri/sessions/{provider}/{id}/focus", "sindri agents focus <ref>", "CO-4a"),   // collector spec CA-4, CA-7: CO-4a binds its type
     ];
 
     // the mission writes (W26): served and refusing until it is built; approve, resume and cancel are the owner's
     private static CommandRow Mission(string action, Type request, string method, string route, string cli) =>
         new(ActionId.From(action), request, Variant: null, ActionClass.Desk, ServiceGrants: [], NeedsTerminal: false, SelfAudited: false,
             Destructive: false, ReadsViews: false, Shortcut: null, method, route, ShellRows.Form(cli), "pending:W26");
-
-    /// <summary>A pending row: '&lt;Command&gt;[:&lt;variant&gt;]', its class, 'METHOD /route', its CLI form and the phase that ships it.</summary>
-    private static CommandRow Pending(string action, ActionClass actionClass, string route, string cli, string phase)
-    {
-        var colon = action.IndexOf(':', StringComparison.Ordinal);
-        var space = route.IndexOf(' ', StringComparison.Ordinal);
-        return new CommandRow(ActionId.From(action), CommandType: null, colon < 0 ? null : action[(colon + 1)..], actionClass,
-            ServiceGrants: [], NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
-            route[..space], route[(space + 1)..], ShellRows.Form(cli), "pending:" + phase);
-    }
 }

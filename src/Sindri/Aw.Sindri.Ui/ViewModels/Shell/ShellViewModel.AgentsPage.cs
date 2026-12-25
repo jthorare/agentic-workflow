@@ -7,6 +7,7 @@ internal sealed partial class ShellViewModel
     partial void InitAgentsPage()
     {
         Health.Follow(Agents.Refresh);
+        Agents.ShowToast = ShowToast;
         PropertyChanged += (_, e) =>
         {
             if (string.Equals(e.PropertyName, nameof(IsAgents), StringComparison.Ordinal))

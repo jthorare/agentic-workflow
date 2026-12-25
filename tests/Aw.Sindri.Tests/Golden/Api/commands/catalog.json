@@ -1056,14 +1056,13 @@
       "class": "desk",
       "allowedCallers": [
         "human+terminal",
-        "human",
-        "session"
+        "human"
       ],
       "terminal": false,
       "method": "POST",
       "route": "/sindri/sessions/{provider}/{id}/focus",
       "cli": "sindri agents focus <ref>",
-      "ui": "pending:CO-4a",
+      "ui": "ready",
       "destructive": false,
       "readsViews": false,
       "shortcut": null,

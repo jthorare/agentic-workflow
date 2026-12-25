@@ -148,7 +148,7 @@ internal static class EndpointTable
         _ = commands.MapSetReviewLogin().MapReadPullRequests().MapSendReviewFix().MapRunReviewAction().MapRecordReviewReceipt().MapAttachArtifact().MapLinearConnectionWrites();
         _ = commands.MapResumeService();
         _ = commands.MapRunService();
-        _ = commands.MapSessionStarts();
+        _ = commands.MapSessionStarts().MapSessionControls();
         _ = commands.MapContextJobs();
         _ = commands.MapLaunchTargetJob();
         _ = commands.MapCreateItem().MapHandoff();

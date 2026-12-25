@@ -28,6 +28,8 @@ internal static class SessionRoutes
 
     internal static string One(string provider, string id) => $"{Root}/{Uri.EscapeDataString(provider)}/{Uri.EscapeDataString(id)}";
 
+    internal static string Focus(string provider, string id) => One(provider, id) + "/focus";
+
     private static void Add(List<string> parts, string name, string? value)
     {
         if (!string.IsNullOrEmpty(value))

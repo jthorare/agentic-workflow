@@ -703,3 +703,29 @@ static Aw.Sindri.Core.Reviews.UnreadPullRepos.Of(System.Collections.Generic.IEnu
 Aw.Sindri.Core.Setup.IProfileListWriter
 Aw.Sindri.Core.Setup.IProfileListWriter.PlanAdd(string! keyPath, string! item) -> Aw.Kernel.Result<Aw.Sindri.Core.Setup.ProfileKeyEdit!>!
 static readonly Aw.Sindri.Core.SindriErrors.ForgeSsoRequired -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Sessions.ISessionFocuser
+Aw.Sindri.Core.Sessions.ISessionFocuser.Focus(Aw.Sindri.Core.Sessions.ObservedSession! session, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Sessions.SessionFocusOutcome!>
+Aw.Sindri.Core.Sessions.SessionFocusOutcome
+Aw.Sindri.Core.Sessions.SessionFocusOutcome.<Clone>$() -> Aw.Sindri.Core.Sessions.SessionFocusOutcome!
+Aw.Sindri.Core.Sessions.SessionFocusOutcome.Copy.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Sessions.SessionFocusOutcome.Copy.init -> void
+Aw.Sindri.Core.Sessions.SessionFocusOutcome.Deconstruct(out string! Outcome, out string! Method, out string! Text, out System.Collections.Generic.IReadOnlyList<string!>? Copy) -> void
+Aw.Sindri.Core.Sessions.SessionFocusOutcome.Equals(Aw.Sindri.Core.Sessions.SessionFocusOutcome? other) -> bool
+Aw.Sindri.Core.Sessions.SessionFocusOutcome.Method.get -> string!
+Aw.Sindri.Core.Sessions.SessionFocusOutcome.Method.init -> void
+Aw.Sindri.Core.Sessions.SessionFocusOutcome.Outcome.get -> string!
+Aw.Sindri.Core.Sessions.SessionFocusOutcome.Outcome.init -> void
+Aw.Sindri.Core.Sessions.SessionFocusOutcome.SessionFocusOutcome(string! Outcome, string! Method, string! Text, System.Collections.Generic.IReadOnlyList<string!>? Copy = null) -> void
+Aw.Sindri.Core.Sessions.SessionFocusOutcome.Text.get -> string!
+Aw.Sindri.Core.Sessions.SessionFocusOutcome.Text.init -> void
+override Aw.Sindri.Core.Sessions.SessionFocusOutcome.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Sessions.SessionFocusOutcome.GetHashCode() -> int
+override Aw.Sindri.Core.Sessions.SessionFocusOutcome.ToString() -> string!
+static Aw.Sindri.Core.Sessions.SessionFocusOutcome.operator !=(Aw.Sindri.Core.Sessions.SessionFocusOutcome? left, Aw.Sindri.Core.Sessions.SessionFocusOutcome? right) -> bool
+static Aw.Sindri.Core.Sessions.SessionFocusOutcome.operator ==(Aw.Sindri.Core.Sessions.SessionFocusOutcome? left, Aw.Sindri.Core.Sessions.SessionFocusOutcome? right) -> bool
+Aw.Sindri.Core.Sessions.SessionFocusRules
+static Aw.Sindri.Core.Sessions.SessionFocusRules.CopyArgv(Aw.Sindri.Core.Sessions.ObservedSession! session) -> System.Collections.Generic.IReadOnlyList<string!>?
+static Aw.Sindri.Core.Sessions.SessionFocusRules.CopyText(Aw.Sindri.Core.Sessions.ObservedSession! session, string? why = null) -> string!
+static Aw.Sindri.Core.Sessions.SessionFocusRules.FindLive(Aw.Sindri.Core.Sessions.SessionSnapshot? current, Aw.Sindri.Core.Sessions.SessionRef reference, System.DateTimeOffset? expectStartedAt) -> Aw.Kernel.Result<Aw.Sindri.Core.Sessions.ObservedSession!>!
+static Aw.Sindri.Core.Sessions.SessionFocusRules.IsSafeSocket(string! socket) -> bool
+static Aw.Sindri.Core.Sessions.SessionFocusRules.IsSafeWarpUrl(string! url) -> bool

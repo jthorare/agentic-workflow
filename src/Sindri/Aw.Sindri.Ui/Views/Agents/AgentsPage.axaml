@@ -85,6 +85,10 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
 
+    <Border x:Name="AgentsActionNotice" Classes="problem-line" IsVisible="{Binding HasActionNotice}" AutomationProperties.Name="{Binding ActionNotice}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+      <TextBlock Classes="caption" Text="{Binding ActionNotice}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+    </Border>
+
     <Border x:Name="AgentsPanel" Classes="panel" AutomationProperties.Name="Agents" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
       <StackPanel Grid.IsSharedSizeScope="True">
         <Border x:Name="AgentsReadingName" Margin="24,8" IsVisible="{Binding IsReading}" AutomationProperties.Name="{Binding ReadingText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">

@@ -191,7 +191,7 @@ snapshot; both are queries and have no catalog row. `Core/Sessions/SessionRows` 
 - **Row:** `ref`, `provider`, `providerLabel`, `id`, `idKnown`, `state`, `asking`, `stateSource` (`none`, `record`, `hook`, `transcript`), `estimated`, `repo`, `worktree` (the path
   from the repo's checkout in the approved profile to the session's directory, both with `~` expanded and links followed, so it can start with `..`; null in the
   checkout itself or when either is unknown), `host{kind, label, socketKind, attachedClients, terminal}`, `lane{team, lane}`, `launchId`, `startedAt`, `since`,
-  `focus`. `focus` is `{method: none, possible: false, why: not-built}` until CO-4a (a stable code; the `FocusSession` catalog row keeps the phase label `pending:CO-4a`). `item` and `instance` come with CA-6.
+  `focus`. A row's `focus` is still `{method: none, possible: false, why: not-built}`: the rows don't offer it yet. `FocusSession` (`POST /sindri/sessions/{provider}/{id}/focus`, the owner only) is a ready desk row (`#3023`), and O on the Agents page calls it: it raises Rex, a detached tmux viewer, Warp, kitty, WezTerm, an X11 window or a known macOS terminal app, else it answers a command to copy. `item` and `instance` come with CA-6.
   `inWorkflow` means "has a Sindri launch" until the launch join exists.
 - **Launch step:** `launch{instance, state, attempt}` says which workflow instance, Step (state id) and attempt the session's Sindri launch belongs to, so a row reads "on `<instance>` · `<state>`"
   with no second call (`Core/Sessions/SessionLaunchSteps` looks the launch up in the `launches` view). `launch` is null when no launch of Sindri's is known for the session; its members are
@@ -255,5 +255,5 @@ The API lane reviews these rows (spec §7; the ideas lane builds them in the pha
 | CA-4 | `POST /sessions/{provider}/{id}/focus` to `FocusSession` (class `desk`, human only), `sindri agents focus` | CO-4a |
 | CA-5 | Codes `SND-SESSION-002`, `-003`, `-404`, `-409` | CO-2a, CO-3, CO-4a |
 | CA-6 | The launch join (`item`, `instance` from P10a's `launches`) | P10a + CO-3 |
-| CA-7 | Catalog row `FocusSession` as `pending:CO-4a`, no rows for the queries (`ARCH-CQRS-003`), the sessions goldens | CO-3, CO-4a |
+| CA-7 | Catalog row `FocusSession` as `ready`, no rows for the queries (`ARCH-CQRS-003`), the sessions goldens | CO-3, CO-4a, #3023 |
 | CA-8 | `GET /status` gains `sessions{live, asking, problems}` (additive) | CO-3 |

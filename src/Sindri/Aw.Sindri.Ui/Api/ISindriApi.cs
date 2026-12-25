@@ -206,6 +206,9 @@ internal partial interface ISindriApi
     /// <returns>The session, SND-SESSION-404 when it is unknown or ended, another refusal, or SND-UI-002/003.</returns>
     public Task<Result<SessionView>> Session(Uri api, string provider, string id, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/sessions/{provider}/{id}/focus (collector spec CA-4): focuses the session's terminal or returns the command to copy.</summary>
+    public Task<Result<SessionFocusResult>> FocusSession(Uri api, string provider, string id, SessionFocusBody request, CancellationToken cancellationToken);
+
     // LANE ANCHOR L1: the agent run's reads and the Attach send (the client's are in SindriApiClient.Launch.cs). Insert immediately below this marker, never between the markers.
 
     /// <summary>GET /sindri/launches/{id} (API P10a): one launch with its state, viewer and attach command.</summary>
