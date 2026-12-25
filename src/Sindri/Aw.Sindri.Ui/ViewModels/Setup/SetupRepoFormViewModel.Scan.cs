@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Setup;
 
 namespace Aw.Sindri.Ui.ViewModels.Setup;
