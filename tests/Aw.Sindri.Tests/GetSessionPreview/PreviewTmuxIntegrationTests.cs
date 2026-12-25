@@ -2,6 +2,7 @@ using System.Runtime.Versioning;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.GetSessionPreview;
+using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Sessions;
 using Aw.Sindri.Tests.ListSessions;
 using Aw.Sindri.Tests.Sessions;
