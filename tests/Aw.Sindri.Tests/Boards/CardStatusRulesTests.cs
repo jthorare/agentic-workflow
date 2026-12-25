@@ -84,11 +84,26 @@ public sealed class CardStatusRulesTests
         Assert.Equal(("Build", 3, 4), (status.Stage, status.Step, status.Steps));
     }
 
-    [Theory, Trait("Lane", "unit")]
-    [InlineData("queued")]
-    [InlineData("running")]
-    public void A_live_run_is_running_before_any_session_is_seen(string status) =>
-        Assert.StartsWith("Running|Active|", Told(_quiet with { Run = Run(status) }), StringComparison.Ordinal);
+    [Fact, Trait("Lane", "unit")]
+    public void A_live_run_is_running_before_any_session_is_seen() =>
+        Assert.StartsWith("Running|Active|", Told(_quiet with { Run = Run("running") }), StringComparison.Ordinal);
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_queued_run_waits_and_counts_no_time()
+    {
+        var status = CardStatusRules.Of(_quiet with { Run = Run("queued", current: null) });
+
+        Assert.Equal((CardStatusWord.Waiting, CardStatusTone.Quiet, "Waiting"), (status.Word, status.Tone, status.Line));
+        Assert.Null(status.Since);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_question_counts_from_when_it_was_asked_not_from_the_step_that_asks()
+    {
+        var status = CardStatusRules.Of(_quiet with { Asking = true, AskingSince = _changed, Run = Run("waiting") with { AsksOwner = true } });
+
+        Assert.Equal((CardStatusWord.NeedsYou, (DateTimeOffset?)_changed), (status.Word, status.Since));
+    }
 
     [Fact, Trait("Lane", "unit")]
     public void An_agent_at_work_with_no_live_run_is_running_and_names_no_old_step()

@@ -112,7 +112,7 @@ public sealed class CardStatusReadTests
         return read.Value!.Cards.FirstOrDefault(c => c.Card.Id == _card)?.Status;
     }
 
-    private async Task<CardStatus> Alone()
+    private async Task<CardStatus?> Alone()
     {
         var views = _h.Boards.Views.Views;
         var none = new NoCardReplies();
@@ -121,7 +121,7 @@ public sealed class CardStatusReadTests
         using var human = _h.Boards.Human();
         var read = await service.Handle(new GetBoardCardRequest(_card.Value), Token);
         Assert.True(read.IsSuccess, read.IsError ? read.Error.ToString() : null);
-        return read.Value.Status!;
+        return read.Value.Status;
     }
 
     [Theory]
@@ -229,16 +229,16 @@ public sealed class CardStatusReadTests
         await Run(WorkflowRunStatus.Running, "build", NodeRunStatus.Running);
 
         Assert.Null(await OnTheBoard());
-        Assert.Equal(CardStatusWord.Running, (await Alone()).Word);
+        Assert.Equal(CardStatusWord.Running, (await Alone())!.Word);
     }
 
     [Fact]
-    public async Task The_card_read_still_answers_when_the_pull_requests_cannot_be_read()
+    public async Task The_card_read_answers_without_a_status_when_the_pull_requests_cannot_be_read()
     {
         await Start();
         _ = _facts.Failing(SindriErrors.ServiceFailed.With("the context store is busy"));
 
-        Assert.Equal(CardStatusWord.Idle, (await Alone()).Word);
+        Assert.Null(await Alone());
     }
 
     [Fact]
@@ -248,7 +248,7 @@ public sealed class CardStatusReadTests
         _ = _pulls.Fail(SindriErrors.ServiceFailed.With("the context store is busy"));
 
         Assert.Equal(CardStatusWord.Done, (await OnTheBoard())!.Word);
-        Assert.Equal(CardStatusWord.Done, (await Alone()).Word);
+        Assert.Equal(CardStatusWord.Done, (await Alone())!.Word);
     }
 
     [Theory]
@@ -291,7 +291,7 @@ public sealed class CardStatusReadTests
         var before = await Alone();
         await Fold(EventTypes.BoardCardArchiveSet, new BoardCardArchiveSet(_card, Archived: true, Version: 2));
 
-        Assert.Equal((CardStatusWord.Done, CardStatusWord.Done), (before.Word, (await Alone()).Word));
+        Assert.Equal((CardStatusWord.Done, CardStatusWord.Done), (before!.Word, (await Alone())!.Word));
     }
 
     private sealed class NothingSaid : IAgentLastMessage
