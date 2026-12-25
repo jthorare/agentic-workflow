@@ -1,0 +1,29 @@
+using Aw.Kernel;
+using Aw.Kernel.Services;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Instructions;
+
+namespace Aw.Sindri.Features.Instructions;
+
+/// <summary>Reads the texts. Any caller may: they are what Sindri sends every agent anyway.</summary>
+internal sealed class GetStandingInstructionsService(IStandingInstructions store) : IService<GetStandingInstructionsRequest, GetStandingInstructionsResponse>
+{
+    public async ValueTask<Result<GetStandingInstructionsResponse>> Handle(GetStandingInstructionsRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        BoardId? board = null;
+        if (request.Board is { } named)
+        {
+            if (!BoardId.TryFrom(named, out var id))
+            {
+                return SindriErrors.InvalidInput.With($"'{named}' is not a board id");
+            }
+
+            board = id;
+        }
+
+        var read = await store.Read(board, cancellationToken).ConfigureAwait(false);
+        return read.IsError ? read.Error : new GetStandingInstructionsResponse(read.Value.All, read.Value.Board);
+    }
+}

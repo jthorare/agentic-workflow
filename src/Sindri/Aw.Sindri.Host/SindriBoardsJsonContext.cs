@@ -21,4 +21,5 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(CanvasPublished)), JsonSerializable(typeof(CanvasRemoved))]   // pages an agent shows (W39, #6098)
 [JsonSerializable(typeof(Features.Mate.MateAskView)), JsonSerializable(typeof(MateEndpoints.AskMateBody)), JsonSerializable(typeof(MateEndpoints.AnswerMateAskBody))]   // card agents asking the home Mate (#6109)
 [JsonSerializable(typeof(BoardLayoutUpdated)), JsonSerializable(typeof(Features.Boards.SetBoardLayoutRequest)), JsonSerializable(typeof(BoardEndpoints.SetBoardLayoutBody))]   // board icon & columns (#6105)
+[JsonSerializable(typeof(Features.Instructions.SetStandingInstructionsRequest)), JsonSerializable(typeof(Features.Instructions.SetStandingInstructionsResponse)), JsonSerializable(typeof(Features.Instructions.GetStandingInstructionsResponse))]   // the owner's standing instructions (#6089)
 internal sealed partial class SindriBoardsJsonContext : JsonSerializerContext;

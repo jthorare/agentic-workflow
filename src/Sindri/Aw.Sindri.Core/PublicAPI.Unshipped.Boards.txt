@@ -877,4 +877,14 @@ override Aw.Sindri.Core.Projects.ProjectBranchFromLink.ToString() -> string!
 static Aw.Sindri.Core.Projects.ProjectBranchFromLink.operator !=(Aw.Sindri.Core.Projects.ProjectBranchFromLink? left, Aw.Sindri.Core.Projects.ProjectBranchFromLink? right) -> bool
 static Aw.Sindri.Core.Projects.ProjectBranchFromLink.operator ==(Aw.Sindri.Core.Projects.ProjectBranchFromLink? left, Aw.Sindri.Core.Projects.ProjectBranchFromLink? right) -> bool
 static Aw.Sindri.Core.Projects.ProjectDecisions.RefilledFromLinks(Aw.Sindri.Core.Projects.ProjectAttachedRow? project, Aw.Sindri.Core.Projects.ProjectEdit! edit) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.ProjectBranchFromLink!>?
+const Aw.Sindri.Core.Instructions.StandingTexts.MaxLength = 4000 -> int
+Aw.Sindri.Core.Instructions.IStandingInstructions
+Aw.Sindri.Core.Instructions.IStandingInstructions.Read(Aw.Sindri.Core.Ids.BoardId? board, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Instructions.StandingTexts!>!>
+Aw.Sindri.Core.Instructions.IStandingInstructions.Write(Aw.Sindri.Core.Ids.BoardId? board, string! text, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Instructions.StandingTexts
+Aw.Sindri.Core.Instructions.StandingTexts.All.get -> string!
+Aw.Sindri.Core.Instructions.StandingTexts.Appended(string! message) -> string!
+Aw.Sindri.Core.Instructions.StandingTexts.Board.get -> string!
+Aw.Sindri.Core.Instructions.StandingTexts.StandingTexts(string! all, string! board) -> void
+static Aw.Sindri.Core.Instructions.StandingTexts.None.get -> Aw.Sindri.Core.Instructions.StandingTexts!
 static readonly Aw.Sindri.Core.SindriErrors.ForgeSsoRequired -> Aw.Kernel.ErrorDefinition!
