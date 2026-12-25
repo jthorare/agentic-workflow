@@ -41,6 +41,9 @@ internal sealed class FileReviewSummaries(ISindriHome home) : IReviewSummaries
         return ValueTask.FromResult(Results.Success(newest));
     }
 
+    public ValueTask<Result<IReadOnlyDictionary<ReviewPullRef, ReviewSummary>>> ReadMany(IReadOnlyDictionary<ReviewPullRef, string> heads, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("red: batch summary read not implemented yet");
+
     public ValueTask<Result<Unit>> Write(ReviewPullRef pull, ReviewSummary summary, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(pull);

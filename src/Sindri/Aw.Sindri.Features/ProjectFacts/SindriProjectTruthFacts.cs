@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Projects.TruthSources;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.ProjectFacts;
@@ -20,13 +21,15 @@ namespace Aw.Sindri.Features.ProjectFacts;
 /// <param name="summaries">The per-head CI summaries.</param>
 /// <param name="views">The 'items' and 'item-links' views.</param>
 /// <param name="sessions">The collector's snapshot.</param>
-/// <param name="approvals">The approved profile, for 'review.login'.</param>
+/// <param name="approvals">The approved profile, for 'review.login' and the repo checkouts.</param>
 /// <param name="account">The GitHub connection.</param>
-internal sealed class SindriProjectTruthFacts(IReviewFacts reviews, IReviewSummaries summaries, IViewReader views, ISessionSnapshot sessions, IApprovedProfile approvals, IGitHubAccount account) : IProjectTruthFacts
+/// <param name="tree">Reads each profile checkout's git origin to match sessions by owner/name.</param>
+internal sealed class SindriProjectTruthFacts(IReviewFacts reviews, IReviewSummaries summaries, IViewReader views, ISessionSnapshot sessions, IApprovedProfile approvals, IGitHubAccount account, IRepoScanTree tree) : IProjectTruthFacts
 {
     public async ValueTask<Result<ProjectTruthFacts>> Read(ProjectSources union, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(union);
+        ArgumentNullException.ThrowIfNull(tree);
         var read = await reviews.Read(cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {

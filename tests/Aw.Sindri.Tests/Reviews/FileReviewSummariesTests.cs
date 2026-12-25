@@ -132,4 +132,23 @@ public sealed class FileReviewSummariesTests : IDisposable
         Assert.Null((await _cache.Read(Pr, Head, Token)).Value);
         Assert.Null((await _cache.Newest(Pr, Token)).Value);
     }
+
+    [Fact]
+    public async Task ReadMany_reads_each_requested_head_and_skips_misses_and_bad_names()
+    {
+        var second = new ReviewPullRef("acme", "web", 9);
+        var missing = new ReviewPullRef("acme", "api", 10);
+        var bad = new ReviewPullRef("..", "api", 1);
+        var firstSummary = new ReviewSummary(Head, ReviewCi.Fail, 1, KnownInstants.Epoch);
+        var secondSummary = new ReviewSummary(Old, ReviewCi.Pass, 0, KnownInstants.Epoch.AddHours(-1));
+        _ = await _cache.Write(Pr, new ReviewSummary(Old, ReviewCi.Pass, 0, KnownInstants.Epoch.AddHours(1)), Token);
+        _ = await _cache.Write(Pr, firstSummary, Token);
+        _ = await _cache.Write(second, secondSummary, Token);
+
+        var read = (await _cache.ReadMany(new Dictionary<ReviewPullRef, string> { [Pr] = Head, [second] = Old, [missing] = Head, [bad] = Head }, Token)).Value;
+
+        Assert.Equal(2, read.Count);
+        Assert.Equal(firstSummary, read[Pr]);
+        Assert.Equal(secondSummary, read[second]);
+    }
 }

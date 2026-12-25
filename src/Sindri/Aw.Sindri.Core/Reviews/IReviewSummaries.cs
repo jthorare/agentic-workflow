@@ -21,6 +21,12 @@ public interface IReviewSummaries
     /// <returns>The newest by <see cref="ReviewSummary.At"/>, null when none, or the error for a bad name.</returns>
     public ValueTask<Result<ReviewSummary?>> Newest(ReviewPullRef pull, CancellationToken cancellationToken);
 
+    /// <summary>Reads the stored summary of each requested head in one call.</summary>
+    /// <param name="heads">The PRs and head commits to read.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The summaries found, keyed by PR; a head with no stored summary or an invalid name is left out.</returns>
+    public ValueTask<Result<IReadOnlyDictionary<ReviewPullRef, ReviewSummary>>> ReadMany(IReadOnlyDictionary<ReviewPullRef, string> heads, CancellationToken cancellationToken);
+
     /// <summary>Writes the summary of its head, replacing one already there.</summary>
     /// <param name="pull">The PR.</param>
     /// <param name="summary">The summary.</param>
