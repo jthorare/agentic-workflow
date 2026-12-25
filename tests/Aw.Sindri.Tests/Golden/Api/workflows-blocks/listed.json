@@ -408,6 +408,13 @@
               "required": false,
               "caption": "Pull request",
               "advanced": false
+            },
+            {
+              "name": "issueText",
+              "type": "boolean",
+              "required": false,
+              "caption": "Read the issue's text",
+              "advanced": false
             }
           ],
           "outputs": {
@@ -426,7 +433,9 @@
             "primaryPrState": "string?",
             "column": "string",
             "links": "array",
-            "snapshot": "object"
+            "snapshot": "object",
+            "issueBody": "string",
+            "issueBodyState": "string"
           },
           "branches": [
             "out"
