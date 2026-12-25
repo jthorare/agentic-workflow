@@ -108,7 +108,7 @@ internal sealed class NoticesViewModel(TimeProvider clock, Func<IReadOnlyList<Sh
         var old = Rows.ToDictionary(static r => r.Id, StringComparer.Ordinal);
         List<NoticeRow> next = [.. (_expanded ? _all : _all.Take(Cap)).Select(n =>
         {
-            var row = new NoticeRow(n.Id, n.Title, n.Reason, n.Since == default ? "" : Labels.RowAge(now - n.Since), n.Since, n.Open?.Route ?? "");
+            var row = new NoticeRow(n.Id, n.Title, n.Reason, n.Since == default ? "" : Labels.RowAge(now - n.Since), n.Since, n.Open?.Route ?? "", NeedsYouGrouping.WorkflowOf(n));
             return old.TryGetValue(row.Id, out var kept) && kept == row ? kept : row;   // an unchanged row keeps its controls, and focus
         })];
         Patch.To(Rows, next);

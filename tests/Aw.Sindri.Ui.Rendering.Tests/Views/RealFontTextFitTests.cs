@@ -63,10 +63,10 @@ public sealed class RealFontTextFitTests : IDisposable
                 return true;
             }, Token);
 
-    private async Task<(ShellWindow Window, ShellViewModel Shell)> Show(double width, Func<ShellViewModel, bool> ready)
+    private async Task<(ShellWindow Window, ShellViewModel Shell)> Show(double width, Func<ShellViewModel, bool> ready, ISindriStarter? starter = null)
     {
         await new Preferences(_preferences).Update(_ => UiPreferences.Defaults with { Window = new WindowBounds(0, 0, width, 600) });
-        var shell = new ShellViewModel(_records, _server, _clock, new Preferences(_preferences), new FakeClipboard());
+        var shell = new ShellViewModel(_records, _server, _clock, new Preferences(_preferences), new FakeClipboard(), window: WindowPorts.None with { Starter = starter });
         await shell.Restore(Token);
         var window = new ShellWindow { DataContext = shell };
         _windows.Add(window);
@@ -117,13 +117,12 @@ public sealed class RealFontTextFitTests : IDisposable
         _records.Write(A.Record());
         _server.UnreadableStatus = true;
         _server.UnreadableReason = LongReason;
-        var (window, _) = await Show(900, s => s.State == ShellState.Unreadable);
+        var (window, _) = await Show(900, s => s.State == ShellState.Unreadable, new FakeSindriStarter());
 
         var reason = Named<TextBlock>(window, "UnreadableText");
         Assert.True(reason.TextLayout.TextLines.Count > 1, string.Create(CultureInfo.InvariantCulture, $"the reason is on {reason.TextLayout.TextLines.Count} line"));
-        var fix = Named<TextBlock>(window, "DoctorFixText");
-        Assert.False(fix.TextLayout.TextLines.Any(l => l.HasCollapsed), "sindri doctor is trimmed");
-        foreach (var part in (Control[])[reason, Named<TextBlock>(window, "UnreadableHeading"), Named<TextBlock>(window, "UnreadableCheckIt"), fix])
+        var fix = Named<Button>(window, "UnreadableRestart");
+        foreach (var part in (Control[])[reason, Named<TextBlock>(window, "UnreadableHeading"), fix])
         {
             var box = Box(window, part);
             Assert.True(part.IsEffectivelyVisible && box.Left >= 0 && box.Right <= window.Bounds.Width + 0.5 && box.Bottom <= window.Bounds.Height + 0.5,

@@ -34,9 +34,6 @@ internal sealed class ShellText
     /// <summary><see cref="Labels.Back"/>.</summary>
     public string Back { get; } = Labels.Back;
 
-    /// <summary><see cref="Labels.CheckIt"/>.</summary>
-    public string CheckIt { get; } = Labels.CheckIt;
-
     /// <summary><see cref="Labels.CloseSheet"/>.</summary>
     public string CloseSheet { get; } = Labels.CloseSheet;
 
@@ -48,9 +45,6 @@ internal sealed class ShellText
 
     /// <summary><see cref="Labels.ControlPlaneCard"/>.</summary>
     public string ControlPlaneCard { get; } = Labels.ControlPlaneCard;
-
-    /// <summary><see cref="Labels.DoctorFix"/>.</summary>
-    public string DoctorFix { get; } = Labels.DoctorFix;
 
     /// <summary><see cref="Labels.JobsLink"/>.</summary>
     public string JobsLink { get; } = Labels.JobsLink;
@@ -148,11 +142,11 @@ internal sealed class ShellText
     /// <summary><see cref="Labels.NotRunning"/>.</summary>
     public string NotRunning { get; } = Labels.NotRunning;
 
+    /// <summary><see cref="Labels.RestartSindri"/>.</summary>
+    public string RestartSindri { get; } = Labels.RestartSindri;
+
     /// <summary><see cref="Labels.NotResponding"/>.</summary>
     public string NotResponding { get; } = Labels.NotResponding;
-
-    /// <summary><see cref="Labels.NotRespondingLead"/>.</summary>
-    public string NotRespondingLead { get; } = Labels.NotRespondingLead;
 
     /// <summary><see cref="Labels.NotServedYet"/>.</summary>
     public string NotServedYet { get; } = Labels.NotServedYet;
