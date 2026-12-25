@@ -24,7 +24,7 @@ internal static class LaunchNames
             {
                 if (!runs.TryGetValue(run, out var name))
                 {
-                    name = await Card(views, run, cancellationToken).ConfigureAwait(false) ?? "workflow " + CallDepth.SlugOf(run);
+                    name = await Card(views, run, cancellationToken).ConfigureAwait(false) ?? ("workflow " + CallDepth.SlugOf(run));
                     name = SafeText.Clean(scrubber, name, NameLimit);
                     runs[run] = name;
                 }
