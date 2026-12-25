@@ -97,16 +97,38 @@ internal static class MapKeyScreen
         }
     }
 
+    /// <summary>Every field of an override row, outside its proposal, that holds a key or free text.</summary>
+    /// <param name="row">The row.</param>
+    /// <returns>Each field's name in the file and its text.</returns>
+    public static IEnumerable<(string Field, string? Text)> Fields(MapOverride row) =>
+        [("target", row.Target.Value), ("other", row.Other?.Value), ("rejection", row.Rejection), ("who", row.Who)];
+
+    /// <summary>Every field of a proposal, outside its evidence, that holds a key or free text.</summary>
+    /// <param name="proposal">The proposal.</param>
+    /// <returns>Each field's name in the file and its text.</returns>
+    public static IEnumerable<(string Field, string? Text)> Fields(ProposalPayload proposal) =>
+        [("run", proposal.Run), ("repo", proposal.Repo.Value), ("parent", proposal.Parent?.Value), ("quote", proposal.Quote)];
+
+    /// <summary>The one test of "is this text secret-shaped": the egress scrubber redacts or blocks it. Import, its preview and the map build all use it.</summary>
+    /// <param name="egress">The egress scrubber.</param>
+    /// <param name="text">The whole value.</param>
+    /// <returns>The scrub result when the text is secret-shaped, or null when it is clean.</returns>
+    public static ScrubbedField? Hit(IEgressScrubber egress, string text)
+    {
+        var field = egress.Scrub(text);
+        return field.Redacted || field.Blocked ? field : null;
+    }
+
     // why: the validator reports a null entry, so the screen only has to step over one
     private static IEnumerable<(T Item, string At)> Entries<T>(string list, IReadOnlyList<T>? items) =>
         (items ?? []).Select((item, i) => (Item: item, At: Name($"{list}[{i}]"))).Where(static entry => entry.Item is not null);
 
     private static void Override(MapOverride row, string at, Hits hits)
     {
-        hits.Screen(at, [("target", row.Target.Value), ("other", row.Other?.Value), ("rejection", row.Rejection), ("who", row.Who)]);
+        hits.Screen(at, Fields(row));
         if (row.Proposal is { } proposal)
         {
-            hits.Screen($"{at}.proposal", [("run", proposal.Run), ("repo", proposal.Repo.Value), ("parent", proposal.Parent?.Value), ("quote", proposal.Quote)]);
+            hits.Screen($"{at}.proposal", Fields(proposal));
             hits.Screen($"{at}.proposal", proposal.Evidence);
         }
     }
@@ -153,15 +175,9 @@ internal static class MapKeyScreen
         {
             foreach (var (field, text) in fields)
             {
-                if (text is null)
+                if (text is not null && Hit(egress, text) is { } hit)
                 {
-                    continue;
-                }
-
-                var scrubbed = egress.Scrub(text);
-                if (scrubbed.Blocked || scrubbed.Redacted)
-                {
-                    Found.Add($"{at}.{field} matches a scrub rule ({(scrubbed.Blocked ? "blocked" : RuleId(scrubbed.Text))})");
+                    Found.Add($"{at}.{field} matches a scrub rule ({(hit.Blocked ? "blocked" : RuleId(hit.Text))})");
                 }
             }
         }
