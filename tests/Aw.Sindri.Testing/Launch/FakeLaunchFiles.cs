@@ -21,6 +21,8 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     private readonly HashSet<LaunchId> _tools = [];
     private readonly HashSet<LaunchId> _background = [];
     private readonly HashSet<LaunchId> _held = [];
+    private readonly Dictionary<LaunchId, DateTimeOffset> _since = [];
+    private readonly Dictionary<LaunchId, long> _noted = [];
     private readonly HashSet<LaunchId> _waiting = [];
     private readonly Dictionary<LaunchId, LaunchLockWait> _lockWaits = [];
     private readonly List<LaunchId> _forgotten = [];
@@ -85,6 +87,43 @@ public sealed class FakeLaunchFiles : ILaunchFiles
 
     /// <inheritdoc/>
     public bool BackgroundRunning(LaunchId launch) => _background.Contains(launch);
+
+    /// <summary>Says <paramref name="launch"/>'s turn ended at <paramref name="at"/> with background work (the Stop hook: the first time stands).</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="at">When.</param>
+    public void Wait(LaunchId launch, DateTimeOffset at)
+    {
+        EndTurn(launch, at);
+        _ = _background.Add(launch);
+        _ = _since.TryAdd(launch, at);
+    }
+
+    /// <summary>Says the agent went on with a tool call (the PreToolUse hook).</summary>
+    /// <param name="launch">The launch.</param>
+    public void UseTool(LaunchId launch)
+    {
+        StartTurn(launch);
+        _ = _since.Remove(launch);
+    }
+
+    /// <inheritdoc/>
+    public DateTimeOffset? BackgroundSince(LaunchId launch) => _since.TryGetValue(launch, out var at) ? at : null;
+
+    /// <inheritdoc/>
+    public long? WaitingNoted(LaunchId launch) => _noted.TryGetValue(launch, out var sequence) ? sequence : null;
+
+    /// <inheritdoc/>
+    public void MarkWaitingNoted(LaunchId launch, long? sequence)
+    {
+        if (sequence is { } set)
+        {
+            _noted[launch] = set;
+        }
+        else
+        {
+            _ = _noted.Remove(launch);
+        }
+    }
 
     /// <summary>Says a new turn started on <paramref name="launch"/> (the prompt hook deleted the files).</summary>
     /// <param name="launch">The launch.</param>
@@ -163,6 +202,8 @@ public sealed class FakeLaunchFiles : ILaunchFiles
         _ = _tools.Remove(launch);
         _ = _background.Remove(launch);
         _ = _reminded.Remove(launch);
+        _ = _since.Remove(launch);
+        _ = _noted.Remove(launch);
         _forgotten.Add(launch);
     }
 

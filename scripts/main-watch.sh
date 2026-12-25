@@ -914,6 +914,22 @@ publish_tag() {
   say "good: $tag on ${sha:0:12}"
 }
 
+# Open issues without a row in docs/teams/ownership.tsv: their numbers, never their titles (text from strangers), go to State
+# of main, each number once. It reports on the issues, not on main: nothing here is red, and a failure says nothing and is
+# tried again on the next pass.
+ownerless_note() {
+  local dir=$W/ownership told=$W/ownerless.told new
+  mkdir -p "$dir" || return 0
+  # main's own script and table, so a row merged since this clone's checkout counts
+  git -C "$REPO" show "$HEAD_SHA:docs/teams/check-ownership.py" > "$dir/check-ownership.py" 2> /dev/null || return 0
+  git -C "$REPO" show "$HEAD_SHA:docs/teams/ownership.tsv" > "$dir/ownership.tsv" 2> /dev/null || return 0
+  new=$(timeout 150 python3 -I "$dir/check-ownership.py" 2> /dev/null 9>&- | sed -n 's/^error: open issue without an owner: #\([0-9]*\) .*/\1/p' \
+    | grep -vxF -f <(cat "$told" 2> /dev/null; echo none))
+  [ -n "$new" ] || return 0
+  printf 'Team: linux | news\n\nOpen issues without a row in docs/teams/ownership.tsv: %s\n' "$(sed 's/^/#/' <<< "$new" | paste -sd ' ')" > "$dir/note.md"
+  ! gh issue comment "$STATE_ISSUE" -R "$GITHUB" --body-file "$dir/note.md" > /dev/null 2>&1 || echo "$new" >> "$told"
+}
+
 # --- one pass ---
 pass() {
   local unsent=0
@@ -926,6 +942,7 @@ pass() {
   newest_main
   if [ "$HEAD_SHA" = "$(cat "$W/seen" 2> /dev/null)" ]; then
     [ ! -f "$W/unpushed" ] || publish "$(cat "$W/unpushed")" || unsent=2
+    ownerless_note
     exit "$unsent"
   fi
 
@@ -999,6 +1016,7 @@ pass() {
   echo "$HEAD_SHA" > "$W/seen"
   no_fault pass
   flush_outbox || unsent=2
+  ownerless_note
   exit "$unsent"
 }
 
