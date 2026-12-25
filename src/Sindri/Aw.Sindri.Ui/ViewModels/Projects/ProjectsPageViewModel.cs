@@ -250,9 +250,9 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
         NamesOnly = list.Freshness.Any(f => string.Equals(f.Source, "context", StringComparison.Ordinal) && string.Equals(f.State, "failing", StringComparison.Ordinal));
         (Sentence, ShowsConnect) = (ProjectsLinear.Sentence(list, _clock.GetUtcNow()), ProjectsLinear.OffersConnect(list));
         IsEmptyBlock = list.Projects.Count == 0 && list.Empty is not null;
-        // Linear not set up is not a failure: a quiet line with Connect, never the red box (#3719).
+        // Linear not set up is not a failure: a quiet line with Connect, never the red box (#3719, #4085).
         IsLinearMissing = string.Equals(list.EmptyCode, "linear-missing", StringComparison.Ordinal);
-        ShowsLinearNote = list.Projects.Count > 0 && IsLinearMissing;
+        ShowsLinearNote = !IsEmptyBlock && IsLinearMissing;
         IsBanner = list.Projects.Count > 0 && list.Empty is not null && !ShowsLinearNote;
         BannerIsNote = string.Equals(list.EmptyTone, "note", StringComparison.Ordinal);
         FactsMissing = ProjectRows.FactsMissing(list);

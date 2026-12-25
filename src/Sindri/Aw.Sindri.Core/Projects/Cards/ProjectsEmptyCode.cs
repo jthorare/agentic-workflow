@@ -6,7 +6,7 @@ namespace Aw.Sindri.Core.Projects.Cards;
 [JsonConverter(typeof(JsonStringEnumConverter<ProjectsEmptyCode>))]
 public enum ProjectsEmptyCode
 {
-    /// <summary>No Linear source is set up and nothing is attached: connect Linear or add a project by hand.</summary>
+    /// <summary>No Linear source is set up: connect Linear or add a project by hand.</summary>
     [JsonStringEnumMemberName("linear-missing")]
     LinearMissing,
 
