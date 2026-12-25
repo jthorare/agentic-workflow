@@ -703,3 +703,20 @@ static Aw.Sindri.Core.Reviews.UnreadPullRepos.Of(System.Collections.Generic.IEnu
 Aw.Sindri.Core.Setup.IProfileListWriter
 Aw.Sindri.Core.Setup.IProfileListWriter.PlanAdd(string! keyPath, string! item) -> Aw.Kernel.Result<Aw.Sindri.Core.Setup.ProfileKeyEdit!>!
 static readonly Aw.Sindri.Core.SindriErrors.ForgeSsoRequired -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Projects.ProjectAccepted.BranchesFromLinks.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.ProjectBranchFromLink!>?
+Aw.Sindri.Core.Projects.ProjectAccepted.BranchesFromLinks.init -> void
+Aw.Sindri.Core.Projects.ProjectBranchFromLink
+Aw.Sindri.Core.Projects.ProjectBranchFromLink.<Clone>$() -> Aw.Sindri.Core.Projects.ProjectBranchFromLink!
+Aw.Sindri.Core.Projects.ProjectBranchFromLink.Branch.get -> string!
+Aw.Sindri.Core.Projects.ProjectBranchFromLink.Branch.init -> void
+Aw.Sindri.Core.Projects.ProjectBranchFromLink.Deconstruct(out string! Branch, out string! Link) -> void
+Aw.Sindri.Core.Projects.ProjectBranchFromLink.Equals(Aw.Sindri.Core.Projects.ProjectBranchFromLink? other) -> bool
+Aw.Sindri.Core.Projects.ProjectBranchFromLink.Link.get -> string!
+Aw.Sindri.Core.Projects.ProjectBranchFromLink.Link.init -> void
+Aw.Sindri.Core.Projects.ProjectBranchFromLink.ProjectBranchFromLink(string! Branch, string! Link) -> void
+override Aw.Sindri.Core.Projects.ProjectBranchFromLink.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Projects.ProjectBranchFromLink.GetHashCode() -> int
+override Aw.Sindri.Core.Projects.ProjectBranchFromLink.ToString() -> string!
+static Aw.Sindri.Core.Projects.ProjectBranchFromLink.operator !=(Aw.Sindri.Core.Projects.ProjectBranchFromLink? left, Aw.Sindri.Core.Projects.ProjectBranchFromLink? right) -> bool
+static Aw.Sindri.Core.Projects.ProjectBranchFromLink.operator ==(Aw.Sindri.Core.Projects.ProjectBranchFromLink? left, Aw.Sindri.Core.Projects.ProjectBranchFromLink? right) -> bool
+static Aw.Sindri.Core.Projects.ProjectDecisions.RefilledFromLinks(Aw.Sindri.Core.Projects.ProjectAttachedRow? project, Aw.Sindri.Core.Projects.ProjectEdit! edit) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Projects.ProjectBranchFromLink!>?
