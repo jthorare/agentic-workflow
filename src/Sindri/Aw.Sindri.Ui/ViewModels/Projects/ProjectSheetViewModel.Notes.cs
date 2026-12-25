@@ -5,8 +5,10 @@ namespace Aw.Sindri.Ui.ViewModels.Projects;
 /// own row of the project (its <see cref="ProjectCardViewModel"/>, which holds the edit box, Save, Cancel and the 409's Reload). With no such row (a project
 /// the page doesn't draw) the notes stay read-only.
 /// </summary>
-internal sealed partial class ProjectSheetViewModel
+internal sealed partial class ProjectSheetViewModel : ITypedSheet
 {
+    private string _openedForm = string.Empty;
+
     /// <summary>The page's row of the project the sheet shows, whose notes area the sheet draws; null when the page has none.</summary>
     public ProjectCardViewModel? NotesCard
     {
@@ -59,4 +61,10 @@ internal sealed partial class ProjectSheetViewModel
         OnChanged(nameof(ShowsReadOnlyNotes));
         OnChanged(nameof(HasNotesPlace));
     }
+
+    bool ITypedSheet.HoldsTypedText => ReviewSettings.HasChanges
+        || (IsEditing && !string.Equals(Form(), _openedForm, StringComparison.Ordinal))
+        || (NotesCard is { IsEditing: true } card && !string.Equals(card.Draft, card.NotesText, StringComparison.Ordinal));
+
+    private string Form() => string.Join('\0', EditName, EditTarget, EditLinks, EditNotes, EditBranches, EditItems);
 }
