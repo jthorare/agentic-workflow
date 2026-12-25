@@ -36,9 +36,10 @@ public sealed class TopBarZeroCountsTests : FrameHost
         foreach (var page in _counted)
         {
             var id = "NavCount." + page;
-            var badge = nav.GetVisualDescendants().OfType<TextBlock>().First(t => string.Equals(AutomationProperties.GetAutomationId(t), id, StringComparison.Ordinal));
+            // The id is on the count's box, which holds the words.
+            var badge = nav.GetVisualDescendants().OfType<Border>().First(b => string.Equals(AutomationProperties.GetAutomationId(b), id, StringComparison.Ordinal));
             Assert.False(badge.IsEffectivelyVisible, id + " showed a zero count badge");
-            Assert.Equal(string.Empty, badge.Text);
+            Assert.Equal(string.Empty, Assert.IsType<TextBlock>(badge.Child).Text);
         }
 
         if (homeAsRows)
