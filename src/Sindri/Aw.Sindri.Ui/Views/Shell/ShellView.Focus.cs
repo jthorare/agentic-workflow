@@ -243,14 +243,9 @@ internal sealed partial class ShellView
     // accessibility-tester-0): then the heading gets it too, never a hidden control.
     private void FocusOpenedSheet()
     {
-        if (Shell is { IsSheetShown: true, IsFixTaskSheet: true })
+        if (SheetFocusesItself())
         {
-            return;   // the fix sheet puts focus on its text box itself
-        }
-
-        if (Shell is { IsSheetShown: true, IsPageSheet: true } or { IsSheetShown: true, IsAddSeveralPages: true })
-        {
-            return;   // the page sheet puts focus on its Name box itself, once its page is read
+            return;   // the fix, page and By hand sheets put focus on their own box
         }
 
         if (Shell is { IsSheetShown: true } && (Covering || !HasRealFocus))
@@ -258,6 +253,9 @@ internal sealed partial class ShellView
             _ = SheetFocusTarget().Focus(Method());
         }
     }
+
+    private bool SheetFocusesItself() =>
+        Shell is { IsSheetShown: true } shell && (shell.IsFixTaskSheet || shell.IsPageSheet || shell.IsAddSeveralPages || (shell.IsProjectAddSheet && shell.ProjectAdd.IsByHand));
 
     // Where focus rests in the sheet itself: its heading, but a session sheet's body (#3710, #3783: the session heading draws a focus underline).
     private Border SheetFocusTarget() => this.Get<Border>(Shell is { IsSessionSheet: true } ? "Sheet" : "SheetTitle");
