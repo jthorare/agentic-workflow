@@ -144,7 +144,7 @@ internal sealed class MemoryStoreRowViewModel : ObservableObject
             return;
         }
 
-        DateTimeOffset? expires = _expiresRead.Date is { } day ? UtcMidnight(day) : null;
+        DateTimeOffset? expires = _expiresRead.Date is { } day ? DayStart(day) : null;
         if (expires is { } at && at <= _clock.GetUtcNow())
         {
             WriteResult = Labels.MemoryExpiresPast;
@@ -194,9 +194,8 @@ internal sealed class MemoryStoreRowViewModel : ObservableObject
 
     private void ReadExpires()
     {
-        var utcNow = _clock.GetUtcNow();
-        _expiresRead = TargetDateReader.Read(WriteExpires, DateOnly.FromDateTime(utcNow.UtcDateTime));
-        if (_expiresRead.Date is { } day && UtcMidnight(day) <= utcNow)
+        _expiresRead = TargetDateReader.Read(WriteExpires, DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
+        if (_expiresRead.Date is { } day && DayStart(day) <= _clock.GetUtcNow())
         {
             (WriteExpiresPreview, WriteExpiresError) = (string.Empty, Labels.MemoryExpiresPast);
             return;
@@ -205,7 +204,13 @@ internal sealed class MemoryStoreRowViewModel : ObservableObject
         (WriteExpiresPreview, WriteExpiresError) = (_expiresRead.Preview, _expiresRead.Error);
     }
 
-    private static DateTimeOffset UtcMidnight(DateOnly day) => new(day.Year, day.Month, day.Day, 0, 0, 0, TimeSpan.Zero);
+    // The later of UTC's and the person's midnight: a fact's expiry is shown as its UTC date, which stays the day typed, and "tomorrow" is never already past.
+    private DateTimeOffset DayStart(DateOnly day)
+    {
+        var midnight = day.ToDateTime(TimeOnly.MinValue);
+        var offset = _clock.LocalTimeZone.GetUtcOffset(midnight);
+        return new DateTimeOffset(midnight, offset < TimeSpan.Zero ? offset : TimeSpan.Zero);
+    }
 
     // ---- forget (memory_forget): one fact, every fact with a tag, every expired fact ----
 
