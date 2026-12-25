@@ -21,6 +21,7 @@ public sealed class MateAskVerbTests
         var (exit, output, _) = await Run(View(status, answer), "ask", "crd_0123456789abcdef", "Which board?", "--id", Id);
 
         Assert.Equal(expected, exit);
+        Assert.Contains("POST /sindri/mate/asks\n", output, StringComparison.Ordinal);
         Assert.Contains(Id, output, StringComparison.Ordinal);
         Assert.Equal(expected == 1, output.Contains("--id " + Id, StringComparison.Ordinal));
     }
@@ -31,6 +32,7 @@ public sealed class MateAskVerbTests
         var (exit, output, _) = await Run(View("answered", "\"The API board.\""), "answer", Id, "The API board.");
 
         Assert.Equal(0, exit);
+        Assert.Contains("POST /sindri/mate/asks/" + Id + "/answer", output, StringComparison.Ordinal);
         Assert.Contains("answered", output, StringComparison.Ordinal);
     }
 
@@ -57,12 +59,17 @@ public sealed class MateAskVerbTests
         await using var stderr = new StringWriter();
         var verbs = new MateVerbs(client, new Output(stdout, stderr, SliceHarness.Json), static (_, _) => Task.FromResult<Kernel.Error?>(null));
         var exit = await verbs.Run(args, TestContext.Current.CancellationToken);
-        return (exit, stdout.ToString(), stderr.ToString());
+        return (exit, api.Calls + stdout, stderr.ToString());
     }
 
     private sealed class Answers(string body) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
+        public string Calls { get; private set; } = string.Empty;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Calls += request.Method + " " + request.RequestUri!.AbsolutePath + "\n";
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
+        }
     }
 }
