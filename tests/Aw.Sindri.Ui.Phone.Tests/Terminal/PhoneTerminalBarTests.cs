@@ -91,6 +91,42 @@ public sealed class PhoneTerminalBarTests
         },
         TestContext.Current.CancellationToken);
 
+    // why: the row's text stops growing at twice its size, so that the terminal under it stays; iOS's largest text is 53 points where 17 is the default
+    [Theory]
+    [InlineData(1, 14, 4017, "didn't answer", "Try again")]
+    [InlineData(53d / 17, 28, 4017, "didn't answer", "Try again")]
+    [InlineData(1, 14, 4999, "The live view stopped.", "Retry")]
+    [InlineData(53d / 17, 28, 4999, "The live view stopped.", "Retry")]
+    public Task The_row_s_sentence_and_button_grow_to_twice_their_size_and_no_word_is_cut(double text, double size, int close, string sentence, string label) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneTerminalBarTests).Assembly).Dispatch(
+        async () =>
+        {
+            PhoneTextScale.Apply(Application.Current!.Resources, text);
+            try
+            {
+                var terminals = new FakeTerminals();
+                _ = terminals.Add(closeCode: close);
+                using var terminal = new PhoneTerminal(terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
+                var window = Show(terminal);
+                await Until(() => Words(window).Exists(b => string.Equals(Face(b), label, StringComparison.Ordinal)));
+                var button = Words(window).Single(b => string.Equals(Face(b), label, StringComparison.Ordinal));
+                var words = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text is { } said && said.Contains(sentence, StringComparison.Ordinal));
+
+                Assert.Equal((size, size), (words.FontSize, button.FontSize));
+                Lines.NoWordIsCut(words);
+                var (saidAt, pressedAt) = (words.TranslatePoint(default, window)!.Value, button.TranslatePoint(default, window)!.Value);
+                Assert.True(pressedAt.Y >= saidAt.Y + words.Bounds.Height || words.Bounds.Width >= 7 * size, $"the sentence has {words.Bounds.Width.ToString(CultureInfo.InvariantCulture)} of width beside the button");
+                Assert.True(button.Bounds.Height >= 44 && pressedAt.X + button.Bounds.Width <= Closed, $"the button is {button.Bounds.Size} at {pressedAt}");
+                window.Close();
+            }
+            finally
+            {
+                PhoneTextScale.Apply(Application.Current!.Resources, 1);
+            }
+
+            return true;
+        },
+        TestContext.Current.CancellationToken);
+
     private static List<Button> Words(Window window) =>
         [.. window.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && (b.Content is string || b.Content is Panel))];
 

@@ -101,7 +101,7 @@ public sealed class FailureTextTests
     [InlineData("nothing answered on port 22")]
     public void A_line_that_names_an_address_is_not_shown(string line)
     {
-        Assert.Equal("It met an error that this phone can't explain. Try again.", Assert.Single(Card(LinkFailure.Other, line).Lines));
+        Assert.Equal("It met an error that this phone can't explain. Run 'sindri doctor' on the computer.", Assert.Single(Card(LinkFailure.Other, line).Lines));
         Assert.Equal("It didn't say that the key is gone. Try again.", KeyRemovalText.WhyNot(PhoneRig.Studio, LinkState.Failed(LinkFailure.Other, line)));
     }
 
