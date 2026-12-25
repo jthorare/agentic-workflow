@@ -533,7 +533,7 @@ OldCredentialNeverToNewComputer == ~gh.cred
 RefusedForwardNeverRetried == ~gh.retriedRef
 \* A return after the keeper's last look at the link: the reconnect's next try has no wait.
 NoReturnWaitedOut == ~gh.waitedOwed
-\* After a return no look waits for a check that began before it.
+\* After a return no look waits for a 15 s check that began before it. The check of a return's own race is not modelled here.
 NoReturnBehindOldCheck == ~(kpc \in {"probeRead", "probeCheck"} /\ old["k"])
 \* One InstallKey at a time leaves one line; two overlapping runs on the computer can leave two (gaps/InstallTwoRuns.cfg).
 KeyLineOnceWhenSequential == ~ovl => ak <= 1

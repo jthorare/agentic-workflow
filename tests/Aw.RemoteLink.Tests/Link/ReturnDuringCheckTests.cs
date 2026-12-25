@@ -172,6 +172,48 @@ public sealed class ReturnDuringCheckTests
         Assert.False(waiting.Cancelled);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_return_that_is_left_at_once_while_a_check_waits_dials_nothing()
+    {
+        var (f, _) = await Checking();
+        await using var link = f.Link;
+        var again = f.Http.Hang(OldPort);
+
+        _ = f.Link.Suspend();
+        _ = f.Link.Resume();
+        await again.Asked;
+        _ = f.Link.Suspend();
+        await f.Clock.Step(LinkRules.ReturnPatience);
+        await Task.Delay(100, LinkFixture.Ct);
+
+        Assert.Equal(1, f.Transport.Opens);
+        Assert.Equal(LinkState.CheckingLink, f.Link.State);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_disconnect_does_not_wait_for_a_check_that_ignores_its_cancellation()
+    {
+        var f = new LinkFixture();
+        _ = await f.Connected();
+        await using var link = f.Link;
+        f.Http.IgnoresCancellation = true;
+        var waiting = f.Http.Hang(OldPort);
+        // why: see above
+        try
+        {
+            await f.Clock.Step(LinkRules.ProbeEvery);
+            await waiting.Asked;
+
+            var state = await f.Link.Disconnect().AsTask().WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, LinkFixture.Ct);
+
+            Assert.Equal(LinkState.Idle, LinkFixture.Unwrap(state));
+        }
+        finally
+        {
+            waiting.Answers();
+        }
+    }
+
     // Connected, and the check that runs every 15 s waits for its answer.
     private static async Task<(LinkFixture Fixture, FakeHang Waiting)> Checking()
     {

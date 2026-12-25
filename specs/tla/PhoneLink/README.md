@@ -1,4 +1,4 @@
-models: src/RemoteLink/Aw.RemoteLink.Core/ComputerLink.cs src/RemoteLink/Aw.RemoteLink.Core/ComputerLink.Calls.cs src/RemoteLink/Aw.RemoteLink.Core/ComputerLink.Resume.cs src/RemoteLink/Aw.RemoteLink.Core/DialPace.cs src/RemoteLink/Aw.RemoteLink.Core/LinkDialer.cs src/RemoteLink/Aw.RemoteLink.Core/LinkKeeper.cs src/RemoteLink/Aw.RemoteLink.Core/LinkRules.cs src/RemoteLink/Aw.RemoteLink.Core/SideDispose.cs src/RemoteLink/Aw.RemoteLink.Core/HostKeyRule.cs src/RemoteLink/Aw.RemoteLink.Core/LinkStateBox.cs src/RemoteLink/Aw.RemoteLink.Core/AuthorizedKeysCommands.cs
+models: src/RemoteLink/Aw.RemoteLink.Core/ComputerLink.cs src/RemoteLink/Aw.RemoteLink.Core/ComputerLink.Calls.cs src/RemoteLink/Aw.RemoteLink.Core/ComputerLink.Resume.cs src/RemoteLink/Aw.RemoteLink.Core/DialPace.cs src/RemoteLink/Aw.RemoteLink.Core/LinkDialer.cs src/RemoteLink/Aw.RemoteLink.Core/LinkKeeper.cs src/RemoteLink/Aw.RemoteLink.Core/LinkKeeper.Race.cs src/RemoteLink/Aw.RemoteLink.Core/LinkRules.cs src/RemoteLink/Aw.RemoteLink.Core/SideDispose.cs src/RemoteLink/Aw.RemoteLink.Core/HostKeyRule.cs src/RemoteLink/Aw.RemoteLink.Core/LinkStateBox.cs src/RemoteLink/Aw.RemoteLink.Core/AuthorizedKeysCommands.cs
 
 # PhoneLink
 
@@ -9,7 +9,7 @@ The in-process ssh link from the phone to one computer's Sindri: the person's ca
 The race after a return or a changed network (a second dial beside the old link) is not here: see `specs/tla/ReturnRace`. This model keeps the older return, where the old link is judged first and the dial follows.
 
 - `PhoneLink.tla`: one dial machine per driver (`c1`, `c2` are call slots, `k` is the keeper's own dial). Steps: open session (pin decides), status (install id), forward, ready read, sign-in or pair, credential check, hand-over to the keeper, `SideDispose` (fire and forget; a dispose may hang and is then counted as abandoned).
-- The keeper: wait (dropped / 15 s tick / kick), probe (read the install id, then check the credential), judge (second miss or a kick ends the link), backoff, reconnect dial with `MayPair` false. A check that waits for its answer at a return is given up, and the kick starts a new one. A return after the keeper's last look at the link ends the next wait before a try; `moved` is what the code reads for that (`LinkKeeper._dialRound` against the box's round) and `owed` is the return itself.
+- The keeper: wait (dropped / 15 s tick / kick), probe (read the install id, then check the credential), judge (second miss or a kick ends the link), backoff, reconnect dial with `MayPair` false. The 15 s check that waits for its answer at a return is given up, and the kick starts a new one. A return after the keeper's last look at the link ends the next wait before a try; `moved` is what the code reads for that (`LinkKeeper._dialRound` against the box's round) and `owed` is the return itself.
 - The host: the two scripts of `AuthorizedKeysCommands` as steps (install: grep, then append; remove: grep -v to a temp file, then mv over the target), a script kill.
 
 ## Actors
@@ -30,7 +30,7 @@ The race after a return or a changed network (a second dial beside the old link)
 - `NoStaleLive`: while Connected over a session known dropped, in the foreground, the keeper is in a loop step that will end it (wait, probe, judge); never idle.
 - `NeverLiveUnproven`: a session that died while the app slept is never shown as Connected, before the freeze, after the return or after Resume.
 - `NoReturnWaitedOut`: a return after the keeper's last look at the link is never followed by a waited-out backoff.
-- `NoReturnBehindOldCheck`: after a return no look waits for a check that began before it.
+- `NoReturnBehindOldCheck`: after a return no look waits for a 15 s check that began before it. The check of a return's own race is not part of this: the code keeps it through a later return, and the 1.5 s count from the first return of that race.
 - `NothingLeftOpen`: after Disconnect, no session is open; only abandoned disposes remain, counted and at most `MaxAband`.
 - `OneDialAtATime`, `OneCallAtATime`: at most one dial in flight; at most one call running.
 - `OldCredentialNeverToNewComputer`: a credential minted for install A is never sent to install B; trusting a changed key or computer forgets the credential and the paired install in one step.
@@ -58,6 +58,8 @@ The race after a return or a changed network (a second dial beside the old link)
 Each `gaps/*.cfg` flips one constant and must fail on the invariant named on its first line: `ReconnectPairs`, `ResumePairs`, `PasswordBeforeHostKeyCheck`, `SignInAfterChange`, `InlineDispose` (liveness), `SkipIdCheck`, `NoBusyFlag`, `KeepCredentialOnTrust`, `RetryRefused`, `StaleAfterReturn` (no Suspend mark: Connected over a session that died in the freeze), `LookAfterTheDrop` (the reconnect reads the round only as it starts, so a return just as the drop is found is waited out, `NoReturnWaitedOut`), `CheckOutlivesReturn` (a check that waits at a return goes on, so the look after the return waits for it, `NoReturnBehindOldCheck`), `RemoveKilledMidWrite` (a remove that writes over the file in place) and `RemoveOneCopy` (a remove that takes one copy only). One witness shows a limit the code has: `InstallTwoRuns` (two overlapping install scripts both pass the grep and both append). Remove takes every copy, so the limit leaves no access behind.
 
 ## Not modelled
+
+A late answer of a given-up check (the model drops it with the check), a changed network while the keeper runs, and a return during the race after a return (see `specs/tla/ReturnRace`).
 
 The ssh library, timeouts and the 15 s tick as data, the Http payloads, `LinkRules.Clean`, the keystore, notification delivery, and the content of `authorized_keys` beyond the count of the phone's line and a partial-file flag. A line another program adds to `authorized_keys` between the remove script's read and its `mv` is lost. An install script that the computer still runs after the phone gave up can add the line after a later remove ended. `grep -qF` matches any line that contains the key body, not only the phone's own line; the model treats a match as the phone's line. Liveness with Background is not checked (strong fairness was too slow); Background is checked for safety only.
 
