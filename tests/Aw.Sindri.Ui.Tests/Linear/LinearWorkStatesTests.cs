@@ -137,7 +137,8 @@ public sealed class LinearWorkStatesTests
 
         Assert.Equal((true, "as of 00:00", 3), (work.IsSindriDown, work.AsOfText, work.Mine.Rows.Count));
         Assert.Equal("Sindri isn't answering", ViewModels.Labels.LinearSindriDown);
-        Assert.Equal(string.Empty, work.StripReason);
+        // the changes could not be read either, which the card says; an outage of Sindri is never Linear's sync failing
+        Assert.Equal((ViewModels.Labels.LinearStripFailed, false, false), (work.StripReason, work.StripFeedFailing, work.StripNeedsReconnect));
     }
 
     [Fact]
