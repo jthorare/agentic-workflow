@@ -135,8 +135,14 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>POST /sindri/linear/issues/{key}/change for a session: the re-read issue, fenced as GET serves it.</summary>
     internal static FencePlan LinearIssueChanged { get; } = new("sindri:linear", [.. LinearIssue.Fields.Select(static f => f with { Path = "issue." + f.Path })]);
 
+    /// <summary>A live Linear project for a caller that asked for the fence (#5489): its name and description. A session's has none to fence.</summary>
+    internal static FencePlan LinearProject { get; } = new("sindri:linear", [new("name"), new("description")]);
+
     /// <summary>One differing title or description of the change route's 409 for a session. The opened value is fenced too: the route compares the text inside the fence the session sent back (#5340).</summary>
     internal static FencePlan LinearConflictField { get; } = new("sindri:linear", [new("opened"), new("linear")]);
+
+    /// <summary>One differing name or description of a project edit's 409 for a session: only Linear's value is text, the opened one is the hash the session sent (#5489).</summary>
+    internal static FencePlan LinearProjectConflictField { get; } = new("sindri:linear", [new("linear")]);
 
     /// <summary>POST /sindri/linear/issues for a session: the new issue's row, fenced as the list serves it.</summary>
     internal static FencePlan LinearIssueCreated { get; } = new("sindri:linear",
@@ -228,6 +234,9 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     [
         new("card.title"), new("card.issueKey"), new("card.primaryPr"), new("card.source.workspace"), new("card.reopened.reason"), new("card.reopened.revertPr"),
         new("card.notes"), new("card.priority"), new("card.due"), new("card.labels"), new("status.line"), new("status.stage"),
+        // the seat (issue 6030): alone as the seat read answers it, and in the card's 'agent'
+        new("waiting[].text"), new("lastTerminal"), new("question.choices[]"), new("refusal.detail"), new("recovery.reason"), new("recovery.check.what"), new("recovery.check.found"), new("recovery.check.question"),
+        new("agent.waiting[].text"), new("agent.lastTerminal"), new("agent.question.choices[]"), new("agent.refusal.detail"), new("agent.recovery.reason"), new("agent.recovery.check.what"), new("agent.recovery.check.found"), new("agent.recovery.check.question"),
         new("card.conflicts[].target"), new("card.conflicts[].from"), new("links[].reference"), new("links[].from"),
         new("replies[].text"), new("replies[].caller"), new("reply.question"), new("reply.observed"), new("reply.choices[]"), new("reply.recommended"), new("reply.lastMessage"), new("history[].title"), new("history[].issueKey"), new("history[].reason"), new("history[].from"), new("history[].target"), new("history[].replaced"),
     ]);

@@ -1,4 +1,5 @@
 #nullable enable
+static Aw.Sindri.Core.Boards.WorktreeTrackingRules.IsBranchHead(string! prRepo, string? headRepo, string? headRef, string! repo, string! branch) -> bool
 Aw.Sindri.Core.Boards.Definitions.BoardDefinition
 Aw.Sindri.Core.Boards.Definitions.BoardDefinition.<Clone>$() -> Aw.Sindri.Core.Boards.Definitions.BoardDefinition!
 Aw.Sindri.Core.Boards.Definitions.BoardDefinition.Bindings.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.Definitions.BoardDefinitionBinding!>?

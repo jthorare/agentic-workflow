@@ -210,6 +210,7 @@ Aw.CodeIndex.Core.Facade.ICodeIndex.Heads(Aw.CodeIndex.Core.Facade.CodeIndexScop
 Aw.CodeIndex.Core.Facade.ICodeIndex.Neighbors(Aw.CodeIndex.Core.Facade.CodeIndexScope! scope, Aw.CodeIndex.Core.Values.RepoName repo, string! text, int k, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Facade.NeighborsAnswer!>!>
 Aw.CodeIndex.Core.Facade.ICodeIndex.ProbeLayers(Aw.CodeIndex.Core.Facade.CodeIndexScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Facade.LayerProbe!>!>!>
 Aw.CodeIndex.Core.Facade.ICodeIndex.Similar(Aw.CodeIndex.Core.Facade.CodeIndexScope! scope, Aw.CodeIndex.Core.Values.SymbolRef symbol, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Facade.SimilarAnswer!>!>
+Aw.CodeIndex.Core.Facade.ICodeIndex.SweepFiles(Aw.CodeIndex.Core.Facade.CodeIndexScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.CodeIndex.Core.Facade.ICodeIndex.Status(Aw.CodeIndex.Core.Facade.CodeIndexScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Facade.StatusAnswer!>!>
 Aw.CodeIndex.Core.Facade.LayerProbe
 Aw.CodeIndex.Core.Facade.LayerProbe.<Clone>$() -> Aw.CodeIndex.Core.Facade.LayerProbe!

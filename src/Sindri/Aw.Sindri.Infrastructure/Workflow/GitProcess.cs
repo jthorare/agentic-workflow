@@ -14,19 +14,31 @@ internal static class GitProcess
     /// Runs git in <paramref name="repository"/>. <paramref name="hardened"/> is for a folder the owner just picked and Sindri has not trusted: no fsmonitor and no hooks path ('-c core.fsmonitor= -c core.hooksPath=/dev/null') and no
     /// system config, so reading it runs nothing the folder brings. <paramref name="budget"/> replaces the 30 s bound (<see cref="Timeout.InfiniteTimeSpan"/> for a checkout that must never be cut off half-made).
     /// </summary>
-    internal static async Task<GitRun> Run(string repository, string[] args, CancellationToken cancellationToken, bool hardened = false, TimeSpan? budget = null)
+    internal static Task<GitRun> Run(string repository, string[] args, CancellationToken cancellationToken, bool hardened = false, TimeSpan? budget = null) =>
+        Execute(Start(repository, args, guarded: hardened, systemConfig: !hardened), budget ?? _budget, cancellationToken);
+
+    /// <summary>A hardened <see cref="Run"/> that keeps the system config, for a read that must apply its content filters and ignore rules.</summary>
+    internal static Task<GitRun> RunKeepingSystemConfig(string repository, string[] args, CancellationToken cancellationToken, TimeSpan? budget = null) =>
+        Execute(Start(repository, args, guarded: true, systemConfig: true), budget ?? _budget, cancellationToken);
+
+    private static ProcessStartInfo Start(string repository, string[] args, bool guarded, bool systemConfig)
     {
-        string[] guard = hardened ? ["-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null"] : [];
+        string[] guard = guarded ? ["-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null"] : [];
         var start = ChildEnvironment.Start("git", ["-C", repository, .. guard, .. args]);
         start.RedirectStandardOutput = true;
         start.RedirectStandardError = true;
         start.Environment["LC_ALL"] = "C";   // git's messages are matched in English
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";   // never wait for a credential
-        if (hardened)
+        if (!systemConfig)
         {
             start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
         }
 
+        return start;
+    }
+
+    private static async Task<GitRun> Execute(ProcessStartInfo start, TimeSpan budget, CancellationToken cancellationToken)
+    {
         Process? git;
         try
         {
@@ -39,7 +51,7 @@ internal static class GitProcess
 
         using (git)
         {
-            return git is null ? new GitRun(-1, string.Empty, "git didn't start") : await Answer(git, budget ?? _budget, cancellationToken).ConfigureAwait(false);
+            return git is null ? new GitRun(-1, string.Empty, "git didn't start") : await Answer(git, budget, cancellationToken).ConfigureAwait(false);
         }
     }
 

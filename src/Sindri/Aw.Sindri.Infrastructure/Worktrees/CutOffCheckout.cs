@@ -6,11 +6,13 @@ using Aw.Sindri.Infrastructure.Workflow;
 namespace Aw.Sindri.Infrastructure.Worktrees;
 
 /// <summary>
-/// Clears away what a 'git worktree add' that was ended part-way made: the tree, which git keeps locked as 'initializing' until its files are written, and the branch it created. This is the one place that forces a remove:
-/// the caller saw the path and the branch free just before its own add, and nobody was told about the tree.
+/// Clears away what a 'git worktree add' that was ended part-way made: the tree, which git keeps locked as 'initializing' until its files are written, and the branch it created. This is the one place that forces a remove,
+/// and only of a locked tree: nobody can have been told about it. A tree whose files are all written (its post-checkout hook still ran) goes only when it has no change, no operation under way and no file that git does not know.
 /// </summary>
 internal static class CutOffCheckout
 {
+    private const string Initializing = "initializing";   // git's own lock reason while a 'worktree add' writes the files
+
     /// <summary>Removes the half-made tree and, when the add created it and it has no commit of its own, the branch. Git must have ended.</summary>
     /// <param name="request">The request that was cut off.</param>
     /// <param name="branchIsNew">Whether the add created the branch; one that was there before stays.</param>
@@ -27,23 +29,29 @@ internal static class CutOffCheckout
         }
 
         var path = GitWorktrees.Normal(request.Path);
-        if (ListedWorktree.Parse(listed.Output).FirstOrDefault(w => GitWorktrees.Normal(w.Path) == path) is not { } tree)
+        if (GitWorktrees.Parse(listed.Output).FirstOrDefault(w => GitWorktrees.Normal(w.Path) == path) is not { } tree)
         {
             return null;
         }
 
-        if (!IsOfTheAdd(tree, request))
+        return IsOfTheAdd(tree, request) ? await RemoveTree(request, tree.Locked == Initializing).ConfigureAwait(false) : Left(request, "it is in use");
+    }
+
+    private static async Task<Error?> RemoveTree(WorktreeRequest request, bool halfWritten)
+    {
+        if (!halfWritten && await WorktreeUnfinished.Why(request.Path, CancellationToken.None).ConfigureAwait(false) is { } unfinished)
         {
-            return Left(request, "it is in use");
+            return Left(request, unfinished.Message);   // what the plain remove below does not see
         }
 
-        var removed = await GitProcess.Run(request.RepoRoot, ["worktree", "remove", "--force", "--force", request.Path], CancellationToken.None, budget: Timeout.InfiniteTimeSpan).ConfigureAwait(false);   // twice: once for the files, once for the lock
+        string[] force = halfWritten ? ["--force", "--force"] : [];   // twice: once for the files, once for the lock
+        var removed = await GitProcess.Run(request.RepoRoot, ["-c", "status.showUntrackedFiles=all", "worktree", "remove", .. force, request.Path], CancellationToken.None, budget: Timeout.InfiniteTimeSpan).ConfigureAwait(false);
         return removed.Exit == 0 ? null : Left(request, GitWorktrees.Reason(removed));
     }
 
     // why: unlocked, git had written all files and ran the post-checkout hook; then only a tree that still is what the add made may go
-    private static bool IsOfTheAdd(ListedWorktree tree, WorktreeRequest request) =>
-        tree.Locked == "initializing" || (tree.Branch == Ref(request) && tree.Head == request.BaseCommit);
+    private static bool IsOfTheAdd(GitWorktrees.Listed tree, WorktreeRequest request) =>
+        tree.Locked == Initializing || (tree.Branch == Ref(request) && tree.Head == request.BaseCommit);
 
     private static async Task<Error?> ClearBranch(WorktreeRequest request)
     {
@@ -56,6 +64,12 @@ internal static class CutOffCheckout
         if (tip.Output != request.BaseCommit)
         {
             return null;   // never made, or it has a commit of its own
+        }
+
+        var listed = await GitProcess.Run(request.RepoRoot, ["worktree", "list", "--porcelain"], CancellationToken.None).ConfigureAwait(false);
+        if (listed.Exit != 0 || GitWorktrees.Parse(listed.Output).Exists(w => w.Branch == Ref(request)))
+        {
+            return listed.Exit == 0 ? null : Left(request, GitWorktrees.Reason(listed));   // null: somebody checked it out in another worktree
         }
 
         var deleted = await GitProcess.Run(request.RepoRoot, ["update-ref", "-d", Ref(request), request.BaseCommit], CancellationToken.None).ConfigureAwait(false);   // git deletes it only while it is still at the base
