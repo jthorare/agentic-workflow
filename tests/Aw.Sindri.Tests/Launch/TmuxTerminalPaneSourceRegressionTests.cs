@@ -70,7 +70,8 @@ public sealed class TmuxTerminalPaneSourceRegressionTests : IDisposable
     public async Task SendKey_wakes_an_unchanged_pane_and_retries_once_only_when_visible(PaneAttention attention, int expectedCaptures)
     {
         var logPath = Path.Combine(_scratch, "tmux.log");
-        await using var pane = await OpenFakePane(logPath);
+        // Keep periodic captures beyond the watchdog so only the input wake and retry can count.
+        await using var pane = await OpenFakePane(logPath, tick: TimeSpan.FromSeconds(10));
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
         stop.CancelAfter(TimeSpan.FromSeconds(5));
         await using var frames = pane.Frames(stop.Token).GetAsyncEnumerator(stop.Token);
@@ -84,7 +85,6 @@ public sealed class TmuxTerminalPaneSourceRegressionTests : IDisposable
         Assert.True((await pane.SendKey("Enter", Token)).IsSuccess);
 
         // Give the retry time to finish even when starting the fake tmux process is slow.
-        // Check for extra reads before the visible pane's next 200 ms periodic poll.
         var pending = frames.MoveNextAsync().AsTask();
         _ = await WaitForCaptureIncreaseAsync(logPath, before + expectedCaptures - 1);
         stop.CancelAfter(TimeSpan.FromMilliseconds(attention == PaneAttention.Hidden ? 500 : 100));
@@ -213,13 +213,14 @@ public sealed class TmuxTerminalPaneSourceRegressionTests : IDisposable
         Assert.DoesNotContain(lines, static line => line.Contains("send-keys", StringComparison.Ordinal));
     }
 
-    private async ValueTask<IOpenTerminalPane> OpenFakePane(string logPath, string factsLine = "0 0 80 24 0 0 0 0 0 2000 12345")
+    private async ValueTask<IOpenTerminalPane> OpenFakePane(string logPath, string factsLine = "0 0 80 24 0 0 0 0 0 2000 12345", TimeSpan? tick = null)
     {
         var fakeTmux = CreateFakeTmux(logPath, factsLine);
         var options = new TmuxHostOptions("unused-socket") with { Executable = fakeTmux };
         var source = new TmuxTerminalPaneSource(
             options,
-            new OneTarget(new TerminalTarget(options.Socket, SocketIsPath: false, Session, "%1", Foreign: false)));
+            new OneTarget(new TerminalTarget(options.Socket, SocketIsPath: false, Session, "%1", Foreign: false)),
+            tick);
 
         var opened = await source.Open(new SessionRef(AgentId.From("claude-code"), SessionId.From("live")), size: null, Token);
         Assert.True(opened.IsSuccess);
