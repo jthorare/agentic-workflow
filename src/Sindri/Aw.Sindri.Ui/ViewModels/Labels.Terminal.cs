@@ -70,6 +70,10 @@ internal static partial class Labels
 
     internal const string TerminalCopyResume = "Copy resume command";
 
+    internal const string TerminalCopyFailed = "Couldn't copy it.";
+
+    internal const string TerminalNoJump = "Sindri can't jump to it from here.";
+
     internal const string TerminalRemoveWorktree = "Remove worktree";
 
     internal const string TerminalDiscardSession = "Discard session";
