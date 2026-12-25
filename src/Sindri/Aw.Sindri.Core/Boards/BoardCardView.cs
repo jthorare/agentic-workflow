@@ -37,6 +37,14 @@ public sealed record BoardCardView(BoardCardRow Card, BoardPrStatus? Pr, IReadOn
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool HadAgent { get; init; }
 
+    /// <summary>The subtasks of the card's issue; left out when it has none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BoardSubtasks? Subtasks { get; init; }
+
+    /// <summary>The key of the issue the card's issue is a subtask of; left out when it is none's.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PartOf { get; init; }
+
     /// <summary>The card's status line (seam A); null, and left out, when none was made.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CardStatus? Status { get; init; }
