@@ -69,7 +69,7 @@ internal sealed partial class ShellViewModel
             var heard = Health.WorkflowEvents;
             var moved = heard != seen;
             seen = heard;
-            return IsWorkflows && (Workflows.IsReading || Workflows.HasLinkedRun || Workflows.HasLive || moved) ? Workflows.Show(url, token) : Task.CompletedTask;   // shown before connect: its first read, or the run a link asked for; shown and a run moved: read again
+            return IsWorkflows && (Workflows.IsReading || Workflows.HasLinkedRun || moved) ? Workflows.Show(url, token) : Task.CompletedTask;   // shown before connect: its first read, or the run a link asked for; shown and a run moved: read again
         });
         PropertyChanged += (_, e) =>
         {

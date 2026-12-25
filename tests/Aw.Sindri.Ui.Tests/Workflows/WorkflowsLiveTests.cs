@@ -1,4 +1,3 @@
-using System.Net;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
@@ -8,7 +7,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Workflows;
 
-/// <summary>#3080: a run that ends turns its row and the workflow header to its end state without a click, and "Started 2m ago" / "Ended 5m ago" move with the clock.</summary>
+/// <summary>#3080: "Started 2m ago" / "Ended 5m ago" on a run row and on the run page move with the clock.</summary>
 [Lane(TestLane.Unit)]
 public sealed class WorkflowsLiveTests
 {
@@ -43,37 +42,6 @@ public sealed class WorkflowsLiveTests
 
         Assert.True(condition());
     }
-
-    // list-three with its running run (the first) failed, as the runs view says once the projection has caught up.
-    private static RouteAnswer RunsWhereTheRunningOneFailed()
-    {
-        var list = WorkflowsFixture.Golden("workflows-slug-runs", "list-three");
-        list["runs"]![0]!["status"] = "failed";
-        list["runs"]![0]!["endedAt"] = "2026-01-01T00:04:00.0000000Z";
-        list["runs"]![0]!["error"] = "node 'agent' failed";
-        return new RouteAnswer(HttpStatusCode.OK, list.ToJsonString());
-    }
-
-    [Fact]
-    public Task A_run_that_ends_turns_its_row_and_the_header_to_failed_from_the_event_stream() => UiThread.Run(async () =>
-    {
-        var shell = await Shell();
-        var row = shell.Workflows.Runs.Rows[0];
-        Assert.Equal(("1 running · 3 runs", true), (shell.Workflows.Runs.Head, row.ChipText.Contains("Running", StringComparison.Ordinal)));
-        var reads = shell.Health.ViewReads;
-
-        // The end event arrives while the runs view is still behind: the first re-read still sees "running".
-        _server.Push(A.Event(80, "workflow.run.finished"));
-        await Until(() => shell.Health.ViewReads > reads);
-        Assert.Equal("1 running · 3 runs", shell.Workflows.Runs.Head);
-
-        // The views catch up; the follower's next beat (no new event) must read the runs again while one is shown running.
-        _server.WorkflowRunsAnswers[WorkflowsFixture.Slug] = RunsWhereTheRunningOneFailed();
-        await shell.Health.RefreshViews(shell.Health.ApiUrl()!, Token);
-
-        Assert.Equal("0 running · 3 runs", shell.Workflows.Runs.Head);
-        Assert.Contains("Failed", shell.Workflows.Runs.Rows[0].ChipText, StringComparison.Ordinal);
-    }, Token);
 
     [Fact]
     public Task Started_ago_ticks_as_the_clock_moves() => UiThread.Run(async () =>

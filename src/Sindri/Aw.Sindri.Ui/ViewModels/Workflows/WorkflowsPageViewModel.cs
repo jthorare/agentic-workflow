@@ -137,9 +137,6 @@ internal sealed partial class WorkflowsPageViewModel : ObservableObject
         Run.Age();
     }
 
-    /// <summary>True while the page shows a run that has not ended: the shell reads it again on every beat of the follow, since the views may still be behind the end event.</summary>
-    internal bool HasLive => (_level == Level.Runs && Runs.HasLive) || (_level == Level.Run && Run.IsLive);
-
     /// <summary>True on one workflow's runs.</summary>
     public bool IsRuns => _level == Level.Runs;
 

@@ -202,9 +202,6 @@ internal sealed partial class RunsViewModel(ISindriApi api, TimeProvider clock) 
     /// <summary>Words every row's times again from the clock now (the shell's one-second beat calls it).</summary>
     internal void Age() => _all.ForEach(static row => row.Age());
 
-    /// <summary>True while a listed run has not ended.</summary>
-    internal bool HasLive => _all.Exists(static row => RunStatus.IsLive(row.Status));
-
     private void Show(WorkflowRunList list)
     {
         (IsFailed, FailedText, CanRun) = (false, string.Empty, true);
