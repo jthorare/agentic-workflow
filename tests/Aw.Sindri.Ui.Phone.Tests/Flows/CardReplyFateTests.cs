@@ -256,6 +256,24 @@ public sealed class CardReplyFateTests : IDisposable
     }
 
     [Theory]
+    [InlineData("""{"availability":"busy"}""")]
+    [InlineData("""{"availability":"uncertain","reason":"x"}""")]
+    [InlineData("""{"availability":"unavailable","reason":"No agent of this card is running."}""")]
+    public async Task A_text_typed_before_any_agent_showed_is_not_sent_by_one_tap(string first)
+    {
+        Says(first);
+        await Type("Yes, delete it");
+        Works("t1");
+        await _talk.Read();
+        Answers("delivered");
+
+        await _talk.Send.Run();
+
+        Assert.Empty(_sindri.Sent);
+        Assert.Equal("Yes, delete it", _talk.Draft);
+    }
+
+    [Theory]
     [InlineData("SND-X-001: this reply was refused; send it again with a new id")]
     [InlineData("This reply was released without proof of delivery; send it again with a new id.")]
     public async Task Nobody_is_asked_for_an_id(string detail)

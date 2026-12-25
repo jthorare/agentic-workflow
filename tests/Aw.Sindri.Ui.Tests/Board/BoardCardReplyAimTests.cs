@@ -66,6 +66,34 @@ public sealed class BoardCardReplyAimTests
     }
 
     [Fact]
+    public async Task Text_typed_while_no_agent_ran_is_not_sent_to_one_that_starts_by_one_press()
+    {
+        var hub = await Typed(target: null);
+        await Read(hub, "ready", "agent-1");
+        Assert.Equal(Another, hub.ReplyStatusText);
+
+        await hub.SendReply(Token);
+
+        Assert.Empty(_server.SentReplies);
+    }
+
+    [Fact]
+    public async Task A_question_with_choices_only_is_not_a_destination_the_person_saw()
+    {
+        var hub = await Typed("agent-1");
+        hub.ReplyDraft = string.Empty;
+        _server.CardReplies = new CardReplyDetailView(new CardReplyVersionView(4), [], new CardReplyStateView("ready", "question", "tok", Question: "Approve?", Choices: ["approve", "reject"]));
+        await hub.LoadReplies(Token);
+        await hub.ChooseReply(hub.ReplyChoices[0], Token);
+        await Read(hub, "busy", target: null);
+        hub.ReplyDraft = "yes";
+
+        await Read(hub, "ready", "agent-1");
+
+        Assert.Equal(ToTerminal, hub.ReplyStatusText);
+    }
+
+    [Fact]
     public async Task A_box_that_was_emptied_is_typed_for_the_agent_that_shows()
     {
         var hub = await Typed("agent-1");
@@ -107,6 +135,7 @@ public sealed class BoardCardReplyAimTests
         await hub.LoadReplies(Token);
 
         Assert.False(hub.ShowReplyInput);
+        Assert.False(hub.CanSendReply);
         Assert.Equal("Answers the run's question.", hub.ReplyStatusText);
     }
 
@@ -199,7 +228,7 @@ public sealed class BoardCardReplyAimTests
         Assert.Equal(TapAgain, hub.ReplyStatusText);
     }
 
-    private async Task<BoardHubViewModel> Typed(string target, params string[] others)
+    private async Task<BoardHubViewModel> Typed(string? target, params string[] others)
     {
         var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
         _server.SeedBoards(new ComposedBoardView(
@@ -210,7 +239,7 @@ public sealed class BoardCardReplyAimTests
             BoardSamples.Github));
         await hub.Refresh(_url, Token);
         hub.SelectCard(hub.Columns[0].Cards[0]);
-        await Read(hub, "ready", target);
+        await Read(hub, target is null ? "unavailable" : "ready", target);
         hub.ReplyDraft = "yes";
         return hub;
     }
