@@ -90,7 +90,9 @@ internal sealed class ReviewPageCache(IReviewPages pages, IReviewSummaries summa
 
     internal async ValueTask<Result<ReviewPageModel>> Offline(ReviewPageAsk ask, string? refusedCode, CancellationToken cancellationToken)
     {
-        var refused = refusedCode is null ? string.Empty : $". GitHub refused: {refusedCode}";
+        var refused = refusedCode is null ? string.Empty
+            : string.Equals(refusedCode, SindriErrors.ForgeSsoRequired.Code, StringComparison.Ordinal) ? $". GitHub refused: the organization needs this token authorized for SSO ({refusedCode})"
+            : $". GitHub refused: {refusedCode}";
         return await Newest(ask, cancellationToken).ConfigureAwait(false) is { } hit
             ? Marked(hit, "the PR may have moved" + refused)
             : SindriErrors.ReviewOfflineUncached.With("Offline, and this PR isn't cached yet" + refused);
