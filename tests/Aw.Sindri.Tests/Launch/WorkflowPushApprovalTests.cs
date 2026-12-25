@@ -150,7 +150,7 @@ public sealed class WorkflowPushApprovalTests
     [Fact]
     public async Task The_watch_of_a_run_skill_node_holds_the_folders_its_result_may_name()
     {
-        var node = new GraphNode(NodeId.From("skill"), "run_skill", Title: null, new JsonObject { ["skill"] = "review", ["repo"] = "web", ["inputs"] = new JsonObject { ["pr"] = "7" } }, OnFailure: null);
+        var node = new GraphNode(NodeId.From("skill"), "run_skill", Title: null, new JsonObject { ["skill"] = "review", ["repo"] = "web", ["timeout"] = "1h", ["inputs"] = new JsonObject { ["pr"] = "7" } }, OnFailure: null);
         var (_, skillLaunching, _, runId, nodeId) = await Setup(node, repoAllowPush: null, WorkflowRunMode.Live, folders: new FixedFolders());
 
         var launched = await skillLaunching.Launch(new AgentNodeRef(runId, nodeId, ItemIndex: 0), Token);
