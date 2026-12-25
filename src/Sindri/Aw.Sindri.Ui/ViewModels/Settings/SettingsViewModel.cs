@@ -90,6 +90,9 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>The banner switch, in the "This app" card; null when this host has none.</summary>
+    public BannerSwitchViewModel? Banners { get; init; }
+
     /// <summary>True when the Connections group has a card to draw.</summary>
     public bool HasConnections => HasLinearConnection || HasTodoNoteCard;
 
