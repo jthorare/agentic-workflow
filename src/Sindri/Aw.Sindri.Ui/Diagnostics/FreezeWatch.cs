@@ -44,7 +44,7 @@ internal sealed class FreezeWatch(Action<Action> post, Func<(string Page, string
 
             (_ticked, _answered, _waiting) = (clock.GetUtcNow(), null, false);
             _question++;
-            _timer = clock.CreateTimer(static state => ((FreezeWatch)state!).Tick(), this, Every, Every);
+            _timer = clock.CreateTimer(_ => Tick(), state: null, Every, Every);
         }
     }
 
@@ -102,7 +102,7 @@ internal sealed class FreezeWatch(Action<Action> post, Func<(string Page, string
     public void Dispose()
     {
         Hide();
-        if (Interlocked.Exchange(ref _line, null) is { } line)
+        if (Interlocked.Exchange(ref _line, value: null) is { } line)
         {
             write(line);
         }
