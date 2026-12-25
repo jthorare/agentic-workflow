@@ -1,4 +1,5 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.NeedsYou;
@@ -57,6 +58,8 @@ public sealed class NeedsYouOneReadTests
         var entry = row.Entry;
         List<string?> raised = [];
         row.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+        List<string?> redrawn = [];
+        shell.NeedsYou.PropertyChanged += (_, e) => redrawn.Add(e.PropertyName);
         _server.NeedsYouUnchanged = true;
 
         await Refresh(shell, 72);
@@ -65,5 +68,21 @@ public sealed class NeedsYouOneReadTests
         Assert.Same(entry, row.Entry);
         Assert.NotEmpty(raised);
         Assert.All(raised, static name => Assert.Equal(nameof(NeedsYouRowViewModel.Age), name));
+        Assert.Empty(redrawn);   // the list itself is not applied again: without the skip it would raise its rows
+    }, Token);
+
+    [Fact]
+    public Task An_unchanged_list_still_moves_an_open_decisions_filed_line() => UiThread.Run(async () =>
+    {
+        var shell = await Connected();
+        await Refresh(shell, 73);
+        shell.Navigate(new DeepLink(DeepLinkKind.Decision, DecisionRow(shell).Entry.Subject!.Id));
+        List<string?> raised = [];
+        shell.Decision.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+        _server.NeedsYouUnchanged = true;
+
+        await Refresh(shell, 74);
+
+        Assert.Contains("FiledLine", raised);
     }, Token);
 }
