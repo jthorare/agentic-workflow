@@ -190,7 +190,7 @@ public sealed class DraftPullPublisherTests
         Assert.True(made.IsSuccess);
         var title = Assert.Single(_forge.Opened).Title;
         Assert.Equal(OpenDraftPrBlock.MaxTitleCharacters, title.Length);
-        Assert.EndsWith(" [r", title, StringComparison.Ordinal);
+        Assert.EndsWith(" [re", title, StringComparison.Ordinal);
         Assert.DoesNotContain("hun", title, StringComparison.Ordinal);
     }
 
