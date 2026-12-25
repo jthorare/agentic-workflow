@@ -27,6 +27,9 @@ internal sealed partial class BoardCardViewModel
     /// <summary>True when there is a line about Start.</summary>
     public bool HasStartLine => StartLine.Length > 0;
 
+    /// <summary>Says that the request was taken back; Start stays.</summary>
+    internal void SayStartCancelled() => NoteText = Labels.CardStartCancelled;
+
     /// <summary>Clears the transient starting indicator before post-start metrics recompute.</summary>
     internal void FinishStarting() => IsStarting = false;
 
