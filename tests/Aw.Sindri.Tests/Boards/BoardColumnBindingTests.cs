@@ -394,7 +394,7 @@ public sealed partial class BoardColumnBindingTests
         private BoardBindingDispatcher BuildDispatcher() =>
             new(Bindings, Starter, Cards, Gate);
 
-        private BoardRunOutcomes BuildOutcomes() => new(Bindings, Runs, Cards, Gate, Dispatcher, new BoardRunPass());
+        private BoardRunOutcomes BuildOutcomes() => new(Bindings, Runs, Workflows, Cards, Gate, Dispatcher, new BoardRunPass());
 
         private static GraphSpec SampleSpec(string name) => new(
             Version: 1,
@@ -406,8 +406,9 @@ public sealed partial class BoardColumnBindingTests
             [
                 new GraphNode(NodeId.From("start"), "manual", Title: null, Config: [], OnFailure: null),
                 new GraphNode(NodeId.From("done"), "notify", Title: null, Config: new JsonObject { ["title"] = name }, OnFailure: null),
+                new GraphNode(NodeId.From("ended"), "run_outcome", Title: null, Config: [], OnFailure: null),
             ],
-            Edges: [new GraphEdge(NodeId.From("start"), Output: null, NodeId.From("done"))]);
+            Edges: [new GraphEdge(NodeId.From("start"), Output: null, NodeId.From("done")), new GraphEdge(NodeId.From("done"), Output: null, NodeId.From("ended"))]);
     }
 
     private sealed class RecordingStarter(InMemoryWorkflowRunStore runs, TimeProvider clock) : IGraphRunStarter

@@ -77,7 +77,7 @@ public sealed class LauncherTrustTests : IDisposable
         _ = await launcher.Launch(one, CancellationToken.None);
         _ = await launcher.Launch(two, CancellationToken.None);
 
-        var count = await launcher.StopAll(CancellationToken.None);
+        var count = await launcher.StopAll([one.Launch, two.Launch], CancellationToken.None);
 
         Expect.Equal(2, count);
         Expect.Equal(0, _host.LiveCount);
@@ -85,8 +85,37 @@ public sealed class LauncherTrustTests : IDisposable
     }
 
     [Fact]
-    public async Task Stop_all_with_nothing_launched_is_zero() =>
-        Expect.Equal(0, await Make().StopAll(CancellationToken.None));
+    public async Task Stop_all_leaves_a_session_it_was_not_given_running()
+    {
+        var launcher = Make();
+        var one = Step() with { Launch = LaunchId.For(new Guid(1, 0, 0, new byte[8])) };
+        var two = Step() with { Launch = LaunchId.For(new Guid(2, 0, 0, new byte[8])) };
+        _ = await launcher.Launch(one, CancellationToken.None);
+        _ = await launcher.Launch(two, CancellationToken.None);
+
+        var count = await launcher.StopAll([two.Launch], CancellationToken.None);
+
+        Expect.Equal(1, count);
+        Expect.Equal(1, _host.LiveCount);   // issue 6025: the agent goes on when Sindri stops
+        Expect.Sequence([two.Launch], _ended);
+    }
+
+    [Fact]
+    public async Task Stop_all_ends_a_session_that_a_process_before_this_one_started()
+    {
+        var launch = Step();
+        _ = await Make().Launch(launch, CancellationToken.None);
+
+        var count = await Make().StopAll([launch.Launch], CancellationToken.None);   // a new launcher: it remembers no start
+
+        Expect.Equal(1, count);
+        Expect.Equal(0, _host.LiveCount);
+        Expect.Sequence([launch.Launch], _ended);
+    }
+
+    [Fact]
+    public async Task Stop_all_with_nothing_to_end_is_zero() =>
+        Expect.Equal(0, await Make().StopAll([], CancellationToken.None));
 
     private sealed class RecordingTrust : IAgentTrust
     {

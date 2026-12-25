@@ -78,6 +78,10 @@ public sealed class DiffCoversHashedKeysCheckTests
     }
 
     [Fact]
+    public void The_launch_keepOnStop_key_shows_in_the_diff() =>
+        AssertDiffSees("launch.keepOnStop", _approved with { Launch = new LaunchSettings(KeepOnStop: false) });
+
+    [Fact]
     public void The_waiting_notice_minutes_show_in_the_diff() =>
         AssertDiffSees("workflow.waitingNoticeMinutes", _approved with { Workflow = new WorkflowSettings { WaitingNoticeMinutes = 45 } });
 

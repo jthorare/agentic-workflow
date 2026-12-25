@@ -392,6 +392,7 @@ catalog, because the catalog is per box.
 | `default` | agent id | no | none | `launch.default`: the default launch target (UI spec E-4) |
 | `repos.<repo>.default` | agent id | no | none | `launch.repos.<repo>.default`: a repo's default launch target (UI spec E-4) |
 | `confirmWindow` | duration | no | `2h` | `launch.confirmWindow`: how long a started launch asks for confirmation before another (UI spec E-4) |
+| `keepOnStop` | `true` or `false` | no | `true` | `launch.keepOnStop`: the agent sessions go on when Sindri stops, and the next start watches them again (issue 6025). A sandboxed session ends with the stop. `sindri stop --agents` ends all of them. `false` ends every session with each stop |
 
 ### `agents` (and `agents.<id>`)
 
