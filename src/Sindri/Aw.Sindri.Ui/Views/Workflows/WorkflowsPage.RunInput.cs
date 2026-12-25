@@ -1,0 +1,48 @@
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Aw.Sindri.Ui.ViewModels.Workflows;
+
+namespace Aw.Sindri.Ui.Views.Workflows;
+
+/// <summary>The Workflows page's view, continued: the buttons and keys of the Run now form (issue 6397).</summary>
+internal sealed partial class WorkflowsPage
+{
+    private void OnRunInputCancel(object? sender, RoutedEventArgs e) => CloseRunInput();
+
+    private async void OnRunInputStart(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is WorkflowsPageViewModel page)
+        {
+            await page.StartWithInput(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    private async void OnRunInputKey(object? sender, KeyEventArgs e)
+    {
+        if (DataContext is not WorkflowsPageViewModel page)
+        {
+            return;
+        }
+
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            CloseRunInput();
+        }
+        else if (e.Key == Key.Enter && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            e.Handled = true;
+            await page.StartWithInput(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    // Cancel and Esc: the focus goes back to the button that opened the form
+    private void CloseRunInput()
+    {
+        if (DataContext is WorkflowsPageViewModel page)
+        {
+            page.CloseRunInput();
+            FocusLater(RunNow);
+        }
+    }
+}
