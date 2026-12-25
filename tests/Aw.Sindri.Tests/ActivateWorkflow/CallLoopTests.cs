@@ -74,6 +74,7 @@ public sealed class CallLoopTests : IDisposable
     [InlineData("{{trigger.payload.next}}")]
     public async Task A_call_of_an_inactive_workflow_or_of_a_reference_is_activated(string target)
     {
+        _ = await _rig.Harness.HoldLease();
         await Save(_otherId, _other, Calls(Slug.Value), active: false);
         await Save(Id, Slug, Calls(target), active: false);
 
