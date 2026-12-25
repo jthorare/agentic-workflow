@@ -36,12 +36,13 @@ A spec without `budget` takes the profile's `workflow.budget.tokens`. With neith
 
 ## Nodes
 
-A node has an `id`, a `type` and a `config`. It may also have a `title` (what the canvas shows) and `onFailure`.
+A node has an `id`, a `type` and a `config`. It may also have a `title` (what the canvas shows), `onFailure` and `effect`.
 
 - `id` is a lowercase letter, then lowercase letters, digits and `_`, at most 64 characters. It is the name references use.
 - `trigger`, `item` and `workflow` are reserved. A node cannot use them as an id.
 - `type` is a block type, such as `schedule`. Each block has its own page.
 - `config` holds the block's fields. Any key the block does not list is refused.
+- `effect` stands beside `type` and `config`, and says what a second run of the node would change outside: `read`, `keyed`, `checked` or `once`. A step may only be stricter than its block, never weaker (`read`, `keyed`, `checked`, `once`, from least to most strict), and `set_effect` changes it. Nothing acts on it yet.
 - `onFailure` is `stop` (the default: the run halts when this node fails), `continue` (the run keeps walking) or `skip-item`. `skip-item` works only on a node inside a `for_each` loop, before its `collect`: when the node fails for one item, the loop drops that item and goes on with the next. Anywhere else `sindri wf validate` reports `GRAPH-NODE-005`. The [`for_each` page](block-for_each.md) has the details.
 
 ## Edges
