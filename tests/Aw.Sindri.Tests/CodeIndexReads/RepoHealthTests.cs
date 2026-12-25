@@ -63,6 +63,19 @@ public sealed class RepoHealthTests
         Assert.StartsWith("retrying in ", health.Waiting, StringComparison.Ordinal);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public void A_build_a_restart_interrupted_is_no_failure_and_the_words_say_it_starts_again_gh6322()
+    {
+        var status = Built();
+        var health = Of(status, new IndexRepoHead(_repo, _new, OnDefaultBranch: true), Job(JobState.Failed, TimeSpan.FromSeconds(10), code: "SND-JOB-001"));
+
+        Assert.Equal(("stale", null), (health.State, health.Waiting));
+        var problem = CodeIndexProblems.For(status, health);
+        Assert.NotNull(problem);
+        Assert.Equal(CodeIndexErrors.IndexBehind.Code, problem.Code);
+        Assert.Contains("a restart interrupted its build", problem.Text, StringComparison.Ordinal);
+    }
+
     // why: a build that takes the control plane down with it ends the same way, so a third such end in a row is a failure (issue 5680)
     [Fact, Trait("Lane", "unit")]
     public void A_third_interrupted_build_in_a_row_counts_as_a_failure_gh6322()
