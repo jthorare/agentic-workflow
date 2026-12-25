@@ -10,15 +10,21 @@ namespace Aw.Sindri.Host.Endpoints;
 /// <summary>
 /// The Linear project writes (boards spec D5, #4980; commands, a person or an agent session): POST /sindri/linear/projects (201), POST /sindri/linear/projects/{project}/change and POST /sindri/linear/projects/{project}/updates. Each binds, calls one service and
 /// maps the result. An edit whose opened value Linear changed since is 409 SND-LINEAR-409 with the differing fields and Linear's project, and nothing was sent.
-/// A session has no name or description of Linear's: it opens with their hashes, its answers carry hashes in place of the text, and a 409 shows it the cleaned copy, fenced (#5489). A new name or description that holds the fence is refused.
+/// A session has no name or description of Linear's: it opens with their hashes, its answers carry hashes in place of the text, and a 409 shows it the cleaned copy, fenced (#5489). A new or changed name or description that holds the fence is refused, and a posted update's text comes back fenced.
 /// </summary>
 internal static class LinearProjectWriteEndpoints
 {
     internal static RouteGroupBuilder MapLinearProjectWrites(this RouteGroupBuilder group)
     {
-        _ = group.MapPost("/linear/projects", static async (CreateLinearProjectRequest request, IService<CreateLinearProjectRequest, CreateLinearProjectResponse> service, CancellationToken ct) =>
+        _ = group.MapPost("/linear/projects", static async Task<IResult> (CreateLinearProjectRequest request, IService<CreateLinearProjectRequest, CreateLinearProjectResponse> service, ICallerContextAccessor callers, ILinearIssueFencing fencing, CancellationToken ct) =>
         {
-            var created = await service.Handle(request, ct).ConfigureAwait(false);
+            var sent = callers.Current?.Class == CallerClass.Session ? fencing.Sent(request) : request;
+            if (sent.IsError)
+            {
+                return sent.ToHttpResult();
+            }
+
+            var created = await service.Handle(sent.Value, ct).ConfigureAwait(false);
             return created.IsError ? created.ToHttpResult() : TypedResults.Created("/sindri/projects/" + Uri.EscapeDataString(created.Value.Project.Project), created.Value);
         });
         _ = group.MapPost("/linear/projects/{project}/change", static async Task<IResult> (string project, ChangeLinearProjectBody body, IService<ChangeLinearProjectRequest, LinearProjectChangeResult> service, ICallerContextAccessor callers, ILinearIssueFencing fencing, HttpContext http, CancellationToken ct) =>
@@ -35,8 +41,11 @@ internal static class LinearProjectWriteEndpoints
                 : result.Value.Conflict is { } conflict ? Conflict(conflict, session ? fencing.Conflict(conflict) : Plain(conflict, http.RequestServices.GetRequiredService<JsonSerializerOptions>()))
                 : TypedResults.Ok(result.Value.Applied);
         });
-        _ = group.MapPost("/linear/projects/{project}/updates", static async (string project, PostLinearProjectUpdateBody body, IService<PostLinearProjectUpdateRequest, PostLinearProjectUpdateResponse> service, CancellationToken ct)
-            => (await service.Handle(body.ToRequest(project), ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapPost("/linear/projects/{project}/updates", static async Task<IResult> (string project, PostLinearProjectUpdateBody body, IService<PostLinearProjectUpdateRequest, PostLinearProjectUpdateResponse> service, ICallerContextAccessor callers, ILinearIssueFencing fencing, CancellationToken ct) =>
+        {
+            var posted = await service.Handle(body.ToRequest(project), ct).ConfigureAwait(false);
+            return !posted.IsError && callers.Current?.Class == CallerClass.Session ? fencing.Updated(posted.Value) : posted.ToHttpResult();
+        });
         return group;
     }
 
