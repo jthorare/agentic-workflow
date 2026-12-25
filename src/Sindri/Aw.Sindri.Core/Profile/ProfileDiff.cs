@@ -118,28 +118,6 @@ public static partial class ProfileDiff
         }
     }
 
-    private static IEnumerable<(string Key, string Value)> Repos(IReadOnlyList<RepoEntry>? repos)
-    {
-        foreach (var repo in repos ?? [])
-        {
-            yield return ($"repos.{repo.Name}", repo.Path);
-            if (repo.Workflow?.Judge?.Providers is { } providers)
-            {
-                yield return ($"repos.{repo.Name}.workflow.judge.providers", string.Join(", ", providers));
-            }
-
-            if (repo.Workflow?.Judge?.Parallel is { } parallel)
-            {
-                yield return ($"repos.{repo.Name}.workflow.judge.parallel", parallel.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            }
-
-            foreach (var entry in IndexKeys($"repos.{repo.Name}.index", repo.Index))
-            {
-                yield return entry;
-            }
-        }
-    }
-
     /// <summary>The 'workflow:' keys the profile sets (S1-D11): an absent key has no path, so adding one shows as a change.</summary>
     private static IEnumerable<(string Key, string Value)> Workflow(WorkflowSettings? workflow)
     {
@@ -259,6 +237,7 @@ public static partial class ProfileDiff
             .Concat(Ordered(agent?.Pin).Select(static p => ($"workflow.agent.pin.{p.Key}", (string?)p.Value)))
             .Concat(Ordered(agent?.Cap).Select(static p => ($"workflow.agent.cap.{p.Key}", (string?)p.Value)))
             .Append(("workflow.agent.pick", agent?.Pick))
+            .Append(("workflow.agent.minFreeMemory", agent?.MinFreeMemory))
             .Append(("workflow.agent.switchOnLimit", agent?.SwitchOnLimit));
 
     private static IEnumerable<KeyValuePair<string, T>> Ordered<T>(IReadOnlyDictionary<string, T>? map) =>

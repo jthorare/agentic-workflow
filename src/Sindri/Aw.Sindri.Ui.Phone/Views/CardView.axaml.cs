@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Views;
@@ -22,6 +23,20 @@ internal sealed partial class CardView : UserControl
         {
             _ = Open(link);
         }
+    }
+
+    private void OnCopy(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is PhoneBoardCard { Talk: { Kept: { } text } talk } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+        {
+            _ = Copy(clipboard, text, talk);
+        }
+    }
+
+    private static async Task Copy(IClipboard clipboard, string text, CardTalk talk)
+    {
+        await clipboard.SetTextAsync(text).ConfigureAwait(true);
+        talk.Copied();
     }
 
     private async Task Open(CardLink link)

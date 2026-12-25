@@ -37,6 +37,7 @@ internal static class PhoneFixtures
             _studio, _first with { IsChanged = true, OldType = "ssh-ed25519", OldSha256 = "Qx7kUpJWGl7E1IGOnThbg6kXCspRomTxdCARLviKw6E" }, Wait, Wait),
         ["4-connecting"] = Connecting,
         ["4b-home-reconnecting"] = () => Home(LinkState.Reconnecting(1)),
+        ["4e-home-still-away"] = StillAway,
         ["4d-home-no-network"] = () => Home(LinkState.Failed(LinkFailure.Unreachable), hasNetwork: false),
         ["4c-home-lost"] = () => Home(LinkState.Failed(LinkFailure.ConnectionLost, "the network changed.")),
         ["6-home"] = () => Home(LinkState.Connected(7415)),
@@ -52,12 +53,11 @@ internal static class PhoneFixtures
         ["6e-card-uncertain"] = () => Opened(PhoneCardFixtures.Uncertain, then: static talk => talk.AskRelease.Execute(parameter: null)),
         ["6f-card-question"] = () => Opened(PhoneCardFixtures.Question),
         ["6g-card-no-agent"] = () => Opened(PhoneCardFixtures.NoAgent, "card_2"),
-        ["6h-card-refused"] = () => Opened(PhoneCardFixtures.Terminal, then: static talk =>
-        {
-            talk.Draft = "Yes, retry three times and then give up";
-            talk.Send.Execute(parameter: null);
-        }),
+        ["6h-card-refused"] = () => Opened(PhoneCardFixtures.Terminal, then: PhoneCardFixtures.SendRefused),
         ["6j-card-longest-title"] = () => Opened(PhoneCardFixtures.Long, "card_4"),
+        ["6k-card-reply-waits"] = () => Opened(PhoneCardFixtures.Waiting),
+        ["6l-card-reply-waits-ready"] = () => Opened(PhoneCardFixtures.WaitingReady),
+        ["6m-card-reply-kept"] = () => Opened(PhoneCardFixtures.Terminal, then: PhoneCardFixtures.Released),
         ["8-live-wall"] = () => Home(LinkState.Connected(7415), "Wall"),
         ["8b-live-wall-older"] = () => Home(LinkState.Connected(7415), "Wall", sample: new Sample(Older: true)),
         ["10-usage"] = () => Home(LinkState.Connected(7415), "Usage"),
@@ -149,7 +149,7 @@ internal static class PhoneFixtures
         var api = new SindriApiClient(new HttpClient(new Canned(sample.Empty, sample.Offers, sample.Replies)), new NoToken(), TimeProvider.System);
 #pragma warning restore CA2000
         var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), new YesOwner(), null!, TimeProvider.System, static _ => { });   // why: a fixture answers nothing, so no secret is read; its owner check says yes to every question
-        var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, SampleTab(k.Label, context, sample) ?? k.Make(context), k.View) { Icon = k.Icon, Beside = k.Beside })], hasNetwork: () => hasNetwork);
+        var home = new HomeViewModel(_studio, Wait, Skip, _ => [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, SampleTab(k.Label, context, sample) ?? k.Make(context), k.View) { Icon = k.Icon, Beside = k.Beside })], banner: new AwayBanner(hasNetwork: () => hasNetwork));
         foreach (var page in home.Pages)
         {
             page.Model.Reload.Execute(parameter: null);
@@ -157,6 +157,13 @@ internal static class PhoneFixtures
 
         home.Tab = tab;
         home.Follow(state);
+        return home;
+    }
+
+    private static HomeViewModel StillAway()
+    {
+        var home = Home(LinkState.Failed(LinkFailure.ConnectionRefused));
+        home.Follow(LinkState.Reconnecting(6, detail: null, LinkFailure.ConnectionRefused));
         return home;
     }
 

@@ -1,0 +1,63 @@
+namespace Aw.Sindri.Ui.Phone.ViewModels;
+
+/// <summary>The released replies that stand beside the box, because it holds another text.</summary>
+internal sealed partial class CardTalk
+{
+    private readonly List<string> _kept = [];
+
+    /// <summary>Gets the released texts while the box holds another one, or null.</summary>
+    public string? Kept => _kept.Count == 0 ? null : string.Join("\n\n", _kept);
+
+    /// <summary>Gets the words of the button that copies them.</summary>
+    public string CopyLabel { get; private set => Set(ref field, value); } = CardLabels.Copy;
+
+    /// <summary>Gets what takes them off the page.</summary>
+    public PhoneCommand Dismiss { get; }
+
+    /// <summary>Says that the texts are on the clipboard.</summary>
+    internal void Copied() => CopyLabel = CardLabels.Copied;
+
+    /// <summary>Keeps a text beside the box, after the ones that stand there.</summary>
+    /// <param name="text">The text.</param>
+    internal void Keep(string text)
+    {
+        if (!_kept.Contains(text, StringComparer.Ordinal))
+        {
+            _kept.Add(text);
+            KeptChanged();
+        }
+    }
+
+    private void Unkeep(string text)
+    {
+        if (_kept.Remove(text))
+        {
+            KeptChanged();
+        }
+    }
+
+    private void Drop()
+    {
+        _kept.Clear();
+        KeptChanged();
+    }
+
+    private void KeptChanged()
+    {
+        CopyLabel = CardLabels.Copy;
+        OnChanged(nameof(Kept));
+    }
+
+    // Into the empty box, or beside what is typed there.
+    private void GiveBack(string text)
+    {
+        if (Draft.Length == 0)
+        {
+            Draft = text;
+        }
+        else if (!Is(Draft, text))
+        {
+            Keep(text);
+        }
+    }
+}

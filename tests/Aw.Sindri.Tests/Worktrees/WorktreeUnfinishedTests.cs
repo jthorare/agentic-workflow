@@ -87,10 +87,7 @@ public sealed class WorktreeUnfinishedTests
         using var rig = await WorktreeRig.Create();
         var tree = await Tree(rig);
         await Mark(tree.Path, Assume, "hidden.txt");
-        var marker = Path.Combine(rig.Repo.Path, "..", "fsmonitor-ran");
-        var script = Path.Combine(rig.Repo.Path, "..", "fsmonitor.sh");
-        _ = ExecutableScript.Write(script, $"touch '{marker}'\n", "/usr/bin/env bash");
-        _ = await rig.Repo.Git("config", "core.fsmonitor", script);
+        var marker = await FsmonitorMarker.Set(rig.Repo, Path.Combine(rig.Repo.Path, ".."));
 
         var removed = await new GitWorktrees().Remove(tree.Path, Token);
 
@@ -192,6 +189,21 @@ public sealed class WorktreeUnfinishedTests
         var removed = await rig.Remove(WorktreeRig.Human(), tree.WorktreeId!.Value.Value);
 
         Assert.True(File.Exists(Path.Combine(tree.Path, "hidden.txt")), "the tree is gone");
+        Assert.Equal(SindriErrors.WorktreeGitFailed.Code, removed.Error.Code);
+    }
+
+    [Fact]
+    public async Task A_marked_link_whose_stored_target_git_cannot_read_is_unknown_not_changed()
+    {
+        using var rig = await WorktreeRig.Create();
+        var tree = await Tree(rig);
+        await Mark(tree.Path, Assume, "link");
+        var blob = await rig.Repo.Git("rev-parse", "HEAD:link");
+        File.Delete(Path.Combine(rig.Repo.Path, ".git", "objects", blob[..2], blob[2..]));
+
+        var removed = await new GitWorktrees().Remove(tree.Path, Token);
+
+        Assert.True(Directory.Exists(tree.Path), "the tree is gone");
         Assert.Equal(SindriErrors.WorktreeGitFailed.Code, removed.Error.Code);
     }
 

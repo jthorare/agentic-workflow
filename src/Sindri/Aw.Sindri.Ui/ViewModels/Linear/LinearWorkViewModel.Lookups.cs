@@ -5,7 +5,7 @@ namespace Aw.Sindri.Ui.ViewModels.Linear;
 /// <summary>The filter bar's choices (<see cref="LinearWorkViewModel"/>, continued): what the rows carry, and the lookups of each team the rows name. Choices only grow, so a pick never vanishes.</summary>
 internal sealed partial class LinearWorkViewModel
 {
-    // The choices the rows themselves offer: lookups have no projects, and a session cannot read lookups at all.
+    // The choices the rows themselves offer: lookups have no projects.
     private void OfferFrom(LinearIssueRow row)
     {
         Filter("team").Offer(row.Team.Key, row.Team.Key);
