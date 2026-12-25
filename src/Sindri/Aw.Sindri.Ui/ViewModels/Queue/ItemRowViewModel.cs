@@ -10,9 +10,11 @@ namespace Aw.Sindri.Ui.ViewModels.Queue;
 /// </summary>
 internal sealed class ItemRowViewModel : ObservableObject
 {
+    private DateTimeOffset _since;
+
     internal ItemRowViewModel(ItemSummaryView item, string group, ControlViewModel? primaryAction, DateTimeOffset now)
     {
-        Id = item.Id;
+        (Id, _since) = (item.Id, item.Since);
         (Group, Title, Repo, StateWord, Step, Age, Name, PrimaryAction, Badge) = Fields(item, group, primaryAction, now);
     }
 
@@ -87,8 +89,13 @@ internal sealed class ItemRowViewModel : ObservableObject
     internal void Update(ItemSummaryView item, string group, ControlViewModel? primaryAction, DateTimeOffset now)
     {
         (Group, Title, Repo, StateWord, Step, Age, Name, var action, Badge) = Fields(item, group, primaryAction, now);
+        _since = item.Since;
         PrimaryAction = PrimaryAction is { } own && action is { } next && string.Equals(own.Action, next.Action, StringComparison.Ordinal) ? own : action;
     }
+
+    /// <summary>Counts the age to a later time; the other fields stay.</summary>
+    /// <param name="now">The time the age counts to.</param>
+    internal void Reage(DateTimeOffset now) => Age = Labels.Age(now - _since);
 
     private static (string Group, string Title, string Repo, string StateWord, string Step, string Age, string Name, ControlViewModel? Action, string Badge) Fields(
         ItemSummaryView item, string group, ControlViewModel? primaryAction, DateTimeOffset now)
