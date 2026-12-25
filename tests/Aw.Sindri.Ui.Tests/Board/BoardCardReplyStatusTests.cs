@@ -55,6 +55,7 @@ public sealed class BoardCardReplyStatusTests
     {
         var hub = await Answered("unknown", "stage-a@1:1");
 
+        hub.ReplyDraft = string.Empty;   // text still in the box would be warned about, as it was typed for the first question (issue 5942)
         await Show(hub, "stage-b@1:2", "tok-2");
 
         Assert.Equal(Unsure, hub.ReplyStatusText);
