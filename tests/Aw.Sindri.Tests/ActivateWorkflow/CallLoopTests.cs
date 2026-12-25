@@ -1,9 +1,11 @@
 using System.Text.Json.Nodes;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Validation;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.ActivateWorkflow;
 using Aw.Sindri.Features.ValidateWorkflow;
 using Aw.Sindri.Tests.WorkflowWrites;
@@ -35,10 +37,10 @@ public sealed class CallLoopTests : IDisposable
         }
     }
 
-    private async Task<Aw.Kernel.Result<ActivateWorkflowResponse>> Activate()
+    private async Task<Result<ActivateWorkflowResponse>> Activate()
     {
         using var caller = _rig.Harness.Callers.Enter(new Aw.Sindri.Core.Commands.CallerContext(Aw.Sindri.Core.Commands.CallerClass.Human, Terminal: true, "human:cli",
-            _rig.Harness.Ids.New<Aw.Sindri.Core.Ids.CommandId>(), _rig.Harness.Ids.New<Aw.Kernel.Ids.CorrelationId>(), Repo: null));
+            _rig.Harness.Ids.New<CommandId>(), _rig.Harness.Ids.New<CorrelationId>(), Repo: null));
         return await new ActivateWorkflowService(_rig.Workflows, _rig.Checker, _rig.Log, _rig.Harness.Callers).Handle(new ActivateWorkflowRequest(Slug, Revision: null, "human:cli"), Token);
     }
 
