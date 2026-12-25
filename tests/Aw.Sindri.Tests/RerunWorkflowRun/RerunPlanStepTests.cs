@@ -2,7 +2,6 @@ using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Graph.Templates;
@@ -44,9 +43,9 @@ public sealed class RerunPlanStepTests
         var result = await _service.Handle(new RerunWorkflowRunRequest(_source, "work", """{"plan":"the first plan","reason":"keep the old column"}""", "owner"), Token);
 
         Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : null);
-        Assert.Contains("work", result.Value.Again);
-        Assert.Contains("decision", result.Value.Again);
-        Assert.Contains("route", result.Value.Restored);
+        Assert.Contains("work", result.Value.Rerun, StringComparer.Ordinal);
+        Assert.Contains("decision", result.Value.Rerun, StringComparer.Ordinal);
+        Assert.Contains("route", result.Value.Restored, StringComparer.Ordinal);
         var trigger = JsonNode.Parse(Assert.Single(_starter.Requests).Trigger)!;
         Assert.Equal("keep the old column", trigger["input"]!["reason"]!.GetValue<string>());
         Assert.Equal("crd-1", trigger["payload"]!["cardId"]!.GetValue<string>());

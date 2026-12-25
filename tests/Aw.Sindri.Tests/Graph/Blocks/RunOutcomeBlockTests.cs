@@ -32,7 +32,7 @@ public sealed class RunOutcomeBlockTests
     [InlineData("{{work.summary}}", false)]
     public void An_unknown_kind_is_refused_when_the_workflow_is_saved(string kind, bool accepted)
     {
-        var problems = ((IGraphBlockType)new RunOutcomeBlock()).CheckConfig(new JsonObject { ["kind"] = kind, ["text"] = "x" });
+        var problems = new RunOutcomeBlock().CheckConfig(new JsonObject { ["kind"] = kind, ["text"] = "x" });
 
         Assert.Equal(accepted, problems.Count == 0);
     }

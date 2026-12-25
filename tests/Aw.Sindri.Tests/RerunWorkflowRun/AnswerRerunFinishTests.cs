@@ -24,7 +24,7 @@ public sealed class AnswerRerunFinishTests
     {
         var reruns = new Reruns();
         var aftermath = new GraphRunAftermath(new GraphRunItemRepair(repair: null, NullLogger<GraphRunItemRepair>.Instance),
-            new GraphRunBoardOutcome(outcomes: null, NullLogger<GraphRunBoardOutcome>.Instance), new GraphRunAnswerRerun(reruns, NullLogger<GraphRunAnswerRerun>.Instance));
+            new GraphRunBoardOutcome(outcomes: null, NullLogger<GraphRunBoardOutcome>.Instance), answers: new GraphRunAnswerRerun(reruns, NullLogger<GraphRunAnswerRerun>.Instance));
 
         await aftermath.AfterFinish(_run, status, Token);
 

@@ -73,4 +73,14 @@ public sealed class MapBuildJobTextTests : IDisposable
         Assert.Equal(["clusters"], result.Degraded);
         Assert.Null(BuildContextMapResult.Of("web-app", 7, 42, report with { Structure = Context.Core.Map.StructureCounts.None, Notes = [] }).Replaced);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Keys_left_out_as_secrets_print_as_a_count()
+    {
+        var report = new Context.Core.Map.MapBuildReport(null!, [], [], []) { SecretKeysDropped = 2 };
+
+        var text = MapBuildJobText.Render(BuildContextMapResult.Of("web-app", 7, 42, report)).ReplaceLineEndings("\n");
+
+        Assert.Equal("draft 7 for web-app · 42 proposed\nwithheld: 2 map keys looked like secrets and were left out of the draft (rename the file or take the secret out of the path)\n", text);
+    }
 }
