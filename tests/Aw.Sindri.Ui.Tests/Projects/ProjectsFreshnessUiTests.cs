@@ -78,6 +78,21 @@ public sealed class ProjectsFreshnessUiTests
     }
 
     [Fact]
+    public async Task Served_text_in_a_failing_row_is_drawn_plain()
+    {
+        var list = Golden("mixed");
+        list["freshness"] = new JsonArray(
+            new JsonObject { ["source"] = "linear", ["state"] = "failing", ["text"] = "sync\u202E failed", ["at"] = null, ["code"] = "SND-INDEX\u001B[31m-401" },
+            new JsonObject { ["source"] = "github", ["state"] = "ok", ["text"] = "synced\u0007 just now", ["at"] = null });
+        _f.Serve(list);
+
+        var page = await _f.Shown(Token);
+
+        Assert.Equal(("Linear sync failed", "Linear: SND-INDEX-401"), (page.FreshnessProblems, page.FreshnessDetail));
+        Assert.Equal("GitHub synced just now · Linear says you're Jo Smith", page.FreshnessOk);
+    }
+
+    [Fact]
     public async Task Notes_counter_stays_hidden_until_the_draft_gets_near_the_limit()
     {
         var card = (await _f.Shown(Token)).Groups[0].Cards[0];

@@ -53,14 +53,14 @@ internal static class ProjectsLinear
     /// <param name="list">The served list.</param>
     /// <returns>The failing source parts.</returns>
     internal static string FreshnessProblems(ProjectList list) =>
-        string.Join(" · ", list.Freshness.Where(IsFailing).Select(static f => Labels.ProjectFreshnessPart(f.Source, f.Text)));
+        string.Join(" · ", list.Freshness.Where(IsFailing).Select(PlainPart));
 
     /// <summary>The non-failing sources and the viewer joined with " · "; shown in subtle text beside failing sources.</summary>
     /// <param name="list">The served list.</param>
     /// <returns>The non-failing parts and viewer.</returns>
     internal static string FreshnessOk(ProjectList list)
     {
-        List<string> parts = [.. list.Freshness.Where(static f => !IsFailing(f)).Select(static f => Labels.ProjectFreshnessPart(f.Source, f.Text))];
+        List<string> parts = [.. list.Freshness.Where(static f => !IsFailing(f)).Select(PlainPart)];
         if (list.Viewer is { } served)
         {
             var viewer = UntrustedText.Line(served);
@@ -80,7 +80,7 @@ internal static class ProjectsLinear
         {
             if (IsFailing(row) && row.Code is { Length: > 0 } code)
             {
-                parts.Add(Labels.ProjectFreshnessDetailPart(row.Source, code));
+                parts.Add(Labels.ProjectFreshnessDetailPart(UntrustedText.Line(row.Source), UntrustedText.Line(code)));
             }
         }
 
@@ -104,6 +104,8 @@ internal static class ProjectsLinear
                 ? Labels.ProjectsConnectGitHub
                 : Labels.ProjectsOpenConnections;
     }
+
+    private static string PlainPart(ProjectFreshnessView row) => Labels.ProjectFreshnessPart(UntrustedText.Line(row.Source), UntrustedText.Line(row.Text));
 
     private static bool IsFailing(ProjectFreshnessView row) => string.Equals(row.State, "failing", StringComparison.Ordinal);
 }
