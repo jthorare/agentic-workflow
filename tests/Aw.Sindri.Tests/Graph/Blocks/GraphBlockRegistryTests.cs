@@ -59,7 +59,7 @@ public sealed class GraphBlockRegistryTests
         var registry = WithFlowBlocks();
 
         Assert.Equal(
-            ["collect", "condition", "connection_event", "create_item", "for_each", "http", "manual", "notify", "only_new", "prompt", "run_agent", "run_workflow", "schedule", "workflow_call", "workflow_result"],
+            ["collect", "condition", "connection_event", "create_item", "for_each", "http", "manual", "notify", "only_new", "prompt", "run_agent", "run_outcome", "run_workflow", "schedule", "workflow_call", "workflow_result"],
             registry.Types.Keys.Order(StringComparer.Ordinal), StringComparer.Ordinal);
         Assert.Equal(["connection_event", "manual", "schedule", "workflow_call"], registry.Types.Values.Where(t => t.IsTrigger).Select(t => t.Type).Order(StringComparer.Ordinal), StringComparer.Ordinal);
     }

@@ -207,7 +207,9 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         var spec = GraphTemplates.Find(Plan)!.Spec;
         var timeout = Assert.Single(spec.Edges, static edge => edge.Output == "timeout");
         Assert.Equal("decision", timeout.From.Value);
-        Assert.DoesNotContain(spec.Edges, edge => edge.From == timeout.To);   // the note is the run's last step (#5368)
+        var after = Assert.Single(spec.Edges, edge => edge.From == timeout.To).To;   // only the outcome is recorded after the note (#5368, #6358)
+        Assert.Equal("run_outcome", spec.Nodes.Single(node => node.Id == after).Type);
+        Assert.DoesNotContain(spec.Edges, edge => edge.From == after);
         var last = spec.Nodes.Single(node => node.Id == timeout.To);
         Assert.Equal("notify", last.Type);
         var title = Template.Render(last.Config["title"]!.GetValue<string>(), static key => Card[key["card.".Length..]])!.GetValue<string>();
