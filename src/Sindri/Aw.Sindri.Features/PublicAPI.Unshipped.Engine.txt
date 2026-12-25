@@ -123,3 +123,9 @@ Aw.Sindri.Features.ReviveSession.ReviveSessionRequest.Launch.get -> Aw.Sindri.Co
 Aw.Sindri.Features.ReviveSession.ReviveSessionRequest.Launch.init -> void
 Aw.Sindri.Features.StopProcess.StopProcessRequest.Agents.get -> bool
 Aw.Sindri.Features.StopProcess.StopProcessRequest.Agents.init -> void
+Aw.Sindri.Features.StopProcess.StopProcessResponse.AgentsLeft.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Features.StopProcess.StopProcessResponse.AgentsLeft.init -> void
+Aw.Sindri.Features.StopProcess.StopProcessResponse.AgentsUnconfirmed.get -> bool
+Aw.Sindri.Features.StopProcess.StopProcessResponse.AgentsUnconfirmed.init -> void
+Aw.Sindri.Features.ListSessions.EndedSessionRow.Cwd.get -> string?
+Aw.Sindri.Features.ListSessions.EndedSessionRow.Cwd.init -> void

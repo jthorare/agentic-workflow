@@ -11,4 +11,14 @@ public interface ILaunchShutdown
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>How many sessions were ended.</returns>
     public ValueTask<int> StopAll(IReadOnlyCollection<LaunchId> launches, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Ends every session of this home ('sindri stop --agents', or 'launch.keepOnStop: false'): the given launches, the ones this process started or is starting now (a launch in the middle of its
+    /// start is waited for, then ended), and every launch of this home whose session the host still has, also when no view shows it yet. A session of another home, or one a person started on the
+    /// same host, is not this home's launch and stays.
+    /// </summary>
+    /// <param name="known">The launches the caller knows to be live.</param>
+    /// <param name="cancellationToken">Cancels the stops.</param>
+    /// <returns>The launches whose session the host still has afterwards; empty when all ended.</returns>
+    public ValueTask<IReadOnlyList<LaunchId>> StopEvery(IReadOnlyCollection<LaunchId> known, CancellationToken cancellationToken);
 }

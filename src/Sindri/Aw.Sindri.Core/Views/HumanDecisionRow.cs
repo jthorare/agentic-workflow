@@ -4,7 +4,7 @@ using Aw.Sindri.Core.Requests;
 
 namespace Aw.Sindri.Core.Views;
 
-/// <summary>A row of the 'decisions' view: one decision a human settles; the options come from DecisionKinds by <paramref name="Kind"/>.</summary>
+/// <summary>A row of the 'decisions' view: one open decision; the options come from DecisionKinds by <paramref name="Kind"/>.</summary>
 /// <param name="Id">The decision.</param>
 /// <param name="Request">The request it settles.</param>
 /// <param name="Kind">What it decides.</param>

@@ -33,7 +33,7 @@ public sealed class LinearProjectLiveEditRouteTests
     {
         var writes = Writes(LinearProjectWriteScenarios.Live());
         var ct = TestContext.Current.CancellationToken;
-        await using var host = await Start(writes, ct);
+        await using var host = await LinearProjectWriteScenarios.Start(writes, ct);
 
         var first = await Edit(host, "name", "\"Sync worker v2\"", session);
         var second = await Edit(host, "name", "\"Sync worker v3\"", session);
@@ -51,7 +51,7 @@ public sealed class LinearProjectLiveEditRouteTests
         const string Moved = "Read [the plan](https://docs.example/plan-v2) first.";
         var writes = Writes(LinearProjectWriteScenarios.Live() with { Description = Linked });
         var ct = TestContext.Current.CancellationToken;
-        await using var host = await Start(writes, ct);
+        await using var host = await LinearProjectWriteScenarios.Start(writes, ct);
 
         var answer = await Edit(host, "description", "\"Mine.\"", session, meanwhile: () => writes.SetLive(LinearProjectWriteScenarios.Live() with { Description = Moved }));
 
@@ -70,7 +70,7 @@ public sealed class LinearProjectLiveEditRouteTests
     {
         var writes = Writes(LinearProjectWriteScenarios.Live());
         var ct = TestContext.Current.CancellationToken;
-        await using var host = await Start(writes, ct);
+        await using var host = await LinearProjectWriteScenarios.Start(writes, ct);
         var day = DateOnly.ParseExact(teammates, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
         var answer = await Edit(host, field, "\"2026-04-01\"", session,
@@ -87,7 +87,7 @@ public sealed class LinearProjectLiveEditRouteTests
     {
         var writes = Writes(LinearProjectWriteScenarios.Live());
         var ct = TestContext.Current.CancellationToken;
-        await using var host = await Start(writes, ct);
+        await using var host = await LinearProjectWriteScenarios.Start(writes, ct);
 
         var answer = await Edit(host, field, "\"2026-04-01\"", session: false);
 
@@ -102,9 +102,27 @@ public sealed class LinearProjectLiveEditRouteTests
     {
         var writes = Writes(LinearProjectWriteScenarios.Live());
         var ct = TestContext.Current.CancellationToken;
-        await using var host = await Start(writes, ct);
+        await using var host = await LinearProjectWriteScenarios.Start(writes, ct);
 
         var answer = await Edit(host, "name", "\"Mine\"", session, meanwhile: () => writes.SetLive(LinearProjectWriteScenarios.Live() with { Name = "Theirs" }));
+
+        Assert.Equal((HttpStatusCode.Conflict, "name", opened ?? Hash("Sync worker"), shown), Conflict(answer));
+        Assert.DoesNotContain(writes.Calls, static c => c.Method == "ChangeProject");
+        Assert.Equal("Theirs", (await Live(host)).GetProperty("name").GetString());
+    }
+
+    // the window after the route's own read: the change arrives with the write itself (#5602)
+    [Theory(Timeout = 30_000), Trait("Lane", "integration")]
+    [InlineData(false, "Sync worker", "Theirs")]
+    [InlineData(true, null, "<untrusted source=\"sindri:linear\">Theirs</untrusted>")]
+    public async Task A_change_somebody_made_after_the_routes_read_is_refused_too(bool session, string? opened, string shown)
+    {
+        var writes = Writes(LinearProjectWriteScenarios.Live());
+        writes.BeforeChange = () => writes.SetLive(LinearProjectWriteScenarios.Live() with { Name = "Theirs" });
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await LinearProjectWriteScenarios.Start(writes, ct);
+
+        var answer = await Edit(host, "name", "\"Mine\"", session);
 
         Assert.Equal((HttpStatusCode.Conflict, "name", opened ?? Hash("Sync worker"), shown), Conflict(answer));
         Assert.DoesNotContain(writes.Calls, static c => c.Method == "ChangeProject");
@@ -116,7 +134,7 @@ public sealed class LinearProjectLiveEditRouteTests
     {
         var writes = Writes(LinearProjectWriteScenarios.Live() with { Description = Linked });
         var ct = TestContext.Current.CancellationToken;
-        await using var host = await Start(writes, ct);
+        await using var host = await LinearProjectWriteScenarios.Start(writes, ct);
 
         var owner = await Live(host);
         var session = await Read(host, ItemScenarios.Session("demo"));
@@ -133,7 +151,7 @@ public sealed class LinearProjectLiveEditRouteTests
         var planted = LinearProjectWriteScenarios.Live() with { Name = Planted, Description = Planted };
         var writes = Writes(planted);
         var ct = TestContext.Current.CancellationToken;
-        await using var host = await Start(writes, ct);
+        await using var host = await LinearProjectWriteScenarios.Start(writes, ct);
         var session = ItemScenarios.Session("demo");
 
         var read = await host.Http.Ask(Get(Route, session));
@@ -160,7 +178,7 @@ public sealed class LinearProjectLiveEditRouteTests
     {
         var writes = Writes(LinearProjectWriteScenarios.Live());
         var ct = TestContext.Current.CancellationToken;
-        await using var host = await Start(writes, ct);
+        await using var host = await LinearProjectWriteScenarios.Start(writes, ct);
 
         var answer = await host.Http.Ask(Post(Route + "/change", body, ItemScenarios.Session("demo")));
 
@@ -177,7 +195,7 @@ public sealed class LinearProjectLiveEditRouteTests
     {
         var writes = Writes(LinearProjectWriteScenarios.Live() with { Description = Linked });
         var ct = TestContext.Current.CancellationToken;
-        await using var host = await Start(writes, ct);
+        await using var host = await LinearProjectWriteScenarios.Start(writes, ct);
         using var stdout = new StringWriter();
         using var stderr = new StringWriter();
         var probe = FakeControlPlaneProbe.For(new ControlEndpoint(new Uri(host.App.Urls.First()), 42, 3), new Ping(42, 3));
@@ -231,13 +249,5 @@ public sealed class LinearProjectLiveEditRouteTests
         var writes = new FakeContextLinearProjectWrites();
         writes.SetLive(live);
         return writes;
-    }
-
-    private static async Task<GoldenHost> Start(FakeContextLinearProjectWrites writes, CancellationToken ct)
-    {
-        var host = await GoldenHost.Start(temporary: true, ct, ItemScenarios.ProfileYaml, extra: services => LinearProjectWriteScenarios.Wire(services, writes));
-        await ViewScenarios.Approve(host, ct);
-        await ViewScenarios.CatchUp(host, ct);
-        return host;
     }
 }

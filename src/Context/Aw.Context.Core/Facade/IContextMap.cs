@@ -117,7 +117,7 @@ public interface IContextMap : IScopeProposals
     /// <returns>The file, or SND-CONTEXT-001/004/005/033/044.</returns>
     public ValueTask<Result<ReviewExported>> ExportReview(string? path, ContextScope scope, CancellationToken cancellationToken);
 
-    /// <summary>Checks a review file and answers its hash and counts, writing nothing: what the protected apply shows before the human's typed confirmation.</summary>
+    /// <summary>Checks a review file and answers its hash and counts, writing nothing: what the apply shows first.</summary>
     /// <param name="path">The file.</param>
     /// <param name="scope">The profile's context section and repos, and the caller.</param>
     /// <param name="cancellationToken">Cancels the call.</param>

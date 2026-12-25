@@ -45,6 +45,18 @@ public sealed class StoredPullsTests
     }
 
     [Fact]
+    public async Task The_keys_are_read_in_one_call()
+    {
+        var inner = new FakeRecordStore();
+        _ = await inner.Commit(RecordSamples.Batch(RecordSamples.Github, 1, Pr(1, RecordState.Merged), Pr(2, RecordState.Closed)), Ct);
+        var store = new CountingRecordStore(inner);
+
+        var pulls = await Engines.Over(new FixedSourceCatalog(), records: store).StoredPulls([Key(1), Key(2), Key(99)], new AudienceScope(new HashSet<AudienceKey> { _acme }), Ct);
+
+        Assert.Equal((2, 1, 0), (pulls.Value.Count, store.Batches, store.Gets));
+    }
+
+    [Fact]
     public async Task A_record_outside_the_audience_a_removed_record_and_a_record_that_is_not_a_github_PR_are_left_out()
     {
         var store = new FakeRecordStore();
