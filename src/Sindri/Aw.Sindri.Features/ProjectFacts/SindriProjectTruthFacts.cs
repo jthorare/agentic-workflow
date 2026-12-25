@@ -35,7 +35,7 @@ internal sealed class SindriProjectTruthFacts(IReviewFacts reviews, IReviewSumma
             return read.Error;
         }
 
-        List<ReviewPull> inScope = [.. read.Value.Pulls.Where(p => union.Repos.Contains(p.Repo, StringComparer.OrdinalIgnoreCase) || (p.Url is { } url && union.PullUrls.Contains(url.TrimEnd('/'), StringComparer.OrdinalIgnoreCase)))];
+        List<ReviewPull> inScope = [.. read.Value.Pulls.Where(p => InScope(p, union))];
         var found = await ReadSummaries(inScope, cancellationToken).ConfigureAwait(false);
         var items = await Items(union, cancellationToken).ConfigureAwait(false);
         if (items.IsError)
@@ -43,11 +43,17 @@ internal sealed class SindriProjectTruthFacts(IReviewFacts reviews, IReviewSumma
             return items.Error;
         }
 
-        var profile = inScope.Count > 0 || sessions.Current is { Sessions.Count: > 0 } ? await ReadProfile(cancellationToken).ConfigureAwait(false) : null;
+        var profile = await ReadProfile(inScope.Count > 0 || HasSessions(), cancellationToken).ConfigureAwait(false);
         var agents = await Agents(profile, cancellationToken).ConfigureAwait(false);
         var owner = inScope.Count == 0 ? null : await Owner(profile, read.Value.Github?.LastCode, cancellationToken).ConfigureAwait(false);
         return new ProjectTruthFacts(inScope, found, items.Value, agents, owner);
     }
+
+    private bool HasSessions() => sessions.Current is { Sessions.Count: > 0 };
+
+    private static bool InScope(ReviewPull pull, ProjectSources union) =>
+        union.Repos.Contains(pull.Repo, StringComparer.OrdinalIgnoreCase)
+        || (pull.Url is { } url && union.PullUrls.Contains(url.TrimEnd('/'), StringComparer.OrdinalIgnoreCase));
 
     private async ValueTask<Dictionary<string, ReviewSummary>> ReadSummaries(List<ReviewPull> inScope, CancellationToken cancellationToken)
     {
@@ -67,9 +73,9 @@ internal sealed class SindriProjectTruthFacts(IReviewFacts reviews, IReviewSumma
         }
 
         var batch = await summaries.ReadMany(heads, cancellationToken).ConfigureAwait(false);
-        if (batch is { IsSuccess: true, Value: { } byRef })
+        if (batch.IsSuccess)
         {
-            foreach (var (reference, summary) in byRef)
+            foreach (var (reference, summary) in batch.Value)
             {
                 found[string.Create(CultureInfo.InvariantCulture, $"{reference.Owner}/{reference.Repo}#{reference.Number}")] = summary;
             }
@@ -78,8 +84,13 @@ internal sealed class SindriProjectTruthFacts(IReviewFacts reviews, IReviewSumma
         return found;
     }
 
-    private async ValueTask<SindriProfile?> ReadProfile(CancellationToken cancellationToken)
+    private async ValueTask<SindriProfile?> ReadProfile(bool needed, CancellationToken cancellationToken)
     {
+        if (!needed)
+        {
+            return null;
+        }
+
         var approved = await approvals.ForRead(cancellationToken).ConfigureAwait(false);
         return approved.IsError ? null : approved.Value?.Profile;
     }
@@ -139,15 +150,7 @@ internal sealed class SindriProjectTruthFacts(IReviewFacts reviews, IReviewSumma
 
     private async ValueTask<Dictionary<string, string>> RepoSlugs(SindriProfile? profile, IReadOnlyList<ObservedSession> live, CancellationToken cancellationToken)
     {
-        var needed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var session in live)
-        {
-            if (session.State is SessionState.Running or SessionState.Asking && session.Repo is { } repo)
-            {
-                _ = needed.Add(repo.Value);
-            }
-        }
-
+        var needed = NeededRepos(live);
         var slugs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (needed.Count == 0)
         {
@@ -163,5 +166,19 @@ internal sealed class SindriProjectTruthFacts(IReviewFacts reviews, IReviewSumma
         }
 
         return slugs;
+    }
+
+    private static HashSet<string> NeededRepos(IReadOnlyList<ObservedSession> live)
+    {
+        var needed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var session in live)
+        {
+            if (session.State is SessionState.Running or SessionState.Asking && session.Repo is { } repo)
+            {
+                _ = needed.Add(repo.Value);
+            }
+        }
+
+        return needed;
     }
 }

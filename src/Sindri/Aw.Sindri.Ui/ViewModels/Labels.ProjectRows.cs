@@ -182,15 +182,17 @@ internal static partial class Labels
     /// <summary>One PR glyph's words for a screen reader: "2 CI red".</summary>
     internal static string ProjectPrGlyphName(string state, int count) => string.Create(CultureInfo.InvariantCulture, $"{count} ") + state switch
     {
-        "conflict" => count == 1 ? "conflict" : "conflicts",
+        "conflict" => Counted(count, "conflict", "conflicts"),
         "ciRed" => "CI red",
         "changesRequested" => "changes requested",
         "waiting" => "waiting on review",
         "unknown" => "CI not checked",
         "ready" => "ready",
-        "draft" => count == 1 ? "draft" : "drafts",
+        "draft" => Counted(count, "draft", "drafts"),
         _ => state,
     };
+
+    private static string Counted(int count, string one, string many) => count == 1 ? one : many;
 
     /// <summary>The page width from which the Agents column shows (issue 3717 qa: 868 and up keeps every column).</summary>
     internal const double ProjectsAgentsFrom = 868;
