@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Agents;
 
 namespace Aw.Sindri.Ui.Tests.Agents.Page;
@@ -42,7 +43,7 @@ public sealed class AgentsPageNeedsYouTests
 
     private static List<string> Titles(SessionGroupViewModel group) => [.. group.Rows.Select(r => r.TitleText)];
 
-    private static SessionGroupViewModel Outside(AgentsPageViewModel page) => page.Groups.Single(g => g.Name == "Started by you");
+    private static SessionGroupViewModel Outside(AgentsPageViewModel page) => page.Groups.Single(g => string.Equals(g.Name, Labels.WorkingGroup, StringComparison.Ordinal));
 
     [Fact]
     public async Task The_asking_rows_are_a_pinned_Needs_you_group_on_top_and_no_other_group_repeats_them_3082()

@@ -245,9 +245,10 @@ internal sealed partial class AgentsPageViewModel(ISindriApi api, IClipboard cli
     {
         var shownSessions = list.Sessions.Where(Matches).ToList();
         var kept = shownSessions.Select(Held).Select(Row).ToList();
+        var totalNeeds = list.Sessions.Count(static s => string.Equals(s.State, "asking", StringComparison.Ordinal) || s.NeedsYou is not null);
         Head = IsFiltered
-            ? Labels.AgentsFilteredHead(shownSessions.Count, list.Counts.Live, shownSessions.Count(s => string.Equals(s.State, "asking", StringComparison.Ordinal)))
-            : Labels.AgentsHead(list.Counts.Live, list.Counts.Asking);
+            ? Labels.AgentsFilteredNeedsHead(shownSessions.Count, list.Counts.Live, kept.Count(static r => r.IsAsking), kept.Count(static r => r.NeedsYou))
+            : Labels.AgentsNeedsHead(list.Counts.Live, list.Counts.Asking, totalNeeds);
         OnChanged(nameof(HasHead));
         OnChanged(nameof(HeadName));
         var live = new HashSet<string>(list.Sessions.Select(s => s.Ref), StringComparer.Ordinal);

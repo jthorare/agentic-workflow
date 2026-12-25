@@ -5,11 +5,11 @@ namespace Aw.Sindri.Ui.ViewModels.Agents;
 /// <summary>The Agents page's rows and groups (<see cref="AgentsPageViewModel"/>, continued): each is kept by its ref or name across reads, so a control with focus keeps it.</summary>
 internal sealed partial class AgentsPageViewModel
 {
-    private SessionGroupViewModel Group(string name, List<SessionRowViewModel> rows)
+    private SessionGroupViewModel Group(string name, List<SessionRowViewModel> rows, bool expanded = true)
     {
         if (!_groups.TryGetValue(name, out var group))
         {
-            group = new SessionGroupViewModel(name);
+            group = new SessionGroupViewModel(name, expanded);
             _groups[name] = group;
         }
 
