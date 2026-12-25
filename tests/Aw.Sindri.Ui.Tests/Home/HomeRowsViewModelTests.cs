@@ -3,6 +3,7 @@ using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Home;
 using Aw.Sindri.Ui.ViewModels.Rows;
 
@@ -137,5 +138,61 @@ public sealed class HomeRowsViewModelTests
 
         Assert.Equal(6, home.Groups[0].Rows.Count);
         Assert.Equal(6, home.Tabs[0].Count);
+    }
+
+    [Fact]
+    public void System_rows_belong_to_Work_so_the_four_splits_add_up_to_All()
+    {
+        var page = HomePages.Of(
+            HomePages.Row("gh:a", "review-requested"),
+            HomePages.Row("msg:b", "mention"),
+            HomePages.Row("need:c", "system"),
+            HomePages.Row("sess:d", "agent-asking"));
+        var home = new HomeRowsViewModel();
+
+        home.Show([page], _now);
+
+        Assert.Equal(
+            [(HomeSplit.All, 4), (HomeSplit.Reviews, 1), (HomeSplit.Messages, 1), (HomeSplit.Work, 1), (HomeSplit.Agents, 1)],
+            home.Tabs.Select(t => (t.Split, t.Count)));
+        home.Select(HomeSplit.Work);
+        Assert.Equal(["need:c"], Assert.Single(home.Groups).Rows.Select(r => r.Key), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Snoozed_rows_stay_out_of_the_open_groups_and_tab_counts()
+    {
+        var home = new HomeRowsViewModel();
+
+        home.Show([Page("snoozed")], _now);
+
+        Assert.All(home.Tabs, t => Assert.Equal(0, t.Count));
+        Assert.Empty(Assert.Single(home.Groups).Rows);
+        Assert.Equal("Nothing needs you.", home.EmptyLine);
+    }
+
+    [Fact]
+    public void A_cut_read_with_an_empty_tab_does_not_claim_that_nothing_is_there()
+    {
+        var home = new HomeRowsViewModel();
+        home.Show([HomePages.Of(HomePages.Row("gh:a"))], HomePages.Now, truncated: true);
+
+        home.Select(HomeSplit.Work);
+        var work = home.EmptyLine;
+        home.Select(HomeSplit.Messages);
+
+        Assert.Equal((Labels.HomeNothingRead, Labels.HomeMessagesLater), (work, home.EmptyLine));
+    }
+
+    [Fact]
+    public void A_cut_minion_queue_speaks_only_under_the_Minion_tab()
+    {
+        var home = new HomeRowsViewModel();
+        var minion = HomePages.Of(HomePages.Row("lane:a") with { Channel = "minion" });
+        home.Show([HomePages.Of(HomePages.Row("gh:a"), HomePages.Row("gh:b"))], HomePages.Now, minion: [minion], minionTruncated: true);
+
+        Assert.Null(home.TruncatedLine);
+        home.Select(HomeSplit.Minion);
+        Assert.Contains("1 row", home.TruncatedLine, StringComparison.Ordinal);
     }
 }
