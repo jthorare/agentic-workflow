@@ -69,6 +69,17 @@ public sealed class MateSessionTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task The_mate_gets_the_owners_text_after_sindris_own()
+    {
+        var store = new FakeStandingInstructions();
+        _ = await store.Write(board: null, "Answer in one line.", TestContext.Current.CancellationToken);
+        var starter = new MateStarter(new MateFolder(new FakeSindriHome(_home)), _launch, new FixedAgentCatalog(_claude), _environment, _host, owner: new MateOwnerChoices(profile: null, store));
+        _ = await starter.Start(4242, resume: null, TestContext.Current.CancellationToken);
+        var told = Assert.Single(Assert.Single(_host.Started).Argv, a => a.Contains("Orchestrator Mate", StringComparison.Ordinal));
+        Assert.EndsWith("Answer in one line.\n", told, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task When_rex_is_available_the_mate_runs_natively_in_rex_with_truecolor_and_exposes_its_rex_block()
     {
         var ct = TestContext.Current.CancellationToken;
