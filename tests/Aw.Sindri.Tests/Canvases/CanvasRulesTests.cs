@@ -185,6 +185,20 @@ public sealed class CanvasRulesTests
         Assert.True(CanvasRules.NeedsFence(mate));
         Assert.False(CanvasRules.NeedsFence(owner));
         Assert.False(CanvasRules.NeedsFence(phone));
+        Assert.True(CanvasRules.NeedsFence(CallerContext.Service("workflow", ids)));
+        Assert.True(CanvasRules.NeedsFence(caller: null));
+    }
+
+    [Fact]
+    public void Pages_that_differ_only_in_where_a_word_stands_have_different_hashes()
+    {
+        var column = Prepare([new CanvasBlock("table") { Columns = ["a"] }]);
+        var row = Prepare([new CanvasBlock("table") { Rows = [["a"]] }]);
+        var noText = Prepare([new CanvasBlock("text")]);
+        var emptyText = Prepare([new CanvasBlock("text") { Text = string.Empty }]);
+
+        Assert.NotEqual(column.Value.ContentHash, row.Value.ContentHash);
+        Assert.NotEqual(noText.Value.ContentHash, emptyText.Value.ContentHash);
     }
 
     [Fact]

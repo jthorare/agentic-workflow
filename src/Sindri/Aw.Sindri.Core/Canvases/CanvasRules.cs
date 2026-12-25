@@ -72,8 +72,8 @@ public static partial class CanvasRules
                 ? SindriErrors.CanvasNotYourCard.With("An agent session may write, mark or remove pages only on its own card")
                 : Results.Ok();
 
-    /// <summary>True when reading a page must fence its text as untrusted data for an agent.</summary>
-    public static bool NeedsFence(CallerContext? caller) => caller is { Class: CallerClass.Session } or { IsMate: true };
+    /// <summary>True when reading a page must fence its text as untrusted data: for every caller but a person, so for an agent, the Mate, a workflow step and an unknown caller.</summary>
+    public static bool NeedsFence(CallerContext? caller) => caller is not ({ Class: CallerClass.Human, IsMate: false } or { Class: CallerClass.RemoteHuman });
 
     private static Result<string?> CleanExternalLink(string? externalLink, ITextScrubber scrubber) =>
         string.IsNullOrWhiteSpace(externalLink) ? Results.Success<string?>(value: null)
@@ -196,12 +196,16 @@ public static partial class CanvasRules
     private static IReadOnlyList<IReadOnlyList<string>> CleanRows(IReadOnlyList<IReadOnlyList<string>> rows, ITextScrubber scrubber) =>
         [.. rows.Select(r => CleanCells(r, scrubber))];
 
+    // Every part says its length first and an absent one is '-', so no two pages share an input (a column is not a row, null is not "").
     private static byte[] Canonical(string title, string summary, string? externalLink, IReadOnlyList<CanvasBlock> blocks)
     {
-        var sb = new StringBuilder().Append(title).Append('\0').Append(summary).Append('\0').Append(externalLink ?? string.Empty);
-        foreach (var b in blocks)
+        var sb = new StringBuilder();
+        AppendCells(sb, [title, summary]);
+        AppendPart(sb, externalLink);
+        _ = AppendLength(sb, blocks.Count);
+        foreach (var block in blocks)
         {
-            AppendBlock(sb, b);
+            AppendBlock(sb, block);
         }
 
         return Encoding.UTF8.GetBytes(sb.ToString());
@@ -209,17 +213,30 @@ public static partial class CanvasRules
 
     private static void AppendBlock(StringBuilder sb, CanvasBlock b)
     {
-        _ = sb.Append('\u001e').Append(b.Kind).Append('\0').Append(b.Format ?? string.Empty).Append('\0').Append(b.Address ?? string.Empty).Append('\0').Append(b.Text ?? string.Empty);
-        if (b.Columns is not null)
-        {
-            _ = sb.Append('\u001f').Append(string.Join('\0', b.Columns));
-        }
-
+        AppendPart(sb, b.Kind);
+        AppendPart(sb, b.Format);
+        AppendPart(sb, b.Address);
+        AppendPart(sb, b.Text);
+        AppendCells(sb, b.Columns);
+        _ = AppendLength(sb, b.Rows?.Count);
         foreach (var row in b.Rows ?? [])
         {
-            _ = sb.Append('\u001f').Append(string.Join('\0', row));
+            AppendCells(sb, row);
         }
     }
+
+    private static void AppendCells(StringBuilder sb, IReadOnlyList<string>? cells)
+    {
+        _ = AppendLength(sb, cells?.Count);
+        foreach (var cell in cells ?? [])
+        {
+            AppendPart(sb, cell);
+        }
+    }
+
+    private static void AppendPart(StringBuilder sb, string? part) => _ = AppendLength(sb, part?.Length).Append(part);
+
+    private static StringBuilder AppendLength(StringBuilder sb, int? length) => length is { } known ? sb.Append(CultureInfo.InvariantCulture, $"{known}:") : sb.Append('-');
 
     [GeneratedRegex(@"\Adata:image/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=]+\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture | RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
     private static partial Regex DataImage { get; }
