@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
+using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Graph.Schedule;
@@ -10,10 +11,13 @@ namespace Aw.Sindri.Features.ListWorkflows;
 /// <param name="workflows">The workflows and their revisions.</param>
 /// <param name="runs">The runs behind the last-run chip and the strip (issue 3683).</param>
 /// <param name="clock">The time the next run is measured from (issue 3683).</param>
-internal sealed class ListWorkflowsService(IWorkflowStore workflows, IWorkflowRunStore runs, TimeProvider clock) : IService<ListWorkflowsRequest, ListWorkflowsResponse>
+/// <param name="asks">Which running runs wait on an answer; null reads none as waiting.</param>
+internal sealed class ListWorkflowsService(IWorkflowStore workflows, IWorkflowRunStore runs, TimeProvider clock, QuestionAsks? asks = null) : IService<ListWorkflowsRequest, ListWorkflowsResponse>
 {
     /// <summary>How many of a workflow's newest runs the row's strip holds.</summary>
     internal const int StripLength = 10;
+
+    internal QuestionAsks? Asks => asks;
 
     public async ValueTask<Result<ListWorkflowsResponse>> Handle(ListWorkflowsRequest request, CancellationToken cancellationToken)
     {
