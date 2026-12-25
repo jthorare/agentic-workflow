@@ -62,9 +62,9 @@ internal sealed class MacProcessLocations(MacHostReader reader, int selfPid) : I
                 return MetaErrors.HostUnreadable.With("unavailable on macOS: " + refusal);
             }
 
-            if (scan == Scans)
+            if (scan == Scans && listing.Unread is { } text)
             {
-                return MetaErrors.HostUnreadable.With($"unavailable on macOS: lsof gave a name that is not a path: \"{MacTools.Clip(listing.Unread!)}\"");
+                return MetaErrors.HostUnreadable.With($"unavailable on macOS: lsof gave a name that is not a path: \"{MacTools.Clip(text)}\"");
             }
         }
     }

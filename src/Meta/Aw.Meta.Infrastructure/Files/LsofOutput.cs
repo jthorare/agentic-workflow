@@ -32,7 +32,7 @@ internal static class LsofOutput
                 case 'c':
                     command = line[1..];
                     break;
-                case 'n' when pid > 0 && line.Length > 1 && line[1] == '/' && LsofListing.Decode(line[1..]) is { } path:
+                case 'n' when pid > 0 && PathOf(line) is { } path:
                     paths.Add(path);
                     break;
                 default:
@@ -51,4 +51,7 @@ internal static class LsofOutput
             }
         }
     }
+
+    // The path of an n line; null for a socket's or pipe's name.
+    private static string? PathOf(string line) => line.Length > 1 && line[1] == '/' ? LsofListing.Decode(line[1..]) : null;
 }

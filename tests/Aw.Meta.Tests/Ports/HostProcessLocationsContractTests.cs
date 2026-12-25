@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Globalization;
-using System.Text.RegularExpressions;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Meta.Core.Commands;
@@ -76,10 +75,12 @@ public sealed class HostProcessLocationsContractTests : ProcessLocationsContract
     {
         Assert.SkipUnless(OperatingSystem.IsMacOS(), "lsof is the macOS scan");
         var directory = NewDirectory();
-        var script = Start("/usr/bin/script", directory, "-q", "/dev/null", "/bin/sh", "-c", "trap '' HUP; /bin/sleep 120 & echo pid=$!");
+        // script reads its own stdin, which must not be the test host's
+        var script = Start("/bin/sh", directory, "-c", "exec /usr/bin/script -q /dev/null /bin/sh -c \"trap '' HUP; /bin/sleep 120 & echo pid=\\$!\" </dev/null");
         var output = await script.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
         await script.WaitForExitAsync(TestContext.Current.CancellationToken);
-        var pid = int.Parse(Regex.Match(output, "pid=([0-9]+)").Groups[1].Value, CultureInfo.InvariantCulture);
+        var printed = output[(output.IndexOf("pid=", StringComparison.Ordinal) + "pid=".Length)..];
+        var pid = int.Parse([.. printed.TakeWhile(char.IsAsciiDigit)], CultureInfo.InvariantCulture);
         using var survivor = Process.GetProcessById(pid);
         try
         {
