@@ -124,6 +124,7 @@ public sealed partial class BoardLinearProjectSyncTests
 
         issues.Add(Issue(IssueA, "ENG-1", "Build checkout API", "unstarted"));
         _ = (await sync.SyncBoard(board, Token)).Value;
+        await h.Boards.CatchUp();   // the card is left as it is, so no write of this sync waits for the views, and the next one reads them
         issues.Clear();
         issues.Add(Issue(IssueA, "ENG-9", "Build checkout API", "unstarted"));
         _ = (await sync.SyncBoard(board, Token)).Value;
