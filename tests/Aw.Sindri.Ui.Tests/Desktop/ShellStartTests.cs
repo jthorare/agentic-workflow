@@ -56,6 +56,19 @@ public sealed class ShellStartTests : IDisposable
     }
 
     [Fact]
+    public async Task A_program_that_exits_with_an_error_is_looked_for_at_once_too()
+    {
+        var starter = new CountingStarter();
+        var shell = await DownShell(starter);
+        _records.Write(A.Record());
+        _server.Current = A.Status();
+
+        starter.Exit(1);
+
+        await Eventually(() => shell.State == ShellState.Normal);   // the clock never moves: only the exit made the app look
+    }
+
+    [Fact]
     public async Task A_failed_start_is_read_out_with_its_reason_and_Retry()
     {
         var starter = new CountingStarter { Error = "SND-CLI-002 exec: denied" };
