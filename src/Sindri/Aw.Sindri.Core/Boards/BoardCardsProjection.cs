@@ -46,6 +46,7 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
         };
     }
 
+    // a renamed column takes its cards and their history lines along: what starts a workflow or stops a chain compares a line's column with the card's
     private async ValueTask<Result<Unit>> LayoutUpdated(Fold fold)
     {
         var payload = events.Payload<BoardLayoutUpdated>(fold.Recorded);
@@ -55,9 +56,22 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
         if (cards.IsError) { return cards.Error; }
         foreach (var card in cards.Value)
         {
-            if (map.TryGetValue(card.Column, out var next) && !string.Equals(next, card.Column, StringComparison.Ordinal) && (await fold.Rows.Put(ViewNames.BoardCards, card.Id.Value, card with { Column = next }, fold.Cancellation).ConfigureAwait(false)) is { IsError: true } failed) { return failed.Error; }
+            if ((await RenameCard(fold, card, map).ConfigureAwait(false)) is { IsError: true } failed) { return failed.Error; }
         }
         return Unit.Value;
+    }
+
+    private static async ValueTask<Result<Unit>> RenameCard(Fold fold, BoardCardRow card, Dictionary<string, string> map)
+    {
+        var lines = await fold.Rows.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, fold.Cancellation).ConfigureAwait(false);
+        if (lines.IsError) { return lines.Error; }
+        foreach (var line in lines.Value)
+        {
+            if (line.Column is { } from && map.TryGetValue(from, out var to) && (await fold.Rows.Put(ViewNames.BoardCardHistory, BoardCardHistoryRow.Key(line.Card, line.Sequence), line with { Column = to }, fold.Cancellation).ConfigureAwait(false)) is { IsError: true } failed) { return failed.Error; }
+        }
+        return map.TryGetValue(card.Column, out var next)
+            ? await fold.Rows.Put(ViewNames.BoardCards, card.Id.Value, card with { Column = next }, fold.Cancellation).ConfigureAwait(false)
+            : Unit.Value;
     }
 
     private async ValueTask<Result<Unit>> Replied(Fold fold)
