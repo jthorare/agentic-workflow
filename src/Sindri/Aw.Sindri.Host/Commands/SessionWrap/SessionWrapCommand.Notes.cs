@@ -1,7 +1,5 @@
 using System.Globalization;
-using System.Text;
 using Aw.Sindri.Core.Launch;
-using Aw.Sindri.Infrastructure;
 
 namespace Aw.Sindri.Host.Commands.SessionWrap;
 
@@ -21,9 +19,9 @@ internal sealed partial class SessionWrapCommand
         try
         {
             var folder = Path.Combine(home, "launch", "wraps");
-            OwnerOnly.EnsureDirectory(folder);
+            _ = Directory.CreateDirectory(folder);   // the launch folder above it is owner-only
             var text = string.Create(CultureInfo.InvariantCulture, $"{clock.GetUtcNow():yyyy-MM-dd'T'HH:mm:ss'Z'} {line}\n");
-            await OwnerOnly.Append(Path.Combine(folder, $"{launch.Value}.log"), Encoding.UTF8.GetBytes(text), CancellationToken.None).ConfigureAwait(false);
+            await File.AppendAllTextAsync(Path.Combine(folder, $"{launch.Value}.log"), text).ConfigureAwait(false);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
