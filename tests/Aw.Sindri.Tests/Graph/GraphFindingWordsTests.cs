@@ -23,7 +23,11 @@ public sealed partial class GraphFindingWordsTests
         var words = File.ReadAllText(Path.Combine(root, "src", "Sindri", "Aw.Sindri.Ui", "ViewModels", "Workflows", "WorkflowFindingWords.cs"));
         var missing = Directory.EnumerateFiles(Path.Combine(root, "src", "Sindri", "Aw.Sindri.Core", "Graph", "Validation"), "*.cs")
             .SelectMany(static file => Code.Matches(File.ReadAllText(file)).Select(static m => m.Groups["code"].Value))
-            .SelectMany(static code => char.IsAsciiDigit(code[^1]) ? [code] : new[] { code + "-001", code + "-002" })
+            .SelectMany(static code =>
+            {
+                string[] full = char.IsAsciiDigit(code[^1]) ? [code] : [code + "-001", code + "-002"];
+                return full;
+            })
             .Where(code => !words.Contains($"[\"{code}\"]", StringComparison.Ordinal))
             .Distinct(StringComparer.Ordinal)
             .ToList();

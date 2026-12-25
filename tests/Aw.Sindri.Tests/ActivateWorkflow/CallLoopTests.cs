@@ -18,7 +18,7 @@ public sealed class CallLoopTests : IDisposable
     private static readonly WorkflowId _otherId = WorkflowId.From("WF-00000000000000000000000000000009");
     private static readonly WorkflowSlug _other = WorkflowSlug.From("other-check");
 
-    private readonly WorkflowWriteRig _rig = new();
+    private readonly WorkflowWriteRig _rig = new(callBlocks: true);
 
     public void Dispose() => _rig.Dispose();
 
