@@ -227,9 +227,9 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
         }
 
         ShowSummary(read.Value);
-        if (!_rereading && IsActive && HasRemoving)
+        if (!_rereading && IsActive && (HasRemoving || HasPending))
         {
-            Reread = RereadWhileRemoving();
+            Reread = RereadWhileWaiting();
         }
     }
 
@@ -240,7 +240,7 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
         Rows.Clear();
         foreach (var worktree in worktrees)
         {
-            var row = new WorktreeRowViewModel(worktree, Remove, session => OpenSession?.Invoke(session));
+            var row = Row(worktree);
             Rows.Add(row);
             if (asking.Contains(worktree.Path))
             {
@@ -249,12 +249,15 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
         }
     }
 
+    private WorktreeRowViewModel Row(WorktreeView worktree) => new(worktree, Remove, session => OpenSession?.Invoke(session), Ask, _clock.LocalTimeZone);
+
     private void ShowSummary(WorktreeList list)
     {
-        IsEmpty = Rows.Count == 0 && list.UnreadRepos is not { Count: > 0 };
+        _pendingRepos = list.PendingRepos is { Count: > 0 };
+        IsEmpty = Rows.Count == 0 && list.UnreadRepos is not { Count: > 0 } && !_pendingRepos;
         var untracked = Rows.Count(static r => !r.View.Tracked);
         Head = Labels.WorktreesHead(Rows.Count - untracked, untracked);
-        NotReadText = Labels.WorktreesNotRead(Rows.Count(static r => r.View.NotRead && !r.IsRemoving), list.UnreadRepos);
+        NotReadText = Labels.WorktreesNotRead(Rows.Count(static r => r.View.NotRead && !r.View.Pending && !r.IsRemoving), list.UnreadRepos);
         EmptyText = IsEmpty ? Labels.WorktreesEmpty : string.Empty;
         DiskText = Rows.Any(static r => r.View.DiskBytes is not null) ? Labels.WorktreesDisk(ByteSize.Format(Rows.Sum(static r => r.View.DiskBytes ?? 0))) : string.Empty;
         ShowCap(list.Cap);

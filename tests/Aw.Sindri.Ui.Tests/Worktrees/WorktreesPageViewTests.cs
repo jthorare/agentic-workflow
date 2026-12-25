@@ -169,9 +169,9 @@ public sealed class WorktreesPageViewTests : FrameHost
     [Fact]
     public Task After_a_remove_focus_lands_on_the_row_that_took_its_place() => OnPage(async (window, page) =>
     {
+        Click(In<Button>(Frames(window)[1], "WorktreeRemove"));
+        await Until(window, () => page.Rows[1].IsConfirming);   // the press reads the repo fresh first, and the question is on the row that read made (issue 6005)
         var second = Frames(window)[1];
-        Click(In<Button>(second, "WorktreeRemove"));
-        Settle(window);
         Assert.True(In<WrapPanel>(second, "WorktreeConfirm").IsEffectivelyVisible);
         Assert.Equal("Remove now fix/done", Heard.Name(In<Button>(second, "WorktreeRemoveConfirm")));
 
@@ -187,12 +187,11 @@ public sealed class WorktreesPageViewTests : FrameHost
     public Task A_dirty_worktree_stays_and_the_banner_names_SND_WT_004() => OnPage(async (window, page) =>
     {
         _server.RemoveWorktreeError = new Error("SND-WT-004", ErrorKind.Conflict, "/wt/boards/ui has changes and was left as it is");
-        var first = Frames(window)[0];
-        Click(In<Button>(first, "WorktreeRemove"));
-        Settle(window);
+        Click(In<Button>(Frames(window)[0], "WorktreeRemove"));
+        await Until(window, () => page.Rows[0].IsConfirming);   // the question is on the row the fresh read made
         Assert.False(Visible(window, "WorktreesError"));
 
-        Click(In<Button>(first, "WorktreeRemoveConfirm"));
+        Click(In<Button>(Frames(window)[0], "WorktreeRemoveConfirm"));
         await Until(window, () => page.HasError);
 
         Assert.True(Visible(window, "WorktreesError"));
