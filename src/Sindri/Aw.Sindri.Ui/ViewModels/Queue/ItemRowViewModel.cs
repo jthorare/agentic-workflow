@@ -40,14 +40,11 @@ internal sealed class ItemRowViewModel : ObservableObject
     /// <summary>The engine step, or empty before S2.</summary>
     public string Step { get; private set { Set(ref field, value); OnChanged(nameof(HasStep)); OnChanged(nameof(Stage)); OnChanged(nameof(StageIsRaw)); } }
 
-    /// <summary>The stage in plain words, or "Not started"; a closed item the API serves no step for shows its state word (Done, Cancelled).</summary>
-    public string Stage => ClosedWithoutStep ? StateWord : Labels.StageName(Step).Name;
+    /// <summary>The stage in plain words, or blank until a step starts (#2737).</summary>
+    public string Stage => Labels.StageName(Step).Name;
 
     /// <summary>True when the stage shows the served step because the app has no plain name for it.</summary>
-    public bool StageIsRaw => !ClosedWithoutStep && Labels.StageName(Step).Raw;
-
-    // The list API serves no step for a done or cancelled item: its stage is how it ended, not "Not started".
-    private bool ClosedWithoutStep => string.Equals(Group, "closed", StringComparison.Ordinal) && Step.Length == 0;
+    public bool StageIsRaw => Labels.StageName(Step).Raw;
 
     /// <summary>True when the API names a step.</summary>
     public bool HasStep => Step.Length > 0;
@@ -94,7 +91,8 @@ internal sealed class ItemRowViewModel : ObservableObject
         ItemSummaryView item, string group, ControlViewModel? primaryAction, DateTimeOffset now)
     {
         var state = Labels.ItemState(item.State);
-        return (group, item.Title, item.Repo ?? string.Empty, state, item.Step ?? string.Empty, Labels.Age(now - item.Since),
-            item.Id + " " + item.Title + ", " + state, primaryAction, item.State == "parked" ? Labels.ParkedBadge : string.Empty);
+        var age = string.Equals(group, "closed", StringComparison.Ordinal) ? Labels.ClosedAgo(now - item.Since) : Labels.Age(now - item.Since);
+        return (group, item.Title, item.Repo ?? string.Empty, state, item.Step ?? string.Empty, age,
+            item.Id + " " + item.Title + ", " + state, primaryAction, string.Equals(item.State, "parked", StringComparison.Ordinal) ? Labels.ParkedBadge : string.Empty);
     }
 }

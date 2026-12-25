@@ -76,8 +76,9 @@
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Left" />
   </Style>
-  <Style Selector="ToggleButton.group-head:checked /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ToggleButton.group-head:checked /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.group-head:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.group-head:checked:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
   </Style>
   <Style Selector="Border.timeline-row">
     <Setter Property="Padding" Value="0,8" />
