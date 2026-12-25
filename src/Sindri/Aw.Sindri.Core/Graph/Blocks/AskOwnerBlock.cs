@@ -81,7 +81,7 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
     private static IEnumerable<(string Field, string Problem)> RerunProblems(JsonObject config, IReadOnlyList<string> choices)
     {
         var (on, from) = (RerunOn(config), RerunFrom(config));
-        if (on is null != from is null)
+        if ((on is null) != (from is null))
         {
             yield return (on is null ? "rerunOn" : "rerunFrom", "is missing; set both 'rerunOn' and 'rerunFrom', or neither");
         }
