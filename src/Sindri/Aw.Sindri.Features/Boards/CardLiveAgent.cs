@@ -22,10 +22,11 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
     {
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(message);
+        var clean = message with { Payload = scrubber.Scrub(message.Payload) };
         var target = await targets.Resolve(card, cancellationToken).ConfigureAwait(false);
         if (target.IsError)
         {
-            return await NoTerminal(card, target.Error, cancellationToken).ConfigureAwait(false);
+            return await NoTerminal(card, clean, target.Error, cancellationToken).ConfigureAwait(false);
         }
 
         // why: only the owner's or the phone's text answers an open question (CardSeat, NoStrayAnswer); every other text waits behind it
@@ -34,7 +35,7 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
             return SindriErrors.WakeNotBuilt.With("The card's run asks a question, and answering it through a wake is not built yet; nothing was sent (fix: answer with 'sindri board card reply')");
         }
 
-        var kept = await wakes.Add(message with { Payload = scrubber.Scrub(message.Payload) }, cancellationToken).ConfigureAwait(false);
+        var kept = await wakes.Add(clean, cancellationToken).ConfigureAwait(false);
         if (kept.IsError)
         {
             return kept.Error;
@@ -70,7 +71,8 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
 
     private static bool FromPerson(string source) => string.Equals(source, "owner", StringComparison.Ordinal) || string.Equals(source, "phone", StringComparison.Ordinal);
 
-    private async ValueTask<Result<CardAgentTold>> NoTerminal(BoardCardDetail card, Error why, CancellationToken cancellationToken)
+    // why: an agent that runs and takes no line keeps the message (SND-WAKE-001 always says 'kept'), so it goes in when the agent takes a line again
+    private async ValueTask<Result<CardAgentTold>> NoTerminal(BoardCardDetail card, NewCardWake message, Error why, CancellationToken cancellationToken)
     {
         var runs = await targets.HasAgent(card, cancellationToken).ConfigureAwait(false);
         if (runs.IsError)
@@ -78,9 +80,15 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
             return runs.Error;
         }
 
-        return runs.Value
-            ? SindriErrors.WakeAgentUnreachable.With($"{why.Message} Nothing was sent, and nothing starts beside it (fix: write in the agent's terminal)")
-            : SindriErrors.WakeNotBuilt.With("No agent of this card runs, and continuing or starting the card's agent is not built yet; nothing was sent or started");
+        if (!runs.Value)
+        {
+            return SindriErrors.WakeNotBuilt.With("No agent of this card runs, and continuing or starting the card's agent is not built yet; nothing was sent or started");
+        }
+
+        var kept = await wakes.Add(message, cancellationToken).ConfigureAwait(false);
+        return kept.IsError
+            ? kept.Error
+            : SindriErrors.WakeAgentUnreachable.With($"{why.Message} Your message is kept and goes in when the agent takes a line again. Nothing starts beside it (fix: write in the agent's terminal, or take the message back)");
     }
 
     // 'Seat' is the agent a new message goes to; a message that was sent names its own launch

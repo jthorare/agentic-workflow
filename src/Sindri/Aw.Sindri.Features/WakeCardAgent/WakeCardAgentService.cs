@@ -6,8 +6,8 @@ using Aw.Sindri.Core.Boards;
 namespace Aw.Sindri.Features.WakeCardAgent;
 
 /// <summary>
-/// Reaches the agent that runs for a card (issue 6030; docs/teams/linux/seams.md section 1), under the card's lock: the same request id answers the same
-/// and sends nothing, and a message is kept before it is typed. What comes later answers SND-WAKE-099: a card with no running agent, 'now' and
+/// Reaches the agent that runs for a card (issue 6030; docs/teams/linux/seams.md section 1), under the card's lock: the same request id answers what became
+/// of its message and sends nothing, and a message is kept before it is typed. What comes later answers SND-WAKE-099: a card with no running agent, 'now' and
 /// 'interrupt', the card of a pull request.
 /// </summary>
 internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGate gate, ICardWakes wakes, WakeRights rights, ICardLiveAgent live)
@@ -23,9 +23,45 @@ internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGat
         }
 
         var ask = WakeAsk.From(request, speaker.Value);
-        return ask.IsError
-            ? ask.Error
-            : await gate.Automated(ask.Value.Card, (_, held) => Held(ask.Value, speaker.Value, held), cancellationToken).ConfigureAwait(false);
+        if (ask.IsError)
+        {
+            return ask.Error;
+        }
+
+        // why: the id is looked up before the card's state, so a request that comes again gets its answer when the card is hands-off or off its board
+        var known = await wakes.Find(ask.Value.Request, cancellationToken).ConfigureAwait(false);
+        if (known.IsError)
+        {
+            return known.Error;
+        }
+
+        return known.Value is { } first
+            ? await Again(first, ask.Value, speaker.Value, cancellationToken).ConfigureAwait(false)
+            : WakeKept.Marked(await gate.Automated(ask.Value.Card, (_, held) => Held(ask.Value, speaker.Value, held), cancellationToken).ConfigureAwait(false));
+    }
+
+    // the same request id answers what became of its message and sends nothing; the caller's right is checked against the card that holds it
+    private async ValueTask<Result<WakeCardAgentResponse>> Again(CardWake first, WakeAsk ask, WakeSpeaker speaker, CancellationToken cancellationToken)
+    {
+        var read = await cards.Get(first.Card, cancellationToken).ConfigureAwait(false);
+        if (read.IsError || read.Value is not { } detail)
+        {
+            return read.IsError ? read.Error : SindriErrors.CardNotFound.With($"No card {first.Card.Value}");
+        }
+
+        var own = await rights.Own(speaker.Caller, detail, cancellationToken).ConfigureAwait(false);
+        if (own.IsError)
+        {
+            return own.Error;
+        }
+
+        if (first.Card != ask.Card || !string.Equals(first.Hash, ask.Hash, StringComparison.Ordinal))
+        {
+            return WakeKept.On(SindriErrors.WakeRequestIdReused.With("That request id was used for another request; nothing was sent (fix: send it under a new id)"), kept: true);
+        }
+
+        var told = await live.Told(first, cancellationToken).ConfigureAwait(false);
+        return told.IsError ? told.Error : Answer(ask, told.Value);
     }
 
     private async ValueTask<Result<WakeCardAgentResponse>> Held(WakeAsk ask, WakeSpeaker speaker, CancellationToken cancellationToken)
@@ -37,26 +73,13 @@ internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGat
         }
 
         var own = await rights.Own(speaker.Caller, detail, cancellationToken).ConfigureAwait(false);
-        return own.IsError ? own.Error : await Once(detail, ask, speaker.Caller.Actor, cancellationToken).ConfigureAwait(false);
-    }
-
-    // the same request id answers what became of its message and sends nothing
-    private async ValueTask<Result<WakeCardAgentResponse>> Once(BoardCardDetail detail, WakeAsk ask, string actor, CancellationToken cancellationToken)
-    {
-        var known = await wakes.Find(ask.Request, cancellationToken).ConfigureAwait(false);
-        if (known.IsError)
+        if (own.IsError)
         {
-            return known.Error;
+            return own.Error;
         }
 
-        if (known.Value is { } first && (first.Card != ask.Card || !string.Equals(first.Hash, ask.Hash, StringComparison.Ordinal)))
-        {
-            return SindriErrors.WakeRequestIdReused.With("That request id was used for another request; nothing was sent (fix: send it under a new id)");
-        }
-
-        var told = known.Value is { } before
-            ? await live.Told(before, cancellationToken).ConfigureAwait(false)
-            : await live.Tell(detail, new NewCardWake(ask.Card, ask.Request, ask.Hash, ask.Line, ask.Source, ask.EventKey) { Actor = actor }, cancellationToken).ConfigureAwait(false);
+        var wake = new NewCardWake(ask.Card, ask.Request, ask.Hash, ask.Line, ask.Source, ask.EventKey) { Actor = speaker.Caller.Actor };
+        var told = await live.Tell(detail, wake, cancellationToken).ConfigureAwait(false);
         return told.IsError ? told.Error : Answer(ask, told.Value);
     }
 
