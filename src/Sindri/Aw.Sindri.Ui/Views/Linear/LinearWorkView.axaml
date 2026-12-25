@@ -6,7 +6,8 @@
              x:Class="Aw.Sindri.Ui.Views.Linear.LinearWorkView"
              x:DataType="lvm:LinearWorkViewModel">
   <!-- The Work page's Linear view (Linear hub spec §3; #5256): the filter row first, pinned under the Sindri / Linear tabs, then one scroller with the
-       since-you-looked card (it folds to its header), the feed's states (updating, failing, unreachable) and the rows in two groups with Show more.
+       since-you-looked card (it folds to its header), the feed's states (updating, unreachable; a failing feed is said once, in the card) and the rows in two groups with Show more;
+       an issue the open card shows is not listed again below it (#3094).
        The Connect Linear card replaces it all while no Linear source is set up. The shell's page scroller stands still on this view (ShellViewModel.IsFixedPage),
        so the view gets the window's room: changing a filter never needs a scroll past the updates. -->
   <UserControl.Styles>
@@ -124,7 +125,7 @@
                         <Border x:Name="LinearSinceRowFrame" Classes="item-row clickable">
                           <!-- Keep the 2 px focus ring inside the group viewport at both ends of the list. -->
                           <Button x:Name="LinearSinceRowOpen" Classes="row-title" Margin="-2,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" ClipToBounds="True"
-                                  Click="OnOpenStripRow" AutomationProperties.Name="{Binding Name}">
+                                  Click="OnOpenStripRow" GotFocus="OnRowFocused" AutomationProperties.Name="{Binding Name}">
                             <Grid Margin="0,4">
                               <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="UpdateKey" />
@@ -183,10 +184,6 @@
 
     <TextBlock x:Name="LinearUpdating" Classes="caption subtle" Text="{Binding UpdatingText}" IsVisible="{Binding UpdatingText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                AutomationProperties.Name="{Binding UpdatingText}" />
-    <StackPanel x:Name="LinearFeedFailing" Orientation="Horizontal" Spacing="6" IsVisible="{Binding FeedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-      <icons:StateIcon Glyph="Down" Classes="error" VerticalAlignment="Top" />
-      <TextBlock Classes="caption error" Text="{Binding FeedText}" TextWrapping="Wrap" AutomationProperties.Name="{Binding FeedText}" />
-    </StackPanel>
     <StackPanel x:Name="LinearSindriOlder" Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsSindriOlder}">
       <icons:StateIcon Glyph="Stale" VerticalAlignment="Top" />
       <TextBlock Classes="caption subtle" Text="{Binding OlderText}" TextWrapping="Wrap" AutomationProperties.Name="{Binding OlderText}" />
@@ -222,7 +219,8 @@
                 </Border>
                 <TextBlock Classes="caption quiet" Margin="24,0,24,8" Text="{Binding Empty}" IsVisible="{Binding Empty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                            AutomationProperties.Name="{Binding Empty}" />
-                <ItemsControl ItemsSource="{Binding Rows}">
+                <TextBlock Classes="caption quiet" Margin="24,0,24,8" Text="{Binding AllAboveText}" IsVisible="{Binding IsAllAbove}" AutomationProperties.Name="{Binding AllAboveText}" />
+                <ItemsControl ItemsSource="{Binding ShownRows}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="lvm:LinearIssueRowViewModel">
                       <Border x:Name="LinearRowFrame" Classes="item-row clickable" Classes.selected="{Binding IsSelected}" Focusable="True" GotFocus="OnRowFocused" AutomationProperties.Name="{Binding Name}"

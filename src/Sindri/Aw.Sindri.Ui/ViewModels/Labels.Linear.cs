@@ -82,15 +82,15 @@ internal static partial class Labels
             null => "Updating issues…",
         };
 
-    /// <summary>The banner while the feed fails; the rows stay.</summary>
-    /// <param name="lastSynced">When it last worked, as HH:mm; empty when it never did.</param>
-    /// <param name="code">The error code; empty when none was served.</param>
-    /// <returns>"Linear sync failing since 22:05 (SND-LINEAR-010)".</returns>
-    internal static string LinearFeedFailing(string lastSynced, string code)
+    /// <summary>"Since 22:05 · SND-LINEAR-010", under the failing feed's reason; either part alone when the other is unknown.</summary>
+    internal static string LinearFeedDetail(string lastSynced, string code)
     {
-        var since = lastSynced.Length > 0 ? " since " + lastSynced : string.Empty;
-        return code.Length > 0 ? $"Linear sync failing{since} ({code})" : $"Linear sync failing{since}";
+        var since = lastSynced.Length > 0 ? "Since " + lastSynced : string.Empty;
+        return since.Length > 0 && code.Length > 0 ? since + " · " + code : since + code;
     }
+
+    /// <summary>A group whose loaded rows the since-you-looked card shows.</summary>
+    internal const string LinearAllAbove = "Listed above, under Since you last looked";
 
     /// <summary>The line when the API cannot be reached.</summary>
     internal const string LinearSindriDown = "Sindri isn't answering";

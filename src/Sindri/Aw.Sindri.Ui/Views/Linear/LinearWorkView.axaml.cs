@@ -83,17 +83,27 @@ internal sealed partial class LinearWorkView : UserControl
     // Focus arriving on a row (a click, Tab) selects it, as in the queue.
     private void OnRowFocused(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { DataContext: LinearIssueRowViewModel row })
+        if (sender is Control { DataContext: { } row } && KeyOf(row) is { } key)
         {
-            Work?.Select(row.Key);
+            Work?.Select(key);
         }
     }
 
-    // The row's title button takes focus: it is the row's first control.
+    private static string? KeyOf(object row) => row switch
+    {
+        LinearIssueRowViewModel listed => listed.Key,
+        LinearSinceRowViewModel changed => changed.Key,
+        _ => null,
+    };
+
+    // A list row's title button, or the card's row, takes focus as a key press would, so its ring shows.
     private void FocusRow(string key) =>
         this.GetVisualDescendants().OfType<Button>()
-            .FirstOrDefault(b => string.Equals(b.Name, "LinearRowTitle", StringComparison.Ordinal) && b.DataContext is LinearIssueRowViewModel row && string.Equals(row.Key, key, StringComparison.Ordinal))
-            ?.Focus();
+            .FirstOrDefault(b => b.IsEffectivelyVisible && IsRowButton(b) && b.DataContext is { } row && string.Equals(KeyOf(row), key, StringComparison.Ordinal))
+            ?.Focus(NavigationMethod.Tab);
+
+    private static bool IsRowButton(Button button) =>
+        string.Equals(button.Name, "LinearRowTitle", StringComparison.Ordinal) || string.Equals(button.Name, "LinearSinceRowOpen", StringComparison.Ordinal);
 
     // The inner scroller has already received the request. Reveal the group below the pinned header
     // without returning to the top of the card when focus moves to a later group.
