@@ -11,6 +11,9 @@ internal sealed record CardReplyTarget(string Route, string Canonical, string To
     /// <summary>True for a question an agent session asked: the answer is typed into that session (issue 5956).</summary>
     internal bool AskedInTerminal { get; init; }
 
+    /// <summary>True when the terminal's session continues an earlier one.</summary>
+    internal bool Resumed { get; init; }
+
     internal GraphAnswer? Answer { get; init; }
 
     internal long QuestionSequence { get; init; }

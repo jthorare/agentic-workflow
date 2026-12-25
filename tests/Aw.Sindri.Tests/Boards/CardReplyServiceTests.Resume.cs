@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.WakeCardAgent;
+using Aw.Sindri.Infrastructure.Boards;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Boards;
 
@@ -102,7 +103,7 @@ public sealed partial class CardReplyServiceTests
     {
         var w = await World.Start(_home.Path);
         var views = new Launches(Ended(SessionEndReason.Exit));
-        var seats = new CardSeats(new CardReplyTargets(views, null!, null!, null!, w.Terminal), w.Wakes, views, w.Files);
+        var seats = new CardSeats(new CardReplyTargets(views, null!, null!, null!, w.Terminal), w.Wakes, views, w.Files, new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held));
 
         var seat = (await seats.Read((await new OneCard().Get(_card, Token)).Value!, Token)).Value;
 
@@ -135,7 +136,7 @@ public sealed partial class CardReplyServiceTests
     [
         .. (await w.Ledger.ReadAfter(0, 1000, Token)).Value
             .Where(static e => string.Equals(e.Envelope.Type, EventTypes.ItemOpenRequested, StringComparison.Ordinal))
-            .Select(w.Slice.Events.Payload<ItemOpenRequested>),
+            .Select(e => w.Slice.Events.Payload<ItemOpenRequested>(e).Value),
     ];
 
     /// <summary>The launches view alone, with the rows a test gives it; no workflow run.</summary>

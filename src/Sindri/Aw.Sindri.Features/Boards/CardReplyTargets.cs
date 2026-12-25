@@ -109,7 +109,7 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
             .OrderByDescending(static r => r.StartedAt).ThenByDescending(static r => r.Sequence)
             .FirstOrDefault();
 
-    private static bool IsOpen(string status) =>
+    internal static bool IsOpen(string status) =>
         string.Equals(status, RunWords.Of(WorkflowRunStatus.Running), StringComparison.Ordinal) || string.Equals(status, RunWords.Of(WorkflowRunStatus.Waiting), StringComparison.Ordinal);
 
     private async ValueTask<Result<IReadOnlyList<CardReplyTarget>>> Questions(WorkflowRunRow run, CancellationToken cancellationToken)
@@ -166,10 +166,9 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
             return listed.Error;
         }
 
-        var sessions = detail.Links.Where(IsSession).Select(static l => CardSessionLinks.Id(l.Reference)).ToHashSet(StringComparer.Ordinal);
         var live = listed.Value.Where(static l => l.Live).OrderByDescending(static l => l.Sequence).ToList();
         return (run is null ? null : live.Find(l => string.Equals(l.Step.Run, run.Id.Value, StringComparison.Ordinal)))
-            ?? live.Find(l => CardSessionLinks.Names(l, sessions));
+            ?? CardSessionLinks.Follow(listed.Value, CardSessionLinks.Of(detail)).Where(static l => l.Live).OrderByDescending(static l => l.Sequence).FirstOrDefault();
     }
 
     private async ValueTask<Result<CardReplyTarget>> Terminal(BoardCardDetail detail, WorkflowRunRow? run, CancellationToken cancellationToken)
@@ -193,7 +192,7 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         }
 
         var canonical = "launch:" + launch.Id.Value;
-        return new CardReplyTarget(TerminalRoute, canonical, Token(TerminalRoute, canonical, 0), launch.Id.Value) { Terminal = launch.Id };
+        return new CardReplyTarget(TerminalRoute, canonical, Token(TerminalRoute, canonical, 0), launch.Id.Value) { Terminal = launch.Id, Resumed = launch.Mode == LaunchMode.Resume };
     }
 
     private static bool IsSession(BoardCardLinkView link) => string.Equals(link.Kind, nameof(BoardCardLinkKind.Session), StringComparison.OrdinalIgnoreCase);

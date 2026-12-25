@@ -99,7 +99,7 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
 
         // a card with no agent, or one that asks through its run, keeps the message
         var target = await targets.Resolve(detail, cancellationToken).ConfigureAwait(false);
-        return target.IsError || target.Value.Terminal is not { } launch || EndedTurn(launch, unseen) is not { } turn ? none : (launch, turn);
+        return target.IsError || target.Value.Terminal is not { } launch || EndedTurn(launch, unseen || target.Value.Resumed) is not { } turn ? none : (launch, turn);
     }
 
     // the turn that takes a message now, or null: a session a person holds is left alone

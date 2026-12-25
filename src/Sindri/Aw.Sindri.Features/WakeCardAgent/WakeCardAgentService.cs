@@ -64,7 +64,7 @@ internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGat
     private static WakeCardAgentResponse Answer(WakeAsk ask, CardAgentTold told)
     {
         var note = ask.Joined ? string.Join(' ', new[] { told.Note, WakeAsk.OneLine }.Where(static n => n is not null)) : told.Note;
-        return new(ask.Request, told.Wake.Card, Outcome(told.Wake.State), Generation: 0, "step", told.Launch, told.Run, told.Node, "same", note);
+        return new(ask.Request, told.Wake.Card, told.Resumed ? "resumed" : Outcome(told.Wake.State), Generation: 0, "step", told.Launch, told.Run, told.Node, "same", note);
     }
 
     private static string Outcome(CardWakeState state) => state switch

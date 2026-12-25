@@ -6,4 +6,8 @@ namespace Aw.Sindri.Core.Boards;
 /// <param name="Run">That launch's run, for a step.</param>
 /// <param name="Node">That launch's node, for a step.</param>
 /// <param name="Note">A sentence for the person who sent it, or null.</param>
-public sealed record CardAgentTold(CardWake Wake, string? Launch, string? Run, string? Node, string? Note);
+public sealed record CardAgentTold(CardWake Wake, string? Launch, string? Run, string? Node, string? Note)
+{
+    /// <summary>True when this call started the session that the message waits for.</summary>
+    public bool Resumed { get; init; }
+}

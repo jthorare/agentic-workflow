@@ -291,6 +291,8 @@ Aw.Sindri.Core.Boards.CardAgentTold.<Clone>$() -> Aw.Sindri.Core.Boards.CardAgen
 Aw.Sindri.Core.Boards.CardAgentTold.CardAgentTold(Aw.Sindri.Core.Boards.CardWake! Wake, string? Launch, string? Run, string? Node, string? Note) -> void
 Aw.Sindri.Core.Boards.CardAgentTold.Deconstruct(out Aw.Sindri.Core.Boards.CardWake! Wake, out string? Launch, out string? Run, out string? Node, out string? Note) -> void
 Aw.Sindri.Core.Boards.CardAgentTold.Equals(Aw.Sindri.Core.Boards.CardAgentTold? other) -> bool
+Aw.Sindri.Core.Boards.CardAgentTold.Resumed.get -> bool
+Aw.Sindri.Core.Boards.CardAgentTold.Resumed.init -> void
 Aw.Sindri.Core.Boards.CardAgentTold.Wake.get -> Aw.Sindri.Core.Boards.CardWake!
 Aw.Sindri.Core.Boards.CardAgentTold.Wake.init -> void
 Aw.Sindri.Core.Boards.CardAgentTold.Launch.get -> string?
@@ -316,3 +318,5 @@ Aw.Sindri.Core.Boards.ICardSeats
 Aw.Sindri.Core.Boards.ICardSeats.Read(Aw.Sindri.Core.Boards.BoardCardDetail! card, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.CardAgentSeat!>!>
 Aw.Sindri.Core.Events.ItemOpenRequested.Resumes.get -> Aw.Sindri.Core.Launch.LaunchId?
 Aw.Sindri.Core.Events.ItemOpenRequested.Resumes.init -> void
+Aw.Sindri.Core.Launch.LaunchRequest.ResumedFrom.get -> Aw.Sindri.Core.Launch.LaunchId?
+Aw.Sindri.Core.Launch.LaunchRequest.ResumedFrom.init -> void
