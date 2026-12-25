@@ -78,6 +78,9 @@ internal sealed class CardTalk : ObservableObject
     /// <summary>Gets what became of the last send or release, or null.</summary>
     public string? Note { get; private set => Set(ref field, value); }
 
+    /// <summary>Gets the sentence of each reply that Sindri holds for the agent.</summary>
+    public IReadOnlyList<string> Waiting { get; } = [];
+
     /// <summary>Gets a value indicating whether the box shows. It never goes while it holds text.</summary>
     public bool ShowsBox { get; private set => Set(ref field, value); }
 
