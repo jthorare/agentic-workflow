@@ -2,7 +2,7 @@ namespace Aw.Sindri.Core.Launch;
 
 /// <summary>
 /// What <c lang="bash">sindri serve</c> does to the sessions on its host when it stops (issue 6025): it ends the ones it is told to end. Every other session goes on
-/// without the process, under its wrap, for up to 30 minutes with no control plane answering (<see cref="Launches.LaunchRules.Lease"/>); the next start watches it again.
+/// without the process, under its wrap, for up to 30 minutes with no control plane answering (the wrap's lease); the next start watches it again.
 /// </summary>
 public interface ILaunchShutdown
 {

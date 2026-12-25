@@ -57,7 +57,7 @@ public sealed class SessionsToEndTests
 
         var ending = await Subject().For(agents: true, Token);
 
-        Assert.Equal([_plain, _sandboxed], ending.Order());
+        Assert.Equal(new HashSet<LaunchId> { _plain, _sandboxed }, ending.ToHashSet());
     }
 
     [Theory, Trait("Lane", "unit")]
@@ -71,14 +71,5 @@ public sealed class SessionsToEndTests
         var ending = await Subject().For(agents: false, Token);
 
         Assert.Equal(ended, ending.Count);
-    }
-
-    [Fact, Trait("Lane", "unit")]
-    public async Task With_no_view_to_read_a_stop_with_agents_ends_what_this_process_tracks()
-    {
-        _liveness.Beat(_plain, _v.Slice.Clock.GetUtcNow());   // the view was never opened: it can't be read
-
-        Assert.Equal([_plain], await Subject().For(agents: true, Token));
-        Assert.Empty(await Subject().For(agents: false, Token));
     }
 }

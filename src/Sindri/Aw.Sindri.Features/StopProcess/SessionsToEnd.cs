@@ -23,8 +23,11 @@ internal sealed class SessionsToEnd(IViewReader reader, IApprovedProfile profile
         var profile = await profiles.Latest(cancellationToken).ConfigureAwait(false);
         var keep = profile.IsSuccess ? profile.Value?.Profile.Launch?.KeepOnStop : null;   // a profile that can't be read keeps the sessions: their wraps' lease bounds them
         var rows = await reader.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
-        return rows.IsError
-            ? agents || keep == false ? liveness.Active() : []
-            : [.. rows.Value.Where(row => LaunchRules.EndsOnStop(row, agents, keep)).Select(static row => row.Id)];
+        if (rows.IsError)
+        {
+            return agents || keep == false ? liveness.Active() : [];
+        }
+
+        return [.. rows.Value.Where(row => LaunchRules.EndsOnStop(row, agents, keep)).Select(static row => row.Id)];
     }
 }
