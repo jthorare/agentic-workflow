@@ -55,6 +55,9 @@ public sealed class McpCliTests
     [InlineData("register", "--repo")]
     [InlineData("register", "--providers", "vim")]
     [InlineData("list")]
+    [InlineData("--help")]
+    [InlineData("register", "--apply", "--help")]
+    [InlineData("register", "--help", "--json")]
     public async Task Unknown_forms_are_usage_errors(params string[] args)
     {
         using var error = new StringWriter();
