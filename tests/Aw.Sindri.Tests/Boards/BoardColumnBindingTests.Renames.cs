@@ -1,3 +1,5 @@
+using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
@@ -66,6 +68,19 @@ public sealed partial class BoardColumnBindingTests
         _ = Assert.Single(runs.Value);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_column_a_workflow_moves_cards_to_is_not_removed_and_the_refusal_names_the_workflow()
+    {
+        var (rig, _, _) = await AutoMoveRig();
+
+        var dropped = await SetColumns(rig, static c => string.Equals(c, "In Review", StringComparison.Ordinal) ? null : c);
+        var unused = await SetColumns(rig, static c => string.Equals(c, "Backlog", StringComparison.Ordinal) ? null : c);
+
+        Assert.Equal(SindriErrors.InvalidInput.Code, dropped.Error.Code);
+        Assert.Contains("'bug-to-pr'", dropped.Error.Message, StringComparison.Ordinal);
+        Assert.True(unused.IsSuccess);
+    }
+
     private static async Task Succeed(Rig rig, WorkflowRunId run)
     {
         await End(rig, run, WorkflowRunStatus.Succeeded);
@@ -76,14 +91,22 @@ public sealed partial class BoardColumnBindingTests
     private static async Task RenameColumns(Rig rig, params (string From, string To)[] changes)
     {
         var renames = changes.ToDictionary(static c => c.From, static c => c.To, StringComparer.Ordinal);
+        Assert.True((await SetColumns(rig, c => renames.GetValueOrDefault(c, c), renames)).IsSuccess);
+    }
+
+    // a person's edit of the board's columns: each column's new name, or null to remove it
+    private static async Task<Result<BoardSettingsResponse>> SetColumns(Rig rig, Func<string, string?> change, IReadOnlyDictionary<string, string>? renames = null)
+    {
         var board = (await rig.Harness.Boards.Views.Views.Get<BoardRow>(ViewNames.Boards, BoardCardsHarness.Bugs.Value, Token)).Value!;
-        string[] columns = [.. board.Columns.Select(c => renames.GetValueOrDefault(c, c))];
+        string[] columns = [.. board.Columns.Select(change).OfType<string>()];
+        Result<BoardSettingsResponse> written;
         using (rig.Harness.Boards.Human())
         {
             var layout = new SetBoardLayoutService(rig.Bindings, new PassThroughScrubber(), rig.Harness.Boards.Slice.Callers, rig.Clock);
-            Assert.True((await layout.Handle(new SetBoardLayoutRequest(board.Id.Value, Columns: columns, Renames: renames), Token)).IsSuccess);
+            written = await layout.Handle(new SetBoardLayoutRequest(board.Id.Value, Columns: columns, Renames: renames), Token);
         }
 
         await rig.CatchUp();
+        return written;
     }
 }
