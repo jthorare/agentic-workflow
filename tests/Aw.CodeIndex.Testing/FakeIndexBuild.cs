@@ -99,6 +99,9 @@ internal sealed class FakeIndexBuild(FakeIndexData data, IndexHeader? previous, 
         return Done();
     }
 
+    public ValueTask<Result<EdgeShares>> ReadEdgeShares(CancellationToken cancellationToken)
+        => Ok(EdgeShares.Of([.. data.Edges.Where(static e => e.Basis == EdgeBasis.Syntax)]));
+
     public async ValueTask<Result<EdgeSync>> SyncEdges(EdgeBasis basis, IReadOnlyList<EdgeRecord> edges, CancellationToken cancellationToken)
     {
         var before = Sites(basis);

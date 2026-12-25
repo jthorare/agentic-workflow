@@ -31,6 +31,8 @@ An output name starts with a lowercase letter, then letters and digits only.
 
 A person may take the session over. While they hold it, the timeout clock stops. When they hand it back, the clock goes on with the time that was left.
 
+Time that a build in the step's worktree waits for a `heavy` slot does not count either (#6323). At the end of the limit, the step gets that time back, at most the limit once more. A timeout then says both numbers: the time worked and the time waited. With a `heavy` that writes no `heavy-waited.log`, nothing changes. A `run_skill` step follows the same rule.
+
 ## Notes
 
 - A `run_agent` node inside a `for_each` body runs one agent per item.

@@ -19,6 +19,10 @@ public sealed record BoardCardRunSummary(
     DateTimeOffset StartedAt = default,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? EndedAt = null)
 {
+    /// <summary>How the run says it ended, or null when it has no 'run_outcome' step that ran.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public RunOutcome? Outcome { get; init; }
+
     /// <summary>The redacted question when the run's live skill session is waiting on the owner, or null.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? WaitingQuestion { get; init; }

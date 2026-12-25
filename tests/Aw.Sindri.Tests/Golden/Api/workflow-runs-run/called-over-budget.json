@@ -80,5 +80,6 @@
     "overBudget": true
   },
   "triggerKind": "workflow_call",
-  "mode": "live"
+  "mode": "live",
+  "outcome": null
 }

@@ -139,7 +139,8 @@ public sealed partial class GraphValidator
 
     private void TriggerReference(RefSite site, List<GraphFinding> found)
     {
-        if (!site.Reference.Contains('.', StringComparison.Ordinal) || TriggerNode(site.Scope.Structure) is not { } trigger)
+        // why: 'input' is what a re-run was given (RerunTrigger), not an output of the trigger block; a run without one reads it as empty (#6370)
+        if (site.Reference.Split('.') is [_, "input", ..] or [_] || TriggerNode(site.Scope.Structure) is not { } trigger)
         {
             return;
         }
