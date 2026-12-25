@@ -573,3 +573,5 @@ issue	team	wave	size	in_flight	why	blocks_use
 6444	linux	2	M	-	workflow plan reads as escaped JSON	-
 6445	work	2	S	-	search finds no card by number; Mac key on Linux	-
 6446	work	3	S	-	Agents names a Sindri agent by launch id	-
+6468	work	1	S	-	Wall shows no agent; folder name differs from repo	yes
+6470	linux	2	S	-	Context question shows no busy state for 14 s	-
