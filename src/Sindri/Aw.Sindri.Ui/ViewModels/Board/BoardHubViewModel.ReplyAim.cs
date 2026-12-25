@@ -13,7 +13,7 @@ internal sealed partial class BoardHubViewModel
     private (bool Said, string? At) _choice;
 
     // a read without a destination (busy, uncertain, unavailable, a question with choices alone) is no change by itself
-    private string? ReplyDestination => ShowReplyInput && _replyDetail?.Reply is { } reply && string.Equals(reply.Availability, "ready", StringComparison.Ordinal) ? reply.Target : null;
+    private string? ReplyDestination => ShowReplyInput && CanReach ? _replyDetail?.Reply?.Target : null;
 
     // why: a warning about the box only while the box is there; a question with choices alone hides it
     private string? ReplyWarning
