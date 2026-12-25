@@ -61,12 +61,13 @@ public sealed class BoardCardLinkPrViewTests
         var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _server.HoldBoardCall("link crd_1", answer.Task);
         Type(window, "#42");
-        Press(window, PhysicalKey.Enter);
-
         var (box, button) = (Named<TextBox>(window, "DetailPrBox"), Named<Button>(window, "DetailPrLink"));
+        Assert.True(button.Focus(NavigationMethod.Tab));
+        Press(window, PhysicalKey.Space);
+
         Assert.Equal((true, false), (box.IsReadOnly, button.IsEffectivelyEnabled));
         answer.SetResult();
-        await Until(window, () => !hub.IsSendingPr);
+        await Until(window, () => !hub.IsSendingPr && ReferenceEquals(box, window.FocusManager?.GetFocusedElement()));
         Assert.False(box.IsReadOnly);
     });
 
