@@ -21,4 +21,7 @@ public sealed record StartedLaunch(HostRef Host, ViewerOutcome Viewer, IReadOnly
 
     /// <summary>The sha of the PR head the launcher fetched for a skill Step's 'pr' input (<c lang="text">launch.started</c>'s prHead), or null when the Step had none.</summary>
     public string? PrHead { get; init; }
+
+    /// <summary>The folder a session the owner opened works in, copied onto 'launch.started' so a resume starts there; null for a Step's.</summary>
+    public string? Folder { get; init; }
 }

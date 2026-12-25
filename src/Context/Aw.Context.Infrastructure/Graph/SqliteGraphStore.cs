@@ -19,6 +19,9 @@ internal sealed class SqliteGraphStore(ContextDatabase database, ContextStoreSet
 
     private readonly StampedCache<MapSnapshot> _snapshots = new();
 
+    // The current, draft and retained snapshots of one stamp have the same override rows: a large log is loaded and held once (#5852).
+    private readonly StampedCache<IReadOnlyList<MapOverride>> _overrides = new();
+
     public async ValueTask<Result<MapVersion?>> Current(CancellationToken cancellationToken)
     {
         var versions = await Versions(cancellationToken).ConfigureAwait(false);
@@ -43,7 +46,7 @@ internal sealed class SqliteGraphStore(ContextDatabase database, ContextStoreSet
         {
             var key = draft ? "draft" : "current";
             var stamp = await StampedCache<MapSnapshot>.Stamp(session, StampedCache<MapSnapshot>.MapStamp, cancellationToken).ConfigureAwait(false);
-            var snapshot = await _snapshots.GetOrLoad(key, stamp, () => SnapshotIn(session, v => v.Status == (draft ? MapVersionStatus.Draft : MapVersionStatus.Current), cancellationToken).AsTask(), cancellationToken).ConfigureAwait(false);
+            var snapshot = await _snapshots.GetOrLoad(key, stamp, () => SnapshotIn(session, stamp, v => v.Status == (draft ? MapVersionStatus.Draft : MapVersionStatus.Current), cancellationToken).AsTask(), cancellationToken).ConfigureAwait(false);
             return snapshot.IsError ? ContextDatabase.Translate(snapshot.Error) : snapshot;
         }
     }
@@ -60,7 +63,7 @@ internal sealed class SqliteGraphStore(ContextDatabase database, ContextStoreSet
         {
             var key = "v" + version.ToString(System.Globalization.CultureInfo.InvariantCulture);
             var stamp = await StampedCache<MapSnapshot>.Stamp(session, StampedCache<MapSnapshot>.MapStamp, cancellationToken).ConfigureAwait(false);
-            var snapshot = await _snapshots.GetOrLoad(key, stamp, () => SnapshotIn(session, v => v.Number == version && v.Status is MapVersionStatus.Current or MapVersionStatus.Retained, cancellationToken).AsTask(), cancellationToken).ConfigureAwait(false);
+            var snapshot = await _snapshots.GetOrLoad(key, stamp, () => SnapshotIn(session, stamp, v => v.Number == version && v.Status is MapVersionStatus.Current or MapVersionStatus.Retained, cancellationToken).AsTask(), cancellationToken).ConfigureAwait(false);
             return snapshot.IsError ? ContextDatabase.Translate(snapshot.Error) : snapshot;
         }
     }
@@ -112,7 +115,7 @@ internal sealed class SqliteGraphStore(ContextDatabase database, ContextStoreSet
     }
 
     /// <summary>The newest version <paramref name="wanted"/> accepts, its graph and the overrides, all read in <paramref name="session"/>.</summary>
-    private static async ValueTask<Result<MapSnapshot?>> SnapshotIn(SqliteReadSession session, Func<MapVersion, bool> wanted, CancellationToken cancellationToken)
+    private async ValueTask<Result<MapSnapshot?>> SnapshotIn(SqliteReadSession session, long? stamp, Func<MapVersion, bool> wanted, CancellationToken cancellationToken)
     {
         var versions = await GraphVersionReads.List(session, cancellationToken).ConfigureAwait(false);
         if (versions.IsError || versions.Value.FirstOrDefault(wanted) is not { } version)
@@ -120,9 +123,16 @@ internal sealed class SqliteGraphStore(ContextDatabase database, ContextStoreSet
             return versions.IsError ? versions.Error : Results.Success<MapSnapshot?>(value: null);
         }
 
+        // The overrides first: it lets go of an older log before the graph is read.
+        var overrides = await _overrides.GetOrLoad("all", stamp, () => OverridesToKeep(session, cancellationToken), cancellationToken).ConfigureAwait(false);
         var graph = await GraphReads.Version(session, version.Number, cancellationToken).ConfigureAwait(false);
-        var overrides = await ReadOverrides(session, cancellationToken).ConfigureAwait(false);
-        return graph.IsError ? graph.Error : overrides.IsError ? overrides.Error : new MapSnapshot(version, graph.Value, overrides.Value);
+        return graph.IsError ? graph.Error : overrides.IsError ? overrides.Error : new MapSnapshot(version, graph.Value, overrides.Value!);   // why: the load answers rows or an error
+    }
+
+    private static async Task<Result<IReadOnlyList<MapOverride>?>> OverridesToKeep(SqliteReadSession session, CancellationToken cancellationToken)
+    {
+        var read = await ReadOverrides(session, cancellationToken).ConfigureAwait(false);
+        return read.IsError ? read.Error : Results.Success<IReadOnlyList<MapOverride>?>(read.Value);
     }
 
     /// <summary>Every override; a store not yet upgraded to migration 0004 (reads never migrate) answers with the new fields empty.</summary>
@@ -131,7 +141,7 @@ internal sealed class SqliteGraphStore(ContextDatabase database, ContextStoreSet
         var upgraded = await SqliteQueries.One(session, new SqlStatement(GraphSql.HasReviewColumns), GraphRows.Id, cancellationToken).ConfigureAwait(false);
         return upgraded.IsError
             ? upgraded.Error
-            : await SqliteQueries.List(session, new SqlStatement(upgraded.Value > 0 ? GraphSql.SelectOverrides : GraphSql.SelectOverridesBefore0004), GraphRows.Override, cancellationToken).ConfigureAwait(false);
+            : await SqliteQueries.List(session, new SqlStatement(upgraded.Value > 0 ? GraphSql.SelectOverrides : GraphSql.SelectOverridesBefore0004), GraphRows.Override(new GraphPool()), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>A read-only session when the file exists and has the graph tables; null for 'no map yet'.</summary>

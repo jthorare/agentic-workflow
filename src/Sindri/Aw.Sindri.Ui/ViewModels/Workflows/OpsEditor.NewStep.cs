@@ -10,7 +10,7 @@ internal sealed partial class OpsEditor
     private PendingStep? _pending;
 
     // A step the person is filling in: nothing of it exists on the server until Save sends the add_node.
-    private sealed record PendingStep(string Id, string Type, string? After);
+    private sealed record PendingStep(string Id, string Type, string? After, string? Exit);
 
     /// <summary>True while the form is for a step that does not exist yet.</summary>
     internal bool HasPendingStep => _pending is not null;
@@ -25,10 +25,11 @@ internal sealed partial class OpsEditor
     /// <param name="block">The block picked.</param>
     /// <param name="id">The id the new node gets.</param>
     /// <param name="after">The node the new one follows, or null for none.</param>
-    internal void BeginNewStep(WorkflowBlock block, string id, string? after)
+    /// <param name="exit">The exit it follows that node by, or null for the usual one.</param>
+    internal void BeginNewStep(WorkflowBlock block, string id, string? after, string? exit = null)
     {
         ClearRefusal();   // a refusal belongs to the save that caused it: the new step's sheet opens without it (#3999)
-        _pending = new PendingStep(id, block.Type, after);
+        _pending = new PendingStep(id, block.Type, after, exit);
         Fields.Clear();
         var example = block.ExampleConfig ?? default;   // the block's example settings: only ever a hint, never a value, so Save can't send a title nobody typed ("Drifted" before #4330, #4272)
         var steps = Upstream(after);   // the validator lets a step read only steps upstream of it (GRAPH-REF-003 a missing one, GRAPH-REF-001 one that runs later)
@@ -178,9 +179,24 @@ internal sealed partial class OpsEditor
             add["config"] = config;
         }
 
-        var ops = step.After is null
-            ? new JsonArray((JsonNode)add)
-            : new JsonArray(add, new JsonObject { ["op"] = "connect", ["from"] = step.After, ["to"] = step.Id });
-        return await Send(ops, cancellationToken).ConfigureAwait(true);
+        return await Send(WithConnect(add, step.After, step.Id, step.Exit), cancellationToken).ConfigureAwait(true);
+    }
+
+    private static JsonArray WithConnect(JsonObject add, string? after, string id, string? exit)
+    {
+        var ops = new JsonArray((JsonNode)add);
+        if (after is null)
+        {
+            return ops;
+        }
+
+        var connect = new JsonObject { ["op"] = "connect", ["from"] = after, ["to"] = id };
+        if (exit is not null)
+        {
+            connect["output"] = exit;
+        }
+
+        ops.Add((JsonNode)connect);
+        return ops;
     }
 }

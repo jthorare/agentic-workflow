@@ -29,4 +29,7 @@ internal enum TerminalState
 
     /// <summary>The agent exited; tmux is still there.</summary>
     Ended,
+
+    /// <summary>Close code 4017 (SND-AGENT-020): Sindri can't tell yet whether the session is there, so it tries again.</summary>
+    CantTell,
 }
