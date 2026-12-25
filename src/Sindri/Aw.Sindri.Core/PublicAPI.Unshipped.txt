@@ -17210,6 +17210,8 @@ Aw.Sindri.Core.Reviews.ReviewPageStored
 Aw.Sindri.Core.Reviews.ReviewPageStored.<Clone>$() -> Aw.Sindri.Core.Reviews.ReviewPageStored!
 Aw.Sindri.Core.Reviews.ReviewPageStored.Author.get -> string?
 Aw.Sindri.Core.Reviews.ReviewPageStored.Author.init -> void
+Aw.Sindri.Core.Reviews.ReviewPageStored.FullAudience.get -> bool
+Aw.Sindri.Core.Reviews.ReviewPageStored.FullAudience.init -> void
 Aw.Sindri.Core.Reviews.ReviewPageStored.Deconstruct(out string? Title, out string? Author, out bool Draft, out string? Url, out System.DateTimeOffset? UpdatedAt, out System.Collections.Generic.IReadOnlyList<string!>! IssueKeys, out Aw.Sindri.Core.Reviews.ReviewPageLibraryFacts! Library, out System.Collections.Generic.IReadOnlyList<string!>? LinearTeams) -> void
 Aw.Sindri.Core.Reviews.ReviewPageStored.Draft.get -> bool
 Aw.Sindri.Core.Reviews.ReviewPageStored.Draft.init -> void

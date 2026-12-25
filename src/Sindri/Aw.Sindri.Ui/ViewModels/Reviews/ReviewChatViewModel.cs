@@ -79,7 +79,20 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
     } = string.Empty;
 
     /// <summary>True when Send can be pressed: a live session and some text.</summary>
-    public bool CanSend => State == ReviewChatState.Live && !string.IsNullOrWhiteSpace(Draft);
+    public bool CanSend => !IsHeld && State == ReviewChatState.Live && !string.IsNullOrWhiteSpace(Draft);
+
+    private bool MayStart => !IsHeld && State != ReviewChatState.Starting;
+
+    /// <summary>True while the page shows no current head: Start and Send do nothing.</summary>
+    public bool IsHeld
+    {
+        get;
+        set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(CanSend));
+        }
+    }
 
     /// <summary>Raised when a citation was added, so the view can move the caret to the end of the input.</summary>
     internal event EventHandler? DraftCited;
@@ -109,7 +122,11 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
 
         StopSocket();
         Terminal.Detach();
-        Draft = string.Empty;
+        if (!same)
+        {
+            Draft = string.Empty;
+        }
+
         if (_sessions.ContainsKey(Key))
         {
             State = ReviewChatState.Live;
@@ -126,7 +143,7 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
     /// <returns>When the agent is attached or the start failed.</returns>
     internal async Task Start(CancellationToken cancellationToken)
     {
-        if (_url is not { } api || State == ReviewChatState.Starting)
+        if (_url is not { } api || !MayStart)
         {
             return;
         }

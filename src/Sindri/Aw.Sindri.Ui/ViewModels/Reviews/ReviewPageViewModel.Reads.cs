@@ -9,6 +9,12 @@ internal sealed partial class ReviewPageViewModel
     // True while the page on screen is older than the read that is running for it.
     private bool _behind;
 
+    /// <summary>True when the page is an old one and no read is running: Reload reads it again.</summary>
+    public bool ShowsRetry { get; private set => Set(ref field, value); }
+
+    // The repo, number and head of the diff on screen.
+    private string _diffHead = string.Empty;
+
     private async Task Read(bool cached, CancellationToken cancellationToken)
     {
         if (_url is not { } url)
@@ -18,6 +24,7 @@ internal sealed partial class ReviewPageViewModel
 
         Dispose();
         var read = ++_reads;
+        ShowsRetry = false;
         var load = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _load = load;
         try
@@ -27,6 +34,7 @@ internal sealed partial class ReviewPageViewModel
             if (read == _reads)   // else a newer read or leave happened: drop the stale answer
             {
                 await Settle(answer, read, token).ConfigureAwait(true);
+                ShowRetry(read);
             }
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -50,7 +58,6 @@ internal sealed partial class ReviewPageViewModel
             return answer;
         }
 
-        _behind = true;
         return await _api.ReadReviewPage(url, _repo, _number, cached: false, cancellationToken).ConfigureAwait(true);
     }
 
@@ -84,6 +91,41 @@ internal sealed partial class ReviewPageViewModel
         }
     }
 
+    private void ShowRetry(int read)
+    {
+        if (read == _reads)
+        {
+            ShowsRetry = State == ReviewPageState.Ready && _behind;
+        }
+    }
+
+    // why: an old page may show another head than GitHub would take a review or a command for (#6004)
+    private void AllowSending(ReviewPage page)
+    {
+        var current = page.Offline is null;
+        _behind = !current;
+        var sendable = current && !page.Pr.Yours;
+        (ApproveEnabled, RequestChangesEnabled) = (sendable, sendable);
+        FixTarget = current ? FixTargetOf(page) : null;
+        Hold(!current);
+    }
+
+    // The custom buttons and the chat are bound to the last PR shown: they send nothing until the page shows its current head.
+    private void Hold(bool held) => (Actions.IsHeld, Chat.IsHeld) = (held, held);
+
+    // The newer read of the same head keeps what the reader folded and where they were.
+    private void ShowDiff(ReviewPage page, IReadOnlyDictionary<string, string>? viewed)
+    {
+        var head = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{page.Pr.Repo}#{page.Pr.Number}@{page.Pr.Head.Sha}");
+        var place = string.Equals(head, _diffHead, StringComparison.Ordinal) ? Diff.Place() : null;
+        _diffHead = head;
+        Diff.Show(page.Diff, viewed);
+        if (place is not null)
+        {
+            Diff.Restore(place);
+        }
+    }
+
     private static ReviewFixTarget FixTargetOf(ReviewPage page)
     {
         var (pr, doc) = (page.Pr, page.Panels.FirstOrDefault(p => string.Equals(p.Id, "docMap", StringComparison.Ordinal))?.Data.Doc?.Id);
@@ -97,6 +139,7 @@ internal sealed partial class ReviewPageViewModel
         OfflineText = note;
         (ApproveEnabled, RequestChangesEnabled) = (false, false);
         FixTarget = null;
+        Hold(held: true);
     }
 
     // The refusals that say this PR isn't the viewer's to see any more.

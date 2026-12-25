@@ -52,5 +52,6 @@ internal sealed partial class ReviewPageViewModel
         (ApproveEnabled, RequestChangesEnabled) = (false, false);
         FixTarget = null;
         _behind = false;
+        Hold(held: true);
     }
 }
