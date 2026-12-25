@@ -125,10 +125,10 @@ internal sealed partial class ProjectsPage : UserControl
     private void OnSearchRequested(object? sender, EventArgs e) =>
         Dispatcher.UIThread.Post(() => _ = ProjectsSearch.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
 
-    // In the field: Esc clears it (then, empty, is left to the shell's Esc), Down goes to the list, Enter opens the selected row (the first when none is).
+    // In the field: Esc clears it (then, empty, returns focus to a row on the active Projects list when no sheet is open), Down goes to the first matching row, Enter opens the selected row (the first when none is).
     private void OnSearchKey(object? sender, KeyEventArgs e)
     {
-        if (e.KeyModifiers != KeyModifiers.None || DataContext is not ProjectsPageViewModel page)
+        if (e.KeyModifiers != KeyModifiers.None || DataContext is not ProjectsPageViewModel page || !page.IsActive)
         {
             return;
         }
@@ -139,9 +139,9 @@ internal sealed partial class ProjectsPage : UserControl
 #pragma warning disable IDE0072 // every other key is the search box's own
     private static bool PressSearchKey(ProjectsPageViewModel page, Key key) => key switch
     {
-        Key.Escape => page.ClearSearch(),
-        Key.Down => page.Press("J"),
-        Key.Enter => (page.SelectedId is not null || page.Press("J")) && page.Press("Enter"),
+        Key.Escape => page.ClearSearch() || page.LeaveSearch(),
+        Key.Down => page.FocusFirstMatch(),
+        Key.Enter => (page.SelectedId is not null || page.FocusFirstMatch()) && page.Press("Enter"),
         _ => false,
     };
 #pragma warning restore IDE0072

@@ -146,7 +146,7 @@ internal static partial class Labels
     internal static string ProjectsSearchNone(string query) => "No project matches “" + query + "”";
 
     /// <summary>The search with no match: what search looks at.</summary>
-    internal const string ProjectsSearchNoneBody = "Search looks at the name, the note and the lead.";
+    internal const string ProjectsSearchNoneBody = "Search looks at the name, the state, the Linear key, the note and the lead.";
 
     /// <summary>The key that clears the search, on its button.</summary>
     internal const string ProjectsClearSearchKey = "Esc";

@@ -1008,6 +1008,10 @@ Two list pages whose rows and actions are what the `connection_*` and `memory_*`
 
 Opening a project row opens `ProjectSheetView` (`ViewModels/Projects/ProjectSheetViewModel.Counts.cs`, `Views/Projects/ProjectSheetView.axaml`). When `Truth` carries items, the sheet shows `done/total items done` under the issue count. Its open PRs are grouped in `ProjectRows.PrStateOrder` (`CI red`, `Waiting on review`, `CI not checked`, `Ready`, `Draft`) and patched in place (`Patch.To`) across refreshes so unchanged rows keep focus. The issue count links to Work → Linear filtered to that project (`LinearWorkViewModel.FilterByProject`) for Linear-led projects, or opens the project's Linear link for attached projects, and is plain text while counting. The PR count opens the first PR the grouped list shows on Reviews (falling back to the first repo's pull list), and each PR row opens its own review page.
 
+## Projects: search (#2965)
+
+**Search (`/`).** `ProjectsPageViewModel.Search.cs` filters rows and folds by name, lead, state (display word and raw value), led Linear key (the suffix after `linear:project/`, never `prj_` ids), and note; rows matched only by note keep the `matched in note` marker. `ProjectFoldViewModel.SetSearchOpen` opens `Finished` and `Hidden` folds that have matches while filtering, keeps any fold the user toggles during search across refreshes and after clearing, and restores untouched folds once search clears. `Down` from the search box focuses the first matching row (`FocusFirstMatch`); `Esc` clears the query first and then returns focus to the row selected before filtering (`LeaveSearch`).
+
 ## Phone: the screens over the ssh link
 
 `src/Sindri/Aw.Sindri.Ui.Phone` holds the phone's screens. A head shows `PhoneApp`'s view in its single-view lifetime. `src/Sindri/Aw.Sindri.Ui.iOS.Host` is the iPhone head. It builds with Xcode 27.1 and runs in the iPhone Duo simulator. No real phone has run it yet. The layout rules are in `.agents/rules/iphone-duo.md`.
