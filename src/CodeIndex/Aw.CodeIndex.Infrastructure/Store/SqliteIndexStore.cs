@@ -20,10 +20,10 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
     /// <summary>For tests: runs when the file of a new build is there and before the live index is copied into it.</summary>
     internal Func<ValueTask> BuildFileCreated { get; set; } = static () => ValueTask.CompletedTask;
 
-    /// <summary>For tests: see <see cref="IndexFiles.PointerRead"/>.</summary>
-    // Runs before a build checks the whole live file.
+    /// <summary>For tests: runs before a build checks the whole live file.</summary>
     internal Action Checking { get; set; } = static () => { };
 
+    /// <summary>For tests: see <see cref="IndexFiles.PointerRead"/>.</summary>
     internal Func<ValueTask> PointerRead { set => _files.PointerRead = value; }
 
     /// <summary>For tests: see <see cref="IndexFiles.LiveRead"/>.</summary>
