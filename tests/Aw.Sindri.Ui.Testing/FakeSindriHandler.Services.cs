@@ -21,6 +21,11 @@ internal sealed partial class FakeSindriHandler
             return Answer(Counted(await server.StopSindri(uri, cancellationToken), server.StopAnswer));
         }
 
+        if (string.Equals(path, ServiceRoutes.Restart, StringComparison.Ordinal))
+        {
+            return Answer(Counted(await server.RestartSindri(uri, cancellationToken), server.StopAnswer));
+        }
+
         var parts = path[ServicesRoot.Length..].Split('/').Select(Uri.UnescapeDataString).ToArray();   // {name}/{verb}
         return parts[1] switch
         {

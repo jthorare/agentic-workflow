@@ -241,3 +241,4 @@ Aw.Sindri.Core.Boards.ComposedBoard.Setup.get -> Aw.Sindri.Core.Boards.BoardSetu
 Aw.Sindri.Core.Boards.ComposedBoard.Setup.init -> void
 Aw.Sindri.Core.Boards.BoardSetup.BoardSetup(string! Definition, int Version, string! Hash, System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>! Settings) -> void
 Aw.Sindri.Core.Boards.BoardDefinitionEntry.BoardDefinitionEntry(string! Definition, int Version) -> void
+static Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.MoreLines(string! refusal) -> string!

@@ -2606,6 +2606,24 @@
       "confirm": null
     },
     {
+      "action": "ReviveSession",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/launches/{launchId}/revive",
+      "cli": "sindri agents revive <launch>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "RevokeDevice",
       "class": "desk",
       "allowedCallers": [
