@@ -85,6 +85,7 @@ internal sealed partial class CardTalk
         var arrived = (read.Replies ?? []).Select(static r => r.ReplyId).ToHashSet(StringComparer.Ordinal);
         string[] open = [.. waiting.Select(static w => w.ReplyId), .. place.Pending is { } pending ? [pending] : (string[])[]];
         LetGo(arrived, open, place);
+        FollowGoing(arrived, open, place);
         Rows(waiting, arrived, place);
         Remember(open, arrived);
         Draw();
@@ -169,7 +170,7 @@ internal sealed partial class CardTalk
         var now = _clock.GetUtcNow();
         _ = _answered.RemoveAll(a => a.Until <= now && !StaysListed(a.Entry.ReplyId));
         var before = _waiting.Count;
-        _waiting.Follow([.. Listed.Select(Line)], static l => $"{l.Id}\n{l.Note}\n{l.Text}\n{l.From}");
+        _waiting.Follow([.. Listed.Select(Line)], static l => $"{l.Id}\n{l.Note}\n{l.Text}\n{l.From}\n{l.CanTakeBack}");
         if (_waiting.Count != before)
         {
             OnChanged(nameof(Waiting));

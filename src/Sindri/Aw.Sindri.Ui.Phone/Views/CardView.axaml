@@ -69,7 +69,7 @@
                 <TextBlock Classes="phone-caption" Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding Text, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <TextBlock Classes="phone-caption" Text="{Binding From}" TextWrapping="Wrap" IsVisible="{Binding From, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <TextBlock Classes="phone-text" Text="{Binding Note}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-                <Button Classes="phone small" Content="Take back" Command="{Binding TakeBack}" />
+                <Button Classes="phone small" Content="Take back" Command="{Binding TakeBack}" IsVisible="{Binding CanTakeBack}" />
               </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>

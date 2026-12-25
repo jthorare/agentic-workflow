@@ -9,16 +9,17 @@ internal sealed partial class CardTalk
 {
     // why: the answer to these got lost. Until Sindri says more, a gap in a read proves nothing about them.
     private readonly HashSet<string> _asked = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _going = new(StringComparer.Ordinal);
+    // why: "already sent" also answers for a released reply. The time is since when a read names it nowhere.
+    private readonly Dictionary<string, DateTimeOffset> _going = new(StringComparer.Ordinal);
     private readonly HashSet<string> _back = new(StringComparer.Ordinal);
 
-    private bool StaysListed(string id) => _asked.Contains(id) || _going.Contains(id);
+    private bool StaysListed(string id) => _asked.Contains(id) || _going.ContainsKey(id);
 
     private Task<Result<CardWakeCancelResult>> Cancel(string id) => _api.CancelCardWake(_address(), new CardWakeCancelBody(id), CancellationToken.None);
 
     private async Task TakeBack(string id)
     {
-        if (Listed.FirstOrDefault(w => Is(w.ReplyId, id)) is not { } entry)
+        if (Listed.FirstOrDefault(w => Is(w.ReplyId, id)) is not { } entry || !IsSafe(entry))
         {
             return;
         }
@@ -31,6 +32,11 @@ internal sealed partial class CardTalk
     private void Ruled(CardReplyWaitingView entry, Result<CardWakeCancelResult> answer)
     {
         var id = entry.ReplyId;
+        if (_back.Contains(id))
+        {
+            return;
+        }
+
         if (answer.IsError && IsLost(answer.Error))
         {
             _ = _asked.Add(id);
@@ -43,7 +49,7 @@ internal sealed partial class CardTalk
         {
             if (Is(answer.Value.Outcome, "cancelled"))
             {
-                Back(entry);
+                Back(entry, answer.Value.Text);
             }
             else
             {
@@ -52,12 +58,38 @@ internal sealed partial class CardTalk
         }
         else if (Is(answer.Error.Code, "SND-WAKE-013"))
         {
-            _ = _going.Add(id);
+            _going[id] = DateTimeOffset.MaxValue;
             Note = CardLabels.OnItsWay;
         }
         else
         {
             Note = CardLabels.NotTakenBack(BoardText.Clean(answer.Error.Message));
+        }
+    }
+
+    // A delivered reply shows in the history within a moment. One that stays on no list was released, so the row goes and its text comes back.
+    private void FollowGoing(HashSet<string> arrived, string[] open, CardReplyPlace place)
+    {
+        foreach (var (id, since) in _going.ToArray())
+        {
+            if (arrived.Contains(id) || Is(place.Pending, id))
+            {
+                _ = _going.Remove(id);
+            }
+            else if (open.Contains(id, StringComparer.Ordinal))
+            {
+                _going[id] = DateTimeOffset.MaxValue;
+            }
+            else if (since == DateTimeOffset.MaxValue)
+            {
+                _going[id] = _clock.GetUtcNow() + _unnamed;
+            }
+            else if (since <= _clock.GetUtcNow())
+            {
+                _ = _going.Remove(id);
+                Forget(id);
+                Freed(id);
+            }
         }
     }
 
@@ -86,7 +118,7 @@ internal sealed partial class CardTalk
     private void Decided(string note) => Note = Is(Note, CardLabels.TakeBackNoAnswer) ? note : Note;
 
     // why: two answers can say "taken back" for one reply, and its text comes back once
-    private void Back(CardReplyWaitingView entry)
+    private void Back(CardReplyWaitingView entry, string? whole)
     {
         var id = entry.ReplyId;
         if (!_back.Add(id))
@@ -103,9 +135,9 @@ internal sealed partial class CardTalk
         {
             GiveBack(own, id);
         }
-        else if (entry.Text.Length > 0)
+        else
         {
-            Offer(entry);
+            Offer(entry, whole is { Length: > 0 } ? whole : entry.Text);
         }
 
         Note = CardLabels.TookBack;

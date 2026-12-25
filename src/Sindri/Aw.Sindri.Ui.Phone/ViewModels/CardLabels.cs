@@ -60,15 +60,13 @@ internal static class CardLabels
 
     internal const string CanWait = "No agent is running. Your message waits until the agent takes it.";
 
+    internal const string TapAgainUnseen = "You wrote this before the card showed its agent. Press Send again to send it to this agent.";
+
     internal const string FromComputer = "From the computer";
 
     internal const string Earlier = "Your earlier reply";
 
-    internal const string EarlierShortened = "Your earlier reply, shortened";
-
     internal const string Foreign = "A reply you took back";
-
-    internal const string ForeignShortened = "A reply you took back, shortened";
 
     /// <summary>Why a waiting reply wasn't taken back.</summary>
     /// <param name="why">What Sindri says.</param>

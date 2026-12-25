@@ -6,7 +6,6 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed partial class CardTalk
 {
     private readonly List<string> _kept = [];
-    private readonly HashSet<string> _shortened = new(StringComparer.Ordinal);
     private readonly HashSet<string> _foreign = new(StringComparer.Ordinal);
 
     /// <summary>Gets the released texts while the box holds another one, or null.</summary>
@@ -52,23 +51,14 @@ internal sealed partial class CardTalk
     private void KeptChanged()
     {
         CopyLabel = CardLabels.Copy;
-        var cut = _kept.Exists(_shortened.Contains);
-        KeptHead = _kept.Exists(_foreign.Contains)
-            ? cut ? CardLabels.ForeignShortened : CardLabels.Foreign
-            : cut ? CardLabels.EarlierShortened : CardLabels.Earlier;
+        KeptHead = _kept.Exists(_foreign.Contains) ? CardLabels.Foreign : CardLabels.Earlier;
         OnChanged(nameof(Kept));
     }
 
-    // why: all this phone has of it is the start Sindri told, so it goes beside the box and says so
-    private void Offer(CardReplyWaitingView entry)
+    // why: a text this phone didn't write goes beside the box, never into it
+    private void Offer(CardReplyWaitingView entry, string whole)
     {
-        var cut = IsCut(entry.Text);
-        var text = CardReplyLine.Clean(entry.Text) + (cut ? "…" : string.Empty);
-        if (cut)
-        {
-            _ = _shortened.Add(text);
-        }
-
+        var text = CardReplyLine.Clean(whole);
         if (!IsPhone(entry.From) && !Is(entry.From, "owner"))
         {
             _ = _foreign.Add(text);

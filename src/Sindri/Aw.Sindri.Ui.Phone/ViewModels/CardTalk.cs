@@ -140,6 +140,9 @@ internal sealed partial class CardTalk : ObservableObject
 
     private bool IsForAnother => _typedFor is { } meant && Place.Destination is { } now && !Is(meant, now);
 
+    // why: a text typed while no agent was seen was not for another one
+    private bool WasForAnother => IsForAnother && _typedFor is { Length: > 0 };
+
     /// <summary>Reads the replies and where the next one goes. A failed read keeps what shows.</summary>
     /// <returns>The task.</returns>
     internal async Task Read()
@@ -189,7 +192,7 @@ internal sealed partial class CardTalk : ObservableObject
 
         Question = place.Question;
         ShowsBox = Draft.Length > 0 || place.HasBox;
-        Status = CardLabels.Status(place.State, ShowsBox, IsForAnother);
+        Status = CardLabels.Status(place.State, ShowsBox, WasForAnother);
         ShowHistory();
         if (place.Said is { } said && !Is(said, _said))
         {
@@ -231,8 +234,8 @@ internal sealed partial class CardTalk : ObservableObject
         if (IsForAnother)
         {
             // why: the text was typed for the agent before this one, so one tap only takes the new one
-            (_typedFor, Note) = (target, CardLabels.TapAgain);
-            Status = CardLabels.Status(Place.State, ShowsBox, IsForAnother);
+            (_typedFor, Note) = (target, WasForAnother ? CardLabels.TapAgain : CardLabels.TapAgainUnseen);
+            Status = CardLabels.Status(Place.State, ShowsBox, WasForAnother);
             return;
         }
 
