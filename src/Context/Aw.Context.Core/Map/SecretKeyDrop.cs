@@ -87,8 +87,20 @@ internal sealed class SecretKeyDrop(IEgressScrubber egress)
         !IsGone(row.Target.Value) && (row.Other is not { } other || !IsGone(other.Value)) && !Holds(MapKeyScreen.Fields(row))
         && (row.Proposal is not { } proposal || (!Holds(MapKeyScreen.Fields(proposal)) && ReferenceEquals(Clean(proposal.Evidence), proposal.Evidence)));
 
-    private GraphNode Cleaned(GraphNode node) =>
-        Clean(node.Evidence) is var evidence && ReferenceEquals(evidence, node.Evidence) ? node : node with { Evidence = evidence };
+    private GraphNode Cleaned(GraphNode node)
+    {
+        var evidence = Clean(node.Evidence);
+        var cleaned = ReferenceEquals(evidence, node.Evidence) ? node : node with { Evidence = evidence };
+        List<string> named = [.. MapKeyScreen.NamedSecrets(egress, node.Attributes)];
+        if (named.Count == 0)
+        {
+            return cleaned;
+        }
+
+        // why: the name may be the only sign, so the node stays and loses its attributes, not the owner's whole entry
+        _withheld.UnionWith(named);
+        return cleaned with { Attributes = null };
+    }
 
     private GraphEdge Cleaned(GraphEdge edge) =>
         Clean(edge.Evidence) is var evidence && ReferenceEquals(evidence, edge.Evidence) ? edge : edge with { Evidence = evidence };
