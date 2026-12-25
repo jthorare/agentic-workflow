@@ -31,6 +31,9 @@ internal sealed class DecisionPass(IIntentStore store, IModelPort model, Labelin
 
     public string? Failure { get; private set; }
 
+    /// <summary>True once the pass asks the model nothing more (the cap, or a failure): what is queued waits for the next run.</summary>
+    public bool Stopped => _stopped;
+
     public async ValueTask Run(IReadOnlyList<PendingRecord> pending, CancellationToken cancellationToken)
     {
         foreach (var record in pending)

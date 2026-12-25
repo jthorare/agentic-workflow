@@ -19,7 +19,8 @@ namespace Aw.Context.Features.SyncSources;
 /// citing it, like a Linear or Slack record does (#1373). It runs right after the feed's <see cref="RecordSyncRun"/> tick, under the same lock, never inside ingest: each stored record
 /// (not removed, not blocked) that is not done yet is written as an intent row with the same key (so the overlay can cite it), linked by <see cref="RulesLinker"/> against the
 /// map from its stored, already scrubbed chunks, and read by <see cref="DecisionPass"/>. Done means this version of the record is stored in the intent layer and not waiting for
-/// extraction, whatever the map version: one model call per record version, so a replay and a map rebuild ask the model about nothing for unchanged records. Their intent links stay as last
+/// extraction, whatever the map version: one model call per record version, so a replay and a map rebuild ask the model about nothing for unchanged records. Once the pass has stopped (the token
+/// cap, the model down), a record already queued at this version is left alone too: the next run, with its own cap, reads and links it when it gets to it. Their intent links stay as last
 /// computed (the map build links owned records to code and features itself, RecordPass) and are refreshed when the record changes. The intent source cursor is left alone (the page's cursor is null).
 /// </summary>
 internal sealed partial class RecordDecisionRun(SourceId source, VisibleMap map, (ContextSettings Settings, Scrubbers Scrubbers) context, (IRecordStore Records, IIntentStore Intents, IModelPort Model, TimeProvider Clock) ports, IReadOnlyList<PinAliases> pins, ILogger? logger = null)
@@ -62,8 +63,8 @@ internal sealed partial class RecordDecisionRun(SourceId source, VisibleMap map,
     private string? Outcome(string? tick, string? walk) =>
         walk == ContextErrors.SyncCapped.Code ? Decisions.Failure ?? walk : walk ?? Decisions.Failure ?? tick ?? (Decisions.HeldBack ? ContextErrors.LabelingUnavailable.Code : null);
 
-    /// <summary>The versions the intent layer already holds and that are not waiting for extraction: those records are skipped. The map version does not matter.</summary>
-    private async ValueTask<Result<Dictionary<string, string>>> Done(IntentLayer layer, CancellationToken cancellationToken)
+    /// <summary>The versions the intent layer already holds, split into done ones (skipped) and ones waiting for extraction (skipped once the pass has stopped). The map version does not matter.</summary>
+    private async ValueTask<Result<(Dictionary<string, string> Done, Dictionary<string, string> Waiting)>> Done(IntentLayer layer, CancellationToken cancellationToken)
     {
         var queued = context.Settings.Labeling.Enabled ? await ports.Intents.Queued(source, cancellationToken).ConfigureAwait(false) : Results.Success<IReadOnlyList<RecordKey>>([]);
         if (queued.IsError)
@@ -72,11 +73,17 @@ internal sealed partial class RecordDecisionRun(SourceId source, VisibleMap map,
         }
 
         var waiting = queued.Value.Select(k => k.Value).ToHashSet(StringComparer.Ordinal);
-        return Results.Success(new Dictionary<string, string>(
-            layer.Records.Where(r => r.Source == source && !waiting.Contains(r.Key.Value)).Select(r => KeyValuePair.Create(r.Key.Value, r.Version)), StringComparer.Ordinal));
+        var held = layer.Records.Where(r => r.Source == source).ToLookup(r => waiting.Contains(r.Key.Value));
+        return Results.Success((Versions(held[false]), Versions(held[true])));
     }
 
-    private async ValueTask<string?> Walk(Dictionary<string, string> done, Dictionary<string, IntentRecord> known, CancellationToken cancellationToken)
+    private static Dictionary<string, string> Versions(IEnumerable<IntentRecord> records) =>
+        records.ToDictionary(r => r.Key.Value, r => r.Version, StringComparer.Ordinal);
+
+    private static bool SameVersion(Dictionary<string, string> versions, StoredRecord stored) =>
+        versions.TryGetValue(stored.Key.Value, out var version) && string.Equals(version, stored.Version.Value, StringComparison.Ordinal);
+
+    private async ValueTask<string?> Walk((Dictionary<string, string> Done, Dictionary<string, string> Waiting) held, Dictionary<string, IntentRecord> known, CancellationToken cancellationToken)
     {
         RecordKey? after = null;
         while (true)
@@ -87,7 +94,7 @@ internal sealed partial class RecordDecisionRun(SourceId source, VisibleMap map,
                 return page.Error.Code;
             }
 
-            var stopped = await Page(page.Value, (done, known), cancellationToken).ConfigureAwait(false);
+            var stopped = await Page(page.Value, (held.Done, held.Waiting, known), cancellationToken).ConfigureAwait(false);
             if (stopped is not null)
             {
                 return stopped;
@@ -106,11 +113,11 @@ internal sealed partial class RecordDecisionRun(SourceId source, VisibleMap map,
     private bool MayDecide(StoredRecord r) =>
         r.RemovedAt is null && !r.Blocked && !r.Audience.IsOwner() && LibrarySource.ModelMayRead(r.Source, r.Key, context.Settings.LibraryModelRoots);
 
-    private async ValueTask<string?> Page(IReadOnlyList<StoredRecord> page, (Dictionary<string, string> Done, Dictionary<string, IntentRecord> Known) seen, CancellationToken cancellationToken)
+    private async ValueTask<string?> Page(IReadOnlyList<StoredRecord> page, (Dictionary<string, string> Done, Dictionary<string, string> Waiting, Dictionary<string, IntentRecord> Known) seen, CancellationToken cancellationToken)
     {
         foreach (var stored in page.Where(MayDecide))
         {
-            if (seen.Done.TryGetValue(stored.Key.Value, out var version) && string.Equals(version, stored.Version.Value, StringComparison.Ordinal))
+            if (SameVersion(seen.Done, stored) || (Decisions.Stopped && SameVersion(seen.Waiting, stored)))
             {
                 var aliased = await Realias(stored, seen.Known, cancellationToken).ConfigureAwait(false);   // aliases only: no requeue, no model call
                 if (aliased is not null)
