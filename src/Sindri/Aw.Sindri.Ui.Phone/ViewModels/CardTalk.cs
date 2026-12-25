@@ -42,7 +42,7 @@ internal sealed partial class CardTalk : ObservableObject
     internal CardTalk(ISindriApi api, Func<Uri> address, string card, TimeProvider clock)
     {
         (_api, _address, _card, _clock) = (api, address, card, clock);
-        Send = new PhoneCommand(Deliver);
+        Send = new PhoneCommand(() => Seat.Wakes ? Wake() : Deliver());
         AskRelease = new PhoneCommand(() => Ask(Place.Pending));
         KeepWaiting = new PhoneCommand(() => Ask(reply: null));
         Release = new PhoneCommand(Free);
@@ -220,12 +220,6 @@ internal sealed partial class CardTalk : ObservableObject
 
     private async Task Deliver()
     {
-        if (Seat.Wakes)
-        {
-            await Wake().ConfigureAwait(true);
-            return;
-        }
-
         if (!CanSend || _read?.Card is not { } card || Place.Destination is not { } target)
         {
             return;

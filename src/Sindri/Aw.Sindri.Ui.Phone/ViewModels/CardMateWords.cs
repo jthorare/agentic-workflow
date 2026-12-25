@@ -52,7 +52,11 @@ internal static class CardMateWords
     /// <summary>Whether a refusal can come although an earlier try of the same request arrived. Sindri looks at these before it looks at the request's id.</summary>
     /// <param name="code">The refusal's code.</param>
     /// <returns>True when the request keeps its id.</returns>
-    internal static bool MayHaveLanded(string code) => code is "SND-BOARD-003" or "SND-API-010" or "SND-API-011";
+    internal static bool MayHaveLanded(string code) => code switch
+    {
+        "SND-BOARD-003" or "SND-API-010" or "SND-API-011" => true,
+        _ => false,
+    };
 
     /// <summary>Why a text wasn't sent.</summary>
     /// <param name="code">The refusal's code.</param>
