@@ -184,7 +184,7 @@ public sealed class QueueViewModelTests
         await queue.Refresh(_api, Token);
 
         Assert.Equal("ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a3ff", queue.SelectedId);
-        Assert.Equal("ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a302 cleared", queue.Announcement);
+        Assert.Equal("Retry storm in outbox dispatcher cleared", queue.Announcement);
         Assert.True(queue.IsAnnouncing);
     }
 
@@ -207,7 +207,7 @@ public sealed class QueueViewModelTests
 
         _server.QueueView = new RouteAnswer(HttpStatusCode.OK, GoldenFiles.SpecShaped("queue", "fixture").Replace("ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a302", "ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a3ff", StringComparison.Ordinal));
         await queue.Refresh(_api, Token);
-        var cleared = Labels.Cleared("ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a302");
+        var cleared = Labels.Cleared("Retry storm in outbox dispatcher");
 
         Assert.DoesNotContain(states, s => s.Text.Length == 0);
         Assert.Equal(1, states.Count(s => s.Live && s.Text == cleared));
@@ -228,7 +228,7 @@ public sealed class QueueViewModelTests
         _server.QueueView = RouteAnswer.SpecShaped("queue", "fixture");
         await queue.Refresh(_api, Token);
 
-        Assert.Equal(("ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a301", Labels.Cleared(A.DecisionItem)), (queue.SelectedId, queue.Announcement));
+        Assert.Equal(("ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a301", Labels.Cleared("Re-scope: drop the iOS head")), (queue.SelectedId, queue.Announcement));
     }
 
     // testing-5, Keep: the group's last row cleared, so the selection falls to the group's new last row.
@@ -245,7 +245,7 @@ public sealed class QueueViewModelTests
         _server.QueueView = new RouteAnswer(HttpStatusCode.OK, view.ToJsonString());
         await queue.Refresh(_api, Token);
 
-        Assert.Equal(("ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a303", Labels.Cleared(A.NewItem)), (queue.SelectedId, queue.Announcement));
+        Assert.Equal(("ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a303", Labels.Cleared("Try the queue")), (queue.SelectedId, queue.Announcement));
     }
 
     // §8: J and K move between the visible rows in the API's order.
