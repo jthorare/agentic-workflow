@@ -9,19 +9,24 @@ namespace Aw.Sindri.Ui.ViewModels.Workflows;
 internal sealed class NodeGroupViewModel : ObservableObject
 {
     internal NodeGroupViewModel(string node, IReadOnlyList<NodeRunView> runs, Func<NodeRunViewModel, bool, CancellationToken, Task>? control = null, Func<string, CancellationToken, Task>? edit = null, string nodeType = "", Func<string, CancellationToken, Task>? rerun = null,
-        Func<NodeRunViewModel, string, CancellationToken, Task>? answer = null)
+        Func<NodeRunViewModel, string, CancellationToken, Task>? answer = null, string? title = null)
     {
         Node = node;
         var items = runs.Count(static r => r.ItemIndex > 0);
         IsForEach = items > 0;
-        HeaderText = IsForEach ? Labels.WfNodeItems(node, items) : node;
-        Runs = [.. runs.OrderBy(r => r.ItemIndex).Select(r => new NodeRunViewModel(r, items, control, edit, nodeType, rerun, answer))];
+        title ??= node;
+        HeaderText = IsForEach ? Labels.WfNodeItems(title, items) : title;
+        IsSkipped = runs.All(static r => string.Equals(r.Status, "skipped", StringComparison.Ordinal));
+        Runs = [.. runs.OrderBy(r => r.ItemIndex).Select(r => new NodeRunViewModel(r, items, control, edit, nodeType, rerun, answer, title))];
     }
 
     /// <summary>The node's id.</summary>
     public string Node { get; }
 
-    /// <summary>The node's id, or "agent · 3 items" for a for_each node.</summary>
+    /// <summary>True when no execution of the node ran.</summary>
+    public bool IsSkipped { get; }
+
+    /// <summary>The title the graph shows for the node, or "Check the repos · 3 items" for a for_each node.</summary>
     public string HeaderText { get; }
 
     /// <summary>True when the node ran per item (a for_each body step or a collect).</summary>

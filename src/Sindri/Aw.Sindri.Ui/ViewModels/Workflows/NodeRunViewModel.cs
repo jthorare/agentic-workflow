@@ -12,7 +12,7 @@ internal sealed partial class NodeRunViewModel : ObservableObject
     private readonly Func<string, CancellationToken, Task>? _rerun;
 
     internal NodeRunViewModel(NodeRunView run, int count, Func<NodeRunViewModel, bool, CancellationToken, Task>? control = null, Func<string, CancellationToken, Task>? edit = null, string nodeType = "", Func<string, CancellationToken, Task>? rerun = null,
-        Func<NodeRunViewModel, string, CancellationToken, Task>? answer = null)
+        Func<NodeRunViewModel, string, CancellationToken, Task>? answer = null, string? title = null)
     {
         (_control, _edit, _rerun) = (control, edit, rerun);
         (_answer, Question) = (answer, run.Question);
@@ -28,7 +28,7 @@ internal sealed partial class NodeRunViewModel : ObservableObject
         IsTruncated = run.Truncated;
         ErrorText = ErrorOf(run);
         DurationText = DurationOf(run);
-        Name = Labels.WfNodeRunName(HasTitle ? TitleText : run.Node, word.ToLowerInvariant(), ErrorText);
+        Name = Labels.WfNodeRunName(HasTitle ? TitleText : title ?? run.Node, word.ToLowerInvariant(), ErrorText);
         (Node, ItemIndex, Agent, Restored) = (run.Node, run.ItemIndex, run.Agent, run.Restored);
     }
 
