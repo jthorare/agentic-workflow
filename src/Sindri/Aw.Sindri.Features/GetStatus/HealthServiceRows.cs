@@ -64,7 +64,7 @@ internal sealed class HealthServiceRows(IViewReader views, IEnumerable<BuiltInSe
     public async ValueTask<IReadOnlyDictionary<ServiceName, DateTimeOffset?>> LastRuns(CancellationToken cancellationToken)
     {
         var rows = await views.List<ServiceRow>(ViewNames.Services, cancellationToken).ConfigureAwait(false);
-        return rows.IsSuccess ? rows.Value.ToDictionary(static r => r.Name, static r => r.LastRun?.RanAt) : new Dictionary<ServiceName, DateTimeOffset?>();
+        return rows.IsSuccess ? rows.Value.ToDictionary(static r => r.Name, static r => r.LastRun?.RanAt) : [];
     }
 
     /// <summary>The code index's problems for the approved profile's repos.</summary>
