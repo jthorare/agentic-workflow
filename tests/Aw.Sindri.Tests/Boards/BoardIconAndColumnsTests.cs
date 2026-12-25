@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
@@ -130,7 +129,7 @@ public sealed class BoardIconAndColumnsTests
 
         _ = await PostOk(host, $"/sindri/boards/{boardId}/layout", """{"columns":["Backlog","To Do","In Progress","Building","QA","Done"]}""", Token);
         var onNewColumn = await PostOk(host, $"/sindri/boards/{boardId}/bindings", """{"column":"In Progress","event":"enter","workflow":"bug-to-pr","outcomeDestination":"QA"}""", Token);
-        Assert.NotEqual(bindingId, JsonDocument.Parse(onNewColumn).RootElement.GetProperty("binding").GetProperty("id").GetString());
+        Assert.NotEqual(bindingId, JsonDocument.Parse(onNewColumn).RootElement.GetProperty("binding").GetProperty("id").GetString(), StringComparer.Ordinal);
 
         var boardRead = await host.Http.Ask(Get($"/sindri/boards/{boardId}", JobHost.Human(host)));
         Assert.Equal("Building", JsonDocument.Parse(boardRead.Body).RootElement.GetProperty("board").GetProperty("cards")[0].GetProperty("card").GetProperty("column").GetString());
