@@ -14,7 +14,7 @@ internal static class CardQuestionSamples
     public static BoardCardView Waiting(string run = Run, string column = "In Progress") =>
         BoardSamples.Card("crd_1", column, "Plan the export") with
         {
-            LatestRun = new BoardCardRunSummaryView(run, "card-plan", "waiting", null, BoardSamples.Noon, null, Question),
+            LatestRun = new BoardCardRunSummaryView(run, "card-plan", "waiting", Error: null, BoardSamples.Noon, EndedAt: null, Question),
         };
 
     public static void Serve(FakeSindriApi server, string run = Run, int ask = 4, params string[] choices)
