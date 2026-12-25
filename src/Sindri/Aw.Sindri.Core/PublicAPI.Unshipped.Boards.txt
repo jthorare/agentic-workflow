@@ -533,3 +533,5 @@ Aw.Sindri.Core.Boards.BoardCardView.Subtasks.get -> Aw.Sindri.Core.Boards.BoardS
 Aw.Sindri.Core.Boards.BoardCardView.Subtasks.init -> void
 Aw.Sindri.Core.Boards.BoardCardView.PartOf.get -> string?
 Aw.Sindri.Core.Boards.BoardCardView.PartOf.init -> void
+Aw.Sindri.Core.Reviews.ReviewPageStrip.At.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Reviews.ReviewPageStrip.At.init -> void
