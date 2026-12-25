@@ -64,7 +64,7 @@ public static class ScopeRules
     public static Result<IReadOnlyList<ContextRepo>> Readable(ContextSettings settings, ContextScope scope)
     {
         ArgumentNullException.ThrowIfNull(scope);
-        return scope.Caller.Kind == ContextCallerKind.Session ? Resolve(settings, scope.Repos, scope.Caller, scope.LeftOut) : Results.Success(scope.Repos);
+        return scope.Caller.Kind == ContextCallerKind.Session ? Resolve(settings, scope.Repos, scope.Caller, scope.LeftOut) : Kernel.Results.Success(scope.Repos);
     }
 
     /// <summary>The repos the map is built from and maps: <c xml:lang="en">context.repos</c> narrows the profile's, whoever asks.</summary>
