@@ -217,7 +217,7 @@ internal sealed class CardDecisionViewModel(ISindriApi api, TimeProvider clock, 
 
     private static string Target(HomeAskTargetView target) => string.Join(
         " · ",
-        new[] { target.CardTitle, target.Branch, target.Source + " " + target.Ref }.Where(static p => !string.IsNullOrWhiteSpace(p)).Select(static p => BoardText.Clean(p!)));
+        new[] { target.CardTitle, target.Branch, target.Source + " " + target.Ref }.Where(static p => !string.IsNullOrWhiteSpace(p)).Select(static p => BoardText.Clean(p)));
 
     /// <summary>Says again what is shown, also after the card's own question was read.</summary>
     internal void Redraw()

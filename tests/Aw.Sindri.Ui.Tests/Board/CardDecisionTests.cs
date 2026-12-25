@@ -97,7 +97,7 @@ public sealed class CardDecisionTests
         var decision = await Read();
         decision.Pick(Move(decision, "defer"));
         var settled = JsonNode.Parse(GoldenFiles.Api("home-rows-id", "decision"))!;
-        settled.AsObject().Remove("ask");
+        _ = settled.AsObject().Remove("ask");
         _server.HomeRowAnswer = new RouteAnswer(HttpStatusCode.OK, settled.ToJsonString());
 
         await decision.Confirm(Token);
