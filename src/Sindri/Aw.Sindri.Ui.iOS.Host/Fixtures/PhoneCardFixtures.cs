@@ -70,7 +70,7 @@ internal static class PhoneCardFixtures
     internal const string NoAgent = """{"card":{"version":1},"replies":[],"reply":{"availability":"unavailable","reason":"No agent of this card is running."}}""";
 
     /// <summary>Sindri didn't take a reply.</summary>
-    internal const string Refusal = """{"type":"about:blank","title":"SND-INPUT-001","status":400,"detail":"stale_target: where this reply goes has changed; nothing was sent (fix: read the card again)"}""";
+    internal const string Refusal = """{"type":"about:blank","title":"SND-CLI-003","status":400,"detail":"stale_target: where this reply goes has changed; nothing was sent (fix: read the card again)"}""";
 
     /// <summary>Sends a reply, which the fixtures' Sindri refuses.</summary>
     /// <param name="talk">The talk of a card whose agent waits in its terminal.</param>

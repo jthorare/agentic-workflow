@@ -53,11 +53,11 @@ internal sealed partial class CardTalk
     }
 
     // why: this request is the first one again, byte for byte, so it can't fail a check that Sindri makes before it looks the id up: the first passed them.
-    // Sindri found no such id, then (ReplyToCardService, CardReplyTargets, ReplyMutation), so SND-INPUT-001 says that the first try never arrived:
+    // Sindri found no such id, then (ReplyToCardService, CardReplyTargets, ReplyMutation), so its "invalid input" (SND-CLI-003) says that the first try never arrived:
     // no agent runs, the target or the card changed, another reply is on its way. The id is settled, the text stays, and the next tap asks before
     // it goes the card's new way. Not "reply_conflict": the same id is being saved right now, so its fate is open. Any other code keeps the id.
     private static bool IsGone(Result<CardReplyResult> sent) =>
-        sent.IsError && Is(sent.Error.Code, "SND-INPUT-001") && !sent.Error.Message.StartsWith("reply_conflict", StringComparison.Ordinal);
+        sent.IsError && Is(sent.Error.Code, "SND-CLI-003") && !sent.Error.Message.StartsWith("reply_conflict", StringComparison.Ordinal);
 
     private async Task ReplyAgain(CardReplyBody first)
     {
