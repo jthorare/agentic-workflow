@@ -117,5 +117,5 @@ check "nothing to test is said, not passed as tests" "$? $(cat "$WORK/report")" 
 
 WF="$ROOT/.github/workflows/test-branch.yml"
 check "the workflow starts by hand only" "$(sed -n '/^on:/,/^permissions:/p' "$WF" | grep -cE '^  [a-z_]+:')" "1"
-check "no input is written into a script" "$(awk '/run: \|/ {f=1; next} f && /^      - / {f=0} f && /\$\{\{/' "$WF" | grep -c .)" "0"
+check "no input is written into a script" "$(awk '/run: \|/ {f=1; next} f && NF && !/^          / {f=0} f && /\$\{\{/' "$WF" | grep -c .)" "0"
 exit $fail

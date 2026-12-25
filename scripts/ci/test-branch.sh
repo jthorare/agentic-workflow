@@ -12,6 +12,7 @@ set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=affected-tests.sh
 . "$HERE/affected-tests.sh"
+# shellcheck disable=SC2034  # affected-tests.sh reads it
 TREE=$PWD
 # at most this many runners for one run: the account has 20 for everything
 MAX_SHARDS=6

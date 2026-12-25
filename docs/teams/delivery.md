@@ -33,6 +33,9 @@ diff -rq skills "$HOME/.agentic-workflow/toolkit/skills" | grep -v '^Only in'
 
 No line means that they are the same. For each skill in the list, and for all skills when its `_shared` files differ, your clone wins. Read `skills/<name>/SKILL.md` there and follow it. Put `AW_TOOLKIT="$HOME/sindri-<team>"` in front of each script that it names. Write the same into the brief of a helper.
 
+**Tests on GitHub.** `gh workflow run test-branch.yml -R jthorare/agentic-workflow --ref <branch>` builds and tests only what the branch can reach; `-f projects="Aw.Sindri.Tests"` (or `all`) and `-f filter="*LedgerTests"` narrow it.
+It runs no format check, bash suite or smoke; start `ci.yml` when the change needs one of those.
+
 ## The end of each path
 
 Every PR ends in these steps. Before them the builder has built the touched projects, run their new and changed tests, and pushed (protocol section 5). A repair of main skips none of them.
