@@ -43,7 +43,7 @@ internal static class ProjectLinks
     internal static IReadOnlyList<ProjectBranchFromLink>? Refilled(ProjectAttachedRow? project, ProjectEdit edit) =>
         edit.Branches is { Count: 0 } ? CollectBranchLinks(edit.Links ?? project?.Links) : null;
 
-    private static IReadOnlyList<ProjectBranchFromLink>? CollectBranchLinks(IReadOnlyList<string>? links)
+    private static List<ProjectBranchFromLink>? CollectBranchLinks(IReadOnlyList<string>? links)
     {
         if (links is not { Count: > 0 })
         {
