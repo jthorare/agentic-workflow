@@ -78,6 +78,6 @@ internal sealed class RemoveSessionWorktreeService(IStartedSessions book, IOneOf
         }
 
         var summary = await worktrees.StatusSummary(path, CancellationToken.None).ConfigureAwait(false);
-        return SindriErrors.AgentWorktreeKept.With(summary.Length > 0 ? $"{path} has changes:\n{summary}" : $"{path}: {removed.Error.Message}");
+        return SindriErrors.AgentWorktreeKept.With(summary.Length > 0 ? $"{path} has changes:\n{summary}{TrackedWorktreeRemoval.MoreLines(removed.Error.Message)}" : $"{path}: {removed.Error.Message}");
     }
 }

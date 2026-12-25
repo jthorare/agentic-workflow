@@ -51,6 +51,20 @@ public sealed class AgentWatchdogTests
     }
 
     [Fact]
+    public async Task A_failed_agents_terminal_lines_stay_on_the_node_marked_as_untrusted()
+    {
+        var runtime = new FakeAgentNodeRuntime();
+        await using var rig = await GraphRig.StartAsync(runtime);
+        var run = await AgentNodeRig.Start(rig);
+        await runtime.Watching.WaitAsync(TimeSpan.FromSeconds(30), Token);
+
+        runtime.End(new AgentSessionState(AgentSessionEnd.Exit, ExitCode: 1, Terminal: "error: no such model"));
+        _ = await rig.Final(run);
+
+        Assert.Equal("Last lines of the agent's terminal (untrusted text):\nerror: no such model", (await AgentNodeRig.Row(rig, run)).Raw);
+    }
+
+    [Fact]
     public async Task A_session_that_stopped_heartbeating_fails_the_node_with_lost()
     {
         var error = await ErrorOf(new AgentSessionState(AgentSessionEnd.Lost));
