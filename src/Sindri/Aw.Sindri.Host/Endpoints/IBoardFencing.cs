@@ -1,5 +1,6 @@
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Features.Mate;
 
 namespace Aw.Sindri.Host.Endpoints;
 
@@ -65,4 +66,9 @@ internal interface IBoardFencing
     /// <param name="archived">The board archive write answer.</param>
     /// <returns>The JSON answer with the board's name fenced.</returns>
     public IResult BoardArchived(ArchiveBoardResponse archived);
+
+    /// <summary>A card-agent question to the home Mate and its answer as a fenced caller reads them (issue 6109).</summary>
+    /// <param name="ask">The ask view.</param>
+    /// <returns>The JSON answer with question and answer fenced.</returns>
+    public IResult MateAsk(MateAskView ask);
 }

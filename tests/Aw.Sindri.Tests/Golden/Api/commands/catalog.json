@@ -148,6 +148,23 @@
       "confirm": null
     },
     {
+      "action": "AnswerMateAsk",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/mate/asks/{id}/answer",
+      "cli": "sindri mate answer <id> <answer> [--json]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "AnswerQuestion",
       "class": "desk",
       "allowedCallers": [
@@ -288,6 +305,24 @@
       "ui": "ready",
       "destructive": false,
       "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "AskMate",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/mate/asks",
+      "cli": "sindri mate ask <card> <question> [--json]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
       "shortcut": null,
       "confirm": null
     },

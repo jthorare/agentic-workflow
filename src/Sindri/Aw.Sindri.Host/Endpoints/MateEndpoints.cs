@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Features.Mate;
 
 namespace Aw.Sindri.Host.Endpoints;
@@ -46,6 +47,11 @@ internal static class MateEndpoints
                 return ((Result<MateBatch>)SindriErrors.NotRunning.With("Sindri is stopping; watch again when it is back")).ToHttpResult();
             }
         });
+        _ = group.MapGet("/mate/asks/{id}", static async Task<IResult> (string id, string? fence, IService<GetMateAskRequest, MateAskView> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var read = await service.Handle(new GetMateAskRequest(id), ct).ConfigureAwait(false);
+            return !read.IsError && (BoardEndpoints.Fenced(callers, fence) || callers.Current?.IsMate == true) ? fencing.MateAsk(read.Value) : read.ToHttpResult();
+        });
         return group;
     }
 
@@ -56,8 +62,19 @@ internal static class MateEndpoints
             (await service.Handle(new RestartMateRequest(OnlyIfStopped: onlyIfStopped ?? false, Fresh: fresh ?? false), ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapPost("/mate/messages", static async (MessageMateBody body, IService<MessageMateRequest, MessageMateResponse> service, CancellationToken ct) =>
             (await service.Handle(new MessageMateRequest(body.Id, body.Text, body.Conversation), ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapPost("/mate/asks", static async Task<IResult> (AskMateBody body, string? fence, IService<AskMateRequest, MateAskView> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var asked = await service.Handle(new AskMateRequest(body.Id, body.Card, body.Question, body.TimeoutSeconds), ct).ConfigureAwait(false);
+            return !asked.IsError && BoardEndpoints.Fenced(callers, fence) ? fencing.MateAsk(asked.Value) : asked.ToHttpResult();
+        });
+        _ = group.MapPost("/mate/asks/{id}/answer", static async (string id, AnswerMateAskBody body, IService<AnswerMateAskRequest, MateAskView> service, CancellationToken ct) =>
+            (await service.Handle(new AnswerMateAskRequest(id, body.Answer), ct).ConfigureAwait(false)).ToHttpResult());
         return group;
     }
 
     internal sealed record MessageMateBody(string Id, string Text, string Conversation);
+
+    internal sealed record AskMateBody(string Id, string Card, string Question, int? TimeoutSeconds = null);
+
+    internal sealed record AnswerMateAskBody(string Answer);
 }

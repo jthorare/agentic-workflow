@@ -26,10 +26,11 @@ internal sealed class AskMateWorld
 
     public ScrubbingText Scrubber { get; } = new();
 
-    public CallerContext? LastCaller { get; private set; }
+    public MateAskGate Gate { get; }
 
     public AskMateWorld()
     {
+        Gate = new MateAskGate(Chat.Clock);
         Cards.Add(BoardCardId.From(CardId), archived: false);
         Cards.Add(BoardCardId.From(OtherCardId), archived: false);
         Live.Owned.Add((BoardCardId.From(CardId), LaunchId.From(Launch)));
@@ -37,23 +38,17 @@ internal sealed class AskMateWorld
 
     public static CallerContext CardAgent(string launch = Launch) => A.Caller().Launched(launch).Build();
 
-    public IService<AskMateRequest, MateAskView> Ask(CallerContext? caller = null)
-    {
-        LastCaller = caller ?? CardAgent();
-        return new AskMateService();
-    }
+    public IService<AskMateRequest, MateAskView> Ask(CallerContext? caller = null) =>
+        new AskMateService(Chat.Seats(), Chat.Terminal, Gate, Rights(caller));
 
-    public IService<GetMateAskRequest, MateAskView> Read(CallerContext? caller = null)
-    {
-        LastCaller = caller ?? CardAgent();
-        return new GetMateAskService();
-    }
+    public IService<GetMateAskRequest, MateAskView> Read(CallerContext? caller = null) =>
+        new GetMateAskService(Gate, Rights(caller));
 
-    public IService<AnswerMateAskRequest, MateAskView> Answer(CallerContext? caller = null)
-    {
-        LastCaller = caller ?? CardAgent();
-        return new AnswerMateAskService();
-    }
+    public IService<AnswerMateAskRequest, MateAskView> Answer(CallerContext? caller = null) =>
+        new AnswerMateAskService(Gate, Rights(caller));
+
+    private MateAskRights Rights(CallerContext? caller) =>
+        new(new FixedCallerContextAccessor(caller ?? CardAgent()), Cards, Live, Scrubber);
 
     internal sealed class FakeCards : IBoardCards
     {

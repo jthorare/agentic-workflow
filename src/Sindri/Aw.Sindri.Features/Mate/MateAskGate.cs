@@ -1,0 +1,58 @@
+using System.Collections.Concurrent;
+using Aw.Sindri.Core.Ids;
+
+namespace Aw.Sindri.Features.Mate;
+
+/// <summary>Holds recent card-agent questions, serializes writes and wakes waiters when the Mate answers (issue 6109).</summary>
+internal sealed class MateAskGate(TimeProvider clock) : IDisposable
+{
+    internal const int Most = 500;
+    private readonly SemaphoreSlim _lock = new(1, 1);
+    private readonly ConcurrentDictionary<string, MateAskView> _kept = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, TaskCompletionSource<MateAskView>> _waiters = new(StringComparer.Ordinal);
+    private MateMessageId? _floor;
+
+    internal DateTimeOffset Now() => clock.GetUtcNow();
+    internal Task WaitLock(CancellationToken cancellationToken) => _lock.WaitAsync(cancellationToken);
+    internal void ReleaseLock() => _ = _lock.Release();
+    internal MateAskView? Find(MateMessageId id) => _kept.GetValueOrDefault(id.Value);
+    internal bool IsTooOld(MateMessageId id) => _floor is { } floor && string.CompareOrdinal(id.Value, floor.Value) <= 0;
+    internal void Remove(MateMessageId id) => _ = _kept.TryRemove(id.Value, out _);
+    internal Task<MateAskView> Watch(MateMessageId id) => _waiters.GetOrAdd(id.Value, static _ => new TaskCompletionSource<MateAskView>(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+    public void Dispose() => _lock.Dispose();
+
+    internal void Keep(MateAskView ask)
+    {
+        _kept[ask.Id.Value] = ask;
+        if (_kept.Count > Most && _kept.TryRemove(_kept.Keys.Order(StringComparer.Ordinal).First(), out var evicted) && !IsTooOld(evicted.Id))
+        {
+            _floor = evicted.Id;
+        }
+    }
+
+    internal void Publish(MateAskView answered)
+    {
+        _kept[answered.Id.Value] = answered;
+        if (_waiters.TryRemove(answered.Id.Value, out var waiter))
+        {
+            _ = waiter.TrySetResult(answered);
+        }
+    }
+
+    internal async ValueTask<MateAskView?> WaitFor(Task<MateAskView> task, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        if (timeout <= TimeSpan.Zero)
+        {
+            return null;
+        }
+
+        try
+        {
+            return await task.WaitAsync(timeout, clock, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            return null;
+        }
+    }
+}

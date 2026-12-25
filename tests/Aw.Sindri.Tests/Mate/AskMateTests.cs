@@ -172,6 +172,7 @@ public sealed class AskMateTests
         var answered = await _world.Answer(A.Caller().Mate().Build()).Handle(new AnswerMateAskRequest(id, "Use ghp_secretvalue? Never."), Token);
 
         Assert.DoesNotContain("ghp_secretvalue", asked.Value.Question, StringComparison.Ordinal);
+        Assert.NotNull(answered.Value.Answer);
         Assert.DoesNotContain("ghp_secretvalue", answered.Value.Answer, StringComparison.Ordinal);
 
         _world.Cards.Add(BoardCardId.From(AskMateWorld.CardId), archived: true);

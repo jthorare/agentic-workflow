@@ -83,6 +83,8 @@ public sealed class WriteAttributionTests
         ["POST /sindri/artifacts/attach"] = "posts a forge comment and writes no ledger event (AttachArtifactService.cs)",
         ["POST /sindri/mate/restart"] = "starts or replaces the Centralized Mate session and forwarder (RestartMateService.cs): writes no ledger event",
         ["POST /sindri/mate/messages"] = "types the owner's message into the Mate's terminal and refuses every agent session (MessageMateService.cs): writes no ledger event of its own",
+        ["POST /sindri/mate/asks"] = "keeps card-agent questions in MateAskGate and notifies the Mate terminal once (AskMateService.cs): writes no ledger event of its own",
+        ["POST /sindri/mate/asks/{id}/answer"] = "records the Mate's or owner's answer in MateAskGate and refuses every agent session (AnswerMateAskService.cs): writes no ledger event of its own",
         ["POST /sindri/launches/{launchId}/revive"] = "only a person brings a lost agent back: ReviveSessionService refuses every agent session, so none appends an event",
     };
 

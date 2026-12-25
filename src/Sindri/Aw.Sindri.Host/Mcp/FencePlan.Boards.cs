@@ -12,4 +12,7 @@ internal sealed partial record FencePlan
         new("binding.actionName"), new("binding.filter.issueKeyPrefix"), new("binding.filter.sourceKind"),
         new("binding.filter.titleContains"), new("binding.inputMap", EveryString: true),
     ]);
+
+    /// <summary>A card agent's question to the home Mate and its answer (issue 6109): both texts are untrusted data.</summary>
+    internal static FencePlan MateAsk { get; } = new("sindri:mate-ask", [new("question", AuthorField: "askedBy"), new("answer", AuthorField: "answeredBy")]);
 }
