@@ -41,6 +41,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
         (_api, _preferences, _connector, _clock) = (api, preferences, connector, clock ?? TimeProvider.System);
         LinkLaunch = new LinkLaunch(launcher ?? NullLauncher.Instance);
         PeekTerminal.Acts = new Agents.TerminalCardActs(Agents.TerminalCardActs.Rex(api, () => _url));
+        DetailTerminal.Acts = PeekTerminal.Acts;
         _ports = new BoardCardPorts(
             FocusRex,
             (link, ct) => launcher is null ? Task.FromResult(false) : LinkLaunch.Open(link, ct),
