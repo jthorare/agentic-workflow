@@ -247,7 +247,7 @@ public sealed class CardRunProgressTests
         var run = await OnlyCardRun();
 
         Assert.Equal(("failed", new RunOutcome("stopped", "Nothing was built.", "person")), (run.Status, run.Outcome));
-        Assert.Contains("\"outcome\":{", AwJson.Serialize(run, SliceHarness.Json), StringComparison.Ordinal);
+        Assert.Contains("\"outcome\":{", System.Text.Encoding.UTF8.GetString(AwJson.Serialize(run, SliceHarness.Json)), StringComparison.Ordinal);
     }
 
     private async Task<WorkflowRunId> SeedRunningRun(string cardId, int occurrence)
