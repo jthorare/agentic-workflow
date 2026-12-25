@@ -178,6 +178,7 @@ Aw.Sindri.Core.Launches.ILaunchFiles.MarkReminded(Aw.Sindri.Core.Launch.LaunchId
 Aw.Sindri.Core.Launch.IOpenTerminalPane.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.init -> void
+Aw.Sindri.Core.Launch.IOpenTerminalPane.Resizable.get -> bool
 Aw.Sindri.Core.Launches.LaunchEndFile
 const Aw.Sindri.Core.Launches.LaunchEndFile.Unsupervised = "unsupervised" -> string!
 static Aw.Sindri.Core.Launches.LaunchEndFile.PathFor(string! sindriHome, Aw.Sindri.Core.Launch.LaunchId launch) -> string!
