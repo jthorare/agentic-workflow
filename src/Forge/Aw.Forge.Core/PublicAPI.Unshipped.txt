@@ -952,3 +952,4 @@ override Aw.Forge.Core.Pulls.SeedObservationRequest.GetHashCode() -> int
 override Aw.Forge.Core.Pulls.SeedObservationRequest.ToString() -> string!
 static Aw.Forge.Core.Pulls.SeedObservationRequest.operator !=(Aw.Forge.Core.Pulls.SeedObservationRequest? left, Aw.Forge.Core.Pulls.SeedObservationRequest? right) -> bool
 static Aw.Forge.Core.Pulls.SeedObservationRequest.operator ==(Aw.Forge.Core.Pulls.SeedObservationRequest? left, Aw.Forge.Core.Pulls.SeedObservationRequest? right) -> bool
+static readonly Aw.Forge.Core.ForgeErrors.SsoRequired -> Aw.Kernel.ErrorDefinition!

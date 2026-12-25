@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
 
@@ -34,30 +35,30 @@ internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore
             return reply.Error;
         }
 
-        var runs = open.Value.Count == 0 ? Results.Success(value: true) : await targets.HasAgent(detail, cancellationToken).ConfigureAwait(false);
-        if (runs.IsError)
+        if (open.Value.Count == 0)
         {
-            return runs.Error;
+            return (page.Value, reply.Value);
         }
 
-        var stranded = await Stranded(detail, open.Value, cancellationToken).ConfigureAwait(false);
-        return stranded.IsError ? stranded.Error : (page.Value, CardWakeSentences.Add(reply.Value, open.Value, runs.Value, stranded.Value));
+        // why: 'Agent' says null for a card without an agent and fails only when a store can't be read; 'Resolve' refuses both the same way (issue 6694)
+        var agent = await targets.Agent(detail, cancellationToken).ConfigureAwait(false);
+        if (agent.IsError)
+        {
+            return agent.Error;
+        }
+
+        var stranded = await Stranded(agent.Value, open.Value, cancellationToken).ConfigureAwait(false);
+        return stranded.IsError ? stranded.Error : (page.Value, CardWakeSentences.Add(reply.Value, open.Value, agent.Value is not null, stranded.Value));
     }
 
     // a person's waiting messages that were written for another agent than the one that has the card now
-    private async ValueTask<Result<IReadOnlySet<string>>> Stranded(BoardCardDetail detail, IReadOnlyList<CardWake> open, CancellationToken cancellationToken)
+    private async ValueTask<Result<IReadOnlySet<string>>> Stranded(LaunchId? agent, IReadOnlyList<CardWake> open, CancellationToken cancellationToken)
     {
         var stranded = new HashSet<string>(StringComparer.Ordinal);
         var aimed = open.Where(static w => w is { State: CardWakeState.Waiting, Launch: not null } && CardWakeSentences.IsPerson(w.Source)).ToList();
-        if (aimed.Count == 0)
+        if (aimed.Count == 0 || agent is not { } now)
         {
             return Results.Success<IReadOnlySet<string>>(stranded);
-        }
-
-        var target = await targets.Resolve(detail, automatic: false, cancellationToken).ConfigureAwait(false);
-        if (target.IsError || target.Value.Terminal is not { } now)
-        {
-            return target.IsError ? target.Error : Results.Success<IReadOnlySet<string>>(stranded);
         }
 
         foreach (var wake in aimed)
