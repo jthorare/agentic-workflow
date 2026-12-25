@@ -20,6 +20,11 @@ public sealed record BoardSubtasks(
     public static BoardSubtasks Of(IEnumerable<BoardSubtask> children, DateTimeOffset? syncedAt)
     {
         ArgumentNullException.ThrowIfNull(children);
-        return new(0, 0, [.. children], syncedAt);
+        BoardSubtask[] ordered = [.. children.OrderBy(Rank).ThenBy(static c => c.IssueKey, StringComparer.Ordinal)];
+        return new(ordered.Count(static c => Is(c, "completed")), ordered.Count(static c => !Is(c, "canceled")), ordered, syncedAt);
     }
+
+    private static int Rank(BoardSubtask child) => Is(child, "completed") ? 0 : Is(child, "started") ? 1 : Is(child, "canceled") ? 3 : 2;
+
+    private static bool Is(BoardSubtask child, string stateType) => string.Equals(child.StateType, stateType, StringComparison.Ordinal);
 }

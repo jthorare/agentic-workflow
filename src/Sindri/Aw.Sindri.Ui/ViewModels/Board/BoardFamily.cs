@@ -23,6 +23,24 @@ internal sealed record BoardFamily(string Line, string Summary, IReadOnlyList<Bo
     public static BoardFamily Of(BoardCardView card)
     {
         ArgumentNullException.ThrowIfNull(card);
-        return None;
+        var parent = card.PartOf is { } key ? Labels.BoardPartOf(BoardText.Clean(key)) : string.Empty;
+        if (card.Subtasks is not { } subtasks)
+        {
+            return parent.Length == 0 ? None : new(parent, string.Empty, []);
+        }
+
+        var count = subtasks.Total > 0 ? Labels.BoardSubtasksDone(subtasks.Done, subtasks.Total) : string.Empty;
+        var summary = count.Length > 0 && subtasks.SyncedAt is { } at ? Labels.BoardSubtasksAsOf(count, StatusText.Clock(at)) : count;
+        return new(string.Join(" · ", new[] { count, parent }.Where(static part => part.Length > 0)), summary, [.. subtasks.Children.Select(Row)]);
+    }
+
+    private static BoardSubtaskRow Row(BoardSubtaskView child)
+    {
+        var canceled = string.Equals(child.StateType, "canceled", StringComparison.Ordinal);
+        var state = canceled ? Labels.BoardSubtaskNotCounted : BoardText.Clean(child.State);
+        var board = BoardText.Clean(child.Board);
+        return new(
+            BoardText.Clean(child.Title), board.Length == 0 ? state : Labels.BoardSubtaskOn(state, board),
+            string.Equals(child.StateType, "completed", StringComparison.Ordinal), string.Equals(child.StateType, "started", StringComparison.Ordinal), canceled);
     }
 }
