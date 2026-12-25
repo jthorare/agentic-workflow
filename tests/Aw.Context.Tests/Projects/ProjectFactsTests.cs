@@ -249,6 +249,20 @@ public sealed class ProjectFactsTests
         Assert.Empty(answer.Catalog);
     }
 
+    [Fact]
+    public async Task With_sessions_off_a_session_reads_no_project_facts()
+    {
+        var section = Assert.IsType<System.Text.Json.Nodes.JsonObject>(System.Text.Json.Nodes.JsonNode.Parse(Teams));
+        section["sessions"] = new System.Text.Json.Nodes.JsonObject { ["enabled"] = false };
+        using var document = System.Text.Json.JsonDocument.Parse(section.ToJsonString());
+        var scope = MapWorld.Session("not-a-profile-repo") with { Settings = document.RootElement.Clone() };
+
+        var answer = await Service().Handle(new GetProjectFactsRequest(new ProjectFactsRequest([_alpha]), scope), TestContext.Current.CancellationToken);
+
+        Assert.True(answer.IsError);
+        Assert.Equal(Aw.Context.Core.ContextErrors.SessionsDisabled.Code, answer.Error.Code);
+    }
+
     private static SourceProgress Progress(SourceId source, SyncPhase phase, int? reReading = null) =>
         SourceProgress.From(source, phase, lastSync: null, lastCode: null, stored: reReading);
 

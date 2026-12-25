@@ -23,13 +23,21 @@ internal sealed class ContextLinearIssueFacts(LinearScopes scopes, IContextEngin
 
     public async ValueTask<Result<LinearSourceFacts>> Source(CancellationToken cancellationToken)
     {
-        var owner = await scopes.Read(owner: true, cancellationToken).ConfigureAwait(false);
-        if (owner.IsError)
+        var pair = await Scopes(cancellationToken).ConfigureAwait(false);
+        var settings = pair.IsError ? pair.Error : SettingsReader.Read(pair.Value.Caller.Settings);
+        if (settings.IsError)
         {
-            return owner.Error;
+            return settings.Error;
         }
 
-        var progress = await engine.LinearProgress(owner.Value, cancellationToken).ConfigureAwait(false);
+        var (caller, owner) = pair.Value;
+        // why: the source is read under the owner's scope, so the caller's sessions setting is asked here
+        if (ScopeRules.SessionsOff(settings.Value, caller.Caller) is { } off)
+        {
+            return off;
+        }
+
+        var progress = await engine.LinearProgress(owner, cancellationToken).ConfigureAwait(false);
         if (progress.IsError)
         {
             return progress.Error;

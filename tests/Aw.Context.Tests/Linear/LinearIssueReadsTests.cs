@@ -75,6 +75,14 @@ public sealed class LinearIssueReadsTests : IAsyncLifetime
 
     private ContextScope Session(string repo) => _world.Scope with { Caller = new ContextCaller(ContextCallerKind.Session, ContextRepoName.From(repo), ContextClient.Mcp) };
 
+    private ContextScope SessionWithSessionsOff()
+    {
+        var section = Assert.IsType<JsonObject>(JsonNode.Parse(Assert.NotNull(_world.Scope.Settings).GetRawText()));
+        section["sessions"] = new JsonObject { ["enabled"] = false };
+        using var document = JsonDocument.Parse(section.ToJsonString());
+        return Session("split-panes") with { Settings = document.RootElement.Clone() };
+    }
+
     [Fact]
     public async Task A_list_is_every_issue_newest_first()
     {
@@ -221,12 +229,25 @@ public sealed class LinearIssueReadsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task With_sessions_off_a_session_reads_no_issue_list()
+    {
+        var refused = await Refused(i => i.IssueList(new LinearIssueFilter(), after: null, SessionWithSessionsOff(), Ct));
+
+        Assert.Equal(ContextErrors.SessionsDisabled.Code, refused.Code);
+    }
+
+    [Fact]
+    public async Task With_sessions_off_a_session_reads_no_issue()
+    {
+        var refused = await Refused(i => i.IssueGet(Key(Id("ENG-1")), SessionWithSessionsOff(), Ct));
+
+        Assert.Equal(ContextErrors.SessionsDisabled.Code, refused.Code);
+    }
+
+    [Fact]
     public async Task With_sessions_off_a_session_reads_neither_the_pickers_nor_what_changed()
     {
-        var section = Assert.IsType<JsonObject>(JsonNode.Parse(Assert.NotNull(_world.Scope.Settings).GetRawText()));
-        section["sessions"] = new JsonObject { ["enabled"] = false };
-        using var document = JsonDocument.Parse(section.ToJsonString());
-        var off = Session("split-panes") with { Settings = document.RootElement.Clone() };
+        var off = SessionWithSessionsOff();
 
         var pickers = await Refused(i => i.IssueLookups("ENG", off, Ct));
         var changes = await Refused(i => i.IssueSince(_windowStart, ExternalId.From(_ada), off, Ct));

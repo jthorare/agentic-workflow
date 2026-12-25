@@ -39,10 +39,9 @@ public static class ScopeRules
             return mapped;
         }
 
-        if (!settings.SessionsEnabled)
+        if (SessionsOff(settings, caller) is { } off)
         {
-            return ContextErrors.SessionsDisabled.With(
-                "context reads from agent sessions are off (context.sessions.enabled: false in the profile); ask the human to turn them on in the profile");
+            return off;
         }
 
         if (caller.Repo is null)
@@ -55,6 +54,19 @@ public static class ScopeRules
         return own.Count == 1
             ? own
             : ContextErrors.UnknownAnchor.With("no context is mapped for this session's repo (X-Sindri-Repo)");
+    }
+
+    /// <summary>The refusal of a session while 'context.sessions.enabled' is false; every read a session makes asks this.</summary>
+    /// <param name="settings">The checked settings.</param>
+    /// <param name="caller">Who asks.</param>
+    /// <returns>SND-CONTEXT-020 for a session while sessions are off, else null.</returns>
+    public static Error? SessionsOff(ContextSettings settings, ContextCaller caller)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(caller);
+        return caller.Kind == ContextCallerKind.Session && !settings.SessionsEnabled
+            ? ContextErrors.SessionsDisabled.With("context reads from agent sessions are off (context.sessions.enabled: false in the profile); ask the human to turn them on in the profile")
+            : null;
     }
 
     /// <summary>The repos the map is built from and maps: <c xml:lang="en">context.repos</c> narrows the profile's, whoever asks.</summary>
