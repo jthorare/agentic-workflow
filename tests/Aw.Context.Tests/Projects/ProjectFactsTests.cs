@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Context.Core;
 using Aw.Context.Core.Linear;
 using Aw.Context.Core.Projects;
 using Aw.Context.Core.Records;
@@ -246,7 +247,7 @@ public sealed class ProjectFactsTests
         var answer = await Service().Handle(new GetProjectFactsRequest(new ProjectFactsRequest([_alpha]), scope), TestContext.Current.CancellationToken);
 
         Assert.True(answer.IsError);
-        Assert.Equal(Aw.Context.Core.ContextErrors.UnknownAnchor.Code, answer.Error.Code);
+        Assert.Equal(ContextErrors.UnknownAnchor.Code, answer.Error.Code);
     }
 
     [Fact]
@@ -258,7 +259,7 @@ public sealed class ProjectFactsTests
         var answer = await Service().Handle(new GetProjectFactsRequest(new ProjectFactsRequest([_alpha]), scope), TestContext.Current.CancellationToken);
 
         Assert.True(answer.IsError);
-        Assert.Equal(Aw.Context.Core.ContextErrors.UnknownAnchor.Code, answer.Error.Code);
+        Assert.Equal(ContextErrors.UnknownAnchor.Code, answer.Error.Code);
     }
 
     [Fact]
@@ -270,7 +271,7 @@ public sealed class ProjectFactsTests
         var answer = await Service().Handle(new GetProjectFactsRequest(new ProjectFactsRequest([_alpha]), scope), TestContext.Current.CancellationToken);
 
         Assert.True(answer.IsError);
-        Assert.Equal(Aw.Context.Core.ContextErrors.McpRepoMissing.Code, answer.Error.Code);
+        Assert.Equal(ContextErrors.McpRepoMissing.Code, answer.Error.Code);
     }
 
     [Fact]
@@ -284,7 +285,7 @@ public sealed class ProjectFactsTests
         var answer = await Service().Handle(new GetProjectFactsRequest(new ProjectFactsRequest([_alpha]), scope), TestContext.Current.CancellationToken);
 
         Assert.True(answer.IsError);
-        Assert.Equal(Aw.Context.Core.ContextErrors.SessionsDisabled.Code, answer.Error.Code);
+        Assert.Equal(ContextErrors.SessionsDisabled.Code, answer.Error.Code);
     }
 
     private static SourceProgress Progress(SourceId source, SyncPhase phase, int? reReading = null) =>
