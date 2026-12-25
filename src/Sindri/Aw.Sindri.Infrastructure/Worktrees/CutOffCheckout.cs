@@ -6,8 +6,8 @@ using Aw.Sindri.Infrastructure.Workflow;
 namespace Aw.Sindri.Infrastructure.Worktrees;
 
 /// <summary>
-/// Clears away what a 'git worktree add' that was ended part-way made: the tree, which git keeps locked as 'initializing' until its files are written, and the branch it created. This is the one place that forces a remove,
-/// and only of a locked tree: nobody can have been told about it. A tree whose files are all written (its post-checkout hook still ran) goes only when it has no change, no operation under way and no file that git does not know.
+/// Clears away what a 'git worktree add' that was ended part-way made: the tree, which git keeps locked as 'initializing' until its files are written, and the branch it created. It forces the remove
+/// of a locked tree on the add's branch only: nobody can have been told about it. A tree whose files are all written (its post-checkout hook still ran) goes only when it has no change, no operation under way and no file that git does not know.
 /// </summary>
 internal static class CutOffCheckout
 {
@@ -31,7 +31,7 @@ internal static class CutOffCheckout
         var path = GitWorktrees.Normal(request.Path);
         if (GitWorktrees.Parse(listed.Output).FirstOrDefault(w => GitWorktrees.Normal(w.Path) == path) is not { } tree)
         {
-            return null;
+            return Directory.Exists(request.Path) ? Left(request, "the folder is there, but git does not list it as a worktree") : null;
         }
 
         return IsOfTheAdd(tree, request) ? await RemoveTree(request, tree.Locked == Initializing).ConfigureAwait(false) : Left(request, "it is in use");
@@ -49,9 +49,12 @@ internal static class CutOffCheckout
         return removed.Exit == 0 ? null : Left(request, GitWorktrees.Reason(removed));
     }
 
-    // why: unlocked, git had written all files and ran the post-checkout hook; then only a tree that still is what the add made may go
+    // why: a second Sindri or a person can make a tree at the same path in the same moment. Half written, it is the add's on its branch, or before git wrote a HEAD (all zeros);
+    // unlocked, git had written all files and ran the post-checkout hook, and then only a tree that still is what the add made may go
     private static bool IsOfTheAdd(GitWorktrees.Listed tree, WorktreeRequest request) =>
-        tree.Locked == Initializing || (tree.Branch == Ref(request) && tree.Head == request.BaseCommit);
+        tree.Locked == Initializing
+            ? tree.Branch == Ref(request) || tree.Head.All(static c => c == '0')
+            : tree.Branch == Ref(request) && tree.Head == request.BaseCommit;
 
     private static async Task<Error?> ClearBranch(WorktreeRequest request)
     {

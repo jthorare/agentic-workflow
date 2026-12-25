@@ -4,16 +4,17 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Infrastructure.Workflow;
+using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Infrastructure.Worktrees;
 
 /// <summary>
-/// Worktrees through git ('git worktree add' and 'remove'). It never fetches, forces or resets: a branch that exists at the
+/// Worktrees through git ('git worktree add' and 'remove'). It never fetches or resets, and forces only the remove of a half-written tree of its own: a branch that exists at the
 /// base is reused, one at another commit is a conflict; a dirty tree is refused, not discarded. A Create that is cancelled while git writes the tree removes that tree and the branch it made (<see cref="CutOffCheckout"/>). Create is idempotent through
 /// 'git worktree list --porcelain': the path is already a worktree of that branch with HEAD at the base. Each git call but
 /// the 'worktree add' and the 'worktree remove' themselves is bounded to 30 s. A 'worktree remove' has no time bound and ends only with the token it is given (issue 5497).
 /// </summary>
-internal sealed partial class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
+internal sealed partial class GitWorktrees(IAgentTrust? trust = null, ILogger<GitWorktrees>? log = null) : IWorktrees
 {
     private const string HeadsPrefix = "refs/heads/";
 
@@ -67,27 +68,6 @@ internal sealed partial class GitWorktrees(IAgentTrust? trust = null) : IWorktre
     {
         var pruned = await GitProcess.Run(repoRoot, ["worktree", "prune"], cancellationToken).ConfigureAwait(false);
         return pruned.Exit == 0 ? null : SindriErrors.WorktreeGitFailed.With($"git worktree prune failed in {repoRoot}: {Reason(pruned)}");
-    }
-
-    /// <summary>Runs the 'worktree add'. One that is cancelled part-way is cleared away first; the error says what could not be.</summary>
-    private static async Task<Result<GitRun>> Add(WorktreeRequest request, bool branchExists, CancellationToken cancellationToken)
-    {
-        string[] add = branchExists
-            ? ["worktree", "add", "--quiet", request.Path, request.Branch]
-            : ["worktree", "add", "--quiet", "-b", request.Branch, request.Path, request.BaseCommit];   // why --quiet: a git that goes on after Sindri stopped has no reader, and writing its last line would fail it
-        try
-        {
-            return await GitProcess.Run(request.RepoRoot, add, cancellationToken, budget: Timeout.InfiniteTimeSpan).ConfigureAwait(false);   // why: a checkout of a large repo takes long; it ends with the caller's cancellation
-        }
-        catch (OperationCanceledException)
-        {
-            if (await CutOffCheckout.Clear(request, branchIsNew: !branchExists).ConfigureAwait(false) is { } left)
-            {
-                return left;
-            }
-
-            throw;
-        }
     }
 
     public async ValueTask<Result<string>> Resolve(string repoRoot, string branch, CancellationToken cancellationToken)

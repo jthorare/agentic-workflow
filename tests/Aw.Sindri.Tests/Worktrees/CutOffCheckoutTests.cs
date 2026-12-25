@@ -2,6 +2,8 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Infrastructure.Worktrees;
+using Aw.Sindri.Tests.Server;
+using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Tests.Worktrees;
 
@@ -98,6 +100,17 @@ public sealed class CutOffCheckoutTests
     }
 
     [Fact]
+    public async Task A_tree_that_stays_is_logged_for_a_caller_that_has_left()
+    {
+        using var rig = await CutOffRig.WithSlowFiles("sleep 60");
+        var log = new ListLogger<GitWorktrees>();
+
+        _ = await CutOff(rig, () => LoseGitFile(rig), log);
+
+        Assert.Contains(rig.TreeOf("work"), Assert.Single(log.Lines), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_finished_tree_that_nobody_touched_goes_with_its_branch()
     {
         using var rig = await CutOffRig.WithSlowHook("sleep 60");
@@ -109,10 +122,10 @@ public sealed class CutOffCheckoutTests
         await rig.AssertHeldShellEnds();
     }
 
-    private static async Task<Result<WorktreeCheckout>> CutOff(CutOffRig rig, Func<Task>? meanwhile = null)
+    private static async Task<Result<WorktreeCheckout>> CutOff(CutOffRig rig, Func<Task>? meanwhile = null, ILogger<GitWorktrees>? log = null)
     {
         var head = await rig.Repo.Git("rev-parse", "HEAD");
-        return await rig.CutOff(ct => new GitWorktrees().Create(new WorktreeRequest(rig.Repo.Path, head, "work", rig.TreeOf("work")), ct), meanwhile);
+        return await rig.CutOff(ct => new GitWorktrees(log: log).Create(new WorktreeRequest(rig.Repo.Path, head, "work", rig.TreeOf("work")), ct), meanwhile);
     }
 
     // git removes no tree without its '.git' file, not even by force
