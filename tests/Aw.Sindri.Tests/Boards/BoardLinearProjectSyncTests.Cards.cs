@@ -158,7 +158,7 @@ public sealed partial class BoardLinearProjectSyncTests
         _ = await holder;
         _ = (await syncing).Value;
 
-        Assert.Single(await h.AllCards());
+        _ = Assert.Single(await h.AllCards());
     }
 
     [Fact, Trait("Lane", "unit")]
