@@ -118,9 +118,6 @@ internal static class LinearProjectArguments
         /// <summary>The project's id for the route; empty for a create.</summary>
         internal string Project { get; init; } = string.Empty;
 
-        /// <summary>The same project as GET /sindri/projects/{project} takes it: a 'linear:project/&lt;id&gt;' key or a project url.</summary>
-        internal string Card => Guid.TryParseExact(Words[0], "D", out _) ? LinearProjectWriteView.KeyPrefix + Words[0] : Words[0];
-
         internal bool Json => Switches.Contains("--json");
 
         internal bool NoStart => Switches.Contains("--no-start");

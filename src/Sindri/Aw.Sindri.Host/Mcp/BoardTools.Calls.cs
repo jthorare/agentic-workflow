@@ -24,6 +24,8 @@ internal static partial class BoardTools
         CardLink => CallCardLink(services, arguments, ct),
         CardMove => CallCardMove(services, arguments, ct),
         CardReply => CallCardReply(services, arguments, ct),
+        AgentWake => CallAgentWake(services, arguments, ct),
+        AgentGet => CallAgentGet(services, arguments, ct),
         CardReopen => CallCardReopen(services, arguments, ct),
         CardRemove => CallCardRemove(services, arguments, ct),
         CardHandsOff => CallCardHandsOff(services, arguments, ct),
