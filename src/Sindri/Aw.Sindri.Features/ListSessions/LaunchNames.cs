@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Graph.Guards;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
@@ -16,12 +17,19 @@ internal static class LaunchNames
     internal static async ValueTask<IReadOnlyDictionary<LaunchId, string>> Of(IViewReader views, ITextScrubber scrubber, IReadOnlyDictionary<LaunchId, LaunchStep> steps, CancellationToken cancellationToken)
     {
         var names = new Dictionary<LaunchId, string>();
+        var runs = new Dictionary<string, string>(StringComparer.Ordinal);   // a run's launches share one read of it and its card
         foreach (var (launch, step) in steps)
         {
             if (step.Run is { Length: > 0 } run)
             {
-                var name = scrubber.Scrub(await Card(views, run, cancellationToken).ConfigureAwait(false) ?? "workflow " + run.Split('@')[0]).Trim();
-                names[launch] = name.Length > NameLimit ? name[..NameLimit] : name;
+                if (!runs.TryGetValue(run, out var name))
+                {
+                    name = await Card(views, run, cancellationToken).ConfigureAwait(false) ?? "workflow " + CallDepth.SlugOf(run);
+                    name = SafeText.Clean(scrubber, name, NameLimit);
+                    runs[run] = name;
+                }
+
+                names[launch] = name;
             }
         }
 
@@ -50,9 +58,6 @@ internal static class LaunchNames
             return null;
         }
 
-        return card.IssueKey is { Length: > 0 } key ? Tag(key) + " " + card.Title : card.Title;
+        return BoardCardNames.Numbered(card.IssueKey, card.Title);
     }
-
-    // why: the board draws a GitHub issue's 'GH-42' as '#42'
-    private static string Tag(string key) => key.StartsWith("GH-", StringComparison.OrdinalIgnoreCase) && key.Length > 3 ? "#" + key[3..] : key;
 }
