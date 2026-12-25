@@ -12957,3 +12957,7 @@ static Aw.Context.Core.Linear.LinearAssignedIssue.operator !=(Aw.Context.Core.Li
 static Aw.Context.Core.Linear.LinearAssignedIssue.operator ==(Aw.Context.Core.Linear.LinearAssignedIssue? left, Aw.Context.Core.Linear.LinearAssignedIssue? right) -> bool
 static Aw.Context.Core.Linear.LinearAssignmentSet.operator !=(Aw.Context.Core.Linear.LinearAssignmentSet? left, Aw.Context.Core.Linear.LinearAssignmentSet? right) -> bool
 static Aw.Context.Core.Linear.LinearAssignmentSet.operator ==(Aw.Context.Core.Linear.LinearAssignmentSet? left, Aw.Context.Core.Linear.LinearAssignmentSet? right) -> bool
+Aw.Context.Core.Extract.FileCluster.Candidates.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Context.Core.Extract.FileCluster.Candidates.init -> void
+Aw.Context.Core.Extract.LabelPass.Unpicked.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Extract.FileCluster!>!
+Aw.Context.Core.Extract.LabelPass.Unpicked.init -> void
