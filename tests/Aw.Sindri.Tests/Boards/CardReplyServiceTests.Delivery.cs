@@ -148,15 +148,164 @@ public sealed partial class CardReplyServiceTests
         Assert.Contains("new id", again.Error.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task The_paired_phones_waiting_reply_is_its_own_and_it_gets_the_whole_text_back_each_time_it_asks()
+    {
+        var w = await World.Start(_home.Path);
+        _ = w.Files.Reporting.Add(_launch);
+        var text = new string('x', 500);
+        using var caller = w.Slice.Callers.Enter(CallerContext.Remote(DeviceId.From("dev_" + new string('0', 32)), new SequentialIdGenerator()));
+        var cancel = new CancelCardWakeService(w.Wakes, w.Slice.Callers);
+
+        Assert.Equal("queued", (await w.Reply(First, text, _queued)).Value.Outcome);
+        Assert.Equal("phone", (await w.Wakes.Find(First, Token)).Value!.Source);
+        var taken = await cancel.Handle(new CancelCardWakeRequest(First), Token);
+        var again = await cancel.Handle(new CancelCardWakeRequest(First), Token);
+
+        Assert.Equal((text, text), (taken.Value.Text, again.Value.Text));
+    }
+
+    [Fact]
+    public async Task A_persons_message_is_not_typed_into_an_agent_they_did_not_see()
+    {
+        var w = await World.Start(_home.Path);
+        await w.Keep(First, _runLaunch);
+        w.EndTurn();
+
+        Assert.True((await w.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Empty(w.Terminal.Sent);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        Assert.Equal("delivered", (await w.Reply(Second, "to you", _queued)).Value.Outcome);
+    }
+
+    [Fact]
+    public async Task A_persons_message_follows_the_same_conversation_into_a_new_launch()
+    {
+        var w = await World.Start(_home.Path);
+        w.Views.Session = SessionId.From("5e55e55e-0000-4000-8000-000000000001");
+        await w.Keep(First, _runLaunch);
+        w.EndTurn();
+
+        Assert.True((await w.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal([_launch], w.Terminal.SentTo);
+    }
+
+    [Fact]
+    public async Task What_Sindri_sends_by_itself_goes_to_the_runs_agent_and_never_to_a_linked_one()
+    {
+        var w = await World.Start(_home.Path);
+        await w.Keep(First, aimed: null, source: "workflow");
+        w.EndTurn();
+        _ = w.Files.Reporting.Add(_runLaunch);
+        w.Files.EndTurn(_runLaunch, w.Slice.Clock.GetUtcNow());
+
+        Assert.True((await w.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal([_runLaunch], w.Terminal.SentTo);
+    }
+
+    [Fact]
+    public async Task A_row_whose_id_is_no_reply_id_does_not_stop_the_other_messages()
+    {
+        var w = await World.Start(_home.Path);
+        await w.Keep("not-a-reply-id");
+        _ = await w.Wakes.Take(_card, ownerOnly: false, Token);
+        _ = await w.Wakes.Settle("not-a-reply-id", proven: true, Token);
+        await w.Keep(First);
+        w.EndTurn();
+
+        Assert.True((await w.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal([Line], w.Terminal.Sent);
+    }
+
+    [Fact]
+    public async Task A_message_given_up_for_a_gone_agent_holds_nothing_back()
+    {
+        var w = await World.Start(_home.Path);
+        await w.Keep(First, _runLaunch);
+        for (var i = 0; i < CardWake.MaxTries; i++)
+        {
+            _ = await w.Wakes.Take(_card, ownerOnly: false, Token);
+            _ = await w.Wakes.Requeue(First, Token);
+        }
+
+        await w.Keep(Second, _launch);
+        w.EndTurn();
+
+        Assert.True((await w.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal([Line], w.Terminal.Sent);
+    }
+
+    [Fact]
+    public async Task A_waiting_reply_is_stored_redacted()
+    {
+        var w = await World.Start(_home.Path);
+        _ = w.Files.Reporting.Add(_launch);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        _ = await w.Reply(First, "the password is hunter2", _queued);
+
+        Assert.Equal("the password is [redacted]", (await w.Wakes.Find(First, Token)).Value!.Payload);
+    }
+
+    [Fact]
+    public async Task A_send_that_throws_leaves_the_message_uncertain_and_not_stuck()
+    {
+        var w = await World.Start(_home.Path);
+        await w.Keep(First);
+        w.Terminal.Hold = Task.FromException<CardReplySend>(new InvalidOperationException("tmux is gone"));
+        w.EndTurn();
+
+        Assert.True((await w.Delivery.Pass(Token)).IsError);
+
+        Assert.Equal(CardWakeState.Uncertain, (await w.Wakes.Find(First, Token)).Value!.State);
+    }
+
+    [Fact]
+    public async Task One_cards_error_does_not_keep_the_next_card_waiting()
+    {
+        var w = await World.Start(_home.Path);
+        var other = BoardCardId.From("crd-0");
+        _ = await w.Wakes.Add(new NewCardWake(other, Second, "h", "elsewhere", "owner"), Token);
+        await w.Keep(First);
+        w.Cards.Broken = other;
+        w.EndTurn();
+
+        Assert.True((await w.Delivery.Pass(Token)).IsError);
+
+        Assert.Equal([Line], w.Terminal.Sent);
+    }
+
+    [Fact]
+    public async Task The_Mate_takes_no_message_back()
+    {
+        var w = await World.Start(_home.Path);
+        await w.Keep(First);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build() with { IsMate = true });
+
+        var refused = await new CancelCardWakeService(w.Wakes, w.Slice.Callers).Handle(new CancelCardWakeRequest(First), Token);
+
+        Assert.True(refused.IsError);
+        Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(First, Token)).Value!.State);
+    }
+
     private sealed partial record World
     {
+        public LiveLaunch Views { get; init; } = null!;
+
+        public OneCard Cards { get; init; } = null!;
+
         public void EndTurn() => Files.EndTurn(_launch, Slice.Clock.GetUtcNow());
 
-        public async Task Keep(string id)
+        public async Task Keep(string id, LaunchId? aimed = null, string source = "owner")
         {
             _ = Files.Reporting.Add(_launch);
             var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Line)));
-            _ = await Wakes.Add(new NewCardWake(_card, id, hash, Line, "owner") { Actor = "human:cli" }, Token);
+            _ = await Wakes.Add(new NewCardWake(_card, id, hash, Line, source) { Actor = "human:cli", Launch = aimed?.Value }, Token);
         }
     }
 }

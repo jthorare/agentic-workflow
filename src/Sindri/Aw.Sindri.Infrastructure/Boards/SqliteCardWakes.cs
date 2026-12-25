@@ -39,20 +39,18 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
         }, cancellationToken);
     }
 
-    public ValueTask<Result<CardWake?>> Take(BoardCardId card, bool ownerOnly, CancellationToken cancellationToken) => Take(card, ownerOnly, launch: null, cancellationToken);
+    public ValueTask<Result<CardWake?>> Take(BoardCardId card, bool ownerOnly, CancellationToken cancellationToken) => Claim(card, ownerOnly, request: null, cancellationToken);
 
-    public ValueTask<Result<CardWake?>> Next(BoardCardId card, string launch, CancellationToken cancellationToken) => Take(card, ownerOnly: false, launch, cancellationToken);
+    public ValueTask<Result<CardWake?>> Next(BoardCardId card, string request, CancellationToken cancellationToken) => Claim(card, ownerOnly: false, request, cancellationToken);
 
-    // why: a person's message goes only to the launch it was written for, so one for a launch that is gone is passed over and holds nothing back
-    private ValueTask<Result<CardWake?>> Take(BoardCardId card, bool ownerOnly, string? launch, CancellationToken cancellationToken) =>
+    private ValueTask<Result<CardWake?>> Claim(BoardCardId card, bool ownerOnly, string? request, CancellationToken cancellationToken) =>
         RecipeSessions.Write(database, async ValueTask<Result<CardWake?>> (session, ct) =>
         {
             var next = await RecipeSessions.First(session, new SqlStatement(
                 Columns + "WHERE card_id=$card AND state='waiting' " +
-                "AND ($owner=0 OR source IN ('owner','phone')) " +
-                "AND ($launch IS NULL OR launch IS NULL OR launch=$launch OR source NOT IN ('owner','phone')) " +
+                "AND ($owner=0 OR source IN ('owner','phone')) AND ($request IS NULL OR request_id=$request) " +
                 "AND NOT EXISTS (SELECT 1 FROM card_wake WHERE card_id=$card AND state IN ('dispatched','uncertain')) ORDER BY seq LIMIT 1",
-                c => c.Bind("$card", card.Value).Bind("$owner", ownerOnly ? 1L : 0L).Bind("$launch", launch)), Mapper.Instance, ct).ConfigureAwait(false);
+                c => c.Bind("$card", card.Value).Bind("$owner", ownerOnly ? 1L : 0L).Bind("$request", request)), Mapper.Instance, ct).ConfigureAwait(false);
             if (next.IsError || next.Value is null)
             {
                 return next;
@@ -221,7 +219,7 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
                 Actor = reader.GetString(6),
                 Launch = reader.IsDBNull(7) ? null : reader.GetString(7),
                 Source = reader.GetString(8),
-                At = reader.IsDBNull(9) ? null : DateTimeOffset.Parse(reader.GetString(9), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal),
+                At = reader.IsDBNull(9) ? null : DateTimeOffset.Parse(reader.GetString(9), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal),
             };
     }
 

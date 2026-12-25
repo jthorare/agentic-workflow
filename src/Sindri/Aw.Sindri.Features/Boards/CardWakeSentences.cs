@@ -8,11 +8,16 @@ internal static class CardWakeSentences
 {
     internal const string Waiting = "Your message is waiting and goes in when the agent takes it.";
 
+    internal const string Stranded = "Another agent works on this card now. Send it to that one, or take it back.";
+
+    /// <summary>Whether a person sent it: their words go only to the agent they saw.</summary>
+    internal static bool IsPerson(string source) => source is "owner" or "phone";
+
     /// <summary>The reply state with the card's queue in it.</summary>
-    internal static CardReplyState Add(CardReplyState state, IReadOnlyList<CardWake> open, bool agentRuns = true)
+    internal static CardReplyState Add(CardReplyState state, IReadOnlyList<CardWake> open, bool agentRuns = true, IReadOnlySet<string>? stranded = null)
     {
         var waiting = open.Where(static w => w.State is CardWakeState.Waiting or CardWakeState.Dispatched && Id(w, out _))
-            .Select(w => new CardReplyWaiting(BoardReplyId.From(w.Request), Note(w, agentRuns), Start(w.Payload), w.Source)).ToList();
+            .Select(w => new CardReplyWaiting(BoardReplyId.From(w.Request), stranded?.Contains(w.Request) == true ? Stranded : Note(w, agentRuns), Start(w.Payload), w.Source)).ToList();
         var named = waiting.Count == 0 ? state : state with { Waiting = waiting };
         var uncertain = open.FirstOrDefault(static w => w.State == CardWakeState.Uncertain);
 

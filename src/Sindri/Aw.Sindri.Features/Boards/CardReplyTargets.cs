@@ -19,7 +19,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Finds the one place a card's reply goes, from trusted records: first the question the card's run is waiting on, else the terminal of a live launch
 /// (<see cref="Pick"/> says which). Never a new session.
 /// </summary>
-internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs, ILedgerReader ledger, EventFactory events, ICardReplyTerminal terminal, CardRunIndex? cardRuns = null)
+internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs, ILedgerReader ledger, EventFactory events, ICardReplyTerminal terminal, ILaunchFiles files, CardRunIndex? cardRuns = null)
 {
     internal const string QuestionRoute = "question";
     internal const string TerminalRoute = "terminal";
@@ -89,10 +89,30 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
 
         var sessions = Sessions(detail);
         var last = running.Value ? null : listed.Value
-            .Where(l => l.Resumable && string.Equals(l.Target.Value, "claude-code", StringComparison.Ordinal) && Of(l, sessions))
+            .Where(l => CanComeBack(l, sessions))
             .OrderByDescending(static l => l.Sequence).FirstOrDefault();
         return last is null ? none : (last.Id, Token("wait", "launch:" + last.Id.Value, 0));
     }
+
+    /// <summary>The launches of one conversation: the given one and every launch that shares a session id with it.</summary>
+    internal async ValueTask<Result<IReadOnlySet<string>>> Conversation(string launch, CancellationToken cancellationToken)
+    {
+        var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
+        if (listed.IsError)
+        {
+            return listed.Error;
+        }
+
+        var sessions = Ids(listed.Value.Where(l => string.Equals(l.Id.Value, launch, StringComparison.Ordinal))).ToHashSet(StringComparer.Ordinal);
+        return Results.Success<IReadOnlySet<string>>(listed.Value.Where(l => Ids([l]).Any(sessions.Contains)).Select(static l => l.Id.Value).Append(launch).ToHashSet(StringComparer.Ordinal));
+    }
+
+    private static IEnumerable<string> Ids(IEnumerable<LaunchRow> launches) =>
+        launches.SelectMany(static l => new[] { l.SessionId?.Value, l.ReportedSessionId?.Value }).OfType<string>();
+
+    // why: a session without the turn hooks, resumed, never reports a turn end, so a message would wait for it for ever
+    private bool CanComeBack(LaunchRow launch, HashSet<string> sessions) =>
+        launch.Resumable && string.Equals(launch.Target.Value, "claude-code", StringComparison.Ordinal) && Of(launch, sessions) && files.ReportsTurnEnds(launch.Id);
 
     private static HashSet<string> Sessions(BoardCardDetail detail) =>
         detail.Links.Where(static l => string.Equals(l.Kind, nameof(BoardCardLinkKind.Session), StringComparison.OrdinalIgnoreCase))

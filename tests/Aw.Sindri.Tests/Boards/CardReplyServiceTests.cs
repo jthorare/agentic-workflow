@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Infrastructure;
@@ -221,11 +222,14 @@ public sealed partial class CardReplyServiceTests : IDisposable
 
         public List<string> Sent { get; } = [];
 
+        public List<LaunchId> SentTo { get; } = [];
+
         public ValueTask<bool> Ready(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(true);
 
         public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken)
         {
             Sent.Add(line);
+            SentTo.Add(launch);
             _ = Reached.TrySetResult();
             return Hold is { } held ? new ValueTask<CardReplySend>(held) : ValueTask.FromResult(Next);
         }
@@ -310,12 +314,13 @@ public sealed partial class CardReplyServiceTests : IDisposable
             var views = new LiveLaunch();
 
             // why: a card whose agent runs in a terminal never asks the workflow, so these two ports are never called
-            var targets = new CardReplyTargets(views, null!, reader, slice.Events, terminal);
             var wakes = new SqliteCardWakes(database);
             var files = new FakeLaunchFiles();
-            var replies = new ReplyToCardService(new OneCard(), targets, new CardReplySender(null!, terminal), records, slice.Callers, wakes, new CardReplyQueue(wakes, files, slice.Callers));
-            var delivery = new CardWakeDelivery(new CardWakePorts(wakes, new CardWakeHistory(ledger, slice.Events, new PassThroughScrubber(), slice.Held), new OneCard(), files, terminal), targets, new CardWakeTurns(), slice.Clock);
-            return new World(slice, ledger, terminal, targets, replies, new ReleaseCardReplyService(records, wakes, slice.Callers), wakes, files, delivery);
+            var targets = new CardReplyTargets(views, null!, reader, slice.Events, terminal, files);
+            var replies = new ReplyToCardService(new OneCard(), targets, new CardReplySender(null!, terminal), records, slice.Callers, wakes, new CardReplyQueue(wakes, files, slice.Callers, targets, new HidesOnePassword()));
+            var cards = new OneCard();
+            var delivery = new CardWakeDelivery(new CardWakePorts(wakes, new CardWakeHistory(ledger, slice.Events, new PassThroughScrubber(), slice.Held), cards, files, terminal), targets, new CardWakeTurns(), slice.Clock);
+            return new World(slice, ledger, terminal, targets, replies, new ReleaseCardReplyService(records, wakes, slice.Callers), wakes, files, delivery) { Views = views, Cards = cards };
         }
 
         public async Task<Result<ReplyToCardResponse>> Reply(string id, string text = Line, IReadOnlyList<string>? accepts = null)
@@ -330,10 +335,22 @@ public sealed partial class CardReplyServiceTests : IDisposable
         public async Task<int> Count(string type) => (await Ledger.ReadAfter(0, 1000, Token)).Value.Count(e => string.Equals(e.Envelope.Type, type, StringComparison.Ordinal));
     }
 
+    private sealed class HidesOnePassword : ITextScrubber
+    {
+        public string Scrub(string text) => text.Replace("hunter2", "[redacted]", StringComparison.Ordinal);
+    }
+
     private sealed class OneCard(string? session = null) : IBoardCards
     {
+        public BoardCardId? Broken { get; set; }
+
         public ValueTask<Result<BoardCardDetail?>> Get(BoardCardId card, CancellationToken cancellationToken)
         {
+            if (card == Broken)
+            {
+                return ValueTask.FromResult<Result<BoardCardDetail?>>(SindriErrors.CardNotFound.With("broken on purpose"));
+            }
+
             var row = new BoardCardRow(card, BoardId.From("brd-1"), "Todo", "Test", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 1, KnownInstants.Epoch);
             var link = new BoardCardLinkView("session", session ?? ("claude-code/" + LaunchSessionName.For(_launch)), KnownInstants.Epoch, From: null, Primary: false);
             var runs = "claude-code/" + LaunchSessionName.For(_runLaunch);
@@ -361,10 +378,13 @@ public sealed partial class CardReplyServiceTests : IDisposable
     /// <summary>Views that hold one live launch and no workflow run.</summary>
     private sealed class LiveLaunch : IViewReader
     {
+        /// <summary>When set, both launches report this session: one conversation, resumed.</summary>
+        public SessionId? Session { get; set; }
+
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
             where TRow : class
         {
-            TRow[] rows = [.. new[] { Row(_launch, sequence: 1), Row(_runLaunch, sequence: 2) }.OfType<TRow>()];
+            TRow[] rows = [.. new[] { Row(_launch, sequence: 1), Row(_runLaunch, sequence: 2) }.Select(r => r with { SessionId = Session }).OfType<TRow>()];
             return ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>(rows));
         }
 

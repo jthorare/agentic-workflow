@@ -259,6 +259,7 @@ public sealed class LauncherTests : IDisposable
         _ = await launcher.Stop(request.Launch, CancellationToken.None);
 
         Expect.True(!File.Exists(path));
+        Expect.True(new LaunchFileStore(Options).ReportsTurnEnds(request.Launch));   // an ended session can still be offered to wait for (issue 6030)
     }
 
     [Fact]
