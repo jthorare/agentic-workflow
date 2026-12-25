@@ -39,6 +39,11 @@ internal sealed partial class BoardHubViewModel
                 {
                     await ReadSessions(url, board, cancellationToken).ConfigureAwait(true);
                 }
+
+                if (HasWaitingReplies)
+                {
+                    await ReadWaiting(cancellationToken).ConfigureAwait(true);
+                }
             }
         }
         catch (OperationCanceledException)
