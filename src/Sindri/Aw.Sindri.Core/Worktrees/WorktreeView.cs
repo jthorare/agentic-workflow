@@ -25,4 +25,9 @@ public sealed record WorktreeView(
     WorktreeId? WorktreeId, string Path, string Repo, string Branch, string Strategy, bool Reclaimable, bool Tracked, bool Dirty, bool Merged, bool Missing, string Owner,
     string? BaseCommit = null, long? DiskBytes = null, string? PrState = null, string? Session = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool NotRead = false,
-    DateTimeOffset? RemovingSince = null);
+    DateTimeOffset? RemovingSince = null)
+{
+    /// <summary>Why the last cleanup pass left this worktree of an ended run (issue 6199), or null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Kept { get; init; }
+}

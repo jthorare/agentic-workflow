@@ -6,7 +6,7 @@ using Aw.Sindri.Ui.ViewModels.Queue;
 
 namespace Aw.Sindri.Ui.Tests.Queue;
 
-/// <summary>The Work table's one-line row (F3 spec work §1 and §8 slice 1): the id beside the title, the status word, and the stage in plain words with "Not started" when there is none.</summary>
+/// <summary>The Work table's one-line row (F3 spec work §1 and §8 slice 1): the id beside the title, the status word, and the stage in plain words with a blank cell until a step starts.</summary>
 [Lane(TestLane.Unit)]
 public sealed class QueueTableRowsTests
 {
@@ -27,11 +27,11 @@ public sealed class QueueTableRowsTests
     }
 
     [Fact]
-    public void No_step_reads_not_started()
+    public void No_step_leaves_stage_blank()
     {
         var row = Row(step: null);
 
-        Assert.Equal((Labels.NotStarted, false), (row.Stage, row.StageIsRaw));
+        Assert.Equal((string.Empty, false), (row.Stage, row.StageIsRaw));
     }
 
     [Fact]
