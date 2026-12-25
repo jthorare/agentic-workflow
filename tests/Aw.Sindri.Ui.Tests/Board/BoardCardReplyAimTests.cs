@@ -78,17 +78,74 @@ public sealed class BoardCardReplyAimTests
         Assert.Equal("agent-2", Assert.Single(_server.SentReplies).ExpectedTarget);
     }
 
-    private async Task<BoardHubViewModel> Typed(string target)
+    [Fact]
+    public async Task The_agent_a_card_showed_is_still_known_after_another_card_was_open()
+    {
+        var hub = await Typed("agent-1", "crd_other");
+        hub.ReplyDraft = string.Empty;
+        hub.SelectCard(hub.Columns[0].Cards[1]);
+        await Read(hub, "ready", "agent-9");
+        _server.CardReplies = new CardReplyDetailView(new CardReplyVersionView(4), [], new CardReplyStateView("busy", "terminal"));
+        hub.SelectCard(hub.Columns[0].Cards[0]);
+        await hub.LoadReplies(Token);
+        hub.ReplyDraft = "yes";
+        await Read(hub, "ready", "agent-2");
+        Assert.Equal(Another, hub.ReplyStatusText);
+
+        await hub.SendReply(Token);
+
+        Assert.Empty(_server.SentReplies);
+    }
+
+    [Fact]
+    public async Task A_question_with_choices_only_shows_no_warning_about_the_box_it_hides()
+    {
+        var hub = await Typed("agent-1");
+        _server.CardReplies = new CardReplyDetailView(new CardReplyVersionView(4), [], new CardReplyStateView("ready", "question", "tok", Question: "Approve?", Choices: ["approve", "reject"]));
+
+        await hub.LoadReplies(Token);
+
+        Assert.False(hub.ShowReplyInput);
+        Assert.Equal("Answers the run's question.", hub.ReplyStatusText);
+    }
+
+    [Fact]
+    public async Task The_ask_for_a_second_press_goes_when_the_agent_it_names_is_gone()
+    {
+        var hub = await Typed("agent-1");
+        await Read(hub, "ready", "agent-2");
+        await hub.SendReply(Token);
+        _server.CardReplies = new CardReplyDetailView(new CardReplyVersionView(4), [], new CardReplyStateView("unavailable", Reason: "No agent of this card is running."));
+
+        await hub.LoadReplies(Token);
+
+        Assert.Equal("No agent of this card is running.", hub.ReplyStatusText);
+    }
+
+    [Fact]
+    public async Task The_ask_for_a_second_press_goes_when_the_box_is_emptied()
+    {
+        var hub = await Typed("agent-1");
+        await Read(hub, "ready", "agent-2");
+        await hub.SendReply(Token);
+
+        hub.ReplyDraft = string.Empty;
+        hub.ReplyDraft = "no";
+
+        Assert.Equal(ToTerminal, hub.ReplyStatusText);
+    }
+
+    private async Task<BoardHubViewModel> Typed(string target, params string[] others)
     {
         var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
         _server.SeedBoards(new ComposedBoardView(
             new BoardRowView("brd_1", "Board", ["To Do"], Repo: null),
-            [BoardSamples.Card("crd_ask", "To Do", "Sign off the design")],
+            [BoardSamples.Card("crd_ask", "To Do", "Sign off the design"), .. others.Select(static id => BoardSamples.Card(id, "To Do", "Another card"))],
             [],
             LeftBehind: 0,
             BoardSamples.Github));
         await hub.Refresh(_url, Token);
-        hub.SelectCard(hub.Columns[0].Cards.Single());
+        hub.SelectCard(hub.Columns[0].Cards[0]);
         await Read(hub, "ready", target);
         hub.ReplyDraft = "yes";
         return hub;
