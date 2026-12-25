@@ -43,6 +43,12 @@ public static partial class SindriErrors
     /// <summary>SND-MATE-013: the receipts of the messages to the Mate can't be read or saved, so nothing was typed; they are never reset (issue 5668).</summary>
     public static readonly ErrorDefinition MateReceiptsInvalid = new("SND-MATE-013", ErrorKind.Unavailable, "The Mate's message receipts can't be used");
 
+    /// <summary>SND-MATE-014: no question to the Mate has that id (issue 6109).</summary>
+    public static readonly ErrorDefinition MateAskNotFound = new("SND-MATE-014", ErrorKind.NotFound, "No such question to the Mate");
+
+    /// <summary>SND-MATE-015: the question id was reused for another card or question, is too old, or was already answered with another text (issue 6109).</summary>
+    public static readonly ErrorDefinition MateAskRefused = new("SND-MATE-015", ErrorKind.Conflict, "This question to the Mate can't be used or answered");
+
     private static ErrorDefinition[] EveryMate() => [MateNotRunning, MateStartFailed, MateForwarderDown, MateScanFailed, MateWatchBusy, MateCursorRefused, MateProgressInvalid, MateStandingUnknown,
-        MateChatUnavailable, MateConversationChanged, MateAsking, MateMessageRefused, MateReceiptsInvalid];
+        MateChatUnavailable, MateConversationChanged, MateAsking, MateMessageRefused, MateReceiptsInvalid, MateAskNotFound, MateAskRefused];
 }
