@@ -36,6 +36,11 @@
   <!-- ink: primary text -->
   <Color x:Key="Color.Ink">#f7f8f8</Color>
   <SolidColorBrush x:Key="Brush.Ink" Color="{StaticResource Color.Ink}" />
+  <!-- terminal: the live pane is dark in both looks, since what an agent prints is coloured for a dark screen (#6112) -->
+  <Color x:Key="Color.Terminal.Canvas">#08090a</Color>
+  <SolidColorBrush x:Key="Brush.Terminal.Canvas" Color="{StaticResource Color.Terminal.Canvas}" />
+  <Color x:Key="Color.Terminal.Ink">#f7f8f8</Color>
+  <SolidColorBrush x:Key="Brush.Terminal.Ink" Color="{StaticResource Color.Terminal.Ink}" />
   <!-- ink-muted: secondary text, empty sentences -->
   <Color x:Key="Color.InkMuted">#d0d6e0</Color>
   <SolidColorBrush x:Key="Brush.InkMuted" Color="{StaticResource Color.InkMuted}" />

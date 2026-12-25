@@ -62,7 +62,7 @@
       <Setter Property="Margin" Value="12" />
     </Style>
   </UserControl.Styles>
-  <Border x:Name="PaneFrame" Classes="frame" Classes.accent="{Binding IsPaneAccented}" Background="{DynamicResource Brush.Canvas}" ClipToBounds="True">
+  <Border x:Name="PaneFrame" Classes="frame" Classes.accent="{Binding IsPaneAccented}" Background="{DynamicResource Brush.Terminal.Canvas}" ClipToBounds="True">
     <Grid RowDefinitions="Auto,*">
       <!-- A Rex block Sindri may not type into (not a live agent block): sits in its own row above the screen so it never covers row 0 (#5452). -->
       <Border x:Name="ReadOnlyStrip" Grid.Row="0" IsVisible="{Binding IsReadOnly}" Padding="12,6"

@@ -21,6 +21,11 @@
   <Color x:Key="Color.Outline">#5d626e</Color>
   <Color x:Key="Color.Ink">#141518</Color>
   <SolidColorBrush x:Key="Brush.Ink" Color="{StaticResource Color.Ink}" />
+  <!-- terminal: the live pane is dark in both looks, since what an agent prints is coloured for a dark screen (#6112) -->
+  <Color x:Key="Color.Terminal.Canvas">#08090a</Color>
+  <SolidColorBrush x:Key="Brush.Terminal.Canvas" Color="{StaticResource Color.Terminal.Canvas}" />
+  <Color x:Key="Color.Terminal.Ink">#f7f8f8</Color>
+  <SolidColorBrush x:Key="Brush.Terminal.Ink" Color="{StaticResource Color.Terminal.Ink}" />
   <Color x:Key="Color.InkMuted">#3d414a</Color>
   <SolidColorBrush x:Key="Brush.InkMuted" Color="{StaticResource Color.InkMuted}" />
   <Color x:Key="Color.InkSubtle">#555a66</Color>
