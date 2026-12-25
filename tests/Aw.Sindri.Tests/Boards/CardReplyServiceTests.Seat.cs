@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
@@ -70,7 +71,7 @@ public sealed partial class CardReplyServiceTests
         Assert.True(typo.IsError);
     }
 
-    private static async Task<Aw.Kernel.Result<CardAgentSeat>> Seat(World w, bool live = true) =>
+    private static async Task<Result<CardAgentSeat>> Seat(World w, bool live = true) =>
         await new GetCardAgentService(new OneCard(), Seats(w, live)).Handle(new GetCardAgentRequest(_card.Value), Token);
 
     // why: a card with no agent never reaches the run store, the ledger or the event factory
