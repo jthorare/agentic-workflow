@@ -6,7 +6,7 @@ internal sealed partial class BoardCardViewModel
     /// <summary>True when the card draws a PR: an open one with its state, or a linked one Sindri has no state for.</summary>
     public bool ShowsPr => HasPr || PrimaryPr.Length > 0;
 
-    /// <summary>"PR state unknown" for a linked PR with no state; empty otherwise, and on a done card, which already reads as merged.</summary>
+    /// <summary>"PR state unknown" for a linked PR with no state; empty otherwise, and on a done card, whose "Merged" step says it.</summary>
     public string PrStateNote => ShowsPr && !HasPr && !IsDoneColumn ? Labels.BoardPrStateUnknown : string.Empty;
 
     /// <summary>True when there is a note about the PR's state.</summary>

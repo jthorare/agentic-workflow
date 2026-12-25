@@ -117,6 +117,7 @@ internal sealed partial class BoardCardViewModel
         PrimaryQuickAction = BoardCardQuickActionResolver.ResolvePrimary(this, _quickActionContext);
         QuickActionMenuItems = BoardCardQuickActionResolver.ResolveMenu(this, _quickActionContext);
         RaiseQuickActionChanged();
+        RefreshAdvance();
     }
 
     /// <summary>Runs the card's resolved primary Quick Action; guarded against double-submit and Hands-off automation blocks.</summary>
@@ -127,7 +128,7 @@ internal sealed partial class BoardCardViewModel
             ? ExecuteQuickActionAsync(action, cancellationToken)
             : Task.CompletedTask;
 
-    /// <summary>Executes one Quick Action (primary or menu item), updating in-flight state and inline feedback or error.</summary>
+    /// <summary>Executes one Quick Action (primary or menu item), updating in-flight state and inline feedback or error. A move into a done column may ask first.</summary>
     /// <param name="action">The action to execute.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>A task that completes when the action finishes.</returns>
@@ -139,6 +140,15 @@ internal sealed partial class BoardCardViewModel
             return;
         }
 
+        if (action.Kind != BoardCardQuickActionKind.MoveToColumn || !AsksBeforeAdvance(action.TargetColumn))
+        {
+            await RunQuickActionAsync(action, cancellationToken).ConfigureAwait(true);
+        }
+    }
+
+    private async Task RunQuickActionAsync(BoardCardQuickAction action, CancellationToken cancellationToken)
+    {
+        KeepColumn();
         _runningQuickAction = true;
         IsRunningQuickAction = true;
         NoteText = string.Empty;

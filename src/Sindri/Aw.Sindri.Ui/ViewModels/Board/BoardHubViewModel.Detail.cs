@@ -290,6 +290,7 @@ internal sealed partial class BoardHubViewModel
     /// <returns>True when Escape closed something on the board.</returns>
     internal bool HandleEscape()
     {
+        if (_cards.Values.FirstOrDefault(static c => c.IsAskingAdvance) is { } asking) { asking.KeepColumn(); return true; }
         if (HasPeek) { ClosePeek(); return true; }
         if (HasSelectedCard) { CloseDetail(); return true; }
         if (IsSettingsOpen) { CloseSettings(); return true; }
