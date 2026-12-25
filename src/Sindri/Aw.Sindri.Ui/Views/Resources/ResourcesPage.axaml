@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
              xmlns:rs="using:Aw.Sindri.Ui.ViewModels.Resources"
              x:Class="Aw.Sindri.Ui.Views.Resources.ResourcesPage"
              x:DataType="rs:ResourcesPageViewModel">
@@ -27,7 +28,7 @@
           <Border AutomationProperties.Name="{Binding FailedText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
             <TextBlock Classes="caption quiet" Text="{Binding FailedText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
           </Border>
-          <Button x:Name="ResourcesRetry" Content="{Binding RetryText}" Click="OnRetry" HorizontalAlignment="Left" AutomationProperties.Name="{Binding RetryText}" />
+          <Button x:Name="ResourcesRetry" Classes="plain" Content="{Binding RetryText}" Click="OnRetry" HorizontalAlignment="Left" AutomationProperties.Name="{Binding RetryText}" />
         </StackPanel>
         <Border x:Name="ResourcesEmptyName" Margin="16,8" IsVisible="{Binding IsEmpty}" AutomationProperties.Name="{Binding EmptyText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
           <TextBlock Classes="caption quiet" Text="{Binding EmptyText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
@@ -39,7 +40,7 @@
               <Border x:Name="ResourceFrame" Classes="item-row" Padding="16,8" AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
                 <StackPanel Spacing="8">
                   <DockPanel LastChildFill="True">
-                    <Button x:Name="ResourcePurge" DockPanel.Dock="Right" Content="{Binding PurgeText}" IsVisible="{Binding ShowActions}" Click="OnPurge" AutomationProperties.Name="{Binding PurgeName}" />
+                    <Button x:Name="ResourcePurge" Classes="plain" DockPanel.Dock="Right" Content="{Binding PurgeText}" IsVisible="{Binding ShowActions}" Click="OnPurge" AutomationProperties.Name="{Binding PurgeName}" />
                     <TextBlock x:Name="ResourceSize" DockPanel.Dock="Right" Classes="caption subtle" Text="{Binding SizeLine}" Margin="8,0" VerticalAlignment="Center" />
                     <StackPanel Spacing="2">
                       <TextBlock x:Name="ResourceOwner" Classes="body-strong" Text="{Binding OwnerText}" />
@@ -54,8 +55,8 @@
                     <Border AutomationProperties.Name="{Binding ConfirmText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
                       <TextBlock x:Name="ResourceConfirmText" Classes="body" Text="{Binding ConfirmText}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                     </Border>
-                    <Button x:Name="ResourcePurgeConfirm" Content="{Binding ConfirmButtonText}" Click="OnConfirm" AutomationProperties.Name="{Binding ConfirmName}" />
-                    <Button x:Name="ResourcePurgeKeep" Content="{Binding KeepText}" Click="OnKeep" AutomationProperties.Name="{Binding KeepName}" />
+                    <controls:BusyButton x:Name="ResourcePurgeConfirm" Classes="main danger" Content="{Binding ConfirmButtonText}" IsBusy="{Binding IsPurging}" Click="OnConfirm" AutomationProperties.Name="{Binding ConfirmName}" />
+                    <Button x:Name="ResourcePurgeKeep" Classes="plain" Content="{Binding KeepText}" IsEnabled="{Binding !IsPurging}" Click="OnKeep" AutomationProperties.Name="{Binding KeepName}" />
                   </StackPanel>
                 </StackPanel>
               </Border>

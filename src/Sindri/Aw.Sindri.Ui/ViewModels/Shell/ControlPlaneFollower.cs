@@ -41,7 +41,7 @@ internal sealed partial class ControlPlaneFollower(IEndpointRecordSource records
             {
                 try
                 {
-                    await Task.Delay(HealthViewModel.RetryEvery, clock, cancellationToken).ConfigureAwait(true);
+                    await health.NextLook(cancellationToken).ConfigureAwait(true);
                 }
                 catch (OperationCanceledException)
                 {

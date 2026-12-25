@@ -10,6 +10,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Infrastructure;
+using Aw.Sindri.Infrastructure.Boards;
 using Aw.Sindri.Infrastructure.Ledger;
 using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Testing;
@@ -109,7 +110,7 @@ public sealed class CardReplyQuestionTests : IDisposable
             var answerer = new FakeGraphRunAnswerer();
             var delivery = new QuestionDelivery(runs, new QuestionAsks(views, reader, slice.Events), new AnswerRoutes(answerer, new NoCardReplies()), ledger, slice.Held, slice.Events, new PassThroughScrubber());
             var targets = new CardReplyTargets(views, runs, reader, slice.Events, terminal);
-            var replies = new ReplyToCardService(new OneCard(), targets, new CardReplySender(delivery, terminal), new CardReplyRecords(store, reader, slice.Held), slice.Callers);
+            var replies = new ReplyToCardService(new OneCard(), targets, new CardReplySender(delivery, terminal), new CardReplyRecords(store, reader, slice.Held), slice.Callers, new SqliteCardWakes(database));
             var detail = (await new OneCard().Get(_card, Token)).Value!;   // why: the stub always has the card
             return new World(slice, targets, replies, answerer, detail);
         }

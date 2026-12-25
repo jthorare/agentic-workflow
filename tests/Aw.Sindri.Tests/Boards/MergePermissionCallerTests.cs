@@ -2,6 +2,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Host.Catalog;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -10,6 +11,12 @@ namespace Aw.Sindri.Tests.Boards;
 public sealed class MergePermissionCallerTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("SetBoardMergePermission")]
+    [InlineData("SetCardMergePermission")]
+    public void The_command_list_names_only_the_owner_for_a_permission(string action) =>
+        Assert.Equal(["human+terminal", "human"], Authorization.CallersFor(BoardRows.All.Single(r => string.Equals(r.Action.Value, action, StringComparison.Ordinal))));
 
     [Theory, Trait("Lane", "unit")]
     [InlineData("session")]

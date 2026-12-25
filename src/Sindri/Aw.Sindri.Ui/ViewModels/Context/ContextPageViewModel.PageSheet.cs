@@ -17,6 +17,9 @@ internal sealed partial class ContextPageViewModel
     /// <summary>Raised when the sheet opens or goes: the shell mounts it in its one sheet, or lets it go.</summary>
     internal event EventHandler? PageSheetChanged;
 
+    /// <summary>Asked before a sheet is made: true when the shell's sheet holds typed text and stays, so none is made.</summary>
+    internal Func<bool> KeepsTypedSheet { get; set; } = static () => false;
+
     // Called once the page's parts exist: both sections write through the same port and open the sheet from their buttons.
     private void InitPageSheet()
     {
@@ -31,7 +34,7 @@ internal sealed partial class ContextPageViewModel
     // The sheet reads its page and the profile, fills, and goes away when it is saved or closed; a saved page makes the section read again.
     private void OpenPageSheet(PagesSectionViewModel section, string? key, string? concept, Func<Task> reread)
     {
-        if (Ports.Pages is not { } writes)
+        if (Ports.Pages is not { } writes || KeepsTypedSheet())
         {
             return;
         }

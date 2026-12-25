@@ -2,7 +2,7 @@ namespace Aw.Sindri.Ui.ViewModels.Context.Concepts;
 
 /// <summary>The Add several sheet's Esc (concept pins spec §3.6 "Keyboard"): ask before a pasted list or an edit is thrown away.</summary>
 #pragma warning disable MA0182 // Q7b: the shell sheet mounts it
-internal sealed partial class PinSeveralViewModel
+internal sealed partial class PinSeveralViewModel : ITypedSheet
 {
     /// <summary>Asking to discard puts focus on Keep editing: the view moves it.</summary>
     internal event EventHandler? KeepEditingFocusRequested;
@@ -53,5 +53,15 @@ internal sealed partial class PinSeveralViewModel
 
     /// <summary>Goes back to the list from the discard question.</summary>
     internal void KeepEditing() => IsConfirmingDiscard = false;
+
+    bool ITypedSheet.HoldsTypedText => IsDirty;
+
+    void ITypedSheet.AskToDiscard()
+    {
+        if (!IsConfirmingDiscard)
+        {
+            _ = Escape();
+        }
+    }
 }
 #pragma warning restore MA0182

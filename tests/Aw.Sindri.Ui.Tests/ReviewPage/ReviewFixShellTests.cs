@@ -72,4 +72,34 @@ public sealed class ReviewFixShellTests
 
         Assert.Equal("Send as fix task", shell.SheetTitle);
     }, Token);
+
+    [Fact]
+    public Task Asking_again_about_a_finding_keeps_what_was_typed_for_it() => UiThread.Run(async () =>
+    {
+        const string Typed = "Only the last job is missing.";
+        var shell = await OnPage();
+        shell.ReviewPage.RequestCheckFix("ci-ui");
+        shell.ReviewFix.Text = Typed;
+
+        shell.ReviewPage.RequestCheckFix("ci-ui");
+
+        Assert.Equal((true, Typed), (shell.IsSheetOpen, shell.ReviewFix.Text));
+    }, Token);
+
+    // why: a sheet that starts over during a send drops the answer and lets a second item and PR thread be made
+    [Fact]
+    public Task Asking_again_while_the_send_runs_does_not_arm_Send_again() => UiThread.Run(async () =>
+    {
+        var shell = await OnPage();
+        shell.ReviewPage.RequestCheckFix("ci-ui");
+        _server.ReviewFixGate = new TaskCompletionSource();
+        var send = shell.ReviewFix.Send(Token);
+
+        shell.ReviewPage.RequestCheckFix("ci-ui");
+        var during = (shell.ReviewFix.IsSending, shell.ReviewFix.CanSend);
+        _server.ReviewFixGate.SetResult();
+        await send;
+
+        Assert.Equal((true, false), during);
+    }, Token);
 }

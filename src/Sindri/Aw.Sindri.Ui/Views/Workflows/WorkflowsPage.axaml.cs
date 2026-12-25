@@ -16,6 +16,8 @@ internal sealed partial class WorkflowsPage : UserControl
     {
         InitializeComponent();
         WatchListWidth();
+        // why: on the way down, because the JSON box and the card picker both take Enter for themselves
+        RunInputForm.AddHandler(KeyDownEvent, OnRunInputStartKey, RoutingStrategies.Tunnel);
     }
 
     /// <inheritdoc/>

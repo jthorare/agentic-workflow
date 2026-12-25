@@ -121,4 +121,7 @@ internal static partial class Labels
     /// <param name="problems">What the status names as wrong, in words.</param>
     /// <returns>The sentence.</returns>
     internal static string NeedsALook(string problems) => "Something needs a look: " + problems + ".";
+
+    /// <summary>Said when another sheet was asked for while this one holds typed text.</summary>
+    internal const string SheetHoldsText = "This sheet holds typed text. Finish it or close it first.";
 }
