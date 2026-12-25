@@ -484,17 +484,4 @@ public sealed class BoardCardQuickActionTests
         Assert.Null(drafts.PrimaryQuickAction);
         Assert.DoesNotContain(drafts.QuickActionMenuItems, static a => a.Kind == BoardCardQuickActionKind.MoveToColumn);
     }
-
-    [Fact]
-    public async Task StartCard_advances_Backlog_to_To_Do_ordinally_never_skipping_to_In_Progress()
-    {
-        var hub = await OpenBoard(
-            SixColumnBoard(BoardSamples.Card("crd_backlog", "Backlog", "Ordinal start test", issue: "SIN-200")));
-        var card = hub.Columns[0].Cards.Single();
-
-        await card.Start(Token);
-
-        Assert.Contains("move-card crd_backlog|To Do", _server.BoardCallLog, StringComparer.Ordinal);
-        Assert.Equal("To Do", card.Column);
-    }
 }

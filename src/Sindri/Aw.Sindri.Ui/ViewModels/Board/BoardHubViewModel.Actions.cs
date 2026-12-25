@@ -4,7 +4,7 @@ using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
-/// <summary>The top line's counts, live search filter, and card mutations (<see cref="BoardHubViewModel"/>, continued): inline "+ Add card", move column, live Hands-off toggle, and Start card.</summary>
+/// <summary>The top line's counts, live search filter, and card mutations (<see cref="BoardHubViewModel"/>, continued): inline "+ Add card", move column, and live Hands-off toggle.</summary>
 internal sealed partial class BoardHubViewModel
 {
     /// <summary>Live search query typed into the top line's Filter box; filters every column immediately.</summary>
@@ -126,44 +126,6 @@ internal sealed partial class BoardHubViewModel
         _cards[(0, id)] = card;
         column.Show([.. column.All, card], FiltersLeftBehind, FilterQuery);
         RecomputeStripMetrics();
-    }
-
-    private async Task<Error?> StartCardAsync(BoardCardViewModel card, CancellationToken cancellationToken)
-    {
-        if (_url is not { } url)
-        {
-            return null;
-        }
-
-        try
-        {
-            // Board.Repo is a GitHub owner/name slug (not a local profile RepoName) and IssueKey is a short key (not a RecordKey);
-            // keep the issue key in the item body so POST /sindri/items accepts every card without HTTP 400 validation failure.
-            var body = card.HasIssue
-                ? (card.HasNotes ? $"[{card.IssueKey}] {card.Notes}" : $"[{card.IssueKey}]")
-                : (card.HasNotes ? card.Notes : null);
-            var created = await _api.CreateItem(
-                url,
-                new CreateItemRequest(card.Title, Repo: null, Body: body, Link: null),
-                cancellationToken).ConfigureAwait(true);
-            if (created.IsError)
-            {
-                return created.Error;
-            }
-
-            card.FinishStarting();
-            if (NextColumnKey(card.Column) is { } nextColumn)
-            {
-                return await MoveCardAsync(card, nextColumn, cancellationToken).ConfigureAwait(true);
-            }
-
-            return null;
-        }
-        finally
-        {
-            card.FinishStarting();
-            RecomputeStripMetrics();
-        }
     }
 
     private void ApplyFilters()
