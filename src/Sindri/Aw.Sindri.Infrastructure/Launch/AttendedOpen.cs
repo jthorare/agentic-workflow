@@ -29,7 +29,7 @@ internal static class AttendedOpen
             : RunNamespace(request.Launch);
     }
 
-    /// <summary>The branch its worktree is made on, inside <see cref="RunNamespace"/> so the session can commit on it.</summary>
+    /// <summary>The branch its worktree is made on, inside <see cref="RunNamespace(LaunchId)"/> so the session can commit on it.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>The branch name.</returns>
     public static string Branch(LaunchId launch) => RunNamespace(launch) + "/work";

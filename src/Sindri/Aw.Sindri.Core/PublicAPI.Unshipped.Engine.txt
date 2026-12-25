@@ -187,8 +187,8 @@ static Aw.Sindri.Core.Connections.GitHubHosts.IsGitHubCom(string? host) -> bool
 Aw.Sindri.Core.Worktrees.WorktreeAccess.Repos(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<(string! Name, string! Root)>!>
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.HalfMade(string! path) -> string?
 Aw.Sindri.Core.Launch.LaunchFolders
-static Aw.Sindri.Core.Launch.LaunchFolders.Of(string! repoPath, Aw.Sindri.Core.Ids.LaunchId launch, string? recorded, bool sandboxed) -> string!
-static Aw.Sindri.Core.Launch.LaunchFolders.Opened(string! repoPath, Aw.Sindri.Core.Ids.LaunchId launch) -> string!
+static Aw.Sindri.Core.Launch.LaunchFolders.Of(string! repoPath, Aw.Sindri.Core.Launch.LaunchId launch, string? recorded, bool sandboxed) -> string!
+static Aw.Sindri.Core.Launch.LaunchFolders.Opened(string! repoPath, Aw.Sindri.Core.Launch.LaunchId launch) -> string!
 Aw.Sindri.Core.Events.LaunchStarted.Folder.get -> string?
 Aw.Sindri.Core.Events.LaunchStarted.Folder.init -> void
 Aw.Sindri.Core.Launches.LaunchRow.Folder.get -> string?
