@@ -47,13 +47,12 @@ public sealed class RecommendedOptionTests
     [Fact]
     public void The_mapper_marks_the_option_the_decision_recommends()
     {
-        var served = AwJson.Deserialize<DecisionList>(Encoding.UTF8.GetBytes(GoldenFiles.Api("decisions", "pending")), SindriApiClient.Json).Value;
-        var decision = served.Decisions[0] with { Recommended = served.Decisions[0].Options[1].Id };
         var list = AwJson.Deserialize<NeedsYouList>(Encoding.UTF8.GetBytes(GoldenFiles.Api("needs-you", "fixture")), SindriApiClient.Json).Value;
         var catalog = AwJson.Deserialize<CommandList>(Encoding.UTF8.GetBytes(GoldenFiles.Api("commands", "catalog")), SindriApiClient.Json).Value;
-        var row = list.Rows[0] with { Subject = list.Rows[0].Subject! with { Id = decision.Id } };
+        var decision = list.Rows[0].Decision!; // why: the golden's first row is a decision
+        var row = list.Rows[0] with { Decision = decision with { Recommended = decision.Options[1].Id } };
 
-        var feed = NeedsYouMapper.Map(list with { Rows = [row] }, catalog, served with { Decisions = [decision] }, new HomeCounts(0, 0, 0));
+        var feed = NeedsYouMapper.Map(list with { Rows = [row] }, catalog, new HomeCounts(0, 0, 0));
 
         Assert.Equal([false, true], feed.Rows[0].Actions.Select(a => a.Recommended));
     }

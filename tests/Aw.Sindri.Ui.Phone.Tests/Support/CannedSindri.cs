@@ -25,6 +25,9 @@ internal sealed class CannedSindri : HttpMessageHandler
     /// <summary>A route whose answer is never finished, as an event stream that stays open after what it has said.</summary>
     internal HashSet<string> Open { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>A route's ETag: asked again with it, the route answers 304 and nothing else, as Sindri does (#2789).</summary>
+    internal Dictionary<string, string> Tags { get; } = new(StringComparer.Ordinal);
+
     /// <summary>Holds the next call of a route until the returned source is set.</summary>
     internal TaskCompletionSource Hold(string route) => _holds[route] = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -60,11 +63,24 @@ internal sealed class CannedSindri : HttpMessageHandler
         }
 
         return there
-            ? new HttpResponseMessage(answer.Status)
+            ? Tagged(request, route, new HttpResponseMessage(answer.Status)
             {
                 Content = Open.Contains(route) ? new StreamContent(new Unfinished(Encoding.UTF8.GetBytes(answer.Body))) : new StringContent(answer.Body, Encoding.UTF8, "application/json"),
-            }
+            })
             : throw new HttpRequestException("the connection dropped");
+    }
+
+    private HttpResponseMessage Tagged(HttpRequestMessage request, string route, HttpResponseMessage answer)
+    {
+        if (!Tags.TryGetValue(route, out var tag))
+        {
+            return answer;
+        }
+
+        var unchanged = request.Headers.TryGetValues("If-None-Match", out var held) && held.Contains(tag, StringComparer.Ordinal);
+        var tagged = unchanged ? new HttpResponseMessage(HttpStatusCode.NotModified) : answer;
+        _ = tagged.Headers.TryAddWithoutValidation("ETag", tag);
+        return tagged;
     }
 
     // Gives its bytes, then nothing more until the reader gives up.

@@ -19,7 +19,7 @@ public sealed class NeedsYouRetiredRowsTests
         var body = "{\"rows\":[" + string.Join(',', rows) + "],\"empty\":null,\"asOf\":{\"cursor\":1,\"ledgerHead\":1,\"projectedAt\":null,\"rebuilding\":false,\"stalled\":false}}";
         var list = AwJson.Deserialize<NeedsYouList>(Encoding.UTF8.GetBytes(body), SindriApiClient.Json).Value;
         var catalog = AwJson.Deserialize<CommandList>(Encoding.UTF8.GetBytes(GoldenFiles.Api("commands", "catalog")), SindriApiClient.Json).Value;
-        return NeedsYouMapper.Map(list, catalog, decisions: null, new HomeCounts(0, 0, 0));
+        return NeedsYouMapper.Map(list, catalog, new HomeCounts(0, 0, 0));
     }
 
     [Fact]

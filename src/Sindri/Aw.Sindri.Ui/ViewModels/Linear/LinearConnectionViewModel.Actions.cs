@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Linear;
 
 namespace Aw.Sindri.Ui.ViewModels.Linear;
@@ -11,7 +12,7 @@ internal sealed partial class LinearConnectionViewModel
     /// <returns>A task that completes when the answer is shown.</returns>
     internal async Task ListTeams(CancellationToken cancellationToken)
     {
-        if (!CanListTeams || _url() is not { } url)
+        if (!CanListTeams || Address(write: false) is not { } url)
         {
             return;
         }
@@ -66,7 +67,7 @@ internal sealed partial class LinearConnectionViewModel
     /// <returns>A task that completes when the answer is shown.</returns>
     internal async Task CheckWrite(CancellationToken cancellationToken)
     {
-        if (!CanCheckWrite || _url() is not { } url)
+        if (!CanCheckWrite || Address(write: true) is not { } url)
         {
             return;
         }
@@ -153,6 +154,19 @@ internal sealed partial class LinearConnectionViewModel
 
         _replacingWrite = false;
         await Settled(url, cancellationToken).ConfigureAwait(true);
+    }
+
+    // Where a click goes. With no address Sindri was never there, and the click says so.
+    private Uri? Address(bool write)
+    {
+        if (_url() is { } url)
+        {
+            return url;
+        }
+
+        _error = ErrorOf(SindriUiErrors.NotRunning.With("Sindri is not running"), write);
+        Changed();
+        return null;
     }
 
     // One save of a key: the key is dropped from the box as it goes, and kept nowhere. Null when Sindri refused it (the refusal is shown, nothing was stored).
