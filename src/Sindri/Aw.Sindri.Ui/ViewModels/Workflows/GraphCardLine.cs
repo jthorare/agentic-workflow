@@ -129,7 +129,7 @@ internal static class GraphCardLine
         }
 
         var lines = code.Split('\n').Count(l => l.Trim().Length > 0);
-        return string.Create(CultureInfo.InvariantCulture, $"JavaScript · {lines} {(lines == 1 ? "line" : "lines")}");
+        return string.Create(CultureInfo.InvariantCulture, $"C# · {lines} {(lines == 1 ? "line" : "lines")}");
     }
 
     private static string? Wait(JsonElement config) =>
