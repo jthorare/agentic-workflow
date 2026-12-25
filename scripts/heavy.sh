@@ -37,6 +37,8 @@
 #      standing back once AW_HEAVY_FIFO_MAX_DEFER seconds (default 1800; 0 turns the order off) have passed since its first
 #      stand-back, in any pool.
 #   The job runs in its own systemd user scope (OOMPolicy=continue) when systemd-run works, so an OOM kill ends the job only.
+#   It also runs in its own process group. The slot is given back only when that group is empty: what the job leaves
+#   running in it gets TERM, 5 s of grace and KILL (#6280). Start a process that must outlive the job with setsid.
 #   Test switches (scratch suites only): AW_HEAVY_TEST_PATH (a stub dir put first on PATH), AW_HEAVY_TEST_CGROUP (a file read for
 #   /proc/self/cgroup) and AW_HEAVY_TEST_PS_START=1 (start tokens through `ps -o lstart=`, the path without /proc, #3859).
 set -u
@@ -190,7 +192,7 @@ mkdir -p "$LOCKS/heavy-session" "$LOCKS/heavy-wait" "$(dirname "$LOCK")"
 # leaves one; the dead-holder reclaim below does not touch these). Written atomically on the first pass without a slot,
 # rewritten when the wait moves from the session lock to the box-wide or light one, removed once a slot is taken, on the lock
 # timeout and in both traps. A job that gets its slots at once writes none. A write failure never delays the job.
-WAITFILE="$LOCKS/heavy-wait/$$"; WAIT_SINCE=""; MY_START=""
+WAITFILE="$LOCKS/heavy-wait/$$"; WAIT_SINCE=""; WAIT_EPOCH=""; MY_START=""
 # pid_start <pid>: set START to the process start token of <pid>, empty when it can't be read. Linux: field 22 of
 # /proc/<pid>/stat (clock ticks since boot), read with builtins after the last ")" because the command name may hold spaces or
 # brackets. Without /proc (macOS): `ps -o lstart=`, its words joined by _. A pid that a new process took has another token.
@@ -210,10 +212,20 @@ pid_start() {
 }
 json_str() { local s="$1"; s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; s="${s//$'\n'/\\n}"; s="${s//$'\r'/\\r}"; s="${s//$'\t'/\\t}"; printf '"%s"' "$s"; }
 rm_wait() { rm -f "$WAITFILE" 2>/dev/null; return 0; }
+# A wait that ended goes to <locks>/heavy-waited.log as "<since> <until> <cwd>" (epoch seconds): Sindri gives a step's time
+# limit that time back (#6323). Lines older than two days, and lines that are not that, are dropped on each write.
+note_waited() {
+  [ -n "$WAIT_EPOCH" ] || return 0
+  local now log="$LOCKS/heavy-waited.log"
+  now="$(date +%s)"
+  { { awk -v cut="$((now - 172800))" '$1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ && $2 + 0 >= cut + 0' "$log" 2>/dev/null; printf '%s %s %s\n' "$WAIT_EPOCH" "$now" "$PWD"; } > "$log.tmp.$$" && mv -f "$log.tmp.$$" "$log"; } 2>/dev/null || true
+  WAIT_EPOCH=""
+}
 # write_wait <label> <argv...>
 write_wait() {
   local label="$1" a first=1 argv="" meta="" own; shift
   [ -n "$WAIT_SINCE" ] || WAIT_SINCE="$(date -u +%FT%TZ)"
+  [ -n "$WAIT_EPOCH" ] || WAIT_EPOCH="$(date +%s)"
   [ -n "$MY_START" ] || { pid_start "$$"; MY_START="$START"; }
   [ "$PRIORITY" = meta ] && meta=',"meta":1'
   case $label in session) own=$SESSION_SLOTS ;; light) own=$LIGHT_GIVEN ;; *) own=$GIVEN_SLOTS ;; esac
@@ -221,11 +233,10 @@ write_wait() {
   { printf '{"pid":%s,"session":%s,"lock":"%s","since":"%s","start":"%s","slots":%s,"argv":[%s],"cwd":%s,"fifo":1%s}\n' \
       "$$" "$session" "$label" "$WAIT_SINCE" "$MY_START" "$((10#$own))" "$argv" "$(json_str "$PWD")" "$meta" > "$WAITFILE.tmp.$$" && mv -f "$WAITFILE.tmp.$$" "$WAITFILE"; } 2>/dev/null || true
 }
-HELD=(); reason=""
+HELD=()
 release() {
   local held=("${HELD[@]+"${HELD[@]}"}") d
   HELD=()
-  if [ -n "$reason" ]; then rm -f "$reason" 2>/dev/null; reason=""; fi
   rm_wait
   rm -f "$WAITFILE.tmp.$$" 2>/dev/null
   for d in "${held[@]+"${held[@]}"}"; do
@@ -235,41 +246,47 @@ release() {
   done
 }
 trap release EXIT
-job=""; dog=""
+job=""; dog=""; reaped=""
 # signal_job <SIG>: the job's process group, or its pid while the group doesn't exist yet (setsid or perl hasn't made it, #2799).
-signal_job() { kill "-$1" -- "-$job" 2>/dev/null || kill "-$1" "$job" 2>/dev/null; }
+# Once the wrapper has reaped the job's own process (reaped=1), only the group counts: the pid's number may be another process's.
+signal_job() { kill "-$1" -- "-$job" 2>/dev/null || { [ -z "$reaped" ] && kill "-$1" "$job" 2>/dev/null; }; }
 # job_alive: the group (test hosts outlive the job's own pid) or the pid (no group yet) is still there.
-job_alive() { kill -0 -- "-$job" 2>/dev/null || kill -0 "$job" 2>/dev/null; }
+job_alive() { kill -0 -- "-$job" 2>/dev/null || { [ -z "$reaped" ] && kill -0 "$job" 2>/dev/null; }; }
 job_reap_if_zombie() {
+  [ -z "$reaped" ] || return 0
   case "$(ps -o stat= -p "$job" 2>/dev/null | tr -d ' ')" in
     Z*) wait "$job" 2>/dev/null || true ;;
   esac
+}
+# end_group: TERM to the job's group, up to 5 s of grace, then KILL and up to 2 s for it to go.
+end_group() {
+  local i
+  signal_job TERM
+  for i in $(seq 1 50); do
+    job_reap_if_zombie
+    job_alive || return 0
+    sleep 0.1
+  done
+  signal_job KILL
+  for i in $(seq 1 20); do
+    job_reap_if_zombie
+    job_alive || return 0
+    sleep 0.1
+  done
+  return 0
 }
 stop_job() {
   if [ -n "$dog" ]; then
     # No wait for it (#6285): a unit's stop TERMs the watchdog too, and `wait` on one this trap finds already reaped can
     # block until the job ends, so the job never got its signal. This wrapper exits below, so nothing needs the reap.
-    kill "$dog" 2>/dev/null || true
+    # KILL, because a watchdog that fired no longer obeys TERM (#6280); the lines below end the job in its place.
+    kill -KILL "$dog" 2>/dev/null || true
     dog=""
   fi
   if [ -n "$job" ]; then
-    signal_job TERM
-    local i
-    # Wait for the job's process group to exit (up to 5 s grace, then SIGKILL) before releasing locks and exiting 130.
-    for i in $(seq 1 50); do
-      job_reap_if_zombie
-      job_alive || break
-      sleep 0.1
-    done
-    if job_alive; then
-      signal_job KILL
-      for i in $(seq 1 20); do
-        job_reap_if_zombie
-        job_alive || break
-        sleep 0.1
-      done
-    fi
-    wait "$job" 2>/dev/null || true
+    # The job's process group is gone before the locks are released and the wrapper exits 130.
+    end_group
+    [ -n "$reaped" ] || wait "$job" 2>/dev/null || true
     job=""
   fi
   return 0
@@ -535,11 +552,12 @@ acquire() {
     else
       rtold=0
     fi
-    [ "$waited" -ge "$TIMEOUT" ] && { status_say "heavy: $label lock timeout ($base)"; rm_wait; exit 75; }
+    [ "$waited" -ge "$TIMEOUT" ] && { status_say "heavy: $label lock timeout ($base)"; note_waited; rm_wait; exit 75; }
     # A pass that skipped a free reserved slot was blocked only by the reservation, and a light pass held back for a box-wide
     # waiter only by that hold: neither counts. Any other pass does.
     sleep 1; [ "$free_wait" = 1 ] || waited=$((waited + 1))
   done
+  note_waited
   rm_wait
   echo "$$ $(date -u +%FT%TZ) session=$session $*" > "$got/owner" 2>/dev/null || true
   HELD+=("$got")
@@ -605,7 +623,9 @@ fi
 job=$!
 pid_start "$job"
 for d in "${HELD[@]+"${HELD[@]}"}"; do echo "$job $START" > "$d.job" 2>/dev/null || true; done
-reason="$(mktemp "${TMPDIR:-/tmp}/heavy-reason.XXXXXX")"
+# The watchdog says that it fired, and why, through its exit code: 3 the time limit, 4 the session ended. No file carries
+# it (#6280): on a full disk a reason file could not be written, the wrapper took the watchdog for idle and stopped it
+# before its KILL.
 (
   close_status_fd
   start=$SECONDS
@@ -615,27 +635,41 @@ reason="$(mktemp "${TMPDIR:-/tmp}/heavy-reason.XXXXXX")"
   for _ in $(seq 1 100); do kill -0 -- "-$job" 2>/dev/null && break; kill -0 "$job" 2>/dev/null || break; sleep 0.05; done
   while kill -0 "$job" 2>/dev/null; do
     why=""
-    [ "$run_max" -gt 0 ] && [ $((SECONDS - start)) -ge $((run_max * 60)) ] && why="ran past AW_HEAVY_RUN_MAX=${run_max}m"
-    [ -z "$why" ] && [ -n "$claude_found" ] && ! kill -0 "$session" 2>/dev/null && why="session $session ended"
+    [ "$run_max" -gt 0 ] && [ $((SECONDS - start)) -ge $((run_max * 60)) ] && why=3
+    [ -z "$why" ] && [ -n "$claude_found" ] && ! kill -0 "$session" 2>/dev/null && why=4
     if [ -n "$why" ]; then
-      echo "$why" > "$reason"
+      # From here on the wrapper's TERM is not obeyed: the job's pid ends on TERM while a child that ignores it lives on in
+      # the group, and only the KILL below ends that one (#6268).
+      trap '' TERM
       signal_job TERM
-      for _ in $(seq 1 30); do job_alive || exit 0; sleep 1; done
+      for _ in $(seq 1 30); do job_alive || exit "$why"; sleep 1; done
       signal_job KILL
-      exit 0
+      exit "$why"
     fi
     sleep 5
   done
-# The watchdog has no message of its own (its reason goes to the reason file), so its stderr goes nowhere: killed right after
+# The watchdog has no message of its own (its reason is its exit code), so its stderr goes nowhere: killed right after
 # the fork it can make bash print a run_pending_traps warning, and `seq` a broken-pipe error, into the job's output (#2884).
 ) 2>/dev/null &
 dog=$!
 wait "$job"; rc=$?
-# A watchdog that fired is let finish (#6268): the job's pid ends on TERM while a child that ignores it lives on in the group,
-# and only the watchdog's KILL ends that one. Up to 30 s; an empty reason file means it has nothing to finish.
-[ -s "$reason" ] || kill "$dog" 2>/dev/null
-wait "$dog" 2>/dev/null
-if [ -s "$reason" ]; then status_say "heavy: $(cat "$reason"), killed: $*"; rc=124; fi
-rm -f "$reason"
+reaped=1
+# An idle watchdog ends on this TERM. One that fired ignores it and is let finish, up to 30 s (#6268).
+kill "$dog" 2>/dev/null
+wait "$dog" 2>/dev/null; fired=$?
+dog=""
+case $fired in
+  3) status_say "heavy: ran past AW_HEAVY_RUN_MAX=${run_max}m, killed: $*"; rc=124 ;;
+  4) status_say "heavy: session $session ended, killed: $*"; rc=124 ;;
+esac
+# Nothing of the job is left when the slot is given back (#6280): a child that stays in the job's group after the job's own
+# process ended gets half a second to end by itself, then TERM, 5 s of grace and KILL. A process that left the group
+# (setsid, nohup under its own session) is not the job's any more and stays.
+for _ in 1 2 3 4 5; do job_alive || break; sleep 0.1; done
+if job_alive; then
+  end_group
+  status_say "heavy: the job ended and left processes running in its group, ended them: $*"
+fi
+job=""
 exit $rc
 }

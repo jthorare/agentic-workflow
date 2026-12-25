@@ -430,6 +430,37 @@ check "a child that ignores TERM: exit 124" "$rc" "124"
 check "...it is gone when the wrapper gives the slot back" "$(kill -0 "${jp:-0}" 2> /dev/null && echo alive || echo gone)" "gone"
 check "...locks released" "$(find "$LOCKS" -name '*.lock*' -type d | wc -l | tr -d ' ')" "0"
 
+# #6280: a temp folder that takes no file (a full disk) must not hide that the watchdog fired: the same job, the same end
+reset; rm -f "$WORK/deaf.pid"
+sleep 600 & sp=$!; bgpids+=("$sp")
+TMPDIR="$WORK/no-such-folder" AW_HEAVY_SESSION_PID="$sp" bash "$HEAVY" --light bash "$WORK/deaf-job.sh" "$WORK/deaf.pid" > "$WORK/full.out" 2>&1 &
+hp=$!; bgpids+=("$hp")
+wait_file "$WORK/deaf.pid" || echo "  (job did not start)"
+jp="$(cat "$WORK/deaf.pid" 2> /dev/null)"; [ -z "$jp" ] || bgpids+=("$jp")
+kill "$sp"; wait "$sp" 2> /dev/null
+wait "$hp"; rc=$?
+check "no place for a temp file: the watchdog kill still exits 124" "$rc" "124"
+has "...with the reason and the command" "$(cat "$WORK/full.out")" "heavy: session $sp ended, killed: bash $WORK/deaf-job.sh"
+check "...the child that ignores TERM is gone when the wrapper gives the slot back" "$(kill -0 "${jp:-0}" 2> /dev/null && echo alive || echo gone)" "gone"
+check "...locks released" "$(find "$LOCKS" -name '*.lock*' -type d | wc -l | tr -d ' ')" "0"
+
+# #6280: the job's own process ends by itself and leaves a child in its group: the slot is given back only once that is gone
+reset; rm -f "$WORK/left.pid"
+cat > "$WORK/leaving-job.sh" <<'EOF'
+bash -c 'trap "" TERM; echo $$ > "$1"; exec sleep 90' _ "$1" > /dev/null 2>&1 &
+while [ ! -s "$1" ]; do sleep 0.05; done
+exit 7
+EOF
+t0=$SECONDS
+out="$(H --light bash "$WORK/leaving-job.sh" "$WORK/left.pid")"; rc=$?
+jp="$(cat "$WORK/left.pid" 2> /dev/null)"; [ -z "$jp" ] || bgpids+=("$jp")
+check "a child left behind: the job's own exit code passes through" "$rc" "7"
+check "...the child is gone when the wrapper gives the slot back" "$(kill -0 "${jp:-0}" 2> /dev/null && echo alive || echo gone)" "gone"
+has "...and heavy says that it ended what was left" "$out" "heavy: the job ended and left processes running in its group, ended them: bash $WORK/leaving-job.sh"
+check "...within the 5 s of grace and a little" "$([ $((SECONDS - t0)) -lt 15 ] && echo fast || echo slow)" "fast"
+check "...locks released" "$(find "$LOCKS" -name '*.lock*' -type d | wc -l | tr -d ' ')" "0"
+lacks "a job that leaves nothing behind gets no such line" "$(H --light echo hi)" "left processes"
+
 # --- INT and TERM: the job's group is stopped, locks released, exit 130 ---
 cat > "$WORK/job.sh" <<'EOF'
 echo $$ > "$1"; exec sleep 60
@@ -471,7 +502,9 @@ check "...locks released" "$(find "$LOCKS" -name '*.lock*' -type d | wc -l | tr 
 
 # --- #6285: heavy killed with KILL leaves its job running: the slot stays held until the job's group is gone ---
 reset; rm -f "$WORK/stop.pid"
-bash "$HEAVY" --expensive bash "$WORK/stop-job.sh" "$WORK/stop.pid" > /dev/null 2>&1 &
+# why: a killed holder cannot remove its reason file, so these holders get a TMPDIR that goes with $WORK
+KTMP="$WORK/killed-tmp"; mkdir -p "$KTMP"
+TMPDIR="$KTMP" bash "$HEAVY" --expensive bash "$WORK/stop-job.sh" "$WORK/stop.pid" > /dev/null 2>&1 &
 hp=$!; bgpids+=("$hp")
 wait_file "$WORK/stop.pid" || echo "  (job did not start)"
 jp="$(cat "$WORK/stop.pid" 2> /dev/null)"; [ -z "$jp" ] || bgpids+=("$jp")
@@ -499,8 +532,9 @@ for ps_start in "" 1; do
 done
 reset
 
-# --- the reason file (heavy-reason.*) is gone on every way out (#3699) ---
-# A private TMPDIR, so only this wrapper's files count. Passing, failing and watchdog-killed jobs, then INT and TERM.
+# --- no reason file (heavy-reason.*) on any way out (#3699), and since #6280 none while the job runs either: the watchdog
+# says why it fired through its exit code. A private TMPDIR, so only this wrapper's files count. Passing, failing and
+# watchdog-killed jobs, then INT and TERM.
 RTMP="$WORK/rtmp"; mkdir -p "$RTMP"
 left() { find "$RTMP" -name 'heavy-reason.*' | wc -l | tr -d ' '; }
 reset; TMPDIR="$RTMP" H --light echo hi > /dev/null 2>&1
@@ -515,7 +549,7 @@ for sig in INT TERM; do
   TMPDIR="$RTMP" perl -e '$SIG{INT}="DEFAULT"; $SIG{TERM}="DEFAULT"; exec @ARGV' bash "$HEAVY" --expensive bash "$WORK/job.sh" "$WORK/job.pid" > /dev/null 2>&1 &
   hp=$!; bgpids+=("$hp")
   wait_file "$WORK/job.pid" || echo "  (job did not start)"
-  check "reason file: one exists while the job runs ($sig)" "$(left)" "1"
+  check "reason file: none exists while the job runs ($sig)" "$(left)" "0"
   kill -"$sig" "$hp"; wait "$hp" 2> /dev/null
   check "reason file: none left after $sig" "$(left)" "0"
   find "$RTMP" -name 'heavy-reason.*' -delete
@@ -599,7 +633,7 @@ frozen 16bff2b6d2 1733262632177cb39b0bd23a3a8e8c5661421e981e61d1de31a9d88ee3a87e
 # killed <script>: it takes the slot, its holder is killed with KILL, its job (pid jp) goes on
 killed() {
   reset; rm -f "$WORK/stop.pid"
-  bash "$1" --expensive bash "$WORK/stop-job.sh" "$WORK/stop.pid" > /dev/null 2>&1 &
+  TMPDIR="$KTMP" bash "$1" --expensive bash "$WORK/stop-job.sh" "$WORK/stop.pid" > /dev/null 2>&1 &
   hp=$!; bgpids+=("$hp")
   wait_file "$WORK/stop.pid" || echo "  (job did not start)"
   jp="$(cat "$WORK/stop.pid" 2> /dev/null)"; [ -z "$jp" ] || bgpids+=("$jp")
