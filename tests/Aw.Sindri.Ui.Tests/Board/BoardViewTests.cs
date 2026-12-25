@@ -100,7 +100,7 @@ public sealed class BoardViewTests
     }, BoardSamples.Board([], [], leftBehind: 0, github: null) with { ReadPulls = "acme/app" });
 
     [Fact]
-    public Task At_900px_a_refused_repo_is_said_in_full_inside_the_boards_head() => OnBoard((window, _) =>
+    public Task At_900px_a_refused_repo_is_said_in_full_under_the_boards_head() => OnBoard((window, _) =>
     {
         const string Fix = "Context is written in flow style or holds a single value, not a block map (fix: write context.sources.github as a block, or add the repo to it by hand)";
         _server.ReadPullsAnswer = RouteAnswer.Problem(System.Net.HttpStatusCode.BadRequest, "SND-PROFILE-001", Fix);
@@ -109,13 +109,13 @@ public sealed class BoardViewTests
         Settle(window);
 
         var line = window.GetVisualDescendants().OfType<TextBlock>().Single(static t => string.Equals(t.Name, "BoardSource", StringComparison.Ordinal));
-        var head = window.GetVisualDescendants().OfType<Border>().Single(static b => string.Equals(b.Name, "BoardStrip", StringComparison.Ordinal));
+        var states = window.GetVisualDescendants().OfType<StackPanel>().Single(static p => string.Equals(p.Name, "BoardStates", StringComparison.Ordinal));
         Assert.Contains("by hand)", line.Text, StringComparison.Ordinal);
         Assert.InRange(line.TextLayout.WidthIncludingTrailingWhitespace, 1, line.Bounds.Width + 0.5);
         Assert.InRange(line.TextLayout.Height, 1, line.Bounds.Height + 0.5);
-        var end = line.TranslatePoint(new Point(line.Bounds.Width, line.Bounds.Height), head)!.Value;
-        Assert.InRange(end.X, 0, head.Bounds.Width);
-        Assert.InRange(end.Y, 0, head.Bounds.Height);
+        var end = line.TranslatePoint(new Point(line.Bounds.Width, line.Bounds.Height), states)!.Value;
+        Assert.InRange(end.X, 0, states.Bounds.Width);
+        Assert.InRange(end.Y, 0, states.Bounds.Height);
         return Task.CompletedTask;
     }, width: 900, BoardSamples.Board([], [], leftBehind: 0, github: null) with { ReadPulls = "acme/app" });
 

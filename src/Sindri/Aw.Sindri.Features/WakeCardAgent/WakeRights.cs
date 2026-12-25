@@ -22,7 +22,7 @@ internal sealed class WakeRights(ICallerContextAccessor callers, ICardLiveAgent 
             return SindriErrors.WakeOwnerOnly.With("Only a workflow of Sindri sends 'source' pr-event or workflow, or an 'eventKey'; nothing was sent (fix: send 'source' mate and no eventKey)");
         }
 
-        var person = WakeSpeaker.IsPerson(caller);
+        var person = OwnerCaller.IsPerson(caller);
         return !person && (WakeSpeaker.IsPersonWord(request.Source) || PersonOnly(request))
             ? SindriErrors.WakeOwnerOnly.With("Only the owner or the paired phone may send 'source' owner or phone, 'when' now or interrupt, or another provider, model or effort; nothing was sent (fix: send 'source' mate and leave the others out)")
             : new WakeSpeaker(caller, person);

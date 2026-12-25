@@ -168,6 +168,69 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         Assert.True(Execute(Plan, "verify", key => key == "fresh.snapshot" ? moved : Card).IsError);
     }
 
+    // #6704: a run links its own step's session and branch to the card while it plans
+    [Fact]
+    public void Builds_when_the_run_linked_its_own_session_and_branch_to_the_card()
+    {
+        var after = Linked(Link("run", "plan@1:1", "run start"), Link("session", "claude-code/snd-1", "run plan@1:1"), Link("branch", "org/app:wf/plan", "run plan@1:1"));
+
+        var result = Verified(Linked(Link("run", "plan@1:1", "run start")), after);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : null);
+    }
+
+    [Theory]
+    [InlineData("pr", "org/app#43", "run plan@1:1")]
+    [InlineData("evidence", "docs/proof.md", null)]
+    [InlineData("session", "claude-code/mine", null)]
+    [InlineData("branch", "org/app:mine", "added by hand")]
+    public void Stops_the_build_when_the_card_gained_any_other_link(string kind, string reference, string? from)
+    {
+        var result = Verified(Linked(), Linked(Link(kind, reference, from)));
+
+        Assert.True(result.IsError);
+        Assert.Contains("Card changed: links. Start a fresh plan", result.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Stops_the_build_when_a_person_removed_a_link()
+    {
+        var result = Verified(Linked(Link("evidence", "docs/proof.md", from: null)), Linked());
+
+        Assert.True(result.IsError);
+        Assert.Contains("Card changed: links.", result.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("title", "\"A new private title\"")]
+    [InlineData("column", "\"Doing\"")]
+    [InlineData("version", "3")]
+    [InlineData("handsOff", "true")]
+    public void Names_the_field_that_changed_and_never_its_value(string field, string value)
+    {
+        var after = Card;
+        after[field] = JsonNode.Parse(value);
+
+        var result = Verified(Card, after);
+
+        Assert.True(result.IsError);
+        Assert.Contains($"Card changed: {field}. Start a fresh plan", result.Error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("private", result.Error.Message, StringComparison.Ordinal);
+    }
+
+    private static Result<string> Verified(JsonObject before, JsonObject after) =>
+        Execute(Plan, "verify", key => key == "fresh.snapshot" ? after : before);
+
+    private static JsonObject Linked(params JsonObject[] links)
+    {
+        var card = Card;
+        card["links"] = new JsonArray([.. links]);
+        return card;
+    }
+
+    private static JsonObject Link(string kind, string reference, string? from) =>
+        new() { ["kind"] = kind, ["reference"] = reference, ["primary"] = false, ["from"] = from };
+
     [Fact]
     public void Gives_the_revision_agent_the_task_its_action_key_selects()
     {

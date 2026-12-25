@@ -66,9 +66,12 @@ internal sealed partial class BoardCardViewModel
     /// <summary>The red border: the served tone; without one, a broken PR or a failed latest run, never for a done card or while a run waits on the owner.</summary>
     public bool IsFailed => ToneIs("failed") ?? (!IsDoneColumn && !IsRunWaiting && (IsPrBroken || IsRunFailed));
 
+    /// <summary>True for a card that is only a session, when that session asks.</summary>
+    private bool IsSessionAloneAsking => IsSessionOnly && string.Equals(SessionState, "asking", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>The amber border: the served tone; without one, a PR that waits on a review, an asking session or a run that waits on the owner.</summary>
     public bool IsWaiting => ToneIs("waiting") ?? (!IsFailed && (
-        (IsSessionOnly && string.Equals(SessionState, "asking", StringComparison.OrdinalIgnoreCase))
+        IsSessionAloneAsking
         || IsSessionAsking
         || (!IsDoneColumn && (IsRunWaiting
             || (_pr is not null && (string.Equals(_pr.Review, "waiting", StringComparison.Ordinal) || string.Equals(_pr.Review, "changes_requested", StringComparison.Ordinal)))))));

@@ -244,7 +244,7 @@ internal sealed partial class SindriApiClient
         var error = status == HttpStatusCode.Forbidden
             ? new Error(code, ErrorKind.Forbidden, detail is { Length: > 0 } ? detail : code)
             : code.StartsWith("SND-", StringComparison.Ordinal) && detail is { Length: > 0 } ? new Error(code, KindOf(status), detail) : null;
-        return error is null ? null : ContextRefusal.Extend(error, body);
+        return error is null ? null : KeptRefusal.Extend(ContextRefusal.Extend(error, body), body);
     }
 
     private static ErrorKind KindOf(HttpStatusCode status) => (int)status switch

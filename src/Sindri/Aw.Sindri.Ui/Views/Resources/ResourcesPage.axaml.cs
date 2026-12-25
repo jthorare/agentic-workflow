@@ -20,6 +20,8 @@ internal sealed partial class ResourcesPage : UserControl
 
     private void OnKeep(object? sender, RoutedEventArgs e) => Row(sender)?.Keep();
 
+    private void OnRetryPurge(object? sender, RoutedEventArgs e) => (DataContext as ResourcesPageViewModel)?.RetryPurge();
+
 #pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
     private async void OnRetry(object? sender, RoutedEventArgs e)
     {

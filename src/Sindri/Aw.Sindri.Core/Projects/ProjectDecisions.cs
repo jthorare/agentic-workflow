@@ -84,6 +84,16 @@ public static partial class ProjectDecisions
                 Branches: ProjectSourceRules.Clean(split.Branches), Items: ProjectSourceRules.Clean(split.Items));
     }
 
+    /// <summary>Branches that an emptied branch list got back from GitHub tree or branch-search links in the same change (#4564); null when none.</summary>
+    /// <param name="project">The project as the view held it before the change, or null.</param>
+    /// <param name="edit">The change that was accepted.</param>
+    /// <returns>The distinct valid branches named by links, or null.</returns>
+    public static IReadOnlyList<ProjectBranchFromLink>? RefilledFromLinks(ProjectAttachedRow? project, ProjectEdit edit)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        return ProjectLinks.Refilled(project, edit);
+    }
+
     /// <summary>Removes an attached or hand-made project that is still at the version the owner saw.</summary>
     /// <param name="command">The command's id.</param>
     /// <param name="id">The project the owner named.</param>
@@ -198,19 +208,21 @@ public static partial class ProjectDecisions
     {
         var (links, linked) = ProjectLinks.Split(draft.Links);
         var branches = ProjectSourceRules.Clean(linked.Count == 0 ? draft.Branches : [.. draft.Branches ?? [], .. linked]);   // #4564: the cap counts what is stored
+        var items = ProjectSourceRules.Clean(draft.Items);
         var fields = Fields(draft.State, links, draft.Notes);
         if (fields.IsError)
         {
             return fields.Error;
         }
 
-        return ProjectSourceRules.Check(branches, draft.Items, draft.CarriedBranches) is { } refused
+        return ProjectSourceRules.Check(branches, items, draft.CarriedBranches) is { } refused
             ? refused
-            : new ProjectAttached(command, id, draft.Linear, name, draft.State, fields.Value, draft.Target, draft.Notes, Branches: branches, Items: ProjectSourceRules.Clean(draft.Items));
+            : new ProjectAttached(command, id, draft.Linear, name, draft.State, fields.Value, draft.Target, draft.Notes, Branches: branches, Items: items);
     }
 
-    // #4499: only a list the edit sends is checked; a project keeps the typed sources it already holds
-    private static Error? TypedSourcesError(ProjectEdit edit) => ProjectSourceRules.Check(ProjectSourceRules.Clean(edit.Branches), edit.Items);
+    // #4499, #4564: only a list the edit sends is checked, after de-duplication; a project keeps the typed sources it already holds
+    private static Error? TypedSourcesError(ProjectEdit edit) =>
+        ProjectSourceRules.Check(ProjectSourceRules.Clean(edit.Branches), ProjectSourceRules.Clean(edit.Items));
 
     private static Error? RenameError(ProjectAttachedRow project, string? name) =>
         name is null ? null

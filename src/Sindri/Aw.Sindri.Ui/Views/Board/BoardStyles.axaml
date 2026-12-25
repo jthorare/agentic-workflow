@@ -69,6 +69,9 @@
     <Setter Property="Padding" Value="8,4" />
     <Setter Property="FontSize" Value="{DynamicResource Type.Caption.Size}" />
   </Style>
+  <Style Selector="TextBox.board-filter.compact">
+    <Setter Property="MinWidth" Value="90" />
+  </Style>
   <Style Selector="Ellipse.board-dot">
     <Setter Property="Width" Value="7" />
     <Setter Property="Height" Value="7" />

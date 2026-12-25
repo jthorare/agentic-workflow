@@ -13,7 +13,7 @@ A workflow is a JSON document Sindri stores as revisions. This page covers what 
 ```
 
 - `version` is 1. Unknown members are refused (`SND-GRAPH-001`).
-- A node may set `effect` beside `type` and `config`: `read`, `keyed`, `checked` or `once` (teams seam 5). A node without it keeps its block's own, and a block that declares none is `once`, so a missing word never means safe to run twice. Nothing reads it yet, so a block's `once` is not a statement about that block. A Sindri from before this field refuses a file that holds it.
+- A node may set `effect` beside `type` and `config`: `read`, `keyed`, `checked` or `once` (teams seam 5). A node without it keeps its block's own, and a block that declares none is `once`, so a missing word never means safe to run twice. No run reads it yet, so a block's `once` is not a statement about that block. The `set_effect` op changes a step's word. The op must write `effect`, and `null` takes the field away. A Sindri from before this field refuses a file that holds it.
 - A node id is a lowercase letter, then lowercase letters, digits and `_` (at most 64), because references use it.
 - An edge leaves by `output` (default `out`; a `condition` has `true` and `false`).
 - Config strings take `{{node.field}}`, `{{trigger.*}}`, `{{item}}` and `{{itemIndex}}` (inside a `for_each`; `itemIndex` counts from 1) and `{{workflow.*}}`. A string that is exactly one
@@ -39,6 +39,7 @@ A workflow is a JSON document Sindri stores as revisions. This page covers what 
 | `GRAPH-NODE-004` | `onFailure: continue` on a node with no single `out` output, such as a condition. A failed node takes no named branch, so the nodes after it never run. Put the condition's work in a step with `onFailure: continue`, or remove `onFailure` |
 | `GRAPH-NODE-005` | `onFailure: skip-item` on a node that is not in a for_each body: outside every loop, on the `for_each` node, or on the `collect` itself. Only a body node has an item to drop. Put it on the body node that can fail, or write `stop` or `continue` |
 | `GRAPH-NODE-006` | an `effect` value other than `read`, `keyed`, `checked` or `once` (teams seam 5); write one of the four or remove `effect` |
+| `GRAPH-NODE-007` | an `effect` weaker than the block's own (`read` < `keyed` < `checked` < `once`); `command_gate` is the exception and takes any of the four |
 | `GRAPH-BUDGET-001` | a `budget` whose `tokens` is missing, 0 or less (#3805); write a whole number above 0 or remove `budget` |
 | `GRAPH-CONCURRENCY-001` | a `maxRuns` below 1, or set on a workflow whose `concurrency` is not `queue` (#6050) |
 | `GRAPH-RESULT-001` | the top-level `result` names no node of the graph; name the node whose output is the run's result, or clear `result` with `set_meta` and `"result": ""` (a `remove_node` of the result node needs that op in the same batch) (#3807) |
@@ -282,7 +283,9 @@ Four reads, each one slice (`Features/ListWorkflows`, `GetWorkflow`, `ListWorkfl
 | A workflow's runs, newest first, 50 a page (`offset`, `limit`; `more` true when older ones are left), filtered by status and start time, paged by `before` | `GET /sindri/workflows/{slug}/runs[?status=&since=&until=&before=&offset=N&limit=M]` | `workflow_runs` (`slug`, `status`, `since`, `until`, `before`, `offset`, `limit`) | `sindri wf runs <slug> [--status S] [--since T] [--until T] [--before R] [--json]` |
 | One run with its trigger, outputs and node runs | `GET /sindri/workflow-runs/{run}` | `workflow_run_get` (`run`) | `sindri wf run-show <run> [--json]` |
 
-A running or waiting node run carries `startedAt` and `runningSeconds` (a `pending` one has neither), and a running `run_agent` step carries `activity` (never on a `for_each` item past the first) (`doing`, `since`, `agent`, `worktree`), read from what its session's hooks last wrote (issue 6293). `doing` is one of Sindri's own sentences. A session whose hooks say nothing has no `activity`.
+A running or waiting node run carries `startedAt` and `runningSeconds` (a `pending` one has neither), and a running `run_agent` step carries `activity` (never on a `for_each` item past the first) (`doing`, `since`, `agent`, `worktree`), read from what its session's hooks last wrote (issue 6293). `doing` is one of Sindri's own sentences. While a build or test run of the step waits for a build slot it is `waiting for a build slot`, with `since` the start of the wait: Sindri reads it from the launch's own wait file, and from the wait that `heavy` records for a job started inside the step's worktree (issue 6437). A session whose hooks say nothing has no `activity`.
+
+A run whose workflow has a `run_outcome` step carries `outcome` (`kind`, `text`, `by`), and `sindri wf run-show` prints it as its second line: `outcome: stopped (said by person)  <the sentence>`. The status stays `succeeded`, so read this line to know whether the work was done (issue 6358). Through a pipe the sentence is fenced, because an agent may have written it.
 
 ### Waiting for a run (issue 6379)
 

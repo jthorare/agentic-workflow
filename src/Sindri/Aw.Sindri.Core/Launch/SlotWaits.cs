@@ -19,7 +19,7 @@ public static class SlotWaits
         ArgumentNullException.ThrowIfNull(worktree);
         var spans = finished.Select(Read).OfType<(DateTimeOffset Since, DateTimeOffset Until, string Folder)>()
             .Concat(waiting.Select(w => (w.Since, Until: now, w.Folder)))
-            .Where(w => string.Equals(w.Folder, worktree, StringComparison.Ordinal) || w.Folder.StartsWith(worktree + "/", StringComparison.Ordinal))
+            .Where(w => Inside(w.Folder, worktree))
             .OrderBy(static w => w.Since);
         var total = TimeSpan.Zero;
         var counted = since;
@@ -36,6 +36,21 @@ public static class SlotWaits
 
         return total;
     }
+
+    /// <summary>Since when a job run from inside <paramref name="worktree"/> waits for a slot now: the oldest of them.</summary>
+    /// <param name="waiting">The jobs that wait now: when each began, and its folder.</param>
+    /// <param name="worktree">The step's worktree.</param>
+    /// <returns>The time, or null when no job of the worktree waits.</returns>
+    public static DateTimeOffset? WaitingSince(IEnumerable<(DateTimeOffset Since, string Folder)> waiting, string worktree)
+    {
+        ArgumentNullException.ThrowIfNull(waiting);
+        ArgumentNullException.ThrowIfNull(worktree);
+        var mine = waiting.Where(w => Inside(w.Folder, worktree)).Select(static w => w.Since).ToList();
+        return mine.Count == 0 ? null : mine.Min();
+    }
+
+    private static bool Inside(string folder, string worktree) =>
+        string.Equals(folder, worktree, StringComparison.Ordinal) || folder.StartsWith(worktree + "/", StringComparison.Ordinal);
 
     /// <summary>What to add to a step's clock: the waited time, at most the limit itself in all, less what was added before.</summary>
     /// <param name="waited">Everything the step's jobs waited so far.</param>
