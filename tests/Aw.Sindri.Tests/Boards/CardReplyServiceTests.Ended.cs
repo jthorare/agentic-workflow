@@ -100,7 +100,7 @@ public sealed partial class CardReplyServiceTests
 
         var found = await resume.Find(card, Token);
 
-        Assert.Null(found.Value!.Gone);
+        Assert.Null(found.Value);
     }
 
     [Fact]

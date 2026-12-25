@@ -44,8 +44,8 @@ internal sealed class CardAgentResume(IViewReader views, ILedgerStore ledger, Ev
             return Results.Success<CardConversation?>(value: null);   // the card names no agent Sindri started
         }
 
-        // why: beside an ended one the card may link a session Sindri did not start, and nothing proves that one gone
-        return Results.Success(links.FirstOrDefault(id => !listed.Value.Any(l => CardSessionLinks.Names(l, [id]))) is { } unknown ? new CardConversation(unknown, Gone: null) : Proven(last));
+        // why: beside an ended one the card may link a session Sindri did not start: nothing proves it gone, and no launch names it for a kept message
+        return Results.Success(links.All(id => listed.Value.Any(l => CardSessionLinks.Names(l, [id]))) ? Proven(last) : null);
     }
 
     /// <summary>
