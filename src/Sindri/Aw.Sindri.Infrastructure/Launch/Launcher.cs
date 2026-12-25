@@ -106,9 +106,10 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
         }
     }
 
-    // why: a sandboxed session the owner opens never writes in the main checkout (sandbox spec 3.9).
-    private static LaunchRequest InWorktree(LaunchRequest request, bool sandboxEnabled) =>
-        request.Attended && sandboxEnabled && request.Worktree is null ? request with { Worktree = AttendedOpen.Worktree(request.RepoPath, request.Launch) } : request;
+    // why: a session the owner opens never writes in the main checkout (sandbox spec 3.9), with the sandbox off too (#6343). There a Resume stays in the checkout: its conversation was
+    // recorded for that folder. A launcher with no sandbox registered is a test host.
+    private LaunchRequest InWorktree(LaunchRequest request, bool sandboxEnabled) =>
+        request.Attended && request.Worktree is null && (sandboxEnabled || (parts.Sandbox is not null && request.Mode == LaunchMode.Open)) ? request with { Worktree = AttendedOpen.Worktree(request.RepoPath, request.Launch) } : request;
 
     /// <summary>The launch's session when it is already running and this launch's files exist (a relaunch after a restart): answered as started, with nothing rewritten and nothing stopped.</summary>
     private async ValueTask<StartedLaunch?> Running(LaunchRequest request, AgentEntry entry, ISessionHost host, CancellationToken cancellationToken)

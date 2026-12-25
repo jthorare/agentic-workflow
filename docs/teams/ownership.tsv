@@ -560,3 +560,4 @@ issue	team	wave	size	in_flight	why	blocks_use
 6366	work	2	S	-	labels stopped at the token cap are never picked later	-
 6389	linux	2	S	-	wf validate passes a workflow that starts itself	-
 6393	linux	2	S	-	a reply does not say which of two agents gets it	-
+6425	linux	2	M	-	resume of an opened item starts in another folder than the open	-
