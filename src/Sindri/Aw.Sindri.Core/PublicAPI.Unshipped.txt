@@ -31989,6 +31989,7 @@ static Aw.Sindri.Core.Boards.BoardCardArchiving.operator ==(Aw.Sindri.Core.Board
 static Aw.Sindri.Core.Events.BoardCardArchiveSet.operator !=(Aw.Sindri.Core.Events.BoardCardArchiveSet? left, Aw.Sindri.Core.Events.BoardCardArchiveSet? right) -> bool
 static Aw.Sindri.Core.Events.BoardCardArchiveSet.operator ==(Aw.Sindri.Core.Events.BoardCardArchiveSet? left, Aw.Sindri.Core.Events.BoardCardArchiveSet? right) -> bool
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.DoneWithoutCode = "done-without-code" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.NotDone = "not-done" -> string!
 Aw.Sindri.Core.Skills.SkillReport
 override Aw.Sindri.Core.Skills.SkillReport.ToString() -> string!
 static Aw.Sindri.Core.Skills.SkillReport.operator !=(Aw.Sindri.Core.Skills.SkillReport? left, Aw.Sindri.Core.Skills.SkillReport? right) -> bool
@@ -32065,6 +32066,8 @@ Aw.Sindri.Core.Launch.Argv.BypassFlags
 static Aw.Sindri.Core.Launch.Argv.BypassFlags.AfterBin(System.Collections.Generic.IReadOnlyList<string!>! argv, Aw.Sindri.Core.Launch.AgentEntry! entry) -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Boards.BoardCardRunSummary.BeforeDone.get -> bool
 Aw.Sindri.Core.Boards.BoardCardRunSummary.BeforeDone.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunSummary.MovedSince.get -> bool
+Aw.Sindri.Core.Boards.BoardCardRunSummary.MovedSince.init -> void
 Aw.Sindri.Core.Boards.BoardCardLockWait
 Aw.Sindri.Core.Boards.BoardCardLockWait.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardLockWait!
 Aw.Sindri.Core.Boards.BoardCardLockWait.BoardCardLockWait(string! Lock, System.DateTimeOffset Since) -> void
@@ -33331,6 +33334,7 @@ Aw.Sindri.Core.Graph.Blocks.RunOutcomeBlock.Title.get -> string!
 Aw.Sindri.Core.Graph.Blocks.RunOutcomeBlock.Type.get -> string!
 Aw.Sindri.Core.Graph.Runs.RunOutcome
 Aw.Sindri.Core.Graph.Runs.RunOutcome.<Clone>$() -> Aw.Sindri.Core.Graph.Runs.RunOutcome!
+Aw.Sindri.Core.Graph.Runs.RunOutcome.SaysDone() -> bool
 Aw.Sindri.Core.Graph.Runs.RunOutcome.Deconstruct(out string! Kind, out string! Text, out string! By) -> void
 Aw.Sindri.Core.Graph.Runs.RunOutcome.Equals(Aw.Sindri.Core.Graph.Runs.RunOutcome? other) -> bool
 Aw.Sindri.Core.Graph.Runs.RunOutcome.RunOutcome(string! Kind, string! Text, string! By) -> void
