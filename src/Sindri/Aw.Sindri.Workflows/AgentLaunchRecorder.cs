@@ -39,6 +39,7 @@ internal sealed class AgentLaunchRecorder(ILedgerStore ledger, HeldLease lease, 
             PrHead = started.PrHead,
             Run = request.Node?.Run.Value,
             Node = request.Node?.Node.Value,
+            LoopItem = request.Node?.ItemIndex ?? 0,
         };
         var appended = await Append(events.Entry(EventTypes.LaunchStarted, payload, Key(request.Launch), request.Item.Value), cancellationToken).ConfigureAwait(false);
         if (!appended.AlreadyRecorded)

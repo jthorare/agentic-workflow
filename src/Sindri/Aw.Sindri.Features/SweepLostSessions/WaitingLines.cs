@@ -101,12 +101,11 @@ internal sealed class WaitingLines(ILaunchViews launches, IWorkflowRunStore runs
         var row = await launches.Get(launch, cancellationToken).ConfigureAwait(false);
         return row.IsSuccess && row.Value?.Step is { Run: { } run, Node: { } node }
             && WorkflowRunId.TryParse(run, provider: null, out var runId) && NodeId.TryParse(node, provider: null, out var nodeId)
-                ? (runId, nodeId, ItemOf(runId, nodeId, launch))
+                ? (runId, nodeId, row.Value.Step.LoopItem > 0 ? row.Value.Step.LoopItem : ItemOf(runId, nodeId, launch))
                 : null;
     }
 
-    // why: a launch records its run and node, not the item; a node run's launch id is made from all three, so the item is the one whose id this is. A timer's or a
-    // continuation's launch matches none and reads as 0, the node's own line.
+    // why: a launch recorded before it named its item: a node run's launch id is made from run, node and item, so the item is the one whose id this is
     private static int ItemOf(WorkflowRunId run, NodeId node, LaunchId launch) =>
         Enumerable.Range(0, ForEachLimits.MaxItemsCeiling + 1).FirstOrDefault(i =>
         {
