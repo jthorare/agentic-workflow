@@ -7,6 +7,7 @@ using Aw.Context.Core.Facade;
 using Aw.Context.Core.Linear;
 using Aw.Context.Core.Models;
 using Aw.Context.Core.Results;
+using Aw.Context.Core.Sources;
 using Aw.Context.Features;
 using Aw.Context.Infrastructure;
 using Aw.Context.Infrastructure.Linear;
@@ -89,13 +90,16 @@ internal sealed class LinearHubWorld : IAsyncDisposable
     }
 
     /// <summary>One sync tick of every feed; the Linear issue feed's row.</summary>
-    public async Task<SourceSync> Tick()
+    public Task<SourceSync> Tick() => Tick(LinearSourceIds.Issues);
+
+    /// <summary>One sync tick of every feed; the row of the feed asked for.</summary>
+    public async Task<SourceSync> Tick(SourceId source)
     {
         await using var scope = Provider.CreateAsyncScope();
         var engine = scope.ServiceProvider.GetRequiredService<IContextEngine>();
         var ticked = await engine.Tick(Scope, TestContext.Current.CancellationToken);
         Assert.True(ticked.IsSuccess, ticked.IsError ? ticked.Error.Message : "");
-        return ticked.Value.Sources.Single(static s => s.Source == LinearSourceIds.Issues);
+        return ticked.Value.Sources.Single(s => s.Source == source);
     }
 
     /// <summary>Sends a GraphQL mutation to the fake with the write key, the way Sindri's writer will.</summary>

@@ -265,4 +265,5 @@ Aw.Sindri.Core.Boards.ComposedBoard.Setup.get -> Aw.Sindri.Core.Boards.BoardSetu
 Aw.Sindri.Core.Boards.ComposedBoard.Setup.init -> void
 Aw.Sindri.Core.Boards.BoardSetup.BoardSetup(string! Definition, int Version, string! Hash, System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>! Settings) -> void
 Aw.Sindri.Core.Boards.BoardDefinitionEntry.BoardDefinitionEntry(string! Definition, int Version) -> void
+Aw.Sindri.Core.Reviews.IReviewFacts.OpenPulls(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Reviews.ReviewPull!>!>!>
 static Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.MoreLines(string! refusal) -> string!
