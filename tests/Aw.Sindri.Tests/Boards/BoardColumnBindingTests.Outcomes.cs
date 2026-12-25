@@ -110,7 +110,7 @@ public sealed partial class BoardColumnBindingTests
     [Fact, Trait("Lane", "unit")]
     public async Task A_stopped_run_on_a_board_with_auto_move_off_says_auto_move_is_off()
     {
-        var (rig, card, run) = await AutoMoveRig();
+        var (rig, _, run) = await AutoMoveRig();
         Assert.True((await rig.Bindings.SetAutoMove(new SetBoardSettingsRequest(BoardCardsHarness.Bugs.Value, AutoMove: false), Token)).IsSuccess);
         await rig.CatchUp();
         await Said(rig, run, "ended", "stopped");
