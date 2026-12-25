@@ -126,7 +126,7 @@ internal sealed partial class ProjectSheetViewModel(ISindriApi api, ILauncher la
     public IReadOnlyList<ProjectStateChip> StateChips => [.. StateChoices.Select(c => new ProjectStateChip(c, c == SelectedState))];
 
     /// <summary>True when the card takes every edit, its links and target too (attached or hand-made, not hidden); a led card has <see cref="CanEditSources"/> only.</summary>
-    public bool CanEdit { get; private set => Set(ref field, value); }
+    public bool CanEdit { get; private set { Set(ref field, value); OnChanged(nameof(CanSave)); } }
 
     /// <summary>True when the name is editable (hand-made).</summary>
     public bool CanEditName { get; private set => Set(ref field, value); }
@@ -160,9 +160,6 @@ internal sealed partial class ProjectSheetViewModel(ISindriApi api, ILauncher la
     /// <summary>The form's name.</summary>
     public string EditName { get; set => Set(ref field, value); } = string.Empty;
 
-    /// <summary>The form's target date, yyyy-MM-dd; empty for none.</summary>
-    public string EditTarget { get; set => Set(ref field, value); } = string.Empty;
-
     /// <summary>The form's links, one per line.</summary>
     public string EditLinks { get; set => Set(ref field, value); } = string.Empty;
 
@@ -174,6 +171,7 @@ internal sealed partial class ProjectSheetViewModel(ISindriApi api, ILauncher la
         {
             Set(ref field, value);
             OnChanged(nameof(SaveText));
+            OnChanged(nameof(CanSave));
         }
     }
 

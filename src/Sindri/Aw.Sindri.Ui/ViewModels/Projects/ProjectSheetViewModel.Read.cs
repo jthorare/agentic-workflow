@@ -161,5 +161,6 @@ internal sealed partial class ProjectSheetViewModel
         (CanEditSources, EditsInLinear, CanCreateBoard) = (false, false, false);
         (IsEditing, IsConflict, IsConfirmingRemove) = (false, false, false);
         ClearCounts();
+        ClearTarget();
     }
 }
