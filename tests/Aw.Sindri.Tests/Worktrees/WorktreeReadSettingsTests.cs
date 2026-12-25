@@ -27,10 +27,7 @@ public sealed class WorktreeReadSettingsTests
         var view = (await rig.Create(WorktreeRig.Human(), "feat/read")).Value;
         var head = await TempGitRepo.GitOut(view.Path, "rev-parse", "HEAD");
         var tracked = (await rig.Tracked()).Single();
-        var marker = Path.Combine(rig.Repo.Path, "..", "marker");
-        var script = Path.Combine(rig.Repo.Path, "..", "monitor.sh");
-        _ = ExecutableScript.Write(script, $"touch '{marker}'\n", "/usr/bin/env bash");
-        _ = await rig.Repo.Git("config", "core.fsmonitor", script);
+        var marker = await FsmonitorMarker.Set(rig.Repo, Path.Combine(rig.Repo.Path, ".."));
 
         await Read(read, tracked, head);
 

@@ -175,6 +175,7 @@ internal sealed partial class BoardHubViewModel
         SyncDetailChat(SelectedCard);
         _ = LoadReplies(CancellationToken.None);
         Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(ShowsRadarPill), nameof(IsStale));
+        RefreshLinkPr();
     }
 
     // every card the board shows, and how many of them are only a pull request

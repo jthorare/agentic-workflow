@@ -46,12 +46,12 @@ public static class RequestRules
         if (openForRepo >= MaxOpenPerRepo)
         {
             return SindriErrors.RequestsRateLimited.With(string.Create(CultureInfo.InvariantCulture,
-                $"{openForRepo} requests are already open in this repo; the limit is {MaxOpenPerRepo} (fix: wait for a human to decide some)"));
+                $"{openForRepo} requests are already open in this repo; the limit is {MaxOpenPerRepo} (fix: wait for some to be decided)"));
         }
 
         return openTotal >= MaxOpenTotal
             ? SindriErrors.RequestsRateLimited.With(string.Create(CultureInfo.InvariantCulture,
-                $"{openTotal} requests are already open; the limit is {MaxOpenTotal} (fix: wait for a human to decide some)"))
+                $"{openTotal} requests are already open; the limit is {MaxOpenTotal} (fix: wait for some to be decided)"))
             : Unit.Value;
     }
 

@@ -46,7 +46,7 @@ public sealed class CardStatusReadTests
     private BoardReading Reading()
     {
         var views = _h.Boards.Views.Views;
-        var composer = new OpenPrBoardComposer(views, _facts, new NoSummaries(), _h.Boards.Slice.Profiles, _h.Boards.Slice.Clock, new FakeFleetStates(), _snapshot);
+        var composer = new OpenPrBoardComposer(views, _facts, new NoSummaries(), _h.Boards.Slice.Profiles, _h.Boards.Slice.Clock, new BoardLiveSources(new FakeFleetStates(), _snapshot));
         var progress = new CardRunProgressReader(
             new LaunchLiveness(), _runs, _workflows, _h.Boards.Slice.Clock, new QuestionAsks(views, _h.Boards.Slice.Store, _h.Boards.Slice.Events));
         return new BoardReading(views, composer, new CardStatuses(_pulls, _snapshot, _h.Boards.Slice.Clock), new FakeLaunchFiles(), progress);
