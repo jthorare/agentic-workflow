@@ -48,6 +48,7 @@ public sealed class GoldenContractTests
         ["items-id-timeline"] = As<TimelineView>,
         ["items"] = As<ItemCreatedView>,   // POST /items' created* goldens only
         ["items-id-close"] = As<CommandAcceptedView>,
+        ["board-cards-card"] = As<CardReplyStateView>,
         ["boards-cards-card-reply"] = As<CardReplyResult>,
         ["boards-cards-card-reply-release"] = As<CardReplyResult>,
         ["boards-id"] = As<BoardsView>,   // GET /sindri/boards/{board}: the board list and the picked board with its cards and radar

@@ -25,10 +25,24 @@ internal sealed partial class SindriStartViewModel(ISindriStarter? starter, Time
     private int _attempt;
     private int _launch;
     private bool _begun;
+    private bool _down;
+    private long _since;
     private string _page = "Home";
+
+    /// <summary>Asks the app to look for Sindri now instead of at its next beat; the shell sets it.</summary>
+    internal Action? LookNow { get; set; }
 
     /// <summary>Which state shows.</summary>
     public StartStage Stage { get; private set => Set(ref field, value); }
+
+    /// <summary>True while a start runs: this app's, or another one that holds the lease.</summary>
+    public bool IsStarting => Stage is StartStage.Starting or StartStage.AlreadyStarting;
+
+    /// <summary>The card's heading: Starting while a start runs, else Not running.</summary>
+    public string Heading => IsStarting ? Labels.Starting : Labels.NotRunning;
+
+    /// <summary>Whole seconds this app's start has run; null in every other state.</summary>
+    public int? Seconds { get; private set; }
 
     /// <summary>True when there is a starter to use.</summary>
     public bool CanStart { get; } = starter is not null;
@@ -62,6 +76,9 @@ internal sealed partial class SindriStartViewModel(ISindriStarter? starter, Time
     /// <summary>True when the card shows the terminal command: nothing started and no starter to do it.</summary>
     public bool ShowsTerminalCommand => IsIdle && !CanStart;
 
+    /// <summary>True when the person may have to start it in a terminal: the app can't, the program is missing or it did not start.</summary>
+    public bool NeedsCommand => !CanStart || Stage is StartStage.NotInstalled or StartStage.DidntStart;
+
     /// <summary>The disclosure text, or empty.</summary>
     public string Details { get; private set => Set(ref field, value); } = string.Empty;
 
@@ -75,11 +92,18 @@ internal sealed partial class SindriStartViewModel(ISindriStarter? starter, Time
     /// <param name="state">The shell's new state.</param>
     public void Observe(ShellState state)
     {
+        _down = state == ShellState.NotRunning;
         switch (state)
         {
             case ShellState.Connecting:
                 break;   // nothing is known yet: not the app's first answer, and not a boot's end
             case ShellState.NotRunning:
+                if (_asking)
+                {
+                    ShowAsked();   // the old Sindri stopped answering before the stop call answered
+                    break;
+                }
+
                 Begin();   // starts only when this is the first answer the app got
                 break;
             case ShellState.Normal:
@@ -146,8 +170,7 @@ internal sealed partial class SindriStartViewModel(ISindriStarter? starter, Time
             return;
         }
 
-        Show(StartStage.Starting, Labels.StartingSindri, string.Empty, string.Empty);
-        _ = Expire(attempt);
+        Await(attempt);
     }
 
     // Home keeps its own sentence (what Home loads); any other page is named.
@@ -169,6 +192,10 @@ internal sealed partial class SindriStartViewModel(ISindriStarter? starter, Time
         {
             Show(StartStage.Idle, CanStart ? Sentence() : string.Empty, string.Empty, CanStart ? Labels.StartSindri : string.Empty);
         }
+        else if (CanStart)
+        {
+            Message = Sentence();   // a refused restart's reason does not wait for the next outage
+        }
     }
 
     // The started program ended while the page waits: say why now, not after the 30 s.
@@ -188,26 +215,18 @@ internal sealed partial class SindriStartViewModel(ISindriStarter? starter, Time
     private void ProgramExited(SindriExitedEventArgs e)
     {
         SindriStartLog.ProgramExited(_log, e.Launch, e.ExitCode, _attempt, Stage);
-        if (Stage == StartStage.Starting && e.Launch == _launch)
-        {
-            Ended(_attempt, e.ExitCode);
-        }
-    }
-
-    // Waits Wait; if no Reset or newer start came, says why nothing answered.
-    private async Task Expire(int attempt)
-    {
-        try
-        {
-            await Task.Delay(Wait, clock).ConfigureAwait(true);
-        }
-        catch (OperationCanceledException)
+        LookNow?.Invoke();   // 'sindri --headless' ends once it knows: with Sindri up, a failure shows for one look at most
+        if (Stage != StartStage.Starting || e.Launch != _launch)
         {
             return;
         }
 
-        SindriStartLog.WaitEnded(_log, attempt, _attempt, Stage);
-        Ended(attempt);
+        if (e.ExitCode == 0)
+        {
+            return;   // ends with 0 once serve answers: no failure, the 30 s still run
+        }
+
+        Ended(_attempt, e.ExitCode);
     }
 
     // The wait is over for this attempt (the 30 s ran out or the program ended): nothing answered, so say why. A later call for a start that already ended does nothing.
@@ -223,6 +242,7 @@ internal sealed partial class SindriStartViewModel(ISindriStarter? starter, Time
         if (error is not null && error.Contains(AlreadyRunningCode, StringComparison.Ordinal))
         {
             Show(StartStage.AlreadyStarting, Labels.AlreadyStarting, string.Empty, string.Empty);
+            _ = ExpireOther(attempt);
             return;
         }
 
@@ -232,6 +252,7 @@ internal sealed partial class SindriStartViewModel(ISindriStarter? starter, Time
 
     private void Show(StartStage stage, string message, string details, string primary)
     {
+        Seconds = stage == StartStage.Starting ? 0 : null;
         Stage = stage;
         Message = message;
         Details = details;
@@ -242,5 +263,9 @@ internal sealed partial class SindriStartViewModel(ISindriStarter? starter, Time
         OnChanged(nameof(HasDetails));
         OnChanged(nameof(IsIdle));
         OnChanged(nameof(ShowsTerminalCommand));
+        OnChanged(nameof(Heading));
+        OnChanged(nameof(Seconds));
+        OnChanged(nameof(IsStarting));
+        OnChanged(nameof(NeedsCommand));
     }
 }

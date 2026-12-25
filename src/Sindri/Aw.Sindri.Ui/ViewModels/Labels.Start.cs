@@ -40,11 +40,33 @@ internal static partial class Labels
     /// <summary>The state while the app waits for Sindri.</summary>
     internal const string StartingSindri = "Starting Sindri…";
 
+    /// <summary>The heading and the pill while a start runs: never Not running before the start has failed (#3672).</summary>
+    internal const string Starting = "Starting";
+
+    /// <summary>The Starting card's details line (#3663): no address, a person starting the app has no use for it.</summary>
+    /// <param name="seconds">Whole seconds since the start.</param>
+    /// <returns>The line; from 15 s on it says the start is slow.</returns>
+    internal static string WaitingFor(int seconds) => string.Create(CultureInfo.InvariantCulture, $"{(seconds < 15 ? "Waiting for Sindri" : "Still starting")} · {seconds} s");
+
+    /// <summary>The Control plane card's word while a start runs (#3703).</summary>
+    /// <param name="seconds">Whole seconds since the start, or null while another start is the one running.</param>
+    /// <returns>The word.</returns>
+    internal static string ProcessStarting(int? seconds) => seconds is { } s ? string.Create(CultureInfo.InvariantCulture, $"{Starting} ({s} s)") : Starting;
+
     /// <summary>The Retry button after a start didn't answer.</summary>
     internal const string Retry = "Retry";
 
     /// <summary>A second serve was refused.</summary>
     internal const string AlreadyStarting = "Sindri is already starting on this machine.";
+
+    /// <summary>The other start didn't answer in the app's own wait either.</summary>
+    internal const string OtherStartDidntAnswer = "Sindri is already starting on this machine, but it didn't answer in 30 s.";
+
+    /// <summary>What a screen reader hears when a start failed: the reason, and the button when there is one.</summary>
+    /// <param name="reason">The card's line.</param>
+    /// <param name="button">The button's label, or empty.</param>
+    /// <returns>The sentence.</returns>
+    internal static string StartFailedSpoken(string reason, string button) => button.Length > 0 ? $"{NotRunning}: {reason} {button} is on the page." : $"{NotRunning}: {reason}";
 
     /// <summary>A broken install: no 'sindri' beside the app.</summary>
     internal const string NotInstalled = "The Sindri program isn't installed next to this app.";

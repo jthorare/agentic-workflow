@@ -1,5 +1,8 @@
 using System.ComponentModel;
+using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Navigation;
+using Aw.Sindri.Ui.ViewModels.Agents;
+using Aw.Sindri.Ui.ViewModels.Board;
 using Aw.Sindri.Ui.ViewModels.Controls;
 
 namespace Aw.Sindri.Ui.ViewModels.Palette;
@@ -79,7 +82,9 @@ internal sealed class PaletteEntry : ObservableObject
     /// <summary>Its accessible name: its label and its status (an accepted command's outcome alone).</summary>
     public string Name => IsFailed ? $"{Label}, {Status}: {ErrorDetail}"
         : Control is { IsAccepted: true } ? Status   // the outcome names the command already: "Rebuild views: done"
-        : Status.Length > 0 ? Label + ", " + Status : Label;
+        : Status.Length > 0 ? Label + ", " + Status
+        : Link is not null ? Label + ", " + Key   // an agent's state, shown where a page shows its key
+        : Label;
 
     /// <summary>True for a catalog row.</summary>
     public bool IsAction => Control is not null;
@@ -95,6 +100,28 @@ internal sealed class PaletteEntry : ObservableObject
 
     /// <summary>For a Settings entry, the words that filter the Settings page to its setting; empty otherwise (#3362).</summary>
     public string SettingWords { get; private init; } = string.Empty;
+
+    /// <summary>A card entry's card, or null.</summary>
+    internal BoardCardViewModel? Card { get; private init; }
+
+    /// <summary>Where an agent's entry goes, or null.</summary>
+    internal DeepLink? Link { get; private init; }
+
+    /// <summary>A live session's entry: its name, with its state where a page shows its key.</summary>
+    /// <param name="row">The session.</param>
+    /// <returns>The entry.</returns>
+    internal static PaletteEntry ForAgent(SessionRowView row) =>
+        new("agent:" + row.Ref, SessionPresentation.Title(row), SessionChips.Word(row.State), enabled: true, control: null, page: null) { Link = new DeepLink(DeepLinkKind.Session, row.Ref) };
+
+    /// <summary>A board card's entry, under its issue's number, else its pull request's.</summary>
+    /// <param name="card">The card.</param>
+    /// <returns>The entry.</returns>
+    internal static PaletteEntry ForCard(BoardCardViewModel card)
+    {
+        var tag = card.HasIssue ? card.DisplayIssueTag : card.PrNumberText;
+        var label = tag.Length == 0 ? card.DisplayTitle : tag + " " + card.DisplayTitle;
+        return new("card:" + card.Id, label, key: string.Empty, enabled: true, control: null, page: null) { Card = card };
+    }
 
     /// <summary>A page entry's page, or null.</summary>
     public PageId? Page { get; }
@@ -144,7 +171,7 @@ internal sealed class PaletteEntry : ObservableObject
     internal bool Matches(string query) => query.Length == 0 || Subsequence(query, Label) || Subsequence(query, Id);
 
     /// <summary>
-    /// How well <paramref name="query"/> matches its label, best first: the whole label (0), its start (1), the start of a word in it (2),
+    /// How well <paramref name="query"/> matches its label, best first: the whole label or its card's number (0), its start (1), the start of a word in it (2),
     /// inside a word (3), then the scattered subsequence (4); a page ranks before an action at the same grade.
     /// </summary>
     /// <param name="query">The query, lower case, without spaces; not empty.</param>
@@ -153,12 +180,20 @@ internal sealed class PaletteEntry : ObservableObject
     {
         var label = Label.ToLowerInvariant();
         var squeezed = label.Replace(" ", string.Empty, StringComparison.Ordinal);
-        var grade = squeezed == query ? 0
+        var grade = squeezed == query || IsNumbered(query) ? 0
             : squeezed.StartsWith(query, StringComparison.Ordinal) ? 1
             : label.StartsWith(query, StringComparison.Ordinal) || label.Contains(" " + query, StringComparison.Ordinal) ? 2
             : squeezed.Contains(query, StringComparison.Ordinal) ? 3
             : 4;
         return (grade * 2) + (Page is null ? 1 : 0);
+    }
+
+    // True when the query is its card's issue or pull request number typed whole, with or without "#": "43" is #43 and not #143.
+    private bool IsNumbered(string query)
+    {
+        return Card is { } card && (Is(card.IssueKey) || Is(card.DisplayIssueTag) || Is(card.PrNumberText));
+
+        bool Is(string tag) => tag.Length > 0 && tag.TrimStart('#').Equals(query.TrimStart('#'), StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool Subsequence(string query, string text)

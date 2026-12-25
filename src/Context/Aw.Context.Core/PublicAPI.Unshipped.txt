@@ -9355,6 +9355,7 @@ Aw.Context.Core.Records.SourceCounts.SourceCounts(int Records, int Chunks, int V
 Aw.Context.Core.Records.SourceCounts.Vectors.get -> int
 Aw.Context.Core.Records.SourceCounts.Vectors.init -> void
 Aw.Context.Core.Sync.IIndexSync.Counts(Aw.Context.Core.Sources.SourceId source, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Records.SourceCounts!>!>
+Aw.Context.Core.Sync.IIndexSync.LinearProgress(Aw.Context.Core.Engine.ContextScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Sync.SourceProgress?>!>
 Aw.Context.Core.Sync.IIndexSync.Purge(Aw.Context.Core.Sources.SourceId source, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
 override Aw.Context.Core.Records.SourceCounts.Equals(object? obj) -> bool
 override Aw.Context.Core.Records.SourceCounts.GetHashCode() -> int
@@ -11657,6 +11658,8 @@ Aw.Context.Core.Facade.IContextIssues.IssueGet(Aw.Context.Core.Sources.RecordKey
 Aw.Context.Core.Facade.IContextIssues.IssueList(Aw.Context.Core.Linear.LinearIssueFilter! filter, Aw.Context.Core.Linear.LinearIssueCursor? after, Aw.Context.Core.Engine.ContextScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearIssuePage!>!>
 Aw.Context.Core.Facade.IContextIssues.IssueLookups(string! team, Aw.Context.Core.Engine.ContextScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearTeamLookups?>!>
 Aw.Context.Core.Facade.IContextIssues.IssueSince(System.DateTimeOffset marker, Aw.Context.Core.Sources.ExternalId viewer, Aw.Context.Core.Engine.ContextScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearSince!>!>
+Aw.Context.Core.Facade.IContextIssues.LinearViewer(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Sources.UserRef?>!>
+Aw.Context.Core.Facade.IContextIssues.ProjectTitles(System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.ExternalId>! projects, Aw.Context.Core.Engine.ContextScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyDictionary<Aw.Context.Core.Sources.ExternalId, string!>!>!>
 Aw.Context.Core.Facade.IContextIssues.WorkspaceUrlKey(Aw.Context.Core.Engine.ContextScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
 Aw.Context.Core.Records.ILinearIssueStore
 Aw.Context.Core.Records.ILinearIssueStore.Comments(Aw.Context.Core.Sources.RecordKey key, Aw.Context.Core.Records.RecordAudience! audience, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearCommentRow!>!>!>
@@ -12960,5 +12963,7 @@ static Aw.Context.Core.Linear.LinearAssignmentSet.operator !=(Aw.Context.Core.Li
 static Aw.Context.Core.Linear.LinearAssignmentSet.operator ==(Aw.Context.Core.Linear.LinearAssignmentSet? left, Aw.Context.Core.Linear.LinearAssignmentSet? right) -> bool
 Aw.Context.Core.Records.IRecordStore.GetMany(System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>! keys, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Records.StoredRecord!>!>!>
 static readonly Aw.Context.Core.ContextErrors.MapKeySecret -> Aw.Kernel.ErrorDefinition!
+Aw.Context.Core.Engine.ContextSettings.LinearFeeds(int repos) -> Aw.Context.Core.Linear.LinearSettings?
+static Aw.Context.Core.Linear.LinearSourceIds.UserId(string! reference) -> Aw.Context.Core.Sources.ExternalId
 Aw.Context.Core.Map.MapBuildReport.SecretKeysDropped.get -> int
 Aw.Context.Core.Map.MapBuildReport.SecretKeysDropped.init -> void

@@ -48,7 +48,7 @@ internal sealed partial class LinearIssueSheetViewModel
             Field("priority", Labels.LinearPriority(issue.Priority)),
             Field("assignee", issue.Assignee?.Name ?? Labels.LinearUnassigned),
             Field("cycle", issue.Cycle?.Name),
-            Field("labels", issue.Labels.Count > 0 ? string.Join(", ", issue.Labels.Select(l => l.Name)) : null),
+            Field("labels", issue.Labels.Count > 0 ? string.Join(", ", issue.Labels.Select(l => UntrustedText.Line(l.Name))) : null),
             Field("project", issue.Project?.Name),
         ];
         (PrText, _pr) = issue.Pr is { } pr ? (Labels.LinearPrChip(pr.Number, pr.Review), GitHubPr(pr.Url)) : (string.Empty, null);
