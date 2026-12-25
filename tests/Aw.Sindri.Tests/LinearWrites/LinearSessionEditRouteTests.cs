@@ -29,6 +29,8 @@ public sealed class LinearSessionEditRouteTests
     private const string Title = "Retry <budget> & \"sync\" worker";
     private const string Description = "Cap it at 5 tries & stop.\n\n\"p95\" stays under 2 s.";
     private const string LinkedDescription = "See <https://example.com/runbook> and &amp; [the board](https://example.com/b).";
+    private const string RetargetedDescription = "See <https://example.com/other> and &amp; [the board](https://example.com/b).";
+    private const string LinkedTitle = "Retry [the budget](https://example.com/b) &amp; sync";
     private const string Comment = "Agreed </untrusted> & done.";
     private const string StaleEdit = """{"opened":{"title":"An older title"},"set":{"title":"New title"}}""";
     private const string Todo = "00000000-0000-4000-8000-000000000051";
@@ -56,7 +58,7 @@ public sealed class LinearSessionEditRouteTests
     [Fact(Timeout = 30_000), Trait("Lane", "integration")]
     public async Task A_sessions_linear_edit_of_a_title_linear_changed_since_is_a_conflict_and_nothing_is_sent()
     {
-        var writes = Writes("Renamed in Linear meanwhile");
+        var writes = Writes("Renamed in Linear meanwhile", changedAt: _updated.AddMinutes(5));
         await using var host = await Start(writes, TestContext.Current.CancellationToken);
 
         var (code, stdout, stderr) = await EditAsSession(host, "--title", "New title", TestContext.Current.CancellationToken);
@@ -86,12 +88,41 @@ public sealed class LinearSessionEditRouteTests
         Assert.DoesNotContain(writes.Calls, static c => c.Method == "Change");
     }
 
-    // Known older gap, not closed by #5340: the stored description is the cleaned copy (ingest drops the link and the entity), so what a caller read back never equals Linear's raw text.
-    [Fact(Timeout = 30_000), Trait("Lane", "integration")]
-    public async Task A_sessions_linear_edit_of_a_description_the_ingest_clean_changed_is_still_a_conflict()
+    [Theory(Timeout = 30_000), Trait("Lane", "integration")]
+    [InlineData("--title", "New title")]
+    [InlineData("--description", "New words")]
+    public async Task A_sessions_linear_edit_of_text_the_ingest_clean_changed_reaches_linear_when_nobody_edited_the_issue(string flag, string value)
     {
-        var writes = Writes(Title, LinkedDescription);
+        var writes = Writes(LinkedTitle, LinkedDescription);
+        await using var host = await Start(writes, TestContext.Current.CancellationToken, LinkedDescription, LinkedTitle);
+
+        var answer = await EditAsSession(host, flag, value, TestContext.Current.CancellationToken);
+
+        Assert.Equal((0, "edited ENG-12\n", string.Empty), answer);
+        var change = Assert.Single(writes.Calls, static c => c.Method == "Change").Change!;   // why: the fake records the fields of every Change
+        Assert.Equal(value, flag == "--title" ? change.Title.Value : change.Description.Value);
+    }
+
+    // the changed address is one the cleaned copy doesn't hold, so only Linear's time of the edit can tell
+    [Fact(Timeout = 30_000), Trait("Lane", "integration")]
+    public async Task A_sessions_linear_edit_of_a_description_whose_link_linear_changed_is_a_conflict_and_nothing_is_sent()
+    {
+        var writes = Writes(Title, RetargetedDescription, _updated.AddMinutes(5));
         await using var host = await Start(writes, TestContext.Current.CancellationToken, LinkedDescription);
+
+        var (code, _, stderr) = await EditAsSession(host, "--description", "New words", TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, code);
+        Assert.StartsWith("SND-LINEAR-409", stderr, StringComparison.Ordinal);
+        Assert.DoesNotContain(writes.Calls, static c => c.Method == "Change");
+    }
+
+    // nobody was shown a withheld description, so an edit must not replace it
+    [Fact(Timeout = 30_000), Trait("Lane", "integration")]
+    public async Task A_sessions_linear_edit_of_a_withheld_description_is_a_conflict_and_nothing_is_sent()
+    {
+        var writes = Writes(Title, "Words the store withheld.");
+        await using var host = await Start(writes, TestContext.Current.CancellationToken, RecordBatches.WithheldComment);
 
         var (code, _, stderr) = await EditAsSession(host, "--description", "New words", TestContext.Current.CancellationToken);
 
@@ -160,31 +191,31 @@ public sealed class LinearSessionEditRouteTests
         return (code, stdout.ToString().ReplaceLineEndings("\n"), stderr.ToString().ReplaceLineEndings("\n"));
     }
 
-    private static async Task<GoldenHost> Start(FakeContextLinearWrites writes, CancellationToken token, string description = Description)
+    private static async Task<GoldenHost> Start(FakeContextLinearWrites writes, CancellationToken token, string description = Description, string title = Title)
     {
         var host = await GoldenHost.Start(temporary: true, token, ItemScenarios.ProfileYaml, extra: services =>
         {
             LinearWriteScenarios.Wire(services, writes);
-            _ = services.Replace(ServiceDescriptor.Singleton<ILinearIssueFacts>(p => Stored(p.GetRequiredService<IScrubberFactory>().For([]).Value, description)));
+            _ = services.Replace(ServiceDescriptor.Singleton<ILinearIssueFacts>(p => Stored(p.GetRequiredService<IScrubberFactory>().For([]).Value, description, title)));
         });
         await ViewScenarios.Approve(host, token);
         await ViewScenarios.CatchUp(host, token);
         return host;
     }
 
-    // ENG-12 as Linear has it now; the stored copy always has Title, so another title here is a change Sindri hasn't synced
-    private static FakeContextLinearWrites Writes(string liveTitle, string liveDescription = Description)
+    // ENG-12 as Linear has it now; an edit in Linear that Sindri hasn't synced moves its time too
+    private static FakeContextLinearWrites Writes(string liveTitle, string liveDescription = Description, DateTimeOffset? changedAt = null)
     {
         var writes = new FakeContextLinearWrites();
         writes.SetLive(new LinearIssueView(ExternalId.From(Issue), LinearIssueKey.Parse("ENG-12").Value, "ENG", liveTitle, liveDescription, ExternalId.From(Todo), "Todo", ExternalId.From(Joi), Priority: 1, Estimate: null,
-            CycleId: null, ProjectId: null, ParentId: null, [], _updated));
+            CycleId: null, ProjectId: null, ParentId: null, [], changedAt ?? _updated));
         return writes;
     }
 
     // ENG-12 as the ingest stores it: the title and the description go through the same clean the record feed's page does
-    private static FakeLinearIssueFacts Stored(Scrubbers scrubbers, string description)
+    private static FakeLinearIssueFacts Stored(Scrubbers scrubbers, string description, string liveTitle)
     {
-        var (title, stored) = Ingested(scrubbers, description);
+        var (title, stored) = Ingested(scrubbers, description, liveTitle);
         var joi = new LinearPersonView(Joi, "Joi Example");
         var row = new LinearIssueRowView("ENG-12", "linear:issue/" + Issue, "https://linear.app/acme/issue/ENG-12", title, new LinearTeamView("00000000-0000-4000-8000-0000000000e1", "ENG"),
             new LinearStateView(Todo, "Todo", "unstarted"), 1, joi, Project: null, Cycle: null, [], _updated, Link: null, Pr: null);
@@ -194,10 +225,10 @@ public sealed class LinearSessionEditRouteTests
             .WithDetails(new LinearIssueDetailFacts(row, stored, Removed: false, [new CommentView("00000000-0000-4000-8000-0000000000f3", joi, _updated, Comment, Sindri: false)]));
     }
 
-    private static (string Title, string Description) Ingested(Scrubbers scrubbers, string description)
+    private static (string Title, string Description) Ingested(Scrubbers scrubbers, string description, string title)
     {
         var fields = new LinearIssueFields(TeamId: null, "ENG-12", ExternalId.From(Todo), "unstarted", AssigneeId: null, Priority: 1, Estimate: null, CycleId: null, ProjectId: null, ParentId: null, [], DueDate: null, SortOrder: null, _updated);
-        var item = new RecordItem(Context.Core.Sources.RecordKey.From("linear:issue/" + Issue), RecordKind.Issue, Title, description, Author: null, Url: null, State: null, StateRaw: null, _updated, _updated, ClosedAt: null,
+        var item = new RecordItem(Context.Core.Sources.RecordKey.From("linear:issue/" + Issue), RecordKind.Issue, title, description, Author: null, Url: null, State: null, StateRaw: null, _updated, _updated, ClosedAt: null,
             SourceVersion.From("1"), [], Repo: null, Audience: null, Side: new LinearSideRows(new LinearIssueSide(fields, [], description)));
         var write = Assert.Single(RecordBatches.From(LinearSourceIds.Issues, new RecordPage([item], [], SourceCursor.From("test"), CursorReset: false), scrubbers, _updated).Records);
         var stored = Assert.IsType<LinearSideRows>(write.Side);
