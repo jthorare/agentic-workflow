@@ -9,6 +9,7 @@ internal static partial class Labels
     internal const string ReviewSentEarlier = "GitHub already has the review from your earlier press. Nothing new was sent. What is still here was not in every press, so GitHub may not have it.";
     internal const string ReviewMoved = "The pull request has new commits. Nothing was sent. Read the changes, then send again.";
     internal const string ReviewLineRefused = "GitHub refused a line comment, so nothing was sent. Your text is still here.";
+    internal const string ReviewReadBack = "Your saved draft was read back. Check it and press again.";
     internal const string ReviewNothingToSend = "Write something, or comment on a line first.";
 
     internal static string ReviewNotSent(string why) => $"Not sent. {why} Your text is still here.";

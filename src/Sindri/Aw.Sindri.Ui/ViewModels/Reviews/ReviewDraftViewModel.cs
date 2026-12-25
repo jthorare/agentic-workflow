@@ -65,15 +65,18 @@ internal sealed partial class ReviewDraftViewModel : ObservableObject
     internal ReviewDraftPrefs? Stored() => Body.Length == 0 && _tries.Count == 0 ? null : new ReviewDraftPrefs(Body, _tries.Count == 0 ? null : [.. _tries]);
 
     /// <summary>The stored draft was read after all: its words go before the ones typed since.</summary>
-    internal void Recover(ReviewDraftPrefs? stored)
+    /// <returns>True when words came back.</returns>
+    internal bool Recover(ReviewDraftPrefs? stored)
     {
         IsUnread = false;
         _tries.InsertRange(0, stored?.Tries ?? []);
         if (stored is { Body.Length: > 0 })
         {
             Body = Body.Length == 0 ? stored.Body : stored.Body + "\n" + Body;
+            Outcome = Labels.ReviewReadBack;
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
+        return stored is { Body.Length: > 0 };
     }
 }

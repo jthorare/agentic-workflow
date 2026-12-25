@@ -9,7 +9,6 @@ internal sealed partial class ReviewDraftViewModel
     private const int MaxTries = 5;
 
     private readonly List<ReviewSend> _tries = [];   // what was sent under one id and had no answer
-    private bool _fresh;   // the send on its way holds something no earlier try did
 
     /// <summary>The review to send; null, with the reason in <see cref="Outcome"/>, when it can't go.</summary>
     internal ReviewSend? Begin(string verdict, string head)
@@ -22,19 +21,26 @@ internal sealed partial class ReviewDraftViewModel
         }
 
         var send = new ReviewSend(verdict, head, _tries is [var first, ..] ? first.Send : Guid.NewGuid().ToString("D"), body, []);
-        _fresh = !_tries.Exists(t => SameContent(t, send));
-        if (_fresh)
-        {
-            if (_tries.Count == MaxTries)
-            {
-                _tries.RemoveAt(1);   // why: the first try is the likeliest to have arrived
-            }
-
-            _tries.Add(send);
-        }
-
+        Remember(send);
         Outcome = string.Empty;
         return send;
+    }
+
+    private void Remember(ReviewSend send)
+    {
+        if (_tries.Exists(t => SameContent(t, send)))
+        {
+            return;
+        }
+
+        if (_tries.Count == MaxTries)
+        {
+            // why: the first try is the likeliest to have arrived, so the second is folded into it: only what both held stays
+            _tries[0] = Common(_tries[0], [_tries[1]]);
+            _tries.RemoveAt(1);
+        }
+
+        _tries.Add(send);
     }
 
     /// <summary>Takes the answer of <paramref name="send"/>; true when the page should be read again.</summary>
@@ -48,10 +54,11 @@ internal sealed partial class ReviewDraftViewModel
 
         var outcome = answer.Value.Outcome;
         var already = string.Equals(outcome, "already-sent", StringComparison.Ordinal);
-        var held = string.Equals(outcome, "sent", StringComparison.Ordinal) || (already && !_fresh);
+        // why: GitHub has one of the tries and nobody knows which, so the send is surely there only when every try was this one
+        var held = string.Equals(outcome, "sent", StringComparison.Ordinal) || (already && _tries.TrueForAll(t => SameContent(t, send)));
         if (held || already)
         {
-            Clear(held ? send : InEveryTry(send));
+            Clear(held ? send : Common(send, _tries));
         }
 
         _tries.Clear();   // every answer says whether this id was posted, so it is used up
@@ -78,11 +85,11 @@ internal sealed partial class ReviewDraftViewModel
         }
     }
 
-    // why: GitHub has one of the tries and nobody knows which, so only what all of them held is surely there
-    private ReviewSend InEveryTry(ReviewSend send) => send with
+    // What all the tries held of a send.
+    private static ReviewSend Common(ReviewSend send, IReadOnlyList<ReviewSend> tries) => send with
     {
-        Body = _tries.TrueForAll(t => string.Equals(t.Body, send.Body, StringComparison.Ordinal)) ? send.Body : null,
-        Comments = [.. send.Comments.Where(c => _tries.TrueForAll(t => t.Comments.Any(x => SameComment(x, c))))],
+        Body = tries.All(t => string.Equals(t.Body, send.Body, StringComparison.Ordinal)) ? send.Body : null,
+        Comments = [.. send.Comments.Where(c => tries.All(t => t.Comments.Any(x => SameComment(x, c))))],
     };
 
     private static bool SameContent(ReviewSend a, ReviewSend b) =>
