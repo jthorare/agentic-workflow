@@ -8,8 +8,8 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 /// <summary>The restart from the Unreadable banner (<see cref="SindriStartViewModel"/>, continued).</summary>
 internal sealed partial class SindriStartViewModel
 {
-    private static readonly TimeSpan StopPoll = TimeSpan.FromMilliseconds(200);
-    private static readonly TimeSpan StuckPoll = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan _stopPoll = TimeSpan.FromMilliseconds(200);
+    private static readonly TimeSpan _stuckPoll = TimeSpan.FromSeconds(1);
     private (int Pid, DateTimeOffset? StartedAt)? _stuck;
 
     /// <summary>The command that ends an old Sindri that does not end by itself, or empty. The app ends no process.</summary>
@@ -119,7 +119,7 @@ internal sealed partial class SindriStartViewModel
     {
         while (_stuck == old && CheckStuck())
         {
-            await Task.Delay(StuckPoll, clock).ConfigureAwait(true);
+            await Task.Delay(_stuckPoll, clock).ConfigureAwait(true);
         }
     }
 
@@ -157,7 +157,7 @@ internal sealed partial class SindriStartViewModel
                 return false;
             }
 
-            await Task.Delay(StopPoll, clock).ConfigureAwait(true);
+            await Task.Delay(_stopPoll, clock).ConfigureAwait(true);
         }
 
         return true;
