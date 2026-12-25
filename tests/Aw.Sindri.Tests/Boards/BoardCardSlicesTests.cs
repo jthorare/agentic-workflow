@@ -12,6 +12,7 @@ using Aw.Sindri.Infrastructure.Boards;
 using Aw.Sindri.Infrastructure.Ledger;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Boards;
+using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Ledger;
 using Microsoft.Extensions.Time.Testing;

@@ -300,9 +300,9 @@ public sealed partial class CardReplyServiceTests
 
     private sealed partial record World
     {
-        public LiveLaunch Views { get; init; } = null!;
+        public required LiveLaunch Views { get; init; }
 
-        public OneCard Cards { get; init; } = null!;
+        public required OneCard Cards { get; init; }
 
         public void EndTurn() => Files.EndTurn(_launch, Slice.Clock.GetUtcNow());
 
