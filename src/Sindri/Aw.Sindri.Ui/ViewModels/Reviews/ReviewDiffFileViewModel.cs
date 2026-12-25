@@ -22,6 +22,9 @@ internal sealed class ReviewDiffFileViewModel : ObservableObject
         (FoldName, ViewedName) = (Labels.ReviewFoldFileName(file.Path, folded: false), Labels.ReviewViewedFileName(file.Path));
     }
 
+    /// <summary>True once the file's patch was read into hunks.</summary>
+    internal bool IsParsed => !IsContentsHidden && !HasOpenOnGitHub && _patch is not null;
+
     /// <summary>The stamp of the file's diff: a Viewed mark made on another stamp no longer holds (#5525 R2).</summary>
     internal string Fingerprint => field ??= ReviewFileFingerprint.Of(_file);
 
