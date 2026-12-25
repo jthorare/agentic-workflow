@@ -31,6 +31,9 @@ internal static partial class Labels
     /// <summary>The old serve didn't end in time.</summary>
     internal static string StillStopping(int pid) => string.Create(CultureInfo.InvariantCulture, $"The old Sindri still runs (pid {pid}), so nothing was started. End it, then press Retry.");
 
+    /// <summary>The stuck card once the old process has ended by itself or by hand.</summary>
+    internal const string OldEnded = "The old Sindri has ended. Press Retry.";
+
     /// <summary>The command that ends a process that answers nothing: 'sindri stop' can't reach it.</summary>
     internal static string EndProcess(int pid) => string.Create(CultureInfo.InvariantCulture, $"kill {pid}");
 
