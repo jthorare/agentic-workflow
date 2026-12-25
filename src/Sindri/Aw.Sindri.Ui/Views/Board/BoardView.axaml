@@ -123,17 +123,11 @@
                       VerticalAlignment="Center" AutomationProperties.Name="{Binding MoreText}" />
             </Grid>
 
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-              <Border x:Name="BoardFacts" VerticalAlignment="Center" ToolTip.Tip="{Binding FactsDetail}"
-                      AutomationProperties.Name="{Binding FactsText}" AutomationProperties.HelpText="{Binding FactsDetail}"
-                      AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-                <TextBlock Classes="caption subtle" Text="{Binding FactsText}" AutomationProperties.AccessibilityView="Raw" />
-              </Border>
-              <Border x:Name="BoardSourceName" IsVisible="{Binding HasSourceText}" VerticalAlignment="Center"
-                      AutomationProperties.Name="{Binding SourceText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-                <TextBlock x:Name="BoardSource" Classes="caption subtle" Text="{Binding SourceText}" TextTrimming="CharacterEllipsis" MaxWidth="240" ToolTip.Tip="{Binding SourceText}" AutomationProperties.AccessibilityView="Raw" />
-              </Border>
-            </StackPanel>
+            <Border x:Name="BoardFacts" Grid.Column="2" VerticalAlignment="Center" ToolTip.Tip="{Binding FactsDetail}"
+                    AutomationProperties.Name="{Binding FactsText}" AutomationProperties.HelpText="{Binding FactsDetail}"
+                    AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+              <TextBlock Classes="caption subtle" Text="{Binding FactsText}" AutomationProperties.AccessibilityView="Raw" />
+            </Border>
 
             <!-- Live Filter Search Box -->
             <TextBox x:Name="BoardFilterBox" Grid.Column="3" Classes="board-filter" Text="{Binding FilterQuery, Mode=TwoWay}"
