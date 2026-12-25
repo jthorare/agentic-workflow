@@ -34,12 +34,13 @@ internal sealed class InstructionsVerbs(ControlPlaneClient client, Output output
             return null;
         }
 
-        var line = new InstructionsLine(Set: string.Equals(words[0], "set", StringComparison.Ordinal), Board: null, Text: null, Stdin: false, Json: false, NoStart: false);
+        InstructionsLine? line = new(Set: string.Equals(words[0], "set", StringComparison.Ordinal), Board: null, Text: null, Stdin: false, Json: false, NoStart: false);
         var at = 1;
         while (at < words.Length && line is not null)
         {
             var next = at + 1 < words.Length ? words[at + 1] : null;
-            (line, var took) = Word(line, words[at], next);
+            var (read, took) = Word(line, words[at], next);
+            line = read;
             at += took;
         }
 
