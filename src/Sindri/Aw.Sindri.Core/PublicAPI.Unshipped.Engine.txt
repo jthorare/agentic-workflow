@@ -304,3 +304,8 @@ Aw.Sindri.Core.Launches.LaunchRow.Folder.get -> string?
 Aw.Sindri.Core.Launches.LaunchRow.Folder.init -> void
 Aw.Sindri.Core.Launch.StartedLaunch.Folder.get -> string?
 Aw.Sindri.Core.Launch.StartedLaunch.Folder.init -> void
+const Aw.Sindri.Core.Profile.ProfileRules.MaxAgentRules = 4000 -> int
+Aw.Sindri.Core.Profile.RepoWorkflowSettings.AgentRules.get -> string?
+Aw.Sindri.Core.Profile.RepoWorkflowSettings.AgentRules.init -> void
+Aw.Sindri.Core.Workflow.Engine.Runtime.AgentStepTarget.RepoRules.get -> string?
+Aw.Sindri.Core.Workflow.Engine.Runtime.AgentStepTarget.RepoRules.init -> void
