@@ -13,8 +13,12 @@ internal static partial class Labels
 
     /// <summary>A refusal or failure in plain words, with no raw error code.</summary>
     /// <param name="error">The failure.</param>
-    /// <returns>The detail sentence alone.</returns>
-    internal static string PlainRefusal(Error error) => string.IsNullOrWhiteSpace(error.Message) ? "Something went wrong." : Capitalised(error.Message);
+    /// <returns>The detail sentence alone, cleaned as untrusted text.</returns>
+    internal static string PlainRefusal(Error error)
+    {
+        var text = UntrustedText.Block(error.Message);
+        return string.IsNullOrWhiteSpace(text) ? "Something went wrong." : Capitalised(text);
+    }
 
     /// <summary>A sentence with its first letter upper-case, so a reason reads right after a lead like "Couldn't create the workflow." Only a plain first word (letters only, up to the first space) changes.</summary>
     /// <param name="text">The sentence.</param>

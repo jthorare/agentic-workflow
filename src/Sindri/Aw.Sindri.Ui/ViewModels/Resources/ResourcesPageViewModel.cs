@@ -60,10 +60,8 @@ internal sealed class ResourcesPageViewModel : ObservableObject
     /// <returns>A task that ends when the list is shown.</returns>
     internal Task Retry(CancellationToken cancellationToken) => _url is { } url ? Refresh(url, cancellationToken) : Task.CompletedTask;
 
-    /// <summary>Sends the failed purge again.</summary>
-    /// <param name="cancellationToken">Cancels the purge.</param>
-    /// <returns>A task that ends when the purge answers.</returns>
-    internal Task RetryPurge(CancellationToken cancellationToken) => _failedPurgeOwner is { } owner ? Purge(owner, cancellationToken) : Task.CompletedTask;
+    /// <summary>Asks the failed purge's question again on that owner's row; nothing is sent until it is confirmed.</summary>
+    internal void RetryPurge() => Rows.FirstOrDefault(row => string.Equals(row.OwnerText, _failedPurgeOwner, StringComparison.Ordinal))?.AskPurge();
 
     /// <summary>True when there is a note.</summary>
     public bool HasNote => NoteText.Length > 0;
