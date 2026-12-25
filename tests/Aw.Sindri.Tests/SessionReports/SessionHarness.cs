@@ -31,6 +31,9 @@ internal sealed class SessionHarness
 
     public LaunchSessionEvents Events(params AgentEntry[] catalog) => Events(Views.Slice.Held, catalog);
 
+    /// <summary>What notes a lost launch that still reports, and brings it back.</summary>
+    public LaunchRevival Revival() => new(Files, Liveness, new LaunchViews(Views.Views), Views.Slice.Held, Views.Slice.Store, Views.Slice.Events, Views.Slice.Clock);
+
     /// <summary>The session events over a lease holder of the caller's choosing (an empty <see cref="HeldLease"/> is a control plane that doesn't hold the lease).</summary>
     public LaunchSessionEvents Events(HeldLease held, params AgentEntry[] catalog) =>
         new(Files, Liveness, new ReportedIdAdmission(new LaunchViews(Views.Views), new AgentCatalog(catalog.Length == 0 ? [AgentEntries.ClaudeCode, AgentEntries.Codex] : catalog), Usage ?? new TokensOf(Tokens)) { PatternTimeout = PatternTimeout }, held, Views.Slice.Store, Views.Slice.Events, Views.Slice.Clock);
@@ -42,7 +45,7 @@ internal sealed class SessionHarness
     }
 
     /// <summary>Holds the lease and starts <paramref name="launch"/> of the first item on <paramref name="target"/>, open in the files.</summary>
-    public async Task Started(LaunchId? launch = null, string target = "claude-code", InstanceAddress? instance = null, string? run = null, string? node = null)
+    public async Task Started(LaunchId? launch = null, string target = "claude-code", InstanceAddress? instance = null, string? run = null, string? node = null, int loopItem = 0)
     {
         var id = launch ?? A.FirstLaunchId;
         if (Views.Slice.Held.Current is null)
@@ -52,7 +55,7 @@ internal sealed class SessionHarness
         }
 
         await Views.Request(id, AgentId.From(target));
-        await Views.Start(id, target: AgentId.From(target), instance: instance, run: run, node: node);
+        await Views.Start(id, target: AgentId.From(target), instance: instance, run: run, node: node, loopItem: loopItem);
         Files.Open(id);
     }
 }

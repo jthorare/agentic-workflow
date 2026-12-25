@@ -141,6 +141,7 @@ public sealed partial class GraphWorkflowParkingTests
         Assert.Equal([$"{rig.Slug}@1:1/ask"], rig.Questions.Asked);
         var output = JsonNode.Parse(ask.Output!)!;
         Assert.Equal(("no", "timeout"), (output["answer"]!.GetValue<string>(), output["answeredBy"]!.GetValue<string>()));
+        Assert.Equal(string.Empty, output["note"]!.GetValue<string>());
     }
 
     [Fact]
@@ -160,6 +161,20 @@ public sealed partial class GraphWorkflowParkingTests
         Assert.Equal(NodeRunStatus.Skipped, nodes["no"]);
         var output = JsonNode.Parse(ask.Output!)!;
         Assert.Equal(("yes", "session:abc123"), (output["answer"]!.GetValue<string>(), output["answeredBy"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task The_note_sent_with_an_answer_is_in_the_node_output()
+    {
+        await using var rig = await GraphRig.StartAsync();
+        var workflow = await rig.Define(AskSpec());
+        var started = await rig.Trigger(workflow, occurrence: 1, GraphConcurrency.Unlimited);
+
+        await AnswerWhenWaiting(rig, started.RunId, new GraphAnswerInput("ask", Text: null, Choice: "yes", "session:abc123") { Note = "after the freeze" });
+        _ = await Result(rig, started.RunId);
+        var ask = (await rig.Runs.NodeRuns(started.RunId, Token)).Value.Single(static n => n.NodeId.Value == "ask");
+
+        Assert.Equal("after the freeze", JsonNode.Parse(ask.Output!)!["note"]!.GetValue<string>());
     }
 
     [Fact]

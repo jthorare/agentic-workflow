@@ -6364,14 +6364,16 @@ static Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse.operator
 static Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse.operator ==(Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse? left, Aw.Sindri.Features.WriteSelfHealDraft.WriteSelfHealDraftResponse? right) -> bool
 Aw.Sindri.Features.Boards.BoardCardResponse
 Aw.Sindri.Features.Boards.BoardCardResponse.<Clone>$() -> Aw.Sindri.Features.Boards.BoardCardResponse!
-Aw.Sindri.Features.Boards.BoardCardResponse.BoardCardResponse(Aw.Sindri.Core.Commands.CommandAccepted! Accepted, Aw.Sindri.Core.Boards.BoardCardRow! Card, bool Changed) -> void
+Aw.Sindri.Features.Boards.BoardCardResponse.BoardCardResponse(Aw.Sindri.Core.Commands.CommandAccepted! Accepted, Aw.Sindri.Core.Boards.BoardCardRow! Card, bool Changed, string? Warning = null) -> void
 Aw.Sindri.Features.Boards.BoardCardResponse.Accepted.get -> Aw.Sindri.Core.Commands.CommandAccepted!
 Aw.Sindri.Features.Boards.BoardCardResponse.Accepted.init -> void
 Aw.Sindri.Features.Boards.BoardCardResponse.Card.get -> Aw.Sindri.Core.Boards.BoardCardRow!
 Aw.Sindri.Features.Boards.BoardCardResponse.Card.init -> void
 Aw.Sindri.Features.Boards.BoardCardResponse.Changed.get -> bool
 Aw.Sindri.Features.Boards.BoardCardResponse.Changed.init -> void
-Aw.Sindri.Features.Boards.BoardCardResponse.Deconstruct(out Aw.Sindri.Core.Commands.CommandAccepted! Accepted, out Aw.Sindri.Core.Boards.BoardCardRow! Card, out bool Changed) -> void
+Aw.Sindri.Features.Boards.BoardCardResponse.Deconstruct(out Aw.Sindri.Core.Commands.CommandAccepted! Accepted, out Aw.Sindri.Core.Boards.BoardCardRow! Card, out bool Changed, out string? Warning) -> void
+Aw.Sindri.Features.Boards.BoardCardResponse.Warning.get -> string?
+Aw.Sindri.Features.Boards.BoardCardResponse.Warning.init -> void
 Aw.Sindri.Features.Boards.BoardCardResponse.Equals(Aw.Sindri.Features.Boards.BoardCardResponse? other) -> bool
 override Aw.Sindri.Features.Boards.BoardCardResponse.Equals(object? obj) -> bool
 override Aw.Sindri.Features.Boards.BoardCardResponse.GetHashCode() -> int
@@ -7128,5 +7130,7 @@ Aw.Sindri.Features.Boards.UpsertBoardCardRequest.TitleMayNameIssue.get -> bool
 Aw.Sindri.Features.Boards.UpsertBoardCardRequest.TitleMayNameIssue.init -> void
 Aw.Sindri.Features.Boards.CardReplyState.InTerminal.get -> bool
 Aw.Sindri.Features.Boards.CardReplyState.InTerminal.init -> void
+Aw.Sindri.Features.ContextCalls.BuildContextMapResult.SecretKeysDropped.get -> int
+Aw.Sindri.Features.ContextCalls.BuildContextMapResult.SecretKeysDropped.init -> void
 Aw.Sindri.Features.Boards.GetBoardCardResponse.Status.get -> Aw.Sindri.Core.Boards.CardStatus?
 Aw.Sindri.Features.Boards.GetBoardCardResponse.Status.init -> void
