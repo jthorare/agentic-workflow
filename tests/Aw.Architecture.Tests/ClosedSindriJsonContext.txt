@@ -335,9 +335,6 @@ Features.SearchMemory.SearchMemoryRequest
 Features.SearchMemory.SearchMemoryResponse
 Features.SearchMessages.SearchMessagesRequest
 Features.SearchMessages.SearchMessagesResponse
-Features.SendReview.SendReviewComment
-Features.SendReview.SendReviewRequest
-Features.SendReview.SendReviewResponse
 Features.SetPages.PageWritten
 Features.SetPages.SetPagesRequest
 Features.SetPages.SetPagesResult
@@ -696,7 +693,6 @@ ReviewLoginSet
 ReviewPageModel
 ReviewQueueView
 ReviewResult
-ReviewSendBody
 ReviveSessionRequest
 RiskData
 RoutedItem

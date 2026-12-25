@@ -29,7 +29,7 @@ internal static class ReviewServiceCollectionExtensions
             .AddScoped<IValidator<SetReviewLoginRequest>, AcceptAllValidator<SetReviewLoginRequest>>().AddCommand<SetReviewLoginRequest, SetReviewLoginResponse, SetReviewLoginService>()
             .AddScoped<IValidator<ReadPullRequestsRequest>, AcceptAllValidator<ReadPullRequestsRequest>>().AddCommand<ReadPullRequestsRequest, ReadPullRequestsResponse, ReadPullRequestsService>()
             .AddSingleton<ReviewSendGate>()
-            .AddScoped<IValidator<SendReviewRequest>, SendReviewValidator>().AddCommand<SendReviewRequest, SendReviewResponse, SendReviewService>()
+            .AddScoped<IValidator<SendReviewRequest>, SendReviewValidator>().AddUngatedCommand<SendReviewRequest, SendReviewResponse, SendReviewService>()   // waits on GitHub; ReviewSendGate keeps sends apart
             .AddScoped<IValidator<SendReviewFixRequest>, SendReviewFixValidator>().AddCommand<SendReviewFixRequest, SendReviewFixResponse, SendReviewFixService>()
             .AddScoped<IValidator<PostReviewFinding.PostReviewFindingRequest>, PostReviewFinding.PostReviewFindingValidator>().AddCommand<PostReviewFinding.PostReviewFindingRequest, PostReviewFinding.PostReviewFindingResponse, PostReviewFinding.PostReviewFindingService>()
             .AddScoped<IValidator<RunReviewActionRequest>, RunReviewActionValidator>().AddCommand<RunReviewActionRequest, RunReviewActionResponse, RunReviewActionService>()
