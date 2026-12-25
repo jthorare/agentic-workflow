@@ -129,7 +129,7 @@ internal sealed partial class RunsViewModel
     // An older run joins the table's rows (the filters, the count and the ticks work on all of them).
     private void Keep(WorkflowRunRowView run)
     {
-        var row = new RunRowViewModel(run, _clock) { IsSelected = _ticked.Contains(run.Id) };
+        var row = new RunRowViewModel(run, _clock, Title) { IsSelected = _ticked.Contains(run.Id) };
         Watch(row);
         _all.Add(row);
     }
@@ -151,7 +151,7 @@ internal sealed partial class RunsViewModel
         }
 
         _older[at] = _older[at] with { Status = run.Status, EndedAt = run.EndedAt, Error = run.Error, Outcome = RunOutcomeView.EndedWord(run.Status, run.Outcome?.Kind) };
-        var row = new RunRowViewModel(_older[at], _clock) { IsSelected = _ticked.Contains(runId) };
+        var row = new RunRowViewModel(_older[at], _clock, Title) { IsSelected = _ticked.Contains(runId) };
         Watch(row);
         _all[shown] = row;
         Apply();

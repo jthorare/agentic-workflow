@@ -47,7 +47,7 @@ public sealed class RunsTableTests
 
         var row = page.Runs.Rows.Single();
         Assert.Equal(("7h ago", "From the CLI", "r2", "9 s", "tell failed: the notification was not delivered"), (row.TimeText, row.TriggerWords, row.RevisionShort, row.DurationText, row.ResultText));
-        Assert.Equal("Wed 31 Dec 2025 · 16:23:00\n7h 42m ago", row.TimeTip);   // the absolute date and time, then the exact age: two lines
+        Assert.Equal("Wed 31 Dec 2025 · 16:23:00\n7h 42m ago\n" + row.Id, row.TimeTip);   // the absolute date and time, the exact age, then the id: three lines
         Assert.DoesNotContain(row.TimeText, row.Id, StringComparison.Ordinal);
     }
 
