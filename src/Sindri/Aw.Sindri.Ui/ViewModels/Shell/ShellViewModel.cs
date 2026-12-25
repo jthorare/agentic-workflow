@@ -242,7 +242,7 @@ internal sealed partial class ShellViewModel : ObservableObject
         if (page == PageId.Settings)
         {
             var library = Health.ApiUrl() is { } url ? ReadLibraryRoots(url) : null;
-            Setup.RevealChecklist();   // every way into Settings (the rail, ⌘,, G U, the setup link, Home's line) shows the checklist, its first section
+            Setup.RevealChecklist();   // Settings starts at its top, or at the checklist or a step when the way in asked for it
             ReadLinearConnection();   // after the checklist's reveal, so a Connect that asked for the Linear card is the last scroll
             ReadTodoNoteCard(library);
             _ = Banners.Refresh(CancellationToken.None);

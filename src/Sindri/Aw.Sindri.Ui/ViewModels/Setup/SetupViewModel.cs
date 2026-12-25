@@ -36,6 +36,7 @@ internal sealed partial class SetupViewModel : ObservableObject
     private Uri? _url;
     private int _holdUntil;   // reads numbered up to this one began before the send of a retry: they must not bring the button back
     private string? _revealStep;
+    private bool _atChecklist;
 
     /// <summary>The list over its ports.</summary>
     /// <param name="api">The API.</param>
@@ -55,7 +56,7 @@ internal sealed partial class SetupViewModel : ObservableObject
     /// <summary>Raised when Home's line asks for the checklist.</summary>
     internal event EventHandler? ChecklistRequested;
 
-    /// <summary>Raised when the checklist should come into view (Settings was opened by a link, G U, ⌘, or the line).</summary>
+    /// <summary>Raised when Settings was opened, with the place it starts at.</summary>
     internal event EventHandler<SetupRevealEventArgs>? RevealRequested;
 
     /// <summary>The steps in the order served.</summary>
@@ -133,12 +134,15 @@ internal sealed partial class SetupViewModel : ObservableObject
     /// <summary>Asks the shell for Settings at the checklist (Home's line).</summary>
     internal void RequestChecklist() => ChecklistRequested?.Invoke(this, EventArgs.Empty);
 
-    /// <summary>Asks the checklist to come into view.</summary>
+    /// <summary>The way into Settings that comes next names setup, so it shows the checklist and not the page's top.</summary>
+    internal void AimAtChecklist() => _atChecklist = true;
+
+    /// <summary>Settings was opened: tells the page where to start.</summary>
     internal void RevealChecklist()
     {
-        var step = _revealStep;
-        _revealStep = null;
-        RevealRequested?.Invoke(this, new SetupRevealEventArgs(step));
+        var (step, atChecklist) = (_revealStep, _atChecklist);
+        (_revealStep, _atChecklist) = (null, false);
+        RevealRequested?.Invoke(this, new SetupRevealEventArgs(step, atChecklist));
     }
 
     /// <summary>The first step still to do (or being worked on), as Home's line names it; empty when setup is finished or before the first list.</summary>

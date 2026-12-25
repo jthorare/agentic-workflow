@@ -231,8 +231,8 @@ Below the checklist, `SettingsView` has one read-only section over `ViewModels/S
 The first section of `SettingsView` is the five-step checklist over `ViewModels/Setup/SetupViewModel` (`Views/Setup/SetupChecklist`); the local preferences sit below it under "This app".
 `SettingsViewModel.Setup` is the shell's `SetupViewModel` (an optional constructor argument: a host without setup shows only the preferences). There is **no Setup page and no card on Home**:
 Home gets one 40 px line, "Finish setting up Sindri" with the count (`SetupHomeLink`), while any step is not done or skipped, and Home hides the `setup:*` rows of Needs you meanwhile (the line stands for
-them; Needs you elsewhere and the tray keep them). Every way into Settings (the rail, ⌘,, the chord G U, the deep link `setup`, Home's line) goes through `ShellViewModel.ShowPage`, which asks the
-checklist to come into view (`SetupViewModel.RevealChecklist`; `SettingsView` brings its first section into view).
+them; Needs you elsewhere and the tray keep them). Every way into Settings (the rail, ⌘,, the chord G U, the deep link `setup`, Home's line) goes through `ShellViewModel.GoTo`, which tells
+the page where to start (`SetupViewModel.RevealChecklist`). The page starts at its top. G U, the link `setup` and Home's line name setup, so they bring the checklist into view (`AimAtChecklist`).
 
 `GET /sindri/setup` is read on connect and with every event. The app owns the words: titles by step id (`Labels.SetupTitle`), the line under a title for the step/state pairs the spec has copy
 for (else the served `why`; a done row shows the served `detail`), and the five state words To do, Working, Done, Failed, Needs you on `StateChipView` (a skipped step says Skipped; a state this
