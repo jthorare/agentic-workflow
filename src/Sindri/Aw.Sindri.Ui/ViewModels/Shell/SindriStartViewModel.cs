@@ -24,10 +24,20 @@ internal sealed class SindriStartViewModel(ISindriStarter? starter, TimeProvider
     private int _attempt;
     private int _launch;
     private bool _begun;
+    private long _since;
     private string _page = "Home";
 
     /// <summary>Which state shows.</summary>
     public StartStage Stage { get; private set => Set(ref field, value); }
+
+    /// <summary>True while a start runs: this app's, or another one that holds the lease.</summary>
+    public bool IsStarting => Stage is StartStage.Starting or StartStage.AlreadyStarting;
+
+    /// <summary>The card's heading: Starting while a start runs, else Not running.</summary>
+    public string Heading => IsStarting ? Labels.Starting : Labels.NotRunning;
+
+    /// <summary>Whole seconds this app's start has run; null in every other state.</summary>
+    public int? Seconds { get; private set; }
 
     /// <summary>True when there is a starter to use.</summary>
     public bool CanStart { get; } = starter is not null;
@@ -140,7 +150,9 @@ internal sealed class SindriStartViewModel(ISindriStarter? starter, TimeProvider
             return;
         }
 
-        Show(StartStage.Starting, Labels.StartingSindri, string.Empty, string.Empty);
+        _since = clock.GetTimestamp();
+        Show(StartStage.Starting, Labels.StartingSindri, Labels.WaitingFor(0), string.Empty);
+        _ = Count(attempt);
         _ = Expire(attempt);
     }
 
@@ -197,6 +209,23 @@ internal sealed class SindriStartViewModel(ISindriStarter? starter, TimeProvider
         Ended(attempt);
     }
 
+    // Moves the details line every second (#3663), until the state or the start it counts changes.
+    private async Task Count(int attempt)
+    {
+        while (true)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1), clock).ConfigureAwait(true);
+            if (attempt != _attempt || Stage != StartStage.Starting)
+            {
+                return;
+            }
+
+            Seconds = (int)clock.GetElapsedTime(_since).TotalSeconds;
+            Details = Labels.WaitingFor(Seconds.Value);
+            OnChanged(nameof(Seconds));
+        }
+    }
+
     // The wait is over for this attempt (the 30 s ran out or the program ended): nothing answered, so say why. A later call for a start that already ended does nothing.
     private void Ended(int attempt, int? exitCode = null)
     {
@@ -219,6 +248,7 @@ internal sealed class SindriStartViewModel(ISindriStarter? starter, TimeProvider
 
     private void Show(StartStage stage, string message, string details, string primary)
     {
+        Seconds = stage == StartStage.Starting ? 0 : null;
         Stage = stage;
         Message = message;
         Details = details;
@@ -229,5 +259,8 @@ internal sealed class SindriStartViewModel(ISindriStarter? starter, TimeProvider
         OnChanged(nameof(HasDetails));
         OnChanged(nameof(IsIdle));
         OnChanged(nameof(ShowsTerminalCommand));
+        OnChanged(nameof(Heading));
+        OnChanged(nameof(Seconds));
+        OnChanged(nameof(IsStarting));
     }
 }

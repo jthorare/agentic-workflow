@@ -43,7 +43,7 @@ internal sealed partial class ShellViewModel
     private void Announce()
     {
         UnreadableAnnouncement = Announcement(IsUnreadable, Labels.Unreadable, UnreadableAnnouncement);
-        NotRunningAnnouncement = Announcement(IsNotRunning, Labels.NotRunning, NotRunningAnnouncement);
+        NotRunningAnnouncement = IsNotRunning && Start.IsStarting ? Labels.Starting : Announcement(IsNotRunning, Labels.NotRunning, NotRunningAnnouncement);
         NotRespondingAnnouncement = IsNotRespondingBanner ? Labels.NotResponding : Labels.Sindri;
         MismatchAnnouncement = IsVersionMismatch ? Labels.VersionMismatch : Labels.Sindri;
         AnnounceRecovery();

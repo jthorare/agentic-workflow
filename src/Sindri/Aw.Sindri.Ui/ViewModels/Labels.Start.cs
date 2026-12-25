@@ -19,6 +19,19 @@ internal static partial class Labels
     /// <summary>The state while the app waits for Sindri.</summary>
     internal const string StartingSindri = "Starting Sindri…";
 
+    /// <summary>The heading and the pill while a start runs: never Not running before the start has failed (#3672).</summary>
+    internal const string Starting = "Starting";
+
+    /// <summary>The Starting card's details line (#3663): no address, a person starting the app has no use for it.</summary>
+    /// <param name="seconds">Whole seconds since the start.</param>
+    /// <returns>The line; from 15 s on it says the start is slow.</returns>
+    internal static string WaitingFor(int seconds) => string.Create(CultureInfo.InvariantCulture, $"{(seconds < 15 ? "Waiting for Sindri" : "Still starting")} · {seconds} s");
+
+    /// <summary>The Control plane card's word while a start runs (#3703).</summary>
+    /// <param name="seconds">Whole seconds since the start, or null while another start is the one running.</param>
+    /// <returns>The word.</returns>
+    internal static string ProcessStarting(int? seconds) => seconds is { } s ? string.Create(CultureInfo.InvariantCulture, $"{Starting} ({s} s)") : Starting;
+
     /// <summary>The Retry button after a start didn't answer.</summary>
     internal const string Retry = "Retry";
 

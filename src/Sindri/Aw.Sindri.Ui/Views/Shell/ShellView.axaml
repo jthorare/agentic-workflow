@@ -180,9 +180,11 @@
               <StackPanel Spacing="{StaticResource Space.SM}">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}">
                   <Path x:Name="NotRunningMark" Classes="struck-mark" Data="M8,2 L14,8 L8,14 L2,8 Z M2,2 L14,14"
-                        VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-                  <TextBlock x:Name="NotRunningText" Classes="detail-title" Text="{Binding Text.NotRunning}"
-                             AutomationProperties.Name="{Binding Text.NotRunning}" />
+                        VerticalAlignment="Center" IsVisible="{Binding !Start.IsStarting}" AutomationProperties.AccessibilityView="Raw" />
+                  <icons:StateIcon x:Name="StartingSpinner" Icon="Spinner" IsVisible="{Binding Start.IsStarting}" Spins="{Binding Start.IsStarting}"
+                                   VerticalAlignment="Center" />
+                  <TextBlock x:Name="NotRunningText" Classes="detail-title" Text="{Binding Start.Heading}"
+                             AutomationProperties.Name="{Binding Start.Heading}" />
                 </StackPanel>
                 <StackPanel Spacing="{StaticResource Space.SM}" IsVisible="{Binding !Start.HidesNotRunningReason}">
                 <TextBlock x:Name="ReasonText" Classes="body muted" Text="{Binding Reason}" TextWrapping="Wrap"

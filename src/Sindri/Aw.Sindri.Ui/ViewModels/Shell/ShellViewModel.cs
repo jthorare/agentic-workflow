@@ -56,6 +56,7 @@ internal sealed partial class ShellViewModel : ObservableObject
         _clock = clock;
         Health = new HealthViewModel(records, api, clock, clipboard);
         Health.PropertyChanged += OnHealthChanged;
+        Start.PropertyChanged += OnStartChanged;
         Health.Pill.PropertyChanged += OnPillChanged;
         CommandOutcome = new CommandOutcomeRegion(control => Health.Banner.HasRebuild && ReferenceEquals(Health.Banner.Rebuild, control));
         Create = new CreateItemViewModel(Health.Catalog, () => Health.ApiUrl(), api);
@@ -186,7 +187,7 @@ internal sealed partial class ShellViewModel : ObservableObject
     /// <summary>The top bar shows in every state but a version mismatch.</summary>
     public bool IsChromeVisible => !IsVersionMismatch;
 
-    /// <summary>The top bar's navigation takes input (dimmed and disabled while not running).</summary>
+    /// <summary>The pill and the page keys take input; false while not running. The tabs themselves stay as they are (#3688).</summary>
     public bool IsNavigationEnabled => !IsNotRunning;
 
     /// <summary>Not running: S1b's panel in place of the page.</summary>
