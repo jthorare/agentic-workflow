@@ -28,7 +28,7 @@ public static class SessionRows
         ArgumentNullException.ThrowIfNull(session);
         return new SessionRow(
             session.Ref.ToString(), session.Ref.Provider, entry?.Label ?? session.Ref.Provider.Value, session.Ref.Id, session.IdKnown, session.State, AskingOf(session), session.Source, session.Estimated,
-            session.Repo, Worktree(session.Cwd, repoPath), HostOf(session.Host), LaneOf(session), session.LaunchId, session.StartedAt, session.Since, SessionFocus.Pending)
+            session.Repo, FromCheckout(session.Cwd, repoPath), HostOf(session.Host), LaneOf(session), session.LaunchId, session.StartedAt, session.Since, SessionFocus.Pending)
         {
             Title = session.Title,
             Pid = session.Pid,
@@ -93,6 +93,21 @@ public static class SessionRows
 
         var root = repoPath.TrimEnd('/') + "/";
         return cwd.StartsWith(root, StringComparison.Ordinal) && cwd.Length > root.Length ? cwd[root.Length..].TrimEnd('/') : null;
+    }
+
+    // why: a session has a repo path only when git puts its directory in that repo, so one outside the checkout is a linked worktree (collector spec §4.3: its path relative to the repo).
+    private static string? FromCheckout(string? cwd, string? repoPath)
+    {
+        if (cwd is null || repoPath is null)
+        {
+            return null;
+        }
+
+        var from = repoPath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var to = cwd.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var shared = from.Zip(to).TakeWhile(static p => string.Equals(p.First, p.Second, StringComparison.Ordinal)).Count();
+        var path = string.Join('/', Enumerable.Repeat("..", from.Length - shared).Concat(to.Skip(shared)));
+        return path.Length == 0 ? null : path;
     }
 
     /// <summary>The unavailable error when the pass reports SND-SESSION-002 (collector spec CA-5: only these replace the list), else null.</summary>
