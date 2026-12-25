@@ -64,6 +64,12 @@ internal sealed partial class LinkSession
     {
         (Current, StartedWithPassword, IsSigningInWithPassword) = (computer, false, false);
         _wanted = null;
+
+        // why: a first computer that is lost is let go by this pick; one that is up stays until the new one is
+        if (_up?.Id != computer.Id && Up is null)
+        {
+            _up = null;
+        }
         WasConnected = IsUp(StateOf(computer.Id));
     }
 
@@ -128,7 +134,7 @@ internal sealed partial class LinkSession
     internal async Task StopAll()
     {
         ForgetPassword();
-        _wanted = Reached ?? _wanted;   // read before the links close: one may have connected since the app left
+        _wanted = ToDial;   // read before the links close: one may have connected since the app left
         foreach (var removal in _removals)
         {
             removal.Stopped = true;
@@ -283,7 +289,14 @@ internal sealed partial class LinkSession
     {
         WasConnected = true;
         var before = _up;
-        (_up, _wanted) = (computer, null);
+        _up = computer;
+
+        // why: a late word can arrive after the lock began to close the links, and then what the lock stored is what the unlock dials
+        if (!_away)
+        {
+            _wanted = null;
+        }
+
         if (before is not null && before.Id != computer.Id)
         {
             // Not waited for: the new computer is up, and closing the old link only ever ends in idle.

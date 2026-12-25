@@ -25,7 +25,7 @@ public sealed partial class ComputerLink : IAsyncDisposable
     private bool _redialing;
     private Redial _wanted;
     private int _closes;
-    private bool _wasUp;   // a link was up and no person has started a new connect since: a failed dial after a return goes on as a reconnect
+    private bool _wasUp;   // a link was up, with no pair, install or trust call since: a failed dial after a return goes on as a reconnect
     private PendingCall _pending;
 
     /// <summary>Makes the link of one computer. It does nothing until <see cref="Connect"/>.</summary>
