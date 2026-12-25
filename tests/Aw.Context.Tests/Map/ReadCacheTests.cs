@@ -69,6 +69,23 @@ public sealed class ReadCacheTests : IDisposable
         Assert.Equal(3, builds);
     }
 
+    // #5852: 278k override rows are loaded and held once, not once for each snapshot.
+    [Fact, Trait("Lane", "integration")]
+    public async Task The_current_and_draft_snapshots_of_one_stamp_share_their_override_rows()
+    {
+        _ = await _world.ImportFixture();
+        var opened = await _world.Store.OpenDraft(DateTimeOffset.UnixEpoch, MapWorld.None);
+        var node = (await _world.Store.Snapshot(draft: false, MapWorld.None)).Value!.Graph.Nodes[0].Key;
+        _ = await _world.Store.AppendOverrides([new MapOverride(OverrideAction.Rename, node, "avery", DateTimeOffset.UnixEpoch, "Renamed")], MapWorld.None);
+
+        var current = (await _world.Store.Snapshot(draft: false, MapWorld.None)).Value!;
+        var draft = (await _world.Store.Snapshot(draft: true, MapWorld.None)).Value!;
+
+        Assert.True(opened.IsSuccess);
+        Assert.Single(current.Overrides);
+        Assert.Same(current.Overrides, draft.Overrides);
+    }
+
     // The SQLite stores hand back the same snapshot and intent layer while no write moved the change stamp, and a fresh one after a write.
     [Fact, Trait("Lane", "integration")]
     public async Task The_sqlite_stores_keep_what_they_loaded_until_a_write_moves_the_change_stamp()
