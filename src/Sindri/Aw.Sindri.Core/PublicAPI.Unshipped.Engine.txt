@@ -276,14 +276,18 @@ override Aw.Sindri.Core.Events.LaunchReturned.GetHashCode() -> int
 override Aw.Sindri.Core.Events.LaunchReturned.ToString() -> string!
 static Aw.Sindri.Core.Events.LaunchReturned.operator !=(Aw.Sindri.Core.Events.LaunchReturned? left, Aw.Sindri.Core.Events.LaunchReturned? right) -> bool
 static Aw.Sindri.Core.Events.LaunchReturned.operator ==(Aw.Sindri.Core.Events.LaunchReturned? left, Aw.Sindri.Core.Events.LaunchReturned? right) -> bool
-Aw.Sindri.Core.Events.LaunchReturned.LaunchReturned(Aw.Sindri.Core.Launch.LaunchId Launch, Aw.Sindri.Core.Ids.ItemId Item, bool Running) -> void
-Aw.Sindri.Core.Events.LaunchReturned.Deconstruct(out Aw.Sindri.Core.Launch.LaunchId Launch, out Aw.Sindri.Core.Ids.ItemId Item, out bool Running) -> void
+Aw.Sindri.Core.Events.LaunchReturned.LaunchReturned(Aw.Sindri.Core.Launch.LaunchId Launch, Aw.Sindri.Core.Ids.ItemId Item, bool Running, Aw.Sindri.Core.Launch.AgentId? Agent = null, System.DateTimeOffset? Until = null) -> void
+Aw.Sindri.Core.Events.LaunchReturned.Deconstruct(out Aw.Sindri.Core.Launch.LaunchId Launch, out Aw.Sindri.Core.Ids.ItemId Item, out bool Running, out Aw.Sindri.Core.Launch.AgentId? Agent, out System.DateTimeOffset? Until) -> void
 Aw.Sindri.Core.Events.LaunchReturned.Launch.get -> Aw.Sindri.Core.Launch.LaunchId
 Aw.Sindri.Core.Events.LaunchReturned.Launch.init -> void
 Aw.Sindri.Core.Events.LaunchReturned.Item.get -> Aw.Sindri.Core.Ids.ItemId
 Aw.Sindri.Core.Events.LaunchReturned.Item.init -> void
 Aw.Sindri.Core.Events.LaunchReturned.Running.get -> bool
 Aw.Sindri.Core.Events.LaunchReturned.Running.init -> void
+Aw.Sindri.Core.Events.LaunchReturned.Agent.get -> Aw.Sindri.Core.Launch.AgentId?
+Aw.Sindri.Core.Events.LaunchReturned.Agent.init -> void
+Aw.Sindri.Core.Events.LaunchReturned.Until.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Events.LaunchReturned.Until.init -> void
 Aw.Sindri.Core.Events.LaunchRevived
 Aw.Sindri.Core.Events.LaunchRevived.<Clone>$() -> Aw.Sindri.Core.Events.LaunchRevived!
 Aw.Sindri.Core.Events.LaunchRevived.Equals(Aw.Sindri.Core.Events.LaunchRevived? other) -> bool
