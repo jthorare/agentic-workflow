@@ -92,8 +92,7 @@ internal sealed class AgentTimerActivities(IWorkflowTimers timers, IWorkflowRunS
                 : NotStarted(SindriErrors.LaunchNoSession.Code, "the ended session left no saved context to resume, and a blank agent is never started");
         if (launched.Failure is { } failure)
         {
-            _ = GraphFailures.Value(await timers.SetState(WorkflowTimerId.From(timer), WorkflowTimer.Failed, failure.Text, cancel).ConfigureAwait(false));
-            _ = await notify.Post(new NotifySource(node.Run, node.Node, node.ItemIndex > 0 ? node.ItemIndex : null), "A timer could not wake its agent", $"{found.Note}\n{failure.Text}", cancel).ConfigureAwait(false);
+            await TimerFailed(node, timer, found.Note, failure.Text, cancel).ConfigureAwait(false);
         }
         else if (!launched.Waiting)
         {
@@ -101,6 +100,13 @@ internal sealed class AgentTimerActivities(IWorkflowTimers timers, IWorkflowRunS
         }
 
         return new TimerResumed(launch.Value, new AgentNodeLaunched(launched, Input: null, TimeSpan.Zero));
+    }
+
+    private async Task TimerFailed(AgentNodeRef node, string timer, string note, string failure, CancellationToken cancellationToken)
+    {
+        _ = GraphFailures.Value(await timers.SetState(WorkflowTimerId.From(timer), WorkflowTimer.Failed, failure, cancellationToken).ConfigureAwait(false));
+        var source = new NotifySource(node.Run, node.Node, node.ItemIndex > 0 ? node.ItemIndex : null);
+        _ = await notify.Post(source, "A timer could not wake its agent", $"{note}\n{failure}", cancellationToken).ConfigureAwait(false);
     }
 
     // The card's lock is held over the check and the launch, as for a run's start. Any other card error retries the activity.
