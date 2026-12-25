@@ -4,7 +4,6 @@ using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Features.StopProcess;
-using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Views;
 
 namespace Aw.Sindri.Tests.StopProcess;
@@ -57,7 +56,9 @@ public sealed class SessionsToEndTests
 
         var ending = await Subject().For(agents: true, Token);
 
-        Assert.Equal(new HashSet<LaunchId> { _plain, _sandboxed }, ending.ToHashSet());
+        HashSet<LaunchId> expected = [_plain, _sandboxed];
+        HashSet<LaunchId> actual = [.. ending];
+        Assert.Equal(expected, actual);
     }
 
     [Theory, Trait("Lane", "unit")]
