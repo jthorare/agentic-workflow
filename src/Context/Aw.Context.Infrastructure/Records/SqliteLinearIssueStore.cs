@@ -79,6 +79,9 @@ internal sealed class SqliteLinearIssueStore(ContextDatabase database) : ILinear
         return rows.IsError ? rows.Error : new LinearIssueCounts(rows.Value.ToDictionary(static r => r.Key, static r => r.Value, StringComparer.Ordinal), rows.Value.Sum(static r => r.Value));
     }
 
+    public ValueTask<Result<IReadOnlyList<LinearSubtask>>> Subtasks(IReadOnlyList<string> identifiers, RecordAudience audience, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(Results.Success<IReadOnlyList<LinearSubtask>>([]));
+
     public async ValueTask<Result<IReadOnlyList<LinearCommentRow>>> Comments(RecordKey key, RecordAudience audience, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(audience);

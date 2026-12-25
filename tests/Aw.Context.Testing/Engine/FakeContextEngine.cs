@@ -177,6 +177,10 @@ public sealed class FakeContextEngine : IContextEngine
         ValueTask.FromResult<Result<LinearIssueDetail?>>(Down());
 
     /// <inheritdoc cref="IssueList"/>
+    public ValueTask<Result<IReadOnlyList<LinearSubtask>>> IssueSubtasks(IReadOnlyList<string> identifiers, ContextScope scope, CancellationToken cancellationToken) =>
+        ValueTask.FromResult<Result<IReadOnlyList<LinearSubtask>>>(Down());
+
+    /// <inheritdoc cref="IssueList"/>
     public ValueTask<Result<LinearIssueCounts>> IssueCounts(LinearIssueFilter filter, ContextScope scope, CancellationToken cancellationToken) =>
         ValueTask.FromResult<Result<LinearIssueCounts>>(Down());
 
