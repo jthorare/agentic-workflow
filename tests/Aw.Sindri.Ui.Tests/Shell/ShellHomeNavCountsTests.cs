@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Testing;
@@ -46,14 +47,16 @@ public sealed class ShellHomeNavCountsTests
 
     private static string Tab(ShellViewModel shell, HomeSplit split) => shell.HomeRows.Tabs.First(t => t.Split == split).CountText;
 
-    // What each page's own count is with the panels: Home has none, Reviews its waiting count (none at 0), Work the queue's total, Agents the live sessions.
+    // What each page's own count is with the panels: every zero hides on the top bar (#4286).
     private static string[] OwnCounts(ShellViewModel shell) =>
     [
         string.Empty,
         shell.Reviews.WaitingCount > 0 ? shell.Reviews.WaitingCount.ToString(CultureInfo.InvariantCulture) : string.Empty,
-        shell.Queue.IsLoading ? string.Empty : shell.Queue.Total.ToString(CultureInfo.InvariantCulture),
-        shell.Agents.NavCount,
+        !shell.Queue.IsLoading && shell.Queue.Total > 0 ? shell.Queue.Total.ToString(CultureInfo.InvariantCulture) : string.Empty,
+        NonZero(shell.Agents.NavCount),
     ];
+
+    private static string NonZero(string count) => string.Equals(count, "0", StringComparison.Ordinal) ? string.Empty : count;
 
     [Fact]
     public Task With_Home_as_rows_each_nav_count_is_its_Home_tabs_count() => UiThread.Run(async () =>
@@ -62,7 +65,7 @@ public sealed class ShellHomeNavCountsTests
         await ShellWait.Until(shell, () => shell.HomeRows.Groups.Count > 0, Token);
 
         Assert.Equal(["6", "3", "0", "2"], Counted.Select(c => Tab(shell, c.Split)), StringComparer.Ordinal);
-        Assert.Equal(["6", "3", "0", "2"], Counted.Select(c => Nav(shell, c.Page)), StringComparer.Ordinal);
+        Assert.Equal(["6", "3", string.Empty, "2"], Counted.Select(c => Nav(shell, c.Page)), StringComparer.Ordinal);
     }, Token);
 
     [Fact]
@@ -79,7 +82,7 @@ public sealed class ShellHomeNavCountsTests
         var shell = await Connected();
 
         await shell.ShowHomeAsRows(rows: true);
-        Assert.Equal(Counted.Select(c => Tab(shell, c.Split)), Counted.Select(c => Nav(shell, c.Page)), StringComparer.Ordinal);
+        Assert.Equal(Counted.Select(c => NonZero(Tab(shell, c.Split))), Counted.Select(c => Nav(shell, c.Page)), StringComparer.Ordinal);
 
         await shell.ShowHomeAsRows(rows: false);
         Assert.Equal(OwnCounts(shell), Counted.Select(c => Nav(shell, c.Page)), StringComparer.Ordinal);
@@ -93,6 +96,23 @@ public sealed class ShellHomeNavCountsTests
 
         await shell.Queue.Refresh(shell.Health.ApiUrl()!, Token);
 
-        Assert.Equal("0", Nav(shell, PageId.Work));
+        Assert.Equal(string.Empty, Nav(shell, PageId.Work));
+    }, Token);
+
+    [Fact]
+    public Task Zero_counts_hide_every_counted_top_bar_tab_in_both_Home_layouts() => UiThread.Run(async () =>
+    {
+        _server.HomeFirstPage = RouteAnswer.Api("home", "empty");
+        _server.QueueView = RouteAnswer.SpecShaped("queue", "empty");
+        _server.ReviewsAnswer = RouteAnswer.Api("reviews", "empty");
+        _server.Current = A.Status() with { Sessions = new SessionCountsView(Live: 0, Asking: 0, Problems: 0) };
+        var shell = await Connected();
+        await ShellWait.Until(shell, () => !shell.Queue.IsLoading && !shell.Reviews.IsLoading && shell.Health.Sessions is not null, Token);
+
+        Assert.All(Counted, c => Assert.Equal((string.Empty, false), (Nav(shell, c.Page), shell.Navigation.First(n => n.Page == c.Page).HasCount)));
+
+        await shell.ShowHomeAsRows(rows: true);
+        Assert.Equal(["0", "0", "0", "0"], Counted.Select(c => Tab(shell, c.Split)), StringComparer.Ordinal);
+        Assert.All(Counted, c => Assert.Equal((string.Empty, false), (Nav(shell, c.Page), shell.Navigation.First(n => n.Page == c.Page).HasCount)));
     }, Token);
 }

@@ -1,13 +1,12 @@
-using System.Globalization;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.ViewModels.Home;
 
 namespace Aw.Sindri.Ui.ViewModels.Shell;
 
 /// <summary>
-/// The top bar's counts (<see cref="ShellViewModel"/>, continued; UI spec §3.2, #4227): the one place that writes a tab's count. With Home's
+/// The top bar's counts (<see cref="ShellViewModel"/>, continued; UI spec §3.2, #4227, #4286): the one place that writes a tab's count. With Home's
 /// panels a tab shows its own page's count. With Home as rows, and once the rows are read, Home, Reviews, Work and Agents show their Home tab's
-/// count, so the bar and Home's tabs say the same number on one screen.
+/// count, so the bar and Home's tabs say the same number on one screen. Zero counts stay hidden on every top bar tab.
 /// </summary>
 internal sealed partial class ShellViewModel
 {
@@ -44,13 +43,15 @@ internal sealed partial class ShellViewModel
         {
             if (HomeSplitOf(entry.Page) is { } split)
             {
-                entry.Count = IsHomeRows && _homeRowsRead ? HomeCount(split) : _pageCounts.GetValueOrDefault(entry.Page, string.Empty);
+                entry.Count = NonZero(IsHomeRows && _homeRowsRead ? HomeCount(split) : _pageCounts.GetValueOrDefault(entry.Page, string.Empty));
             }
         }
     }
 
     private string HomeCount(HomeSplit split) =>
-        HomeRows.Tabs.FirstOrDefault(t => t.Split == split)?.CountText ?? 0.ToString(CultureInfo.InvariantCulture);
+        HomeRows.Tabs.FirstOrDefault(t => t.Split == split) is { Count: > 0 } tab ? tab.CountText : string.Empty;
+
+    private static string NonZero(string count) => string.Equals(count, "0", StringComparison.Ordinal) ? string.Empty : count;
 
     // The Home tab a top bar tab counts with; a page with no Home tab (Projects, Workflows, ..) has no count of this kind.
     private static HomeSplit? HomeSplitOf(PageId page) => _homeSplits.TryGetValue(page, out var split) ? split : null;
