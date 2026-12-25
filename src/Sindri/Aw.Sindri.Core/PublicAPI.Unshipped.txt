@@ -33371,3 +33371,12 @@ static Aw.Sindri.Core.Boards.RunSubject.Read(Aw.Sindri.Core.Views.IViewReader? v
 static Aw.Sindri.Core.Answers.QuestionAsks.Waiting(Aw.Sindri.Core.Answers.QuestionAsks? asks, Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore! runs, System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Graph.Runs.WorkflowRun!>! page, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlySet<Aw.Sindri.Core.Graph.Ids.WorkflowRunId>!>!>
 Aw.Sindri.Core.Launch.StepPolicy.DeniedTools.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Sindri.Core.Launch.StepPolicy.DeniedTools.init -> void
+Aw.Sindri.Core.Boards.CardAgentTold.Started.get -> bool
+Aw.Sindri.Core.Boards.CardAgentTold.Started.init -> void
+Aw.Sindri.Core.Boards.NewCardWake.Repo.get -> string?
+Aw.Sindri.Core.Boards.NewCardWake.Repo.init -> void
+Aw.Sindri.Core.Events.ItemOpenRequested.Say.get -> string?
+Aw.Sindri.Core.Events.ItemOpenRequested.Say.init -> void
+Aw.Sindri.Core.Launch.LaunchRequest.Opening.get -> string?
+Aw.Sindri.Core.Launch.LaunchRequest.Opening.init -> void
+static readonly Aw.Sindri.Core.SindriErrors.WakeNoRepo -> Aw.Kernel.ErrorDefinition!

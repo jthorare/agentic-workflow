@@ -10,4 +10,7 @@ public sealed record CardAgentTold(CardWake Wake, string? Launch, string? Run, s
 {
     /// <summary>True when this call started the session that the message waits for.</summary>
     public bool Resumed { get; init; }
+
+    /// <summary>True when the card's first agent starts for this message, or did.</summary>
+    public bool Started { get; init; }
 }

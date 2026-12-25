@@ -49,6 +49,10 @@ public sealed record LaunchRequest(
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<LaunchId>? EarlierSessions { get; init; }
 
+    /// <summary>Null, or what a person's new session is told first, after the item seed. Never serialized.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? Opening { get; init; }
+
     /// <summary>Null, or what a graph node's session is asked to do (PR 7). Never serialized.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public AgentTask? Task { get; init; }

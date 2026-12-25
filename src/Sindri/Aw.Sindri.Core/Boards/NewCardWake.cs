@@ -16,4 +16,7 @@ public sealed record NewCardWake(BoardCardId Card, string Request, string Hash, 
 
     /// <summary>The launch a person wrote it for, or null: a person's message is typed only into this launch or one that continues its conversation.</summary>
     public string? Launch { get; init; }
+
+    /// <summary>The repo a person named for a card that has none, for its first agent. Not stored.</summary>
+    public string? Repo { get; init; }
 }
