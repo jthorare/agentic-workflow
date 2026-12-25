@@ -133,7 +133,7 @@ public sealed class DraftPullPublisherTests
         Assert.Equal(DraftPullMade.Unchanged, again.Value.Outcome);
         _ = Assert.Single(_forge.Pulls);
         _ = Assert.Single(_forge.Opened);
-        Assert.Equal<string?>([null, null, _tip], _forge.Pushed.Select(static p => p.LeaseSha), StringComparer.Ordinal);
+        Assert.Equal([null, null, _tip], _forge.Pushed.Select(static p => p.LeaseSha), StringComparer.Ordinal);
     }
 
     [Fact]
