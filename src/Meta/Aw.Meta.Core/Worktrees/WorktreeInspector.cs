@@ -38,7 +38,7 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
     {
         ArgumentNullException.ThrowIfNull(team);
         ArgumentNullException.ThrowIfNull(scope);
-        var world = await World(team, fetch, cancellationToken).ConfigureAwait(false);
+        var world = await World(team, fetch, onlyPath, cancellationToken).ConfigureAwait(false);
         if (world.IsError)
         {
             return world.Error;
@@ -50,7 +50,7 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
             return since.Error;
         }
 
-        var (entries, pulls, scan) = world.Value;
+        var (entries, pulls, places, scan) = world.Value;
         var target = await Named(entries, scope, cancellationToken).ConfigureAwait(false);
         if (target.IsError)
         {
@@ -61,6 +61,7 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
         var inspection = new Inspection(team, paths, repoRoot, pulls, scan, Later(Parse(since.Value), target.Value.SweptAt), cancellationToken)
         {
             Scope = scope,
+            Places = places,
             Named = target.Value.Tree,
             SharedCheckout = [WorktreeRoots.Normalize(team.Repo), PhysicalPath.Of(files, team.Repo)],
         };
@@ -79,19 +80,6 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
     private static DateTimeOffset? Parse(string? text) => DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at) ? at : null;
 
     private static DateTimeOffset? Later(DateTimeOffset? a, DateTimeOffset? b) => a is { } x && b is { } y ? (x > y ? x : y) : a ?? b;
-
-    private async ValueTask<Result<(IReadOnlyList<WorktreeEntry> Entries, List<PrBranch> Pulls, IReadOnlyList<ProcessLocation> Scan)>> World(TeamConfig team, bool fetch, CancellationToken cancellationToken)
-    {
-        var directory = team.Repo;
-        var fetched = fetch ? await repo.Fetch(directory, pr: null).ConfigureAwait(false) : Results.Ok();
-        var main = fetched.IsError ? Results.Failure<string>(fetched.Error) : await repo.Sha(directory, "origin/main").ConfigureAwait(false);
-        var listed = main.IsError ? Results.Failure<string>(main.Error) : await repo.WorktreeList(directory).ConfigureAwait(false);
-        var pulls = listed.IsError ? Results.Failure<IReadOnlyList<PrBranch>>(listed.Error) : await repo.Branches(directory).ConfigureAwait(false);
-        var scan = pulls.IsError ? Results.Failure<IReadOnlyList<ProcessLocation>>(pulls.Error) : await processes.Locations(cancellationToken).ConfigureAwait(false);
-        return scan.IsError
-            ? scan.Error
-            : (PorcelainWorktrees.Parse(listed.Value), [.. pulls.Value], scan.Value);
-    }
 
     private async ValueTask<bool> InScope(Inspection inspection, WorktreeEntry entry, WorktreeScope scope)
     {
@@ -159,9 +147,10 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
     private async ValueTask<Result<WorktreeFacts>> Facts(Inspection inspection, WorktreeEntry entry, int? gatePr, PrBranch? pull)
     {
         var git = await Gather(inspection.Team.Repo, entry, gatePr is not null).ConfigureAwait(false);
-        if (git.IsError)
+        var places = inspection.Places[entry.Path];
+        if (git.IsError || places.IsError)
         {
-            return git.Error;
+            return git.IsError ? git.Error : places.Error;
         }
 
         var changed = await ChangedSince(inspection, entry, gatePr, pull).ConfigureAwait(false);
@@ -217,30 +206,26 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
         var unpushed = await repo.Git(directory, "rev-list", "--count", entry.Head, "--not", "--remotes").ConfigureAwait(false);
         if (unpushed.IsError || entry.Prunable)
         {
-            return unpushed.IsError ? unpushed.Error : new GitFacts(Count(merged.Value), Count(unpushed.Value), string.Empty, entry.Path, string.Empty);
+            return unpushed.IsError ? unpushed.Error : new GitFacts(Count(merged.Value), Count(unpushed.Value), string.Empty, string.Empty);
         }
 
         var work = await Work(directory, entry, gate).ConfigureAwait(false);
-        return work.IsError ? work.Error : new GitFacts(Count(merged.Value), Count(unpushed.Value), work.Value.Status, work.Value.Physical, work.Value.Committer);
+        return work.IsError ? work.Error : new GitFacts(Count(merged.Value), Count(unpushed.Value), work.Value.Status, work.Value.Committer);
     }
 
-    private async ValueTask<Result<(string Status, string Physical, string Committer)>> Work(string directory, WorktreeEntry entry, bool gate)
+    private async ValueTask<Result<(string Status, string Committer)>> Work(string directory, WorktreeEntry entry, bool gate)
     {
         var status = await repo.Git(entry.Path, "status", "--porcelain", "--untracked-files=all").ConfigureAwait(false);
-        var physical = status.IsError ? Results.Failure<string>(status.Error) : await repo.Git(entry.Path, "rev-parse", "--show-toplevel").ConfigureAwait(false);
-        var committer = physical.IsError || !gate ? Results.Success(string.Empty) : await repo.Git(directory, "log", "-1", "--format=%ce", entry.Head).ConfigureAwait(false);
-        return physical.IsError || committer.IsError
-            ? physical.IsError ? physical.Error : committer.Error
-            : (status.Value, physical.Value, committer.Value);
+        var committer = status.IsError || !gate ? Results.Success(string.Empty) : await repo.Git(directory, "log", "-1", "--format=%ce", entry.Head).ConfigureAwait(false);
+        return status.IsError || committer.IsError
+            ? status.IsError ? status.Error : committer.Error
+            : (status.Value, committer.Value);
     }
-
-    // A process holding a file in the tree, leaving out the OS file browser (#4515).
-    private static List<ProcessLocation> OccupantsOf(IReadOnlyList<ProcessLocation> scan, List<string> places) =>
-        [.. scan.Where(p => !OsMetadata.IsFileBrowser(p.Command) && places.Exists(place => p.Paths.Any(path => WorktreeRoots.Inside(place, path))))];
 
     private static WorktreeFacts Compose(Inspection inspection, WorktreeEntry entry, int? gatePr, PrBranch? pull, GitFacts git)
     {
-        var places = new[] { entry.Path, git.Physical }.Select(WorktreeRoots.Normalize).Distinct(StringComparer.Ordinal).ToList();
+        // the list the scan was asked about (PlacesOf); Facts has checked that there is one
+        var places = inspection.Places[entry.Path].Value;
         return new WorktreeFacts
         {
             Path = entry.Path,
@@ -274,7 +259,7 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
         };
     }
 
-    private sealed record GitFacts(int NotInMain, int Unpushed, string Status, string Physical, string Committer, bool Changed = false, int? Ahead = 0);
+    private sealed record GitFacts(int NotInMain, int Unpushed, string Status, string Committer, bool Changed = false, int? Ahead = 0);
 
     private static string HeadOf(PrBranch? pull) => pull?.Head ?? string.Empty;
 

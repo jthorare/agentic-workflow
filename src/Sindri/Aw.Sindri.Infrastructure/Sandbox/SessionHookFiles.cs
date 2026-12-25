@@ -30,6 +30,22 @@ internal static class SessionHookFiles
         }
     }
 
+    /// <summary>The real path of an executable file, following links; null when there is none.</summary>
+    internal static string? Executable(string path)
+    {
+        try
+        {
+            var file = new FileInfo(path);
+            var real = file.LinkTarget is null ? file : file.ResolveLinkTarget(returnFinalTarget: true) as FileInfo;
+            const UnixFileMode Run = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
+            return real is { Exists: true } && (OperatingSystem.IsWindows() || (real.UnixFileMode & Run) != UnixFileMode.None) ? real.FullName : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>The home's read-only entries without the one that would bind the home's own <paramref name="fileName"/> over the filtered copy.</summary>
     internal static IEnumerable<LoginMount> Except(IEnumerable<LoginMount> mounts, string config, string fileName) =>
         mounts.Where(m => !string.Equals(m.SandboxPath, config + "/" + fileName, StringComparison.Ordinal));
