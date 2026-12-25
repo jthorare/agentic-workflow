@@ -81,7 +81,7 @@ public sealed class LinearSourceReadsTests : IAsyncLifetime
     public async Task The_viewer_is_the_owner_the_projects_read_names_and_null_before_the_first_tick()
     {
         var before = await Ask(static e => e.LinearViewer(Ct));
-        _ = await _world.Tick();
+        Assert.Null((await _world.Tick(LinearSourceIds.Projects)).Code);
         var after = await Ask(static e => e.LinearViewer(Ct));
         var projects = await Ask(e => e.Projects(new([]), _world.Scope, Ct));
 
@@ -93,7 +93,7 @@ public sealed class LinearSourceReadsTests : IAsyncLifetime
     [Fact]
     public async Task A_named_project_gives_its_title_and_one_that_is_unknown_removed_or_out_of_sight_is_left_out()
     {
-        _ = await _world.Tick();
+        Assert.Null((await _world.Tick(LinearSourceIds.Projects)).Code);
         var unknown = ExternalId.From("00000000-0000-4000-8000-0000000000ff");
 
         var titles = await Ask(e => e.ProjectTitles([Launch, Launch, unknown, ExternalId.From("not-a-uuid")], _world.Scope, Ct));
