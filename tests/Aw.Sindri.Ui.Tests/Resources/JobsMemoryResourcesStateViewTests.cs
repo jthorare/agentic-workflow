@@ -1,6 +1,8 @@
 using System.Net;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Resources;
@@ -20,7 +22,7 @@ namespace Aw.Sindri.Ui.Tests.Resources;
 [Collection(HeadlessWindows.Name)]
 public sealed class JobsMemoryResourcesStateViewTests : FrameHost
 {
-    private static void Click(Window window, string name) => Named<Button>(window, name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    private static void Click(Visual within, string name) => Named<Button>(within, name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
     [Fact]
     public Task Unreadable_jobs_shows_only_Restart_and_stale_reload_shows_Try_again_that_recovers() => OnUi(async () =>
@@ -100,12 +102,13 @@ public sealed class JobsMemoryResourcesStateViewTests : FrameHost
         store.IsOpen = true;
         store.Search.Query = "deploys";
         Settle(window);
+        var body = window.GetVisualDescendants().OfType<StackPanel>().Single(p => string.Equals(p.Name, "MemoryStoreBody", StringComparison.Ordinal) && ReferenceEquals(p.DataContext, store));   // why: each store has its own search
         f.Server.GoDown();
-        Click(window, "MemorySearchButton");
-        await Until(window, () => Visible(window, "MemorySearchRetry"));
+        Click(body, "MemorySearchButton");
+        await Until(window, () => Visible(body, "MemorySearchRetry"));
 
         f.Server.ComeUp();
-        Click(window, "MemorySearchRetry");
+        Click(body, "MemorySearchRetry");
         await Until(window, () => !store.Search.HasError && store.Search.HasSearched);
     }
 
