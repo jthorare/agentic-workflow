@@ -1,3 +1,5 @@
+using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Platform;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -143,6 +145,17 @@ internal sealed class SindriStartViewModel(ISindriStarter? starter, TimeProvider
         Show(StartStage.Starting, Labels.StartingSindri, string.Empty, string.Empty);
         _ = Expire(attempt);
     }
+
+    /// <summary>True while a restart is in flight.</summary>
+    public bool IsRestarting { get; private set => Set(ref field, value); }
+
+    /// <summary>Why the last restart didn't happen, or empty.</summary>
+    public string RestartProblem { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>Restarts a Sindri that answers but can't be read.</summary>
+    /// <param name="stop">Asks the running one to stop for a restart.</param>
+    /// <returns>A task that ends when the new one was started, or the restart failed.</returns>
+    public Task Restart(Func<Task<Result<StopAcceptedView>>> stop) => throw new NotSupportedException();
 
     // Home keeps its own sentence (what Home loads); any other page is named.
     private string Sentence() => string.Equals(_page, "Home", StringComparison.Ordinal) ? Labels.StartSentence : Labels.StartSentenceFor(_page);

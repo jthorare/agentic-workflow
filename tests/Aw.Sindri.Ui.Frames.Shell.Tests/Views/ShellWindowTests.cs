@@ -574,6 +574,8 @@ public sealed class ShellWindowTests : IDisposable
         {
         }
 
+        public bool IsRunning(int pid) => false;
+
         public string? LastError() => null;
 
         public Result<SindriStartOutcome> Start() => SindriStartOutcome.Started;

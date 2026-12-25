@@ -64,6 +64,8 @@ public sealed class ShellStartTests : IDisposable
         {
         }
 
+        public bool IsRunning(int pid) => false;
+
         public string? LastError() => null;
 
         public Result<SindriStartOutcome> Start()

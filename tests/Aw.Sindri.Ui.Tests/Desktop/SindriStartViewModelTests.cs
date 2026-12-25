@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Microsoft.Extensions.Time.Testing;
@@ -253,6 +254,34 @@ public sealed class SindriStartViewModelTests : IDisposable
         Assert.Equal(StartStage.DidntStart, model.Stage);
     }
 
+    [Fact]
+    public async Task A_restart_waits_for_the_old_process_to_end_before_it_starts_the_new_one()
+    {
+        var clock = new FakeTimeProvider();
+        var starter = new FakeStarter { Running = true };
+        var model = new SindriStartViewModel(starter, clock);
+
+        var restart = model.Restart(() => Task.FromResult<Result<StopAcceptedView>>(new StopAcceptedView(4242, 1, 2)));
+        Assert.Equal((0, true), (starter.Starts, model.IsRestarting));
+        starter.Running = false;
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await restart;
+
+        Assert.Equal((1, StartStage.Starting, false, string.Empty), (starter.Starts, model.Stage, model.IsRestarting, model.RestartProblem));
+    }
+
+    [Fact]
+    public async Task A_refused_restart_says_why_and_starts_nothing()
+    {
+        var starter = new FakeStarter();
+        var model = new SindriStartViewModel(starter, new FakeTimeProvider());
+        var refused = new Error("SND-SETUP-009", ErrorKind.Conflict, "1 run is open");
+
+        await model.Restart(() => Task.FromResult<Result<StopAcceptedView>>(refused));
+
+        Assert.Equal((0, "SND-SETUP-009: 1 run is open", false), (starter.Starts, model.RestartProblem, model.IsRestarting));
+    }
+
     private sealed class FakeStarter : ISindriStarter
     {
         public event EventHandler<SindriExitedEventArgs>? Exited;
@@ -272,6 +301,10 @@ public sealed class SindriStartViewModelTests : IDisposable
         public int Releases { get; private set; }
 
         public void Release() => Releases++;
+
+        public bool Running { get; set; }
+
+        public bool IsRunning(int pid) => Running;
 
         public string LogPath => "/logs/serve.log";
 
