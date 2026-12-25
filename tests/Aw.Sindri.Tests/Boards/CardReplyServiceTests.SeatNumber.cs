@@ -4,8 +4,8 @@ using Aw.Sindri.Core.Launch;
 namespace Aw.Sindri.Tests.Boards;
 
 /// <summary>
-/// The seat's number (issue 6030, seams 1 and 2): 0 for a card that never had an agent, one more with each new session, and a wake that says which number
-/// its sender saw reaches no other agent.
+/// The seat's number (issue 6030, seams 1 and 2): 0 for a card that never had an agent, higher after each change of who can sit there, and a wake that says
+/// which number its sender saw reaches no other agent.
 /// </summary>
 public sealed partial class CardReplyServiceTests
 {
@@ -37,9 +37,10 @@ public sealed partial class CardReplyServiceTests
 
         var refused = await Waker(w).Handle(Wake(First) with { ExpectSeat = seen }, Token);
 
-        Assert.Equal((1L, "SND-WAKE-004"), (seen, refused.Error.Code));
+        Assert.Equal("SND-WAKE-004", refused.Error.Code);
         var members = refused.Error.Extensions?.ToDictionary(static m => m.Key, static m => m.Value.ToString(), StringComparer.Ordinal);
-        Assert.Equal(("2", "False"), (members?.GetValueOrDefault("generation"), members?.GetValueOrDefault("kept")));
+        Assert.True(long.Parse(members!["generation"], System.Globalization.CultureInfo.InvariantCulture) > seen, "the refusal holds the new number");
+        Assert.Equal("False", members["kept"]);
         Assert.Null((await w.Wakes.Find(First, Token)).Value);
         Assert.Empty(w.Terminal.Sent);
     }
@@ -92,7 +93,8 @@ public sealed partial class CardReplyServiceTests
         var resumed = (await Seat(w, session: "claude-code/talk-1")).Value.Generation;
         var again = (await Seat(w, session: "claude-code/talk-1")).Value.Generation;
 
-        Assert.Equal((1L, 2L, 2L), (first, resumed, again));
+        Assert.True(resumed > first, "a resumed conversation is a change of the seat");
+        Assert.Equal(resumed, again);
     }
 
     [Fact]

@@ -19,7 +19,9 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
     public async ValueTask<Result<CardAgentSeat>> Read(BoardCardDetail card, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(card);
-        var open = await wakes.Open(card.Card.Id, cancellationToken).ConfigureAwait(false);
+        // why: counted before anything picks the agent, so a change in between leaves the number old and the wake that uses it is refused
+        var number = await CardSeatNumber.Of(views, card, cancellationToken).ConfigureAwait(false);
+        var open = number.IsError ? number.Error : await wakes.Open(card.Card.Id, cancellationToken).ConfigureAwait(false);
         var seat = open.IsError ? open.Error : await Occupant(card, cancellationToken).ConfigureAwait(false);
         if (seat.IsError)
         {
@@ -36,12 +38,6 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             }
 
             waiting.Add(new CardWaitingMessage(wake.Request, wake.Payload, wake.Source, wake.At ?? DateTimeOffset.UnixEpoch) { Note = stays.Value });
-        }
-
-        var number = await CardSeatNumber.Of(views, card, cancellationToken).ConfigureAwait(false);
-        if (number.IsError)
-        {
-            return number.Error;
         }
 
         var listed = seat.Value with { Generation = number.Value, Queued = waiting.Count, Waiting = waiting };

@@ -26,7 +26,8 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
         ArgumentNullException.ThrowIfNull(message);
         var clean = message with { Payload = scrubber.Scrub(message.Payload) };
         var target = await targets.Resolve(card, automatic: !FromPerson(message.Source), cancellationToken).ConfigureAwait(false);
-        // why: counted after the target is chosen, so an agent that came in between is in the number and the wake is refused
+        var runs = target.IsError ? await targets.Agent(card, cancellationToken).ConfigureAwait(false) : Results.Success<LaunchId?>(value: null);
+        // why: counted after the agent is chosen, so a change in between is in the number and the wake is refused
         var seat = await Seen(card, clean.Expect, cancellationToken).ConfigureAwait(false);
         if (seat.IsError)
         {
@@ -34,7 +35,7 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
         }
 
         var told = target.IsError
-            ? await NoTerminal(card, clean, target.Error, cancellationToken).ConfigureAwait(false)
+            ? await NoTerminal(clean, (target.Error, runs), cancellationToken).ConfigureAwait(false)
             : await Reach(card, clean, target.Value, cancellationToken).ConfigureAwait(false);
         return told.IsError ? told.Error : told.Value with { Generation = seat.Value };
     }
@@ -107,9 +108,9 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
     private static bool FromPerson(string source) => string.Equals(source, "owner", StringComparison.Ordinal) || string.Equals(source, "phone", StringComparison.Ordinal);
 
     // why: an agent that runs and takes no line keeps the message (SND-WAKE-001 always says 'kept'), so it goes in when the agent takes a line again
-    private async ValueTask<Result<CardAgentTold>> NoTerminal(BoardCardDetail card, NewCardWake message, Error why, CancellationToken cancellationToken)
+    private async ValueTask<Result<CardAgentTold>> NoTerminal(NewCardWake message, (Error Why, Result<LaunchId?> Runs) at, CancellationToken cancellationToken)
     {
-        var runs = await targets.Agent(card, cancellationToken).ConfigureAwait(false);
+        var (why, runs) = at;
         if (runs.IsError)
         {
             return runs.Error;

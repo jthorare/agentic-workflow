@@ -48,7 +48,7 @@ Answer `200` (repeated requests too) or `202` while the agent starts:
 | `conversation` | `same` or `new` |
 | `note` | why the conversation is new, else null |
 | `warning` | text or null, from L31 on: a start by the owner or the phone goes on with low memory or a nearly full disk and says so here |
-| `generation` | the seat's number after this call; it grows with each new session |
+| `generation` | the seat's number after this call; it grows when who can sit there changes |
 
 **A lost agent, and an uncertain message (#6386).** An agent that Sindri lost and whose session is still there keeps the seat: a wake answers `SND-WAKE-001` with the launch, says what the person can do, and keeps the message in the queue. The seat is free when a finished scan no longer has the session; no scan, a failed scan or a timeout means "can't tell". `POST /sindri/boards/cards/{card}/reply/release` also takes the `requestId` of an uncertain wake, from the owner or the paired phone only; that message is never sent again.
 
@@ -130,7 +130,7 @@ Promises:
 
 | Field | Values |
 |---|---|
-| `generation` | integer, 0 when the card never had an agent. It goes up with each new session, a resumed one too, and never falls. A session linked to the card by hand raises it too. |
+| `generation` | integer, 0 when the card never had an agent. It names the seat as the caller saw it. It goes up when an agent of the card starts, ends or comes back, and when a session is linked by hand; it never falls. Compare it for equality only: its steps are not 1. |
 | `occupant` | `step`, `mate` or `none` |
 | `state` | `none`, `starting`, `working`, `asking`, `idle`, `reconnecting`, `continuing`, `paused` (needs a person), `ended`. During a switch: `starting` |
 | `route` | `reply`, `wake` or `none`: where typed text goes now |
