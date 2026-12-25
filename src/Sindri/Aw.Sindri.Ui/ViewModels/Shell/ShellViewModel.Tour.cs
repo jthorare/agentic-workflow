@@ -10,12 +10,12 @@ internal sealed partial class ShellViewModel
 
     internal void OpenTour()
     {
+        NewAgent.Close();
+        Mate.Close();   // before the tour: closing the drawer posts focus back, and the tour's own focus must come after it
         Tour.Open();
         Palette.Close();
         Shortcuts.Close();
         QuickAdd.Close();
-        NewAgent.Close();
-        Mate.Close();
     }
 
     internal bool OfferFirstTour() => State == ShellState.Normal && !IsSheetOpen && !IsTourBlockedByLayer() && Tour.OpenIfFirstRun();

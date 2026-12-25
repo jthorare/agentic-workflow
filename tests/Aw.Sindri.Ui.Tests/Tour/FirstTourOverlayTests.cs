@@ -102,6 +102,20 @@ public sealed class FirstTourOverlayTests : IDisposable
     });
 
     [Fact]
+    public Task A_tour_that_starts_over_the_open_Mate_drawer_keeps_focus() => OnUi(async () =>
+    {
+        var (window, shell) = await Connected();
+        Assert.True(shell.PressMate());
+        Settle(window);
+
+        shell.OpenTour();
+        Settle(window);
+
+        Assert.False(shell.Mate.IsOpen);
+        Assert.True(InsideCard(window));
+    });
+
+    [Fact]
     public Task Opening_the_tour_shows_step_one_and_keys_walk_all_five_steps_to_Done() => OnUi(async () =>
     {
         var (window, shell) = await Connected();
