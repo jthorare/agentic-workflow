@@ -67,6 +67,9 @@ internal sealed class ContextReads(
     public ValueTask<Result<LinearIssueCounts>> IssueCounts(LinearIssueFilter filter, ContextScope scope, CancellationToken cancellationToken) =>
         issues.Counts(filter, scope, cancellationToken);
 
+    public ValueTask<Result<IReadOnlyList<LinearSubtask>>> IssueSubtasks(IReadOnlyList<string> identifiers, ContextScope scope, CancellationToken cancellationToken) =>
+        issues.Subtasks(identifiers, scope, cancellationToken);
+
     public ValueTask<Result<IReadOnlyList<LinearCommentRow>>> IssueComments(RecordKey key, ContextScope scope, CancellationToken cancellationToken) =>
         issues.Comments(key, scope, cancellationToken);
 

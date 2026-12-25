@@ -25,7 +25,7 @@ public sealed class BoardFencingTests
         var pr = new BoardPrStatus("a/b#7", Attack, Attack, Url: null, Draft: false, default, Ci: null, Conflict: null, at, Radar: null);
         var sessionCard = new BoardSessionOnlyCard("sess:claude-code/s1", "In Progress", Attack, "FRN-8943", "claude-code", Core.Sessions.SessionState.Running, ["claude-code/s1"], ["block:01a285c6-dc87-7b00-937d-435834b3d14d"], TmuxBacked: false, Worktree: Attack);
         var status = new CardStatus(CardStatusWord.NeedsYou, CardStatusTone.Waiting, Attack, at, NeedsYou: true, Stage: Attack);
-        var composed = new ComposedBoard(board, [new BoardCardView(card, pr, [], []) { Status = status }], [new BoardPrOnlyCard(pr, "In Review", [], []) { Status = status }], 1, Github: null)
+        var composed = new ComposedBoard(board, [new BoardCardView(card, pr, [], []) { Status = status, PartOf = Attack, Subtasks = BoardSubtasks.Of([new BoardSubtask(Attack, Attack, "started", Attack, Attack)], syncedAt: null) }], [new BoardPrOnlyCard(pr, "In Review", [], []) { Status = status }], 1, Github: null)
         {
             SessionOnly = [sessionCard with { Status = status }],
         };
@@ -36,15 +36,7 @@ public sealed class BoardFencingTests
         AssertFenced(root.GetProperty("boards")[0].GetProperty("name").GetString());
         var shown = root.GetProperty("board");
         AssertFenced(shown.GetProperty("board").GetProperty("name").GetString());
-        var shownCard = shown.GetProperty("cards")[0].GetProperty("card");
-        AssertFenced(shownCard.GetProperty("title").GetString());
-        AssertFenced(shownCard.GetProperty("issueKey").GetString());
-        AssertFenced(shownCard.GetProperty("reopened").GetProperty("reason").GetString());
-        AssertFenced(shownCard.GetProperty("conflicts")[0].GetProperty("target").GetString());
-        AssertFenced(shownCard.GetProperty("conflicts")[0].GetProperty("from").GetString());
-        AssertFenced(shownCard.GetProperty("source").GetProperty("workspace").GetString());
-        Assert.Equal("crd-other", shownCard.GetProperty("conflicts")[0].GetProperty("heldBy").GetString());
-        Assert.Equal("linear", shownCard.GetProperty("source").GetProperty("kind").GetString());
+        AssertCardFenced(shown.GetProperty("cards")[0]);
         var only = shown.GetProperty("prOnly")[0].GetProperty("pr");
         AssertFenced(only.GetProperty("title").GetString());
         AssertFenced(only.GetProperty("author").GetString());
@@ -58,6 +50,25 @@ public sealed class BoardFencingTests
         Assert.Equal("block:01a285c6-dc87-7b00-937d-435834b3d14d", sess.GetProperty("rexBlocks")[0].GetString());
         AssertStatusFenced(shown.GetProperty("cards")[0], shown.GetProperty("prOnly")[0], sess);
         Assert.Equal(1, shown.GetProperty("leftBehind").GetInt32());
+    }
+
+    private static void AssertCardFenced(JsonElement view)
+    {
+        var shownCard = view.GetProperty("card");
+        AssertFenced(shownCard.GetProperty("title").GetString());
+        AssertFenced(shownCard.GetProperty("issueKey").GetString());
+        AssertFenced(shownCard.GetProperty("reopened").GetProperty("reason").GetString());
+        AssertFenced(shownCard.GetProperty("conflicts")[0].GetProperty("target").GetString());
+        AssertFenced(shownCard.GetProperty("conflicts")[0].GetProperty("from").GetString());
+        AssertFenced(shownCard.GetProperty("source").GetProperty("workspace").GetString());
+        Assert.Equal("crd-other", shownCard.GetProperty("conflicts")[0].GetProperty("heldBy").GetString());
+        Assert.Equal("linear", shownCard.GetProperty("source").GetProperty("kind").GetString());
+        AssertFenced(view.GetProperty("partOf").GetString());
+        var child = view.GetProperty("subtasks").GetProperty("children")[0];
+        foreach (var field in new[] { "issueKey", "title", "state", "board" })
+        {
+            AssertFenced(child.GetProperty(field).GetString());
+        }
     }
 
     private static void AssertStatusFenced(params JsonElement[] cards)
