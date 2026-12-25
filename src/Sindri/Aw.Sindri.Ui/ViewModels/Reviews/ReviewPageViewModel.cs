@@ -18,10 +18,10 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
     private int _reads;
     private CancellationTokenSource? _load;
     private string _settings = string.Empty;
-    private ReviewFocus _seen = ReviewFocus.None;   // where focus really is: o and Enter act on it, not on the last place the page asked for
 
-    internal ReviewPageViewModel(ISindriApi api, ReviewPanelMemory? memory = null, Preferences? preferences = null, ITerminalConnector? connector = null)
+    internal ReviewPageViewModel(ISindriApi api, ReviewPanelMemory? memory = null, Preferences? preferences = null, ITerminalConnector? connector = null, TimeProvider? clock = null)
     {
+        Clock = clock ?? TimeProvider.System;
         (_api, _memory, _preferences) = (api, memory ?? new ReviewPanelMemory(), preferences);
         Chat = new ReviewChatViewModel(api, preferences, connector, static () => Guid.NewGuid().ToString("N")[..16]);
         Actions = new ReviewActionsViewModel(api, preferences);
@@ -155,7 +155,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         private set
         {
             field = value;
-            _seen = value;
+            Seen = value;
             OnChanged(nameof(Focus));   // always: asking for the same place twice moves focus twice
         }
     } = ReviewFocus.None;
@@ -278,7 +278,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         (IsDraft, IsYours) = (pr.Draft, pr.Yours);
         _settings = page.Settings?.Name ?? string.Empty;
         SettingsText = page.Settings is { } settings ? Labels.ReviewSettings(settings.Name) : string.Empty;
-        (OfflineText, MovingText) = (page.Offline?.Text, page.Moving?.Text);
+        (OfflineText, MovingText) = (OfflineNote(page.Offline), page.Moving?.Text);
         AllowSending(page);
         OwnPrText = pr.Yours ? Labels.ReviewOwnPr : string.Empty;
         ReviewUrl = pr.Url + "/files";

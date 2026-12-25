@@ -5,11 +5,17 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 /// <summary>The review page's strip and panels (<see cref="ReviewPageViewModel"/>, continued; review page spec §6.2, §6.3).</summary>
 internal sealed partial class ReviewPageViewModel
 {
+    internal TimeProvider Clock { get; }
+
+    private string? OfflineNote(ReviewOfflineView? offline) =>
+        offline is null ? null : ServedTime.Local(offline.Text, "as of ", offline.CachedAt, Clock.LocalTimeZone);
+
     private void ShowPanels(ReviewPage page)
     {
-        var strip = page.Strip.ToDictionary(s => s.Panel, s => s.Text, StringComparer.Ordinal);
+        List<ReviewStripPartView> parts = [.. page.Strip.Select(s => s with { Text = ServedTime.Local(s.Text, "threads from ", s.At, Clock.LocalTimeZone) })];
+        var strip = parts.ToDictionary(s => s.Panel, s => s.Text, StringComparer.Ordinal);
         Patch(Panels, [.. page.Panels.Select(p => Panel(p, strip.GetValueOrDefault(p.Id, string.Empty)))]);
-        Patch(Strip, [.. page.Strip.Select(s => Segment(s, page.Panels.FirstOrDefault(p => string.Equals(p.Id, s.Panel, StringComparison.Ordinal))))]);
+        Patch(Strip, [.. parts.Select(s => Segment(s, page.Panels.FirstOrDefault(p => string.Equals(p.Id, s.Panel, StringComparison.Ordinal))))]);
     }
 
     // An empty panel says something is absent: grey and no pass glyph (#2791 item 5).

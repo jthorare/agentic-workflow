@@ -27,94 +27,6 @@ internal sealed partial class TerminalViewViewModel
 
     public bool CanDiscardSession => State == TerminalState.Ended && Target is { Kind: TerminalKind.OneOff };
 
-    public bool CanCopyResume => State is TerminalState.Ended or TerminalState.CantAttach or TerminalState.Gone && Target is { ResumeCommand.Length: > 0 };
-
-    public bool CanJump => State == TerminalState.CantAttach;
-
-    /// <summary>The card's reason: why a terminal can't attach, or that tmux is gone.</summary>
-    public string CardReason =>
-        State == TerminalState.CantAttach
-            ? Target is { CantAttachReason.Length: > 0 } t ? t.CantAttachReason : Labels.TerminalNoPane
-            : State == TerminalState.Gone ? Labels.TerminalSessionGone : string.Empty;
-
-    /// <summary>The card's last screen: the transcript's tail.</summary>
-    public string CardTail => State == TerminalState.CantAttach ? Target?.TailText ?? string.Empty : string.Empty;
-
-    /// <summary>The buttons of the card or banner in this state, in Tab order; empty when the state has none.</summary>
-    public IReadOnlyList<TerminalCardButton> CardButtons => State switch
-    {
-        TerminalState.CantReachSindri => [TerminalCardButton.RetryNow],
-        TerminalState.TakenOver => [TerminalCardButton.TakeItBack],
-        TerminalState.CantAttach => [TerminalCardButton.Jump, .. If(CanCopyResume, TerminalCardButton.CopyResume)],
-        TerminalState.Gone => [.. If(CanCopyResume, TerminalCardButton.CopyResume)],
-        TerminalState.Ended => [.. If(CanCopyResume, TerminalCardButton.CopyResume), .. If(CanRemoveWorktree, TerminalCardButton.RemoveWorktree), .. If(CanDiscardSession, TerminalCardButton.DiscardSession)],
-        TerminalState.Connecting or TerminalState.Reconnecting or TerminalState.Starting or TerminalState.Attached => [],
-        _ => [],
-    };
-
-    /// <summary>The card as the view draws it, buttons with their focus ring.</summary>
-    public IReadOnlyList<TerminalCardButtonItem> CardButtonItems => [.. CardButtons.Select((b, i) => new TerminalCardButtonItem(b, ButtonLabel(b), Side == TerminalSide.Card && i == FocusedButton))];
-
-    /// <summary>True when a card sits over the pane (Can't reach, open in another window, Can't attach, Gone).</summary>
-    public bool HasCard => State is TerminalState.CantReachSindri or TerminalState.TakenOver or TerminalState.CantAttach or TerminalState.Gone;
-
-    /// <summary>True when the ended banner sits under the frozen screen.</summary>
-    public bool HasBanner => State == TerminalState.Ended;
-
-    /// <summary>The card's heading: the state word.</summary>
-    public string CardTitle => HasCard ? StateWord : string.Empty;
-
-    /// <summary>The card's sentence under the heading.</summary>
-    public string CardBody => State == TerminalState.CantReachSindri ? (_refused ? Labels.TerminalTokenRefused + " " : string.Empty) + Labels.TerminalEscCloses + "." : CardReason;
-
-    /// <summary>The index in <see cref="CardButtons"/> that has focus while <see cref="TerminalSide.Card"/> does.</summary>
-    public int FocusedButton { get; private set; }
-
-    /// <summary>The label of a card button.</summary>
-    /// <param name="button">The button.</param>
-    /// <returns>Its words.</returns>
-    public static string ButtonLabel(TerminalCardButton button) => button switch
-    {
-        TerminalCardButton.RetryNow => Labels.TerminalRetryNow,
-        TerminalCardButton.TakeItBack => Labels.TerminalTakeItBack,
-        TerminalCardButton.Jump => Labels.TerminalJump,
-        TerminalCardButton.CopyResume => Labels.TerminalCopyResume,
-        TerminalCardButton.RemoveWorktree => Labels.TerminalRemoveWorktree,
-        TerminalCardButton.DiscardSession => Labels.TerminalDiscardSession,
-        _ => string.Empty,
-    };
-
-    /// <summary>Presses a card button (a click, or Enter on the focused one).</summary>
-    /// <param name="button">The button.</param>
-    public void Press(TerminalCardButton button)
-    {
-        switch (button)
-        {
-            case TerminalCardButton.RetryNow:
-                RetryNow();
-                break;
-            case TerminalCardButton.TakeItBack:
-                TakeItBack();
-                break;
-            case TerminalCardButton.Jump:
-                Raise(JumpRequested);
-                break;
-            case TerminalCardButton.CopyResume:
-                Raise(CopyResumeRequested);
-                break;
-            case TerminalCardButton.RemoveWorktree:
-                RemoveWorktree();
-                break;
-            case TerminalCardButton.DiscardSession:
-                DiscardSession();
-                break;
-            default:
-                break;
-        }
-    }
-
-    private static TerminalCardButton[] If(bool can, TerminalCardButton button) => can ? [button] : [];
-
     /// <summary>A screen came from the socket.</summary>
     /// <param name="rows">The ANSI lines of the whole screen.</param>
     /// <param name="dead">True when the pane's process has exited.</param>
@@ -232,7 +144,7 @@ internal sealed partial class TerminalViewViewModel
     {
         TargetVersion++;
         Target = target;
-        (_armedUntil, ControlLine) = (null, string.Empty);
+        (_armedUntil, ControlLine, ActNote) = (null, string.Empty, string.Empty);
         State = target is null || target.CanAttach ? TerminalState.Connecting : TerminalState.CantAttach;
         Side = TerminalSide.List;
         Rows = [];
@@ -240,7 +152,7 @@ internal sealed partial class TerminalViewViewModel
         IsReadOnly = false;
         _refused = false;
         _queued.Clear();
-        (_agentReported, _lostAt, _retryAt, _attempt, _endedAt, _otherClients) = (false, null, null, 0, null, 0);
+        (_agentReported, _lostAt, _retryAt, _attempt, _endedAt, _otherClients, _cantTellSince) = (false, null, null, 0, null, 0, null);
     }
 
     private void Freeze()

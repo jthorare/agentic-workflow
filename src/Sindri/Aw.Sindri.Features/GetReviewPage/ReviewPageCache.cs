@@ -55,7 +55,7 @@ internal sealed class ReviewPageCache(IReviewPages pages, IReviewSummaries summa
         return page with
         {
             Panels = [.. page.Panels.Select(p => IsConversation(p) ? p with { Data = earlier.Data } : p)],   // why: it stays an error, so nothing marks old threads as fine
-            Strip = page.Panels.Any(IsConversation) ? [.. page.Strip, new ReviewPageStrip(earlier.Key, note)] : page.Strip,
+            Strip = page.Panels.Any(IsConversation) ? [.. page.Strip, new ReviewPageStrip(earlier.Key, note) { At = hit.CachedAt }] : page.Strip,
         };
     }
 

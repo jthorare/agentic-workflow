@@ -60,10 +60,10 @@ internal sealed partial class ReviewPageViewModel
     /// <summary>The view reports where focus really is (a click or Tab put it there): o and Enter act on it. Raises no move.</summary>
     /// <param name="region">A diff line or a group header.</param>
     /// <param name="key">The line's or the header's key.</param>
-    internal void FocusedFrom(ReviewFocusRegion region, string key) => _seen = new ReviewFocus(region, key);
+    internal void FocusedFrom(ReviewFocusRegion region, string key) => Seen = new ReviewFocus(region, key);
 
     /// <summary>Where focus really is, or else the last place the page asked for: the view takes a lost focus back to it.</summary>
-    internal ReviewFocus Seen => _seen;
+    internal ReviewFocus Seen { get; private set; } = ReviewFocus.None;
 
     /// <summary>A check, a requirement or a diff line asked for a fix task: the shell opens the sheet.</summary>
     internal event EventHandler<ReviewFixRequestedEventArgs>? FixRequested;
@@ -113,8 +113,8 @@ internal sealed partial class ReviewPageViewModel
     // o folds or unfolds the group whose header has focus, else the focused file's; Enter only opens a folded header. Focus lands on the header.
     private bool ToggleGroup(bool onlyIfFolded)
     {
-        var group = _seen.Region == ReviewFocusRegion.GroupHeader
-            ? Diff.Groups.FirstOrDefault(g => string.Equals(g.Name, _seen.Key, StringComparison.Ordinal))
+        var group = Seen.Region == ReviewFocusRegion.GroupHeader
+            ? Diff.Groups.FirstOrDefault(g => string.Equals(g.Name, Seen.Key, StringComparison.Ordinal))
             : onlyIfFolded ? null : Diff.Groups.FirstOrDefault(g => Diff.FocusedFile is { } file && g.Files.Contains(file));
         if (group is null || (onlyIfFolded && !group.IsFolded))
         {

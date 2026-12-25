@@ -141,6 +141,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
 
     private static IServiceCollection AddScopingInfrastructure(this IServiceCollection services) =>
         services.AddSingleton<IForgeRepos>(sp => new GitForgeRepos(new ProcessToolRunner(), sp.GetRequiredService<EffectiveForge>()))
+            .AddSingleton<IRepoOrigins>(static sp => new GitRepoOrigins(new ProcessToolRunner(), sp.GetRequiredService<TimeProvider>()))
             .AddSingleton<IRunArea, DiskRunArea>();
 
     /// <summary>The secret pointers, the worktree and tracked-file adapters, and the workflow graph store.</summary>
@@ -185,7 +186,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
         return services
             .AddSingleton<IIdGenerator, GuidV7Ids>().AddSingleton<IProcessProbe, PosixProcessProbe>()
             .AddSingleton<LedgerDatabase>().AddSingleton<IStoreCheckpoints>(static sp => new SqliteStoreCheckpoints([sp.GetRequiredService<SindriSettings>().LedgerPath, sp.GetRequiredService<SindriSettings>().ViewsPath]))   // #2221: the tick that truncates both logs
-            .AddSingleton<SqliteLedger>().AddSingleton<ReplyReservations>().AddSingleton<Core.Boards.ICardReplyStore, CardReplyStore>().AddSingleton<Core.Missions.IMissionStore, SqliteMissionStore>().AddSingleton<ILedgerStore>(static sp => sp.GetRequiredService<SqliteLedger>()).AddSingleton<ILedgerReader, SqliteLedgerReader>()
+            .AddSingleton<SqliteLedger>().AddSingleton<Core.Boards.ICardWakes, Boards.SqliteCardWakes>().AddSingleton<ReplyReservations>().AddSingleton<Core.Boards.ICardReplyStore, CardReplyStore>().AddSingleton<Core.Missions.IMissionStore, SqliteMissionStore>().AddSingleton<ILedgerStore>(static sp => sp.GetRequiredService<SqliteLedger>()).AddSingleton<ILedgerReader, SqliteLedgerReader>()
             .AddSingleton<IMirroredSequences, SqliteMirroredSequences>()   // API P13: which ledger row mirrors a Temporal event
             .AddSingleton<ILease, SqliteLease>()
             .AddSingleton<ViewsDatabase>()

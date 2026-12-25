@@ -125,15 +125,22 @@ internal sealed class ResourcesPageViewModel : ObservableObject
 
         (IsFailed, FailedText, ShowRetry) = (false, string.Empty, false);
 
-        Rows.Clear();
-        foreach (var resource in read.Value.Resources)
-        {
-            Rows.Add(new ResourceRowViewModel(resource, Purge));
-        }
-
+        Patch.To(Rows, [.. read.Value.Resources.Select(Row)]);
         IsEmpty = Rows.Count == 0;
         Head = Labels.ResourcesHead(Rows.Count);
         EmptyText = IsEmpty ? Labels.ResourcesEmpty : string.Empty;
+    }
+
+    // The row already shown for this resource, so an open question and the focus stay on it (UI spec §3.3).
+    private ResourceRowViewModel Row(ResourceView resource)
+    {
+        if (Rows.FirstOrDefault(row => row.Is(resource)) is not { } shown)
+        {
+            return new ResourceRowViewModel(resource, Purge);
+        }
+
+        shown.Update(resource);
+        return shown;
     }
 
     // A purge: the API's refusal keeps the rows and shows its detail; a purge that worked reads the list again.

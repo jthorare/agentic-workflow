@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Workflows;
 using Aw.Sindri.Ui.Platform;
@@ -100,7 +101,7 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
 #pragma warning restore CA1822, MA0041
 
     /// <summary>The nodes, grouped by id, in the order first served.</summary>
-    public IReadOnlyList<NodeGroupViewModel> Groups { get; private set => Set(ref field, value); } = [];
+    public IReadOnlyList<NodeGroupViewModel> Groups { get; private set { Set(ref field, value); GroupsChanged(); } } = [];
 
     /// <summary>True until the answer.</summary>
     public bool IsReading { get; private set => Set(ref field, value); }
@@ -219,15 +220,30 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         _rerunnable.ExceptWith(_loopOf.Keys);   // the engine refuses a step of a loop; its for_each is the step to re-run from
         ShowRerunOf(run);
         Failure = KeepingNote(Failure, FailureOf(run));
-        OutputsText = WorkflowJson.Pretty(run.Outputs);
-        var types = NodeTypes(Shape);
-        Groups = [.. run.Nodes.GroupBy(n => n.Node, StringComparer.Ordinal).Select(g => new NodeGroupViewModel(g.Key, [.. g], ControlNode, (node, token) => EditStep?.Invoke(node, token) ?? Task.CompletedTask, types.GetValueOrDefault(g.Key, string.Empty), RerunFor(g.Key), AnswerNode))];
+        OutputsText = WorkflowJson.Pretty(Produced(run.Outputs));
+        var (types, titles) = (NodeTypes(Shape), NodeTitles(Shape));
+        Groups = [.. run.Nodes.GroupBy(n => n.Node, StringComparer.Ordinal).Select(g => new NodeGroupViewModel(g.Key, [.. g], ControlNode, (node, token) => EditStep?.Invoke(node, token) ?? Task.CompletedTask, types.GetValueOrDefault(g.Key, string.Empty), RerunFor(g.Key), AnswerNode).Titled(titles.GetValueOrDefault(g.Key, g.Key)))];
         SyncQuestions();
         MarkReused();
         KeepRerunning();
         // No next-run time on purpose (#4188): this page shows a past run, so its Schedule card carries no "next ..." chip.
         Graph = Shape is { } shape && shape.Revision == run.Revision ? WorkflowGraphViewModel.Keeping(Graph, new WorkflowGraphViewModel(shape, Statuses(run))) : null;
         Changed();
+    }
+
+    // A step that produced nothing (null or {}) is not listed (#6549); null when no step produced anything.
+    private static JsonElement? Produced(JsonElement? outputs)
+    {
+        if (outputs is not { ValueKind: JsonValueKind.Object } steps)
+        {
+            return outputs;
+        }
+
+        var kept = steps.EnumerateObject()
+            .Where(static p => p.Value.ValueKind == JsonValueKind.Object ? p.Value.GetPropertyCount() > 0 : p.Value.ValueKind != JsonValueKind.Null)
+            .Select(static p => $"\"{JsonEncodedText.Encode(p.Name)}\":{p.Value.GetRawText()}")
+            .ToList();
+        return kept.Count == 0 ? null : JsonElement.Parse("{" + string.Join(',', kept) + "}");
     }
 
     /// <summary>The run's graph with each node's status, or null when the run walked another revision than the one read (positions belong to a revision).</summary>

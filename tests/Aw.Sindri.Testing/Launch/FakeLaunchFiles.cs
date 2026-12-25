@@ -12,6 +12,8 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     public const string DefaultProof = "launch-proof-for-tests";
 
     private readonly Dictionary<LaunchId, string> _open = [];
+
+    private readonly Dictionary<LaunchId, string> _retired = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _turns = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _failed = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _nudged = [];
@@ -19,6 +21,7 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     private readonly Dictionary<LaunchId, DateTimeOffset> _prompts = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _ownerPrompts = [];
     private readonly HashSet<LaunchId> _tools = [];
+    private readonly Dictionary<LaunchId, DateTimeOffset> _toolSince = [];
     private readonly HashSet<LaunchId> _background = [];
     private readonly HashSet<LaunchId> _held = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _since = [];
@@ -79,6 +82,18 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     /// <param name="launch">The launch.</param>
     /// <param name="running">Whether a tool call is in flight.</param>
     public void SetToolRunning(LaunchId launch, bool running) => _ = running ? _tools.Add(launch) : _tools.Remove(launch);
+
+    /// <summary>Says a tool call started on <paramref name="launch"/> at <paramref name="at"/> and has not returned (the PreToolUse hook's file and its time).</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="at">When it started.</param>
+    public void RunTool(LaunchId launch, DateTimeOffset at)
+    {
+        _ = _tools.Add(launch);
+        _toolSince[launch] = at;
+    }
+
+    /// <inheritdoc/>
+    public DateTimeOffset? ToolRunningSince(LaunchId launch) => _tools.Contains(launch) && _toolSince.TryGetValue(launch, out var at) ? at : null;
 
     /// <summary>Says <paramref name="launch"/>'s last turn left background work running (<paramref name="running"/> true) or none (false).</summary>
     /// <param name="launch">The launch.</param>
@@ -190,6 +205,31 @@ public sealed class FakeLaunchFiles : ILaunchFiles
         _open.TryGetValue(launch, out var proof) && string.Equals(proof, secret.Value, StringComparison.Ordinal)
             ? Unit.Value
             : SindriErrors.AuthLaunchSecret.With("the launch secret doesn't match an open launch");
+
+    /// <inheritdoc/>
+    public void Retire(LaunchId launch)
+    {
+        if (_open.TryGetValue(launch, out var proof))
+        {
+            _retired[launch] = proof;
+        }
+    }
+
+    /// <inheritdoc/>
+    public bool VerifyRetired(LaunchId launch, LaunchSecret secret) =>
+        _retired.TryGetValue(launch, out var proof) && string.Equals(proof, secret.Value, StringComparison.Ordinal);
+
+    /// <inheritdoc/>
+    public bool Restore(LaunchId launch)
+    {
+        if (!_retired.Remove(launch, out var proof))
+        {
+            return false;
+        }
+
+        _open[launch] = proof;
+        return true;
+    }
 
     /// <inheritdoc/>
     public void Forget(LaunchId launch)

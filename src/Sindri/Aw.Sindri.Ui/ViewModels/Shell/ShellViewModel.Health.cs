@@ -5,6 +5,21 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 /// <summary>The shell's reaction to the health view's changes (<see cref="ShellViewModel"/>, continued).</summary>
 internal sealed partial class ShellViewModel
 {
+    // The pill, the Control plane card and the live region say Starting too, not only the card (#3672, #3703).
+    private void OnStartChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        var starting = string.Equals(e.PropertyName, nameof(SindriStartViewModel.IsStarting), StringComparison.Ordinal);
+        if (starting || string.Equals(e.PropertyName, nameof(SindriStartViewModel.Seconds), StringComparison.Ordinal))
+        {
+            Health.ShowStarting(Start.IsStarting, Start.Seconds);
+        }
+
+        if (starting)
+        {
+            Announce();
+        }
+    }
+
     private void OnHealthChanged(object? sender, PropertyChangedEventArgs e)
     {
         switch (e.PropertyName)
@@ -27,4 +42,8 @@ internal sealed partial class ShellViewModel
                 break;
         }
     }
+
+    /// <summary>Restart Sindri in the Unreadable banner: ask the running one to stop, then start the installed build.</summary>
+    /// <returns>A task that ends when the restart was started or refused.</returns>
+    internal Task RestartSindri() => Health.ApiUrl() is { } url ? Start.Restart(() => _api.RestartSindri(url, CancellationToken.None)) : Task.CompletedTask;
 }
