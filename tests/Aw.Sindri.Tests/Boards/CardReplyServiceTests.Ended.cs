@@ -21,7 +21,7 @@ namespace Aw.Sindri.Tests.Boards;
 /// <summary>A wake of a card whose agent has ended (issue 6030): the old conversation goes on in one new session, and the message goes in once.</summary>
 public sealed partial class CardReplyServiceTests
 {
-    private const string Conversation = "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b";
+    private const string EndedConversation = "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b";
 
     [Fact]
     public async Task An_ended_agent_is_resumed_and_the_message_waits_for_the_new_session()
@@ -123,7 +123,7 @@ public sealed partial class CardReplyServiceTests
 
         var refused = await Waker(w, new Launches(Ended(SessionEndReason.Lost))).Handle(Wake(First), Token);
 
-        Assert.Equal("true", refused.Error.Extensions["kept"].GetRawText());
+        Assert.True(Kept(refused.Error));
         Assert.Equal(_launch.Value, (await w.Wakes.Find(First, Token)).Value!.Launch);
     }
 
@@ -165,7 +165,7 @@ public sealed partial class CardReplyServiceTests
         _ = await Waker(w, views).Handle(Wake(First), Token);
         var asked = Assert.Single(await Requests(w));
 
-        var resumed = new LaunchRequest(asked.Launch, asked.Item, asked.Target, asked.Mode, Attended: true, home, Instance: null, Worktree: null, Step: null, Run: null, SessionId.From(Conversation));
+        var resumed = new LaunchRequest(asked.Launch, asked.Item, asked.Target, asked.Mode, Attended: true, home, Instance: null, Worktree: null, Step: null, Run: null, SessionId.From(EndedConversation));
         _ = Assert.IsType<StartedLaunch>(await launcher.Launch(resumed, Token));
         views.Rows.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Mode = LaunchMode.Resume, Ended = null, Sequence = 2 });
         var delivery = Delivery(w, views, files);
@@ -178,7 +178,7 @@ public sealed partial class CardReplyServiceTests
 
     private static LaunchRow Ended(SessionEndReason reason) => new(
         _launch, A.FirstItemId, Repo: null, LaunchMode.Open, AgentId.From("claude-code"), "click", LaunchState.Started,
-        KnownInstants.Epoch, OutcomeAt: KnownInstants.Epoch, Code: null, Message: null, Stage: null, SessionId.From(Conversation), ReportedSessionId: null,
+        KnownInstants.Epoch, OutcomeAt: KnownInstants.Epoch, Code: null, Message: null, Stage: null, SessionId.From(EndedConversation), ReportedSessionId: null,
         TabTitle: null, Viewer: null, Late: false, Attach: null, CatalogSource: null, ArgvHash: null, new LaunchEnd(reason, ExitCode: 0, KnownInstants.Epoch),
         new LaunchStep(), Sequence: 1);
 
