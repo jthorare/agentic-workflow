@@ -11,10 +11,22 @@ internal sealed class MacProcessLocations(MacHostReader reader, int selfPid) : I
 {
     public async ValueTask<Result<IReadOnlyList<ProcessLocation>>> Locations(IReadOnlyList<string> directories, CancellationToken cancellationToken)
     {
-        var output = await reader.Lsof(LsofOutput.Keeping(directories), cancellationToken).ConfigureAwait(false);
+        // lsof prints these as ^A and the like, which a name holding those two characters prints too
+        if (directories.Any(d => d.Any(c => char.IsControl(c) && c < ' ' && c is not ('\b' or '\f' or '\n' or '\r' or '\t'))))
+        {
+            return MetaErrors.HostUnreadable.With("unavailable on macOS: a worktree path holds a control character that lsof can't print unambiguously");
+        }
+
+        var listing = new LsofListing(directories);
+        var output = await reader.Lsof(listing.Keep, cancellationToken).ConfigureAwait(false);
         if (output.IsError)
         {
             return output.Error;
+        }
+
+        if (listing.Refusal is { } refusal)
+        {
+            return MetaErrors.HostUnreadable.With("unavailable on macOS: " + refusal);
         }
 
         if (!output.Value.EndsWith('\n'))
