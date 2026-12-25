@@ -88,18 +88,21 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
         using var pong = new SemaphoreSlim(0);
         using var own = new SemaphoreSlim(1, 1);
         var turn = limiter?.Turn(session) ?? own;
-        var heard = System.Threading.Channels.Channel.CreateBounded<string>(HeardAtMost);
-#pragma warning disable CA2025 // the tasks are awaited in the finally below (Task.WhenAll) before stop and pong are disposed
+        var heard = new HeardMessages();
+        using var typing = new TerminalTyping(channel, cancellationToken);
+        var ending = stop.Token.Register(typing.End);
+        await using var unregistered = ending.ConfigureAwait(false);
+#pragma warning disable CA2025 // the tasks are awaited in the finally below (Task.WhenAll) before stop, pong and typing are disposed
         var background = new[]
         {
             Task.Run(() => PumpFrames(pane, channel, stop), CancellationToken.None),
             Task.Run(() => Ping(channel, pong, stop), CancellationToken.None),
-            Task.Run(() => Hear(channel, heard.Writer, pong, stop), CancellationToken.None),
+            Task.Run(() => Hear(channel, heard, pong, typing, stop.Token), CancellationToken.None),
         };
 #pragma warning restore CA2025
         try
         {
-            await TypeHeard(pane, channel, heard.Reader, turn, stop.Token).ConfigureAwait(false);
+            await TypeHeard(pane, channel, heard, turn, typing).ConfigureAwait(false);
         }
         finally
         {

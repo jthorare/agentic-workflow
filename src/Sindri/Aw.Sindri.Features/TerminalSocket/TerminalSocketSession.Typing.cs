@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Threading.Channels;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 
@@ -7,19 +6,18 @@ namespace Aw.Sindri.Features.TerminalSocket;
 
 /// <summary>
 /// The terminal WebSocket (continued): the client's messages are read while earlier ones are still being typed, and what was read is typed also
-/// when the connection goes, so a text is not left without its Enter (issue 6669).
+/// when the peer's connection goes, so a text is not left without its Enter (issue 6669). See <see cref="TerminalTyping"/> for when it is not.
 /// </summary>
 #pragma warning disable MA0182 // see TerminalSocketSession.cs
 internal sealed partial class TerminalSocketSession
 {
-    private const int HeardAtMost = 256;
-    private static readonly TimeSpan _typedWithin = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan _turnWithin = TimeSpan.FromSeconds(5);   // the call budget of the pane sources
 
-    private static async Task Hear(ITerminalChannel channel, ChannelWriter<string> heard, SemaphoreSlim pong, CancellationTokenSource stop)
+    private async Task Hear(ITerminalChannel channel, HeardMessages heard, SemaphoreSlim pong, TerminalTyping typing, CancellationToken stop)
     {
         // why: a cancelled receive aborts a WebSocket. After a close by Sindri it gets a moment to take the peer's answer
         using var listening = new CancellationTokenSource();
-        var after = stop.Token.Register(() => listening.CancelAfter(_closeWithin));
+        var after = stop.Register(() => listening.CancelAfter(_closeWithin));
         await using var unregistered = after.ConfigureAwait(false);
         try
         {
@@ -29,9 +27,11 @@ internal sealed partial class TerminalSocketSession
                 {
                     _ = pong.Release();   // here, not behind what a slow tmux is still being given
                 }
-                else
+                else if (!heard.TryAdd(message))
                 {
-                    await heard.WriteAsync(message, listening.Token).ConfigureAwait(false);
+                    typing.Drop();
+                    await CloseSoon(channel, 4017, SindriErrors.AgentPaneUnknown.Code + ": too much typed waits for the pane").ConfigureAwait(false);
+                    return;
                 }
             }
         }
@@ -41,43 +41,42 @@ internal sealed partial class TerminalSocketSession
         }
         finally
         {
-            _ = heard.TryComplete();
+            typing.End();
+            heard.Complete();
         }
     }
 
-    /// <summary>Types what was heard until the client is done. The connection's end does not cancel this at once: what was heard is still typed, within a bound.</summary>
-    private async ValueTask TypeHeard(IOpenTerminalPane pane, ITerminalChannel channel, ChannelReader<string> heard, SemaphoreSlim turn, CancellationToken stop)
+    /// <summary>Types what was heard until the client is done, or <paramref name="typing"/> says no more.</summary>
+    private async ValueTask TypeHeard(IOpenTerminalPane pane, ITerminalChannel channel, HeardMessages heard, SemaphoreSlim turn, TerminalTyping typing)
     {
-        using var typing = new CancellationTokenSource();
-        var after = stop.Register(() => typing.CancelAfter(_typedWithin));
-        await using var unregistered = after.ConfigureAwait(false);
         try
         {
             await TypeInTurns(pane, channel, heard, turn, typing.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (!stop.IsCancellationRequested)
+        catch (OperationCanceledException) when (!typing.Token.IsCancellationRequested)
         {
-            // A send hit the source's call budget while the socket was still open: close with a code, not silently.
+            // The turn or a send hit the call budget while the socket was still open: close with a code, not silently.
             await CloseSoon(channel, 4017, SindriErrors.AgentPaneUnknown.Code + ": the pane did not answer in time").ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
-            // the socket was already ending
+            // the socket is ending
         }
     }
 
     // why: the views of one session take turns, and one keeps its turn while it has more waiting: while tmux is slow, another view's text
     // does not come between a text and its Enter
-    private static async ValueTask TypeInTurns(IOpenTerminalPane pane, ITerminalChannel channel, ChannelReader<string> heard, SemaphoreSlim turn, CancellationToken cancellationToken)
+    private async ValueTask TypeInTurns(IOpenTerminalPane pane, ITerminalChannel channel, HeardMessages heard, SemaphoreSlim turn, CancellationToken cancellationToken)
     {
         var held = false;
         try
         {
-            await foreach (var message in heard.ReadAllAsync(CancellationToken.None).ConfigureAwait(false))
+            await foreach (var message in heard.ReadAll(CancellationToken.None).ConfigureAwait(false))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!held && Types(message))
                 {
-                    await turn.WaitAsync(cancellationToken).ConfigureAwait(false);
+                    await Take(turn, cancellationToken).ConfigureAwait(false);
                     held = true;
                 }
 
@@ -100,6 +99,19 @@ internal sealed partial class TerminalSocketSession
                 _ = turn.Release();
             }
         }
+    }
+
+    // why: a view that waits longer than a call may take would type long after the person did: it types nothing
+    private async ValueTask Take(SemaphoreSlim turn, CancellationToken cancellationToken)
+    {
+        if (await turn.WaitAsync(TimeSpan.Zero, cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        using var within = new CancellationTokenSource(_turnWithin, time);
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, within.Token);
+        await turn.WaitAsync(either.Token).ConfigureAwait(false);
     }
 
     private static bool Types(string message)

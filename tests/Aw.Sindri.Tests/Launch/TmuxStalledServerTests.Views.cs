@@ -50,6 +50,23 @@ public sealed partial class TmuxStalledServerTests
         await Arrives("view-one\nview-two\n");
     }
 
+    // Sindri's own close (the screen can't be read) drops what still waits: a line it heard must not be left without its Enter
+    [Fact]
+    public async Task A_line_typed_in_a_stall_stays_whole_when_Sindri_closes_the_view()
+    {
+        _server = StartServer($"cat >> '{Got}'");
+        using var source = Source();
+        var (run, view) = await View(source, new TerminalSocketLimiter(), Token);
+
+        Signal("-STOP");
+        await Line(view, "during-stop");
+        await RunOut(run);
+        Signal("-CONT");
+
+        Assert.Equal(4017, view.Closed?.Code);
+        await Arrives("during-stop\n");
+    }
+
     private async Task<(Task Run, FakeTerminalChannel View)> View(TmuxTerminalPaneSource source, TerminalSocketLimiter sockets, CancellationToken connection)
     {
         var view = new FakeTerminalChannel("""{"t":"hello","v":1,"token":"t","cols":120,"rows":36}""");

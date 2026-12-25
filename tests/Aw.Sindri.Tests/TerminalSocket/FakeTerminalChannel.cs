@@ -29,6 +29,11 @@ internal sealed class FakeTerminalChannel : ITerminalChannel
         }
     }
 
+    /// <summary>Set by a test that withdraws the caller's access.</summary>
+    public CancellationToken Cut { get; set; }
+
+    public bool PeerEnded { get; private set; }
+
     public (int Code, string Reason)? Closed { get; private set; }
 
     /// <summary>A peer that vanished: no send finishes until it is cancelled, and it holds the channel meanwhile, as the WebSocket channel does.</summary>
@@ -65,7 +70,13 @@ internal sealed class FakeTerminalChannel : ITerminalChannel
     {
         try
         {
-            return await _incoming.Reader.WaitToReadAsync(cancellationToken) && _incoming.Reader.TryRead(out var message) ? message : null;
+            if (await _incoming.Reader.WaitToReadAsync(cancellationToken) && _incoming.Reader.TryRead(out var message))
+            {
+                return message;
+            }
+
+            PeerEnded = Closed is null;
+            return null;
         }
         catch (OperationCanceledException)
         {
