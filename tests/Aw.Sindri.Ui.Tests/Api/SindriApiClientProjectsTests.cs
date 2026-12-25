@@ -145,8 +145,8 @@ public sealed class SindriApiClientProjectsTests
 
         var prs = (await Read(served)).Projects[0].Truth!.OpenPrs;
 
-        Assert.Equal(("conflict", (bool?)true, (bool?)false, (DateTimeOffset?)new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero)), (prs[0].State, prs[0].Conflict, prs[0].ChangesRequested, prs[0].RedSince));
-        Assert.Equal(("ready", (bool?)null, (bool?)null, (DateTimeOffset?)null), (prs[1].State, prs[1].Conflict, prs[1].ChangesRequested, prs[1].RedSince));
+        Assert.Equal(("conflict", true, false, (DateTimeOffset?)new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero)), (prs[0].State, prs[0].Conflict, prs[0].ChangesRequested, prs[0].RedSince));
+        Assert.Equal(("ready", null, null, null), (prs[1].State, prs[1].Conflict, prs[1].ChangesRequested, prs[1].RedSince));
     }
 
     private static JsonNode Mixed() => JsonNode.Parse(GoldenFiles.Api("projects", "mixed"))!; // why: the golden is a JSON document
