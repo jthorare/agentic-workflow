@@ -25,6 +25,11 @@ public interface ILaunchFiles
     /// <returns>False when it has none.</returns>
     public bool ReportsTurnEnds(LaunchId launch) => false;
 
+    /// <summary>Whether the launch's session is a person's own, which reports its turns only so that a message can wait: Sindri never ends or nudges it.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>False for a step's session, and when unknown.</returns>
+    public bool PersonsSession(LaunchId launch) => false;
+
     /// <summary>When the launch's session last stopped on an API error: the StopFailure hook's file, gone again once a new prompt starts a turn.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>When the turn failed, or null.</returns>

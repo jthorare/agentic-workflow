@@ -147,10 +147,10 @@ public sealed partial class CardReplyServiceTests
         _ = Assert.Single(await Requests(w));
     }
 
-    // Through the real launcher: an attended resume gets no turn hooks (Launcher.Prepare gives a policy file to a step only), so it takes the message at the next pass.
+    // Through the real launcher: a resumed session reports its turns, so the message waits for one to end.
     [Fact]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
-    public async Task A_waiting_message_reaches_the_resumed_launch_once_though_it_has_no_turn_hooks()
+    public async Task A_waiting_message_reaches_the_resumed_launch_once_when_its_turn_ends()
     {
         var home = Path.Combine(_home.Path, "launcher");
         _ = Directory.CreateDirectory(home);
@@ -171,9 +171,16 @@ public sealed partial class CardReplyServiceTests
         views.Rows.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Mode = LaunchMode.Resume, Ended = null, Sequence = 2 });
         var delivery = Delivery(w, views, files);
         Assert.True((await delivery.Pass(Token)).IsSuccess);
+        Assert.True(files.ReportsTurnEnds(asked.Launch));
+        Assert.True(((ILaunchFiles)files).PersonsSession(asked.Launch));
+        Assert.Empty(w.Terminal.SentTo);
+
+        // what the resumed agent's hooks do when the session is ready
+        _ = Directory.CreateDirectory(options.LaunchesDirectory);
+        await File.WriteAllTextAsync(Path.Combine(options.LaunchesDirectory, LaunchFiles.TurnEndedName(asked.Launch)), string.Empty, Token);
+        Assert.True((await delivery.Pass(Token)).IsSuccess);
         Assert.True((await delivery.Pass(Token)).IsSuccess);
 
-        Assert.False(files.ReportsTurnEnds(asked.Launch));
         Assert.Equal([asked.Launch], w.Terminal.SentTo);
     }
 

@@ -40,6 +40,12 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     /// <inheritdoc/>
     public bool ReportsTurnEnds(LaunchId launch) => Reporting.Contains(launch);
 
+    /// <summary>The launches that are a person's own session.</summary>
+    public ISet<LaunchId> Persons { get; } = new HashSet<LaunchId>();
+
+    /// <inheritdoc/>
+    public bool PersonsSession(LaunchId launch) => Persons.Contains(launch);
+
     /// <summary>The lock waits, by launch.</summary>
     public IDictionary<LaunchId, LaunchLockWait> LockWaits => _lockWaits;
 

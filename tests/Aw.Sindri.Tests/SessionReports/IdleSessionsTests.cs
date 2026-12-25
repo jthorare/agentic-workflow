@@ -81,6 +81,15 @@ public sealed class IdleSessionsTests
     }
 
     [Fact]
+    public async Task A_persons_session_whose_turn_ended_is_never_ended_as_idle()
+    {
+        _ = _s.Files.Persons.Add(A.FirstLaunchId);
+
+        Expect.Equal(0, await SweepAfterTurnEnded());
+        Expect.Equal(0, _s.Views.Slice.Store.Events.Count);
+    }
+
+    [Fact]
     public async Task A_Step_not_taken_over_ends_as_idle_when_its_instance_is_read() => Expect.Equal(1, await SweepAfterTurnEnded());
 
     [Fact]
