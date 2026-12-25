@@ -209,6 +209,7 @@ public sealed class MacProcessLocationsTests
     [InlineData("cwd", "", "(revoked)")]
     [InlineData("txt", "", "(revoked)")]
     [InlineData("txt", "", "vnode: FD unavailable")]
+    [InlineData("cwd", "", "vnode: process unavailable")]
     [InlineData("3", "", "something lsof could not name")]
     [InlineData("3", "PIPE", "pipe info error: Bad file descriptor")]
     public async Task A_name_that_should_be_a_path_and_is_not_is_AW_META_010(string fd, string type, string name)
@@ -230,11 +231,60 @@ public sealed class MacProcessLocationsTests
     [InlineData("2", "", "(revoked)")]
     [InlineData("12", "", "vnode: FD unavailable")]
     [InlineData("12", "", "pipe: FD unavailable")]
+    [InlineData("12", "", "socket: FD unavailable")]
+    [InlineData("12", "", "kqueue: FD unavailable")]
+    [InlineData("12", "", "vnode: process unavailable")]
+    [InlineData("12", "", "socket: process unavailable")]
     public async Task What_sockets_pipes_and_queues_are_named_is_no_path_and_no_error(string fd, string type, string name)
     {
         var scan = await Scan(Holding(name, fd, type), "/w");
 
         Assert.True(scan.IsSuccess, scan.IsError ? scan.Error.Message : string.Empty);
         Assert.Empty(Assert.Single(scan.Value, p => p.Pid == 600).Paths);
+    }
+
+    private static InMemoryCommandRunner Scans(params string[] listings)
+    {
+        var at = 0;
+        return new InMemoryCommandRunner().When("lsof", _ => new CommandResult(0, listings[Math.Min(at++, listings.Length - 1)], string.Empty, TimedOut: false));
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("socket: Socket operation on non-socket")]
+    [InlineData("two words: FD unavailable")]
+    [InlineData("something lsof could not name")]
+    public async Task Another_text_on_a_numbered_descriptor_without_a_type_is_scanned_again(string text)
+    {
+        var runner = Scans(Holding(text, "3", ""), Holding("/w/file", "3", "REG"));
+
+        var scan = await Make(runner).Locations(["/w"], TestContext.Current.CancellationToken);
+
+        Assert.True(scan.IsSuccess, scan.IsError ? scan.Error.Message : string.Empty);
+        Assert.Equal(["/w/file"], Assert.Single(scan.Value, p => p.Pid == 600).Paths);
+        Assert.Equal(2, runner.Requests.Count);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Three_scans_with_such_a_text_are_AW_META_010_naming_the_text_without_a_path()
+    {
+        var runner = Scans(Holding("can not stat /home/somebody/secret", "3", ""));
+
+        var scan = await Make(runner).Locations(["/w"], TestContext.Current.CancellationToken);
+
+        Assert.Equal(3, runner.Requests.Count);
+        Assert.Equal(MetaErrors.HostUnreadable.Code, scan.Error.Code);
+        Assert.Contains("not a path: \"can not stat ...\"", scan.Error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("somebody", scan.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_name_that_is_wrong_on_cwd_is_not_scanned_again()
+    {
+        var runner = Scans(Holding("vnode: FD unavailable", "cwd", ""), Holding("/w/file"));
+
+        var scan = await Make(runner).Locations(["/w"], TestContext.Current.CancellationToken);
+
+        Assert.True(scan.IsError);
+        _ = Assert.Single(runner.Requests);
     }
 }
