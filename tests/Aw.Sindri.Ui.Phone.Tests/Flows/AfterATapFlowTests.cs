@@ -66,9 +66,9 @@ public sealed class AfterATapFlowTests
         await Soon(home.OpenComputers.Run(), "the computers list");
         _rig.Machine.Reachable = true;
 
-        // The computer behind the fakes doesn't have this one's key, so it ends at once.
+        // This phone doesn't know the second one's host key, so it stops at the question.
         await Soon(_rig.Tap(1), "the tap on the second computer");
-        _ = await _rig.Until<FailureViewModel>();
+        _ = await _rig.Until<FingerprintViewModel>();
 
         await NothingIsDialledAtTheUnlock();
     });
