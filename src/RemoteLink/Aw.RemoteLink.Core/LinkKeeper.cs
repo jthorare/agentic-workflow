@@ -18,9 +18,38 @@ internal sealed partial class LinkKeeper(Computer computer, LinkPorts ports, Lin
     private InstallChange? _change;
     private int _dialRound;   // the box's round that the last decision to dial looked at
     private bool _fresh;      // the reconnect's next try follows such an event, so it doesn't count
+    private LinkFailure? _lastTry;   // why the reconnect's last try failed
+    private TaskCompletionSource? _asked;   // a person's "try now": ends the pause before the next try; null while a dial runs
+    private TaskCompletionSource? _try;     // ends with the try under way, or the next one; null while the link isn't being made again
 
     /// <summary>Asks for a probe now (the app came back from the background).</summary>
     internal void Wake() => _ = Volatile.Read(ref _kick).TrySetResult();
+
+    /// <summary>Ends the reconnect's pause, so that its next try is made at once. While a dial runs it starts nothing.</summary>
+    /// <returns>Ends with that try, or the one under way; ended already when the link isn't being made again.</returns>
+    internal Task DialNow()
+    {
+        if (Volatile.Read(ref _try) is not { } current)
+        {
+            return Task.CompletedTask;
+        }
+
+        _ = Volatile.Read(ref _asked)?.TrySetResult();
+        return current.Task;
+    }
+
+    // why: the ask's source is there before the try's, so whoever sees a try can also end the pause in front of it
+    private void TryBegins()
+    {
+        _ = Interlocked.CompareExchange(ref _asked, NewKick(), comparand: null);
+        _ = Interlocked.CompareExchange(ref _try, NewKick(), comparand: null);
+    }
+
+    private void TryEnded(bool another)
+    {
+        Volatile.Write(ref _asked, another ? NewKick() : null);
+        _ = Interlocked.Exchange(ref _try, another ? NewKick() : null)?.TrySetResult();
+    }
 
     /// <summary>What the person reads when the device's store or key gave a refusal.</summary>
     /// <param name="refused">What the platform threw.</param>
@@ -64,6 +93,7 @@ internal sealed partial class LinkKeeper(Computer computer, LinkPorts ports, Lin
         }
         finally
         {
+            TryEnded(another: false);
             live.Release();
             if (!ended)
             {
@@ -105,7 +135,7 @@ internal sealed partial class LinkKeeper(Computer computer, LinkPorts ports, Lin
             // In doubt means a return or a changed network: the old link may be long dead, so it is raced.
             if (box.WantsProof)
             {
-                if (await Race(live, dropped, stop).ConfigureAwait(false) is { } raced)
+                if (await RaceAsATry(live, dropped, stop).ConfigureAwait(false) is { } raced)
                 {
                     return raced;
                 }
@@ -125,6 +155,19 @@ internal sealed partial class LinkKeeper(Computer computer, LinkPorts ports, Lin
                 return end;
             }
         }
+    }
+
+    // The race is a try to whoever asks for one. A race that ends in neither a link nor an end goes on as the reconnect's first try, still under way.
+    private async ValueTask<WatchEnd?> RaceAsATry(LiveLink live, Task<string> dropped, CancellationToken stop)
+    {
+        TryBegins();
+        var raced = await Race(live, dropped, stop).ConfigureAwait(false);
+        if (raced is not { Final: null, Next: null })
+        {
+            TryEnded(another: false);
+        }
+
+        return raced;
     }
 
     // While the app sleeps nothing is probed: an answer then says nothing about the link after the return. A link in doubt is probed without a wait.
