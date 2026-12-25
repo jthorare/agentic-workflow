@@ -98,6 +98,7 @@ public sealed class WaitForWorkflowRunServiceTests
         {
             await Ask();
             await Ask(child);
+            _signal.Pulse(long.MaxValue);
         });
 
         var answer = (await Service(reads).Handle(new WaitForWorkflowRunRequest(_run, TimeoutSeconds: 30), Token)).Value;
