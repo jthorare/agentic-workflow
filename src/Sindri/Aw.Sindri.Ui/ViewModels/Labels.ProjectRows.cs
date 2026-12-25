@@ -182,7 +182,9 @@ internal static partial class Labels
     /// <summary>One PR glyph's words for a screen reader: "2 CI red".</summary>
     internal static string ProjectPrGlyphName(string state, int count) => string.Create(CultureInfo.InvariantCulture, $"{count} ") + state switch
     {
+        "conflict" => count == 1 ? "conflict" : "conflicts",
         "ciRed" => "CI red",
+        "changesRequested" => "changes requested",
         "waiting" => "waiting on review",
         "unknown" => "CI not checked",
         "ready" => "ready",

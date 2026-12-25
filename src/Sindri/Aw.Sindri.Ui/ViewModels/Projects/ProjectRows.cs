@@ -16,7 +16,7 @@ internal static class ProjectRows
     private static readonly string[] _stateOrder = ["inProgress", "planned", "paused", "backlog"];
 
     // The PRs cell's glyphs, left to right; drafts come last, after a hairline, since they never count toward health.
-    private static readonly string[] _prOrder = ["ciRed", "waiting", "unknown", "ready"];
+    private static readonly string[] _prOrder = ["conflict", "ciRed", "changesRequested", "waiting", "unknown", "ready"];
 
     /// <summary>True when Sindri couldn't read its own PR, check and agent facts: the page then has a "sindri" freshness row, and every card's truth is empty.</summary>
     /// <param name="list">The list as served.</param>

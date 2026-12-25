@@ -31,9 +31,9 @@
       <Setter Property="Stroke" Value="{DynamicResource Brush.InkMuted}" />
       <Setter Property="StrokeThickness" Value="1.5" />
     </Style>
-    <!-- The PR glyphs (grammar-2978 grammar.css .g.*, projects.css .g.unk), 14 px, a shape per state so colour is never the only cue: red CI a filled dot with
-         a cross, waiting a ring with a three-quarter pie, not checked a grey ring with a question mark (the frames' own path), ready a green ring with a dot, a
-         draft a dashed ring. -->
+    <!-- The PR glyphs (grammar-2978 grammar.css .g.*, projects.css .g.unk), 14 px, a shape per state so colour is never the only cue: conflict a red ring with an
+         exclamation mark, red CI a filled dot with a cross, changes requested an amber ring with a bar, waiting a ring with a three-quarter pie, not checked a grey
+         ring with a question mark (the frames' own path), ready a green ring with a dot, a draft a dashed ring. -->
     <Style Selector="Ellipse.ring"><Setter Property="StrokeThickness" Value="1.5" /></Style>
     <Style Selector="TextBlock.passed"><Setter Property="Foreground" Value="{DynamicResource Brush.Error}" /></Style>
     <Style Selector="TextBlock.you">
@@ -96,9 +96,18 @@
                 <StackPanel Orientation="Horizontal" Spacing="5" ToolTip.Tip="{Binding Name}">
                   <Border Width="1" Height="12" Margin="2,0,2,0" Background="{DynamicResource Brush.HairlineTertiary}" IsVisible="{Binding AfterHairline}" VerticalAlignment="Center" />
                   <Panel Width="14" Height="14" VerticalAlignment="Center">
+                    <Panel IsVisible="{Binding IsConflict}">
+                      <Ellipse Classes="ring" Stroke="{DynamicResource Brush.Error}" />
+                      <Path Data="M7,3.5 L7,7.8" Stroke="{DynamicResource Brush.Error}" StrokeThickness="1.5" StrokeLineCap="Round" />
+                      <Path Data="M6.2,10.2 A0.8,0.8 0 1 1 7.8,10.2 A0.8,0.8 0 1 1 6.2,10.2 Z" Fill="{DynamicResource Brush.Error}" />
+                    </Panel>
                     <Panel IsVisible="{Binding IsCiRed}">
                       <Ellipse Fill="{DynamicResource Brush.Error}" />
                       <Path Data="M4.2,4.2 L9.8,9.8 M9.8,4.2 L4.2,9.8" Stroke="{DynamicResource Brush.Canvas}" StrokeThickness="1.5" />
+                    </Panel>
+                    <Panel IsVisible="{Binding IsChangesRequested}">
+                      <Ellipse Classes="ring" Stroke="{DynamicResource Brush.Attention}" />
+                      <Path Data="M4.2,7 L9.8,7" Stroke="{DynamicResource Brush.Attention}" StrokeThickness="1.5" StrokeLineCap="Round" />
                     </Panel>
                     <Panel IsVisible="{Binding IsWaiting}">
                       <Ellipse Classes="ring" Stroke="{DynamicResource Brush.PrimaryHover}" />
