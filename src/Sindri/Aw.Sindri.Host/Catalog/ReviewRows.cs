@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.ReadPullRequests;
 using Aw.Sindri.Features.RecordReviewReceipt;
 using Aw.Sindri.Features.RunReviewAction;
+using Aw.Sindri.Features.SendReview;
 using Aw.Sindri.Features.SendReviewFix;
 using Aw.Sindri.Features.SetReviewLogin;
 
@@ -19,6 +20,9 @@ internal static class ReviewRows
         new(ActionId.From("ReadPullRequests"), typeof(ReadPullRequestsRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/reviews/repos", ShellRows.Form("sindri review read <repo>"), "ready"),
+        new(ActionId.From("SendReview"), typeof(SendReviewRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
+            "POST", "/sindri/reviews/{owner}/{repo}/{number}/review", ShellRows.Form("sindri review send <pr>"), "pending:W17"),
         new(ActionId.From("SendReviewFix"), typeof(SendReviewFixRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/reviews/{owner}/{repo}/{number}/fix", ShellRows.Form("sindri review fix <pr> <text>"), "ready"),
