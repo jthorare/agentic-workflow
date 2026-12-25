@@ -18,6 +18,16 @@ public sealed class CardReplyDetailJsonTests
     }
 
     [Fact]
+    public void A_status_that_began_at_no_time_is_read_without_one()
+    {
+        var read = Read("""{"card":{"version":4},"status":{"word":"Done","tone":"quiet","line":"Done","needsYou":false}}""");
+
+        DateTimeOffset? since = read.Status!.Since;
+        Assert.Null(since);
+        Assert.Equal("Done", read.Status.Word);
+    }
+
+    [Fact]
     public void A_card_answer_without_status_reads_null()
     {
         var read = Read("""{"card":{"version":4}}""");

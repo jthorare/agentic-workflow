@@ -22,7 +22,7 @@ One field on every card of `GET /sindri/boards/{board}` and `GET /sindri/board-c
 | `word` | one of the words below | what the chip says |
 | `tone` | `quiet`, `active`, `waiting`, `failed`, `ok` | the colour |
 | `line` | text, 90 characters at most | the one small line, for example `Build · step 3 of 6 · 12 min` |
-| `since` | UTC time | the screen counts the minutes from it |
+| `since` | UTC time, or null | when an agent began to work or ask, or the run ended; the screen counts the minutes from it |
 | `needsYou` | boolean | true only when a person must act |
 | `stage`, `step`, `steps` | text, number, number, or null | the place in the workflow |
 
@@ -36,7 +36,7 @@ The server takes the first row that fits:
 | 4 | `recovery.state` is `reconnecting` or `continuing` | `Running` | active |
 | 5 | the seat is `working` or `starting`, by a step | `Running` | active |
 | 6 | the seat is `working` or `starting`, by the card's Mate | `Mate` | active |
-| 7 | a run waits on something outside, such as checks | `Waiting` | quiet |
+| 7 | a run waits on something outside, such as checks, or is queued behind another run | `Waiting` | quiet |
 | 8 | the card is in the last column and shipped | `Shipped` | ok |
 | 9 | the card is in the last column | `Merged` when its pull request merged, else `Done` | quiet |
 | 10 | the last run failed, or `recovery.state` is `failed` | `Stopped` | failed |
