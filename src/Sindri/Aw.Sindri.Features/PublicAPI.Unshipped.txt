@@ -877,11 +877,11 @@ Aw.Sindri.Features.StartProcess.StartProcessResponse.Temporal.get -> Aw.Sindri.C
 Aw.Sindri.Features.StartProcess.StartProcessResponse.Temporal.init -> void
 Aw.Sindri.Features.StopProcess.StopProcessRequest
 Aw.Sindri.Features.StopProcess.StopProcessRequest.<Clone>$() -> Aw.Sindri.Features.StopProcess.StopProcessRequest!
-Aw.Sindri.Features.StopProcess.StopProcessRequest.Deconstruct(out Aw.Sindri.Core.Events.StopReason Reason) -> void
+Aw.Sindri.Features.StopProcess.StopProcessRequest.Deconstruct(out Aw.Sindri.Core.Events.StopReason Reason, out bool Agents) -> void
 Aw.Sindri.Features.StopProcess.StopProcessRequest.Equals(Aw.Sindri.Features.StopProcess.StopProcessRequest? other) -> bool
 Aw.Sindri.Features.StopProcess.StopProcessRequest.Reason.get -> Aw.Sindri.Core.Events.StopReason
 Aw.Sindri.Features.StopProcess.StopProcessRequest.Reason.init -> void
-Aw.Sindri.Features.StopProcess.StopProcessRequest.StopProcessRequest(Aw.Sindri.Core.Events.StopReason Reason) -> void
+Aw.Sindri.Features.StopProcess.StopProcessRequest.StopProcessRequest(Aw.Sindri.Core.Events.StopReason Reason, bool Agents = false) -> void
 Aw.Sindri.Features.StopProcess.StopProcessResponse
 Aw.Sindri.Features.StopProcess.StopProcessResponse.<Clone>$() -> Aw.Sindri.Features.StopProcess.StopProcessResponse!
 Aw.Sindri.Features.StopProcess.StopProcessResponse.Deconstruct(out int Pid, out long Epoch, out long? Sequence) -> void
@@ -6282,9 +6282,11 @@ Aw.Sindri.Features.Boards.GetBoardsRequest
 Aw.Sindri.Features.Boards.GetBoardsRequest.Board.get -> string?
 Aw.Sindri.Features.Boards.GetBoardsRequest.Board.init -> void
 Aw.Sindri.Features.Boards.GetBoardsRequest.<Clone>$() -> Aw.Sindri.Features.Boards.GetBoardsRequest!
-Aw.Sindri.Features.Boards.GetBoardsRequest.Deconstruct(out string? Board) -> void
+Aw.Sindri.Features.Boards.GetBoardsRequest.Deconstruct(out string? Board, out int? Finished) -> void
 Aw.Sindri.Features.Boards.GetBoardsRequest.Equals(Aw.Sindri.Features.Boards.GetBoardsRequest? other) -> bool
-Aw.Sindri.Features.Boards.GetBoardsRequest.GetBoardsRequest(string? Board = null) -> void
+Aw.Sindri.Features.Boards.GetBoardsRequest.GetBoardsRequest(string? Board = null, int? Finished = null) -> void
+Aw.Sindri.Features.Boards.GetBoardsRequest.Finished.get -> int?
+Aw.Sindri.Features.Boards.GetBoardsRequest.Finished.init -> void
 Aw.Sindri.Features.Boards.GetBoardsResponse
 Aw.Sindri.Features.Boards.GetBoardsResponse.AsOf.get -> Aw.Sindri.Core.Views.AsOf!
 Aw.Sindri.Features.Boards.GetBoardsResponse.AsOf.init -> void
@@ -7141,9 +7143,9 @@ Aw.Sindri.Features.Boards.GetBoardCardResponse.Status.init -> void
 Aw.Sindri.Features.Boards.CardReplyState.Waiting.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.Boards.CardReplyWaiting!>?
 Aw.Sindri.Features.Boards.CardReplyState.Waiting.init -> void
 Aw.Sindri.Features.Boards.CardReplyWaiting
-Aw.Sindri.Features.Boards.CardReplyWaiting.CardReplyWaiting(Aw.Sindri.Core.Ids.BoardReplyId ReplyId, string! Note) -> void
+Aw.Sindri.Features.Boards.CardReplyWaiting.CardReplyWaiting(Aw.Sindri.Core.Ids.BoardReplyId ReplyId, string! Note, string! Text, string! From) -> void
 Aw.Sindri.Features.Boards.CardReplyWaiting.<Clone>$() -> Aw.Sindri.Features.Boards.CardReplyWaiting!
-Aw.Sindri.Features.Boards.CardReplyWaiting.Deconstruct(out Aw.Sindri.Core.Ids.BoardReplyId ReplyId, out string! Note) -> void
+Aw.Sindri.Features.Boards.CardReplyWaiting.Deconstruct(out Aw.Sindri.Core.Ids.BoardReplyId ReplyId, out string! Note, out string! Text, out string! From) -> void
 Aw.Sindri.Features.Boards.CardReplyWaiting.Equals(Aw.Sindri.Features.Boards.CardReplyWaiting? other) -> bool
 Aw.Sindri.Features.Boards.CardReplyWaiting.Note.get -> string!
 Aw.Sindri.Features.Boards.CardReplyWaiting.Note.init -> void
@@ -7154,3 +7156,11 @@ override Aw.Sindri.Features.Boards.CardReplyWaiting.GetHashCode() -> int
 override Aw.Sindri.Features.Boards.CardReplyWaiting.ToString() -> string!
 static Aw.Sindri.Features.Boards.CardReplyWaiting.operator !=(Aw.Sindri.Features.Boards.CardReplyWaiting? left, Aw.Sindri.Features.Boards.CardReplyWaiting? right) -> bool
 static Aw.Sindri.Features.Boards.CardReplyWaiting.operator ==(Aw.Sindri.Features.Boards.CardReplyWaiting? left, Aw.Sindri.Features.Boards.CardReplyWaiting? right) -> bool
+Aw.Sindri.Features.Boards.CardReplyState.CanWait.get -> bool
+Aw.Sindri.Features.Boards.CardReplyState.CanWait.init -> void
+Aw.Sindri.Features.Boards.CardReplyWaiting.Text.get -> string!
+Aw.Sindri.Features.Boards.CardReplyWaiting.Text.init -> void
+Aw.Sindri.Features.Boards.CardReplyWaiting.From.get -> string!
+Aw.Sindri.Features.Boards.CardReplyWaiting.From.init -> void
+Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse.Text.get -> string?
+Aw.Sindri.Features.WakeCardAgent.CancelCardWakeResponse.Text.init -> void

@@ -23,11 +23,9 @@ public sealed class WakeContractTests
     public async Task Stubs_refuse_with_not_built_and_never_answer_as_if_they_worked()
     {
         var wake = await new WakeCardAgentService().Handle(new WakeCardAgentRequest("11111111-1111-4111-8111-111111111111", "owner", "go on", "crd-1"), Token);
-        var cancel = await new CancelCardWakeService().Handle(new CancelCardWakeRequest("11111111-1111-4111-8111-111111111111"), Token);
         var seat = await new GetCardAgentService().Handle(new GetCardAgentRequest("crd-1"), Token);
 
         Assert.Equal(SindriErrors.WakeNotBuilt.Code, wake.Error.Code);
-        Assert.Equal(SindriErrors.WakeNotBuilt.Code, cancel.Error.Code);
         Assert.Equal(SindriErrors.WakeNotBuilt.Code, seat.Error.Code);
     }
 
