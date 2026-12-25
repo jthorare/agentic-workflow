@@ -74,12 +74,22 @@ internal sealed class ReviewPageCache(IReviewPages pages, IReviewSummaries summa
             : null;
     }
 
+    // The newest cached page, marked as the one a newer read follows; null when none is cached.
+    internal async ValueTask<ReviewPageModel?> Shown(ReviewPullRef pull, CancellationToken cancellationToken)
+    {
+        var cached = await pages.Newest(pull, cancellationToken).ConfigureAwait(false);
+        return cached.IsSuccess && cached.Value is { } hit ? Marked(hit, "reading a newer copy") : null;
+    }
+
+    private ReviewPageModel Marked(CachedReviewPage hit, string note) =>
+        hit.Page with { AsOf = status.Current.AsOf, Offline = new ReviewPageOffline(hit.CachedAt, "as of " + hit.CachedAt.UtcDateTime.ToString("HH:mm", CultureInfo.InvariantCulture) + ", " + note) };
+
     internal async ValueTask<Result<ReviewPageModel>> Offline(ReviewPullRef pull, string? refusedCode, CancellationToken cancellationToken)
     {
         var refused = refusedCode is null ? string.Empty : $". GitHub refused: {refusedCode}";
         var cached = await pages.Newest(pull, cancellationToken).ConfigureAwait(false);
         return cached.IsSuccess && cached.Value is { } hit
-            ? hit.Page with { AsOf = status.Current.AsOf, Offline = new ReviewPageOffline(hit.CachedAt, "as of " + hit.CachedAt.UtcDateTime.ToString("HH:mm", CultureInfo.InvariantCulture) + ", the PR may have moved" + refused) }
+            ? Marked(hit, "the PR may have moved" + refused)
             : SindriErrors.ReviewOfflineUncached.With("Offline, and this PR isn't cached yet" + refused);
     }
 
