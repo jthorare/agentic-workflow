@@ -49,14 +49,14 @@ public sealed class CardRunProgressTests
 
     private GetBoardsService Service() => new(
         _h.Views,
-        new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, _fleet, _snapshot),
+        new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, new BoardLiveSources(_fleet, _snapshot)),
         new DefaultBoards(new BoardRepos(_h.Slice.Profiles, new FakeRepoScanTree(), _h.Slice.Clock, new DefaultBoardsSeen()), new BoardWriter(_h.Slice.Store, _h.Slice.Held, _h.Slice.Events), _h.Progress, new DefaultBoardsSeen()),
         _h.Progress,
         new FixedCallerContextAccessor(A.Caller().Human().Build()),
         _launchFiles,
         new CardRunProgressReader(_liveness, _runStore, _workflowStore, _h.Slice.Clock, new QuestionAsks(_h.Views, _h.Slice.Store, _h.Slice.Events)));
 
-    private async Task SeedBoardAndWorkflow(BoardCardId cardId)
+    private async Task SeedBoardAndWorkflow(BoardCardId cardId, params GraphNode[] more)
     {
         var profile = new SindriProfile(1, "thor", Review: new PrReviewSettings(Login: "thor"));
         _h.Slice.Profiles.Live = new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml");
@@ -76,6 +76,7 @@ public sealed class CardRunProgressTests
                 new GraphNode(NodeId.From("review_2"), "run_skill", Title: "Review PR", new JsonObject { ["skill"] = "review" }),
                 new GraphNode(NodeId.From("bugfix"), "run_skill", Title: "Fix bug", new JsonObject { ["skill"] = "bugfix" }),
                 new GraphNode(NodeId.From("wait_ci_1"), "pr_wait", Title: null, []),
+                .. more,
             ],
             Edges:
             [
@@ -229,6 +230,25 @@ public sealed class CardRunProgressTests
         }
 
         _ = (await _h.Slice.Store.Append(_h.Slice.Events.Entry(type, payload, key), _h.Slice.Held.Current!, Token)).Value;
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_cards_latest_run_says_how_it_ended_and_a_failed_one_stays_failed()
+    {
+        var cardId = BoardCardId.From("crd-outcome-1");
+        await SeedBoardAndWorkflow(cardId, new GraphNode(NodeId.From("outcome"), "run_outcome", Title: null, []));
+        var runId = WorkflowRunId.From("stage-build@1:9");
+        const string trigger = """{"kind":"board_binding","payload":{"cardId":"crd-outcome-1"}}""";
+        var now = _h.Slice.Clock.GetUtcNow();
+        _ = await _runStore.Insert(new WorkflowRun(runId, _wfId, Revision: 1, trigger, WorkflowRunStatus.Failed, Outputs: null, Error: "boom", ItemId: null, now, now), Token);
+        _ = await _runStore.RecordNodeRun(new NodeRun(runId, NodeId.From("outcome"), 0, NodeRunStatus.Succeeded, Input: null, """{"kind":"stopped","text":"Nothing was built.","by":"person"}""", Truncated: false, Error: null, Usage: null, StartedAt: now, EndedAt: now), Token);
+        await _h.Fold(EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(runId, _wfId, Revision: 1, trigger, "owner", WorkflowRunMode.Live));
+        await _h.Fold(EventTypes.WorkflowRunFinished, new WorkflowRunFinishedPayload(runId, "failed", "boom", "owner", WorkflowRunMode.Live));
+
+        var run = await OnlyCardRun();
+
+        Assert.Equal(("failed", new RunOutcome("stopped", "Nothing was built.", "person")), (run.Status, run.Outcome));
+        Assert.Contains("\"outcome\":{", System.Text.Encoding.UTF8.GetString(AwJson.Serialize(run, SliceHarness.Json)), StringComparison.Ordinal);
     }
 
     private async Task<WorkflowRunId> SeedRunningRun(string cardId, int occurrence)

@@ -8,6 +8,16 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>pr_wait: the names of the failing checks (forge text).</summary>
     internal static FencePlan PrWait { get; } = new("sindri:pr", [new("failing[]")]);
 
+    /// <summary>
+    /// The proposal routes (#4219): every string a model wrote over transcript text, in the list, in one proposal and in what reject and release answer. A field an
+    /// answer doesn't have is skipped. The state, tier, held reason, session refs, origin and draft pointer are Sindri's own.
+    /// </summary>
+    internal static FencePlan Proposals { get; } = new("sindri:proposal",
+    [
+        new("proposals[].target"), new("proposals[].title"), new("proposal.target"), new("proposal.title"),
+        new("rationale"), new("change"), new("files[]"), new("evidence[]"),
+    ]);
+
     /// <summary>sindri_queue: the item titles.</summary>
     internal static FencePlan Queue { get; } = new("sindri:item", [new("groups[].items[].title")]);
 
@@ -31,11 +41,11 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>workflow_list: each workflow's name, by whoever saved its newest revision, and its trigger in words (a cron with no words is shown as written; the shown revision may be the active one, not the newest, so no author).</summary>
     internal static FencePlan WorkflowList { get; } = new("sindri:workflow", [new("workflows[].name", "changedBy"), new("workflows[].trigger")]);
 
-    /// <summary>workflow_get: the names, the description, each node's title, every string of each node's config (prompts, templates, URLs) and the resource names (the graph validator checks a node type and an edge's output against the known blocks, but not these).</summary>
+    /// <summary>workflow_get: the names, the description, each node's title, every string of each node's config (prompts, templates, URLs), the payload field names cut from them and the resource names (the graph validator checks a node type and an edge's output against the known blocks, but not these).</summary>
     internal static FencePlan WorkflowGet { get; } = new("sindri:workflow",
     [
         new("name", "changedBy"), new("spec.name"), new("spec.description"),
-        new("spec.nodes[].title"), new("spec.nodes[].config", EveryString: true),
+        new("spec.nodes[].title"), new("spec.nodes[].config", EveryString: true), new("payloadReads.names[]"),
         new("spec.resources.database.name"), new("spec.resources.sandbox.memory"), new("spec.resources.sandbox.wall"),
     ]);
 
@@ -51,8 +61,8 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>workflow_run_get: the failure text, what a trigger carried, the outputs, and each node run's input, output, error and failure sentence (payloads an agent or a service wrote; the sentence quotes the error and the step's title).</summary>
     internal static FencePlan WorkflowRun { get; } = new("sindri:workflow-run",
     [
-        new("error"), new("trigger.payload", EveryString: true), new("outputs", EveryString: true),
-        new("nodes[].input", EveryString: true), new("nodes[].output", EveryString: true), new("nodes[].error"), new("nodes[].failure", EveryString: true), new("nodes[].question.question"), new("nodes[].question.observed"), new("nodes[].question.choices[]"), new("nodes[].question.recommended"),
+        new("error"), new("trigger.payload", EveryString: true), new("outputs", EveryString: true), new("outcome.text"),
+        new("nodes[].input", EveryString: true), new("nodes[].output", EveryString: true), new("nodes[].error"), new("nodes[].raw"), new("nodes[].failure", EveryString: true), new("nodes[].question.question"), new("nodes[].question.observed"), new("nodes[].question.choices[]"), new("nodes[].question.recommended"),
         new("nodes[].recovery.reason"), new("nodes[].recovery.check.what"), new("nodes[].recovery.check.found"), new("nodes[].recovery.check.question"),
     ]);
 
@@ -185,6 +195,7 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
         new("board.sessionOnly[].title"), new("board.sessionOnly[].issueKey"), new("board.sessionOnly[].worktree"),
         new("sessions[].issueKey"), new("sessions[].primaryPr"),
         new("board.cards[].latestRun.recovery.reason"), new("board.cards[].latestRun.recovery.check.what"), new("board.cards[].latestRun.recovery.check.found"), new("board.cards[].latestRun.recovery.check.question"),
+        new("board.cards[].latestRun.outcome.text"),
     ]);
 
     /// <summary>board_pr_radar for a fenced caller (Boards PR 8, D14): the forge text of each PR the radar flags (title, author, the PR reference and the board's name). The Mate reads this to answer "which open PRs are getting left behind?", so none of it may act as an instruction. Raw PR bodies and comments are never in the answer.</summary>

@@ -16,7 +16,7 @@ internal static class SessionHeartbeatEndpoint
             return launch.IsError
                 ? launch.ToHttpResult()
                 : (await service.Handle(new SessionHeartbeatRequest(launch.Value, new LaunchSecret(http.Headers[SindriHeaders.LaunchSecret].ToString()), body.SessionId), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        }).WithMetadata(OwnProofRoute.Instance);
         return group;
     }
 }

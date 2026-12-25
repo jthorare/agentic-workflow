@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
@@ -82,6 +83,25 @@ public sealed class BoardSessionScopeTests
         var linked = BoardSessionScope.LinkedSessions(_custom, cards, links);
 
         Assert.Equal(["by-issue", "by-pr"], linked.Order(StringComparer.Ordinal), StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_default_board_holds_the_sessions_of_every_clone_and_a_record_lands_in_one_gh6468()
+    {
+        var origin = new PullRepo("github.com", "jthorare", "web");
+        var paths = new Dictionary<string, string>(StringComparer.Ordinal) { ["web-third"] = "/work/web-third", ["web-second"] = "/work/web-second" };
+        var clones = GitHubPlaces.ClonesOf("jthorare/web", paths, new ClonedFrom(origin));
+        IReadOnlySet<string> linked = new HashSet<string>(StringComparer.Ordinal);
+
+        Assert.True(BoardSessionScope.Matches(Session("a", "web-second"), _default, linked, clones));
+        Assert.True(BoardSessionScope.Matches(Session("b", "web-third"), _default, linked, clones));
+        Assert.False(BoardSessionScope.Matches(Session("c", "other"), _default, linked, clones));
+        Assert.Equal("web-second", GitHubPlaces.Match(["jthorare/web"], paths.ToDictionary(static p => p.Key, _ => (PullRepo?)origin, StringComparer.Ordinal))["jthorare/web"]);
+    }
+
+    private sealed class ClonedFrom(PullRepo origin) : IRepoOrigins
+    {
+        public PullRepo? Of(string path) => origin;
     }
 
     private static BoardCardRow Card(string id, BoardId board, string? issue, string? pr) =>

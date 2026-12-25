@@ -471,7 +471,9 @@ check "...locks released" "$(find "$LOCKS" -name '*.lock*' -type d | wc -l | tr 
 
 # --- #6285: heavy killed with KILL leaves its job running: the slot stays held until the job's group is gone ---
 reset; rm -f "$WORK/stop.pid"
-bash "$HEAVY" --expensive bash "$WORK/stop-job.sh" "$WORK/stop.pid" > /dev/null 2>&1 &
+# why: a killed holder cannot remove its reason file, so these holders get a TMPDIR that goes with $WORK
+KTMP="$WORK/killed-tmp"; mkdir -p "$KTMP"
+TMPDIR="$KTMP" bash "$HEAVY" --expensive bash "$WORK/stop-job.sh" "$WORK/stop.pid" > /dev/null 2>&1 &
 hp=$!; bgpids+=("$hp")
 wait_file "$WORK/stop.pid" || echo "  (job did not start)"
 jp="$(cat "$WORK/stop.pid" 2> /dev/null)"; [ -z "$jp" ] || bgpids+=("$jp")
@@ -599,7 +601,7 @@ frozen 16bff2b6d2 1733262632177cb39b0bd23a3a8e8c5661421e981e61d1de31a9d88ee3a87e
 # killed <script>: it takes the slot, its holder is killed with KILL, its job (pid jp) goes on
 killed() {
   reset; rm -f "$WORK/stop.pid"
-  bash "$1" --expensive bash "$WORK/stop-job.sh" "$WORK/stop.pid" > /dev/null 2>&1 &
+  TMPDIR="$KTMP" bash "$1" --expensive bash "$WORK/stop-job.sh" "$WORK/stop.pid" > /dev/null 2>&1 &
   hp=$!; bgpids+=("$hp")
   wait_file "$WORK/stop.pid" || echo "  (job did not start)"
   jp="$(cat "$WORK/stop.pid" 2> /dev/null)"; [ -z "$jp" ] || bgpids+=("$jp")
