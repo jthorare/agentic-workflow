@@ -54,9 +54,10 @@ internal sealed partial class LinkSession
 
     // A first computer that isn't up can still be dialled, and then it would connect beside the picked one with no takeover to close it. One that is up, or
     // being reconnected, stays until the picked one is up.
+    // One whose key is being removed is left to that: it never ends connected, and a close would stop the removal.
     private void LetGo(Computer? first, Computer picked)
     {
-        if (first is null || first.Id == picked.Id || IsUp(StateOf(first.Id)))
+        if (first is null || first.Id == picked.Id || IsUp(StateOf(first.Id)) || _removals.Exists(r => r.Computer.Id == first.Id))
         {
             return;
         }
