@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Features.BindAgent;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Tests.Views;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -22,6 +23,7 @@ public sealed class BindAgentCardAutoCreateTests
     private readonly FakeIssueLookup _lookup = new();
     private readonly InMemorySessionSnapshot _snapshot = new();
     private readonly RecordingCards _cards = new();
+    private readonly FakeCardAutomationGate _gate = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -30,7 +32,7 @@ public sealed class BindAgentCardAutoCreateTests
         new BindAgentPeers(
             new FixedLaunch(_session),
             new RexBlockSessions(new FakeFleetStates(), new FakeProcessTable()),
-            new BindAgentCardResolver(_h.Views, _cards, _snapshot, _lookup)),
+            new BindAgentCardResolver(_h.Views, _cards, _gate, _snapshot, _lookup)),
         _h.Views,
         _h.Slice.Held,
         _h.Slice.Store,
@@ -76,6 +78,33 @@ public sealed class BindAgentCardAutoCreateTests
         Assert.True(reused.IsSuccess);
         Assert.Equal(existingId.Value, reused.Value.Card);
         Assert.Equal(2, _cards.Upserts.Count);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_bind_adds_no_card_while_the_issue_keys_lock_is_held()
+    {
+        _ = await _h.Slice.HoldLease();
+        await _h.Fold(EventTypes.BoardCreated, new BoardCreated(_board, "Roadmap", ["To Do", "In Progress", "Done"], "acme/app"));
+        using var entered = _h.Slice.Callers.Enter(A.Caller().Launched(Launch).InRepo("app").Build());
+        var release = new TaskCompletionSource();
+        var holder = _gate.Owner(
+            BoardCardIds.For(_board, BoardCardIds.OfIssueKey("ENG-1")),
+            async _ =>
+            {
+                await release.Task;
+                return Results.Success(value: true);
+            },
+            Token).AsTask();
+
+        var binding = Service().Handle(new BindAgentRequest(Issue: "ENG-1"), Token).AsTask();
+        var first = await Task.WhenAny(binding, Task.Delay(TimeSpan.FromMilliseconds(200), Token));
+        Assert.NotSame(binding, first);
+        Assert.Empty(_cards.Upserts);
+        release.SetResult();
+        _ = await holder;
+
+        Assert.True((await binding).IsSuccess);
+        _ = Assert.Single(_cards.Upserts);
     }
 
     private sealed class FixedLaunch(SessionId session) : ILaunchViews

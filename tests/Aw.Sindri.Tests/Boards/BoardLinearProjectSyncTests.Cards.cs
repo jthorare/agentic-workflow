@@ -4,6 +4,7 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Testing.Boards;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -173,6 +174,61 @@ public sealed partial class BoardLinearProjectSyncTests
         var linked = await h.Cards().Link(new BoardCardLinking(card.Id, BoardCardLinkKind.Source, IssueA), Token);
 
         Assert.True(linked.IsError);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_removed_card_stays_removed_after_its_issue_changes_teams()
+    {
+        var h = await BoardCardsHarness.Start();
+        using var human = h.Boards.Human();
+        List<LinearIssueRow> issues = [];
+        var (create, sync, cards) = Wiring(h, Engine(issues));
+        var board = (await create.Handle(new CreateBoardRequest("Checkout rewrite", Repo: null, ProjectKey), Token)).Value.Board;
+        var made = await Paste(cards, board.Id, "ENG-1", "To Do");
+
+        var removed = await Remover(h, cards, "ENG-1").Handle(new ArchiveBoardCardRequest(made.Id.Value, Archived: true), Token);
+        Assert.True(removed.IsSuccess, removed.IsError ? removed.Error.ToString() : null);
+        await h.Boards.CatchUp();
+        issues.Add(Issue(IssueA, "WEB-9", "Build checkout API", "unstarted"));
+        var synced = (await sync.SyncBoard(board, Token)).Value;
+
+        var card = Assert.Single(await h.AllCards());
+        Assert.Equal((made.Id, true, "ENG-1", 0), (card.Id, card.Removed, card.Title, synced.Added));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_removal_that_records_the_issue_still_restores_at_the_version_it_answered()
+    {
+        var h = await BoardCardsHarness.Start();
+        using var human = h.Boards.Human();
+        var (create, _, cards) = Wiring(h, Engine([]));
+        var board = (await create.Handle(new CreateBoardRequest("Checkout rewrite", Repo: null, ProjectKey), Token)).Value.Board;
+        var made = await Paste(cards, board.Id, "ENG-1", "To Do");
+        var remover = Remover(h, cards, "ENG-1");
+
+        var removed = (await remover.Handle(new ArchiveBoardCardRequest(made.Id.Value, Archived: true), Token)).Value;
+        var restored = await remover.Handle(new ArchiveBoardCardRequest(made.Id.Value, Archived: false, removed.Card.Version), Token);
+
+        Assert.True(restored.IsSuccess, restored.IsError ? restored.Error.ToString() : null);
+        Assert.Contains((await h.Detail(made.Id)).History, static l => l.Target == "source:" + IssueA);
+    }
+
+    private static ArchiveBoardCardService Remover(BoardCardsHarness h, BoardCards cards, string key) =>
+        new(cards, h.Gate(), new FakeCardRuns(), h.Boards.Views.Views, new NoIssueClosed(), h.Boards.Slice.Callers, new KnownIssue(key, IssueA));
+
+    private sealed class NoIssueClosed : IClosedIssueIndex
+    {
+        public ValueTask<Result<IReadOnlySet<string>>> Closed(IReadOnlyList<BoardIssueRef> issues, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(Results.Success<IReadOnlySet<string>>(new HashSet<string>(StringComparer.Ordinal)));
+    }
+
+    // the Linear facts Sindri holds: this one issue under this one key
+    private sealed class KnownIssue(string key, string issue) : IIssueTitleLookup
+    {
+        public ValueTask<IssueTitleMatch?> Find(string issueKey, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(string.Equals(issueKey, key, StringComparison.OrdinalIgnoreCase)
+                ? new IssueTitleMatch("Build checkout API", BoardCardIds.Linear("linear:issue/" + issue)!)
+                : null);
     }
 
     private static async Task<BoardCardRow> Paste(BoardCards cards, BoardId board, string key, string column) =>
