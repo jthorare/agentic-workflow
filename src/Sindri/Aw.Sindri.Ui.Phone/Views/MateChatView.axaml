@@ -9,6 +9,9 @@
   <!-- The chat with the Mate (mobile mockup 9): your messages right, the Mate's left, the box below. -->
   <UserControl.Resources>
     <x:Double x:Key="Mate.BubbleWidth">300</x:Double>
+    <MenuFlyout x:Key="Mate.Copy" Placement="Custom">
+      <MenuItem Header="Copy" MinHeight="44" MinWidth="88" FontSize="{DynamicResource Phone.Size.Body}" />
+    </MenuFlyout>
   </UserControl.Resources>
   <UserControl.Styles>
     <Style Selector="Border.bubble">
