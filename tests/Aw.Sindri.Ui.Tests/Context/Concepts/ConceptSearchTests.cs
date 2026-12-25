@@ -277,6 +277,109 @@ public sealed class ConceptSearchTests
         Expect.Equal((string.Empty, false), (page.SearchNote, page.Concepts.SearchActive));
     }
 
+    [Fact]
+    public async Task Clearing_a_concept_search_removes_its_did_you_mean_rows()
+    {
+        var page = await ConceptPage.Shown(Offering(ConceptPage.Serving(AConcepts.Three())));
+        await Missed(page, "zebra crossing");
+        var shown = new List<bool>();   // why: what the bound rows read on each change event
+        page.PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(page.HasChoices), StringComparison.Ordinal))
+            {
+                shown.Add(page.HasChoices);
+            }
+        };
+
+        page.ClearSearch();
+
+        AsBeforeTheSearch(page);
+        Expect.True(!shown[^1]);
+        Expect.Sequence(["Self scheduling", "Billing", "Sync", "Other"], page.Concepts.Tiles.Select(t => t.Name));
+    }
+
+    [Fact]
+    public async Task Esc_on_a_concept_search_removes_its_did_you_mean_rows()
+    {
+        var page = await ConceptPage.Shown(Offering(ConceptPage.Serving(AConcepts.Three())));
+        await Missed(page, "zebra crossing");
+
+        var did = page.Back();
+
+        Expect.True(did);
+        AsBeforeTheSearch(page);
+        Expect.Sequence(["Self scheduling", "Billing", "Sync", "Other"], page.Concepts.Tiles.Select(t => t.Name));
+    }
+
+    [Fact]
+    public async Task Clearing_a_search_on_the_map_removes_its_did_you_mean_rows()
+    {
+        var page = await ConceptPage.Shown(Offering(new FakeSindriApi()));
+        await Missed(page, Question);
+        Expect.Equal((false, true), (page.ShowConcepts, page.HasProblem));
+
+        page.ClearSearch();
+
+        AsBeforeTheSearch(page);
+    }
+
+    [Fact]
+    public async Task Clearing_during_a_concept_search_removes_the_older_rows_and_adds_none_later()
+    {
+        var api = Offering(ConceptPage.Serving(AConcepts.Three()));
+        var page = await ConceptPage.Shown(api);
+        await Missed(page, "zebra crossing");
+        var (gate, search) = Held(api, page, "giraffe crossing");
+
+        page.ClearSearch();
+
+        AsBeforeTheSearch(page);
+
+        gate.SetResult();
+        await search;
+
+        AsBeforeTheSearch(page);
+    }
+
+    [Fact]
+    public async Task Clearing_during_a_search_on_the_map_removes_the_older_rows_and_adds_none_later()
+    {
+        var api = Offering(new FakeSindriApi());
+        var page = await ConceptPage.Shown(api);
+        await Missed(page, Question);
+        var (gate, search) = Held(api, page, "manager swaps shifts");
+
+        page.ClearSearch();
+
+        AsBeforeTheSearch(page);
+
+        gate.SetResult();
+        await search;
+
+        AsBeforeTheSearch(page);
+    }
+
+    // The server finds nothing for any question and offers one item instead.
+    private static FakeSindriApi Offering(FakeSindriApi api)
+    {
+        api.QueryAnswer = _ => FakeSindriApi.QueryAnchorsBody([], [Suggested]);
+        return api;
+    }
+
+    // A search that found nothing and left its "Did you mean" rows on the page.
+    private static async Task Missed(ContextPageViewModel page, string text)
+    {
+        page.AnchorText = text;
+        await page.Submit(Token);
+        Expect.True(page.HasChoices && page.ChoiceRows.Count > 0);   // why: on the map the refusal brings its own rows, more than the one offered here
+    }
+
+    private static void AsBeforeTheSearch(ContextPageViewModel page)
+    {
+        Expect.Equal((false, 0), (page.HasChoices, page.ChoiceRows.Count));
+        Expect.Equal((string.Empty, string.Empty, string.Empty), (page.AnchorText, page.SearchNote, page.Problem));
+    }
+
     // A search whose question the server has not answered yet: the gate lets the answer go.
     private static (TaskCompletionSource Gate, Task Search) Held(FakeSindriApi api, ContextPageViewModel page, string text, CancellationToken? cancellationToken = null)
     {

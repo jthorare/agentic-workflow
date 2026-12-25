@@ -8,4 +8,8 @@ namespace Aw.Sindri.Core.Events;
 /// <param name="Launch">The launch.</param>
 /// <param name="Item">Its item.</param>
 /// <param name="Running">True while it beats again; false once it is silent.</param>
-public sealed record LaunchReturned([property: JsonPropertyName("launchId")] LaunchId Launch, ItemId Item, bool Running);
+/// <param name="Agent">The agent it was launched with; null on an event recorded before the field.</param>
+/// <param name="Until">The last moment it can be brought back, in the time zone of the computer that recorded it; null on an older event.</param>
+public sealed record LaunchReturned([property: JsonPropertyName("launchId")] LaunchId Launch, ItemId Item, bool Running,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AgentId? Agent = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? Until = null);

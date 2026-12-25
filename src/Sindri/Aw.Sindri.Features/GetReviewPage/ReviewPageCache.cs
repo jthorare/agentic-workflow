@@ -17,13 +17,20 @@ namespace Aw.Sindri.Features.GetReviewPage;
 /// <param name="clock">The clock.</param>
 internal sealed class ReviewPageCache(IReviewPages pages, IReviewSummaries summaries, IProjectorStatus status, TimeProvider clock)
 {
-    /// <summary>Caches the page and its head's list summary.</summary>
+    /// <summary>Caches the page and its head's list summary, when the caller reads all the docs.</summary>
     /// <returns>The page to show.</returns>
-    internal async ValueTask<ReviewPageModel> Save(ReviewPullRef pull, ReviewPageModel page, ReviewPageFacts facts, CancellationToken cancellationToken)
+    internal async ValueTask<ReviewPageModel> Save(ReviewPageAsk ask, ReviewPageModel page, ReviewPageFacts facts, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(facts);
+        var pull = ask.Pull;
         var shown = facts.Threads.Ok ? null : await WithEarlierThreads(pull, page, cancellationToken).ConfigureAwait(false);
+        // why: the cache answers the owner, so a page or a summary built from fewer docs must not replace what it holds
+        if (!ask.Stored.FullAudience)
+        {
+            return shown ?? page;
+        }
+
         if (shown is null)
         {
             _ = await pages.Write(pull, page, cancellationToken).ConfigureAwait(false);
@@ -74,13 +81,31 @@ internal sealed class ReviewPageCache(IReviewPages pages, IReviewSummaries summa
             : null;
     }
 
-    internal async ValueTask<Result<ReviewPageModel>> Offline(ReviewPullRef pull, string? refusedCode, CancellationToken cancellationToken)
+    // The newest cached page, marked as the one a newer read follows; null when there is none for this caller.
+    internal async ValueTask<ReviewPageModel?> Shown(ReviewPageAsk ask, CancellationToken cancellationToken) =>
+        await Newest(ask, cancellationToken).ConfigureAwait(false) is { } hit ? Marked(hit, "reading a newer copy") : null;
+
+    private ReviewPageModel Marked(CachedReviewPage hit, string note) =>
+        hit.Page with { AsOf = status.Current.AsOf, Offline = new ReviewPageOffline(hit.CachedAt, "as of " + hit.CachedAt.UtcDateTime.ToString("HH:mm", CultureInfo.InvariantCulture) + ", " + note) };
+
+    internal async ValueTask<Result<ReviewPageModel>> Offline(ReviewPageAsk ask, string? refusedCode, CancellationToken cancellationToken)
     {
         var refused = refusedCode is null ? string.Empty : $". GitHub refused: {refusedCode}";
-        var cached = await pages.Newest(pull, cancellationToken).ConfigureAwait(false);
-        return cached.IsSuccess && cached.Value is { } hit
-            ? hit.Page with { AsOf = status.Current.AsOf, Offline = new ReviewPageOffline(hit.CachedAt, "as of " + hit.CachedAt.UtcDateTime.ToString("HH:mm", CultureInfo.InvariantCulture) + ", the PR may have moved" + refused) }
+        return await Newest(ask, cancellationToken).ConfigureAwait(false) is { } hit
+            ? Marked(hit, "the PR may have moved" + refused)
             : SindriErrors.ReviewOfflineUncached.With("Offline, and this PR isn't cached yet" + refused);
+    }
+
+    // why: a cached page names the docs its builder could read, so it answers only a caller who reads all of them; anyone narrower gets a page built from its own read or none
+    private async ValueTask<CachedReviewPage?> Newest(ReviewPageAsk ask, CancellationToken cancellationToken)
+    {
+        if (!ask.Stored.FullAudience)
+        {
+            return null;
+        }
+
+        var cached = await pages.Newest(ask.Pull, cancellationToken).ConfigureAwait(false);
+        return cached.IsSuccess ? cached.Value : null;
     }
 
     private ReviewSummary Summary(ReviewPageModel page, ReviewPageFacts facts, int? keptOpen)

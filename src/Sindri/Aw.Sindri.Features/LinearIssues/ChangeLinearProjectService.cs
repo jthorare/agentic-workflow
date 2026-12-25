@@ -52,10 +52,17 @@ internal sealed class ChangeLinearProjectService(ICallerContextAccessor callers,
 
     private async ValueTask<Result<LinearProjectChangeResult>> Send(Edit edit, CancellationToken cancellationToken)
     {
-        var sent = await engine.ChangeProject(edit.Live.Id, LinearProjectFields.ToChange(edit.Set), edit.Owner, cancellationToken).ConfigureAwait(false);
+        // why: Context reads the project once more to send it, so it gets what was read here: a change made between the two is a conflict too (#5602)
+        var change = LinearProjectFields.ToChange(edit.Set) with { Seen = edit.Live };
+        var sent = await engine.ChangeProject(edit.Live.Id, change, edit.Owner, cancellationToken).ConfigureAwait(false);
         if (sent.IsError)
         {
             return LinearWriteFailures.Of(sent.Error);
+        }
+
+        if (sent.Value is LinearProjectWriteConflict moved)
+        {
+            return Conflict(edit with { Live = moved.Now }, Moved(edit, moved.Now));
         }
 
         if (sent.Value is not LinearProjectWriteApplied applied)
@@ -69,6 +76,16 @@ internal sealed class ChangeLinearProjectService(ICallerContextAccessor callers,
         // why: Linear has the write, so an error here would have the caller send it again; and a caller that hangs up must not cancel the record of it
         var failed = await recorder.RecordProject(new LinearProjectWrite(EventTypes.LinearProjectChanged, project.Project, ClientId: null, fields), CancellationToken.None).ConfigureAwait(false);
         return new LinearProjectChangeResult(new LinearProjectChangeApplied("applied", AlreadyApplied: false, project.For(callers), applied.FoundOnReread, failed?.Code), Conflict: null);
+    }
+
+    // the opened values that no longer hold; a field the edit sets but opened no value for stands as this request first read it
+    private List<LinearProjectOpenedValue> Moved(Edit edit, LinearProjectView now)
+    {
+        var session = callers.Current?.Class == CallerClass.Session;
+        var unopened = edit.Set
+            .Where(s => !edit.Opened.Any(o => string.Equals(o.Field, s.Key, StringComparison.Ordinal)))
+            .Select(s => LinearProjectOpenedValue.Seen(edit.Live, s.Key, session));
+        return [.. edit.Opened.Concat(unopened).Where(f => !f.Holds(now))];
     }
 
     private async ValueTask<Result<Edit>> Prepare(ChangeLinearProjectRequest request, CancellationToken cancellationToken)
@@ -99,9 +116,10 @@ internal sealed class ChangeLinearProjectService(ICallerContextAccessor callers,
 
     private static Result<(ExternalId Project, IReadOnlyList<KeyValuePair<string, string?>> Set, IReadOnlyList<LinearProjectOpenedValue> Opened)> Fields(ChangeLinearProjectRequest request, bool session)
     {
-        if (!ExternalId.TryFrom(request.Project, out var project))
+        var project = LinearProjectIds.Parse(request.Project);
+        if (project.IsError)
         {
-            return SindriErrors.InvalidInput.With("the project is its Linear id, or the id at the end of its url");
+            return project.Error;
         }
 
         var set = LinearProjectFields.Read(request.Set, "set");
@@ -109,7 +127,7 @@ internal sealed class ChangeLinearProjectService(ICallerContextAccessor callers,
         return set.IsError ? set.Error
             : opened.IsError ? opened.Error
             : set.Value.Count == 0 ? SindriErrors.InvalidInput.With("set names no field to change (fix: send the fields the edit changed)")
-            : (project, set.Value, opened.Value);
+            : (project.Value, set.Value, opened.Value);
     }
 
     private static string? LeadOf(IReadOnlyList<KeyValuePair<string, string?>> fields) => fields.FirstOrDefault(static f => f.Key == LinearProjectFields.Lead).Value;

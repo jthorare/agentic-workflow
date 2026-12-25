@@ -40,6 +40,15 @@ internal static class LinearProjectWriteScenarios
         _ = services.Replace(ServiceDescriptor.Singleton<ILinearSideFacts>(LinearReadScenarios.Facts("linear-lookups", "eng")));
     }
 
+    /// <summary>A host over <paramref name="writes"/> with the test profile approved and its views caught up.</summary>
+    internal static async Task<GoldenHost> Start(FakeContextLinearProjectWrites writes, CancellationToken ct)
+    {
+        var host = await GoldenHost.Start(temporary: true, ct, ItemScenarios.ProfileYaml, extra: services => Wire(services, writes));
+        await ViewScenarios.Approve(host, ct);
+        await ViewScenarios.CatchUp(host, ct);
+        return host;
+    }
+
     /// <summary>Context's side of a scenario.</summary>
     internal static FakeContextLinearProjectWrites Writes(string slug, string scenario)
     {
