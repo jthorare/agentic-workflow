@@ -16,6 +16,8 @@ namespace Aw.Sindri.Features.WakeCardAgent;
 /// <param name="Hash">What "the same request" compares.</param>
 internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, string Line, string? EventKey, string Hash)
 {
+    internal const string OneLine = "The line breaks of your text became spaces: a terminal takes one line.";
+
     private const int TextMax = 4000;
     private const int KeyMax = 200;
     private const string PrEvent = "pr-event";
@@ -25,8 +27,8 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
     private static readonly string[] _whens = ["turnEnd", "now", "interrupt"];
     private static readonly char[] _breaks = ['\r', '\n', '\u2028', '\u2029'];
 
-    /// <summary>True when the owner or the phone wrote it: only such a text answers an open question.</summary>
-    internal bool FromPerson => WakeSpeaker.IsPersonWord(Source);
+    /// <summary>True when the text had line breaks, which the answer's note says.</summary>
+    internal bool Joined { get; init; }
 
     internal static Result<WakeAsk> From(WakeCardAgentRequest request, WakeSpeaker speaker)
     {
@@ -47,7 +49,7 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
             return SindriErrors.InvalidInput.With("that is not a card id (sindri board show <board> --json lists a board's cards)");
         }
 
-        return line.IsError ? line.Error : new WakeAsk(card, request.Request, source, line.Value, request.EventKey, Same(request));
+        return line.IsError ? line.Error : new WakeAsk(card, request.Request, source, line.Value, request.EventKey, Same(request)) { Joined = request.Text.AsSpan().Trim().IndexOfAny(_breaks) >= 0 };
     }
 
     /// <summary>True for 'now' and 'interrupt', which only a person may ask for.</summary>

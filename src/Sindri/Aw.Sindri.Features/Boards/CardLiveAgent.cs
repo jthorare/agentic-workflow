@@ -15,7 +15,7 @@ namespace Aw.Sindri.Features.Boards;
 /// </summary>
 internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, CardWakeDelivery delivery, IViewReader views, ILaunchFiles files, ITextScrubber scrubber) : ICardLiveAgent
 {
-    private const string Unseen = "Sent now: this agent does not report the end of its turn, so a message can't wait for it.";
+    private const string Unseen = "Sent now: this agent does not report the end of its turn, so it may be in the middle of one.";
     private const string Asking = "The card's run waits for the owner's answer. Your message goes in after that.";
 
     public async ValueTask<Result<CardAgentTold>> Tell(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)

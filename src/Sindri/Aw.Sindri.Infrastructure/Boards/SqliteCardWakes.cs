@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Data;
 using Aw.Sindri.Core;
@@ -11,10 +12,10 @@ namespace Aw.Sindri.Infrastructure.Boards;
 
 internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
 {
-    private const int Since = 35;   // migration card_wake; an older file has no queue
+    private const int Since = 36;   // migrations card_wake and card_wake_at; an older file has no queue
     private const int MaxMessages = 32;
     private const int MaxBytes = 1_048_576;
-    private const string Columns = "SELECT card_id,request_id,request_hash,payload,state,tries,actor,launch,source FROM card_wake ";
+    private const string Columns = "SELECT card_id,request_id,request_hash,payload,state,tries,actor,launch,source,at FROM card_wake ";
 
     public ValueTask<Result<CardWakeAdded>> Add(NewCardWake wake, CancellationToken cancellationToken)
     {
@@ -167,7 +168,7 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
         }
 
         var kept = await RecipeSessions.Execute(session, new SqlStatement(
-            "INSERT INTO card_wake(card_id,request_id,event_key,request_hash,payload,source,actor) VALUES ($card,$request,$key,$hash,$payload,$source,$actor)",
+            "INSERT INTO card_wake(card_id,request_id,event_key,request_hash,payload,source,actor,at) VALUES ($card,$request,$key,$hash,$payload,$source,$actor,strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
             c => c.Bind("$card", wake.Card.Value).Bind("$request", wake.Request).Bind("$key", wake.EventKey).Bind("$hash", wake.Hash).Bind("$payload", wake.Payload)
                 .Bind("$source", wake.Source).Bind("$actor", wake.Actor)), ct)
             .ConfigureAwait(false);
@@ -214,6 +215,7 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
                 Actor = reader.GetString(6),
                 Launch = reader.IsDBNull(7) ? null : reader.GetString(7),
                 Source = reader.GetString(8),
+                At = reader.IsDBNull(9) ? null : DateTimeOffset.Parse(reader.GetString(9), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal),
             };
     }
 

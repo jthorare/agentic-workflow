@@ -57,12 +57,15 @@ internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGat
         var told = known.Value is { } before
             ? await live.Told(before, cancellationToken).ConfigureAwait(false)
             : await live.Tell(detail, new NewCardWake(ask.Card, ask.Request, ask.Hash, ask.Line, ask.Source, ask.EventKey) { Actor = actor }, cancellationToken).ConfigureAwait(false);
-        return told.IsError ? told.Error : Answer(ask.Request, told.Value);
+        return told.IsError ? told.Error : Answer(ask, told.Value);
     }
 
     // why: no seat row is written before the card's Mate is built, so the seat's number stays 0
-    private static WakeCardAgentResponse Answer(string request, CardAgentTold told) =>
-        new(request, told.Wake.Card, Outcome(told.Wake.State), Generation: 0, "step", told.Launch, told.Run, told.Node, "same", told.Note);
+    private static WakeCardAgentResponse Answer(WakeAsk ask, CardAgentTold told)
+    {
+        var note = ask.Joined ? string.Join(' ', new[] { told.Note, WakeAsk.OneLine }.Where(static n => n is not null)) : told.Note;
+        return new(ask.Request, told.Wake.Card, Outcome(told.Wake.State), Generation: 0, "step", told.Launch, told.Run, told.Node, "same", note);
+    }
 
     private static string Outcome(CardWakeState state) => state switch
     {

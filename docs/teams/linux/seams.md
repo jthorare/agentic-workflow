@@ -146,6 +146,8 @@ Promises:
 | `queued` | how many messages wait |
 | `waiting` | the messages that wait, oldest first: a list of `{requestId, text, source, at}`. The text is redacted, as stored. "Take back" shows only on rows whose `source` is `owner` or `phone` |
 
+**No `wake` route before it works.** A Sindri serves `route: "wake"` only for a case in which the wake call really reaches an agent. A case that is not built yet reads `route: "none"` with `refusal.code` `SND-WAKE-099`, or the card has no `agent` at all. Then no screen shows a message box that leads nowhere. Today `wake` is the route of a card whose agent runs and takes a line. A card with no running agent, and an open question with no agent, read `none` with `SND-WAKE-099` until the card's Mate is built.
+
 A question is open and no agent runs (an `ask_owner` step): `route` is `wake` and `question` is set. The buttons call `reply` with the question's id. Typed text goes to `wake`, so the card's Mate gets it and the question stays open.
 
 `ownerPrompt` comes from the prompt hook of #5998, which writes `.owner-prompted` only for the owner's own prompt. L4 writes it for a Mate's launch too, with an id and a time. The card's Mate may pass on an answer only when `ownerPrompt.at` is later than the question. The file stops honest mistakes. It is no proof against an agent that wants to cheat, so it never allows a merge or spend by itself.

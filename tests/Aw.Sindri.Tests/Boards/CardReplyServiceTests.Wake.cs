@@ -128,6 +128,7 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(("delivered", First), (first.Value.Outcome, first.Value.Request));
         Assert.Equal(("delivered", Second), (second.Value.Outcome, second.Value.Request));
         Assert.Equal(["[From an event of the card's pull request. " + Fence + "CI is red on the branch"], w.Terminal.Sent);
+        Assert.Contains("line breaks of your text became spaces", first.Value.Note, StringComparison.Ordinal);
         Assert.Equal(SindriErrors.InvalidInput.Code, keyless.Error.Code);
     }
 
@@ -140,7 +141,7 @@ public sealed partial class CardReplyServiceTests
         var told = await Waker(w).Handle(Wake(First), Token);
 
         Assert.Equal("delivered", told.Value.Outcome);
-        Assert.Contains("does not report the end of its turn", told.Value.Note, StringComparison.Ordinal);
+        Assert.Contains("may be in the middle of one", told.Value.Note, StringComparison.Ordinal);
         Assert.Equal([Line], w.Terminal.Sent);
     }
 
@@ -203,6 +204,21 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal("SND-WAKE-012", refused.Error.Code);
     }
 
+    // A device that is not paired, or no longer: the remote port gives it no device, and so it is no person here.
+    [Fact]
+    public async Task A_caller_of_the_remote_port_without_a_paired_device_is_no_person()
+    {
+        var w = await World.Start(_home.Path);
+        await w.Keep(First);
+        using var caller = w.Slice.Callers.Enter(CallerContext.Remote(device: null, new SequentialIdGenerator()));
+
+        var wake = await Waker(w).Handle(Wake(Second), Token);
+        var back = await new CancelCardWakeService(w.Wakes, w.Slice.Callers).Handle(new CancelCardWakeRequest(First), Token);
+
+        Assert.Equal(("SND-WAKE-012", "SND-WAKE-012"), (wake.Error.Code, back.Error.Code));
+        Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(First, Token)).Value!.State);
+    }
+
     private static CallerContext Caller(string who) => who switch
     {
         "session" => A.Caller().Launched(_launch.Value).Build(),
@@ -223,17 +239,17 @@ public sealed partial class CardReplyServiceTests
     }
 
     /// <summary>The views of <see cref="LiveLaunch"/>, which also find its one launch by id.</summary>
-    private sealed class OneLaunch : IViewReader
+    private sealed class OneLaunch(bool live = true) : IViewReader
     {
         private readonly LiveLaunch _views = new();
 
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
-            where TRow : class => _views.List<TRow>(view, cancellationToken);
+            where TRow : class => live ? _views.List<TRow>(view, cancellationToken) : ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>([]));
 
         public async ValueTask<Result<TRow?>> Get<TRow>(string view, string key, CancellationToken cancellationToken)
             where TRow : class
         {
-            var rows = await _views.List<TRow>(view, cancellationToken);
+            var rows = await List<TRow>(view, cancellationToken);
             return Results.Success(rows.Value.FirstOrDefault(r => r is LaunchRow launch && string.Equals(launch.Id.Value, key, StringComparison.Ordinal)));
         }
 
