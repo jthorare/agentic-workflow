@@ -100,7 +100,7 @@ public sealed class BoardCardTerminalOnlyTests
 
         return OnPanel(Live, reply, frame, (_, panel, _) =>
         {
-            Assert.Equal(waiting, Named<ItemsControl>(panel, "DetailReplyWaiting").IsEffectivelyVisible);
+            Assert.Equal(waiting, panel.GetVisualDescendants().OfType<ItemsControl>().Any(static c => string.Equals(c.Name, "DetailReplyWaiting", StringComparison.Ordinal) && c.IsEffectivelyVisible));
             return Task.CompletedTask;
         });
     }
