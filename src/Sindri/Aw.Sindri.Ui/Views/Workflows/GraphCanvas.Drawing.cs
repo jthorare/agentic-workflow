@@ -13,6 +13,7 @@ internal sealed partial class GraphCanvas
     private const double Radius = 8;
     private const double RingGap = 3;
     private const double MarkWidth = 48;
+    private const double MergedLabelWidth = WorkflowGraphViewModel.ForkGap - 12;   // the fork gap less the pill's padding
 
     private readonly List<(string Text, double Size)> _drawn = [];
 
@@ -54,6 +55,11 @@ internal sealed partial class GraphCanvas
             {
                 DrawNode(context, node);
             }
+
+            foreach (var edge in graph.Edges.Where(IsMerged))
+            {
+                DrawEdgeLabel(context, edge);   // after the cards: a long exit name is wider than the gap, and no card may cover it (#6587)
+            }
         }
 
         DrawScrollbars(context);
@@ -68,10 +74,26 @@ internal sealed partial class GraphCanvas
         // The arrow head points along the path's last stretch (from the second control point, or the last corner, to the end).
         var from = edge.Route.Count > 0 ? new Point(edge.Route[^1].X, edge.Route[^1].Y) : c2;
         DrawArrowHead(context, wire, from, end);
-        if (edge.Label is { } label)
+        if (edge.Label is not null && !IsMerged(edge))
         {
-            DrawEdgeLabel(context, label, edge.LabelAt is { } beside ? new Point(beside.X, beside.Y) : new Point((start.X + (3 * c1.X) + (3 * from.X) + end.X) / 8, (start.Y + (3 * c1.Y) + (3 * from.Y) + end.Y) / 8));   // a wrapped branch edge's pill sits beside its own lane (#4470)
+            DrawEdgeLabel(context, edge);
         }
+    }
+
+    // An arrow that stands for several exits: an exit's name holds no comma and no space, so the separator tells (#6587).
+    private static bool IsMerged(GraphEdgeViewModel edge) => edge.Label?.Contains(WorkflowGraphViewModel.ExitSeparator, StringComparison.Ordinal) == true;
+
+    // Where an arrow's label is centred: beside its own lane for a wrapped branch edge (#4470), else at the middle of the curve.
+    private static Point LabelMid(GraphEdgeViewModel edge)
+    {
+        if (edge.LabelAt is { } beside)
+        {
+            return new Point(beside.X, beside.Y);
+        }
+
+        var (start, c1, c2, end) = Curve(edge);
+        var from = edge.Route.Count > 0 ? new Point(edge.Route[^1].X, edge.Route[^1].Y) : c2;
+        return new Point((start.X + (3 * c1.X) + (3 * from.X) + end.X) / 8, (start.Y + (3 * c1.Y) + (3 * from.Y) + end.Y) / 8);
     }
 
     // One curve for an edge inside a row; a wrapped edge runs along its row's return lane (#3684): straight lines through the right pad, the row gap and the left pad, never across a card.
@@ -114,11 +136,17 @@ internal sealed partial class GraphCanvas
         context.DrawGeometry(wire, pen: null, head);
     }
 
-    // The branch output's pill at the middle of the curve, at the text scale the cards were laid out at (#3231).
-    private void DrawEdgeLabel(DrawingContext context, string label, Point mid)
+    // The branch output's pill, at the text scale the cards were laid out at (#3231). One exit is one line; several wrap onto as many lines as they need, never cut (#6587).
+    private void DrawEdgeLabel(DrawingContext context, GraphEdgeViewModel edge)
     {
-        var k = _laidOutScale;
-        var text = Text(label, 11 * k, Brush("Brush.Ink"), 80 * k, semiBold: true);
+        var (k, mid, merged) = (_laidOutScale, LabelMid(edge), IsMerged(edge));
+        var text = Text(edge.Label ?? string.Empty, 11 * k, Brush("Brush.Ink"), (merged ? MergedLabelWidth : 80) * k, semiBold: true);
+        if (merged)
+        {
+            text.MaxLineCount = int.MaxValue;
+            text.Trimming = TextTrimming.None;
+        }
+
         var pill = new Rect(mid.X - (text.Width / 2) - (6 * k), mid.Y - (text.Height / 2) - (2 * k), text.Width + (12 * k), text.Height + (4 * k));
         context.DrawRectangle(Brush("Brush.Surface1"), new Pen(Brush("Brush.Hairline"), 1), pill, 4 * k, 4 * k);
         context.DrawText(text, new Point(pill.X + (6 * k), pill.Y + (2 * k)));
