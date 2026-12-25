@@ -74,15 +74,16 @@
     </StackPanel>
 
     <!-- §4.1: a first read that failed says what the API said (the skeleton ends); a later failure marks the rows shown stale. -->
-    <StackPanel x:Name="QueueProblem" Orientation="Horizontal" Spacing="8" IsVisible="{Binding Queue.HasProblem}">
-      <icons:StateIcon Glyph="Down" Classes="error" VerticalAlignment="Top" />
-      <TextBlock x:Name="QueueProblemCode" Classes="caption error" Text="{Binding Queue.ProblemCode}" AutomationProperties.Name="{Binding Queue.ProblemCode}" />
-      <TextBlock x:Name="QueueProblemDetail" Classes="caption" Text="{Binding Queue.ProblemDetail}" TextWrapping="Wrap" MaxWidth="560"
-                 AutomationProperties.Name="{Binding Queue.ProblemDetail}" />
-    </StackPanel>
+    <Grid x:Name="QueueProblem" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" IsVisible="{Binding Queue.HasProblem}">
+      <icons:StateIcon Glyph="Down" Classes="error" VerticalAlignment="Center" />
+      <TextBlock x:Name="QueueProblemText" Grid.Column="1" Classes="caption" Text="{Binding Queue.ProblemText}" TextWrapping="Wrap" VerticalAlignment="Center"
+                 AutomationProperties.Name="{Binding Queue.ProblemText}" />
+      <Button x:Name="QueueProblemRetry" Grid.Column="2" Content="{Binding Queue.RetryText}" Click="OnRetry" VerticalAlignment="Center" AutomationProperties.Name="{Binding Queue.RetryText}" />
+    </Grid>
     <StackPanel x:Name="QueueStale" Orientation="Horizontal" Spacing="4" IsVisible="{Binding Queue.IsStale}">
       <icons:StateIcon Glyph="Stale" VerticalAlignment="Center" />
       <TextBlock Classes="caption subtle" Text="{Binding Text.Stale}" VerticalAlignment="Center" />
+      <Button x:Name="QueueStaleRetry" IsVisible="{Binding Queue.ShowsStaleRetry}" Content="{Binding Queue.RetryText}" Click="OnRetry" VerticalAlignment="Center" Margin="8,0,0,0" AutomationProperties.Name="{Binding Queue.RetryText}" />
     </StackPanel>
 
     <!-- §8 `/`: the filter field (id, title, repo); Esc clears and closes it. -->

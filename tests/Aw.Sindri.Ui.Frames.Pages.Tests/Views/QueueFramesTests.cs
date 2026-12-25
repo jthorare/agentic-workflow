@@ -531,7 +531,7 @@ public sealed class QueueFramesTests : IDisposable
         Frame(window, "item-body");
     });
 
-    // L7 (corr-7): a failed first read shows the code and detail on the page; a later failed read marks what is shown stale.
+    // L7 (corr-7): a failed first read shows a plain sentence with Try again; a later failed read marks what is shown stale.
     [Fact]
     public Task A_failed_first_queue_read_shows_its_problem_and_a_later_failure_marks_the_panels_stale() => OnUi(async () =>
     {
@@ -539,7 +539,8 @@ public sealed class QueueFramesTests : IDisposable
         var (window, shell) = await Connected(s => !s.Queue.IsLoading);
         shell.GoTo(PageId.Work);
         Settle(window);
-        Assert.Equal((true, "SND-API-011"), (Visible(window, "QueueProblem"), Named<TextBlock>(window, "QueueProblemCode").Text));
+        Assert.Equal((true, true), (Visible(window, "QueueProblem"), Visible(window, "QueueProblemRetry")));
+        Assert.DoesNotContain("SND-API-011", Named<TextBlock>(window, "QueueProblemText").Text, StringComparison.Ordinal);
         Assert.False(Visible(window, "QueueSkeleton"));
 
         _server.QueueView = RouteAnswer.SpecShaped("queue", "fixture");
