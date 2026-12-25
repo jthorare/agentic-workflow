@@ -42,12 +42,12 @@ public sealed class CardMateGateTests : IDisposable
         _sindri.On(SeatJson.Detail, SeatJson.Card(SeatJson.NoAgent, agent));
 
         await _talk.Read();
-        Assert.Equal((false, false, Reason, (string?)null), (_talk.ShowsBox, _talk.CanSend, _talk.Status, _talk.Note));
+        Assert.Equal((false, false, Reason, null), (_talk.ShowsBox, _talk.CanSend, _talk.Status, _talk.Note));
         Assert.Empty(_talk.Waiting);
         _talk.Draft = "go on";
         await Send();
 
-        Assert.Equal(("go on", (string?)null), (_talk.Draft, _talk.Note));
+        Assert.Equal(("go on", null), (_talk.Draft, _talk.Note));
         Assert.DoesNotContain(_sindri.Calls, static c => c.StartsWith("POST", StringComparison.Ordinal));
     }
 
@@ -64,7 +64,7 @@ public sealed class CardMateGateTests : IDisposable
         _talk.Draft = "go on";
         await Send();
 
-        Assert.Equal((string[])[SeatJson.Reply], _sindri.Calls.Where(static c => c.StartsWith("POST", StringComparison.Ordinal)));
+        Assert.Equal((string[])[SeatJson.Reply], _sindri.Calls.Where(static c => c.StartsWith("POST", StringComparison.Ordinal)), StringComparer.Ordinal);
         Assert.Equal((string.Empty, CardLabels.Delivered), (_talk.Draft, _talk.Note));
     }
 
@@ -77,6 +77,28 @@ public sealed class CardMateGateTests : IDisposable
         await _talk.Read();
 
         Assert.Equal((false, false, Reason), (_talk.ShowsBox, _talk.CanSend, _talk.Status));
+    }
+
+    // The seat as linux serves it for every card before waking works, every field of it. The reply box follows `reply`, as today.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_seat_of_a_Sindri_that_wakes_nobody_yet_changes_nothing(bool live)
+    {
+        const string Seat = """{"generation":0,"occupant":"none","state":"none","route":"none","resumable":false,"queued":0,"waiting":[],"refusal":{"code":"SND-WAKE-099","detail":"Waking a card's agent is not built yet; nothing was sent or started","fix":"use 'sindri board card reply' for a live agent"}}""";
+        _sindri.On(SeatJson.Detail, SeatJson.Card(live ? SeatJson.Terminal : SeatJson.NoAgent, Seat));
+        _sindri.On(SeatJson.Reply, """{"replyId":"x","outcome":"delivered"}""");
+
+        await _talk.Read();
+        Assert.Equal((live, live ? CardLabels.ToTerminal : Reason, null), (_talk.ShowsBox, _talk.Status, _talk.Note));
+        Assert.Empty(_talk.Waiting);
+        _talk.Draft = "go on";
+        Assert.Equal(live, _talk.CanSend);
+        await Send();
+
+        Assert.Equal(live ? (string[])[SeatJson.Reply] : [], _sindri.Calls.Where(static c => c.StartsWith("POST", StringComparison.Ordinal)), StringComparer.Ordinal);
+        Assert.Equal(live ? string.Empty : "go on", _talk.Draft);
+        Assert.Equal(live ? CardLabels.Delivered : null, _talk.Note);
     }
 
     // why: a Sindri could serve the seat before its wake call works. One refused send is the proof, and after it nothing on the page promises.

@@ -58,7 +58,7 @@ public sealed class CardMateTests : IDisposable
         var id = sent.GetProperty("requestId").GetString()!;
         Assert.True(Guid.TryParseExact(id, "D", out _), id);
         Assert.DoesNotContain(id, static c => char.IsAsciiLetterUpper(c));
-        Assert.Equal((string[])["card", "expectSeat", "requestId", "source", "text"], sent.EnumerateObject().Select(static p => p.Name).Order(StringComparer.Ordinal));
+        Assert.Equal((string[])["card", "expectSeat", "requestId", "source", "text"], sent.EnumerateObject().Select(static p => p.Name).Order(StringComparer.Ordinal), StringComparer.Ordinal);
         Assert.DoesNotContain(SeatJson.Reply, _sindri.Calls, StringComparer.Ordinal);
         Assert.Equal((string.Empty, "Sindri started a new agent for this card. It has your text."), (_talk.Draft, _talk.Note));
     }
@@ -129,7 +129,7 @@ public sealed class CardMateTests : IDisposable
 
         await _talk.Read();
 
-        Assert.Equal((string.Empty, "go on", (string?)null), (_talk.Draft, Assert.Single(_talk.Waiting).Text, _talk.Waiting[0].From));
+        Assert.Equal((string.Empty, "go on", null), (_talk.Draft, Assert.Single(_talk.Waiting).Text, _talk.Waiting[0].From));
         _ = Assert.Single(_sindri.Sent);
     }
 
@@ -153,7 +153,7 @@ public sealed class CardMateTests : IDisposable
         await Type("go on");
         await Type("go on");
 
-        Assert.NotEqual(_sindri.Sent[0], _sindri.Sent[1]);
+        Assert.False(string.Equals(_sindri.Sent[0], _sindri.Sent[1], StringComparison.Ordinal));
     }
 
     [Fact]
@@ -167,7 +167,7 @@ public sealed class CardMateTests : IDisposable
         Assert.Equal((true, "A question is open. Answer it in Needs You. What you send here goes to the card's agent, and the question stays open."), (_talk.ShowsBox, _talk.Status));
         await Type("what does the column hold?");
 
-        Assert.Equal((string[])[SeatJson.Wake], _sindri.Calls.Where(static c => c.StartsWith("POST", StringComparison.Ordinal)));
+        Assert.Equal((string[])[SeatJson.Wake], _sindri.Calls.Where(static c => c.StartsWith("POST", StringComparison.Ordinal)), StringComparer.Ordinal);
     }
 
     private async Task Type(string text)

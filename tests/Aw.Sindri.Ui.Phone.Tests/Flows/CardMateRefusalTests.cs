@@ -65,7 +65,7 @@ public sealed class CardMateRefusalTests : IDisposable
         await _talk.Read();
         await Send();
 
-        Assert.NotEqual(Id(0), Id(1));
+        Assert.False(string.Equals(Id(0), Id(1), StringComparison.Ordinal));
         Assert.Contains("\"expectSeat\":9", _sindri.Sent[1], StringComparison.Ordinal);
         Assert.Empty(_talk.Draft);
     }

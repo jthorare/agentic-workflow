@@ -41,10 +41,10 @@ internal static class PhoneSeatFixtures
     /// <returns>The same screens.</returns>
     internal static Dictionary<string, Func<object>> Screens(Func<string, string, Action<CardTalk>?, HomeViewModel> opened, Dictionary<string, Func<object>> all)
     {
-        foreach (var seat in _seats)
+        foreach (var (name, route, state, occupant, resumable, more) in _seats)
         {
-            var asks = string.Equals(seat.State, "asking", StringComparison.Ordinal);
-            all[seat.Name] = () => opened(Card(asks ? Question : NoReply, Seat(seat.Route, seat.State, seat.Occupant, seat.Resumable, seat.More)), "card_2", null);
+            var asks = string.Equals(state, "asking", StringComparison.Ordinal);
+            all[name] = () => opened(Card(asks ? Question : NoReply, Seat(route, state, occupant, resumable, more)), "card_2", null);
         }
 
         all["7c-card-mate-typed"] = () => opened(Card(NoReply, Seat("wake", "ended", "mate", resumable: true, string.Empty)), "card_2", static talk => talk.Draft = "Fix the red check, then tell me what the nightly importer still reads from the old column");
