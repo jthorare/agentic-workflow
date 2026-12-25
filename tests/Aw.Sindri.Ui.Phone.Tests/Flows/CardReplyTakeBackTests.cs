@@ -214,6 +214,41 @@ public sealed class CardReplyTakeBackTests : IDisposable
         Assert.Empty(_talk.Draft);
     }
 
+    // why: the text was meant for the agent it was first sent to, not for the one on the card when it comes back
+    [Fact]
+    public async Task A_taken_back_text_asks_before_it_goes_to_another_agent()
+    {
+        await Waiting("go on");
+        Says(Ready.Replace("t1", "t2", StringComparison.Ordinal));
+        await _talk.Read();
+        Answers("cancelled");
+        await TakeBack();
+        var sent = _sindri.Sent.Count;
+
+        await _talk.Send.Run();
+
+        Assert.Equal(("go on", CardLabels.TapAgain, sent), (_talk.Draft, _talk.Note, _sindri.Sent.Count));
+        await _talk.Send.Run();
+        using var body = JsonDocument.Parse(_sindri.Sent[^1]);
+        Assert.Equal("t2", body.RootElement.GetProperty("expectedTarget").GetString());
+    }
+
+    [Fact]
+    public async Task A_text_typed_while_no_agent_was_seen_asks_once_when_one_appears()
+    {
+        Says("""{"availability":"unavailable","reason":"No agent of this card is running."}""");
+        await _talk.Read();
+        _talk.Draft = "go on";
+        Says(Ready);
+        await _talk.Read();
+
+        await _talk.Send.Run();
+
+        Assert.Equal(("go on", CardLabels.TapAgain, 0), (_talk.Draft, _talk.Note, _sindri.Sent.Count));
+        await _talk.Send.Run();
+        _ = Assert.Single(_sindri.Sent);
+    }
+
     private static string Waits(string id, string text, string from) =>
         $$"""{"availability":"unavailable","waiting":[{"replyId":"{{id}}","note":"{{Held}}","text":"{{text.Replace("\n", "\\n", StringComparison.Ordinal)}}","from":"{{from}}"}]}""";
 
