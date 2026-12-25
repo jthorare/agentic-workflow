@@ -93,7 +93,7 @@ internal static class WfReadText
 
         foreach (var node in answer.Nodes)
         {
-            _ = text.Append(CultureInfo.InvariantCulture, $"node {node.Node.Value}{(node.ItemIndex == 0 ? string.Empty : "[" + node.ItemIndex.ToString(CultureInfo.InvariantCulture) + "]")}  {node.Status}{(node.Truncated ? "  (cut)" : string.Empty)}{(node.Error is null ? string.Empty : "  " + node.Error)}\n");
+            _ = text.Append(CultureInfo.InvariantCulture, $"node {node.Node.Value}{(node.ItemIndex == 0 ? string.Empty : "[" + node.ItemIndex.ToString(CultureInfo.InvariantCulture) + "]")}  {node.Status}{Progress(node)}{(node.Truncated ? "  (cut)" : string.Empty)}{(node.Error is null ? string.Empty : "  " + node.Error)}\n");
         }
 
         return text.ToString();
@@ -143,6 +143,20 @@ internal static class WfReadText
     private static IEnumerable<JsonObject> Items(JsonNode spec, string list) => spec[list] is JsonArray items ? items.OfType<JsonObject>() : [];
 
     private static string Word(JsonObject item, string name) => item[name] is JsonValue value && value.TryGetValue<string>(out var text) ? text : string.Empty;
+
+    private static string Progress(NodeRunView node)
+    {
+        var ran = node.RunningSeconds is { } seconds ? "  for " + Span(TimeSpan.FromSeconds(seconds)) : string.Empty;
+        return node.Activity is not { } activity
+            ? ran
+            : $"{ran}  ({activity.Doing}{(activity.Since is { } since ? " since " + Time(since) : string.Empty)}{(activity.Worktree is { } worktree ? ", in " + worktree : string.Empty)})";
+    }
+
+    private static string Span(TimeSpan span) => span.TotalMinutes < 1
+        ? string.Create(CultureInfo.InvariantCulture, $"{(int)span.TotalSeconds}s")
+        : span.TotalHours < 1
+            ? string.Create(CultureInfo.InvariantCulture, $"{(int)span.TotalMinutes}m")
+            : string.Create(CultureInfo.InvariantCulture, $"{(int)span.TotalHours}h {span.Minutes}m");
 
     private static string Time(DateTimeOffset at) => at.UtcDateTime.ToString(TimeFormat, CultureInfo.InvariantCulture);
 }
