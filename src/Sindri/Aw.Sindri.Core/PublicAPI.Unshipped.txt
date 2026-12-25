@@ -33305,18 +33305,6 @@ Aw.Sindri.Core.Boards.BoardPrOnlyCard.Status.get -> Aw.Sindri.Core.Boards.CardSt
 Aw.Sindri.Core.Boards.BoardPrOnlyCard.Status.init -> void
 Aw.Sindri.Core.Boards.BoardCardView.Status.init -> void
 Aw.Sindri.Core.Boards.BoardCardView.Status.get -> Aw.Sindri.Core.Boards.CardStatus?
-Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.RemoveKeepingIgnored(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, string? mergedHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
-Aw.Sindri.Core.Profile.WorktreeSettings.KeepAfterRun.get -> string?
-Aw.Sindri.Core.Profile.WorktreeSettings.KeepAfterRun.init -> void
-static Aw.Sindri.Core.Profile.WorktreeSettings.DefaultKeepAfterRun.get -> System.TimeSpan
-Aw.Sindri.Core.Worktrees.ILaunchWorktrees.KeepAfterRun(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.TimeSpan>
-Aw.Sindri.Core.Worktrees.IWorktreeInspector.SeesHolders.get -> bool
-Aw.Sindri.Core.Worktrees.WorktreeView.Kept.get -> string?
-Aw.Sindri.Core.Worktrees.WorktreeView.Kept.init -> void
-Aw.Sindri.Core.Worktrees.EndedRunKept
-Aw.Sindri.Core.Worktrees.EndedRunKept.EndedRunKept() -> void
-Aw.Sindri.Core.Worktrees.EndedRunKept.For(string! path) -> string?
-Aw.Sindri.Core.Worktrees.EndedRunKept.Replace(System.Collections.Generic.IReadOnlyDictionary<string!, string!>! reasons) -> void
 Aw.Sindri.Core.Graph.Validation.CallLoops
 static Aw.Sindri.Core.Graph.Validation.CallLoops.Find(Aw.Sindri.Core.Graph.Ids.WorkflowSlug slug, Aw.Sindri.Core.Graph.GraphSpec! spec, Aw.Sindri.Core.Graph.IWorkflowStore! workflows, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Validation.GraphFinding!>!>!>
 static Aw.Sindri.Core.Graph.Validation.CallLoops.SameName(Aw.Sindri.Core.Graph.GraphSpec! spec) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Validation.GraphFinding!>!

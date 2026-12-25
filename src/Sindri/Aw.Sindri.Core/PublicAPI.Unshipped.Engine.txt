@@ -341,3 +341,14 @@ static Aw.Sindri.Core.Worktrees.WorktreeNames.CheckNewBranch(string! branch) -> 
 Aw.Sindri.Core.Worktrees.IgnoredFiles
 static Aw.Sindri.Core.Worktrees.IgnoredFiles.KeptFor(Aw.Sindri.Core.Worktrees.IWorktreeInspector! inspector, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.RemoveKeepingIgnored(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, string? mergedHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Profile.WorktreeSettings.KeepAfterRun.get -> string?
+Aw.Sindri.Core.Profile.WorktreeSettings.KeepAfterRun.init -> void
+static Aw.Sindri.Core.Profile.WorktreeSettings.DefaultKeepAfterRun.get -> System.TimeSpan
+Aw.Sindri.Core.Worktrees.ILaunchWorktrees.KeepAfterRun(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.TimeSpan>
+Aw.Sindri.Core.Worktrees.IWorktreeInspector.SeesHolders.get -> bool
+Aw.Sindri.Core.Worktrees.WorktreeView.Kept.get -> string?
+Aw.Sindri.Core.Worktrees.WorktreeView.Kept.init -> void
+Aw.Sindri.Core.Worktrees.EndedRunKept
+Aw.Sindri.Core.Worktrees.EndedRunKept.EndedRunKept() -> void
+Aw.Sindri.Core.Worktrees.EndedRunKept.For(string! path) -> string?
+Aw.Sindri.Core.Worktrees.EndedRunKept.Replace(System.Collections.Generic.IReadOnlyDictionary<string!, string!>! reasons) -> void
