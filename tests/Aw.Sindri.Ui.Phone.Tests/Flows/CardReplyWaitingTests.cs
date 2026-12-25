@@ -325,6 +325,138 @@ public sealed class CardReplyWaitingTests : IDisposable
         Assert.NotEqual(IdOf(1), IdOf(2), StringComparer.Ordinal);
     }
 
+    [Theory]
+    [InlineData(true, "", false)]
+    [InlineData(true, "and tell me", true)]
+    [InlineData(false, "", true)]
+    [InlineData(false, "and tell me", false)]
+    public async Task An_uncertain_reply_that_no_read_names_anymore_gives_its_text_back(bool tappedHere, string typed, bool readFailsBetween)
+    {
+        await Turns_uncertain("go on", typed);
+        if (tappedHere)
+        {
+            _sindri.Drop(Reply + "/release");
+            _sindri.Drop(Detail);
+            await _talk.AskRelease.Run();
+            await _talk.Release.Run();
+        }
+
+        if (readFailsBetween)
+        {
+            _sindri.Drop(Detail);
+            await _talk.Read();
+        }
+
+        Says(Ready);
+        await _talk.Read();
+
+        Assert.Equal(typed.Length == 0 ? ("go on", null) : (typed, "go on"), (_talk.Draft, _talk.Kept));
+        Assert.Equal(CardLabels.Released, _talk.Note);
+        Queues();
+        _talk.Draft = "go on";
+        await _talk.Send.Run();
+        Assert.NotEqual(IdOf(0), IdOf(1), StringComparer.Ordinal);
+    }
+
+    // why: after "busy" or "waiting" the gap means that it was delivered
+    [Theory]
+    [InlineData("busy")]
+    [InlineData("waiting")]
+    public async Task A_reply_that_was_on_its_way_is_not_given_back(string last)
+    {
+        await Turns_uncertain("go on", typed: string.Empty);
+        Says(string.Equals(last, "busy", StringComparison.Ordinal) ? Busy(IdOf(0)) : Waits(IdOf(0)));
+        await _talk.Read();
+
+        Says(Ready);
+        await _talk.Read();
+
+        Assert.Equal((string.Empty, null), (_talk.Draft, _talk.Kept));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task A_row_that_leaves_the_waiting_list_stays_until_the_history_names_it(bool busyBetween, bool expires)
+    {
+        Queues();
+        await Type("go on");
+        await _talk.Send.Run();
+        Says(Waits(IdOf(0)));
+        await _talk.Read();
+        if (busyBetween)
+        {
+            Says(Busy(IdOf(0)));
+            await _talk.Read();
+            Assert.Equal([Held], Notes);
+        }
+
+        // Delivered, and the history is a moment behind.
+        Says(Ready);
+        await _talk.Read();
+
+        Assert.Equal([Held], Notes);
+        _clock.Advance(TimeSpan.FromSeconds(14));
+        await _talk.Read();
+        Assert.Equal([Held], Notes);
+        if (expires)
+        {
+            _clock.Advance(TimeSpan.FromSeconds(1));
+        }
+        else
+        {
+            Says(Ready, Arrived(IdOf(0), "go on"));
+        }
+
+        await _talk.Read();
+        Assert.Empty(Notes);
+        Assert.Empty(_talk.Draft);
+    }
+
+    [Fact]
+    public async Task A_second_released_reply_stands_beside_the_first()
+    {
+        await Releases("go on", typed: "something else");
+        Queues();
+        _talk.Draft = "and tell me";
+        await _talk.Send.Run();
+        _talk.Draft = "something else";
+        Says(Uncertain(IdOf(1)));
+        await _talk.Read();
+        await _talk.AskRelease.Run();
+        Says(Ready);
+
+        await _talk.Release.Run();
+
+        Assert.Equal("go on\n\nand tell me", _talk.Kept);
+        _talk.Draft = "go on";
+        await _talk.Send.Run();
+        Assert.Equal("and tell me", _talk.Kept);
+    }
+
+    // A reply that waited and then turned uncertain, while the box holds what was typed since.
+    private async Task Turns_uncertain(string text, string typed)
+    {
+        Queues();
+        await Type(text);
+        await _talk.Send.Run();
+        _talk.Draft = typed;
+        Says(Uncertain(IdOf(0)));
+        await _talk.Read();
+    }
+
+    private async Task Releases(string text, string typed)
+    {
+        await Turns_uncertain(text, typed);
+        _sindri.On(Reply + "/release", """{"replyId":"x","outcome":"released"}""");
+        await _talk.AskRelease.Run();
+        Says(Ready);
+        await _talk.Release.Run();
+    }
+
+    private static string Busy(string id) => $$"""{"availability":"busy","pendingReplyId":"{{id}}"}""";
+
     private IReadOnlyList<string> Notes => [.. _talk.Waiting.Select(static w => w.Note)];
 
     private static string Uncertain(string id) => $$"""{"availability":"uncertain","pendingReplyId":"{{id}}","reason":"x"}""";

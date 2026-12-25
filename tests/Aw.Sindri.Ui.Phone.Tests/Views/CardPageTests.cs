@@ -2,6 +2,7 @@ using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -156,11 +157,22 @@ public sealed class CardPageTests : IDisposable
 
             await ReleaseWith(talk, typedNow: "Something else");
 
-            var copy = Button(window, "Copy it");
-            Assert.True(copy.Bounds.Height >= 44);
-            var at = copy.TranslatePoint(default, window)!.Value;
-            Assert.InRange(at.X, 0, width - copy.Bounds.Width);
+            foreach (var label in (string[])["Copy it", "Dismiss"])
+            {
+                var button = Button(window, label);
+                Assert.True(button.Bounds.Height >= 44);
+                var at = button.TranslatePoint(default, window)!.Value;
+                Assert.InRange(at.X, 0, width - button.Bounds.Width);
+            }
+
             Assert.Contains(Typed, Shown<TextBlock>(window).Select(static t => t.Text), StringComparer.Ordinal);
+            Button(window, "Copy it").RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            var copied = Button(window, "Copied");
+            Tap(Button(window, "Dismiss"));
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(copied.IsEffectivelyVisible);
+            Assert.DoesNotContain(Typed, Shown<TextBlock>(window).Select(static t => t.Text), StringComparer.Ordinal);
             window.Close();
         }
         finally
