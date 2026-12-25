@@ -6,9 +6,9 @@ using Aw.Sindri.Infrastructure.Workflow;
 namespace Aw.Sindri.Infrastructure.Worktrees;
 
 /// <summary>
-/// Reads worktrees through git and the folder, and never changes one. A status that can't be read counts as dirty, a branch that can't be read as not merged and commits that can't be counted as unpushed, so a
-/// doubt keeps a tree. 'Merged' means the branch has commits of its own and its tip came into origin/main, origin/master, main or master through a merge commit: the tip is in that branch and is not on its
-/// first-parent chain. A branch still at its base, reset behind it, or moved onto a newer commit of main (a fast-forward, 'git pull', a rebase with no work), has no work of its own and is not merged, whatever main did since.
+/// Reads worktrees through git and the folder, and never changes one. A status that can't be read counts as dirty, a HEAD that can't be read as not merged and commits that can't be counted as unpushed, so a
+/// doubt keeps a tree. 'Merged' means the tree's checked-out commit (HEAD) has commits of its own and came into origin/main, origin/master, main or master through a merge commit: HEAD is in that branch and is not on any main branch's
+/// first-parent chain. A tree still at its base, reset behind it, detached with unmerged commits, switched to an unmerged branch, or moved onto a newer commit of main (a fast-forward, 'git pull', a rebase with no work), is not merged, whatever main did since.
 /// </summary>
 internal sealed class GitWorktreeInspector : IWorktreeInspector
 {
@@ -55,32 +55,35 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
         return new WorktreeState(Exists: true, dirty, await Merged(worktree, cancellationToken).ConfigureAwait(false));
     }
 
-    private static async ValueTask<bool> Merged(ManagedWorktree worktree, CancellationToken cancellationToken)
+    private async ValueTask<bool> Merged(ManagedWorktree worktree, CancellationToken cancellationToken)
     {
-        var tip = await GitProcess.Run(worktree.RepoRoot, ["rev-parse", "--verify", "--quiet", "refs/heads/" + worktree.Branch + "^{commit}"], cancellationToken).ConfigureAwait(false);
-        var sha = tip.Output.Trim();
-        if (tip.Exit != 0 || sha.Length != 40 || string.Equals(sha, worktree.BaseCommit, StringComparison.Ordinal))
+        // why HEAD in worktree.Path: a tree switched to another branch or detached with commits must be judged by what is checked out, not only by its recorded branch (issue 5027)
+        if (await HeadCommit(worktree.Path, cancellationToken).ConfigureAwait(false) is not { } sha || string.Equals(sha, worktree.BaseCommit, StringComparison.Ordinal))
         {
             return false;
         }
 
         // A tip the base is not in (the branch was reset behind its base, or moved to another line) is not work on top of the base, however old a commit of main it is.
         var grew = await GitProcess.Run(worktree.RepoRoot, ["merge-base", "--is-ancestor", worktree.BaseCommit, sha], cancellationToken).ConfigureAwait(false);
-        if (grew.Exit != 0)
-        {
-            return false;
-        }
+        return grew.Exit == 0 && await MergedIntoAnyMain(worktree, sha, cancellationToken).ConfigureAwait(false);
+    }
 
+    private static async ValueTask<bool> MergedIntoAnyMain(ManagedWorktree worktree, string sha, CancellationToken cancellationToken)
+    {
+        var merged = false;
         foreach (var main in _mains)
         {
             var inside = await GitProcess.Run(worktree.RepoRoot, ["merge-base", "--is-ancestor", sha, main], cancellationToken).ConfigureAwait(false);
-            if (inside.Exit == 0 && !await OnFirstParentChain(worktree, sha, main, cancellationToken).ConfigureAwait(false))
+            // why: a git that gave no answer for a main branch is a doubt, and a doubt keeps the tree
+            if (inside.Exit < 0 || (inside.Exit == 0 && await OnFirstParentChain(worktree, sha, main, cancellationToken).ConfigureAwait(false)))
             {
-                return true;
+                return false;
             }
+
+            merged |= inside.Exit == 0;
         }
 
-        return false;
+        return merged;
     }
 
     /// <summary>
@@ -279,7 +282,7 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
 
     public async ValueTask<string?> HeadCommit(string path, CancellationToken cancellationToken)
     {
-        if (!Directory.Exists(path))
+        if (!HasGit(path))
         {
             return null;
         }
