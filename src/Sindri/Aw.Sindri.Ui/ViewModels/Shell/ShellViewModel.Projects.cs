@@ -46,7 +46,7 @@ internal sealed partial class ShellViewModel
     [MemberNotNull(nameof(Projects), nameof(ProjectSheet), nameof(ProjectAdd))]
     private void InitProjects(ILauncher launcher)
     {
-        Projects = new ProjectsPageViewModel(_api, _clock);
+        Projects = new ProjectsPageViewModel(_api, _clock, Text.SearchKey);
         ProjectSheet = new ProjectSheetViewModel(_api, launcher, _clock);
         ProjectAdd = new ProjectAddViewModel(_api, Health.ApiUrl);
         Health.Follow(Projects.Refresh);

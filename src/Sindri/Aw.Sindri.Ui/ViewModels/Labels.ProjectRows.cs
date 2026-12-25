@@ -253,7 +253,8 @@ internal static partial class Labels
     internal const string ProjectsBackToNeedsMe = "Back to Needs me";
 
     /// <summary>The footer's key hints, key then word.</summary>
-    internal static readonly (string Key, string Word)[] ProjectsKeyHints =
+    /// <param name="paletteKey">The palette's key on this system, as the search field says it.</param>
+    internal static (string Key, string Word)[] ProjectsKeyHints(string paletteKey) =>
     [
         ("j/k", "move"),
         ("Enter", "open"),
@@ -261,14 +262,15 @@ internal static partial class Labels
         ("o", "sort"),
         ("b", "group"),
         ("1-4", "view"),
-        ("Ctrl+K", "palette"),
+        (paletteKey, "palette"),
     ];
 
     /// <summary>The footer's key hints in an empty view: no row keys.</summary>
-    internal static readonly (string Key, string Word)[] ProjectsEmptyKeyHints =
+    /// <param name="paletteKey">The palette's key on this system, as the search field says it.</param>
+    internal static (string Key, string Word)[] ProjectsEmptyKeyHints(string paletteKey) =>
     [
         ("/", "search"),
         ("1-4", "view"),
-        ("Ctrl+K", "palette"),
+        (paletteKey, "palette"),
     ];
 }
