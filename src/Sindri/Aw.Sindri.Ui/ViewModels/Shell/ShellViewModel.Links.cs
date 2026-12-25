@@ -44,12 +44,7 @@ internal sealed partial class ShellViewModel
         link = Canonical(link);
         if (link.Kind == DeepLinkKind.NeedsYou && !rowSheet)
         {
-            if (OpenTargetOf(link.Subject))
-            {
-                return;   // the tray and a needs-you link take a nested park to its child, as a click on its row does
-            }
-
-            OpenNeedsYouInbox(link.Subject);   // a decision row is the decision's own link, so it never gets here
+            OpenNeedsYou(link.Subject);
             return;
         }
 
@@ -66,6 +61,15 @@ internal sealed partial class ShellViewModel
         if (OpenSheet(link) && link.Kind is DeepLinkKind.NeedsYou or DeepLinkKind.Decision)
         {
             SelectRowOf(link);
+        }
+    }
+
+    // The tray and a needs-you link take a nested park to its child, as a click on its row does; a decision row is the decision's own link, so it never gets here.
+    private void OpenNeedsYou(string? subject)
+    {
+        if (!OpenTargetOf(subject))
+        {
+            OpenNeedsYouInbox(subject);
         }
     }
 
