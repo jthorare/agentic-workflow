@@ -70,7 +70,7 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         await _continuing.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var continued = await _continuation.Check(source.Value, plan.Value.Spec, request.FromNode, cancellationToken).ConfigureAwait(false);
+            var continued = await _continuation.Check(source.Value, plan.Value.Spec, request.FromNode, Answered(request, input.Value), cancellationToken).ConfigureAwait(false);
             return continued.IsError ? continued.Error : await Start(request, source.Value, plan.Value, new Inputs(input.Value, continued.Value), cancellationToken).ConfigureAwait(false);
         }
         finally
@@ -185,6 +185,12 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         CardBoundRun.Inherit(trigger, parent);
         return trigger.ToJsonString();
     }
+
+    // the owner's answer to the question a stopped step ended with; null from anyone else
+    private static string? Answered(RerunWorkflowRunRequest request, JsonObject? input) =>
+        string.Equals(request.By, "owner", StringComparison.Ordinal) && input?["answer"] is JsonValue value && value.TryGetValue<string>(out var answer) && !string.IsNullOrWhiteSpace(answer)
+            ? answer
+            : null;
 
     private static Result<JsonObject?> Input(string? text)
     {

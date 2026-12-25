@@ -17,10 +17,13 @@ namespace Aw.Sindri.Features.RerunWorkflowRun;
 /// <param name="timers">The source run's timers: a fired one started a session of its own.</param>
 internal sealed class RerunContinuation(IWorkflowRunStore runs, IContinuationGuard? guard = null, ILaunchViews? sessions = null, IWorkflowTimers? timers = null)
 {
+    private const string Waiting = "waiting:";
+
     private static readonly string[] _continuable = ["interrupted:", "lost:", "idle:"];
 
     // why: the continuation puts a new agent in the old worktree, so it starts only when the step stopped without finishing, its session is provably gone and no other continuation of it runs
-    internal async ValueTask<Result<JsonObject>> Check(WorkflowRun source, GraphSpec spec, string fromNode, CancellationToken cancellationToken)
+    // why: a question may ask for a person's yes, so only the owner's answer carries a step that stopped on one (issue 6374)
+    internal async ValueTask<Result<JsonObject>> Check(WorkflowRun source, GraphSpec spec, string fromNode, string? answer, CancellationToken cancellationToken)
     {
         var from = NodeId.From(fromNode);
         if (spec.Nodes.First(n => n.Id == from).Type is not ("run_agent" or "run_skill"))
@@ -28,7 +31,7 @@ internal sealed class RerunContinuation(IWorkflowRunStore runs, IContinuationGua
             return SindriErrors.GraphContinueRefused.With($"'{fromNode}' is not an agent step");
         }
 
-        var stopped = await Stopped(source, from, fromNode, cancellationToken).ConfigureAwait(false);
+        var stopped = await Stopped(source, from, fromNode, answer, cancellationToken).ConfigureAwait(false);
         if (stopped.IsError)
         {
             return stopped.Error;
@@ -46,9 +49,18 @@ internal sealed class RerunContinuation(IWorkflowRunStore runs, IContinuationGua
             return SindriErrors.GraphContinueRefused.With(unended);
         }
 
-        return await Occupied(source.WorkflowId, origin, fromNode, launches.Value, cancellationToken).ConfigureAwait(false) is { } refused
-            ? refused
-            : new JsonObject { ["origin"] = origin.Value, ["previous"] = stopped.Value, ["sessions"] = new JsonArray([.. launches.Value.Select(static l => (JsonNode?)JsonValue.Create(l.Value))]) };
+        if (await Occupied(source.WorkflowId, origin, fromNode, launches.Value, cancellationToken).ConfigureAwait(false) is { } refused)
+        {
+            return refused;
+        }
+
+        var continued = new JsonObject { ["origin"] = origin.Value, ["previous"] = stopped.Value, ["sessions"] = new JsonArray([.. launches.Value.Select(static l => (JsonNode?)JsonValue.Create(l.Value))]) };
+        if (stopped.Value.StartsWith(Waiting, StringComparison.Ordinal))
+        {
+            continued["answer"] = answer;
+        }
+
+        return continued;
     }
 
     // why: another run that continues the step, or the earlier session itself, may still hold the worktree
@@ -132,7 +144,7 @@ internal sealed class RerunContinuation(IWorkflowRunStore runs, IContinuationGua
     }
 
     // the step's error, when Sindri or the computer stopped it, or its agent sat idle and never reported
-    private async ValueTask<Result<string>> Stopped(WorkflowRun source, NodeId from, string fromNode, CancellationToken cancellationToken)
+    private async ValueTask<Result<string>> Stopped(WorkflowRun source, NodeId from, string fromNode, string? answer, CancellationToken cancellationToken)
     {
         var rows = await runs.NodeRuns(source.Id, cancellationToken).ConfigureAwait(false);
         if (rows.IsError)
@@ -141,9 +153,11 @@ internal sealed class RerunContinuation(IWorkflowRunStore runs, IContinuationGua
         }
 
         var row = rows.Value.FirstOrDefault(r => r.NodeId == from && r.ItemIndex == 0);
-        if (row is { Status: NodeRunStatus.Failed, Error: { } asked } && asked.StartsWith("waiting:", StringComparison.Ordinal))
+        if (row is { Status: NodeRunStatus.Failed, Error: { } asked } && asked.StartsWith(Waiting, StringComparison.Ordinal))
         {
-            return SindriErrors.GraphContinueRefused.With($"'{fromNode}' ended waiting on you, which a continue can't carry: answer what it asks, then run the step again");
+            return answer is null
+                ? SindriErrors.GraphContinueRefused.With($"'{fromNode}' ended waiting on you: answer what it asks, then run the step again (fix: as the owner, continue with --input '{{\"answer\":\"...\"}}')")
+                : asked;
         }
 
         return row is { Status: NodeRunStatus.Failed, Error: { } error } && Array.Exists(_continuable, prefix => error.StartsWith(prefix, StringComparison.Ordinal))
