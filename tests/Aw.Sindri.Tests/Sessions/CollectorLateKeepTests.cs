@@ -1,6 +1,8 @@
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.Sessions;
+using Aw.Sindri.Features.SweepLostSessions;
 using Aw.Sindri.Testing.Launch;
 using static Aw.Sindri.Tests.Sessions.SessionData;
 
@@ -223,6 +225,79 @@ public sealed class CollectorLateKeepTests : IDisposable
         var kept = Listed(c);
         Assert.Equal((SessionId.From(Id), "/w/api", "lane-a"), (kept.Ref.Id, kept.Cwd, kept.Lane));
         NothingEnded(c);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("claude-records", true)]
+    [InlineData("claude-records", false)]
+    [InlineData("fleet-states", true)]
+    [InlineData("fleet-states", false)]
+    public async Task An_idle_state_that_was_not_read_again_never_nudges_or_ends_the_session(string source, bool late)
+    {
+        var c = Collector();
+        Server();
+        const string Id = "aaaaaaaa-0000-4000-8000-000000000011";
+        const string Launch = "lch_01J9ZZZZZZZZZZZZZZZZZZZZZZ";
+        Agent(environment: ("AW_SINDRI_LAUNCH", Launch));
+        var fromRecord = string.Equals(source, "claude-records", StringComparison.Ordinal);
+        _ = _sources.Records.With(new ClaudeRecord(410, "100") { Session = SessionId.From(Id), Kind = "interactive", Cwd = "/w/api", Status = fromRecord ? "idle" : null, StatusUpdatedAt = c.Now });
+        if (!fromRecord)
+        {
+            _ = _sources.Fleet.With(new FleetStateFile(AgentId.From("claude-code"), SessionId.From(Id), HookState.Idle, c.Now));
+        }
+
+        _ = await c.Pass(_budget);
+        var stalledAfter = TimeSpan.FromMinutes(30);
+        Assert.Equal(IdleAction.Nudge, Sweep(c, Launch, stalledAfter, nudged: false, after: stalledAfter));
+
+        // the session works from here on, and the one source that would say so stays away
+        c.Base.Clock.Advance(stalledAfter + stalledAfter);
+        if (late)
+        {
+            await LatePass(c, source);
+        }
+        else
+        {
+            _sources.Broken = source;
+            _ = await c.Pass(_budget);
+        }
+
+        Assert.Equal(
+            (IdleAction.None, IdleAction.None),
+            (Sweep(c, Launch, stalledAfter, nudged: false, after: TimeSpan.Zero), Sweep(c, Launch, stalledAfter, nudged: true, after: TimeSpan.Zero)));
+
+        _sources.Broken = null;
+        _ = await c.After(TimeSpan.FromSeconds(2));
+        Assert.Equal(
+            (IdleAction.Nudge, IdleAction.End),
+            (Sweep(c, Launch, stalledAfter, nudged: false, after: TimeSpan.Zero), Sweep(c, Launch, stalledAfter, nudged: true, after: TimeSpan.Zero)));
+    }
+
+    // what the idle sweep decides from this snapshot, with no turn marker: only the collector's idle-since can start its clock
+    private static IdleAction Sweep(CollectorHarness c, string launch, TimeSpan stalledAfter, bool nudged, TimeSpan after)
+    {
+        var files = new FakeLaunchFiles();
+        var id = LaunchId.From(launch);
+        if (nudged)
+        {
+            files.MarkNudged(id, c.Now - stalledAfter);
+        }
+
+        var inputs = new IdleReads(files, c.Snapshot).Read(id, c.Now);
+        return IdleRules.Decide(inputs with { Now = c.Now + after }, stalledAfter);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_socket_read_that_gave_nothing_before_the_first_good_one_is_a_problem_of_the_pass()
+    {
+        var c = Collector();
+        Server();
+        Agent();
+        _sources.Blind = true;
+
+        _ = await c.Pass(_budget);
+
+        Assert.Contains(c.Snapshot.Current!.Problems, static p => string.Equals(p.Source, "open-files", StringComparison.Ordinal));
     }
 
     [Fact, Trait("Lane", "unit")]

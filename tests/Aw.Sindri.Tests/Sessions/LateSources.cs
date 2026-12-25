@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Testing;
 
@@ -25,6 +26,9 @@ internal sealed class LateSources : IProcessTable, IUnixSockets, ITmuxServers, I
     public int? LatePid { get; private set; }
 
     public ReadSignal Stuck { get; } = new();
+
+    /// <summary>The state source ('claude-records' or 'fleet-states') that answers with an error.</summary>
+    public string? Broken { get; set; }
 
     /// <summary>How many times the unix sockets and each process's open files were read.</summary>
     public int SocketReads { get; private set; }
@@ -97,13 +101,13 @@ internal sealed class LateSources : IProcessTable, IUnixSockets, ITmuxServers, I
     Result<IReadOnlyList<ClaudeRecord>> IClaudeSessionRecords.Read(CancellationToken cancellationToken)
     {
         Wait("claude-records");
-        return Records.Read(cancellationToken);
+        return string.Equals(Broken, "claude-records", StringComparison.Ordinal) ? SindriErrors.SessionSourceFailed.With("claude-records-unreadable") : Records.Read(cancellationToken);
     }
 
     Result<IReadOnlyList<FleetStateFile>> IFleetStates.Read(CancellationToken cancellationToken)
     {
         Wait("fleet-states");
-        return Fleet.Read(cancellationToken);
+        return string.Equals(Broken, "fleet-states", StringComparison.Ordinal) ? SindriErrors.SessionSourceFailed.With("fleet-states-unreadable") : Fleet.Read(cancellationToken);
     }
 
     Result<IReadOnlyList<FleetStateFile>> IFleetStates.Read(IReadOnlyCollection<SessionRef> sessions, CancellationToken cancellationToken) => Fleet.Read(sessions, cancellationToken);
