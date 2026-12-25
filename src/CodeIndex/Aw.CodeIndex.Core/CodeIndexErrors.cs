@@ -53,11 +53,14 @@ public static class CodeIndexErrors
     /// <summary>SND-CODEIDX-017: the embedding server refused a chunk (a 4xx, such as a text past the model's context); a layer code (#3128).</summary>
     public static readonly ErrorDefinition EmbeddingInputRejected = new("SND-CODEIDX-017", ErrorKind.Unavailable, "The embedding server refused a chunk");
 
+    /// <summary>SND-CODEIDX-018: the profile turns the code index off, so a build or an embed is refused.</summary>
+    public static readonly ErrorDefinition IndexOff = new("SND-CODEIDX-018", ErrorKind.Invalid, "The code index is off (index.code.enabled: false in the profile)");
+
     /// <summary>Every code-index error, for ErrorCatalogue.Validate.</summary>
     public static IReadOnlyList<ErrorDefinition> All { get; } =
     [
         SettingsInvalid, RepoNotFound, InputTooLarge, EmbeddingTargetRefused, EmbeddingServerFailed, NoSandbox,
         GraphUnavailable, PinMismatch, IndexDamaged, SymbolNotFound, QueryInvalid, IndexNotBuilt, IndexBehind, BuildFailed, IndexBusy,
-        EmbeddingInputRejected,
+        EmbeddingInputRejected, IndexOff,
     ];
 }

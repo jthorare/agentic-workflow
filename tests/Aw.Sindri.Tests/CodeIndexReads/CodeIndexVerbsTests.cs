@@ -58,6 +58,17 @@ public sealed class CodeIndexVerbsTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Status_says_off_and_exits_0_while_the_code_index_is_off_gh6561()
+    {
+        var api = new ScriptedApi((HttpStatusCode.OK, """{"repos":[{"repo":"demo","state":"missing","commit":null,"builtAt":null,"layers":[],"counts":null}],"health":[{"repo":"demo","state":"off","embeddingsPercent":null,"waiting":null}]}"""));
+
+        var exit = await Run(api, "status");
+
+        Assert.Equal(0, exit);
+        Assert.Equal("demo: off (index.code.enabled: false)\n", _out.ToString());
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Symbols_send_the_concept_flag_as_concept()
     {
         var api = new ScriptedApi(Ok("code-index-symbols", "prefix"));

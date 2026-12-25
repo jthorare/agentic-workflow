@@ -274,8 +274,17 @@ Globs follow the `index.denyPaths` rules (relative, `/` separators, no `..`). A 
 | `pages` | list of mappings | no | none | Pages you name for the context map, with their actions and the concepts each relates to, below. A repo's own are added to the profile's |
 | `embeddings` | mapping | no | none | The code index's embeddings layer, below |
 | `graph` | mapping | no | none | The code index's graph layer, below |
+| `code` | mapping | no | none | The code index as a whole, for the machine, below |
 
 A repo's `index:` replaces each scalar key it names (and each `embeddings` and `graph` key it names) and adds its list keys to the profile's. Unknown keys fail validation, in `embeddings` and `graph` too; a bad value is refused with its key path (`index.graph.maxMB: must be 1 to 4096`).
+
+#### `index.code`
+
+| Key | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `enabled` | true or false | no | `true` | `false` turns the code index off: no build and no embedding starts. [Turning the code index off](code-index.md#turning-the-code-index-off) says what else changes |
+
+This key is for the whole machine, because the reason for it is the machine's disk. A repo's `index:` that has `code` is refused (`repos.web-app.index.code: is machine-wide`). Set it with `sindri profile set index.code.enabled false`.
 
 #### `index.ignore` and `index.demote`
 

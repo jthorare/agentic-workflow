@@ -35,6 +35,9 @@ internal static partial class Labels
     /// <summary>A repo line's state word for a repo queued for its first build: it has no commit yet (#3602).</summary>
     internal const string CodeIndexFirstBuildQueued = "first build queued";
 
+    /// <summary>The card's and a repo line's state word while the profile turns the code index off.</summary>
+    internal const string CodeIndexOff = "off";
+
     /// <summary>What an index state reads as when the line has no commit to name (§7.3).</summary>
     /// <param name="state">The served state.</param>
     /// <returns>The words; a state this app doesn't know is shown as served.</returns>
@@ -48,6 +51,7 @@ internal static partial class Labels
         "queued" => CodeIndexQueued,
         "waiting" => "waiting to retry",
         "unbuildable" => "can't build",
+        "off" => CodeIndexOff,
         _ => state,
     };
 
