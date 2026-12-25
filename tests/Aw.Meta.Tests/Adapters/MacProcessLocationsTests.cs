@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Meta.Core;
 using Aw.Meta.Core.Commands;
 using Aw.Meta.Core.Ports;
@@ -160,7 +161,7 @@ public sealed class MacProcessLocationsTests
     private static string Holding(string name, string fd = "cwd", string type = "DIR") =>
         "p300\nR1\ncaw-meta\nfcwd\ntDIR\nn/\np600\nR1\ncsh\nf" + fd + "\nt" + type + "\nn" + name + "\n";
 
-    private static async Task<Aw.Kernel.Result<IReadOnlyList<ProcessLocation>>> Scan(string output, string asked) =>
+    private static async Task<Result<IReadOnlyList<ProcessLocation>>> Scan(string output, string asked) =>
         await Make(new InMemoryCommandRunner().When("lsof", output)).Locations([asked], TestContext.Current.CancellationToken);
 
     // As lsof 4.91 prints them: backslash, line break and tab as C escapes, DEL and every byte it can't print as \xhh (all of é under LC_ALL=C).
