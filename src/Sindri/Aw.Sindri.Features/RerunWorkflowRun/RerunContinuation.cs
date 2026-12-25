@@ -157,7 +157,7 @@ internal sealed class RerunContinuation(IWorkflowRunStore runs, IContinuationGua
         if (row is { Status: NodeRunStatus.Failed, Error: { } asked } && asked.StartsWith(Waiting, StringComparison.Ordinal))
         {
             return answer is null
-                ? SindriErrors.GraphContinueRefused.With($"'{fromNode}' ended waiting on you: answer what it asks, then run the step again (fix: as the owner, continue with --input '{{\"answer\":\"...\"}}')")
+                ? SindriErrors.GraphContinueRefused.With($"'{fromNode}' ended waiting on you: answer what it asks, then run the step again (fix: a person has to answer: as the owner, continue with --input '{{\"answer\":\"...\"}}')")
                 : asked;
         }
 

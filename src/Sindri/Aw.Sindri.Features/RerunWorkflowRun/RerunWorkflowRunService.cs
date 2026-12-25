@@ -187,9 +187,9 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         return trigger.ToJsonString();
     }
 
-    // the owner's answer to the question a stopped step ended with; null from anyone else
+    // the owner's answer to the question a stopped step ended with; null from anyone else. The home Mate is an agent, though its actor reads as a person's
     private static string? Answered(RerunWorkflowRunRequest request, JsonObject? input) =>
-        BoardAutoChain.IsPerson(request.By) && input?["answer"] is JsonValue value && value.TryGetValue<string>(out var answer) && !string.IsNullOrWhiteSpace(answer)
+        BoardAutoChain.IsPerson(request.By) && !string.Equals(request.By, "human:mate", StringComparison.Ordinal) && input?["answer"] is JsonValue value && value.TryGetValue<string>(out var answer) && !string.IsNullOrWhiteSpace(answer)
             ? answer
             : null;
 
