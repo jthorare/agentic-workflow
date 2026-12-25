@@ -206,9 +206,23 @@ public sealed class SandboxDoctorChecksTests
 
         Assert.Equal(0, checks.Runs);
         var row = Assert.Single(rows, IsProbeRow);
-        Assert.Equal((CheckState.Ok, "sandbox not checked: off for every repo of the profile"), (row.State, row.Detail));
+        Assert.Equal((CheckState.Ok, "sandbox checks not run: off for every repo of the profile (Code steps still use test-only pass-through)"), (row.State, row.Detail));
         Assert.Equal(CheckState.Warn, Row(rows, "sandbox:mode").State);
         Assert.DoesNotContain(rows, r => string.Equals(r.Name, "sandbox:attended", StringComparison.Ordinal));
+    }
+
+    // why: a code node and a launch outside the profile are sandboxed whatever the repos say
+    [Fact]
+    public async Task A_broken_mechanism_is_still_named_when_the_sandbox_is_off_for_every_repo()
+    {
+        var checks = new Report();
+        var broken = new NoUserManager();
+
+        var rows = await Run(checks, sandbox: broken, settings: OffFor("web"), repos: ["web"]);
+
+        Assert.Equal(0, checks.Runs);
+        var row = Assert.Single(rows, IsProbeRow);
+        Assert.Equal((CheckState.Fail, "loginctl enable-linger $USER"), (row.State, row.Fix));
     }
 
     [Fact]
@@ -220,6 +234,25 @@ public sealed class SandboxDoctorChecksTests
 
         Assert.Equal(1, checks.Runs);
         Assert.StartsWith("sandbox ready: ", Row(rows, "sandbox").Detail, StringComparison.Ordinal);
+    }
+
+    private sealed class NoUserManager : ISandbox
+    {
+        private readonly PassThroughSandbox _rest = new();
+
+        public Result<SandboxCapabilities> Probe() => SandboxRefusal.For(SindriErrors.LaunchSandboxUnavailable, SandboxReasons.NoUserManager);
+
+        public Result<SandboxPlan> Plan(SandboxRequest request) => _rest.Plan(request);
+
+        public Result<SandboxPlan> PlanProcess(ProcessSandboxRequest request) => _rest.PlanProcess(request);
+
+        public Result<IReadOnlyList<string>> WrapProcess(SandboxPlan plan, IReadOnlyList<string> argv) => _rest.WrapProcess(plan, argv);
+
+        public Task<Result<Unit>> SelfCheck(SandboxPlan plan, CancellationToken ct) => _rest.SelfCheck(plan, ct);
+
+        public Result<IReadOnlyList<string>> Wrap(SandboxPlan plan, IReadOnlyList<string> argv) => _rest.Wrap(plan, argv);
+
+        public void Discard(SandboxPlan plan) => _rest.Discard(plan);
     }
 
     private sealed class Machine(long ram) : ISandboxMachine
