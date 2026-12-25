@@ -8,6 +8,7 @@ using Aw.Sindri.Features.GetReviewPage;
 using Aw.Sindri.Features.ListReviews;
 using Aw.Sindri.Features.ReviewListFacts;
 using Aw.Sindri.Features.RunReviewAction;
+using Aw.Sindri.Features.SendReview;
 using Aw.Sindri.Features.SendReviewFix;
 using Aw.Sindri.Features.SetReviewLogin;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +26,8 @@ internal static class ReviewServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         return services
             .AddScoped<IValidator<SetReviewLoginRequest>, AcceptAllValidator<SetReviewLoginRequest>>().AddCommand<SetReviewLoginRequest, SetReviewLoginResponse, SetReviewLoginService>()
+            .AddSingleton<ReviewSendGate>()
+            .AddScoped<IValidator<SendReviewRequest>, SendReviewValidator>().AddCommand<SendReviewRequest, SendReviewResponse, SendReviewService>()
             .AddScoped<IValidator<SendReviewFixRequest>, SendReviewFixValidator>().AddCommand<SendReviewFixRequest, SendReviewFixResponse, SendReviewFixService>()
             .AddScoped<IValidator<RunReviewActionRequest>, RunReviewActionValidator>().AddCommand<RunReviewActionRequest, RunReviewActionResponse, RunReviewActionService>()
             .AddScoped<IValidator<RecordReviewReceipt.RecordReviewReceiptRequest>, AcceptAllValidator<RecordReviewReceipt.RecordReviewReceiptRequest>>().AddCommand<RecordReviewReceipt.RecordReviewReceiptRequest, RecordReviewReceipt.RecordReviewReceiptResponse, RecordReviewReceipt.RecordReviewReceiptService>()

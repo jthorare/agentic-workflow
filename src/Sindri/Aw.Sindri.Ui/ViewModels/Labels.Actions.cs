@@ -92,6 +92,7 @@ internal static partial class Labels
         ["RestartMate"] = "Start or restart the Centralized Mate",
         ["SyncRexWall"] = "Sync to Rex",
         ["RestoreRexWall"] = "Restore Rex windows",
+        ["SendReview"] = "Send review",
         ["SendReviewFix"] = "Send review fix",
         ["RunReviewAction"] = "Run review button",
         ["CommentLinearIssue"] = "Comment on Linear issue",

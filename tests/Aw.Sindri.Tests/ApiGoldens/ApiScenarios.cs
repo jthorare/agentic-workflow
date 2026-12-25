@@ -40,7 +40,7 @@ internal static class ApiScenarios
         ["Todos"] = TodoScenarios.All,
         ["Skills"] = SkillScenarios.All,
         ["LinearIssues"] = LinearIssueScenarios.All,
-        ["Reviews"] = [.. ReviewScenarios.All, .. ReviewLoginScenarios.All, .. ReviewFixScenarios.All, .. ReviewActionScenarios.All, .. LibraryScenarios.All, .. LibraryDocScenarios.All],
+        ["Reviews"] = [.. ReviewScenarios.All, .. ReviewLoginScenarios.All, .. ReviewFixScenarios.All, .. ReviewActionScenarios.All, .. ReviewSendScenarios.All, .. LibraryScenarios.All, .. LibraryDocScenarios.All],
         ["LinearReads"] = LinearReadScenarios.All,
         ["LinearWrite"] = LinearWriteScenarios.All,
         ["LinearConnection"] = LinearConnectionScenarios.All,
@@ -153,12 +153,13 @@ internal static class ApiScenarios
 
     /// <summary>Whether the scenario belongs to the Reviews group (the pages, the login save, the library and one doc of it).</summary>
     private static bool IsReviews(string slug, string scenario) =>
-        ReviewScenarios.Handles(slug, scenario) || ReviewLoginScenarios.Handles(slug, scenario) || ReviewFixScenarios.Handles(slug, scenario) || ReviewActionScenarios.Handles(slug, scenario) || LibraryScenarios.Handles(slug, scenario) || LibraryDocScenarios.Handles(slug, scenario);
+        ReviewScenarios.Handles(slug, scenario) || ReviewLoginScenarios.Handles(slug, scenario) || ReviewFixScenarios.Handles(slug, scenario) || ReviewActionScenarios.Handles(slug, scenario) || ReviewSendScenarios.Handles(slug, scenario) || LibraryScenarios.Handles(slug, scenario) || LibraryDocScenarios.Handles(slug, scenario);
 
     /// <summary>The host of a Reviews-group scenario.</summary>
     private static Task<GoldenHost> StartReviews(string slug, string scenario, CancellationToken ct) =>
         ReviewFixScenarios.Handles(slug, scenario) ? ReviewFixScenarios.Start(scenario, ct)
         : ReviewActionScenarios.Handles(slug, scenario) ? ReviewActionScenarios.Start(scenario, ct)
+        : ReviewSendScenarios.Handles(slug, scenario) ? ReviewSendScenarios.Start(ct)
         : LibraryScenarios.Handles(slug, scenario) ? LibraryScenarios.Start(scenario, ct)
         : LibraryDocScenarios.Handles(slug, scenario) ? LibraryDocScenarios.Start(ct)
         : ReviewScenarios.Start(slug, scenario, ct);
@@ -277,6 +278,7 @@ internal static class ApiScenarios
         ReviewLoginScenarios.Handles(slug, scenario) ? () => ReviewLoginScenarios.Body(host, scenario, ct)
         : ReviewFixScenarios.Handles(slug, scenario) ? () => ReviewFixScenarios.Body(host, scenario, ct)
         : ReviewActionScenarios.Handles(slug, scenario) ? () => ReviewActionScenarios.Body(host, scenario, ct)
+        : ReviewSendScenarios.Handles(slug, scenario) ? () => ReviewSendScenarios.Body(host, scenario, ct)
         : null;
 
     /// <summary>The body of a Reviews-group scenario (the pages, the login save, the library), else null.</summary>
