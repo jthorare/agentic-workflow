@@ -20,6 +20,11 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
 
     private static readonly string[] _projectText = [LinearProjectFields.Name, LinearProjectFields.Description];
 
+    private static readonly string[] _issueFences = [FencePlan.LinearIssue.Source];
+
+    // why: a project's name and description are read fenced under either source
+    private static readonly string[] _projectFences = [FencePlan.LinearIssue.Source, FencePlan.LinearProjects.Source];
+
     public IResult List(ListLinearIssuesResponse list) => Fenced(list, FencePlan.LinearIssues);
 
     public IResult One(GetLinearIssueResponse issue) => Fenced(issue, FencePlan.LinearIssue);
@@ -27,7 +32,7 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
     public Result<ChangeLinearIssueBody> Sent(ChangeLinearIssueBody body)
     {
         ArgumentNullException.ThrowIfNull(body);
-        if (Refusal(body.Set, _text) is { } refused)
+        if (Refusal(body.Set, _text, _issueFences) is { } refused)
         {
             return refused;
         }
@@ -40,8 +45,21 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
     public Result<ChangeLinearProjectBody> Sent(ChangeLinearProjectBody body)
     {
         ArgumentNullException.ThrowIfNull(body);
-        return Refusal(body.Set, _projectText) is { } refused ? refused : body;
+        return Refusal(body.Set, _projectText, _projectFences) is { } refused ? refused : body;
     }
+
+    public Error? NewProject(string? name, string? description) =>
+        Holds(name, _projectFences) ? FenceRefused(LinearProjectFields.Name)
+        : Holds(description, _projectFences) ? FenceRefused(LinearProjectFields.Description)
+        : null;
+
+    public Result<PostLinearProjectUpdateBody> Sent(PostLinearProjectUpdateBody body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        return Holds(body.Body, _projectFences) ? FenceRefused("body") : body;
+    }
+
+    public IResult Updated(PostLinearProjectUpdateResponse update) => Fenced(update, FencePlan.LinearProjectUpdateWritten);
 
     public (JsonElement Fields, JsonElement Project) Conflict(LinearProjectChangeConflict conflict)
     {
@@ -77,13 +95,16 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
         return new CreatedJson(location, Fenced(created, FencePlan.LinearIssueCreated, StatusCodes.Status201Created));
     }
 
-    private static Error? Refusal(Dictionary<string, JsonElement>? set, string[] text) => set?.FirstOrDefault(f => text.Contains(f.Key, StringComparer.Ordinal) && HoldsFence(f.Value)).Key is { } field
-        ? SindriErrors.InvalidInput.With($"set.{field} holds the <untrusted> fence that reads put around Linear's text, so nothing was sent (fix: send the plain text, without the fence and its &lt; entities)")
-        : null;
+    private static Error? Refusal(Dictionary<string, JsonElement>? set, string[] text, string[] fences) =>
+        set?.FirstOrDefault(f => text.Contains(f.Key, StringComparer.Ordinal) && f.Value.ValueKind == JsonValueKind.String && Holds(f.Value.GetString(), fences)).Key is { } field
+            ? FenceRefused("set." + field)
+            : null;
+
+    private static Error FenceRefused(string field) =>
+        SindriErrors.InvalidInput.With($"{field} holds the <untrusted> fence that reads put around Linear's text, so nothing was sent (fix: send the plain text, without the fence and its &lt; entities)");
 
     // why: a new value is never unwrapped, so a fence sent back would reach Linear as text (#5340)
-    private static bool HoldsFence(JsonElement value) =>
-        value.ValueKind == JsonValueKind.String && UntrustedFence.Holds(FencePlan.LinearIssue.Source, value.GetString() ?? string.Empty);
+    private static bool Holds(string? text, string[] fences) => text is not null && fences.Any(source => UntrustedFence.Holds(source, text));
 
     private static JsonElement Unfenced(JsonElement value) =>
         value.ValueKind == JsonValueKind.String && UntrustedFence.Unwrap(FencePlan.LinearIssue.Source, value.GetString() ?? string.Empty) is { } text ? LinearChangeFields.Text(text) : value;

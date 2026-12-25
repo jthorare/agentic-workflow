@@ -3,7 +3,7 @@ namespace Aw.Sindri.Host.Mcp;
 /// <summary>The free-text fields of one tool's result and where the text comes from (context spec §7, API spec §8).</summary>
 /// <param name="Source">The fence's source id.</param>
 /// <param name="Fields">The fields to fence.</param>
-internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields)
+internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField> Fields)
 {
     /// <summary>pr_wait: the names of the failing checks (forge text).</summary>
     internal static FencePlan PrWait { get; } = new("sindri:pr", [new("failing[]")]);
@@ -172,6 +172,10 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
 
     /// <summary>POST /sindri/linear/issues/{key}/comments for a session: the comment's text and its author's name.</summary>
     internal static FencePlan LinearCommentWritten { get; } = new("sindri:linear", [new("comment.author.name"), new("comment.body")]);
+
+    /// <summary>POST /sindri/linear/projects/{project}/updates for a session: the update's text as Linear answered it.</summary>
+    internal static FencePlan LinearProjectUpdateWritten { get; } = new("sindri:linear", [new("update.body")]);
+
     /// <summary>memory_search: each recalled fact's text and tags and where it came from (an agent wrote them, perhaps from a connection), and the note.</summary>
     internal static FencePlan MemoryFacts { get; } = new("sindri:memory",
     [
@@ -188,12 +192,12 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>GET /sindri/boards for a fenced caller: board and card names, the PR titles and authors Context stored from GitHub, the live session titles/issue keys/worktrees, and the issue keys, workspaces, reopen reasons, conflict notes/targets and PR refs of cards and session links.</summary>
     internal static FencePlan Boards { get; } = new("sindri:board",
     [
-        new("boards[].name"), new("board.board.name"), new("board.cards[].card.title"), new("board.cards[].card.issueKey"), new("board.cards[].card.primaryPr"),
+        new("boards[].name"), new("board.board.name"), new("board.cards[].card.title"), new("board.cards[].partOf"), new("board.cards[].subtasks.children[].issueKey"), new("board.cards[].subtasks.children[].title"), new("board.cards[].subtasks.children[].state"), new("board.cards[].subtasks.children[].board"), new("board.cards[].card.issueKey"), new("board.cards[].card.primaryPr"),
         new("board.cards[].card.source.workspace"), new("board.cards[].card.notes"), new("board.cards[].card.priority"), new("board.cards[].card.due"), new("board.cards[].card.labels"), new("board.cards[].card.reopened.reason"), new("board.cards[].card.reopened.revertPr"),
         new("board.cards[].card.conflicts[].target"), new("board.cards[].card.conflicts[].from"), new("board.cards[].pr.title"), new("board.cards[].pr.author"),
-        new("board.removed[].title"), new("board.removed[].issueKey"), new("board.removed[].primaryPr"), new("board.removed[].source.workspace"),
+        new("board.removed[].title"), new("board.removed[].issueKey"), new("board.removed[].primaryPr"), new("board.removed[].source.workspace"), new("board.removed[].notes"), new("board.removed[].priority"), new("board.removed[].due"), new("board.removed[].labels"),
         new("board.removed[].reopened.reason"), new("board.removed[].reopened.revertPr"), new("board.removed[].conflicts[].target"), new("board.removed[].conflicts[].from"),
-        new("board.saved[].title"), new("board.saved[].issueKey"), new("board.saved[].primaryPr"), new("board.saved[].source.workspace"),
+        new("board.saved[].title"), new("board.saved[].issueKey"), new("board.saved[].primaryPr"), new("board.saved[].source.workspace"), new("board.saved[].notes"), new("board.saved[].priority"), new("board.saved[].due"), new("board.saved[].labels"),
         new("board.saved[].reopened.reason"), new("board.saved[].reopened.revertPr"), new("board.saved[].conflicts[].target"), new("board.saved[].conflicts[].from"),
         new("board.prOnly[].pr.title"), new("board.prOnly[].pr.author"),
         new("board.cards[].status.line"), new("board.cards[].status.stage"), new("board.prOnly[].status.line"), new("board.prOnly[].status.stage"), new("board.sessionOnly[].status.line"), new("board.sessionOnly[].status.stage"),

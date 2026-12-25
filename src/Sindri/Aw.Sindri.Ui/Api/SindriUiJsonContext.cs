@@ -195,6 +195,8 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Reviews.ReviewList))]
 [JsonSerializable(typeof(Reviews.ReviewLoginSave))]
 [JsonSerializable(typeof(Reviews.ReviewLoginSaved))]
+[JsonSerializable(typeof(Reviews.ReadPullsSend))]
+[JsonSerializable(typeof(Reviews.ReadPullsSaved))]
 [JsonSerializable(typeof(Reviews.LibraryView))]
 [JsonSerializable(typeof(Reviews.LibraryRootAdd))]
 [JsonSerializable(typeof(Reviews.LibraryAwSwitch))]
@@ -268,6 +270,6 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Sandbox.AllowRequest))]
 [JsonSerializable(typeof(Sandbox.AllowView))]
 [JsonSerializable(typeof(Boards.SyncRexWallBody)), JsonSerializable(typeof(Boards.SyncRexWallResult)), JsonSerializable(typeof(Boards.RestoreRexWallResult))]
-[JsonSerializable(typeof(RemoteStatusView)), JsonSerializable(typeof(RemoteRevokedView))]
+[JsonSerializable(typeof(RemoteStatusView)), JsonSerializable(typeof(RemoteRevokedView)), JsonSerializable(typeof(BannersView))]
 [JsonSerializable(typeof(Boards.BoardBindingFilterView)), JsonSerializable(typeof(Boards.BoardBindingRowView)), JsonSerializable(typeof(Boards.BoardBindingsListView)), JsonSerializable(typeof(Boards.SaveBoardBindingBody)), JsonSerializable(typeof(Boards.SetBoardBindingStateBody)), JsonSerializable(typeof(Boards.SetBoardSettingsBody)), JsonSerializable(typeof(Boards.BoardBindingResult)), JsonSerializable(typeof(Boards.BoardSettingsResult)), JsonSerializable(typeof(Boards.ArchiveBoardBody)), JsonSerializable(typeof(Boards.ArchiveBoardResult))]
 internal sealed partial class SindriUiJsonContext : JsonSerializerContext;

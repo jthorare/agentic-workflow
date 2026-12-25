@@ -56,6 +56,18 @@ internal static class LinearSql
         "AND (@afterAt IS NULL OR i.updated_at < @afterAt OR (i.updated_at = @afterAt AND i.key > @afterKey)) " +
         "ORDER BY i.updated_at DESC, i.key ASC LIMIT @limit";
 
+    /// <summary>
+    /// The issues with a parent that @identifiers name, as the child or as the parent. The audience and the tombstones hide the issue and the parent alike.
+    /// It starts from the named issues (linear_issue_by_identifier, linear_issue_by_parent): every board read runs it, so it must not walk source_record.
+    /// </summary>
+    internal const string Subtasks =
+        "WITH named AS (SELECT key, parent_id FROM linear_issue WHERE identifier IN (SELECT value FROM json_each(@identifiers))), " +
+        "pairs (child, parent) AS (SELECT key, 'linear:issue/' || parent_id FROM named WHERE parent_id IS NOT NULL " +
+        "UNION SELECT c.key, n.key FROM named n CROSS JOIN linear_issue c ON c.parent_id = substr(n.key, 14)), " +
+        "visible AS NOT MATERIALIZED (SELECT i.key, i.identifier, i.state_type, r.title, r.state_raw FROM linear_issue i JOIN source_record r ON r.key = i.key WHERE " + Visible + ") " +
+        "SELECT p.identifier, c.identifier, c.title, c.state_type, c.state_raw FROM pairs CROSS JOIN visible c ON c.key = pairs.child CROSS JOIN visible p ON p.key = pairs.parent " +
+        "ORDER BY p.identifier, c.identifier";
+
     /// <summary>The issues <see cref="ListIssues"/> would page through, counted per state type; an issue with no state type counts under 'unknown'.</summary>
     internal const string CountIssues =
         "SELECT coalesce(i.state_type, 'unknown'), count(*) FROM linear_issue i JOIN source_record r ON r.key = i.key WHERE " + Visible + " " + IssueFilter + "GROUP BY 1";

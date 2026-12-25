@@ -10,6 +10,10 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="LatestRun">The latest live workflow run bound to this card; null when none.</param>
 /// <param name="WorkingSessions">How many of the sessions are running now.</param>
 /// <param name="Status">The status line; null until the server fills it.</param>
+/// <param name="PrMerged">Whether its PR merged, once that is no longer open: true merged, false closed without a merge; null when it is open or not known.</param>
+/// <param name="HadAgent">True when a workflow run of the card, ended or not, started an agent.</param>
+/// <param name="Subtasks">The subtasks of its issue; null when it has none.</param>
+/// <param name="PartOf">The issue its issue is a subtask of.</param>
 internal sealed record BoardCardView(
     BoardCardRowView Card,
     BoardPrStatusView? Pr = null,
@@ -19,4 +23,8 @@ internal sealed record BoardCardView(
     IReadOnlyList<string>? Decisions = null,
     BoardCardRunSummaryView? LatestRun = null,
     int WorkingSessions = 0,
-    CardStatusView? Status = null);
+    CardStatusView? Status = null,
+    bool? PrMerged = null,
+    bool HadAgent = false,
+    BoardSubtasksView? Subtasks = null,
+    string? PartOf = null);

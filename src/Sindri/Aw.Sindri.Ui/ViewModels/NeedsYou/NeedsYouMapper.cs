@@ -88,6 +88,7 @@ internal static class NeedsYouMapper
 
     // On a note, marking its run seen is what dismisses the row (#5368); everywhere else an action reads as the catalog's.
     private static string LabelOf(NeedsYouRowView row, string action) =>
+        string.Equals(action, NeedsYouDispatcher.ReviveAction, StringComparison.Ordinal) ? Labels.BringBack :
         string.Equals(row.Kind, NeedsYouKinds.Note, StringComparison.Ordinal) && string.Equals(action, NeedsYouDispatcher.SeenAction, StringComparison.Ordinal) ? Labels.DismissNote : Labels.Action(action);
 
     // The app maps the served word to a look and never invents urgency: one it does not know still shows, as a pulse.

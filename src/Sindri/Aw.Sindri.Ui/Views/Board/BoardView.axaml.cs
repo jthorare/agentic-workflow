@@ -78,7 +78,7 @@ internal sealed partial class BoardView : UserControl
 
     private void OnBoardKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && Hub?.HandleEscape() == true)
+        if (e.Key == Key.Escape && Hub?.HandleEscape(CardAt(e.Source)) == true)
         {
             e.Handled = true;
         }
@@ -99,7 +99,7 @@ internal sealed partial class BoardView : UserControl
         }
     }
 
-    private void OnConnect(object? sender, RoutedEventArgs e) => Hub?.RequestConnect();
+    private void OnConnect(object? sender, RoutedEventArgs e) => _ = Hub?.PressConnect(CancellationToken.None);
 
     private void OnNeedsYou(object? sender, RoutedEventArgs e) => Hub?.JumpToFirstNeedsYou();
 

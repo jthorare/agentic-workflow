@@ -139,7 +139,7 @@
                       VerticalAlignment="Center" AutomationProperties.Name="{Binding ConnectText}" />
               <Border x:Name="BoardSourceName" IsVisible="{Binding HasSourceText}" Margin="0,2,10,2" VerticalAlignment="Center"
                       AutomationProperties.Name="{Binding SourceText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-                <TextBlock x:Name="BoardSource" Classes="caption subtle" Text="{Binding SourceText}" AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock x:Name="BoardSource" Classes="caption subtle" Text="{Binding SourceText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
               </Border>
 
               <!-- Repo + auto-move pills + Workflows settings toggle -->
@@ -317,7 +317,7 @@
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="board:BoardCardViewModel">
                             <Border Classes="board-card" Classes.active="{Binding IsActive}" Classes.waiting="{Binding IsWaiting}" Classes.failed="{Binding IsFailed}"
-                                    Classes.pinned="{Binding IsPinned}" Classes.selected="{Binding IsSelected}" Focusable="True"
+                                    Classes.pinned="{Binding IsPinned}" Classes.selected="{Binding IsSelected}" Classes.asking="{Binding IsAskingAdvance}" Focusable="True"
                                     PointerPressed="OnCardPressed" KeyDown="OnCardKeyDown"
                                     AutomationProperties.Name="{Binding Name}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
                               <StackPanel Spacing="6">
@@ -358,14 +358,15 @@
                                   </ItemsControl.ItemsPanel>
                                   <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="board:BoardLifecycleStage">
-                                      <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,0,3,0">
-                                        <TextBlock Classes="eyebrow subtle" Text="·" IsVisible="{Binding ShowSeparator}" Margin="0,0,1,0" />
+                                      <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,0,3,0" ToolTip.Tip="{Binding Tip}"
+                                                  AutomationProperties.Name="{Binding Name}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+                                        <TextBlock Classes="eyebrow subtle" Text="·" IsVisible="{Binding ShowSeparator}" Margin="0,0,1,0" AutomationProperties.AccessibilityView="Raw" />
                                         <TextBlock Classes="board-rail-step" Classes.done="{Binding IsDone}" Classes.open="{Binding IsOpen}"
                                                    Classes.active="{Binding IsActive}" Classes.waiting="{Binding IsWaiting}" Classes.failed="{Binding IsFailed}"
-                                                   Classes.merged="{Binding IsMerged}" Text="{Binding Glyph}" />
+                                                   Classes.merged="{Binding IsMerged}" Text="{Binding Glyph}" AutomationProperties.AccessibilityView="Raw" />
                                         <TextBlock Classes="board-rail-step" Classes.done="{Binding IsDone}" Classes.open="{Binding IsOpen}"
                                                    Classes.active="{Binding IsActive}" Classes.waiting="{Binding IsWaiting}" Classes.failed="{Binding IsFailed}"
-                                                   Classes.merged="{Binding IsMerged}" Text="{Binding Label}" />
+                                                   Classes.merged="{Binding IsMerged}" Text="{Binding Label}" AutomationProperties.AccessibilityView="Raw" />
                                       </StackPanel>
                                     </DataTemplate>
                                   </ItemsControl.ItemTemplate>
@@ -394,6 +395,9 @@
 
                                 <!-- The status the server made -->
                                 <boardViews:BoardCardLine x:Name="BoardCardLine" IsVisible="{Binding HasServedStatus}" />
+
+                                <!-- Its parent and its subtasks: one quiet line -->
+                                <TextBlock Classes="board-card-status" Text="{Binding Family.Line}" IsVisible="{Binding Family.HasLine}" TextWrapping="Wrap" />
 
                                 <!-- Live Status Line -->
                                 <TextBlock Classes="board-card-status" Classes.active="{Binding IsStatusActive}" Classes.waiting="{Binding IsStatusWaiting}"
@@ -465,6 +469,7 @@
                                 </WrapPanel>
 
                                 <boardViews:BoardCardQuestion />
+                                <boardViews:BoardAdvanceQuestion />
                                 <TextBlock Classes="caption board-qa-feedback" Text="{Binding QuickActionStatusText}" IsVisible="{Binding HasQuickActionStatus}" TextWrapping="Wrap" />
                                 <TextBlock Classes="caption error" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
                               </StackPanel>

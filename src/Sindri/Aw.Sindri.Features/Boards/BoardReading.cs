@@ -13,7 +13,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="statuses">Says each card's status.</param>
 /// <param name="launchFiles">The launch marker files for live skill waiting state, when wired.</param>
 /// <param name="runProgress">Loads live workflow step progress and launch heartbeats, when wired.</param>
-internal sealed class BoardReading(IViewReader views, OpenPrBoardComposer composer, CardStatuses statuses, ILaunchFiles? launchFiles = null, CardRunProgressReader? runProgress = null)
+/// <param name="subtasks">Counts each card's subtasks, when wired.</param>
+internal sealed class BoardReading(IViewReader views, OpenPrBoardComposer composer, CardStatuses statuses, ILaunchFiles? launchFiles = null, CardRunProgressReader? runProgress = null, CardSubtasks? subtasks = null)
 {
     /// <summary>The board with that id, or null when the views hold none.</summary>
     public async ValueTask<Result<ComposedBoard?>> Read(BoardId board, CallerContext caller, CancellationToken cancellationToken) =>
@@ -46,6 +47,7 @@ internal sealed class BoardReading(IViewReader views, OpenPrBoardComposer compos
             return withRuns.Error;
         }
 
-        return await statuses.Fill(withRuns.Value, cancellationToken).ConfigureAwait(false);
+        var counted = subtasks is null ? withRuns.Value : await subtasks.Join(withRuns.Value, cancellationToken).ConfigureAwait(false);
+        return await statuses.Fill(counted, cancellationToken).ConfigureAwait(false);
     }
 }

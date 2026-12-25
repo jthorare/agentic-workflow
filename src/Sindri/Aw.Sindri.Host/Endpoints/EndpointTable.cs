@@ -17,6 +17,7 @@ internal static class EndpointTable
         _ = MapQueries(queries);
         _ = MapCommands(commands);
         _ = queries.MapRemoteReads();
+        _ = queries.MapNotificationReads();
         _ = commands.MapRemoteWrites();
         _ = app.MapRemoteApp();   // /app on the remote port (boards PR 13); 404 on this one
         return app;
@@ -141,7 +142,7 @@ internal static class EndpointTable
         _ = commands.MapEndLearnMode().MapAllowDenial().MapReviveSession();
         _ = commands.MapOpenItem();
         _ = commands.MapPauseService();
-        _ = commands.MapSetReviewLogin().MapSendReviewFix().MapRunReviewAction().MapRecordReviewReceipt().MapAttachArtifact().MapLinearConnectionWrites();
+        _ = commands.MapSetReviewLogin().MapReadPullRequests().MapSendReviewFix().MapRunReviewAction().MapRecordReviewReceipt().MapAttachArtifact().MapLinearConnectionWrites();
         _ = commands.MapResumeService();
         _ = commands.MapRunService();
         _ = commands.MapSessionStarts();
@@ -157,6 +158,7 @@ internal static class EndpointTable
         _ = commands.MapReviewContextMap();
         _ = commands.MapStopProcess();
         _ = commands.MapFirstRunWrites();
+        _ = commands.MapNotificationWrites();
         _ = commands.MapAddRepo();
         _ = commands.MapRegisterMcp();
         _ = commands.MapOnboardRepo();

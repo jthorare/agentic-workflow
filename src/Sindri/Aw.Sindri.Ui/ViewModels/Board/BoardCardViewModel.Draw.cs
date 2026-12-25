@@ -15,11 +15,11 @@ internal sealed partial class BoardCardViewModel
         PrimaryPr = BoardText.Clean(card.Card.PrimaryPr ?? card.Pr?.Pr);
         DecisionIds = card.Decisions ?? [];
         _latestRun = card.LatestRun;
-        _status = card.Status;
+        (_status, Family) = (card.Status, BoardFamily.Of(card, RunClockNow));
         AutoMoveNote = BoardText.Clean(card.Card.AutoMove?.Text);
         _sessions = card.Sessions ?? [];
         _worktrees = card.Worktrees ?? [];
-        _working = card.WorkingSessions;
+        (_working, _prMerged, _ranAgent) = (card.WorkingSessions, card.PrMerged, card.HadAgent);
         Draw(card.Pr, card.Card.Column, card.Card.Title, (_sessions.Count, _worktrees.Count), card.RexBlocks);
     }
 
@@ -142,11 +142,11 @@ internal sealed partial class BoardCardViewModel
         return hash >= 0 ? pr[hash..] : pr;
     }
 
-    private string BuildStatusLine() =>
-        IsStarting ? Labels.BoardStartingAgent
-        : IsFailed ? FailedStatusLine()
-        : IsWaiting ? WaitingStatusLine()
-        : BuildIdleOrPrStatusLine();
+    private string BuildStatusLine()
+    {
+        var line = IsStarting ? Labels.BoardStartingAgent : IsFailed ? FailedStatusLine() : IsWaiting ? WaitingStatusLine() : BuildIdleOrPrStatusLine();
+        return line.Length == 0 ? MergedStatusLine : line;
+    }
 
     private string FailedStatusLine() =>
         _pr?.Conflict == true ? $"Conflicts · {PrNumberText}"
@@ -166,9 +166,9 @@ internal sealed partial class BoardCardViewModel
 
     private string BuildIdleOrPrStatusLine()
     {
-        if (IsDoneColumn && _pr is not null)
+        if (IsPrMerged)
         {
-            return $"Merged · PR {PrNumberText}";
+            return MergedStatusLine;
         }
 
         if (IsSessionOnly)
@@ -176,7 +176,7 @@ internal sealed partial class BoardCardViewModel
             return SessionStatusLine();
         }
 
-        if (SessionCount > 0)
+        if (SessionCount > 0 && !(IsDoneColumn && HasPr))
         {
             return IsAtWork ? $"Agent working · {Labels.BoardSessions(SessionCount)}" : Labels.BoardSessions(SessionCount);
         }
@@ -245,7 +245,7 @@ internal sealed partial class BoardCardViewModel
         AddPrChips(chips);
         if (IsDoneColumn)
         {
-            // why: merged work has nothing left to fix or review, so no red or amber chip says otherwise
+            // why: a done card has nothing left to fix or review, so no red or amber chip says otherwise
             var kept = chips[beforePr..].Where(static c => c.Tone is not (BoardTone.Error or BoardTone.Waiting)).ToList();
             chips.RemoveRange(beforePr, chips.Count - beforePr);
             chips.AddRange(kept);
@@ -296,5 +296,5 @@ internal sealed partial class BoardCardViewModel
         }
     }
 
-    private string BuildName() => string.Join(", ", new[] { Title, SpokenStatus, PrText, ShowsRunChip ? LatestRunText : string.Empty }.Concat(Chips.Select(static c => c.Text)).Concat([WorkText, AutoMoveNote]).Where(static t => t.Length > 0));
+    private string BuildName() => string.Join(", ", new[] { Title, SpokenStatus, PrText, ShowsRunChip ? LatestRunText : string.Empty }.Concat(Chips.Select(static c => c.Text)).Concat([MergeNote, WorkText, AutoMoveNote]).Where(static t => t.Length > 0));
 }
