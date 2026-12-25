@@ -6,6 +6,7 @@ using Aw.Meta.Infrastructure.Processes;
 namespace Aw.Meta.Tests.Adapters;
 
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+[Lane(TestLane.Integration)]
 public sealed class SystemCommandRunnerTests : IDisposable
 {
     private readonly TempDirectory _dir = new();

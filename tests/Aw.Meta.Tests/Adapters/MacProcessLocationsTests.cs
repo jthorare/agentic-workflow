@@ -84,7 +84,7 @@ public sealed class MacProcessLocationsTests
         _ = await Make(runner).Locations(_asked, TestContext.Current.CancellationToken);
 
         var request = Assert.Single(runner.Requests);
-        Assert.Equal(["/usr/sbin/lsof", "-w", "-n", "-F", "pcnR"], request.Argv);
+        Assert.Equal(["/usr/sbin/lsof", "-w", "-n", "-F", "pcnRt"], request.Argv);
         Assert.Equal((TimeSpan.FromSeconds(15), MacTools.OutputCharacterCap), (request.Timeout, request.TailCharacters));
     }
 
@@ -153,5 +153,82 @@ public sealed class MacProcessLocationsTests
         var locations = await Make(new InMemoryCommandRunner().When("lsof", Lsof, exitCode: 2)).Locations(_asked, TestContext.Current.CancellationToken);
 
         Assert.True(locations.IsError);
+    }
+
+    // One process that holds one file; the name is written as lsof prints it.
+    private static string Holding(string name, string fd = "cwd", string type = "DIR") =>
+        "p300\nR1\ncaw-meta\nfcwd\ntDIR\nn/\np600\nR1\ncsh\nf" + fd + "\nt" + type + "\nn" + name + "\n";
+
+    private static async Task<Aw.Kernel.Result<IReadOnlyList<ProcessLocation>>> Scan(string output, string asked) =>
+        await Make(new InMemoryCommandRunner().When("lsof", output)).Locations([asked], TestContext.Current.CancellationToken);
+
+    // As lsof 4.91 prints them: backslash, line break and tab as C escapes, DEL and every byte it can't print as \xhh (all of é under LC_ALL=C).
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(@"/w/back\\slash", "/w/back\\slash")]
+    [InlineData(@"/w/line\nbreak", "/w/line\nbreak")]
+    [InlineData(@"/w/a\tb\rc\bd\fe", "/w/a\tb\rc\bd\fe")]
+    [InlineData(@"/w/del\x7fx", "/w/del\u007fx")]
+    [InlineData(@"/w/caf\xc3\xa9", "/w/caf\u00e9")]
+    [InlineData(@"/w/cafe\xcc\x81", "/w/caf\u00e9")]
+    [InlineData("/w/cafe\u0301", "/w/caf\u00e9")]
+    [InlineData(@"/w/zero\xe2\x80\x8bwidth", "/w/zero\u200bwidth")]
+    [InlineData("/w/car^et", "/w/car^et")]
+    public async Task A_name_lsof_escapes_or_decomposes_is_found_in_its_directory(string printed, string asked)
+    {
+        var scan = await Scan(Holding(printed + "/file"), asked);
+
+        Assert.True(scan.IsSuccess, scan.IsError ? scan.Error.Message : string.Empty);
+        var path = Assert.Single(Assert.Single(scan.Value, p => p.Pid == 600).Paths);
+        Assert.Equal((asked + "/file").Normalize(), path.Normalize());
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(@"/w/what\q")]
+    [InlineData(@"/w/ends\")]
+    [InlineData(@"/w/short\x4")]
+    [InlineData(@"/w/not-utf8\xff")]
+    public async Task A_name_that_can_not_be_decoded_is_AW_META_010(string printed)
+    {
+        var scan = await Scan(Holding(printed), "/w");
+
+        Assert.Equal(MetaErrors.HostUnreadable.Code, scan.Error.Code);
+        Assert.Contains("can't be decoded", scan.Error.Message, StringComparison.Ordinal);
+    }
+
+    // lsof prints other control characters as ^A, which a name holding those two characters prints too.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_worktree_path_with_a_control_character_lsof_can_not_print_unambiguously_is_AW_META_010()
+    {
+        var scan = await Scan(Holding("/w/ctl^Ax"), "/w/ctl\u0001x");
+
+        Assert.Contains("control character", scan.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("cwd", "DIR", "vnode info error: Operation not permitted")]
+    [InlineData("txt", "REG", "(revoked)")]
+    [InlineData("3", "REG", "(revoked)")]
+    [InlineData("3", "", "something lsof could not name")]
+    [InlineData("3", "PIPE", "pipe info error: Bad file descriptor")]
+    public async Task A_name_that_should_be_a_path_and_is_not_is_AW_META_010(string fd, string type, string name)
+    {
+        var scan = await Scan(Holding(name, fd, type), "/w");
+
+        Assert.Equal(MetaErrors.HostUnreadable.Code, scan.Error.Code);
+        Assert.Contains("not a path", scan.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("3", "IPv4", "127.0.0.1:80")]
+    [InlineData("3", "unix", "->0x1234")]
+    [InlineData("3", "PIPE", "")]
+    [InlineData("3", "KQUEUE", "count=0, state=0x1")]
+    [InlineData("3", "CHAN", "flowsw")]
+    public async Task What_sockets_pipes_and_queues_are_named_is_no_path_and_no_error(string fd, string type, string name)
+    {
+        var scan = await Scan(Holding(name, fd, type), "/w");
+
+        Assert.True(scan.IsSuccess, scan.IsError ? scan.Error.Message : string.Empty);
+        Assert.Empty(Assert.Single(scan.Value, p => p.Pid == 600).Paths);
     }
 }

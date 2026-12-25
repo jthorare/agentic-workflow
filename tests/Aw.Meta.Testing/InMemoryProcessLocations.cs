@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Meta.Core.Ports;
+using Aw.Meta.Core.Worktrees;
 
 namespace Aw.Meta.Testing;
 
@@ -35,6 +36,8 @@ public sealed class InMemoryProcessLocations : IProcessLocations
     public ValueTask<Result<IReadOnlyList<ProcessLocation>>> Locations(IReadOnlyList<string> directories, CancellationToken cancellationToken)
     {
         Asked = directories;
-        return Failure is { } error ? Done.Failed<IReadOnlyList<ProcessLocation>>(error) : Done.Of<IReadOnlyList<ProcessLocation>>([.. _processes]);
+        return Failure is { } error ? Done.Failed<IReadOnlyList<ProcessLocation>>(error) : Done.Of<IReadOnlyList<ProcessLocation>>(
+                // as the macOS scan does, only the paths inside an asked directory come back, so a caller that forgets one sees nothing there
+                [.. _processes.Select(p => p with { Paths = [.. p.Paths.Where(path => directories.Any(directory => WorktreeRoots.Inside(directory, path)))] })]);
     }
 }

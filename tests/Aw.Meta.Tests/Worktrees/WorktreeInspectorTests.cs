@@ -135,6 +135,31 @@ public sealed class WorktreeInspectorTests
         Assert.Equal(["/private/work", Gate, "/work"], [.. _world.Locations.Asked.Order(StringComparer.Ordinal)]);
     }
 
+    // On a disk that ignores case, git's worktree list keeps the spelling `worktree add` was given; --show-toplevel and lsof say the disk's.
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_process_under_the_toplevel_keeps_a_tree_the_worktree_list_spells_with_other_letter_case()
+    {
+        var onDisk = "/state/meta/Gates/7/tree";
+        _ = _world.Runner.When("rev-parse --show-toplevel", onDisk + "\n");
+        Script();
+        _world.Locations.Add(new ProcessLocation(600, "nvim", [onDisk + "/notes.md"]));
+
+        var report = await GateTreeReport();
+
+        Assert.Equal(WorktreeDecision.Kept, report.Decision);
+        Assert.Contains(report.Reasons, r => r.Contains("600", StringComparison.Ordinal));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_process_keeps_a_tree_when_the_disk_stores_a_letter_and_its_accent_apart_and_git_writes_them_as_one()
+    {
+        _ = _world.Runner.When("rev-parse --show-toplevel", "/work/caf\u00e9\n");
+        Script();
+        _world.Locations.Add(new ProcessLocation(600, "nvim", ["/work/cafe\u0301/notes.md"]));
+
+        Assert.Contains((await GateTreeReport()).Reasons, r => r.Contains("600", StringComparison.Ordinal));
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task The_main_worktree_and_the_shared_checkout_are_never_removable()
     {

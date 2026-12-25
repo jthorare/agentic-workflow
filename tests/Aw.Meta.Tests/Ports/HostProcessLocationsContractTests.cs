@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Meta.Core.Commands;
 using Aw.Meta.Core.Ports;
 using Aw.Meta.Infrastructure.Files;
 using Aw.Meta.Infrastructure.Processes;
@@ -47,6 +49,28 @@ public sealed class HostProcessLocationsContractTests : ProcessLocationsContract
         Assert.Equal([asked], Assert.Single(scan.Value, p => p.Pid == inside).Paths);
         Assert.Equal([file], Assert.Single(scan.Value, p => p.Pid == holder.Id).Paths);
         Assert.Empty(Assert.Single(scan.Value, p => p.Pid == outside).Paths);
+    }
+
+    // Without a UTF-8 locale lsof prints every byte of a non-ASCII letter as \xhh.
+    [Fact]
+    public async Task On_macOS_under_LC_ALL_C_a_process_in_a_directory_with_an_accent_a_space_and_a_backslash_is_found()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "lsof is the macOS scan");
+        var directory = Path.Combine(NewDirectory(), "cafe\u0301 back\\slash \u00e9");
+        _ = Directory.CreateDirectory(directory);
+        var pid = StartProcessIn(directory);
+        var reader = new MacHostReader(Path.GetTempPath(), new PlainLocale(), MacToolPaths.Default, DiskSpace.Free);
+
+        var scan = await new MacProcessLocations(reader, Environment.ProcessId).Locations([directory.Normalize()], TestContext.Current.CancellationToken);
+
+        Assert.True(scan.IsSuccess, scan.IsError ? scan.Error.Message : string.Empty);
+        Assert.Equal(directory.Normalize(), Assert.Single(Assert.Single(scan.Value, p => p.Pid == pid).Paths).Normalize());
+    }
+
+    private sealed class PlainLocale : ICommandRunner
+    {
+        public ValueTask<Result<CommandResult>> Run(CommandRequest request, CancellationToken cancellationToken) =>
+            new SystemCommandRunner().Run(request with { Env = new Dictionary<string, string>(StringComparer.Ordinal) { ["LC_ALL"] = "C" } }, cancellationToken);
     }
 
     private Process Start(string program, string directory, params string[] arguments)
