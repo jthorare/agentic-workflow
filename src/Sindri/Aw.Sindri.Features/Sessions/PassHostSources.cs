@@ -70,11 +70,38 @@ internal sealed class PassHostSources(SourcePass pass, IProcessTable processes, 
         return pass.Answers.Find<HeldPlace>("tmux-place", agent.Pid) is { } held && held.IsUnder(server, facts.Socket) ? held.Host with { RexBlock = host.RexBlock } : host;
     }
 
+    /// <summary>
+    /// A server's socket path doesn't change while it lives, so it is read once for each server process (pid and start ticks) and a read that gave none is no answer.
+    /// Its open files have their own part of the pass budget: the agents' open files are read first and must not use it up.
+    /// </summary>
     private string? Find(int serverPid)
     {
-        _sockets ??= pass.Value("unix-sockets", _ => sockets.Read(), new Dictionary<long, string>());
-        var files = pass.Value("open-files", serverPid, _ => processes.OpenFiles(serverPid), []);
-        return files.Select(Inode).OfType<long>().Select(i => _sockets.GetValueOrDefault(i)).FirstOrDefault(static p => p is not null);
+        if (pass.Answers.Find<string>("tmux-socket", serverPid) is { } known)
+        {
+            return known;
+        }
+
+        var table = _sockets ??= SocketTable();
+        var files = pass.Value("open-files", serverPid, _ => processes.OpenFiles(serverPid), [], allowance: "server-files");
+        var path = files.Select(Inode).OfType<long>().Select(i => table.GetValueOrDefault(i)).FirstOrDefault(static p => p is not null);
+        if (path is not null)
+        {
+            pass.Answers.Keep("tmux-socket", serverPid, path);
+        }
+
+        return path;
+    }
+
+    // why: not kept between passes like the other sources: a kernel address is used again, so an old table beside a new server's files could give it another's path
+    private IReadOnlyDictionary<long, string> SocketTable()
+    {
+        var (outcome, table) = pass.Run("unix-sockets", pid: null, _ => sockets.Read());
+        if (outcome != SourceOutcome.Done)
+        {
+            pass.Note("unix-sockets", outcome);
+        }
+
+        return table ?? new Dictionary<long, string>();
     }
 
     /// <summary>'socket:[12345]' is the link a socket file descriptor has; its number is the inode /proc/net/unix lists or the signed 64-bit kernel socket key macOS lsof gives.</summary>

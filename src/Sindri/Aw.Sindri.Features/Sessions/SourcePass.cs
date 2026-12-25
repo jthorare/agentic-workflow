@@ -23,14 +23,14 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, Dictionary<
     internal LastAnswers Answers { get; init; } = new();
 
     /// <summary>Reads one source (for one process, when <paramref name="pid"/> is given) under its own deadline; abandonment is keyed by source and pid, so one stuck pid blocks only itself.</summary>
-    internal (SourceOutcome Outcome, T? Value) Run<T>(string name, int? pid, Func<CancellationToken, T> read)
+    internal (SourceOutcome Outcome, T? Value) Run<T>(string name, int? pid, Func<CancellationToken, T> read, string? allowance = null)
     {
-        var result = Attempt(name, pid, read);
+        var result = Attempt(name, pid, read, allowance ?? name);
         _ = (result.Outcome == SourceOutcome.TimedOut ? _late : _answered).Add(name);
         return result;
     }
 
-    private (SourceOutcome Outcome, T? Value) Attempt<T>(string name, int? pid, Func<CancellationToken, T> read)
+    private (SourceOutcome Outcome, T? Value) Attempt<T>(string name, int? pid, Func<CancellationToken, T> read, string allowance)
     {
         shutdown.ThrowIfCancellationRequested();
         var key = pid is { } p ? string.Create(CultureInfo.InvariantCulture, $"{name}:{p}") : name;
@@ -43,7 +43,7 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, Dictionary<
         _ = abandoned.Remove(key);
         var share = Share(name);
         var begun = time.GetTimestamp();
-        var used = _spent.GetValueOrDefault(name);
+        var used = _spent.GetValueOrDefault(allowance);
         var remaining = Min(share, budget - used);   // every pid of one source together stays inside one budget
         if (remaining <= TimeSpan.Zero)
         {
@@ -52,7 +52,7 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, Dictionary<
         }
 
         var (task, cancel, answer, finished) = Race(read, remaining);
-        _spent[name] = used + time.GetElapsedTime(begun);
+        _spent[allowance] = used + time.GetElapsedTime(begun);
         if (!finished)
         {
             abandoned[key] = task;   // left running: the read is cancelled, but one that ignores that is only waited for, never repeated
@@ -112,14 +112,10 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, Dictionary<
         return Answers.Find<IReadOnlyList<T>>(name, pid: null) ?? [];
     }
 
-    internal T Value<T>(string name, int pid, Func<CancellationToken, T> read, T fallback) => Read(name, pid, read, fallback);
-
-    /// <summary>A source read once for the whole pass (no pid): its answer, or what it answered last (else <paramref name="fallback"/>) with a problem row when it fails or runs late.</summary>
-    internal T Value<T>(string name, Func<CancellationToken, T> read, T fallback) => Read(name, pid: null, read, fallback);
-
-    private T Read<T>(string name, int? pid, Func<CancellationToken, T> read, T fallback)
+    /// <summary>A read for one process. <paramref name="allowance"/> names a part of the pass budget of its own, so that the same source's other reads can't use it up.</summary>
+    internal T Value<T>(string name, int pid, Func<CancellationToken, T> read, T fallback, string? allowance = null)
     {
-        var (outcome, value) = Run(name, pid, read);
+        var (outcome, value) = Run(name, pid, read, allowance);
         if (outcome == SourceOutcome.Done)
         {
             var answer = value ?? fallback;   // a source that answers "nothing" (no cwd) is not a problem
@@ -129,6 +125,21 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, Dictionary<
 
         Note(name, outcome);
         return Answers.Find<T>(name, pid) ?? fallback;
+    }
+
+    /// <summary>A source read once for the whole pass (no pid): its answer, or what it answered last (else <paramref name="fallback"/>) with a problem row when it fails or runs late.</summary>
+    internal T Value<T>(string name, Func<CancellationToken, T> read, T fallback)
+    {
+        var (outcome, value) = Run(name, pid: null, read);
+        if (outcome == SourceOutcome.Done)
+        {
+            var answer = value ?? fallback;
+            Answers.Keep(name, pid: null, answer);
+            return answer;
+        }
+
+        Note(name, outcome);
+        return Answers.Find<T>(name, pid: null) ?? fallback;
     }
 
     private static (bool Ok, T? Value) Try<T>(Func<CancellationToken, T> read, CancellationToken cancellationToken)
