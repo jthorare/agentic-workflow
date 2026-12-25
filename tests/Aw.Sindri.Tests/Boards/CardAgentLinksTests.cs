@@ -74,6 +74,20 @@ public sealed class CardAgentLinksTests
     }
 
     [Fact]
+    public async Task A_rebuild_longer_than_the_five_tries_is_waited_out()
+    {
+        for (var i = 0; i < CardAgentLinks.Tries * 3; i++)
+        {
+            _cards.Refusals.Enqueue(NotReady("rebuilding"));
+        }
+
+        await LinkThroughThePauses();
+
+        Assert.Equal((CardAgentLinks.Tries * 3) + 1, _cards.Links.Count);
+        Assert.Empty(_log.Said);
+    }
+
+    [Fact]
     public async Task A_write_is_given_up_after_five_tries_and_logged()
     {
         for (var i = 0; i < CardAgentLinks.Tries; i++)
