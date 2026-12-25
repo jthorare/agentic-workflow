@@ -68,6 +68,7 @@ public sealed class TerminalCardActsTests
     [Fact]
     public async Task On_the_Agents_page_both_buttons_work_on_the_row_the_pane_shows()
     {
+        _f.Serve("fixture-three-providers");
         var page = await _f.Shown(Token);
         var row = page.Groups.SelectMany(static g => g.Rows).First(static r => r.Row.Host.Pane is not { Length: > 0 });
         Assert.True(page.OpenTerminalByKey(row.Ref));
