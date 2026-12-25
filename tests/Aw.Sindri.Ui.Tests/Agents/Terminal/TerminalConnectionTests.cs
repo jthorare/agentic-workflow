@@ -184,11 +184,15 @@ public sealed class TerminalConnectionTests
         f.Clock.Advance(TimeSpan.FromSeconds(61));
         f.View.SocketClosed(4017);
         var stuck = (f.View.CardReason, f.View.CardButtons.Count);
+        f.View.Press(TerminalCardButton.Jump);
+        var pressed = f.View.ActNote.Length;
 
         _ = f.View.Ready();
         f.View.SocketClosed(4017);
 
         Assert.Equal(("Still no answer after a minute. Sindri keeps trying.", 3), stuck);
+        Assert.True(pressed > 0);
+        Assert.Equal(string.Empty, f.View.ActNote);
         Assert.Equal([TerminalCardButton.RetryNow], f.View.CardButtons);
     }
 
