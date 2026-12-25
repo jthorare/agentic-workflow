@@ -1,13 +1,12 @@
 using Aw.Kernel;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 
-namespace Aw.Sindri.Features;
+namespace Aw.Sindri.Core.RunReads;
 
 /// <summary>Which of a workflow's runs succeeded and say the work was not done: the word of the runs list and the Workflows list.</summary>
-internal static class UndoneRuns
+public static class UndoneRuns
 {
     /// <summary>The word of each such run; a run that did the work, or says nothing, is left out. Only the word is told, never the run's sentence, so a list holds no text from outside.</summary>
     /// <param name="workflows">The workflows.</param>

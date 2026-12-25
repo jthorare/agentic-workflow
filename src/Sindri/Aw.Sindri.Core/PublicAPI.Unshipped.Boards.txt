@@ -234,3 +234,5 @@ Aw.Sindri.Core.Reviews.ReviewPageStrip.At.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Reviews.ReviewPageStrip.At.init -> void
 static Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.MoreLines(string! refusal) -> string!
 Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore.NodeRunsOf(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Ids.WorkflowRunId>! ids, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Runs.NodeRun!>!>!>
+Aw.Sindri.Core.RunReads.UndoneRuns
+static Aw.Sindri.Core.RunReads.UndoneRuns.Of(Aw.Sindri.Core.Graph.IWorkflowStore! workflows, Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore! runs, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.WorkflowRevision!>! read, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Runs.WorkflowRun!>! listed, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.Dictionary<Aw.Sindri.Core.Graph.Ids.WorkflowRunId, string!>!>!>

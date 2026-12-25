@@ -18,7 +18,7 @@ internal sealed class RunBarViewModel
     internal static RunBarViewModel Of(Api.Workflows.WorkflowRecentRunView run, TimeProvider clock)
     {
         var status = run.Status.ToLowerInvariant();
-        var undone = Api.Boards.RunOutcomeView.EndedWord(status, run.Outcome);
+        var undone = Api.Workflows.RunOutcomeView.EndedWord(status, run.Outcome);
         var kind = string.Equals(status, "queued", StringComparison.Ordinal) || string.Equals(status, "waiting", StringComparison.Ordinal) ? "running" : undone is null ? status : "ended";
         var said = undone is null ? status : Labels.WfRunEnded(undone).Word.ToLowerInvariant();
         var number = run.Run[(run.Run.LastIndexOf(':') + 1)..];

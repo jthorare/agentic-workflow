@@ -44,7 +44,7 @@ internal static class RunStatus
     /// <returns>The tone, the word, the glyph, the StateChipView tone word and whether the run ended without doing the work.</returns>
     internal static (Api.ChipTone Tone, string Word, string Glyph, string ToneWord, bool Ended) Chip(string status, string? outcome)
     {
-        if (Api.Boards.RunOutcomeView.EndedWord(status, outcome) is { } ended)
+        if (Api.Workflows.RunOutcomeView.EndedWord(status, outcome) is { } ended)
         {
             var (endedGlyph, endedWord) = Labels.WfRunEnded(ended);
             return (Api.ChipTone.Neutral, endedWord, endedGlyph, "neutral", true);

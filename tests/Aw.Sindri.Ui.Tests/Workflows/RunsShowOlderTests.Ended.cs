@@ -1,4 +1,3 @@
-using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Api.Workflows;
 using static Aw.Sindri.Ui.Tests.Workflows.WorkflowsFixture;
 
