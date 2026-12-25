@@ -62,9 +62,7 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<IValidator<GetBoardNumbersRequest>, AcceptAllValidator<GetBoardNumbersRequest>>().AddQuery<GetBoardNumbersRequest, GetBoardNumbersResponse, GetBoardNumbersService>()
             .AddScoped<WorkflowBoardCreator>().AddScoped<WorkflowBoardCardUpserter>().AddScoped<WorkflowBoardCardLinker>().AddScoped<WorkflowBoardWriter>()
             .AddSingleton<IBoardWritePort>(static sp => new ScopedBoardWritePort((b, ct) => InBoardScope(sp, (WorkflowBoardWriter writer) => writer.CreateBoard(b, ct)), (c, ct) => UpsertCardScoped(sp, c, ct), (l, ct) => LinkCardScoped(sp, l, ct)))
-            .AddTrackerPorts()
-            .AddMateSlices()
-            .AddCollisionRadarAndSweep();
+            .AddTrackerPorts().AddMateSlices().AddCollisionRadarAndSweep();
     }
 
     /// <summary>The Mate's reads and its restart.</summary>
