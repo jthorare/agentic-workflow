@@ -13,9 +13,10 @@ internal sealed class AnswerMateAskService(MateAskGate gate, MateAskRights right
     public async ValueTask<Result<MateAskView>> Handle(AnswerMateAskRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (rights.CanAnswer() is not { IsSuccess: true, Value: var caller } c)
+        var caller = rights.CanAnswer();
+        if (caller.IsError)
         {
-            return c.Error;
+            return caller.Error;
         }
 
         if (!MateMessageId.TryFrom(request.Id, out var id))
@@ -23,15 +24,16 @@ internal sealed class AnswerMateAskService(MateAskGate gate, MateAskRights right
             return SindriErrors.InvalidInput.With("an ask id must be a lower-case UUID version 7");
         }
 
-        if (rights.CleanText(request.Answer, AnswerMax, "answer") is not { IsSuccess: true, Value: var clean } t)
+        var clean = rights.CleanText(request.Answer, AnswerMax, "answer");
+        if (clean.IsError)
         {
-            return t.Error;
+            return clean.Error;
         }
 
         await gate.WaitLock(cancellationToken).ConfigureAwait(false);
         try
         {
-            return SaveAnswer(id, clean, caller.Actor);
+            return SaveAnswer(id, clean.Value, caller.Value.Actor);
         }
         finally
         {
