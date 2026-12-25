@@ -72,6 +72,22 @@ public sealed class ResourcesPageViewTests : FrameHost
     });
 
     [Fact]
+    public Task Each_button_wears_its_shared_kind() => OnPage(Database, window =>
+    {
+        Assert.Equal(["plain"], Kinds(window, "ResourcesRetry"));
+        Assert.Equal(["plain"], Kinds(window, "ResourcePurge"));
+
+        Click(window, "ResourcePurge");
+        Settle(window);
+
+        Assert.Equal(["main", "danger"], Kinds(window, "ResourcePurgeConfirm"));
+        Assert.Equal(["plain"], Kinds(window, "ResourcePurgeKeep"));
+        return Task.CompletedTask;
+    });
+
+    private static IEnumerable<string> Kinds(Window window, string name) => Named<Button>(window, name).Classes.Where(c => c[0] != ':');
+
+    [Fact]
     public Task The_bar_is_hidden_for_a_database() => OnPage(Database, window =>
     {
         Assert.False(Visible(window, "ResourceFill"));
