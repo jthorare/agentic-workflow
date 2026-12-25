@@ -17,7 +17,7 @@ internal sealed partial class TerminalViewViewModel
     private int _attempt;
     private bool _refused;
     private DateTimeOffset? _cantTellSince;   // the first 4017 since the terminal was last anything else
-    private string _notReached = string.Empty;
+    private string NotReached { get; set; } = string.Empty;
     private static readonly TimeSpan _stuckAfter = TimeSpan.FromMinutes(1);
 
     // why: past a minute "trying again" says nothing, so the pane names what was not reached and offers the ways out (#6394)
@@ -140,7 +140,7 @@ internal sealed partial class TerminalViewViewModel
         _lostAt = null;   // Sindri answered, so the 30 s rule for "can't reach Sindri" starts over
         SocketDropped();
         _cantTellSince = since;
-        _notReached = reason?.IndexOf(": ", StringComparison.Ordinal) is { } at and >= 0 ? reason[(at + 2)..] : string.Empty;
+        NotReached = reason?.IndexOf(": ", StringComparison.Ordinal) is { } at and >= 0 ? reason[(at + 2)..] : string.Empty;
         State = TerminalState.CantTell;
         Side = onCard ? TerminalSide.Card : TerminalSide.List;
         Refresh();
