@@ -33,11 +33,6 @@ internal sealed class GetProjectFactsService(IRecordStore store, ISourceIdentity
             return settings.Error;
         }
 
-        if (ScopeRules.SessionsOff(settings.Value, scope.Caller) is { } off)
-        {
-            return off;
-        }
-
         var audience = await AudienceOf(settings.Value, scope, cancellationToken).ConfigureAwait(false);
         var rows = audience.IsError ? audience.Error : await store.ProjectFacts(LinearSourceIds.Projects, new RecordAudience(audience.Value.Allowed, audience.Value.Records), cancellationToken).ConfigureAwait(false);
         var identity = rows.IsError ? rows.Error : await identities.Read(LinearSourceIds.Identity, cancellationToken).ConfigureAwait(false);
@@ -85,11 +80,16 @@ internal sealed class GetProjectFactsService(IRecordStore store, ISourceIdentity
 
     private static ExternalId Id(string userRef) => ExternalId.From(userRef.StartsWith(UserPrefix, StringComparison.Ordinal) ? userRef[UserPrefix.Length..] : userRef);
 
-    // why: a session reads only its own repo's audiences, a human every repo of the profile; the policy gives a repo the profile doesn't name nothing
+    // why: a session reads only its own repo's audiences, a human every repo of the profile
     private static async ValueTask<Result<AudienceScope>> AudienceOf(ContextSettings settings, ContextScope scope, CancellationToken cancellationToken)
     {
-        var asked = scope.Repos.Where(r => scope.Caller.Kind != ContextCallerKind.Session || (scope.Caller.Repo is { } own && r.Name.Equals(own))).ToList();
-        var allowed = await RecordMask.Allowed(settings, asked, scope.Caller.Kind, cancellationToken).ConfigureAwait(false);
+        var asked = ScopeRules.Readable(settings, scope);
+        if (asked.IsError)
+        {
+            return asked.Error;
+        }
+
+        var allowed = await RecordMask.Allowed(settings, asked.Value, scope.Caller.Kind, cancellationToken).ConfigureAwait(false);
         return allowed.IsError ? allowed.Error : new AudienceScope(allowed.Value);
     }
 }

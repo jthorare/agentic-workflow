@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Aw.Kernel;
 using Aw.Sindri.Core.Linear;
+using Aw.Sindri.Features.LinearConnection;
 using Aw.Sindri.Features.LinearIssues;
 
 namespace Aw.Sindri.Host.Endpoints;
@@ -35,6 +36,11 @@ internal interface ILinearIssueFencing
     /// <param name="lookups">The pickers.</param>
     /// <returns>The JSON answer with the names of the team, states, members, labels and cycles fenced.</returns>
     public IResult Lookups(LinearLookupsResponse lookups);
+
+    /// <summary>The Linear connection as a session reads it.</summary>
+    /// <param name="connection">The connection.</param>
+    /// <returns>The JSON answer with the team names fenced.</returns>
+    public IResult Connection(LinearConnectionView connection);
 
     /// <summary>The changes since a marker as a session reads them.</summary>
     /// <param name="since">The changes.</param>
