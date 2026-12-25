@@ -349,6 +349,24 @@
       "confirm": null
     },
     {
+      "action": "CancelCardWake",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/agents/wake/cancel",
+      "cli": "sindri board card wake --cancel <uuid> [--json]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "CancelJob",
       "class": "job",
       "allowedCallers": [
@@ -3393,6 +3411,24 @@
       "ui": "ready",
       "destructive": false,
       "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "WakeCardAgent",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/agents/wake",
+      "cli": "sindri board card wake <card> [--text <text>] [--request-id <uuid>] [--json]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
       "shortcut": null,
       "confirm": null
     },

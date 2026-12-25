@@ -61,6 +61,8 @@ public sealed class WriteAttributionTests
         ["POST /sindri/board-cards/merge"] = "a contract stub (work seam B): refuses SND-BOARD-012 and merges nothing until W11 builds it",
         ["POST /sindri/workflows/validate"] = "checks a stored spec and returns its findings (ValidateWorkflowService): stores nothing and writes no event",
         ["POST /sindri/notifications"] = "edits the live profile file (notifications.banners) through the profile key writer, like /setup/skip: writes no ledger event",
+        ["POST /sindri/agents/wake"] = "issue 6030, contract only: the service refuses with SND-WAKE-099 and writes nothing; the engine PR takes this row out",
+        ["POST /sindri/agents/wake/cancel"] = "issue 6030, contract only: the service refuses with SND-WAKE-099 and writes nothing; the engine PR takes this row out",
         ["POST /sindri/setup/skip"] = "edits the live profile file (setup.skipAccounts, setup.skipFirstWorkflow) through the profile key writer, like todos/note/set: writes no ledger event",
         ["POST /sindri/restart"] = "it stops the host, so the ledger can't be read after it",
         ["POST /sindri/setup/accounts/{provider}"] = "no golden scenario makes it append an event as a launched session; ConnectAccountTests covers the owner's connect",

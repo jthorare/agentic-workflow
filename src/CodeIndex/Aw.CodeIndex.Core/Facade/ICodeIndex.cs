@@ -7,7 +7,7 @@ namespace Aw.CodeIndex.Core.Facade;
 /// The code index's one facade (spec §7): every surface calls it with Core records only. Reads open the repo's index
 /// file read-only and never create it. Every call takes a <see cref="CodeIndexScope"/> and returns a <see cref="Result{T}"/>;
 /// a repo outside the scope, or no such repo, is the same not-found as a repo with no index (SND-CODEIDX-013).
-/// <see cref="Build"/> and <see cref="Embed"/> are the only writes.
+/// <see cref="Build"/> and <see cref="Embed"/> are the only writes of index content; <see cref="SweepFiles"/> only deletes files nothing uses.
 /// </summary>
 public interface ICodeIndex
 {
@@ -27,6 +27,12 @@ public interface ICodeIndex
     /// <param name="cancellationToken">Cancels the run between batches; every published chunk is kept.</param>
     /// <returns>Where the embeddings stand. SND-CODEIDX-016 (a build holds the repo's index) and 013 (no index yet) mean try later; 005, 006 and 009 are the model's failures.</returns>
     public ValueTask<Result<EmbedReport>> Embed(CodeIndexScope scope, RepoName repo, IProgress<string> progress, CancellationToken cancellationToken);
+
+    /// <summary>Deletes each repo's old index files: the ones no pointer names, no build goes on with and no reader or build holds (issue 6149).</summary>
+    /// <param name="scope">The caller's repos.</param>
+    /// <param name="cancellationToken">Cancels the call between repos.</param>
+    /// <returns>Unit, or the first repo's failure.</returns>
+    public ValueTask<Result<Unit>> SweepFiles(CodeIndexScope scope, CancellationToken cancellationToken);
 
     /// <summary>Each repo's index state from the files only: no git, no counting.</summary>
     /// <param name="scope">The caller's repos.</param>
