@@ -43,9 +43,13 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <Border x:Name="JobsUnreadableName" Margin="24,8" IsVisible="{Binding IsUnreadable}" AutomationProperties.Name="{Binding UnreadableText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-          <TextBlock Classes="caption quiet" Text="{Binding UnreadableText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-        </Border>
+        <StackPanel x:Name="JobsUnreadable" Margin="24,8" Spacing="8" IsVisible="{Binding IsUnreadable}">
+          <Border x:Name="JobsUnreadableName" AutomationProperties.Name="{Binding UnreadableText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+            <TextBlock Classes="caption quiet" Text="{Binding UnreadableText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+          <Button x:Name="JobsRestart" Content="{Binding Restart.Text}" IsVisible="{Binding Restart.CanShow}" IsEnabled="{Binding Restart.CanRestart}" Click="OnRestart" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Restart.Text}" />
+          <TextBlock x:Name="JobsRestartNote" Classes="caption quiet" Text="{Binding Restart.Problem}" IsVisible="{Binding Restart.HasProblem}" TextWrapping="Wrap" />
+        </StackPanel>
         <StackPanel x:Name="JobsFailed" Margin="24,8" Spacing="8" IsVisible="{Binding ShowRetry}">
           <Border x:Name="JobsFailedName" AutomationProperties.Name="{Binding FailedText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
             <TextBlock Classes="caption quiet" Text="{Binding FailedText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />

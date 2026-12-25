@@ -55,6 +55,9 @@ internal sealed class MemorySearchViewModel : ObservableObject
     /// <summary>The search action's words.</summary>
     public string ActionText => Labels.MemorySearchAction;
 
+    /// <summary>The retry action's words after a failed search.</summary>
+    public string RetryText => Labels.TryAgain;
+
     /// <summary>The level choice's accessible name.</summary>
     public string LevelName => Labels.MemoryLevelField;
 

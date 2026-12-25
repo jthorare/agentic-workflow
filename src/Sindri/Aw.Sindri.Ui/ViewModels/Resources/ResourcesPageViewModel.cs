@@ -13,6 +13,7 @@ internal sealed class ResourcesPageViewModel : ObservableObject
 {
     private readonly ISindriApi _api;
     private readonly HashSet<string> _purging = new(StringComparer.Ordinal);
+    private string? _failedPurgeOwner;
     private Uri? _url;
 
     /// <summary>The page over its port.</summary>
@@ -51,10 +52,16 @@ internal sealed class ResourcesPageViewModel : ObservableObject
     /// <summary>True when a retry is offered.</summary>
     public bool ShowRetry { get; private set => Set(ref field, value); }
 
+    /// <summary>True when the last purge failed and can be retried.</summary>
+    public bool ShowPurgeRetry { get; private set => Set(ref field, value); }
+
     /// <summary>Reads again after a failed read.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>A task that ends when the list is shown.</returns>
     internal Task Retry(CancellationToken cancellationToken) => _url is { } url ? Refresh(url, cancellationToken) : Task.CompletedTask;
+
+    /// <summary>Asks the failed purge's question again on that owner's row; nothing is sent until it is confirmed.</summary>
+    internal void RetryPurge() => Rows.FirstOrDefault(row => string.Equals(row.OwnerText, _failedPurgeOwner, StringComparison.Ordinal))?.AskPurge();
 
     /// <summary>True when there is a note.</summary>
     public bool HasNote => NoteText.Length > 0;
@@ -119,11 +126,16 @@ internal sealed class ResourcesPageViewModel : ObservableObject
         if (read.IsError)
         {
             // the last good rows stay under the failed text; an earlier purge's "Purged 2" is not left standing over them
+            (_failedPurgeOwner, ShowPurgeRetry) = (null, false);
             (IsFailed, FailedText, ShowRetry, NoteText) = (Rows.Count == 0, Labels.ResourcesFailed(read.Error), true, string.Empty);
             return;
         }
 
         (IsFailed, FailedText, ShowRetry) = (false, string.Empty, false);
+        if (_failedPurgeOwner is { } failed && !read.Value.Resources.Any(r => string.Equals(r.Owner, failed, StringComparison.Ordinal)))
+        {
+            (_failedPurgeOwner, ShowPurgeRetry) = (null, false);
+        }
 
         Patch.To(Rows, [.. read.Value.Resources.Select(Row)]);
         IsEmpty = Rows.Count == 0;
@@ -156,7 +168,7 @@ internal sealed class ResourcesPageViewModel : ObservableObject
             return;   // this owner's purge is already on its way
         }
 
-        NoteText = string.Empty;
+        (_failedPurgeOwner, ShowPurgeRetry, NoteText) = (null, false, string.Empty);
         Result<PurgeResourcesResult> purged;
         try
         {
@@ -169,11 +181,11 @@ internal sealed class ResourcesPageViewModel : ObservableObject
 
         if (purged.IsError)
         {
-            NoteText = Labels.ResourcePurgeFailed(purged.Error);
+            (_failedPurgeOwner, ShowPurgeRetry, NoteText) = (owner, true, Labels.ResourcePurgeFailed(purged.Error));
             return;
         }
 
-        NoteText = Labels.ResourcePurged(owner, purged.Value.Removed);
+        (_failedPurgeOwner, ShowPurgeRetry, NoteText) = (null, false, Labels.ResourcePurged(owner, purged.Value.Removed));
         await Refresh(url, cancellationToken).ConfigureAwait(true);
     }
 }

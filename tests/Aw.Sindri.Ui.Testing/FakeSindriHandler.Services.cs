@@ -11,6 +11,7 @@ internal sealed partial class FakeSindriHandler
     private static bool IsServiceCommand(HttpRequestMessage request, string path) =>
         request.Method == HttpMethod.Post
         && (string.Equals(path, ServiceRoutes.Stop, StringComparison.Ordinal)
+            || string.Equals(path, ServiceRoutes.Restart, StringComparison.Ordinal)
             || (path.StartsWith(ServicesRoot, StringComparison.Ordinal) && path[ServicesRoot.Length..].Split('/').Length == 2));
 
     private async Task<HttpResponseMessage> ServiceCommand(HttpRequestMessage request, string path, CancellationToken cancellationToken)
