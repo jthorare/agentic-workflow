@@ -881,7 +881,7 @@ The contract (T0): `GET /sindri/sessions` and `GET /sindri/sessions/{provider}/{
 
 **Keys.** `G A` opens the page; `J` / `K` walk the rows; Enter or the title opens the sheet and Esc returns focus to the row that opened it; `O` moves focus to the row's copy line; `Y` copies it (an ended row's resume command); `E` opens or closes the fold.
 
-**Counts.** The Agents tab shows `status.sessions.live`, and the tray tooltip adds "N agents · M asking". The page's live region says "N agents · M asking" once when the figures change, only while the page is shown and never for the first figures (`AgentsPageViewModel.ObserveCounts`, fed by the list and by the status). The sheet's name is "Session <provider> <title or id8>".
+**Counts.** The Agents tab shows `status.sessions.live`, and the tray tooltip adds "N agents · M asking". While Sindri isn't running, is stale or is unreadable, the Agents tab keeps its last live count marked stale (`NavEntry.IsCountStale`, a tooltip that says so, and `"N, stale"` name on the count's wrapper) until a fresh status returns; an empty Agents page offers a **Start an agent** button that shows its key, N. The page's live region says "N agents · M asking" once when the figures change, only while the page is shown and never for the first figures (`AgentsPageViewModel.ObserveCounts`, fed by the list and by the status). The sheet's name is "Session <provider> <title or id8>".
 
 **Pending.** Focus is the catalog's `pending:CO-4a` control: disabled, with the CLI line `sindri agents focus <ref>` to copy; nothing is sent until U11a-f, after CO-4a serves its goldens. The live preview is CO-7c: `LivePreviewHost` exists, is silent, and nothing polls `/preview`. Recipe groups, Attach, Take over and budgets are U11.
 
@@ -1004,6 +1004,10 @@ Two list pages whose rows and actions are what the `connection_*` and `memory_*`
 **Not yet.** The `Connection` Needs-you row's "Sign in again" (no such row kind on main yet), Slack in the preset list and desktop evidence screens for these pages. Fixture seeding: `scripts/sindri-ui-fixture.sh connections empty|typical|error|down` writes the connection rows the page reads.
 
 **Tests.** Unit: `tests/Aw.Sindri.Ui.Tests/Connections/` (page, add form, sheet, shell wiring), `Memory/` (page, view), `Api/ConnectionsClientTests`, `Api/MemoryClientTests`. Integration: `Views/ConnectionsFramesTests`, `Views/MemoryFramesTests` (Frames.Tests), `ConnectionsApiGoldenTests`, `MemoriesApiGoldenTests` (Sindri.Tests).
+
+## Projects: search (#2965)
+
+**Search (`/`).** `ProjectsPageViewModel.Search.cs` filters rows and folds by name, lead, state (display word and raw value), led Linear key (the suffix after `linear:project/`, never `prj_` ids; only from 8 typed characters, because no row shows the key), and note; rows matched only by note keep the `matched in note` marker. `ProjectFoldViewModel.SetSearchOpen` opens `Finished` and `Hidden` folds that have matches while filtering, keeps a fold the person toggles as it is across refreshes, opens it again when the words change, and once search clears restores every fold not toggled since it was last opened by the search. The count's total on the Projects view is every row, the folds' included. `Down` from the search box focuses the first matching row (`FocusFirstMatch`); `Esc` clears the query first and then returns focus to the row selected before filtering (`LeaveSearch`).
 
 ## Phone: the screens over the ssh link
 
