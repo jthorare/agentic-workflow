@@ -193,4 +193,4 @@ const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Choice = "choice" -> st
 const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Logins = "logins" -> string!
 static Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.MoreLines(string! refusal) -> string!
 Aw.Sindri.Core.Reviews.ReviewPullLink
-static Aw.Sindri.Core.Reviews.ReviewPullLink.Find(Aw.Sindri.Core.Reviews.IReviewRepos! repos, Aw.Sindri.Core.Reviews.IReviewFacts! facts, string! slug, int number, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>>
+static Aw.Sindri.Core.Reviews.ReviewPullLink.Find(Aw.Sindri.Core.Reviews.IReviewRepos! repos, Aw.Sindri.Core.Reviews.IReviewFacts! facts, string! slug, int number, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
