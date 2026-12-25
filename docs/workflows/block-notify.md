@@ -1,6 +1,6 @@
 # Send notification
 
-Group: Outputs. Type: `notify`. Sends the owner a notification: it writes a row on the Needs-you page.
+Group: Outputs. Type: `notify`. Sends the owner a notification: it writes a note that the app shows in the **Notices** list on Home.
 
 ## Config
 
@@ -15,7 +15,7 @@ Nothing. Later nodes cannot read from a notify node.
 
 ## How long a note stays
 
-- The row stays on the Needs-you page after its run finishes, until you open the run or press **Dismiss** on the row (`sindri wf seen <run>`). Both clear every note of that run.
+- The note stays in the **Notices** list on Home after its run finishes, until you clear it. **Dismiss** in the app clears this note only. Opening the finished run clears every note of that run, and so does `sindri wf seen <run>`. `sindri wf clear-notes` clears every note that is listed when you run it, for all runs.
 - A run that ends while its page is open keeps its notes until the Sindri window is in front. A note is not cleared while the app sits in the tray.
 - You or an agent session can clear a note.
 - A cancelled run takes its notes with it.

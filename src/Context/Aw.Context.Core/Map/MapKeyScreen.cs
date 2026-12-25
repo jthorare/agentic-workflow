@@ -65,6 +65,7 @@ internal static class MapKeyScreen
         {
             hits.Screen(at, Fields(node));
             hits.Screen(at, node.Evidence);
+            hits.ScreenNamed(at, node.Attributes);
         }
 
         foreach (var (edge, at) in Entries("edges", document.Edges))
@@ -97,19 +98,54 @@ internal static class MapKeyScreen
         }
     }
 
+    /// <summary>Every field of an override row, outside its proposal, that holds a key or free text.</summary>
+    /// <param name="row">The row.</param>
+    /// <returns>Each field's name in the file and its text.</returns>
+    public static IEnumerable<(string Field, string? Text)> Fields(MapOverride row) =>
+        [("target", row.Target.Value), ("other", row.Other?.Value), ("rejection", row.Rejection), ("who", row.Who)];
+
+    /// <summary>Every field of a proposal, outside its evidence, that holds a key or free text.</summary>
+    /// <param name="proposal">The proposal.</param>
+    /// <returns>Each field's name in the file and its text.</returns>
+    public static IEnumerable<(string Field, string? Text)> Fields(ProposalPayload proposal) =>
+        [("run", proposal.Run), ("repo", proposal.Repo.Value), ("parent", proposal.Parent?.Value), ("quote", proposal.Quote)];
+
+    /// <summary>The one test of "is this text secret-shaped": the egress scrubber redacts or blocks it. Import, its preview and the map build all use it.</summary>
+    /// <param name="egress">The egress scrubber.</param>
+    /// <param name="text">The whole value.</param>
+    /// <returns>The scrub result when the text is secret-shaped, or null when it is clean.</returns>
+    public static ScrubbedField? Hit(IEgressScrubber egress, string text)
+    {
+        var field = egress.Scrub(text);
+        return field.Redacted || field.Blocked ? field : null;
+    }
+
     // why: the validator reports a null entry, so the screen only has to step over one
     private static IEnumerable<(T Item, string At)> Entries<T>(string list, IReadOnlyList<T>? items) =>
         (items ?? []).Select((item, i) => (Item: item, At: Name($"{list}[{i}]"))).Where(static entry => entry.Item is not null);
 
     private static void Override(MapOverride row, string at, Hits hits)
     {
-        hits.Screen(at, [("target", row.Target.Value), ("other", row.Other?.Value), ("rejection", row.Rejection), ("who", row.Who)]);
+        hits.Screen(at, Fields(row));
         if (row.Proposal is { } proposal)
         {
-            hits.Screen($"{at}.proposal", [("run", proposal.Run), ("repo", proposal.Repo.Value), ("parent", proposal.Parent?.Value), ("quote", proposal.Quote)]);
+            hits.Screen($"{at}.proposal", Fields(proposal));
             hits.Screen($"{at}.proposal", proposal.Evidence);
         }
     }
+
+    /// <summary>The string values under a property whose name says secret, at any depth: the value alone may look like any word.</summary>
+    /// <param name="egress">The egress scrubber, which holds the name rule.</param>
+    /// <param name="element">The attributes.</param>
+    /// <param name="secret">Whether a name above this element already said so.</param>
+    /// <returns>The values; an empty string is none.</returns>
+    public static IEnumerable<string> NamedSecrets(IEgressScrubber egress, JsonElement? element, bool secret = false) => element switch
+    {
+        { ValueKind: JsonValueKind.String } text when secret && text.GetString() is { Length: > 0 } value => [value],
+        { ValueKind: JsonValueKind.Array } array => array.EnumerateArray().SelectMany(item => NamedSecrets(egress, item, secret)),
+        { ValueKind: JsonValueKind.Object } members => members.EnumerateObject().SelectMany(p => NamedSecrets(egress, p.Value, secret || egress.IsSecretName(p.Name))),
+        _ => [],
+    };
 
     // why: a property name is as much stored text as a value is; neither is named in a message
     private static IEnumerable<string> Strings(JsonElement? element) => element switch
@@ -141,6 +177,14 @@ internal static class MapKeyScreen
     {
         public List<string> Found { get; } = [];
 
+        public void ScreenNamed(string at, JsonElement? attributes)
+        {
+            if (NamedSecrets(egress, attributes).Any())
+            {
+                Found.Add($"{at}.attributes matches a scrub rule (secret-field)");
+            }
+        }
+
         public void Screen(string at, IReadOnlyList<EvidenceRef>? evidence)
         {
             foreach (var (item, path) in Entries($"{at}.evidence", evidence))
@@ -153,15 +197,9 @@ internal static class MapKeyScreen
         {
             foreach (var (field, text) in fields)
             {
-                if (text is null)
+                if (text is not null && Hit(egress, text) is { } hit)
                 {
-                    continue;
-                }
-
-                var scrubbed = egress.Scrub(text);
-                if (scrubbed.Blocked || scrubbed.Redacted)
-                {
-                    Found.Add($"{at}.{field} matches a scrub rule ({(scrubbed.Blocked ? "blocked" : RuleId(scrubbed.Text))})");
+                    Found.Add($"{at}.{field} matches a scrub rule ({(hit.Blocked ? "blocked" : RuleId(hit.Text))})");
                 }
             }
         }

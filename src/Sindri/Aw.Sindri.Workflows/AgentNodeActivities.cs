@@ -19,6 +19,12 @@ internal sealed class AgentNodeActivities(IAgentNodeRuntime runtime)
     [Activity("LaunchAgentNode")]
     public Task<AgentNodeLaunched> LaunchAsync(AgentNodeRef node) => runtime.Launch(node, ActivityExecutionContext.Current.CancellationToken);
 
+    /// <summary>How long the step's jobs waited for a build slot.</summary>
+    /// <param name="ask">The worktree and the span.</param>
+    /// <returns>The time.</returns>
+    [Activity("SlotWaitedAgentNode")]
+    public Task<TimeSpan> SlotWaitedAsync(AgentSlotWait ask) => runtime.SlotWaited(ask, ActivityExecutionContext.Current.CancellationToken);
+
     /// <summary>Waits for the launch's session to end. Idempotent: a retry watches the same session.</summary>
     /// <param name="launch">The launch ('LCH-…').</param>
     /// <returns>How it ended.</returns>

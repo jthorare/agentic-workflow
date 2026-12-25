@@ -560,3 +560,12 @@ issue	team	wave	size	in_flight	why	blocks_use
 6366	work	2	S	-	labels stopped at the token cap are never picked later	-
 6389	linux	2	S	-	wf validate passes a workflow that starts itself	-
 6393	linux	2	S	-	a reply does not say which of two agents gets it	-
+6394	linux	4	S	#6408	terminal never says what it can't reach	-
+6397	linux	1	M	#6421	Run now sends no payload, so some workflows cannot start	-
+6399	linux	2	M	-	a new commit recompiles the whole solution	-
+6404	linux	1	S	#6411	two terminal card buttons do nothing	-
+6414	linux	1	S	#6415	Mate drawer terminal never reconnects	-
+6416	work	4	S	-	warning when the sandbox proxy closes early	-
+6417	linux	1	M	-	code index rebuilds on every main move take the CPU	-
+6418	linux	2	M	-	an idle serve uses 7% of a core	-
+6437	linux	1	S	-	a node row does not say a step waits for a build slot	-
