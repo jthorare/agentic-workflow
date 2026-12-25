@@ -115,6 +115,12 @@ internal static partial class Labels
     /// <returns>"ENG-12 changed in Linear at 10:01."</returns>
     internal static string LinearConflictHeadline(string key, string time) => $"{key} changed in Linear at {time}.";
 
+    /// <summary>The banner when nobody changed Linear and the sheet's text is a copy with something left out.</summary>
+    /// <param name="key">The issue.</param>
+    /// <param name="fields">"title", "description" or both.</param>
+    /// <returns>"Linear's description of ENG-12 holds more than the text you edited. Saving would delete that."</returns>
+    internal static string LinearLeftOutHeadline(string key, string fields) => $"Linear's {fields} of {key} holds more than the text you edited. Saving would delete that.";
+
     /// <summary>One conflicting field's values.</summary>
     /// <param name="linear">What Linear has.</param>
     /// <param name="yours">What the owner picked.</param>
