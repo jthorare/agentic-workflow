@@ -38,7 +38,7 @@ public sealed class BoardReadCostTests
 
         _ = pulls.Answer([.. prs.Select(static pr => (pr, true))]);
         var composer = new OpenPrBoardComposer(h.Boards.Views.Views, new BoardPullReads(facts, pulls), new NoSummaries(), h.Boards.Slice.Profiles, h.Boards.Slice.Clock, new FakeFleetStates(), snapshot);
-        var reading = new BoardReading(h.Boards.Views.Views, composer, new CardStatuses(pulls, snapshot, h.Boards.Slice.Clock));
+        var reading = new BoardReading(h.Boards.Views.Views, composer, new CardStatuses(snapshot, h.Boards.Slice.Clock));
         using var human = h.Boards.Human();
 
         var read = await reading.Read(_board, h.Boards.Slice.Callers.Current!, Token);   // why: the human scope above sets the caller
