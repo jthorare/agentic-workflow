@@ -248,7 +248,7 @@
                 </Grid>
 
                 <!-- Pull requests (N) -->
-                <StackPanel Spacing="6" IsVisible="{Binding HasPr}">
+                <StackPanel Spacing="6" IsVisible="{Binding ShowsPr}">
                   <TextBlock Classes="caption subtle" Text="{Binding PullRequestsHeadText}" />
                   <Border Background="{DynamicResource Brush.Surface2}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="1" CornerRadius="{StaticResource Radius.SM}" Padding="8,6">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -259,7 +259,8 @@
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="6">
                           <TextBlock Classes="caption subtle" Text="{Binding PrReviewLabel}" IsVisible="{Binding HasPrReview}" />
-                          <TextBlock Classes="caption subtle" Text="{Binding PrCiLabel}" />
+                          <TextBlock Classes="caption subtle" Text="{Binding PrCiLabel}" IsVisible="{Binding HasPr}" />
+                          <TextBlock Classes="caption subtle" Text="{Binding PrStateNote}" IsVisible="{Binding HasPrStateNote}" />
                           <TextBlock Classes="caption mono subtle" Text="{Binding PrDiffText}" IsVisible="{Binding HasPrDiff}" />
                         </StackPanel>
                       </StackPanel>

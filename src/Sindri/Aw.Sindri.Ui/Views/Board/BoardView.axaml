@@ -332,7 +332,7 @@
                                           AutomationProperties.Name="{Binding OpenLinkText}" />
                                 </Grid>
 
-                                <TextBlock Classes="caption subtle" Text="{Binding PrText}" IsVisible="{Binding HasPr}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Classes="caption subtle" Text="{Binding PrText}" IsVisible="{Binding ShowsPr}" TextTrimming="CharacterEllipsis" />
 
                                 <!-- Priority + Labels + Due + PR Chips -->
                                 <ItemsControl ItemsSource="{Binding Chips}">

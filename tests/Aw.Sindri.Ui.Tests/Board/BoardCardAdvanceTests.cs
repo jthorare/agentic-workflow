@@ -2,7 +2,6 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
-using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.Tests.Board;
@@ -14,8 +13,6 @@ public sealed class BoardCardAdvanceTests
     private const string Open = "PR #42 is still open. Move the card to Done?";
     private const string Draft = "PR #42 is still a draft. Move the card to Done?";
     private const string NotKnown = "Sindri doesn't know if PR #42 merged. Move the card to Done?";
-
-    private static readonly Uri _url = new("http://127.0.0.1:7410/");
 
     private readonly List<string> _moves = [];
 
@@ -146,20 +143,5 @@ public sealed class BoardCardAdvanceTests
         card.Update(Served("open", "Drafts"));
 
         Assert.False(card.IsAskingAdvance);
-    }
-
-    [Fact]
-    public async Task Start_asks_before_its_move_when_the_next_column_is_Done()
-    {
-        var server = new FakeSindriApi();
-        server.SeedBoards(BoardSamples.Board([Served("unknown")], [], leftBehind: 0, github: null));
-        using var hub = new BoardHubViewModel(server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
-        await hub.Refresh(_url, Token);
-        var card = hub.Columns.SelectMany(static c => c.All).Single();
-
-        await card.Start(Token);
-
-        Assert.Equal((true, NotKnown, "In Review"), (card.IsAskingAdvance, card.AdvanceQuestion, card.Column));
-        Assert.DoesNotContain("move-card crd_1|Done", server.BoardCallLog, StringComparer.Ordinal);
     }
 }

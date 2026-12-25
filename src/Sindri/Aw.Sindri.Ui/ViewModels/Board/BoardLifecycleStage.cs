@@ -31,7 +31,7 @@ internal sealed record BoardLifecycleStage(string Label, string Glyph, BoardStag
     /// <summary>Computes the 4-stage lifecycle rail for a card from what is known about it. The column alone says only that the card left Todo (issue 6340).</summary>
     internal static IReadOnlyList<BoardLifecycleStage> Build(BoardCardViewModel card, bool isDraft)
     {
-        var started = card.IsDoneColumn || card.HadAgent || card.IsStarting || card.HasLinkedPr;
+        var started = card.IsDoneColumn || card.HadAgent || card.IsStarting || card.ShowsPr;
         return
         [
             Stage("Todo", started ? BoardStageState.Done : BoardStageState.Open, sep: false),
@@ -48,7 +48,7 @@ internal sealed record BoardLifecycleStage(string Label, string Glyph, BoardStag
             return BoardStageState.Pending;
         }
 
-        if (card.HadAgent && (card.IsDoneColumn || card.HasLinkedPr))
+        if (card.HadAgent && (card.IsDoneColumn || card.ShowsPr))
         {
             return BoardStageState.Done;
         }
@@ -65,7 +65,7 @@ internal sealed record BoardLifecycleStage(string Label, string Glyph, BoardStag
 
         if (!card.HasPr)
         {
-            return card.HasLinkedPr ? BoardStageState.Done : BoardStageState.Pending;
+            return card.ShowsPr ? BoardStageState.Done : BoardStageState.Pending;
         }
 
         if (card.IsFailed)
@@ -84,7 +84,7 @@ internal sealed record BoardLifecycleStage(string Label, string Glyph, BoardStag
     // why: the server sends live state only for an open PR, so a linked one without it merged, closed or wasn't read
     private static BoardStageState MergedState(BoardCardViewModel card) =>
         card.IsPrMerged ? BoardStageState.Done
-        : card.HasLinkedPr && !card.HasPr ? BoardStageState.Unknown
+        : card.ShowsPr && !card.HasPr ? BoardStageState.Unknown
         : BoardStageState.Pending;
 
     private static BoardLifecycleStage Stage(string label, BoardStageState state, bool sep) =>

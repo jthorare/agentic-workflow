@@ -11,11 +11,8 @@ internal sealed partial class BoardCardViewModel
     private string? _statusWord;
     private string? _askedColumn;
 
-    /// <summary>True when the card is bound to a pull request, open or not.</summary>
-    internal bool HasLinkedPr => HasPr || PrimaryPr.Length > 0;
-
     /// <summary>True only when the server says that the card's pull request merged. A pull request that left the open list may also be closed, or not read.</summary>
-    internal bool IsPrMerged => HasLinkedPr && string.Equals(_statusWord, MergedWord, StringComparison.Ordinal);
+    internal bool IsPrMerged => ShowsPr && string.Equals(_statusWord, MergedWord, StringComparison.Ordinal);
 
     /// <summary>True when a session is or was linked to the card, or its run has one.</summary>
     internal bool HadAgent => IsSessionOnly || SessionCount > 0 || LatestRunLaunchSession.Length > 0;
@@ -26,9 +23,9 @@ internal sealed partial class BoardCardViewModel
     /// <summary>What is known about the pull request, and the question; empty when nothing is asked.</summary>
     public string AdvanceQuestion =>
         _askedColumn is not { } column ? string.Empty
-        : _pr is null ? Labels.BoardAdvanceNotKnown(LinkedPrNumber, column)
-        : _pr.Draft ? Labels.BoardAdvanceDraft(LinkedPrNumber, column)
-        : Labels.BoardAdvanceOpen(LinkedPrNumber, column);
+        : _pr is null ? Labels.BoardAdvanceNotKnown(PrNumberText, column)
+        : _pr.Draft ? Labels.BoardAdvanceDraft(PrNumberText, column)
+        : Labels.BoardAdvanceOpen(PrNumberText, column);
 
     /// <summary>The yes button.</summary>
     public string AdvanceConfirmText => Labels.BoardAdvanceConfirm(_askedColumn ?? string.Empty);
@@ -40,8 +37,6 @@ internal sealed partial class BoardCardViewModel
     /// <summary>The no button.</summary>
     public string AdvanceKeepText => Labels.Keep;
 #pragma warning restore CA1822, MA0041
-
-    private string LinkedPrNumber => ExtractPrNumber(PrimaryPr.Length > 0 ? PrimaryPr : BoardText.Clean(_pr?.Pr));
 
     /// <summary>Asks instead of moving when the column is a done one and the card's pull request isn't known to be merged.</summary>
     /// <param name="column">The column the card would advance to.</param>
@@ -70,7 +65,7 @@ internal sealed partial class BoardCardViewModel
     /// <summary>Answers no: the card stays where it is.</summary>
     internal void KeepColumn() => SetAsked(column: null);
 
-    private bool NeedsAnswer(string? column) => column is not null && HasLinkedPr && !IsPrMerged && BoardColumnViewModel.IsDoneName(column);
+    private bool NeedsAnswer(string? column) => column is not null && ShowsPr && !IsPrMerged && BoardColumnViewModel.IsDoneName(column);
 
     // the question goes when it no longer fits: the card left its column, or its pull request merged
     private void RefreshAdvance()
