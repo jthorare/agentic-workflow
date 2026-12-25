@@ -29,7 +29,7 @@ Coverage gaps, said up front: Superhuman's help center (help.superhuman.com) ret
 **What we take**: nobody in this set scans for repos, so a scan with checkboxes (#3019 item 1) is ours to design. Take GitHub Desktop's drag-a-folder-onto-the-window as the fallback beside the scan, and Conductor's "from GitHub" as a second source.
 **Where one app wins**: the scan can pre-tick repos that have open PRs or Linear issues, because Sindri already sees those.
 **Desktop gain**: scan of `~/` to depth 3 under 2 s with a visible list that fills as it finds repos (perf can time the first 10 hits).
-**Sindri today**: `SetupRepoForm` (`src/Sindri/Aw.Sindri.Ui/Views/Setup/SetupRepoForm.axaml`) has a path field only; no scan route (#3049). `repo add <path>` and `repo onboard` exist in the CLI.
+**Sindri today**: `GET /sindri/setup/repos` and `sindri setup scan` walk the home folder and stream NDJSON; `SetupRepoForm` (`src/Sindri/Aw.Sindri.Ui/Views/Setup/SetupRepoForm.axaml`) streams scanned repos with checkboxes (known pre-ticked), accepts dropped folders on the form and window, and keeps the manual path fallback (#3049). `repo add <path>` and `repo onboard` exist in the CLI.
 **Verdict**: take and change (scan is new ground).
 
 ## 3. Connect GitHub, Linear and Slack in one sitting

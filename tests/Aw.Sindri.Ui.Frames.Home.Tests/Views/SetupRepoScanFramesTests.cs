@@ -99,7 +99,7 @@ public sealed class SetupRepoScanFramesTests : FrameHost
         view.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, transfer, view, default, KeyModifiers.None));
         Settle(window);
 
-        var form = shell.Setup.Steps.Single(s => string.Equals(s.Id, "repo", StringComparison.Ordinal)).Repo!;
+        var form = shell.Setup.Steps.Single(s => string.Equals(s.Id, "repo", StringComparison.Ordinal)).Repo!; // why: the repo step attaches SetupRepoFormViewModel
         Assert.Equal((PageId.Settings, 1, "/work/window-drop"), (shell.CurrentPage, form.TickedCount, form.ScannedRepos[0].Path));
     });
 }

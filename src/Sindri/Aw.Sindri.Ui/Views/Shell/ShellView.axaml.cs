@@ -44,6 +44,7 @@ internal sealed partial class ShellView : UserControl
         AddHandler(OpenerNote.NotedEvent, NoteInvoker);
         PagePanel.SizeChanged += (_, e) => PageLayout.SetTier(PagePanel, PageLayout.For(e.NewSize.Width));
         TopBar.Get<ListBox>("Navigation").AddHandler(GotFocusEvent, OnNavigationGotFocus, RoutingStrategies.Bubble);
+        WatchFolderDrop();
     }
 
     private ShellViewModel? Shell => DataContext as ShellViewModel;

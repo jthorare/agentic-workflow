@@ -27,7 +27,8 @@
         xmlns:hv="using:Aw.Sindri.Ui.Views.Home"
         xmlns:tdv="using:Aw.Sindri.Ui.Views.Todo"
              x:Class="Aw.Sindri.Ui.Views.Shell.ShellView"
-             x:DataType="shell:ShellViewModel">
+             x:DataType="shell:ShellViewModel"
+             DragDrop.AllowDrop="True">
   <!-- The shell (UI spec §3.2, §4.1): a top bar, the page, and the detail sheet over it; a version mismatch takes the whole
        view. Each pre-API state is a panel the view model makes visible; the view decides nothing. -->
   <UserControl.Styles>

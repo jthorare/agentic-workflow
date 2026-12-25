@@ -66,7 +66,7 @@ internal sealed partial class SetupRepoFormViewModel : ObservableObject
     public bool IsSending { get; private set; }
 
     /// <summary>True when the Add button can be pressed.</summary>
-    public bool CanAdd => IsAvailable && !IsSending && Path.Trim().Length > 0;
+    public bool CanAdd => IsAvailable && !IsSending && (TickedCount > 0 || Path.Trim().Length > 0);
 
     /// <summary>What is wrong with the folder, in words, shown under the field.</summary>
     public string ErrorText { get; private set; } = string.Empty;
@@ -74,8 +74,8 @@ internal sealed partial class SetupRepoFormViewModel : ObservableObject
     /// <summary>True when there is an error to show.</summary>
     public bool HasError => ErrorText.Length > 0;
 
-    /// <summary>The Add button's words: another repo once one is added.</summary>
-    public string AddText => Labels.SetupActionLabel("AddRepo", _done);
+    /// <summary>The Add button's words: ticked repo count, or another repo once one is added.</summary>
+    public string AddText => TickedCount > 0 ? Labels.SetupAddCount(TickedCount) : Labels.SetupActionLabel("AddRepo", _done);
 
     /// <summary>Opens the folder chooser and puts the chosen folder in the field; no choice leaves what was typed.</summary>
     /// <param name="cancellationToken">Cancels the request.</param>
@@ -89,13 +89,19 @@ internal sealed partial class SetupRepoFormViewModel : ObservableObject
         }
     }
 
-    /// <summary>Sends the add once.</summary>
+    /// <summary>Sends the ticked repos, or the typed path, once.</summary>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>A task that completes when the answer is shown.</returns>
     internal async Task Add(CancellationToken cancellationToken)
     {
         if (IsSending || _url() is not { } url)
         {
+            return;
+        }
+
+        if (TickedCount > 0)
+        {
+            await AddTicked(url, cancellationToken).ConfigureAwait(true);
             return;
         }
 
@@ -134,10 +140,15 @@ internal sealed partial class SetupRepoFormViewModel : ObservableObject
     {
         _done = string.Equals(step.State, "done", StringComparison.Ordinal);
         Notify(_all);
+        EnsureScanned();
     }
 
     /// <summary>Asks again whether the app can add a repo now (the catalog changed).</summary>
-    internal void Refresh() => Notify(_all);
+    internal void Refresh()
+    {
+        Notify(_all);
+        EnsureScanned();
+    }
 
     private void Refuse(string sentence)
     {
@@ -149,7 +160,12 @@ internal sealed partial class SetupRepoFormViewModel : ObservableObject
     private void Sending(bool on)
     {
         IsSending = on;
-        Notify(nameof(IsSending), nameof(CanAdd));
+        foreach (var row in ScannedRepos)
+        {
+            row.RefreshLock();
+        }
+
+        Notify(nameof(IsSending), nameof(CanAdd), nameof(CanRescan));
     }
 
     private void Notify(params string[] names)
