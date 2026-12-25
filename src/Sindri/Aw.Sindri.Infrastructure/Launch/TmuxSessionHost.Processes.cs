@@ -5,16 +5,23 @@ namespace Aw.Sindri.Infrastructure.Launch;
 // What a session started (issue 6289): kill-session only tells the pane's program, and an agent's tools put commands in groups of their own.
 internal sealed partial class TmuxSessionHost
 {
+    private static readonly TimeSpan _collectBudget = TimeSpan.FromSeconds(5);
+
+    private TimeProvider Clock => clock ?? TimeProvider.System;
+
     // The processes under the session's live panes, read before the session is ended; null when there are none to find.
     private async ValueTask<SessionProcessTree?> Processes(string name, string target, CancellationToken cancellationToken)
     {
-        var pids = await PanePids(name, target, cancellationToken).ConfigureAwait(false);
+        // why: a budget of its own, so many slow reads can't use up the caller's time and leave the session unkilled
+        using var budget = new CancellationTokenSource(_collectBudget, Clock);
+        using var collect = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, budget.Token);
+        var pids = await PanePids(name, target, collect.Token, cancellationToken).ConfigureAwait(false);
         if (pids.Count == 0)
         {
             return null;
         }
 
-        var tree = SessionProcessTree.Under(_processes, pids, cancellationToken);
+        var tree = SessionProcessTree.Under(_processes, pids, Clock, collect.Token);
         if (tree is null)
         {
             Warn($"the processes of {name} could not be read; only the session itself is ended");
@@ -24,11 +31,11 @@ internal sealed partial class TmuxSessionHost
     }
 
     // why: live panes only: a dead pane's pid may belong to another process by now
-    private async ValueTask<List<int>> PanePids(string name, string target, CancellationToken cancellationToken)
+    private async ValueTask<List<int>> PanePids(string name, string target, CancellationToken collect, CancellationToken caller)
     {
         try
         {
-            var panes = await Run(["list-panes", "-s", "-t", target, "-F", "#{pane_dead} #{pane_pid}"], cancellationToken, _callBudget).ConfigureAwait(false);
+            var panes = await Run(["list-panes", "-s", "-t", target, "-F", "#{pane_dead} #{pane_pid}"], collect, _callBudget).ConfigureAwait(false);
             if (panes.ExitCode == 0)
             {
                 return LivePanes(panes.Output);
@@ -39,7 +46,7 @@ internal sealed partial class TmuxSessionHost
                 Warn($"tmux could not list the panes of {name}; only the session itself is ended");
             }
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (!caller.IsCancellationRequested)
         {
             Warn($"tmux did not list the panes of {name}; only the session itself is ended");
         }

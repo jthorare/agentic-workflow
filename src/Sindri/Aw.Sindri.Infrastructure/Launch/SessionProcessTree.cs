@@ -8,69 +8,71 @@ internal sealed class SessionProcessTree
 {
     private const int SigKill = 9;     // the same numbers on macOS and Linux
     private const int SigTerm = 15;
-    private static readonly TimeSpan _hangUpGrace = TimeSpan.FromSeconds(3);
-    private static readonly TimeSpan _termGrace = TimeSpan.FromSeconds(2);
-    private static readonly TimeSpan _killGrace = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan _termAt = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan _killAt = TimeSpan.FromSeconds(5);
+    // why: a pane's program is 'sindri session wrap', which gives its agent 5 s after the hang-up and only then reports the exit
+    private static readonly TimeSpan _rootKillAt = TimeSpan.FromSeconds(8);
+    private static readonly TimeSpan _full = TimeSpan.FromSeconds(9);
     private static readonly TimeSpan _poll = TimeSpan.FromMilliseconds(100);
 
     private readonly ISessionProcesses _processes;
+    private readonly TimeProvider _clock;
+    private readonly HashSet<int> _roots = [];
     private readonly Dictionary<int, long> _members = [];
+    private readonly Dictionary<int, long> _unread = [];
     private readonly HashSet<int> _seen = [Environment.ProcessId];
+    private IReadOnlyList<SessionProcess> _last = [];
 
-    private SessionProcessTree(ISessionProcesses processes) => _processes = processes;
+    private SessionProcessTree(ISessionProcesses processes, TimeProvider clock) => (_processes, _clock) = (processes, clock);
 
-    /// <summary>Set by a test: every wait lasts this long instead.</summary>
-    internal TimeSpan? Patience { get; set; }
+    /// <summary>How many processes still running were left because their command line could not be read.</summary>
+    internal int Unread => _last.Count(process => _unread.TryGetValue(process.Pid, out var started) && started == process.Started);
 
     /// <summary>The tree under <paramref name="roots"/>, or null when the processes can't be read.</summary>
-    internal static SessionProcessTree? Under(ISessionProcesses processes, IReadOnlyCollection<int> roots, CancellationToken cancellationToken)
+    internal static SessionProcessTree? Under(ISessionProcesses processes, IReadOnlyCollection<int> roots, TimeProvider clock, CancellationToken cancellationToken)
     {
         if (processes.Table(cancellationToken) is not { } table)
         {
             return null;
         }
 
-        var tree = new SessionProcessTree(processes);
+        var tree = new SessionProcessTree(processes, clock) { _last = table };
         tree.TakeRoots(table, roots);
         tree.Grow(table, cancellationToken);
         return tree;
     }
 
-    /// <summary>Stub.</summary>
-    internal int Unread => _members.Count * 0;
-
-    /// <summary>Stub.</summary>
-    internal static SessionProcessTree? Under(ISessionProcesses processes, IReadOnlyCollection<int> roots, TimeProvider clock, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(clock);
-        return Under(processes, roots, cancellationToken);
-    }
-
-    /// <summary>Stub.</summary>
-    internal Task<bool> End(TimeSpan within)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThan(within, TimeSpan.Zero);
-        return End();
-    }
-
-    /// <summary>After the hang-up: waits, sends SIGTERM to what is left, waits, sends SIGKILL.</summary>
+    /// <summary>
+    /// After the hang-up: SIGTERM to what is left, then SIGKILL, the panes' own programs last. A short
+    /// <paramref name="within"/> shortens every wait by the same share. It takes no caller's token: half an end would leave the
+    /// builds nobody can find again.
+    /// </summary>
     /// <returns>False when something may still run.</returns>
-    internal async Task<bool> End()
+    internal async Task<bool> End(TimeSpan within)
     {
-        // why: not the caller's token: half an end would leave the builds nobody can find again. Every wait below is bounded.
-        if (await Gone(Patience ?? _hangUpGrace).ConfigureAwait(false))
+        var span = within < _full ? within : _full;
+        var share = span / _full;
+        var from = _clock.GetTimestamp();
+        using var limit = new CancellationTokenSource(span, _clock);   // bounds every read
+        if (await Gone(from, _termAt * share, limit.Token).ConfigureAwait(false))
         {
             return true;
         }
 
-        Send(SigTerm);
-        if (await Gone(Patience ?? _termGrace).ConfigureAwait(false))
+        Send(SigTerm, rootsToo: true, limit.Token);
+        if (await Gone(from, _killAt * share, limit.Token).ConfigureAwait(false))
         {
             return true;
         }
 
-        Send(SigKill);
-        return await Gone(Patience ?? _killGrace).ConfigureAwait(false);
+        Send(SigKill, rootsToo: false, limit.Token);
+        if (await Gone(from, _rootKillAt * share, limit.Token).ConfigureAwait(false))
+        {
+            return true;
+        }
+
+        Send(SigKill, rootsToo: true, limit.Token);
+        return await Gone(from, span, limit.Token).ConfigureAwait(false);
     }
 
     // why: a pane's program is the session itself, whatever its arguments (a prompt) say, so it is never taken for a shared server
@@ -81,11 +83,12 @@ internal sealed class SessionProcessTree
             if (_seen.Add(root.Pid))
             {
                 _members.Add(root.Pid, root.Started);
+                _ = _roots.Add(root.Pid);
             }
         }
     }
 
-    // Takes what is under the members that still run. A shared server, or a process whose command line can't be read, is left with all under it.
+    // Takes what is under the members that still run. A shared server is left with all under it.
     private void Grow(IReadOnlyList<SessionProcess> table, CancellationToken cancellationToken)
     {
         var children = table.ToLookup(static process => process.ParentPid);
@@ -93,13 +96,11 @@ internal sealed class SessionProcessTree
         var next = new Stack<SessionProcess>(table.Where(process => alive.Contains(process.ParentPid)));
         while (next.TryPop(out var process))
         {
-            if (process.Pid <= 1 || !_seen.Add(process.Pid)
-                || _processes.CommandLine(process.Pid, cancellationToken) is not { } line || SharedServers.Is(line))
+            if (!Take(process, cancellationToken))
             {
                 continue;
             }
 
-            _members.Add(process.Pid, process.Started);
             foreach (var child in children[process.Pid])
             {
                 next.Push(child);
@@ -107,41 +108,71 @@ internal sealed class SessionProcessTree
         }
     }
 
+    // why: a process whose command line can't be read is not marked as seen, so a later pass asks again; until then it is counted
+    private bool Take(SessionProcess process, CancellationToken cancellationToken)
+    {
+        if (process.Pid <= 1 || _seen.Contains(process.Pid))
+        {
+            return false;
+        }
+
+        if (cancellationToken.IsCancellationRequested || _processes.CommandLine(process.Pid, cancellationToken) is not { } line)
+        {
+            _unread[process.Pid] = process.Started;
+            return false;
+        }
+
+        _ = _seen.Add(process.Pid);
+        _ = _unread.Remove(process.Pid);
+        if (SharedServers.Is(line))
+        {
+            return false;
+        }
+
+        _members.Add(process.Pid, process.Started);
+        return true;
+    }
+
     private bool IsMember(SessionProcess process) => _members.TryGetValue(process.Pid, out var started) && started == process.Started;
 
-    private async Task<bool> Gone(TimeSpan within)
+    // Waits until no member runs, at most until 'until' after 'from'.
+    private async Task<bool> Gone(long from, TimeSpan until, CancellationToken limit)
     {
-        var from = TimeProvider.System.GetTimestamp();
         while (true)
         {
-            if (_processes.Table(CancellationToken.None) is { } table && !table.Any(IsMember))
+            if (_processes.Table(limit) is { } table)
             {
-                return true;
+                _last = table;
+                if (!table.Any(IsMember))
+                {
+                    return true;
+                }
             }
 
-            if (TimeProvider.System.GetElapsedTime(from) >= within)
+            if (_clock.GetElapsedTime(from) >= until || limit.IsCancellationRequested)
             {
                 return false;
             }
 
-            await Task.Delay(_poll, TimeProvider.System, CancellationToken.None).ConfigureAwait(false);
+            await Task.Delay(_poll, _clock, CancellationToken.None).ConfigureAwait(false);
         }
     }
 
     // A failed read sends nothing. Children forked since the collection are taken while their parent still lives.
-    private void Send(int signal)
+    private void Send(int signal, bool rootsToo, CancellationToken limit)
     {
-        if (_processes.Table(CancellationToken.None) is not { } table)
+        if (_processes.Table(limit) is not { } table)
         {
             return;
         }
 
-        Grow(table, CancellationToken.None);
-        foreach (var (pid, started) in _members)
+        _last = table;
+        Grow(table, limit);
+        foreach (var member in table.Where(process => IsMember(process) && (rootsToo || !_roots.Contains(process.Pid))))
         {
-            if (_processes.One(pid, CancellationToken.None) is { } now && now.Started == started)
+            if (_processes.One(member.Pid, limit) is { } now && now.Started == member.Started)
             {
-                _processes.Signal(pid, signal);
+                _processes.Signal(member.Pid, signal);
             }
         }
     }
