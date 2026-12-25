@@ -7,6 +7,7 @@ using Aw.Context.Core.Trust;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Connections;
+using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Secrets;
 
 namespace Aw.Sindri.Host.IndexSources;
@@ -19,7 +20,8 @@ namespace Aw.Sindri.Host.IndexSources;
 /// <param name="pointers">Resolves the profile's pointer, the only token another host gets.</param>
 /// <param name="connectors">Makes the connector.</param>
 /// <param name="readers">Makes the GitHub reader for a host, the private-host switch and the token.</param>
-internal sealed class GitHubRecordFeeds(IConnectionCredentials credentials, ISecretPointers pointers, IGitHubConnectorFactory connectors, Func<string?, bool, string, IGitHubReader> readers) : IExternalRecordFeeds
+/// <param name="origins">Where each profile repo was cloned from; null places by name alone.</param>
+internal sealed class GitHubRecordFeeds(IConnectionCredentials credentials, ISecretPointers pointers, IGitHubConnectorFactory connectors, Func<string?, bool, string, IGitHubReader> readers, IRepoOrigins? origins = null) : IExternalRecordFeeds
 {
     private static readonly SourceId _source = SourceId.From("github");
 
@@ -37,9 +39,8 @@ internal sealed class GitHubRecordFeeds(IConnectionCredentials credentials, ISec
             return [];
         }
 
-        var place = new ProfileRepoMap(github.Repos, repos.Select(static r => r.Name)).Place;
         var window = TimeSpan.FromDays(settings.Index.WindowDays);
-        return [new DeferredRecordFeed(_source, () => Open(github, checkedSettings.Value, window, new ConnectorParts(place, scrubbers, settings.LinearTeams)))];
+        return [new DeferredRecordFeed(_source, () => Open(github, checkedSettings.Value, window, new ConnectorParts(repos, scrubbers, settings.LinearTeams)))];
     }
 
     private Result<RecordFeed> Open(GitHubSource github, GitHubSettings checkedSettings, TimeSpan window, ConnectorParts parts)
@@ -52,9 +53,16 @@ internal sealed class GitHubRecordFeeds(IConnectionCredentials credentials, ISec
                 : $"no token for {github.Host}: set context.sources.github.token in the profile (a connected GitHub account is used for github.com only)");
         }
 
+        var map = new ProfileRepoMap(github.Repos, parts.Repos.Select(static r => r.Name), parts.Repos.ToDictionary(static r => r.Name.Value, r => origins?.Of(r.Path), StringComparer.OrdinalIgnoreCase));
+        // why: with no listed repo placed every record would be dropped and the source would read as synced and empty (issue 6441). An empty profile is the doctor row's to name.
+        if (parts.Repos.Count > 0 && map.Unplaced.Count == github.Repos.Count)
+        {
+            return SindriErrors.IndexNotInProfile.With($"no listed GitHub repo matches a repo of the profile: {string.Join(", ", map.Unplaced)} (fix: sindri repo add <its clone>, or correct context.sources.github.repos)");
+        }
+
         var connector = connectors.Create(checkedSettings, readers(github.Host, github.AllowPrivateHost, token), window);
-        return new ConnectorFeed(_source, connector, parts.Place, parts.Scrubbers, parts.LinearTeams);
+        return new ConnectorFeed(_source, connector, map.Place, parts.Scrubbers, parts.LinearTeams);
     }
 
-    private sealed record ConnectorParts(Func<ConnectorItem, Placement?> Place, Scrubbers Scrubbers, IReadOnlyCollection<string>? LinearTeams);
+    private sealed record ConnectorParts(IReadOnlyList<ContextRepo> Repos, Scrubbers Scrubbers, IReadOnlyCollection<string>? LinearTeams);
 }

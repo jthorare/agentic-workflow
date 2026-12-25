@@ -1,0 +1,40 @@
+namespace Aw.Sindri.Core.Forge;
+
+/// <summary>
+/// Which profile repo a listed GitHub 'owner/name' is (issue 6441): the one cloned from it, else the one that has its name. The clone's folder, and so the profile's name for it,
+/// need not be the GitHub name. The origin's host is not compared, so an ssh host alias still counts.
+/// </summary>
+public static class GitHubPlaces
+{
+    /// <summary>Places each listed repo.</summary>
+    /// <param name="listed">'context.sources.github.repos', each 'owner/name'.</param>
+    /// <param name="repos">Each profile repo's name and the origin of its clone, when it has one.</param>
+    /// <returns>The profile repo of each listed repo that has one.</returns>
+    public static IReadOnlyDictionary<string, string> Match(IEnumerable<string> listed, IReadOnlyDictionary<string, PullRepo?> repos)
+    {
+        ArgumentNullException.ThrowIfNull(listed);
+        ArgumentNullException.ThrowIfNull(repos);
+        var byOrigin = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var byName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, origin) in repos)
+        {
+            _ = byName.TryAdd(name, name);
+            if (origin is not null)
+            {
+                _ = byOrigin.TryAdd($"{origin.Owner}/{origin.Name}", name);
+            }
+        }
+
+        var placed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var gitHub in listed)
+        {
+            var slash = gitHub.IndexOf('/', StringComparison.Ordinal);
+            if (byOrigin.TryGetValue(gitHub, out var repo) || (slash > 0 && byName.TryGetValue(gitHub[(slash + 1)..], out repo)))
+            {
+                placed[gitHub] = repo;
+            }
+        }
+
+        return placed;
+    }
+}
