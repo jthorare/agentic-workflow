@@ -15,72 +15,41 @@ public sealed class LightThemeTokenTests
     private static readonly Lazy<TokenFile> _light = new(static () => TokenFile.Load("Tokens.Light.axaml"));
     private static readonly XDocument _overrides = XDocument.Load(Path.Combine(UiSource.Theme, "FluentOverrides.axaml"));
 
+    private static readonly (string Foreground, double Minimum, string[] Backgrounds)[] _pairs =
+    [
+        ("Ink", TextAa, ["Canvas", "Surface1", "Surface2", "ErrorSoft", "AttentionSoft.Hover", "AttentionSoft.Pressed", "AttentionFill"]),
+        ("InkMuted", TextAa, ["Canvas", "Surface1", "Surface2", "Surface3", "PrimarySoft"]),
+        ("InkSubtle", TextAa, ["Canvas", "Surface1", "Surface2", "Surface3", "PrimarySoft", "ErrorSoft"]),
+        ("PrimaryHover", TextAa, ["Canvas", "PrimarySoft"]),
+        ("PrimaryHover", NonText, ["Surface1", "Surface2", "Surface3"]),
+        ("Primary", NonText, ["Canvas", "Surface1"]),
+        ("OnPrimary", TextAa, ["Primary", "PrimaryHoverFill", "PrimaryPressed", "ErrorFill", "ErrorFillHover", "ErrorFillPressed"]),
+        ("Link", TextAa, ["Surface1", "Surface2", "Surface3"]),
+        ("Error", TextAa, ["Canvas", "Surface1", "Surface2", "ErrorSoft"]),
+        ("Success", TextAa, ["Canvas", "Surface1", "Surface2", "SuccessSoft"]),
+        ("Attention", TextAa, ["Canvas", "Surface1", "Surface2", "AttentionSoft"]),
+        ("Wire", NonText, ["Canvas", "Surface1", "Surface2"]),
+        ("WireHi", NonText, ["Canvas", "Surface1"]),
+        ("RingAnchor", NonText, ["Canvas", "Surface1"]),
+        ("Violet", TextAa, ["VioletSoft", "Surface1", "Surface2"]),
+        ("Outline", NonText, ["Canvas", "Surface1", "Surface2", "Surface3", "Surface4"]),
+    ];
+
     private static TokenFile Light => _light.Value;
 
-    public static TheoryData<string, string, double> LightPairs => new()
+    public static TheoryData<string, string, double> LightPairs()
     {
-        { "Ink", "Canvas", TextAa },
-        { "Ink", "Surface1", TextAa },
-        { "Ink", "Surface2", TextAa },
-        { "InkMuted", "Canvas", TextAa },
-        { "InkMuted", "Surface1", TextAa },
-        { "InkMuted", "Surface2", TextAa },
-        { "InkMuted", "Surface3", TextAa },
-        { "InkMuted", "PrimarySoft", TextAa },
-        { "InkSubtle", "Canvas", TextAa },
-        { "InkSubtle", "Surface1", TextAa },
-        { "InkSubtle", "Surface2", TextAa },
-        { "InkSubtle", "Surface3", TextAa },
-        { "InkSubtle", "PrimarySoft", TextAa },
-        { "InkSubtle", "ErrorSoft", TextAa },
-        { "PrimaryHover", "Canvas", TextAa },
-        { "PrimaryHover", "PrimarySoft", TextAa },
-        { "PrimaryHover", "Surface1", NonText },
-        { "PrimaryHover", "Surface2", NonText },
-        { "PrimaryHover", "Surface3", NonText },
-        { "Primary", "Canvas", NonText },
-        { "Primary", "Surface1", NonText },
-        { "OnPrimary", "Primary", TextAa },
-        { "OnPrimary", "PrimaryHoverFill", TextAa },
-        { "OnPrimary", "PrimaryPressed", TextAa },
-        { "OnPrimary", "ErrorFill", TextAa },
-        { "OnPrimary", "ErrorFillHover", TextAa },
-        { "OnPrimary", "ErrorFillPressed", TextAa },
-        { "Link", "Surface1", TextAa },
-        { "Link", "Surface2", TextAa },
-        { "Link", "Surface3", TextAa },
-        { "Error", "Canvas", TextAa },
-        { "Error", "Surface1", TextAa },
-        { "Error", "Surface2", TextAa },
-        { "Error", "ErrorSoft", TextAa },
-        { "Ink", "ErrorSoft", TextAa },
-        { "Success", "Canvas", TextAa },
-        { "Success", "Surface1", TextAa },
-        { "Success", "Surface2", TextAa },
-        { "Success", "SuccessSoft", TextAa },
-        { "Attention", "Canvas", TextAa },
-        { "Attention", "Surface1", TextAa },
-        { "Attention", "Surface2", TextAa },
-        { "Attention", "AttentionSoft", TextAa },
-        { "Ink", "AttentionSoft.Hover", TextAa },
-        { "Ink", "AttentionSoft.Pressed", TextAa },
-        { "Ink", "AttentionFill", TextAa },
-        { "Wire", "Canvas", NonText },
-        { "Wire", "Surface1", NonText },
-        { "Wire", "Surface2", NonText },
-        { "WireHi", "Canvas", NonText },
-        { "WireHi", "Surface1", NonText },
-        { "RingAnchor", "Canvas", NonText },
-        { "RingAnchor", "Surface1", NonText },
-        { "Violet", "VioletSoft", TextAa },
-        { "Violet", "Surface1", TextAa },
-        { "Violet", "Surface2", TextAa },
-        { "Outline", "Canvas", NonText },
-        { "Outline", "Surface1", NonText },
-        { "Outline", "Surface2", NonText },
-        { "Outline", "Surface3", NonText },
-        { "Outline", "Surface4", NonText },
-    };
+        var data = new TheoryData<string, string, double>();
+        foreach (var (foreground, minimum, backgrounds) in _pairs)
+        {
+            foreach (var background in backgrounds)
+            {
+                data.Add(foreground, background, minimum);
+            }
+        }
+
+        return data;
+    }
 
     [Fact]
     public void Light_tokens_declare_every_colour_brush_and_shadow_from_the_dark_tokens()
