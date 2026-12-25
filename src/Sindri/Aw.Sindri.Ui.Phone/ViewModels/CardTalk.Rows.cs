@@ -16,7 +16,7 @@ internal sealed partial class CardTalk
     private static bool IsPhone(string from) => from.Length == 0 || Is(from, "phone");
 
     private CardWaitingLine Line(CardReplyWaitingView waiting) =>
-        new(waiting.ReplyId, CardLabels.Waits(BoardText.Clean(waiting.Note)), TextOf(waiting), SenderOf(waiting.From), CanTakeBack: true, new PhoneCommand(() => TakeBack(waiting.ReplyId)));
+        new(waiting.ReplyId, CardLabels.Waits(BoardText.Clean(waiting.Note)), TextOf(waiting), SenderOf(waiting.From), IsPhone(waiting.From) || Is(waiting.From, "owner"), new PhoneCommand(() => TakeBack(waiting.ReplyId)));
 
     // why: what Sindri holds is what goes to the agent, so it wins over what this phone remembers
     private string? TextOf(CardReplyWaitingView waiting)

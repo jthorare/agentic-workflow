@@ -187,7 +187,7 @@ public sealed class CardReplyTests : IDisposable
 
     [Theory]
     [InlineData("drain_unverified")]
-    [InlineData("reply_not_active")]
+    [InlineData("reply_not_active: that send already ended")]
     public async Task A_refused_release_reads_as_a_sentence(string detail)
     {
         Says(Uncertain(Pending));
@@ -200,6 +200,32 @@ public sealed class CardReplyTests : IDisposable
         Assert.NotNull(_talk.Note);
         Assert.DoesNotContain('_', _talk.Note);
         Assert.True(_talk.CanRelease);
+    }
+
+    [Theory]
+    [InlineData("reply_not_active: no send with that id", "This reply was not released.")]
+    [InlineData("reply_not_active: that send already ended", "Nothing to release: Sindri already knows what became of this reply.")]
+    public async Task A_release_that_finds_nothing_says_only_what_Sindri_said(string detail, string words)
+    {
+        Says(Uncertain(Pending));
+        await _talk.Read();
+        _sindri.On(Release, $$"""{"title":"SND-CLI-003","detail":"{{detail}}"}""", HttpStatusCode.BadRequest);
+
+        await _talk.AskRelease.Run();
+        await _talk.Release.Run();
+
+        Assert.Equal(words, _talk.Note);
+    }
+
+    [Fact]
+    public async Task A_message_that_waits_ahead_is_said_in_words()
+    {
+        _sindri.On(Reply, """{"title":"SND-CLI-003","detail":"queue_first: an earlier message still waits for this agent; nothing was sent (fix: take it back, or send again later)"}""", HttpStatusCode.BadRequest);
+        await Type("Ship it");
+
+        await _talk.Send.Run();
+
+        Assert.Equal(("Ship it", "Nothing was sent, because an earlier message still waits for this agent. Send yours after it."), (_talk.Draft, _talk.Note));
     }
 
     [Fact]

@@ -179,7 +179,7 @@ public sealed class CardPageTests : IDisposable
         try
         {
             _sindri.On("GET /sindri/board-cards/card_1", """{"card":{"version":1},"replies":[],"reply":{"availability":"unavailable","waiting":[{"replyId":"a","note":"Waiting.","text":"Rebase on main first","from":"owner"}]}}""");
-            _sindri.On("POST /sindri/agents/wake/cancel", """{"requestId":"a","outcome":"cancelled"}""");
+            _sindri.On("POST /sindri/agents/wake/cancel", """{"requestId":"a","card":"card_1","outcome":"cancelled","text":"Rebase on main first"}""");
             var window = await Show(width);
             Tap(Rows(window)[0]);
             await _tab.Reading;

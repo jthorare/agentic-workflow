@@ -81,13 +81,13 @@ public sealed class CardReplyTakeBackTests : IDisposable
     {
         await Waiting("go on\nand then push");
         _talk.Draft = typed;
-        Answers("cancelled");
+        Answers("cancelled", "go on\nand then push");
 
         await TakeBack();
 
         using var body = JsonDocument.Parse(_sindri.Sent[^1]);
         Assert.Equal(IdOf(0), body.RootElement.GetProperty("requestId").GetString());
-        Assert.Equal((box, beside, CardLabels.TookBack, CardLabels.Earlier), (_talk.Draft, _talk.Kept, _talk.Note, _talk.KeptHead));
+        Assert.Equal((box, beside, CardLabels.TookBack), (_talk.Draft, _talk.Kept, _talk.Note));
         Assert.Empty(_talk.Waiting);
         Assert.True(_talk.ShowsBox);
     }
@@ -111,16 +111,32 @@ public sealed class CardReplyTakeBackTests : IDisposable
         Assert.Equal(CardLabels.TookBack, _talk.Note);
     }
 
-    // why: what Sindri stored is what would have gone to the agent, so it wins over what this phone remembers
+    // why: Sindri stores a text redacted, so its copy would send the redacted words the second time
     [Fact]
-    public async Task A_text_of_this_phone_comes_back_as_Sindri_stored_it()
+    public async Task A_text_of_this_phone_comes_back_as_it_was_typed()
     {
         await Waiting("go on with token abc");
-        _sindri.On(Cancel, """{"requestId":"a","card":"card_1","outcome":"cancelled","text":"go on with token [redacted]"}""");
+        Answers("cancelled", "go on with token [redacted]");
 
         await TakeBack();
 
-        Assert.Equal("go on with token [redacted]", _talk.Draft);
+        Assert.Equal(("go on with token abc", null), (_talk.Draft, _talk.Kept));
+    }
+
+    // why: docs/teams/linux/seams.md, "Take back" shows only on rows of the owner and the phone
+    [Theory]
+    [InlineData("phone", true)]
+    [InlineData("", true)]
+    [InlineData("owner", true)]
+    [InlineData("session:claude-code/a", false)]
+    [InlineData("workflow:run_1", false)]
+    public async Task Only_a_row_of_the_owner_or_the_phone_can_be_taken_back(string from, bool shown)
+    {
+        Says(Waits("a", "rebase first", from));
+
+        await _talk.Read();
+
+        Assert.Equal(shown, Assert.Single(_talk.Waiting).CanTakeBack);
     }
 
     // The two refusals of SqliteCardWakes.Cancel, with Sindri's own sentences.
@@ -165,20 +181,19 @@ public sealed class CardReplyTakeBackTests : IDisposable
     }
 
     [Theory]
-    [InlineData("phone", CardLabels.Earlier)]
-    [InlineData("owner", CardLabels.Earlier)]
-    [InlineData("session:x", CardLabels.Foreign)]
-    public async Task A_short_text_this_phone_does_not_hold_is_offered_beside_the_box(string from, string head)
+    [InlineData("phone")]
+    [InlineData("owner")]
+    public async Task A_short_text_this_phone_does_not_hold_is_offered_beside_the_box(string from)
     {
         Says(Waits("a", "rebase first", from));
         await _talk.Read();
-        Answers("cancelled");
+        Answers("cancelled", "rebase first");
         Says(Ready);
 
         Assert.True(_talk.Waiting[0].CanTakeBack);
         await TakeBack();
 
-        Assert.Equal((string.Empty, "rebase first", head), (_talk.Draft, _talk.Kept, _talk.KeptHead));
+        Assert.Equal((string.Empty, "rebase first"), (_talk.Draft, _talk.Kept));
     }
 
     [Fact]
@@ -294,9 +309,9 @@ public sealed class CardReplyTakeBackTests : IDisposable
     }
 
     [Fact]
-    public async Task A_short_text_of_somebody_else_stays_when_its_row_goes()
+    public async Task A_short_text_of_the_computer_stays_when_its_row_goes()
     {
-        Says(Waits("a", "rebase first", "session:x"));
+        Says(Waits("a", "rebase first", "owner"));
         await _talk.Read();
         Refuses("SND-WAKE-013");
         Says(Ready);
@@ -305,7 +320,7 @@ public sealed class CardReplyTakeBackTests : IDisposable
         _clock.Advance(TimeSpan.FromSeconds(15));
         await _talk.Read();
 
-        Assert.Equal((string.Empty, "rebase first", CardLabels.Foreign), (_talk.Draft, _talk.Kept, _talk.KeptHead));
+        Assert.Equal((string.Empty, "rebase first"), (_talk.Draft, _talk.Kept));
         Assert.Empty(_talk.Waiting);
     }
 
@@ -501,7 +516,12 @@ public sealed class CardReplyTakeBackTests : IDisposable
 
     private void Says(string reply, params string[] replies) => _sindri.On(Detail, $$"""{"card":{"version":7},"replies":[{{string.Join(',', replies)}}],"reply":{{reply}}}""");
 
-    private void Answers(string outcome) => _sindri.On(Cancel, $$"""{"requestId":"x","outcome":"{{outcome}}"}""");
+    // Sindri tells the stored text with "cancelled" only.
+    private void Answers(string outcome, string text = "go on")
+    {
+        var stored = outcome == "cancelled" ? $",\"text\":{JsonSerializer.Serialize(text)}" : string.Empty;
+        _sindri.On(Cancel, $$"""{"requestId":"x","card":"card_1","outcome":"{{outcome}}"{{stored}}}""");
+    }
 
     private void Refuses(string code) => _sindri.On(Cancel, $$"""{"title":"{{code}}","detail":"refused"}""", HttpStatusCode.Conflict);
 

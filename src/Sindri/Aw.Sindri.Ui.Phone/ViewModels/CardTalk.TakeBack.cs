@@ -111,7 +111,7 @@ internal sealed partial class CardTalk
         }
         else if (entry is { Text.Length: > 0 })
         {
-            Offer(entry, entry.Text);
+            Offer(entry.Text);
             _unsaid[id] = CardReplyLine.Clean(entry.Text);
         }
 
@@ -169,12 +169,12 @@ internal sealed partial class CardTalk
         Forget(id);
         if (own is not null)
         {
-            // why: what Sindri stored is what would have gone to the agent, so it wins over what this phone remembers
-            GiveBack(whole is { Length: > 0 } ? whole : own, id);
+            // why: Sindri stores a text redacted, so its copy stands in only for a text this phone doesn't have
+            GiveBack(own, id);
         }
         else
         {
-            Offer(entry, whole is { Length: > 0 } ? whole : entry.Text);
+            Offer(whole is { Length: > 0 } ? whole : entry.Text);
         }
 
         Note = CardLabels.TookBack;

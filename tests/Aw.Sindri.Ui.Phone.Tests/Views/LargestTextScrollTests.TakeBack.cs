@@ -16,7 +16,7 @@ namespace Aw.Sindri.Ui.Phone.Tests.Views;
 /// <summary>A card's replies on the phone (issue 6633): the answer to "Take back" comes into view, and the reply box says what it is for.</summary>
 public sealed partial class LargestTextScrollTests
 {
-    // Every waiting reply has the button now, so the tests name the one they tap: the short reply of the fixture.
+    // The fixture has two rows with the button, so the tests name the one they tap: the short one.
     private const string Short = "Take back: Rebase on main first";
 
     [Theory]
