@@ -5,6 +5,9 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <summary>Retains every unresolved reply until Sindri reports its fate, even when another text is sent in between.</summary>
 internal sealed class CardReplyTry
 {
+    /// <summary>The outcomes this phone knows beyond the first ones: a reply may wait for its agent.</summary>
+    internal static readonly IReadOnlyList<string> Accepts = ["queued"];
+
     private readonly Dictionary<string, (string Text, string Target)> _pending = new(StringComparer.Ordinal);
     private string? _latest;
     private bool _retry;
@@ -21,6 +24,11 @@ internal sealed class CardReplyTry
         _pending[_latest] = (text, target);
         return _latest;
     }
+
+    /// <summary>The text that went under an id that still awaits a verdict.</summary>
+    /// <param name="id">The id.</param>
+    /// <returns>The text, or null.</returns>
+    internal string? Text(string id) => _pending.TryGetValue(id, out var sent) ? sent.Text : null;
 
     /// <summary>Whether the reply still awaits a verdict.</summary>
     /// <param name="id">The id.</param>
@@ -46,19 +54,27 @@ internal sealed class CardReplyTry
     /// <param name="read">The read.</param>
     /// <param name="draft">What stands in the box.</param>
     /// <returns>The text that arrived when it is the latest send or stands in the box again, or null.</returns>
+    internal string? Arrived(CardReplyDetailView read, string draft) => Retire((read.Replies ?? []).Select(static r => r.ReplyId), draft);
+
+    /// <summary>Retires the replies that Sindri holds for the agent. It has them, so the same text is a new reply from now on.</summary>
+    /// <param name="held">What the read lists as waiting.</param>
+    /// <param name="draft">What stands in the box.</param>
+    /// <returns>The text it holds when it is the latest send or stands in the box again, or null.</returns>
+    internal string? Waits(IReadOnlyList<CardReplyWaitingView> held, string draft) => Retire(held.Select(static w => w.ReplyId), draft);
+
     // why: an older lost text can be typed again, and once its id is gone the next tap would send it a second time
-    internal string? Arrived(CardReplyDetailView read, string draft)
+    private string? Retire(IEnumerable<string> ids, string draft)
     {
-        string? arrived = null;
-        foreach (var reply in read.Replies ?? [])
+        string? found = null;
+        foreach (var id in ids)
         {
-            if (_pending.Remove(reply.ReplyId, out var sent)
-                && (string.Equals(reply.ReplyId, _latest, StringComparison.Ordinal) || string.Equals(sent.Text, draft, StringComparison.Ordinal)))
+            if (_pending.Remove(id, out var sent)
+                && (string.Equals(id, _latest, StringComparison.Ordinal) || string.Equals(sent.Text, draft, StringComparison.Ordinal)))
             {
-                arrived = string.Equals(arrived, draft, StringComparison.Ordinal) ? arrived : sent.Text;
+                found = string.Equals(found, draft, StringComparison.Ordinal) ? found : sent.Text;
             }
         }
 
-        return arrived;
+        return found;
     }
 }

@@ -32,13 +32,7 @@ internal static partial class Labels
     internal const string SetupLeadDone = "Sindri is set up";
 
     /// <summary>The one line under the lead (hidden once setup is finished).</summary>
-    internal const string SetupSubline = "Five steps. Sindri does most of them for you; you decide the ones that give it access.";
-
-    /// <summary>The line that says what the person already ran.</summary>
-    internal const string SetupRunLine = "You've run";
-
-    /// <summary>The command that line names.</summary>
-    internal const string SetupRunCommand = "./setup.sh --with-sindri";
+    internal const string SetupSubline = "Sindri does most of the steps for you; you decide the ones that give it access.";
 
     /// <summary>Home's one line while any step is open.</summary>
     internal const string SetupHomeLine = "Finish setting up Sindri";
@@ -131,8 +125,7 @@ internal static partial class Labels
         (_, "done" or "skipped") when !string.IsNullOrEmpty(detail) => detail,
         ("repo", "todo" or "needs-you") => "Sindri works inside a repository you choose. Pick its top folder.",
         ("profile", "todo") when waiting => "Waits for a repository.",
-        ("profile", "needs-you") => "Your settings changed. Sindri works only inside what you approve here.",
-        ("profile", "done") => "Sindri works only inside what you approved.",
+        ("profile", "done") => "Your settings are saved.",
         ("mcp", "todo") when waiting => "Waits for your settings.",
         ("mcp", "running") => "Sindri is adding itself to this repository for Claude Code, Codex and Cursor.",
         ("mcp", "done") => "Claude Code, Codex and Cursor can reach Sindri in this repository.",

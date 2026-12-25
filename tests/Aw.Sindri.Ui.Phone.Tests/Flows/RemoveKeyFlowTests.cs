@@ -1,3 +1,4 @@
+using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Tests.Support;
@@ -139,6 +140,27 @@ public sealed class RemoveKeyFlowTests
         Assert.True(remove.LeavesKey);
         Assert.Contains(nameof(remove.LeavesKey), told, StringComparer.Ordinal);
         return Task.CompletedTask;
+    });
+
+    // why: the computer whose key is being removed isn't up, and a pick closes a first one that isn't (issue 6310)
+    [Fact]
+    public void Picking_another_computer_does_not_stop_the_removal() => _rig.Run(async () =>
+    {
+        await _rig.Known(PhoneRig.Studio);
+        await _rig.Known(PhoneRig.Work);
+        var session = _rig.App.Session;
+        session.Pick(PhoneRig.Studio);
+        _rig.Gate.PauseAt(FakeStep.Open, once: true);
+        var removing = session.RemoveKey(PhoneRig.Studio);
+        await _rig.Gate.Reached(FakeStep.Open);
+
+        session.Pick(PhoneRig.Work);
+        await session.Connect();
+        _rig.Gate.Release(FakeStep.Open);
+
+        Assert.Null(await removing.WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, TestContext.Current.CancellationToken));
+        Assert.DoesNotContain("sindri-phone:studio", _rig.Machine.AuthorizedKeys, StringComparison.Ordinal);
+        Assert.Equal(LinkPhase.Connected, session.StateOf(PhoneRig.Work.Id).Phase);
     });
 
     private void Stays(RemoveComputerViewModel remove, string why)
