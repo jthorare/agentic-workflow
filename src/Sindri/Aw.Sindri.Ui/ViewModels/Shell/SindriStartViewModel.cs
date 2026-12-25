@@ -12,7 +12,8 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 /// <param name="starter">Starts the program; null when the head has none.</param>
 /// <param name="clock">The clock for the wait.</param>
 /// <param name="log">The app's log; none when null.</param>
-internal sealed class SindriStartViewModel(ISindriStarter? starter, TimeProvider clock, ILogger? log = null) : ObservableObject
+/// <param name="clipboard">Where Copy puts the command that ends a stuck Sindri; no Copy button when null.</param>
+internal sealed partial class SindriStartViewModel(ISindriStarter? starter, TimeProvider clock, ILogger? log = null, IClipboard? clipboard = null) : ObservableObject
 {
     /// <summary>How long the app waits for Sindri to answer after a start.</summary>
     internal static readonly TimeSpan Wait = TimeSpan.FromSeconds(30);
@@ -128,6 +129,11 @@ internal sealed class SindriStartViewModel(ISindriStarter? starter, TimeProvider
         }
 
         _begun = true;
+        if (StillStuck())
+        {
+            return;   // a start now would only be refused by the old one's lease
+        }
+
         if (!_watching)
         {
             // The program's exit arrives on a pool thread: take the UI context now, on the UI thread, to answer on it.
@@ -153,10 +159,7 @@ internal sealed class SindriStartViewModel(ISindriStarter? starter, TimeProvider
             return;
         }
 
-        _since = clock.GetTimestamp();
-        Show(StartStage.Starting, Labels.StartingSindri, Labels.WaitingFor(0), string.Empty);
-        _ = Count(attempt);
-        _ = Expire(attempt);
+        Await(attempt);
     }
 
     // Home keeps its own sentence (what Home loads); any other page is named.
@@ -165,6 +168,13 @@ internal sealed class SindriStartViewModel(ISindriStarter? starter, TimeProvider
     /// <summary>Sindri answered or the page left: back to the plain page.</summary>
     public void Reset()
     {
+        if (IsRestarting)
+        {
+            return;   // the serve that was told to stop may still answer
+        }
+
+        RestartProblem = string.Empty;
+        ClearStuck();
         _attempt++;
         starter?.Release();
         if (Stage != StartStage.Idle)
@@ -202,49 +212,6 @@ internal sealed class SindriStartViewModel(ISindriStarter? starter, TimeProvider
         }
 
         Ended(_attempt, e.ExitCode);
-    }
-
-    // Waits Wait; if no Reset or newer start came, says why nothing answered.
-    private async Task Expire(int attempt)
-    {
-        try
-        {
-            await Task.Delay(Wait, clock).ConfigureAwait(true);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        SindriStartLog.WaitEnded(_log, attempt, _attempt, Stage);
-        Ended(attempt);
-    }
-
-    // Moves the details line every second (#3663), until the state or the start it counts changes.
-    private async Task Count(int attempt)
-    {
-        while (true)
-        {
-            await Task.Delay(TimeSpan.FromSeconds(1), clock).ConfigureAwait(true);
-            if (attempt != _attempt || Stage != StartStage.Starting)
-            {
-                return;
-            }
-
-            Seconds = (int)clock.GetElapsedTime(_since).TotalSeconds;
-            Details = Labels.WaitingFor(Seconds.Value);
-            OnChanged(nameof(Seconds));
-        }
-    }
-
-    // Another start holds the lease: it gets the same wait, then the page says so and offers Retry.
-    private async Task ExpireOther(int attempt)
-    {
-        await Task.Delay(Wait, clock).ConfigureAwait(true);
-        if (attempt == _attempt && starter is not null && Stage == StartStage.AlreadyStarting)
-        {
-            Show(StartStage.DidntStart, Labels.OtherStartDidntAnswer, Labels.StartDetails(starter.LogPath), Labels.Retry);
-        }
     }
 
     // The wait is over for this attempt (the 30 s ran out or the program ended): nothing answered, so say why. A later call for a start that already ended does nothing.

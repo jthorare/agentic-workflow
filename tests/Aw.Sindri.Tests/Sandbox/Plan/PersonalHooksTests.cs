@@ -49,13 +49,11 @@ public sealed class PersonalHooksTests
     [Theory, Trait("Lane", "unit")]
     [InlineData("2")]
     [InlineData("127")]
-    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public async Task A_personal_hook_that_is_there_keeps_its_own_exit_code(string code)
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "needs /bin/sh");
         var guard = Path.Combine(Path.GetTempPath(), "aw-guard-" + RealTime.NewGuid().ToString("N") + ".sh");
-        await File.WriteAllTextAsync(guard, $"#!/bin/sh\nexit {code}\n", TestContext.Current.CancellationToken);
-        File.SetUnixFileMode(guard, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        _ = ExecutableScript.Write(guard, $"exit {code}\n");
         try
         {
             var command = CommandAfterFiltering(guard, "PreToolUse");

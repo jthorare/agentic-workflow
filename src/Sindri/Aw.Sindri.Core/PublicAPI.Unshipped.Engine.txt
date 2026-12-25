@@ -186,6 +186,7 @@ Aw.Sindri.Core.Launches.ILaunchFiles.MarkReminded(Aw.Sindri.Core.Launch.LaunchId
 Aw.Sindri.Core.Launch.IOpenTerminalPane.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.init -> void
+static readonly Aw.Sindri.Core.SindriErrors.AgentPaneUnknown -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Boards.IGitHubIssueBodyReader
 Aw.Sindri.Core.Boards.IGitHubIssueBodyReader.Body(Aw.Sindri.Core.Boards.BoardIssueRef! issue, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Boards.IssueBodyRead!>
 Aw.Sindri.Core.Boards.IssueBodyRead

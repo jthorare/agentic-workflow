@@ -575,6 +575,10 @@ public sealed class ShellWindowTests : IDisposable
         {
         }
 
+        public DateTimeOffset? StartedAt(int pid) => null;
+
+        public bool IsRunning(int pid, DateTimeOffset? startedAt) => false;
+
         public string? LastError() => null;
 
         public Result<SindriStartOutcome> Start() => SindriStartOutcome.Started;
@@ -770,7 +774,7 @@ public sealed class ShellWindowTests : IDisposable
         Assert.True(Visible(window, "UnreadableBanner"));
         Assert.True(Visible(window, "Pages"));
         Assert.Contains("SND-UI-003", Text(window, "UnreadableText"), StringComparison.Ordinal);
-        Assert.Equal("sindri doctor", Text(window, "DoctorFixText"));
+        Assert.Equal(Labels.RestartSindri, AutomationProperties.GetName(Named<Button>(window, "UnreadableRestart")));
         Frame(window, "unreadable");
     });
 
@@ -1648,7 +1652,7 @@ public sealed class ShellWindowTests : IDisposable
             Assert.True(banner.IsEffectivelyVisible, "the not-responding banner is hidden");
             AllInside(window, banner, state, scale);
             var words = banner.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && t.Text is { Length: > 1 }).Select(t => t.Text);
-            Assert.Equal(Labels.NotResponding, string.Join(' ', words));
+            Assert.Equal($"{Labels.NotResponding} {Labels.Refresh}", string.Join(' ', words));
             Assert.Equal(Labels.NotResponding, AutomationProperties.GetName(banner));
         }
     }

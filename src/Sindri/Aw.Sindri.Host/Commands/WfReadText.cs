@@ -60,12 +60,16 @@ internal static class WfReadText
         return text.ToString();
     }
 
-    internal static string Runs(ListWorkflowRunsResponse answer)
+    /// <summary>The runs, a line each, or a sentence when there are none.</summary>
+    /// <param name="answer">The route's answer.</param>
+    /// <param name="filter">The filter flags as typed ('--status failed'), or empty when none was set.</param>
+    /// <returns>The text to print.</returns>
+    internal static string Runs(ListWorkflowRunsResponse answer, string filter)
     {
         ArgumentNullException.ThrowIfNull(answer);
         if (answer.Runs.Count == 0)
         {
-            return $"No runs of {answer.Slug.Value} yet.\n";
+            return filter.Length == 0 ? $"No runs of {answer.Slug.Value} yet.\n" : $"No runs of {answer.Slug.Value} match {filter}.\n";
         }
 
         var text = new StringBuilder();

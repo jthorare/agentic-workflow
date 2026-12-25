@@ -42,4 +42,8 @@ internal sealed partial class ShellViewModel
                 break;
         }
     }
+
+    /// <summary>Restart Sindri in the Unreadable banner: ask the running one to stop, then start the installed build.</summary>
+    /// <returns>A task that ends when the restart was started or refused.</returns>
+    internal Task RestartSindri() => Health.ApiUrl() is { } url ? Start.Restart(() => _api.RestartSindri(url, CancellationToken.None)) : Task.CompletedTask;
 }
