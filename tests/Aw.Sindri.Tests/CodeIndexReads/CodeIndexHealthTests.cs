@@ -28,6 +28,17 @@ public sealed class CodeIndexHealthTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_code_index_that_is_off_adds_no_row_even_for_a_damaged_index_gh6561()
+    {
+        var index = new FakeCodeIndex().WithDamaged(RepoName.From("demo"));
+        var approved = Approved();
+
+        var problems = await Health(index, new FakeRepoHeads()).Problems(approved with { Profile = approved.Profile with { Index = new IndexSettings(Code: new CodeSettings(Enabled: false)) } }, Token);
+
+        Assert.Empty(problems);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Nothing_approved_adds_no_row()
     {
         var problems = await Health(new FakeCodeIndex(), new FakeRepoHeads()).Problems(approved: null, Token);

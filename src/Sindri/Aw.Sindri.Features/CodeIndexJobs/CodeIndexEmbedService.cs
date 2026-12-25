@@ -42,6 +42,13 @@ internal sealed partial class CodeIndexEmbedService(CodeIndexJobScopes scopes, I
     public async ValueTask<Result<ScheduledResult>> Run(ScheduledRun run, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);
+        return await scopes.Off(cancellationToken).ConfigureAwait(false)
+            ? CodeIndexOff.Run(run, ServiceId)
+            : await Embed(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<ScheduledResult>> Embed(CancellationToken cancellationToken)
+    {
         var scope = await scopes.Current(cancellationToken).ConfigureAwait(false);
         if (scope.IsError || scope.Value.Repos.Count == 0)
         {

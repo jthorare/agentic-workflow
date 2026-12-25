@@ -22,6 +22,7 @@ public static partial class ProfileDiff
 
     private static IEnumerable<(string Key, string Value)> IndexLayers(string prefix, IndexSettings index) =>
         Present(
+            ($"{prefix}.code.enabled", index.Code?.Enabled?.ToString()),
             ($"{prefix}.embeddings.enabled", index.Embeddings?.Enabled?.ToString()),
             ($"{prefix}.embeddings.url", index.Embeddings?.Url),
             ($"{prefix}.embeddings.model", index.Embeddings?.Model),
