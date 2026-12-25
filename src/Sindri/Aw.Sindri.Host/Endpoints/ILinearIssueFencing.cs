@@ -56,7 +56,17 @@ internal interface ILinearIssueFencing
     /// <returns>The JSON answer with the name and description fenced.</returns>
     public IResult Project(LinearProjectWriteView project);
 
-    /// <summary>A session's project edit as it goes on: a new name or description that holds the fence is refused. Its opened values are hashes, so nothing is taken out of a fence.</summary>
+    /// <summary>A session's new project as it goes on: a name or description that holds the fence of an issue read or of a project read is refused.</summary>
+    /// <param name="request">The create as the session sent it.</param>
+    /// <returns>The create unchanged, or SND-CLI-003.</returns>
+    public Result<CreateLinearProjectRequest> Sent(CreateLinearProjectRequest request);
+
+    /// <summary>A posted project update as a session reads it.</summary>
+    /// <param name="update">The update's answer.</param>
+    /// <returns>The JSON answer with the update's text fenced.</returns>
+    public IResult Updated(PostLinearProjectUpdateResponse update);
+
+    /// <summary>A session's project edit as it goes on: a new name or description that holds the fence of an issue read or of a project read is refused. Its opened values are hashes, so nothing is taken out of a fence.</summary>
     /// <param name="body">The edit as the session sent it.</param>
     /// <returns>The edit unchanged, or SND-CLI-003.</returns>
     public Result<ChangeLinearProjectBody> Sent(ChangeLinearProjectBody body);
