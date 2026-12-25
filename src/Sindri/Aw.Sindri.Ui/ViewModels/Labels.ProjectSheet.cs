@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Aw.Sindri.Ui.ViewModels;
 
 /// <summary>The app's own copy (<see cref="Labels"/>, continued): a project card's sheet (projects page spec §3.2). Never a served sentence.</summary>
@@ -80,6 +82,12 @@ internal static partial class Labels
 
     /// <summary>The repos heading.</summary>
     internal const string ProjectReposHeading = "Repos";
+
+    /// <summary>The open PRs heading in a project's sheet (#2971).</summary>
+    internal const string ProjectOpenPrsHeading = "Open PRs";
+
+    /// <summary>"5/12 items done" in a project's sheet (#2971).</summary>
+    internal static string ProjectItemsDone(int done, int total) => string.Create(CultureInfo.InvariantCulture, $"{done}/{total} items done");
 
     /// <summary>The state line's mark for a state the owner set.</summary>
     internal const string ProjectSetByYou = "set by you";
