@@ -88,7 +88,7 @@ internal sealed partial class ProjectSheetViewModel
         }
 
         CanOpenIssues = IssuesText is not null && !card.Counting && (ProjectCardView.LinearProjectId(card.Id) is not null || LinearLink() is not null);
-        CanOpenPrs = PrsText is not null && (OpenPrGroups.Count > 0 || Repos.Count(r => r.CanOpen) == 1);   // several repos hold the count between them
+        CanOpenPrs = PrsText is not null && (OpenPrGroups.Count > 0 || Repos.Where(r => r.CanOpen).Take(2).Count() == 1);   // several repos hold the count between them
     }
 
     private void ClearCounts()
