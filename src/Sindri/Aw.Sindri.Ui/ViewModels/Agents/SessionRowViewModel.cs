@@ -85,9 +85,6 @@ internal sealed class SessionRowViewModel : ObservableObject, ISessionRef
     /// <summary>True when every column shows.</summary>
     public bool IsWide => !IsCompact;
 
-    /// <summary>True in the narrow list beside an open terminal: the row is its glyph, its name and its status word (#6566).</summary>
-    public bool IsNarrow { get; private set => Set(ref field, value); }
-
     /// <summary>True when the row has something for the Repository column.</summary>
     internal bool HasRepoValue => !string.Equals(RepoText, Labels.EmptyCell, StringComparison.Ordinal);
 
@@ -114,10 +111,9 @@ internal sealed class SessionRowViewModel : ObservableObject, ISessionRef
 
     /// <summary>Sets the row's layout for the page's width.</summary>
     /// <param name="compact">True under the width where only three columns stay.</param>
-    /// <param name="narrow">True in the narrow list beside an open terminal.</param>
-    internal void SetCompact(bool compact, bool narrow)
+    internal void SetCompact(bool compact)
     {
-        (IsCompact, IsNarrow) = (compact, narrow);
+        IsCompact = compact;
         OnChanged(nameof(IsWide));
     }
 

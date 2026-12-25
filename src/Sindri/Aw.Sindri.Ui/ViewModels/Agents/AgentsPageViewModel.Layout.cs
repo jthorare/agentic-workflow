@@ -9,9 +9,6 @@ internal sealed partial class AgentsPageViewModel
     /// <summary>True when every column shows.</summary>
     public bool IsWide => !IsCompact;
 
-    /// <summary>True while the list is the narrow column beside an open terminal: a row is its glyph, its name and its status word (#6566).</summary>
-    public bool IsNarrow { get; private set => Set(ref field, value); }
-
     /// <summary>True when the Repository column shows: the page is wide and some row has a repository.</summary>
     public bool ShowsRepo { get; private set => Set(ref field, value); }
 
@@ -35,27 +32,21 @@ internal sealed partial class AgentsPageViewModel
     /// <returns>Null when the ref is not a recently ended session; empty when it has no resume command; else the command.</returns>
     internal string? ResumeOf(string reference) => _ended.TryGetValue(reference, out var ended) ? ended.ResumeCommand : null;
 
-    /// <summary>The list's width changed: under 640 px the table keeps three columns, and under 480 px (beside a terminal) a row keeps its glyph, name and status word.</summary>
-    /// <param name="width">The list's width in px.</param>
+    /// <summary>The page's width changed: under 640 px the table keeps three columns.</summary>
+    /// <param name="width">The page's width in px.</param>
     internal void Resize(double width)
     {
-        var (compact, narrow) = (width < Labels.AgentsWideFrom, width < Labels.AgentsNarrowUnder);
-        if (compact == IsCompact && narrow == IsNarrow)
+        var compact = width < Labels.AgentsWideFrom;
+        if (compact == IsCompact)
         {
             return;
         }
 
-        (IsCompact, IsNarrow) = (compact, narrow);
+        IsCompact = compact;
         OnChanged(nameof(IsWide));
-        OnChanged(nameof(HasColumns));
         foreach (var row in _rows.Values)
         {
-            row.SetCompact(compact, narrow);
-        }
-
-        foreach (var ended in _ended.Values)
-        {
-            ended.IsNarrow = narrow;
+            row.SetCompact(compact);
         }
 
         RefreshColumns(_columnRows);   // the rows the table shows, not every row: a filter that leaves only no-repo rows must keep Repository dropped

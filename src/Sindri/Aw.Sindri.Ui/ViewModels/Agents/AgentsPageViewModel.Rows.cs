@@ -26,7 +26,7 @@ internal sealed partial class AgentsPageViewModel
         }
 
         var row = new SessionRowViewModel(served, catalog.Row("FocusSession"), Clipboard, _clock);
-        row.SetCompact(IsCompact, IsNarrow);   // a row that arrives after the page narrowed is narrow too
+        row.SetCompact(IsCompact);   // a row that arrives after the page narrowed is narrow too
         _rows[served.Ref] = row;
         return row;
     }
@@ -41,7 +41,7 @@ internal sealed partial class AgentsPageViewModel
                 return kept;
             }
 
-            return _ended[e.Session.Ref] = new EndedSessionViewModel(e, Clipboard, _clock) { IsNarrow = IsNarrow };
+            return _ended[e.Session.Ref] = new EndedSessionViewModel(e, Clipboard, _clock);
         }).ToList();
         foreach (var gone in _ended.Keys.Where(k => shown.TrueForAll(s => !string.Equals(s.Ref, k, StringComparison.Ordinal))).ToList())
         {

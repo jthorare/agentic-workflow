@@ -56,9 +56,6 @@ internal sealed class EndedSessionViewModel : ObservableObject
     /// <summary>True when the row is where the keys act.</summary>
     public bool IsSelected { get; set => Set(ref field, value); }
 
-    /// <summary>True in the narrow list beside an open terminal: the row is its name, when it ended and Copy (#6566).</summary>
-    public bool IsNarrow { get; set => Set(ref field, value); }
-
     /// <summary>Takes a newer serving of the same ended session.</summary>
     /// <param name="ended">The entry as served.</param>
     internal void Update(EndedSessionView ended)
