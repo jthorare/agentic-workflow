@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
@@ -144,7 +145,7 @@ public sealed class LinearWorkOnceViewTests : FrameHost
         for (var n = 1; n <= more; n++)
         {
             var row = last.DeepClone();
-            row["key"] = $"ENG-{100 + n}";
+            row["key"] = string.Create(CultureInfo.InvariantCulture, $"ENG-{100 + n}");
             row["record"] = $"linear:issue/00000000-0000-4000-8000-{n:x12}";
             rows.Add(row);
         }
