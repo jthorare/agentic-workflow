@@ -216,6 +216,20 @@
           <ToggleSwitch x:Name="HomeAsRowsSwitch" Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding HomeAsRows, Mode=TwoWay}"
                         AutomationProperties.Name="{Binding HomeAsRowsLabel}" />
         </Grid>
+
+        <!-- First tour (#6111): replay the five-step walkthrough of the app from Settings. -->
+        <StackPanel x:Name="FirstTourRow" IsVisible="{Binding HasTour}" Spacing="{StaticResource Space.MD}">
+          <Border Height="1" Background="{DynamicResource Brush.Hairline}" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.MD}">
+            <StackPanel VerticalAlignment="Center" Spacing="{StaticResource Space.XXS}">
+              <TextBlock x:Name="FirstTourText" Classes="body-strong" Text="{Binding FirstTourLabel}" AutomationProperties.Name="{Binding FirstTourLabel}" />
+              <TextBlock x:Name="FirstTourNoteText" Classes="caption" Foreground="{DynamicResource Brush.InkSubtle}" Text="{Binding FirstTourNote}" TextWrapping="Wrap"
+                         AutomationProperties.Name="{Binding FirstTourNote}" />
+            </StackPanel>
+            <Button x:Name="StartTourButton" Grid.Column="1" Classes="plain" VerticalAlignment="Center" Content="{Binding StartTourLabel}" Click="OnStartTour"
+                    AutomationProperties.Name="{Binding StartTourLabel}" />
+          </Grid>
+        </StackPanel>
       </StackPanel>
     </Border>
   </StackPanel>

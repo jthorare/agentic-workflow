@@ -93,6 +93,24 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// <summary>The banner switch, in the "This app" card; null when this host has none.</summary>
     public BannerSwitchViewModel? Banners { get; init; }
 
+    /// <summary>Opens or replays the first-run tour (#6111); null when this host has none.</summary>
+    internal Action? StartTour { get; init; }
+
+    /// <summary>True when the "This app" card offers the first-run tour button.</summary>
+    public bool HasTour => StartTour is not null;
+
+    /// <summary>The first-tour row heading.</summary>
+    public string FirstTourLabel { get; } = Labels.TourSettingsHeading;
+
+    /// <summary>The first-tour row description.</summary>
+    public string FirstTourNote { get; } = Labels.TourSettingsNote;
+
+    /// <summary>The button label that starts or replays the first tour.</summary>
+    public string StartTourLabel { get; } = Labels.TourStart;
+
+    /// <summary>Opens the first-run tour from Settings.</summary>
+    internal void StartFirstTour() => StartTour?.Invoke();
+
     /// <summary>True when the Connections group has a card to draw.</summary>
     public bool HasConnections => HasLinearConnection || HasTodoNoteCard;
 
