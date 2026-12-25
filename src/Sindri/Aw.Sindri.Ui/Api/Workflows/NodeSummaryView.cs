@@ -5,4 +5,5 @@ namespace Aw.Sindri.Ui.Api.Workflows;
 /// <param name="Summary">The line, in plain words.</param>
 /// <param name="SummaryProblem">What is not set yet, or null.</param>
 /// <param name="KindTitle">The block's catalog name, such as "Code"; null for a type the catalog doesn't know or a server that predates the field.</param>
-internal sealed record NodeSummaryView(string Node, string Summary, string? SummaryProblem, string? KindTitle = null);
+/// <param name="Exits">The names an edge may leave the node by, when there is more than one; null otherwise.</param>
+internal sealed record NodeSummaryView(string Node, string Summary, string? SummaryProblem, string? KindTitle = null, IReadOnlyList<string>? Exits = null);

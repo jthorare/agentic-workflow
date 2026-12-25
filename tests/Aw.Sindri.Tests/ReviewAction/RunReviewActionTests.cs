@@ -6,7 +6,7 @@ using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.ReviewAction;
 
-/// <summary>Running a custom review action (#5525 R3): only the human runs it, the script gets the PR's quoted values, and a failing script is an answer.</summary>
+/// <summary>Running a custom review action (#5525 R3): a person or an agent session runs it, the script gets the PR's quoted values, and a failing script is an answer.</summary>
 [Lane(TestLane.Unit)]
 public sealed class RunReviewActionTests
 {
