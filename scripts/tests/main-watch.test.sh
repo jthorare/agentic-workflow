@@ -80,6 +80,8 @@ prev=""
 # $GH/no-<verb> fails that call, such as no-create or no-comment-6031
 [ ! -f "$GH/no-$2" ] && [ ! -f "$GH/no-$2-$3" ] || exit 1
 for a in "$@"; do [ "$prev" != --body-file ] || cp "$a" "$GH/body.$n"; prev=$a; done
+# check-ownership.py's list of the open issues
+case "$*" in *"--limit 2000"*) cat "$GH/issues" 2> /dev/null; exit 0 ;; esac
 case "$1 $2" in
   "issue list") cat "$GH/open" 2> /dev/null ;;
   "issue create") echo 7001 > "$GH/open" ;;
@@ -533,6 +535,33 @@ check "the one that was first gets no note" "$(asked 'pr comment 41')" "0"
 rm "$AW_STATE_DIR/main-watch/viewed" "$AW_STATE_DIR/main-watch/seen"
 git -C "$R/clone" rev-parse 'origin/main~2' > "$AW_STATE_DIR/main-watch/tested"; pass > /dev/null
 check "asked again, the pull request is still noted once" "$(asked 'pr comment 42')" "1"
+
+# an open issue without a row in docs/teams/ownership.tsv is named on State of main, by number, once
+new ownerless
+issues() { printf '['; local n sep=""; for n in "$@"; do printf '%s{"number":%s,"title":"words of a stranger %s"}' "$sep" "$n" "$n"; sep=,; done; printf ']\n'; }
+# posted: the numbers each comment on State of main names, one comment per line
+posted() { local n; grep -n '^issue comment' "$GH/log" 2> /dev/null | cut -d: -f1 | while read -r n; do grep -o '#[0-9]*' "$GH/body.$n" | tr '\n' ' '; echo; done; }
+issues 1 2 > "$GH/issues"
+mkdir -p "$R/clone/docs/teams"; cp "$(dirname "$SCRIPT")/../docs/teams/check-ownership.py" "$R/clone/docs/teams/"
+printf 'issue\tteam\twave\tsize\tin_flight\twhy\tblocks_use\n1\tlinux\t2\tS\t-\thas a row\t-\n' > "$R/clone/docs/teams/ownership.tsv"
+git -C "$R/clone" add -A; git -C "$R/clone" commit -qm "rows (#2)"; git -C "$R/clone" push -q origin HEAD:main
+pass > /dev/null; rc=$?
+check "a pass names the issue without a row on State of main, not the one with a row" "$rc $(posted)" "0 #2 "
+check "...by number only, never its title" "$(cat "$GH"/body.* | grep -c 'words of a stranger')" "0"
+check "...and main is not called red for it" "$(asked 'issue create') $(remote main-builds)" "0 $(remote main)"
+pass > /dev/null
+check "the same number is not named twice" "$(posted | wc -l | tr -d ' ')" "1"
+issues 1 2 3 > "$GH/issues"; pass > /dev/null
+check "a new one is named alone, also when main didn't move" "$(posted | tail -1)" "#3 "
+issues 1 2 3 4 > "$GH/issues"; touch "$GH/no-list"
+out=$(pass); rc=$?
+check "GitHub doesn't give the list: the pass says nothing and goes on" "$rc $(posted | wc -l | tr -d ' ') $out" "0 2 "
+rm "$GH/no-list"; touch "$GH/no-comment"; pass > /dev/null; rc=$?
+check "GitHub doesn't take the comment: the pass goes on" "$rc" "0"
+rm "$GH/no-comment"; : > "$GH/log"; pass > /dev/null
+check "...and the next pass names it" "$(posted)" "#4 "
+issues 1 > "$GH/issues"; : > "$GH/log"; pass > /dev/null
+check "no issue without a row: no comment" "$(posted | wc -l | tr -d ' ')" "0"
 
 new low-mid-run
 stub_df=$(command -v df)

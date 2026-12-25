@@ -10,7 +10,7 @@ using static Aw.Sindri.Tests.Callers.CallerRequests;
 namespace Aw.Sindri.Tests.ApiGoldens;
 
 /// <summary>
-/// The Linear project write routes (boards spec D5, #4980): 'POST /linear/projects', 'POST /linear/projects/{project}/change' and 'POST /linear/projects/{project}/updates', each in its endings, over a scripted
+/// The Linear project write routes (boards spec D5, #4980): 'POST /linear/projects', 'POST /linear/projects/{project}/change' and 'POST /linear/projects/{project}/updates', and the owner's live read 'GET /linear/projects/{project}' (#5489), each in its endings, over a scripted
 /// <see cref="FakeContextLinearProjectWrites"/> and ENG's lookups from <see cref="LinearReadScenarios"/>. Part of the 'LinearWrite' group: <see cref="LinearWriteScenarios"/> hands its rows here.
 /// </summary>
 internal static class LinearProjectWriteScenarios
@@ -26,6 +26,7 @@ internal static class LinearProjectWriteScenarios
         ("linear-project-create", "applied"), ("linear-project-create", "unknown"), ("linear-project-create", "session"),
         ("linear-project-change", "applied"), ("linear-project-change", "already-applied"), ("linear-project-change", "conflict"),
         ("linear-project-update", "applied"), ("linear-project-update", "store-failed"), ("linear-project-update", "unknown"),
+        ("linear-project-live", "found"), ("linear-project-live", "missing"), ("linear-project-live", "session"),
     ];
 
     /// <summary>Whether <paramref name="slug"/> and <paramref name="scenario"/> belong to this class.</summary>
@@ -65,6 +66,7 @@ internal static class LinearProjectWriteScenarios
     /// <summary>The request a scenario sends.</summary>
     internal static HttpRequestMessage Request(string slug, string scenario, (string Name, string Value)[] caller) => slug switch
     {
+        "linear-project-live" => Get($"/sindri/linear/projects/{(scenario == "missing" ? Sam : ProjectId)}", caller),   // why: 'missing' asks for an id that is no project's
         "linear-project-create" => Post("/sindri/linear/projects",
             $$"""{"clientId":"{{ClientId}}","name":"Billing rewrite","teams":["ENG"],"description":"One invoice path","lead":"sam lee","startDate":"2026-01-12","targetDate":"2026-03-31"}""", caller),
         "linear-project-change" => Post($"/sindri/linear/projects/{ProjectId}/change", scenario switch

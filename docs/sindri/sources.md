@@ -79,6 +79,10 @@ slack    complete · last sync 14:05
 linear   last sync failed: SND-INDEX-009 (…) · last sync 13:40
 ```
 
+A connected GitHub connection is a token too, a `gh` login included. A connection is used for its own host only: with
+`context.sources.github.host` set to another host, only `context.sources.github.token` is used. When the profile names repos and no token is found,
+the `github` row stays in `index status`. After its first sync it shows `SND-INDEX-009` with what to do.
+
 A record is searchable by its words as soon as its page is stored. Search by meaning needs its vectors, which a separate,
 resumable embed job makes with the local Ollama model (`$SINDRI index embed`, `index embed pause|resume`). While vectors
 are missing, a query answers from what exists and says so ("meaning search is off: Ollama isn't running").
