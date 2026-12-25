@@ -39,7 +39,7 @@ public sealed class StateIconTests
             return seen;
         });
 
-        Assert.Equal((default(Size), 0d), (size, wordAt));
+        Assert.Equal((new Size(0, 0), 0d), (size, wordAt));
     }
 
     [Fact]
