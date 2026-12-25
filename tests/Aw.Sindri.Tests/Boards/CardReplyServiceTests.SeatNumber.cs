@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -116,12 +117,13 @@ public sealed partial class CardReplyServiceTests
     public async Task A_seat_read_while_the_agent_is_replaced_never_gives_the_old_agent_the_new_number(int after)
     {
         var w = await World.Start(_home.Path);
+        _ = w.Views.Unborn.Add(_runLaunch);
+        var before = (await Seat(w)).Value.Generation;
         ReplacedAfter(w, after);
 
         var seat = (await Seat(w)).Value;
 
-        Assert.False(seat.Generation == 2 && string.Equals(seat.Launch, _launch.Value, StringComparison.Ordinal), "the old agent has the new number");
-        Assert.False(seat.Generation == 2 && seat.Launch is null);
+        Assert.True(seat.Generation == before || (seat.Launch is not null && !string.Equals(seat.Launch, _launch.Value, StringComparison.Ordinal)), "the old agent has the new number: " + seat.Launch);
     }
 
     [Theory]
@@ -140,23 +142,44 @@ public sealed partial class CardReplyServiceTests
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(Caller("phone"));
         _ = w.Files.Reporting.Add(_launch);
+        _ = w.Views.Unborn.Add(_runLaunch);
+        var seen = (await Seat(w)).Value.Generation;
         ReplacedAfter(w, after);
         var waker = takesALine ? Waker(w) : DeafWaker(w);
 
-        _ = await waker.Handle(Wake(First) with { ExpectSeat = 1 }, Token);
+        _ = await waker.Handle(Wake(First) with { ExpectSeat = seen }, Token);
 
         var kept = (await w.Wakes.Find(First, Token)).Value;
         Assert.True(kept is null || string.Equals(kept.Launch, _launch.Value, StringComparison.Ordinal), "the message is kept for " + kept?.Launch);
     }
 
+    // both agents run; the one in the seat ends, the other takes it, and no session is new
+    [Fact]
+    public async Task A_seat_that_passes_to_an_older_running_agent_gets_a_new_number_and_refuses_the_old_one()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(Caller("phone"));
+        var first = (await Seat(w)).Value;
+
+        _ = w.Views.Ended.Add(LaunchId.From(first.Launch!));
+        var then = (await Seat(w)).Value;
+        var refused = await Waker(w).Handle(Wake(First) with { ExpectSeat = first.Generation }, Token);
+
+        Assert.NotEqual(first.Launch, then.Launch, StringComparer.Ordinal);
+        Assert.True(then.Generation > first.Generation, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the number stayed at {then.Generation}"));
+        Assert.Equal("SND-WAKE-004", refused.Error.Code);
+        Assert.Empty(w.Terminal.Sent);
+    }
+
     // the card has one agent; after that many reads of the launches it has ended and a second one runs
     private static void ReplacedAfter(World w, int reads)
     {
-        _ = w.Views.Unborn.Add(_runLaunch);
-        w.Views.Change = (reads, () =>
+        void Replace()
         {
             _ = w.Views.Ended.Add(_launch);
             w.Views.Unborn.Clear();
-        });
+        }
+
+        w.Views.Change = (reads, Replace);
     }
 }

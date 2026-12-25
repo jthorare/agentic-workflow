@@ -391,12 +391,20 @@ public sealed partial class CardReplyServiceTests : IDisposable
         private int _reads;
 
         /// <summary>When set, a change that happens right after that many reads of the launches: whoever reads next sees another card.</summary>
-        public (int Reads, Action Then)? Change { get; set; }
+        public (int Reads, Action Then)? Change
+        {
+            get;
+            set
+            {
+                _reads = 0;
+                field = value;
+            }
+        }
 
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
             where TRow : class
         {
-            TRow[] rows = [.. new[] { Row(_launch, sequence: 1), Row(_runLaunch, sequence: 2) }.Where(r => !Unborn.Contains(r.Id)).Select(r => r with { SessionId = Session, Ended = Ended.Contains(r.Id) ? new LaunchEnd(SessionEndReason.Exit, ExitCode: 0, KnownInstants.Epoch) : null }).OfType<TRow>()];
+            TRow[] rows = [.. new[] { Row(_launch, sequence: 1), Row(_runLaunch, sequence: 2) }.Where(r => !Unborn.Contains(r.Id)).Select(r => r with { Turned = Ended.Contains(r.Id) ? 30 + r.Sequence : 10 * r.Sequence, SessionId = Session, Ended = Ended.Contains(r.Id) ? new LaunchEnd(SessionEndReason.Exit, ExitCode: 0, KnownInstants.Epoch) : null }).OfType<TRow>()];
             if (Change is { } change && typeof(TRow) == typeof(LaunchRow) && ++_reads == change.Reads)
             {
                 change.Then();
