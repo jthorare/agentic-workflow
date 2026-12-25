@@ -30,7 +30,7 @@ internal sealed partial class BoardHubViewModel
             var answer = await _api.LinkBoardCard(url, link, cancellationToken).ConfigureAwait(true);
             if (answer.IsError)
             {
-                await TellRefusal(url, card, link, answer.Error, refused, cancellationToken).ConfigureAwait(true);
+                await TellRefusal(new SentLink(url, card, link), answer.Error, refused, cancellationToken).ConfigureAwait(true);
                 return;
             }
 
@@ -49,8 +49,9 @@ internal sealed partial class BoardHubViewModel
     }
 
     // why: a card that changed meanwhile is read again first, and that read may take the row away with somebody else's pull request
-    private async Task TellRefusal(Uri url, BoardCardViewModel card, LinkBoardCardBody link, Error error, Action<string> atRow, CancellationToken cancellationToken)
+    private async Task TellRefusal(SentLink sent, Error error, Action<string> atRow, CancellationToken cancellationToken)
     {
+        var (url, card, link) = sent;
         var changed = string.Equals(error.Code, "SND-CARD-409", StringComparison.Ordinal);
         if (changed)
         {
@@ -65,4 +66,6 @@ internal sealed partial class BoardHubViewModel
 
         card.ShowProblem(changed ? Labels.BoardDetailPrChanged(link.Reference) : Labels.BoardActionFailed($"link {link.Reference}", error));
     }
+
+    private sealed record SentLink(Uri Url, BoardCardViewModel Card, LinkBoardCardBody Link);
 }
