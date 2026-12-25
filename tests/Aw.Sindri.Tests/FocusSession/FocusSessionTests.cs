@@ -30,7 +30,7 @@ public sealed class FocusSessionTests
 
         Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
         Assert.Equal(("focused", "warp", "Brought Warp forward"), (result.Value.Outcome, result.Value.Method, result.Value.Text));
-        Assert.Single(_focuser.Calls);
+        _ = Assert.Single(_focuser.Calls);
         var recorded = Assert.Single(_r.Base.Store.Events);
         Assert.Equal(EventTypes.AgentOp, recorded.Envelope.Type);
         Assert.Equal(new AgentOpRecorded(AgentRowId.From("session:" + _claude), "focus", string.Empty, "focused:warp"), _r.Base.Events.Payload<AgentOpRecorded>(recorded).Value);
