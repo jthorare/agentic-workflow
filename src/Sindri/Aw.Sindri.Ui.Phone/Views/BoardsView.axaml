@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
              xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             xmlns:l="using:Aw.Sindri.Ui.Phone.Layout"
              x:Class="Aw.Sindri.Ui.Phone.Views.BoardsView"
              x:DataType="vm:BoardsViewModel">
   <UserControl.Resources>
@@ -43,8 +44,10 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
     </Style>
   </UserControl.Styles>
-  <DockPanel>
-  <v:TapNoteView DockPanel.Dock="Bottom" DataContext="{Binding Refused}" />
+  <!-- The note stands under the list. When it leaves the list no room, it leads the page, which then scrolls. -->
+  <l:PageScroll HorizontalScrollBarVisibility="Disabled">
+  <l:FirstThenRest FirstBelow="True" Leads="{Binding Refused.Text}">
+  <v:TapNoteView DataContext="{Binding Refused}" />
   <Grid ColumnDefinitions="2*,3*" RowDefinitions="Auto,*">
   <ContentControl Grid.ColumnSpan="2" Margin="16,0,16,12" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding Panes.IsSplit}" />
   <ScrollViewer Grid.Row="1" Grid.ColumnSpan="{Binding Panes.ListSpan}" IsVisible="{Binding Panes.ShowsRows}">
@@ -76,5 +79,6 @@
     </ScrollViewer>
   </DockPanel>
   </Grid>
-  </DockPanel>
+  </l:FirstThenRest>
+  </l:PageScroll>
 </UserControl>

@@ -8,7 +8,7 @@ using Aw.Sindri.Core.Skills;
 
 namespace Aw.Sindri.Features.Boards;
 
-/// <content>The run that succeeded without a pull request: a step reported done without code, so only the owner moves the card.</content>
+/// <content>The run that succeeded without a pull request: a step reported done without code, so the automation doesn't move the card.</content>
 internal sealed partial class BoardRunOutcomes
 {
     private async ValueTask<Result<Outcome>> Decide(WorkflowRunId run, BoardRunTrigger started, CancellationToken cancellationToken)

@@ -35,7 +35,7 @@ public sealed class LaunchedCallerTests(LaunchedCallerHost host) : IClassFixture
 
         var answer = await host.Http.Ask(Request(session));
 
-        Assert.Equal((HttpStatusCode.ServiceUnavailable, "SND-API-011"), (answer.Status, answer.Code));   // past the caller check: this host runs no engine, so the answer stops there
+        Assert.Equal((HttpStatusCode.NotFound, "SND-DEC-404"), (answer.Status, answer.Code));   // past the caller check: the views are built and hold no such decision, so the answer stops there
     }
 
     private static HttpRequestMessage Request((string Name, string Value)[] headers) =>

@@ -55,11 +55,12 @@ internal sealed partial class ShellViewModel
                 Projects.SetShown(IsProjects);
             }
         };
-        Health.Follow((url, token) => IsProjectSheet && IsSheetOpen ? ProjectSheet.Refresh(url, token) : Task.CompletedTask);
         Projects.OpenRequested += (_, e) =>
         {
-            OpenSheet(e.Link);
-            OpenerProject = Uri.UnescapeDataString(e.Link.Subject ?? string.Empty);   // Esc comes back to this card, after the sheet's own opening cleared it
+            if (OpenSheet(e.Link))
+            {
+                OpenerProject = Uri.UnescapeDataString(e.Link.Subject ?? string.Empty);   // Esc comes back to this card, after the sheet's own opening cleared it
+            }
         };
         ProjectSheet.Done += OnProjectDone;
         ProjectSheet.BoardCreated += OnProjectBoardCreated;
@@ -96,8 +97,10 @@ internal sealed partial class ShellViewModel
         Projects.AddRequested += (_, _) =>
         {
             ProjectAdd.SetLinearConnected(!Projects.IsLinearMissing);
-            OpenSheet(DeepLink.ProjectAdd);
-            OpenerAdd = true;   // Esc comes back to the button, after the sheet's own opening cleared it
+            if (OpenSheet(DeepLink.ProjectAdd))
+            {
+                OpenerAdd = true;   // Esc comes back to the button, after the sheet's own opening cleared it
+            }
         };
         ProjectAdd.Cancelled += (_, _) => CloseSheet();
         ProjectAdd.Added += (sender, e) =>
@@ -128,15 +131,6 @@ internal sealed partial class ShellViewModel
         if (Health.ApiUrl() is { } url)
         {
             _ = ProjectSheet.Open(url, subject, CancellationToken.None);
-        }
-    }
-
-    // The project part of reopening the sheet (ReopenSheet): the card may have changed while the sheet was closed.
-    private void OnProjectSheetReopened()
-    {
-        if (IsProjectSheet && Health.ApiUrl() is { } url)
-        {
-            _ = ProjectSheet.Refresh(url, CancellationToken.None);
         }
     }
 
