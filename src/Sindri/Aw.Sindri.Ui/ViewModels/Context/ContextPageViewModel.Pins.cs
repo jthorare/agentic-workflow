@@ -40,15 +40,17 @@ internal sealed partial class ContextPageViewModel
         ChangedConcepts();
     }
 
-    // The concepts of the map that landed, without the layer's loading state: cards and the glossary change in place.
+    // The concepts of the map that landed, without the layer's loading state: every page is read, then cards and the glossary change in place.
     private async Task ReloadConcepts(Uri api, CancellationToken cancellationToken)
     {
+        var generation = _openGeneration;
         var read = await ReadConcepts(api, cancellationToken).ConfigureAwait(true);
-        if (read.IsError || !string.Equals(read.Value.State, "ok", StringComparison.Ordinal))
+        if (generation != _openGeneration || read.IsError || !string.Equals(read.Value.State, "ok", StringComparison.Ordinal))
         {
             return;
         }
 
+        ForgetLaterPages();   // the pages still being read are of the map replaced
         Concepts.Show(read.Value);
         _conceptsVersion = read.Value.MapVersion;
         await ReadGlossary(api, read.Value.MapVersion, cancellationToken).ConfigureAwait(true);

@@ -80,6 +80,8 @@ internal sealed partial class ConceptLayerView : UserControl
         }
     }
 
+    private void OnRetryPaging(object? sender, RoutedEventArgs e) => (DataContext as ConceptLayerViewModel)?.RetryPaging?.Invoke();
+
     private void OnNewPin(object? sender, RoutedEventArgs e) => (DataContext as ConceptLayerViewModel)?.NewPin();
 
     private void OnAddSeveral(object? sender, RoutedEventArgs e) => (DataContext as ConceptLayerViewModel)?.AddSeveral();

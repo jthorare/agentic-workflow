@@ -28,7 +28,7 @@ internal sealed partial class ContextPageViewModel
     // rows it draws count as seen, the first 20 until Show all raises PagesShown again for the rest. The card keeps the count of its own keys still unseen, set once the store holds the keys.
     private async Task MarkSuggestedSeen(string conceptId)
     {
-        if (Ports.Prefs is not { } prefs || Concepts.Find(conceptId) is not { } tile)
+        if (Concepts.IsPartial || Ports.Prefs is not { } prefs || Concepts.Find(conceptId) is not { } tile)   // nothing is marked before the counts are worked out
         {
             return;
         }

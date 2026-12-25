@@ -44,6 +44,15 @@ internal static partial class Labels
     /// <summary>The line when the concepts read failed (the code is in its tooltip); the map itself opens as before.</summary>
     internal const string ContextConceptsReadFailed = "Concepts can't be read right now, showing the whole map.";
 
+    /// <summary>The line under the cards while the later pages of concepts are read.</summary>
+    internal const string ContextConceptsReadingMore = "Reading more concepts…";
+
+    /// <summary>The line under the cards when a later page could not be read (the code is in its tooltip).</summary>
+    internal const string ContextConceptsMoreFailed = "The rest of the concepts can't be read right now.";
+
+    /// <summary>The button that reads them again.</summary>
+    internal const string ContextConceptsRetry = "Retry";
+
     /// <summary>What a concept row counts: files, the one unit (#3677).</summary>
     /// <param name="files">How many files the concept holds.</param>
     /// <returns>"40 files", "1 file", or "no files yet".</returns>

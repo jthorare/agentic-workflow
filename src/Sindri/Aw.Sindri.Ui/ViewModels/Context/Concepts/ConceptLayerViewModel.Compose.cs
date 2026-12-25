@@ -23,6 +23,11 @@ internal sealed partial class ConceptLayerViewModel
         for (var i = 0; i < live.Count; i++)
         {
             var found = byKey.GetValueOrDefault(live[i].Id);
+            if (found is null && IsPartial)
+            {
+                continue;   // its concept may be on a page still to come: no waiting card until all are in
+            }
+
             var card = PinnedCard(live[i], found, [.. live.Take(i)], pins.Rebuild);
             pinned.Add(found is null ? WaitingCard(live[i], card) : found.WithCard(card));
         }
@@ -35,7 +40,7 @@ internal sealed partial class ConceptLayerViewModel
         var mixed = pinned.Count > 0;
         var suggested = others.Where(t => !t.IsSetByPerson && !waitingNames.Contains(t.Name)).Select(t => Suggested(t, mixed));
         Composed = [.. pinned, .. unpinned, .. suggested];
-        PinHeadText = HeadText(pinned);
+        PinHeadText = IsPartial ? string.Empty : HeadText(pinned);   // coverage of part of the map would be a wrong number
     }
 
     // A removed pin's card stays in place but is no longer pinned: it adds nothing to the count or the coverage.

@@ -20,7 +20,7 @@ internal sealed partial class ConceptLayerViewModel : ObservableObject
     }
 
     /// <summary>The concepts drawn, the concept of the unassigned nodes last; while a search is on, only the ones it kept.</summary>
-    public IReadOnlyList<ConceptTileViewModel> Tiles => _kept is null ? Composed : [.. Composed.Where(t => _kept.Contains(t.Id))];
+    public IReadOnlyList<ConceptTileViewModel> Tiles => _shown;
 
     /// <summary>The line over the cards when the glossary has no terms yet; empty otherwise.</summary>
     public string TermsNote { get; private set; } = string.Empty;
@@ -84,14 +84,7 @@ internal sealed partial class ConceptLayerViewModel : ObservableObject
     internal void Show(ContextConceptsView view, IReadOnlyDictionary<string, int>? newSuggested = null)
     {
         ArgumentNullException.ThrowIfNull(view);
-        var tiles = (view.Concepts ?? []).Select(c => new ConceptTileViewModel(c.Id, c.Name, c.Summary, c.Size, string.Equals(c.Source, "override", StringComparison.Ordinal), terms: null, _open)
-        {
-            Pages = c.Pages ?? 0,
-            SuggestedPages = c.SuggestedPages ?? [],
-            NewSuggested = newSuggested is not null && newSuggested.TryGetValue(c.Id, out var count) ? count : 0,
-            LastChanged = c.LastChanged,
-            Zone = _zone,
-        }).ToList();
+        var tiles = (view.Concepts ?? []).Select(c => Tile(c, newSuggested)).ToList();
         if (view.Other is { } other && other.Size.Total > 0)
         {
             tiles.Add(new ConceptTileViewModel(other.Id, other.Name.Length > 0 ? other.Name : Labels.ContextWholeBandOther, string.Empty, other.Size, setByPerson: false, terms: null, _open));
@@ -104,6 +97,7 @@ internal sealed partial class ConceptLayerViewModel : ObservableObject
         }
 
         (_all, IsLoading, Note) = (tiles, false, string.Empty);
+        StartPaging(view);
         ResetSearch();
         Changed();
     }
@@ -124,7 +118,8 @@ internal sealed partial class ConceptLayerViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(view);
         var termsById = view.Concepts.ToDictionary(c => c.Id, c => c.Terms, StringComparer.Ordinal);
-        _all = [.. _all.Select(t => termsById.TryGetValue(t.Id, out var terms) ? t.WithTerms(terms) : t)];
+        _terms = termsById;
+        _all = [.. _all.Select(WithKnownTerms)];
         TermsNote = string.Equals(view.State, "ok", StringComparison.Ordinal) ? string.Empty : Labels.ContextConceptsNoTerms;
         Changed();
     }
@@ -198,6 +193,7 @@ internal sealed partial class ConceptLayerViewModel : ObservableObject
         _all = [];
         (_pins, _wasBuilding, RebuildText) = (null, false, string.Empty);
         (IsLoading, Note, NoteTip) = (false, note, tip);
+        StartPaging(view: null);
         ResetSearch();
         Changed();
     }
@@ -207,7 +203,8 @@ internal sealed partial class ConceptLayerViewModel : ObservableObject
     private void Changed()
     {
         Compose();
-        foreach (var name in (string[])[nameof(ShowNewPin), nameof(ShowAddSeveral), nameof(PinHeadText), nameof(HasPinHead), nameof(RebuildText), nameof(HasRebuildText), nameof(Tiles), nameof(IsLoading), nameof(Note), nameof(NoteTip), nameof(HasNote), nameof(SearchActive), nameof(NoMatches), nameof(TermsNote), nameof(HasTermsNote)])
+        Sync();
+        foreach (var name in (string[])[nameof(ShowNewPin), nameof(ShowAddSeveral), nameof(PinHeadText), nameof(HasPinHead), nameof(RebuildText), nameof(HasRebuildText), nameof(Tiles), nameof(IsLoading), nameof(Note), nameof(NoteTip), nameof(HasNote), nameof(SearchActive), nameof(NoMatches), nameof(TermsNote), nameof(HasTermsNote), nameof(PagingText), nameof(HasPagingText), nameof(PagingTip), nameof(CanRetryPaging)])
         {
             OnChanged(name);
         }

@@ -158,6 +158,25 @@ internal sealed class ConceptTileViewModel
     /// <returns>The new card.</returns>
     internal ConceptTileViewModel WithCard(PinCardState card) => new(Id, Name, Summary, Size, IsSetByPerson, Terms, _open) { Card = card, Pages = Pages, SuggestedPages = SuggestedPages, NewSuggested = NewSuggested, LastChanged = LastChanged, Zone = Zone };
 
+    /// <summary>Whether <paramref name="other"/> would draw this row: the same concept, words, buttons and pin.</summary>
+    /// <param name="other">The other card.</param>
+    /// <returns>True when nothing shown or acted on differs.</returns>
+    internal bool ReadsAs(ConceptTileViewModel other) =>
+        string.Equals(Id, other.Id, StringComparison.Ordinal) && string.Equals(Name, other.Name, StringComparison.Ordinal) && Size == other.Size
+        && string.Equals(Tip, other.Tip, StringComparison.Ordinal) && string.Equals(ChangedText, other.ChangedText, StringComparison.Ordinal)
+        && Pages == other.Pages && Terms.SequenceEqual(other.Terms, StringComparer.Ordinal) && SuggestedPages.SequenceEqual(other.SuggestedPages, StringComparer.Ordinal) && SameCard(Card, other.Card);
+
+    private static bool SameCard(PinCardState a, PinCardState b) =>
+        SamePin(a.Pin, b.Pin) && string.Equals(a.Mark, b.Mark, StringComparison.Ordinal) && a.Lines.SequenceEqual(b.Lines, StringComparer.Ordinal)
+        && a.Action == b.Action && a.ShowPinThis == b.ShowPinThis && a.ShowEditPin == b.ShowEditPin && a.Waiting == b.Waiting;
+
+    // The pins are read again after every event, so an unchanged pin is a new object: its words decide.
+    private static bool SamePin(PinView? a, PinView? b) =>
+        a is null || b is null
+            ? a is null && b is null
+            : a with { Aliases = b.Aliases, Features = b.Features, Moved = b.Moved } == b
+                && a.Aliases.SequenceEqual(b.Aliases, StringComparer.Ordinal) && a.Features.SequenceEqual(b.Features, StringComparer.Ordinal);
+
     /// <summary>Opens the concept (click, Enter).</summary>
     public void Open() => _open(Id);
 }

@@ -78,6 +78,11 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+      <!-- Under the last card, so it never moves what is being read. -->
+      <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,8,0,0" IsVisible="{Binding HasPagingText}">
+        <TextBlock x:Name="ConceptsPaging" Classes="caption subtle" Text="{Binding PagingText}" ToolTip.Tip="{Binding PagingTip}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+        <Button Content="{Binding RetryText}" IsVisible="{Binding CanRetryPaging}" Click="OnRetryPaging" AutomationProperties.AutomationId="ConceptsRetry" />
+      </StackPanel>
       </StackPanel>
     </ScrollViewer>
   </Panel>

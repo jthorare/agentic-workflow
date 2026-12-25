@@ -26,4 +26,13 @@ internal sealed partial class ShellViewModel
         PinSheetClosed += (_, e) => _ = Context.PinSheetClosed(e.Written, CancellationToken.None);   // a written pin shows its new state, and focus goes back to the button that opened the sheet
         Context.JobRequested += (_, e) => Navigate(e.Link);   // the Building overlay's "View build job"
     }
+
+    // Leaving Context: the concept pages still being read wait for the next visit.
+    private void LeaveContext()
+    {
+        if (CurrentPage == PageId.Context)
+        {
+            Context.Left();
+        }
+    }
 }

@@ -32,6 +32,7 @@ internal sealed partial class ContextPageViewModel
     {
         Concepts.WirePins(Ports.OpenPin, () => _repo ?? string.Empty);
         Concepts.TryAgain = () => _ = TryRefreshAgain();
+        Concepts.RetryPaging = () => _ = RetryLaterPages(CancellationToken.None);
         Follow(RefreshPins);
         Whole.ConceptsRequested += (_, _) => CloseConcept();
         Whole.UpRequested += (_, _) => _ = Up();
@@ -53,20 +54,21 @@ internal sealed partial class ContextPageViewModel
             Whole.Quiet();   // an older whole-map read still in flight is dropped when it ends, so it must not leave "Reading the map" behind
         }
 
+        ForgetLaterPages();   // a newer map or another repo: the old read stops
         Concepts.Loading();
         ChangedConcepts();
-        var read = await ReadConcepts(api, cancellationToken).ConfigureAwait(true);
+        var read = await Ports.Api.ContextConcepts(api, new ConceptsQuery(_repo ?? string.Empty), cancellationToken).ConfigureAwait(true);
         if (generation == _openGeneration)
         {
             await DrawFirst(api, read, generation, cancellationToken).ConfigureAwait(true);
         }
     }
 
-    // The concepts' answer onto the page, then the glossary and pins, or the whole map when there are no concepts.
+    // The concepts' first page onto the page, then the glossary and pins and the later pages, or the whole map when there are no concepts.
     private async Task DrawFirst(Uri api, Result<ContextConceptsView> read, int generation, CancellationToken cancellationToken)
     {
         _conceptsRead = ConceptsReached(read);
-        var fresh = await ReadNewSuggested(read, cancellationToken).ConfigureAwait(true);
+        var fresh = read.IsSuccess && read.Value.Next is { Length: > 0 } ? null : await ReadNewSuggested(read, cancellationToken).ConfigureAwait(true);
         if (generation != _openGeneration)
         {
             return;
@@ -86,11 +88,23 @@ internal sealed partial class ContextPageViewModel
         ChangedConcepts();
         ChangedWhole();
         _conceptsVersion = read.Value.MapVersion;
-        var glossary = await AskGlossary(api, read.Value.MapVersion, cancellationToken).ConfigureAwait(true);
+        NoteLaterPages(read.Value);
+        await DrawBeside(api, read.Value.MapVersion, generation, cancellationToken).ConfigureAwait(true);
+    }
+
+    // What follows the first cards: their terms and pins, then the later pages.
+    private async Task DrawBeside(Uri api, string? mapVersion, int generation, CancellationToken cancellationToken)
+    {
+        var glossary = await AskGlossary(api, mapVersion, cancellationToken).ConfigureAwait(true);
         if (generation == _openGeneration)
         {
             ShowGlossary(glossary);
             await ReadPins(api, cancellationToken).ConfigureAwait(true);
+        }
+
+        if (generation == _openGeneration)
+        {
+            await ReadLaterPages(api, cancellationToken).ConfigureAwait(true);
         }
     }
 
@@ -99,41 +113,6 @@ internal sealed partial class ContextPageViewModel
 
     private async Task<IReadOnlyDictionary<string, int>?> ReadNewSuggested(Result<ContextConceptsView> read, CancellationToken cancellationToken) =>
         read.IsSuccess && string.Equals(read.Value.State, "ok", StringComparison.Ordinal) ? await ReadSuggestedSeen(read.Value, cancellationToken).ConfigureAwait(true) : null;
-
-    // Every page of the concepts, joined: the first page's state and Other, the concepts and links of all. A later page that fails keeps what was read.
-    private async Task<Result<ContextConceptsView>> ReadConcepts(Uri api, CancellationToken cancellationToken)
-    {
-        var repo = _repo ?? string.Empty;
-        var first = await Ports.Api.ContextConcepts(api, new ConceptsQuery(repo), cancellationToken).ConfigureAwait(true);
-        if (first.IsError)
-        {
-            return first;
-        }
-
-        var pages = new List<ContextConceptsView> { first.Value };
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        for (var next = first.Value.Next; next is { Length: > 0 } && seen.Add(next);)
-        {
-            var page = await Ports.Api.ContextConcepts(api, new ConceptsQuery(repo, next), cancellationToken).ConfigureAwait(true);
-            if (page.IsError)
-            {
-                break;
-            }
-
-            pages.Add(page.Value);
-            next = page.Value.Next;
-        }
-
-        return Joined(pages);
-    }
-
-    // The first page's state and Other, with the concepts and links of every page.
-    private static ContextConceptsView Joined(List<ContextConceptsView> pages) => pages[0] with
-    {
-        Concepts = [.. pages.SelectMany(p => p.Concepts ?? [])],
-        Links = [.. pages.SelectMany(p => p.Links ?? [])],
-        Next = null,
-    };
 
     // The concept cards' terms. No map (the 030 refusal, or a 200 "unavailable") and a server without the route leave the cards as the concepts read left them;
     // any other refusal is said in one line with its code and message.

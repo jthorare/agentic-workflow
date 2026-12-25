@@ -280,6 +280,7 @@ internal sealed partial class ShellViewModel : ObservableObject
             ReviewPage.Cancel();   // leaving Reviews aborts any slow in-flight PR fetch instead of holding navigation or mutating later
         }
 
+        LeaveContext();
         CurrentPage = page;
         Start.ShowPage(PageName);
         Queue.PageShown(RowScopeOf(page));
