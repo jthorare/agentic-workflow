@@ -75,7 +75,7 @@ internal sealed partial class ShellViewModel
 
     private void OpenProjectForAction(DeepLink link, bool remove)
     {
-        OpenSheet(link);
+        _ = OpenSheet(link);
         OpenerProject = Uri.UnescapeDataString(link.Subject ?? string.Empty);
         if (remove) { ProjectSheet.RequestRemoveOnShow(); } else { ProjectSheet.RequestEditNotesOnShow(); }
     }
