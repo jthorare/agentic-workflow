@@ -71,20 +71,24 @@
     <StackPanel x:Name="AgentsStale" Orientation="Horizontal" Spacing="4" IsVisible="{Binding IsStale}">
       <icons:StateIcon Glyph="Stale" VerticalAlignment="Center" />
       <TextBlock x:Name="AgentsStaleText" Classes="caption attention" Text="{Binding StaleText}" VerticalAlignment="Center" />
+      <Button x:Name="AgentsRetry" Content="{Binding RetryText}" IsVisible="{Binding ShowStaleRetry}" Click="OnRetry" VerticalAlignment="Center" Margin="8,0,0,0" AutomationProperties.Name="{Binding RetryText}" />
     </StackPanel>
 
-    <ItemsControl x:Name="AgentsProblems" ItemsSource="{Binding ProblemLines}" IsVisible="{Binding HasProblems}">
-      <ItemsControl.ItemTemplate>
-        <DataTemplate x:DataType="x:String">
-          <Border Classes="problem-line" Margin="0,0,0,4" AutomationProperties.Name="{Binding}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-              <icons:StateIcon Glyph="Warning" VerticalAlignment="Top" />
-              <TextBlock Grid.Column="1" Classes="caption" Text="{Binding}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-            </Grid>
-          </Border>
-        </DataTemplate>
-      </ItemsControl.ItemTemplate>
-    </ItemsControl>
+    <StackPanel x:Name="AgentsProblemsBlock" Spacing="6" IsVisible="{Binding HasProblems}">
+      <ItemsControl x:Name="AgentsProblems" ItemsSource="{Binding ProblemLines}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <Border Classes="problem-line" Margin="0,0,0,4" AutomationProperties.Name="{Binding}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <icons:StateIcon Glyph="Warning" VerticalAlignment="Top" />
+                <TextBlock Grid.Column="1" Classes="caption" Text="{Binding}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Button x:Name="AgentsProblemsRetry" Content="{Binding RetryText}" Click="OnRetry" HorizontalAlignment="Left" AutomationProperties.Name="{Binding RetryText}" />
+    </StackPanel>
 
     <Border x:Name="AgentsActionNotice" Classes="problem-line" IsVisible="{Binding HasActionNotice}" AutomationProperties.Name="{Binding ActionNotice}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
       <TextBlock Classes="caption" Text="{Binding ActionNotice}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
@@ -102,12 +106,19 @@
           <Grid Classes="skrow" ColumnDefinitions="150,2*,1.2*,56" Margin="24,0"><Border Classes="skeleton" Width="90" /><Border Grid.Column="1" Classes="skeleton" Width="220" /><Border Grid.Column="2" Classes="skeleton" Width="130" /><Border Grid.Column="3" Classes="skeleton" Width="32" /></Grid>
           <Grid Classes="skrow" ColumnDefinitions="150,2*,1.2*,56" Margin="24,0"><Border Classes="skeleton" Width="90" /><Border Grid.Column="1" Classes="skeleton" Width="180" /><Border Grid.Column="2" Classes="skeleton" Width="110" /><Border Grid.Column="3" Classes="skeleton" Width="32" /></Grid>
         </StackPanel>
-        <Border x:Name="AgentsUnavailableName" Margin="24,8" IsVisible="{Binding IsUnavailable}" AutomationProperties.Name="{Binding UnavailableText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-          <TextBlock x:Name="AgentsUnavailable" Classes="caption" Text="{Binding UnavailableText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-        </Border>
-        <Border x:Name="AgentsUnreadableName" Margin="24,8" IsVisible="{Binding IsUnreadable}" AutomationProperties.Name="{Binding UnreadableText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-          <TextBlock Classes="caption quiet" Text="{Binding UnreadableText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-        </Border>
+        <StackPanel x:Name="AgentsUnavailableBlock" Margin="24,8" Spacing="8" IsVisible="{Binding IsUnavailable}">
+          <Border x:Name="AgentsUnavailableName" AutomationProperties.Name="{Binding UnavailableText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+            <TextBlock x:Name="AgentsUnavailable" Classes="caption" Text="{Binding UnavailableText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+          <Button x:Name="AgentsUnavailableRetry" Content="{Binding RetryText}" Click="OnRetry" HorizontalAlignment="Left" AutomationProperties.Name="{Binding RetryText}" />
+        </StackPanel>
+        <StackPanel x:Name="AgentsUnreadable" Margin="24,8" Spacing="8" IsVisible="{Binding IsUnreadable}">
+          <Border x:Name="AgentsUnreadableName" AutomationProperties.Name="{Binding UnreadableText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+            <TextBlock Classes="caption quiet" Text="{Binding UnreadableText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+          <Button x:Name="AgentsRestart" Content="{Binding Restart.Text}" IsVisible="{Binding Restart.CanShow}" IsEnabled="{Binding Restart.CanRestart}" Click="OnRestart" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Restart.Text}" />
+          <TextBlock x:Name="AgentsRestartNote" Classes="caption quiet" Text="{Binding Restart.Problem}" IsVisible="{Binding Restart.HasProblem}" TextWrapping="Wrap" />
+        </StackPanel>
         <Border x:Name="AgentsEmptyName" Margin="24,8" IsVisible="{Binding IsEmpty}" AutomationProperties.Name="{Binding EmptyText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
           <TextBlock x:Name="AgentsEmpty" Classes="caption quiet" Margin="0" HorizontalAlignment="Left" TextAlignment="Left" Text="{Binding EmptyText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
         </Border>
@@ -115,6 +126,8 @@
                 AutomationProperties.Name="{Binding StartAgentText}" />
         <Button x:Name="AgentsClearFilters" Margin="24,0,24,8" HorizontalAlignment="Left" HorizontalContentAlignment="Left" Click="OnClearFilters" IsVisible="{Binding ShowsClearFilters}" Content="{Binding ClearFiltersText}"
                 AutomationProperties.Name="{Binding ClearFiltersText}" />
+        <Button x:Name="AgentsGoToWorkflows" Margin="24,0,24,8" HorizontalAlignment="Left" HorizontalContentAlignment="Left" Click="OnWorkflows" IsVisible="{Binding ShowsWorkflowsLink}" Content="{Binding WorkflowsLinkText}"
+                AutomationProperties.Name="{Binding WorkflowsLinkText}" />
         <Border x:Name="AgentsColumns" Padding="24,4" IsVisible="{Binding HasColumns}" AutomationProperties.AccessibilityView="Raw">
           <Grid x:Name="AgentsColumnsGrid">
             <Grid.ColumnDefinitions>

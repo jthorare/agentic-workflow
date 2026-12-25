@@ -37,6 +37,9 @@ internal static partial class Labels
     /// <returns>The words.</returns>
     internal static string StaleCount(string count) => count + ", " + Stale;
 
+    /// <summary>The button on the empty page that goes to the Workflows page.</summary>
+    internal const string AgentsGoToWorkflows = "Go to Workflows";
+
     /// <summary>The amber line over a list that could not be read again.</summary>
     internal const string AgentsOutOfDate = "Out of date: showing the last list Sindri read.";
 
