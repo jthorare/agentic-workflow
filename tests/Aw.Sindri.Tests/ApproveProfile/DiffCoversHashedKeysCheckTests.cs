@@ -78,6 +78,10 @@ public sealed class DiffCoversHashedKeysCheckTests
     }
 
     [Fact]
+    public void The_waiting_notice_minutes_show_in_the_diff() =>
+        AssertDiffSees("workflow.waitingNoticeMinutes", _approved with { Workflow = new WorkflowSettings { WaitingNoticeMinutes = 45 } });
+
+    [Fact]
     public void Every_boards_prSync_key_shows_in_the_diff()
     {
         (string Key, SindriProfile Live)[] changed =
@@ -96,6 +100,7 @@ public sealed class DiffCoversHashedKeysCheckTests
             ("boards.triage.teamRepos", _approved with { Boards = new BoardSettings(Triage: new BoardTriageSettings(TeamRepos: new Dictionary<string, string>(StringComparer.Ordinal) { ["team-eng"] = "acme/api" })) }),
             ("boards.triage.boardId", _approved with { Boards = new BoardSettings(Triage: new BoardTriageSettings(Board: "brd_oncall")) }),
             ("boards.babysitter.allowedReviewers", _approved with { Boards = new BoardSettings(Babysitter: new BoardBabysitterSettings(AllowedReviewers: ["jthorare"])) }),
+            ("boards.trustedIssueAuthors", _approved with { Boards = new BoardSettings { TrustedIssueAuthors = ["octocat"] } }),
         ];
 
         Array.ForEach(changed, c => AssertDiffSees(c.Key, c.Live));
@@ -126,6 +131,10 @@ public sealed class DiffCoversHashedKeysCheckTests
     [Fact]
     public void Every_change_to_a_harness_key_changes_the_diff() =>
         AssertDiffSees("harness.gateway.enabled", _approved with { Harness = new HarnessProfileSettings(new GatewayProfileSettings(Enabled: true)) });
+
+    [Fact]
+    public void Every_change_to_a_repo_workflow_key_changes_the_diff() =>
+        AssertDiffSees("repos.web.workflow.agentRules", _approved with { Repos = [new RepoEntry("web", "/work/web", Workflow: new RepoWorkflowSettings { AgentRules = "build with make" })] });
 
     private static void AssertDiffSees(string key, SindriProfile live)
     {

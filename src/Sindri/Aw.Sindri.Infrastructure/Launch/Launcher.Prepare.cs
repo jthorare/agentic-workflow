@@ -33,7 +33,7 @@ internal sealed partial class Launcher
             _trialTrees[effective.Launch] = (effective.RepoPath, made);   // removed when the launch ends, whatever the outcome (Cleanup)
         }
 
-        if (await GuardAndPrepare(effective, entry, (workDir, created), cancellationToken).ConfigureAwait(false) is { } refusedStart)
+        if (await GuardAndPrepare(effective, entry, (workDir, created), sandboxEnabled, cancellationToken).ConfigureAwait(false) is { } refusedStart)
         {
             return refusedStart;   // the guard's refusal, or SND-LAUNCH-021 (a step failure; nothing started)
         }
@@ -82,6 +82,11 @@ internal sealed partial class Launcher
         WriteCaptureRule(request.Launch, entry);
         var prior = await MintSecret(request.Launch, cancellationToken).ConfigureAwait(false);
         var env = await Environment(request, located.WorkDir, located.Pr?.Branch, cancellationToken).ConfigureAwait(false);
+        if (!sandboxEnabled && request is { Attended: true, Worktree: { } own })
+        {
+            env[LaunchEnvironment.Worktree] = own;   // the pre-push guard acts only where this is set; with a sandbox the plan sets it
+        }
+
         var confined = sandboxEnabled
             ? await Confine(request, composed.Value.Argv, env, composed.Value.Session, cancellationToken).ConfigureAwait(false)
             : Results.Success(new Confined(composed.Value.Argv, env, Summary: null));

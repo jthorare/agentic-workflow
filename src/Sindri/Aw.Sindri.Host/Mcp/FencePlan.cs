@@ -61,8 +61,8 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     /// <summary>workflow_run_get: the failure text, what a trigger carried, the outputs, and each node run's input, output, error and failure sentence (payloads an agent or a service wrote; the sentence quotes the error and the step's title).</summary>
     internal static FencePlan WorkflowRun { get; } = new("sindri:workflow-run",
     [
-        new("error"), new("trigger.payload", EveryString: true), new("outputs", EveryString: true),
-        new("nodes[].input", EveryString: true), new("nodes[].output", EveryString: true), new("nodes[].error"), new("nodes[].failure", EveryString: true), new("nodes[].question.question"), new("nodes[].question.observed"), new("nodes[].question.choices[]"), new("nodes[].question.recommended"),
+        new("error"), new("trigger.payload", EveryString: true), new("outputs", EveryString: true), new("outcome.text"),
+        new("nodes[].input", EveryString: true), new("nodes[].output", EveryString: true), new("nodes[].error"), new("nodes[].raw"), new("nodes[].failure", EveryString: true), new("nodes[].question.question"), new("nodes[].question.observed"), new("nodes[].question.choices[]"), new("nodes[].question.recommended"),
         new("nodes[].recovery.reason"), new("nodes[].recovery.check.what"), new("nodes[].recovery.check.found"), new("nodes[].recovery.check.question"),
     ]);
 
@@ -187,7 +187,7 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
     private static readonly string[] _runTexts =
     [
         "error", "waitingQuestion", "currentStepTitle", "steps[].title",
-        "recovery.reason", "recovery.check.what", "recovery.check.found", "recovery.check.question",
+        "recovery.reason", "recovery.check.what", "recovery.check.found", "recovery.check.question", "outcome.text",
     ];
 
     private static IEnumerable<FenceField> CardTexts(string card) => _cardTexts.Select(field => new FenceField(card + field));

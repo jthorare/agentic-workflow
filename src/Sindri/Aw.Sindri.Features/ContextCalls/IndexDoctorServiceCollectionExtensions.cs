@@ -1,6 +1,7 @@
 using Aw.Context.Core.Facade;
 using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Doctor;
+using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Secrets;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,5 +19,6 @@ internal static class IndexDoctorServiceCollectionExtensions
         .AddScoped<IDoctorChecks>(static sp => new IndexDoctorChecks(
             sp.GetRequiredService<IApprovedProfile>(), sp.GetRequiredService<ContextScopes>(), sp.GetRequiredService<IContextEngine>(),
             sp.GetRequiredService<ISecretPointers>(), sp.GetRequiredService<IConnectionCredentials>(), sp.GetRequiredService<IRecordEmbedderProbe>(), TimeSpan.FromSeconds(3)))
+        .AddScoped<IDoctorChecks>(static sp => new GitHubPlacesDoctorChecks(sp.GetRequiredService<IApprovedProfile>(), sp.GetRequiredService<IContextEngine>(), sp.GetService<IRepoOrigins>()))
         .AddScoped<IDoctorChecks>(static sp => new LibraryDoctorChecks(sp.GetRequiredService<IApprovedProfile>(), sp.GetRequiredService<ContextScopes>(), sp.GetRequiredService<IContextEngine>()));   // the 'library' row
 }

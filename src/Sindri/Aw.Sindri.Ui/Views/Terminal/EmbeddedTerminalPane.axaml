@@ -87,6 +87,7 @@
             <ItemsControl x:Name="CardButtons" ItemsSource="{Binding CardButtonItems}" ItemTemplate="{StaticResource CardButtonTemplate}">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             </ItemsControl>
+            <TextBlock x:Name="CardNote" Classes="caption attention" TextWrapping="Wrap" Text="{Binding ActNote}" />
           </StackPanel>
         </Border>
         <Border x:Name="Banner" IsVisible="{Binding HasBanner}" VerticalAlignment="Bottom" Padding="16,12"
@@ -96,6 +97,7 @@
             <ItemsControl x:Name="BannerButtons" ItemsSource="{Binding CardButtonItems}" ItemTemplate="{StaticResource CardButtonTemplate}">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             </ItemsControl>
+            <TextBlock x:Name="BannerNote" Classes="caption attention" TextWrapping="Wrap" Text="{Binding ActNote}" />
           </StackPanel>
         </Border>
       </Grid>
