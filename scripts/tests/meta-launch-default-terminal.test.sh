@@ -74,7 +74,10 @@ EOF
       *)
         cat > "$d/$o" <<EOF
 #!/bin/sh
-{ printf '%s|' "\$@"; echo; pwd; } >> "$WORK/$o.calls"
+# The launcher starts the windows side by side: each record is written on its own, then appended in one write.
+{ printf '%s|' "\$@"; echo; pwd; } > "$WORK/$o.\$\$.rec"
+cat "$WORK/$o.\$\$.rec" >> "$WORK/$o.calls"
+rm -f "$WORK/$o.\$\$.rec"
 EOF
         ;;
     esac
@@ -96,6 +99,12 @@ launch() {
   OUT="$(env PATH="$f:$AW_TEST_TMUX_DIR/bin:$FARM" bash "$DIR/meta-launch.sh" "$@" 2>&1)"; RC=$?
 }
 TMUX_BIN="$(PATH="$AW_TEST_TMUX_DIR/bin:$FARM" command -v tmux)"
+
+# wait_calls <opener> <n>: the launcher does not wait for a Linux terminal, so wait up to 10 s for <n> records.
+wait_calls() {
+  local i
+  for i in $(seq 1 100); do [ "$(grep -c 'tmux|' "$WORK/$1.calls" 2> /dev/null)" -ge "$2" ] 2> /dev/null && return 0; sleep 0.1; done
+}
 
 # ---- macOS: one .command per lane ----
 export AW_META_COMMAND_GRACE=1   # the fake open only copies the file, so it stays; the launcher stops waiting for it after this many seconds
@@ -137,11 +146,11 @@ check "macOS --dry-run: names the lane's file, opens nothing" "$(test -e "$WORK/
 # ---- Linux ----
 launch "$WORK/fakes-lin-xdg"
 check "Linux: xdg-terminal-exec is used when both exist" "$RC:$(ls "$WORK"/*.calls 2> /dev/null | sed 's#.*/##' | sort -u | tr '\n' ' ')" "0:xdg-terminal-exec.calls "
-sleep 0.5
+wait_calls xdg-terminal-exec 3
 check "Linux: xdg-terminal-exec gets the attach argv, once per lane" "$(grep -c '^tmux|-L|t1|new|-A|-s|t1-' "$WORK/xdg-terminal-exec.calls" 2> /dev/null)" "3"
 check "Linux: the api window's exact argv" "$(grep '^tmux|-L|t1|new|-A|-s|t1-api|$' "$WORK/xdg-terminal-exec.calls" 2> /dev/null)" "tmux|-L|t1|new|-A|-s|t1-api|"
 check "Linux: the window starts in the repo" "$(grep -A1 't1-api|$' "$WORK/xdg-terminal-exec.calls" 2> /dev/null | tail -1)" "$REPO"
-launch "$WORK/fakes-lin-x11"; sleep 0.5
+launch "$WORK/fakes-lin-x11"; wait_calls x-terminal-emulator 3
 check "Linux: only x-terminal-emulator: it runs with -e and the attach argv" "$RC:$(grep '^-e|tmux|-L|t1|new|-A|-s|t1-ui|$' "$WORK/x-terminal-emulator.calls" 2> /dev/null)" "0:-e|tmux|-L|t1|new|-A|-s|t1-ui|"
 launch "$WORK/fakes-lin-none"
 check "Linux: neither terminal: exit 1, the error names both" "$RC:$(grep -c 'xdg-terminal-exec.*x-terminal-emulator' <<< "$OUT")" "1:1"
