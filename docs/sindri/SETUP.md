@@ -162,7 +162,7 @@ A repo's name must be letters, digits, `.`, `_` or `-`.
 | `sindri --headless` | By hand | The same without the app: for a box you reach over SSH or one that stays on |
 | `sindri status` | Agent OK | The running control plane's summary; never starts it |
 | `sindri doctor` | Agent OK | One line per check, each `ok`, `warn` or `fail` with a fix; works while the control plane is down |
-| `sindri stop` | By hand | Stops it: Temporal, then releases the lease. Agent sessions keep running; `sindri stop --agents` ends them too |
+| `sindri stop` | By hand | Stops it: Temporal, then releases the lease. Agent sessions keep running, for at most 30 minutes with no Sindri answering; `sindri stop --agents` ends them too |
 
 `status` when all is well:
 
@@ -215,7 +215,7 @@ ok    codex:read-only   pending owner probe: provisional markers
 one it says `a control plane from an earlier build is running (pid N); 'sindri stop', then 'sindri', runs this
 one`. `install-cs.sh --link` (so `./setup.sh`) says the same after it switches: ``install-cs: Sindri is still running build
 <old>; run `sindri stop && sindri` to switch to <new>``, and exits 0. It never restarts the control plane for you. Agent sessions keep running over a
-stop and a start, except sandboxed ones. Do exactly that (**By hand**):
+stop and a start, except sandboxed ones. An agent ends when no Sindri answers its session for 30 minutes. Do exactly that (**By hand**):
 
 ```bash
 sindri stop
