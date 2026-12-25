@@ -44,12 +44,6 @@ internal sealed partial class TerminalViewViewModel : ObservableObject
     /// <summary>Raised by Discard session with the act id.</summary>
     internal event EventHandler<TerminalActEventArgs>? DiscardRequested;
 
-    /// <summary>Raised by Jump to it on the can't-attach card.</summary>
-    internal event EventHandler? JumpRequested;
-
-    /// <summary>Raised by Copy resume command.</summary>
-    internal event EventHandler? CopyResumeRequested;
-
     /// <summary>What the card's buttons do; the page that shows the terminal sets it.</summary>
     internal TerminalCardActs? Acts { get; set; }
 

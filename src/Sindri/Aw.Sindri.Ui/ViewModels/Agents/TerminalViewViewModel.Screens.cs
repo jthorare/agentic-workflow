@@ -27,7 +27,9 @@ internal sealed partial class TerminalViewViewModel
 
     public bool CanDiscardSession => State == TerminalState.Ended && Target is { Kind: TerminalKind.OneOff };
 
-    public bool CanCopyResume => State is TerminalState.Ended or TerminalState.CantAttach or TerminalState.Gone && Target is { ResumeCommand.Length: > 0 };
+    public bool CanCopyResume => State is TerminalState.Ended or TerminalState.CantAttach or TerminalState.Gone && Resume.Length > 0;
+
+    private string Resume => Target is not { } t ? string.Empty : t.ResumeCommand.Length > 0 ? t.ResumeCommand : Acts?.ResumeOf?.Invoke(t.Key) ?? string.Empty;
 
     public bool CanJump => State == TerminalState.CantAttach;
 
@@ -98,10 +100,10 @@ internal sealed partial class TerminalViewViewModel
                 TakeItBack();
                 break;
             case TerminalCardButton.Jump:
-                Raise(JumpRequested);
+                _ = Jump(CancellationToken.None);
                 break;
             case TerminalCardButton.CopyResume:
-                Raise(CopyResumeRequested);
+                _ = CopyResume(CancellationToken.None);
                 break;
             case TerminalCardButton.RemoveWorktree:
                 RemoveWorktree();
@@ -113,6 +115,37 @@ internal sealed partial class TerminalViewViewModel
                 break;
         }
     }
+
+    // why: the answer is about the target the button was on; a pane that moved on meanwhile says nothing of it
+    private async Task Jump(CancellationToken cancellationToken)
+    {
+        if (Target is not { } target)
+        {
+            return;
+        }
+
+        var version = TargetVersion;
+        ActNote = Labels.RexOpening;
+        var why = Acts is null ? Labels.TerminalNoJump : await Acts.Jump(target, cancellationToken).ConfigureAwait(true);
+        if (version == TargetVersion)
+        {
+            ActNote = why ?? string.Empty;
+        }
+    }
+
+    private async Task CopyResume(CancellationToken cancellationToken)
+    {
+        var command = Resume;
+        var version = TargetVersion;
+        var copied = command.Length > 0 && Acts?.Clipboard is { } clipboard && await clipboard.SetText(command, cancellationToken).ConfigureAwait(true);
+        if (version == TargetVersion)
+        {
+            ActNote = copied ? Labels.Copied : Labels.TerminalCopyFailed;
+        }
+    }
+
+    /// <summary>The page learned more about the shown session (how to resume it): the buttons are drawn again.</summary>
+    internal void ActsChanged() => Refresh();
 
     private static TerminalCardButton[] If(bool can, TerminalCardButton button) => can ? [button] : [];
 
@@ -233,7 +266,7 @@ internal sealed partial class TerminalViewViewModel
     {
         TargetVersion++;
         Target = target;
-        (_armedUntil, ControlLine) = (null, string.Empty);
+        (_armedUntil, ControlLine, ActNote) = (null, string.Empty, string.Empty);
         State = target is null || target.CanAttach ? TerminalState.Connecting : TerminalState.CantAttach;
         Side = TerminalSide.List;
         Rows = [];

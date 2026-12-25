@@ -39,7 +39,7 @@ internal sealed partial class MateDrawerViewModel : ObservableObject
     internal MateDrawerViewModel(ISindriApi api, Func<Uri?> apiUrl, ITerminalConnector? connector)
     {
         (_api, _apiUrl, _connector) = (api, apiUrl, connector);
-        Terminal = new TerminalViewViewModel(TimeProvider.System, OperatingSystem.IsMacOS());
+        Terminal = new TerminalViewViewModel(TimeProvider.System, OperatingSystem.IsMacOS()) { Acts = new TerminalCardActs(TerminalCardActs.Rex(api, apiUrl)) };
     }
 
     /// <summary>Draws a live terminal frame into the pane, wired by the view.</summary>
