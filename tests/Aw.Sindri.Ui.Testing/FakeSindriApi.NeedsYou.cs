@@ -11,7 +11,7 @@ internal sealed partial class FakeSindriApi
     private readonly List<(bool? Pending, string? Item)> _decisionQueries = [];
     private readonly List<(string? State, string? Item)> _requestQueries = [];
     private int _needsYouCalls;
-    private NeedsYouList? _served;
+    private (RouteAnswer View, NeedsYouList List)? _served;
 
     /// <summary>GET /sindri/needs-you's answer.</summary>
     public RouteAnswer NeedsYouView { get; set; } = RouteAnswer.Api("needs-you", "fixture");
@@ -39,9 +39,6 @@ internal sealed partial class FakeSindriApi
 
     /// <summary>Held open until set: the needs-you read waits for it.</summary>
     public TaskCompletionSource? NeedsYouGate { get; set; }
-
-    /// <summary>True when nothing changed: the read answers the last list again, as the client does on a 304 (#2953).</summary>
-    public bool NeedsYouUnchanged { get; set; }
 
     /// <summary>How many needs-you reads were made.</summary>
     public int NeedsYouCalls => Volatile.Read(ref _needsYouCalls);
@@ -95,16 +92,22 @@ internal sealed partial class FakeSindriApi
         return View<NeedsYouList>(api, "/sindri/needs-you", NeedsYouView, sequence, NeedsYouGate, cancellationToken);
     }
 
+    // why: as the client on a 304 (#2953), an answer that didn't change since the last conditional read gives the list it gave then
     public async Task<Result<NeedsYouList>> NeedsYouIfChanged(Uri api, CancellationToken cancellationToken)
     {
-        if (NeedsYouUnchanged && _served is { } same)
+        var view = NeedsYouView;
+        var read = await NeedsYou(api, cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
         {
-            _ = Interlocked.Increment(ref _needsYouCalls);
-            return same;
+            return read;
         }
 
-        var read = await NeedsYou(api, cancellationToken).ConfigureAwait(false);
-        _served = read.IsSuccess ? read.Value : _served;
+        if (_served is { } served && served.View == view)
+        {
+            return served.List;
+        }
+
+        _served = (view, read.Value);
         return read;
     }
 
