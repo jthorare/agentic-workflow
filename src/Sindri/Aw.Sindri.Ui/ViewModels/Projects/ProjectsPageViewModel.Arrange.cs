@@ -32,7 +32,7 @@ internal sealed partial class ProjectsPageViewModel
         Patch.To(Groups, BuildGroups(rows));
         ShowFolds(list);
         CountTabs(list);
-        HasRows = rows.Count > 0 || (Finished.IsOpen && Finished.Count > 0) || (Hidden.IsOpen && Hidden.Count > 0);
+        HasRows = rows.Count > 0 || FoldsShowRows;
         ShowsFactsMissing = FactsMissing && !IsTriageView;
         OnChanged(nameof(ShowsEmptyBlock));
         ShowEmptyView(empty: !IsEmptyBlock && !IsTriageView && View != ProjectView.All && inView.Count == 0);
@@ -42,9 +42,11 @@ internal sealed partial class ProjectsPageViewModel
         Laid?.Invoke(this, EventArgs.Empty);
     }
 
+    private bool FoldsShowRows => (Finished.IsOpen && Finished.Count > 0) || (Hidden.IsOpen && Hidden.Count > 0);
+
     private void UpdateHasRows()
     {
-        HasRows = Groups.Any(g => g.Count > 0) || (Finished.IsOpen && Finished.Count > 0) || (Hidden.IsOpen && Hidden.Count > 0);
+        HasRows = Groups.Any(g => g.Count > 0) || FoldsShowRows;
         ShowKeyHints();
     }
 
