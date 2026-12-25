@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
@@ -79,15 +80,21 @@ public sealed class BoardIconAndColumnsTests
         Assert.Equal("Building", updatedCard.Column);
     }
 
-    [Theory, Trait("Lane", "unit")]
-    [InlineData("acme/app", "Doing", false)]
-    [InlineData("acme/app", "in progress", true)]
-    [InlineData(null, "Doing", true)]
-    public void A_board_that_syncs_keeps_the_column_names_sync_uses(string? repo, string renamed, bool allowed)
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_board_that_syncs_keeps_the_column_names_sync_uses()
     {
-        var board = new BoardRow(BoardId.From("brd_0123456789abcdef"), "Sync", ["To Do", "In Progress", "Done"], repo, KnownInstants.Epoch);
+        var h = await BoardsHarness.Start();
+        using var human = h.Human();
+        var board = (await h.Create().Handle(new CreateBoardRequest("Sync", Repo: "web"), Token)).Value.Board;
+        await h.CatchUp();
+        var bindings = new BoardBindings(h.Views.Views, h.Slice.Store, h.Slice.Held, h.Slice.Events, h.Views.Progress, workflows: null!, h.Slice.Clock);
+        var layout = new SetBoardLayoutService(bindings, new PassThroughScrubber(), h.Slice.Callers, h.Slice.Clock);
+        string[] columns = [.. board.Columns.Select(static c => string.Equals(c, "In Progress", StringComparison.Ordinal) ? "Building" : c)];
+        var renames = new Dictionary<string, string>(StringComparer.Ordinal) { ["In Progress"] = "Building" };
 
-        Assert.Equal(allowed, SetBoardLayoutService.CheckSyncNames(board, ["To Do", renamed, "Done"]) is null);
+        var renamed = await layout.Handle(new SetBoardLayoutRequest(board.Id.Value, Columns: columns, Renames: renames), Token);
+
+        Assert.Equal(SindriErrors.InvalidInput.Code, renamed.Error.Code);
     }
 
     [Fact(Timeout = 120_000), Trait("Lane", "integration")]

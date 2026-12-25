@@ -24,7 +24,7 @@ internal sealed class SetBoardLayoutService(BoardBindings bindings, ITextScrubbe
 
     internal static Error? CheckSyncNames(BoardRow board, IReadOnlyList<string> after)
     {
-        var synced = board.Repo is not null || board.ProjectKey is not null;
+        var synced = board.Repo is not null || board.ProjectKey is not null || board.Assignee is not null;
         var lost = synced ? board.Columns.FirstOrDefault(c => _syncColumns.Contains(c, StringComparer.OrdinalIgnoreCase) && !after.Contains(c, StringComparer.OrdinalIgnoreCase)) : null;
         return lost is null ? null : SindriErrors.InvalidInput.With($"Linear and pull request sync put cards in '{lost}' by its name, so a board with a repo or a Linear project keeps that column");
     }
