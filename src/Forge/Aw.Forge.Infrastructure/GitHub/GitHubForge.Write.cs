@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.Json;
 using Aw.Forge.Core;
 using Aw.Forge.Core.Pulls;
 using Aw.Forge.Core.Refs;
@@ -148,18 +150,28 @@ internal sealed partial class GitHubForge
         }
 
         var rerun = 0;
-        foreach (var run in runs.Value.Where(r => Summarise(sha, [AsRun(r, sha)]).State == ChecksState.Failing))
+        var failed = runs.Value.Where(r => Summarise(sha, [AsRun(r, sha)]).State == ChecksState.Failing);
+        foreach (var ask in failed.GroupBy(r => RerunPath(pull, r), StringComparer.Ordinal))
         {
-            var reply = await _api.Call(pull.Host, HttpMethod.Post, Inv.S($"{RepoPath(pull)}/check-runs/{run.Long("id")}/rerequest"), body: null, cancellationToken).ConfigureAwait(false);
+            var reply = await _api.Call(pull.Host, HttpMethod.Post, ask.Key, body: null, cancellationToken).ConfigureAwait(false);
             if (reply.IsError)
             {
                 return reply.Error;
             }
 
-            rerun += reply.Value.Ok ? 1 : 0;
+            rerun += reply.Value.Ok ? ask.Count() : 0;
         }
 
         return rerun;
+    }
+
+    // why: GitHub gives check writes to GitHub Apps only and the login here is often a person's, so an Actions check runs again through its workflow run
+    private static string RerunPath(ForgeRef pull, JsonElement check)
+    {
+        var url = check.Str("details_url").Split("/actions/runs/");
+        return check.Str("app", "slug") == "github-actions" && url.Length == 2 && long.TryParse(url[1].Split('/')[0], NumberStyles.None, CultureInfo.InvariantCulture, out var run)
+            ? Inv.S($"{RepoPath(pull)}/actions/runs/{run}/rerun-failed-jobs")
+            : Inv.S($"{RepoPath(pull)}/check-runs/{check.Long("id")}/rerequest");
     }
 
     private async ValueTask<Result<Unit>> Patch(ForgeRef pull, byte[] body, CancellationToken cancellationToken)
