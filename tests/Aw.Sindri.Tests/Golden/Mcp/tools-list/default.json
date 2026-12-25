@@ -1915,7 +1915,7 @@
         },
         "status": {
           "type": "string",
-          "description": "Keep runs in these statuses, comma-separated: running (queued, running or waiting), ended (succeeded), succeeded, failed, cancelled, queued, waiting"
+          "description": "Keep runs in these statuses, comma-separated: running (queued, running or waiting), ended (succeeded, failed or cancelled), succeeded, failed, cancelled, queued, waiting"
         },
         "since": {
           "type": "string",
