@@ -84,7 +84,14 @@
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                       <DataTemplate x:DataType="mm:MemoryTagViewModel">
-                                        <Button x:Name="MemoryTagForget" Classes="caption" Content="{Binding Tag}" Click="OnForgetTag" IsEnabled="{Binding CanForget}" Margin="0,0,8,0" AutomationProperties.Name="{Binding ForgetText}" />
+                                        <!-- why: a string Content is drawn by AccessText, which eats the first "_" of a tag like release_notes (#3353); the template draws it as plain text -->
+                                        <Button x:Name="MemoryTagForget" Classes="caption" Content="{Binding Tag}" Click="OnForgetTag" IsEnabled="{Binding CanForget}" Margin="0,0,8,0" AutomationProperties.Name="{Binding ForgetText}">
+                                          <Button.ContentTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                              <TextBlock Text="{Binding}" />
+                                            </DataTemplate>
+                                          </Button.ContentTemplate>
+                                        </Button>
                                       </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                   </ItemsControl>
