@@ -201,7 +201,7 @@ internal static partial class Labels
         string.Create(CultureInfo.InvariantCulture, $"{count} {(count == 1 ? "PR" : "PRs")} waiting on you");
 
     /// <summary>An age, floored: "12 min", "5 h", "2 d". A PR's on the Reviews list and a status line's on a board card.</summary>
-    internal static string Age(TimeSpan age) =>
+    internal static string ReviewsAge(TimeSpan age) =>
         age.TotalHours < 1 ? string.Create(CultureInfo.InvariantCulture, $"{Math.Max(0, (int)age.TotalMinutes)} min")
         : age.TotalDays < 1 ? string.Create(CultureInfo.InvariantCulture, $"{(int)age.TotalHours} h")
         : string.Create(CultureInfo.InvariantCulture, $"{(int)age.TotalDays} d");
