@@ -186,6 +186,77 @@ Aw.Sindri.Core.Launches.ILaunchFiles.MarkReminded(Aw.Sindri.Core.Launch.LaunchId
 Aw.Sindri.Core.Launch.IOpenTerminalPane.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.get -> bool
 Aw.Sindri.Core.Launch.TerminalTarget.StartedBySindri.init -> void
+Aw.Sindri.Core.Boards.CardWake
+Aw.Sindri.Core.Boards.CardWake.<Clone>$() -> Aw.Sindri.Core.Boards.CardWake!
+Aw.Sindri.Core.Boards.CardWake.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Boards.CardWake.Card.init -> void
+Aw.Sindri.Core.Boards.CardWake.CardWake(Aw.Sindri.Core.Ids.BoardCardId Card, string! Request, string! Hash, string! Payload, Aw.Sindri.Core.Boards.CardWakeState State) -> void
+Aw.Sindri.Core.Boards.CardWake.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Request, out string! Hash, out string! Payload, out Aw.Sindri.Core.Boards.CardWakeState State) -> void
+Aw.Sindri.Core.Boards.CardWake.Equals(Aw.Sindri.Core.Boards.CardWake? other) -> bool
+Aw.Sindri.Core.Boards.CardWake.Hash.get -> string!
+Aw.Sindri.Core.Boards.CardWake.Hash.init -> void
+Aw.Sindri.Core.Boards.CardWake.Payload.get -> string!
+Aw.Sindri.Core.Boards.CardWake.Payload.init -> void
+Aw.Sindri.Core.Boards.CardWake.Request.get -> string!
+Aw.Sindri.Core.Boards.CardWake.Request.init -> void
+Aw.Sindri.Core.Boards.CardWake.State.get -> Aw.Sindri.Core.Boards.CardWakeState
+Aw.Sindri.Core.Boards.CardWake.State.init -> void
+Aw.Sindri.Core.Boards.CardWakeAdded
+Aw.Sindri.Core.Boards.CardWakeAdded.<Clone>$() -> Aw.Sindri.Core.Boards.CardWakeAdded!
+Aw.Sindri.Core.Boards.CardWakeAdded.CardWakeAdded(Aw.Sindri.Core.Boards.CardWake! Wake, bool Known) -> void
+Aw.Sindri.Core.Boards.CardWakeAdded.Deconstruct(out Aw.Sindri.Core.Boards.CardWake! Wake, out bool Known) -> void
+Aw.Sindri.Core.Boards.CardWakeAdded.Equals(Aw.Sindri.Core.Boards.CardWakeAdded? other) -> bool
+Aw.Sindri.Core.Boards.CardWakeAdded.Known.get -> bool
+Aw.Sindri.Core.Boards.CardWakeAdded.Known.init -> void
+Aw.Sindri.Core.Boards.CardWakeAdded.Wake.get -> Aw.Sindri.Core.Boards.CardWake!
+Aw.Sindri.Core.Boards.CardWakeAdded.Wake.init -> void
+Aw.Sindri.Core.Boards.CardWakeState
+Aw.Sindri.Core.Boards.CardWakeState.Cancelled = 4 -> Aw.Sindri.Core.Boards.CardWakeState
+Aw.Sindri.Core.Boards.CardWakeState.Delivered = 3 -> Aw.Sindri.Core.Boards.CardWakeState
+Aw.Sindri.Core.Boards.CardWakeState.Dispatched = 1 -> Aw.Sindri.Core.Boards.CardWakeState
+Aw.Sindri.Core.Boards.CardWakeState.Released = 5 -> Aw.Sindri.Core.Boards.CardWakeState
+Aw.Sindri.Core.Boards.CardWakeState.Uncertain = 2 -> Aw.Sindri.Core.Boards.CardWakeState
+Aw.Sindri.Core.Boards.CardWakeState.Waiting = 0 -> Aw.Sindri.Core.Boards.CardWakeState
+Aw.Sindri.Core.Boards.ICardWakes
+Aw.Sindri.Core.Boards.ICardWakes.Add(Aw.Sindri.Core.Boards.NewCardWake! wake, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.CardWakeAdded!>!>
+Aw.Sindri.Core.Boards.ICardWakes.Cancel(string! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.CardWake!>!>
+Aw.Sindri.Core.Boards.ICardWakes.Release(Aw.Sindri.Core.Ids.BoardCardId card, string! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
+Aw.Sindri.Core.Boards.ICardWakes.Restarted(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
+Aw.Sindri.Core.Boards.ICardWakes.Settle(string! request, bool proven, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Boards.ICardWakes.Take(Aw.Sindri.Core.Ids.BoardCardId card, bool ownerOnly, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.CardWake?>!>
+Aw.Sindri.Core.Boards.NewCardWake
+Aw.Sindri.Core.Boards.NewCardWake.<Clone>$() -> Aw.Sindri.Core.Boards.NewCardWake!
+Aw.Sindri.Core.Boards.NewCardWake.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.Boards.NewCardWake.Card.init -> void
+Aw.Sindri.Core.Boards.NewCardWake.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Request, out string! Hash, out string! Payload, out string! Source, out string? EventKey) -> void
+Aw.Sindri.Core.Boards.NewCardWake.Equals(Aw.Sindri.Core.Boards.NewCardWake? other) -> bool
+Aw.Sindri.Core.Boards.NewCardWake.EventKey.get -> string?
+Aw.Sindri.Core.Boards.NewCardWake.EventKey.init -> void
+Aw.Sindri.Core.Boards.NewCardWake.Hash.get -> string!
+Aw.Sindri.Core.Boards.NewCardWake.Hash.init -> void
+Aw.Sindri.Core.Boards.NewCardWake.NewCardWake(Aw.Sindri.Core.Ids.BoardCardId Card, string! Request, string! Hash, string! Payload, string! Source, string? EventKey = null) -> void
+Aw.Sindri.Core.Boards.NewCardWake.Payload.get -> string!
+Aw.Sindri.Core.Boards.NewCardWake.Payload.init -> void
+Aw.Sindri.Core.Boards.NewCardWake.Request.get -> string!
+Aw.Sindri.Core.Boards.NewCardWake.Request.init -> void
+override Aw.Sindri.Core.Boards.CardWake.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.CardWake.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.CardWake.ToString() -> string!
+override Aw.Sindri.Core.Boards.CardWakeAdded.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.CardWakeAdded.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.CardWakeAdded.ToString() -> string!
+override Aw.Sindri.Core.Boards.NewCardWake.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Boards.NewCardWake.GetHashCode() -> int
+override Aw.Sindri.Core.Boards.NewCardWake.ToString() -> string!
+static Aw.Sindri.Core.Boards.CardWake.operator !=(Aw.Sindri.Core.Boards.CardWake? left, Aw.Sindri.Core.Boards.CardWake? right) -> bool
+static Aw.Sindri.Core.Boards.CardWake.operator ==(Aw.Sindri.Core.Boards.CardWake? left, Aw.Sindri.Core.Boards.CardWake? right) -> bool
+static Aw.Sindri.Core.Boards.CardWakeAdded.operator !=(Aw.Sindri.Core.Boards.CardWakeAdded? left, Aw.Sindri.Core.Boards.CardWakeAdded? right) -> bool
+static Aw.Sindri.Core.Boards.CardWakeAdded.operator ==(Aw.Sindri.Core.Boards.CardWakeAdded? left, Aw.Sindri.Core.Boards.CardWakeAdded? right) -> bool
+static Aw.Sindri.Core.Boards.NewCardWake.operator !=(Aw.Sindri.Core.Boards.NewCardWake? left, Aw.Sindri.Core.Boards.NewCardWake? right) -> bool
+static Aw.Sindri.Core.Boards.NewCardWake.operator ==(Aw.Sindri.Core.Boards.NewCardWake? left, Aw.Sindri.Core.Boards.NewCardWake? right) -> bool
+Aw.Sindri.Core.Boards.ICardWakes.Requeue(string! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Boards.NewCardWake.Source.get -> string!
+Aw.Sindri.Core.Boards.NewCardWake.Source.init -> void
 static readonly Aw.Sindri.Core.SindriErrors.AgentPaneUnknown -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Boards.IGitHubIssueBodyReader
 Aw.Sindri.Core.Boards.IGitHubIssueBodyReader.Body(Aw.Sindri.Core.Boards.BoardIssueRef! issue, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Boards.IssueBodyRead!>
@@ -254,6 +325,8 @@ Aw.Sindri.Core.Profile.WorkflowSettings.WaitingNoticeMinutes.get -> int?
 Aw.Sindri.Core.Profile.WorkflowSettings.WaitingNoticeMinutes.init -> void
 static Aw.Sindri.Core.NeedsYou.NeedsYouRowIds.WorkflowWaiting(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run, Aw.Sindri.Core.Graph.Ids.NodeId node, int item = 0) -> Aw.Sindri.Core.Ids.NeedsYouRowId
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.HalfMade(string! path) -> string?
+Aw.Sindri.Core.Boards.ICardWakes.Find(string! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.CardWake?>!>
+Aw.Sindri.Core.Boards.ICardWakes.Open(Aw.Sindri.Core.Ids.BoardCardId card, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.CardWake!>!>!>
 Aw.Sindri.Core.Launch.LaunchFolders
 static Aw.Sindri.Core.Launch.LaunchFolders.Of(string! repoPath, Aw.Sindri.Core.Launch.LaunchId launch, string? recorded, bool sandboxed) -> string!
 static Aw.Sindri.Core.Launch.LaunchFolders.Opened(string! repoPath, Aw.Sindri.Core.Launch.LaunchId launch) -> string!
