@@ -70,7 +70,7 @@ internal sealed class WfReadVerbs(ControlPlaneClient client, Output output, Func
         }
 
         var answer = await client.Get<ListWorkflowRunsResponse>("/sindri/workflows/" + Uri.EscapeDataString(read.Value.Slug) + "/runs" + read.Value.Query, ct).ConfigureAwait(false);
-        return await Print(answer, args, WfReadText.Runs, ct).ConfigureAwait(false);
+        return await Print(answer, args, a => WfReadText.Runs(a, read.Value.Filter), ct).ConfigureAwait(false);
     }
 
     internal async Task<int> RunShow(string[] args, CancellationToken ct)
@@ -190,7 +190,7 @@ internal sealed class WfReadVerbs(ControlPlaneClient client, Output output, Func
     }
 
     // why: the four filter flags (#4334) take a value each and go to the route as its query values unchecked; the server refuses what it can't read (SND-GRAPH-134), so the CLI and MCP refuse alike
-    private static Result<(string Slug, string Query)> RunsArgs(string[] args)
+    private static Result<(string Slug, string Query, string Filter)> RunsArgs(string[] args)
     {
         var values = new string?[_runsFlags.Length];
         var rest = new List<string>();
@@ -218,7 +218,9 @@ internal sealed class WfReadVerbs(ControlPlaneClient client, Output output, Func
             return slug.Error;
         }
 
-        (string Slug, string Query) read = (slug.Value, UrlQuery.Of([("status", values[0]), ("since", values[1]), ("until", values[2]), ("before", values[3])]));
+        // why: an empty value is no filter to the server (RunsFilter.Parse), so it is not named either
+        var filter = string.Join(' ', _runsFlags.Zip(values).Where(static f => !string.IsNullOrEmpty(f.Second)).Select(static f => f.First + " " + f.Second));
+        (string Slug, string Query, string Filter) read = (slug.Value, UrlQuery.Of([("status", values[0]), ("since", values[1]), ("until", values[2]), ("before", values[3])]), filter);
         return read;
     }
 

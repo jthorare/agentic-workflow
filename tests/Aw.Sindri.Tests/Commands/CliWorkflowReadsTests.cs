@@ -231,6 +231,16 @@ public sealed class CliWorkflowReadsTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Wf_runs_names_the_filter_flags_when_no_run_matches_them()
+    {
+        var api = new Api(HttpStatusCode.OK, Body(new ListWorkflowRunsResponse(_slug, [])));
+
+        var code = await Verbs(_up, api).Runs(["morning-check", "--since", "2026-11-01", "--status", "failed"], Token);
+
+        Assert.Equal((0, "No runs of morning-check match --status failed --since 2026-11-01.\n"), (code, Text));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Wf_run_show_prints_the_run_and_a_line_per_node_run()
     {
         var run = new GetWorkflowRunResponse(WorkflowRunId.Of(_slug, 1, 2), _slug, 1, "failed", JsonNode.Parse("{\"kind\":\"manual\"}"), Outputs: null, "node 'agent' failed", ItemId: null, _at, _at.AddMinutes(1),
