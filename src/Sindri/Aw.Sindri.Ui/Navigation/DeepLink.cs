@@ -39,6 +39,9 @@ internal sealed record DeepLink(DeepLinkKind Kind, string? Subject)
     /// <summary>The Pin sheet.</summary>
     internal static DeepLink PinSheet { get; } = new(DeepLinkKind.PinSheet, Subject: null);
 
+    /// <summary>Work on the board, adding a card (issue 6105).</summary>
+    internal static DeepLink BoardAddCard { get; } = new(DeepLinkKind.BoardAddCard, Subject: null);
+
     /// <summary>One PR's review page.</summary>
     /// <param name="repo">owner/name.</param>
     /// <param name="number">The PR number.</param>
@@ -98,7 +101,7 @@ internal sealed record DeepLink(DeepLinkKind Kind, string? Subject)
     [
         (DeepLinkKind.HomeNeedsYou, HomeNeedsYouText), (DeepLinkKind.Setup, SetupText), (DeepLinkKind.Projects, ProjectsText), (DeepLinkKind.Reviews, ReviewsText),
         (DeepLinkKind.LibrarySheet, LibrarySheetText), (DeepLinkKind.FixTaskSheet, FixTaskSheetText), (DeepLinkKind.ProjectAdd, ProjectAddText), (DeepLinkKind.PinSheet, PinSheetText), (DeepLinkKind.PageSheet, PageSheetText),
-        (DeepLinkKind.AddSeveralPages, AddSeveralPagesText),
+        (DeepLinkKind.AddSeveralPages, AddSeveralPagesText), (DeepLinkKind.BoardAddCard, "board/add-card"),
     ];
 
     private const string HomeNeedsYouText = "home/needs-you";
@@ -150,7 +153,7 @@ internal sealed record DeepLink(DeepLinkKind Kind, string? Subject)
         DeepLinkKind.Review => IsPrRef(subject),
         DeepLinkKind.Issue => IsIssueKey(subject),
         DeepLinkKind.WorkflowRun => IsRunId(subject),
-        DeepLinkKind.HomeNeedsYou or DeepLinkKind.NeedsYou or DeepLinkKind.Item or DeepLinkKind.Decision or DeepLinkKind.Service or DeepLinkKind.Job or DeepLinkKind.Node or DeepLinkKind.ContextItem or DeepLinkKind.System or DeepLinkKind.Setup or DeepLinkKind.Projects or DeepLinkKind.Reviews or DeepLinkKind.LibrarySheet or DeepLinkKind.FixTaskSheet or DeepLinkKind.ProjectAdd or DeepLinkKind.PageSheet or DeepLinkKind.AddSeveralPages or DeepLinkKind.PinSheet or DeepLinkKind.Connection or DeepLinkKind.Memory => IsSubject(subject),
+        DeepLinkKind.HomeNeedsYou or DeepLinkKind.NeedsYou or DeepLinkKind.Item or DeepLinkKind.Decision or DeepLinkKind.Service or DeepLinkKind.Job or DeepLinkKind.Node or DeepLinkKind.ContextItem or DeepLinkKind.System or DeepLinkKind.Setup or DeepLinkKind.Projects or DeepLinkKind.Reviews or DeepLinkKind.LibrarySheet or DeepLinkKind.FixTaskSheet or DeepLinkKind.ProjectAdd or DeepLinkKind.PageSheet or DeepLinkKind.AddSeveralPages or DeepLinkKind.PinSheet or DeepLinkKind.Connection or DeepLinkKind.Memory or DeepLinkKind.BoardAddCard => IsSubject(subject),
         _ => false,
     };
 

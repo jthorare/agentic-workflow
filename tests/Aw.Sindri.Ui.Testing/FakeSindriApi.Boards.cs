@@ -685,6 +685,69 @@ internal sealed partial class FakeSindriApi
         }
     }
 
+    public Task<Result<BoardSettingsResult>> SetBoardLayout(Uri api, string board, SetBoardLayoutBody body, CancellationToken cancellationToken)
+    {
+        var call = body.SetIcon ? $"board-icon {board}|{body.Icon ?? ""}" : $"board-columns {board}|{string.Join(',', body.Columns ?? [])}";
+        lock (_gate)
+        {
+            _boardCalls.Add(call);
+        }
+
+        if (NotReceived<BoardSettingsResult>(api) is { } unanswered)
+        {
+            return Held(call, unanswered);
+        }
+
+        if (BoardWriteError is { } refused)
+        {
+            return Held<BoardSettingsResult>(call, refused);
+        }
+
+        lock (_gate)
+        {
+            var idx = _boards.FindIndex(b => string.Equals(b.Board.Id, board, StringComparison.Ordinal));
+            if (idx < 0)
+            {
+                return Held<BoardSettingsResult>(call, new Error("SND-BOARD-404", ErrorKind.NotFound, "no such board"));
+            }
+
+            var composed = _boards[idx];
+            var row = composed.Board;
+            if (body.SetIcon)
+            {
+                row = row with { Icon = string.IsNullOrWhiteSpace(body.Icon) ? null : body.Icon.Trim() };
+            }
+
+            var cards = composed.Cards;
+            if (body.Columns is { Count: > 0 } cols)
+            {
+                row = row with { Columns = [.. cols] };
+                var renames = body.Renames is { Count: > 0 } r ? new Dictionary<string, string>(r, StringComparer.OrdinalIgnoreCase) : null;
+                if (renames is not null)
+                {
+                    if (cards is not null)
+                    {
+                        cards = [.. cards.Select(c => renames.TryGetValue(c.Card.Column, out var next) ? c with { Card = c.Card with { Column = next } } : c)];
+                    }
+
+                    if (_boardBindings.TryGetValue(board, out var rows))
+                    {
+                        for (var i = 0; i < rows.Count; i++)
+                        {
+                            var b = rows[i];
+                            var col = renames.TryGetValue(b.Column, out var nc) ? nc : b.Column;
+                            var dest = b.OutcomeDestination is { } d && renames.TryGetValue(d, out var nd) ? nd : b.OutcomeDestination;
+                            rows[i] = b with { Column = col, OutcomeDestination = dest };
+                        }
+                    }
+                }
+            }
+
+            _boards[idx] = composed with { Board = row, Cards = cards };
+            return Held<BoardSettingsResult>(call, new BoardSettingsResult(row, Sequence: 1));
+        }
+    }
+
     public Task<Result<ArchiveBoardResult>> ArchiveBoard(Uri api, string board, bool archived, CancellationToken cancellationToken)
     {
         var call = $"board-archive {board}|{(archived ? "archive" : "restore")}";

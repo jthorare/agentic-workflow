@@ -16,6 +16,9 @@ public sealed record TrayView(TrayState State, string Tooltip, string OpenLabel,
     /// <summary>The needs-you rows, in the API's order; the menu lists the first <see cref="MaxRows"/>.</summary>
     public IReadOnlyList<TrayRow> Rows { get; init; } = [];
 
+    /// <summary>The "Add card…" item after "Open Sindri"; empty for none.</summary>
+    public string AddCardLabel { get; init; } = "";
+
     /// <summary>The disabled "Running: N" item after "Open Sindri"; empty for none.</summary>
     public string RunningLabel { get; init; } = "";
 

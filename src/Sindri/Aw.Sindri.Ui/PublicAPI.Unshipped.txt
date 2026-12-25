@@ -195,3 +195,6 @@ static readonly Aw.Sindri.Ui.Views.Controls.BusyButton.IsBusyProperty -> Avaloni
 static readonly Aw.Sindri.Ui.Views.Controls.BusyButton.KeyHintProperty -> Avalonia.AttachedProperty<string?>!
 Aw.Sindri.Ui.Platform.SindriPlatform.FreezeLine.get -> System.Action<string!>?
 Aw.Sindri.Ui.Platform.SindriPlatform.FreezeLine.init -> void
+Aw.Sindri.Ui.Platform.ITray.AddCardRequested -> System.EventHandler?
+Aw.Sindri.Ui.Platform.TrayView.AddCardLabel.get -> string!
+Aw.Sindri.Ui.Platform.TrayView.AddCardLabel.init -> void

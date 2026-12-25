@@ -207,6 +207,9 @@ internal partial interface ISindriApi
     /// <returns>The updated board row or an error.</returns>
     public Task<Result<BoardSettingsResult>> SetBoardSettings(Uri api, string board, bool autoMove, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/boards/{board}/layout: updates a board's icon and/or columns (issue 6105).</summary>
+    public Task<Result<BoardSettingsResult>> SetBoardLayout(Uri api, string board, SetBoardLayoutBody body, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/boards/{board}/archive: archives (hides from active views and stops automation) or restores a board.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="board">The board's id.</param>

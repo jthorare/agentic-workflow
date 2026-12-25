@@ -19,6 +19,8 @@ internal sealed class AvaloniaTray : ITray
 
     public event EventHandler? OpenRequested;
 
+    public event EventHandler? AddCardRequested { add { } remove { } }
+
     public event EventHandler? QuitRequested;
 
     public event EventHandler<TrayRowEventArgs>? RowRequested;

@@ -76,4 +76,7 @@ internal enum DeepLinkKind
 
     /// <summary>'workflow-run/&lt;slug&gt;@&lt;revision&gt;:&lt;n&gt;': one workflow run's page on the Workflows tab (#5368), such as 'workflow-run/nightly@3:12'; a page link, so it opens no sheet.</summary>
     WorkflowRun,
+
+    /// <summary>'board/add-card': opens Work on the board and starts adding a card (issue 6105).</summary>
+    BoardAddCard,
 }

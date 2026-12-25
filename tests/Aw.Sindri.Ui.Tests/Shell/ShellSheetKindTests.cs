@@ -84,7 +84,7 @@ public sealed class ShellSheetKindTests
     {
         var shell = await Shell();
 
-        foreach (var kind in Enum.GetValues<DeepLinkKind>().Where(k => k is not (DeepLinkKind.ProjectAdd or DeepLinkKind.PageSheet or DeepLinkKind.PinSheet or DeepLinkKind.AddSeveralPages or DeepLinkKind.LibrarySheet or DeepLinkKind.Review or DeepLinkKind.FixTaskSheet or DeepLinkKind.Memory)))   // Memory is a page link, the Memory page's: ShellConnectionsTests; ProjectAdd and PinSheet have no subject: ProjectAddShellTests, ShellPinSheetTests; PageSheet is the Context page's: PageSheetShellFocusTests; AddSeveralPages is the same sheet slot, AddSeveralPagesTests
+        foreach (var kind in Enum.GetValues<DeepLinkKind>().Where(k => k is not (DeepLinkKind.ProjectAdd or DeepLinkKind.PageSheet or DeepLinkKind.PinSheet or DeepLinkKind.AddSeveralPages or DeepLinkKind.LibrarySheet or DeepLinkKind.Review or DeepLinkKind.FixTaskSheet or DeepLinkKind.Memory or DeepLinkKind.BoardAddCard)))   // Memory is a page link, the Memory page's: ShellConnectionsTests; ProjectAdd and PinSheet have no subject: ProjectAddShellTests, ShellPinSheetTests; PageSheet is the Context page's: PageSheetShellFocusTests; AddSeveralPages is the same sheet slot, AddSeveralPagesTests; BoardAddCard is a page link to Work's board (#6105)
         {
             _ = shell.OpenSheet(new DeepLink(kind, kind == DeepLinkKind.HomeNeedsYou ? null : "X"));
 
