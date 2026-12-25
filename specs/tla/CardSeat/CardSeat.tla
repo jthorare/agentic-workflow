@@ -175,8 +175,9 @@ Lost(r) ==
     /\ why' = [why EXCEPT ![r] = "lost"]
     /\ msgsUnchanged /\ UNCHANGED <<own, coming, procs, asking, stepWants, gen, restarts, taken, harmed, ends>>
 
-\* The silent agent reports again, and its seat is live again.
-Returns(r) ==
+\* A person brings the silent agent back, and its seat is live again. Its own report changes nothing: serve never does
+\* this by itself, so the action has no fairness.
+BringBack(r) ==
     /\ row[r] = "paused" /\ why[r] = "lost" /\ Me(r) \in procs
     /\ row' = [row EXCEPT ![r] = "live"]
     /\ msgsUnchanged /\ UNCHANGED <<own, coming, procs, asking, stepWants, gen, restarts, lost, extra>>
@@ -286,7 +287,7 @@ Plain ==
 
 Next ==
     \/ Plain /\ UNCHANGED extra
-    \/ \E r \in Rows : Lost(r) \/ Returns(r) \/ SindriEnds(r) \/ GiveUp(r) \/ StopAgain(r)
+    \/ \E r \in Rows : Lost(r) \/ BringBack(r) \/ SindriEnds(r) \/ GiveUp(r) \/ StopAgain(r)
     \/ \E a \in Agents : TakeOver(a)
     \/ Restart
     \/ UNCHANGED vars
@@ -344,6 +345,6 @@ NeverCancelled == \A m \in Msgs : msg[m] # "cancelled"
 NeverUncertain == \A m \in Msgs : msg[m] # "uncertain"
 NeverStepAfterMate == ~(row["step"] = "live" /\ row["mate"] = "ended")
 NeverAsking == asking = {}
-NeverReturned == \A r \in Rows : ~(row[r] = "live" /\ why[r] = "lost")
+NeverBroughtBack == \A r \in Rows : ~(row[r] = "live" /\ why[r] = "lost")
 
 =============================================================================

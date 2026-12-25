@@ -11,6 +11,7 @@ namespace Aw.Sindri.Infrastructure.Boards;
 
 internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
 {
+    private const int Since = 35;   // migration card_wake; an older file has no queue
     private const int MaxMessages = 32;
     private const int MaxBytes = 1_048_576;
     private const string Columns = "SELECT card_id,request_id,request_hash,payload,state FROM card_wake ";
@@ -71,6 +72,13 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
                 c => c.Bind("$request", request)), ct).ConfigureAwait(false);
             return back.IsError ? back.Error : Unit.Value;
         }, cancellationToken);
+
+    public ValueTask<Result<CardWake?>> Find(string request, CancellationToken cancellationToken) =>
+        RecipeSessions.Read<CardWake?>(database, Since, default, (session, ct) => ByRequest(session, request, ct), cancellationToken);
+
+    public ValueTask<Result<IReadOnlyList<CardWake>>> Open(BoardCardId card, CancellationToken cancellationToken) =>
+        RecipeSessions.Read<IReadOnlyList<CardWake>>(database, Since, [], (session, ct) => RecipeSessions.List(session, new SqlStatement(
+            Columns + "WHERE card_id=$card AND state IN ('waiting','dispatched','uncertain') ORDER BY seq", c => c.Bind("$card", card.Value)), Mapper.Instance, ct), cancellationToken);
 
     public ValueTask<Result<CardWake>> Cancel(string request, CancellationToken cancellationToken) =>
         RecipeSessions.Write(database, async ValueTask<Result<CardWake>> (session, ct) =>

@@ -288,3 +288,5 @@ Aw.Sindri.Core.Launch.LaunchRequest.EarlierSessions.init -> void
 const Aw.Sindri.Core.Setup.RepoHookState.PrePushMarker = "# aw-sindri pre-push guard (LN-LCH1)" -> string!
 Aw.Sindri.Core.Setup.RepoHookState.OwnPrePush.get -> bool
 Aw.Sindri.Core.Setup.RepoHookState.OwnPrePush.init -> void
+Aw.Sindri.Core.Boards.ICardWakes.Find(string! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.CardWake?>!>
+Aw.Sindri.Core.Boards.ICardWakes.Open(Aw.Sindri.Core.Ids.BoardCardId card, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.CardWake!>!>!>
