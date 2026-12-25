@@ -94,6 +94,12 @@ internal sealed partial class ReviewPageViewModel
     {
         _reads++;
         Dispose();
+        // why: the read that would have brought the newer page is gone, so the page offers Reload instead of saying that it reads
+        if (State == ReviewPageState.Ready && _behind && !ShowsRetry)
+        {
+            OfflineText = Labels.ReviewReadStopped;
+            ShowsRetry = true;
+        }
     }
 
     /// <summary>Disposes the active load cancellation source.</summary>
@@ -102,43 +108,5 @@ internal sealed partial class ReviewPageViewModel
         _load?.Cancel();
         _load?.Dispose();
         _load = null;
-    }
-
-    private async Task Read(CancellationToken cancellationToken)
-    {
-        if (_url is not { } url)
-        {
-            return;
-        }
-
-        Dispose();
-        var read = ++_reads;
-        var load = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        _load = load;
-        try
-        {
-            var answer = await _api.ReadReviewPage(url, _repo, _number, load.Token).ConfigureAwait(true);
-            if (read != _reads)
-            {
-                return;   // a newer read or leave happened: drop the stale answer
-            }
-
-            if (answer.IsSuccess)
-            {
-                var viewed = await StoredViewed(load.Token).ConfigureAwait(true);
-                if (read == _reads)
-                {
-                    Show(answer.Value, viewed);
-                }
-
-                return;
-            }
-
-            Fail(answer.Error);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            // superseded by a newer Open/Reload or cancelled on navigation away
-        }
     }
 }
