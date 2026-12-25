@@ -13,7 +13,7 @@ namespace Aw.Sindri.Ui.Frames.Pages.Tests.Views;
 [Lane(TestLane.Integration)]
 public sealed class AgentsStateButtonsViewTests : FrameHost
 {
-    private async Task<(Window Window, ViewModels.Shell.ShellViewModel Shell)> Open()
+    private async Task<(Window Window, ShellViewModel Shell)> Open()
     {
         var (window, shell) = await Connected(width: 1440, height: 900);
         shell.GoTo(PageId.Agents);
