@@ -17,6 +17,7 @@ namespace Aw.Sindri.Tests.CodeIndexJobs;
 public sealed class CodeIndexOffTests
 {
     private readonly CodeIndexJobsRig _rig = new();
+    private Core.Lease.LeaseGrant? _grant;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -24,7 +25,7 @@ public sealed class CodeIndexOffTests
 
     private async Task<Result<ScheduledResult>> Run(IScheduledService service, bool manual)
     {
-        var grant = await _rig.Harness.HoldLease();
+        var grant = _grant ??= await _rig.Harness.HoldLease();
         using var caller = _rig.Harness.Callers.EnterService(service.Identity().Value);
         return await service.Run(new ScheduledRun(grant, _rig.Harness.Clock.GetUtcNow()) { Manual = manual }, Ct);
     }

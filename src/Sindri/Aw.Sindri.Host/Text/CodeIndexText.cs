@@ -31,8 +31,9 @@ internal static class CodeIndexText
     /// <summary>Whether the repo's state needs nothing: an ok index, or a code index that is off.</summary>
     internal static bool Fine(CodeIndexStatusView view, RepoStatus repo) => repo.State == IndexState.Ok || Off(view, repo);
 
+    // why: the JSON of a server that sends no health leaves the list null
     private static bool Off(CodeIndexStatusView view, RepoStatus repo) =>
-        view.Health.Any(h => string.Equals(h.State, RepoHealth.OffState, StringComparison.Ordinal) && string.Equals(h.Repo, repo.Repo.Value, StringComparison.Ordinal));
+        view.Health is { } health && health.Any(h => string.Equals(h.State, RepoHealth.OffState, StringComparison.Ordinal) && string.Equals(h.Repo, repo.Repo.Value, StringComparison.Ordinal));
 
     internal static string Symbols(FindSymbolsAnswer answer)
     {
