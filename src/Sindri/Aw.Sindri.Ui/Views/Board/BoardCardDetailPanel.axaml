@@ -167,6 +167,9 @@
       <ScrollViewer x:Name="DetailPropertiesSection" Grid.Row="1" IsVisible="{Binding ShowDetailProperties}"
                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="12" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel">
+          <!-- The subtasks of its issue: here, where they scroll, so a long list never pushes the terminal out of the panel -->
+          <boardViews:BoardCardSubtasks x:Name="DetailSubtasks" IsVisible="{Binding Family.HasRows}" />
+
           <!-- Properties Card: Status, Priority, Due, Labels -->
           <Border Classes="board-detail-section">
             <StackPanel Spacing="8">
