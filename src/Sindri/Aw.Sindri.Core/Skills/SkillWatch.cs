@@ -17,6 +17,9 @@ public sealed record SkillWatch(string Launch, ItemId Item, string Skill, SkillB
     /// <summary>The node's 'reportVersion', or null.</summary>
     public int? ReportVersion { get; init; }
 
+    /// <summary>The folders the result's path outputs may lie in (issue 4967); null, as in a watch made before the field, checks none.</summary>
+    public IReadOnlyList<string>? ResultFolders { get; init; }
+
     /// <summary>The run and step a question of this session is asked for; null for a session outside a workflow graph.</summary>
     public SkillQuestionTarget? Asks { get; init; }
 }
