@@ -20,7 +20,7 @@ public sealed class FakeSessionHost : ISessionHost, ISessionPanes
     public IReadOnlyList<HostSession> Started => _started;
 
     /// <inheritdoc/>
-    public string Socket => "sindri-launch";
+    public string Socket { get; set; } = "sindri-launch";
 
     /// <summary>When true, <see cref="PaneId"/> answers null, as tmux does when it can't be asked.</summary>
     public bool PaneLookupFails { get; set; }
@@ -112,7 +112,7 @@ public sealed class FakeSessionHost : ISessionHost, ISessionPanes
     public IReadOnlyList<string> AttachArgv(HostRef host)
     {
         ArgumentNullException.ThrowIfNull(host);
-        return ["tmux", "-L", "sindri-launch", "attach", "-t", "=" + host.Name];
+        return ["tmux", "-L", Socket, "attach", "-t", "=" + host.Name];
     }
 
     /// <inheritdoc/>

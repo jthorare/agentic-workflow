@@ -298,6 +298,22 @@ public sealed class LauncherServiceTests
     }
 
     [Fact]
+    public async Task Recover_does_not_end_a_session_that_another_host_started()
+    {
+        await Boot();
+        using var caller = _rig.Caller();
+        Assert.True(await _rig.Launch(await Filed(_a)));
+        _rig.Host.AnswersPresence = true;   // this host has no session of that name
+        _rig.Host.Socket = "sindri-launch-other";   // and the row's attach command is not this host's own: the session was started on another socket
+        _rig.Restart();
+
+        _ = await _rig.Tick();
+
+        Expect.Equal(_a, Assert.Single(_rig.Liveness.Active()));
+        Assert.Empty(_rig.Liveness.Silent(_rig.Slice.Clock.GetUtcNow() + TimeSpan.FromSeconds(119), LaunchRules.LostAfter));   // "not here" proves nothing about a session of another host
+    }
+
+    [Fact]
     public async Task A_request_swept_after_a_crash_has_its_session_stopped()
     {
         await _rig.Boot();
