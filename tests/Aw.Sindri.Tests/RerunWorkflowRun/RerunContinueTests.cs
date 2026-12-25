@@ -39,9 +39,9 @@ public sealed class RerunContinueTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private ValueTask<Result<RerunWorkflowRunResponse>> Continue(IContinuationGuard? guard) =>
+    private ValueTask<Result<RerunWorkflowRunResponse>> Continue(IContinuationGuard? guard, string? input = null, string by = "session:s1") =>
         new RerunWorkflowRunService(_workflows, _runs, _starter, continuation: new RerunContinuation(_runs, guard, _launches))
-            .Handle(new RerunWorkflowRunRequest(_source, "b", Input: null, "session:s1", Continue: true), Token);
+            .Handle(new RerunWorkflowRunRequest(_source, "b", input, by, Continue: true), Token);
 
     [Fact]
     public async Task An_interrupted_step_starts_a_run_that_names_the_earlier_branch_and_question()
@@ -153,6 +153,30 @@ public sealed class RerunContinueTests
 
         Assert.Equal(SindriErrors.GraphContinueRefused.Code, result.Error.Code);
         Assert.Contains("answer what it asks, then run the step again", result.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_step_stopped_on_a_question_continues_with_the_owners_answer()
+    {
+        await EndedRun("waiting: Which base branch?");
+
+        var result = await Continue(_guard, """{"answer":"main"}""", "owner");
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : null);
+        var saved = JsonNode.Parse(Assert.Single(_starter.Requests).Trigger)!["continue"]!;
+        Assert.Equal(("waiting: Which base branch?", "main"), (saved["previous"]!.ToString(), saved["answer"]!.ToString()));
+    }
+
+    // why: the question may ask for a person's yes
+    [Fact]
+    public async Task A_session_cannot_answer_a_stopped_steps_question()
+    {
+        await EndedRun("waiting: May I publish?");
+
+        var result = await Continue(_guard, """{"answer":"yes"}""");
+
+        Assert.Equal(SindriErrors.GraphContinueRefused.Code, result.Error.Code);
+        Assert.Empty(_starter.Requests);
     }
 
     // why: a launch that failed to start never gets an end; it must not block every later continue
