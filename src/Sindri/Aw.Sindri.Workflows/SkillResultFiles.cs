@@ -32,7 +32,7 @@ internal static class SkillResultFiles
     private static string? Walk(string from, string path, ref int links)
     {
         var current = path.StartsWith('/') ? "/" : from;
-        foreach (var part in path.Split('/', StringSplitOptions.RemoveEmptyEntries).Where(static p => p is not "."))
+        foreach (var part in path.Split('/', StringSplitOptions.RemoveEmptyEntries).Where(static p => !string.Equals(p, ".", StringComparison.Ordinal)))
         {
             if (Step(current, part, ref links) is not { } next)
             {
@@ -47,7 +47,7 @@ internal static class SkillResultFiles
 
     private static string? Step(string current, string part, ref int links)
     {
-        if (part is "..")
+        if (string.Equals(part, "..", StringComparison.Ordinal))
         {
             return Path.GetDirectoryName(current) ?? "/";
         }
