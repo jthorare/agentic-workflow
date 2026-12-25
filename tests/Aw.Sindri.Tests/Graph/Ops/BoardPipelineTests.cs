@@ -167,15 +167,6 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         Assert.True(Execute(Plan, "verify", key => key == "fresh.snapshot" ? moved : Card).IsError);
     }
 
-    [Fact]
-    public void Gives_the_revision_agent_the_task_its_action_key_selects()
-    {
-        var spec = GraphTemplates.Find(Plan)!.Spec;
-        var prompt = spec.Nodes.Single(static node => node.Id.Value == "replan").Config["prompt"]!.GetValue<string>();
-        Assert.Contains("plan — Plan only.", prompt, StringComparison.Ordinal);
-        Assert.Contains("The owner rejected this proposal", prompt, StringComparison.Ordinal);
-    }
-
     // #6370: the reason for "revise" comes with a re-run from the plan step, as data
     [Fact]
     public void The_plan_step_reads_the_earlier_plan_and_reason_as_data()
@@ -188,13 +179,17 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         Assert.DoesNotContain("trigger.input", Work(Follow), StringComparison.Ordinal);
     }
 
-    // #6373: the note after "revise" says how to get asked again
+    // #6370: serve starts that re-run itself, maybe only after another run ends, so "revise" records that the changes are saved
     [Fact]
-    public void The_note_after_revise_says_to_rerun_the_plan_step_with_a_reason()
+    public void Revise_reruns_the_plan_step_and_adds_no_agent_step_of_its_own()
     {
-        var title = GraphTemplates.Find(Plan)!.Spec.Nodes.Single(static n => n.Id.Value == "revised").Config["title"]!.GetValue<string>();
+        var spec = GraphTemplates.Find(Plan)!.Spec;
+        var question = spec.Nodes.Single(static n => n.Id.Value == "decision").Config;
 
-        Assert.Contains("re-run from step 'work' with your reason", title, StringComparison.Ordinal);
+        Assert.Equal(("revise", "work"), (question["rerunOn"]!.GetValue<string>(), question["rerunFrom"]!.GetValue<string>()));
+        Assert.DoesNotContain(spec.Nodes, static n => string.Equals(n.Id.Value, "replan", StringComparison.Ordinal) || string.Equals(n.Id.Value, "revised", StringComparison.Ordinal));
+        var outcome = spec.Nodes.Single(static n => n.Id.Value == "revised_outcome").Config["text"]!.GetValue<string>();
+        Assert.Contains("Your changes are saved. A new plan starts when no other run of this workflow is running.", outcome, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -336,7 +331,7 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
     [InlineData("idle", null, "nothing", null)]
     [InlineData("expired", null, "stopped", null)]
     [InlineData("continue_plan", "false", "stopped", "{{decision.answeredBy}}")]
-    [InlineData("revised", null, "stopped", "{{decision.answeredBy}}")]
+    [InlineData("revise", "true", "stopped", "{{decision.answeredBy}}")]
     public void Every_way_the_plan_run_succeeds_says_how_it_ended(string from, string? output, string kind, string? by)
     {
         var spec = GraphTemplates.Find(Plan)!.Spec;

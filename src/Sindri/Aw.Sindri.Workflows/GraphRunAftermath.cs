@@ -9,7 +9,8 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="items">Repairs the item links of the run (issue 2588).</param>
 /// <param name="boards">Moves the board card of a run that succeeded (Auto-move, issue 5567).</param>
 /// <param name="cards">Links a run that names a board card on that card (issue 6294); null links nothing.</param>
-internal sealed class GraphRunAftermath(GraphRunItemRepair items, GraphRunBoardOutcome boards, IBoardWritePort? cards = null)
+/// <param name="answers">Starts the re-run an answer of a run that succeeded asks for (issue 6370); null does nothing.</param>
+internal sealed class GraphRunAftermath(GraphRunItemRepair items, GraphRunBoardOutcome boards, IBoardWritePort? cards = null, GraphRunAnswerRerun? answers = null)
 {
     /// <summary>Links a live run that has started on the board card its trigger names.</summary>
     /// <param name="run">The run.</param>
@@ -38,6 +39,10 @@ internal sealed class GraphRunAftermath(GraphRunItemRepair items, GraphRunBoardO
         if (status == WorkflowRunStatus.Succeeded)
         {
             await boards.AfterSuccess(run, cancellationToken).ConfigureAwait(false);
+            if (answers is not null)
+            {
+                await answers.AfterSuccess(run, cancellationToken).ConfigureAwait(false);
+            }
         }
     }
 }
