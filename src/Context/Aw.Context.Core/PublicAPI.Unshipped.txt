@@ -12962,3 +12962,7 @@ static Aw.Context.Core.Linear.LinearAssignmentSet.operator ==(Aw.Context.Core.Li
 static readonly Aw.Context.Core.ContextErrors.MapKeySecret -> Aw.Kernel.ErrorDefinition!
 Aw.Context.Core.Engine.ContextSettings.LinearFeeds(int repos) -> Aw.Context.Core.Linear.LinearSettings?
 static Aw.Context.Core.Linear.LinearSourceIds.UserId(string! reference) -> Aw.Context.Core.Sources.ExternalId
+Aw.Context.Core.Extract.FileCluster.Candidates.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Context.Core.Extract.FileCluster.Candidates.init -> void
+Aw.Context.Core.Extract.LabelPass.Unpicked.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Extract.FileCluster!>!
+Aw.Context.Core.Extract.LabelPass.Unpicked.init -> void

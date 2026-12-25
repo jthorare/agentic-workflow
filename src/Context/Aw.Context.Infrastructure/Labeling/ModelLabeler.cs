@@ -27,21 +27,39 @@ internal sealed class ModelLabeler(IModelPort model, IScrubberFactory scrubbers,
 
         var promptBudget = (budget is null ? null : await budget.For(ModelPurpose.Labeling, cancellationToken).ConfigureAwait(false)) ?? PromptBudget.Wide;
         var (candidates, skipped) = await Candidates(options, cancellationToken).ConfigureAwait(false);
-        var generated = await new LabelGenerator(model, built.Value.Egress, promptBudget, candidates, scrubLabels: candidates > 1).Generate(clusters, maxTokens, cancellationToken).ConfigureAwait(false);
+        var generator = new LabelGenerator(model, built.Value.Egress, promptBudget, candidates, scrubLabels: candidates > 1);
+        var (generated, owed) = await Generate(generator, clusters, maxTokens, cancellationToken).ConfigureAwait(false);
         if (generated.IsError)
         {
             return generated.Error;
         }
 
-        // The pick runs on a whole generate step and on one the token cap stopped; after a failed call or with no model there is none.
-        if (candidates > 1 && choice is not null && (generated.Value.Capped || generated.Value is { Complete: true, Unavailable: null }))
+        var step = generated.Value;
+        if (candidates > 1 && choice is not null && Picks(step, owed))
         {
-            var picked = await new LabelPicker(choice, built.Value.Egress).Pick(clusters, generated.Value.Named, (generated.Value.Spent, maxTokens), cancellationToken).ConfigureAwait(false);
-            return picked with { Complete = generated.Value.Complete };
+            var picked = await new LabelPicker(choice, built.Value.Egress).Pick(clusters, step.Named, (step.Spent, maxTokens), cancellationToken).ConfigureAwait(false);
+            return picked with { Complete = step.Complete, Unavailable = step.Unavailable };
         }
 
-        return Named(generated.Value, quiet: skipped && generated.Value is { Complete: true, Unavailable: null }, clusters.Count);
+        return Named(step, quiet: skipped && step is { Complete: true, Unavailable: null }, clusters.Count);
     }
+
+    // The model is asked only about clusters that come with no names; an earlier pass named the others ('Owed': the pick still owes them), and a failed call keeps those.
+    private static async ValueTask<(Result<Generated> Step, bool Owed)> Generate(LabelGenerator generator, IReadOnlyList<FileCluster> clusters, int maxTokens, CancellationToken cancellationToken)
+    {
+        var known = clusters.Where(static c => c.Candidates.Count > 0).Select(static c => (Cluster: c, Labels: c.Candidates.ToList())).ToList();
+        var generated = await generator.Generate([.. clusters.Where(static c => c.Candidates.Count == 0)], maxTokens, cancellationToken).ConfigureAwait(false);
+        if (known.Count == 0)
+        {
+            return (generated, false);
+        }
+
+        var step = generated.IsError ? new Generated([], Complete: false, Unavailable: null, Spent: 0) : generated.Value;
+        return (step with { Named = [.. step.Named, .. known] }, true);
+    }
+
+    // The pick runs on a whole generate step, on one the token cap stopped and for names an earlier pass left; otherwise after a failed call or with no model there is none.
+    private static bool Picks(Generated step, bool owed) => owed || step.Capped || step is { Complete: true, Unavailable: null };
 
     // The port is asked once a pass. With the pick on but no call able to go out (no key), candidates nobody can pick from would cost the model several times the tokens, so it names one label per cluster.
     private async ValueTask<(int Candidates, bool Skipped)> Candidates(LabelOptions? options, CancellationToken cancellationToken)
