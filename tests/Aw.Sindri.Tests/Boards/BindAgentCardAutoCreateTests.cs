@@ -97,7 +97,7 @@ public sealed class BindAgentCardAutoCreateTests
             Token).AsTask();
 
         var binding = Service().Handle(new BindAgentRequest(Issue: "ENG-1"), Token).AsTask();
-        var first = await Task.WhenAny(binding, Task.Delay(TimeSpan.FromMilliseconds(200), Token));
+        var first = await Task.WhenAny(binding, Task.Delay(TimeSpan.FromMilliseconds(200), TimeProvider.System, Token));
         Assert.NotSame(binding, first);
         Assert.Empty(_cards.Upserts);
         release.SetResult();
