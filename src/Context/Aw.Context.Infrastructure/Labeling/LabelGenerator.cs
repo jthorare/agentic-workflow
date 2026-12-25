@@ -9,7 +9,7 @@ namespace Aw.Context.Infrastructure.Labeling;
 
 /// <summary>
 /// The generate step of a labeling pass (spec §6.1 step 1, §6.2): clusters in packs sized by their real scrubbed text against the smallest prompt budget of the labeling route, asking for a number of candidate labels per cluster.
-/// A model error after some packs answered keeps their labels and marks the pass incomplete; before any answer it is the error, or a note naming the fix when the model is simply not there.
+/// A model error or the token cap after some packs answered keeps their labels and marks the pass incomplete; before any answer it is the error (SND-CONTEXT-042 for a first pack over the cap), or a note naming the fix when the model is simply not there.
 /// </summary>
 /// <param name="model">The model port.</param>
 /// <param name="egress">Scrubs every path (and, with <paramref name="scrubLabels"/>, every label).</param>
@@ -34,8 +34,8 @@ internal sealed class LabelGenerator(IModelPort model, IEgressScrubber egress, P
             var answerCap = (pack.Count * candidates * AnswerTokensPerLabel) + 16;
             if (spent + Tokens(prompt) + answerCap > maxTokens)
             {
-                return ContextErrors.LabelingUnavailable.With(string.Create(CultureInfo.InvariantCulture,
-                    $"the labeling pass would pass its {maxTokens} token cap after {spent} (fix: raise 'context.labeling.maxTokens' or label fewer clusters)"));
+                return Partial(named, spent) is { } kept ? kept : ContextErrors.LabelingUnavailable.With(string.Create(CultureInfo.InvariantCulture,
+                    $"the labeling pass would pass its {maxTokens} token cap with its first pack (fix: raise 'context.labeling.maxTokens' or label fewer clusters)"));
             }
 
             var request = new ModelRequest(ModelPurpose.Labeling, prompt, answerCap, _callBudget) { MaxPromptChars = budget.Chars };
@@ -54,12 +54,15 @@ internal sealed class LabelGenerator(IModelPort model, IEgressScrubber egress, P
 
     internal static int Tokens(string text) => (text.Length + 3) / 4;
 
+    // The packs already answered are kept (and paid for): the pass is incomplete, the build says 'degraded: labels', and the label cache leaves only the rest to the next pass. Null when no pack answered.
+    private static Generated? Partial(List<(FileCluster, List<string>)> named, int spent) =>
+        named.Count > 0 || spent > 0 ? new Generated(named, Complete: false, Unavailable: null, spent) : null;
+
     private static Result<Generated> Failed(Error error, List<(FileCluster, List<string>)> named, int spent)
     {
-        // The packs already answered are kept (and paid for): the pass is incomplete, and the build says 'degraded: labels'.
-        if (named.Count > 0 || spent > 0)
+        if (Partial(named, spent) is { } kept)
         {
-            return new Generated(named, Complete: false, Unavailable: null, spent);
+            return kept;
         }
 
         // No model answered at all: the build goes on with file-derived names and says how to set one up (SND-CONTEXT-042).

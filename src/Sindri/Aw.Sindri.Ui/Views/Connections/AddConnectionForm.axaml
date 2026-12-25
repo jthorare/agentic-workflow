@@ -39,8 +39,8 @@
         <TextBlock Classes="body" Foreground="{DynamicResource Brush.Error}" Text="{Binding ErrorText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
       </Border>
       <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}">
-        <Button x:Name="AddConnectionSend" Classes="command-control primary" ToolTip.Tip="{Binding SendBlockedReason}" Content="{Binding Text.Send}" Click="OnSend" IsEnabled="{Binding CanSend}" AutomationProperties.Name="{Binding Text.Add}" />
-        <Button x:Name="AddConnectionClose" Classes="command-control" Content="{Binding Text.Cancel}" Click="OnClose" AutomationProperties.Name="{Binding Text.Cancel}" />
+        <Button x:Name="AddConnectionSend" Classes="main" ToolTip.Tip="{Binding SendBlockedReason}" Content="{Binding Text.Send}" Click="OnSend" IsEnabled="{Binding CanSend}" AutomationProperties.Name="{Binding Text.Add}" />
+        <Button x:Name="AddConnectionClose" Classes="plain" Content="{Binding Text.Cancel}" Click="OnClose" AutomationProperties.Name="{Binding Text.Cancel}" />
       </StackPanel>
     </StackPanel>
   </Border>

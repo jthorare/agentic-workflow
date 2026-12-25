@@ -5,7 +5,7 @@ namespace Aw.RemoteLink.Core;
 /// open the forward, wait until it answers with the SAME install id, and only then pair or send the credential. A session or forward the try opened
 /// and can't hand back is released on the side before it returns.
 /// </summary>
-internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnvironment environment, LinkStateBox box)
+internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnvironment environment, LinkStateBox box, DialPace pace)
 {
     private static readonly Dictionary<SshOpenFailureKind, LinkFailure> _plain = new()
     {
@@ -20,6 +20,12 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
 
     // sshd (StrictModes) skips the file without a word in that case. The phone doesn't change the modes: that would bring keys back to life that others could write.
     private const string LooseModes = "the key was added, and the computer ignores it. Others may be able to write to the home folder, ~/.ssh or authorized_keys: ";
+
+    /// <summary>Gets when the last dial that no person asked for began.</summary>
+    internal DialPace Pace { get; } = pace;
+
+    /// <summary>Gets a value indicating whether the last session was opened with a device credential stored.</summary>
+    internal bool HadCredential { get; private set; }
 
     /// <summary>Runs one try.</summary>
     /// <param name="plan">What the try may do.</param>
@@ -58,6 +64,8 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
     /// <returns>The session, or the outcome that stops the dial.</returns>
     internal async ValueTask<OpenedSession> OpenSession(DialPlan plan, StoredLink stored, CancellationToken cancellationToken)
     {
+        HadCredential = stored.Credential is not null;
+
         // Every dial comes through here. With no readable fingerprint to compare, nothing is dialed and nothing goes out.
         if (stored.IsUnreadable)
         {

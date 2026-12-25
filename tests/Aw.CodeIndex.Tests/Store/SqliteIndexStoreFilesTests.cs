@@ -49,7 +49,7 @@ public sealed partial class SqliteIndexStoreFilesTests : IDisposable
         var ulid = (await File.ReadAllTextAsync(Pointer, _none)).Trim();
 
         Assert.Matches("^[0-9A-HJKMNP-TV-Z]{26}$", ulid);
-        Assert.Equal([$"fixture.{ulid}.db", "fixture.current"], names);
+        Assert.Equal([$"fixture.{ulid}.db", $"fixture.{ulid}.db.lock", "fixture.current"], names);
         if (!OperatingSystem.IsWindows())
         {
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Path.Combine(Indexes, $"fixture.{ulid}.db")));
@@ -173,8 +173,10 @@ public sealed partial class SqliteIndexStoreFilesTests : IDisposable
 
     private string LiveFile => Path.Combine(Indexes, $"fixture.{File.ReadAllText(Pointer).Trim()}.db");
 
-    private static async Task Publish(SqliteIndexStore store)
+    private async Task Publish(SqliteIndexStore store)
     {
+        _time.Advance(TimeSpan.FromMilliseconds(1));   // build files sort by their millisecond, and a superseded one goes at once
+
         var build = (await store.BeginBuild(_repo, incremental: false, _none)).Value;
         await using (build)
         {

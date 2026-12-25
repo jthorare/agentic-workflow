@@ -3,9 +3,9 @@
   "clientId": "5d0a4f6e-3b1c-4c0e-9a57-2f1d8c9b7e02",
   "project": {
     "project": "linear:project/5d0a4f6e-3b1c-4c0e-9a57-2f1d8c9b7e02",
-    "name": "Billing rewrite",
-    "description": "One invoice path",
-    "url": "https://linear.fake/project/5d0a4f6e",
+    "name": null,
+    "description": null,
+    "url": null,
     "state": "backlog",
     "leadId": "00000000-0000-4000-8000-0000000000a2",
     "startDate": "2026-01-12",
@@ -13,7 +13,9 @@
     "teams": [
       "ENG"
     ],
-    "updatedAt": "2026-01-01T00:00:00.0000000Z"
+    "updatedAt": "2026-01-01T00:00:00.0000000Z",
+    "nameSha256": "c8173d8d8965d780c01c5a4166a4428ca2423b1226cf73d475fc8806fa39b94e",
+    "descriptionSha256": "fbc9b00efccee9bbc26f65289ef140cb1cbd4bb88153b7eb2d23d0b96b413056"
   },
   "slow": false
 }
