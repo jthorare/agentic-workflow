@@ -275,8 +275,8 @@ internal sealed partial class QueueViewModel(ISindriApi api, CatalogViewModel ca
         var queued = all.GetValueOrDefault("queued") ?? [];
         var left = withYou.Concat(running).ToList();
         Patch.To(RunningRows, [.. left.Take(PanelCap)]);
-        RunningHeader = Labels.RunningHeader(running.Count, withYou.Count);
-        RunningEmpty = left.Count == 0 ? EmptyOr("running", Labels.QueueNothingRunning) : string.Empty;   // a stalled card keeps a body: the banner already says why
+        (_runningItems, _withYouItems) = (running.Count, withYou.Count);
+        SummarizeRunning();
         (HasMoreRunning, ShowAllRunning) = (left.Count > PanelCap, Labels.ShowAllInQueue(left.Count));
         Patch.To(QueuedRows, [.. queued.Take(PanelCap)]);
         QueuedHeader = Labels.QueuedHeader(queued.Count);
