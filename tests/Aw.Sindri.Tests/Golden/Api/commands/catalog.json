@@ -202,6 +202,24 @@
       "confirm": null
     },
     {
+      "action": "ApproveMission",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/missions/{id}/approve",
+      "cli": "sindri mission approve <id> --version <n>",
+      "ui": "pending:W26",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "ArchiveBoard",
       "class": "desk",
       "allowedCallers": [
@@ -418,6 +436,24 @@
       "ui": "ready",
       "destructive": false,
       "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "CancelMission",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/missions/{id}/cancel",
+      "cli": "sindri mission cancel <id> --version <n>",
+      "ui": "pending:W26",
+      "destructive": true,
+      "readsViews": false,
       "shortcut": null,
       "confirm": null
     },
@@ -1661,6 +1697,24 @@
       "confirm": null
     },
     {
+      "action": "PauseMission",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/missions/{id}/pause",
+      "cli": "sindri mission pause <id> --version <n>",
+      "ui": "pending:W26",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "PauseService",
       "class": "desk",
       "allowedCallers": [
@@ -2372,6 +2426,24 @@
       "confirm": null
     },
     {
+      "action": "ResumeMission",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/missions/{id}/resume",
+      "cli": "sindri mission resume <id> --version <n>",
+      "ui": "pending:W26",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "ResumeService",
       "class": "desk",
       "allowedCallers": [
@@ -2422,6 +2494,24 @@
       "ui": "ready",
       "destructive": false,
       "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "RetryMissionStage",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/missions/{id}/retry",
+      "cli": "sindri mission retry <id> --stage <stage> --version <n>",
+      "ui": "pending:W26",
+      "destructive": false,
+      "readsViews": false,
       "shortcut": null,
       "confirm": null
     },
@@ -3030,6 +3120,24 @@
       "route": "/sindri/linear/triage/on-call",
       "cli": "sindri profile set <key> <value>",
       "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "SetMissionMerge",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "PUT",
+      "route": "/sindri/missions/{id}/merge",
+      "cli": "sindri mission merge <id> (--stage <stage> | --wave <n>) (--on-its-own | --needs-me) --version <n>",
+      "ui": "pending:W26",
       "destructive": false,
       "readsViews": false,
       "shortcut": null,
