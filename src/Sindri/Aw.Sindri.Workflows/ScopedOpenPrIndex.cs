@@ -3,7 +3,7 @@ using Aw.Sindri.Core.Boards;
 using Microsoft.Extensions.DependencyInjection;
 using Results = Aw.Kernel.Results;
 
-namespace Aw.Sindri.Workflows;
+namespace Aw.Sindri.Infrastructure.Workflows;
 
 /// <summary>The pull-request index is scoped and the block list lives as long as the host, so each read takes a scope of its own. With no index registered the answer is "not known".</summary>
 /// <param name="root">The host's provider.</param>
