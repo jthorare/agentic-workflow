@@ -35,6 +35,18 @@ public interface ICardWakes
     /// <returns>Success.</returns>
     public ValueTask<Result<Unit>> Requeue(string request, CancellationToken cancellationToken);
 
+    /// <summary>The message with this request id, or null.</summary>
+    /// <param name="request">The request id.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The row.</returns>
+    public ValueTask<Result<CardWake?>> Find(string request, CancellationToken cancellationToken);
+
+    /// <summary>The card's messages that are waiting, being sent or uncertain, oldest first.</summary>
+    /// <param name="card">The card.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The rows.</returns>
+    public ValueTask<Result<IReadOnlyList<CardWake>>> Open(BoardCardId card, CancellationToken cancellationToken);
+
     /// <summary>Takes a waiting message back. A message taken back already answers the same. Else SND-WAKE-013 or SND-WAKE-014.</summary>
     /// <param name="request">The message's request id.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
