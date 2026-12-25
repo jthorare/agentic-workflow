@@ -54,6 +54,10 @@ internal sealed partial class ShellViewModel
             {
                 Projects.SetShown(IsProjects);
             }
+            else if (string.Equals(e.PropertyName, nameof(IsSheetShown), StringComparison.Ordinal))
+            {
+                Projects.IsSheetOpen = IsSheetShown;
+            }
         };
         Projects.OpenRequested += (_, e) =>
         {
