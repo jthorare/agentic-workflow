@@ -337,3 +337,7 @@ Aw.Sindri.Core.Profile.WorkflowAgentSettings.MinFreeMemory.get -> string?
 Aw.Sindri.Core.Profile.WorkflowAgentSettings.MinFreeMemory.init -> void
 Aw.Sindri.Core.Launch.MemoryWaits
 const Aw.Sindri.Core.Launch.MemoryWaits.Sentence = "Waits for memory: " -> string!
+static Aw.Sindri.Core.Worktrees.WorktreeNames.CheckNewBranch(string! branch) -> Aw.Kernel.Error?
+Aw.Sindri.Core.Worktrees.IgnoredFiles
+static Aw.Sindri.Core.Worktrees.IgnoredFiles.KeptFor(Aw.Sindri.Core.Worktrees.IWorktreeInspector! inspector, string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.RemoveKeepingIgnored(Aw.Sindri.Core.Worktrees.ManagedWorktree! worktree, string? mergedHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
