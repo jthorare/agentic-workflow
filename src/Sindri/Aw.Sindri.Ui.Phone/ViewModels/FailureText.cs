@@ -124,20 +124,27 @@ internal static partial class FailureText
     /// <summary>Says whether a line of the link names an address: it may be the ssh library's own sentence, and no screen shows one of those.</summary>
     /// <param name="line">The line.</param>
     /// <param name="host">The computer's own host.</param>
-    /// <returns>True when the line holds the host, an IP address, or a port after a name or a bracket. A time of day is none of them.</returns>
+    /// <returns>True when the line holds the host as a whole word, an IP address, or a port: in words, or after a name or a bracket. A time of day is none of them.</returns>
     internal static bool NamesAddress(string line, string host) =>
-        line.Contains(host, StringComparison.OrdinalIgnoreCase)
+        HasWord(line, host)
         || Ipv4OrPort.IsMatch(line)
         || Colons.Matches(line).Any(static m => IsIpv6(m.Value.TrimEnd('.')) || IsIpv6(m.Value.TrimEnd('.', ':')));
 
+    // why: a short host, such as "air", is also a piece of ordinary words
+    private static bool HasWord(string line, string word) => Regex.IsMatch(
+        line,
+        @"(?<![\p{L}\p{N}_\-])" + Regex.Escape(word) + @"(?![\p{L}\p{N}_\-])",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
+        TimeSpan.FromSeconds(1));
+
     private static bool IsIpv6(string word) => IPAddress.TryParse(word, out var address) && address.AddressFamily == AddressFamily.InterNetworkV6;
 
-    // why: a port counts only behind a word that starts with a letter, or behind a bracket, so that 12:30 doesn't
-    [GeneratedRegex(@"\b\d{1,3}(\.\d{1,3}){3}\b|(?<=\b\p{L}[\p{L}\d\-]*|\]):\d{1,5}\b", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    // why: a port behind a word counts only when the word starts with a letter and the number has two digits, so that 12:30 and "code:1" don't
+    [GeneratedRegex(@"\b\d{1,3}(\.\d{1,3}){3}\b|(?<=\b\p{L}[\p{L}\d\-]*):\d{2,5}\b|\]:\d{1,5}\b|\bport\s+\d{1,5}\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Ipv4OrPort { get; }
 
-    // Words with two colons or more: what an IPv6 address can be.
-    [GeneratedRegex(@"[0-9A-Fa-f.]*(:[0-9A-Fa-f.]*){2,}", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    // Words with two colons or more, not cut out of a longer word such as "std::bad_alloc": what an IPv6 address can be.
+    [GeneratedRegex(@"(?<![\p{L}\p{N}_])[0-9A-Fa-f.]*(:[0-9A-Fa-f.]*){2,}(?![\p{L}\p{N}_])", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Colons { get; }
 
     /// <summary>The screen of a key this phone couldn't read or make.</summary>

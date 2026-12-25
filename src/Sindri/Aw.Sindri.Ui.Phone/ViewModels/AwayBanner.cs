@@ -45,12 +45,20 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
         // why: a reason from before the app left the screen says nothing about now
         if (!_away)
         {
-            _why = state.KeyUnusable ? null : state.LastTry ?? (state.Failure == LinkFailure.ConnectionLost ? null : state.Failure) ?? _why;
+            _why = Reason(state);
         }
 
         Late |= state.Phase == LinkPhase.Failed;
         Count();
     }
+
+    // why: a reconnecting link says what holds now, also when that is nothing; its other states say nothing about the reason
+    private LinkFailure? Reason(LinkState state) => state switch
+    {
+        { KeyUnusable: true } => null,
+        { Phase: LinkPhase.Reconnecting } => state.LastTry,
+        _ => state.LastTry ?? (state.Failure == LinkFailure.ConnectionLost ? null : state.Failure) ?? _why,
+    };
 
     /// <summary>The app left the screen, or came back.</summary>
     /// <param name="away">True while it is not on the screen.</param>

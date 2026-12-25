@@ -83,12 +83,17 @@ internal sealed partial class LinkKeeper
             // A return or a changed network ends the wait: what failed before it says nothing about now.
             if (!atOnce && await Pause(LinkRules.Backoff(_attempt), stop).ConfigureAwait(false))
             {
-                // why: what a try met before a return, a changed network or the person's ask says nothing about now
-                (_attempt, _fresh, _lastTry) = (1, true, null);
+                // why: what a try met before a return or a changed network says nothing about now; a person's ask changes nothing about it
+                (_attempt, _fresh) = (1, true);
+                if (box.Round != _dialRound)
+                {
+                    _lastTry = null;
+                }
+
                 Announce(why);
             }
 
-            running = new RaceDial(token => Redial(token).AsTask(), stop);
+            running = new RaceDial(token => Redial(token, () => Announce(why)).AsTask(), stop);
         }
 
         Volatile.Write(ref _asked, value: null);
@@ -127,7 +132,7 @@ internal sealed partial class LinkKeeper
 
     // A locked phone gives no key. With the app off the screen that is no failed try: the reconnect waits for the return.
     // With the app on the screen a refusal is one failed try, and only so many of them in a row are made.
-    private async ValueTask<DialOutcome> Redial(CancellationToken stop)
+    private async ValueTask<DialOutcome> Redial(CancellationToken stop, Action? keyReadAgain = null)
     {
         _dialRound = box.Round;
         await dialer.Pace.Wait(stop).ConfigureAwait(false);
@@ -135,7 +140,15 @@ internal sealed partial class LinkKeeper
         {
             var stored = await ports.Secrets.Load(computer.Id, stop).ConfigureAwait(false);
             var signer = await ports.Keys.KeyFor(computer.Id, stop).ConfigureAwait(false);
+            var blamed = _refused > 0;
             _refused = 0;
+
+            // why: the dial can take long, and until it ends the last word was that the key stood in its way
+            if (blamed && !stop.IsCancellationRequested)
+            {
+                keyReadAgain?.Invoke();
+            }
+
             dialer.Pace.Began();
             return await dialer.Dial(new DialPlan(SshSignIn.WithKey(signer), MayPair: false, Quiet: true), stored, stop).ConfigureAwait(false);
         }
