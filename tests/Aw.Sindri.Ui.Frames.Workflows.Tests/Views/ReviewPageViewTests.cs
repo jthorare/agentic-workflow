@@ -8,30 +8,18 @@ using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Reviews;
-using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Icons;
-using Aw.Sindri.Ui.Views.Shell;
 
 namespace Aw.Sindri.Ui.Frames.Workflows.Tests.Views;
 
 /// <summary>The review page in the window (review page spec §6.2 "Layout by width", §6.3; mockups review-a-1440, review-a-1000): the two layouts, the strip and Enter on a list row.</summary>
 [Lane(TestLane.Integration)]
 [Collection(HeadlessWindows.Name)]
-public sealed class ReviewPageViewTests : FrameHost
+public sealed class ReviewPageViewTests : ReviewPageFrameHost
 {
-    private async Task<(ShellWindow Window, ShellViewModel Shell)> OnPage(double width)
-    {
-        var (window, shell) = await Connected(width: width, height: 900);
-        shell.Navigate(DeepLink.ForReview("acme/api", 2071));
-        await Until(window, () => shell.IsReviewPageShown && shell.ReviewPage.State == ReviewPageState.Ready && Visible(window, "ReviewPanelColumn"), "the review page never showed");
-        return (window, shell);
-    }
-
     // While Reload reads again the strip has no parts yet, so this can't throw the way Named would.
     private static bool FirstStripPartFocused(Visual within) =>
         within.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Name == "ReviewStripSegment")?.IsFocused == true;
-
-    private static Point Origin(Control control, Visual within) => control.TranslatePoint(default, within) ?? throw new InvalidOperationException(control.Name);
 
     [Fact]
     public Task At_1440_the_panel_column_is_420_wide_beside_the_diff() => OnUi(async () =>

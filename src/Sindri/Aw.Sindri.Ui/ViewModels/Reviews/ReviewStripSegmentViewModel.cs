@@ -18,6 +18,9 @@ internal sealed class ReviewStripSegmentViewModel(string panel, string text, Sta
     /// <summary>True for a placeholder while the page loads.</summary>
     public bool IsLoading { get; } = isLoading;
 
+    /// <summary>True when pressing the segment can jump to a visible card.</summary>
+    public bool CanJump { get; internal init; } = !isLoading;
+
     /// <summary>True when the part draws its glyph: not while loading, and not for a muted part, whose glyph is none.</summary>
     public bool ShowsGlyph => !IsLoading && Glyph != StateGlyph.None;
 

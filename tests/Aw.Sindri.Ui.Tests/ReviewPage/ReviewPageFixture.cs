@@ -86,4 +86,38 @@ internal sealed class ReviewPageFixture
     }
 
     internal static string FilePath(int file) => string.Create(CultureInfo.InvariantCulture, $"src/Big/F{file:00}.cs");
+
+    /// <summary>Edits the full golden into the #2793 fixture mix: 5 empty panels and 2 ready panels (ci, risk).</summary>
+    internal static void ApplyFixtureMix(JsonNode json)
+    {
+        Dictionary<string, string> empties = new(StringComparer.Ordinal)
+        {
+            ["requiredChecks"] = "No required checks for this project",
+            ["docMap"] = "This PR names no design doc",
+            ["testPlan"] = "No test plan rows for the claimed items",
+            ["evidence"] = "No evidence found for a1b2c3d",
+            ["conversation"] = "No threads yet",
+        };
+        foreach (var node in json["panels"]!.AsArray()) // why: the golden holds a panels array
+        {
+            if (node is JsonObject panel && panel["id"]?.GetValue<string>() is { } id && empties.TryGetValue(id, out var text))
+            {
+                panel["state"] = "empty";
+                panel["text"] = text;
+            }
+        }
+
+        json["strip"] = new JsonArray(
+            new JsonObject { ["panel"] = "requiredChecks", ["text"] = "No required checks" },
+            new JsonObject { ["panel"] = "docMap", ["text"] = "No doc named" },
+            new JsonObject { ["panel"] = "risk", ["text"] = "1 risky file" },
+            new JsonObject { ["panel"] = "ci", ["text"] = "1 failing" });
+    }
+
+    internal static string FixtureMixJson()
+    {
+        var json = Golden("full");
+        ApplyFixtureMix(json);
+        return json.ToJsonString();
+    }
 }

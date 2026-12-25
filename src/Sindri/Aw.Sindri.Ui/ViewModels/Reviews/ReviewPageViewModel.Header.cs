@@ -27,6 +27,9 @@ internal sealed partial class ReviewPageViewModel
 
     /// <summary>"Open on GitHub ↗".</summary>
     public string OpenOnGitHubArrowText => Labels.ReviewOpenOnGitHubArrow;
+
+    /// <summary>"Review guide".</summary>
+    public string GuideTitle => Labels.ReviewGuideTitle;
 #pragma warning restore CA1822, MA0041
 
     /// <summary>Saves the login in the prompt's field; when it is in effect the page is read again.</summary>

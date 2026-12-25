@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Aw.Sindri.Ui.Api.Reviews;
 
 namespace Aw.Sindri.Ui.ViewModels.Reviews;
@@ -10,19 +11,53 @@ internal sealed partial class ReviewPageViewModel
     private string? OfflineNote(ReviewOfflineView? offline) =>
         offline is null ? null : ServedTime.Local(offline.Text, "as of ", offline.CachedAt, Clock.LocalTimeZone);
 
+    /// <summary>The panels that render as cards (every panel that is not empty).</summary>
+    public ObservableCollection<ReviewPanelViewModel> CardPanels { get; } = [];
+
+    /// <summary>True when at least one panel renders as a card.</summary>
+    public bool HasCardPanels => CardPanels.Count > 0;
+
+    /// <summary>One muted line for absent sections not already in the strip; empty when none.</summary>
+    public string EmptyPanelsText { get; private set => Set(ref field, value); } = string.Empty;
+
+    private void ClearPanels()
+    {
+        Panels.Clear();
+        CardPanels.Clear();
+        OnChanged(nameof(HasCardPanels));
+        EmptyPanelsText = string.Empty;
+    }
+
+    private void ShowLoadingPanels()
+    {
+        List<ReviewPanelViewModel> loading = [.. _defaultOrder.Select(static id => new ReviewPanelViewModel(id, ReviewPanelState.Loading, Labels.ReviewPanelReading, string.Empty, collapsed: false))];
+        Patch(Panels, loading);
+        Patch(CardPanels, loading);
+        OnChanged(nameof(HasCardPanels));
+        EmptyPanelsText = string.Empty;
+    }
+
     private void ShowPanels(ReviewPage page)
     {
         List<ReviewStripPartView> parts = [.. page.Strip.Select(s => s with { Text = ServedTime.Local(s.Text, "threads from ", s.At, Clock.LocalTimeZone) })];
         var strip = parts.ToDictionary(s => s.Panel, s => s.Text, StringComparer.Ordinal);
-        Patch(Panels, [.. page.Panels.Select(p => Panel(p, strip.GetValueOrDefault(p.Id, string.Empty)))]);
-        Patch(Strip, [.. parts.Select(s => Segment(s, page.Panels.FirstOrDefault(p => string.Equals(p.Id, s.Panel, StringComparison.Ordinal))))]);
+        List<ReviewPanelViewModel> built = [.. page.Panels.Select(p => Panel(p, strip.GetValueOrDefault(p.Id, string.Empty)))];
+        List<ReviewPanelViewModel> cards = [.. built.Where(static p => !p.CollapsesWhenEmpty)];
+        HashSet<string> cardIds = new(cards.Select(static p => p.Id), StringComparer.Ordinal);
+        Patch(Panels, built);
+        Patch(CardPanels, cards);
+        OnChanged(nameof(HasCardPanels));
+        EmptyPanelsText = Labels.ReviewEmptyPanels(
+            built.Where(p => p.CollapsesWhenEmpty && !strip.ContainsKey(p.Id))
+                .Select(static p => ReviewPanelViewModel.EmptyNameOf(p.Id)));
+        Patch(Strip, [.. parts.Select(s => Segment(s, page.Panels.FirstOrDefault(p => string.Equals(p.Id, s.Panel, StringComparison.Ordinal)), cardIds.Contains(s.Panel)))]);
     }
 
     // An empty panel says something is absent: grey and no pass glyph (#2791 item 5).
-    private static ReviewStripSegmentViewModel Segment(ReviewStripPartView part, ReviewPanelView? panel) =>
+    private static ReviewStripSegmentViewModel Segment(ReviewStripPartView part, ReviewPanelView? panel, bool hasCard) =>
         panel is not null && string.Equals(panel.State, "empty", StringComparison.Ordinal)
-            ? new ReviewStripSegmentViewModel(part.Panel, part.Text, StateGlyph.None, isLoading: false, isMuted: true)
-            : new ReviewStripSegmentViewModel(part.Panel, part.Text, StripGlyph(panel), isLoading: false);
+            ? new ReviewStripSegmentViewModel(part.Panel, part.Text, StateGlyph.None, isLoading: false, isMuted: true) { CanJump = hasCard }
+            : new ReviewStripSegmentViewModel(part.Panel, part.Text, StripGlyph(panel), isLoading: false) { CanJump = hasCard };
 
     private ReviewPanelViewModel Panel(ReviewPanelView served, string summary)
     {
@@ -43,9 +78,9 @@ internal sealed partial class ReviewPageViewModel
         };
     }
 
-    // "Covers Ph5, REQ-E3": the ids after the doc's name in each claimed ref.
+    // "Covers Ph5, REQ-E3": the distinct ids after the doc's name in each claimed ref, matching ReviewPageBuilder.
     private static string ClaimsOf(IReadOnlyList<ReviewClaimView>? claims) =>
-        claims is { Count: > 0 } ? "Covers " + string.Join(", ", claims.Select(c => c.Ref[(c.Ref.IndexOf('#', StringComparison.Ordinal) + 1)..])) : string.Empty;
+        claims is { Count: > 0 } ? "Covers " + string.Join(", ", claims.Select(static c => c.Ref[(c.Ref.IndexOf('#', StringComparison.Ordinal) + 1)..]).Distinct(StringComparer.Ordinal)) : string.Empty;
 
     private static StateGlyph StripGlyph(ReviewPanelView? panel) => panel switch
     {

@@ -20,6 +20,25 @@ internal static partial class Labels
 
     internal const string ReviewPanelConversation = "Conversation";
 
+    /// <summary>The Review Guide card's title.</summary>
+    internal const string ReviewGuideTitle = "Review guide";
+
+    /// <summary>A review panel header's screen-reader name: "Risk, expanded" or "Risk, collapsed".</summary>
+    /// <param name="title">The panel's title.</param>
+    /// <param name="collapsed">Whether the panel is collapsed.</param>
+    /// <returns>The name.</returns>
+    internal static string ReviewPanelHeaderName(string title, bool collapsed) =>
+        $"{title}, {(collapsed ? GroupCollapsed : GroupExpanded)}";
+
+    /// <summary>One muted line for sections that have nothing on this PR; empty when none are left out.</summary>
+    /// <param name="names">The absent sections' names, in panel order.</param>
+    /// <returns>"Not on this PR: ..." or empty.</returns>
+    internal static string ReviewEmptyPanels(IEnumerable<string> names)
+    {
+        var list = string.Join(", ", names);
+        return list.Length == 0 ? string.Empty : "Not on this PR: " + list;
+    }
+
     /// <summary>A panel's one-line placeholder while it loads.</summary>
     internal const string ReviewPanelReading = "Reading…";
 

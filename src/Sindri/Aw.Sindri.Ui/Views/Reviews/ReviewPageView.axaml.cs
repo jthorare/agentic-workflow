@@ -77,7 +77,7 @@ internal sealed partial class ReviewPageView : UserControl
         body.RowDefinitions = wide ? new RowDefinitions("Auto") : new RowDefinitions("Auto,Auto");
         Grid.SetColumn(diff, wide ? 1 : 0);
         Grid.SetRow(diff, wide ? 0 : 1);
-        diff.Margin = wide ? new Thickness(16, 0, 0, 0) : default;
+        diff.Margin = wide ? new Thickness(16, 0, 0, 0) : new Thickness(0, 16, 0, 0);
         column.Width = wide ? 420 : double.NaN;
     }
 

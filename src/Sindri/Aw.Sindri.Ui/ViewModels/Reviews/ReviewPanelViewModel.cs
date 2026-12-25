@@ -1,3 +1,4 @@
+
 namespace Aw.Sindri.Ui.ViewModels.Reviews;
 
 /// <summary>One panel of the review page (review page spec §6.2, §6.3): its title, state, words, rows, and whether it is collapsed.</summary>
@@ -43,6 +44,8 @@ internal sealed class ReviewPanelViewModel : ObservableObject
             field = value;
             OnChanged(nameof(IsCollapsed));
             OnChanged(nameof(IsOpen));
+            OnChanged(nameof(FoldGlyph));
+            OnChanged(nameof(HeaderName));
             if (_tracking)
             {
                 _chosen?.Invoke(this, value);
@@ -52,6 +55,12 @@ internal sealed class ReviewPanelViewModel : ObservableObject
 
     /// <summary>True when open (the body shows).</summary>
     public bool IsOpen => !IsCollapsed;
+
+    /// <summary>"▾" open, "▸" collapsed.</summary>
+    public string FoldGlyph => IsCollapsed ? Labels.FoldFolded : Labels.FoldOpen;
+
+    /// <summary>The header button's screen-reader name, including its expanded or collapsed state.</summary>
+    public string HeaderName => Labels.ReviewPanelHeaderName(Title, IsCollapsed);
 
     /// <summary>The required checks, for the requiredChecks panel.</summary>
     public IReadOnlyList<ReviewCheckRowViewModel> Checks { get; internal init; } = [];
@@ -64,6 +73,12 @@ internal sealed class ReviewPanelViewModel : ObservableObject
 
     /// <summary>The claim line of the docMap panel ("Covers Ph5, REQ-E3"); empty when none.</summary>
     public string ClaimsText { get; internal init; } = string.Empty;
+
+    /// <summary>True when the claim line adds words not already shown in the strip, or is the only body of the doc card.</summary>
+    public bool ShowsClaimsText => ClaimsText.Length > 0 && (DocItems.Count == 0 || !string.Equals(ClaimsText, Summary, StringComparison.Ordinal));
+
+    /// <summary>True when an empty panel collapses into the muted line rather than staying as a card with a session-visibility notice.</summary>
+    internal bool CollapsesWhenEmpty => State == ReviewPanelState.Empty && !Text.Contains("not visible to this session", StringComparison.Ordinal);
 
     /// <summary>The plain lines of the testPlan, ci, evidence, risk and conversation panels.</summary>
     public IReadOnlyList<ReviewPanelLine> Lines { get; internal init; } = [];
@@ -96,4 +111,15 @@ internal sealed class ReviewPanelViewModel : ObservableObject
         "conversation" => Labels.ReviewPanelConversation,
         _ => id,
     };
+
+    /// <summary>The panel's short name in the collapsed empty-sections line ("design doc", "CI").</summary>
+    /// <param name="id">The panel id.</param>
+    /// <returns>The short name.</returns>
+    internal static string EmptyNameOf(string id)
+    {
+        var title = TitleOf(id);
+        return title.Length == 0 || (title.Length > 1 && char.IsUpper(title[1]))
+            ? title
+            : $"{char.ToLowerInvariant(title[0])}{title[1..]}";
+    }
 }

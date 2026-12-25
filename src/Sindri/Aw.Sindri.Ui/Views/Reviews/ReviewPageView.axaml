@@ -17,6 +17,28 @@
     <Style Selector="Border.diff-card.first.last"><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="6" /></Style>
     <Style Selector="Button.diff-group.open"><Setter Property="Margin" Value="0,0,0,4" /></Style>
     <Style Selector="Button.flat"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="Padding" Value="4,2" /></Style>
+    <Style Selector="Button.panel-header">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.panel-header:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Hover}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.panel-header:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Pressed}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.panel-header:pointerover TextBlock#ReviewPanelFold">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
+    </Style>
     <Style Selector="Border.panel-row:focus-within, Border.panel-row:focus"><Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" /></Style>
   </UserControl.Styles>
   <StackPanel x:Name="ReviewPageRoot" Spacing="{StaticResource Size.PanelGap}">
@@ -74,7 +96,7 @@
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="rvm:ReviewStripSegmentViewModel">
-            <Button x:Name="ReviewStripSegment" Click="OnStripSegment" Margin="0,0,8,4" AutomationProperties.Name="{Binding AutomationName}" IsEnabled="{Binding !IsLoading}">
+            <Button x:Name="ReviewStripSegment" Click="OnStripSegment" Margin="0,0,8,4" AutomationProperties.Name="{Binding AutomationName}" IsEnabled="{Binding CanJump}">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <icons:StateIcon Glyph="{Binding Glyph}" VerticalAlignment="Center" IsVisible="{Binding ShowsGlyph}" />
                 <TextBlock Classes="caption" Classes.muted="{Binding IsMuted}" Text="{Binding Text}" />
@@ -85,17 +107,17 @@
       </ItemsControl>
 
       <Grid x:Name="ReviewBody">
-        <StackPanel x:Name="ReviewPanelColumn" Spacing="{StaticResource Space.SM}" HorizontalAlignment="Stretch">
-          <Border x:Name="ReviewGuidePanel" IsVisible="{Binding HasGuide}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="1" CornerRadius="6" Margin="0,0,0,8" Padding="12,8">
-            <StackPanel Spacing="{StaticResource Space.XS}">
+        <StackPanel x:Name="ReviewPanelColumn" Spacing="{StaticResource Size.PanelGap}" HorizontalAlignment="Stretch">
+          <Border x:Name="ReviewGuidePanel" IsVisible="{Binding HasGuide}" Classes="card">
+            <StackPanel Spacing="{StaticResource Space.SM}">
               <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Classes="body-strong" Text="Review guide" />
+                <TextBlock Classes="section-title" Text="{Binding GuideTitle}" />
                 <TextBlock x:Name="ReviewGuideSource" Grid.Column="1" Classes="caption subtle" Text="{Binding GuideSourceText}" VerticalAlignment="Center" />
               </Grid>
               <ItemsControl ItemsSource="{Binding GuideSections}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="rvm:ReviewGuideSectionViewModel">
-                    <Button x:Name="ReviewGuideSectionButton" Tag="{Binding Title}" Click="OnGuideSection" HorizontalAlignment="Stretch" Margin="0,2" AutomationProperties.Name="{Binding AutomationName}">
+                    <Button x:Name="ReviewGuideSectionButton" Classes="panel-header" Padding="4,4" Tag="{Binding Title}" Click="OnGuideSection" HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding AutomationName}">
                       <StackPanel Spacing="2">
                         <TextBlock Classes="body-strong" Text="{Binding Title}" />
                         <TextBlock Classes="caption subtle" Text="{Binding Summary}" TextWrapping="Wrap" />
@@ -106,20 +128,23 @@
               </ItemsControl>
             </StackPanel>
           </Border>
-          <ItemsControl ItemsSource="{Binding Panels}">
+          <ItemsControl x:Name="ReviewPanels" ItemsSource="{Binding CardPanels}" IsVisible="{Binding HasCardPanels}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Spacing="{StaticResource Size.PanelGap}" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="rvm:ReviewPanelViewModel">
-                <Border BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="1" CornerRadius="6" Margin="0,0,0,8" Padding="12,8">
-                  <StackPanel Spacing="{StaticResource Space.XS}">
-                    <Button x:Name="ReviewPanelHeader" Tag="{Binding Id}" Click="OnTogglePanel" HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding Title}">
-                      <Grid ColumnDefinitions="Auto,*,Auto">
-                        <TextBlock Classes="body-strong" Text="{Binding Title}" />
-                        <TextBlock Grid.Column="2" Classes="caption subtle" Text="{Binding Summary}" />
+                <Border x:Name="ReviewPanelCard" Classes="card">
+                  <StackPanel Spacing="{StaticResource Space.SM}">
+                    <Button x:Name="ReviewPanelHeader" Classes="panel-header" Tag="{Binding Id}" Click="OnTogglePanel" HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding HeaderName}">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.XS}">
+                        <TextBlock Classes="section-title" Text="{Binding Title}" TextWrapping="Wrap" />
+                        <TextBlock x:Name="ReviewPanelFold" Grid.Column="1" Classes="caption subtle" Text="{Binding FoldGlyph}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                       </Grid>
                     </Button>
                     <StackPanel x:Name="ReviewPanelBody" IsVisible="{Binding IsOpen}" Spacing="{StaticResource Space.XS}">
                       <TextBlock Classes="caption muted" Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                      <TextBlock Classes="caption" Text="{Binding ClaimsText}" IsVisible="{Binding ClaimsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      <TextBlock Classes="caption" Text="{Binding ClaimsText}" IsVisible="{Binding ShowsClaimsText}" />
                       <ItemsControl ItemsSource="{Binding Checks}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="rvm:ReviewCheckRowViewModel">
@@ -173,6 +198,9 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          <TextBlock x:Name="ReviewEmptyPanelsLine" Classes="caption subtle" Text="{Binding EmptyPanelsText}" TextWrapping="Wrap"
+                     IsVisible="{Binding EmptyPanelsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                     AutomationProperties.Name="{Binding EmptyPanelsText}" />
         </StackPanel>
 
         <StackPanel x:Name="ReviewDiffPane" Spacing="{StaticResource Space.XS}" DataContext="{Binding Diff}" x:DataType="rvm:ReviewDiffViewModel">

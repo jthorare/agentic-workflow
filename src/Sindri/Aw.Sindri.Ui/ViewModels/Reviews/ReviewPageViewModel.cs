@@ -206,7 +206,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
     /// <param name="panel">The panel id.</param>
     internal void Jump(string panel)
     {
-        if (Panels.FirstOrDefault(p => string.Equals(p.Id, panel, StringComparison.Ordinal)) is not { } target)
+        if (CardPanels.FirstOrDefault(p => string.Equals(p.Id, panel, StringComparison.Ordinal)) is not { } target)
         {
             return;
         }
@@ -218,7 +218,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
     private void Fail(Kernel.Error error)
     {
         Strip.Clear();
-        Panels.Clear();
+        ClearPanels();
         ClearGuide();
         Hold(held: true);
         (StateHeading, StateText) = error.Code switch
@@ -251,7 +251,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
             new ReviewStripSegmentViewModel(string.Empty, Labels.ReviewStripReadingRisk, StateGlyph.None, isLoading: true),
             new ReviewStripSegmentViewModel(string.Empty, Labels.ReviewStripReadingCi, StateGlyph.None, isLoading: true),
         ]);
-        Patch(Panels, [.. _defaultOrder.Select(id => new ReviewPanelViewModel(id, ReviewPanelState.Loading, Labels.ReviewPanelReading, string.Empty, collapsed: false))]);
+        ShowLoadingPanels();
         ClearGuide();
         Diff.ShowLoading();
     }
