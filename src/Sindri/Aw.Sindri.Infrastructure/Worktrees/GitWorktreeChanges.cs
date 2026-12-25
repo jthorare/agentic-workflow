@@ -6,7 +6,7 @@ using Aw.Sindri.Infrastructure.Workflow;
 
 namespace Aw.Sindri.Infrastructure.Worktrees;
 
-/// <summary><see cref="IWorktreeChanges"/> through git. The stamp is HEAD, the folder time and the index file time: it moves on a commit, a checkout, a staged file and a file made or removed in the root, and not on an edit inside a nested file git already tracks (the scanner re-reads every minute for that). The tree is an agent's, so every call runs hardened: no fsmonitor, no hooks path and no system config.</summary>
+/// <summary><see cref="IWorktreeChanges"/> through git. The stamp is HEAD, the folder time and the index file time: it moves on a commit, a checkout, a staged file and a file made or removed in the root, and not on an edit inside a nested file git already tracks (the scanner re-reads every minute for that). The tree is an agent's, so every call runs hardened: no fsmonitor and no hooks path, with the system config read as for every status read.</summary>
 internal sealed class GitWorktreeChanges : IWorktreeChanges
 {
     public async ValueTask<string?> Fingerprint(string path, CancellationToken cancellationToken)
