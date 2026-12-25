@@ -17,7 +17,7 @@ internal sealed partial class RunDetailViewModel
     private void ShowStatus(WorkflowRunView run)
     {
         var said = run.Outcome;
-        var undone = said is not null && string.Equals(run.Status, "succeeded", StringComparison.Ordinal) && !string.Equals(said.Kind, "done", StringComparison.Ordinal);
+        var undone = said?.Undone(run.Status) == true;
         var (glyph, word) = undone ? Labels.WfRunEnded(said!.Kind) : Labels.WfChip(run.Status);   // why: undone is true only with an outcome
         (ChipWord, ChipGlyph) = (word, glyph);
         (Status, Tone) = (run.Status, undone ? ChipTone.Neutral : RunStatus.Tone(run.Status));
