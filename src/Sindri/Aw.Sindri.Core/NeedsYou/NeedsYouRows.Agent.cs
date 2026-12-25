@@ -32,7 +32,7 @@ public static partial class NeedsYouRows
             "agent · back",
             new NeedsYouSubject(SubjectKind.Item, SubjectId.From(back.Item.Value)),
             back.Item,
-            $"{agent} is still running",
+            $"{agent} still runs: bring it back {until}",
             $"Sindri stopped hearing from it and now hears it again. It stays ended unless you bring it back {until}.",
             Repo: null,
             Urgency.Colour,
