@@ -44,6 +44,11 @@ internal sealed partial class BoardCardViewModel
     /// <summary>The drawing of the card its question was last read for.</summary>
     internal string? QuestionReadFor { get; set; }
 
+    /// <summary>True when the card's buttons are for this run's question, answered or not.</summary>
+    /// <param name="run">The run, or null.</param>
+    /// <returns>Whether the card asks it.</returns>
+    internal bool AsksOnFace(string? run) => _question is { } open && string.Equals(open.Run, run, StringComparison.Ordinal);
+
     /// <summary>Takes the question the run serves, or none. Another step's question drops the note and the refusal; the same step asking again keeps them.</summary>
     /// <param name="question">The open question.</param>
     /// <param name="choices">Its choices.</param>

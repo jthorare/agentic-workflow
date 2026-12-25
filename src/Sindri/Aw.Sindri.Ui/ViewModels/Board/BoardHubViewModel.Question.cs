@@ -34,6 +34,11 @@ internal sealed partial class BoardHubViewModel
             if (!read.IsError)
             {
                 Offer(card, run, read.Value);
+                if (ReferenceEquals(card, SelectedCard))
+                {
+                    Decision.Redraw();   // the decision block gives way to the card's buttons
+                }
+
                 return;
             }
 
