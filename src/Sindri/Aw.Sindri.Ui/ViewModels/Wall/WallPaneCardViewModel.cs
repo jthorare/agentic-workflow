@@ -226,10 +226,11 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
         RexBlock = row.Host.RexBlock;
         var hasRex = !string.IsNullOrWhiteSpace(RexBlock);
         CanStream = IsTmuxBacked || hasRex;
-        _hostLabel = WallSanitizer.Clean(row.Host.Label);
-        SourceBadge = !CanStream ? _hostLabel : !IsTmuxBacked ? "Rex" : hasRex ? "Rex · tmux" : "tmux";
+        SourceBadge = hasRex && !IsTmuxBacked ? "Rex" : IsTmuxBacked && hasRex ? "Rex · tmux" : "tmux";
         ProviderBadge = FormatProvider(row.Provider, row.ProviderLabel);
         Title = ComputeTitle(row);
+        _hostLabel = WallSanitizer.Clean(row.Host.Label);
+        SourceBadge = CanStream ? SourceBadge : _hostLabel;
         Changed(nameof(Repo), nameof(HasRepo), nameof(RepoBadge), nameof(IsWaiting), nameof(CanOpenInRex), nameof(StateLabel), nameof(AccessibleGroupName));
     }
 
