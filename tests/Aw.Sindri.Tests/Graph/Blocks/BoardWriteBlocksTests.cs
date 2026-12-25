@@ -35,6 +35,22 @@ public sealed class BoardWriteBlocksTests
     }
 
     [Fact]
+    public async Task A_workflow_write_about_an_issue_respects_the_hands_off_card_made_from_its_key()
+    {
+        var h = await BoardCardsHarness.Start();
+        using (h.Boards.Human())
+        {
+            var hand = (await h.Cards().Upsert(new BoardCardUpsert(BoardCardsHarness.Work, BoardCardIds.OfIssueKey("ENG-1"), "My plan", "ENG-1"), Token)).Value.Card;
+            _ = (await h.Cards().SetHandsOff(new BoardCardFlagging(hand.Id, HandsOff: true), Token)).Value;
+        }
+
+        await h.Boards.CatchUp();
+        var blocked = await Writer(h).UpsertCard(new BoardCardToUpsert(BoardCardsHarness.Work, "Build checkout", LinearIssue: BoardCardsHarness.Issue, IssueKey: "ENG-1"), Token);
+
+        Assert.Equal(SindriErrors.CardHandsOff.Code, blocked.Error.Code);
+    }
+
+    [Fact]
     public async Task Board_create_creates_a_board_and_exposes_board_id_name_and_repo()
     {
         var port = new FakeBoardWritePort();

@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:board="using:Aw.Sindri.Ui.ViewModels.Board"
+             x:Class="Aw.Sindri.Ui.Views.Board.BoardAdvanceQuestion"
+             x:DataType="board:BoardCardViewModel"
+             IsVisible="{Binding IsAskingAdvance}">
+  <!-- A card whose pull request isn't known to be merged asks before it advances into a done column (issue 6340). Esc keeps it. -->
+  <StackPanel Spacing="{StaticResource Space.XSM}">
+    <TextBlock x:Name="AdvanceQuestionText" Classes="caption" Text="{Binding AdvanceQuestion}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+    <WrapPanel ItemSpacing="{StaticResource Space.XSM}" LineSpacing="{StaticResource Space.XSM}">
+      <Button x:Name="AdvanceConfirm" Classes="main" Margin="0" Content="{Binding AdvanceConfirmText}" Click="OnConfirm" IsEnabled="{Binding CanAnswerAdvance}" AutomationProperties.Name="{Binding AdvanceConfirmText}" />
+      <Button x:Name="AdvanceKeep" Classes="plain" Margin="0" Content="{Binding AdvanceKeepText}" Click="OnKeep" IsEnabled="{Binding CanAnswerAdvance}" AutomationProperties.Name="{Binding AdvanceKeepName}" />
+    </WrapPanel>
+  </StackPanel>
+</UserControl>

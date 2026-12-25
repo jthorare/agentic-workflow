@@ -70,7 +70,10 @@ internal sealed class ListReviewsService(IApprovedProfile approvals, IReviewFact
         var summary = await summaries.Read(shown, review, cancellationToken).ConfigureAwait(false);
         var names = await projects.Names(cancellationToken).ConfigureAwait(false);
         var parts = ReviewListBuilder.Build(login, snapshot.Pulls, p => summary.GetValueOrDefault((p.Repo, p.Number)), repo => ProjectOf(review, names.IsError ? null : names.Value, repo));
-        return new ListReviewsResponse(status.Current.AsOf, login, LoginPrompt: null, parts.Notice, header.Freshness, header.Stale, header.Library, parts.WaitingCount, parts.Groups, parts.Empty, Connect: null);
+        return new ListReviewsResponse(status.Current.AsOf, login, LoginPrompt: null, parts.Notice, header.Freshness, header.Stale, header.Library, parts.WaitingCount, parts.Groups, parts.Empty, Connect: null)
+        {
+            Unread = snapshot.Github is null && snapshot.Unread.Count > 0 ? snapshot.Unread : null,
+        };
     }
 
     // why: a repo named by a project the Projects page doesn't have reads as a repo section, since the section needs the project's name

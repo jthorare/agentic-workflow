@@ -179,6 +179,26 @@ public sealed class WorkflowReadFencingTests : IAsyncLifetime
     }
 
     [Fact(Timeout = 60_000), Trait("Lane", "integration")]
+    public async Task Workflow_wait_and_its_route_fence_an_ended_runs_outcome_for_a_session()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var session = ItemScenarios.Session("alpha");
+        await using var mcp = await McpSession.Open(Host, repo: null, ct);
+
+        var result = await mcp.Call("workflow_wait", $"{{\"run\":\"{RunId(1)}\"}}", ct);
+        var route = await RequestCalls.Read(Host, $"/sindri/workflow-runs/{Uri.EscapeDataString(RunId(1))}/wait", session, ct);
+
+        Assert.NotEqual(true, result.IsError);
+        var leaves = Leaves(result);
+        AssertFenced(leaves, "error", RunFence);
+        AssertFenced(leaves, "outputs", RunFence);
+        AssertEverywhereFenced(leaves);
+        using var body = JsonDocument.Parse(route);
+        Assert.Equal("ended", body.RootElement.GetProperty("reason").GetString());
+        Assert.StartsWith(RunFence, body.RootElement.GetProperty("error").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact(Timeout = 60_000), Trait("Lane", "integration")]
     public async Task A_sessions_http_read_of_a_run_fences_what_the_tool_fences()
     {
         var ct = TestContext.Current.CancellationToken;

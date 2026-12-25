@@ -64,7 +64,7 @@ internal sealed class ContextClosedIssueIndex(IApprovedProfile approvals, IConte
         }
     }
 
-    private static bool IsLinearClosed(string? stateType) =>
+    internal static bool IsLinearClosed(string? stateType) =>
         string.Equals(stateType, "completed", StringComparison.OrdinalIgnoreCase)
         || string.Equals(stateType, "canceled", StringComparison.OrdinalIgnoreCase)
         || string.Equals(stateType, "duplicate", StringComparison.OrdinalIgnoreCase);
