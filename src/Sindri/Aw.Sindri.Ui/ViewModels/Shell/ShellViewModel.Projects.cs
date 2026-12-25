@@ -147,6 +147,11 @@ internal sealed partial class ShellViewModel
 
     private void OpenProjectIssues(string projectId, string projectName)
     {
+        if (KeepsTypedSheet())
+        {
+            return;
+        }
+
         if (IsSheetOpen)
         {
             CloseSheet();

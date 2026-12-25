@@ -78,6 +78,12 @@ internal sealed partial class ProjectSheetViewModel
     {
         ProgressText = card.Truth is { TotalItems: > 0 } truth ? Labels.ProjectItemsDone(truth.DoneItems, truth.TotalItems) : null;
         SyncOpenPrs(card.Truth?.OpenPrs);
+        if (card.Truth is { OpenPrs.Count: > 0 } listed)
+        {
+            // the count is of the list under it, drafts apart as on the row; the served count only reaches the PRs of Linear's issues
+            PrsText = Labels.ProjectOpenPrs(listed.OpenPrs.Count(p => !string.Equals(p.State, "draft", StringComparison.Ordinal)));
+        }
+
         CanOpenIssues = IssuesText is not null && !card.Counting && (ProjectCardView.LinearProjectId(card.Id) is not null || LinearLink() is not null);
         CanOpenPrs = PrsText is not null && (FirstOpenPr() is not null || Repos.Any(r => r.CanOpen));
     }
