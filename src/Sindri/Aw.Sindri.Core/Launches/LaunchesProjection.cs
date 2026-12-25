@@ -172,6 +172,7 @@ internal sealed class LaunchesProjection(EventFactory events) : IProjection
                 Model = started.Model,
                 Sandbox = started.Sandbox,
                 Folder = started.Folder,
+                Turned = recorded.Sequence,
                 Sequence = recorded.Sequence,
             };
     }
@@ -267,7 +268,7 @@ internal sealed class LaunchesProjection(EventFactory events) : IProjection
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(ended);
         ArgumentNullException.ThrowIfNull(recorded);
-        return row.Ended is null ? row with { Ended = new LaunchEnd(ended.Reason, ended.ExitCode, recorded.Envelope.OccurredAt, ended.Kind, ended.Limit, ended.Peak), Sequence = recorded.Sequence } : row;
+        return row.Ended is null ? row with { Ended = new LaunchEnd(ended.Reason, ended.ExitCode, recorded.Envelope.OccurredAt, ended.Kind, ended.Limit, ended.Peak), Turned = recorded.Sequence, Sequence = recorded.Sequence } : row;
     }
 
     /// <summary>The row after a 'launch.revived': a launch that ended as lost is live again.</summary>
@@ -280,6 +281,6 @@ internal sealed class LaunchesProjection(EventFactory events) : IProjection
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(revived);
         ArgumentNullException.ThrowIfNull(recorded);
-        return row.Ended is { Reason: SessionEndReason.Lost } ? row with { Ended = null, Sequence = recorded.Sequence } : row;
+        return row.Ended is { Reason: SessionEndReason.Lost } ? row with { Ended = null, Turned = recorded.Sequence, Sequence = recorded.Sequence } : row;
     }
 }

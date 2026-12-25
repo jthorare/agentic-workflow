@@ -91,4 +91,7 @@ public sealed record LaunchRow(
     /// <summary>The folder a session the owner opened works in, from 'launch.started'; null for a Step's and for launches recorded before the field.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? Folder { get; init; }
+
+    /// <summary>The ledger sequence of the launch's latest start, end or revival: when it last took or left a seat. 0 for a launch that never started.</summary>
+    public long Turned { get; init; }
 }

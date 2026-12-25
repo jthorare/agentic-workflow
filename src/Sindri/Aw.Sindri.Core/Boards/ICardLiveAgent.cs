@@ -17,10 +17,11 @@ public interface ICardLiveAgent
     public ValueTask<Result<CardAgentTold>> Tell(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken);
 
     /// <summary>What became of a message that was kept before. Nothing is sent.</summary>
+    /// <param name="card">The card that holds the message.</param>
     /// <param name="wake">The message.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The message with its launch.</returns>
-    public ValueTask<Result<CardAgentTold>> Told(CardWake wake, CancellationToken cancellationToken);
+    public ValueTask<Result<CardAgentTold>> Told(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken);
 
     /// <summary>Whether a launch belongs to the card: the card links its session, or a run of the card started it.</summary>
     /// <param name="card">The card.</param>
