@@ -93,9 +93,14 @@ internal sealed class ThreadedCommentPanelViewModel(ISindriApi api, TimeProvider
     /// <summary>Re-words every comment's age from the clock now.</summary>
     internal void Age()
     {
-        if (_comments.Count > 0)
+        var now = clock.GetUtcNow();
+        foreach (var thread in Threads)
         {
-            Draw();
+            thread.Head?.Age(now);
+            foreach (var reply in thread.Replies)
+            {
+                reply.Age(now);
+            }
         }
     }
 
@@ -179,5 +184,5 @@ internal sealed class ThreadedCommentPanelViewModel(ISindriApi api, TimeProvider
     }
 
     private LinearCommentViewModel Comment(LinearComment comment, DateTimeOffset now) =>
-        new(UntrustedText.Line(comment.Author.Name), Labels.AgoWords(now - comment.CreatedAt), LinearText.Lines(comment.Body, _open), comment.Sindri);
+        new(UntrustedText.Line(comment.Author.Name), comment.CreatedAt, now, LinearText.Lines(comment.Body, _open), comment.Sindri);
 }

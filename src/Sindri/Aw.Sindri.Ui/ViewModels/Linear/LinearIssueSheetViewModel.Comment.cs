@@ -168,18 +168,11 @@ internal sealed partial class LinearIssueSheetViewModel
         }
 
         var now = _clock.GetUtcNow();
-        var changed = Comments.Count != _comments.Count;
-        for (var i = 0; !changed && i < _comments.Count; i++)
+        foreach (var comment in Comments)
         {
-            changed = !string.Equals(Comments[i].When, Labels.AgoWords(now - _comments[i].CreatedAt), StringComparison.Ordinal);
+            comment.Age(now);
         }
 
-        if (!changed)
-        {
-            return;
-        }
-
-        Comments = [.. _comments.Select(c => Comment(c, now))];
         Threads.Age();
     }
 
@@ -199,7 +192,7 @@ internal sealed partial class LinearIssueSheetViewModel
     }
 
     private LinearCommentViewModel Comment(LinearComment c, DateTimeOffset now) =>
-        new(UntrustedText.Line(c.Author.Name), Labels.AgoWords(now - c.CreatedAt), LinearText.Lines(c.Body, Open), c.Sindri);
+        new(UntrustedText.Line(c.Author.Name), c.CreatedAt, now, LinearText.Lines(c.Body, Open), c.Sindri);
 
     private ThreadedCommentPanelViewModel NewThreads()
     {
