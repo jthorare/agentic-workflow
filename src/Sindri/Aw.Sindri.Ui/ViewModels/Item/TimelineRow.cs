@@ -8,6 +8,9 @@ namespace Aw.Sindri.Ui.ViewModels.Item;
 /// <param name="Line">The line as served (plain text).</param>
 internal sealed record TimelineRow(long Sequence, string Time, string Type, string Actor, string Line)
 {
+    /// <summary>The entry in product words ("Created by you").</summary>
+    public string Heading => Type + " " + Actor;
+
     /// <summary>The entry's accessible name: the whole line.</summary>
     public string Name => Time + " " + Type + " " + Actor + ": " + Line;
 }

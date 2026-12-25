@@ -55,6 +55,9 @@ internal sealed partial class ItemSheetViewModel(ISindriApi api, CatalogViewMode
     /// <summary>True once an item has been read.</summary>
     public bool HasItem { get; private set => Set(ref field, value); }
 
+    /// <summary>True once the sheet has a title and status to show (seeded from the list row on frame 1, or read from the API).</summary>
+    public bool HasHeader => HasItem;
+
     /// <summary>The title as served.</summary>
     public string Title { get; private set => Set(ref field, value); } = string.Empty;
 
