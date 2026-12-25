@@ -75,12 +75,12 @@ public sealed class NeedsYouFramesTests : FrameHost
         foreach (var row in Rows(window))
         {
             var vm = (ViewModels.NeedsYou.NeedsYouRowViewModel)row.DataContext!;
-            var id = vm.ShownId.Length > 0 ? vm.ShownId : vm.Id;
+            var subject = vm.Title.Length > 0 ? vm.Title : vm.ShownId.Length > 0 ? vm.ShownId : vm.Id;
             Assert.Equal(vm.AccessibleName, Avalonia.Automation.AutomationProperties.GetName(row.GetVisualDescendants().OfType<Border>().First(b => b.Name == "RowFrame")));
-            Assert.Equal($"Open {vm.Title} {id}", Avalonia.Automation.AutomationProperties.GetName(Named<Button>(row, "NeedsYouTitle")));
+            Assert.Equal("Open " + subject, Avalonia.Automation.AutomationProperties.GetName(Named<Button>(row, "NeedsYouTitle")));
             foreach (var button in Named<ItemsControl>(row, "NeedsYouControls").GetVisualDescendants().OfType<Button>())
             {
-                Assert.EndsWith(" " + id, Avalonia.Automation.AutomationProperties.GetName(button), StringComparison.Ordinal);
+                Assert.EndsWith(": " + subject, Avalonia.Automation.AutomationProperties.GetName(button), StringComparison.Ordinal);
             }
         }
 
