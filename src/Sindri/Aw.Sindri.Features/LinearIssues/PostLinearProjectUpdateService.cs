@@ -55,17 +55,13 @@ internal sealed class PostLinearProjectUpdateService(ICallerContextAccessor call
     // why: Context reads the project itself before it posts, so only the id at the end of a url costs a read here
     private async ValueTask<Result<ExternalId>> ProjectId(string asked, ContextScope scope, CancellationToken cancellationToken)
     {
-        if (!ExternalId.TryFrom(asked, out var id))
-        {
-            return SindriErrors.InvalidInput.With("the project is its Linear id, or the id at the end of its url");
-        }
-
-        if (Guid.TryParseExact(asked, "D", out _))
+        var id = LinearProjectIds.Parse(asked);
+        if (id.IsError || Guid.TryParseExact(asked, "D", out _))
         {
             return id;
         }
 
-        var live = await engine.LiveProject(id, scope, cancellationToken).ConfigureAwait(false);
+        var live = await engine.LiveProject(id.Value, scope, cancellationToken).ConfigureAwait(false);
         return live.IsError ? live.Error : live.Value.Id;
     }
 

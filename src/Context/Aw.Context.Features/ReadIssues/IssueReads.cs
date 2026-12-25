@@ -43,6 +43,12 @@ internal sealed class IssueReads(ILinearIssueStore issues, ISourceIdentityStore 
         return audience.IsError ? audience.Error : await issues.Count(filter, audience.Value, cancellationToken).ConfigureAwait(false);
     }
 
+    public async ValueTask<Result<IReadOnlyList<LinearSubtask>>> Subtasks(IReadOnlyList<string> identifiers, ContextScope scope, CancellationToken cancellationToken)
+    {
+        var audience = await AudienceOf(scope, cancellationToken).ConfigureAwait(false);
+        return audience.IsError ? audience.Error : await issues.Subtasks(identifiers, audience.Value, cancellationToken).ConfigureAwait(false);
+    }
+
     public async ValueTask<Result<IReadOnlyList<LinearCommentRow>>> Comments(RecordKey key, ContextScope scope, CancellationToken cancellationToken)
     {
         var audience = await AudienceOf(scope, cancellationToken).ConfigureAwait(false);

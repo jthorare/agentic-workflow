@@ -54,7 +54,7 @@ internal sealed partial class BoardHubViewModel
     private async Task ReadOne(Uri url, string board, int read, CancellationToken cancellationToken)
     {
         var asked = ++_asked;
-        var boardTask = _api.GetBoard(url, board, cancellationToken);
+        var boardTask = ReadBoard(url, board, cancellationToken);
         var bindingsTask = _api.ListBoardBindings(url, board, cancellationToken);
         var workflowsTask = LoadAvailableWorkflowsForQuickActionsAsync(url, cancellationToken);
         var one = await boardTask.ConfigureAwait(true);
@@ -66,6 +66,7 @@ internal sealed partial class BoardHubViewModel
                 _answered = asked;
                 _boardCache[composed.Board.Id] = composed;
                 Show(composed);
+                LoadQuestions(url);
             }
 
             ApplyLoadedBindings(board, asked, await bindingsTask.ConfigureAwait(true));
@@ -146,6 +147,7 @@ internal sealed partial class BoardHubViewModel
         var signature = BoardSignature.Of(composed);
         if (HasBoard && string.Equals(signature, _shown, StringComparison.Ordinal))
         {
+            ShowSource(composed);   // the last sync isn't in the signature, and it ends the reading line
             return;
         }
 
@@ -162,11 +164,13 @@ internal sealed partial class BoardHubViewModel
         SetActiveProjectKey(composed.Board.Assignee is null ? composed.Board.ProjectKey : BoardProjectChoice.AssignedKey);
         ShowAssignment(composed);
         var (cards, prOnly) = CardsOf(composed);
+        NameTwins(cards);
         PruneRemovedCards(cards);
         ShowRemoved(composed.Removed);
-        ShowSource(composed.Github);
+        ShowSource(composed);
         cards.ForEach(c => c.SetRadarStale(_radarStale));
         ShowColumns(composed.Board.Columns ?? [], cards);
+        ShowFinished(composed);
         ShowBuckets(cards);
         LeftBehind = _radarStale ? 0 : composed.LeftBehind;
         (BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly));
@@ -216,21 +220,6 @@ internal sealed partial class BoardHubViewModel
             {
                 Buckets.Add(new BoardChip(Labels.BoardBucketCount(bucket.Label, count), bucket.Tone, bucket.Glyph));
             }
-        }
-    }
-
-    // No GitHub source, or one that can't be used: the call to action, with why when there is a source. It takes the place of the pill, the only control that turns the filter off, so the filter goes off.
-    private void ShowSource(BoardSourceView? github)
-    {
-        var usable = github is { Usable: true };
-
-        // why: a source that synced once stays "usable" after a later sync fails (#5972); the time cap is not a failure
-        _radarStale = github is { Usable: true, LastCode: { } code } && !string.Equals(code, Labels.ContextCapCode, StringComparison.Ordinal);
-        ShowsConnect = !usable;
-        SourceText = github is null || (usable && !_radarStale) ? string.Empty : Labels.BoardGithubStale(github.LastCode);
-        if (ShowsConnect)
-        {
-            SetRadar(on: false);
         }
     }
 
