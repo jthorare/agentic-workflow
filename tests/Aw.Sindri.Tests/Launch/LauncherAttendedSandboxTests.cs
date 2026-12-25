@@ -98,6 +98,17 @@ public sealed class LauncherAttendedSandboxTests : IDisposable
     }
 
     [Fact]
+    public async Task A_sandboxed_resume_of_a_session_from_the_checkout_is_refused_and_not_started_elsewhere()
+    {
+        var (request, _) = await Open();
+
+        var result = await Make(_sandbox).Launch(request with { Mode = LaunchMode.Resume, Resume = Core.Ids.SessionId.From("0b6f5f1e-0000-4000-8000-000000000000") }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(SindriErrors.LaunchNoSession.Code, Assert.IsType<FailedLaunch>(result).Error.Code);
+        Assert.Empty(_host.Started);
+    }
+
+    [Fact]
     public async Task Without_a_sandbox_registered_an_attended_open_runs_in_the_checkout_as_before()
     {
         var (request, repo) = await Open();
