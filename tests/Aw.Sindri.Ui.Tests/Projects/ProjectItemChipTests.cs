@@ -50,7 +50,43 @@ public sealed class ProjectItemChipTests
     }
 
     [Fact]
-    public async Task Switching_projects_while_an_item_lookup_is_in_flight_drops_the_stale_title()
+    public async Task Refresh_keeps_cached_item_titles_without_flashing_or_refetching()
+    {
+        _f.Serve(ProjectSheetFixture.Attached, c => c["items"] = new JsonArray(A.NewItem));
+        var sheet = await _f.Opened(ProjectSheetFixture.Attached, Token);
+        var sawRawId = false;
+        sheet.PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(ProjectSheetViewModel.Sources), StringComparison.Ordinal)
+                && sheet.Sources.Any(c => string.Equals(c.Text, A.NewItem, StringComparison.Ordinal)))
+            {
+                sawRawId = true;
+            }
+        };
+
+        await sheet.Refresh(ProjectsFixture.Url, Token);
+
+        Assert.False(sawRawId);
+        Assert.Equal(1, _f.Server.ItemCalls);
+        Assert.Equal([new ProjectSourceChip("Try the queue", Tooltip: A.NewItem)], sheet.Sources);
+    }
+
+    [Fact]
+    public async Task A_hanging_item_lookup_does_not_stall_review_settings()
+    {
+        _f.Serve(ProjectSheetFixture.Attached, c => c["items"] = new JsonArray(A.NewItem));
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _f.Server.ItemGates[A.NewItem] = gate;
+
+        var opening = _f.Opened(ProjectSheetFixture.Attached, Token);
+
+        Assert.Contains(ProjectSheetFixture.Attached, _f.Server.ReviewSettingsReads, StringComparer.Ordinal);
+        gate.SetResult();
+        _ = await opening;
+    }
+
+    [Fact]
+    public async Task Switching_projects_cancels_the_in_flight_item_lookup_and_drops_the_stale_title()
     {
         _f.Serve(ProjectSheetFixture.Attached, c => c["items"] = new JsonArray(A.NewItem));
         _f.Serve(ProjectSheetFixture.Led, c => c["origin"] = "led");
@@ -59,8 +95,7 @@ public sealed class ProjectItemChipTests
 
         var first = _f.Opened(ProjectSheetFixture.Attached, Token);
         _ = await _f.Opened(ProjectSheetFixture.Led, Token);
-        gate.SetResult();
-        _ = await first;
+        _ = await first;   // cancelled by the newer Open without releasing the gate
 
         Assert.Equal(ProjectSheetFixture.Led, _f.Sheet.Id);
         Assert.Empty(_f.Sheet.Sources);

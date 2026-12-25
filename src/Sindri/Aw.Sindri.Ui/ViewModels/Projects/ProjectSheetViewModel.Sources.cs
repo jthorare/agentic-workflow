@@ -7,6 +7,8 @@ namespace Aw.Sindri.Ui.ViewModels.Projects;
 /// <summary>The sheet's typed sources (#4499, <see cref="ProjectSheetViewModel"/> continued): chips and the two edit-form fields.</summary>
 internal sealed partial class ProjectSheetViewModel
 {
+    private readonly Dictionary<string, string> _itemTitles = new(StringComparer.Ordinal);
+
     /// <summary>The edit form's typed branches, one per line (#4499).</summary>
     public string EditBranches
     {
@@ -59,7 +61,7 @@ internal sealed partial class ProjectSheetViewModel
     public string SourcesHeading => Labels.ProjectSourcesHeading;
 #pragma warning restore CA1822, MA0041
 
-    // Resolves each typed item id through GET /sindri/items/{id} (#4569): a found item shows its title with its id as tooltip; a missing one stays the bare id.
+    // Resolves uncached typed item ids through GET /sindri/items/{id} (#4569): caches titles per open project, evicts only on NotFound, keeps bare id when missing.
     private async Task ResolveItemChips(Uri url, ProjectCardView card, int generation, CancellationToken cancellationToken)
     {
         if (card.Items is not { Count: > 0 } ids)
@@ -67,31 +69,40 @@ internal sealed partial class ProjectSheetViewModel
             return;
         }
 
-        string[] distinct = [.. ids.Distinct(StringComparer.Ordinal)];
-        var answers = await Task.WhenAll(distinct.Select(id => Api.Item(url, id, cancellationToken))).ConfigureAwait(true);
+        string[] missing = [.. ids.Distinct(StringComparer.Ordinal).Where(id => !_itemTitles.ContainsKey(id))];
+        if (missing.Length == 0)
+        {
+            return;
+        }
+
+        var answers = await Task.WhenAll(missing.Select(id => Api.Item(url, id, cancellationToken))).ConfigureAwait(true);
         if (generation != _generation)
         {
             return;
         }
 
-        var titles = ReadTitles(distinct, answers);
-        if (titles.Count > 0)
+        if (ApplyItemAnswers(missing, answers))
         {
-            Sources = ProjectSourceText.Chips(card.Branches, card.Items, titles);
+            Sources = ProjectSourceText.Chips(card.Branches, card.Items, _itemTitles);
         }
     }
 
-    private static Dictionary<string, string> ReadTitles(string[] ids, Result<ItemView>[] answers)
+    private bool ApplyItemAnswers(string[] ids, Result<ItemView>[] answers)
     {
-        var titles = new Dictionary<string, string>(StringComparer.Ordinal);
+        var changed = false;
         for (var i = 0; i < ids.Length; i++)
         {
             if (answers[i].IsSuccess && UntrustedText.Line(answers[i].Value.Title).Trim() is { Length: > 0 } title)
             {
-                titles[ids[i]] = title;
+                _itemTitles[ids[i]] = title;
+                changed = true;
+            }
+            else if (answers[i].IsError && answers[i].Error.Kind == ErrorKind.NotFound)
+            {
+                changed |= _itemTitles.Remove(ids[i]);
             }
         }
 
-        return titles;
+        return changed;
     }
 }
