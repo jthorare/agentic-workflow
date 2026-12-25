@@ -173,6 +173,11 @@ internal sealed class WorkflowRowViewModel : ObservableObject
         }
 
         var status = last.Status.ToLowerInvariant();
+        if (string.Equals(status, "succeeded", StringComparison.Ordinal) && last.Outcome is { } ended)
+        {
+            return (Labels.WfRunEnded(ended).Word + " " + Labels.AgoWords(clock.GetUtcNow() - last.At), "neutral");
+        }
+
         var tone = status switch
         {
             "succeeded" => "ok",

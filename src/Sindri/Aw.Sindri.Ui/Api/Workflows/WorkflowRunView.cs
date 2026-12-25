@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.Api.Workflows;
 
@@ -29,4 +30,8 @@ internal sealed record WorkflowRunView(
     DateTimeOffset? EndedAt,
     IReadOnlyList<NodeRunView> Nodes,
     string? TriggerKind = null,
-    WorkflowRunTokens? Tokens = null);
+    WorkflowRunTokens? Tokens = null)
+{
+    /// <summary>How the run says it ended, or null when it doesn't say or the Sindri is older than the field.</summary>
+    public RunOutcomeView? Outcome { get; init; }
+}
