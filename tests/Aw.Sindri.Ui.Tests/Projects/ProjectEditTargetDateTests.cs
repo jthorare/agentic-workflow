@@ -54,6 +54,7 @@ public sealed class ProjectEditTargetDateTests
     [Fact]
     public async Task Typing_an_unreadable_date_shows_an_error_and_turns_Save_off_until_cleared()
     {
+        _f.Serve(ProjectSheetFixture.Attached, card => card["target"] = "2026-12-05");   // a Save that got through would clear this date
         var sheet = await _f.Opened(ProjectSheetFixture.Attached, Token);
         sheet.BeginEdit();
 
