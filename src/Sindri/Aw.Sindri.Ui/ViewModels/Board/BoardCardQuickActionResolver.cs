@@ -229,8 +229,8 @@ internal static class BoardCardQuickActionResolver
         return match is null ? string.Empty : BoardText.Clean(match.Workflow);
     }
 
-    // why: a run that did not do the work offers no next column; the menu still moves the card when a person wants it to
-    private static string? NextOffer(BoardCardViewModel card, IReadOnlyList<string> columns) => card.EndedUndone ? null : NextColumn(card.Column, columns);
+    // why: a run that did not do the work offers no next column from where it ran; the menu still moves the card, and there the next column is offered again
+    private static string? NextOffer(BoardCardViewModel card, IReadOnlyList<string> columns) => card.HoldsNextColumn ? null : NextColumn(card.Column, columns);
 
     private static string? NextColumn(string column, IReadOnlyList<string> columns)
     {
