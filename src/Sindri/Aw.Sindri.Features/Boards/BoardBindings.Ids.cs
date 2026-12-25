@@ -15,8 +15,8 @@ internal sealed partial class BoardBindings
             return given;
         }
 
-        var held = await Views.Where<BoardBindingRow>(ViewNames.BoardBindings, ViewColumn.Board, r.Board.Id.Value, cancellationToken).ConfigureAwait(false);
-        return held.IsError ? held.Error : SameOrFree(held.Value, request.ActionName, r);
+        var saved = await Views.Where<BoardBindingRow>(ViewNames.BoardBindings, ViewColumn.Board, r.Board.Id.Value, cancellationToken).ConfigureAwait(false);
+        return saved.IsError ? saved.Error : SameOrFree(saved.Value, request.ActionName, r);
     }
 
     private static BoardBindingId SameOrFree(IReadOnlyList<BoardBindingRow> saved, string? actionName, ResolvedBinding r)
