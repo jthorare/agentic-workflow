@@ -33,6 +33,10 @@ internal static partial class Labels
 
     internal const string TerminalCantTellReason = "Sindri can't tell yet whether the session is there. Trying again.";
 
+    /// <summary>The same card after a minute of it: what was not reached, when the close reason said.</summary>
+    internal static string TerminalStillCantTell(string notReached) =>
+        (notReached.Length > 0 ? "Still no answer after a minute: " + notReached + "." : "Still no answer after a minute.") + " Sindri keeps trying.";
+
     /// <summary>The card's reason when the server says the session has no pane (SND-AGENT-015) and the row gave none.</summary>
     internal const string TerminalNoPane = "Sindri can't show or type into this terminal.";
 
@@ -65,6 +69,10 @@ internal static partial class Labels
     internal const string TerminalJump = "Jump to it";
 
     internal const string TerminalCopyResume = "Copy resume command";
+
+    internal const string TerminalCopyFailed = "Couldn't copy it.";
+
+    internal const string TerminalNoJump = "Sindri can't jump to it from here.";
 
     internal const string TerminalRemoveWorktree = "Remove worktree";
 

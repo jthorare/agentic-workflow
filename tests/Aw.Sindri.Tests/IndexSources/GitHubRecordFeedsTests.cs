@@ -69,6 +69,20 @@ public sealed class GitHubRecordFeedsTests
         Assert.Empty(made);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task For_gives_a_feed_that_says_when_no_listed_repo_matches_a_profile_repo_gh6441()
+    {
+        await Connect(ConnectionStatus.Connected);
+        var made = new List<string>();
+
+        var feed = Assert.Single(Feeds(made).For(Settings(NoPointer), [new ContextRepo(ContextRepoName.From("other"), "/work/other")], Scrub()));
+        var read = await Read(feed);
+
+        Assert.Equal("SND-INDEX-011", read.Error.Code);
+        Assert.Contains("acme/api", read.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(made);
+    }
+
     private static async Task<Result<RecordPage>> Read(RecordFeed feed) => await feed.Pull(new RecordPull(After: null, Limit: 10, NotBefore: null), CancellationToken.None);
 
     private sealed class CountedGh : ICommandCredentials

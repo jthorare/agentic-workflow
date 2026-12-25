@@ -348,7 +348,7 @@ internal sealed partial class FakeSindriApi
     public Task<Result<BoardCardChangedResult>> LinkBoardCard(Uri api, LinkBoardCardBody body, CancellationToken cancellationToken)
     {
         LinkedCards.Add(body);
-        return Task.FromResult<Result<BoardCardChangedResult>>(BoardWriteError is { } refused ? refused : new BoardCardChangedResult());
+        return Held<BoardCardChangedResult>("link " + body.Card, BoardWriteError is { } refused ? refused : new BoardCardChangedResult());
     }
 
     internal CardReplyDetailView CardReplies { get; set; } = new();

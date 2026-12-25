@@ -126,7 +126,8 @@ public sealed class TerminalSocketRouteTests
 
         var closed = await socket.ReceiveAsync(new byte[4096], ct);
 
-        Assert.Equal((WebSocketMessageType.Close, 4017, "SND-AGENT-020"), (closed.MessageType, (int?)socket.CloseStatus, socket.CloseStatusDescription));
+        Assert.Equal((WebSocketMessageType.Close, 4017), (closed.MessageType, (int?)socket.CloseStatus));
+        Assert.StartsWith("SND-AGENT-020: ", socket.CloseStatusDescription, StringComparison.Ordinal);   // what could not be asked, for the pane to say
     }
 
     private sealed class UnknownPane : ITerminalPaneLocator
