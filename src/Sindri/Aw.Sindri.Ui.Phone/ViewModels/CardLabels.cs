@@ -62,6 +62,8 @@ internal static class CardLabels
 
     internal const string TapAgainUnseen = "You wrote this before the card showed its agent. Press Send again to send it to this agent.";
 
+    internal const string NotKnown = "Sindri doesn't say whether this message arrived. Look at the terminal before you send it again.";
+
     internal const string FromComputer = "From the computer";
 
     internal const string Earlier = "Your earlier reply";

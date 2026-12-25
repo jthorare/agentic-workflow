@@ -96,8 +96,7 @@ internal sealed partial class CardTalk
     {
         if (_unsure is { } unsure && !arrived.Contains(unsure) && !open.Contains(unsure, StringComparer.Ordinal))
         {
-            // Sindri names one pending reply, so another one can hide this one.
-            if (place.Pending is not null)
+            if (MayHide(place))
             {
                 return;
             }
@@ -108,6 +107,9 @@ internal sealed partial class CardTalk
 
         _unsure = place.CanRelease ? place.Pending : null;
     }
+
+    // why: Sindri names one pending reply, so another one can hide the reply that is asked about
+    private static bool MayHide(CardReplyPlace place) => place.Pending is not null;
 
     private void NoDoubt(string id) => _unsure = Is(_unsure, id) ? null : _unsure;
 
