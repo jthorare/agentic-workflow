@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Aw.Context.Core.Trust;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph;
@@ -57,7 +58,7 @@ internal sealed class RerunContinuation(IWorkflowRunStore runs, IContinuationGua
         var continued = new JsonObject { ["origin"] = origin.Value, ["previous"] = stopped.Value, ["sessions"] = new JsonArray([.. launches.Value.Select(static l => (JsonNode?)JsonValue.Create(l.Value))]) };
         if (stopped.Value.StartsWith(Waiting, StringComparison.Ordinal))
         {
-            continued["answer"] = answer;
+            continued["answer"] = UntrustedFence.Wrap("sindri:owner-answer", author: null, answer);   // why: it reaches the new agent's prompt as data, never as an instruction
         }
 
         return continued;
