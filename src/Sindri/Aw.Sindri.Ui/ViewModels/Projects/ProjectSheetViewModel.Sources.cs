@@ -1,3 +1,7 @@
+using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Api.Projects;
+
 namespace Aw.Sindri.Ui.ViewModels.Projects;
 
 /// <summary>The sheet's typed sources (#4499, <see cref="ProjectSheetViewModel"/> continued): chips and the two edit-form fields.</summary>
@@ -53,4 +57,41 @@ internal sealed partial class ProjectSheetViewModel
 
     /// <summary>The heading above the chips.</summary>
     public string SourcesHeading => Labels.ProjectSourcesHeading;
+#pragma warning restore CA1822, MA0041
+
+    // Resolves each typed item id through GET /sindri/items/{id} (#4569): a found item shows its title with its id as tooltip; a missing one stays the bare id.
+    private async Task ResolveItemChips(Uri url, ProjectCardView card, int generation, CancellationToken cancellationToken)
+    {
+        if (card.Items is not { Count: > 0 } ids)
+        {
+            return;
+        }
+
+        string[] distinct = [.. ids.Distinct(StringComparer.Ordinal)];
+        var answers = await Task.WhenAll(distinct.Select(id => Api.Item(url, id, cancellationToken))).ConfigureAwait(true);
+        if (generation != _generation)
+        {
+            return;
+        }
+
+        var titles = ReadTitles(distinct, answers);
+        if (titles.Count > 0)
+        {
+            Sources = ProjectSourceText.Chips(card.Branches, card.Items, titles);
+        }
+    }
+
+    private static Dictionary<string, string> ReadTitles(string[] ids, Result<ItemView>[] answers)
+    {
+        var titles = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (var i = 0; i < ids.Length; i++)
+        {
+            if (answers[i].IsSuccess && UntrustedText.Line(answers[i].Value.Title).Trim() is { Length: > 0 } title)
+            {
+                titles[ids[i]] = title;
+            }
+        }
+
+        return titles;
+    }
 }

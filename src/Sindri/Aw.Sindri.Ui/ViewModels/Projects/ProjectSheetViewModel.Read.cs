@@ -24,7 +24,11 @@ internal sealed partial class ProjectSheetViewModel
         if (answer.IsSuccess)
         {
             Draw(answer.Value);
-            await ReviewSettings.Open(url, answer.Value.Project.Id, cancellationToken).ConfigureAwait(true);
+            await ResolveItemChips(url, answer.Value.Project, generation, cancellationToken).ConfigureAwait(true);
+            if (generation == _generation)
+            {
+                await ReviewSettings.Open(url, answer.Value.Project.Id, cancellationToken).ConfigureAwait(true);
+            }
         }
         else
         {
