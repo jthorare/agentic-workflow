@@ -62,14 +62,10 @@ internal sealed partial class LinkSession
     /// <param name="computer">Which computer.</param>
     internal void Pick(Computer computer)
     {
+        LetGo(Current, computer);
+        LetGo(_up, computer);
         (Current, StartedWithPassword, IsSigningInWithPassword) = (computer, false, false);
         _wanted = null;
-
-        // why: a first computer that is lost is let go by this pick; one that is up stays until the new one is
-        if (_up?.Id != computer.Id && Up is null)
-        {
-            _up = null;
-        }
         WasConnected = IsUp(StateOf(computer.Id));
     }
 

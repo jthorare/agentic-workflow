@@ -437,9 +437,10 @@ ResumeCall ==
     /\ UNCHANGED <<skey, pin, seen, cred, credInst, paired, credDead, lost, lastFail, sshdRej, real, far, bg, hkChg, pend, pwHeld, pwN, hasS, dd, kn, idr, ins, fl, cancelC, sown, kicked, kfail, kat, kidr, kcancel, dcs, ak, partial, sp, spk, spf, ovl, kills, fnd, drops, faults, flips, aband>>
 
 
-\* ComputerLink.NetworkChanged with no keeper and the app on the screen: only a link that failed as unreachable dials, as after a return.
+\* ComputerLink.NetworkChanged with no keeper and the app on the screen: a link that failed as unreachable, or whose tries ran out ("lost"; here
+\* only a step that fails as unreachable or times out leads there), dials as after a return.
 NetworkCall ==
-    /\ ~sus /\ ~bg /\ st = "Failed" /\ lastFail = "unreach" /\ ~busy /\ cred = "valid"
+    /\ ~sus /\ ~bg /\ st = "Failed" /\ lastFail \in {"unreach", "lost"} /\ ~busy /\ cred = "valid"
     /\ kpc = "none" /\ dpc["k"] = "idle" /\ dpc["c1"] = "idle" /\ dcs \in {"idle", "done"}
     /\ dpc' = Set(dpc, "c1", "open") /\ dkind' = Set(dkind, "c1", "resume") /\ pMay' = Set(pMay, "c1", FALSE)
     /\ pForce' = Set(pForce, "c1", FALSE) /\ pPw' = Set(pPw, "c1", FALSE) /\ pAfter' = Set(pAfter, "c1", FALSE)
