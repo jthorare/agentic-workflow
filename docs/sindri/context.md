@@ -377,7 +377,8 @@ overrides:                                  # human decisions that outlive rebui
   are not refused: they are stored as written and every answer cleans them. The message names the field and the rule id (`edges[2].evidence[0].span matches a scrub rule (fake)`),
   never the text, and nothing is written. The check runs before the file's other checks, so their messages can't quote
   such a key. `context map import` and its preview both refuse it, before the hash is confirmed. Fix: rename it, or take
-  the secret out of the field. The map build is not covered yet (follow-up).
+  the secret out of the field. The map build does not refuse: it leaves
+  such a value out (below).
 
 ### Importing
 
@@ -628,6 +629,17 @@ job (the engine's step lines are the job's progress), and exits 0, 1 or 2 as `so
 - the `context-rebuild` service (name it under `services:`), which runs the same build on its cadence and records
   `context.map.built`;
 - a scoping run's surfaces: `context map propose <file>` (below).
+
+**Secret-shaped text (#4842).** Keys, attributes and evidence are stored and answered raw, so the build keeps out what the
+scrubber (the profile's `extraPatterns` included) would redact or block there, for instance a token in a file path or in a route
+a recognizer read out of code, or in a title it read. A label, quote or wording the current map already holds stays: every
+answer cleans it. A node or edge with such a key, attribute or extracted title is dropped, with every edge, alias and decision at a
+dropped node. A kept node or edge only loses the piece of evidence that holds one, and stays when none is left. Override rows
+about a dropped node, or holding such a value, are left out. The build does not fail. The build report's `SecretKeysDropped`
+counts the distinct values withheld; the job result carries it as `secretKeysDropped` (left out of the JSON when 0) and the CLI prints
+`withheld: N map keys looked like secrets and were left out of the draft`. The key text is in no report, log or error. A bad
+`extraPatterns` entry fails the build with `SND-CONTEXT-001`, as in `show`. The same check refuses a hand-written map file
+(`SND-CONTEXT-262`, "S-3a: map import").
 
 ### Refreshing the map with no human step
 
