@@ -27,16 +27,22 @@ public static class BoardProjectGrouper
             .. keys.OrderBy(k => projectFacts.TryGetValue(k, out var f) ? f.Title : k, StringComparer.OrdinalIgnoreCase).ThenBy(static k => k, StringComparer.Ordinal)
                 .Select(k => WithFinished(BuildGroup(k, projectFacts.GetValueOrDefault(k), [.. byKey[k]], [], []), [.. finished[k]])),
         ];
-        BoardCardView[] ungrouped = [.. byKey[string.Empty]];
-        BoardCardRow[] loose = [.. finished[string.Empty]];
-        var sessionOnly = board.SessionOnly ?? [];
-        if (ungrouped.Length > 0 || loose.Length > 0 || board.PrOnly.Count > 0 || sessionOnly.Count > 0)
+        if (Ungrouped(board, [.. byKey[string.Empty]], [.. finished[string.Empty]]) is { } rest)
         {
-            groups.Add(WithFinished(BuildGroup(key: null, fact: null, ungrouped, board.PrOnly, sessionOnly), loose));
+            groups.Add(rest);
         }
 
         var (stale, reason) = Staleness(board, cardProjects, linearFreshness, now);
         return board with { ProjectGroups = new BoardProjectGrouping(groups, stale, linearFreshness, reason) };
+    }
+
+    // null when every card has a project
+    private static BoardProjectGroup? Ungrouped(ComposedBoard board, IReadOnlyList<BoardCardView> cards, IReadOnlyList<BoardCardRow> finished)
+    {
+        var sessionOnly = board.SessionOnly ?? [];
+        return cards.Count == 0 && finished.Count == 0 && board.PrOnly.Count == 0 && sessionOnly.Count == 0
+            ? null
+            : WithFinished(BuildGroup(key: null, fact: null, cards, board.PrOnly, sessionOnly), finished);
     }
 
     private static BoardProjectGroup BuildGroup(string? key, LinearProjectFact? fact, IReadOnlyList<BoardCardView> cards, IReadOnlyList<BoardPrOnlyCard> prOnly, IReadOnlyList<BoardSessionOnlyCard> sessionOnly)
