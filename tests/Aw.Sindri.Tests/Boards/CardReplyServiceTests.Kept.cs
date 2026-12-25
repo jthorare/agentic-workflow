@@ -110,7 +110,7 @@ public sealed partial class CardReplyServiceTests
         gate.Put(new BoardCardRow(_card, BoardId.From("brd-1"), "Todo", "Test", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 1, KnownInstants.Epoch));
 
         // why: a card whose agent runs in a terminal never reaches the run store, the ledger or the event factory
-        var targets = new CardReplyTargets(new OneLaunch(), null!, null!, null!, new NoInput());
+        var targets = new CardReplyTargets(new OneLaunch(), null!, null!, null!, new NoInput(), w.Files);
         var live = new CardLiveAgent(targets, w.Wakes, w.Delivery, new OneLaunch(), w.Files, new PassThroughScrubber());
         return new WakeCardAgentService(new OneCard(), gate, w.Wakes, new WakeRights(w.Slice.Callers, live), live);
     }
