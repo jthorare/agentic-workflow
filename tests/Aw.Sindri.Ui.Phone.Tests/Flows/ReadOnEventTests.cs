@@ -51,6 +51,31 @@ public sealed class ReadOnEventTests : IDisposable
         await Until(() => needsYou.Cards.Count == 1);
     });
 
+    // #2953, the review: a computer that tags its list answers 304 while no row changed, and the reading after an event must still end.
+    [Fact]
+    public void An_event_that_changes_no_row_ends_the_reading() => UiPump.Run(async () =>
+    {
+        var (home, _, _) = Home();
+        _sindri.Tags[Rows] = "\"same\"";
+        var stream = Stream(8);
+        _ = _sindri.Open.Add(Events);
+        await Start(home);
+        var before = Count(Rows);
+        _sindri.On(Rows, Waiting(8, question: false));
+        stream.SetResult();
+        await Until(() => Count(Rows) > before);
+        await Settle();
+        var read = Count(Rows);
+
+        for (var i = 0; i < 4; i++)
+        {
+            _clock.Advance(TimeSpan.FromSeconds(5));
+            await Settle();
+        }
+
+        Assert.Equal(read, Count(Rows));
+    });
+
     [Fact]
     public void A_question_whose_read_fails_once_still_comes() => UiPump.Run(async () =>
     {

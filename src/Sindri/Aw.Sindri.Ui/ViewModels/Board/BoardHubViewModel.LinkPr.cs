@@ -131,7 +131,7 @@ internal sealed partial class BoardHubViewModel
     {
         if (PrOfBoard.Match(typed) is { Success: true } number)
         {
-            return string.IsNullOrEmpty(_boardRepo) ? (null, Labels.BoardDetailPrNoRepo) : ($"{_boardRepo}#{number.Groups["number"].Value}", string.Empty);
+            return string.IsNullOrEmpty(Repo) ? (null, Labels.BoardDetailPrNoRepo) : ($"{Repo}#{number.Groups["number"].Value}", string.Empty);
         }
 
         var whole = PrReference.Match(typed) is { Success: true } reference ? reference : PrAddress.Match(typed);

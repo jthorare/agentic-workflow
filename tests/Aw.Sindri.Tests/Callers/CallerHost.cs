@@ -5,6 +5,7 @@ using Aw.Sindri.Features.StartProcess;
 using Aw.Sindri.Host;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Server;
+using Aw.Sindri.Tests.Views;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -70,6 +71,7 @@ public sealed class CallerHost : IAsyncLifetime
         map?.Invoke(app);
         app.Services.GetRequiredService<HeldHumanToken>().Hold(token);
         await app.StartAsync(CancellationToken.None);
+        await BuiltViews.Wait(app.Services, CancellationToken.None);
         return app;
     }
 }

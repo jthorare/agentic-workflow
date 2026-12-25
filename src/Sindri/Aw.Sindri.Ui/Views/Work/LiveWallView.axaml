@@ -45,8 +45,8 @@
 
     <Grid Grid.Row="2">
       <StackPanel x:Name="WallEmptyState" IsVisible="{Binding ShowsEmpty}" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
-        <TextBlock Classes="body-strong" Text="No live agent panes yet" HorizontalAlignment="Center" />
-        <TextBlock Classes="caption subtle" Text="Start Claude Code, Antigravity, Codex, or a tmux session to see live panes here." HorizontalAlignment="Center" />
+        <TextBlock Classes="body-strong" Text="{Binding EmptyTitle}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+        <TextBlock Classes="caption subtle" Text="{Binding EmptyText}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460" />
       </StackPanel>
 
       <StackPanel x:Name="WallFilterEmptyState" IsVisible="{Binding ShowsFilterEmpty}" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
