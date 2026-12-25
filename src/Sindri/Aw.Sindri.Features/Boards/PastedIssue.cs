@@ -74,12 +74,12 @@ internal sealed partial class PastedIssue(IViewReader views, IClosedIssueIndex i
             : Results.Success(cards.Value.Where(c => c.Board == board && string.Equals(c.IssueKey, key, StringComparison.OrdinalIgnoreCase)).MinBy(Rank));
     }
 
-    private static int Rank(BoardCardRow card) => card.Removed ? 1 : card.Archived ? 2 : 0;
+    internal static int Rank(BoardCardRow card) => card.Removed ? 1 : card.Archived ? 2 : 0;
 
     // a card needs a title, so what was pasted stands when no tracker gives one
     private async ValueTask<BoardCardUpsert> Look(BoardId board, BoardIssueRef issue, string typed, CancellationToken cancellationToken)
     {
-        var local = BoardCardIds.Local("issue:" + issue.Key);
+        var local = BoardCardIds.OfIssueKey(issue.Key);
         var pasted = Line(typed) ?? issue.Key;
         if (issue.Key.StartsWith(GitHubPrefix, StringComparison.Ordinal))
         {

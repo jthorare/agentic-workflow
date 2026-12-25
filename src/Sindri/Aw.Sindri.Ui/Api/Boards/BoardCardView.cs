@@ -14,6 +14,7 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="HadAgent">True when a workflow run of the card, ended or not, started an agent.</param>
 /// <param name="Subtasks">The subtasks of its issue; null when it has none.</param>
 /// <param name="PartOf">The issue its issue is a subtask of.</param>
+/// <param name="OfIssue">Whether the card stands for the issue it shows.</param>
 internal sealed record BoardCardView(
     BoardCardRowView Card,
     BoardPrStatusView? Pr = null,
@@ -27,4 +28,5 @@ internal sealed record BoardCardView(
     bool? PrMerged = null,
     bool HadAgent = false,
     BoardSubtasksView? Subtasks = null,
-    string? PartOf = null);
+    string? PartOf = null,
+    bool OfIssue = false);

@@ -21,7 +21,7 @@ internal sealed partial class BoardCards
             return new BoardCardWritten(card, Sequence: null, Changed: false);
         }
 
-        var written = await WriteUpsert(step, card, cancellationToken).ConfigureAwait(false);
+        var written = await WriteUnlessLeftAlone(step, card, cancellationToken).ConfigureAwait(false);
         if (written.IsError || written.Value is not { } done)
         {
             return written;
@@ -33,4 +33,10 @@ internal sealed partial class BoardCards
             : linked.Value is { } sequence ? done with { Sequence = sequence, Changed = true }
             : done;
     }
+
+    // why: a hands-off or archived card changes in nothing but the recorded id, so a later change of the key finds it
+    private ValueTask<Result<BoardCardWritten?>> WriteUnlessLeftAlone(UpsertStep step, BoardCardRow card, CancellationToken cancellationToken) =>
+        card is { HandsOff: true } or { Archived: true }
+            ? ValueTask.FromResult(Results.Success<BoardCardWritten?>(new BoardCardWritten(card, Sequence: null, Changed: false)))
+            : WriteUpsert(step, card, cancellationToken);
 }

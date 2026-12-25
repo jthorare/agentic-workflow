@@ -175,7 +175,7 @@ internal sealed class OpenPrBoardComposer(
             }
 
             var sessions = at.Live.SessionsFor(card.Id, local.SessionsOf(card.Id, card.PrimaryPr, card.IssueKey));
-            cards.Add(new BoardCardView(card, pr, local.WorktreesOf(card.Id, card.PrimaryPr), sessions) { RexBlocks = at.Live.BlocksOf(sessions), WorkingSessions = BoardWorkingSessions.Count(sessions, at.Running) });
+            cards.Add(new BoardCardView(card, pr, local.WorktreesOf(card.Id, card.PrimaryPr), sessions) { RexBlocks = at.Live.BlocksOf(sessions), WorkingSessions = BoardWorkingSessions.Count(sessions, at.Running), OfIssue = BoardCardStanding.OfIssue(card) });
         }
 
         return (cards, handsOff);

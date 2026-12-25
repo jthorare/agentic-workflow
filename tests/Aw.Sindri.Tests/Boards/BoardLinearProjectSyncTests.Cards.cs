@@ -1,4 +1,5 @@
 using Aw.Context.Core.Linear;
+using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
@@ -92,23 +93,72 @@ public sealed partial class BoardLinearProjectSyncTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Sync_uses_the_older_of_two_cards_with_the_key_and_joins_nothing()
+    public async Task A_card_that_only_shows_the_key_is_its_own_work()
     {
         var h = await BoardCardsHarness.Start();
         using var human = h.Boards.Human();
         List<LinearIssueRow> issues = [];
         var (create, sync, cards) = Wiring(h, Engine(issues));
         var board = (await create.Handle(new CreateBoardRequest("Checkout rewrite", Repo: null, ProjectKey), Token)).Value.Board;
-        var older = (await cards.Upsert(new BoardCardUpsert(board.Id, BoardCardIds.Local("first"), "My plan", "ENG-1"), Token)).Value.Card;
-        var newer = (await cards.Upsert(new BoardCardUpsert(board.Id, BoardCardIds.Local("second"), "My tests", "ENG-1"), Token)).Value.Card;
+        var review = (await cards.Upsert(new BoardCardUpsert(board.Id, BoardCardIds.Local("review:ENG-1"), "Review the plan", "ENG-1", "In Progress"), Token)).Value.Card;
+
+        issues.Add(Issue(IssueA, "ENG-1", "Build checkout API", "unstarted"));
+        var synced = (await sync.SyncBoard(board, Token)).Value;
+
+        var all = await h.AllCards();
+        Assert.Equal((1, 2), (synced.Added, all.Count));
+        var kept = Assert.Single(all, c => c.Id == review.Id);
+        Assert.Equal(("Review the plan", "In Progress"), (kept.Title, kept.Column));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_hands_off_card_changes_in_nothing_and_is_still_found_after_the_key_changes()
+    {
+        var h = await BoardCardsHarness.Start();
+        using var human = h.Boards.Human();
+        List<LinearIssueRow> issues = [];
+        var (create, sync, cards) = Wiring(h, Engine(issues));
+        var board = (await create.Handle(new CreateBoardRequest("Checkout rewrite", Repo: null, ProjectKey), Token)).Value.Board;
+        var made = await Paste(cards, board.Id, "ENG-1", "In Progress");
+        _ = (await cards.SetHandsOff(new BoardCardFlagging(made.Id, HandsOff: true), Token)).Value;
 
         issues.Add(Issue(IssueA, "ENG-1", "Build checkout API", "unstarted"));
         _ = (await sync.SyncBoard(board, Token)).Value;
+        issues.Clear();
+        issues.Add(Issue(IssueA, "ENG-9", "Build checkout API", "unstarted"));
+        _ = (await sync.SyncBoard(board, Token)).Value;
 
-        var all = await h.AllCards();
-        Assert.Equal(2, all.Count);
-        Assert.Equal("Build checkout API", Assert.Single(all, c => c.Id == older.Id).Title);
-        Assert.Equal("My tests", Assert.Single(all, c => c.Id == newer.Id).Title);
+        var card = Assert.Single(await h.AllCards());
+        Assert.Equal((made.Id, "ENG-1", "ENG-1", "In Progress"), (card.Id, card.Title, card.IssueKey, card.Column));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_sync_adds_no_card_while_the_issue_keys_lock_is_held()
+    {
+        var h = await BoardCardsHarness.Start();
+        using var human = h.Boards.Human();
+        List<LinearIssueRow> issues = [];
+        var gate = h.Gate();
+        var (create, sync, _) = Wiring(h, Engine(issues), gate);
+        var board = (await create.Handle(new CreateBoardRequest("Checkout rewrite", Repo: null, ProjectKey), Token)).Value.Board;
+        issues.Add(Issue(IssueA, "ENG-1", "Build checkout API", "unstarted"));
+        var release = new TaskCompletionSource();
+        var holder = gate.Owner(
+            BoardCardIds.For(board.Id, BoardCardIds.OfIssueKey("ENG-1")),
+            async _ =>
+            {
+                await release.Task;
+                return Results.Success(value: true);
+            },
+            Token).AsTask();
+
+        var syncing = sync.SyncBoard(board, Token).AsTask();
+        Assert.Empty(await h.AllCards());
+        release.SetResult();
+        _ = await holder;
+        _ = (await syncing).Value;
+
+        Assert.Single(await h.AllCards());
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -124,5 +174,5 @@ public sealed partial class BoardLinearProjectSyncTests
     }
 
     private static async Task<BoardCardRow> Paste(BoardCards cards, BoardId board, string key, string column) =>
-        (await cards.Upsert(new BoardCardUpsert(board, BoardCardIds.Local("issue:" + key), key, key, column), Token)).Value.Card;
+        (await cards.Upsert(new BoardCardUpsert(board, BoardCardIds.OfIssueKey(key), key, key, column), Token)).Value.Card;
 }

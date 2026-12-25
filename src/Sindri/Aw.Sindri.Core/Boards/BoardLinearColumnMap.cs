@@ -27,28 +27,13 @@ public static class BoardLinearColumnMap
             return null;
         }
 
-        if (Finished(stateType))
-        {
-            return alreadyOnBoard ? Find(columns, Done) ?? columns[^1] : null;
-        }
-
         return (stateType?.Trim().ToLowerInvariant()) switch
         {
+            "canceled" or "completed" or "duplicate" => alreadyOnBoard ? Find(columns, Done) ?? columns[^1] : null,
             "started" => Find(columns, InProgress) ?? columns[0],
             "triage" or "backlog" or "unstarted" => Find(columns, Backlog) ?? Find(columns, ToDo) ?? columns[0],
             _ => columns[0],
         };
-    }
-
-    /// <summary>Whether a Linear state type ends the work: completed, canceled or duplicate.</summary>
-    /// <param name="stateType">The state type word (case-insensitive), or null.</param>
-    /// <returns>True for a finished issue.</returns>
-    public static bool Finished(string? stateType)
-    {
-        var word = stateType?.Trim();
-        return string.Equals(word, "canceled", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(word, "completed", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(word, "duplicate", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>The column of an open issue on an assigned-to-me board: a started state named like a review goes to In Review, an unstarted one to To Do.</summary>

@@ -89,7 +89,7 @@ internal sealed class TriageBoardIntake(
             return found.Error;
         }
 
-        var removed = await RemovedFor(board.Id, found.Value, CleanKey(issue.Key), cancellationToken).ConfigureAwait(false);
+        var removed = await LeftAlone(board.Id, found.Value, CleanKey(issue.Key), cancellationToken).ConfigureAwait(false);
         if (removed.IsError)
         {
             return removed.Error;
@@ -129,9 +129,14 @@ internal sealed class TriageBoardIntake(
             : await bindings.Views.Get<BoardCardRow>(ViewNames.BoardCards, standing.Value.Value, cancellationToken).ConfigureAwait(false);
     }
 
-    // why: a removed card for the same issue under another source (added by hand) must not come back as a new card
-    private async ValueTask<Result<BoardCardRow?>> RemovedFor(BoardId board, BoardCardRow? existing, string? issueKey, CancellationToken cancellationToken)
+    // the card triage writes nothing on: a hands-off one, its title and links included, or a removed one for the same issue under another source, which must not come back
+    private async ValueTask<Result<BoardCardRow?>> LeftAlone(BoardId board, BoardCardRow? existing, string? issueKey, CancellationToken cancellationToken)
     {
+        if (existing is { HandsOff: true })
+        {
+            return Results.Success<BoardCardRow?>(existing);
+        }
+
         if (existing is { Removed: false } || issueKey is null)
         {
             return Results.Success<BoardCardRow?>(value: null);

@@ -141,19 +141,19 @@ internal sealed partial class BoardLinearProjectSync(
             return standing.Error;
         }
 
-        var cardId = standing.Value;
-        var hasCard = target.Existing.TryGetValue(cardId, out var current);
+        var hasCard = target.Existing.TryGetValue(standing.Value, out var current);
         var column = BoardLinearColumnMap.Map(issue.Fields.StateType, target.Board.Columns, hasCard);
-        if (column is null || (!hasCard && WasRemoved(target, issue.Fields.Identifier)) || current is { HandsOff: true } or { Archived: true })
+        if (column is null || (!hasCard && WasRemoved(target, issue.Fields.Identifier)))
         {
             return IssueOutcome.Skip();
         }
 
-        column = KeptColumn(target, source, issue, current) ?? column;
-        var upsert = Wanted(target.Board.Id, source, new IssueText(issue.Title, issue.Fields.Identifier, issue.Key.Value), column);
-        return hasCard
-            ? await UpdateExisting(cardId, upsert, column, cancellationToken).ConfigureAwait(false)
-            : await AddNew(upsert, cancellationToken).ConfigureAwait(false);
+        if (current is { HandsOff: true } or { Archived: true })
+        {
+            return await LeaveAlone(target, source, issue, current, cancellationToken).ConfigureAwait(false);
+        }
+
+        return await Write(target, source, issue, (column, current), cancellationToken).ConfigureAwait(false);
     }
 
     // why: a removed card for the same issue under another source (added by hand) must not come back as a Linear card
@@ -174,13 +174,15 @@ internal sealed partial class BoardLinearProjectSync(
 
     private async ValueTask<Result<IssueOutcome>> AddNew(BoardCardUpsert upsert, CancellationToken cancellationToken)
     {
-        var written = await cards.Upsert(upsert, cancellationToken).ConfigureAwait(false);
+        var written = upsert.IssueKey is { } key
+            ? await gate.Owner(BoardCardIds.For(upsert.Board, BoardCardIds.OfIssueKey(key)), ct => cards.Upsert(upsert, ct), cancellationToken).ConfigureAwait(false)
+            : await cards.Upsert(upsert, cancellationToken).ConfigureAwait(false);
         return written.IsError
             ? written.Error
             : written.Value.Changed ? IssueOutcome.Add(written.Value.Sequence) : IssueOutcome.Skip();
     }
 
-    private async ValueTask<Result<IssueOutcome>> UpdateExisting(BoardCardId cardId, BoardCardUpsert upsert, string column, CancellationToken cancellationToken)
+    private async ValueTask<Result<IssueOutcome>> UpdateExisting(BoardCardId cardId, BoardCardUpsert upsert, string? column, CancellationToken cancellationToken)
     {
         var guarded = await gate.Automated(cardId, (fresh, ct) => UpdateGuarded(fresh, upsert, column, ct), cancellationToken).ConfigureAwait(false);
         return guarded.IsError && string.Equals(guarded.Error.Code, SindriErrors.CardHandsOff.Code, StringComparison.Ordinal)
@@ -188,7 +190,7 @@ internal sealed partial class BoardLinearProjectSync(
             : guarded;
     }
 
-    private async ValueTask<Result<IssueOutcome>> UpdateGuarded(BoardCardRow fresh, BoardCardUpsert upsert, string column, CancellationToken cancellationToken)
+    private async ValueTask<Result<IssueOutcome>> UpdateGuarded(BoardCardRow fresh, BoardCardUpsert upsert, string? column, CancellationToken cancellationToken)
     {
         if (fresh.Archived)
         {
@@ -203,7 +205,7 @@ internal sealed partial class BoardLinearProjectSync(
 
         var changed = upserted.Value.Changed;
         var seq = upserted.Value.Sequence;
-        if (!string.Equals(fresh.Column, column, StringComparison.OrdinalIgnoreCase))
+        if (column is not null && !string.Equals(fresh.Column, column, StringComparison.OrdinalIgnoreCase))
         {
             var moved = await cards.Move(new BoardCardMoving(fresh.Id, column, Version: upserted.Value.Card.Version, Automated: true), cancellationToken).ConfigureAwait(false);
             if (moved.IsError)

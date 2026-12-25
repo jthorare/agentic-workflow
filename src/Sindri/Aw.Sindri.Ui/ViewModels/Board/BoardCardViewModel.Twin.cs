@@ -3,6 +3,9 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <summary>The other card of one issue (<see cref="BoardCardViewModel"/>, continued).</summary>
 internal sealed partial class BoardCardViewModel
 {
+    /// <summary>Whether the card stands for the issue it shows.</summary>
+    internal bool OfIssue { get; private set; }
+
     /// <summary>The other card of the same issue on this board, in words; empty when there is none.</summary>
     public string TwinNote
     {
