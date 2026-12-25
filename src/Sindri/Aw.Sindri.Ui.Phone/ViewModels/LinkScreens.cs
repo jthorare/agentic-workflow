@@ -32,6 +32,9 @@ internal sealed class LinkScreens
     /// <param name="away">True while the app is not on the screen.</param>
     internal void Away(bool away) => _home?.Away(away);
 
+    /// <summary>Says the words of the tabs' banner again.</summary>
+    internal void NetworkChanged() => _home?.Redraw();
+
     /// <summary>The person asked to see the old and the new fingerprint.</summary>
     internal void Compare() => (_drawn, _comparing) = (null, true);
 

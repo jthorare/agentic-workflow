@@ -4,7 +4,7 @@ namespace Aw.Sindri.Ui.ViewModels.Context.Whole;
 /// The page sheet (pages spec §3.6): Name this page, Edit page and New page in one right sheet. It fills from <see cref="IPageWrites"/>, edits a name and its action rows with one
 /// check box per concept, and writes the page in one profile write; <see cref="PageSheetViewModel"/> (continued) holds the write, the question before Remove page and the question before a discard.
 /// </summary>
-internal sealed partial class PageSheetViewModel : ObservableObject
+internal sealed partial class PageSheetViewModel : ObservableObject, ITypedSheet
 {
     private readonly IPageWrites _writes;
     private readonly IReadOnlyList<ConceptChoice> _known;
@@ -268,6 +268,16 @@ internal sealed partial class PageSheetViewModel : ObservableObject
         foreach (var name in (string[])[nameof(Title), nameof(IsOwnerPage), nameof(IsLoading), nameof(IsUnreadable), nameof(IsReady), nameof(FromMap), nameof(HasFromMap), nameof(Actions), nameof(RelateChoices), nameof(HasRelateChoices), nameof(SaveText), nameof(CanSave), nameof(ShowRemovePage)])
         {
             OnChanged(name);
+        }
+    }
+
+    bool ITypedSheet.HoldsTypedText => HasChanges;
+
+    void ITypedSheet.AskToDiscard()
+    {
+        if (!IsConfirmingDiscard)
+        {
+            _ = Escape();
         }
     }
 }
