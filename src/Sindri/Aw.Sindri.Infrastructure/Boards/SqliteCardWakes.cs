@@ -11,7 +11,7 @@ namespace Aw.Sindri.Infrastructure.Boards;
 
 internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
 {
-    private const int Since = 35;   // migration card_wake; an older file has no queue
+    private const int Since = 36;   // migration card_wake_delivery; an older file lacks the columns read here
     private const int MaxMessages = 32;
     private const int MaxBytes = 1_048_576;
     private const string Columns = "SELECT card_id,request_id,request_hash,payload,state,tries,actor,launch,source FROM card_wake ";

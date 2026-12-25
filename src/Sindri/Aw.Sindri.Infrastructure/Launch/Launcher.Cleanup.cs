@@ -18,7 +18,7 @@ internal sealed partial class Launcher
         await ReleaseSandbox(launch).ConfigureAwait(false);
         if (_trialTrees.TryRemove(launch, out var trial))
         {
-            await LaunchWorktree.Remove(trial.Repo, trial.Worktree, parts.Warn).ConfigureAwait(false);   // after the session is stopped: its files are no longer in use
+            await LaunchWorktree.Remove(trial.Worktree, parts.Warn).ConfigureAwait(false);   // after the session is stopped: its files are no longer in use
         }
     }
 

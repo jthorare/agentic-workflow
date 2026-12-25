@@ -40,7 +40,7 @@ public sealed class CardReplyQuestionTests : IDisposable
     {
         var w = await World.Start(_home.Path);
 
-        var target = (await w.Targets.Resolve(w.Detail, Token)).Value;
+        var target = (await w.Targets.Resolve(w.Detail, automatic: false, Token)).Value;
 
         Assert.Equal(CardReplyTargets.QuestionRoute, target.Route);
         Assert.Equal("Approve the design?", target.Question);
@@ -57,7 +57,7 @@ public sealed class CardReplyQuestionTests : IDisposable
     {
         var w = await World.Start(_home.Path, launch is null ? null : LaunchId.From(launch));
 
-        var target = (await w.Targets.Resolve(w.Detail, Token)).Value;
+        var target = (await w.Targets.Resolve(w.Detail, automatic: false, Token)).Value;
 
         Assert.Equal(inTerminal, target.AskedInTerminal);
     }
@@ -67,7 +67,7 @@ public sealed class CardReplyQuestionTests : IDisposable
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
-        var target = (await w.Targets.Resolve(w.Detail, Token)).Value;
+        var target = (await w.Targets.Resolve(w.Detail, automatic: false, Token)).Value;
 
         var sent = await w.Replies.Handle(new ReplyToCardRequest(_card.Value, "11111111-1111-4111-8111-111111111111", "approve-build", ExpectedVersion: 1, target.Token), Token);
 

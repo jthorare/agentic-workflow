@@ -36,7 +36,7 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, CardReplyTargets tar
             return running.IsError ? running.Error : Results.Success<BoardWoken?>(value: null);
         }
 
-        var target = await targets.Resolve(detail, cancellationToken).ConfigureAwait(false);
+        var target = await targets.Resolve(detail, automatic: true, cancellationToken).ConfigureAwait(false);
         if (target.IsError)
         {
             return target.Error;

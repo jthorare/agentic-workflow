@@ -29,7 +29,8 @@ internal sealed class LaunchesProjection(EventFactory events) : IProjection
         || string.Equals(eventType, EventTypes.LaunchTakeoverOpened, StringComparison.Ordinal)
         || string.Equals(eventType, EventTypes.LaunchSessionReported, StringComparison.Ordinal)
         || string.Equals(eventType, EventTypes.LaunchOwnerWaiting, StringComparison.Ordinal)
-        || string.Equals(eventType, EventTypes.SessionEnded, StringComparison.Ordinal);
+        || string.Equals(eventType, EventTypes.SessionEnded, StringComparison.Ordinal)
+        || string.Equals(eventType, EventTypes.LaunchRevived, StringComparison.Ordinal);
 
     public async ValueTask<Result<Unit>> Apply(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
     {
@@ -44,6 +45,7 @@ internal sealed class LaunchesProjection(EventFactory events) : IProjection
             EventTypes.LaunchTakeoverOpened => await Change<LaunchTakeoverOpened>(recorded, rows, static o => o.Launch, Fold, cancellationToken).ConfigureAwait(false),
             EventTypes.LaunchSessionReported => await Change<LaunchSessionReported>(recorded, rows, static r => r.Launch, Fold, cancellationToken).ConfigureAwait(false),
             EventTypes.LaunchOwnerWaiting => await Change<LaunchOwnerWaiting>(recorded, rows, static w => w.Launch, Fold, cancellationToken).ConfigureAwait(false),
+            EventTypes.LaunchRevived => await Change<LaunchRevived>(recorded, rows, static r => r.Launch, Fold, cancellationToken).ConfigureAwait(false),
             _ => await Change<SessionEnded>(recorded, rows, static e => e.Launch, Fold, cancellationToken).ConfigureAwait(false),
         };
     }
@@ -166,9 +168,10 @@ internal sealed class LaunchesProjection(EventFactory events) : IProjection
                 Attach = started.Attach,
                 CatalogSource = started.CatalogSource,
                 ArgvHash = started.ArgvHash,
-                Step = new LaunchStep(started.Instance, started.State, started.Attempt, started.Run, started.Node),
+                Step = new LaunchStep(started.Instance, started.State, started.Attempt, started.Run, started.Node) { LoopItem = started.LoopItem },
                 Model = started.Model,
                 Sandbox = started.Sandbox,
+                Folder = started.Folder,
                 Sequence = recorded.Sequence,
             };
     }
@@ -265,5 +268,18 @@ internal sealed class LaunchesProjection(EventFactory events) : IProjection
         ArgumentNullException.ThrowIfNull(ended);
         ArgumentNullException.ThrowIfNull(recorded);
         return row.Ended is null ? row with { Ended = new LaunchEnd(ended.Reason, ended.ExitCode, recorded.Envelope.OccurredAt, ended.Kind, ended.Limit, ended.Peak), Sequence = recorded.Sequence } : row;
+    }
+
+    /// <summary>The row after a 'launch.revived': a launch that ended as lost is live again.</summary>
+    /// <param name="row">The row so far.</param>
+    /// <param name="revived">The payload.</param>
+    /// <param name="recorded">The recorded event.</param>
+    /// <returns>The row.</returns>
+    public static LaunchRow Fold(LaunchRow row, LaunchRevived revived, LedgerEvent recorded)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        ArgumentNullException.ThrowIfNull(revived);
+        ArgumentNullException.ThrowIfNull(recorded);
+        return row.Ended is { Reason: SessionEndReason.Lost } ? row with { Ended = null, Sequence = recorded.Sequence } : row;
     }
 }

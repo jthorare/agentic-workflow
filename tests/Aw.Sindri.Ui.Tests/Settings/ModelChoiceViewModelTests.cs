@@ -24,12 +24,12 @@ public sealed class ModelChoiceViewModelTests
     public void On_says_model_choice_is_on() => Assert.Equal("Model choice: on", Line("on").Line);
 
     [Fact]
-    public void Off_says_steps_use_the_agents_default_with_no_jev_call() =>
-        Assert.Equal("Model choice: off. Steps use the agent's default, with no Jev call.", Line("off").Line);
+    public void Off_says_steps_use_the_agents_default_model() =>
+        Assert.Equal("Model choice: off. Steps use the agent's default model.", Line("off").Line);
 
     [Fact]
-    public void The_sentence_says_what_jev_reads_where_to_change_it_and_that_retention_is_the_providers() =>
-        Assert.Equal("Jev reads each step's brief and files to pick the cheapest model that works. Change it in the profile; it takes effect when you save. Retention is the provider's.", Line("on").Sentence);
+    public void The_sentence_says_what_the_model_picker_reads_where_to_change_it_and_that_retention_is_the_providers() =>
+        Assert.Equal("The model picker reads each step's brief and files and picks the cheapest model that works. Change it in the profile; it takes effect when you save. Retention is the provider's.", Line("on").Sentence);
 
     [Fact]
     public async Task Copy_puts_the_profile_path_and_the_command_on_the_clipboard()
