@@ -4,4 +4,11 @@ namespace Aw.Sindri.Core.Setup;
 /// <param name="Repo">The repo's name in the profile.</param>
 /// <param name="Path">The repo's checkout.</param>
 /// <param name="Kind">What the repo's pre-commit file is.</param>
-public sealed record RepoHookState(string Repo, string Path, HookKind Kind);
+public sealed record RepoHookState(string Repo, string Path, HookKind Kind)
+{
+    /// <summary>The line that marks the pre-push hook Sindri writes; a hook without it is the repo's own and is never changed.</summary>
+    public const string PrePushMarker = "# aw-sindri pre-push guard (LN-LCH1)";
+
+    /// <summary>The repo has a pre-push hook of its own, so Sindri's push check is not installed in it.</summary>
+    public bool OwnPrePush { get; init; }
+}

@@ -166,7 +166,14 @@ internal sealed partial class NeedsYouProjection(EventFactory events, ITextScrub
         }
 
         var question = await rows.Delete(ViewNames.NeedsYou, NeedsYouRowIds.WorkflowQuestion(run, node, item > 0 ? item : null).Value, cancellationToken).ConfigureAwait(false);
-        return question.IsError ? question : await rows.Delete(ViewNames.NeedsYou, NeedsYouRowIds.WorkflowWaiting(run, node).Value, cancellationToken).ConfigureAwait(false);
+        if (question.IsError)
+        {
+            return question;
+        }
+
+        // why: a line written for a launch that names no item (a timer's, a continuation's) has the node's own id, so it goes with any item of the node
+        var own = await rows.Delete(ViewNames.NeedsYou, NeedsYouRowIds.WorkflowWaiting(run, node, item).Value, cancellationToken).ConfigureAwait(false);
+        return own.IsError || item == 0 ? own : await rows.Delete(ViewNames.NeedsYou, NeedsYouRowIds.WorkflowWaiting(run, node).Value, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<Unit>> Ran(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
