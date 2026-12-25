@@ -39,18 +39,6 @@ internal sealed partial class WorkflowsPage
     }
 
 #pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
-    // The row is the focus stop: Enter or Space on it (not on a control inside it, such as the compare tick box) opens the run, as clicking its time does (#3360).
-    private async void OnRunRowKey(object? sender, KeyEventArgs e)
-    {
-        if (e.Source == sender && e.Key is Key.Enter or Key.Space && DataContext is WorkflowsPageViewModel page && sender is Control { DataContext: RunRowViewModel row })
-        {
-            e.Handled = true;
-            var open = page.OpenRun(row.Id, CancellationToken.None);
-            FocusLater(WorkflowsBack);
-            await open.ConfigureAwait(true);
-        }
-    }
-
     private async void OnCompare(object? sender, RoutedEventArgs e)
     {
         if (DataContext is WorkflowsPageViewModel page)
