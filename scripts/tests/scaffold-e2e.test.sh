@@ -2,11 +2,12 @@
 # scripts/scaffold/e2e.sh keeps the disk small and times its steps (#3700). No real dotnet or generator runs here:
 # a copy of e2e.sh runs in a throwaway git repo with stub `node` and `dotnet` first on PATH.
 #
-#   1. the cli tree's build output is gone before the http step starts (the peak is one tree, not two);
+#   1. one scratch tree serves every part (the peak is one tree, not two): when the http step starts it holds none of the cli
+#      package's files, and still holds its build output, so the solution is compiled once (#6326);
 #   2. no `dotnet build AgenticWorkflow.slnx` is called, and the script text has none either;
 #   3. one `e2e: <step> <N>s` line per finished step.
 #
-# The stub node, run as the http generator, records whether the cli tree still holds artifacts, bin or obj, then exits 1,
+# The stub node, run as the http generator, records the worktrees, the changed files and the build output of its tree, then exits 1,
 # so the run ends there; the checks read what was seen up to that point.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -20,6 +21,7 @@ trap 'rm -rf "$work"' EXIT
 repo="$work/repo"; fake="$work/fakebin"; log="$work/log"; tmproot="$work/tmp"
 mkdir -p "$repo/scripts/scaffold" "$fake" "$log" "$tmproot"
 cp "$E2E" "$repo/scripts/scaffold/e2e.sh"
+printf 'artifacts/\nobj/\n' >"$repo/.gitignore"
 git -C "$repo" init -q
 git -C "$repo" add -A
 git -C "$repo" -c user.name=t -c user.email=t@localhost commit -q -m init
@@ -39,10 +41,9 @@ if [[ "$script" == *new-package.mjs ]]; then
   case " $* " in
     *" --host http "*)
       echo "http-started" > "$FAKE_LOG/http-started"
-      small="$(dirname "$PWD")/small"
-      if [ -d "$small" ] && [ -n "$(find "$small" -maxdepth 4 \( -name artifacts -o -name bin -o -name obj \))" ]; then
-        echo "cli tree still holds build output" > "$FAKE_LOG/leak"
-      fi
+      git worktree list --porcelain | grep -c '^worktree ' > "$FAKE_LOG/worktrees"
+      git status --porcelain --untracked-files=all > "$FAKE_LOG/left"
+      [ -d artifacts ] && echo kept > "$FAKE_LOG/kept"
       exit 1 ;;
   esac
   mkdir -p "src/$name/Aw.$name.App/Features/$first" "tests/Aw.$name.Tests/$first" artifacts/bin
@@ -73,7 +74,9 @@ out="$work/out.txt"
   bash scripts/scaffold/e2e.sh >"$out" 2>&1)
 
 [ -f "$log/http-started" ] && ok || bad "the run never reached the http step: $(tail -5 "$out" | tr '\n' ' ')"
-[ ! -f "$log/leak" ] && ok || bad "$(cat "$log/leak") when the http step started"
+[ "$(cat "$log/worktrees" 2>/dev/null)" = 2 ] && ok || bad "expected the repo and one scratch tree when the http step started, got $(cat "$log/worktrees" 2>/dev/null)"
+[ -f "$log/left" ] && [ ! -s "$log/left" ] && ok || bad "the cli package is still in the tree when the http step starts: $(head -3 "$log/left" 2>/dev/null)"
+[ -f "$log/kept" ] && ok || bad "the build output of the cli step is gone, so the http step compiles everything again"
 if grep -Eq 'dotnet build AgenticWorkflow\.slnx' "$log/dotnet.log" 2>/dev/null; then bad "a whole-solution build ran"; else ok; fi
 if grep -Eq 'dotnet build AgenticWorkflow\.slnx' "$E2E"; then bad "e2e.sh still builds the whole solution"; else ok; fi
 grep -Eq '^e2e: .+ [0-9]+s$' "$out" && ok || bad "no 'e2e: <step> <N>s' line in the output"

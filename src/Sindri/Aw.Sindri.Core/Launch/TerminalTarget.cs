@@ -23,6 +23,9 @@ public sealed class TerminalTarget(string Socket, bool SocketIsPath, string Sess
     /// <summary>Whether the server is foreign.</summary>
     public bool Foreign { get; } = Foreign;
 
+    /// <summary>The pid of the tmux server that has the pane, or null when unknown: an answer from another server is then "gone".</summary>
+    public int? ServerPid { get; init; }
+
     /// <summary>True when this target addresses a live Rex block rather than a tmux pane.</summary>
     public bool IsRex { get; init; }
 

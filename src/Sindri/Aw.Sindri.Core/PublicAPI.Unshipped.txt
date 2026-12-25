@@ -33359,8 +33359,14 @@ Aw.Sindri.Core.Graph.Runs.GraphAnswer.Note.init -> void
 Aw.Sindri.Core.Events.WorkflowAnsweredPayload.Note.get -> string?
 Aw.Sindri.Core.Events.WorkflowAnsweredPayload.Note.init -> void
 const Aw.Sindri.Core.Answers.QuestionDelivery.NoteMax = 16000 -> int
+Aw.Sindri.Core.Sessions.TmuxFacts.ServerPid.get -> int?
+Aw.Sindri.Core.Sessions.TmuxFacts.ServerPid.init -> void
+Aw.Sindri.Core.Launch.TerminalTarget.ServerPid.get -> int?
+Aw.Sindri.Core.Launch.TerminalTarget.ServerPid.init -> void
 Aw.Sindri.Core.Boards.RunSubject
 static Aw.Sindri.Core.Boards.RunSubject.CardOf(string? trigger) -> Aw.Sindri.Core.Ids.BoardCardId?
 static Aw.Sindri.Core.Boards.RunSubject.Of(string? trigger, Aw.Sindri.Core.Boards.BoardCardRow? card) -> string?
 static Aw.Sindri.Core.Boards.RunSubject.Read(Aw.Sindri.Core.Views.IViewReader? views, string! trigger, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 static Aw.Sindri.Core.Answers.QuestionAsks.Waiting(Aw.Sindri.Core.Answers.QuestionAsks? asks, Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore! runs, System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Graph.Runs.WorkflowRun!>! page, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlySet<Aw.Sindri.Core.Graph.Ids.WorkflowRunId>!>!>
+Aw.Sindri.Core.Launch.StepPolicy.DeniedTools.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Launch.StepPolicy.DeniedTools.init -> void
