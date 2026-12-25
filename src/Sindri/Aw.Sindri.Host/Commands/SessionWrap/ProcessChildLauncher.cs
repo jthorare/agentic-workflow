@@ -64,9 +64,9 @@ internal sealed class ProcessChildLauncher : IChildLauncher
                     _ = _process.WaitForExit(5000);
                 }
             }
-            catch (InvalidOperationException)
+            catch (Exception e) when (e is InvalidOperationException or Win32Exception or AggregateException)
             {
-                // already gone
+                // already gone, or a descendant that can't be killed (a setuid child): the exit is still reported
             }
 
             _ = _exited.TrySetResult(137);

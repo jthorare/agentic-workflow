@@ -40,6 +40,20 @@ public sealed class BoardSettlerTests
         await SettledButKept(rig, card, kept, tree.Path);
     }
 
+    [Fact]
+    public async Task A_tracked_tree_with_a_bisect_under_way_stays_and_the_card_names_it()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree();
+        await TempGitRepo.GitIn(tree.Path, "bisect", "start");
+
+        var settled = await rig.Settle(run, card);
+
+        await SettledButKept(rig, card, settled, tree.Path);
+        Assert.Contains("a bisect is under way", Assert.Single(settled.Value.Kept), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(".env", ".env")]
     [InlineData("out/report.md", "out/")]   // git names the ignored folder, not the file in it
