@@ -55,13 +55,13 @@ internal sealed record FencePlan(string Source, IReadOnlyList<FenceField> Fields
         new("findings[].message"), new("findings[].fix"), new("findings[].field"), new("findings[].nodes[]"),
     ]);
 
-    /// <summary>workflow_runs: each run's failure text, its sentence (which quotes the error) and its one-line result (the error's first line or the outputs, which an agent or a service wrote).</summary>
-    internal static FencePlan WorkflowRuns { get; } = new("sindri:workflow-run", [new("runs[].error"), new("runs[].failureSentence"), new("runs[].result")]);
+    /// <summary>workflow_runs: each run's subject (a card's title), failure text, its sentence (which quotes the error) and its one-line result (the error's first line or the outputs, which an agent or a service wrote).</summary>
+    internal static FencePlan WorkflowRuns { get; } = new("sindri:workflow-run", [new("runs[].subject"), new("runs[].error"), new("runs[].failureSentence"), new("runs[].result")]);
 
-    /// <summary>workflow_run_get: the failure text, what a trigger carried, the outputs, and each node run's input, output, error and failure sentence (payloads an agent or a service wrote; the sentence quotes the error and the step's title).</summary>
+    /// <summary>workflow_run_get: the subject, the failure text, what a trigger carried, the outputs, and each node run's input, output, error and failure sentence (payloads an agent or a service wrote; the sentence quotes the error and the step's title).</summary>
     internal static FencePlan WorkflowRun { get; } = new("sindri:workflow-run",
     [
-        new("error"), new("trigger.payload", EveryString: true), new("outputs", EveryString: true), new("outcome.text"),
+        new("subject"), new("error"), new("trigger.payload", EveryString: true), new("outputs", EveryString: true), new("outcome.text"),
         new("nodes[].input", EveryString: true), new("nodes[].output", EveryString: true), new("nodes[].error"), new("nodes[].failure", EveryString: true), new("nodes[].question.question"), new("nodes[].question.observed"), new("nodes[].question.choices[]"), new("nodes[].question.recommended"),
         new("nodes[].recovery.reason"), new("nodes[].recovery.check.what"), new("nodes[].recovery.check.found"), new("nodes[].recovery.check.question"),
     ]);

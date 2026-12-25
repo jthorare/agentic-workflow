@@ -1,7 +1,7 @@
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Views;
 
-namespace Aw.Sindri.Features;
+namespace Aw.Sindri.Features.RunNaming;
 
 internal static class RunSubjects
 {

@@ -37,6 +37,7 @@ internal sealed record GetWorkflowRunResponse(
     public string TriggerKind { get; init; } = "";
 
     /// <summary>The key and title of the card the run is about, or null (issue 6443).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Subject { get; init; }
 
     /// <summary>'live' or 'test' (<see cref="WorkflowRunMode"/>): a test run's steps record "would have" rows and nothing real happened (Workflows page spec §3.2).</summary>

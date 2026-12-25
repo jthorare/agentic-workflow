@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Answers;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Failures;
 using Aw.Sindri.Core.Graph.Ids;
@@ -59,12 +60,7 @@ internal sealed class ListWorkflowRunsService(IWorkflowStore workflows, IWorkflo
             return waiting.Error;
         }
 
-        var subjects = new Dictionary<WorkflowRunId, string?>();
-        foreach (var row in rows)
-        {
-            subjects[row.Id] = await RunSubjects.For(views, row.Trigger, cancellationToken).ConfigureAwait(false);
-        }
-
+        var subjects = await Subjects(rows, cancellationToken).ConfigureAwait(false);
         List<WorkflowRunSummary> page = [.. rows.Select(r => new WorkflowRunSummary(r.Id, r.Revision, RunWords.Of(waiting.Value.Contains(r.Id) ? WorkflowRunStatus.Waiting : r.Status), RunWords.TriggerWord(r.Trigger), r.StartedAt, r.EndedAt, r.Error, Sentence(r, titles)) { Seconds = RunWords.Seconds(r.StartedAt, r.EndedAt), Result = RunWords.Result(r), Subject = subjects[r.Id] })];
         var more = found.Value.Count > limit;
         return new ListWorkflowRunsResponse(record.Slug, page, more, Next: more ? page[^1].Id : null);
@@ -104,6 +100,18 @@ internal sealed class ListWorkflowRunsService(IWorkflowStore workflows, IWorkflo
         }
 
         return waiting;
+    }
+
+    // The card each run of the page is about (issue 6443).
+    private async ValueTask<Dictionary<WorkflowRunId, string?>> Subjects(List<WorkflowRun> page, CancellationToken cancellationToken)
+    {
+        var subjects = new Dictionary<WorkflowRunId, string?>();
+        foreach (var run in page)
+        {
+            subjects[run.Id] = await RunSubject.Read(views, run.Trigger, cancellationToken).ConfigureAwait(false);
+        }
+
+        return subjects;
     }
 
     // why: the row says why in the §6.1 words, naming the step by its title (#3304); one revision read per revision a failed run on this page walked, never one per run

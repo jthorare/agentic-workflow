@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Answers;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Failures;
 using Aw.Sindri.Core.Graph.Ids;
@@ -16,6 +17,7 @@ namespace Aw.Sindri.Features.GetWorkflowRun;
 /// <param name="files">The per-launch files: the held marker says whether a person holds an agent node, when the run can't be asked.</param>
 /// <param name="control">Asks the run's workflow which agent node it waits on and whether it is held: the same query a takeover flips, so a read right after one is current.</param>
 /// <param name="asks">The questions the run's steps wait on; null serves none.</param>
+/// <param name="views">Names the card the run is about; null names it from the trigger alone.</param>
 /// <param name="frozen">The budget the run started with (#4550); null, or a run that has none kept, shows its spec's budget, else none: never the profile's as it is now (#4657).</param>
 internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowStore workflows, ILaunchFiles files, IAgentNodeControl control, IFrozenRunBudgets? frozen = null, QuestionAsks? asks = null, IViewReader? views = null) : IService<GetWorkflowRunRequest, GetWorkflowRunResponse>
 {
@@ -56,7 +58,7 @@ internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowSto
             tokens)
         {
             TriggerKind = RunWords.TriggerWord(found.Trigger),
-            Subject = await RunSubjects.For(views, found.Trigger, cancellationToken).ConfigureAwait(false),
+            Subject = await RunSubject.Read(views, found.Trigger, cancellationToken).ConfigureAwait(false),
             Mode = found.Mode,
             Outcome = RunOutcomes.Of(spec, nodes.Value),
         };

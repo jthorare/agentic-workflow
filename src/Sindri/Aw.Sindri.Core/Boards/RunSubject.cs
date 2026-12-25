@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Core.Boards;
 
@@ -31,6 +32,23 @@ public static class RunSubject
         var title = card?.Title ?? Text(payload, "title");
         var named = string.Join(' ', new[] { key, title }.Where(static part => !string.IsNullOrWhiteSpace(part)));
         return named.Length > 0 ? named : null;
+    }
+
+    /// <summary>The subject of a run, with its card read from the view. A view that can't be read leaves the card out instead of failing the read: the name is an extra on a run.</summary>
+    /// <param name="views">The views, or null to name the run from the trigger alone.</param>
+    /// <param name="trigger">The run's trigger, as stored.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The subject, or null.</returns>
+    public static async ValueTask<string?> Read(IViewReader? views, string trigger, CancellationToken cancellationToken)
+    {
+        BoardCardRow? card = null;
+        if (views is not null && CardOf(trigger) is { } id)
+        {
+            var read = await views.Get<BoardCardRow>(ViewNames.BoardCards, id.Value, cancellationToken).ConfigureAwait(false);
+            card = read.IsSuccess ? read.Value : null;
+        }
+
+        return Of(trigger, card);
     }
 
     private static string? Text(JsonObject? holder, string field) =>
