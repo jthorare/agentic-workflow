@@ -120,7 +120,7 @@ public sealed class LinearProjectLiveEditRouteTests
         var writes = Writes(LinearProjectWriteScenarios.Live());
         writes.BeforeChange = () => writes.SetLive(LinearProjectWriteScenarios.Live() with { Name = "Theirs" });
         var ct = TestContext.Current.CancellationToken;
-        await using var host = await Start(writes, ct);
+        await using var host = await LinearProjectWriteScenarios.Start(writes, ct);
 
         var answer = await Edit(host, "name", "\"Mine\"", session);
 
