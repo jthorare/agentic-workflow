@@ -8,7 +8,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Proposals;
 
-/// <summary>Releasing is the owner's: a session is refused before the store is touched, and the owner's actor is recorded.</summary>
+/// <summary>Releasing a held proposal records who released it.</summary>
 [Lane(TestLane.Unit)]
 public sealed class ReleaseProposalServiceTests
 {

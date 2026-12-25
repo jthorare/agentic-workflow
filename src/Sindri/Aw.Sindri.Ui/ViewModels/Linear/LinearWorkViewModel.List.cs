@@ -53,11 +53,6 @@ internal sealed partial class LinearWorkViewModel
     /// <summary>"Updating issues… 412 of 1,000" while the feed re-reads; empty otherwise.</summary>
     public string UpdatingText => _list is { } list && string.Equals(list.Feed.State, "rereading", StringComparison.Ordinal) ? Labels.LinearUpdating(list.Feed.Reread) : string.Empty;
 
-    /// <summary>"Linear sync failing since 22:05 (SND-LINEAR-010)" while the feed fails; empty otherwise.</summary>
-    public string FeedText => _list is { } list && string.Equals(list.Feed.State, "failing", StringComparison.Ordinal)
-        ? Labels.LinearFeedFailing(list.Feed.LastSyncedAt is { } at ? Clock(at) : string.Empty, list.Feed.Code ?? string.Empty)
-        : string.Empty;
-
     /// <summary>True when the last read could not reach the API (the rows shown are the last good ones).</summary>
     public bool IsSindriDown { get; private set => Set(ref field, value); }
 
@@ -101,9 +96,12 @@ internal sealed partial class LinearWorkViewModel
 
     /// <summary>Loads the next page of the first group that has one, after its rows, and moves focus to the first new row.</summary>
     /// <returns>A task that completes when the rows are added.</returns>
-    internal async Task ShowMore()
+    internal Task ShowMore() => ShowMore(Query("mine", after: null), again: true);
+
+    // One press. A full read that overtakes its page brings a newer list: the press stands for that list's next page, once.
+    private async Task ShowMore(LinearIssueQuery pressedOn, bool again)
     {
-        if (_url is not { } url || NextPage() is not var (mine, cursor))
+        if (!await PressStands(pressedOn).ConfigureAwait(true) || _url is not { } url || NextPage() is not var (mine, cursor))
         {
             return;
         }
@@ -113,6 +111,7 @@ internal sealed partial class LinearWorkViewModel
         var page = await _api.LinearIssues(url, Query(mine ? "mine" : "teams", cursor), token).ConfigureAwait(true);
         if (read != _reads)
         {
+            await (again ? OnceMore(pressedOn) : Task.CompletedTask).ConfigureAwait(true);
             return;
         }
 
@@ -125,6 +124,9 @@ internal sealed partial class LinearWorkViewModel
         Added(mine, page.Value);
     }
 
+    // Nothing to do once the page was left: nobody looks at the list then.
+    private Task OnceMore(LinearIssueQuery pressedOn) => IsActive && IsLinear ? ShowMore(pressedOn, again: false) : Task.CompletedTask;
+
     // The group whose next page "Show more" loads: Assigned to you first, then Your teams; null when neither has one.
     private (bool Mine, string Cursor)? NextPage() =>
         _mineNext is { } mine ? (true, mine) : _teamsNext is { } teams ? (false, teams) : null;
@@ -132,12 +134,19 @@ internal sealed partial class LinearWorkViewModel
     private void Added(bool mine, LinearIssueList page)
     {
         var added = page.Rows.Select(Row).ToList();
-        (mine ? Mine : Teams).Append(added, page.Total);
+        var group = mine ? Mine : Teams;
+        group.Append(added, page.Total);
+        EnrichStrip();   // the page can hold an issue the card shows
         (_mineNext, _teamsNext) = mine ? (page.Next, _teamsNext) : (_mineNext, page.Next);
         OnChanged(nameof(HasMore));
-        if (added.Count > 0)
+        if (added.Find(group.ShownRows.Contains) is { } drawn)   // the card may show the first new ones, or all of them
         {
-            FocusRequested?.Invoke(this, new FocusRequestedEventArgs(added[0].Key, onlyIfLost: false));
+            FocusRequested?.Invoke(this, new FocusRequestedEventArgs(drawn.Key, onlyIfLost: false));
+        }
+        else if (!HasMore && added.Count > 0)
+        {
+            // the button goes with the last page: the card's row of the first new issue takes the focus, and the page stays
+            FocusRequested?.Invoke(this, new FocusRequestedEventArgs(added[0].Key, onlyIfLost: false, keepPlace: true));
         }
     }
 
@@ -156,47 +165,6 @@ internal sealed partial class LinearWorkViewModel
             Reading = Observed(ReadList(url, _shown?.Token ?? CancellationToken.None, keepLoaded: false));
         }
     }
-
-    // The most rows a refresh asks for per group, so it keeps what "Show more" loaded without growing without bound.
-    private const int RefreshCap = 200;
-
-    private LinearIssueQuery Query(string group, string? after, int limit = PageSize) => new(
-        group,
-        Team: Filter("team").Value,
-        Project: Filter("project").Value,
-        Cycle: Filter("cycle").Value,
-        State: Filter("state").Value,
-        Assignee: Filter("assignee").Value,
-        Priority: int.TryParse(Filter("priority").Value, NumberStyles.None, CultureInfo.InvariantCulture, out var priority) ? priority : null,
-        Label: Filter("label").Value,
-        After: after,
-        Limit: limit);
-
-    // A refresh asks for as many rows as the group shows (up to the cap), so an event never folds "Show more" back to the first page and the cursor stays right;
-    // a filter change starts from the first page.
-    private async Task ReadList(Uri url, CancellationToken cancellationToken, bool keepLoaded = true)
-    {
-        var read = ++_reads;
-        var mineRead = _api.LinearIssues(url, Query("mine", after: null, Loaded(Mine, keepLoaded)), cancellationToken);
-        var teamsRead = _api.LinearIssues(url, Query("teams", after: null, Loaded(Teams, keepLoaded)), cancellationToken);
-        var (mine, teams) = (await mineRead.ConfigureAwait(true), await teamsRead.ConfigureAwait(true));
-        if (read != _reads)
-        {
-            return;   // a newer read was asked for since, or Work was left: its answer is the one to show
-        }
-
-        if (mine.IsError || teams.IsError)
-        {
-            Unanswered(mine.IsError ? mine.Error : teams.Error);
-            Missed();
-            return;
-        }
-
-        Show(mine.Value, teams.Value);
-        await Lookups(url, cancellationToken).ConfigureAwait(true);
-    }
-
-    private static int Loaded(LinearGroupViewModel group, bool keep) => keep ? Math.Clamp(group.Rows.Count, PageSize, RefreshCap) : PageSize;
 
     // Both groups from one pair of answers; the rows already shown are updated in place.
     private void Show(LinearIssueList mine, LinearIssueList teams)
@@ -222,6 +190,7 @@ internal sealed partial class LinearWorkViewModel
             Missed();
         }
         (_mineNext, _teamsNext) = (mine.Next, teams.Next);
+        ListEachOnce();   // a first answer can turn Connect Linear off, and the card's issues with it
         foreach (var row in mine.Rows.Concat(teams.Rows))
         {
             OfferFrom(row);

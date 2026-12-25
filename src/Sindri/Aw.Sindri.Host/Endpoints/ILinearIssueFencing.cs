@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Aw.Kernel;
+using Aw.Sindri.Core.Linear;
+using Aw.Sindri.Features.LinearConnection;
 using Aw.Sindri.Features.LinearIssues;
 
 namespace Aw.Sindri.Host.Endpoints;
@@ -29,6 +31,21 @@ internal interface ILinearIssueFencing
     /// <param name="triage">The triage queue.</param>
     /// <returns>The JSON answer with titles and Linear names fenced.</returns>
     public IResult Triage(GetLinearTriageResponse triage);
+
+    /// <summary>A team's pickers as a session reads them.</summary>
+    /// <param name="lookups">The pickers.</param>
+    /// <returns>The JSON answer with the names of the team, states, members, labels and cycles fenced.</returns>
+    public IResult Lookups(LinearLookupsResponse lookups);
+
+    /// <summary>The Linear connection as a session reads it.</summary>
+    /// <param name="connection">The connection.</param>
+    /// <returns>The JSON answer with the team names fenced.</returns>
+    public IResult Connection(LinearConnectionView connection);
+
+    /// <summary>The changes since a marker as a session reads them.</summary>
+    /// <param name="since">The changes.</param>
+    /// <returns>The JSON answer with titles and the names of people and states fenced.</returns>
+    public IResult Since(LinearSinceResponse since);
 
     /// <summary>An applied edit as a session reads it.</summary>
     /// <param name="change">The edit, with the re-read issue.</param>

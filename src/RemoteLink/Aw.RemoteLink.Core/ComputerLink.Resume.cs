@@ -10,8 +10,8 @@ public sealed partial class ComputerLink
     private enum Redial
     {
         None,
-        Unreachable, // a changed network: only a link that failed because nothing could be reached
-        AtRest, // a return: also an idle link and a lost one
+        Unreachable, // a changed network: only a link that failed because nothing could be reached, after one try or after all of them
+        AtRest, // a return: also an idle link, a lost one and a refused one
     }
 
     /// <summary>
@@ -44,9 +44,25 @@ public sealed partial class ComputerLink
     }
 
     /// <summary>
+    /// The person asked for a try now: a reconnect that waits out its pause dials at once, and its count starts over. While a dial runs, and with no reconnect
+    /// under way, this starts nothing, so there is never more than one dial.
+    /// </summary>
+    /// <returns>Ends when the try under way, or the one asked for, has ended; ended already when the link is making none.</returns>
+    public Task DialNow()
+    {
+        LinkKeeper? keeper;
+        lock (_lock)
+        {
+            keeper = _keeper;
+        }
+
+        return keeper?.DialNow() ?? Task.CompletedTask;
+    }
+
+    /// <summary>
     /// Tells the link that the phone has another network. A connected link reads <see cref="LinkPhase.CheckingLink"/> and is raced as after a return; one that
-    /// waits to try again tries at once. After <see cref="LinkFailure.Unreachable"/>, also from a call that still runs, it dials again in the background as
-    /// <see cref="Resume"/> does. With the app off the screen, and in every other state with no link up, nothing is dialled.
+    /// waits to try again tries at once. After <see cref="LinkFailure.Unreachable"/>, also from a call that still runs, and after
+    /// <see cref="LinkFailure.ConnectionLost"/> whose last try found nothing, it dials again in the background as <see cref="Resume"/> does. With the app off the screen, and in every other state with no link up, nothing is dialled.
     /// </summary>
     /// <returns>The state now.</returns>
     public LinkState NetworkChanged()
@@ -55,7 +71,7 @@ public sealed partial class ComputerLink
         {
             CheckNow();
             // why: the call is read first. One that ends between the two reads has set its state by then
-            if (Calling() || _box.Current is { Failure: LinkFailure.Unreachable })
+            if (Calling() || NothingReached(_box.Current))
             {
                 Ask(Redial.Unreachable);
             }
@@ -68,8 +84,11 @@ public sealed partial class ComputerLink
     /// Tells the link the app is back on the screen. What was proven before this call is old, so a connected link reads <see cref="LinkPhase.CheckingLink"/> until a
     /// new probe ends. The probe starts at once. When the old link has not answered within <see cref="LinkRules.ReturnPatience"/>, a new one is
     /// dialled beside it and the first that answers stays. When the session died while the phone slept, the link goes the same way as a drop: reconnecting, then
-    /// connected again, maybe on another local port. From idle, after <see cref="LinkFailure.ConnectionLost"/> and after <see cref="LinkFailure.Unreachable"/>, it
+    /// connected again, maybe on another local port. From idle, after <see cref="LinkFailure.ConnectionLost"/>, <see cref="LinkFailure.Unreachable"/> and
+    /// <see cref="LinkFailure.ConnectionRefused"/>, it
     /// dials again in the background when a device credential is stored; with none stored, the link stays as it is. It never pairs and never needs a password. In every other state it does nothing.
+    /// When that dial fails in a way <see cref="LinkRules.Retries"/> tries again, and the link was up before, with no pair, install or trust call since, it goes on as after a drop:
+    /// <see cref="LinkPhase.Reconnecting"/>, with the same waits and the same bound.
     /// A caller that disconnects when the app locks awaits that <see cref="Disconnect"/> before it resumes.
     /// </summary>
     /// <returns>The state now; the change follows through the observer.</returns>
@@ -117,8 +136,12 @@ public sealed partial class ComputerLink
         }
     }
 
-    private bool Eligible(Redial wanted) => _box.Current is { Failure: LinkFailure.Unreachable }
-        || (wanted == Redial.AtRest && _box.Current is { Phase: LinkPhase.Idle } or { Phase: LinkPhase.Failed, Failure: LinkFailure.ConnectionLost });
+    // The tries that ran out end as lost, with what the last of them found.
+    private static bool NothingReached(LinkState state) =>
+        state is { Failure: LinkFailure.Unreachable } or { Failure: LinkFailure.ConnectionLost, LastTry: LinkFailure.Unreachable };
+
+    private bool Eligible(Redial wanted) => NothingReached(_box.Current)
+        || (wanted == Redial.AtRest && _box.Current is { Phase: LinkPhase.Idle } or { Failure: LinkFailure.ConnectionLost or LinkFailure.ConnectionRefused });
 
     // One task makes these dials, one at a time. What is asked while a dial runs makes one more after it, when that one ended unreachable.
     private void Ask(Redial wanted)
@@ -175,7 +198,10 @@ public sealed partial class ComputerLink
         catch (CryptographicException refused)
         {
             // why: the phone can lock again before this has read the key. A lost link is dialled again at the next return, a failed one waits for a tap
-            return Rest(LinkFailure.ConnectionLost, LinkKeeper.KeyRefused(refused));
+            var said = LinkKeeper.KeyRefused(refused);
+            return _wasUp && !_box.Suspended
+                ? GoOn(said, lastTry: null, _box.Round, keyRefused: true)
+                : Rest(LinkState.Failed(LinkFailure.ConnectionLost, said) with { KeyUnusable = true });
         }
     }
 
@@ -188,7 +214,27 @@ public sealed partial class ComputerLink
         }
 
         var signer = await _ports.Keys.KeyFor(Computer.Id, cancellationToken).ConfigureAwait(false);
+        if (_box.Suspended)
+        {
+            return _box.Current;   // the app left during the reads: the next return dials
+        }
+
+        var round = _box.Round;
         _dialer.Pace.Began();
-        return Finish(await _dialer.Dial(new DialPlan(SshSignIn.WithKey(signer), MayPair: false), stored, cancellationToken).ConfigureAwait(false));
+        var outcome = await _dialer.Dial(new DialPlan(SshSignIn.WithKey(signer), MayPair: false), stored, cancellationToken).ConfigureAwait(false);
+        return _wasUp && outcome is { Live: null, HostKey: null, Failure: { } failure } && LinkRules.Retries(failure, attempt: 1)
+            ? GoOn(outcome.Detail ?? string.Empty, failure, round, keyRefused: false)
+            : Finish(outcome);
+    }
+
+    // The keeper's reconnect takes over from the failed dial. The state comes first: the keeper's own next word must not be overwritten.
+    private LinkState GoOn(string detail, LinkFailure? lastTry, int round, bool keyRefused)
+    {
+        _pending = PendingCall.None;
+        var keeper = NewKeeper();
+        keeper.GoingOn(round, keyRefused);
+        _box.Set(LinkState.Reconnecting(attempt: 1, detail, lastTry) with { KeyUnusable = keyRefused });
+        Keep(keeper, live: null, new WatchEnd(Final: null, detail, LastTry: lastTry));
+        return _box.Current;
     }
 }

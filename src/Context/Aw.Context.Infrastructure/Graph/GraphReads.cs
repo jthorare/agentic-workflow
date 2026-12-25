@@ -11,29 +11,50 @@ internal static class GraphReads
     {
         SqlStatement Of(string sql) => new(sql, c => c.Bind("$v", version));
 
-        var nodes = await SqliteQueries.List(session, Of(GraphSql.SelectNodes), GraphRows.Node, cancellationToken).ConfigureAwait(false);
-        var nodeEvidence = await SqliteQueries.List(session, Of(GraphSql.SelectNodeEvidence), GraphRows.Evidence, cancellationToken).ConfigureAwait(false);
-        var edges = await SqliteQueries.List(session, Of(GraphSql.SelectEdges), GraphRows.Edge, cancellationToken).ConfigureAwait(false);
-        var edgeEvidence = await SqliteQueries.List(session, Of(GraphSql.SelectEdgeEvidence), GraphRows.Evidence, cancellationToken).ConfigureAwait(false);
-        var aliases = await SqliteQueries.List(session, Of(GraphSql.SelectAliases), GraphRows.Alias, cancellationToken).ConfigureAwait(false);
+        // The evidence first, so a node or an edge is made once, with it.
+        var pool = new GraphPool();
+        var nodeEvidence = await SqliteQueries.List(session, Of(GraphSql.SelectNodeEvidence), GraphRows.NodeEvidence(pool), cancellationToken).ConfigureAwait(false);
+        var edgeEvidence = await SqliteQueries.List(session, Of(GraphSql.SelectEdgeEvidence), GraphRows.EdgeEvidence(pool), cancellationToken).ConfigureAwait(false);
+        if (nodeEvidence.IsError || edgeEvidence.IsError)
+        {
+            return nodeEvidence.IsError ? nodeEvidence.Error : edgeEvidence.Error;
+        }
+
+        var nodes = await SqliteQueries.List(session, Of(GraphSql.SelectNodes), GraphRows.Node(pool, Group(nodeEvidence.Value, StringComparer.Ordinal)), cancellationToken).ConfigureAwait(false);
+        var edges = await SqliteQueries.List(session, Of(GraphSql.SelectEdges), GraphRows.Edge(pool, Group(edgeEvidence.Value, EqualityComparer<long>.Default)), cancellationToken).ConfigureAwait(false);
+        var aliases = await SqliteQueries.List(session, Of(GraphSql.SelectAliases), GraphRows.Alias(pool), cancellationToken).ConfigureAwait(false);
         var decisions = await SqliteQueries.List(session, Of(GraphSql.SelectDecisions), GraphRows.Decision, cancellationToken).ConfigureAwait(false);
-        if (new[] { Fail(nodes), Fail(nodeEvidence), Fail(edges), Fail(edgeEvidence), Fail(aliases), Fail(decisions) }.FirstOrDefault(e => e is not null) is { } error)
+        if (new[] { Fail(nodes), Fail(edges), Fail(aliases), Fail(decisions) }.FirstOrDefault(e => e is not null) is { } error)
         {
             return error;
         }
 
-        var byNode = Group(nodeEvidence.Value);
-        var byEdge = Group(edgeEvidence.Value);
-        return new GraphSnapshot(
-            [.. nodes.Value.Select(n => byNode.TryGetValue(n.Key.Value, out var e) ? n with { Evidence = e } : n)],
-            [.. edges.Value.Select(r => byEdge.TryGetValue(r.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), out var e) ? r.Edge with { Evidence = e } : r.Edge)],
-            aliases.Value,
-            decisions.Value);
+        return new GraphSnapshot([.. nodes.Value], [.. edges.Value], aliases.Value, decisions.Value);
     }
 
-    private static Dictionary<string, IReadOnlyList<EvidenceRef>> Group(IReadOnlyList<(string Owner, EvidenceRef Evidence)> rows) =>
-        rows.GroupBy(r => r.Owner, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => (IReadOnlyList<EvidenceRef>)[.. g.Select(r => r.Evidence)], StringComparer.Ordinal);
+    // The rows come ordered by owner, so one owner's rows are one run.
+    private static Dictionary<TOwner, IReadOnlyList<EvidenceRef>> Group<TOwner>(IReadOnlyList<(TOwner Owner, EvidenceRef Evidence)> rows, IEqualityComparer<TOwner> same)
+        where TOwner : notnull
+    {
+        var grouped = new Dictionary<TOwner, IReadOnlyList<EvidenceRef>>(same);
+        for (int start = 0, end = 0; start < rows.Count; start = end)
+        {
+            while (end < rows.Count && same.Equals(rows[end].Owner, rows[start].Owner))
+            {
+                end++;
+            }
+
+            var run = new EvidenceRef[end - start];
+            for (var i = 0; i < run.Length; i++)
+            {
+                run[i] = rows[start + i].Evidence;
+            }
+
+            grouped.Add(rows[start].Owner, run);
+        }
+
+        return grouped;
+    }
 
     private static Error? Fail<T>(Result<T> result) => result.IsError ? result.Error : null;
 }

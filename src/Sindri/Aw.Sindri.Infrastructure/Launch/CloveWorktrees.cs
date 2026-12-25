@@ -98,14 +98,10 @@ internal sealed class CloveWorktrees(IWorktrees git, string clove = "clove") : I
             return SindriErrors.WorktreeGitFailed.With($"{path} is not a git worktree, or its status can't be read: {Reason(status)}");
         }
 
-        if (await WorktreeUnfinished.Why(path, cancellationToken).ConfigureAwait(false) is { } unfinished)
+        var dirty = status.Output.Length > 0 ? Dirty(path, "it has uncommitted or untracked files") : null;
+        if (await WorktreeUnfinished.Judge(path, dirty, cancellationToken).ConfigureAwait(false) is { } kept)
         {
-            return unfinished;
-        }
-
-        if (status.Output.Length > 0)
-        {
-            return Dirty(path, "it has uncommitted or untracked files");
+            return kept;
         }
 
         if (allowUnpushed)

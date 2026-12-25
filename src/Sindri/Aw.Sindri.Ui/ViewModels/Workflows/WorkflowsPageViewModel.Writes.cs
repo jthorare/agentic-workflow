@@ -13,15 +13,15 @@ internal sealed partial class WorkflowsPageViewModel
     /// </summary>
     /// <param name="cancellationToken">Cancels the call and the reads.</param>
     /// <returns>A task that completes when the answer is shown.</returns>
-    internal Task RunNow(CancellationToken cancellationToken) => Start(revision: null, reopenRunPage: false, cancellationToken);
+    internal Task RunNow(CancellationToken cancellationToken) => AskOrStart(revision: null, reopenRunPage: false, cancellationToken);
 
     // Run now (revision null: the live one) and Run revision N once (#3691) share the call, the refusal note and the opening of the run.
     // reopenRunPage: Retry started this run from the run page, so the page moves to the new run's Starting page like the runs list does.
-    private async Task Start(int? revision, bool reopenRunPage, CancellationToken cancellationToken)
+    private async Task<bool> Start(int? revision, bool reopenRunPage, string? payload, CancellationToken cancellationToken)
     {
         if (_url is not { } url || Runs.IsStarting || !Runs.CanRun || Runs.Slug.Length == 0)
         {
-            return;
+            return false;
         }
 
         var slug = Runs.Slug;
@@ -29,16 +29,16 @@ internal sealed partial class WorkflowsPageViewModel
         Runs.Note(string.Empty);
         try
         {
-            var started = await (revision is { } saved ? Api.StartWorkflowRevisionRun(url, slug, saved, cancellationToken) : Api.StartWorkflowRun(url, slug, cancellationToken)).ConfigureAwait(true);
+            var started = await (revision is { } saved ? Api.StartWorkflowRevisionRun(url, slug, saved, payload, cancellationToken) : Api.StartWorkflowRun(url, slug, payload, cancellationToken)).ConfigureAwait(true);
             if (!string.Equals(Runs.Slug, slug, StringComparison.Ordinal))
             {
-                return;   // the page moved to another workflow meanwhile: its note and list are not this answer's
+                return false;   // the page moved to another workflow meanwhile: its note and list are not this answer's
             }
 
             if (started.IsError)
             {
                 await Refused(url, slug, started.Error, cancellationToken).ConfigureAwait(true);
-                return;
+                return false;
             }
 
             if (string.Equals(started.Value.Status, "started", StringComparison.Ordinal))
@@ -49,6 +49,7 @@ internal sealed partial class WorkflowsPageViewModel
 
             await ReadRuns(url, slug, Runs.Title, cancellationToken).ConfigureAwait(true);
             await AfterStart(started.Value, reopenRunPage, cancellationToken).ConfigureAwait(true);
+            return !string.Equals(started.Value.Status, "skipped", StringComparison.Ordinal);   // queued counts too: a second press would queue a second run
         }
         finally
         {
@@ -70,7 +71,7 @@ internal sealed partial class WorkflowsPageViewModel
         var fromRunPage = _level == Level.Run;
         var revision = Runs.StartingRevision(runId);   // a "Run revision N once" placeholder runs that revision again; a plain Run now's has none
         Runs.DropStarting(runId);
-        await Start(revision, fromRunPage, cancellationToken).ConfigureAwait(true);
+        await AskOrStart(revision, fromRunPage, cancellationToken).ConfigureAwait(true);
     }
 
     // A refusal says why; one that says the workflow is off turns Run now off. When Sindri didn't answer, the run may have started, so the runs are read

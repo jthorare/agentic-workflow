@@ -3,9 +3,11 @@ using Aw.Kernel.Json;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
@@ -105,6 +107,21 @@ public sealed class BoardNumbersTests
         await w.Run(1, "build", occurrence: "3", kind: "rerun", by: "service:workflow");
 
         Assert.Equal(0, (await w.Read()).Numbers.Rescues.Cards);
+    }
+
+    [Fact]
+    public async Task A_slot_wait_that_turns_into_a_memory_wait_is_one_wait_for_the_machine()
+    {
+        var w = await Week.Start();
+        await w.Add(1);
+        await w.Run(1, "build", occurrence: "1");
+        await w.Slot(1, "1", "work", NodeAgentStates.SlotWait);
+        w.Wait(TimeSpan.FromMinutes(2));
+        await w.Slot(1, "1", "work", MemoryWaits.Sentence + "1 GB free");
+        w.Wait(TimeSpan.FromMinutes(3));
+        await w.Slot(1, "1", "work", waitingOn: null);
+
+        Assert.Equal(new BoardWait(1, 300, 300), (await w.Read()).Numbers.WaitForMachine);
     }
 
     [Theory]

@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Ledger;
 
 namespace Aw.Sindri.Core.Boards;
@@ -74,7 +75,8 @@ public sealed partial class BoardNumbersFold
             return;
         }
 
-        if (string.Equals(waitingOn, NodeAgentStates.SlotWait, StringComparison.Ordinal))
+        // a wait for memory is the same wait for the machine: it must not close a slot wait that is still open
+        if (string.Equals(waitingOn, NodeAgentStates.SlotWait, StringComparison.Ordinal) || waitingOn?.StartsWith(MemoryWaits.Sentence, StringComparison.Ordinal) == true)
         {
             _ = _slot.TryAdd(step, at);
         }

@@ -31,7 +31,8 @@
   <Style Selector="Border.item-row.selected:focus-visible">
     <Setter Property="Padding" Value="22,0,22,0" />
   </Style>
-  <Style Selector="Border.item-row Button">
+  <!-- A shared button (Views/Controls/ButtonStyles.axaml) keeps the app's one ring: its presenter is only its words. -->
+  <Style Selector="Border.item-row Button:not(.main):not(.plain):not(.icon)">
     <Setter Property="FocusAdorner" Value="{x:Null}" />
   </Style>
   <!-- N9: focusing changes only the colour. A title button's presenter always has the 2 px border (transparent), inside
@@ -45,7 +46,7 @@
     <Setter Property="BorderThickness" Value="2" />
     <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
   </Style>
-  <Style Selector="Border.item-row Button:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Border.item-row Button:not(.main):not(.plain):not(.icon):focus-visible /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.PrimaryHover}" />
     <Setter Property="BorderThickness" Value="2" />
     <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />

@@ -79,6 +79,7 @@ public sealed partial class ComputerLink
     private async ValueTask<Result<LinkState>> Begin(PendingCall call, CancellationToken cancellationToken)
     {
         _pending = call;
+        _wasUp &= call != PendingCall.PairAgain;
         return await DialWithKey(call == PendingCall.PairAgain, afterInstall: false, cancellationToken).ConfigureAwait(false);
     }
 
@@ -119,6 +120,7 @@ public sealed partial class ComputerLink
             return RemoteLinkErrors.NotNow.With("no host key waits for an answer");
         }
 
+        _wasUp = false;
         var pin = new HostKeyPin(seen.Type, seen.Sha256);
         var stored = await _ports.Secrets.Load(Computer.Id, cancellationToken).ConfigureAwait(false);
         await _ports.Secrets.Save(Computer.Id, seen.IsChanged ? new StoredLink(pin) : stored with { Pin = pin }, cancellationToken).ConfigureAwait(false);
@@ -135,7 +137,7 @@ public sealed partial class ComputerLink
 
     private async ValueTask<Result<LinkState>> Install(LinkPassword password, CancellationToken cancellationToken)
     {
-        _pending = PendingCall.Install;
+        (_pending, _wasUp) = (PendingCall.Install, false);
         var stored = await _ports.Secrets.Load(Computer.Id, cancellationToken).ConfigureAwait(false);
         var signer = await _ports.Keys.KeyFor(Computer.Id, cancellationToken).ConfigureAwait(false);
         var command = AuthorizedKeyLine.Render(signer, Computer.Id.Value).Bind(AuthorizedKeysCommands.Install);
