@@ -104,16 +104,13 @@ internal static partial class Labels
     internal const string MemoryTagsField = "Tags, comma separated";
 
     /// <summary>The write form's expiry field.</summary>
-    internal const string MemoryExpiresField = "Expires on (yyyy-mm-dd, optional)";
+    internal const string MemoryExpiresField = "Expires on (optional)";
 
     /// <summary>The write action.</summary>
     internal const string MemoryWrite = "Write fact";
 
     /// <summary>A write with no text.</summary>
     internal const string MemoryFactNeeded = "Type the fact first.";
-
-    /// <summary>An expiry that is not a date.</summary>
-    internal const string MemoryExpiresInvalid = "The expiry isn't a date. Use yyyy-mm-dd.";
 
     /// <summary>An expiry that is a date but already past.</summary>
     internal const string MemoryExpiresPast = "That expiry has already passed. Pick a later date.";
