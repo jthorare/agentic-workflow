@@ -12,10 +12,12 @@ namespace Aw.Sindri.Ui.ViewModels.Projects;
 /// </summary>
 /// <param name="api">The API.</param>
 /// <param name="apiUrl">Where the API is now, or null while it is unreachable.</param>
-internal sealed partial class ProjectAddViewModel(ISindriApi api, Func<Uri?> apiUrl) : ObservableObject, ITypedSheet
+/// <param name="clock">The clock a typed target date is read against; the system clock by default.</param>
+internal sealed partial class ProjectAddViewModel(ISindriApi api, Func<Uri?> apiUrl, TimeProvider? clock = null) : ObservableObject, ITypedSheet
 {
     private readonly ISindriApi _api = api;
     private readonly Func<Uri?> _apiUrl = apiUrl;
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
     /// <summary>A project was added: the shell closes the sheet, says it, and the page reads again and focuses the new card.</summary>
     internal event EventHandler<ProjectDoneEventArgs>? Added;
@@ -56,6 +58,9 @@ internal sealed partial class ProjectAddViewModel(ISindriApi api, Func<Uri?> api
 
     /// <summary>The target date field's label.</summary>
     public string TargetLabel => Labels.ProjectAddTargetField;
+
+    /// <summary>The target date field's placeholder.</summary>
+    public string TargetPlaceholder => string.Empty;
 
     /// <summary>The Cancel button's word.</summary>
     public string CancelText => Labels.ProjectCancelEdit;
@@ -106,6 +111,12 @@ internal sealed partial class ProjectAddViewModel(ISindriApi api, Func<Uri?> api
 
     /// <summary>The target date, yyyy-MM-dd; empty for none.</summary>
     public string Target { get; set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>The date read from <see cref="Target"/> ("Sat 5 Dec 2026"), or empty.</summary>
+    public string TargetPreview => string.Empty;
+
+    /// <summary>Why <see cref="Target"/> couldn't be read, or empty.</summary>
+    public string TargetError => string.Empty;
 
     /// <summary>True while the write is in flight.</summary>
     public bool IsSaving

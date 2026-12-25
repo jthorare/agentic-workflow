@@ -4,6 +4,7 @@ using Aw.Sindri.Ui.Api.Projects;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Projects;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Projects;
 
@@ -12,10 +13,16 @@ namespace Aw.Sindri.Ui.Tests.Projects;
 public sealed class ProjectAddTests
 {
     private readonly ProjectsFixture _f = new();
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 11, 11, 12, 0, 0, TimeSpan.Zero));
+
+    public ProjectAddTests()
+    {
+        _clock.SetLocalTimeZone(TimeZoneInfo.Utc);
+    }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private ProjectAddViewModel Add() => new(_f.Server, () => ProjectsFixture.Url);
+    private ProjectAddViewModel Add() => new(_f.Server, () => ProjectsFixture.Url, _clock);
 
     private ProjectAttach Sent() => Assert.IsType<ProjectAttach>(Assert.Single(_f.Server.ProjectWrites).Body);
 
@@ -115,18 +122,66 @@ public sealed class ProjectAddTests
     }
 
     [Theory]
-    [InlineData("tomorrow")]
+    [InlineData("someday")]
     [InlineData("2026-13-01")]
     [InlineData("03/02/2026")]
-    public async Task A_target_that_is_not_a_date_is_refused_without_a_call(string target)
+    [InlineData("Dec 32")]
+    public async Task A_target_that_is_not_a_date_shows_its_error_disables_Save_and_sends_nothing(string target)
     {
         var add = Add();
         (add.Name, add.Target) = ("Kitchen", target);
 
+        Assert.False(add.CanSave);
+        Assert.Equal(string.Empty, add.TargetPreview);
+        Assert.Contains("isn't a date", add.TargetError, StringComparison.Ordinal);
+
         await add.Save(Token);
 
         Assert.Empty(_f.Server.ProjectWrites);
-        Assert.Equal(("Target date must look like 2026-01-31.", "Kitchen", target), (add.SaveError, add.Name, add.Target));
+        Assert.Equal(("Kitchen", target), (add.Name, add.Target));
+    }
+
+    [Theory]
+    [InlineData("Dec 5", "Sat 5 Dec 2026", "2026-12-05")]
+    [InlineData("next fri", "Fri 13 Nov 2026", "2026-11-13")]
+    [InlineData("2026-12-05", "Sat 5 Dec 2026", "2026-12-05")]
+    [InlineData("tomorrow", "Thu 12 Nov 2026", "2026-11-12")]
+    public async Task Target_reads_words_and_dates_prints_the_preview_and_sends_iso_date(string typed, string preview, string iso)
+    {
+        var add = Add();
+        (add.Name, add.Target) = ("Kitchen", typed);
+
+        Assert.Equal((preview, string.Empty, true), (add.TargetPreview, add.TargetError, add.CanSave));
+
+        await add.Save(Token);
+
+        Assert.Equal(iso, Sent().Target);
+    }
+
+    [Fact]
+    public void Fixing_or_clearing_a_bad_target_clears_the_error_and_re_enables_Save()
+    {
+        var add = Add();
+        (add.Name, add.Target) = ("Kitchen", "someday");
+        Assert.False(add.CanSave);
+        Assert.NotEmpty(add.TargetError);
+
+        add.Target = "Dec 5";
+        Assert.Equal(("Sat 5 Dec 2026", string.Empty, true), (add.TargetPreview, add.TargetError, add.CanSave));
+
+        add.Target = "   ";
+        Assert.Equal((string.Empty, string.Empty, true), (add.TargetPreview, add.TargetError, add.CanSave));
+    }
+
+    [Fact]
+    public void Target_label_and_placeholder_name_the_accepted_forms()
+    {
+        var add = Add();
+
+        Assert.Equal("Target date", add.TargetLabel);
+        Assert.Contains("Dec 5", add.TargetPlaceholder, StringComparison.Ordinal);
+        Assert.Contains("next fri", add.TargetPlaceholder, StringComparison.Ordinal);
+        Assert.Contains("2026-12-05", add.TargetPlaceholder, StringComparison.Ordinal);
     }
 
     [Fact]

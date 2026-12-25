@@ -140,4 +140,60 @@ public sealed class ProjectAddViewTests : FrameHost
         await Until(window, () => Visible(window, "ProjectAddError"), "the error never showed");
         Assert.Equal("Kitchen", Named<TextBox>(window, "ProjectAddName").Text);
     });
+
+    [Fact]
+    public Task Selecting_By_hand_puts_focus_in_Name() => OnUi(async () =>
+    {
+        var (window, _) = await OnProjects();
+        await OpenByHand(window);
+
+        await Until(window, () => Named<TextBox>(window, "ProjectAddName").IsFocused, "focus never moved to Name");
+    });
+
+    [Fact]
+    public Task Opening_Add_project_with_Linear_not_connected_puts_focus_in_Name() => OnUi(async () =>
+    {
+        var (window, _) = await OnProjects("empty-no-linear");
+
+        Click(window, "ProjectsAdd");
+
+        await Until(window, () => Visible(window, "ProjectAddForm"), "the By hand form never showed");
+        await Until(window, () => Named<TextBox>(window, "ProjectAddName").IsFocused, "focus never moved to Name");
+    });
+
+    [Fact]
+    public Task Typing_a_target_date_shows_its_preview_and_a_bad_target_shows_the_error_and_disables_Save() => OnUi(async () =>
+    {
+        var (window, _) = await OnProjects();
+        await OpenByHand(window);
+        Named<TextBox>(window, "ProjectAddName").Text = "Kitchen";
+
+        Named<TextBox>(window, "ProjectAddTarget").Text = "2026-12-05";
+        Settle(window);
+        Assert.Equal((true, false, true), (Visible(window, "ProjectAddTargetPreview"), Visible(window, "ProjectAddTargetError"), Named<Button>(window, "ProjectAddSave").IsEnabled));
+        Assert.Equal("Sat 5 Dec 2026", Heard.Wrapper(Named<Border>(window, "ProjectAddTargetPreview")));
+
+        Named<TextBox>(window, "ProjectAddTarget").Text = "someday";
+        Settle(window);
+        Assert.Equal((false, true, false), (Visible(window, "ProjectAddTargetPreview"), Visible(window, "ProjectAddTargetError"), Named<Button>(window, "ProjectAddSave").IsEnabled));
+
+        Named<TextBox>(window, "ProjectAddTarget").Text = string.Empty;
+        Settle(window);
+        Assert.Equal((false, false, true), (Visible(window, "ProjectAddTargetPreview"), Visible(window, "ProjectAddTargetError"), Named<Button>(window, "ProjectAddSave").IsEnabled));
+    });
+
+    [Fact]
+    public Task Enter_in_Name_saves_the_project() => OnUi(async () =>
+    {
+        var (window, shell) = await OnProjects();
+        await OpenByHand(window);
+        await Until(window, () => Named<TextBox>(window, "ProjectAddName").IsFocused, "focus never moved to Name");
+
+        Named<TextBox>(window, "ProjectAddName").Text = "Kitchen";
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Settle(window);
+
+        await Until(window, () => !shell.IsSheetOpen, "the sheet never closed after Enter");
+        Assert.Equal("Kitchen", Assert.IsType<ProjectAttach>(Assert.Single(Server.ProjectWrites).Body).Name);
+    });
 }
