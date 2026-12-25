@@ -41,7 +41,7 @@ public static class EventCatalog
         new(EventTypes.WorkflowNodeFailed, Public: true, typeof(WorkflowNodePublic), "workflow.node.failed:<run id>:<node id>:<item index>"),
         new(EventTypes.WorkflowNodeTakenOver, Public: false, PublicPayload: null, "workflow.node.taken-over:<run id>:<node id>:<item index>:<command id>") { Invalidates = [ApiViews.Timeline] },
         new(EventTypes.WorkflowNodeHandedBack, Public: false, PublicPayload: null, "workflow.node.handed-back:<run id>:<node id>:<item index>:<command id>") { Invalidates = [ApiViews.Timeline] },
-        new(EventTypes.WorkflowNotify, Public: false, PublicPayload: null, "workflow.notify:<run id>:<node id>"),
+        new(EventTypes.WorkflowNotify, Public: false, PublicPayload: null, "workflow.notify:<run id>:<node id>[:<item>]"),
         new(EventTypes.WorkflowNotesCleared, Public: true, typeof(WorkflowNotesClearedPublic), "workflow.notes.cleared:<run id>:<note sequence>[:<selection hash>]") { Invalidates = [ApiViews.NeedsYou] },
         new(EventTypes.WorkflowQuestion, Public: true, typeof(WorkflowQuestionPublic), "workflow.question:<run id>:<node id>[:<item index>]") { Invalidates = [ApiViews.NeedsYou] },
         new(EventTypes.WorkflowAnswered, Public: true, typeof(WorkflowAnsweredPublic), "workflow.answered:<run id>:<node id>[:<item index>]") { Invalidates = [ApiViews.NeedsYou] },

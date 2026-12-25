@@ -46,8 +46,8 @@ internal static class StepProgress
     {
         if (files.LockWait(launch) is { } wait)
         {
-            // why: the wait file is the session's own to write, so its word is only matched, never served
-            return (string.Equals(wait.Lock, "qa-stack", StringComparison.Ordinal) ? "queued for the qa-stack lock" : "queued for the heavy-job lock", wait.Since);
+            // why: the wait file is the session's own to write, so its word is only matched, never served. The heavy-job lock is the build slot (#6437).
+            return (string.Equals(wait.Lock, "qa-stack", StringComparison.Ordinal) ? "queued for the qa-stack lock" : "waiting for a build slot", wait.Since);
         }
 
         if (files.ToolRunning(launch))

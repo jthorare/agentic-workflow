@@ -105,10 +105,13 @@ public abstract class FrameHost : IDisposable
         _windows.Add(window);
         window.Show();
         _ = shell.Run(_stop.Token);
-        var (state, loads) = ServeUp ? (ShellState.Normal, true) : (ShellState.NotRunning, false);
+        var (state, loads) = ServeUp ? Reached() : (ShellState.NotRunning, false);
         await Until(window, () => shell.State == state && !(loads && shell.Queue.IsLoading) && (ready?.Invoke(shell) ?? true));
         return (window, shell);
     }
+
+    // What a running Sindri shows the app at first: its status, or the banner when the app can't read it.
+    private (ShellState State, bool Loads) Reached() => Server.UnreadableStatus ? (ShellState.Unreadable, false) : (ShellState.Normal, true);
 
     // The frame's disclosures are closed until asked for; a test that reads what is inside opens them first.
     private protected static void OpenDisclosures(Window window)

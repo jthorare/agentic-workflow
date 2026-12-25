@@ -124,11 +124,9 @@ public sealed class CardReplyWaitingTests : IDisposable
         await _talk.Send.Run();
         _talk.Draft = "And tell me";
         await _talk.Send.Run();
-        Says($$"""{"availability":"ready","route":"terminal","target":"t1","waiting":[{"replyId":"{{IdOf(0)}}","note":"{{Held}}"},{"replyId":"{{IdOf(1)}}","note":"{{Held}}"},{"replyId":"x","note":"{{Held}}"}]}""");
 
-        await _talk.Read();
-
-        Assert.Equal(["Run the tests", "And tell me", null], _talk.Waiting.Select(static w => w.Text), StringComparer.Ordinal);
+        // No read names them yet, so the rows come from the two answers.
+        Assert.Equal(["Run the tests", "And tell me"], _talk.Waiting.Select(static w => w.Text), StringComparer.Ordinal);
     }
 
     // why: VoiceOver reads a row again when it is drawn again
@@ -139,7 +137,7 @@ public sealed class CardReplyWaitingTests : IDisposable
         await _talk.Read();
         var (list, first) = (_talk.Waiting, _talk.Waiting[0]);
 
-        Says($$"""{"availability":"ready","route":"terminal","target":"t1","waiting":[{"replyId":"a","note":"{{Held}}"},{"replyId":"b","note":"Second"}]}""");
+        Says($$"""{"availability":"ready","route":"terminal","target":"t1","waiting":[{"replyId":"a","note":"{{Held}}","text":"go on","from":"phone"},{"replyId":"b","note":"Second","text":"then push","from":"phone"}]}""");
         await _talk.Read();
 
         Assert.Same(list, _talk.Waiting);
@@ -297,7 +295,7 @@ public sealed class CardReplyWaitingTests : IDisposable
     [Fact]
     public async Task A_read_shows_every_waiting_sentence_as_plain_text_also_after_a_restart()
     {
-        Says("""{"availability":"unavailable","reason":"No agent of this card is running.","waiting":[{"replyId":"a","note":"First\u001b[31m\nline"},{"replyId":"b","note":"Second"}]}""");
+        Says("""{"availability":"unavailable","reason":"No agent of this card is running.","waiting":[{"replyId":"a","note":"First\u001b[31m\nline","text":"go on","from":"phone"},{"replyId":"b","note":"Second","text":"then push","from":"phone"}]}""");
 
         await _talk.Read();
 
@@ -313,7 +311,7 @@ public sealed class CardReplyWaitingTests : IDisposable
     {
         await Type("go on");
         await _talk.Send.Run();
-        _sindri.On(Reply, """{"title":"SND-WAKE-005","detail":"this reply id waits with another text"}""", HttpStatusCode.Conflict);
+        _sindri.On(Reply, """{"title":"SND-WAKE-005","detail":"That reply id was used for another message (fix: send it under a new id)"}""", HttpStatusCode.Conflict);
         await _talk.Send.Run();
         Assert.Equal("go on", _talk.Draft);
         Assert.Contains("Nothing was sent", _talk.Note, StringComparison.Ordinal);
@@ -351,7 +349,7 @@ public sealed class CardReplyWaitingTests : IDisposable
         await _talk.Read();
 
         Assert.Equal(typed.Length == 0 ? ("go on", null) : (typed, "go on"), (_talk.Draft, _talk.Kept));
-        Assert.Equal(CardLabels.Released, _talk.Note);
+        Assert.Equal("Sindri no longer lists your last reply, so it was released here or on the computer. Sindri has no proof that it arrived. Look at the agent's terminal before you send it again.", _talk.Note);
         Queues();
         _talk.Draft = "go on";
         await _talk.Send.Run();
@@ -469,7 +467,7 @@ public sealed class CardReplyWaitingTests : IDisposable
         Says(Ready);
         await _talk.Read();
 
-        Assert.Equal(("go on", CardLabels.Released), (_talk.Draft, _talk.Note));
+        Assert.Equal(("go on", "Sindri no longer lists your last reply, so it was released here or on the computer. Sindri has no proof that it arrived. Look at the agent's terminal before you send it again."), (_talk.Draft, _talk.Note));
     }
 
     // A reply that waited and then turned uncertain, while the box holds what was typed since.
@@ -500,7 +498,7 @@ public sealed class CardReplyWaitingTests : IDisposable
 
     private void Answers(string outcome) => _sindri.On(Reply, $$"""{"replyId":"x","outcome":"{{outcome}}"}""");
 
-    private static string Waits(string? id) => $$"""{"availability":"unavailable","waiting":[{"replyId":"{{id ?? "x"}}","note":"{{Held}}"}]}""";
+    private static string Waits(string? id) => $$"""{"availability":"unavailable","waiting":[{"replyId":"{{id ?? "x"}}","note":"{{Held}}","text":"go on","from":"phone"}]}""";
 
     private static string Arrived(string id, string text) => $$"""{"replyId":"{{id}}","caller":"human:app","text":"{{text}}","at":"{{KnownInstants.Epoch:O}}"}""";
 

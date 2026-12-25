@@ -28,6 +28,7 @@ internal sealed partial class NeedsYouPageViewModel : ObservableObject
         Rebuild();
         _lastRow = Selected;
         Bar.Show(Card);
+        SyncPrLaunch();
         Bar.PropertyChanged += OnBarChanged;
     }
 
@@ -209,12 +210,12 @@ internal sealed partial class NeedsYouPageViewModel : ObservableObject
 
     private static readonly string[] _cardProperties =
     [
-        nameof(ShowsRequest), nameof(IsDone), nameof(Selected), nameof(Card), nameof(IsCleared), nameof(ClearedText), nameof(FooterName), nameof(HasSelected), nameof(KindWord), nameof(CardName), nameof(Reference), nameof(Why), nameof(Question), nameof(FooterRight), nameof(ShowsBarButtons),
+        nameof(ShowsRequest), nameof(IsDone), nameof(Selected), nameof(Card), nameof(IsCleared), nameof(ClearedText), nameof(FooterName), nameof(HasSelected), nameof(KindWord), nameof(CardName), nameof(Reference), nameof(Why), nameof(Question), nameof(FooterRight), nameof(ShowsBarButtons), nameof(ShowsCardCli),
     ];
 
     private static readonly string[] _listProperties =
     [
-        nameof(CountText), nameof(HasBanner), nameof(Banner), nameof(HasHeld), nameof(HeldText), nameof(HasNoRows), nameof(EmptyText),
+        nameof(CountText), nameof(HasBanner), nameof(Banner), nameof(ShowBannerRetry), nameof(HasHeld), nameof(HeldText), nameof(HasNoRows), nameof(EmptyText),
     ];
 
     private void OnListChanged(object? sender, PropertyChangedEventArgs e)
@@ -268,6 +269,7 @@ internal sealed partial class NeedsYouPageViewModel : ObservableObject
         if (ReferenceEquals(names, _cardProperties))
         {
             Bar.Show(Card);   // before the card's words are read: another request starts a fresh bar
+            SyncPrLaunch();
             Bar.Enabled = !IsCleared;
         }
 

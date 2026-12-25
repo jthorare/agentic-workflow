@@ -39,6 +39,8 @@ public sealed class CliRepoHeaderTests
         }
 
         public ValueTask<RepoPlacement?> Place(string directory, IReadOnlyList<RepoEntry> repos, CancellationToken cancellationToken) => ValueTask.FromResult<RepoPlacement?>(null);
+
+        public string Real(string path) => path;
     }
 
     private static async Task<(int Reads, int Locates, string? Header)> Send(params string[] args)
