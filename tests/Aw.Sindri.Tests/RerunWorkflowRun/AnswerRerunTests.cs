@@ -158,6 +158,7 @@ public sealed class AnswerRerunTests : IDisposable
     [InlineData("session:launch:LCH-00000000000000000000000000000001")]
     [InlineData("service:inbox-triage")]
     [InlineData("remote:pairing")]
+    [InlineData("human:mate")]
     public async Task Only_a_persons_answer_starts_the_new_run(string by)
     {
         await Ended(by: by);
