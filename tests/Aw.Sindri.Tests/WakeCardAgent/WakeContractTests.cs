@@ -39,6 +39,19 @@ public sealed class WakeContractTests
         Assert.Equal(SindriErrors.CardNotFound.Code, brief.Error.Code);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_brief_carries_the_general_text_and_the_cards_boards()
+    {
+        var store = new FakeStandingInstructions();
+        _ = await store.Write(board: null, "Use tabs.", Token);
+        _ = await store.Write(BoardId.From("brd-1"), "Use spaces.", Token);
+
+        var brief = (await new DefaultCardMateBrief(new OneCard("A card"), store).For(_card, new CardWakeCause("owner", EventKey: null, "go"), Token)).Value;
+
+        Assert.Contains("Use tabs.", brief.Instructions, StringComparison.Ordinal);
+        Assert.EndsWith("Use spaces.\n", brief.Instructions, StringComparison.Ordinal);
+    }
+
     // The CLI says what its headers say: without a readable token it is an agent session, whatever its environment holds.
     [Theory, Trait("Lane", "unit")]
     [InlineData(true, "owner")]

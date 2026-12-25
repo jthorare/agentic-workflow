@@ -19,7 +19,7 @@ internal static class CliCompositions
         ["queue" or "items" or "item" or "project" or "projects" or "connection" or "connections" or "memory" or "memories" or "resources" or "worktree" or "worktrees" or "toolkit" or "toolkits" or "board", ..] => CliComposition.Client,
         ["request" or "requests" or "decisions" or "decide" or "needs-you" or "services" or "jobs", ..] => CliComposition.Client,
         ["remote", "connect" or "list" or "disconnect", ..] => CliComposition.Full,   // tunnel commands read local hosts and run ssh in process
-        ["agents" or "skills" or "code-index" or "library" or "digest" or "remote" or "mate", ..] => CliComposition.Client,
+        ["agents" or "skills" or "code-index" or "library" or "digest" or "remote" or "mate" or "instructions", ..] => CliComposition.Client,
         ["index", "connect", ..] => CliComposition.Full,   // IndexConnectVerbs reads the profile writers
         ["index", "duplicates", ..] => CliComposition.Full,   // the duplicate check reads the code index and the profile in process
         ["index", ..] => CliComposition.Client,

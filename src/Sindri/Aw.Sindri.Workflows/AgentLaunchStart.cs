@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Instructions;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Resources;
@@ -14,7 +15,8 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="ended">Answers for a launch whose session already ended, so a retry starts no second agent.</param>
 /// <param name="files">Notes a node launch's agent and worktree for the watches.</param>
 /// <param name="picker">Picks the model for graph node launches when 'workflow.agent.pick' is on; null skips model picking.</param>
-internal sealed class AgentLaunchStart(AgentLaunchWaiting launcher, AgentLaunchRecorder recorder, IRunDiff diff, AgentLaunchEnded ended, ModelPicker? picker = null, ILaunchFiles? files = null)
+/// <param name="standing">Adds the owner's standing instructions to a node launch's brief; null adds none.</param>
+internal sealed class AgentLaunchStart(AgentLaunchWaiting launcher, AgentLaunchRecorder recorder, IRunDiff diff, AgentLaunchEnded ended, ModelPicker? picker = null, ILaunchFiles? files = null, IStandingInstructions? standing = null)
 {
     /// <summary>Launches the session.</summary>
     /// <param name="request">The launch.</param>
@@ -51,7 +53,7 @@ internal sealed class AgentLaunchStart(AgentLaunchWaiting launcher, AgentLaunchR
 
     private async Task<AgentLaunched> Launch(LaunchRequest request, CancellationToken cancellationToken)
     {
-        var (resolved, failure) = await PickModel(request, cancellationToken).ConfigureAwait(false);
+        var (resolved, failure) = await Resolved(request, cancellationToken).ConfigureAwait(false);
         if (failure is not null)
         {
             return failure;
@@ -82,6 +84,34 @@ internal sealed class AgentLaunchStart(AgentLaunchWaiting launcher, AgentLaunchR
             default:
                 throw new InvalidOperationException($"the launcher answered {result.GetType().Name}");
         }
+    }
+
+    // the model first, which reads the step's own words, then the owner's text
+    private async Task<(LaunchRequest Request, AgentLaunched? Failure)> Resolved(LaunchRequest request, CancellationToken cancellationToken)
+    {
+        var picked = await PickModel(request, cancellationToken).ConfigureAwait(false);
+        return picked.Failure is null ? await Told(picked.Request, cancellationToken).ConfigureAwait(false) : picked;
+    }
+
+    // the owner's general text, after the step's brief
+    private async Task<(LaunchRequest Request, AgentLaunched? Failure)> Told(LaunchRequest request, CancellationToken cancellationToken)
+    {
+        if (standing is null || request.Step is not { Brief: { } brief } step)
+        {
+            return (request, null);
+        }
+
+        var texts = await standing.Read(board: null, cancellationToken).ConfigureAwait(false);
+        if (texts.IsError)
+        {
+            return (request, new AgentLaunched(Worktree: null, StartHead: null, new AgentLaunchFailure(AgentLaunchFailureKind.StepFailed, texts.Error.Code, texts.Error.Message)));
+        }
+
+        return (request with
+        {
+            Step = step with { Brief = texts.Value.Appended(brief) },
+            Task = request.Task is { } task ? task with { Brief = texts.Value.Appended(task.Brief) } : null,
+        }, null);
     }
 
     private async Task<(LaunchRequest Request, AgentLaunched? Failure)> PickModel(LaunchRequest request, CancellationToken cancellationToken)

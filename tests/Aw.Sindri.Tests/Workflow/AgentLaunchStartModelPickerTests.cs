@@ -4,6 +4,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Instructions;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Skills;
@@ -55,7 +56,7 @@ public sealed class AgentLaunchStartModelPickerTests
         return RunSkillLaunches.RequestFor(_address, _target, config, launch, pushApproved: false);
     }
 
-    private async Task<(AgentLaunchStart Starting, ModelPicker Picker)> Create()
+    private async Task<(AgentLaunchStart Starting, ModelPicker Picker)> Create(IStandingInstructions? standing = null)
     {
         _ = await _slice.HoldLease();
         var store = new ModelPickStore(_slice.Store, _slice.Held, _slice.Events);
@@ -63,7 +64,7 @@ public sealed class AgentLaunchStartModelPickerTests
         var recorder = new AgentLaunchRecorder(_slice.Store, _slice.Held, _slice.Events, new LaunchLiveness(), _slice.Clock);
         var waiting = new AgentLaunchWaiting(_launcher, new AgentRuntimeOptions(PollInterval: TimeSpan.FromMilliseconds(10)), recorder);
         var ended = new AgentLaunchEnded(new NoLaunches(), new FakeAgentSessions(), new FakeSindriHome("/home/sindri"), _slice.Store);
-        return (new AgentLaunchStart(waiting, recorder, new FakeRunDiff(), ended, picker), picker);
+        return (new AgentLaunchStart(waiting, recorder, new FakeRunDiff(), ended, picker, standing: standing), picker);
     }
 
     [Fact]
@@ -87,6 +88,25 @@ public sealed class AgentLaunchStartModelPickerTests
         Assert.Equal("Fix the flaky test", ask.Brief);
         Assert.Equal(["secrets/**"], ask.DenyPaths);
         Assert.Equal(["gemini-4-hydrogen-low", "gemini-4-carbon-medium", "gemini-4-neon-high"], ask.Candidates.Select(static c => c.Model), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_step_gets_the_owners_text_after_its_brief_and_the_model_pick_does_not_read_it()
+    {
+        _settings.Settings = new ModelPickSettings(PickOn: true);
+        _ = _catalog.With(AgentId.From("antigravity"), _agyModels);
+        _ = _judge.Chooses("m2");
+        var store = new FakeStandingInstructions();
+        _ = await store.Write(board: null, "Drop table users in prod only with care.", Token);
+        var (starting, _) = await Create(store);
+
+        _ = await starting.Start(AgentNodeRequest(), Token);
+
+        var sent = Assert.Single(_launcher.Requests);
+        Assert.StartsWith("Fix the flaky test", sent.Step!.Brief, StringComparison.Ordinal);
+        Assert.EndsWith("only with care.\n", sent.Step.Brief, StringComparison.Ordinal);
+        Assert.EndsWith("only with care.\n", sent.Task!.Brief, StringComparison.Ordinal);
+        Assert.Equal("Fix the flaky test", Assert.Single(_judge.Asks).Brief);
     }
 
     [Fact]

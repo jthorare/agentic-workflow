@@ -790,6 +790,31 @@ Issue 3787, piece 3. A proposal is a typed request to change the toolkit (a skil
 - **Stage.** `IProposalStore.Stage` is the write the stage step calls after a gate run. It updates the row only while it still has the state, attempts and `updated_at` the gate read, so a hold or reject that landed in between wins: the call returns `StageResult(Applied: false, <current row>)` and writes nothing. Only a proposed row, or a held one with attempts left (`ProposalStates.CanStage`), may be staged; anything else is `SND-CLI-003`.
 - **CLI.** `sindri proposals [--state S]`, `sindri proposal show <id>`, `sindri proposal reject <id>` and `sindri proposal release <id>`, each with `--json`. The reads never start the control plane; reject and release may. A proposal's text is model output over transcript text: it is escaped always and fenced as untrusted when stdout isn't a terminal, with `--json` too (override with `--fence` or `--no-fence`; a session gets the fence whatever it passes). Exit 0 ok, 1 not running, 2 refused or invalid.
 
+## Standing instructions
+
+You write two texts of up to 4,000 characters: one for every agent, and one for each board.
+
+```
+sindri instructions set --text "Write plain English."
+sindri instructions set --board <id> --stdin < board-rules.txt
+sindri instructions show [--board <id>]
+```
+
+An empty text removes it. The files are in `instructions/` under Sindri's home.
+
+Sindri adds the general text after its own words.
+
+| Who | Gets |
+|---|---|
+| The Mate | the general text, at its next start |
+| A workflow step | the general text |
+
+A board's text is stored now, but no agent gets it yet: nothing on main starts a card's Mate from the brief that adds it.
+
+Only you can write a text. Sindri refuses an agent session, the Mate and a paired phone (`SND-AUTH-002`). A text grants no permission: it changes what Sindri tells an agent, not what Sindri lets it do.
+
+A text file that can't be read, or that holds more than 4,000 characters, fails the start and names the folder.
+
 ## Daily digest
 
 Issue 5255. The digest is one summary a day of what failed, what recovered and what still needs an answer. It is off until the profile sets `digest.enabled: true` ([profile keys](sindri-profile.md#digest)). It stays on this machine.
