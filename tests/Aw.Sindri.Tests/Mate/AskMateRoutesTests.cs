@@ -13,6 +13,7 @@ using Aw.Sindri.Testing.Mate;
 using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.ContextCalls;
 using Aw.Sindri.Tests.Jobs;
+using Aw.Sindri.Tests.Mcp;
 using Aw.Sindri.Tests.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -115,7 +116,7 @@ public sealed class AskMateRoutesTests
         var httpFenced = await host.Http.Ask(Get($"/sindri/mate/asks/{AskId}?fence=1", JobHost.Human(host)));
         Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (httpPlain.Status, httpFenced.Status));
         Assert.Equal("The API board owns acme/api.", JsonDocument.Parse(httpPlain.Body).RootElement.GetProperty("answer").GetString());
-        Assert.Contains("""<untrusted source="sindri:mate-ask" """, JsonDocument.Parse(httpFenced.Body).RootElement.GetProperty("answer").GetString()!, StringComparison.Ordinal);
+        Assert.Contains("""<untrusted source="sindri:mate-ask" """, JsonDocument.Parse(httpFenced.Body).RootElement.GetProperty("answer").GetString(), StringComparison.Ordinal);
     }
 
     private static string TextOf(CallToolResult result) => string.Join(' ', result.Content.OfType<TextContentBlock>().Select(static c => c.Text));
