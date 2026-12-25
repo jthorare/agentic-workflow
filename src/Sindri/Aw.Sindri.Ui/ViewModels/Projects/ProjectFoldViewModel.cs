@@ -55,7 +55,7 @@ internal sealed class ProjectFoldViewModel : ObservableObject
     /// <summary>Opens or closes the fold.</summary>
     internal void Toggle() => IsOpen = !IsOpen;
 
-    /// <summary>Opens the fold once per search query when it has matches, keeps any manual toggle during search, and restores untouched folds when search clears (#2965).</summary>
+    /// <summary>Opens the fold once per search query when it has matches; when search clears, restores it unless the person toggled it since the last such opening (#2965).</summary>
     internal void SetSearchOpen(string query)
     {
         if (query.Length == 0)
@@ -76,7 +76,7 @@ internal sealed class ProjectFoldViewModel : ObservableObject
         _openBeforeSearch ??= IsOpen;
         if (Count > 0 && !string.Equals(_openedForQuery, query, StringComparison.Ordinal))
         {
-            _openedForQuery = query;
+            (_openedForQuery, _toggledDuringSearch) = (query, false);   // new words open it again, so an earlier click no longer counts
             SetOpenBySearch(open: true);
         }
     }

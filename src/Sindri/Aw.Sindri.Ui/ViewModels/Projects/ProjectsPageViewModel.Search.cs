@@ -9,6 +9,8 @@ namespace Aw.Sindri.Ui.ViewModels.Projects;
 /// </summary>
 internal sealed partial class ProjectsPageViewModel
 {
+    private const int PastedKeyLength = 8;
+
     private bool _searchFocused;
     private string? _selectedBeforeSearch;
 
@@ -157,8 +159,9 @@ internal sealed partial class ProjectsPageViewModel
         Labels.ProjectStateWord(card.State).Contains(Query, StringComparison.OrdinalIgnoreCase)
         || (card.State?.Contains(Query, StringComparison.OrdinalIgnoreCase) == true);
 
+    // The row doesn't show the id, so a few letters of it must not count: only as much as a person would paste.
     private bool ByKey(ProjectCardView card) =>
-        ProjectCardView.LinearProjectId(card.Id) is { } key && key.Contains(Query, StringComparison.OrdinalIgnoreCase);
+        Query.Length >= PastedKeyLength && ProjectCardView.LinearProjectId(card.Id) is { } key && key.Contains(Query, StringComparison.OrdinalIgnoreCase);
 
     private bool ByNote(ProjectCardView card) => card.Notes?.Contains(Query, StringComparison.OrdinalIgnoreCase) == true;
 

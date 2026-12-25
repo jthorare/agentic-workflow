@@ -51,7 +51,7 @@ internal sealed partial class ProjectsPageViewModel
     }
 
     private (int Total, int Found) SearchCounts(int openTotal, int openFound, ProjectList list) =>
-        (openTotal + (Finished.Count > 0 ? list.Finished.Count : 0) + (Hidden.Count > 0 ? list.Hidden.Count : 0), openFound + Finished.Count + Hidden.Count);
+        (openTotal + (View == ProjectView.All ? list.Finished.Count + list.Hidden.Count : 0), openFound + Finished.Count + Hidden.Count);
 
     private IReadOnlyList<ProjectCardView> InViewSorted(ProjectList list) =>
         View == ProjectView.Triage ? [] : ProjectRows.Sorted(list.Projects.Where(c => ProjectRows.InView(View, c)), Sort);

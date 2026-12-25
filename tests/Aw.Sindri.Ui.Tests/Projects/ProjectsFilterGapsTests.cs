@@ -29,6 +29,10 @@ public sealed class ProjectsFilterGapsTests
 
         Assert.Equal(["Checkout rewrite"], Rows(page), StringComparer.Ordinal);
 
+        page.SearchText = "4000";   // inside every Linear id, which no row shows
+
+        Assert.Empty(Rows(page));
+
         foreach (var prefix in _idPrefixes)
         {
             page.SearchText = prefix;
@@ -72,6 +76,9 @@ public sealed class ProjectsFilterGapsTests
 
         page.SearchText = "search";
         Assert.True(page.Finished.IsOpen);
+
+        Assert.True(page.ClearSearch());
+        Assert.False(page.Finished.IsOpen);
     }
 
     [Fact]
@@ -82,13 +89,13 @@ public sealed class ProjectsFilterGapsTests
 
         page.SearchText = "relaunch";
 
-        Assert.Equal((true, false, false, true, "1 of 4"), (page.Finished.IsOpen, page.Hidden.IsOpen, page.IsSearchEmpty, page.HasRows, page.SearchCount));
+        Assert.Equal((true, false, false, true, "1 of 5"), (page.Finished.IsOpen, page.Hidden.IsOpen, page.IsSearchEmpty, page.HasRows, page.SearchCount));
         Assert.Contains(page.KeyHints, h => string.Equals(h.Key, "j/k", StringComparison.Ordinal));
         Assert.Equal(["Search relaunch"], page.Finished.Cards.Select(c => c.Name), StringComparer.Ordinal);
 
         page.SearchText = "billing";
 
-        Assert.Equal((true, false, true, "1 of 4"), (page.Hidden.IsOpen, page.IsSearchEmpty, page.HasRows, page.SearchCount));
+        Assert.Equal((true, false, true, "1 of 5"), (page.Hidden.IsOpen, page.IsSearchEmpty, page.HasRows, page.SearchCount));
         Assert.Equal(["Billing cleanup"], page.Hidden.Cards.Select(c => c.Name), StringComparer.Ordinal);
 
         Assert.True(page.ClearSearch());
@@ -106,7 +113,7 @@ public sealed class ProjectsFilterGapsTests
         page.SearchText = "legal";
 
         var row = Assert.Single(page.Finished.Cards);
-        Assert.Equal((true, true, "1 of 4"), (page.Finished.IsOpen, row.MatchedInNote, page.SearchCount));
+        Assert.Equal((true, true, "1 of 5"), (page.Finished.IsOpen, row.MatchedInNote, page.SearchCount));
     }
 
     [Fact]
