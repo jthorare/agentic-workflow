@@ -52,6 +52,38 @@ public sealed class GitWorktreesContractTests : WorktreesContract, IDisposable
         Assert.DoesNotContain("run-1", await _repos[0].Git("worktree", "list", "--porcelain"), StringComparison.Ordinal);
     }
 
+    /// <summary>A create removes only the entry at its own path: another tree's folder may only be away.</summary>
+    [Fact]
+    public async Task A_create_leaves_another_trees_gone_entry_and_says_how_to_free_its_branch()
+    {
+        var f = await Create();
+        var other = await f.Worktrees.Create(new WorktreeRequest(f.RepoRoot, f.Base, "sindri/away", Path.Combine(f.Parent, "away")), TestContext.Current.CancellationToken);
+        await f.DeleteDirectory(other.Value.Path);
+
+        var made = await f.Worktrees.Create(new WorktreeRequest(f.RepoRoot, f.Base, "sindri/run-1", Path.Combine(f.Parent, "run-1")), TestContext.Current.CancellationToken);
+        var taken = await f.Worktrees.Create(new WorktreeRequest(f.RepoRoot, f.Base, "sindri/away", Path.Combine(f.Parent, "run-2")), TestContext.Current.CancellationToken);
+
+        Assert.True(made.IsSuccess);
+        Assert.Contains("sindri/away", await _repos[0].Git("worktree", "list", "--porcelain"), StringComparison.Ordinal);
+        Assert.Equal("SND-WT-002", taken.Error.Code);
+        Assert.Contains("worktree remove", taken.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_failed_create_leaves_another_trees_gone_entry()
+    {
+        var f = await Create();
+        var other = await f.Worktrees.Create(new WorktreeRequest(f.RepoRoot, f.Base, "sindri/away", Path.Combine(f.Parent, "away")), TestContext.Current.CancellationToken);
+        await f.DeleteDirectory(other.Value.Path);
+        var file = Path.Combine(f.Parent, "run-1");
+        await File.WriteAllTextAsync(file, "in the way", TestContext.Current.CancellationToken);
+
+        var failed = await f.Worktrees.Create(new WorktreeRequest(f.RepoRoot, f.Base, "sindri/run-1", file), TestContext.Current.CancellationToken);
+
+        Assert.True(failed.IsError);
+        Assert.Contains("sindri/away", await _repos[0].Git("worktree", "list", "--porcelain"), StringComparison.Ordinal);
+    }
+
     protected override async ValueTask<WorktreeFixture> Create()
     {
         var repo = await TempGitRepo.Create(2);

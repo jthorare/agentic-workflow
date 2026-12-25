@@ -1726,15 +1726,33 @@ static Aw.CodeIndex.Core.Graph.GraphMerge.Plan(Aw.CodeIndex.Core.Values.RepoName
 static Aw.CodeIndex.Core.Graph.ParsedCover.None.get -> Aw.CodeIndex.Core.Graph.ParsedCover!
 static Aw.CodeIndex.Core.Graph.ParsedCover.operator !=(Aw.CodeIndex.Core.Graph.ParsedCover? left, Aw.CodeIndex.Core.Graph.ParsedCover? right) -> bool
 static Aw.CodeIndex.Core.Graph.ParsedCover.operator ==(Aw.CodeIndex.Core.Graph.ParsedCover? left, Aw.CodeIndex.Core.Graph.ParsedCover? right) -> bool
+Aw.CodeIndex.Core.Model.EdgeShares
+Aw.CodeIndex.Core.Model.EdgeShares.<Clone>$() -> Aw.CodeIndex.Core.Model.EdgeShares!
+Aw.CodeIndex.Core.Model.EdgeShares.Ambiguous.get -> double
+Aw.CodeIndex.Core.Model.EdgeShares.Ambiguous.init -> void
+Aw.CodeIndex.Core.Model.EdgeShares.Deconstruct(out double Unresolved, out double Ambiguous) -> void
+Aw.CodeIndex.Core.Model.EdgeShares.EdgeShares(double Unresolved, double Ambiguous) -> void
+Aw.CodeIndex.Core.Model.EdgeShares.Equals(Aw.CodeIndex.Core.Model.EdgeShares? other) -> bool
+Aw.CodeIndex.Core.Model.EdgeShares.Unresolved.get -> double
+Aw.CodeIndex.Core.Model.EdgeShares.Unresolved.init -> void
+override Aw.CodeIndex.Core.Model.EdgeShares.Equals(object? obj) -> bool
+override Aw.CodeIndex.Core.Model.EdgeShares.GetHashCode() -> int
+override Aw.CodeIndex.Core.Model.EdgeShares.ToString() -> string!
+static Aw.CodeIndex.Core.Model.EdgeShares.Of(System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.EdgeRecord!>! edges) -> Aw.CodeIndex.Core.Model.EdgeShares!
+static Aw.CodeIndex.Core.Model.EdgeShares.operator !=(Aw.CodeIndex.Core.Model.EdgeShares? left, Aw.CodeIndex.Core.Model.EdgeShares? right) -> bool
+static Aw.CodeIndex.Core.Model.EdgeShares.operator ==(Aw.CodeIndex.Core.Model.EdgeShares? left, Aw.CodeIndex.Core.Model.EdgeShares? right) -> bool
 Aw.CodeIndex.Core.Model.EdgeSync
 Aw.CodeIndex.Core.Model.EdgeSync.<Clone>$() -> Aw.CodeIndex.Core.Model.EdgeSync!
-Aw.CodeIndex.Core.Model.EdgeSync.Deconstruct(out int Deleted, out int Inserted) -> void
+Aw.CodeIndex.Core.Model.EdgeSync.Deconstruct(out int Deleted, out int Inserted, out int Updated) -> void
 Aw.CodeIndex.Core.Model.EdgeSync.Deleted.get -> int
 Aw.CodeIndex.Core.Model.EdgeSync.Deleted.init -> void
-Aw.CodeIndex.Core.Model.EdgeSync.EdgeSync(int Deleted, int Inserted) -> void
+Aw.CodeIndex.Core.Model.EdgeSync.EdgeSync(int Deleted, int Inserted, int Updated = 0) -> void
 Aw.CodeIndex.Core.Model.EdgeSync.Equals(Aw.CodeIndex.Core.Model.EdgeSync? other) -> bool
 Aw.CodeIndex.Core.Model.EdgeSync.Inserted.get -> int
 Aw.CodeIndex.Core.Model.EdgeSync.Inserted.init -> void
+Aw.CodeIndex.Core.Model.EdgeSync.Updated.get -> int
+Aw.CodeIndex.Core.Model.EdgeSync.Updated.init -> void
+Aw.CodeIndex.Core.Ports.IIndexBuild.ReadEdgeShares(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Model.EdgeShares!>!>
 Aw.CodeIndex.Core.Ports.IIndexBuild.SyncEdges(Aw.CodeIndex.Core.Model.EdgeBasis basis, System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.EdgeRecord!>! edges, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Model.EdgeSync!>!>
 override Aw.CodeIndex.Core.Model.EdgeSync.Equals(object? obj) -> bool
 override Aw.CodeIndex.Core.Model.EdgeSync.GetHashCode() -> int

@@ -114,6 +114,20 @@ internal sealed class BoardColumnViewModel : ObservableObject
     /// <summary>The cards shown, PR-only cards after the stored ones.</summary>
     public ObservableCollection<BoardCardViewModel> Cards { get; } = [];
 
+    /// <summary>The board's finished cards, on the one column that lists them; null elsewhere.</summary>
+    public BoardFinishedViewModel? Finished
+    {
+        get;
+        set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(HasFinished));
+        }
+    }
+
+    /// <summary>True when this column lists finished cards.</summary>
+    public bool HasFinished => Finished is not null;
+
     /// <summary>Active workflow binding badges attached to this column (issue 5524).</summary>
     public ObservableCollection<BoardColumnBindingBadge> WorkflowBadges { get; } = [];
 

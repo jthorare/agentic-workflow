@@ -1,7 +1,9 @@
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
 
@@ -13,7 +15,7 @@ namespace Aw.Sindri.Features.BindAgent;
 /// real tracker title (<see cref="IIssueTitleLookup"/>), the explicit <c lang="text">--title</c>, or a clean
 /// tracker key fallback ('Issue #5430' / 'Issue FRN-8949') — never an agent harness title.
 /// </summary>
-internal sealed class BindAgentCardResolver(IViewReader views, IBoardCards cards, ISessionSnapshot snapshot, IIssueTitleLookup? issueLookup = null)
+internal sealed class BindAgentCardResolver(IViewReader views, IBoardCards cards, ISessionSnapshot snapshot, IIssueTitleLookup? issueLookup = null, IApprovedProfile? approvals = null, IRepoOrigins? origins = null)
 {
     internal async ValueTask<BoardCardId?> ResolveOrCreateAsync(BindCardLookup lookup, CancellationToken cancellationToken)
     {
@@ -36,7 +38,7 @@ internal sealed class BindAgentCardResolver(IViewReader views, IBoardCards cards
         }
 
         var repo = ResolveRepo(lookup.Caller, lookup.Session);
-        var matchingBoards = MatchingBoards(activeBoards, repo);
+        var matchingBoards = MatchingBoards(activeBoards, repo, await BoardRepoClones.Repos(approvals, cancellationToken).ConfigureAwait(false));
         if (FindExistingCard(cardsResult.Value, matchingBoards, activeBoards, lookup.IssueKey) is { } existing)
         {
             return existing.Id;
@@ -65,22 +67,8 @@ internal sealed class BindAgentCardResolver(IViewReader views, IBoardCards cards
         return observed?.Repo?.Value;
     }
 
-    private static List<BoardRow> MatchingBoards(IReadOnlyList<BoardRow> boards, string? repo) =>
-        string.IsNullOrWhiteSpace(repo)
-            ? []
-            : [.. boards.Where(b => b.Repo is { Length: > 0 } r && MatchesRepo(repo, r))];
-
-    private static bool MatchesRepo(string sessionRepo, string boardRepo)
-    {
-        if (string.Equals(sessionRepo, boardRepo, StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        var slash = boardRepo.LastIndexOf('/');
-        return slash >= 0 && slash < boardRepo.Length - 1
-            && string.Equals(sessionRepo, boardRepo[(slash + 1)..], StringComparison.OrdinalIgnoreCase);
-    }
+    private List<BoardRow> MatchingBoards(IReadOnlyList<BoardRow> boards, string? repo, IReadOnlyList<RepoEntry> repos) =>
+        [.. boards.Where(b => b.Repo is { Length: > 0 } r && BoardSessionScope.MatchesRepo(repo, r, BoardRepoClones.Of(r, repos, origins)))];
 
     private static string ResolveInProgressColumn(IReadOnlyList<string> columns) =>
         columns.FirstOrDefault(static c => string.Equals(c, BoardSessionOnlyCard.InProgress, StringComparison.OrdinalIgnoreCase))
@@ -113,7 +101,7 @@ internal sealed class BindAgentCardResolver(IViewReader views, IBoardCards cards
             return (found.Title, found.Source);
         }
 
-        var localSource = BoardCardIds.Local("issue:" + issueKey.ToUpperInvariant());
+        var localSource = BoardCardIds.OfIssueKey(issueKey);
         return !string.IsNullOrWhiteSpace(explicitTitle)
             ? (explicitTitle.Trim(), localSource)
             : (FallbackIssueTitle(issueKey), localSource);

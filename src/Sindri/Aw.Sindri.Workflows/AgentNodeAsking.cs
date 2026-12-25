@@ -10,8 +10,28 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// </summary>
 /// <param name="views">The launches view, which names the launch's session.</param>
 /// <param name="fleet">The aw:fleet state files.</param>
-internal sealed class AgentNodeAsking(ILaunchViews views, IFleetStates fleet)
+/// <param name="waits">Reads what jobs waited for a build slot; null gives a step nothing back.</param>
+/// <param name="downtime">Reads how long Sindri was stopped; null gives a step nothing back.</param>
+internal sealed class AgentNodeAsking(ILaunchViews views, IFleetStates fleet, ISlotWaits? waits = null, ServeDowntime? downtime = null)
 {
+    /// <summary>How long Sindri was stopped inside the span (issue 6025); zero with nothing to read it from.</summary>
+    /// <param name="ask">The span.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The time.</returns>
+    public async Task<TimeSpan> Down(AgentDownAsk ask, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ask);
+        return downtime is null ? TimeSpan.Zero : await downtime.Down(ask.Since, ask.Now, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>How long jobs in the step's worktree waited for a build slot (#6323); zero with nothing to read it from.</summary>
+    /// <param name="ask">The worktree and the span.</param>
+    public TimeSpan SlotWaited(AgentSlotWait ask)
+    {
+        ArgumentNullException.ThrowIfNull(ask);
+        return waits?.Waited(ask.Worktree, ask.Since, ask.Now) ?? TimeSpan.Zero;
+    }
+
     /// <summary>Reads the ask once.</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="cancellationToken">Cancels the read.</param>

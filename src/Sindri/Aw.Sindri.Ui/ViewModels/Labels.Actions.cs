@@ -21,6 +21,8 @@ internal static partial class Labels
         ["ApplyCommand:takeover"] = "Take over",
         ["AddRepo"] = "Add repo",
         ["AddConnection"] = "Add connection",
+        ["AnswerForOwner"] = "Answer a card's question for the owner",
+        ["ApplyBoardDefinition"] = "Set up a board from a shared setup",
         ["RemoveConnection"] = "Remove connection",
         ["RenameConnection"] = "Rename connection",
         ["TestConnection"] = "Test connection",
@@ -77,6 +79,7 @@ internal static partial class Labels
         ["OnboardRepo"] = "Onboard repo",
         ["InitProfile"] = "Create profile",
         ["SetProfileKey"] = "Set a profile key",
+        ["SetBanners"] = "Switch the banners on or off",
         ["SetReviewLogin"] = "Set review login",
         ["SkipSetupStep"] = "Skip a setup step",
         ["RestartProcess"] = "Restart Sindri",
@@ -138,6 +141,7 @@ internal static partial class Labels
         ["ConnectMessages"] = "Connect Slack messages",
         ["MarkAllRead:read"] = "Mark all read",
         ["MarkAllRead:unread"] = "Mark all unread",
+        ["MergeCard"] = "Merge a card's pull request",
         ["MoveReadPointer:read"] = "Mark read up to here",
         ["MoveReadPointer:unread"] = "Mark unread from here",
         ["TakeOverAgentNode"] = "Take over agent",
@@ -168,6 +172,8 @@ internal static partial class Labels
         ["EndLearnMode"] = "End sandbox learn mode",
         ["AllowDenial"] = "Allow for this repo",
         ["SessionHeartbeat"] = "Report session heartbeat",
+        ["SetBoardMergePermission"] = "Change a board's merge permission",
+        ["SetCardMergePermission"] = "Change a card's merge permission",
         ["OpenItem:open"] = "Open",
         ["OpenItem:resume"] = "Resume session",
         ["PauseService"] = "Pause service",
@@ -185,6 +191,7 @@ internal static partial class Labels
         ["ResumeService"] = "Resume service",
         ["StartSession"] = "Start agent",
         ["RemoveSessionWorktree"] = "Remove agent worktree",
+        ["ReviveSession"] = "Bring back a lost agent",
         ["CreateWorktree"] = "Create worktree",
         ["RemoveWorktree"] = "Remove worktree",
         ["SweepWorktrees"] = "Sweep merged worktrees",
@@ -200,7 +207,7 @@ internal static partial class Labels
         ["ReviewContextMap:rename"] = "Rename map entry",
         ["ReviewContextMap:repoint"] = "Repoint map entry",
         ["ReviewContextMap:undo"] = "Undo map review",
-        ["RevokeRecipe"] = "Revoke recipe",
+        ["ReadPullRequests"] = "Read a repo's pull requests",
         ["RunDoctor"] = "Run doctor",
         ["RunService"] = "Run now",
         ["StartInstance"] = "Start workflow",
@@ -210,6 +217,12 @@ internal static partial class Labels
         ["SyncSources"] = "Sync context sources",
         ["AttachArtifact"] = "Attach artifact",
         ["ValidateProfile"] = "Validate profile",
+        ["ApproveMission"] = "Approve mission",
+        ["SetMissionMerge"] = "Set who merges",
+        ["PauseMission"] = "Pause mission",
+        ["ResumeMission"] = "Resume mission",
+        ["CancelMission"] = "Cancel mission",
+        ["RetryMissionStage"] = "Retry mission stage",
     }.Concat(WakeActions()).ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>The Health page's catalog section.</summary>
@@ -253,23 +266,6 @@ internal static partial class Labels
 
         return words.ToString().Trim();
     }
-
-    /// <summary>What Decide's line says while the command catalog has not been read.</summary>
-    internal const string CheckingCatalog = "Checking what can run";
-
-    /// <summary>What Decide's line says when the catalog is read but lists no Decide and the decision serves no command.</summary>
-    internal const string DecideUnlisted = "Decide is not in the command catalog";
-
-    /// <summary>The name of the Copy button under a decision's Decide line.</summary>
-    /// <param name="decisionId">The decision.</param>
-    /// <returns>The words.</returns>
-    internal static string CopyDecide(string decisionId) => Copy + ": Decide " + decisionId;
-
-    /// <summary>The accessible name of a decision's Decide line: the decision, then the line.</summary>
-    /// <param name="decisionId">The decision.</param>
-    /// <param name="line">The line.</param>
-    /// <returns>The words.</returns>
-    internal static string DecideLineName(string decisionId, string line) => decisionId + ": " + line;
 
     /// <summary>A spec'd phase that has not shipped: "arrives in U8b".</summary>
     /// <param name="phase">The phase.</param>

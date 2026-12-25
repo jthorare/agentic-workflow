@@ -20,7 +20,7 @@ internal sealed partial class TmuxTerminalPaneSource
                 return SindriErrors.InvalidInput.With("A size is 20 to 400 columns and 5 to 200 rows");
             }
 
-            if (target.Foreign)   // only how Sindri draws changes; a foreign window is never resized
+            if (!Resizable)   // only how Sindri draws changes; a foreign window is never resized
             {
                 return Unit.Value;
             }
@@ -72,7 +72,7 @@ internal sealed partial class TmuxTerminalPaneSource
 
                 if (free)
                 {
-                    _ = await Call(["set-option", "-w", "-t", target.Session, "window-size", "latest"], stdin: null, CancellationToken.None).ConfigureAwait(false);
+                    _ = await Typed(["set-option", "-w", "-t", target.Session, "window-size", "latest"], stdin: null, CancellationToken.None).ConfigureAwait(false);
                 }
             }
             finally

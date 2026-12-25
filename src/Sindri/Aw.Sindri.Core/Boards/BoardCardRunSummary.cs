@@ -19,13 +19,29 @@ public sealed record BoardCardRunSummary(
     DateTimeOffset StartedAt = default,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? EndedAt = null)
 {
+    /// <summary>How the run says it ended, or null when it has no 'run_outcome' step that ran.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public RunOutcome? Outcome { get; init; }
+
     /// <summary>The redacted question when the run's live skill session is waiting on the owner, or null.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? WaitingQuestion { get; init; }
 
+    /// <summary>True when the run waits on a person: an open question, or its session sits at its prompt, with or without words. A screen reads it from the card's status.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AsksOwner { get; init; }
+
+    /// <summary>True while every step the run is at only waits on a clock or on a pull request, so nothing works. The card's status says Waiting; no screen reads it.</summary>
+    [JsonIgnore]
+    public bool Parked { get; init; }
+
     /// <summary>True for a failed run of a card in a finished column that started before the card got there; a failure Done itself started stays false.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool BeforeDone { get; init; }
+
+    /// <summary>True for a run that did not do the work and started before the card came to the column it is in now.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool MovedSince { get; init; }
 
     /// <summary>The lock the live session's test run is queued for, or null when nothing is queued.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

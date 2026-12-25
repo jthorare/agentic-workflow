@@ -26,6 +26,30 @@ public interface IRecordStore
     /// <returns>The record, or null when the store has none (a tombstone is returned, with 'RemovedAt' set).</returns>
     public ValueTask<Result<StoredRecord?>> Get(RecordKey key, CancellationToken cancellationToken);
 
+    /// <summary>Reads the records of many keys at once, without their links; a store that can, does it in one query.</summary>
+    /// <param name="keys">The keys.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The records the store has, a tombstone among them, in no set order; a key with none is left out.</returns>
+    public async ValueTask<Result<IReadOnlyList<StoredRecord>>> GetMany(IReadOnlyList<RecordKey> keys, CancellationToken cancellationToken)
+    {
+        var records = new List<StoredRecord>(keys.Count);
+        foreach (var key in keys.Distinct())
+        {
+            var read = await Get(key, cancellationToken).ConfigureAwait(false);
+            if (read.IsError)
+            {
+                return read.Error;
+            }
+
+            if (read.Value is { } record)
+            {
+                records.Add(record with { Links = [] });
+            }
+        }
+
+        return records;
+    }
+
     /// <summary>Reads a record's chunks.</summary>
     /// <param name="key">The record.</param>
     /// <param name="cancellationToken">Cancels the read.</param>

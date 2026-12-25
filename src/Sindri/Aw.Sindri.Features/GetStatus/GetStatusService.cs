@@ -2,7 +2,6 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
-using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Health;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
@@ -85,13 +84,8 @@ internal sealed class GetStatusService(HeldLease held, ProfileReads profiles, IL
 
     private async ValueTask<IReadOnlyList<ServiceStatus>> Services(LoadedProfile? approved, CancellationToken cancellationToken)
     {
-        var services = new List<ServiceStatus>();
-        foreach (var schedule in side?.Live?.Schedules ?? healthRows.Scheduled(approved))   // what the scheduler runs, built-ins too, so the count agrees with the services list (#3623)
-        {
-            var last = await ledger.Latest(EventTypes.ServiceRun(schedule.Name), cancellationToken).ConfigureAwait(false);
-            services.Add(new ServiceStatus(schedule.Name, schedule.Cadence.ToString(), last.IsSuccess ? last.Value?.Envelope.OccurredAt : null));
-        }
-
-        return services;
+        var lastRuns = await healthRows.LastRuns(cancellationToken).ConfigureAwait(false);
+        var schedules = side?.Live?.Schedules ?? healthRows.Scheduled(approved);   // what the scheduler runs, built-ins too, so the count agrees with the services list (#3623)
+        return [.. schedules.Select(s => new ServiceStatus(s.Name, s.Cadence.ToString(), lastRuns.GetValueOrDefault(s.Name)))];
     }
 }

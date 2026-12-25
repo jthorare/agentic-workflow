@@ -273,6 +273,21 @@ public sealed class LaunchesProjectionTests
         Assert.Null((await _v.Views.Get<LaunchRow>(ViewNames.Launches, A.FirstLaunchId.Value, ct)).Value);
     }
 
+    // why: an event recorded before the field has no 'loopItem', and a launch outside a loop writes none
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public async Task A_launch_replays_with_or_without_its_loop_item(int loopItem)
+    {
+        await _v.Item(_repo);
+        await _v.Request();
+
+        await _v.Start(run: "nightly@3:12", node: "draft", loopItem: loopItem);
+
+        var row = (await _v.Views.Get<LaunchRow>(ViewNames.Launches, A.FirstLaunchId.Value, Token)).Value;
+        Assert.Equal(loopItem, row!.Step!.LoopItem);
+    }
+
     [Fact]
     public async Task Launches_projection_survives_rebuild_with_session_reported_id()
     {

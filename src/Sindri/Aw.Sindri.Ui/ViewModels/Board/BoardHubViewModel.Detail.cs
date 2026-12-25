@@ -32,6 +32,7 @@ internal sealed partial class BoardHubViewModel
 
             Set(ref field, value);
             Changed(nameof(HasSelectedCard), nameof(HasDetailChat), nameof(ShowDetailChat), nameof(ShowDetailProperties), nameof(DetailChatStatusText), nameof(HasDetailChatStatus));
+            FollowDecision();
         }
     }
 
@@ -78,6 +79,7 @@ internal sealed partial class BoardHubViewModel
             TerminalState.TakenOver => "Terminal opened in another view.",
             TerminalState.CantAttach => "Live terminal stream unavailable — use Open in Rex to attach.",
             TerminalState.Gone => "Terminal session ended or gone.",
+            TerminalState.CantTell => "Sindri can't tell yet. Trying again…",
             TerminalState.Ended => "Agent exited; terminal session ended.",
             _ => string.Empty,
         };
@@ -165,6 +167,7 @@ internal sealed partial class BoardHubViewModel
         SelectedCard?.IsSelected = true;
         SyncDetailChat(card);
         ClearIssueDraft();
+        ClearPrDraft();
         _ = LoadReplies(CancellationToken.None);
     }
 
@@ -235,9 +238,9 @@ internal sealed partial class BoardHubViewModel
         PeekTerminal.CloseRequested += (_, _) => ClosePeek();
         PeekTerminal.SocketRequested += (_, _) =>
         {
-            if (PeekCard is { } card)
+            if (PeekCard is not null)
             {
-                StartPeekSession(card);
+                DialPeek();
             }
         };
         PeekTerminal.PropertyChanged += (_, _) => Changed(nameof(PeekStatusText), nameof(HasPeekStatus));
@@ -248,26 +251,6 @@ internal sealed partial class BoardHubViewModel
         _peekSession is { } session
             ? session.ScrollWheel(lines, col, row, CancellationToken.None)
             : Task.FromResult(false);
-
-    private void StartPeekSession(BoardCardViewModel card)
-    {
-        StopPeekSession();
-        if (_connector is null || _url is not { } api || string.IsNullOrWhiteSpace(card.PrimarySessionId))
-        {
-            return;
-        }
-
-        var (provider, sessionId) = SplitSessionRef(card.PrimarySessionId);
-
-#pragma warning disable CA2000 // StopPeekSession cancels and disposes _peekSessionEnds
-        var ends = new CancellationTokenSource();
-#pragma warning restore CA2000
-        _peekSessionEnds = ends;
-        var key = card.PrimarySessionId;
-        var session = new TerminalSession(_connector, PeekTerminal, grid => DrawLive(key, grid, DrawPeekFrame));
-        _peekSession = session;
-        _ = TerminalSocketOps.Pump(session, new TerminalOpen(api, provider, sessionId, PeekDefaultCols, PeekDefaultRows), ends.Token, () => ClearPeekSession(session));
-    }
 
     private void ClearPeekSession(TerminalSession session)
     {
@@ -283,17 +266,5 @@ internal sealed partial class BoardHubViewModel
         _peekSessionEnds?.Cancel();
         _peekSessionEnds?.Dispose();
         _peekSessionEnds = null;
-    }
-
-    /// <summary>Handles Escape on the board: closes Peek, Detail Panel, Settings Panel, or inline add forms.</summary>
-    /// <returns>True when Escape closed something on the board.</returns>
-    internal bool HandleEscape()
-    {
-        if (HasPeek) { ClosePeek(); return true; }
-        if (HasSelectedCard) { CloseDetail(); return true; }
-        if (IsSettingsOpen) { CloseSettings(); return true; }
-        if (IsAddingBoard) { CancelAddBoard(); return true; }
-        if (Columns.FirstOrDefault(static c => c.IsAddingCard) is { } adding) { adding.CancelAddCard(); return true; }
-        return false;
     }
 }

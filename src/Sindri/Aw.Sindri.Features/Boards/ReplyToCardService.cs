@@ -15,7 +15,7 @@ namespace Aw.Sindri.Features.Boards;
 /// One reply from a card, sent at most once: the id and destination are reserved in the ledger, the reply goes out, and only then is it recorded as replied.
 /// A send that cannot be proven keeps its reservation and shows as uncertain; a repeat of the id never sends again.
 /// </summary>
-internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets targets, CardReplySender sender, CardReplyRecords records, ICallerContextAccessor callers)
+internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets targets, CardReplySender sender, CardReplyRecords records, ICallerContextAccessor callers, ICardWakes wakes, CardReplyQueue queue)
     : IService<ReplyToCardRequest, ReplyToCardResponse>
 {
     private const int TextMax = 4000;
@@ -48,7 +48,38 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
 
         return saved.Value is { } earlier
             ? Replay(earlier, fingerprint, caller.Actor)
-            : await Send(request, new NewReply(card.Value, reply, caller.Actor, fingerprint), cancellationToken).ConfigureAwait(false);
+            : await QueuedOrSend(request, new NewReply(card.Value, reply, caller.Actor, fingerprint), cancellationToken).ConfigureAwait(false);
+    }
+
+    // The same id sent again while its message is in the card's queue (#6386): the answer of the first time, and nothing twice.
+    private async ValueTask<Result<ReplyToCardResponse>> QueuedOrSend(ReplyToCardRequest request, NewReply reply, CancellationToken cancellationToken)
+    {
+        var found = await wakes.Find(request.Reply, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
+        {
+            return found.Error;
+        }
+
+        return found.Value is { } wake ? Queued(wake, reply) : await Send(request, reply, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static Result<ReplyToCardResponse> Queued(CardWake wake, NewReply reply)
+    {
+        if (wake.Card != reply.Card || !string.Equals(wake.Hash, reply.Fingerprint, StringComparison.Ordinal))
+        {
+            return SindriErrors.WakeRequestIdReused.With("That reply id was used for another message (fix: send it under a new id)");
+        }
+
+        return wake.State switch
+        {
+            CardWakeState.Delivered => new ReplyToCardResponse(reply.Reply, "delivered"),
+            CardWakeState.Uncertain => new ReplyToCardResponse(reply.Reply, "uncertain"),
+            CardWakeState.Released => SindriErrors.InvalidInput.With("This reply was released without proof of delivery; send it again with a new id."),
+            CardWakeState.Cancelled => new ReplyToCardResponse(reply.Reply, "cancelled"),
+            // Without 'accepts' too: the message stays queued, and a refusal would read as "never left" (#6386).
+            CardWakeState.Waiting or CardWakeState.Dispatched => new ReplyToCardResponse(reply.Reply, "queued", CardWakeSentences.Waiting),
+            _ => throw new System.Diagnostics.UnreachableException(),
+        };
     }
 
     private static bool Sendable(ReplyToCardRequest request) =>
@@ -68,21 +99,51 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
             return SindriErrors.CardNotFound.With($"No card {fresh.Card.Value}");
         }
 
-        var target = await Target(detail, request, cancellationToken).ConfigureAwait(false);
+        var target = await Target(detail, request, CardSessionLinks.ByService(fresh.Caller), cancellationToken).ConfigureAwait(false);
         if (target.IsError)
         {
-            return target.Error;
+            return await Stopped(detail, request, fresh, target.Error, cancellationToken).ConfigureAwait(false);
         }
 
-        var intent = new BoardCardReplyRequested(fresh.Card, fresh.Reply, fresh.Caller, target.Value.Launch, target.Value.Route, target.Value.Canonical,
+        return await QueueOrDeliver(detail, target.Value, request, (fresh, head.Value), cancellationToken).ConfigureAwait(false);
+    }
+
+    // nothing runs: the reply waits when the sender saw that it can, and else the refusal stands
+    private async ValueTask<Result<ReplyToCardResponse>> Stopped(BoardCardDetail detail, ReplyToCardRequest request, NewReply fresh, Error refusal, CancellationToken cancellationToken)
+    {
+        var stopped = await targets.Waitable(detail, cancellationToken).ConfigureAwait(false);
+        if (stopped.IsError || stopped.Value is not { } at)
+        {
+            return stopped.IsError ? stopped.Error : refusal;
+        }
+
+        var waits = await queue.ForStopped(detail, new CardReplyAsk(at.Launch, request, fresh.Caller, fresh.Fingerprint), at.Token, cancellationToken).ConfigureAwait(false);
+        return waits.IsError ? waits.Error : waits.Value is { } answer ? answer : refusal;
+    }
+
+    // a reply to a terminal may wait for the end of the agent's turn; else it goes now
+    private async ValueTask<Result<ReplyToCardResponse>> QueueOrDeliver(BoardCardDetail detail, CardReplyTarget target, ReplyToCardRequest request, (NewReply Reply, long Head) at,
+        CancellationToken cancellationToken)
+    {
+        var (fresh, head) = at;
+        var later = target.Terminal is { } launch
+            ? await queue.Keep(detail, new CardReplyAsk(launch, request, fresh.Caller, fresh.Fingerprint), cancellationToken).ConfigureAwait(false)
+            : Results.Success(new CardReplyQueued(Answer: null, Note: null));
+        if (later.IsError || later.Value.Answer is not null)
+        {
+            return later.IsError ? later.Error : later.Value.Answer!;   // why: the branch is taken only with an error or an answer
+        }
+
+        var intent = new BoardCardReplyRequested(fresh.Card, fresh.Reply, fresh.Caller, target.Launch, target.Route, target.Canonical,
             fresh.Fingerprint, request.ExpectedVersion, request.ExpectedTarget);
-        return await Deliver(intent, target.Value, request.Text, head.Value, cancellationToken).ConfigureAwait(false);
+        var sent = await Deliver(intent, target, request.Text, head, cancellationToken).ConfigureAwait(false);
+        return later.Value.Note is not { } note || sent.IsError ? sent : sent.Value with { Note = note };
     }
 
     // where the reply goes now, when it is still where the sender saw and takes this text
-    private async ValueTask<Result<CardReplyTarget>> Target(BoardCardDetail detail, ReplyToCardRequest request, CancellationToken cancellationToken)
+    private async ValueTask<Result<CardReplyTarget>> Target(BoardCardDetail detail, ReplyToCardRequest request, bool automatic, CancellationToken cancellationToken)
     {
-        var target = await targets.Resolve(detail, cancellationToken).ConfigureAwait(false);
+        var target = await targets.Resolve(detail, automatic, cancellationToken).ConfigureAwait(false);
         if (target.IsError)
         {
             return target.Error;
@@ -108,8 +169,8 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
         return saved.Outcome switch
         {
             EventTypes.BoardCardReplied => new ReplyToCardResponse(saved.Request.ReplyId, saved.Unconfirmed ? "sent" : "delivered"),
-            EventTypes.BoardCardReplyRejected => SindriErrors.InvalidInput.With($"{saved.Code}: this reply was refused; send it again with a new id"),
-            EventTypes.BoardCardReplyReconciled => SindriErrors.InvalidInput.With("This reply was released without proof of delivery; send it again with a new id."),
+            EventTypes.BoardCardReplyRejected => SindriErrors.ReplyNeedsNewId.With($"{saved.Code}: this reply was refused; send it again with a new id"),
+            EventTypes.BoardCardReplyReconciled => SindriErrors.ReplyNeedsNewId.With("This reply was released without proof of delivery; send it again with a new id."),
             _ => new ReplyToCardResponse(saved.Request.ReplyId, "uncertain"),
         };
     }

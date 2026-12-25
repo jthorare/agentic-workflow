@@ -22,6 +22,24 @@ public abstract partial class RecordStoreContract<TStore>
     /// <returns>The store.</returns>
     protected abstract TStore Create();
 
+    /// <summary>Many keys read at once give the stored records without their links, a tombstone among them, and leave out a key with none.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task Many_keys_read_back_at_once()
+    {
+        var store = Create();
+        var (one, two) = (RecordSamples.Record("linear:issue/1") with { Links = [new RecordLink("linear:user/u1", RecordLinkKind.Relates, Title: null)] }, RecordSamples.Record("linear:issue/2"));
+        _ = ContractCheck.Ok(_owner, await store.Commit(RecordSamples.Batch(RecordSamples.Linear, 1, RecordSamples.Write(one, "a"), RecordSamples.Write(two, "b")), CancellationToken.None));
+        _ = ContractCheck.Ok(_owner, await store.Commit(RecordSamples.Batch(RecordSamples.Linear, 2) with { Removed = [two.Key] }, CancellationToken.None));
+
+        var read = ContractCheck.Ok(_owner, await store.GetMany([two.Key, one.Key, RecordKey.From("linear:issue/9"), one.Key], CancellationToken.None));
+
+        var told = read.OrderBy(static r => r.Key.Value, StringComparer.Ordinal).Select(static r => (r.Key, r.RemovedAt is null)).ToList();
+        ContractCheck.That(_owner, read.Any(r => string.Equals(r.Title, one.Title, StringComparison.Ordinal)), "a stored record comes back with its title");
+        ContractCheck.That(_owner, told.SequenceEqual([(one.Key, true), (two.Key, false)]), "each stored key comes back once, the removed one as a tombstone");
+        ContractCheck.That(_owner, read.All(static r => r.Links.Count == 0), "no links are read: that would be one more query per record");
+    }
+
     /// <summary>A committed page reads back: the record, its chunks in order, and the position.</summary>
     /// <returns>A task.</returns>
     [Fact]

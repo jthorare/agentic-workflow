@@ -2,7 +2,7 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 
 internal sealed partial class GitWorktrees
 {
-    /// <summary>The entries of 'git worktree list --porcelain': blocks of 'worktree', 'HEAD' and 'branch' (or 'detached') and 'locked' lines separated by blank lines.</summary>
+    /// <summary>The entries of 'git worktree list --porcelain': blocks of 'worktree', 'HEAD' and 'branch' (or 'detached'), 'locked' and 'prunable' lines separated by blank lines.</summary>
     internal static List<Listed> Parse(string porcelain)
     {
         var entries = new List<Listed>();
@@ -31,13 +31,13 @@ internal sealed partial class GitWorktrees
 
             if (path is not null)
             {
-                entries.Add(new Listed(path, head ?? string.Empty, branch, locked));
+                entries.Add(new Listed(path, head ?? string.Empty, branch, locked, block.Contains("\nprunable", StringComparison.Ordinal)));
             }
         }
 
         return entries;
     }
 
-    /// <summary>One entry; Locked is git's reason, empty when it has none, null for a tree that is not locked.</summary>
-    internal sealed record Listed(string Path, string Head, string? Branch, string? Locked);
+    /// <summary>One entry; Locked is git's reason, empty when it has none, null for a tree that is not locked. Prunable: git would drop the entry, as its folder is gone.</summary>
+    internal sealed record Listed(string Path, string Head, string? Branch, string? Locked, bool Prunable);
 }

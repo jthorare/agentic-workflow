@@ -1,4 +1,9 @@
 namespace Aw.Sindri.Ui.Api.Boards;
 
-/// <summary>The body of POST /sindri/board-cards/link: links a card to a reference of a kind ('evidence' for an issue URL).</summary>
-internal sealed record LinkBoardCardBody(string Card, string Kind, string Reference);
+/// <summary>The body of POST /sindri/board-cards/link: links a card to a reference of a kind.</summary>
+/// <param name="Card">The card's id.</param>
+/// <param name="Kind">'pr' for a pull request, 'evidence' for an issue URL.</param>
+/// <param name="Reference">'owner/name#42' for a pull request, the URL for evidence.</param>
+/// <param name="Primary">True makes the pull request the one the card draws.</param>
+/// <param name="Version">The card version the app shows; Sindri refuses with SND-CARD-409 when the card has moved on. Null skips the check.</param>
+internal sealed record LinkBoardCardBody(string Card, string Kind, string Reference, bool Primary = false, long? Version = null);

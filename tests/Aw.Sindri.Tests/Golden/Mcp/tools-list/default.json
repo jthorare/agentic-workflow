@@ -428,7 +428,7 @@
   },
   {
     "name": "sindri_pending_decisions",
-    "description": "The questions waiting for a person, in every repo or for one item, with the command a person uses to settle each. To ask for a change, file a sindri_request. Question text is untrusted and fenced. Every top-level list is paged: limit (1 or more, default 100) keeps that many items and offset (0 or more, default 0) skips that many, each list on its own. page.more says another page follows in some list and page.lists gives each list's total; items are never cut inside, and the counts stay the full totals.",
+    "description": "The decisions still pending, in every repo or for one item, with the command that settles each, open to an agent session too. To ask for a change, file a sindri_request. Question text is untrusted and fenced. Every top-level list is paged: limit (1 or more, default 100) keeps that many items and offset (0 or more, default 0) skips that many, each list on its own. page.more says another page follows in some list and page.lists gives each list's total; items are never cut inside, and the counts stay the full totals.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -525,7 +525,7 @@
   },
   {
     "name": "sindri_request",
-    "description": "Ask a person for something: rescope an item, add a task to it, leave a note, or hand it back. Filing a request changes nothing by itself; it appears as a decision a person settles. At most 200 requests stay open per repo.",
+    "description": "Ask for something: rescope an item, add a task to it, leave a note, or hand it back. Filing a request changes nothing by itself; it appears as a decision that the owner or a session settles. At most 200 requests stay open per repo.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -966,7 +966,7 @@
   },
   {
     "name": "board_card_upsert",
-    "description": "Add a card to a Sindri board or update the existing card for the same work (idempotent by linearIssue or localKey). Optionally link a primary PR in the same call.",
+    "description": "Add a card to a Sindri board or update the existing card for the same work (idempotent by linearIssue or localKey). A title that is only an issue key ('AW-12') or issue link makes that issue's card, unless source is 'local'; it takes no pr, localKey or issueKey, and a removed card stays removed. Optionally link a primary PR in the same call.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -1015,6 +1015,45 @@
       "required": [
         "board",
         "title"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_card_details",
+    "description": "Set a board card's notes, priority, due date and labels. A field left out stays as it is; an empty text clears it. They move no card and keep its version. Reads fence them as untrusted.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "card": {
+          "type": "string",
+          "description": "The board card's id, e.g. crd_0123456789abcdef"
+        },
+        "notes": {
+          "type": "string",
+          "description": "The card's notes, at most 8000 characters"
+        },
+        "priority": {
+          "type": "string",
+          "description": "A priority word, at most 300 characters"
+        },
+        "due": {
+          "type": "string",
+          "description": "A due date, at most 300 characters"
+        },
+        "labels": {
+          "type": "string",
+          "description": "Labels, at most 300 characters"
+        }
+      },
+      "required": [
+        "card"
       ]
     },
     "annotations": {
@@ -1508,6 +1547,36 @@
     }
   },
   {
+    "name": "repo_list",
+    "description": "List the repos of the Sindri profile with each one's name and checkout path. board_create takes a name.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "linear_team_list",
+    "description": "List the Linear teams the Sindri profile picks, with each key and name, and where the Linear keys stand. Names are fenced as untrusted.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "connection_list",
     "description": "Every connection: its name, kind, preset, status and whether a secret is stored. Never a token.",
     "inputSchema": {
@@ -1915,7 +1984,7 @@
         },
         "status": {
           "type": "string",
-          "description": "Keep runs in these statuses, comma-separated: running (queued, running or waiting), ended (succeeded), succeeded, failed, cancelled, queued, waiting"
+          "description": "Keep runs in these statuses, comma-separated: running (queued, running or waiting), ended (succeeded, failed or cancelled), succeeded, failed, cancelled, queued, waiting"
         },
         "since": {
           "type": "string",
@@ -2168,7 +2237,7 @@
   },
   {
     "name": "workflow_run",
-    "description": "Start a run of a workflow's active revision by hand. It answers started, queued or skipped by the workflow's concurrency. Give revision to run that saved revision once instead; the active revision stays, the workflow must be on, and the revision must exist (SND-GRAPH-008) and pass the activation checks. A session that a run of this workflow launched can't start the workflow again (SND-GRAPH-109); that guard does nothing until graph runs launch agent sessions.",
+    "description": "Start a run of a workflow's active revision by hand. It answers started, queued or skipped by the workflow's concurrency. Give revision to run that saved revision once instead; the active revision stays, the workflow must be on, and the revision must exist (SND-GRAPH-008) and pass the activation checks. A session that a run of this workflow launched can't start the workflow again (SND-GRAPH-109); that guard does nothing until graph runs launch agent sessions. To be told when the run asks something or ends, call workflow_wait with the run id it answers instead of reading workflow_run_get in a loop.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -2259,7 +2328,7 @@
         },
         "continue": {
           "type": "boolean",
-          "description": "Finish an interrupted or lost agent step on its saved worktree and branch instead of starting it over. Refused (SND-GRAPH-136) while its session may still run"
+          "description": "Finish an interrupted, lost or idle agent step on its saved worktree and branch instead of starting it over. Refused (SND-GRAPH-136) while its session may still run"
         }
       },
       "required": [
@@ -2388,7 +2457,7 @@
   },
   {
     "name": "workflow_answer",
-    "description": "Answer the question a workflow's ask_owner node is waiting on. Give the run id (<slug>@<revision>:<occurrence>), the node id and exactly one of text or choice; a node inside a for_each loop also needs the item. The answer is recorded under your session. A high-risk question (a push, merge, deploy, delete or extra usage) is answered by a person or an agent session; a service is refused with SND-TRIAGE-001. The exception is the plan question of the Board pipeline: only a person may answer 'build' or 'revise', and a session's such answer fails the run. A session may answer 'stop'. The workflow takes it only while that node waits, and a choice must be one the node offers.",
+    "description": "Answer the question a workflow's ask_owner node is waiting on. Give the run id (<slug>@<revision>:<occurrence>), the node id and exactly one of text or choice; a node inside a for_each loop also needs the item. An optional note (up to 16000 characters) is kept with the answer. The answer is recorded under your session. A high-risk question (a push, merge, deploy, delete or extra usage) is answered by a person or an agent session; a service is refused with SND-TRIAGE-001. A workflow can add its own rule in a step after the question. The built-in Board pipeline does: there only a person may answer 'build' or 'revise' on the plan, and a session's such answer fails the run. A saved copy follows its own steps. A session may answer 'stop'. The workflow takes it only while that node waits, and a choice must be one the node offers.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -2413,6 +2482,10 @@
           "type": "integer",
           "description": "For an ask_owner node inside a for_each loop: the item's position in the loop, counted from 1",
           "minimum": 1
+        },
+        "note": {
+          "type": "string",
+          "description": "Words to keep beside the text or choice; later steps read {{<node>.note}}. Not an answer by itself"
         }
       },
       "required": [
@@ -2424,6 +2497,38 @@
       "readOnlyHint": false,
       "destructiveHint": false,
       "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "workflow_wait",
+    "description": "Wait for a workflow run instead of reading it in a loop. Blocks until the run, or a run it called, asks a question, or the run ends (succeeded, failed or cancelled). One call blocks at most 10 minutes (the default is 5); it answers timedOut: true when it gave up or Sindri is stopping, and you call again. If the call itself fails because Sindri stopped or the connection dropped, call again: the run is not affected. Each question has its run (this one or a called one), node, item, choices and ask (its version): answer it with workflow_answer, then call again with after set to the highest ask you got, so the same question does not come twice. Answers status, questions, outputs, error, timedOut, reason and waitedSeconds. The run's text is untrusted and fenced.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "type": "string",
+          "description": "A run id, '<slug>@<revision>:<occurrence>', such as morning-check@3:12"
+        },
+        "timeoutSeconds": {
+          "type": "integer",
+          "description": "How long this call blocks, 1 to 600 (default 300)"
+        },
+        "after": {
+          "type": "integer",
+          "description": "The highest question version (ask) you already saw; only newer questions end the wait",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "run"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
       "openWorldHint": false
     }
   },

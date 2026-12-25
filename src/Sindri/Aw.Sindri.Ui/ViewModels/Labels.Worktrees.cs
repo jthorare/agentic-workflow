@@ -214,5 +214,5 @@ internal static partial class Labels
     /// <summary>The banner when a sweep kept worktrees that turned dirty.</summary>
     /// <param name="kept">Each kept worktree in words.</param>
     /// <returns>The words.</returns>
-    internal static string WorktreeSweepKeptDirty(IEnumerable<string> kept) => "Left as they are: these worktrees have uncommitted, untracked or unpushed work. " + string.Join("; ", kept);
+    internal static string WorktreeSweepKeptDirty(IEnumerable<string> kept) => "Left as they are: these worktrees have uncommitted, untracked, ignored or unpushed work. " + string.Join("; ", kept);
 }

@@ -26,8 +26,17 @@ public sealed record RepoHealth(string Repo, string State, int? EmbeddingsPercen
     /// <summary>True when the repo's checkout is off its default branch and no default-branch commit exists to build from, so no tick can rebuild it and the status says so instead of promising one (#5614). Set by <see cref="Of(RepoStatus, IndexRepoHead?, IReadOnlyList{JobRow}, IReadOnlyList{JobRow}, DateTimeOffset)"/>; internal, so it isn't in the API answer.</summary>
     internal bool OffDefaultNoTip { get; init; }
 
+    /// <summary>Behind only because its build waits for a quiet main (#6417): no problem.</summary>
+    internal bool BehindExpected { get; init; }
+
     /// <summary>True when code-index-main-move is paused and this repo has no build coming (no index, behind main or in backoff): the card says so and names the resume, as doctor does (#3561). Set by <see cref="Unqueued"/>.</summary>
     public bool Paused { get; init; }
+
+    /// <summary>The waiting words of a queued repo whose build a restart interrupted (#6322).</summary>
+    internal const string InterruptedWords = "a restart interrupted the build; it starts again on code-index-main-move's next tick";
+
+    /// <summary>True when a restart interrupted the newest build and that is no failure, so the next tick starts it again (#6322).</summary>
+    internal bool Interrupted { get; init; }
 
     // The states that wait on a build; paused, none comes.
     private static readonly string[] _noBuildComing = ["queued", "missing", "stale"];
@@ -67,7 +76,7 @@ public sealed record RepoHealth(string Repo, string State, int? EmbeddingsPercen
         ArgumentNullException.ThrowIfNull(ended);
         var percent = Percent(status.Layers.FirstOrDefault(static l => l.Layer == LayerName.Embeddings)?.Detail);
         var (state, waiting) = Overlay(status, live, running, ended, now);
-        return new RepoHealth(status.Repo.Value, state, percent, waiting) { _beneathWaiting = waiting is null ? null : BeneathWaiting(status, live), OffDefaultNoTip = live is { Head: not null, OnDefaultBranch: false, DefaultTip: null } };
+        return new RepoHealth(status.Repo.Value, state, percent, waiting) { _beneathWaiting = waiting is null ? null : BeneathWaiting(status, live), OffDefaultNoTip = live is { Head: not null, OnDefaultBranch: false, DefaultTip: null }, Interrupted = state != "building" && IndexBuildTries.RestartInterrupted(ended) };
     }
 
     /// <summary>The health read again against code-index-main-move: a paused service starts no build and no retry, so 'queued' is missing, 'waiting' is what the repo is beneath it, and <see cref="Paused"/> is set for a repo that waits on a build (#3399, #3561).</summary>
@@ -140,7 +149,7 @@ public sealed record RepoHealth(string Repo, string State, int? EmbeddingsPercen
     private static bool FirstBuildComes(IndexRepoHead? live) => live is { Head: not null } && (live.OnDefaultBranch || live.DefaultTip is not null);
 
     private static string? WaitingWords(IReadOnlyList<JobRow> builds, DateTimeOffset now) =>
-        IndexBuildWords.Waiting([.. builds.Where(static j => j.EndedAt is not null).OrderByDescending(static j => j.EndedAt)], now);
+        IndexBuildWords.Waiting(IndexBuildTries.Of(builds), now);
 
     // The embeddings layer's detail is 'N of M embedded' (spec §5.5): anything else states no count.
     private static int? Percent(string? detail)

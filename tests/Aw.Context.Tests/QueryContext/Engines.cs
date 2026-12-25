@@ -105,7 +105,7 @@ internal static class Engines
                 new Features.GetProjects.GetProjectFactsService(recordStore, new FakeSourceIdentityStore(), (IIndexSync?)indexSync ?? new FakeIndexSync(), new FakeLinearProjectUpdateStore()),
                 new Features.RelinkPinAliases.RelinkPinAliasesService(graphs, intents, recordStore, clock),
                 new Features.ReadLibrary.ContextLibrary(new EmptyLibraryStore()),
-                new Features.ReadIssues.IssueReads(new EmptyLinearIssueStore(), new FakeLinearLookupStore()), new PullRecords(recordStore, openPulls)));
+                new Features.ReadIssues.IssueReads(new EmptyLinearIssueStore(), new FakeSourceIdentityStore(), recordStore, new FakeLinearLookupStore()), new PullRecords(recordStore, openPulls)));
     }
 
     /// <summary>The probe runner over no probe file (the query tests never run probes).</summary>
@@ -147,7 +147,7 @@ internal static class Engines
 
     /// <summary>The build slice over empty fakes (the query tests never build).</summary>
     private static BuildMapService Build(TimeProvider clock, FakeGraphStore store) =>
-        new(new MapInputs(new FakeRepoReader(Repos[0], "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567", new Dictionary<string, string>(StringComparer.Ordinal)), new MapRecordSources(new FakeRecordStore(), new NoCodeSymbolSource())), new FakeClusterSource(), new MapNamers(new FakeLabeler(), new ConceptPass(new DisabledConceptNamer(), new DisabledSymbolVectors(), new FakeConceptHintStore(), store, new Testing.ConceptSynthesis.FakeConceptSynthesisStore()), new SurfacePickPass(new Testing.Surfaces.FakeSurfacePicker(), new Testing.Surfaces.FakeSurfacePickStore(), port: null, clock)), new MapBuildGate(clock), new FakeDefaultBranch(), store, clock);
+        new(new MapInputs(new FakeRepoReader(Repos[0], "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567", new Dictionary<string, string>(StringComparer.Ordinal)), new MapRecordSources(new FakeRecordStore(), new NoCodeSymbolSource()), new FakeScrubberFactory()), new FakeClusterSource(), new MapNamers(new FakeLabeler(), new ConceptPass(new DisabledConceptNamer(), new DisabledSymbolVectors(), new FakeConceptHintStore(), store, new Testing.ConceptSynthesis.FakeConceptSynthesisStore()), new SurfacePickPass(new Testing.Surfaces.FakeSurfacePicker(), new Testing.Surfaces.FakeSurfacePickStore(), port: null, clock)), new MapBuildGate(clock), new FakeDefaultBranch(), store, clock);
 
     internal static IContextEngine Over(params IContextSource[] sources) => Over(new FixedSourceCatalog(sources));
 

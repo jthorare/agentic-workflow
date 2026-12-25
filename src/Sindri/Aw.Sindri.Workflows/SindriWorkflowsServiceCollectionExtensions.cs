@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Forge;
@@ -15,6 +16,7 @@ using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using Results = Aw.Kernel.Results;
 
 namespace Aw.Sindri.Infrastructure.Workflows;
 
@@ -95,7 +97,7 @@ public static class SindriWorkflowsServiceCollectionExtensions
              new CallToolBlock(GraphFence.Toolkits(provider.GetService<IRunningToolkits>() ?? NoToolkits.Instance), GraphFence.ConnectionTools(provider.GetRequiredService<IConnectionToolPort>())),   // 'call_tool' (PR 16b); with no toolkit runtime registered yet it reaches connections only
              .. GraphBlockRegistry.CodeBlocks(provider.GetRequiredService<ICodeRunPort>()),   // 'code' (PR 9c): C# in the sandboxed sindri-code-runner
              .. GraphBlockRegistry.TranscriptBlocks(provider.GetRequiredService<IGraphTranscriptPort>(), provider.GetRequiredService<TimeProvider>()),   // 'transcript_turns' and 'transcript_batch' (issue 3787): read-only, so no fence
-             new BoardCardBlock(provider.GetRequiredService<IViewReader>(), provider.GetRequiredService<ILedgerReader>(), provider.GetRequiredService<IProjectorStatus>()),
+             new BoardCardBlock(provider.GetRequiredService<IViewReader>(), provider.GetRequiredService<ILedgerReader>(), provider.GetRequiredService<IProjectorStatus>(), new ScopedOpenPrIndex((prs, token) => ClosedScoped(provider, prs, token)), provider.GetService<IGitHubIssueBodyReader>(), provider.GetRequiredService<IGraphModelPort>()),   // issue 6181: the card's issue text, fenced as it enters the run
              .. GraphBlockRegistry.BoardWriteBlocks(GraphFence.BoardWrites(provider.GetRequiredService<IBoardWritePort>())),
              .. GraphBlockRegistry.BoardSettleBlocks(GraphFence.BoardSettle(provider.GetRequiredService<IBoardSettlePort>())),   // 'board_settle' (boards REQ-10): a test run records it
              .. GraphBlockRegistry.BoardWakeBlocks(GraphFence.BoardWake(provider.GetRequiredService<IBoardWakePort>())),   // 'board_card_wake' (issue 5979): a test run tells no agent
@@ -120,7 +122,7 @@ public static class SindriWorkflowsServiceCollectionExtensions
         .AddSingleton<AgentTargetResolver>().AddSingleton<AgentLaunchRecorder>().AddSingleton(AgentRuntimeOptions.Default)
         .AddSingleton<AgentLaunchEnded>()
         .AddSingleton(static p => new AgentLaunchStart(p.GetRequiredService<AgentLaunchWaiting>(), p.GetRequiredService<AgentLaunchRecorder>(), p.GetRequiredService<IRunDiff>(), p.GetRequiredService<AgentLaunchEnded>(), p.GetRequiredService<ModelPicker>()))
-        .AddSingleton<AgentNodeReading>().AddSingleton<AgentNodeLaunching>().AddSingleton<AgentSwitchSignals>().AddSingleton<AgentSessionWatch>().AddSingleton<AgentNodeRecovering>().AddSingleton<AgentNodeClosing>().AddSingleton<AgentNodeAsking>()   // PR 7: a 'run_agent' node's runtime
+        .AddSingleton<AgentNodeReading>().AddSingleton<GraphResourceEnsurer>().AddSingleton<AgentNodeLaunching>().AddSingleton<AgentSwitchSignals>().AddSingleton<AgentSessionWatch>().AddSingleton<AgentNodeRecovering>().AddSingleton<AgentNodeClosing>().AddSingleton<ServeDowntime>().AddSingleton<AgentNodeAsking>()   // PR 7: a 'run_agent' node's runtime
         .AddSingleton(static p => new SkillNodeRuntime(
             new SkillNodeLaunching(p.GetRequiredService<AgentNodeReading>(), p.GetRequiredService<AgentNodeLaunching>(), p.GetRequiredService<Core.Graph.IWorkflowStore>(), p.GetService<ISkillBlocks>() ?? NoSkillBlocks.Instance,
                 p.GetRequiredService<IGraphModelPort>(), p.GetRequiredService<AgentLaunchStart>(), p.GetService<IResourceProvisioner>())
@@ -133,6 +135,18 @@ public static class SindriWorkflowsServiceCollectionExtensions
         .AddSingleton<IAgentNodeRuntime, AgentNodeRuntime>().AddSingleton<AgentNodeActivities>()
         .AddSingleton<AgentTimerActivities>()
         .AddSingleton<WorkerActivities>();
+    }
+
+    // with no index registered the answer is "not known"
+    private static async ValueTask<Result<IReadOnlyDictionary<string, ClosedPull>?>> ClosedScoped(IServiceProvider provider, IReadOnlyList<string> prs, CancellationToken cancellationToken)
+    {
+        var scope = provider.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            return scope.ServiceProvider.GetService<IOpenPrIndex>() is { } index
+                ? await index.Closed(prs, cancellationToken).ConfigureAwait(false)
+                : Results.Success<IReadOnlyDictionary<string, ClosedPull>?>(value: null);
+        }
     }
 
     private static async ValueTask FlushScoped(IServiceProvider provider, LaunchId launch, CancellationToken cancellationToken)

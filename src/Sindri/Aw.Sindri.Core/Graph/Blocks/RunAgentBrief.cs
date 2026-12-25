@@ -24,6 +24,7 @@ public static class RunAgentBrief
             config.Prompt,
             "Commit your work on this branch; do not push unless the task says so.",
             "If git rejects a push, keep the commit and report git's reason and the branch.",
+            NoQuestions(config),
         };
         lines.AddRange(config.Outputs.OrderBy(static o => o.Key, StringComparer.Ordinal).Select(static o => $"Output {o.Key} ({Describe(o.Value)}): write it to {OutFolder}/{o.Key}; a string is the file's text, any other type is JSON."));
         lines.Add("Report with: " + Command(address, token, config));
@@ -37,6 +38,11 @@ public static class RunAgentBrief
             .Concat(config.Outputs.Where(static o => o.Value.EndsWith('?')).Select(static o => o.Key).Order(StringComparer.Ordinal));
         return $"sindri workflow complete {address.Run.Value} --run {token.Value} --outcome done" + string.Concat(outputs.Select(static n => $" --output fact:{n}={OutFolder}/{n}"));
     }
+
+    // why: nobody sits at the node's terminal (issue 6647). A node has one outcome, 'done', so the question travels in an output; 'blocked' is the output the board pipeline's nodes declare for it.
+    private static string NoQuestions(RunAgentConfig config) =>
+        "Never ask a question at your terminal: nobody reads it there, and the run waits. When you need an answer to go on, stop, write the question into an output of your report"
+        + (config.Outputs.TryGetValue("blocked", out var type) && type.StartsWith("boolean", StringComparison.Ordinal) ? " and report blocked as true" : string.Empty) + ", then run the report command below.";
 
     private static string Describe(string type) => type.EndsWith('?') ? type[..^1] + ", optional" : type;
 }

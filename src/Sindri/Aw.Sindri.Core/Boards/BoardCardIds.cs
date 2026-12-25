@@ -46,6 +46,15 @@ public static class BoardCardIds
         return new BoardCardSource(BoardCardSource.Local, LocalPrefix + Hex(key));
     }
 
+    /// <summary>The source of the card a person or an agent makes from an issue key: the add box and 'session bind'.</summary>
+    /// <param name="issueKey">The tracker key; its case doesn't count.</param>
+    /// <returns>The local source 'issue:&lt;KEY&gt;'.</returns>
+    public static BoardCardSource OfIssueKey(string issueKey)
+    {
+        ArgumentNullException.ThrowIfNull(issueKey);
+        return Local("issue:" + issueKey.ToUpperInvariant());
+    }
+
     /// <summary>The deterministic card id when the caller gave a valid Linear issue id or non-empty local key (not both), or null otherwise.</summary>
     /// <param name="board">The target board.</param>
     /// <param name="linearIssue">Linear issue UUID or 'linear:issue/&lt;uuid&gt;', or null.</param>

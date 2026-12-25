@@ -27,7 +27,7 @@ public sealed class WriteAttributionTests
     // Write routes ("METHOD /route/template") this check skips, each with the reason: it writes no ledger event, or no golden scenario makes it write one as a launched session.
     private static readonly Dictionary<string, string> _notSwept = new(StringComparer.Ordinal)
     {
-        ["POST /sindri/worktrees/sweep"] = "no golden scenario makes it append an event as a launched session; SweepWorktreesTests covers the person's sweep",
+        ["POST /sindri/worktrees/sweep"] = "no attribution fixture has a merged tree to sweep (git deletes, D13): a session's sweep drops only the trees it made (WorktreeSweepKeepsTests), and 'worktree.released' takes the caller as on a remove",
         ["POST /sindri/triage/{key}/reopen"] = "no golden scenario makes it append an event as a launched session; TriageReopenAndMetaBridgeTests covers the owner's reopen",
         ["POST /sindri/stop"] = "stops the host, so the ledger can't be read after it; its actor is covered by the stop tests",
         ["POST /sindri/sessions"] = "no golden scenario makes it append an event as a launched session; StartSessionTests covers the person's agent.op",
@@ -56,7 +56,19 @@ public sealed class WriteAttributionTests
         ["POST /sindri/proposals/{id}/release"] = "sets proposal.state, released_by and released_at, writing no ledger event",
         ["POST /sindri/workflows/{slug}/test"] = "a Workflows page P0 stub (#3191): refuses SND-GRAPH-119 and writes no event until the test phase builds it",
         ["POST /sindri/workflows/{slug}/pins"] = "a Workflows page P0 stub (#3191): refuses SND-GRAPH-119 and writes no event until the pins phase builds it",
+        ["POST /sindri/missions/{id}/approve"] = "a contract stub (W26): refuses SND-MISSION-020 and writes no event until the mission card builds it",
+        ["PUT /sindri/missions/{id}/merge"] = "a contract stub (W26): refuses SND-MISSION-020 and writes no event until the mission card builds it",
+        ["POST /sindri/missions/{id}/pause"] = "a contract stub (W26): refuses SND-MISSION-020 and writes no event until the mission card builds it",
+        ["POST /sindri/missions/{id}/resume"] = "a contract stub (W26): refuses SND-MISSION-020 and writes no event until the mission card builds it",
+        ["POST /sindri/missions/{id}/cancel"] = "a contract stub (W26): refuses SND-MISSION-020 and writes no event until the mission card builds it",
+        ["POST /sindri/missions/{id}/retry"] = "a contract stub (W26): refuses SND-MISSION-020 and writes no event until the mission card builds it",
+        ["POST /sindri/boards/{board}/merge-permission"] = "a contract stub (work seam B): refuses SND-BOARD-012 and writes no event until W11 builds it",
+        ["POST /sindri/board-cards/merge-permission"] = "a contract stub (work seam B): refuses SND-BOARD-012 and writes no event until W11 builds it",
+        ["POST /sindri/board-cards/merge"] = "a contract stub (work seam B): refuses SND-BOARD-012 and merges nothing until W11 builds it",
+        ["POST /sindri/board-cards/answer"] = "a contract stub (work W9): refuses SND-BOARD-012 and writes no event until W9 builds it",
+        ["POST /sindri/boards/{board}/definition"] = "a contract stub (work seam C): refuses SND-BOARD-012 and writes no event until W3 builds it",
         ["POST /sindri/workflows/validate"] = "checks a stored spec and returns its findings (ValidateWorkflowService): stores nothing and writes no event",
+        ["POST /sindri/notifications"] = "edits the live profile file (notifications.banners) through the profile key writer, like /setup/skip: writes no ledger event",
         ["POST /sindri/agents/wake"] = "issue 6030, contract only: the service refuses with SND-WAKE-099 and writes nothing; the engine PR takes this row out",
         ["POST /sindri/agents/wake/cancel"] = "issue 6030, contract only: the service refuses with SND-WAKE-099 and writes nothing; the engine PR takes this row out",
         ["POST /sindri/setup/skip"] = "edits the live profile file (setup.skipAccounts, setup.skipFirstWorkflow) through the profile key writer, like todos/note/set: writes no ledger event",
@@ -71,6 +83,7 @@ public sealed class WriteAttributionTests
         ["POST /sindri/artifacts/attach"] = "posts a forge comment and writes no ledger event (AttachArtifactService.cs)",
         ["POST /sindri/mate/restart"] = "starts or replaces the Centralized Mate session and forwarder (RestartMateService.cs): writes no ledger event",
         ["POST /sindri/mate/messages"] = "types the owner's message into the Mate's terminal and refuses every agent session (MessageMateService.cs): writes no ledger event of its own",
+        ["POST /sindri/launches/{launchId}/revive"] = "only a person brings a lost agent back: ReviveSessionService refuses every agent session, so none appends an event",
     };
 
     // Write routes that do append events but whose caller is proven another way than a launched session's header; not swept here.
@@ -89,6 +102,7 @@ public sealed class WriteAttributionTests
         ["POST /sindri/toolkits/{name}/pause"] = AuditOnlyReason,
         ["POST /sindri/toolkits/{name}/resume"] = AuditOnlyReason,
         ["POST /sindri/reviews/{owner}/{repo}/{number}/action"] = "a person's or an agent session's (#5765), and the route writes no ledger event",
+        ["POST /sindri/reviews/repos"] = AuditOnlyReason,   // adds a repo to the profile file
         ["POST /sindri/rex/focus"] = "a person's or an agent session's (#5765, OwnerCaller): the click appends 'rex.focus.attempted' as the caller; the owner's is proven by FocusRexSessionSecurityTests",
         ["POST /sindri/boards/{board}/wall"] = "a person's or an agent session's (#5765, OwnerCaller): the sync appends 'rex.wall.synced' as the caller; the owner's is proven by DirectHorizontalRexWallSyncTests",
         ["POST /sindri/boards/{board}/wall/restore"] = "a person's or an agent session's (#5765, OwnerCaller): the restore appends 'rex.wall.synced' (code restored) as the caller; the owner's is proven by RestoreRexWallServiceTests",

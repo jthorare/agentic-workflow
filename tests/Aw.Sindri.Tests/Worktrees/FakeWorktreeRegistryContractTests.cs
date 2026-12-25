@@ -86,6 +86,8 @@ public sealed class FakeWorktreeRegistryContractTests : WorktreeRegistryContract
         public ValueTask<string> StatusSummary(string path, CancellationToken cancellationToken) => ValueTask.FromResult(string.Empty);
 
         public ValueTask<string?> HeadCommit(string path, CancellationToken cancellationToken) => ValueTask.FromResult<string?>(null);
+
+        public ValueTask<IReadOnlyList<string>?> Ignored(string path, CancellationToken cancellationToken) => ValueTask.FromResult<IReadOnlyList<string>?>([]);
     }
 
     private sealed class NoOpPulls : IWorktreePulls

@@ -109,3 +109,25 @@ Aw.Sindri.Features.Boards.GetBoardCardResponse.Agent.get -> Aw.Sindri.Core.Board
 Aw.Sindri.Features.Boards.GetBoardCardResponse.Agent.init -> void
 Aw.Sindri.Features.SweepLostSessions.IdleInputs.BackgroundRunning.get -> bool
 Aw.Sindri.Features.SweepLostSessions.IdleInputs.BackgroundRunning.init -> void
+Aw.Sindri.Features.ReviveSession.ReviveSessionRequest
+Aw.Sindri.Features.ReviveSession.ReviveSessionRequest.<Clone>$() -> Aw.Sindri.Features.ReviveSession.ReviveSessionRequest!
+Aw.Sindri.Features.ReviveSession.ReviveSessionRequest.Equals(Aw.Sindri.Features.ReviveSession.ReviveSessionRequest? other) -> bool
+override Aw.Sindri.Features.ReviveSession.ReviveSessionRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.ReviveSession.ReviveSessionRequest.GetHashCode() -> int
+override Aw.Sindri.Features.ReviveSession.ReviveSessionRequest.ToString() -> string!
+static Aw.Sindri.Features.ReviveSession.ReviveSessionRequest.operator !=(Aw.Sindri.Features.ReviveSession.ReviveSessionRequest? left, Aw.Sindri.Features.ReviveSession.ReviveSessionRequest? right) -> bool
+static Aw.Sindri.Features.ReviveSession.ReviveSessionRequest.operator ==(Aw.Sindri.Features.ReviveSession.ReviveSessionRequest? left, Aw.Sindri.Features.ReviveSession.ReviveSessionRequest? right) -> bool
+Aw.Sindri.Features.ReviveSession.ReviveSessionRequest.ReviveSessionRequest(Aw.Sindri.Core.Launch.LaunchId Launch) -> void
+Aw.Sindri.Features.ReviveSession.ReviveSessionRequest.Deconstruct(out Aw.Sindri.Core.Launch.LaunchId Launch) -> void
+Aw.Sindri.Features.ReviveSession.ReviveSessionRequest.Launch.get -> Aw.Sindri.Core.Launch.LaunchId
+Aw.Sindri.Features.ReviveSession.ReviveSessionRequest.Launch.init -> void
+Aw.Sindri.Features.StopProcess.StopProcessRequest.Agents.get -> bool
+Aw.Sindri.Features.StopProcess.StopProcessRequest.Agents.init -> void
+Aw.Sindri.Features.StopProcess.StopProcessResponse.AgentsLeft.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Features.StopProcess.StopProcessResponse.AgentsLeft.init -> void
+Aw.Sindri.Features.StopProcess.StopProcessResponse.AgentsUnchecked.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Features.StopProcess.StopProcessResponse.AgentsUnchecked.init -> void
+Aw.Sindri.Features.StopProcess.StopProcessResponse.AgentsUnconfirmed.get -> bool
+Aw.Sindri.Features.StopProcess.StopProcessResponse.AgentsUnconfirmed.init -> void
+Aw.Sindri.Features.ListSessions.EndedSessionRow.Cwd.get -> string?
+Aw.Sindri.Features.ListSessions.EndedSessionRow.Cwd.init -> void

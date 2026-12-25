@@ -25,7 +25,7 @@ internal sealed class TmuxControlLease : IDisposable
     public Task<bool> Ready => _hub.Current(_target)?.Attached ?? Task.FromResult(false);
 
     /// <summary>Gets the client once it is attached and while it lives; null means: spawn tmux.</summary>
-    public TmuxControlClient? Client => _hub.Current(_target) is { Up: true, Client: { Closed: false } client } ? client : null;
+    public TmuxControlHub.Attachment? Attached => _hub.Current(_target) is { Up: true, Client.Closed: false } live ? live : null;
 
     public Task NextOutput() => (_next ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
 

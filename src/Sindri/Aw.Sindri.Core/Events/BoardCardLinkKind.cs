@@ -25,4 +25,8 @@ public enum BoardCardLinkKind
     /// <summary>A piece of evidence: a link or a path.</summary>
     [JsonStringEnumMemberName("evidence")]
     Evidence,
+
+    /// <summary>A Linear issue the card also stands for, by its uuid (issue 5983). Sindri writes it when a sync uses a card made by hand; a caller can't.</summary>
+    [JsonStringEnumMemberName("source")]
+    Source,
 }

@@ -13,6 +13,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Forge;
+using Aw.Sindri.Testing.Launch;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -64,7 +65,7 @@ internal sealed class BoardWakeRig : IDisposable
             Forge,
             new BoardSettleLookup(views, slice.Store, Cards.H.Progress()),
             new BoardWakeRuns(Cards.Runs, Cards.Workflows),
-            new BoardWakeMessenger(Cards.H.Cards(), new CardReplyTargets(views, Cards.Runs, slice.Store, slice.Events, Terminal), Replies, slice.Callers));
+            new BoardWakeMessenger(Cards.H.Cards(), new CardReplyTargets(views, Cards.Runs, slice.Store, slice.Events, Terminal, new FakeLaunchFiles()), Replies, slice.Callers));
     }
 
     /// <summary>One event run of the workflow and what its wake node decides.</summary>
@@ -127,15 +128,34 @@ internal sealed class BoardWakeRig : IDisposable
         _ = (await Cards.H.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Session, "claude-code/" + LaunchSessionName.For(A.FirstLaunchId)), Token)).Value;
     }
 
+    /// <summary>A second live agent with no run, which a person links to the card.</summary>
+    internal async Task PersonsAgent(BoardCardId card)
+    {
+        var launch = LaunchId.From("LCH-" + new string('b', 32));
+        await Launched(run: null, step: null, launch);
+        using var person = Cards.H.Boards.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = (await Cards.H.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Session, "claude-code/" + LaunchSessionName.For(launch)), Token)).Value;
+    }
+
+    /// <summary>The token of where a message of the card goes now.</summary>
+    internal async Task<string> Destination(BoardCardId card, bool automatic)
+    {
+        var slice = Cards.H.Boards.Slice;
+        var targets = new CardReplyTargets(Cards.H.Boards.Views.Views, Cards.Runs, slice.Store, slice.Events, Terminal, new FakeLaunchFiles());
+        return (await targets.Resolve(await Cards.H.Detail(card), automatic, Token)).Value.Token;
+    }
+
     public void Dispose() => Cards.Gate.Dispose();
 
-    private Task Launched(string? run, string? step)
+    private Task Launched(string? run, string? step) => Launched(run, step, A.FirstLaunchId);
+
+    private Task Launched(string? run, string? step, LaunchId launch)
     {
         var started = new LaunchStarted(
-            A.FirstLaunchId, A.FirstItemId, LaunchMode.Open, AgentId.From("claude-code"), SessionId: null, "sindri ITM-1",
+            launch, A.FirstItemId, LaunchMode.Open, AgentId.From("claude-code"), SessionId: null, "sindri ITM-1",
             new LaunchViewer("none", Label: null, ViewerOutcomeKind.Skipped, Code: null, Detail: null), ["tmux", "attach"], CatalogSource.Builtin, "hash")
         { Run = run, Node = step };
-        return Cards.H.Record(EventTypes.LaunchStarted, started, "launch.outcome:" + A.FirstLaunchId.Value);
+        return Cards.H.Record(EventTypes.LaunchStarted, started, "launch.outcome:" + launch.Value);
     }
 
     private async Task<WorkflowRunId> Run(WorkflowId workflow, WorkflowSlug slug, JsonObject trigger)

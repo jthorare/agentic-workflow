@@ -7,7 +7,9 @@
              AutomationProperties.Name="{Binding Text.ToastRegion}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
   <!-- The shell's one toast (todo spec §3.3): its text and Undo, over the page's bottom. The window shows the host only while a toast shows, so F6 reaches it
        then; its words are spoken once by the window's ToastLive, not by this control. The pointer and focus pause a plain toast's timer (ToastHost.axaml.cs). -->
-  <Border x:Name="ToastCard" Classes="card" Padding="14,8">
+  <!-- A floating layer, like a menu: Surface3, a strong hairline and the float shadow, so it keeps an edge over a page card (Surface1, no border). -->
+  <Border x:Name="ToastCard" Background="{DynamicResource Brush.Surface3}" BorderBrush="{DynamicResource Brush.HairlineStrong}" BorderThickness="1"
+          BoxShadow="{StaticResource Shadow.Float}" CornerRadius="{StaticResource Radius.LG}" Padding="14,8">
     <StackPanel Orientation="Horizontal" Spacing="12">
       <TextBlock x:Name="ToastText" Classes="body" Text="{Binding Toast.Text}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
       <Button x:Name="ToastUndo" Classes="copy" IsVisible="{Binding Toast.HasUndo}" IsEnabled="{Binding Toast.IsUndoEnabled}" Click="OnUndo" AutomationProperties.Name="{Binding Text.ToastUndoName}">

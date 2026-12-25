@@ -10,9 +10,11 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Infrastructure;
+using Aw.Sindri.Infrastructure.Boards;
 using Aw.Sindri.Infrastructure.Ledger;
 using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Ledger;
 
@@ -38,13 +40,14 @@ public sealed class CardReplyQuestionTests : IDisposable
     {
         var w = await World.Start(_home.Path);
 
-        var target = (await w.Targets.Resolve(w.Detail, Token)).Value;
+        var target = (await w.Targets.Resolve(w.Detail, automatic: false, Token)).Value;
 
         Assert.Equal(CardReplyTargets.QuestionRoute, target.Route);
         Assert.Equal("Approve the design?", target.Question);
         Assert.Equal(["approve-build", "revise", "hold"], target.Choices);
         Assert.Equal("Review passed.", target.Observed);
         Assert.Equal("approve-build", target.Recommended);
+        Assert.Equal(("nightly@3:12", "signoff"), (target.Run, target.Node));
     }
 
     // why: an answer to a skill session's question is typed into that session, so the panel's terminal is where it goes (issue 5956)
@@ -55,7 +58,7 @@ public sealed class CardReplyQuestionTests : IDisposable
     {
         var w = await World.Start(_home.Path, launch is null ? null : LaunchId.From(launch));
 
-        var target = (await w.Targets.Resolve(w.Detail, Token)).Value;
+        var target = (await w.Targets.Resolve(w.Detail, automatic: false, Token)).Value;
 
         Assert.Equal(inTerminal, target.AskedInTerminal);
     }
@@ -65,7 +68,7 @@ public sealed class CardReplyQuestionTests : IDisposable
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
-        var target = (await w.Targets.Resolve(w.Detail, Token)).Value;
+        var target = (await w.Targets.Resolve(w.Detail, automatic: false, Token)).Value;
 
         var sent = await w.Replies.Handle(new ReplyToCardRequest(_card.Value, "11111111-1111-4111-8111-111111111111", "approve-build", ExpectedVersion: 1, target.Token), Token);
 
@@ -107,8 +110,8 @@ public sealed class CardReplyQuestionTests : IDisposable
             var terminal = new NoCardReplies();
             var answerer = new FakeGraphRunAnswerer();
             var delivery = new QuestionDelivery(runs, new QuestionAsks(views, reader, slice.Events), new AnswerRoutes(answerer, new NoCardReplies()), ledger, slice.Held, slice.Events, new PassThroughScrubber());
-            var targets = new CardReplyTargets(views, runs, reader, slice.Events, terminal);
-            var replies = new ReplyToCardService(new OneCard(), targets, new CardReplySender(delivery, terminal), new CardReplyRecords(store, reader, slice.Held), slice.Callers);
+            var targets = new CardReplyTargets(views, runs, reader, slice.Events, terminal, new FakeLaunchFiles());
+            var replies = new ReplyToCardService(new OneCard(), targets, new CardReplySender(delivery, terminal), new CardReplyRecords(store, reader, slice.Held), slice.Callers, new SqliteCardWakes(database), new CardReplyQueue(new SqliteCardWakes(database), new FakeLaunchFiles(), slice.Callers, targets, new PassThroughScrubber()));
             var detail = (await new OneCard().Get(_card, Token)).Value!;   // why: the stub always has the card
             return new World(slice, targets, replies, answerer, detail);
         }

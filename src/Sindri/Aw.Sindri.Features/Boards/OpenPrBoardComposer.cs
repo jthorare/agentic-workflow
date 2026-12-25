@@ -3,41 +3,35 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Reviews;
-using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// Composes a board at read time (D14 open-PR radar): the stored cards (views.db 0018) with the live state of the open PR each is bound to, and the open PRs no card on any board
-/// is bound to as PR-only cards. An assigned-to-me board shows only its current assignments, with no PR-only or session-only cards. The PRs are Context's stored open PR records (<see cref="IReviewFacts"/>: <c language="text">IContextEngine.OpenPulls</c>, the records with
+/// is bound to as PR-only cards. An assigned-to-me board shows only its current assignments, with no PR-only or session-only cards. The PRs are Context's stored open PR records (<see cref="BoardPullReads"/>: <c language="text">IContextEngine.OpenPulls</c>, the records with
 /// removed_at IS NULL AND blocked = 0, under the caller's audience); a PR's CI is the cached per-head review summary, and a head with none reads as "CI unknown". Nothing here
 /// calls GitHub or writes a row, so a 'views rebuild' loses nothing: the radar is never stored.
 /// </summary>
 /// <param name="views">The boards, cards, worktrees and session links.</param>
-/// <param name="facts">The open PR records and the GitHub source's state.</param>
+/// <param name="pulls">The open PR records with the GitHub source's state, and the closed ones.</param>
 /// <param name="summaries">The per-head review summaries (CI), read from the cache only.</param>
 /// <param name="approvals">The profile: 'boards.prSync' and 'review.login'.</param>
 /// <param name="clock">The read time the radar measures idle time against.</param>
-/// <param name="fleet">The aw:fleet state files: the Rex block each session runs in.</param>
-/// <param name="collector">The session collector's latest pass: a fleet file's block is served only while its session runs in it.</param>
+/// <param name="sources">The live sessions and the Rex block each runs in: a fleet file's block is served only while its session runs in it.</param>
 internal sealed class OpenPrBoardComposer(
-    IViewReader views, IReviewFacts facts, IReviewSummaries summaries, IApprovedProfile approvals, TimeProvider clock, IFleetStates fleet, ISessionSnapshot collector)
+    IViewReader views, BoardPullReads pulls, IReviewSummaries summaries, IApprovedProfile approvals, TimeProvider clock, BoardLiveSources sources)
 {
+    internal OpenPrBoardComposer(IViewReader views, IReviewFacts facts, IReviewSummaries summaries, IApprovedProfile approvals, TimeProvider clock, BoardLiveSources sources)
+        : this(views, new BoardPullReads(facts, closed: null), summaries, approvals, clock, sources)
+    {
+    }
+
     /// <summary>Composes the board.</summary>
     /// <param name="board">The board.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>The board, null when no board has that id, or the error of a read.</returns>
-    public async ValueTask<Result<ComposedBoard?>> Compose(BoardId board, CancellationToken cancellationToken)
-    {
-        var row = await views.Get<BoardRow>(ViewNames.Boards, board.Value, cancellationToken).ConfigureAwait(false);
-        if (row.IsError || row.Value is not { Archived: false })
-        {
-            return row.IsError ? row.Error : Results.Success<ComposedBoard?>(value: null);
-        }
-
-        return await Compose(row.Value, cancellationToken).ConfigureAwait(false);
-    }
+    public ValueTask<Result<ComposedBoard?>> Compose(BoardId board, CancellationToken cancellationToken) => Stored(board, only: null, cancellationToken);
 
     /// <summary>Composes a board from its row: the one the views hold, or a default board recorded a moment ago that they don't hold yet.</summary>
     /// <param name="board">The board's row.</param>
@@ -46,6 +40,30 @@ internal sealed class OpenPrBoardComposer(
     public async ValueTask<Result<ComposedBoard?>> Compose(BoardRow board, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(board);
+        return await Compose(board, only: null, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Composes one card of a board, so a card read does not pay for the whole board. No PR-only card comes with it.</summary>
+    /// <param name="board">The card's board.</param>
+    /// <param name="card">The card.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>The board with that card alone (none when the board doesn't show it), null when no board has that id, or the error of a read.</returns>
+    public ValueTask<Result<ComposedBoard?>> Compose(BoardId board, BoardCardId card, CancellationToken cancellationToken) => Stored(board, card, cancellationToken);
+
+    // the board the views hold under that id: null when there is none or it is archived
+    private async ValueTask<Result<ComposedBoard?>> Stored(BoardId board, BoardCardId? only, CancellationToken cancellationToken)
+    {
+        var row = await views.Get<BoardRow>(ViewNames.Boards, board.Value, cancellationToken).ConfigureAwait(false);
+        if (row.IsError || row.Value is not { Archived: false })
+        {
+            return row.IsError ? row.Error : Results.Success<ComposedBoard?>(value: null);
+        }
+
+        return await Compose(row.Value, only, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<ComposedBoard?>> Compose(BoardRow board, BoardCardId? only, CancellationToken cancellationToken)
+    {
         var local = await LocalWork.Read(views, cancellationToken).ConfigureAwait(false);
         if (local.IsError)
         {
@@ -53,7 +71,7 @@ internal sealed class OpenPrBoardComposer(
         }
 
         var inputs = await Inputs(local.Value, cancellationToken).ConfigureAwait(false);
-        return inputs.IsError ? inputs.Error : await Build(board, local.Value, inputs.Value, cancellationToken).ConfigureAwait(false);
+        return inputs.IsError ? inputs.Error : await Build((board, only), local.Value, inputs.Value, cancellationToken).ConfigureAwait(false);
     }
 
     // the profile's PR filter, configured repos and the open PR records, the two reads after the views
@@ -65,7 +83,7 @@ internal sealed class OpenPrBoardComposer(
             return profile.Error;
         }
 
-        var read = await facts.ReadPulls(cancellationToken).ConfigureAwait(false);
+        var read = await pulls.Open(cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {
             return read.Error;
@@ -77,29 +95,46 @@ internal sealed class OpenPrBoardComposer(
     }
 
     private async ValueTask<Result<ComposedBoard?>> Build(
-        BoardRow board, LocalWork local, (ReviewFactsSnapshot Snapshot, BoardPrSyncSettings Sync, Mine Mine, IReadOnlyList<RepoEntry> Repos) inputs, CancellationToken cancellationToken)
+        (BoardRow Board, BoardCardId? Only) asked, LocalWork local, (ReviewFactsSnapshot Snapshot, BoardPrSyncSettings Sync, Mine Mine, IReadOnlyList<RepoEntry> Repos) inputs, CancellationToken cancellationToken)
     {
+        var (board, only) = asked;
         var now = clock.GetUtcNow();
         var open = OpenPulls(board, inputs.Snapshot);
         var stored = local.Cards.Where(c => ActiveOn(c, board.Id)).ToList();
-        var boardCards = stored.Where(c => board.Shows(c.Id)).ToList();
-        var unbound = open.Where(o => board.Assignee is null && !local.BoundByCard.Contains(o.Key) && inputs.Mine.Shows(o.Value, o.Key)).ToList();
-        var live = BoardLiveSessions.Resolve(new BoardLiveSessionInputs(board, boardCards, unbound, local, inputs.Repos), collector.Current, fleet, cancellationToken);
+        // why: a card read asks for one card, so an assigned board composes it even when its assignment no longer shows it
+        var boardCards = stored.Where(c => board.Shows(c.Id) || (c.Id == only && !c.Removed)).ToList();
+        var unbound = Unbound(board, open, local, inputs.Mine);
+        var live = BoardLiveSessions.Resolve(new BoardLiveSessionInputs(board, boardCards, unbound, local, inputs.Repos, BoardRepoClones.Of(board.Repo, inputs.Repos, sources.Origins)), sources.Sessions.Current, sources.Fleet, cancellationToken);
         var statuses = new Dictionary<string, BoardPrStatus>(StringComparer.Ordinal);
-        var running = BoardWorkingSessions.Running(collector.Current, now);
+        var running = BoardWorkingSessions.Running(sources.Sessions.Current, now);
 
-        var bound = boardCards.Select(c => (c, c.PrimaryPr is { } pr && open.TryGetValue(Key(pr), out var pull) ? pull : null)).ToList();
+        var bound = Bound(boardCards, only, open);
         var (cards, handsOff) = await Cards(bound, local, (inputs.Sync, now, live, running), statuses, cancellationToken).ConfigureAwait(false);
-        var prOnly = await PrOnly(unbound, local, (inputs.Sync, now, live, running), statuses, cancellationToken).ConfigureAwait(false);
+        var prOnly = await PrOnly(only is null ? unbound : [], local, (inputs.Sync, now, live, running), statuses, cancellationToken).ConfigureAwait(false);
         var leftBehind = statuses.Values.Count(s => s.Radar is not null && !handsOff.Contains(s.Pr));
-        var removed = Removed(local, board.Id);
-        return new ComposedBoard(board, cards, prOnly, leftBehind, inputs.Snapshot.Github)
-        {
-            Removed = removed.Count > 0 ? removed : null,
-            SessionOnly = board.Assignee is null && live.SessionOnly.Count > 0 ? live.SessionOnly : null,
-            Saved = stored.Count > boardCards.Count ? [.. stored.Where(c => !board.Shows(c.Id))] : null,
-        };
+        var known = await WithClosedPulls(cards, cancellationToken).ConfigureAwait(false);
+        var composed = new ComposedBoard(board, known, prOnly, leftBehind, inputs.Snapshot.Github) { SessionOnly = board.Assignee is null && live.SessionOnly.Count > 0 ? live.SessionOnly : null };
+        return WithPulls(WithTheRest(composed, local, stored), inputs.Snapshot);
     }
+
+    // the open PRs no card is bound to, none on an assigned-to-me board. A one-card read composes none of them, but their sessions are still theirs, not the card's
+    private static List<KeyValuePair<string, ReviewPull>> Unbound(BoardRow board, Dictionary<string, ReviewPull> open, LocalWork local, Mine mine) =>
+        board.Assignee is null ? [.. open.Where(o => !local.BoundByCard.Contains(o.Key) && mine.Shows(o.Value, o.Key))] : [];
+
+    // the cards to compose, each with its open PR if it has one
+    private static List<(BoardCardRow Card, ReviewPull? Pull)> Bound(List<BoardCardRow> shown, BoardCardId? only, Dictionary<string, ReviewPull> open) =>
+        [.. shown.Where(c => only is null || c.Id == only).Select(c => (c, c.PrimaryPr is { } pr && open.TryGetValue(Key(pr), out var pull) ? pull : null))];
+
+    // the cards taken off the board and the ones its assignment no longer shows
+    private static ComposedBoard WithTheRest(ComposedBoard composed, LocalWork local, List<BoardCardRow> stored)
+    {
+        var saved = stored.Where(c => !composed.Board.Shows(c.Id)).ToList();
+        return WithOffBoard(composed with { Saved = saved.Count > 0 ? saved : null }, local);
+    }
+
+    // the offer to read the pull requests of the board's repo
+    private static ComposedBoard WithPulls(ComposedBoard composed, ReviewFactsSnapshot snapshot) =>
+        composed with { ReadPulls = snapshot.Unread.Contains(composed.Board.Repo ?? string.Empty, StringComparer.OrdinalIgnoreCase) ? composed.Board.Repo : null };
 
     private static Dictionary<string, ReviewPull> OpenPulls(BoardRow board, ReviewFactsSnapshot snapshot) =>
         snapshot.Pulls
@@ -107,8 +142,17 @@ internal sealed class OpenPrBoardComposer(
             .GroupBy(static p => BoardPr.Format(p.Repo, p.Number), StringComparer.Ordinal)
             .ToDictionary(static g => g.Key, static g => g.First(), StringComparer.Ordinal);
 
-    private static List<BoardCardRow> Removed(LocalWork local, BoardId board) =>
-        [.. local.Cards.Where(c => c.Board == board && c.Removed).OrderByDescending(static c => c.UpdatedAt).ThenBy(static c => c.Id.Value, StringComparer.Ordinal)];
+    // why: a card a person removed is on its own list; the other cards off the board are the ones cleanup archived (issue 5999). An assigned-to-me board draws members only, so a restore brings back nothing else
+    private static ComposedBoard WithOffBoard(ComposedBoard composed, LocalWork local)
+    {
+        var off = local.Cards.Where(c => c.Board == composed.Board.Id && (c.Archived || c.Removed)).ToList();
+        var removed = NewestFirst(off.Where(static c => c.Removed));
+        var finished = NewestFirst(off.Where(c => !c.Removed && composed.Board.Shows(c.Id)));
+        return composed with { Removed = removed.Count > 0 ? removed : null, Finished = finished.Count > 0 ? finished : null, FinishedCount = finished.Count };
+    }
+
+    private static List<BoardCardRow> NewestFirst(IEnumerable<BoardCardRow> cards) =>
+        [.. cards.OrderByDescending(static c => c.UpdatedAt).ThenBy(static c => c.Id.Value, StringComparer.Ordinal)];
 
     // the board's own cards, each with its open PR's state; also the PRs a hands-off card holds, which don't count as left behind
     private async ValueTask<(List<BoardCardView> Cards, HashSet<string> HandsOff)> Cards(
@@ -126,10 +170,20 @@ internal sealed class OpenPrBoardComposer(
             }
 
             var sessions = at.Live.SessionsFor(card.Id, local.SessionsOf(card.Id, card.PrimaryPr, card.IssueKey));
-            cards.Add(new BoardCardView(card, pr, local.WorktreesOf(card.Id, card.PrimaryPr), sessions) { RexBlocks = at.Live.BlocksOf(sessions), WorkingSessions = BoardWorkingSessions.Count(sessions, at.Running) });
+            cards.Add(new BoardCardView(card, pr, local.WorktreesOf(card.Id, card.PrimaryPr), sessions) { RexBlocks = at.Live.BlocksOf(sessions), WorkingSessions = BoardWorkingSessions.Count(sessions, at.Running), OfIssue = BoardCardStanding.OfIssue(card) });
         }
 
         return (cards, handsOff);
+    }
+
+    // why: a bound PR that isn't open merged, was closed or has no record, and only the stored records tell which (issue 6340)
+    private async ValueTask<List<BoardCardView>> WithClosedPulls(List<BoardCardView> cards, CancellationToken cancellationToken)
+    {
+        var gone = cards.Where(static c => c.Pr is null).Select(static c => c.Card.PrimaryPr).OfType<string>().Select(Key).Distinct(StringComparer.Ordinal).ToList();
+        var closed = await pulls.Closed(gone, cancellationToken).ConfigureAwait(false);
+        return closed.Count == 0
+            ? cards
+            : [.. cards.Select(c => c is { Pr: null, Card.PrimaryPr: { } pr } && closed.TryGetValue(Key(pr), out var pull) ? c with { PrMerged = pull.Merged } : c)];
     }
 
     // open PRs no card is bound to, newest first: a draft parks in Drafts, the rest wait In Review

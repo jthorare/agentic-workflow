@@ -130,6 +130,24 @@
       "confirm": null
     },
     {
+      "action": "AnswerForOwner",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/answer",
+      "cli": "sindri board card answer <card> --question <id> --choice <choice> --words <text>",
+      "ui": "pending:W9",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "AnswerQuestion",
       "class": "desk",
       "allowedCallers": [
@@ -148,6 +166,24 @@
       "confirm": null
     },
     {
+      "action": "ApplyBoardDefinition",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/boards/{board}/definition",
+      "cli": "sindri board definition apply <definition> --board <board>",
+      "ui": "pending:W3",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "ApplyWorkflowOps",
       "class": "desk",
       "allowedCallers": [
@@ -160,6 +196,24 @@
       "route": "/sindri/workflows/{slug}/ops",
       "cli": "sindri wf edit <slug> --base <revision> [--ops <json>] [--ops-file <file>]",
       "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "ApproveMission",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/missions/{id}/approve",
+      "cli": "sindri mission approve <id> --version <n>",
+      "ui": "pending:W26",
       "destructive": false,
       "readsViews": false,
       "shortcut": null,
@@ -382,6 +436,24 @@
       "ui": "ready",
       "destructive": false,
       "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "CancelMission",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/missions/{id}/cancel",
+      "cli": "sindri mission cancel <id> --version <n>",
+      "ui": "pending:W26",
+      "destructive": true,
+      "readsViews": false,
       "shortcut": null,
       "confirm": null
     },
@@ -1408,6 +1480,24 @@
       "confirm": null
     },
     {
+      "action": "MergeCard",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/merge",
+      "cli": "sindri board card merge <card> --head <sha>",
+      "ui": "pending:W11",
+      "destructive": true,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "MessageMate",
       "class": "desk",
       "allowedCallers": [
@@ -1601,6 +1691,24 @@
       "route": "/app/pair",
       "cli": "sindri remote pair",
       "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "PauseMission",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/missions/{id}/pause",
+      "cli": "sindri mission pause <id> --version <n>",
+      "ui": "pending:W26",
       "destructive": false,
       "readsViews": false,
       "shortcut": null,
@@ -1860,6 +1968,24 @@
       "cli": "sindri resources purge <owner>",
       "ui": "ready",
       "destructive": true,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "ReadPullRequests",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/reviews/repos",
+      "cli": "sindri review read <repo>",
+      "ui": "ready",
+      "destructive": false,
       "readsViews": false,
       "shortcut": null,
       "confirm": null
@@ -2300,6 +2426,24 @@
       "confirm": null
     },
     {
+      "action": "ResumeMission",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/missions/{id}/resume",
+      "cli": "sindri mission resume <id> --version <n>",
+      "ui": "pending:W26",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "ResumeService",
       "class": "desk",
       "allowedCallers": [
@@ -2350,6 +2494,24 @@
       "ui": "ready",
       "destructive": false,
       "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "RetryMissionStage",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/missions/{id}/retry",
+      "cli": "sindri mission retry <id> --stage <stage> --version <n>",
+      "ui": "pending:W26",
+      "destructive": false,
+      "readsViews": false,
       "shortcut": null,
       "confirm": null
     },
@@ -2570,6 +2732,24 @@
       "confirm": null
     },
     {
+      "action": "ReviveSession",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/launches/{launchId}/revive",
+      "cli": "sindri agents revive <launch>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "RevokeDevice",
       "class": "desk",
       "allowedCallers": [
@@ -2786,6 +2966,24 @@
       "confirm": null
     },
     {
+      "action": "SetBanners",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/notifications",
+      "cli": "sindri profile set <key> <value>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "SetBoardAssignee",
       "class": "desk",
       "allowedCallers": [
@@ -2858,6 +3056,23 @@
       "confirm": null
     },
     {
+      "action": "SetBoardMergePermission",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/boards/{board}/merge-permission",
+      "cli": "sindri board merge-permission <board> <permission>",
+      "ui": "pending:W11",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "SetBoardSettings",
       "class": "desk",
       "allowedCallers": [
@@ -2876,6 +3091,23 @@
       "confirm": null
     },
     {
+      "action": "SetCardMergePermission",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/merge-permission",
+      "cli": "sindri board card merge-permission <card> <permission>",
+      "ui": "pending:W11",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "SetLinearTriageOnCall",
       "class": "desk",
       "allowedCallers": [
@@ -2888,6 +3120,24 @@
       "route": "/sindri/linear/triage/on-call",
       "cli": "sindri profile set <key> <value>",
       "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "SetMissionMerge",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "PUT",
+      "route": "/sindri/missions/{id}/merge",
+      "cli": "sindri mission merge <id> [--stage <stage>] [--wave <n>] [--on-its-own] [--needs-me] --version <n>",
+      "ui": "pending:W26",
       "destructive": false,
       "readsViews": false,
       "shortcut": null,

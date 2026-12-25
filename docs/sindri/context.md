@@ -377,7 +377,9 @@ overrides:                                  # human decisions that outlive rebui
   are not refused: they are stored as written and every answer cleans them. The message names the field and the rule id (`edges[2].evidence[0].span matches a scrub rule (fake)`),
   never the text, and nothing is written. The check runs before the file's other checks, so their messages can't quote
   such a key. `context map import` and its preview both refuse it, before the hash is confirmed. Fix: rename it, or take
-  the secret out of the field. The map build is not covered yet (follow-up).
+  the secret out of the field. A text value under an attribute whose name says secret (`password`, `token`, `api_key`, the
+  redactor's own rule) is refused too, whatever it looks like (`password_policy` counts: rename it). The map build does not refuse: it leaves
+  such a value out (below).
 
 ### Importing
 
@@ -592,7 +594,7 @@ index:
 repos:
   - { name: work-app, path: /path/to/work-app, index: { denyPaths: ["private/**"] } }   # this repo's own, added to the above
 context:
-  labeling: { enabled: true, maxTokens: 400000, maxTokensPerSync: 50000 }  # on by default (owner decision 2026-10-24; `enabled: false` turns it off): names clusters with a model and sends file paths to it, and extracts decisions per sync; with no model to ask (no agent CLI logged in) a build still succeeds and carries one degraded `labels: SND-CONTEXT-042: …` note naming the fix: log in to claude, codex or cursor-agent, or set `enabled: false` (the note shows on every build until then); a concept namer that is over the cap or whose model call fails leaves a `concepts: <code>: <why>` note the same way; a labeling pass that reaches maxTokens keeps the labels it has (`degraded: labels`), and is SND-CONTEXT-042 only when its first batch doesn't fit; maxTokensPerSync caps decision extraction in one sync (the rest stays queued); a record whose extraction prompt alone is over it can never be extracted, so it is skipped: counted in `refused`, no decisions, not queued (raise the cap to extract it; it is retried when its version changes)
+  labeling: { enabled: true, maxTokens: 400000, maxTokensPerSync: 50000 }  # on by default (owner decision 2026-10-24; `enabled: false` turns it off): names clusters with a model and sends file paths to it, and extracts decisions per sync; with no model to ask (no agent CLI logged in) a build still succeeds and carries one degraded `labels: SND-CONTEXT-042: …` note naming the fix: log in to claude, codex or cursor-agent, or set `enabled: false` (the note shows on every build until then); a concept namer that is over the cap or whose model call fails leaves a `concepts: <code>: <why>` note the same way; a labeling pass that reaches maxTokens keeps the labels it has (`degraded: labels`), and is SND-CONTEXT-042 when it reaches maxTokens before any cluster is named (the first batch doesn't fit, or the batches that answered named nothing); maxTokensPerSync caps decision extraction in one sync (the rest stays queued); a record whose extraction prompt alone is over it can never be extracted, so it is skipped: counted in `refused`, no decisions, not queued (raise the cap to extract it; it is retried when its version changes)
   extract: { graphify: { timeoutMinutes: 60, maxSnapshotMB: 2048, maxFileMB: 16, maxGraphMB: 256 } }   # the cluster pass's limits (these are the defaults; 0 is no limit); the surface recognizers are context.extract.recognizers
 services:
   context-rebuild: { every: 24h }                  # proposes the map on a cadence; runs only when named here
@@ -605,7 +607,8 @@ services:
 - Labeling is off by default. When on, it runs through your own agent CLIs (Claude Code, Codex or Cursor, in that order), which send the scrubbed file paths to their provider, as any session does; it never uses Judge's remote API. It asks the CLI to name each cluster from its file paths, scrubbed (with your `context.scrub.extraPatterns` too), in batches of twenty, inside `maxTokens`. If no CLI
   answers, the build goes on with unnamed clusters and reports `degraded: labels`.
 - A labeling pass that reaches `maxTokens` stops there. The build saves the map with the labels it has and reports `degraded: labels`. The labels are remembered, so the next build asks only about the clusters
-  that have none. When not even the first batch fits under `maxTokens` and no cluster has a remembered label, the build fails with `SND-CONTEXT-042` and saves nothing.
+  that have none. When the pass reaches `maxTokens` before it names a cluster and no cluster has a remembered label, the build fails with `SND-CONTEXT-042` and saves nothing.
+  Names that still wait for Jev count as remembered: the build then goes on and says `SND-CONTEXT-042` as a note.
 - Clusters need graphify (pinned) under a working sandbox: `bwrap` on Linux, `sandbox-exec` on macOS. Without either,
   the build still proposes the deterministic anchors and reports `degraded: clusters: <reason>` (`clusters: no sandbox`, `clusters: graphify not found`, and the other reasons under "Building a draft"); it is not an error. On Linux
   with an AppArmor profile that blocks unprivileged user namespaces, `bwrap` fails and so do clusters until the
@@ -628,6 +631,17 @@ job (the engine's step lines are the job's progress), and exits 0, 1 or 2 as `so
 - the `context-rebuild` service (name it under `services:`), which runs the same build on its cadence and records
   `context.map.built`;
 - a scoping run's surfaces: `context map propose <file>` (below).
+
+**Secret-shaped text (#4842).** Keys, attributes and evidence are stored and answered raw, so the build keeps out what the
+scrubber (the profile's `extraPatterns` included) would redact or block there, for instance a token in a file path or in a route
+a recognizer read out of code, or in a title it read. A label, quote or wording the current map already holds stays: every
+answer cleans it. A node or edge with such a key, attribute or extracted title is dropped, with every edge, alias and decision at a
+dropped node. A node whose attribute name says secret stays and loses its attributes. A kept node or edge only loses the piece of evidence that holds one, and stays when none is left. Override rows
+about a dropped node, or holding such a value, are left out. The build does not fail. The build report's `SecretKeysDropped`
+counts the distinct values withheld; the job result carries it as `secretKeysDropped` (left out of the JSON when 0) and the CLI prints
+`withheld: N map keys looked like secrets and were left out of the draft`. The key text is in no report, log or error. A bad
+`extraPatterns` entry fails the build with `SND-CONTEXT-001`, as in `show`. The same check refuses a hand-written map file
+(`SND-CONTEXT-262`, "S-3a: map import").
 
 ### Refreshing the map with no human step
 
@@ -822,7 +836,7 @@ the store, a usage error · `75` the heavy-job lock stayed busy (`040`).
 | Code | Meaning | Fix |
 |---|---|---|
 | `SND-CONTEXT-040` | The heavy-job lock stayed busy (names the holder) | Retry when the other job finishes |
-| `SND-CONTEXT-042` | Labeling is on and not even the first batch of clusters fits under `maxTokens`, or labeling is off with decisions still queued (`sources status` shows it per source while records wait; a query that reaches such a record lists `decisions` as degraded) | Raise `context.labeling.maxTokens`, turn labeling on, then run `sindri context sources sync` or wait for the next context-sync slot |
+| `SND-CONTEXT-042` | Labeling is on and it reaches `maxTokens` before it names a cluster, with no remembered label, or labeling is off with decisions still queued (`sources status` shows it per source while records wait; a query that reaches such a record lists `decisions` as degraded) | Raise `context.labeling.maxTokens`, turn labeling on, then run `sindri context sources sync` or wait for the next context-sync slot |
 | `SND-CONTEXT-043` | No entry in the review file matches the latest draft | `review --export` again |
 | `SND-CONTEXT-044` | A draft is needed and none exists (`--draft`, or `map review`) | `context map build`, `context map propose <file>` or the `context-rebuild` service, then retry; or drop `--draft` |
 | `SND-CONTEXT-045` | The repo is not in the profile, or is outside the session's repo | Name a listed repo |
@@ -909,7 +923,7 @@ context:
   index: { windowDays: 183 }           # only records updated inside this window are synced and embedded
 ```
 
-- `github.repos`: the `owner/name` repos to read (issues and PRs); `github.host` is optional (GitHub Enterprise).
+- `github.repos`: the `owner/name` repos to read (issues and PRs); `github.host` is optional (GitHub Enterprise). The button "Read pull requests of owner/name" on a board and on Reviews adds a repo here.
 - `slack.channels`: each channel as `{ id, name }`; `slack.workspace` names the workspace.
 - `github.token` and `slack.token`: a **secret pointer** to a read-only token, never the token itself. `sindri index connect github|slack`
   asks for the token once at a terminal (or reads it from `--token-env`) and writes the pointer here (an agent session may run it); changing a source or a
@@ -1157,7 +1171,7 @@ With `pick: off` (the default) a map build asks the labeling route for one name 
 - **Undecided.** A cluster Jev left out, answered with something that was not a candidate, or answered under 0.5 confidence takes the model's first candidate, else its file-derived name. The map is never worse than without the pick.
 - **A pack Jev refuses** (HTTP 400, 413 or 422, an answer that could not be read, a timeout) is split in halves, twice at most (7 calls for a pack of 100), then the clusters take their first candidate. **Jev that cannot be asked** (no key, offline, 401, 403, 429, 5xx, or left out of the judge's providers) stops the pick for the rest of the build; the build says `labels: jev unavailable (<reason>)`. With the pick off in the approved profile, or no key, nothing is asked and nothing is said, as if the pick were off: the build checks once before it starts, so the model writes one name per cluster, not `candidates`. Labels named with no key are cached apart from labels Jev picked, so adding the key later relabels every cluster once, through Jev.
 - **What Jev receives.** The same scrubbed file paths (up to 12 per cluster, cut at 200 characters) the agent CLI already gets, and the candidate names, after the judge's own redaction and cap. The pick turns on only from the *approved* profile, checked at every call: an edited live file that says `jev` makes no Jev call until it is approved.
-- **Tokens.** Jev's tokens (characters / 4 when it reports none) count toward `context.labeling.maxTokens`; a pick that would pass it is skipped and the clusters take their first candidate (`labels: jev unavailable (token-cap)`).
+- **Tokens.** Jev's tokens (characters / 4 when it reports none) count toward `context.labeling.maxTokens`; a pick that would pass it is skipped and the clusters take their first candidate (`labels: jev unavailable (token-cap)`). From the second batch on, the model stops early enough to leave room for the pick; the first batch is asked whenever it fits alone. A pass that the cap stopped still asks Jev about the clusters it named. A cluster the cap still kept from Jev is remembered with the model's names, and a later build asks only Jev about it, not the model. Those names pass the current scrub patterns before they go to Jev.
 - **Visible as.** One `context.model.called` event per Jev call (harness `jev`, the questions in the pack, how many Jev settled and how many took the first candidate; a `not-asked` try with reason `off` or `no-key` when it was never in force), `sindri doctor`'s `context:labelpick` row, and Settings' "Label choice" line.
 
 ### The Jev product-surface pick (`productSurfaces.pick: jev`)

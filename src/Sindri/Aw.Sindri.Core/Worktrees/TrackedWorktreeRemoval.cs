@@ -38,7 +38,21 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
     /// <param name="mergedHead">The merged PR's head commit sha, or null.</param>
     /// <param name="cancellationToken">Cancels the wait for the gate and the checks. Once git deletes, the remove goes on to its end without it.</param>
     /// <returns>Nothing, or the refusal.</returns>
-    public async ValueTask<Result<Unit>> Remove(ManagedWorktree worktree, string? mergedHead, CancellationToken cancellationToken)
+    public ValueTask<Result<Unit>> Remove(ManagedWorktree worktree, string? mergedHead, CancellationToken cancellationToken) =>
+        Remove(worktree, mergedHead, keepIgnored: false, cancellationToken);
+
+    /// <summary>
+    /// The remove of a caller that did not name the tree ('board_settle', a sweep): as <see cref="Remove(ManagedWorktree, string, CancellationToken)"/>, and ignored files worth keeping (<see cref="IgnoredFiles"/>) are SND-WT-004 too.
+    /// It looks right before git deletes, so a file that appeared since the caller looked keeps the tree (issue 6140).
+    /// </summary>
+    /// <param name="worktree">The tracked record.</param>
+    /// <param name="mergedHead">The merged PR's head commit sha, or null.</param>
+    /// <param name="cancellationToken">Cancels the wait for the gate and the checks. Once git deletes, the remove goes on to its end without it.</param>
+    /// <returns>Nothing, or the refusal.</returns>
+    public ValueTask<Result<Unit>> RemoveKeepingIgnored(ManagedWorktree worktree, string? mergedHead, CancellationToken cancellationToken) =>
+        Remove(worktree, mergedHead, keepIgnored: true, cancellationToken);
+
+    private async ValueTask<Result<Unit>> Remove(ManagedWorktree worktree, string? mergedHead, bool keepIgnored, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(worktree);
         var id = WorktreeId.From(worktree.Ref);
@@ -49,7 +63,7 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
 
         try
         {
-            var deleted = await Delete(worktree, mergedHead, cancellationToken).ConfigureAwait(false);
+            var deleted = await Delete(worktree, mergedHead, keepIgnored, cancellationToken).ConfigureAwait(false);
             return deleted.IsError ? deleted.Error : await Drop(worktree).ConfigureAwait(false);
         }
         finally
@@ -59,7 +73,7 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
     }
 
     /// <summary>
-    /// Removes a tree no registry holds, one a workflow run's launch made (issue 5849), after the same checks as a tracked one. It has no record to compare or drop, so it never takes the command gate.
+    /// Removes a tree no registry holds, one a workflow run's launch made (issue 5849), after the same checks as <see cref="RemoveKeepingIgnored"/>. It has no record to compare or drop, so it never takes the command gate.
     /// </summary>
     /// <param name="worktree">The tree, described as a record; its id comes from its path.</param>
     /// <param name="mergedHead">The merged PR's head commit sha, or null.</param>
@@ -76,7 +90,7 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
 
         try
         {
-            return await Delete(worktree, mergedHead, cancellationToken).ConfigureAwait(false);
+            return await Delete(worktree, mergedHead, keepIgnored: true, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -137,7 +151,7 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
     }
 
     // step 2, outside the gate: only this tree is busy
-    private async ValueTask<Result<Unit>> Delete(ManagedWorktree worktree, string? mergedHead, CancellationToken cancellationToken)
+    private async ValueTask<Result<Unit>> Delete(ManagedWorktree worktree, string? mergedHead, bool keepIgnored, CancellationToken cancellationToken)
     {
         if (await inspector.HeldBy(worktree.Path, cancellationToken).ConfigureAwait(false) is { } holder)
         {
@@ -148,6 +162,12 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
         if (!matchedMergedHead && await inspector.Unpushed(worktree, cancellationToken).ConfigureAwait(false) is { } unpushed)
         {
             return SindriErrors.WorktreeDirty.With($"{worktree.Path} was left as it is: {unpushed}");
+        }
+
+        // why: the last thing before git, which does not count ignored files; the checks above take long enough for one to appear
+        if (keepIgnored && await IgnoredFiles.KeptFor(inspector, worktree.Path, cancellationToken).ConfigureAwait(false) is { } kept)
+        {
+            return SindriErrors.WorktreeDirty.With(kept);
         }
 
         // why: git's own check still guards a tree that became dirty since the checks above; its refusal comes back here
@@ -161,8 +181,10 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
         return summary.Length > 0 ? SindriErrors.WorktreeDirty.With($"{worktree.Path} has changes and was left as it is:\n{summary}{MoreLines(removed.Error.Message)}") : removed.Error;
     }
 
-    // why: a refusal can say more than that the tree has changes, on its own lines (an operation under way); the status lines must not replace that
-    private static string MoreLines(string refusal)
+    /// <summary>What a refusal says below its first line (an operation under way): a message that puts the status lines in its place keeps that.</summary>
+    /// <param name="refusal">The refusal's message.</param>
+    /// <returns>From the first line break on, or empty.</returns>
+    public static string MoreLines(string refusal)
     {
         var at = refusal.IndexOf('\n', StringComparison.Ordinal);
         return at < 0 ? string.Empty : refusal[at..];

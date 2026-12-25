@@ -71,6 +71,7 @@ public sealed class WorkflowReadFencingTests : IAsyncLifetime
         AssertFenced(leaves, "spec.name", Fence);
         AssertFenced(leaves, "spec.resources.sandbox", Fence);
         AssertFenced(leaves, "spec.resources.database", Fence);
+        AssertFenced(leaves, "payloadReads.names[0]", Fence);
         AssertEverywhereFenced(leaves);
 
         // #3756: the tool carries the next run time unfenced, a date and no text; this workflow runs by hand, so it has none
@@ -177,13 +178,51 @@ public sealed class WorkflowReadFencingTests : IAsyncLifetime
         Assert.Contains(Leaves(viaTool), l => l.Path == "workflows[0].slug" && l.Text == "morning-check");
     }
 
+    [Fact(Timeout = 60_000), Trait("Lane", "integration")]
+    public async Task Workflow_wait_and_its_route_fence_an_ended_runs_outcome_for_a_session()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var session = ItemScenarios.Session("alpha");
+        await using var mcp = await McpSession.Open(Host, repo: null, ct);
+
+        var result = await mcp.Call("workflow_wait", $"{{\"run\":\"{RunId(1)}\"}}", ct);
+        var route = await RequestCalls.Read(Host, $"/sindri/workflow-runs/{Uri.EscapeDataString(RunId(1))}/wait", session, ct);
+
+        Assert.NotEqual(true, result.IsError);
+        var leaves = Leaves(result);
+        AssertFenced(leaves, "error", RunFence);
+        AssertFenced(leaves, "outputs", RunFence);
+        AssertEverywhereFenced(leaves);
+        using var body = JsonDocument.Parse(route);
+        Assert.Equal("ended", body.RootElement.GetProperty("reason").GetString());
+        Assert.StartsWith(RunFence, body.RootElement.GetProperty("error").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact(Timeout = 60_000), Trait("Lane", "integration")]
+    public async Task A_sessions_http_read_of_a_run_fences_what_the_tool_fences()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var mcp = await McpSession.Open(Host, repo: null, ct);
+
+        var viaTool = await mcp.Call("workflow_run_get", $"{{\"run\":\"{RunId(1)}\"}}", ct);
+        using var http = JsonDocument.Parse(await RequestCalls.Read(Host, $"/sindri/workflow-runs/{Uri.EscapeDataString(RunId(1))}", ItemScenarios.Session("alpha"), ct));
+
+        var read = new List<(string Path, string Text)>();
+        Walk(http.RootElement, string.Empty, read);
+        Assert.Equal(Fenced(Leaves(viaTool)), Fenced(read));
+        AssertEverywhereFenced(read);
+    }
+
+    private static List<string> Fenced(List<(string Path, string Text)> leaves) =>
+        [.. leaves.Where(l => l.Text.StartsWith(RunFence, StringComparison.Ordinal)).Select(l => l.Path).Order(StringComparer.Ordinal)];
+
     private static GraphSpec HostileSpec() =>
         new(Version: 1, Attack, Description: Attack, Concurrency: null,
             Resources: new GraphResources(new GraphDatabase(Attack), new GraphSandbox(Attack, Attack)),
             Nodes:
             [
                 new GraphNode(NodeId.From("start"), "manual", Title: null, []),
-                new GraphNode(NodeId.From("agent"), "run_agent", Attack, new System.Text.Json.Nodes.JsonObject { ["prompt"] = Attack }),
+                new GraphNode(NodeId.From("agent"), "run_agent", Attack, new System.Text.Json.Nodes.JsonObject { ["prompt"] = Attack + " {{trigger.payload." + Attack + "}}" }),
             ],
             Edges: [new GraphEdge(NodeId.From("start"), Output: null, NodeId.From("agent"))]);
 

@@ -17,6 +17,7 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 internal sealed partial class GitWorktrees(IAgentTrust? trust = null, ILogger<GitWorktrees>? log = null) : IWorktrees
 {
     private const string HeadsPrefix = "refs/heads/";
+    private const int MaxSaid = 2000;
 
     private readonly ConcurrentDictionary<string, string> _repos = new(StringComparer.Ordinal);   // path -> repo of the worktrees made here, to prune after the directory is gone
 
@@ -34,9 +35,9 @@ internal sealed partial class GitWorktrees(IAgentTrust? trust = null, ILogger<Gi
             return SindriErrors.WorktreeGitFailed.With($"{request.BaseCommit} is not a commit of {request.RepoRoot}: {Reason(commit)}");
         }
 
-        if (await PruneEntries(request.RepoRoot, cancellationToken).ConfigureAwait(false) is { } unpruned)
+        if (await DropOwnGoneEntry(request, cancellationToken).ConfigureAwait(false) is { } kept)
         {
-            return unpruned;
+            return kept;
         }
 
         var plan = await Plan(request, cancellationToken).ConfigureAwait(false);
@@ -63,12 +64,11 @@ internal sealed partial class GitWorktrees(IAgentTrust? trust = null, ILogger<Gi
         return again.Answer ?? SindriErrors.WorktreeGitFailed.With($"git worktree add {request.Path} failed in {request.RepoRoot}: {Reason(made)}");
     }
 
-    /// <summary>Drops the entries whose directory is gone (deleted by hand, a lost mount), so none is answered as a checkout. Prune touches only such entries.</summary>
-    private static async Task<Error?> PruneEntries(string repoRoot, CancellationToken cancellationToken)
-    {
-        var pruned = await GitProcess.Run(repoRoot, ["worktree", "prune"], cancellationToken).ConfigureAwait(false);
-        return pruned.Exit == 0 ? null : SindriErrors.WorktreeGitFailed.With($"git worktree prune failed in {repoRoot}: {Reason(pruned)}");
-    }
+    /// <summary>Drops the entry at the request's own path when its directory is gone, so it is made again and never answered as a checkout. No other entry goes: a folder can be away for a while.</summary>
+    private static async Task<Error?> DropOwnGoneEntry(WorktreeRequest request, CancellationToken cancellationToken) =>
+        !Directory.Exists(request.Path) && await GoneEntry.Freed(request.RepoRoot, request.Path, cancellationToken).ConfigureAwait(false) is { } kept
+            ? SindriErrors.WorktreeGitFailed.With(kept.Message)
+            : null;
 
     public async ValueTask<Result<string>> Resolve(string repoRoot, string branch, CancellationToken cancellationToken)
     {
@@ -141,11 +141,9 @@ internal sealed partial class GitWorktrees(IAgentTrust? trust = null, ILogger<Gi
                 : SindriErrors.WorktreeGitFailed.With($"git worktree remove {path} failed: {Reason(removed)}");
         }
 
+        // why no prune: git has dropped this tree's registration, and a prune would also drop that of any other tree whose folder is away just now
         _ = _repos.TryRemove(Normal(path), out _);
-        var pruned = await GitProcess.Run(repository, ["worktree", "prune"], CancellationToken.None).ConfigureAwait(false);   // why: the tree is gone, so the remove is finished for a caller that left too
-        return pruned.Exit == 0
-            ? Results.Ok()
-            : SindriErrors.WorktreeGitFailed.With($"git worktree prune failed in {repository}: {Reason(pruned)}");
+        return Results.Ok();
     }
 
     /// <summary>
@@ -240,7 +238,7 @@ internal sealed partial class GitWorktrees(IAgentTrust? trust = null, ILogger<Gi
 
         if (!Directory.Exists(found.Path))
         {
-            return SindriErrors.WorktreeGitFailed.With($"{request.Path} is listed as a worktree but its directory is gone and can't be pruned (is it locked?)");
+            return SindriErrors.WorktreeGitFailed.With(HalfMadeWorktree.Gone(request.RepoRoot, request.Path, "git did not prune it"));
         }
 
         if (HalfMadeWorktree.Why(found.Path) is { } halfMade)
@@ -266,7 +264,8 @@ internal sealed partial class GitWorktrees(IAgentTrust? trust = null, ILogger<Gi
 
         if (worktrees.FirstOrDefault(w => w.Branch == HeadsPrefix + request.Branch) is { } holder)
         {
-            return SindriErrors.WorktreeConflict.With($"{request.Branch} is checked out in {holder.Path}");
+            var way = Directory.Exists(holder.Path) ? string.Empty : $", whose folder is gone (fix: git -C {request.RepoRoot} worktree remove {holder.Path})";
+            return SindriErrors.WorktreeConflict.With($"{request.Branch} is checked out in {holder.Path}{way}");
         }
 
         return branchTip is not null && branchTip != request.BaseCommit
@@ -274,7 +273,17 @@ internal sealed partial class GitWorktrees(IAgentTrust? trust = null, ILogger<Gi
             : null;
     }
 
-    internal static string Reason(GitRun run) => run.Error.Trim().Length > 0 ? run.Error.Trim() : "exit " + run.Exit.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    // why: a failing hook or git-lfs can print without end, and the text goes into the ledger; the reason is at its end
+    internal static string Reason(GitRun run)
+    {
+        var said = run.Error.Trim();
+        if (said.Length == 0)
+        {
+            return "exit " + run.Exit.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        return said.Length <= MaxSaid ? said : "..." + said[^MaxSaid..];
+    }
 
     internal static string Normal(string path) => (RealPath.Of(path) ?? path).TrimEnd('/');
 }

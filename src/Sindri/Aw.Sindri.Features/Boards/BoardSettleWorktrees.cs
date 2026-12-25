@@ -97,7 +97,7 @@ internal sealed class BoardSettleWorktrees(IViewReader views, IWorktreeRegistry 
         }
 
         return run is null
-            ? await removal.Remove(tree, mergedHead, cancellationToken).ConfigureAwait(false)
+            ? await removal.RemoveKeepingIgnored(tree, mergedHead, cancellationToken).ConfigureAwait(false)
             : await removal.RemoveUntracked(tree, mergedHead, cancellationToken).ConfigureAwait(false);
     }
 

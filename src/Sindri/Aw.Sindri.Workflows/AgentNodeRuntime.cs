@@ -15,6 +15,10 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="skills">Launches and watches a 'run_skill' node's session (#4915).</param>
 internal sealed class AgentNodeRuntime(AgentNodeLaunching launching, AgentSessionWatch watching, AgentNodeRecovering recovering, AgentNodeClosing closing, AgentNodeAsking asking, AgentNodeFiles files, SkillNodeRuntime skills) : IAgentNodeRuntime
 {
+    public Task<TimeSpan> SlotWaited(AgentSlotWait ask, CancellationToken cancellationToken) => Task.FromResult(asking.SlotWaited(ask));
+
+    public Task<TimeSpan> Down(AgentDownAsk ask, CancellationToken cancellationToken) => asking.Down(ask, cancellationToken);
+
     public Task<SkillNodeLaunched> LaunchSkill(AgentNodeRef node, CancellationToken cancellationToken) => skills.Launching.Launch(node, cancellationToken);
 
     public Task<SkillNodeEnded> WatchSkill(SkillWatch watch, Action heartbeat, CancellationToken cancellationToken) => skills.Watching.Watch(watch, heartbeat, cancellationToken);

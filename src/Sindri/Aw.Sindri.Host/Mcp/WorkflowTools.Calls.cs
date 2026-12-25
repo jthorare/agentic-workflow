@@ -178,7 +178,14 @@ internal static partial class WorkflowTools
         }
 
         var answer = await services.GetRequiredService<IService<RunWorkflowRequest, RunWorkflowResponse>>().Handle(request.Value, ct).ConfigureAwait(false);
-        return McpResults.From(services, answer, static started => $"{started.Status} {started.Run.Value}{(started.Reason is null ? string.Empty : ": " + started.Reason)}");
+        return McpResults.From(services, answer, Started);
+    }
+
+    // why: a skipped run has no row, so there is nothing to wait for
+    private static string Started(RunWorkflowResponse started)
+    {
+        var line = $"{started.Status} {started.Run.Value}{(started.Reason is null ? string.Empty : ": " + started.Reason)}";
+        return started.Status == "skipped" ? line : line + "; workflow_wait tells you when it asks or ends";
     }
 
     // The slug, the payload and the optional revision to run once (#3691; a whole number of 1 or more, so a wrap past int is refused here, not run).

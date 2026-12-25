@@ -38,6 +38,9 @@ internal sealed class HealthPill : ObservableObject
     /// <summary>The Control plane card's accessible name: <see cref="Text"/> with <see cref="ProcessWord"/> in place of the word.</summary>
     public string ProcessText { get; private set => Set(ref field, value); } = Labels.Connecting;
 
+    /// <summary>True while a start runs and nothing answers yet: the word is Starting, with the busy mark and no glyph.</summary>
+    public bool IsStarting { get; private set => Set(ref field, value); }
+
     /// <summary>"updated Ns ago" once connected, "stale" when unreadable, or empty.</summary>
     public string Age
     {
@@ -95,13 +98,14 @@ internal sealed class HealthPill : ObservableObject
     /// <param name="age">How long since the views were last heard from.</param>
     /// <param name="notResponding">True after three failed refreshes while stale.</param>
     /// <param name="health">The status's health (E-14), or null before API P2.</param>
-    /// <param name="profile">What the profile file says beside the server's word: missing or unreadable.</param>
+    /// <param name="profile">What the profile file and a running start say beside the server's word.</param>
     internal void Show(ShellState state, TimeSpan age, bool notResponding, HealthView? health = null, PillProfile profile = default)
     {
         var normal = NormalWord(health, profile);
         (Glyph, Word, Age) = Words(state, age, normal);
         var own = Own(health);
         (ProcessGlyph, ProcessWord, _) = Words(state, age, NormalWord(own, profile with { Unreadable = false }));
+        SayStarting(state, profile.Starting);
         Problems = state == ShellState.Normal && health is not null ? string.Join(" · ", health.Problems.Where(p => !_viewsCodes.Contains(p.Code)).Select(p => p.Clause ?? p.Text)) : string.Empty;
         Text = string.Join(" · ", ((string[])[Word, Age, Problems]).Where(t => t.Length > 0));
         var ownProblems = state == ShellState.Normal && own is not null ? string.Join(" · ", own.Problems.Where(p => !_viewsCodes.Contains(p.Code)).Select(p => p.Clause ?? p.Text)) : string.Empty;
@@ -116,13 +120,32 @@ internal sealed class HealthPill : ObservableObject
 
         IsNotResponding = stale && notResponding;
         IsDataStale = state is ShellState.Stale or ShellState.Unreadable;
-        IsDown = state is ShellState.NotRunning or ShellState.Unreadable or ShellState.VersionMismatch;
+        IsDown = Down(state, IsStarting);
     }
 
-    /// <summary>What the profile file says beside the server's health word: the server ignores the profile, so the pill must not trust a "healthy" next to a missing or unreadable one.</summary>
+    // The dot's down look: nothing to follow. A start that runs is not down yet.
+    private static bool Down(ShellState state, bool starting) =>
+        !starting && state is ShellState.NotRunning or ShellState.Unreadable or ShellState.VersionMismatch;
+
+    // While a start runs, a Sindri that is down is Starting, not Not running (#3672): no glyph, the view draws the busy mark.
+    private void SayStarting(ShellState state, StartingState? starting)
+    {
+        IsStarting = state == ShellState.NotRunning && starting is not null;
+        if (IsStarting)
+        {
+            (Glyph, Word, ProcessGlyph, ProcessWord) = (StateGlyph.None, Labels.Starting, StateGlyph.None, Labels.ProcessStarting(starting?.Seconds));
+        }
+    }
+
+    /// <summary>A start that runs.</summary>
+    /// <param name="Seconds">Whole seconds it has run, or null when the app doesn't count it.</param>
+    internal readonly record struct StartingState(int? Seconds);
+
+    /// <summary>What the app knows beside the server's word: the profile file (the server ignores it, so the pill must not trust a "healthy" next to a missing or unreadable one) and a start that runs.</summary>
     /// <param name="Missing">True on a home with no profile yet: the pill says Not set up instead of Healthy.</param>
     /// <param name="Unreadable">True when the profile file can't be read: the pill says needs a look instead of Healthy.</param>
-    internal readonly record struct PillProfile(bool Missing = false, bool Unreadable = false);
+    /// <param name="Starting">The start that runs, or null.</param>
+    internal readonly record struct PillProfile(bool Missing = false, bool Unreadable = false, StartingState? Starting = null);
 
     private static (StateGlyph Glyph, string Word, string Age) Words(ShellState state, TimeSpan age, (StateGlyph Glyph, string Word, bool Healthy) normal) => state switch
     {

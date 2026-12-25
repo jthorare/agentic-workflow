@@ -10,8 +10,8 @@ using Aw.Sindri.Host.Endpoints;
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
-/// 'sindri board card add|link|reopen|hands-off|move|remove|restore|show' (issue 5247; hands-off and move: boards spec REQ-9; agent parity Ph3d): clients of POST /sindri/board-cards, /board-cards/link,
-/// /board-cards/reopen, /board-cards/hands-off, /board-cards/move, /board-cards/archive and GET /sindri/board-cards/{card}. 'hands-off --on' exits 1 when a run of the card could not be cancelled. Both the owner
+/// 'sindri board card add|link|reopen|details|hands-off|move|remove|restore|reply|show' (issue 5247; hands-off and move: boards spec REQ-9; agent parity Ph3d): clients of POST /sindri/board-cards, /board-cards/link,
+/// /board-cards/reopen, /board-cards/details, /board-cards/hands-off, /board-cards/move, /board-cards/archive, /boards/cards/{card}/reply and GET /sindri/board-cards/{card}. 'hands-off --on' exits 1 when a run of the card could not be cancelled. Both the owner
 /// and an authenticated agent session may run every card verb (no caller gets SND-AUTH-002); 'show' is fenced when stdout isn't a terminal unless --no-fence. They start the
 /// control plane unless --no-start; inside an agent session they never do. A write prints the card's line; --json prints the answer. Exit 0 ok, 1 not running, 2 refused.
 /// </summary>
@@ -118,7 +118,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         var written = answer.Value.Value;
         return parsed.Has("--json")
             ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false)
-            : await output.Text($"{(written.Changed ? "wrote" : "unchanged")} {Line(written.Card)}\n", 0).ConfigureAwait(false);
+            : await output.Text($"{(written.Changed ? "wrote" : "unchanged")} {Line(written.Card)}\n{(written.Warning is { } warning ? $"warning: {warning}\n" : string.Empty)}", 0).ConfigureAwait(false);
     }
 
     // hands-off on also cancels the card's runs: the line says how many, and a run it could not cancel is exit 1 with the way to finish

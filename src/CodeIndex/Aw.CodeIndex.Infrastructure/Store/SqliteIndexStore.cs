@@ -20,6 +20,15 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
     /// <summary>For tests: runs when the file of a new build is there and before the live index is copied into it.</summary>
     internal Func<ValueTask> BuildFileCreated { get; set; } = static () => ValueTask.CompletedTask;
 
+    /// <summary>For tests: runs with the path of a new build file when the live index has just been copied into it.</summary>
+    internal Action<string> BuildFileCopied { get; set; } = static _ => { };
+
+    /// <summary>For tests: runs with the bytes read when a new build file was read ahead of its use.</summary>
+    internal Action<long> BuildFileRead { get; set; } = static _ => { };
+
+    /// <summary>For tests: runs before a build checks the whole live file.</summary>
+    internal Action Checking { get; set; } = static () => { };
+
     /// <summary>For tests: see <see cref="IndexFiles.PointerRead"/>.</summary>
     internal Func<ValueTask> PointerRead { set => _files.PointerRead = value; }
 
@@ -184,7 +193,7 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
             var reader = opened.Value;
             await using (reader.ConfigureAwait(false))
             {
-                return await reader.QuickCheck(cancellationToken).ConfigureAwait(false) ? new LiveIndex(path, reader.Header) : null;
+                return _files.TakePublished(path) || await Check(reader, cancellationToken).ConfigureAwait(false) ? new LiveIndex(path, reader.Header) : null;
             }
         }
         catch (Exception exception) when (exception is SqliteException or InvalidDataException)
@@ -193,20 +202,38 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
         }
     }
 
+    private async Task<bool> Check(SqliteIndexReader reader, CancellationToken cancellationToken)
+    {
+        Checking();
+        return await reader.QuickCheck(cancellationToken).ConfigureAwait(false);
+    }
+
+    // The copy is the file system's own: where it can (APFS, Btrfs, XFS) it shares the blocks of the live file, so a batch of an embed run writes what
+    // it changes and not the whole index (issue 6335). Elsewhere it is a plain copy. Either way the new file is private and as new as this build.
+    // It is read once from start to end: a file that shares blocks is not in the page cache, and SQLite would fetch it from disk page by page.
     private async Task CreateBuildFile(string? copyFrom, string path, CancellationToken cancellationToken)
     {
-        var target = IndexFiles.CreatePrivate(path);
-        await using (target.ConfigureAwait(false))
+        await IndexFiles.CreatePrivate(path).DisposeAsync().ConfigureAwait(false);
+        await BuildFileCreated().ConfigureAwait(false);
+        if (copyFrom is null)
         {
-            await BuildFileCreated().ConfigureAwait(false);
-            if (copyFrom is not null)
-            {
-                var source = new FileStream(copyFrom, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                await using (source.ConfigureAwait(false))
-                {
-                    await source.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
-                }
-            }
+            return;
+        }
+
+        await Task.Run(() => File.Copy(copyFrom, path, overwrite: true), cancellationToken).ConfigureAwait(false);
+        BuildFileCopied(path);
+        IndexFiles.MakePrivate(path);
+        File.SetLastWriteTimeUtc(path, time.GetUtcNow().UtcDateTime);
+        BuildFileRead(await ReadAhead(path, cancellationToken).ConfigureAwait(false));
+    }
+
+    private static async Task<long> ReadAhead(string path, CancellationToken cancellationToken)
+    {
+        var copy = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, bufferSize: 1 << 20, FileOptions.SequentialScan | FileOptions.Asynchronous);
+        await using (copy.ConfigureAwait(false))
+        {
+            await copy.CopyToAsync(Stream.Null, cancellationToken).ConfigureAwait(false);
+            return copy.Position;
         }
     }
 
