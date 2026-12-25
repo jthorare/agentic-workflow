@@ -82,7 +82,7 @@ internal static partial class Labels
         "atRisk" => "At risk",
         "unknown" => "CI not checked",
         "onTrack" => "On track",
-        _ => char.ToUpperInvariant(level[0]) + level[1..],
+        _ => ServedWord(level),
     };
 
     /// <summary>The group of projects with no open PR that is not a draft (health null), by health or by repo.</summary>

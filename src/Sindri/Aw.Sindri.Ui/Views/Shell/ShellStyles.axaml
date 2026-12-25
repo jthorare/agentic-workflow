@@ -95,15 +95,6 @@
   <Style Selector="ListBox.nav.no-dot > ListBoxItem:selected Ellipse.nav-dot">
     <Setter Property="IsVisible" Value="False" />
   </Style>
-  <Style Selector="StackPanel:disabled TextBlock.nav-label">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.InkTertiary}" />
-  </Style>
-  <Style Selector="StackPanel:disabled Ellipse.nav-dot">
-    <Setter Property="Fill" Value="{DynamicResource Brush.InkTertiary}" />
-  </Style>
-  <Style Selector="StackPanel:disabled ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
-  </Style>
   <Style Selector="Button.later">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
