@@ -500,7 +500,7 @@ error. The earlier `sandbox.agentHome` key is retired.
 | `bugLabelId` | string | no | none | Under `boards.triage` (`bugLabel`): immutable Linear label ID required before auto-starting the workflow. |
 | `allowedStateIds` | list of strings | no | none | Under `boards.triage` (`allowedStates`): immutable Linear workflow state IDs eligible for auto-start. |
 | `allowedStateTypes` | list of strings | no | non-terminal | Under `boards.triage`: Linear workflow state types eligible for auto-start (for example `triage`, `backlog`, `unstarted`). |
-| `workflowSlug` | string | no | `bug-to-pr` | Under `boards.triage`: workflow slug started for matching on-call bugs. |
+| `workflowSlug` | string | no | `bug-to-pr` | Under `boards.triage`: workflow slug started for matching on-call bugs. The repo has no template of this name. Without an active workflow of this name, nothing starts. |
 | `defaultRepo` | string | no | none | Under `boards.triage`: destination repository name when no team mapping matches. |
 | `teamRepos` | mapping of string to string | no | none | Under `boards.triage`: map of immutable Linear team ID (or team key) to destination repository name; ambiguous repos escalate to the owner instead of guessing. |
 | `boardId` | string | no | none | Under `boards.triage` (`board`): optional destination board ID passed to the workflow payload. |
