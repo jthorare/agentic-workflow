@@ -8,7 +8,6 @@ using Aw.Context.Core.Sources;
 using Aw.Context.Testing.Records;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Items.Vocabulary;
 using Aw.Sindri.Core.Profile;
