@@ -1,4 +1,3 @@
-using System.Globalization;
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Media;
@@ -29,7 +28,7 @@ public sealed class LightThemeResourcesTests
     private static object? Resource(string key, ThemeVariant variant) =>
         Application.Current!.TryGetResource(key, variant, out var value) ? value : null; // why: the headless session starts the app
 
-    private static string Hex(Color c) => string.Create(CultureInfo.InvariantCulture, $"#{c.R:x2}{c.G:x2}{c.B:x2}");
+    private static string Hex(Color c) => $"#{c.R:x2}{c.G:x2}{c.B:x2}";
 
     [Fact]
     public Task Light_theme_resolves_light_brushes_while_dark_theme_is_unchanged() => OnUi(() =>
