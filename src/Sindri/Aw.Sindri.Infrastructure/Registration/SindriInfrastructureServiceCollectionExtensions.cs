@@ -141,7 +141,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
 
     private static IServiceCollection AddScopingInfrastructure(this IServiceCollection services) =>
         services.AddSingleton<IForgeRepos>(sp => new GitForgeRepos(new ProcessToolRunner(), sp.GetRequiredService<EffectiveForge>()))
-            .AddSingleton<IRepoOrigins>(new GitRepoOrigins(new ProcessToolRunner()))
+            .AddSingleton<IRepoOrigins>(static sp => new GitRepoOrigins(new ProcessToolRunner(), sp.GetRequiredService<TimeProvider>()))
             .AddSingleton<IRunArea, DiskRunArea>();
 
     /// <summary>The secret pointers, the worktree and tracked-file adapters, and the workflow graph store.</summary>

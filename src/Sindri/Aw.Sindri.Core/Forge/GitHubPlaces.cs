@@ -6,6 +6,19 @@ namespace Aw.Sindri.Core.Forge;
 /// </summary>
 public static class GitHubPlaces
 {
+    /// <summary>The profile repo that is a GitHub 'owner/name' (issue 6468).</summary>
+    /// <param name="gitHubRepo">'owner/name'.</param>
+    /// <param name="paths">Each profile repo's checkout, by name.</param>
+    /// <param name="origins">Where each was cloned from.</param>
+    /// <returns>Its name, or null when no profile repo matches.</returns>
+    public static string? CloneOf(string gitHubRepo, IReadOnlyDictionary<string, string> paths, IRepoOrigins origins)
+    {
+        ArgumentNullException.ThrowIfNull(gitHubRepo);
+        ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(origins);
+        return Match([gitHubRepo], paths.ToDictionary(static p => p.Key, p => origins.Of(p.Value), StringComparer.OrdinalIgnoreCase)).GetValueOrDefault(gitHubRepo);
+    }
+
     /// <summary>Places each listed repo.</summary>
     /// <param name="listed">'context.sources.github.repos', each 'owner/name'.</param>
     /// <param name="repos">Each profile repo's name and the origin of its clone, when it has one.</param>

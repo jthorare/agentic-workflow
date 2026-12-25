@@ -30,10 +30,10 @@ public static class BoardSessionScope
             .ToHashSet(StringComparer.Ordinal);
     }
 
-    /// <summary>Whether <paramref name="session"/> is on <paramref name="board"/>, given the sessions <see cref="LinkedSessions"/> found.</summary>
-    public static bool Matches(ObservedSession session, BoardRow board, IReadOnlySet<string> linked) =>
+    /// <summary>Whether <paramref name="session"/> is on <paramref name="board"/>, given the sessions <see cref="LinkedSessions"/> found. <c>clone</c> is the profile repo cloned from the board's repo, for one whose name differs.</summary>
+    public static bool Matches(ObservedSession session, BoardRow board, IReadOnlySet<string> linked, string? clone = null) =>
         linked.Contains(session.Ref.Id.Value)
-        || (IsDefaultRepoBoard(board) && (board.Repo is null || MatchesRepo(session.Repo?.Value, board.Repo)));
+        || (IsDefaultRepoBoard(board) && (board.Repo is null || MatchesRepo(session.Repo?.Value, board.Repo) || (clone is not null && string.Equals(session.Repo?.Value, clone, StringComparison.OrdinalIgnoreCase))));
 
     /// <summary>Whether a session's repo name is the board's repo ('owner/name'); a bare name matches the 'name' part, and case never matters.</summary>
     public static bool MatchesRepo(string? repoName, string boardRepo) =>

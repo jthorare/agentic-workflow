@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sessions;
@@ -9,7 +10,7 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Collects the live tmux-backed panes and external non-tmux Rex panes for a board's Wall sync (boards spec PR 12).</summary>
-internal sealed class BoardWallCollector(IViewReader views, ISessionSnapshot snapshot, IFleetStates fleet, IApprovedProfile approvals)
+internal sealed class BoardWallCollector(IViewReader views, ISessionSnapshot snapshot, IFleetStates fleet, IApprovedProfile approvals, IRepoOrigins? origins = null)
 {
     internal async ValueTask<Result<RexWallSyncPlan>> Collect(BoardId boardId, bool rebuild, CancellationToken cancellationToken)
     {
@@ -30,8 +31,10 @@ internal sealed class BoardWallCollector(IViewReader views, ISessionSnapshot sna
             return SindriErrors.InvalidInput.With($"'{boardId.Value}' is not a valid Rex wall session name");
         }
 
-        var cwd = await RepoCwd(board.Value.Repo, cancellationToken).ConfigureAwait(false);
-        var panes = await PanesFor(board.Value, cancellationToken).ConfigureAwait(false);
+        var repos = await RepoPaths(cancellationToken).ConfigureAwait(false);
+        var clone = board.Value.Repo is { } name && origins is not null ? GitHubPlaces.CloneOf(name, repos, origins) : null;
+        var cwd = RepoCwd(board.Value.Repo, clone, repos);
+        var panes = await PanesFor(board.Value, clone, cancellationToken).ConfigureAwait(false);
         if (panes.IsError)
         {
             return panes.Error;
@@ -42,7 +45,7 @@ internal sealed class BoardWallCollector(IViewReader views, ISessionSnapshot sna
         return new RexWallSyncPlan(sessionName, cwd, rebuild, tmux, external);
     }
 
-    private async ValueTask<Result<List<RexWallPane>>> PanesFor(BoardRow board, CancellationToken cancellationToken)
+    private async ValueTask<Result<List<RexWallPane>>> PanesFor(BoardRow board, string? clone, CancellationToken cancellationToken)
     {
         if (snapshot.Current is not { } current)
         {
@@ -64,7 +67,7 @@ internal sealed class BoardWallCollector(IViewReader views, ISessionSnapshot sna
         var linked = BoardSessionScope.LinkedSessions(board, cards.Value, links.Value);
         var rexBySession = ReadRexBlocks(fleet, current, cancellationToken);
         var sessions = current.Sessions
-            .Where(s => BoardSessionScope.Matches(s, board, linked))
+            .Where(s => BoardSessionScope.Matches(s, board, linked, clone))
             .OrderBy(static s => s.Ref.ToString(), StringComparer.Ordinal)
             .Select(s => ToPane(s, rexBySession))
             .ToList();
@@ -106,13 +109,22 @@ internal sealed class BoardWallCollector(IViewReader views, ISessionSnapshot sna
         return map;
     }
 
-    private async ValueTask<string> RepoCwd(string? repoName, CancellationToken cancellationToken)
+    private async ValueTask<Dictionary<string, string>> RepoPaths(CancellationToken cancellationToken)
     {
         var approved = await approvals.Latest(cancellationToken).ConfigureAwait(false);
         var repos = approved.IsSuccess && approved.Value is { } loaded ? loaded.Profile.Repos ?? [] : [];
-        if (repoName is not null && repos.FirstOrDefault(r => MatchesRepo(r.Name, repoName)) is { Path: { Length: > 0 } path })
+        return repos.ToDictionary(static r => r.Name, static r => r.Path, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private string RepoCwd(string? repoName, string? clone, Dictionary<string, string> repos)
+    {
+        if (repoName is not null)
         {
-            return path;
+            var name = clone ?? repos.Keys.FirstOrDefault(r => MatchesRepo(r, repoName));
+            if (name is not null && repos.GetValueOrDefault(name) is { Length: > 0 } path)
+            {
+                return path;
+            }
         }
 
         return snapshot.Current?.Sessions.Select(static s => s.Cwd).FirstOrDefault(static c => !string.IsNullOrWhiteSpace(c)) ?? "/";
