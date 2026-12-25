@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Reviews;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.SendReview;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Forge;
@@ -17,6 +18,7 @@ namespace Aw.Sindri.Tests.SendReview;
 public sealed class SendReviewServiceTests : IDisposable
 {
     private const string Press = "6f1f6e0a-9d0b-4a55-9b1a-0d8f4f3b7a11";
+    private const string MadeUpToken = "made-up-token-0000";
     private static readonly string _head = new('a', 40);
     private static readonly SendReviewComment[] _three = [new("src/Sync.cs", 41, "one"), new("src/Sync.cs", 42, "two"), new("src/Sync.cs", 43, "three")];
     private readonly SliceHarness _h = new();
@@ -31,7 +33,7 @@ public sealed class SendReviewServiceTests : IDisposable
         _pull.Files = [new PullFile("src/Sync.cs", PreviousPath: null, PullFileStatus.Modified, 3, 0, "@@ -40,0 +41,3 @@\n+a\n+b\n+c")];
         var record = new ReviewPull("acme/api", 1, "Add retry budget", "sam-dev", Draft: false, new DateTimeOffset(2025, 12, 29, 12, 0, 0, TimeSpan.Zero), new DateTimeOffset(2025, 12, 31, 12, 0, 0, TimeSpan.Zero), _head, [], [], ReviewersRead: true, [], Url: "https://github.com/acme/api/pull/1");
         var facts = new FakeReviewFacts().With(new ReviewFactsSnapshot([record], Github: null, new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, [])));
-        _service = new SendReviewService(_h.Callers, new Repos(), facts, _forge, _gate);
+        _service = new SendReviewService(_h.Callers, new Repos(), facts, _forge, new Mask(), _gate);
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -66,6 +68,37 @@ public sealed class SendReviewServiceTests : IDisposable
 
         Assert.Equal("already-sent", again.Value.Outcome);
         _ = Assert.Single(_pull.Reviews);
+    }
+
+    [Fact]
+    public async Task A_second_send_waits_until_the_first_has_its_answer()
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var entered = 0;
+        _forge.BeforeSubmitReview = async _ =>
+        {
+            entered++;
+            await release.Task;
+        };
+
+        var first = Send(Request());
+        var second = Send(Request());
+        Assert.Equal(1, entered);
+
+        release.SetResult();
+        Assert.Equal(("sent", "already-sent"), ((await first).Value.Outcome, (await second).Value.Outcome));
+        _ = Assert.Single(_pull.Reviews);
+    }
+
+    [Fact]
+    public async Task A_token_in_the_text_or_in_a_comment_does_not_reach_the_forge()
+    {
+        var request = Request(comments: [new("src/Sync.cs", 41, "set " + MadeUpToken)]) with { Body = "fails with " + MadeUpToken };
+
+        _ = await Send(request);
+
+        var review = Assert.Single(_pull.Reviews).Value;
+        Assert.Equal(("fails with [redacted]", "set [redacted]"), (review.Body, Assert.Single(review.Comments).Body));
     }
 
     [Fact]
@@ -130,6 +163,11 @@ public sealed class SendReviewServiceTests : IDisposable
         var request = new SendReviewRequest("acme", "api", 1, "comment", _head, send, "why", [new(path, line, text)]);
 
         Assert.False(new SendReviewValidator().Validate(request).IsSuccess);
+    }
+
+    private sealed class Mask : ITextScrubber
+    {
+        public string Scrub(string text) => text.Replace(MadeUpToken, "[redacted]", StringComparison.Ordinal);
     }
 
     private sealed class Repos : IReviewRepos
