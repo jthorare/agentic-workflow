@@ -97,7 +97,6 @@
   </Style>
   <Style Selector="Border.nav-count.stale TextBlock">
     <Setter Property="FontStyle" Value="Italic" />
-    <Setter Property="FontStyle" Value="Italic" />
   </Style>
   <Style Selector="Button.later">
     <Setter Property="Background" Value="Transparent" />

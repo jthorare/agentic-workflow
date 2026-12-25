@@ -11,6 +11,7 @@ using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Agents;
 using Aw.Sindri.Ui.ViewModels.Shell;
+using Aw.Sindri.Ui.Views.Controls;
 
 namespace Aw.Sindri.Ui.Tests.Agents.Page;
 
@@ -238,6 +239,7 @@ public sealed class AgentsPageTests : FrameHost
         var start = Named<Button>(window, "AgentsStartAgent");
         Assert.True(start.IsEffectivelyVisible);
         Assert.Equal(Labels.StartAgent, Heard.Name(start));
+        Assert.Equal("N", BusyButton.GetKeyHint(start));
         start.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Settle(window);
 

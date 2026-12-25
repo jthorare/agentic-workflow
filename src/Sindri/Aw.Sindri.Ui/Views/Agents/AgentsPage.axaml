@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ag="using:Aw.Sindri.Ui.ViewModels.Agents"
              xmlns:agv="using:Aw.Sindri.Ui.Views.Agents"
+             xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
              xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
              x:Class="Aw.Sindri.Ui.Views.Agents.AgentsPage"
              x:DataType="ag:AgentsPageViewModel">
@@ -85,7 +86,7 @@
         <Border x:Name="AgentsEmptyName" Margin="24,8" IsVisible="{Binding IsEmpty}" AutomationProperties.Name="{Binding EmptyText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
           <TextBlock x:Name="AgentsEmpty" Classes="caption quiet" Margin="0" HorizontalAlignment="Left" TextAlignment="Left" Text="{Binding EmptyText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
         </Border>
-        <Button x:Name="AgentsStartAgent" Classes="command-control primary" Margin="24,0,24,8" HorizontalAlignment="Left" Click="OnStartAgent" IsVisible="{Binding ShowsStartAgent}" Content="{Binding StartAgentText}"
+        <Button x:Name="AgentsStartAgent" Classes="main" controls:BusyButton.KeyHint="N" Margin="24,0,24,8" HorizontalAlignment="Left" Click="OnStartAgent" IsVisible="{Binding ShowsStartAgent}" Content="{Binding StartAgentText}"
                 AutomationProperties.Name="{Binding StartAgentText}" />
         <Button x:Name="AgentsClearFilters" Margin="24,0,24,8" HorizontalAlignment="Left" HorizontalContentAlignment="Left" Click="OnClearFilters" IsVisible="{Binding ShowsClearFilters}" Content="{Binding ClearFiltersText}"
                 AutomationProperties.Name="{Binding ClearFiltersText}" />

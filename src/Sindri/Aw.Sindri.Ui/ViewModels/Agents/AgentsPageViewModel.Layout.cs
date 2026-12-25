@@ -21,7 +21,7 @@ internal sealed partial class AgentsPageViewModel
     /// <summary>"Clear filters": the button on the no-match line.</summary>
     public string ClearFiltersText { get; } = Labels.ClearFilters;
 
-    /// <summary>"Start an agent (N)": the button on the empty page that opens the New agent form (#4001).</summary>
+    /// <summary>"Start an agent": the button on the empty page that opens the New agent form (#4001).</summary>
     public string StartAgentText { get; } = Labels.StartAgent;
 
     /// <summary>True while a filter is set.</summary>

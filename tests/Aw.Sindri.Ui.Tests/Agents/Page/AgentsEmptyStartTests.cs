@@ -25,7 +25,6 @@ public sealed class AgentsEmptyStartTests
 
         Assert.Equal((true, true, false), (page.IsEmpty, page.ShowsStartAgent, page.ShowsClearFilters));
         Assert.Equal(Labels.StartAgent, page.StartAgentText);
-        Assert.Contains("(N)", page.StartAgentText, StringComparison.Ordinal);
         Assert.True(requested);
     }
 

@@ -27,7 +27,7 @@ internal static partial class Labels
     internal const string ClearFilters = "Clear filters";
 
     /// <summary>The empty Agents page's button to open the New agent form (#4001).</summary>
-    internal const string StartAgent = "Start an agent (N)";
+    internal const string StartAgent = "Start an agent";
 
     /// <summary>The tab count's tooltip while the count is out of date (#4001).</summary>
     internal const string StaleCountTip = "Out of date: showing the last count Sindri read.";
