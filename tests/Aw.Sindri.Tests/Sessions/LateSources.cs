@@ -26,6 +26,14 @@ internal sealed class LateSources : IProcessTable, IUnixSockets, ITmuxServers, I
 
     public ReadSignal Stuck { get; } = new();
 
+    /// <summary>How many times the unix sockets and each process's open files were read.</summary>
+    public int SocketReads { get; private set; }
+
+    public Dictionary<int, int> FileReads { get; } = [];
+
+    /// <summary>Spends a part of the pass, on the fake clock, in every read of a process's open files.</summary>
+    public Action<int>? OpeningFiles { get; set; }
+
     /// <summary>Makes reads of one source wait, for one process when <paramref name="pid"/> is given, after letting <paramref name="skip"/> of them through.</summary>
     public void Stick(string source, int? pid = null, int skip = 0)
     {
@@ -64,12 +72,15 @@ internal sealed class LateSources : IProcessTable, IUnixSockets, ITmuxServers, I
 
     public IReadOnlyList<string> OpenFiles(int pid)
     {
+        FileReads[pid] = FileReads.GetValueOrDefault(pid) + 1;
+        OpeningFiles?.Invoke(pid);
         Wait("open-files", pid);
         return Table.OpenFiles(pid);
     }
 
     IReadOnlyDictionary<long, string> IUnixSockets.Read()
     {
+        SocketReads++;
         Wait("unix-sockets");
         return new Dictionary<long, string>(Sockets);
     }

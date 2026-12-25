@@ -68,8 +68,6 @@ public sealed class CollectorLateKeepTests : IDisposable
 
     [Theory, Trait("Lane", "unit")]
     [InlineData("tmux", null)]
-    [InlineData("unix-sockets", null)]
-    [InlineData("open-files", 400)]
     [InlineData("cwd", 410)]
     public async Task A_late_source_leaves_the_process_its_pane_and_directory(string source, int? pid)
     {
