@@ -7,7 +7,7 @@ namespace Aw.Sindri.Ui.Tests.Projects;
 [Lane(TestLane.Unit)]
 public sealed class ProjectsFilterGapsTests
 {
-    private static readonly string[] _idPrefixes = ["project", "lin", "prj"];
+    private static readonly string[] _idPrefixes = ["project", "linear:project/", "prj_00000000"];   // not "lin": the hidden "Billing cleanup" holds it in its name
 
     private readonly ProjectsFixture _f = new();
 
