@@ -62,6 +62,9 @@ internal sealed partial class ReviewPageViewModel
     /// <param name="key">The line's or the header's key.</param>
     internal void FocusedFrom(ReviewFocusRegion region, string key) => _seen = new ReviewFocus(region, key);
 
+    /// <summary>Where focus really is, or else the last place the page asked for: the view takes a lost focus back to it.</summary>
+    internal ReviewFocus Seen => _seen;
+
     /// <summary>A check, a requirement or a diff line asked for a fix task: the shell opens the sheet.</summary>
     internal event EventHandler<ReviewFixRequestedEventArgs>? FixRequested;
 

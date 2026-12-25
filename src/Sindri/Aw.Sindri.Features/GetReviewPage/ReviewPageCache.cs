@@ -17,13 +17,20 @@ namespace Aw.Sindri.Features.GetReviewPage;
 /// <param name="clock">The clock.</param>
 internal sealed class ReviewPageCache(IReviewPages pages, IReviewSummaries summaries, IProjectorStatus status, TimeProvider clock)
 {
-    /// <summary>Caches the page and its head's list summary.</summary>
+    /// <summary>Caches the page and its head's list summary, when the caller reads all the docs.</summary>
     /// <returns>The page to show.</returns>
-    internal async ValueTask<ReviewPageModel> Save(ReviewPullRef pull, ReviewPageModel page, ReviewPageFacts facts, CancellationToken cancellationToken)
+    internal async ValueTask<ReviewPageModel> Save(ReviewPageAsk ask, ReviewPageModel page, ReviewPageFacts facts, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(facts);
+        var pull = ask.Pull;
         var shown = facts.Threads.Ok ? null : await WithEarlierThreads(pull, page, cancellationToken).ConfigureAwait(false);
+        // why: the cache answers the owner, so a page or a summary built from fewer docs must not replace what it holds
+        if (!ask.Stored.FullAudience)
+        {
+            return shown ?? page;
+        }
+
         if (shown is null)
         {
             _ = await pages.Write(pull, page, cancellationToken).ConfigureAwait(false);

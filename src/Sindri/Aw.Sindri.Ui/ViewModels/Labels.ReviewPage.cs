@@ -66,6 +66,9 @@ internal static partial class Labels
     /// <summary>Over a page kept from the last open while it is read again.</summary>
     internal const string ReviewReadingAgain = "As last read; reading a newer copy";
 
+    /// <summary>Over a kept or cached page whose newer read was stopped by leaving it.</summary>
+    internal const string ReviewReadStopped = "As last read; Reload reads it again";
+
     /// <summary>Over a kept or cached page whose newer read failed.</summary>
     internal static string ReviewReadAgainFailed(string why) => "As last read; couldn't read it again: " + why;
 

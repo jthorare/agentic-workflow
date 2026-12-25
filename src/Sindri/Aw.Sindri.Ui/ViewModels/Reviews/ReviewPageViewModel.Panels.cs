@@ -88,6 +88,12 @@ internal sealed partial class ReviewPageViewModel
     {
         _reads++;
         Dispose();
+        // why: the read that would have brought the newer page is gone, so the page offers Reload instead of saying that it reads
+        if (State == ReviewPageState.Ready && _behind && !ShowsRetry)
+        {
+            OfflineText = Labels.ReviewReadStopped;
+            ShowsRetry = true;
+        }
     }
 
     /// <summary>Disposes the active load cancellation source.</summary>
