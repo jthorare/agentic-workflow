@@ -1490,7 +1490,7 @@
   },
   {
     "name": "card_agent_wake",
-    "description": "Send text to the agent that belongs to a board card, starting or resuming it when none runs; it never starts a second one. Not built yet: it refuses with SND-WAKE-099 and sends nothing.",
+    "description": "Send text to the agent that belongs to a board card. An agent that runs, a workflow step's too, gets it now or when its turn ends; the answer says 'delivered' or 'queued'. It never starts a second agent. A card where no agent runs is refused with SND-WAKE-099 and nothing is sent: starting or resuming one is not built yet.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -1525,7 +1525,7 @@
   },
   {
     "name": "card_agent_get",
-    "description": "Read the seat of a board card: who works there, where typed text goes and what waits. It starts nothing. Not built yet: it refuses with SND-WAKE-099.",
+    "description": "Read the seat of a board card: who works there, where typed text goes ('route') and what waits. It starts nothing. Route 'none' comes with the refusal a send would get.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,

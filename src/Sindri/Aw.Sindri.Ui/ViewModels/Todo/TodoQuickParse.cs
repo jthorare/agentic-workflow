@@ -3,8 +3,8 @@ using Aw.Kernel.Dates;
 namespace Aw.Sindri.Ui.ViewModels.Todo;
 
 /// <summary>
-/// The quick-add box's due-word rule (todo spec §3.2, D7): it finds the last word of the text; <see cref="DueWords"/> (the CLI's table) says
-/// whether that word is a day and which one.
+/// The quick-add box's due-word rule (todo spec §3.2, D7): <see cref="DueWords.Split"/>, the CLI's own rule, says which trailing word or
+/// two-word date is a day and which one.
 /// A closing quote mark keeps the day word as text: it is dropped and the word stays, with no date.
 /// </summary>
 internal static class TodoQuickParse
@@ -18,34 +18,13 @@ internal static class TodoQuickParse
         var text = (input ?? string.Empty).Trim();
         var quoted = text.Length > 1 && text[^1] == '"';
         var body = quoted ? text[..^1].TrimEnd() : text;
-        var cut = LastSpace(body);
-        if (cut <= 0)
+        var read = DueWords.Split(body, today);
+        if (read.IsError || read.Value.Due is not { } due)
         {
-            return new QuickParsed(quoted ? body : text, Due: null);   // one word, or none: nothing is left to save if it were a day
+            var oneWord = !body.Any(char.IsWhiteSpace);   // the quote on a lone word is dropped, whatever the word
+            return new QuickParsed(quoted && oneWord ? body : text, Due: null);
         }
 
-        var head = body[..cut].TrimEnd();
-        var read = DueWords.Resolve(body[(cut + 1)..], today);
-        if (head.Length == 0 || read.IsError)
-        {
-            return new QuickParsed(text, Due: null);
-        }
-
-        var due = read.Value;
-
-        return quoted ? new QuickParsed(body, Due: null) : new QuickParsed(head, due);
-    }
-
-    private static int LastSpace(string text)
-    {
-        for (var i = text.Length - 1; i >= 0; i--)
-        {
-            if (char.IsWhiteSpace(text[i]))
-            {
-                return i;
-            }
-        }
-
-        return -1;
+        return quoted ? new QuickParsed(body, Due: null) : new QuickParsed(read.Value.Text, due);
     }
 }

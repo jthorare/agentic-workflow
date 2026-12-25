@@ -29,6 +29,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>When set, CreateMemory and WriteMemoryFact answer this error.</summary>
     public Error? MemoryWriteError { get; set; }
 
+    /// <summary>When set, ListMemories answers this error.</summary>
+    public Error? MemoryListError { get; set; }
+
     /// <summary>Every search made, in order.</summary>
     public IReadOnlyList<(string Name, string Query, string? Level, int? Limit)> Searches { get { lock (_gate) { return [.. _searches]; } } }
 
@@ -73,6 +76,11 @@ internal sealed partial class FakeSindriApi
 
         lock (_gate)
         {
+            if (MemoryListError is { } error)
+            {
+                return Task.FromResult<Result<MemoryList>>(error);
+            }
+
             return Task.FromResult<Result<MemoryList>>(new MemoryList([.. _memories.Values.Select(m => m.Store with { Facts = m.Facts.Count }).OrderBy(m => m.Name, StringComparer.Ordinal)]));
         }
     }

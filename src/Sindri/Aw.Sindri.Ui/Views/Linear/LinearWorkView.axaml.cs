@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Linear;
 using Aw.Sindri.Ui.ViewModels.Queue;
+using Aw.Sindri.Ui.Views.Controls;
 
 namespace Aw.Sindri.Ui.Views.Linear;
 
@@ -24,6 +25,8 @@ internal sealed partial class LinearWorkView : UserControl
     {
         InitializeComponent();
         LinearStripGroups.AddHandler(RequestBringIntoViewEvent, OnUpdateInView, handledEventsToo: true);
+        LinearStripGroups.AddHandler(KeyDownEvent, (_, e) => _ = RowKeys.HandleVisible(LinearStripGroups, e, static c => c is Button && string.Equals(c.Name, "LinearSinceRowOpen", StringComparison.Ordinal)), RoutingStrategies.Tunnel);
+        LinearGroups.AddHandler(KeyDownEvent, (_, e) => _ = RowKeys.HandleVisible(LinearGroups, e, static c => c is Border && string.Equals(c.Name, "LinearRowFrame", StringComparison.Ordinal)), RoutingStrategies.Tunnel);
         LinearStripTop.RenderTransform = _stripOffset;
         LinearStripGroups.ContainerPrepared += (_, e) => e.Container.MaxHeight = GroupHeight;
         LinearStripTop.SizeChanged += (_, _) => SizeGroups();
