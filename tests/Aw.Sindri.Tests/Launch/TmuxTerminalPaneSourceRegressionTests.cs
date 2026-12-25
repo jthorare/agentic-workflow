@@ -236,7 +236,7 @@ public sealed class TmuxTerminalPaneSourceRegressionTests : IDisposable
 
         Assert.All(sent, static result => Assert.Equal(SindriErrors.AgentPaneUnknown.Code, result.Match(static _ => string.Empty, static error => error.Code)));
         var lines = await File.ReadAllLinesAsync(logPath, Token);
-        Assert.DoesNotContain(lines, static line => line.Contains("send-keys", StringComparison.Ordinal) || line.Contains("-buffer -", StringComparison.Ordinal)
+        Assert.DoesNotContain(lines, static line => line.Contains("send-keys", StringComparison.Ordinal) || line.Contains("load-buffer", StringComparison.Ordinal) || line.Contains("paste-buffer", StringComparison.Ordinal)
             || line.Contains("resize-window", StringComparison.Ordinal) || line.Contains("set-option", StringComparison.Ordinal));
     }
 
@@ -286,7 +286,7 @@ public sealed class TmuxTerminalPaneSourceRegressionTests : IDisposable
             "    ;;",
             "  *\" %1 #{pid} \"*)",   // which server answers
             $"    if [ -f '{logPath}.unclear' ]; then cat '{logPath}.unclear'; exit $(wc -c < '{logPath}.unclear'); fi",
-            "    echo 12345",
+            "    echo 2000",   // the pid of the default facts line: its tenth number
             "    exit 0",
             "    ;;",
             "  *\" display-message \"*)",

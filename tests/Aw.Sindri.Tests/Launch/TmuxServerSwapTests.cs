@@ -85,6 +85,34 @@ public sealed class TmuxServerSwapTests : IDisposable
     }
 
     [Fact]
+    public async Task After_a_refused_paste_the_client_on_the_first_server_still_types()
+    {
+        _first = StartServer();
+        using var source = Source(_first, clients: 32);
+        await using var pane = (await source.Open(Ref, size: null, Token)).Value!;
+        Assert.True(await TmuxTerminalPaneSource.ControlReady(pane));
+
+        Swap();
+        Assert.Equal(SindriErrors.AgentPaneGone.Code, Code(await pane.Paste("pasted-for-the-first", Token)));
+
+        Assert.Equal(string.Empty, Code(await pane.SendText("still-typed-for-the-first", Token)));
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        limit.CancelAfter(TimeSpan.FromSeconds(30));
+        var echoed = false;
+        await foreach (var frame in pane.Frames(limit.Token))
+        {
+            if (frame.Rows.Any(static row => row.Contains("still-typed-for-the-first", StringComparison.Ordinal)))
+            {
+                echoed = true;
+                break;
+            }
+        }
+
+        Assert.True(echoed);
+        AssertTheSecondServerIsUntouched();
+    }
+
+    [Fact]
     public async Task A_client_attached_again_by_path_is_not_typed_through_when_another_server_answers()
     {
         _first = StartServer();
