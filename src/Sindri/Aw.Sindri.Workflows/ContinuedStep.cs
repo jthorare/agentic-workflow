@@ -40,9 +40,11 @@ internal sealed record ContinuedStep(NodeRunAddress Origin, string Previous)
     private static ContinuedStep? From(JsonObject trigger, NodeId node) =>
         trigger["continue"] is JsonObject saved
         && string.Equals(trigger["fromNode"]?.ToString(), node.Value, StringComparison.Ordinal)
-        && WorkflowRunId.TryFrom(saved["origin"]?.ToString() ?? string.Empty, out var origin)
-            ? new ContinuedStep(NodeRunAddress.Of(origin, node), saved["previous"]?.ToString() ?? string.Empty) { Sessions = SessionsOf(saved), Answer = saved["answer"]?.ToString(), Report = saved["report"]?.ToString() }
+        && WorkflowRunId.TryFrom(TextOf(saved, "origin") ?? string.Empty, out var origin)
+            ? new ContinuedStep(NodeRunAddress.Of(origin, node), TextOf(saved, "previous") ?? string.Empty) { Sessions = SessionsOf(saved), Answer = TextOf(saved, "answer"), Report = TextOf(saved, "report") }
             : null;
+
+    private static string? TextOf(JsonObject saved, string key) => saved[key]?.ToString();
 
     private static List<LaunchId> SessionsOf(JsonObject saved) =>
         saved["sessions"] is JsonArray ids
