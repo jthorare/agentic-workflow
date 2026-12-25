@@ -13,14 +13,15 @@ internal sealed class LsofListing(IReadOnlyList<string> directories)
 {
     private static readonly UTF8Encoding _strictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
-    // What lsof writes on a numbered descriptor that holds no file: the terminal is gone, or the file closed while lsof read it.
-    private static readonly string[] _noFile = ["(revoked)", "vnode: FD unavailable", "pipe: FD unavailable"];
     private readonly List<string> _missing = [];
     private string _descriptor = string.Empty;
     private string _type = string.Empty;
 
     /// <summary>Why the listing is no answer, or null: a dropped line may then have been a path inside an asked directory.</summary>
     internal string? Refusal { get; private set; }
+
+    /// <summary>The first text worth another scan, its path cut off, or null: any other on a numbered descriptor without a type, and on cwd or txt one that lsof could not read.</summary>
+    internal string? Unread { get; private set; }
 
     /// <summary>A name with lsof's escapes undone (\\, \b, \f, \n, \r, \t and \xhh), or null when that can't be done.</summary>
     /// <param name="name">The name as lsof printed it.</param>
@@ -105,19 +106,33 @@ internal sealed class LsofListing(IReadOnlyList<string> directories)
         return _missing.RemoveAll(directory => Within(directory, path)) > 0;
     }
 
-    // Sockets, pipes and queues have names that are no paths; a file's that isn't one is lsof saying it could not read it.
+    // Sockets, pipes and queues have names that are no paths (some are empty); a file's that isn't one is lsof saying it could not
+    // read it. What cwd or txt could not give is never skipped: the next scan has to answer.
     private void Judge(string name)
     {
         var fixedDescriptor = _descriptor is "cwd" or "rtd" or "txt" or "twd";
-        if (name.Length == 0 || (!fixedDescriptor && _noFile.Contains(name, StringComparer.Ordinal)))
+        var file = fixedDescriptor || _type is "REG" or "DIR";
+        if (!file && (name.Length == 0 || (_type.Length == 0 && (name is "(revoked)" || Unavailable(name)))))
         {
             return;
         }
 
-        if (fixedDescriptor || _type is "" or "REG" or "DIR" || name.Contains("info error", StringComparison.Ordinal))
+        if ((fixedDescriptor && Unavailable(name)) || (!file && _type.Length == 0))
+        {
+            var slash = name.IndexOf('/', StringComparison.Ordinal);
+            Unread ??= slash < 0 ? name : name[..slash] + "...";
+        }
+        else if (file || name.Contains("info error", StringComparison.Ordinal))
         {
             Refusal ??= "lsof gave a name that is not a path for a file it lists";
         }
+    }
+
+    // The descriptor closed or the process ended while lsof read it: "vnode: FD unavailable", "socket: process unavailable".
+    private static bool Unavailable(string name)
+    {
+        var colon = name.IndexOf(": ", StringComparison.Ordinal);
+        return colon > 0 && name[..colon].All(char.IsAsciiLetter) && name[(colon + 2)..] is "FD unavailable" or "process unavailable";
     }
 
     private static bool Within(string directory, string path) =>
