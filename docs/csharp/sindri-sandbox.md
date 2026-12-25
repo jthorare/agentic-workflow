@@ -22,7 +22,7 @@ mistakes, not a deliberate escape (spec §2).
 | **Check again** | The button and the `sindri sandbox check` command: re-runs the box probe, the form check and the login check, shows every blocker on one card and lists the parked Steps it would resume (oldest first, up to the free session slots). |
 | **Credential source** | The adapter behind `IModelCredentialSource` that supplies the model login: `owner-copy` (the default) or `separate-login`. |
 | **Node run** | One `run_agent` node of a graph run (`docs/csharp/sindri-graph.md`): it plays a Step run's part. Its launch has a `NodeRunAddress` instead of an instance and run token, its worktree sits on `wf/<slug>/<short run>/work`, the session may write refs under `wf/<slug>/<short run>/` only, and the plan adds the host group `github` (and its connections' groups from PR 10) through `GroupsInput.AddGroups`. |
-| **Attended session** | A session the owner opens with `sindri open` (no Step run). Sandboxed from SB-5b on. |
+| **Attended session** | A session the owner opens with `sindri open` (no Step run). Sandboxed from SB-5b on. It works in a worktree of its own (`.claude/worktrees/sindri-open-<launch>`), also with the sandbox off; there it gets the Step's pre-push guard too, and a Resume starts in the folder where the conversation began; when that worktree is gone it is refused, and the item is opened again. |
 
 ## Types (`Aw.Sindri.Core`)
 
