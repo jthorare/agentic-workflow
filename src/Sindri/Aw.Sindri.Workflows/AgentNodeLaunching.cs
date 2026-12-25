@@ -28,7 +28,8 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="provisioner">Makes the workflow's declared resources exist before the session starts; null on a build with none.</param>
 /// <param name="claims">Names the other worktree that already changes a Terraform root the launch's worktree changes (SND-WT-011); null skips the check.</param>
 /// <param name="launcher">Confirms the first session is stopped before a continuation starts; with none, no continuation starts.</param>
-internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStore workflows, IApprovedProfile approved, AgentLaunchStart starting, IResourceProvisioner? provisioner = null, ITerraformClaims? claims = null, ILauncher? launcher = null)
+/// <param name="cards">Puts a started session and its branch on the run's card (issue 6294); null links nothing.</param>
+internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStore workflows, IApprovedProfile approved, AgentLaunchStart starting, IResourceProvisioner? provisioner = null, ITerraformClaims? claims = null, ILauncher? launcher = null, ICardAgentLinks? cards = null)
 {
     /// <summary>The agent that continues a node run another agent started: Codex after Claude Code, else Claude Code.</summary>
     /// <param name="from">The agent that ran first.</param>
@@ -102,6 +103,13 @@ internal sealed class AgentNodeLaunching(AgentNodeReading reading, IWorkflowStor
 
         // why: idempotent; the workflow's database and disk folders and its declared sandbox size reach the session's plan (#2532), made after the ended check so a retry never fails on them
         var launched = await starting.Start(request, ct => _resources.Ensure(row.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
+        // only what the step really has: a session that is up, in a worktree on a branch
+        if (cards is not null && launched is { Failure: null, Waiting: false, Worktree: not null })
+        {
+            var branch = continued?.Origin.WorkBranch ?? NodeRunAddress.Of(node.Run, node.Node, node.ItemIndex).WorkBranch;
+            await cards.Link(row, request.Launch, request.Agent, placed.Value.Target.RepoPath, branch, cancellationToken).ConfigureAwait(false);
+        }
+
         return new AgentNodeLaunched(launched, input.Text, run.Timeout, InputCut: input.Cut) { Branch = continued?.Origin.WorkBranch };
     }
 

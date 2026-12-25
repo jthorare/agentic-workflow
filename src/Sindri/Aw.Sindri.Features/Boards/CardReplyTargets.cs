@@ -134,20 +134,28 @@ internal sealed class CardReplyTargets(IViewReader views, IWorkflowRunStore runs
         return Pick(listed.Value, run?.Id.Value, detail.Links);
     }
 
-    /// <summary>The live launch a card's reply goes to, or null.</summary>
+    /// <summary>The live launch a card's reply goes to, or null: a person's own linked agent first, then the open run's, then any linked one. An ended launch never gets one.</summary>
     /// <param name="launches">Every launch.</param>
     /// <param name="run">The card's open run, or null.</param>
     /// <param name="links">The card's links.</param>
     internal static LaunchRow? Pick(IReadOnlyList<LaunchRow> launches, string? run, IReadOnlyList<BoardCardLinkView> links)
     {
-        var sessions = links.Where(static l => string.Equals(l.Kind, nameof(BoardCardLinkKind.Session), StringComparison.OrdinalIgnoreCase))
-            .Select(static l => l.Reference[(l.Reference.LastIndexOf('/') + 1)..]).ToHashSet(StringComparer.Ordinal);
         var live = launches.Where(static l => l.Live).OrderByDescending(static l => l.Sequence).ToList();
-        return (run is null ? null : live.Find(l => string.Equals(l.Step.Run, run, StringComparison.Ordinal)))
-            ?? live.Find(l => sessions.Contains(LaunchSessionName.For(l.Id))
-                || (l.SessionId is { } known && sessions.Contains(known.Value))
-                || (l.ReportedSessionId is { } reported && sessions.Contains(reported.Value)));
+        var linked = links.Where(static l => string.Equals(l.Kind, nameof(BoardCardLinkKind.Session), StringComparison.OrdinalIgnoreCase)).ToList();
+        // why: a run links its own agent's session, which must not take the replies from an agent a person linked (issue 6393)
+        var own = Sessions(linked.Where(static l => l.From?.StartsWith(CardAgentLinks.FromRun, StringComparison.Ordinal) != true));
+        return live.Find(l => Named(l, own))
+            ?? (run is null ? null : live.Find(l => string.Equals(l.Step.Run, run, StringComparison.Ordinal)))
+            ?? live.Find(l => Named(l, Sessions(linked)));
     }
+
+    private static HashSet<string> Sessions(IEnumerable<BoardCardLinkView> links) =>
+        links.Select(static l => l.Reference[(l.Reference.LastIndexOf('/') + 1)..]).ToHashSet(StringComparer.Ordinal);
+
+    private static bool Named(LaunchRow launch, HashSet<string> sessions) =>
+        sessions.Contains(LaunchSessionName.For(launch.Id))
+        || (launch.SessionId is { } known && sessions.Contains(known.Value))
+        || (launch.ReportedSessionId is { } reported && sessions.Contains(reported.Value));
 
     private async ValueTask<Result<CardReplyTarget>> Terminal(BoardCardDetail detail, WorkflowRunRow? run, CancellationToken cancellationToken)
     {
