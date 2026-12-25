@@ -361,7 +361,7 @@ public sealed class QueueFramesTests : IDisposable
     {
         var (window, shell) = await OpenItem(Connected(s => !s.Queue.IsLoading), A.NewItem);
         var more = Named<Button>(window, "LoadMoreButton");
-        Assert.Equal("Load more timeline for " + A.NewItem, AutomationProperties.GetName(more));
+        Assert.Equal("Load more timeline for Try the queue", AutomationProperties.GetName(more));
         Assert.True(more.Focus(NavigationMethod.Tab));
 
         more.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

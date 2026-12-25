@@ -164,6 +164,14 @@ public sealed class ItemSheetPresentationTests
         Assert.DoesNotContain("human:", sheet.Timeline[0].Name, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("item.created", "human:mate", "Created by the Mate")]
+    [InlineData("item.created", "remote:dev_1", "Created by a paired device")]
+    [InlineData("session.usage", "session:cli", "Usage recorded by an agent session")]
+    [InlineData("launch.session-reported", "service:host", "Session connected by Sindri")]
+    public void History_headings_name_who_acted_in_product_words(string type, string actor, string expected) =>
+        Assert.Equal(expected, Labels.TimelineHeading(type, actor));
+
     // #3136 point 5: the row and its open button are named by the title, not the raw id.
     [Fact]
     public void Item_row_and_open_button_are_named_by_the_title_not_the_raw_id()
