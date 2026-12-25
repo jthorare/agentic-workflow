@@ -117,4 +117,23 @@ public sealed class UsageLimitParserTests
         Assert.Equal("Session@2026-10-19T09:50:00", first?.Key);
         Assert.Equal("2026-10-19 09:50:00Z", first?.ResetText);
     }
+
+    // why: the lazy name of the limit and the spaces before "limit" made one step per pair of characters, and the pattern's time limit threw out of the watch
+    [Fact, Trait("Lane", "unit")]
+    public void A_very_long_line_that_only_starts_like_a_limit_message_is_no_limit_and_throws_nothing()
+    {
+        var text = "You've hit your " + new string(' ', 400_000);
+
+        Assert.False(UsageLimitParser.Mentions(text));
+        Assert.Null(Parse(text));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_limit_message_is_still_read_at_the_start_of_a_very_long_text()
+    {
+        var stop = Parse("You've hit your weekly limit · resets Oct 19, 10pm (America/Los_Angeles)\n" + new string('x', 400_000));
+
+        Assert.Equal(UsageKind.Weekly, stop?.Kind);
+        Assert.Equal(new DateTimeOffset(2026, 10, 20, 5, 0, 0, TimeSpan.Zero), stop?.ResetsAt);
+    }
 }

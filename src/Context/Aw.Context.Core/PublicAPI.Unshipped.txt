@@ -12961,8 +12961,51 @@ static Aw.Context.Core.Linear.LinearAssignedIssue.operator !=(Aw.Context.Core.Li
 static Aw.Context.Core.Linear.LinearAssignedIssue.operator ==(Aw.Context.Core.Linear.LinearAssignedIssue? left, Aw.Context.Core.Linear.LinearAssignedIssue? right) -> bool
 static Aw.Context.Core.Linear.LinearAssignmentSet.operator !=(Aw.Context.Core.Linear.LinearAssignmentSet? left, Aw.Context.Core.Linear.LinearAssignmentSet? right) -> bool
 static Aw.Context.Core.Linear.LinearAssignmentSet.operator ==(Aw.Context.Core.Linear.LinearAssignmentSet? left, Aw.Context.Core.Linear.LinearAssignmentSet? right) -> bool
+Aw.Context.Core.Records.IRecordStore.GetMany(System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Sources.RecordKey>! keys, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Records.StoredRecord!>!>!>
+Aw.Context.Core.Extract.FileCluster.Candidates.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Context.Core.Extract.FileCluster.Candidates.init -> void
+Aw.Context.Core.Extract.LabelPass.Unpicked.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Extract.FileCluster!>!
+Aw.Context.Core.Extract.LabelPass.Unpicked.init -> void
 static readonly Aw.Context.Core.ContextErrors.MapKeySecret -> Aw.Kernel.ErrorDefinition!
 Aw.Context.Core.Engine.ContextSettings.LinearFeeds(int repos) -> Aw.Context.Core.Linear.LinearSettings?
 static Aw.Context.Core.Linear.LinearSourceIds.UserId(string! reference) -> Aw.Context.Core.Sources.ExternalId
 Aw.Context.Core.Map.MapBuildReport.SecretKeysDropped.get -> int
 Aw.Context.Core.Map.MapBuildReport.SecretKeysDropped.init -> void
+Aw.Context.Core.Linear.LinearSubtask
+Aw.Context.Core.Linear.LinearSubtask.<Clone>$() -> Aw.Context.Core.Linear.LinearSubtask!
+Aw.Context.Core.Linear.LinearSubtask.Parent.get -> string!
+Aw.Context.Core.Linear.LinearSubtask.Parent.init -> void
+Aw.Context.Core.Linear.LinearSubtask.Identifier.get -> string!
+Aw.Context.Core.Linear.LinearSubtask.Identifier.init -> void
+Aw.Context.Core.Linear.LinearSubtask.Title.get -> string!
+Aw.Context.Core.Linear.LinearSubtask.Title.init -> void
+Aw.Context.Core.Linear.LinearSubtask.StateType.get -> string?
+Aw.Context.Core.Linear.LinearSubtask.StateType.init -> void
+Aw.Context.Core.Linear.LinearSubtask.StateRaw.get -> string?
+Aw.Context.Core.Linear.LinearSubtask.StateRaw.init -> void
+Aw.Context.Core.Linear.LinearSubtask.Deconstruct(out string! Parent, out string! Identifier, out string! Title, out string? StateType, out string? StateRaw) -> void
+Aw.Context.Core.Linear.LinearSubtask.Equals(Aw.Context.Core.Linear.LinearSubtask? other) -> bool
+Aw.Context.Core.Linear.LinearSubtask.LinearSubtask(string! Parent, string! Identifier, string! Title, string? StateType, string? StateRaw) -> void
+override Aw.Context.Core.Linear.LinearSubtask.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearSubtask.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearSubtask.ToString() -> string!
+static Aw.Context.Core.Linear.LinearSubtask.operator !=(Aw.Context.Core.Linear.LinearSubtask? left, Aw.Context.Core.Linear.LinearSubtask? right) -> bool
+static Aw.Context.Core.Linear.LinearSubtask.operator ==(Aw.Context.Core.Linear.LinearSubtask? left, Aw.Context.Core.Linear.LinearSubtask? right) -> bool
+Aw.Context.Core.Facade.IContextIssues.IssueSubtasks(System.Collections.Generic.IReadOnlyList<string!>! identifiers, Aw.Context.Core.Engine.ContextScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearSubtask!>!>!>
+Aw.Context.Core.Records.ILinearIssueStore.Subtasks(System.Collections.Generic.IReadOnlyList<string!>! identifiers, Aw.Context.Core.Records.RecordAudience! audience, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearSubtask!>!>!>
+Aw.Context.Core.Linear.LinearProjectChange.Seen.get -> Aw.Context.Core.Linear.LinearProjectView?
+Aw.Context.Core.Linear.LinearProjectChange.Seen.init -> void
+Aw.Context.Core.Linear.LinearProjectChange.Overwrites(Aw.Context.Core.Linear.LinearProjectView! now) -> bool
+Aw.Context.Core.Linear.LinearProjectWriteConflict
+override Aw.Context.Core.Linear.LinearProjectWriteConflict.<Clone>$() -> Aw.Context.Core.Linear.LinearProjectWriteConflict!
+Aw.Context.Core.Linear.LinearProjectWriteConflict.Deconstruct(out Aw.Context.Core.Linear.LinearProjectView! Now) -> void
+Aw.Context.Core.Linear.LinearProjectWriteConflict.Now.get -> Aw.Context.Core.Linear.LinearProjectView!
+Aw.Context.Core.Linear.LinearProjectWriteConflict.Now.init -> void
+Aw.Context.Core.Linear.LinearProjectWriteConflict.Equals(Aw.Context.Core.Linear.LinearProjectWriteConflict? other) -> bool
+Aw.Context.Core.Linear.LinearProjectWriteConflict.LinearProjectWriteConflict(Aw.Context.Core.Linear.LinearProjectView! Now) -> void
+override Aw.Context.Core.Linear.LinearProjectWriteConflict.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearProjectWriteConflict.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearProjectWriteConflict.ToString() -> string!
+override sealed Aw.Context.Core.Linear.LinearProjectWriteConflict.Equals(Aw.Context.Core.Linear.LinearProjectWriteOutcome? other) -> bool
+static Aw.Context.Core.Linear.LinearProjectWriteConflict.operator !=(Aw.Context.Core.Linear.LinearProjectWriteConflict? left, Aw.Context.Core.Linear.LinearProjectWriteConflict? right) -> bool
+static Aw.Context.Core.Linear.LinearProjectWriteConflict.operator ==(Aw.Context.Core.Linear.LinearProjectWriteConflict? left, Aw.Context.Core.Linear.LinearProjectWriteConflict? right) -> bool

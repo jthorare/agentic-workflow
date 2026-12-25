@@ -101,4 +101,16 @@ internal static class StepPolicyFile
     /// <param name="directory">The launcher's policy directory.</param>
     /// <param name="launch">The launch.</param>
     internal static void Delete(string directory, LaunchId launch) => _ = OwnerOnly.TryDelete(PathFor(directory, launch));
+
+    /// <summary>The note that stays when the settings file moved into a sandbox: the session still runs the turn hooks (issue 6030).</summary>
+    internal static string HooksNoteFor(string directory, LaunchId launch) => Path.Combine(directory, launch.Value + ".turn-hooks");
+
+    internal static void NoteHooks(string directory, LaunchId launch)
+    {
+        _ = Directory.CreateDirectory(directory);
+        File.Create(HooksNoteFor(directory, launch)).Dispose();
+    }
+
+    /// <summary>True when the launch's session tells Sindri when its turn ends.</summary>
+    internal static bool Hooked(string directory, LaunchId launch) => File.Exists(PathFor(directory, launch)) || File.Exists(HooksNoteFor(directory, launch));
 }
