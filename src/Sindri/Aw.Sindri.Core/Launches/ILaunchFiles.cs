@@ -20,6 +20,11 @@ public interface ILaunchFiles
     /// <returns>When the turn ended, or null while a turn runs or the session has no such hook.</returns>
     public DateTimeOffset? TurnEndedAt(LaunchId launch);
 
+    /// <summary>Whether the launch's session has the hook that says when a turn ended, so a message can wait for it.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>False when it has none.</returns>
+    public bool ReportsTurnEnds(LaunchId launch) => false;
+
     /// <summary>When the launch's session last stopped on an API error: the StopFailure hook's file, gone again once a new prompt starts a turn.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>When the turn failed, or null.</returns>
@@ -80,6 +85,11 @@ public interface ILaunchFiles
     /// <param name="launch">The launch.</param>
     /// <returns>True while the Stop hook's marker is there.</returns>
     public bool BackgroundRunning(LaunchId launch);
+
+    /// <summary>Since when the tool call in flight runs: the time of the PreToolUse hook's file (issue 6245). A later tool call of the same session starts it again.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>The time, or null when no tool call runs.</returns>
+    public DateTimeOffset? ToolRunningSince(LaunchId launch) => null;
 
     /// <summary>Since when the session has waited for background work of its own: the time of the first turn end that left it, with no tool call since (issue 6245).</summary>
     /// <param name="launch">The launch.</param>

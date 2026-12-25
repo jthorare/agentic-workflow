@@ -1,11 +1,11 @@
-using System.Net;
-using System.Net.Sockets;
+using Aw.Sindri.Host.Remote;
 
 namespace Aw.Sindri.Tests.Remote;
 
 /// <summary>
 /// Hands out loopback ports for the remote port's tests. Asking the system for port 0 and releasing it isn't safe: any connection of a test that runs at the same time can be given that
 /// port before the test binds it. These come from below the range Linux (32768) and macOS (49152) hand out by themselves, each one once per test process.
+/// The look is the product's own, which never listens: a listening probe lived on in a child process for an instant and refused the host's bind (#6572).
 /// </summary>
 internal static class TestPort
 {
@@ -20,15 +20,9 @@ internal static class TestPort
         for (var attempt = 0; attempt < Count; attempt++)
         {
             var port = First + ((Interlocked.Increment(ref _next) & int.MaxValue) % Count);
-            using var probe = new TcpListener(IPAddress.Loopback, port);
-            try
+            if (!LoopbackPortProbe.Held(port))
             {
-                probe.Start();
                 return port;
-            }
-            catch (SocketException)
-            {
-                // something listens on it: take the next one
             }
         }
 

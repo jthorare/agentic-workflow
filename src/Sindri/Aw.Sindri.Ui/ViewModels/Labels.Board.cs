@@ -105,6 +105,12 @@ internal static partial class Labels
     /// <summary>The Open in Rex action.</summary>
     internal static string BoardOpenInRex => Action("FocusRexSession");
 
+    /// <summary>The line of a card while its Start is in flight.</summary>
+    internal const string BoardStartingAgent = "Starting agent…";
+
+    /// <summary>The word of a card while its Start is in flight.</summary>
+    internal const string BoardStarting = "Starting";
+
     /// <summary>The radar pill: "PRs left behind (3)".</summary>
     /// <param name="count">How many PRs are left behind.</param>
     /// <returns>The words.</returns>
@@ -207,4 +213,32 @@ internal static partial class Labels
         "CURSOR" => "Cursor",
         _ => provider.Trim(),
     };
+
+    /// <summary>The chip of a run that succeeded and says the work was not done.</summary>
+    internal static string BoardRunEnded(string kind, string workflow)
+    {
+        if (string.Equals(kind, "stopped", StringComparison.Ordinal))
+        {
+            return $"■ Stopped {workflow}";
+        }
+
+        return string.Equals(kind, "nothing", StringComparison.Ordinal) ? $"○ Nothing to do · {workflow}" : $"○ Ended {workflow}";
+    }
+
+    /// <summary>The run page's and the list's chip for a run that succeeded and says the work was not done.</summary>
+    internal static (string Glyph, string Word) WfRunEnded(string kind)
+    {
+        if (string.Equals(kind, "stopped", StringComparison.Ordinal))
+        {
+            return ("■", "Stopped");
+        }
+
+        return ("○", string.Equals(kind, "nothing", StringComparison.Ordinal) ? "Nothing to do" : "Ended");
+    }
+
+    /// <summary>The runs table's Result cell of a run that did not do the work: the word, in front of any outputs.</summary>
+    /// <param name="word">"Stopped", "Nothing to do" or "Ended".</param>
+    /// <param name="result">The run's one-line outputs, or null.</param>
+    /// <returns>The cell's text.</returns>
+    internal static string WfRunEndedResult(string word, string? result) => string.IsNullOrEmpty(result) ? word : word + " \u00b7 " + result;
 }

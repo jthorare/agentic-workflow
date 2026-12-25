@@ -54,7 +54,7 @@ internal sealed partial class BoardHubViewModel
     private async Task ReadOne(Uri url, string board, int read, CancellationToken cancellationToken)
     {
         var asked = ++_asked;
-        var boardTask = _api.GetBoard(url, board, cancellationToken);
+        var boardTask = ReadBoard(url, board, cancellationToken);
         var bindingsTask = _api.ListBoardBindings(url, board, cancellationToken);
         var workflowsTask = LoadAvailableWorkflowsForQuickActionsAsync(url, cancellationToken);
         var one = await boardTask.ConfigureAwait(true);
@@ -66,6 +66,8 @@ internal sealed partial class BoardHubViewModel
                 _answered = asked;
                 _boardCache[composed.Board.Id] = composed;
                 Show(composed);
+                LoadQuestions(url);
+                FollowDecision();
             }
 
             ApplyLoadedBindings(board, asked, await bindingsTask.ConfigureAwait(true));
@@ -124,12 +126,21 @@ internal sealed partial class BoardHubViewModel
         Buckets.Clear();
         SidebarAgents.Clear();
         LeftBehind = 0;
-        HasActiveWorkflowRun = false;
+        _radarStale = false;
+        NeedsTick = false;
         (HasBoard, BoardName, CardsText, PrOnlyText, ShowsConnect, SourceText) = (false, string.Empty, string.Empty, string.Empty, false, string.Empty);
         Changed(
-            nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale),
+            nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale), nameof(ShowsRadarPill),
             nameof(HasSidebarAgents), nameof(ShowsNoLiveAgents), nameof(RepoPillText), nameof(HasRepoPill));
     }
+
+    /// <summary>True when the "PRs left behind" pill shows: GitHub is connected and its last sync didn't fail.</summary>
+    public bool ShowsRadarPill => !ShowsConnect && !_radarStale;
+
+    // the filter the owner turned on waits while the radar is out of date
+    private bool FiltersLeftBehind => IsRadarOn && !_radarStale;
+
+    private bool _radarStale;
 
     private void Show(ComposedBoardView composed)
     {
@@ -137,6 +148,7 @@ internal sealed partial class BoardHubViewModel
         var signature = BoardSignature.Of(composed);
         if (HasBoard && string.Equals(signature, _shown, StringComparison.Ordinal))
         {
+            ShowSource(composed);   // the last sync isn't in the signature, and it ends the reading line
             return;
         }
 
@@ -149,25 +161,34 @@ internal sealed partial class BoardHubViewModel
         _boardColumns = composed.Board.Columns ?? [];
         BoardAutoMove = composed.Board.AutoMove;
         RepoPillText = BoardText.Clean(composed.Board.Repo);
-        _boardRepo = composed.Board.Repo;
+        Repo = composed.Board.Repo;
         SetActiveProjectKey(composed.Board.Assignee is null ? composed.Board.ProjectKey : BoardProjectChoice.AssignedKey);
         ShowAssignment(composed);
-        var prOnly = (composed.PrOnly ?? []).Select(Card).ToList();
-        var sessionOnly = (composed.SessionOnly ?? []).Select(Card).ToList();
-        List<BoardCardViewModel> cards = [.. (composed.Cards ?? []).Select(Card), .. prOnly, .. sessionOnly];
+        var (cards, prOnly) = CardsOf(composed);
+        NameTwins(cards);
         PruneRemovedCards(cards);
         ShowRemoved(composed.Removed);
-        ShowSource(composed.Github);
+        ShowSource(composed);
+        cards.ForEach(c => c.SetRadarStale(_radarStale));
         ShowColumns(composed.Board.Columns ?? [], cards);
+        ShowFinished(composed);
         ShowBuckets(cards);
-        LeftBehind = composed.LeftBehind;
-        (BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly.Count));
+        LeftBehind = _radarStale ? 0 : composed.LeftBehind;
+        (BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly));
         HasBoard = true;
         RecomputeStripMetrics();
         SyncDetailChat(SelectedCard);
         _ = LoadReplies(CancellationToken.None);
-        Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale));
+        Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(ShowsRadarPill), nameof(IsStale));
         RefreshLinkPr();
+    }
+
+    // every card the board shows, and how many of them are only a pull request
+    private (List<BoardCardViewModel> Cards, int PrOnly) CardsOf(ComposedBoardView composed)
+    {
+        var prOnly = (composed.PrOnly ?? []).Select(Card).ToList();
+        var sessionOnly = (composed.SessionOnly ?? []).Select(Card).ToList();
+        return ([.. (composed.Cards ?? []).Select(Card), .. prOnly, .. sessionOnly], prOnly.Count);
     }
 
     // The board's own columns in its order, then any column only a card names (a PR-only card's "In Review" or "Drafts" on a board without one). A column already drawn stays, with its scroll position.
@@ -177,7 +198,7 @@ internal sealed partial class BoardHubViewModel
         foreach (var name in named.Concat(cards.Select(static c => c.Column)).Distinct(StringComparer.Ordinal))
         {
             var column = Columns.FirstOrDefault(c => string.Equals(c.Key, name, StringComparison.Ordinal)) ?? new BoardColumnViewModel(name);
-            column.Show(cards.Where(c => string.Equals(c.Column, name, StringComparison.Ordinal)), IsRadarOn, FilterQuery);
+            column.Show(cards.Where(c => string.Equals(c.Column, name, StringComparison.Ordinal)), FiltersLeftBehind, FilterQuery);
             columns.Add(column);
         }
 
@@ -200,17 +221,6 @@ internal sealed partial class BoardHubViewModel
             {
                 Buckets.Add(new BoardChip(Labels.BoardBucketCount(bucket.Label, count), bucket.Tone, bucket.Glyph));
             }
-        }
-    }
-
-    // No GitHub source, or one that can't be used: the call to action, with why when there is a source. It takes the place of the pill, the only control that turns the filter off, so the filter goes off.
-    private void ShowSource(BoardSourceView? github)
-    {
-        ShowsConnect = github is not { Usable: true };
-        SourceText = github is { Usable: false } ? Labels.BoardGithubStale(github.LastCode) : string.Empty;
-        if (ShowsConnect)
-        {
-            SetRadar(on: false);
         }
     }
 

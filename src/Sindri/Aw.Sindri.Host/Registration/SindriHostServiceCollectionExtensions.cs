@@ -29,8 +29,10 @@ internal static class SindriHostServiceCollectionExtensions
         .AddSingleton<Endpoints.IRunFencing, Mcp.RunFencing>()   // and a run's outcome sentence
         .AddSingleton<Endpoints.IMemoryFencing, Mcp.MemoryFencing>()   // a session memory read is fenced like the memory tools answers
         .AddSingleton<Endpoints.ITodoFencing, Mcp.TodoFencing>()   // a session's todo text, a piped CLI's and the ledger's todo events are fenced (todo spec §4.4)
+        .AddSingleton<Endpoints.ISessionFencing, Mcp.SessionFencing>()   // a session's titles are fenced like on the board
         .AddSingleton<Endpoints.IReviewFencing, Mcp.ReviewFencing>()   // a session's Reviews list is fenced the same way
         .AddSingleton<Endpoints.IProposalFencing, Mcp.ProposalFencing>()   // a proposal's text is model output (#4219)
+        .AddSingleton<Endpoints.IWorkflowWaitFencing, Mcp.WorkflowWaitFencing>()
         .AddSingleton<Endpoints.ILibraryDocFencing, Mcp.LibraryDocFencing>()   // and a design doc's title, path and error text
         .AddSingleton<Endpoints.IBoardFencing, Mcp.BoardFencing>().AddSingleton<Endpoints.IHomeFencing, Mcp.HomeFencing>().AddSingleton<Endpoints.ILinearIssueFencing, Mcp.LinearIssueFencing>()   // and the Linear issue list's titles and names
         .AddSingleton<ScheduleInputs>()
@@ -94,8 +96,10 @@ internal static class SindriHostServiceCollectionExtensions
         .AddHostedService<ToolkitAdoptionHost>()
         .AddHostedService<GraphRunRecoveryHost>()
         .AddHostedService<WorkflowResumeRecoveryHost>()
+        .AddHostedService<WaitingNoticeHost>()   // tells the owner about rows that have waited 20 s (#3026)
         .AddHostedService<InboxTriageDispatchHost>()   // the queued triage dispatches and their waits run here, off the request that posted the question (Boards PR 7)
         .AddHostedService<RunItemRepairHost>()
+        .AddHostedService<CardWakeDeliveryHost>()   // waiting card messages (issue 6030)
         .AddHostedService<BoardRunOutcomesHost>()   // Auto-move of runs that ended while nothing could move their card (issue 5567)
         .AddHostedService<LostSessionsHost>()
         .AddHostedService<SessionUsageHost>()

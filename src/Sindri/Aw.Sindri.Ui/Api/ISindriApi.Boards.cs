@@ -19,6 +19,14 @@ internal partial interface ISindriApi
     /// <returns>The board with its cards and open-PR radar, the API's refusal, or SND-UI-002/003.</returns>
     public Task<Result<BoardsView>> GetBoard(Uri api, string board, CancellationToken cancellationToken);
 
+    /// <summary>GET /sindri/boards/{board}?finished=N: one board with up to <paramref name="finished"/> of its finished cards.</summary>
+    /// <param name="api">The API's base URL.</param>
+    /// <param name="board">The board's id.</param>
+    /// <param name="finished">How many finished cards to send.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The board, or SND-UI-002/003.</returns>
+    public Task<Result<BoardsView>> GetBoard(Uri api, string board, int finished, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/rex/focus: asks the Rex app to bring one block forward. Sent once.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="block">The Rex block.</param>
@@ -127,6 +135,13 @@ internal partial interface ISindriApi
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The outcome or an error.</returns>
     public Task<Result<CardReplyResult>> ReleaseCardReply(Uri api, string card, CardReplyReleaseBody body, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/agents/wake/cancel: takes back a reply that still waits.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="body">The reply's id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The outcome or an error.</returns>
+    public Task<Result<CardWakeCancelResult>> CancelCardWake(Uri api, CardWakeCancelBody body, CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/board-cards/hands-off: sets a card's hands-off flag.</summary>
     /// <param name="api">The base URL.</param>

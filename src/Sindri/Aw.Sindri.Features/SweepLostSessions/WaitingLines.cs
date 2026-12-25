@@ -29,9 +29,10 @@ internal sealed class WaitingLines(ILaunchViews launches, IWorkflowRunStore runs
     /// <summary>Writes the launch's line.</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="since">When its wait began, in the computer's time zone.</param>
+    /// <param name="foreground">True when it waits for one tool call that has not returned; false when its turn ended on background work.</param>
     /// <param name="cancellationToken">Cancels the operation.</param>
     /// <returns>The line's ledger sequence, the same one when this wait had its line already; null when nothing is to be written now.</returns>
-    public async ValueTask<long?> Post(LaunchId launch, DateTimeOffset since, CancellationToken cancellationToken)
+    public async ValueTask<long?> Post(LaunchId launch, DateTimeOffset since, bool foreground, CancellationToken cancellationToken)
     {
         if (held.Current is not { } grant || await NodeOf(launch, cancellationToken).ConfigureAwait(false) is not { } at
             || !await Unattended(launch, at.Run, cancellationToken).ConfigureAwait(false))
@@ -42,7 +43,8 @@ internal sealed class WaitingLines(ILaunchViews launches, IWorkflowRunStore runs
         var (run, node, item) = at;
         var workflow = NodeRunAddress.Of(run, node).Workflow.Value;
         var step = item > 0 ? string.Create(CultureInfo.InvariantCulture, $"{node.Value} (item {item})") : node.Value;
-        var title = string.Create(CultureInfo.InvariantCulture, $"Step {step} of {workflow} has waited since {since:HH:mm} for its own background command");
+        var what = foreground ? "one command or tool call to return" : "its own background command";
+        var title = string.Create(CultureInfo.InvariantCulture, $"Step {step} of {workflow} has waited since {since:HH:mm} for {what}");
         var payload = new WorkflowNotifyPayload(run, node, title, Body: null, By) { Waiting = true, Item = item };
         var appended = await ledger.Append(events.Entry(EventTypes.WorkflowNotify, payload, Key(at, since)), grant, cancellationToken).ConfigureAwait(false);
         if (appended.IsError)

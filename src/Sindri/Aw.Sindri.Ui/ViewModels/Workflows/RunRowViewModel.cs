@@ -13,9 +13,7 @@ internal sealed class RunRowViewModel : ObservableObject
     {
         (_row, _clock) = (row, clock);
         (Id, Status) = (row.Id, row.Status);
-        var (glyph, word) = Labels.WfChip(row.Status);
-        Tone = RunStatus.Tone(row.Status);
-        (ChipWord, ChipGlyph, ChipToneWord) = (word, glyph, RunStatus.ToneWord(row.Status));
+        (Tone, ChipWord, ChipGlyph, ChipToneWord, var undone) = RunStatus.Chip(row.Status, row.Outcome);
         TriggerText = Labels.WfTriggerWord(row.Trigger);
         RevisionText = Labels.WfRunRevision(row.Revision);
         var live = RunStatus.IsLive(row.Status);
@@ -26,7 +24,8 @@ internal sealed class RunRowViewModel : ObservableObject
         RevisionShort = string.Create(culture, $"r{row.Revision}");
         var seconds = row.Seconds ?? (row.EndedAt is { } ended && !live ? (ended - row.StartedAt).TotalSeconds : (double?)null);
         DurationText = seconds is { } s and >= 0 ? Labels.WfDuration(s) : string.Empty;
-        ResultText = ResultOf(row, word);
+        ResultText = undone ? Labels.WfRunEndedResult(ChipWord, row.Result) : ResultOf(row, ChipWord);
+        SubjectText = row.Subject ?? string.Empty;
         Age();
     }
 
@@ -41,7 +40,8 @@ internal sealed class RunRowViewModel : ObservableObject
         TimeTip = Labels.WfDayTime(local, seconds: true) + "\n" + Labels.WfExactAge(_clock.GetUtcNow() - _row.StartedAt);
         if (!DidNotStart)
         {
-            Name = Labels.WfRunRowName(Id, ChipWord.ToLowerInvariant(), TriggerText.ToLowerInvariant(), WhenText, ErrorText);
+            var name = Labels.WfRunRowName(Id, ChipWord.ToLowerInvariant(), TriggerText.ToLowerInvariant(), WhenText, ErrorText);
+            Name = HasSubject ? SubjectText + ", " + name : name;
         }
     }
 
@@ -113,6 +113,10 @@ internal sealed class RunRowViewModel : ObservableObject
 
     /// <summary>The one-line result.</summary>
     public string ResultText { get; }
+
+    public string SubjectText { get; }
+
+    public bool HasSubject => SubjectText.Length > 0;
 
     /// <summary>When it started; the date filter reads it.</summary>
     internal DateTimeOffset StartedAt { get; }

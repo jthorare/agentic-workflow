@@ -25,6 +25,12 @@ internal sealed class AgentNodeActivities(IAgentNodeRuntime runtime)
     [Activity("SlotWaitedAgentNode")]
     public Task<TimeSpan> SlotWaitedAsync(AgentSlotWait ask) => runtime.SlotWaited(ask, ActivityExecutionContext.Current.CancellationToken);
 
+    /// <summary>How long Sindri was stopped while the step's session worked.</summary>
+    /// <param name="ask">The span.</param>
+    /// <returns>The time.</returns>
+    [Activity("DownAgentNode")]
+    public Task<TimeSpan> DownAsync(AgentDownAsk ask) => runtime.Down(ask, ActivityExecutionContext.Current.CancellationToken);
+
     /// <summary>Waits for the launch's session to end. Idempotent: a retry watches the same session.</summary>
     /// <param name="launch">The launch ('LCH-…').</param>
     /// <returns>How it ended.</returns>

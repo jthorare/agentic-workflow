@@ -87,6 +87,39 @@ public sealed class BoardViewTests
     }, BoardSamples.Board([_withoutPr], [], leftBehind: 0, BoardSamples.Github));
 
     [Fact]
+    public Task The_strip_button_reads_the_boards_repo() => OnBoard((window, _) =>
+    {
+        var button = window.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Name, "BoardConnect", StringComparison.Ordinal));
+
+        Assert.Equal((true, "Read pull requests of acme/app"), (button.IsEffectivelyVisible, AutomationProperties.GetName(button)));
+        button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
+        Assert.Equal(["acme/app"], _server.ReadPullsRepos, StringComparer.Ordinal);
+        return Task.CompletedTask;
+    }, BoardSamples.Board([], [], leftBehind: 0, github: null) with { ReadPulls = "acme/app" });
+
+    [Fact]
+    public Task At_900px_a_refused_repo_is_said_in_full_inside_the_boards_head() => OnBoard((window, _) =>
+    {
+        const string Fix = "Context is written in flow style or holds a single value, not a block map (fix: write context.sources.github as a block, or add the repo to it by hand)";
+        _server.ReadPullsAnswer = RouteAnswer.Problem(System.Net.HttpStatusCode.BadRequest, "SND-PROFILE-001", Fix);
+        var button = window.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Name, "BoardConnect", StringComparison.Ordinal));
+        button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
+        var line = window.GetVisualDescendants().OfType<TextBlock>().Single(static t => string.Equals(t.Name, "BoardSource", StringComparison.Ordinal));
+        var head = window.GetVisualDescendants().OfType<Border>().Single(static b => string.Equals(b.Name, "BoardStrip", StringComparison.Ordinal));
+        Assert.Contains("by hand)", line.Text, StringComparison.Ordinal);
+        Assert.InRange(line.TextLayout.WidthIncludingTrailingWhitespace, 1, line.Bounds.Width + 0.5);
+        Assert.InRange(line.TextLayout.Height, 1, line.Bounds.Height + 0.5);
+        var end = line.TranslatePoint(new Point(line.Bounds.Width, line.Bounds.Height), head)!.Value;
+        Assert.InRange(end.X, 0, head.Bounds.Width);
+        Assert.InRange(end.Y, 0, head.Bounds.Height);
+        return Task.CompletedTask;
+    }, width: 900, BoardSamples.Board([], [], leftBehind: 0, github: null) with { ReadPulls = "acme/app" });
+
+    [Fact]
     public Task A_card_takes_keyboard_focus_and_draws_the_focus_ring_over_its_state_border() => OnBoard((window, _) =>
     {
         var card = Card(window, "acme/app#44");   // failing CI: the card has a red border at rest
@@ -248,6 +281,7 @@ public sealed class BoardViewTests
 
         Assert.Equal("Advance → Done", promoted.PrimaryQuickActionLabel);
         await promoted.RunPrimaryQuickActionAsync(Token);
+        await promoted.ConfirmAdvanceAsync(Token);   // its PR is open, so it asks (#6340)
         Settle(window);
         Assert.Equal("Done", promoted.Column);
 
@@ -347,6 +381,49 @@ public sealed class BoardViewTests
     }, BoardSamples.Board(
         [
             BoardSamples.Card("crd_wait", "In Progress", "Fix Healthy descender", issue: "GH-5430") with
+            {
+                Sessions = ["antigravity/snd-LCH-00000000000000000000000000000001"],
+                LatestRun = new BoardCardRunSummaryView(
+                    "stage-todo-design@3:1",
+                    "stage-todo-design",
+                    "waiting",
+                    Error: null,
+                    BoardSamples.Noon,
+                    EndedAt: null,
+                    WaitingQuestion: "Should we raise Display LineHeight to 52?",
+                    LaunchSession: "antigravity/snd-LCH-00000000000000000000000000000001"),
+            },
+        ],
+        [],
+        leftBehind: 0,
+        BoardSamples.Github));
+
+    // #6533: the terminal asked for at least 200 px. A child taller than its slot is drawn centred on it, so with a tall header the terminal drew over the status line above it.
+    [Fact]
+    public Task With_a_tall_header_the_cards_terminal_starts_below_its_status_line() => OnBoard((window, hub) =>
+    {
+        hub.SelectCard(hub.Columns[1].Cards.Single());
+        Settle(window);
+
+        var status = window.GetVisualDescendants().OfType<TextBlock>().Single(t => string.Equals(t.Name, "DetailChatStatus", StringComparison.Ordinal));
+        var chat = window.GetVisualDescendants().OfType<EmbeddedTerminalPane>().Single(p => string.Equals(p.Name, "DetailChatTerminal", StringComparison.Ordinal));
+        var statusEnd = status.TranslatePoint(new Point(0, status.Bounds.Height), window)!.Value.Y;   // why: the line is in the window
+        var chatStart = chat.TranslatePoint(default, window)!.Value.Y;   // why: the terminal is in the window
+        Assert.True(status.IsEffectivelyVisible);
+        Assert.True(chat.IsEffectivelyVisible);
+        Assert.True(chatStart >= statusEnd, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the terminal starts at {chatStart}, and its status line ends at {statusEnd}"));
+
+        // A title is often a whole first message: the panel shows 4 lines of it and says the rest in its tooltip, so the terminal keeps its room.
+        var title = window.GetVisualDescendants().OfType<TextBlock>().Single(t => string.Equals(t.Name, "DetailCardTitle", StringComparison.Ordinal));
+        Assert.True(chat.Bounds.Height >= 200, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the terminal is {chat.Bounds.Height} px high"));
+        Assert.Equal(4, title.MaxLines);
+        Assert.Equal(hub.SelectedCard!.DisplayTitle, ToolTip.GetTip(title));   // why: a card is selected above
+        Assert.Equal(hub.SelectedCard.DisplayTitle, AutomationProperties.GetName(title));
+        return Task.CompletedTask;
+    }, BoardSamples.Board(
+        [
+            // The title wraps to many lines, as a long step list does: the header takes most of the 800 px.
+            BoardSamples.Card("crd_wait", "In Progress", string.Join(' ', Enumerable.Repeat("a tall header", 80)), issue: "GH-5430") with
             {
                 Sessions = ["antigravity/snd-LCH-00000000000000000000000000000001"],
                 LatestRun = new BoardCardRunSummaryView(

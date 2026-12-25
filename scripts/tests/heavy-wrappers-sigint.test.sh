@@ -241,12 +241,15 @@ t_pipe0=$SECONDS
 # Simulate a caller with stderr piped (`3>&2 > log 2>&1` inside `2>&1 | cat`):
 # a background grandchild with stdout/stderr redirected to /dev/null must NOT keep fd 3 open
 # and block the pipe, and writes to >&3 inside the job must NOT reach the pipe.
+# The grandchild leaves the job's process group (perl, as heavy.sh does without setsid): what stays in the group is ended
+# by heavy before it gives the slot back (#6280), and that would close a leaked fd 3 too. It sleeps 10 s and the pipe has
+# 8 s to close: at a load of 80 the wrapper alone took 3 s here, which was the old limit under a sleep of 4 s.
 pipe_out="$(
   {
     AW_STATE_DIR="$H_STATE" AW_HEAVY_SLOTS=1 AW_HEAVY_STATUS_FD=3 \
       bash "$HEAVY" --light bash -c '
         echo LEAKED_FD3 >&3 2>/dev/null || true
-        (sleep 4 >/dev/null 2>&1 </dev/null & echo $! > "$1")
+        (perl -e "setpgrp(0, 0); exec @ARGV" sleep 10 >/dev/null 2>&1 </dev/null & echo $! > "$1")
         echo job-done
       ' _ "$GRANDCHILD_PID_FILE" 3>&2 > "$FD3_LEAK_LOG" 2>&1 < /dev/null
   } 2>&1 | cat
@@ -259,7 +262,7 @@ fi
 lacks "heavy.sh FD=3 no-leak: child write to >&3 does not reach caller status pipe" "$pipe_out" "LEAKED_FD3"
 has "heavy.sh FD=3 no-leak: child stdout still reaches log" "$(cat "$FD3_LEAK_LOG")" "job-done"
 check "heavy.sh FD=3 no-leak: background grandchild does not block status pipe" \
-  "$([ "$pipe_elapsed" -lt 3 ] && echo fast || echo slow:${pipe_elapsed}s)" "fast"
+  "$([ "$pipe_elapsed" -lt 8 ] && echo fast || echo slow:${pipe_elapsed}s)" "fast"
 
 # Nested heavy (AW_HEAVY_LOCK_HELD=1) must also close AW_HEAVY_STATUS_FD before exec "$@".
 NEST_FD3="$WORK/nest-fd3.out"

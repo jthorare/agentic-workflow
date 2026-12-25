@@ -88,6 +88,7 @@ public sealed class ThreadReadCountTests : IDisposable
     {
         using var world = await OnePullForge.Open(Token);
         world.Comment();
+        var readAt = _h.Clock.GetUtcNow();
         _ = await Page(world);
         world.Forge.ThreadsFailure = ForgeErrors.Unavailable.With("the thread read timed out");
         _h.Clock.Advance(TimeSpan.FromMinutes(14));
@@ -99,7 +100,8 @@ public sealed class ThreadReadCountTests : IDisposable
         Assert.Null(failed.Offline);
         Assert.Equal(("error", "Couldn't read threads: AW-FORGE-005: the thread read timed out"), (Conversation(failed).State, Conversation(failed).Text));   // not ready: the strip would show a tick
         Assert.Equal(2, ThreadsOf(failed));
-        Assert.Equal("threads from 00:00, couldn't read them again", Assert.Single(failed.Strip, static s => string.Equals(s.Panel, "conversation", StringComparison.Ordinal)).Text);
+        var note = Assert.Single(failed.Strip, static s => string.Equals(s.Panel, "conversation", StringComparison.Ordinal));
+        Assert.Equal(("threads from 00:00, couldn't read them again", readAt), (note.Text, note.At));
         Assert.Equal(3, world.Forge.ThreadReads);   // every load tries again
     }
 

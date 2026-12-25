@@ -41,6 +41,7 @@ internal static class CardRunProgress
             LastActivityAt = lastActivityAt,
             StaleAfterSeconds = staleAfterSeconds,
             Steps = steps,
+            Parked = input.Active && input.OnlyWaits,
         };
     }
 

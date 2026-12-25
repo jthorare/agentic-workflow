@@ -5,19 +5,19 @@ using Aw.Sindri.Tests.ContextCalls;
 
 namespace Aw.Sindri.Tests.Mcp;
 
-/// <summary>/sindri/mcp tools/list after API P8 and boards Ph3d: the seven context tools first, then the eleven sindri_* tools (API spec §8; sindri_projects from the Projects page spec §6.2; sindri_todos and sindri_todo from the todo spec §4.4), then the nine board_* tools (boards Ph3d), then the six connection_* tools (connections PR 10a), then the five memory_* tools (agent-first PR 13), then the workflow tools (agent-first PR 8 and PR 9), then agent_bind (boards spec D6).</summary>
+/// <summary>/sindri/mcp tools/list after API P8 and boards Ph3d: the seven context tools first, then the eleven sindri_* tools (API spec §8; sindri_projects from the Projects page spec §6.2; sindri_todos and sindri_todo from the todo spec §4.4), then the nine board_* tools (boards Ph3d), then the six connection_* tools (connections PR 10a), then the five memory_* tools (agent-first PR 13), then the workflow tools (agent-first PR 8 and PR 9, and workflow_wait from issue 6379), then agent_bind (boards spec D6).</summary>
 public sealed class SindriToolsListTests(PlainMcpHost plain) : IClassFixture<PlainMcpHost>
 {
     private static readonly string[] _expected =
     [
         "context_query", "context_sources", "context_lenses", "context_concepts", "context_pages", "context_node", "context_neighbors",
         "sindri_status", "sindri_queue", "sindri_item", "sindri_item_timeline", "sindri_pending_decisions", "sindri_job", "sindri_projects", "sindri_request", "sindri_handoff", "sindri_todos", "sindri_todo",
-        "board_list", "board_get", "board_pr_radar", "board_create", "board_sync_linear", "board_card_get", "board_card_upsert", "board_card_link", "board_card_move", "board_card_reopen", "board_card_remove", "board_card_hands_off", "board_card_reply", "board_bindings_list", "board_binding_save", "board_binding_set_state", "board_settings_update", "board_archive", "card_agent_wake", "card_agent_get",
+        "board_list", "board_get", "board_pr_radar", "board_create", "board_sync_linear", "board_card_get", "board_card_upsert", "board_card_details", "board_card_link", "board_card_move", "board_card_reopen", "board_card_remove", "board_card_hands_off", "board_card_reply", "board_bindings_list", "board_binding_save", "board_binding_set_state", "board_settings_update", "board_archive", "card_agent_wake", "card_agent_get", "repo_list", "linear_team_list",
         "connection_list", "connection_get", "connection_add", "connection_signin", "connection_test", "connection_remove",
         "memory_list", "memory_create", "memory_search", "memory_write", "memory_forget",
         "workflow_list", "workflow_get", "workflow_runs", "workflow_run_get",
         "workflow_create", "workflow_apply_ops", "workflow_replace", "workflow_validate", "workflow_activate", "workflow_pause", "workflow_delete", "workflow_run", "workflow_test", "workflow_rerun", "workflow_cancel", "workflow_schedule_once", "workflow_docs", "workflow_blocks",
-        "workflow_answer",
+        "workflow_answer", "workflow_wait",
         "agent_bind",
         "resources_list", "resources_purge",
         "worktree_create", "worktree_list", "worktree_release", "pr_wait",

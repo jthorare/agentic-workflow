@@ -37,6 +37,8 @@ internal static class BoardRoutes
 
     internal static string CardDetail(string card) => $"{Cards}/{Uri.EscapeDataString(card)}";
 
+    internal const string WakeCancel = "sindri/agents/wake/cancel";
+
     internal static string CardReply(string card) => $"{Root}/cards/{Uri.EscapeDataString(card)}/reply";
 
     internal static string One(string board) => $"{Root}/{Uri.EscapeDataString(board)}";

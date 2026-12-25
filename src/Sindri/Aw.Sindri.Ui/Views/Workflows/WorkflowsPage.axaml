@@ -11,6 +11,55 @@
        Every status is a glyph and a word. Every named line is a Border wrapper (a TextBlock's peer ignores AutomationProperties.Name). -->
   <UserControl.Resources>
     <Thickness x:Key="TableInset">16,0</Thickness>
+    <!-- One step's card on the run page; the steps that ran and the skipped ones draw the same. -->
+    <DataTemplate x:Key="RunStepCard" x:DataType="wf:NodeGroupViewModel">
+      <Border Classes="panel" Margin="0,0,0,8" AutomationProperties.Name="{Binding HeaderText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+        <StackPanel Spacing="8" Margin="16,8">
+          <TextBlock Classes="body-strong" Text="{Binding HeaderText}" />
+          <ItemsControl ItemsSource="{Binding Runs}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="wf:NodeRunViewModel">
+                <Border Classes="item-row clickable" Focusable="True" AutomationProperties.Name="{Binding Name}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
+                  <StackPanel Spacing="4" Margin="0,4">
+                    <StackPanel Orientation="Horizontal" Spacing="12" AutomationProperties.AccessibilityView="Raw">
+                      <TextBlock Classes="body-strong" Text="{Binding TitleText}" IsVisible="{Binding HasTitle}" />
+                      <controls:StateChipView Word="{Binding ChipWord}" Tone="{Binding ChipToneWord}" Glyph="{Binding ChipGlyph}" IsVisible="{Binding ShowsStatusChip}" />
+                      <Button Name="StepReused" Classes="copy" Click="OnOpenReusedSource" IsVisible="{Binding IsReused}" AutomationProperties.Name="{Binding ReusedText}">
+                        <TextBlock Classes="caption" Text="{Binding ReusedText}" AutomationProperties.AccessibilityView="Raw" />
+                      </Button>
+                      <TextBlock Name="StepDuration" Classes="caption subtle" Text="{Binding DurationText}" IsVisible="{Binding DurationText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <Button HorizontalAlignment="Left" Content="{Binding TakeOverText}" Click="OnTakeOverNode" IsVisible="{Binding CanTakeOver}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{Binding TakeOverText}" />
+                    <Button HorizontalAlignment="Left" Content="{Binding HandBackText}" Click="OnHandBackNode" IsVisible="{Binding CanHandBack}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{Binding HandBackText}" />
+                    <TextBlock Classes="caption" Text="{Binding ErrorText}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                    <Button x:Name="EditFailedStep" HorizontalAlignment="Left" Content="{Binding EditStepText}" Click="OnEditFailedStep" IsVisible="{Binding CanEditStep}" AutomationProperties.Name="{Binding EditStepText}" />
+                    <Button x:Name="RerunFromHere" HorizontalAlignment="Left" Content="{Binding RerunText}" Click="OnRerunStep" IsVisible="{Binding CanRerun}" IsEnabled="{Binding CanPressRerun}" AutomationProperties.Name="{Binding RerunText}" />
+                    <TextBlock Classes="caption subtle" Text="{Binding TruncatedText}" IsVisible="{Binding IsTruncated}" TextWrapping="Wrap" />
+                    <StackPanel Name="NotificationSent" Spacing="2" IsVisible="{Binding IsNotification}">
+                      <TextBlock Classes="body-strong" Text="{Binding SentTitle}" TextWrapping="Wrap" />
+                      <TextBlock Classes="body" Text="{Binding SentBody}" IsVisible="{Binding HasSentBody}" TextWrapping="Wrap" />
+                      <TextBlock Classes="caption subtle" Text="{Binding SentTarget}" />
+                    </StackPanel>
+                    <StackPanel Spacing="2" IsVisible="{Binding HasCode}">
+                      <TextBlock Classes="caption subtle" Text="{Binding CodeHeading}" />
+                      <SelectableTextBlock Classes="mono" Text="{Binding CodeText}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Spacing="2" IsVisible="{Binding HasInput}">
+                      <TextBlock Classes="caption subtle" Text="{Binding InputHeading}" />
+                      <SelectableTextBlock Classes="mono" Text="{Binding InputText}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Spacing="2" IsVisible="{Binding HasOutput}">
+                      <TextBlock Classes="caption subtle" Text="{Binding OutputHeading}" />
+                      <SelectableTextBlock Classes="mono" Text="{Binding OutputText}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
   </UserControl.Resources>
   <UserControl.Styles>
     <!-- Both tables own their inset. Give the focus border its two pixels without moving the cells. -->
@@ -24,6 +73,7 @@
     <Style Selector="Border.bar.ok"><Setter Property="Background" Value="{DynamicResource Brush.Success}" /></Style>
     <Style Selector="Border.bar.failed"><Setter Property="Background" Value="{DynamicResource Brush.Error}" /></Style>
     <Style Selector="Border.bar.hollow"><Setter Property="BorderThickness" Value="1" /><Setter Property="BorderBrush" Value="{DynamicResource Brush.InkSubtle}" /></Style>
+    <Style Selector="Border.bar.ended"><Setter Property="Background" Value="{DynamicResource Brush.InkSubtle}" /></Style>
     <Style Selector="Border.bar.empty"><Setter Property="Background" Value="{DynamicResource Brush.HairlineStrong}" /></Style>
     <!-- A run's tokens at its budget when the run did not end on it (#4690): attention, not the failed colour; the line's words say "at its budget" too. -->
     <Style Selector="TextBlock.at-budget"><Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" /></Style>
@@ -191,9 +241,9 @@
                           </ItemsControl.ItemsPanel>
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="wf:RunBarViewModel">
-                              <!-- A failed run is the tall bar, a cancelled one hollow, an empty slot a dash: colour is never the only cue. The tooltip sits on the bar it describes. -->
-                              <Border Name="RunBar" Classes="bar" Classes.ok="{Binding IsOk}" Classes.failed="{Binding IsTall}" Classes.hollow="{Binding IsHollow}" Classes.empty="{Binding IsEmpty}"
-                                      Width="6" Height="{Binding BarHeight}" VerticalAlignment="Bottom" CornerRadius="1" ToolTip.Tip="{Binding TipText}" ToolTip.Placement="Top" />
+                              <!-- A failed run is the tall bar, a cancelled one hollow, one that did not do the work lower, an empty slot a dash: colour is never the only cue. The tooltip sits on the bar it describes. -->
+                              <Border Name="RunBar" Classes="bar" Classes.ok="{Binding IsOk}" Classes.failed="{Binding IsTall}" Classes.hollow="{Binding IsHollow}" Classes.ended="{Binding IsEnded}" Classes.empty="{Binding IsEmpty}"
+                                      Width="6" Height="{Binding BarHeight}" VerticalAlignment="Bottom" CornerRadius="1" ToolTip.Tip="{Binding TipText}" ToolTip.Placement="Top" AutomationProperties.Name="{Binding TipText}" />
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -229,6 +279,28 @@
           </Button.Flyout>
         </Button>
       </StackPanel>
+      <!-- What Run now asks for (issue 6397): a card when the workflow reads cardId, one JSON field for the other names. Ctrl+Enter starts, Esc closes. -->
+      <Border x:Name="RunInputForm" Classes="panel" IsVisible="{Binding HasRunInput}" KeyDown="OnRunInputKey" PropertyChanged="OnRunInputShown" AutomationProperties.Name="{Binding RunInput.HeadText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+        <StackPanel Spacing="8" Margin="16,8" DataContext="{Binding RunInput}" x:DataType="wf:RunInputViewModel">
+          <TextBlock Classes="body" Text="{Binding HeadText}" />
+          <StackPanel Spacing="4" IsVisible="{Binding HasCardPicker, FallbackValue=False}">
+            <TextBlock Classes="caption subtle" Text="{Binding CardCaption}" />
+            <ComboBox x:Name="RunInputCard" ItemsSource="{Binding Cards}" SelectedItem="{Binding SelectedCard, Mode=TwoWay}" PlaceholderText="{Binding CardPlaceholder}" HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding CardCaption}" />
+            <TextBlock Classes="caption subtle" Text="{Binding CardsText}" IsVisible="{Binding HasCardsText, FallbackValue=False}" TextWrapping="Wrap" />
+          </StackPanel>
+          <StackPanel Spacing="4" IsVisible="{Binding HasJson, FallbackValue=False}">
+            <TextBlock Classes="caption subtle" Text="{Binding JsonCaption}" />
+            <TextBox x:Name="RunInputJson" Text="{Binding Json, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" MinHeight="96" MaxHeight="240" FontFamily="{DynamicResource Font.Mono}" AutomationProperties.Name="{Binding JsonCaption}" />
+            <TextBlock Classes="caption subtle" Text="{Binding NoteText}" IsVisible="{Binding HasNote, FallbackValue=False}" TextWrapping="Wrap" />
+            <TextBlock Classes="caption subtle" Text="{Binding MissingText}" IsVisible="{Binding HasMissing, FallbackValue=False}" TextWrapping="Wrap" />
+            <TextBlock Classes="caption invalid" Text="{Binding ErrorText}" IsVisible="{Binding HasError, FallbackValue=False}" TextWrapping="Wrap" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="RunInputCancel" Classes="command-control" Content="{Binding CancelText}" Click="OnRunInputCancel" AutomationProperties.Name="{Binding CancelText}" />
+            <Button x:Name="RunInputStart" Classes="command-control primary" Content="{Binding StartText}" IsEnabled="{Binding CanStart, FallbackValue=False}" Click="OnRunInputStart" AutomationProperties.Name="{Binding StartText}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
       <!-- The delete confirm (spec §4.9): one sentence for its form and its fix button (the run form has two: Open the run and Cancel the run, #4593). Focus starts on Cancel, Ctrl+Enter presses Delete, Esc closes; Tab stays inside. -->
       <Border x:Name="WorkflowDeleteConfirm" Classes="panel" IsVisible="{Binding IsConfirmingDelete}" KeyDown="OnDeleteConfirmKey" KeyboardNavigation.TabNavigation="Cycle"
               AutomationProperties.Name="{Binding DeleteConfirmText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
@@ -383,11 +455,14 @@
                     <TextBlock Grid.Column="3" Name="RunRevision" Classes="body muted" IsVisible="{Binding IsShownStatus}" Text="{Binding RevisionShort}" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="4" Name="RunDuration" Classes="body muted" IsVisible="{Binding IsShownStatus}" Text="{Binding DurationText}" VerticalAlignment="Center" />
                     <!-- The glyph, then the result in the width the row has left (#4679): a Grid, because a horizontal StackPanel gives the text its full width and it never trims. The tip holds the whole sentence. -->
-                    <Grid Grid.Column="5" ColumnDefinitions="Auto,*" ColumnSpacing="8" VerticalAlignment="Center" IsVisible="{Binding IsShownStatus}">
+                    <StackPanel Grid.Column="5" VerticalAlignment="Center" IsVisible="{Binding IsShownStatus}">
+                    <TextBlock Name="RunSubject" Classes="body" Text="{Binding SubjectText}" IsVisible="{Binding HasSubject}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SubjectText}" />
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                       <TextBlock Name="RunErrorGlyph" Text="{Binding ChipGlyph}" Foreground="{DynamicResource Brush.Error}" IsVisible="{Binding IsError}" AutomationProperties.AccessibilityView="Raw" />
                       <TextBlock Name="RunGlyph" Text="{Binding ChipGlyph}" Foreground="{DynamicResource Brush.InkSubtle}" IsVisible="{Binding !IsError}" AutomationProperties.AccessibilityView="Raw" />
                       <TextBlock Grid.Column="1" Name="RunResult" Classes="caption muted" Text="{Binding ResultText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ResultText}" />
                     </Grid>
+                    </StackPanel>
                     <StackPanel Grid.Column="2" Grid.ColumnSpan="4" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" IsVisible="{Binding DidNotStart}" AutomationProperties.AccessibilityView="Raw">
                       <TextBlock Classes="caption" Text="{Binding DidNotStartText}" AutomationProperties.AutomationId="RunDidNotStart" VerticalAlignment="Center" />
                       <TextBlock Classes="caption subtle" Text="{Binding DidNotStartHint}" VerticalAlignment="Center" />
@@ -468,6 +543,7 @@
         <Button Content="{Binding Run.StartRetryText}" Click="OnRetryStartRunPage" IsVisible="{Binding Run.DidNotStart}" AutomationProperties.AutomationId="RunPageStartRetry" AutomationProperties.Name="{Binding Run.StartRetryText}" />
         <Button x:Name="RunCancel" Content="{Binding Run.CancelText}" Click="OnCancelRun" IsVisible="{Binding Run.CanCancel}" IsEnabled="{Binding Run.CanPressCancel}" AutomationProperties.Name="{Binding Run.CancelText}" />
       </StackPanel>
+      <SelectableTextBlock x:Name="RunOutcomeSentence" Classes="caption" Text="{Binding Run.OutcomeText}" IsVisible="{Binding Run.HasOutcomeText}" TextWrapping="Wrap" />
       <Border x:Name="RunNoticeName" IsVisible="{Binding Run.HasNotice}" AutomationProperties.Name="{Binding Run.NoticeText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
         <TextBlock Classes="caption" Text="{Binding Run.NoticeText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
       </Border>
@@ -564,58 +640,11 @@
           <TextBlock Classes="caption subtle" Text="{Binding Run.Graph.UnplacedText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
         </Border>
       </StackPanel>
-      <ItemsControl x:Name="RunGroups" ItemsSource="{Binding Run.Groups}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="wf:NodeGroupViewModel">
-            <Border Classes="panel" Margin="0,0,0,8" AutomationProperties.Name="{Binding HeaderText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
-              <StackPanel Spacing="8" Margin="16,8">
-                <TextBlock Classes="body-strong" Text="{Binding HeaderText}" />
-                <ItemsControl ItemsSource="{Binding Runs}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="wf:NodeRunViewModel">
-                      <Border Classes="item-row clickable" Focusable="True" AutomationProperties.Name="{Binding Name}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
-                        <StackPanel Spacing="4" Margin="0,4">
-                          <StackPanel Orientation="Horizontal" Spacing="12" AutomationProperties.AccessibilityView="Raw">
-                            <TextBlock Classes="body-strong" Text="{Binding TitleText}" IsVisible="{Binding HasTitle}" />
-                            <controls:StateChipView Word="{Binding ChipWord}" Tone="{Binding ChipToneWord}" Glyph="{Binding ChipGlyph}" IsVisible="{Binding ShowsStatusChip}" />
-                            <Button Name="StepReused" Classes="copy" Click="OnOpenReusedSource" IsVisible="{Binding IsReused}" AutomationProperties.Name="{Binding ReusedText}">
-                              <TextBlock Classes="caption" Text="{Binding ReusedText}" AutomationProperties.AccessibilityView="Raw" />
-                            </Button>
-                            <TextBlock Name="StepDuration" Classes="caption subtle" Text="{Binding DurationText}" IsVisible="{Binding DurationText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" VerticalAlignment="Center" />
-                          </StackPanel>
-                          <Button HorizontalAlignment="Left" Content="{Binding TakeOverText}" Click="OnTakeOverNode" IsVisible="{Binding CanTakeOver}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{Binding TakeOverText}" />
-                          <Button HorizontalAlignment="Left" Content="{Binding HandBackText}" Click="OnHandBackNode" IsVisible="{Binding CanHandBack}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{Binding HandBackText}" />
-                          <TextBlock Classes="caption" Text="{Binding ErrorText}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
-                          <Button x:Name="EditFailedStep" HorizontalAlignment="Left" Content="{Binding EditStepText}" Click="OnEditFailedStep" IsVisible="{Binding CanEditStep}" AutomationProperties.Name="{Binding EditStepText}" />
-                          <Button x:Name="RerunFromHere" HorizontalAlignment="Left" Content="{Binding RerunText}" Click="OnRerunStep" IsVisible="{Binding CanRerun}" IsEnabled="{Binding CanPressRerun}" AutomationProperties.Name="{Binding RerunText}" />
-                          <TextBlock Classes="caption subtle" Text="{Binding TruncatedText}" IsVisible="{Binding IsTruncated}" TextWrapping="Wrap" />
-                          <StackPanel Name="NotificationSent" Spacing="2" IsVisible="{Binding IsNotification}">
-                            <TextBlock Classes="body-strong" Text="{Binding SentTitle}" TextWrapping="Wrap" />
-                            <TextBlock Classes="body" Text="{Binding SentBody}" IsVisible="{Binding HasSentBody}" TextWrapping="Wrap" />
-                            <TextBlock Classes="caption subtle" Text="{Binding SentTarget}" />
-                          </StackPanel>
-                          <StackPanel Spacing="2" IsVisible="{Binding HasCode}">
-                            <TextBlock Classes="caption subtle" Text="{Binding CodeHeading}" />
-                            <SelectableTextBlock Classes="mono" Text="{Binding CodeText}" TextWrapping="Wrap" />
-                          </StackPanel>
-                          <StackPanel Spacing="2" IsVisible="{Binding HasInput}">
-                            <TextBlock Classes="caption subtle" Text="{Binding InputHeading}" />
-                            <SelectableTextBlock Classes="mono" Text="{Binding InputText}" TextWrapping="Wrap" />
-                          </StackPanel>
-                          <StackPanel Spacing="2" IsVisible="{Binding HasOutput}">
-                            <TextBlock Classes="caption subtle" Text="{Binding OutputHeading}" />
-                            <SelectableTextBlock Classes="mono" Text="{Binding OutputText}" TextWrapping="Wrap" />
-                          </StackPanel>
-                        </StackPanel>
-                      </Border>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
-            </Border>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+      <ItemsControl x:Name="RunGroups" ItemsSource="{Binding Run.ShownGroups}" ItemTemplate="{StaticResource RunStepCard}" />
+      <!-- The steps that did not run take one line; open it for their cards. -->
+      <Expander x:Name="RunSkipped" IsVisible="{Binding Run.HasSkipped}" Header="{Binding Run.SkippedText}" AutomationProperties.Name="{Binding Run.SkippedText}">
+        <ItemsControl ItemsSource="{Binding Run.SkippedGroups}" ItemTemplate="{StaticResource RunStepCard}" />
+      </Expander>
     </StackPanel>
   </StackPanel>
 </UserControl>
