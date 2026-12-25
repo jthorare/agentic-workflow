@@ -11,7 +11,7 @@ internal static class CardWakeSentences
     internal const string Stranded = "Another agent works on this card now. Send it to that one, or take it back.";
 
     /// <summary>Whether a person sent it: their words go only to the agent they saw.</summary>
-    internal static bool IsPerson(string source) => source is "owner" or "phone";
+    internal static bool IsPerson(string source) => string.Equals(source, "owner", StringComparison.Ordinal) || string.Equals(source, "phone", StringComparison.Ordinal);
 
     /// <summary>The reply state with the card's queue in it.</summary>
     internal static CardReplyState Add(CardReplyState state, IReadOnlyList<CardWake> open, bool agentRuns = true, IReadOnlySet<string>? stranded = null)

@@ -62,6 +62,7 @@ internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore
 
         foreach (var wake in aimed)
         {
+            // why: 'aimed' holds only the messages that name a launch
             var same = await targets.Conversation(wake.Launch!, cancellationToken).ConfigureAwait(false);
             if (same.IsError)
             {
