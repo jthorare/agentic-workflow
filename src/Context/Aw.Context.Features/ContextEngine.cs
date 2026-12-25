@@ -64,6 +64,9 @@ internal sealed class ContextEngine(
     public ValueTask<Result<LinearIssueDetail?>> IssueGet(LinearIssueKey key, ContextScope scope, CancellationToken cancellationToken) =>
         reads.IssueGet(key, scope, cancellationToken);
 
+    public ValueTask<Result<IReadOnlyList<LinearSubtask>>> IssueSubtasks(IReadOnlyList<string> identifiers, ContextScope scope, CancellationToken cancellationToken) =>
+        reads.IssueSubtasks(identifiers, scope, cancellationToken);
+
     public ValueTask<Result<LinearIssueCounts>> IssueCounts(LinearIssueFilter filter, ContextScope scope, CancellationToken cancellationToken) =>
         reads.IssueCounts(filter, scope, cancellationToken);
 

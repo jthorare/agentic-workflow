@@ -26,6 +26,14 @@ internal sealed partial class ReviewsPage : UserControl
 
     private void OnConnect(object? sender, RoutedEventArgs e) => Page?.PressConnect();
 
+    private void OnReadRepo(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: ReadPullsOffer offer })
+        {
+            _ = Page?.PressRead(offer, CancellationToken.None);
+        }
+    }
+
     private void OnLoginKey(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter && Page is { CanSaveLogin: true } page)
