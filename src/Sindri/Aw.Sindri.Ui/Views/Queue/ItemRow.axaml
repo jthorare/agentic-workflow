@@ -6,7 +6,7 @@
              x:DataType="queue:ItemRowViewModel">
   <!-- One item row (UI spec §4.5, queue.html): title, repo, the state as a word, step, since, and the row's
        primary action from the catalog. A click on the title, or Enter, opens the sheet (§3.2); the row is named by its
-       id, title and state (the id is read out and shown as the title's tooltip, never drawn in the row). -->
+       title and state (the raw id stays in the title's tooltip, never drawn or read ahead of the title). -->
   <Border x:Name="RowFrame" AutomationProperties.AutomationId="{Binding AutomationId}" Classes="item-row clickable" Classes.selected="{Binding IsSelected}" Focusable="True"
           AutomationProperties.Name="{Binding Name}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
     <Grid x:Name="TableRow" VerticalAlignment="Center">

@@ -56,10 +56,10 @@ internal sealed partial class ItemSheetViewModel(ISindriApi api, CatalogViewMode
     public bool HasItem { get; private set => Set(ref field, value); }
 
     /// <summary>True once the sheet has a title and status to show (seeded from the list row on frame 1, or read from the API).</summary>
-    public bool HasHeader => HasItem;
+    public bool HasHeader { get; private set => Set(ref field, value); }
 
     /// <summary>The title as served.</summary>
-    public string Title { get; private set => Set(ref field, value); } = string.Empty;
+    public string Title { get; private set { Set(ref field, value); OnChanged(nameof(LoadMoreName)); } } = string.Empty;
 
     /// <summary>The repo, or empty.</summary>
     public string Repo { get; private set => Set(ref field, value); } = string.Empty;
@@ -77,13 +77,13 @@ internal sealed partial class ItemSheetViewModel(ISindriApi api, CatalogViewMode
     public string Step { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>The item's body as served (scrubbed by the API; plain text), or empty (§4.6).</summary>
-    public string Body { get; private set { Set(ref field, value); OnChanged(nameof(HasBody)); } } = string.Empty;
+    public string Body { get; private set { Set(ref field, value); OnChanged(nameof(HasBody)); OnChanged(nameof(HasDetailsLead)); } } = string.Empty;
 
     /// <summary>True when the item has a body.</summary>
     public bool HasBody => Body.Length > 0;
 
     /// <summary>The tracker record key the item is linked to, or empty (§4.6).</summary>
-    public string Link { get; private set { Set(ref field, value); OnChanged(nameof(HasLink)); } } = string.Empty;
+    public string Link { get; private set { Set(ref field, value); OnChanged(nameof(HasLink)); OnChanged(nameof(HasDetailsLead)); } } = string.Empty;
 
     /// <summary>True when the item is linked.</summary>
     public bool HasLink => Link.Length > 0;
@@ -92,10 +92,13 @@ internal sealed partial class ItemSheetViewModel(ISindriApi api, CatalogViewMode
     public string CreatedBy { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>The decision it waits on, or empty.</summary>
-    public string WaitingOn { get; private set => Set(ref field, value); } = string.Empty;
+    public string WaitingOn { get; private set { Set(ref field, value); OnChanged(nameof(HasWaitingOn)); OnChanged(nameof(HasDetailsLead)); } } = string.Empty;
 
     /// <summary>True when it waits on a decision.</summary>
     public bool HasWaitingOn => WaitingOn.Length > 0;
+
+    /// <summary>True when waiting-on, body or tracker link has content above the actions.</summary>
+    public bool HasDetailsLead => HasWaitingOn || HasBody || HasLink;
 
     /// <summary>The engine instance's address, or empty before S2.</summary>
     public string Instance { get; private set => Set(ref field, value); } = string.Empty;
@@ -145,8 +148,8 @@ internal sealed partial class ItemSheetViewModel(ISindriApi api, CatalogViewMode
     /// <summary>True while the Details expander is open; closed until asked for.</summary>
     public bool DetailsOpen { get; set => Set(ref field, value); }
 
-    /// <summary>The Load more button's accessible name: "Load more timeline for ITM-…".</summary>
-    public string LoadMoreName => Labels.LoadMoreFor(ItemId);
+    /// <summary>The Load more button's accessible name: "Load more timeline for &lt;title&gt;".</summary>
+    public string LoadMoreName => Labels.LoadMoreFor(Title.Length > 0 ? Title : ItemId);
 
     /// <summary>True when the API names a next page.</summary>
     public bool HasMore => Next is not null;
@@ -156,7 +159,7 @@ internal sealed partial class ItemSheetViewModel(ISindriApi api, CatalogViewMode
     private void Show(ItemView item)
     {
         var previous = _version;
-        (HasItem, IsNotFound, IsStale, _version) = (true, false, false, item.Version);
+        (HasItem, HasHeader, IsNotFound, IsStale, _version) = (true, true, false, false, item.Version);
         if (ProblemCode == NotFound || _readProblem || ConflictPassed(item))
         {
             _readProblem = false;
@@ -194,13 +197,20 @@ internal sealed partial class ItemSheetViewModel(ISindriApi api, CatalogViewMode
         }
     }
 
+    private void Seed(ItemPreview preview)
+    {
+        HasHeader = true;
+        (Title, Repo, StateWord, Age, Step) = (preview.Title, preview.Repo, preview.StateWord, preview.Age, preview.Step);
+        StatusLine = Labels.StatusFor(StateWord, Age);
+    }
+
     private void Failed(Error error)
     {
         EndConflict();
-        if (error.Code == NotFound)
+        if (string.Equals(error.Code, NotFound, StringComparison.Ordinal))
         {
-            var first = ProblemCode != NotFound;
-            (IsNotFound, HasItem) = (true, false);
+            var first = !string.Equals(ProblemCode, NotFound, StringComparison.Ordinal);
+            (IsNotFound, HasItem, HasHeader) = (true, false, false);
             Problem(error.Code, error.Message);
             ShowActions([]);
             if (first)
@@ -242,7 +252,7 @@ internal sealed partial class ItemSheetViewModel(ISindriApi api, CatalogViewMode
         EndConflict();
         _subject++;
         _generation++;
-        (Next, HasItem, IsNotFound, IsStale) = (null, false, false, false);
+        (Next, HasItem, HasHeader, IsNotFound, IsStale) = (null, false, false, false, false);
         (_timelineUrl, _rereadTimeline) = (null, false);
         (Title, Repo, StateWord, VersionText, Age, Step, CreatedBy, WaitingOn, Instance) =
             (string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
