@@ -3,14 +3,19 @@ using Aw.Sindri.Core.Launch;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>What the delivery remembers between its passes, for one process. The pass and a wake's own delivery both use it.</summary>
-internal sealed class CardWakeTurns
+/// <param name="clock">The time.</param>
+internal sealed class CardWakeTurns(TimeProvider clock)
 {
     private static readonly TimeSpan _after = TimeSpan.FromSeconds(30);
 
     private readonly Dictionary<LaunchId, DateTimeOffset> _sent = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _refused = [];
+    private readonly Dictionary<LaunchId, DateTimeOffset> _delivered = [];
 
     private readonly Lock _gate = new();
+
+    /// <summary>Since when it remembers. What the process before typed is not known here.</summary>
+    internal DateTimeOffset Since { get; } = clock.GetUtcNow();
 
     // why: the turn-ended mark stays until the prompt hook runs, so one mark takes one message
     internal bool Due(LaunchId launch, DateTimeOffset turn, DateTimeOffset now)
@@ -21,11 +26,21 @@ internal sealed class CardWakeTurns
         }
     }
 
-    internal void Sent(LaunchId launch, DateTimeOffset turn)
+    internal void Sent(LaunchId launch, DateTimeOffset turn, DateTimeOffset now)
     {
         lock (_gate)
         {
             _sent[launch] = turn;
+            _delivered[launch] = now;
+        }
+    }
+
+    // when a message was last typed into the launch's session: the idle sweep counts from it
+    internal DateTimeOffset? DeliveredAt(LaunchId launch)
+    {
+        lock (_gate)
+        {
+            return _delivered.TryGetValue(launch, out var at) ? at : null;
         }
     }
 
