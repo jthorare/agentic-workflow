@@ -13,6 +13,7 @@ A workflow is a JSON document Sindri stores as revisions. This page covers what 
 ```
 
 - `version` is 1. Unknown members are refused (`SND-GRAPH-001`).
+- A node may set `effect` beside `type` and `config`: `read`, `keyed`, `checked` or `once` (teams seam 5). A node without it keeps its block's own, and a block that declares none is `once`, so a missing word never means safe to run twice. Nothing reads it yet, so a block's `once` is not a statement about that block. A Sindri from before this field refuses a file that holds it.
 - A node id is a lowercase letter, then lowercase letters, digits and `_` (at most 64), because references use it.
 - An edge leaves by `output` (default `out`; a `condition` has `true` and `false`).
 - Config strings take `{{node.field}}`, `{{trigger.*}}`, `{{item}}` and `{{itemIndex}}` (inside a `for_each`; `itemIndex` counts from 1) and `{{workflow.*}}`. A string that is exactly one
@@ -23,6 +24,7 @@ A workflow is a JSON document Sindri stores as revisions. This page covers what 
 | Code | Finding |
 |---|---|
 | `GRAPH-TRIGGER-001` / `-002` | more than one trigger (names all) / none |
+| `GRAPH-CALL-001` / `-002` | a `run_workflow` step comes back to its own workflow, directly or through active revisions (activation, and validation by slug) / a graph file calls its own name (a warning). A target that holds a reference is not checked before the run |
 | `GRAPH-WIRING-001` | a node no trigger reaches |
 | `GRAPH-CYCLE-001` | a loop, with its path in spec order (`a -> b -> c -> a`) |
 | `GRAPH-REF-001` / `-002` / `-003` / `-004` / `-005` | a reference that can be empty at run time: to a node that is not upstream, to a node that can be skipped on a path to the reader (it sits on one branch of a condition that later joins), to a loop-body node from outside its for_each body (read the collect), or `{{item}}` / `{{itemIndex}}` outside a for_each body / to an output name the node does not have, or a `{{workflow.<field>}}` a run does not have (`id`, `name`, `runId`, `revision`) / to no node / a `{{` that is never closed (a `{{` inside a string literal of a condition is text, not a reference) / an output whose type does not fit the field it fills |
@@ -35,6 +37,7 @@ A workflow is a JSON document Sindri stores as revisions. This page covers what 
 | `GRAPH-NODE-003` | an `onFailure` value other than `stop`, `continue` or `skip-item`; write `stop` (halt the run when the node fails, the default), `continue` (keep walking) or `skip-item` (on a for_each body node: drop the item and go on with the next) |
 | `GRAPH-NODE-004` | `onFailure: continue` on a node with no single `out` output, such as a condition. A failed node takes no named branch, so the nodes after it never run. Put the condition's work in a step with `onFailure: continue`, or remove `onFailure` |
 | `GRAPH-NODE-005` | `onFailure: skip-item` on a node that is not in a for_each body: outside every loop, on the `for_each` node, or on the `collect` itself. Only a body node has an item to drop. Put it on the body node that can fail, or write `stop` or `continue` |
+| `GRAPH-NODE-006` | an `effect` value other than `read`, `keyed`, `checked` or `once` (teams seam 5); write one of the four or remove `effect` |
 | `GRAPH-BUDGET-001` | a `budget` whose `tokens` is missing, 0 or less (#3805); write a whole number above 0 or remove `budget` |
 | `GRAPH-CONCURRENCY-001` | a `maxRuns` below 1, or set on a workflow whose `concurrency` is not `queue` (#6050) |
 | `GRAPH-RESULT-001` | the top-level `result` names no node of the graph; name the node whose output is the run's result, or clear `result` with `set_meta` and `"result": ""` (a `remove_node` of the result node needs that op in the same batch) (#3807) |
@@ -276,6 +279,8 @@ Four reads, each one slice (`Features/ListWorkflows`, `GetWorkflow`, `ListWorkfl
 | One run with its trigger, outputs and node runs | `GET /sindri/workflow-runs/{run}` | `workflow_run_get` (`run`) | `sindri wf run-show <run> [--json]` |
 
 `revision` (#3303, #3693) reads a saved revision instead of the one the workflow runs: a whole number, or `latest` for the newest saved. The route, the MCP tool and the CLI build the same `GetWorkflowRequest`; the MCP tool takes the number as a JSON number or text. A number the workflow has no revision for is `SND-GRAPH-008` (404), any other value invalid input (`SND-CLI-003`, 400).
+
+`payloadReads` (issue 6397) is on the one-workflow read: `names`, each field some step reads as `trigger.payload.<name>` (first level, each once, sorted), and `whole`, true when a step reads the whole payload. A step that reads the whole payload can use fields that `names` does not show.
 
 `nextRunAt` is the soonest tick of the active revision's schedule trigger after now, computed by one Core helper (`Core/Graph/Schedule/WorkflowNextRun.cs`), so the list row and the single read always agree. It is null when the workflow is off, archived, run by hand or by an event, or when its schedule has no tick (#3756); `sindri wf show` prints a `next run` line only when it is set.
 

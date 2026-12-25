@@ -268,6 +268,43 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         Assert.True(Read(Route(Plan, Unbound(), Request))["act"]!.GetValue<bool>());
     }
 
+    // #6346: a card whose pull request merged has work left, so the next run plans again
+    [Fact]
+    public void A_merged_primary_pull_request_does_not_block_the_next_run()
+    {
+        var card = Card;
+        card["primaryPrState"] = "merged";
+
+        Assert.True(Read(Route(Plan, card, Request))["act"]!.GetValue<bool>());
+    }
+
+    [Theory]
+    [InlineData(null, "is not known to be merged")]
+    [InlineData("closed", "was closed without being merged")]
+    public void A_run_with_nothing_to_do_says_why(string? state, string expected)
+    {
+        var card = Card;
+        card["primaryPrState"] = state;
+
+        var output = Read(Route(Plan, card, Request));
+
+        Assert.False(output["act"]!.GetValue<bool>());
+        Assert.Contains("org/app#42", output["reason"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Contains(expected, output["reason"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_plan_run_notes_the_reason_when_there_is_nothing_to_do()
+    {
+        var spec = GraphTemplates.Find(Plan)!.Spec;
+
+        var idle = Assert.Single(spec.Edges, static edge => edge.From.Value == "act" && edge.Output == "false");
+
+        var note = spec.Nodes.Single(node => node.Id == idle.To);
+        Assert.Equal("notify", note.Type);
+        Assert.Equal("{{route.result.reason}}", note.Config["body"]!.GetValue<string>());
+    }
+
     [Fact]
     public void Requires_a_human_and_the_same_card_after_the_wait()
     {
@@ -286,6 +323,21 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         _ = Assert.Single(spec.Edges, static edge => edge.From.Value == "decision" && edge.Output == "answered");
         Assert.Equal("decision.answer != \"stop\"", spec.Nodes.Single(static node => node.Id.Value == "continue_plan").Config["when"]!.GetValue<string>());
         Assert.Equal("verify", Assert.Single(spec.Edges, static edge => edge.To.Value == "build").From.Value);
+    }
+
+    // The pull request's state comes from a synced record, not from the card: a sync that fails while a person decides must not end an approved run
+    [Theory]
+    [InlineData("merged", null)]
+    [InlineData("merged", "closed")]
+    [InlineData(null, "merged")]
+    public void A_changed_pull_request_state_does_not_stop_an_approved_build(string? before, string? after)
+    {
+        var first = Card;
+        first["primaryPrState"] = before;
+        var second = Card;
+        second["primaryPrState"] = after;
+
+        Assert.True(Read(Execute(Plan, "verify", key => key == "fresh.snapshot" ? second : first)).GetValue<bool>());
     }
 
     // A card with no draft PR yet: the plan run builds only for one of these.

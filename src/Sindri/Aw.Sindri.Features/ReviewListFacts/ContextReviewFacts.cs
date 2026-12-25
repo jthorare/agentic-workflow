@@ -104,6 +104,7 @@ internal sealed class ContextReviewFacts(IApprovedProfile approvals, ICallerCont
             head, requested, reviews, ReviewersRead: record.Pull is not null, Claims: [], record.Url, mergeable, headRef, labels, comments)
         {
             ProfileRepo = Named(record),
+            HeadRepo = record.Pull?.HeadRepo,
         };
     }
 

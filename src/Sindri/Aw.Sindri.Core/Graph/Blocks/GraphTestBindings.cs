@@ -45,5 +45,6 @@ public static class GraphTestBindings
         typeof(Skills.ISkillBlocks),
         typeof(Forge.IPullRequests),
         typeof(Remote.IOwnerDevices),
+        typeof(Boards.IOpenPrIndex),   // reads stored pull request records
     };
 }
