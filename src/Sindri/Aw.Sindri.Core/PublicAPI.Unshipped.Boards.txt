@@ -191,3 +191,16 @@ const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Branch = "branch" -> st
 const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Command = "command" -> string!
 const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Choice = "choice" -> string!
 const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Logins = "logins" -> string!
+Aw.Sindri.Core.Boards.ComposedBoard.ReadPulls.get -> string?
+Aw.Sindri.Core.Boards.ComposedBoard.ReadPulls.init -> void
+Aw.Sindri.Core.Boards.ComposedBoard.PullsRead.get -> bool
+Aw.Sindri.Core.Boards.ComposedBoard.PullsRead.init -> void
+Aw.Sindri.Core.Reviews.ReviewFactsSnapshot.ReadRepos.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Reviews.ReviewFactsSnapshot.ReadRepos.init -> void
+Aw.Sindri.Core.Reviews.ReviewFactsSnapshot.Unread.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Reviews.ReviewFactsSnapshot.Unread.init -> void
+Aw.Sindri.Core.Reviews.UnreadPullRepos
+static Aw.Sindri.Core.Reviews.UnreadPullRepos.InProfile(string! repo, System.Collections.Generic.IReadOnlyCollection<string!>! profileRepos) -> bool
+static Aw.Sindri.Core.Reviews.UnreadPullRepos.Of(System.Collections.Generic.IEnumerable<string?>! boards, System.Collections.Generic.IReadOnlyCollection<string!>! read, System.Collections.Generic.IReadOnlyCollection<string!>! profileRepos) -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Setup.IProfileListWriter
+Aw.Sindri.Core.Setup.IProfileListWriter.PlanAdd(string! keyPath, string! item) -> Aw.Kernel.Result<Aw.Sindri.Core.Setup.ProfileKeyEdit!>!

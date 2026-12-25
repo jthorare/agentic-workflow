@@ -19,6 +19,14 @@ public sealed record ComposedBoard(BoardRow Board, IReadOnlyList<BoardCardView> 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<BoardCardRow>? Removed { get; init; }
 
+    /// <summary>The board's repo ("owner/name") while GitHub is connected and Sindri doesn't read its pull requests: the board offers to read them (POST /sindri/reviews/repos). Left out otherwise.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ReadPulls { get; init; }
+
+    /// <summary>True when Sindri reads the pull requests of the board's repo and its last sync was clean: a linked pull request of that repo that has no state here is no longer open. Left out while Sindri can't say that.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PullsRead { get; init; }
+
     /// <summary>Live agent sessions working on this board's repo that are not linked to any stored card or open PR (never stored; not draggable); left out when empty.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<BoardSessionOnlyCard>? SessionOnly { get; init; }

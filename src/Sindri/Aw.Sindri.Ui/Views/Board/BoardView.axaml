@@ -134,7 +134,7 @@
                 <TextBlock Text="{Binding LeftBehindText}" />
               </ToggleButton>
 
-              <!-- Connect GitHub CTA -->
+              <!-- Connect GitHub, or read the board's repo once GitHub is connected -->
               <Button x:Name="BoardConnect" Classes="accent-link" Content="{Binding ConnectText}" Click="OnConnect" IsVisible="{Binding ShowsConnect}" Padding="0" Margin="0,2,10,2"
                       VerticalAlignment="Center" AutomationProperties.Name="{Binding ConnectText}" />
               <Border x:Name="BoardSourceName" IsVisible="{Binding HasSourceText}" Margin="0,2,10,2" VerticalAlignment="Center"

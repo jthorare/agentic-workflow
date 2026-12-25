@@ -19,6 +19,13 @@ internal partial interface ISindriApi
     /// <returns>The saved login, or SND-REVIEW-001 (a bad login), SND-AUTH-002 (a session), or SND-UI-002/003.</returns>
     public Task<Result<ReviewLoginSaved>> SaveReviewLogin(Uri api, ReviewLoginSave save, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/reviews/repos: adds a repo to the ones whose pull requests Sindri reads (<c language="text">context.sources.github.repos</c>).</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="send">The repo.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The repo, the API's refusal (a repo the profile doesn't have, a profile layout it won't edit), or SND-UI-002/003.</returns>
+    public Task<Result<ReadPullsSaved>> ReadPulls(Uri api, ReadPullsSend send, CancellationToken cancellationToken);
+
     /// <summary>GET /sindri/library (review page spec §6.1): the library errors sheet's read. A view read.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="cancellationToken">Cancels the call.</param>

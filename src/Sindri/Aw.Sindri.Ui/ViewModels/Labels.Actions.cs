@@ -200,7 +200,7 @@ internal static partial class Labels
         ["ReviewContextMap:rename"] = "Rename map entry",
         ["ReviewContextMap:repoint"] = "Repoint map entry",
         ["ReviewContextMap:undo"] = "Undo map review",
-        ["RevokeRecipe"] = "Revoke recipe",
+        ["ReadPullRequests"] = "Read a repo's pull requests",
         ["RunDoctor"] = "Run doctor",
         ["RunService"] = "Run now",
         ["StartInstance"] = "Start workflow",

@@ -58,6 +58,33 @@ public sealed class GetBoardsServiceTests
         Assert.Null(read.Value.Board);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("acme/app", true)]
+    [InlineData("acme/other", false)]
+    public async Task The_board_offers_to_read_its_repo_when_nothing_reads_it(string unread, bool offered)
+    {
+        await _h.Fold(EventTypes.BoardCreated, new BoardCreated(BoardId.From("brd-2"), "App", ["Backlog"], "Acme/app"));
+        _ = _facts.With(new ReviewFactsSnapshot([], Github: null, new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, UnreadableRoots: [])) { Unread = [unread] });
+
+        var read = await Service().Handle(new GetBoardsRequest("brd-2"), Token);
+
+        Assert.Equal(offered ? "Acme/app" : null, read.Value.Board!.ReadPulls);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("acme/app", null, true)]
+    [InlineData("acme/other", null, false)]
+    [InlineData("acme/app", "SND-INDEX-401", false)]
+    public async Task The_board_says_when_a_linked_pull_request_it_doesnt_hold_is_closed(string read, string? code, bool pullsRead)
+    {
+        await _h.Fold(EventTypes.BoardCreated, new BoardCreated(BoardId.From("brd-2"), "App", ["Backlog"], "Acme/app"));
+        _ = _facts.With(new ReviewFactsSnapshot([], new ProjectSourceFreshness("github", Usable: true, KnownInstants.Epoch, code), new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, UnreadableRoots: [])) { ReadRepos = [read] });
+
+        var answer = await Service().Handle(new GetBoardsRequest("brd-2"), Token);
+
+        Assert.Equal(pullsRead, answer.Value.Board!.PullsRead);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task With_an_id_it_composes_the_board_with_its_open_pr_as_a_pr_only_card()
     {
