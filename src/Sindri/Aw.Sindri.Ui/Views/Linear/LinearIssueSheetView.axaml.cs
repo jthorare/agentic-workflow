@@ -70,29 +70,51 @@ internal sealed partial class LinearIssueSheetView : UserControl
             return;
         }
 
-        InputElement? target = where switch
-        {
-            LinearIssueFocus.Title or LinearIssueFocus.Form => this.FindControl<TextBox>("IssueTitleBox"),
-            LinearIssueFocus.Banner => this.FindControl<Border>("IssueConflict"),
-            LinearIssueFocus.KeepEditing => this.FindControl<Button>("IssueKeepEditing"),
-            LinearIssueFocus.CommentBox => this.FindControl<TextBox>("IssueCommentBox"),
-            _ => null,
-        };
-        _ = target?.Focus();
+        _ = Target(where)?.Focus();
     }
 
-    // Only the two answers wait for their turn: the other places are asked for by the owner's own key or click, or by a conflict that needs an answer.
+    private InputElement? Target(LinearIssueFocus where) => where switch
+    {
+        LinearIssueFocus.Title or LinearIssueFocus.Form => this.FindControl<TextBox>("IssueTitleBox"),
+        LinearIssueFocus.Banner => this.FindControl<Border>("IssueConflict"),
+        LinearIssueFocus.KeepEditing => this.FindControl<Button>("IssueKeepEditing"),
+        LinearIssueFocus.CommentBox => this.FindControl<TextBox>("IssueCommentBox"),
+        LinearIssueFocus.ReadRetry => RetryTarget(),
+        LinearIssueFocus.Sheet => SheetTarget(),
+        _ => null,
+    };
+
+    private InputElement? RetryTarget() => Sheet switch
+    {
+        { CanRetryRead: true } => this.FindControl<Button>("IssueReadRetry"),
+        { CanRetryNote: true } => this.FindControl<Button>("IssueNoteRetry"),
+        _ => null,
+    };
+
+    private InputElement? SheetTarget() =>
+        this.FindControl<TextBox>("IssueTitleBox") is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } titleBox
+            ? titleBox
+            : this.FindControl<Border>("IssueTitle") is { IsEffectivelyVisible: true } title
+                ? title
+                : FirstFocusable(Part("IssueBody"));
+
+    private static InputElement? FirstFocusable(Visual? root) =>
+        root?.GetVisualDescendants().OfType<InputElement>().FirstOrDefault(static e => e.Focusable && e.IsEffectivelyVisible && e.IsEffectivelyEnabled);
+
+    // Only the answers wait for their turn: the other places are asked for by the owner's own key or click, or by a conflict that needs an answer.
     private bool MayMove(LinearIssueFocus where) => where switch
     {
         LinearIssueFocus.Title => LinearFocus.MayMove(this, Part("IssueTitleEdit"), Part("IssueEditFields"), Part("IssueDescriptionBox"), Part("IssueConflict"), Part("IssueFooter")),
         LinearIssueFocus.CommentBox => LinearFocus.MayMove(this, Part("IssueCommentEdit")),
-        LinearIssueFocus.Form or LinearIssueFocus.Banner or LinearIssueFocus.KeepEditing => true,
+        LinearIssueFocus.ReadRetry or LinearIssueFocus.Sheet => LinearFocus.MayMove(this, Part("IssueProblem"), Part("IssueNoteBar")),
         _ => true,
     };
 
     private Control? Part(string name) => this.FindControl<Control>(name);
 
     private void OnOpenInLinear(object? sender, RoutedEventArgs e) => _ = Sheet?.OpenInLinear(CancellationToken.None);
+
+    private void OnRetryRead(object? sender, RoutedEventArgs e) => _ = Sheet?.RetryRead(CancellationToken.None);
 
     private void OnOpenPr(object? sender, RoutedEventArgs e) => Sheet?.OpenPr();
 
