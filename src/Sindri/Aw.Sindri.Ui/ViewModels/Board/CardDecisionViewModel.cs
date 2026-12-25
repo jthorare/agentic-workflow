@@ -136,6 +136,13 @@ internal sealed partial class CardDecisionViewModel(ISindriApi api, TimeProvider
             return;
         }
 
+        // why: the box may have been emptied after the pick
+        if (move.NeedsText && string.IsNullOrWhiteSpace(Text))
+        {
+            Pick(move);
+            return;
+        }
+
         var (card, body) = (_card, Body(move, ask));
         _sending = true;
         Redraw();
