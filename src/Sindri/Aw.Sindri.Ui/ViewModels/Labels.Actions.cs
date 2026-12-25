@@ -21,6 +21,7 @@ internal static partial class Labels
         ["ApplyCommand:takeover"] = "Take over",
         ["AddRepo"] = "Add repo",
         ["AddConnection"] = "Add connection",
+        ["ApplyBoardDefinition"] = "Set up a board from a shared setup",
         ["RemoveConnection"] = "Remove connection",
         ["RenameConnection"] = "Rename connection",
         ["TestConnection"] = "Test connection",
