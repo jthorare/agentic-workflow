@@ -7,13 +7,10 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 
 /// <summary>
 /// Reads worktrees through git and the folder, and never changes one. A status that can't be read counts as dirty, a HEAD that can't be read as not merged and commits that can't be counted as unpushed, so a
-/// doubt keeps a tree. 'Merged' means the tree's checked-out commit (HEAD) has commits of its own and came into origin/main, origin/master, main or master through a merge commit: HEAD is in that branch and is not on any main branch's
-/// first-parent chain. A tree still at its base, reset behind it, detached with unmerged commits, switched to an unmerged branch, or moved onto a newer commit of main (a fast-forward, 'git pull', a rebase with no work), is not merged, whatever main did since.
+/// doubt keeps a tree. What 'merged' means is <see cref="WorktreeMerged"/>.
 /// </summary>
 internal sealed class GitWorktreeInspector : IWorktreeInspector
 {
-    private static readonly string[] _mains = ["refs/remotes/origin/main", "refs/remotes/origin/master", "refs/heads/main", "refs/heads/master"];
-
     public async ValueTask<bool> IsBranchName(string repoRoot, string branch, CancellationToken cancellationToken)
     {
         if (branch.StartsWith('-'))
@@ -52,48 +49,7 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
         // why no optional locks: a plain 'git status' locks the index to save what it refreshed; one that is cut off leaves 'index.lock' behind, and the next commit in that tree is refused
         var status = await GitProcess.RunKeepingSystemConfig(worktree.Path, ["--no-optional-locks", "status", "--porcelain", "--untracked-files=all"], cancellationToken).ConfigureAwait(false);
         var dirty = status.Exit != 0 || status.Output.Trim().Length > 0;
-        return new WorktreeState(Exists: true, dirty, await Merged(worktree, cancellationToken).ConfigureAwait(false));
-    }
-
-    private async ValueTask<bool> Merged(ManagedWorktree worktree, CancellationToken cancellationToken)
-    {
-        // why HEAD in worktree.Path: a tree switched to another branch or detached with commits must be judged by what is checked out, not only by its recorded branch (issue 5027)
-        if (await HeadCommit(worktree.Path, cancellationToken).ConfigureAwait(false) is not { } sha || string.Equals(sha, worktree.BaseCommit, StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        // A tip the base is not in (the branch was reset behind its base, or moved to another line) is not work on top of the base, however old a commit of main it is.
-        var grew = await GitProcess.Run(worktree.RepoRoot, ["merge-base", "--is-ancestor", worktree.BaseCommit, sha], cancellationToken).ConfigureAwait(false);
-        return grew.Exit == 0 && await MergedIntoAnyMain(worktree, sha, cancellationToken).ConfigureAwait(false);
-    }
-
-    private static async ValueTask<bool> MergedIntoAnyMain(ManagedWorktree worktree, string sha, CancellationToken cancellationToken)
-    {
-        var merged = false;
-        foreach (var main in _mains)
-        {
-            var inside = await GitProcess.Run(worktree.RepoRoot, ["merge-base", "--is-ancestor", sha, main], cancellationToken).ConfigureAwait(false);
-            // why: a git that gave no answer for a main branch is a doubt, and a doubt keeps the tree
-            if (inside.Exit < 0 || (inside.Exit == 0 && await OnFirstParentChain(worktree, sha, main, cancellationToken).ConfigureAwait(false)))
-            {
-                return false;
-            }
-
-            merged |= inside.Exit == 0;
-        }
-
-        return merged;
-    }
-
-    /// <summary>
-    /// Whether <paramref name="sha"/> is one of <paramref name="main"/>'s own commits since the worktree's base: a tip there is main itself (the branch was fast-forwarded or rebased onto it), not work
-    /// that was merged. A list that can't be read counts as on the chain, so the tree is kept.
-    /// </summary>
-    private static async ValueTask<bool> OnFirstParentChain(ManagedWorktree worktree, string sha, string main, CancellationToken cancellationToken)
-    {
-        var chain = await GitProcess.Run(worktree.RepoRoot, ["rev-list", "--first-parent", main, "--not", worktree.BaseCommit], cancellationToken).ConfigureAwait(false);
-        return chain.Exit != 0 || chain.Output.Split('\n').Any(line => string.Equals(line.Trim(), sha, StringComparison.Ordinal));
+        return new WorktreeState(Exists: true, dirty, await WorktreeMerged.Of(worktree, cancellationToken).ConfigureAwait(false));
     }
 
     public async ValueTask<string?> Unpushed(ManagedWorktree worktree, CancellationToken cancellationToken)
@@ -113,7 +69,7 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
         var upstream = await GitProcess.Run(worktree.Path, ["rev-parse", "--verify", "--quiet", "@{u}^{commit}"], cancellationToken).ConfigureAwait(false);
         string[] count = upstream.Exit == 0
             ? ["rev-list", "--count", "@{u}..HEAD"]
-            : ["rev-list", "--count", "--ignore-missing", "HEAD", "--not", .. _mains, "--remotes"];   // why: 'git push origin <branch>' without -u sets no upstream, and the remote branch holds the commits all the same
+            : ["rev-list", "--count", "--ignore-missing", "HEAD", "--not", .. WorktreeMerged.Mains, "--remotes"];   // why: 'git push origin <branch>' without -u sets no upstream, and the remote branch holds the commits all the same
         var counted = await GitProcess.Run(worktree.Path, count, cancellationToken).ConfigureAwait(false);
         if (counted.Exit != 0 || !int.TryParse(counted.Output.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var commits))
         {
@@ -141,7 +97,7 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
                 : $"Whether the branch {worktree.Branch} still exists is unknown: git did not say.";
         }
 
-        var counted = await GitProcess.Run(worktree.RepoRoot, ["rev-list", "--count", "--ignore-missing", sha, "--not", .. _mains, "--remotes"], cancellationToken).ConfigureAwait(false);
+        var counted = await GitProcess.Run(worktree.RepoRoot, ["rev-list", "--count", "--ignore-missing", sha, "--not", .. WorktreeMerged.Mains, "--remotes"], cancellationToken).ConfigureAwait(false);
         return counted.Exit == 0 && int.TryParse(counted.Output.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var commits)
             ? string.Create(CultureInfo.InvariantCulture, $"The branch {worktree.Branch} still exists at {sha}, with {commits} commit{(commits == 1 ? string.Empty : "s")} that no remote branch and no main branch holds.")
             : $"The branch {worktree.Branch} still exists at {sha}; how many of its commits no remote holds is unknown: git could not count them.";
@@ -280,15 +236,6 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
         return head.Exit == 0 && head.Output.Trim().Length > 0 ? head.Output.Trim() : null;
     }
 
-    public async ValueTask<string?> HeadCommit(string path, CancellationToken cancellationToken)
-    {
-        if (!HasGit(path))
-        {
-            return null;
-        }
-
-        var head = await GitProcess.Run(path, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], cancellationToken).ConfigureAwait(false);
-        var sha = head.Output.Trim();
-        return head.Exit == 0 && WorktreeMergedHead.IsFullSha(sha) ? sha : null;
-    }
+    public async ValueTask<string?> HeadCommit(string path, CancellationToken cancellationToken) =>
+        HasGit(path) ? await WorktreeMerged.CommitOf(path, "HEAD", cancellationToken).ConfigureAwait(false) : null;
 }
