@@ -1,7 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Infrastructure.Sandbox;
 using Aw.Sindri.Tests.Sandbox.Bubblewrap;
 

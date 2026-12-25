@@ -95,7 +95,7 @@ public sealed class CheckAgainFindsWhatALaunchFindsTests : IDisposable
     {
         const string Observed = "visible: /home/owner/.ssh/id_ed25519";
         var sandbox = new FailingSelfCheck(SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsDeny, Observed));
-        var checks = new SandboxChecks(sandbox, new NoBlockers(), new NoBlockers(), new FixedFixture(SandboxRequests.ReadOnly), new NoFixtureLogin(), new SandboxResumeList(new NoParks(), new FreeSlots()));
+        var checks = new SandboxChecks(sandbox, new NoBlockers(), new NoBlockers(), new FixedFixture(SandboxRequests.ReadOnly), new NoFixtureLogin(), new SandboxResumeList(new NoParks()));
 
         var response = (await new CheckSandboxService(checks, new LastSandboxCheck()).Handle(new CheckSandboxRequest(), Token)).Value;
 

@@ -101,8 +101,6 @@ public sealed class PlatformSandboxRegistrationTests
     }
 
     [Fact]
-    public void The_slice_sits_under_the_users_manager()
-    {
+    public void The_slice_sits_under_the_users_manager() =>
         Assert.Equal("/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/sindri.slice/sindri-steps.slice", PlatformSandboxServiceCollectionExtensions.SliceDirectory(1000));
-    }
 }
