@@ -68,6 +68,21 @@ public sealed class MateDrawerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_dropped_terminal_asks_for_a_new_socket_and_gets_one()
+    {
+        var socket = new FakeTerminalConnector { Script = [], EndsWith = 4017 };
+        var drawer = new MateDrawerViewModel(_server, static () => _url, socket);
+        drawer.Open();
+        await Eventually(() => !drawer.IsBusy && drawer.StatusText.Length > 0);
+        await drawer.Start();
+        await Eventually(() => drawer.Terminal.State == TerminalState.CantTell);
+
+        drawer.Terminal.RetryNow();
+
+        await Eventually(() => socket.Connected.Count == 2);
+    }
+
+    [Fact]
     public async Task A_refused_start_shows_the_refusal_and_the_mate_stays_stopped()
     {
         _server.RestartMateError = new Error("SND-MATE-002", ErrorKind.Unavailable, "The Centralized Mate could not be started");
