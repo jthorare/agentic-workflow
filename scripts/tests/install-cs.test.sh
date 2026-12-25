@@ -399,6 +399,7 @@ bash "$INSTALL" --publish --rebuild > /dev/null 2>&1; check "--rebuild with no s
 check "and publishes the nine binaries again" "$(wc -l < "$FAKE_LOG" | tr -d ' ')" "9"
 
 # --- a live session wrap keeps the build it runs from (issue 6025: its agent goes on when Sindri stops) ---
+# shellcheck disable=SC2012  # build names are 16 hex digits
 W="$(basename "$(ls -td "$B"/*/ | head -1)")"   # the newest build; no serve runs now
 bash -c 'sleep 60; :' "$B/$W/sindri session wrap --launch LCH-1 -- claude" > /dev/null 2>&1 &
 serve_pid=$!   # cleanup ends it
