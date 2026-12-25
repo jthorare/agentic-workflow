@@ -68,7 +68,7 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO=$(dirname "$HERE") GITHUB="" STATE_ISSUE=6031
 # affected: the test projects a change can reach
 # shellcheck source=ci/affected-tests.sh
-. "$HERE/ci/affected-tests.sh"
+. "$HERE/ci/affected-tests.sh" || exit 75 # without it a pass would test nothing and say green
 MIN_FREE_GB=10
 STATE_DIR=${AW_STATE_DIR:-$HOME/.agentic-workflow}
 W=$STATE_DIR/main-watch

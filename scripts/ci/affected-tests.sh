@@ -5,7 +5,8 @@
 # The test projects that the changes between two commits can reach, one directory a line.
 affected() { # base head
   local file all="" changed=" " files d
-  files=$(git -C "$TREE" diff --name-only "$1" "$2")
+  # a move changes the project it left too
+  files=$(git -C "$TREE" diff --no-renames --name-only "$1" "$2")
   while IFS= read -r file; do
     case "$file" in
       # every project gets the analyzers without naming them

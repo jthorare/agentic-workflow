@@ -53,6 +53,9 @@ check "a reference in an imported file counts" "$(changed src/Ui/a.cs)" "tests/C
 check "a linked source file counts for the project that links it" "$(changed tests/A.Tests/Shared/a.cs)" "tests/A.Tests tests/B.Tests"
 check "another file of the linked project does not" "$(changed tests/A.Tests/a.cs)" "tests/A.Tests"
 check "a linked file outside src and tests counts" "$(changed config/presets/a.json)" "tests/B.Tests"
+git -C "$R" checkout -q -B branch main; file src/Core/moved.cs; git -C "$R" add -A; git -C "$R" commit -qm add; before=$(git -C "$R" rev-parse HEAD)
+git -C "$R" mv src/Core/moved.cs src/Ui/moved.cs; git -C "$R" commit -qm move
+check "a moved file chooses the project it left too" "$(cd "$R" && BASE_REF=$before bash "$SCRIPT" plan | sed -n 's/^projects=//p')" "tests/A.Tests tests/C.Tests"
 check "a build setting chooses every project" "$(changed Directory.Build.props)" "tests/A.Tests tests/B.Tests tests/C.Tests"
 check "a docs change chooses none" "$(changed docs/a.md)" ""
 check "and its matrix is empty" "$(plan | sed -n 's/^matrix=//p;s/^count=//p' | tr '\n' ' ')" "0 [] "
