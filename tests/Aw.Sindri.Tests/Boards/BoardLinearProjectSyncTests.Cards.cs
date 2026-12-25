@@ -121,6 +121,7 @@ public sealed partial class BoardLinearProjectSyncTests
         var board = (await create.Handle(new CreateBoardRequest("Checkout rewrite", Repo: null, ProjectKey), Token)).Value.Board;
         var made = await Paste(cards, board.Id, "ENG-1", "In Progress");
         _ = (await cards.SetHandsOff(new BoardCardFlagging(made.Id, HandsOff: true), Token)).Value;
+        await h.Boards.CatchUp();   // the sync reads which cards are hands-off from the views
 
         issues.Add(Issue(IssueA, "ENG-1", "Build checkout API", "unstarted"));
         _ = (await sync.SyncBoard(board, Token)).Value;
