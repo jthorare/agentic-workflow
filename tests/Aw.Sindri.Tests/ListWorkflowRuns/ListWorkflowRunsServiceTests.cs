@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Answers;
@@ -60,6 +61,29 @@ public sealed class ListWorkflowRunsServiceTests
         Assert.Equal(["running", "failed", "succeeded"], result.Value.Runs.Select(static r => r.Status), StringComparer.Ordinal);
         Assert.Equal(["manual", "schedule", "manual"], result.Value.Runs.Select(static r => r.Trigger), StringComparer.Ordinal);
         Assert.Equal("node 'agent' failed", result.Value.Runs[1].Error);
+    }
+
+    [Theory]
+    [InlineData("stopped", "stopped")]
+    [InlineData("later", "other")]
+    [InlineData("done", null)]
+    public async Task A_succeeded_run_says_when_it_did_not_do_the_work(string kind, string? told)
+    {
+        var spec = new GraphSpec(Version: 1, Name: "Plan", Description: null, Concurrency: null, Resources: null,
+            Nodes:
+            [
+                new GraphNode(NodeId.From("start"), "manual", Title: null, []),
+                new GraphNode(NodeId.From("ended"), "run_outcome", Title: null, []),
+            ],
+            Edges: [new GraphEdge(NodeId.From("start"), Output: null, NodeId.From("ended"))]);
+        _ = (await _workflows.Create(_id, _slug, spec, "owner", Token)).Value;
+        var run = await Insert(1, WorkflowRunStatus.Succeeded, "manual", error: null);
+        var output = new JsonObject { ["kind"] = kind, ["text"] = "Stopped at Review the plan.", ["by"] = "person" }.ToJsonString();
+        _ = (await _runs.RecordNodeRun(new NodeRun(run.Id, NodeId.From("ended"), 0, NodeRunStatus.Succeeded, Input: null, output, Truncated: false, Error: null, Usage: null), Token)).Value;
+
+        var result = await _service.Handle(new ListWorkflowRunsRequest(_slug), Token);
+
+        Assert.Equal(told, result.Value.Runs.Single().Outcome);
     }
 
     [Fact]

@@ -123,6 +123,17 @@ public sealed class WorkflowListRowTests
         Assert.Equal(("Run 3 · failed · 22m ago", "Wed 31 Dec 2025 · 23:43:00 · 10 s"), (strip[9].TitleLine, strip[9].DetailLine));
     }
 
+    [Fact]
+    public async Task A_bar_of_a_run_that_did_not_do_the_work_is_not_drawn_as_a_success()
+    {
+        var bar = Bar("sum@1:1", "succeeded", TimeSpan.FromMinutes(22), 10);
+        bar["outcome"] = "stopped";
+        var page = await Serve(Row("sum", "Sum numbers", recent: new JsonArray(bar)));
+
+        var drawn = page.Rows[0].Strip[^1];
+        Assert.Equal(("ended", false, false, "Run 1 · stopped · 22m ago"), (drawn.Kind, drawn.IsOk, drawn.IsTall, drawn.TitleLine));
+    }
+
     private static JsonObject Bar(string run, string status, TimeSpan ago, double seconds) =>
         new() { ["run"] = run, ["status"] = status, ["startedAt"] = At(ago), ["seconds"] = seconds };
 
