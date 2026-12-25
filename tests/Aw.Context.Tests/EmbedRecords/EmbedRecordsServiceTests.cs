@@ -58,7 +58,7 @@ public sealed class EmbedRecordsServiceTests
 
         Assert.Equal(new EmbedRecordsReport(70, 70, Done: true), report);
         Assert.Equal([32, 32, 6], _embedder.Batches.Select(static b => b.Count));
-        Assert.Equal(2, _store.ChunkReads);   // the list, then the read that finds nothing left
+        Assert.Equal(2, _store.WorkListReads);   // the list, then the read that finds nothing left
     }
 
     [Fact]
