@@ -21,6 +21,8 @@ internal static class ProjectWords
         ProjectPrState.CiRed => "ciRed",
         ProjectPrState.Unknown => "unknown",
         ProjectPrState.Waiting => "waiting",
+        ProjectPrState.Conflict => "conflict",
+        ProjectPrState.ChangesRequested => "changesRequested",
         _ => throw new ArgumentOutOfRangeException(nameof(state), state, "not a PR state"),
     };
 }

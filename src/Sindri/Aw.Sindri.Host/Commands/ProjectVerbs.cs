@@ -218,7 +218,7 @@ internal sealed class ProjectVerbs(ControlPlaneClient client, Output output, Fun
         foreach (var pr in truth.OpenPrs)
         {
             _ = text.Append("  PR ").Append(pr.Repo).Append('#').Append(pr.Number.ToString(CultureInfo.InvariantCulture)).Append("  ").Append(ProjectWords.PrWord(pr.State))
-                .Append("  ").Append(pr.DecidedAt is { } decided ? Instant(decided) : "-").Append("  ").Append(pr.WaitingOn ?? "-").Append("  ").Append(pr.Url).AppendLine(pr.WaitsOnYou ? "  waits-on-you" : string.Empty);
+                .Append("  ").Append((pr.RedSince ?? pr.DecidedAt) is { } decided ? Instant(decided) : "-").Append("  ").Append(pr.WaitingOn ?? "-").Append("  ").Append(pr.Url).AppendLine(pr.WaitsOnYou ? "  waits-on-you" : string.Empty);
         }
     }
 
