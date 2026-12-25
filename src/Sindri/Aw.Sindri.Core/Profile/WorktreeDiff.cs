@@ -14,5 +14,10 @@ internal static class WorktreeDiff
         {
             yield return ("worktrees.root", root);
         }
+
+        if (worktrees?.KeepAfterRun is { } wait)
+        {
+            yield return ("worktrees.keep_after_run", wait);
+        }
     }
 }
