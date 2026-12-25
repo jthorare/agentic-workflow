@@ -197,8 +197,8 @@ public sealed class CanvasRulesTests
         var noText = Prepare([new CanvasBlock("text")]);
         var emptyText = Prepare([new CanvasBlock("text") { Text = string.Empty }]);
 
-        Assert.NotEqual(column.Value.ContentHash, row.Value.ContentHash);
-        Assert.NotEqual(noText.Value.ContentHash, emptyText.Value.ContentHash);
+        Assert.NotEqual(column.Value.ContentHash, row.Value.ContentHash, StringComparer.Ordinal);
+        Assert.NotEqual(noText.Value.ContentHash, emptyText.Value.ContentHash, StringComparer.Ordinal);
     }
 
     [Fact]
