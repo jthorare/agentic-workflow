@@ -11,7 +11,8 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <param name="views">The board and card projections.</param>
 /// <param name="ledger">The durable head, including changes the projector has not seen.</param>
 /// <param name="progress">Waits for the projector to reach that head.</param>
-public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IProjectorStatus progress) : IGraphBlock
+/// <param name="pulls">Says which pull requests merged or closed, or null when nothing can.</param>
+public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IProjectorStatus progress, IOpenPrIndex? pulls = null) : IGraphBlock
 {
     private static readonly BlockOutputs _outputs = new(new Dictionary<string, string>(StringComparer.Ordinal)
     {
@@ -27,6 +28,7 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
         ["labels"] = "string?",
         ["issueKey"] = "string?",
         ["primaryPr"] = "string?",
+        ["primaryPrState"] = "string?",
         ["column"] = "string",
         ["links"] = "array",
         ["snapshot"] = "object",
@@ -173,11 +175,30 @@ public sealed class BoardCardBlock(IViewReader views, ILedgerReader ledger, IPro
             ["labels"] = card.Labels,
             ["issueKey"] = card.IssueKey,
             ["primaryPr"] = card.PrimaryPr,
+            ["primaryPrState"] = await PrState(card.PrimaryPr, cancellationToken).ConfigureAwait(false),
             ["column"] = card.Column,
             ["links"] = LinksJson(card, lines.Value),
         };
         outputs["snapshot"] = new JsonObject(outputs.Select(static pair => KeyValuePair.Create(pair.Key, pair.Value?.DeepClone())));
         return new BlockResult(outputs);
+    }
+
+    // "merged", "closed", or null for open and for a pull request nothing can say anything about
+    private async ValueTask<string?> PrState(string? pr, CancellationToken cancellationToken)
+    {
+        if (pr is null || pulls is null || !BoardPr.TryParse(pr, out var repo, out var number))
+        {
+            return null;
+        }
+
+        var key = BoardPr.Format(repo, number);
+        var closed = await pulls.Closed([key], cancellationToken).ConfigureAwait(false);
+        if (closed.IsError || closed.Value is not { } known || !known.TryGetValue(key, out var pull))
+        {
+            return null;
+        }
+
+        return pull.Merged ? "merged" : "closed";
     }
 
     private static JsonArray LinksJson(BoardCardRow card, IReadOnlyList<BoardCardHistoryRow> lines) =>

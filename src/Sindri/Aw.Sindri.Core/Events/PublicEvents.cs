@@ -41,18 +41,24 @@ public static class PublicEvents
         return new PublicEvent(row.Sequence, EventId.From(e.Id), e.Type, e.SchemaVersion, e.OccurredAt, e.Actor, e.Tenant, e.Ring,
             ItemId.TryFrom(row.Item ?? string.Empty, out var item) ? item : null, CorrelationId.From(e.CorrelationId),
             e.CausationId is { } cause ? EventId.From(cause) : null, TraceId.TryFrom(e.TraceId ?? string.Empty, out var trace) ? trace : null,
-            Payload(e.Payload, includeNonPublic || entry is not { Public: true } ? null : entry.PublicPayload, options, scrubber));
+            Payload(e.Type, e.Payload, includeNonPublic || entry is not { Public: true } ? null : entry.PublicPayload, options, scrubber));
     }
 
     private static JsonElement NullElement { get; } = JsonDocument.Parse("null").RootElement.Clone();
 
-    private static JsonElement Payload(string text, Type? publicType, JsonSerializerOptions options, ITextScrubber scrubber)
+    private static JsonElement Payload(string eventType, string text, Type? publicType, JsonSerializerOptions options, ITextScrubber scrubber)
     {
         try
         {
             var node = publicType is null
                 ? JsonNode.Parse(text)
                 : JsonSerializer.SerializeToNode(JsonSerializer.Deserialize(text, options.GetTypeInfo(publicType)), options.GetTypeInfo(publicType));
+            // why: the failed agent's terminal lines are read where the run is (the node's raw, fenced), never from the event stream or 'sindri ledger' (#6168)
+            if (string.Equals(eventType, EventTypes.SessionEnded, StringComparison.Ordinal))
+            {
+                _ = (node as JsonObject)?.Remove("terminal");
+            }
+
             using var element = JsonDocument.Parse(Clean(node, scrubber)?.ToJsonString() ?? "null");
             return element.RootElement.Clone();
         }

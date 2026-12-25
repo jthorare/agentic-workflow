@@ -568,3 +568,11 @@ issue	team	wave	size	in_flight	why	blocks_use
 6416	work	4	S	-	warning when the sandbox proxy closes early	-
 6417	linux	1	M	-	code index rebuilds on every main move take the CPU	-
 6418	linux	2	M	-	an idle serve uses 7% of a core	-
+6441	linux	1	S	-	Reviews and board read no pull request; folder name	yes
+6443	linux	2	M	-	workflow run list and page do not name the card	-
+6444	linux	2	M	-	workflow plan reads as escaped JSON	-
+6445	work	2	S	-	search finds no card by number; Mac key on Linux	-
+6446	work	3	S	-	Agents names a Sindri agent by launch id	-
+6468	work	1	S	-	Wall shows no agent; folder name differs from repo	yes
+6470	linux	2	S	-	Context question shows no busy state for 14 s	-
+6437	linux	1	S	-	a node row does not say a step waits for a build slot	-
