@@ -130,6 +130,41 @@ public sealed class TerminalSocketRouteTests
         Assert.StartsWith("SND-AGENT-020: ", socket.CloseStatusDescription, StringComparison.Ordinal);   // what could not be asked, for the pane to say
     }
 
+    [Fact(Timeout = 30_000), Trait("Lane", "integration")]
+    public async Task A_line_typed_before_the_view_closes_reaches_a_slow_pane_with_its_Enter()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var source = FakeTerminalPaneSource.FromFixture();
+        source.TextHeld = held.Task;
+        await using var host = await GoldenHost.Start(temporary: true, ct, extra: services =>
+        {
+            _ = services.Replace(ServiceDescriptor.Singleton<ITerminalPaneLocator>(new LivePane()));
+            _ = services.Replace(ServiceDescriptor.Singleton<ITerminalPaneSource>(source));
+            _ = services.Replace(ServiceDescriptor.Singleton<IHumanTokenStore>(new FixedTokenStore()));
+        });
+        using (var socket = new ClientWebSocket())
+        {
+            await socket.ConnectAsync(new Uri(new UriBuilder(host.Http.BaseAddress!) { Scheme = "ws", Path = Route }.ToString()), ct);
+            foreach (var message in (string[])[$$"""{"t":"hello","v":1,"token":"{{host.Token.Value}}","cols":120,"rows":36}""", """{"t":"key","text":"ls"}""", """{"t":"key","key":"Enter"}"""])
+            {
+                await socket.SendAsync(Encoding.UTF8.GetBytes(message), WebSocketMessageType.Text, endOfMessage: true, ct);
+            }
+
+            await source.TextWaiting.WaitAsync(ct);
+            await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, statusDescription: null, ct);
+        }
+
+        await Task.Delay(TimeSpan.FromSeconds(1), ct);   // the server has seen the connection go
+        held.SetResult();
+        for (var i = 0; i < 100 && source.Detached == 0; i++)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(50), ct);
+        }
+
+        Assert.Equal(["text:ls", "key:Enter"], source.Sent);
+    }
+
     private sealed class UnknownPane : ITerminalPaneLocator
     {
         public ValueTask<Result<TerminalTarget>> Find(SessionRef session, CancellationToken cancellationToken) =>
