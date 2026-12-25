@@ -23,7 +23,8 @@ internal sealed partial class ProjectsPageViewModel
     internal IReadOnlyList<ProjectCardViewModel> NonHiddenProjects() => _list is null ? [] : [.. _list.Projects.Concat(_list.Finished).Select(c => CardOf(c.Id)).OfType<ProjectCardViewModel>().DistinctBy(static c => c.Id, StringComparer.Ordinal)];
     internal bool IsHiddenCard(string id) => _list?.Hidden.Any(c => string.Equals(c.Id, id, StringComparison.Ordinal)) == true;
 
-    internal void EnsureLoaded() { if (_list is null && CatchUp.IsCompleted && _url is { } url) { CatchUp = CatchUpRead(url, CancellationToken.None); } }
+    // Events re-read only while the page is shown, so what another page asks about reads again. A newer read supersedes an older one.
+    internal void ReadWhileAway() { if (!IsActive && _url is { } url) { CatchUp = CatchUpRead(url, CancellationToken.None); } }
 
     internal bool EscapeAction()
     {
