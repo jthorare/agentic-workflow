@@ -15,6 +15,10 @@ public static class WorktreeNames
 
     private const int MaxBranch = 200;
 
+    private const int MaxSlug = 100;
+
+    private const int HashLength = 8;
+
     private const string Forbidden = "~^:?*[\\";
 
     private static readonly string[] _refParts = ["origin/", "refs/", "heads/", "remotes/", "tags/"];
@@ -95,20 +99,26 @@ public static class WorktreeNames
     /// <summary>The folder name for a branch, and an optional issue key: lower-case, only a-z, 0-9, '.', '_' and '-', never starting with '.' or '-'.</summary>
     /// <param name="branch">The branch name.</param>
     /// <param name="issue">The issue key, or null.</param>
-    /// <returns>The folder name; 'worktree' when nothing is left.</returns>
+    /// <returns>The folder name, at most 100 characters: a longer one is cut and ends in part of a hash of the whole name; 'worktree' when nothing is left.</returns>
     public static string Slug(string branch, string? issue = null)
     {
         ArgumentNullException.ThrowIfNull(branch);
         var text = string.IsNullOrWhiteSpace(issue) ? branch : issue + "-" + branch;
         var chars = text.ToLowerInvariant().Select(static c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '.' or '_' or '-' ? c : '-').ToArray();
         var slug = new string(chars).TrimStart('-', '.').TrimEnd('-', '.');
-        return slug.Length == 0 ? "worktree" : slug.Length > 100 ? slug[..100].TrimEnd('-', '.') : slug;
+        if (slug.Length == 0)
+        {
+            return "worktree";
+        }
+
+        // why: two names that differ only past the cut would get one folder, and a step's folder would be the one its own branch names (issue 6354). The end comes from the whole name.
+        return slug.Length <= MaxSlug ? slug : slug[..(MaxSlug - HashLength - 1)].TrimEnd('-', '.') + "-" + Hash(issue + "\n" + branch)[..HashLength];
     }
 
     /// <summary>The id of a path: 'wt_' and the first 12 hex digits of its SHA-256, so the same path always has the same id.</summary>
     /// <param name="path">The worktree path.</param>
     /// <returns>The id.</returns>
-    public static string IdOf(string path) => "wt_" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(path)))[..12];
+    public static string IdOf(string path) => "wt_" + Hash(path)[..12];
 
     /// <summary>Whether a call names a path instead of a worktree id (a release takes only ids).</summary>
     /// <param name="idOrPath">What the caller sent.</param>
@@ -118,4 +128,6 @@ public static class WorktreeNames
         ArgumentNullException.ThrowIfNull(idOrPath);
         return !idOrPath.StartsWith("wt_", StringComparison.Ordinal) || idOrPath.Any(static c => !char.IsAsciiLetterOrDigit(c) && c != '_');
     }
+
+    private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 }
