@@ -53,7 +53,7 @@ public sealed partial class BuildCodeIndexService
             return synced.Error;
         }
 
-        request.Progress.Report(string.Create(CultureInfo.InvariantCulture, $"calls: {synced.Value.Inserted} of {edges.Count} edges written, {synced.Value.Deleted} removed"));
+        request.Progress.Report(string.Create(CultureInfo.InvariantCulture, $"calls: {synced.Value.Inserted} of {edges.Count} edges written, {synced.Value.Deleted} removed, {synced.Value.Updated} recounted"));
         return EdgeShares.Of(edges);
     }
 }

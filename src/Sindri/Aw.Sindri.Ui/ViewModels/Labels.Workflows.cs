@@ -183,6 +183,9 @@ internal static partial class Labels
     /// <returns>The words.</returns>
     internal static string WfNodeItems(string node, int count) => string.Create(CultureInfo.InvariantCulture, $"{node} · {count} items");
 
+    /// <summary>The one line the skipped steps fold into: "4 steps skipped".</summary>
+    internal static string WfStepsSkipped(int count) => string.Create(CultureInfo.InvariantCulture, $"{count} {(count == 1 ? "step" : "steps")} skipped");
+
     /// <summary>One item of a for_each node.</summary>
     /// <param name="index">The item's position as served, counted from 1.</param>
     /// <param name="count">How many items.</param>

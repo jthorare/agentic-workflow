@@ -171,8 +171,21 @@ public sealed class ListSessionsTests
         var list = await List();
 
         Assert.Equal(["claude", "--resume", SessionsRig.ClaudeId], list.RecentlyEnded[0].Resume);
+        Assert.Equal("/work/api/.claude/worktrees/ideas", list.RecentlyEnded[0].Cwd);   // the folder the resume command needs (#6565)
         Assert.Null(list.RecentlyEnded[1].Resume);   // codex has no resume form in the catalog
         Assert.Equal(SessionData.T0.AddMinutes(4), list.RecentlyEnded[0].EndedAt);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task ListSessions_gives_a_paired_device_no_folder_of_a_recently_ended_session()
+    {
+        _ = _r.Publish([], ended: [new EndedSession(SessionsRig.Claude(), SessionData.T0.AddMinutes(4))]);
+        using var device = _r.PairedDevice();
+
+        var ended = (await List()).RecentlyEnded[0];
+
+        Assert.Null(ended.Cwd);   // a path of this computer, often below the home folder (#6565)
+        Assert.Equal(["claude", "--resume", SessionsRig.ClaudeId], ended.Resume);
     }
 
     [Fact, Trait("Lane", "unit")]
