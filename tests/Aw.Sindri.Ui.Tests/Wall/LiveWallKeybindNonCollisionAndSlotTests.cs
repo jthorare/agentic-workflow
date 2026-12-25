@@ -178,7 +178,7 @@ public sealed class LiveWallKeybindNonCollisionAndSlotTests
 
         wall.Panes[0].Terminal.Press(Aw.Sindri.Ui.ViewModels.Agents.TerminalCardButton.Jump);
 
-        Assert.Contains("focus-session claude-code/s1", _server.BoardCallLog);
+        Assert.Contains("focus-session claude-code/s1", _server.BoardCallLog, StringComparer.Ordinal);
     }
 
     [Fact]

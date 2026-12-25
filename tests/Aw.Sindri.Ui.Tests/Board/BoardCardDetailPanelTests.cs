@@ -326,16 +326,21 @@ public sealed class BoardCardDetailPanelTests
         Assert.Contains(connector.Sent, static m => m.Contains("Enter", StringComparison.Ordinal));
 
         hub.DetailTerminal.Press(ViewModels.Agents.TerminalCardButton.Jump);
-        Assert.Contains("focus-session " + sessionRef, _server.BoardCallLog);
+        Assert.Contains("focus-session " + sessionRef, _server.BoardCallLog, StringComparer.Ordinal);
 
-        hub.ShowDetailPropertiesTab();
-        Assert.Equal((false, true), (hub.ShowDetailChat, hub.ShowDetailProperties));
-        hub.ShowDetailChatTab();
-        Assert.Equal((true, false), (hub.ShowDetailChat, hub.ShowDetailProperties));
+        AssertTabsSwitch(hub);
 
         hub.CloseDetail();
         Assert.Equal((false, false, false, string.Empty), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailChat, hub.DetailChatStatusText));
         Assert.Null(hub.DetailTerminal.Target);
+    }
+
+    private static void AssertTabsSwitch(BoardHubViewModel hub)
+    {
+        hub.ShowDetailPropertiesTab();
+        Assert.Equal((false, true), (hub.ShowDetailChat, hub.ShowDetailProperties));
+        hub.ShowDetailChatTab();
+        Assert.Equal((true, false), (hub.ShowDetailChat, hub.ShowDetailProperties));
     }
 
     [Fact]

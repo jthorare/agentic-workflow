@@ -159,7 +159,7 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
     [Fact]
     public async Task A_rex_that_does_not_answer_is_snd_agent_020_not_gone()
     {
-        File.WriteAllText(Path.Combine(_bin, "dead"), string.Empty);
+        await File.WriteAllTextAsync(Path.Combine(_bin, "dead"), string.Empty, Token);
 
         var opened = await Rex().Open(Ref(), size: null, Token);
 

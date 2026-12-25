@@ -236,9 +236,9 @@ internal sealed partial class BoardHubViewModel
         PeekTerminal.CloseRequested += (_, _) => ClosePeek();
         PeekTerminal.SocketRequested += (_, _) =>
         {
-            if (PeekCard is { } card)
+            if (PeekCard is not null)
             {
-                StartPeekSession(card);
+                DialPeek();
             }
         };
         PeekTerminal.PropertyChanged += (_, _) => Changed(nameof(PeekStatusText), nameof(HasPeekStatus));
@@ -249,26 +249,6 @@ internal sealed partial class BoardHubViewModel
         _peekSession is { } session
             ? session.ScrollWheel(lines, col, row, CancellationToken.None)
             : Task.FromResult(false);
-
-    private void StartPeekSession(BoardCardViewModel card)
-    {
-        StopPeekSession();
-        if (_connector is null || _url is not { } api || string.IsNullOrWhiteSpace(card.PrimarySessionId))
-        {
-            return;
-        }
-
-        var (provider, sessionId) = SplitSessionRef(card.PrimarySessionId);
-
-#pragma warning disable CA2000 // StopPeekSession cancels and disposes _peekSessionEnds
-        var ends = new CancellationTokenSource();
-#pragma warning restore CA2000
-        _peekSessionEnds = ends;
-        var key = card.PrimarySessionId;
-        var session = new TerminalSession(_connector, PeekTerminal, grid => DrawLive(key, grid, DrawPeekFrame));
-        _peekSession = session;
-        _ = TerminalSocketOps.Pump(session, new TerminalOpen(api, provider, sessionId, PeekDefaultCols, PeekDefaultRows), ends.Token, () => ClearPeekSession(session));
-    }
 
     private void ClearPeekSession(TerminalSession session)
     {
