@@ -284,6 +284,17 @@ public sealed class SetupFactsTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Map_step_says_nothing_of_an_index_job_while_the_code_index_is_off_gh6561()
+    {
+        await using var rig = new SetupFactsRig();
+        var profile = SetupFactsRig.ProfileWithRepos();
+        await rig.Approve(profile with { Index = new Core.Profile.IndexSettings(Code: new Core.Profile.CodeSettings(Enabled: false)) });
+        rig.IndexJob("demo", JobState.Failed, ["snapshot"]);
+
+        Assert.Equal(MapPhase.NotBuilt, (await rig.Facts.Map(Token)).Value.Phase);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Map_step_indexing_with_no_structure_line_yet_has_the_stage_and_no_count()
     {
         await using var rig = new SetupFactsRig();

@@ -11,6 +11,11 @@ public interface IIndexOutlooks
     /// <returns>The outlook by repo name.</returns>
     public ValueTask<Result<IReadOnlyDictionary<string, IndexOutlookDetail>>> Read(MapHoldState hold, CancellationToken cancellationToken);
 
+    /// <summary>Whether the profile turns the code index off: then no index is coming, so nothing waits for one.</summary>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    /// <returns>True when it is off.</returns>
+    public ValueTask<bool> Off(CancellationToken cancellationToken);
+
     /// <summary>The commit each repo's index names, for the live comparison of Health, status and doctor.</summary>
     /// <param name="repos">The repo names.</param>
     /// <param name="cancellationToken">Cancels the operation.</param>

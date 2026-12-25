@@ -1757,3 +1757,4 @@ override Aw.CodeIndex.Core.Model.EdgeSync.GetHashCode() -> int
 override Aw.CodeIndex.Core.Model.EdgeSync.ToString() -> string!
 static Aw.CodeIndex.Core.Model.EdgeSync.operator !=(Aw.CodeIndex.Core.Model.EdgeSync? left, Aw.CodeIndex.Core.Model.EdgeSync? right) -> bool
 static Aw.CodeIndex.Core.Model.EdgeSync.operator ==(Aw.CodeIndex.Core.Model.EdgeSync? left, Aw.CodeIndex.Core.Model.EdgeSync? right) -> bool
+static readonly Aw.CodeIndex.Core.CodeIndexErrors.IndexOff -> Aw.Kernel.ErrorDefinition!

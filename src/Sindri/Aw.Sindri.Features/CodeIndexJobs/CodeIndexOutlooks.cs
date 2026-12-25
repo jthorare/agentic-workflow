@@ -49,6 +49,8 @@ internal sealed class CodeIndexOutlooks(CodeIndexJobScopes scopes, ICodeIndex in
         return Results.Success(all);
     }
 
+    public ValueTask<bool> Off(CancellationToken cancellationToken) => ValueTask.FromResult(false);
+
     public async ValueTask<Result<IReadOnlyDictionary<string, string>>> IndexCommits(IReadOnlyList<string> repos, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(repos);
