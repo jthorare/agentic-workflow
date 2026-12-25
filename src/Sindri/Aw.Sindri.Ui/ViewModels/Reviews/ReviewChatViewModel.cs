@@ -28,10 +28,10 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
     private CancellationTokenSource? _socketEnds;
     private TerminalSession? _socket;
 
-    internal ReviewChatViewModel(ISindriApi api, Preferences? preferences, ITerminalConnector? connector, Func<string> newActId)
+    internal ReviewChatViewModel(ISindriApi api, Preferences? preferences, ITerminalConnector? connector, Func<string> newActId, TimeProvider? clock = null)
     {
         (_api, _preferences, _connector, _newActId) = (api, preferences, connector, newActId);
-        Terminal = new TerminalViewViewModel(TimeProvider.System, OperatingSystem.IsMacOS()) { Acts = new TerminalCardActs(TerminalCardActs.Rex(api, () => _url)) };
+        Terminal = new TerminalViewViewModel(clock ?? TimeProvider.System, OperatingSystem.IsMacOS()) { Acts = new TerminalCardActs(TerminalCardActs.Rex(api, () => _url)) };
         Terminal.SocketRequested += (_, _) => Attach();
         Terminal.PropertyChanged += (_, _) => OnChanged(nameof(TerminalStatusText));
     }
