@@ -182,7 +182,10 @@ public sealed class ReconnectTests
         f.Http.Up = false;
 
         f.Link.CheckNow();
-        await f.Until(() => f.Http.Calls.Count > calls);
+        // why: no step of the clock here. 15 of them fire the probe's timer beside the check that was asked for, and two probes in a row miss
+        await LinkFixture.Eventually(() => f.Http.Calls.Count > calls);
+        await f.Clock.Armed();   // that probe is over, so it can't read the line below
+        Assert.Equal(calls + 1, f.Http.Calls.Count);
         f.Http.Up = true;
         await f.Clock.Step(LinkRules.ProbeEvery);
         await f.Until(() => f.Http.Calls.Count > calls + 1);
