@@ -430,7 +430,7 @@ A stop still ends some sessions. `SessionsToEnd` picks them by `LaunchRules.Ends
 
 Serve ends them while it still holds the lease (`ILaunchShutdown.StopAll`, bounded to 20 s), each through the same `Stop`, also a session that a process before this one started. It records these ends with reason `interrupted`, not `exit`, and a graph step whose session ended that way fails as interrupted with its branch and saved question. The heartbeat sweep decides for a host that serve can't ask (a terminal window).
 
-A stop of every session never says that all ended when one is left. The response names the launches whose session tmux still has (`agentsLeft`), or says that the 20 s ran out (`agentsUnconfirmed`), and `sindri stop` prints them and exits 1. A session of another home, or one a person started on the same tmux server, is not this home's launch and stays.
+A stop of every session never says that all ended when nobody saw one end. The response names the launches whose session tmux still has (`agentsLeft`) and the launches that tmux gave no answer about (`agentsUnchecked`), or says that the 20 s ran out (`agentsUnconfirmed`). `sindri stop` prints them and exits 1. A launch that Sindri recorded as lost is asked and ended like any other while its session still runs. A session of another home, or one a person started on the same tmux server, is not this home's launch and stays.
 
 While Sindri is stopped, nobody listens: a hook report or the agent's exit that arrives then is dropped (the wrap tries the exit 3 times, 1 s apart). A session that ended in the gap ends as `lost` after the next start.
 
