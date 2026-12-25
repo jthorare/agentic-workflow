@@ -180,6 +180,23 @@ public sealed class CardReplyFateTests : IDisposable
     }
 
     [Theory]
+    [InlineData("SND-BOARD-013", "Refused.", true)]
+    [InlineData("SND-CLI-003", "This reply was released; send it again with a new id.", true)]
+    [InlineData("SND-CLI-003", "Nothing was sent.", false)]
+    public async Task A_lost_reply_gets_a_new_id_by_the_code_or_by_the_words_of_an_older_Sindri(string code, string detail, bool ruled)
+    {
+        await Type("Ship it");
+        await _talk.Send.Run();
+        Refuses(detail, code);
+        await _talk.Send.Run();
+        Assert.Equal(ruled, string.Equals(_talk.Note, "Sindri refused or released this reply before. Send it again.", StringComparison.Ordinal));
+
+        await _talk.Send.Run();
+
+        Assert.Equal(ruled, !string.Equals(Sent(1, "replyId"), Sent(2, "replyId"), StringComparison.Ordinal));
+    }
+
+    [Theory]
     [InlineData("SND-CLI-003", "stale_target: where this reply goes has changed; nothing was sent (fix: read the card again)")]
     [InlineData("SND-CLI-003", "reply_conflict: this reply id was used for another reply; nothing was sent")]
     [InlineData("PHONE-KEY-UNREAD", "This phone couldn't read its key, so nothing was sent.")]

@@ -284,7 +284,7 @@ public sealed partial class CardReplyServiceTests
             where TRow : class => throw new NotSupportedException();
 
         public ValueTask<Result<IReadOnlyList<TRow>>> RangeDescending<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
-            where TRow : class => throw new NotSupportedException();
+            where TRow : class => ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>([]));   // no reply was delivered
 
         public ValueTask<Result<IReadOnlyList<TRow>>> Where<TRow>(string view, ViewColumn column, string value, CancellationToken cancellationToken)
             where TRow : class => throw new NotSupportedException();

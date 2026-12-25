@@ -32,10 +32,7 @@ internal sealed partial class MateChatView : UserControl
     public MateChatView()
     {
         InitializeComponent();
-        // why: a finger that lands on words starts a selection before it has moved far enough to scroll
-        SelectableTextBlock? touched = null;
-        AddHandler(PointerPressedEvent, (_, e) => touched = e.Source as SelectableTextBlock, RoutingStrategies.Tunnel);
-        AddHandler(ScrollGestureEvent, (_, _) => touched?.ClearSelection(), handledEventsToo: true);
+        MateCopy.Attach(this);
         _browser = new AvaloniaLauncher(() => TopLevel.GetTopLevel(this));
         SizeChanged += (_, e) => Fit(e.NewSize);
         DataContextChanged += (_, _) => Watch(DataContext as MateChat);

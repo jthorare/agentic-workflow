@@ -32,7 +32,10 @@ public static class ForgeErrors
     /// <summary>AW-FORGE-009: the forge refused this request for the repo (an HTTP 403 that is not a rate limit); the credential itself was accepted.</summary>
     public static readonly ErrorDefinition Refused = new("AW-FORGE-009", ErrorKind.Forbidden, "The forge refused this request for the repo");
 
+    /// <summary>AW-FORGE-010: the forge answered 403 with an X-GitHub-SSO header: the organization has not authorized this credential for SAML SSO. The credential itself is good.</summary>
+    public static readonly ErrorDefinition SsoRequired = new("AW-FORGE-010", ErrorKind.Forbidden, "The organization needs this token authorized for SSO");
+
     /// <summary>Every Forge error, for ErrorCatalogue.Validate.</summary>
     public static IReadOnlyList<ErrorDefinition> All { get; } =
-        [Invalid, HostNotAllowed, Unauthorized, NotFound, Unavailable, RateLimited, Rejected, PushFailed, Refused];
+        [Invalid, HostNotAllowed, Unauthorized, NotFound, Unavailable, RateLimited, Rejected, PushFailed, Refused, SsoRequired];
 }

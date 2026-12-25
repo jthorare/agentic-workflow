@@ -24,4 +24,17 @@ public sealed class SessionRowsTests
         Assert.Equal("proc-unreadable", SessionRows.Unavailable([reworded])!.Message);
         Assert.Null(SessionRows.Unavailable([sentenceOnly]));
     }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("/work/api", null)]
+    [InlineData("/work/api/", null)]
+    [InlineData("/work/api/.claude/worktrees/ideas", ".claude/worktrees/ideas")]
+    [InlineData("/wt/api/oneoff-261224-2121-say-hello", "../../wt/api/oneoff-261224-2121-say-hello")]
+    [InlineData("/work/api-oneoff", "../api-oneoff")]
+    public void A_row_names_its_worktree_as_the_path_from_the_checkout(string cwd, string? expected)
+    {
+        var row = SessionRows.Of(SessionsRig.Claude() with { Cwd = cwd }, entry: null, "/work/api");
+
+        Assert.Equal(expected, row.Worktree);
+    }
 }

@@ -32,6 +32,9 @@ public sealed partial class PromptBlock(IGraphModelPort model) : IGraphBlock
     public BlockGroup Group => BlockGroup.AI;
 
     /// <inheritdoc />
+    public string Effect => GraphEffect.Read;
+
+    /// <inheritdoc />
     public bool IsTrigger => false;
 
     /// <inheritdoc />

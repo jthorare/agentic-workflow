@@ -12,9 +12,9 @@ internal static class GraphFixtures
 {
     public static readonly IReadOnlyDictionary<string, IGraphBlockType> Blocks = new Dictionary<string, IGraphBlockType>(StringComparer.Ordinal)
     {
-        ["schedule"] = new TestBlock("schedule", trigger: true, [new("cron", BlockFieldType.Text), new("timezone", BlockFieldType.Text, Required: false)], new Dictionary<string, string>(StringComparer.Ordinal) { ["scheduledFor"] = "string" }),
+        ["schedule"] = new TestBlock("schedule", trigger: true, [new("cron", BlockFieldType.Text), new("timezone", BlockFieldType.Text, Required: false)], new Dictionary<string, string>(StringComparer.Ordinal) { ["scheduledFor"] = "string" }) { Effect = GraphEffect.Read },
         ["memory_search"] = new TestBlock("memory_search", trigger: false, [new("memory", BlockFieldType.Text), new("query", BlockFieldType.Text)], new Dictionary<string, string>(StringComparer.Ordinal) { ["facts"] = "string" }),
-        ["notify"] = new TestBlock("notify", trigger: false, [new("title", BlockFieldType.Text), new("body", BlockFieldType.Text, Required: false)], new Dictionary<string, string>(StringComparer.Ordinal)),
+        ["notify"] = new TestBlock("notify", trigger: false, [new("title", BlockFieldType.Text), new("body", BlockFieldType.Text, Required: false)], new Dictionary<string, string>(StringComparer.Ordinal)) { Effect = GraphEffect.Keyed },
         ["run_agent"] = new TestBlock("run_agent", trigger: false, [new("repo", BlockFieldType.Text), new("readOnlyRepos", BlockFieldType.TextList, Required: false), new("prompt", BlockFieldType.Text, Required: false)], new Dictionary<string, string>(StringComparer.Ordinal) { ["drifted"] = "boolean" }),
         ["webhook"] = new TestBlock("webhook", trigger: false, [new("url", BlockFieldType.Text), new("headers", BlockFieldType.Map, Required: false), new("args", BlockFieldType.TextList, Required: false)], new Dictionary<string, string>(StringComparer.Ordinal)),
         ["limit"] = new TestBlock("limit", trigger: false, [new("count", BlockFieldType.Number), new("enabled", BlockFieldType.Boolean, Required: false)], new Dictionary<string, string>(StringComparer.Ordinal)),
@@ -65,6 +65,8 @@ internal static class GraphFixtures
             : this(type, trigger, new BlockSchema(fields), "{}", new BlockOutputs(outputs, branches))
         {
         }
+
+        public string Effect { get; init; } = GraphEffect.Once;
 
         public string Title => Type;
 
