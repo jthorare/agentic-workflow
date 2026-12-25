@@ -82,7 +82,7 @@
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="CornerRadius" Value="0" />
     </Style>
-    <Style Selector="Expander.projects-fold:pointerover /template/ ToggleButton#ExpanderHeader, Expander.projects-fold /template/ ToggleButton#ExpanderHeader:pointerover">
+    <Style Selector="Expander.projects-fold /template/ ToggleButton#ExpanderHeader:pointerover">
       <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Hover}" />
     </Style>
     <Style Selector="Expander.projects-fold /template/ ToggleButton#ExpanderHeader:pressed">

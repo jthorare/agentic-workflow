@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -62,5 +64,30 @@ public sealed class ProjectsFoldsViewTests : FrameHost
         var finishedPoint = finishedRow.TranslatePoint(default, window);
         Assert.True(openPoint.HasValue && finishedPoint.HasValue);
         Assert.Equal(openPoint.Value.X, finishedPoint.Value.X, 1);
+    });
+
+    [Fact]
+    public Task Pointing_at_a_row_of_an_open_fold_leaves_its_header_unfilled() => OnUi(async () =>
+    {
+        Server.ProjectsAnswer = RouteAnswer.Api("projects", "mixed");
+        var (window, shell) = await Connected(width: 1280, height: 900);
+        shell.Projects.SetView(ProjectView.All);
+        shell.GoTo(PageId.Projects);
+        await Until(window, () => !shell.Projects.IsLoading, "the Projects page never read the list");
+        shell.Projects.Finished.Toggle();
+        var fold = Named<Expander>(window, "ProjectsFinished");
+        await Until(window, () => fold.IsExpanded && fold.GetVisualDescendants().OfType<Border>().Any(b => string.Equals(b.Name, "ProjectRowFrame", StringComparison.Ordinal) && b.IsEffectivelyVisible), "the Finished row never showed");
+        Settle(window);
+        var fill = fold.GetVisualDescendants().OfType<Border>().First(b => string.Equals(b.Name, "ToggleButtonBackground", StringComparison.Ordinal));
+        var resting = Assert.IsType<ISolidColorBrush>(fill.Background, exactMatch: false).Color;
+        var row = fold.GetVisualDescendants().OfType<Border>().First(b => string.Equals(b.Name, "ProjectRowFrame", StringComparison.Ordinal) && b.IsEffectivelyVisible);
+        row.BringIntoView();
+        Settle(window);
+
+        window.MouseMove(row.TranslatePoint(new Point(40, 10), window) ?? default, RawInputModifiers.None);
+        Settle(window);
+
+        Assert.True(fold.IsPointerOver, "the pointer never reached the fold's row");
+        Assert.Equal(resting, Assert.IsType<ISolidColorBrush>(fill.Background, exactMatch: false).Color);
     });
 }
