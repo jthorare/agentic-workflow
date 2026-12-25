@@ -136,7 +136,7 @@ internal sealed partial class NeedsYouProjection(EventFactory events, ITextScrub
             : await rows.Delete(ViewNames.NeedsYou, NeedsYouRowIds.WorkflowQuestion(answered.Value.Run, answered.Value.Node, answered.Value.Item).Value, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>A node that finished or failed no longer asks: an 'ask_owner' node ends by an answer, by its timeout or by failing, and the row goes with it.</summary>
+    /// <summary>A node that finished or failed no longer waits or asks: an 'ask_owner' node ends by an answer, by its timeout or by failing, and the row goes with it.</summary>
     private async ValueTask<Result<Unit>> NodeEnded(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
     {
         Graph.Ids.WorkflowRunId run;
@@ -163,7 +163,8 @@ internal sealed partial class NeedsYouProjection(EventFactory events, ITextScrub
             (run, node, item) = (failed.Value.RunId, failed.Value.NodeId, failed.Value.ItemIndex);
         }
 
-        return await rows.Delete(ViewNames.NeedsYou, NeedsYouRowIds.WorkflowQuestion(run, node, item > 0 ? item : null).Value, cancellationToken).ConfigureAwait(false);
+        var question = await rows.Delete(ViewNames.NeedsYou, NeedsYouRowIds.WorkflowQuestion(run, node, item > 0 ? item : null).Value, cancellationToken).ConfigureAwait(false);
+        return question.IsError ? question : await rows.Delete(ViewNames.NeedsYou, NeedsYouRowIds.WorkflowWaiting(run, node).Value, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<Unit>> Ran(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
