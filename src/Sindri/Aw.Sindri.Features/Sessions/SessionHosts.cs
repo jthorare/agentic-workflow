@@ -18,7 +18,7 @@ internal sealed class SessionHosts(IProcessTable processes, IUnixSockets sockets
     /// <param name="candidate">The live session.</param>
     /// <returns>Its host.</returns>
     internal static HostInfo Detect(PassHostSources sources, IReadOnlyDictionary<int, ProcessEntry> table, Candidate candidate) =>
-        HostRules.Detect(new HostQuery(table, candidate.Process, candidate.Environment) { RecordTmux = candidate.Record?.Tmux, T3 = candidate.Record?.IsT3 == true }, sources);
+        sources.Hold(table, candidate.Process, HostRules.Detect(new HostQuery(table, candidate.Process, candidate.Environment) { RecordTmux = candidate.Record?.Tmux, T3 = candidate.Record?.IsT3 == true }, sources));
 
     /// <summary>This home's launch records. An unreadable folder is none, so a scratch home shows less, never more.</summary>
     /// <returns>The launch ids.</returns>

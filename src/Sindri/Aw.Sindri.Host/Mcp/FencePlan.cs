@@ -66,6 +66,13 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
         new("nodes[].recovery.reason"), new("nodes[].recovery.check.what"), new("nodes[].recovery.check.found"), new("nodes[].recovery.check.question"),
     ]);
 
+    /// <summary>workflow_wait: the failure text, the outputs, the outcome's sentence and each question's text, as workflow_run_get fences them.</summary>
+    internal static FencePlan WorkflowWait { get; } = new("sindri:workflow-run",
+    [
+        new("error"), new("outputs", EveryString: true), new("outcome.text"),
+        new("questions[].question"), new("questions[].observed"), new("questions[].choices[]"), new("questions[].recommended"),
+    ]);
+
     /// <summary>sindri_projects: the Linear-sourced text of every card (name, description, lead's name) in the three lists, and the viewer's name; the owner's notes (free text a session reads) and each open PR's title (forge text); the owner's links stay plain.</summary>
     internal static FencePlan Projects { get; } = new("sindri:project",
     [
@@ -280,7 +287,7 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
         new("waiting[].text"), new("lastTerminal"), new("question.choices[]"), new("refusal.detail"), new("recovery.reason"), new("recovery.check.what"), new("recovery.check.found"), new("recovery.check.question"),
         new("agent.waiting[].text"), new("agent.lastTerminal"), new("agent.question.choices[]"), new("agent.refusal.detail"), new("agent.recovery.reason"), new("agent.recovery.check.what"), new("agent.recovery.check.found"), new("agent.recovery.check.question"),
         new("links[].reference"), new("links[].from"),
-        new("replies[].text"), new("replies[].caller"), new("reply.question"), new("reply.observed"), new("reply.choices[]"), new("reply.recommended"), new("reply.lastMessage"), new("history[].title"), new("history[].issueKey"), new("history[].reason"), new("history[].from"), new("history[].target"), new("history[].replaced"),
+        new("replies[].text"), new("replies[].caller"), new("reply.question"), new("reply.observed"), new("reply.choices[]"), new("reply.recommended"), new("reply.lastMessage"), new("reply.waiting[].text"), new("reply.waiting[].from"), new("history[].title"), new("history[].issueKey"), new("history[].reason"), new("history[].from"), new("history[].target"), new("history[].replaced"),
     ]);
 
     /// <summary>GET /sindri/todos for a fenced caller: each todo's text (by its last writer) and the two texts of an open conflict.</summary>

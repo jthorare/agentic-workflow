@@ -73,6 +73,7 @@ internal static class EndpointTable
         _ = queries.MapHomeReads();
         _ = queries.MapUsageReads();
         _ = queries.MapWorkflowReads();
+        _ = queries.MapWorkflowWait();
         _ = queries.MapGetProjects();
         _ = queries.MapMessagesReads();
         _ = queries.MapResolveLinks();

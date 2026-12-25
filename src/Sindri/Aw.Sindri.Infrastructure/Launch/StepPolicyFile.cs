@@ -38,10 +38,10 @@ internal static class StepPolicyFile
         return [.. AwJson.Serialize(document, _json), .. "\n"u8];
     }
 
-    // what the session may not touch; a read-only path is also a directory it can read
+    // what the session may not call or touch; a read-only path is also a directory it can read
     private static List<string> Denied(StepPolicy policy, ref string[]? directories)
     {
-        var deny = new List<string>();
+        var deny = new List<string>(policy.DeniedTools ?? []);   // a bare tool name takes the tool out of the session, in every permission mode (issue 6647)
         foreach (var denied in policy.DeniedPaths ?? [])
         {
             deny.AddRange([$"Read(/{denied}/**)", $"Edit(/{denied}/**)"]);
@@ -101,4 +101,16 @@ internal static class StepPolicyFile
     /// <param name="directory">The launcher's policy directory.</param>
     /// <param name="launch">The launch.</param>
     internal static void Delete(string directory, LaunchId launch) => _ = OwnerOnly.TryDelete(PathFor(directory, launch));
+
+    /// <summary>The note that stays when the settings file moved into a sandbox: the session still runs the turn hooks (issue 6030).</summary>
+    internal static string HooksNoteFor(string directory, LaunchId launch) => Path.Combine(directory, launch.Value + ".turn-hooks");
+
+    internal static void NoteHooks(string directory, LaunchId launch)
+    {
+        _ = Directory.CreateDirectory(directory);
+        File.Create(HooksNoteFor(directory, launch)).Dispose();
+    }
+
+    /// <summary>True when the launch's session tells Sindri when its turn ends.</summary>
+    internal static bool Hooked(string directory, LaunchId launch) => File.Exists(PathFor(directory, launch)) || File.Exists(HooksNoteFor(directory, launch));
 }

@@ -38,6 +38,10 @@ public sealed record CardReplyState(string Availability, string? Route = null, s
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool InTerminal { get; init; }
 
+    /// <summary>True when nothing runs and a reply can still be sent to wait for the card's agent, with <see cref="Target"/>.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CanWait { get; init; }
+
     /// <summary>The messages that wait for the card's agent, oldest first; absent when none does.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<CardReplyWaiting>? Waiting { get; init; }
