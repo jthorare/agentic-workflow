@@ -6,7 +6,7 @@
 # current and does not publish; the verify step runs each binary in a scratch AW_STATE_DIR; a failed publish and a build that
 # does not answer leave nothing behind; --link needs a build for this source, switches `current`, writes the six wrappers over
 # an existing TS wrapper, and the sindri wrapper exports the three binary paths (AW_UI_EVIDENCE_BIN among them) as resolved
-# paths; a non-git tree fails; pruning keeps the newest two, `current` and the build a running serve executes; --rebuild of that build is declined.
+# paths; a non-git tree fails; pruning keeps the newest two, `current`, the build a running serve executes and one a live session wrap runs from; --rebuild of that build is declined.
 # Run: bash scripts/tests/install-cs.test.sh
 set -uo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -385,21 +385,33 @@ check "--rebuild of the running build exits 0" "$rc" "0"
 has "tells the owner to stop sindri" "$out" "run sindri stop, then re-run"
 check "and publishes nothing" "$(wc -l < "$FAKE_LOG" | tr -d ' ')" "0"
 check "the running build is untouched" "$(cat "$B/$S5/build-info")" "$before"
-# --- open agent runs under a running serve (#1000): no terminal stops the publish, AW_SINDRI_STOP_OK=1 goes on ---
+# --- open agent runs under a running serve (issue 6025): the publish lists them, says they keep running, and goes on ---
 bump open-runs; : > "$FAKE_LOG"
 out="$(FAKE_OPEN_RUNS=1 bash "$INSTALL" --publish 2>&1 < /dev/null)"; rc=$?
-check "open agent runs with no terminal stop the publish" "$rc" "1"
+check "open agent runs with no terminal do not stop the publish" "$rc" "0"
 has "lists the open run" "$out" "claude/abc  ITM-1/line/3/scoping.1 · challenge  running"
-has "names the override" "$out" "AW_SINDRI_STOP_OK=1"
-check "and publishes nothing" "$(wc -l < "$FAKE_LOG" | tr -d ' ')" "0"
-out="$(FAKE_OPEN_RUNS=1 AW_SINDRI_STOP_OK=1 bash "$INSTALL" --publish 2>&1 < /dev/null)"; rc=$?
-check "AW_SINDRI_STOP_OK=1 publishes anyway" "$rc" "0"
-has "and says so" "$out" "AW_SINDRI_STOP_OK=1: going on"
+has "says that the agents keep running" "$out" "agents keep running when Sindri stops"
+check "and publishes the nine binaries" "$(wc -l < "$FAKE_LOG" | tr -d ' ')" "9"
 : > "$FAKE_LOG"
 kill "$serve_pid" 2> /dev/null; serve_pid=""
 sleep 0.3
 bash "$INSTALL" --publish --rebuild > /dev/null 2>&1; check "--rebuild with no serve exits 0" "$?" "0"
 check "and publishes the nine binaries again" "$(wc -l < "$FAKE_LOG" | tr -d ' ')" "9"
+
+# --- a live session wrap keeps the build it runs from (issue 6025: its agent goes on when Sindri stops) ---
+W="$(basename "$(ls -td "$B"/*/ | head -1)")"   # the newest build; no serve runs now
+bash -c 'sleep 60; :' "$B/$W/sindri session wrap --launch LCH-1 -- claude" > /dev/null 2>&1 &
+serve_pid=$!   # cleanup ends it
+for n in wrap-1 wrap-2 wrap-3; do
+  # shellcheck disable=SC2046  # build names are 16 hex digits
+  age "$W" $(others "$W"); bump "$n"; bash "$INSTALL" --publish > /dev/null 2>&1
+done
+check "the wrap's build is not the one current names" "$([ "$(readlink "$B/current")" != "$W" ] && echo yes || echo no)" "yes"
+check "a build a live session wrap runs from survives three later builds" "$([ -d "$B/$W" ] && echo yes || echo no)" "yes"
+kill "$serve_pid" 2> /dev/null; wait "$serve_pid" 2> /dev/null; serve_pid=""
+# shellcheck disable=SC2046
+age "$W" $(others "$W"); bump wrap-4; bash "$INSTALL" --publish > /dev/null 2>&1
+check "and is pruned once the wrap has ended" "$([ -d "$B/$W" ] && echo yes || echo no)" "no"
 
 # A profile this build can't validate: --link says the one command and still exits 0.
 bash "$INSTALL" --publish > /dev/null 2>&1   # --link needs a build to link
