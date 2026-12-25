@@ -127,6 +127,10 @@ public sealed class DiffCoversHashedKeysCheckTests
     public void Every_change_to_a_harness_key_changes_the_diff() =>
         AssertDiffSees("harness.gateway.enabled", _approved with { Harness = new HarnessProfileSettings(new GatewayProfileSettings(Enabled: true)) });
 
+    [Fact]
+    public void Every_change_to_a_repo_workflow_key_changes_the_diff() =>
+        AssertDiffSees("repos.web.workflow.agentRules", _approved with { Repos = [new RepoEntry("web", "/work/web", Workflow: new RepoWorkflowSettings { AgentRules = "build with make" })] });
+
     private static void AssertDiffSees(string key, SindriProfile live)
     {
         Assert.True(Hash(live) != Hash(_approved), $"{key}: the premise is that the hash changes");
