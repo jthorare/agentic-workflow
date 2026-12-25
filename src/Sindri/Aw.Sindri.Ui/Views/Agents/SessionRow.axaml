@@ -31,6 +31,9 @@
           <TextBlock x:Name="SessionRowGlyph" Classes="body-strong dot" Classes.working="{Binding IsWorking}" Classes.waiting="{Binding IsWaiting}" Text="{Binding Glyph}" AutomationProperties.AccessibilityView="Raw" />
           <TextBlock Classes="body" Classes.subtle="{Binding IsUnavailable}" Classes.body-strong="{Binding !IsUnavailable}" Text="{Binding StateWord}" AutomationProperties.AccessibilityView="Raw" />
           <TextBlock x:Name="SessionRowEstimated" Classes="caption subtle estimated" Text="{Binding EstimatedText}" IsVisible="{Binding IsEstimated}" VerticalAlignment="Center" ToolTip.Tip="{Binding EstimatedTip}" AutomationProperties.AccessibilityView="Raw" />
+          <Border Classes="guess" VerticalAlignment="Center">
+            <TextBlock x:Name="SessionRowGuess" Classes="caption subtle" Text="?" IsVisible="{Binding IsEstimated}" ToolTip.Tip="{Binding EstimatedTip}" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
         </StackPanel>
       </Border>
       <Button x:Name="SessionRowOpen" Grid.Column="1" Classes="row-title" Click="OnOpen" ToolTip.Tip="{Binding TitleText}" HorizontalAlignment="Left" Margin="0,0,8,0" AutomationProperties.Name="{Binding Name}">
