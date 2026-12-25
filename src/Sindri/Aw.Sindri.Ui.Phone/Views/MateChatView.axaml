@@ -3,6 +3,7 @@
              xmlns:m="using:Aw.Sindri.Ui.Phone.Mate"
              xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
              xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             xmlns:l="using:Aw.Sindri.Ui.Phone.Layout"
              x:Class="Aw.Sindri.Ui.Phone.Views.MateChatView"
              x:DataType="m:MateChat">
   <!-- The chat with the Mate (mobile mockup 9): your messages right, the Mate's left, the box below. -->
@@ -52,68 +53,71 @@
       <Setter Property="Opacity" Value="0.5" />
     </Style>
   </UserControl.Styles>
-  <DockPanel Margin="16,0,16,8">
-    <!-- First in line for the room that a keyboard leaves. Send stands beside the box, or under it at large text, and the keyboard never covers it while the box shows. -->
-    <v:BoxRow DockPanel.Dock="Bottom" Margin="0,8,0,0" IsVisible="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).ShowsBox, FallbackValue=True}">
-      <!-- ReturnKeyType: Avalonia closes the keyboard after Done, Go, Send and Search. The box then keeps its focus, and no tap opens it again. -->
-      <TextBox x:Name="Message" Classes="phone compose" Padding="12,10" MaxHeight="160" MaxLength="4000" AcceptsReturn="True" TextWrapping="Wrap" TextInputOptions.ReturnKeyType="Return"
-               Text="{Binding Draft}" PlaceholderText="Message Mate" AutomationProperties.Name="Message Mate" />
-      <Button Classes="phone small primary" VerticalAlignment="Bottom" MinHeight="48" Content="Send" Command="{Binding Send}" IsEnabled="{Binding CanSend}" Click="OnSend" />
-    </v:BoxRow>
-    <ScrollViewer DockPanel.Dock="Bottom" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Spacing="6">
-        <TextBlock Classes="phone-caption" Text="Working…" IsVisible="{Binding IsWorking}" AutomationProperties.LiveSetting="Polite" />
-        <Border Classes="phone-card asking" Padding="12" IsVisible="{Binding IsAsking}">
-          <StackPanel Spacing="8">
-            <TextBlock Classes="phone-strong" Text="The Mate is asking you something" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-            <Button Classes="phone small" Classes.primary="{Binding !$parent[v:PhoneMateView].((m:MateTab)DataContext).Mate.IsAsking, FallbackValue=True}" HorizontalAlignment="Left" Content="Open terminal" Command="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).OpenTerminal}" IsVisible="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).OffersTerminal, FallbackValue=False}" />
-          </StackPanel>
-        </Border>
-        <TextBlock Classes="phone-text" Classes.refused="{Binding IsRefused}" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
-        <Panel IsVisible="{Binding NeedsTerminal}">
-          <Button Classes="phone small" HorizontalAlignment="Left" Content="Open terminal" Command="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).OpenTerminal}" IsVisible="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).OffersTerminal, FallbackValue=False}" />
-        </Panel>
-      </StackPanel>
-    </ScrollViewer>
-    <Panel>
-      <!-- The scroll bar stands in the page's edge, not on your messages. -->
-      <ScrollViewer x:Name="Scroll" Margin="0,0,-12,0" Classes.off="{Binding IsOff}" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="0,0,12,0">
-          <TextBlock Classes="phone-caption" Text="{Binding Status}" TextWrapping="Wrap" Margin="0,0,0,12" IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
-          <ItemsControl x:Name="Talk" ItemsSource="{Binding Lines}">
-            <ItemsControl.DataTemplates>
-              <DataTemplate x:DataType="m:MateDivider">
-                <TextBlock Classes="phone-caption" Text="{Binding Text}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,16" />
-              </DataTemplate>
-              <DataTemplate x:DataType="m:MateBubble">
-                <StackPanel Classes="message" Classes.yours="{Binding IsYours}">
-                  <Border Classes="bubble" Classes.yours="{Binding IsYours}">
-                    <StackPanel Spacing="6">
-                      <TextBlock Classes="phone-caption" Text="The start of this message is left out." TextWrapping="Wrap" IsVisible="{Binding IsCut}" />
-                      <SelectableTextBlock Text="{Binding Shown}" TextWrapping="Wrap" FontSize="{DynamicResource Phone.Size.Body}" Foreground="{DynamicResource Brush.Ink}" />
-                      <Button Classes="phone small" HorizontalAlignment="Left" Content="Show all" Click="OnShowAll" IsVisible="{Binding IsLong}" />
-                      <ItemsControl ItemsSource="{Binding Links}" IsVisible="{Binding HasLinks}">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="vm:CardLink">
-                            <Button Classes="phone small" Margin="0,4,0,0" HorizontalAlignment="Left" Click="OnLink" AutomationProperties.Name="{Binding Spoken}">
-                              <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
-                            </Button>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                    </StackPanel>
-                  </Border>
-                  <TextBlock Classes="phone-caption" Classes.doubt="{Binding IsDoubtful}" Classes.refused="{Binding IsRefused}" Text="{Binding Caption}" TextWrapping="Wrap" />
-                  <Button Classes="phone small" Content="Try again" Command="{Binding Retry}" IsVisible="{Binding CanRetry}"
-                          IsEnabled="{Binding $parent[v:MateChatView].((m:MateChat)DataContext).CanRetry}" />
-                </StackPanel>
-              </DataTemplate>
-            </ItemsControl.DataTemplates>
-          </ItemsControl>
+  <!-- The talk, what waits for you, then the box. A question or a note that leaves the talk no room leads the page, which then scrolls. -->
+  <l:PageScroll Margin="0,0,0,8" HorizontalScrollBarVisibility="Disabled">
+    <l:FirstThenRest FirstBelow="True" MayScroll="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).ChatMayScroll, FallbackValue=False}">
+      <ScrollViewer Margin="16,0,16,0" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="phone-caption" Text="Working…" IsVisible="{Binding IsWorking}" AutomationProperties.LiveSetting="Polite" />
+          <Border Classes="phone-card asking" Padding="12" IsVisible="{Binding IsAsking}">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="phone-strong" Text="The Mate is asking you something" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+              <Button Classes="phone small" Classes.primary="{Binding !$parent[v:PhoneMateView].((m:MateTab)DataContext).Mate.IsAsking, FallbackValue=True}" HorizontalAlignment="Left" Content="Open terminal" Command="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).OpenTerminal}" IsVisible="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).OffersTerminal, FallbackValue=False}" />
+            </StackPanel>
+          </Border>
+          <TextBlock Classes="phone-text" Classes.refused="{Binding IsRefused}" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
+          <Panel IsVisible="{Binding NeedsTerminal}">
+            <Button Classes="phone small" HorizontalAlignment="Left" Content="Open terminal" Command="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).OpenTerminal}" IsVisible="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).OffersTerminal, FallbackValue=False}" />
+          </Panel>
         </StackPanel>
       </ScrollViewer>
-      <!-- Not filled: Send below may be. -->
-      <Button Classes="phone small" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,8" Content="New messages" Click="OnNew" IsVisible="{Binding HasNew}" />
-    </Panel>
-  </DockPanel>
+      <Panel Margin="16,0,16,0">
+        <!-- The scroll bar stands in the page's edge, not on your messages. -->
+        <ScrollViewer x:Name="Scroll" Margin="0,0,-12,0" Classes.off="{Binding IsOff}" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="0,0,12,0">
+            <TextBlock Classes="phone-caption" Text="{Binding Status}" TextWrapping="Wrap" Margin="0,0,0,12" IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+            <ItemsControl x:Name="Talk" ItemsSource="{Binding Lines}">
+              <ItemsControl.DataTemplates>
+                <DataTemplate x:DataType="m:MateDivider">
+                  <TextBlock Classes="phone-caption" Text="{Binding Text}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,16" />
+                </DataTemplate>
+                <DataTemplate x:DataType="m:MateBubble">
+                  <StackPanel Classes="message" Classes.yours="{Binding IsYours}">
+                    <Border Classes="bubble" Classes.yours="{Binding IsYours}">
+                      <StackPanel Spacing="6">
+                        <TextBlock Classes="phone-caption" Text="The start of this message is left out." TextWrapping="Wrap" IsVisible="{Binding IsCut}" />
+                        <SelectableTextBlock Text="{Binding Shown}" TextWrapping="Wrap" FontSize="{DynamicResource Phone.Size.Body}" Foreground="{DynamicResource Brush.Ink}" />
+                        <Button Classes="phone small" HorizontalAlignment="Left" Content="Show all" Click="OnShowAll" IsVisible="{Binding IsLong}" />
+                        <ItemsControl ItemsSource="{Binding Links}" IsVisible="{Binding HasLinks}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CardLink">
+                              <Button Classes="phone small" Margin="0,4,0,0" HorizontalAlignment="Left" Click="OnLink" AutomationProperties.Name="{Binding Spoken}">
+                                <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+                              </Button>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+                    <TextBlock Classes="phone-caption" Classes.doubt="{Binding IsDoubtful}" Classes.refused="{Binding IsRefused}" Text="{Binding Caption}" TextWrapping="Wrap" />
+                    <Button Classes="phone small" Content="Try again" Command="{Binding Retry}" IsVisible="{Binding CanRetry}"
+                            IsEnabled="{Binding $parent[v:MateChatView].((m:MateChat)DataContext).CanRetry}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.DataTemplates>
+            </ItemsControl>
+          </StackPanel>
+        </ScrollViewer>
+        <!-- Not filled: Send below may be. -->
+        <Button Classes="phone small" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,8" Content="New messages" Click="OnNew" IsVisible="{Binding HasNew}" />
+      </Panel>
+      <!-- First in line for the room that a keyboard leaves. Send stands beside the box, or under it at large text, and the keyboard never covers it while the box shows. -->
+      <v:BoxRow Margin="16,8,16,0" IsVisible="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).ShowsBox, FallbackValue=True}">
+        <!-- ReturnKeyType: Avalonia closes the keyboard after Done, Go, Send and Search. The box then keeps its focus, and no tap opens it again. -->
+        <TextBox x:Name="Message" Classes="phone compose" Padding="12,10" MaxHeight="160" MaxLength="4000" AcceptsReturn="True" TextWrapping="Wrap" TextInputOptions.ReturnKeyType="Return"
+                 Text="{Binding Draft}" PlaceholderText="Message Mate" AutomationProperties.Name="Message Mate" />
+        <Button Classes="phone small primary" VerticalAlignment="Bottom" MinHeight="48" Content="Send" Command="{Binding Send}" IsEnabled="{Binding CanSend}" Click="OnSend" />
+      </v:BoxRow>
+    </l:FirstThenRest>
+  </l:PageScroll>
 </UserControl>

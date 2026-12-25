@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
              xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             xmlns:l="using:Aw.Sindri.Ui.Phone.Layout"
              x:Class="Aw.Sindri.Ui.Phone.Views.NeedsYouView"
              x:DataType="vm:NeedsYouViewModel">
   <UserControl.Resources>
@@ -42,7 +43,9 @@
         <Button Grid.Column="1" Classes="phone small" VerticalAlignment="Center" Content="Retry" Command="{Binding Reload}" />
       </Grid>
     </Border>
-    <v:TapNoteView DockPanel.Dock="Bottom" DataContext="{Binding Refused}" />
+  <l:PageScroll HorizontalScrollBarVisibility="Disabled">
+  <l:FirstThenRest FirstBelow="True">
+    <v:TapNoteView DataContext="{Binding Refused}" />
   <Grid ColumnDefinitions="2*,3*">
   <ScrollViewer Grid.ColumnSpan="{Binding Panes.ListSpan}">
     <StackPanel Margin="16,0,16,16" Spacing="12">
@@ -64,5 +67,7 @@
     </StackPanel>
   </ScrollViewer>
   </Grid>
+  </l:FirstThenRest>
+  </l:PageScroll>
   </DockPanel>
 </UserControl>

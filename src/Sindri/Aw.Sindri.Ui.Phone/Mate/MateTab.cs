@@ -12,7 +12,7 @@ namespace Aw.Sindri.Ui.Phone.Mate;
 internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
 {
     // what of the chat decides how the page looks
-    private static readonly string[] _retold = [nameof(MateChat.HasNoChat), nameof(MateChat.Draft), nameof(MateChat.Note)];
+    private static readonly string[] _retold = [nameof(MateChat.HasNoChat), nameof(MateChat.Draft), nameof(MateChat.Note), nameof(MateChat.IsAsking)];
 
     private bool _on;
     private bool _opened;
@@ -73,6 +73,12 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
     /// It makes way while Start or Restart asks "are you sure": the two answers need the room.
     /// </summary>
     public bool ShowsBox => !Mate.IsAsking && (!Chat.HasNoChat || Chat.Draft.Length > 0 || IsTyping);
+
+    /// <summary>
+    /// Gets a value indicating whether what waits above the box may lead the chat's page: a question of the Mate, or a note. Never while somebody
+    /// types: the box stays where the keyboard leaves it.
+    /// </summary>
+    public bool ChatMayScroll => !IsTyping && (Chat.IsAsking || Chat.Note is not null);
 
     /// <summary>Gets a value indicating whether the chat shows.</summary>
     public bool ShowsChat => IsWide || !ShowsTerminal;
@@ -245,7 +251,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
 
     private void Retell()
     {
-        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(ShowsChat), nameof(BackLabel), nameof(BackName), nameof(ShowsBox), nameof(OffersTerminal), nameof(IsEmpty), nameof(Title), nameof(Line), nameof(TerminalIsMain), nameof(ActionIsMain)])
+        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(ShowsChat), nameof(BackLabel), nameof(BackName), nameof(ShowsBox), nameof(OffersTerminal), nameof(IsEmpty), nameof(Title), nameof(Line), nameof(TerminalIsMain), nameof(ActionIsMain), nameof(ChatMayScroll)])
         {
             OnChanged(name);
         }

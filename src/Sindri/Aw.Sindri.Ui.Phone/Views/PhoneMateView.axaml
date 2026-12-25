@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:m="using:Aw.Sindri.Ui.Phone.Mate"
              xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             xmlns:l="using:Aw.Sindri.Ui.Phone.Layout"
              x:Class="Aw.Sindri.Ui.Phone.Views.PhoneMateView"
              x:DataType="m:MateTab">
   <!-- The Mate tab (mobile mockup 9): what the Mate is doing, the chat, and its terminal one tap away. -->
@@ -10,9 +11,6 @@
       <Setter Property="HorizontalAlignment" Value="Right" />
     </Style>
     <!-- Stopped, unread or without a chat, with nothing to read: the head is the whole page, in the middle of it. -->
-    <Style Selector="ScrollViewer.head.empty">
-      <Setter Property="Grid.RowSpan" Value="2" />
-    </Style>
     <Style Selector="ScrollViewer.head.empty > StackPanel">
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
@@ -23,8 +21,10 @@
       <Setter Property="HorizontalAlignment" Value="Center" />
     </Style>
   </UserControl.Styles>
-  <Grid RowDefinitions="Auto,*">
-    <!-- At large text the page is taller than the screen, so it scrolls. It is never taller than the tab, with a chat under it too. -->
+  <!-- A question that leaves the chat no room leads the page, which then scrolls to the chat. -->
+  <l:PageScroll HorizontalScrollBarVisibility="Disabled">
+  <l:FirstThenRest MayScroll="{Binding Mate.IsAsking}">
+    <!-- At large text the page is taller than the screen, so it scrolls. With a chat under it, it is never taller than the tab unless it asks. -->
     <ScrollViewer x:Name="Head" Classes="head" Classes.empty="{Binding IsEmpty}" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Margin="16,0,16,8" Spacing="8">
         <v:TitleText Classes="phone-large" Text="{Binding Title}" TextWrapping="Wrap" IsVisible="{Binding IsEmpty}" AutomationProperties.LiveSetting="Polite" />
@@ -45,11 +45,12 @@
       </StackPanel>
     </ScrollViewer>
     <!-- One pane takes the whole width; two share it. -->
-    <!-- A question that needs the whole page leaves them no height, and they must not draw over what is under the page. -->
-    <UniformGrid Grid.Row="1" Rows="1" ClipToBounds="True" IsVisible="{Binding !IsEmpty}">
+    <!-- With little height left they must not draw over what is under the page. -->
+    <UniformGrid Rows="1" ClipToBounds="True" IsVisible="{Binding !IsEmpty}">
       <ContentControl x:Name="Chat" DataContext="{Binding Chat}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                       IsVisible="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).ShowsChat, FallbackValue=True}" />
       <ContentControl Content="{Binding Mate.Pane}" IsVisible="{Binding ShowsTerminal}" />
     </UniformGrid>
-  </Grid>
+  </l:FirstThenRest>
+  </l:PageScroll>
 </UserControl>
