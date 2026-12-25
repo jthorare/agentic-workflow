@@ -141,13 +141,7 @@ internal sealed partial class ShellViewModel
         Reviews.ConnectRequested += (_, e) => Navigate(e.Link);
         Reviews.ConnectionsRequested += (_, _) => GoTo(PageId.Connections);
         FollowReviews();
-        Health.OnTick(() =>
-        {
-            if (IsReviews)
-            {
-                Reviews.Age();
-            }
-        });
+        Health.OnTick(TickReviews);
         PropertyChanged += (_, e) =>
         {
             if (string.Equals(e.PropertyName, nameof(IsReviews), StringComparison.Ordinal))
@@ -166,6 +160,14 @@ internal sealed partial class ShellViewModel
                 ShowWaiting(Reviews.WaitingCount);
             }
         };
+    }
+
+    private void TickReviews()
+    {
+        if (IsReviews)
+        {
+            Reviews.Age();
+        }
     }
 
     // Background badge refresh cap (#2775): when Reviews is not the open tab and no review/connection/profile/repo event

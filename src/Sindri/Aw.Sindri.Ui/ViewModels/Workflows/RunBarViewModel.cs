@@ -7,14 +7,14 @@ internal sealed class RunBarViewModel : ObservableObject
     private readonly string _prefix;
     private readonly DateTimeOffset _startedAt;
 
-    private RunBarViewModel(string kind, string detailLine, TimeProvider? clock = null, string prefix = "", DateTimeOffset startedAt = default)
+    private RunBarViewModel(string kind, string detailLine, TimeProvider? clock, string prefix, DateTimeOffset startedAt)
     {
         (Kind, DetailLine, _clock, _prefix, _startedAt) = (kind, detailLine, clock, prefix, startedAt);
         Age();
     }
 
     /// <summary>An empty slot: a short dash.</summary>
-    internal static RunBarViewModel Empty { get; } = new("empty", string.Empty);
+    internal static RunBarViewModel Empty { get; } = new("empty", string.Empty, clock: null, string.Empty, default);
 
     /// <summary>One run's bar.</summary>
     /// <param name="run">The served run.</param>
