@@ -81,10 +81,4 @@
     <Setter Property="BorderThickness" Value="0,0,0,1" />
     <Setter Property="Padding" Value="0,6" />
   </Style>
-  <Style Selector="UserControl.repo-drop-zone.drop-active">
-    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Padding" Value="8" />
-  </Style>
 </Styles>

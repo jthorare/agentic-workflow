@@ -6,7 +6,7 @@ namespace Aw.Sindri.Ui.ViewModels.Setup;
 /// <summary>The streamed repo scan, folder drop, and multi-repo add on <see cref="SetupRepoFormViewModel"/> (first-run spec §4.3).</summary>
 internal sealed partial class SetupRepoFormViewModel
 {
-    private static readonly string[] _scanAll = [nameof(HasScannedRepos), nameof(IsScanning), nameof(ScanStatusText), nameof(HasScanStatus), nameof(ScanErrorText), nameof(HasScanError), nameof(HasKnownFailed), nameof(ScanRoot), nameof(TickedCount), nameof(SelectionText), nameof(HasSelectionText), nameof(CanStopScan), nameof(CanRescan), nameof(CanAdd), nameof(AddText)];
+    private static readonly string[] _scanAll = [nameof(HasScannedRepos), nameof(IsScanning), nameof(ScanStatusText), nameof(HasScanStatus), nameof(ScanErrorText), nameof(HasScanError), nameof(HasKnownFailed), nameof(ScanRoot), nameof(TickedCount), nameof(SelectionText), nameof(HasSelectionText), nameof(CanStopScan), nameof(CanScanAgain), nameof(CanRescan), nameof(CanAdd), nameof(AddText)];
     private Action? _cancelScan;
     private int _scanId;
     private bool _hasScanned;
@@ -24,14 +24,15 @@ internal sealed partial class SetupRepoFormViewModel
     public string SelectionText => Labels.SetupScanSelection(TickedCount, ScannedRepos.Count(static r => !r.InProfile));
     public bool HasSelectionText => ScannedRepos.Any(static r => !r.InProfile);
     public bool CanStopScan => IsScanning;
+    public bool CanScanAgain => !IsScanning && !HasScanError;
     public bool CanRescan => IsAvailable && !IsScanning && !IsSending;
 
 #pragma warning disable CA1822, MA0041 // why: the view binds these as instance properties of the view model
     public string StopScanText => Labels.SetupScanStop;
+    public string ScanAgainText => Labels.SetupScanAgain;
     public string RetryScanText => Labels.SetupScanRetry;
     public string OtherFolderText => Labels.SetupScanOtherFolder;
     public string KnownFailedText => Labels.SetupScanKnownFailed;
-    public string DropHintText => Labels.SetupScanDropHint;
 #pragma warning restore CA1822, MA0041
 
     internal async Task Scan(string? root, CancellationToken cancellationToken)
@@ -49,10 +50,23 @@ internal sealed partial class SetupRepoFormViewModel
         {
             if (scan == _scanId) { FinishScan(Labels.SetupScanStopped(ScannedRepos.Count), error: string.Empty, knownFailed: false); }
         }
-        finally { _ = Interlocked.CompareExchange(ref _cancelScan, value: null, comparand: cancel); }
+        finally
+        {
+            _ = Interlocked.CompareExchange(ref _cancelScan, value: null, comparand: cancel);
+            if (scan == _scanId && IsScanning) { FinishScan(Labels.SetupScanStopped(ScannedRepos.Count), error: string.Empty, knownFailed: false); }
+        }
     }
 
-    internal void StopScan() { if (IsScanning) { _cancelScan?.Invoke(); FinishScan(Labels.SetupScanStopped(ScannedRepos.Count), error: string.Empty, knownFailed: false); } }
+    internal void StopScan()
+    {
+        if (!IsScanning) { return; }
+        _scanId++;   // a row already on the wire is not taken
+        _cancelScan?.Invoke();
+        FinishScan(Labels.SetupScanStopped(ScannedRepos.Count), error: string.Empty, knownFailed: false);
+    }
+
+    internal Task ScanAgain(CancellationToken cancellationToken) => RetryScan(cancellationToken);
+
     internal Task RetryScan(CancellationToken cancellationToken) => Scan(string.Equals(ScanRoot, "~", StringComparison.Ordinal) ? null : ScanRoot, cancellationToken);
 
     internal async Task LookInAnotherFolder(CancellationToken cancellationToken)
@@ -60,25 +74,18 @@ internal sealed partial class SetupRepoFormViewModel
         if (await _folders.Pick(Labels.SetupScanFolderTitle, cancellationToken).ConfigureAwait(true) is { } chosen && !string.IsNullOrWhiteSpace(chosen)) { await Scan(chosen, cancellationToken).ConfigureAwait(true); }
     }
 
-    internal void ToggleAll()
+    private bool TypedBesideTicked => Typed is { Length: > 0 } typed && !ScannedRepos.Any(r => r.IsTicked && string.Equals(r.Path, typed, StringComparison.Ordinal));
+
+    private string Typed => Path.Trim() is { Length: > 1 } t ? t.TrimEnd('/', '\\') : Path.Trim();
+
+    // A folder typed beside ticked rows is added with them: it becomes a ticked row, where its own outcome shows.
+    private void TickTyped()
     {
-        SetupScanRepoViewModel[] eligible = [.. ScannedRepos.Where(static r => !r.InProfile)];
-        var tick = eligible.Any(static r => !r.IsTicked);
-        foreach (var row in eligible) { row.SetTicked(tick); }
+        if (Typed is not { Length: > 0 } path) { return; }
+        if (ScannedRepos.FirstOrDefault(r => string.Equals(r.Path, path, StringComparison.Ordinal)) is { } existing) { existing.SetTicked(value: true); }
+        else { ScannedRepos.Add(new SetupScanRepoViewModel(new RepoScanRowView(path, Host: null, Slug: null, Known: false, InProfile: false, Worktrees: 0), () => IsSending, OnRowTickChanged, ticked: true)); }
+        Path = string.Empty;
         Notify(_scanAll);
-    }
-
-    internal void DropFolders(IEnumerable<string> paths)
-    {
-        var changed = false;
-        foreach (var path in paths.Select(static p => p.Trim() is { Length: > 1 } t ? t.TrimEnd('/', '\\') : p.Trim()).Where(static p => p.Length > 0))
-        {
-            if (ScannedRepos.FirstOrDefault(r => string.Equals(r.Path, path, StringComparison.Ordinal)) is { } existing) { existing.SetError(string.Empty); existing.SetTicked(value: true); }
-            else { ScannedRepos.Add(new SetupScanRepoViewModel(new RepoScanRowView(path, Host: null, Slug: null, Known: false, InProfile: false, Worktrees: 0), () => IsSending, OnRowTickChanged, ticked: true)); }
-            changed = true;
-        }
-
-        if (changed) { ErrorText = string.Empty; Notify(nameof(ErrorText), nameof(HasError)); Notify(_scanAll); }
     }
 
     private void EnsureScanned() { if (!_hasScanned && !_done && IsAvailable && _url() is not null) { _ = Scan(root: null, CancellationToken.None); } }
@@ -92,7 +99,8 @@ internal sealed partial class SetupRepoFormViewModel
             ApplyScanLine(line.Value);
         }
 
-        if (scan == _scanId && IsScanning) { FinishScan(ScannedRepos.Count == 0 ? Labels.SetupScanNone(ScanRoot) : Labels.SetupScanStopped(ScannedRepos.Count), error: string.Empty, knownFailed: false); }
+        // No closing line: the answer was cut off, so the list may be short.
+        if (scan == _scanId && IsScanning) { FinishScan(status: string.Empty, error: Labels.SetupScanFailed, knownFailed: false); }
     }
 
     private void ApplyScanLine(RepoScanLineView line)
@@ -109,22 +117,32 @@ internal sealed partial class SetupRepoFormViewModel
         }
     }
 
-    private async Task AddTicked(Uri url, CancellationToken cancellationToken)
+    // One job at a time: two AddRepo jobs at once would both write the profile.
+    private async Task AddTicked(CancellationToken cancellationToken)
     {
         SetupScanRepoViewModel[] chosen = [.. ScannedRepos.Where(static r => r.IsTicked && !r.InProfile)];
+        _sendingText = AddText;
         Sending(on: true);
         var (added, failed) = (0, 0);
         try
         {
             foreach (var row in chosen)
             {
-                var started = await _api.AddRepo(url, new AddRepoRequest(row.Path), cancellationToken).ConfigureAwait(true);
-                if (started.IsSuccess) { row.MarkAdded(); added++; }
-                else { row.SetError(Labels.SetupRefusal(started.Error.Code) ?? Labels.SetupRepoFailed); failed++; }
+                row.SetError(string.Empty);
+                var written = await _writes.Run((url, token) => _api.AddRepo(url, new AddRepoRequest(row.Path), token), cancellationToken).ConfigureAwait(true);
+                if (written.State == ProfileWriteState.Applied) { row.MarkAdded(); added++; continue; }
+                failed++;
+                if (string.Equals(written.Code, ProfileWriteFlow.TimedOut, StringComparison.Ordinal)) { row.SetError(Labels.SetupRepoStillAdding); break; }
+                row.SetError(Labels.SetupRefusal(written.Code ?? string.Empty) ?? Labels.SetupRepoFailed);
             }
         }
-        finally { Sending(on: false); Notify(_scanAll); }
-        if (added > 0) { _started(failed > 0 ? Labels.SetupReposAddingPartial(added, failed) : added == 1 ? Labels.SetupRepoAdding : Labels.SetupReposAdding(added)); }
+        finally
+        {
+            _sendingText = null;
+            Sending(on: false);
+            Notify(_scanAll);
+            if (added > 0) { _started(failed > 0 ? Labels.SetupReposAddingPartial(added, failed) : added == 1 ? Labels.SetupRepoAdding : Labels.SetupReposAdding(added)); }
+        }
     }
 
     private void FinishScan(string status, string error, bool knownFailed, bool scanning = false) { (IsScanning, ScanStatusText, ScanErrorText, HasKnownFailed) = (scanning, status, error, knownFailed); Notify(_scanAll); }

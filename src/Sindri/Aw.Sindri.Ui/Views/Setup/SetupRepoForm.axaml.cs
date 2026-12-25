@@ -7,18 +7,12 @@ using Aw.Sindri.Ui.ViewModels.Setup;
 namespace Aw.Sindri.Ui.Views.Setup;
 
 #pragma warning disable MA0182 // why: the step row places it in XAML, which the analyzer can't see
-/// <summary>The repo step's form: a click, key or drop only calls the view model; the view model asks where focus goes.</summary>
+/// <summary>The repo step's form: a click or key only calls the view model; the view model asks where focus goes.</summary>
 internal sealed partial class SetupRepoForm : UserControl
 {
     private SetupRepoFormViewModel? _form;
 
-    public SetupRepoForm()
-    {
-        InitializeComponent();
-        AddHandler(DragDrop.DragOverEvent, OnDragOver);
-        AddHandler(DragDrop.DragLeaveEvent, OnDragLeave);
-        AddHandler(DragDrop.DropEvent, OnDrop);
-    }
+    public SetupRepoForm() => InitializeComponent();
 
     /// <inheritdoc />
     protected override void OnDataContextChanged(EventArgs e)
@@ -41,23 +35,9 @@ internal sealed partial class SetupRepoForm : UserControl
     private void OnStopScan(object? sender, RoutedEventArgs e) => _form?.StopScan();
     private void OnBrowse(object? sender, RoutedEventArgs e) => _ = _form?.Browse(CancellationToken.None);
     private void OnAdd(object? sender, RoutedEventArgs e) => _ = _form?.Add(CancellationToken.None);
+    private void OnScanAgain(object? sender, RoutedEventArgs e) => _ = _form?.ScanAgain(CancellationToken.None);
     private void OnOtherFolder(object? sender, RoutedEventArgs e) => _ = _form?.LookInAnotherFolder(CancellationToken.None);
     private void OnRetryScan(object? sender, RoutedEventArgs e) => _ = _form?.RetryScan(CancellationToken.None);
-    private void OnDragLeave(object? sender, DragEventArgs e) => Classes.Set("drop-active", value: false);
-
-    private void OnDragOver(object? sender, DragEventArgs e)
-    {
-        var accepts = _form is { IsAvailable: true } && SetupDropPaths.HasFolders(e.DataTransfer);
-        e.DragEffects = accepts ? DragDropEffects.Copy : DragDropEffects.None;
-        Classes.Set("drop-active", accepts);
-        if (accepts) { e.Handled = true; }
-    }
-
-    private void OnDrop(object? sender, DragEventArgs e)
-    {
-        Classes.Set("drop-active", value: false);
-        if (_form is { IsAvailable: true } && SetupDropPaths.Extract(e.DataTransfer) is { Length: > 0 } paths) { _form.DropFolders(paths); e.Handled = true; }
-    }
 
     private void OnPathKey(object? sender, KeyEventArgs e)
     {

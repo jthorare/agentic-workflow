@@ -67,11 +67,13 @@ internal sealed partial class SindriApiClient(HttpClient http, IHumanTokenSource
     // does, or at once when it didn't answer 2xx.
     private async IAsyncEnumerable<SseItem<string>?> Frames(Uri url, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        using var response = await Open(url, cancellationToken).ConfigureAwait(false);
-        if (response is null)
+        var opened = await Open(url, "text/event-stream", cancellationToken).ConfigureAwait(false);
+        if (opened.IsError)
         {
             yield break;
         }
+
+        using var response = opened.Value;
 
         var stream = await Body(response, cancellationToken).ConfigureAwait(false);
         if (stream is null)
@@ -93,40 +95,49 @@ internal sealed partial class SindriApiClient(HttpClient http, IHumanTokenSource
         }
     }
 
-    // The open event-stream response (owned by the caller), or null when it didn't answer 2xx or nothing answered.
-    private async Task<HttpResponseMessage?> Open(Uri url, CancellationToken cancellationToken)
+    // An open streamed response (owned by the caller), or why there is none. The deadline covers the answer's headers only.
+    private async Task<Result<HttpResponseMessage>> Open(Uri url, string accept, CancellationToken cancellationToken)
     {
         try
         {
             for (var attempt = 1; ; attempt++)
             {
                 using var request = await Request(HttpMethod.Get, url, after: 0, cancellationToken).ConfigureAwait(false);
-                request.Headers.Accept.ParseAdd("text/event-stream");
-                var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                request.Headers.Accept.ParseAdd(accept);
+                using var timeout = new CancellationTokenSource(CallTimeout, clock);
+                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
+                var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token).ConfigureAwait(false);
                 if (response.IsSuccessStatusCode)
                 {
                     return response;
                 }
 
-                // A stale token is retried once with the token read again, as Get's calls are; anything else ends the stream.
+                // A stale token is retried once with the token read again, as Get's calls are.
                 using (response)
                 {
-                    if (attempt > 1 || !StaleToken(response.StatusCode, await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false)))
+                    var body = await response.Content.ReadAsByteArrayAsync(deadline.Token).ConfigureAwait(false);
+                    if (attempt > 1 || !StaleToken(response.StatusCode, body))
                     {
-                        return null;
+                        return Refusal(response.StatusCode, body) ?? SindriUiErrors.BadStatus.With(SindriErrorReading.BadStatusMessage(url.AbsolutePath, response.StatusCode));
                     }
                 }
             }
         }
         catch (HttpRequestException)
         {
-            return null;
+            return Nothing(url);
+        }
+        catch (IOException)
+        {
+            return Nothing(url);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return null;
+            return Nothing(url);
         }
     }
+
+    private Error Nothing(Uri url) => Worded(SindriUiErrors.Unreachable.With($"nothing answered at {url.Authority}"));
 
     private static async Task<Stream?> Body(HttpResponseMessage response, CancellationToken cancellationToken)
     {

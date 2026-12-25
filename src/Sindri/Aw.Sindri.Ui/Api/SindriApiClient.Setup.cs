@@ -23,11 +23,11 @@ internal sealed partial class SindriApiClient
     /// <inheritdoc />
     public async IAsyncEnumerable<Result<RepoScanLineView>> ScanRepos(Uri api, string? root, int? depth, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var opened = await OpenScan(api, SetupRoutes.Scan(root, depth), cancellationToken).ConfigureAwait(false);
+        var opened = await Open(new Uri(api, SetupRoutes.Scan(root, depth)), "application/x-ndjson", cancellationToken).ConfigureAwait(false);
         if (opened.IsError) { yield return opened.Error; yield break; }
         using var response = opened.Value;
         var stream = await Body(response, cancellationToken).ConfigureAwait(false);
-        if (stream is null) { yield return Worded(SindriUiErrors.Unreachable.With($"nothing answered at {api.Authority}")); yield break; }
+        if (stream is null) { yield return Nothing(api); yield break; }
         using var reader = new StreamReader(stream, Encoding.UTF8);
         Result<string?> next;
         while ((next = await NextScanLine(reader, api, cancellationToken).ConfigureAwait(false)) is { IsSuccess: true, Value: { } text })
@@ -38,27 +38,6 @@ internal sealed partial class SindriApiClient
         }
 
         if (next.IsError) { yield return next.Error; }
-    }
-
-    private async Task<Result<HttpResponseMessage>> OpenScan(Uri api, string path, CancellationToken cancellationToken)
-    {
-        try
-        {
-            for (var attempt = 1; ; attempt++)
-            {
-                using var request = await Request(HttpMethod.Get, new Uri(api, path), after: 0, cancellationToken).ConfigureAwait(false);
-                request.Headers.Accept.ParseAdd("application/x-ndjson");
-                var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-                if (response.IsSuccessStatusCode) { return response; }
-                using (response)
-                {
-                    var body = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
-                    if (attempt == 1 && StaleToken(response.StatusCode, body)) { continue; }
-                    return Refusal(response.StatusCode, body) ?? SindriUiErrors.BadStatus.With(SindriErrorReading.BadStatusMessage(path, response.StatusCode));
-                }
-            }
-        }
-        catch (HttpRequestException) { return Worded(SindriUiErrors.Unreachable.With($"nothing answered at {api.Authority}")); }
     }
 
     private async Task<Result<string?>> NextScanLine(StreamReader reader, Uri api, CancellationToken cancellationToken)
@@ -72,7 +51,12 @@ internal sealed partial class SindriApiClient
 
             return (string?)null;
         }
-        catch (Exception e) when (e is HttpRequestException or IOException) { return Worded(SindriUiErrors.Unreachable.With($"nothing answered at {api.Authority}")); }
+        catch (Exception e) when (e is HttpRequestException or IOException)
+        {
+            // A read that the caller's own Stop broke is a cancel, not a lost Sindri.
+            cancellationToken.ThrowIfCancellationRequested();
+            return Nothing(api);
+        }
     }
 
     private static Result<RepoScanLineView> ParseScanLine(string line)

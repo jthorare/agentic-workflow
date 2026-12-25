@@ -7,7 +7,7 @@ using Aw.Sindri.Ui.ViewModels.Setup;
 
 namespace Aw.Sindri.Ui.Tests.Setup;
 
-/// <summary>First-run repo scan on <see cref="SetupRepoFormViewModel"/> (#3049, first-run spec §4.3): streamed rows, known pre-ticking, stop/retry/other folder, drag-and-drop fallback, and multi-repo add.</summary>
+/// <summary>First-run repo scan on <see cref="SetupRepoFormViewModel"/> (#3049, first-run spec §4.3): streamed rows, known pre-ticking, stop/retry/other folder, and multi-repo add.</summary>
 [Lane(TestLane.Unit)]
 public sealed class SetupRepoScanTests
 {
@@ -100,19 +100,6 @@ public sealed class SetupRepoScanTests
 
         form.ScannedRepos[1].IsTicked = true;
         Assert.Equal((2, true, "Add 2 repos"), (form.TickedCount, form.CanAdd, form.AddText));
-    }
-
-    [Fact]
-    public async Task Dropping_folders_adds_ticked_rows_and_re_ticks_an_existing_one_without_duplicating()
-    {
-        _f.Server.ScanReposRows = [new RepoScanRowView("/work/app", "github.com", "acme/app", Known: false, InProfile: false, Worktrees: 0)];
-        var (_, form, _) = await Open();
-
-        form.DropFolders(["/work/app/", "/work/dropped", "/work/dropped"]);
-
-        Assert.Equal(["/work/app", "/work/dropped"], form.ScannedRepos.Select(static r => r.Path), StringComparer.Ordinal);
-        Assert.All(form.ScannedRepos, r => Assert.True(r.IsTicked));
-        Assert.Equal((2, "Add 2 repos"), (form.TickedCount, form.AddText));
     }
 
     [Fact]

@@ -15,11 +15,14 @@ internal sealed partial class SetupRepoFormViewModel : ObservableObject
     private readonly IFolderPicker _folders;
     private readonly Func<bool> _ready;
     private readonly Action<string> _started;
+    private readonly ProfileWriteFlow _writes;
+    private string? _sendingText;
     private bool _done;
 
-    internal SetupRepoFormViewModel(Func<Uri?> url, ISindriApi api, IFolderPicker folders, Func<bool> ready, Action<string> started)
+    internal SetupRepoFormViewModel(Func<Uri?> url, ISindriApi api, IFolderPicker folders, Func<bool> ready, Action<string> started, TimeProvider clock)
     {
         (_url, _api, _folders, _ready, _started) = (url, api, folders, ready, started);
+        _writes = new ProfileWriteFlow(api, url, clock);
     }
 
     /// <summary>Raised when focus should move into the form.</summary>
@@ -38,7 +41,7 @@ internal sealed partial class SetupRepoFormViewModel : ObservableObject
                 Notify(nameof(ErrorText), nameof(HasError));
             }
 
-            Notify(nameof(CanAdd));
+            Notify(nameof(CanAdd), nameof(AddText));
         }
     } = string.Empty;
 
@@ -75,7 +78,7 @@ internal sealed partial class SetupRepoFormViewModel : ObservableObject
     public bool HasError => ErrorText.Length > 0;
 
     /// <summary>The Add button's words: ticked repo count, or another repo once one is added.</summary>
-    public string AddText => TickedCount > 0 ? Labels.SetupAddCount(TickedCount) : Labels.SetupActionLabel("AddRepo", _done);
+    public string AddText => _sendingText ?? (TickedCount > 0 ? Labels.SetupAddCount(TickedCount + (TypedBesideTicked ? 1 : 0)) : Labels.SetupActionLabel("AddRepo", _done));
 
     /// <summary>Opens the folder chooser and puts the chosen folder in the field; no choice leaves what was typed.</summary>
     /// <param name="cancellationToken">Cancels the request.</param>
@@ -101,7 +104,8 @@ internal sealed partial class SetupRepoFormViewModel : ObservableObject
 
         if (TickedCount > 0)
         {
-            await AddTicked(url, cancellationToken).ConfigureAwait(true);
+            TickTyped();
+            await AddTicked(cancellationToken).ConfigureAwait(true);
             return;
         }
 

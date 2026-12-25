@@ -2,17 +2,17 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sv="using:Aw.Sindri.Ui.ViewModels.Setup"
              x:Class="Aw.Sindri.Ui.Views.Setup.SetupRepoForm"
-             x:DataType="sv:SetupRepoFormViewModel"
-             Classes="repo-drop-zone" Background="Transparent" DragDrop.AllowDrop="True">
-  <!-- The repo step's form (setup spec §2.4, §5; first-run spec §4.3): streamed repo scan with checkboxes, folder drop fallback, Browse and Add. -->
+             x:DataType="sv:SetupRepoFormViewModel">
+  <!-- The repo step's form (setup spec §2.4, §5; first-run spec §4.3): streamed repo scan with checkboxes, Browse and Add. -->
   <StackPanel Spacing="8" IsVisible="{Binding IsAvailable}">
     <Border AutomationProperties.Name="{Binding BodyText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
       <TextBlock Classes="caption" Text="{Binding BodyText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
     </Border>
-    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding HasScanStatus}">
-      <Border x:Name="SetupScanStatus" VerticalAlignment="Center" AutomationProperties.Name="{Binding ScanStatusText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text"><TextBlock Classes="caption muted" Text="{Binding ScanStatusText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" /></Border>
+    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+      <Border x:Name="SetupScanStatus" IsVisible="{Binding HasScanStatus}" VerticalAlignment="Center" AutomationProperties.Name="{Binding ScanStatusText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text"><TextBlock Classes="caption muted" Text="{Binding ScanStatusText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" /></Border>
       <Button x:Name="SetupScanStop" Grid.Column="1" Content="{Binding StopScanText}" Click="OnStopScan" IsVisible="{Binding CanStopScan}" AutomationProperties.Name="{Binding StopScanText}" />
-      <Button x:Name="SetupScanOtherFolder" Grid.Column="2" Content="{Binding OtherFolderText}" Click="OnOtherFolder" IsVisible="{Binding CanBrowse}" IsEnabled="{Binding CanRescan}" AutomationProperties.Name="{Binding OtherFolderText}" />
+      <Button x:Name="SetupScanAgain" Grid.Column="2" Content="{Binding ScanAgainText}" Click="OnScanAgain" IsVisible="{Binding CanScanAgain}" IsEnabled="{Binding CanRescan}" AutomationProperties.Name="{Binding ScanAgainText}" />
+      <Button x:Name="SetupScanOtherFolder" Grid.Column="3" Content="{Binding OtherFolderText}" Click="OnOtherFolder" IsVisible="{Binding CanBrowse}" IsEnabled="{Binding CanRescan}" AutomationProperties.Name="{Binding OtherFolderText}" />
     </Grid>
     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasKnownFailed}">
       <Border VerticalAlignment="Center" AutomationProperties.Name="{Binding KnownFailedText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text"><TextBlock Classes="caption subtle" Text="{Binding KnownFailedText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" /></Border>
@@ -24,7 +24,8 @@
         <Button x:Name="SetupScanRetry" Grid.Column="1" Content="{Binding RetryScanText}" Click="OnRetryScan" IsEnabled="{Binding CanRescan}" AutomationProperties.Name="{Binding RetryScanText}" />
       </Grid>
     </Border>
-    <ItemsControl x:Name="SetupScanRepos" ItemsSource="{Binding ScannedRepos}" IsVisible="{Binding HasScannedRepos}">
+    <ScrollViewer MaxHeight="360" IsVisible="{Binding HasScannedRepos}">
+    <ItemsControl x:Name="SetupScanRepos" ItemsSource="{Binding ScannedRepos}">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="sv:SetupScanRepoViewModel">
           <Border Classes="scan-repo-row">
@@ -47,9 +48,9 @@
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
+    </ScrollViewer>
     <Border IsVisible="{Binding HasSelectionText}" AutomationProperties.Name="{Binding SelectionText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text"><TextBlock Classes="caption subtle" Text="{Binding SelectionText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" /></Border>
     <StackPanel Spacing="4">
-      <TextBlock Classes="caption subtle" Text="{Binding DropHintText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
       <TextBlock Classes="caption muted" Text="{Binding FolderLabel}" AutomationProperties.AccessibilityView="Raw" />
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
         <TextBox x:Name="SetupRepoPath" Text="{Binding Path, Mode=TwoWay}" AutomationProperties.Name="{Binding FolderLabel}" KeyDown="OnPathKey" />

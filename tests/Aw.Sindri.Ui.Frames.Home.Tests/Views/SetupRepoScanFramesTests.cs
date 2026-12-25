@@ -1,6 +1,5 @@
 using System.Globalization;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -19,7 +18,7 @@ using Aw.Sindri.Ui.Views.Shell;
 
 namespace Aw.Sindri.Ui.Frames.Home.Tests.Views;
 
-/// <summary>Headless frames of the first-run repo scan, ticking and folder drop (#3049, first-run spec §4.3) at 1440 and 900.</summary>
+/// <summary>Headless frames of the first-run repo scan and ticking (#3049, first-run spec §4.3) at 1440 and 900.</summary>
 [Lane(TestLane.Integration)]
 [Collection(HeadlessWindows.Name)]
 public sealed class SetupRepoScanFramesTests : FrameHost
@@ -87,45 +86,5 @@ public sealed class SetupRepoScanFramesTests : FrameHost
         Settle(window);
 
         Assert.Equal(2, Server.ScanCalls.Count);
-    });
-
-    [Fact]
-    public Task Dropping_a_folder_onto_the_repo_form_adds_a_ticked_row_and_clicking_Add_sends_it() => OnUi(async () =>
-    {
-        var (window, _) = await OnSettings(1440);
-        var row = RepoRow(window);
-        var form = Named<SetupRepoForm>(row, "SetupStepRepoForm");
-
-        using var transfer = new DataTransfer();
-        transfer.Add(DataTransferItem.CreateText("file:///work/dropped"));
-        form.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, transfer, form, default, KeyModifiers.None));
-        Settle(window);
-
-        var add = Named<Button>(row, "SetupRepoAdd");
-        Assert.Equal(("Add 1 repo", true), (Heard.Name(add), add.IsEnabled));
-        add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Settle(window);
-
-        Assert.Equal([new AddRepoRequest("/work/dropped")], Server.AddedRepos);
-    });
-
-    [Fact]
-    public Task Dropping_a_folder_onto_the_window_opens_settings_with_the_folder_ticked() => OnUi(async () =>
-    {
-        Server.Catalog = RouteAnswer.SpecShaped("commands", "extra-setup-ready");
-        Server.SetupAnswer = new RouteAnswer(System.Net.HttpStatusCode.OK, SetupFixture.Golden("first-run").ToJsonString());
-        var (window, shell) = await Connected(s => s.Setup.Steps.Count > 0 && s.Health.Catalog.For("AddRepo") is not null, 1440, 900);
-        window.SettingsSlot.Content = new SettingsView { DataContext = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), Motion, _ => { }, shell.Setup) };
-        shell.GoTo(PageId.Home);
-        Settle(window);
-
-        var view = Assert.Single(window.GetVisualDescendants().OfType<ShellView>());
-        using var transfer = new DataTransfer();
-        transfer.Add(DataTransferItem.CreateText("file:///work/window-drop"));
-        view.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, transfer, view, default, KeyModifiers.None));
-        Settle(window);
-
-        var form = shell.Setup.Steps.Single(s => string.Equals(s.Id, "repo", StringComparison.Ordinal)).Repo!; // why: the repo step attaches SetupRepoFormViewModel
-        Assert.Equal((PageId.Settings, 1, "/work/window-drop"), (shell.CurrentPage, form.TickedCount, form.ScannedRepos[0].Path));
     });
 }
