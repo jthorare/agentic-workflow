@@ -65,6 +65,9 @@ internal sealed class SandboxCardViewModel : ObservableObject
     /// <summary>The open learn windows, soonest end first, with the whole days each has left.</summary>
     internal IReadOnlyList<SandboxLearnWindow> Learning { get; private set; } = [];
 
+    /// <summary>Re-words the check age from the clock now (the shell's one-second beat calls it).</summary>
+    internal void Age() => Check.Age();
+
     /// <summary>Reads the status and shows it.</summary>
     /// <param name="url">The API's base URL.</param>
     /// <param name="cancellationToken">Cancels the read.</param>

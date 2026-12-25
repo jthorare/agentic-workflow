@@ -68,12 +68,17 @@ internal sealed partial class AgentsPageViewModel
         }
     }
 
-    /// <summary>Re-words every session row's age from the clock now (the shell's one-second beat calls it).</summary>
+    /// <summary>Re-words every session and ended row's age from the clock now (the shell's one-second beat calls it).</summary>
     internal void Age()
     {
         foreach (var row in _rows.Values)
         {
             row.Age();
+        }
+
+        foreach (var ended in _ended.Values)
+        {
+            ended.Age();
         }
     }
 }

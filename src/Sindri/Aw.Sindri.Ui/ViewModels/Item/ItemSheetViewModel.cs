@@ -21,6 +21,7 @@ internal sealed partial class ItemSheetViewModel(ISindriApi api, CatalogViewMode
     private Uri? _url;
     private bool _readProblem;
     private long _version;
+    private DateTimeOffset? _since;
     private int _subject;   // bumped when the sheet moves to another item
     private (string Action, Error Error)? _conflict;
     private TaskCompletionSource? _conflictEnded;   // completed when the pending conflict is settled, failed or abandoned: Close waits for it
@@ -150,10 +151,22 @@ internal sealed partial class ItemSheetViewModel(ISindriApi api, CatalogViewMode
 
     private long? Next { get; set { field = value; OnChanged(nameof(HasMore)); } }
 
+    /// <summary>Re-words the age and status line from the clock now (the shell's one-second beat calls it).</summary>
+    internal void Tick()
+    {
+        if (!HasItem || _since is not { } since)
+        {
+            return;
+        }
+
+        Age = Labels.Age(clock.GetUtcNow() - since);
+        StatusLine = Labels.StatusFor(StateWord, Age);
+    }
+
     private void Show(ItemView item)
     {
         var previous = _version;
-        (HasItem, IsNotFound, IsStale, _version) = (true, false, false, item.Version);
+        (HasItem, IsNotFound, IsStale, _version, _since) = (true, false, false, item.Version, item.Since);
         if (ProblemCode == NotFound || _readProblem || ConflictPassed(item))
         {
             _readProblem = false;
@@ -239,7 +252,7 @@ internal sealed partial class ItemSheetViewModel(ISindriApi api, CatalogViewMode
         EndConflict();
         _subject++;
         _generation++;
-        (Next, HasItem, IsNotFound, IsStale) = (null, false, false, false);
+        (Next, HasItem, IsNotFound, IsStale, _since) = (null, false, false, false, null);
         (_timelineUrl, _rereadTimeline) = (null, false);
         (Title, Repo, StateWord, VersionText, Age, Step, CreatedBy, WaitingOn, Instance) =
             (string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);

@@ -9,6 +9,16 @@ internal sealed partial class ReviewsPageViewModel
     private Dictionary<string, ReviewSectionViewModel> _sections = new(StringComparer.Ordinal);
     private Dictionary<string, ReviewRowViewModel> _rows = new(StringComparer.Ordinal);
 
+    /// <summary>Re-words every PR row's age from the clock now (the shell's one-second beat calls it).</summary>
+    internal void Age()
+    {
+        var now = _clock.GetUtcNow();
+        foreach (var row in _rows.Values)
+        {
+            row.Tick(now);
+        }
+    }
+
     // The groups, sections and rows as served, reusing the ones already shown (by kind, section name and PR ref) so a refresh leaves focus where it was.
     private List<ReviewGroupViewModel> ShowGroups(ReviewList list, DateTimeOffset now)
     {

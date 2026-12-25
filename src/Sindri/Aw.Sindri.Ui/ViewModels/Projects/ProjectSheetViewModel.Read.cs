@@ -71,6 +71,15 @@ internal sealed partial class ProjectSheetViewModel
 
     private static string? Plain(string? text) => text is not null && UntrustedText.Block(text).Trim() is { Length: > 0 } plain ? plain : null;
 
+    /// <summary>Re-words "Active 2h ago" from the clock now (the shell's one-second beat calls it).</summary>
+    internal void Age()
+    {
+        if (_one?.Project.LastActivity is { } at)
+        {
+            ActivityText = Labels.ProjectActiveOn(_clock.GetUtcNow() - at);
+        }
+    }
+
     private void DrawFacts(ProjectCardView card)
     {
         LeadText = card.Lead is { } lead ? Labels.ProjectLead(lead.You, lead.Name is { } name ? UntrustedText.Line(name) : null) : null;

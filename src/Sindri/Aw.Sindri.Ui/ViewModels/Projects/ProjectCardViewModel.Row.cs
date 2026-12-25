@@ -145,6 +145,18 @@ internal sealed partial class ProjectCardViewModel
         RowName = SpokenRow();
     }
 
+    private void AgeRow(DateTimeOffset activity)
+    {
+        var age = Labels.ProjectRowAge(_clock.GetUtcNow() - activity);
+        if (string.Equals(AgeText, age, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        AgeText = age;
+        RowName = SpokenRow();
+    }
+
     private void DerivePrSummary()
     {
         var truth = Card.Truth;

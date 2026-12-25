@@ -90,6 +90,15 @@ internal sealed class ThreadedCommentPanelViewModel(ISindriApi api, TimeProvider
         Draw();
     }
 
+    /// <summary>Re-words every comment's age from the clock now.</summary>
+    internal void Age()
+    {
+        if (_comments.Count > 0)
+        {
+            Draw();
+        }
+    }
+
     /// <summary>Drops every typed reply and closes the boxes; the comments stay.</summary>
     internal void Discard()
     {

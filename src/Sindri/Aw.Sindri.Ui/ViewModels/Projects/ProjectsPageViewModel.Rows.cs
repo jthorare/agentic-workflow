@@ -227,6 +227,20 @@ internal sealed partial class ProjectsPageViewModel
         }
     }
 
+    /// <summary>Re-words every project card's activity age from the clock now (the shell's one-second beat calls it).</summary>
+    internal void Age()
+    {
+        foreach (var card in _cards.Values)
+        {
+            card.Age();
+        }
+
+        if (_list is { } list && ProjectsLinear.IsKeyMissing(list))
+        {
+            Sentence = ProjectsLinear.Sentence(list, _clock.GetUtcNow());
+        }
+    }
+
     // The footer: the field's keys while it has focus, else the row keys, else (no row) the view keys.
     private void ShowKeyHints()
     {

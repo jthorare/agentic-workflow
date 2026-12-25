@@ -55,6 +55,7 @@ internal sealed partial class ShellViewModel
                 Projects.SetShown(IsProjects);
             }
         };
+        Health.OnTick(TickProjects);
         Projects.OpenRequested += (_, e) =>
         {
             if (OpenSheet(e.Link))
@@ -67,6 +68,19 @@ internal sealed partial class ShellViewModel
         Projects.Laid += OnProjectsLaid;
         WireProjectAdd();
         ProjectSheet.PropertyChanged += OnProjectSheetChanged;
+    }
+
+    private void TickProjects()
+    {
+        if (IsProjects)
+        {
+            Projects.Age();
+        }
+
+        if (IsProjectSheet && IsSheetOpen)
+        {
+            ProjectSheet.Age();
+        }
     }
 
     private void OnProjectsLaid(object? sender, EventArgs e)

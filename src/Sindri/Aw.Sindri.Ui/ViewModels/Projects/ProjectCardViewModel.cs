@@ -85,6 +85,24 @@ internal sealed partial class ProjectCardViewModel : ObservableObject
     /// <summary>The card's accessible name.</summary>
     public string AccessibleName { get; private set => Set(ref field, value); } = string.Empty;
 
+    /// <summary>Re-words the card's and row's activity ages from the clock now (the shell's one-second beat calls it).</summary>
+    internal void Age()
+    {
+        if (Card.LastActivity is not { } activity)
+        {
+            return;
+        }
+
+        var footer = Parts();
+        if (!footer.SequenceEqual(Footer, StringComparer.Ordinal))
+        {
+            Footer = footer;
+            OnChanged(nameof(FooterText));
+        }
+
+        AgeRow(activity);
+    }
+
     /// <summary>Takes a newer serving of the same project and redraws only what changed.</summary>
     /// <param name="card">The card as served now.</param>
     internal void Update(ProjectCardView card)

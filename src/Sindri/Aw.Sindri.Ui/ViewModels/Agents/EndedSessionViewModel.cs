@@ -13,6 +13,7 @@ internal sealed class EndedSessionViewModel : ObservableObject
 
     private readonly IClipboard _clipboard;
     private readonly TimeProvider _clock;
+    private DateTimeOffset _endedAt;
     private int _copies;
 
     internal EndedSessionViewModel(EndedSessionView ended, IClipboard clipboard, TimeProvider clock)
@@ -80,13 +81,20 @@ internal sealed class EndedSessionViewModel : ObservableObject
         NameText = ended.Session.Title is { Length: > 0 } title ? title : ended.Session.Repo is { Length: > 0 } repo ? repo + "/" + id8 : id8;
         TitleText = ProviderPrefix + NameText;
         RepoText = ended.Session.Repo is { Length: > 0 } name ? name : Labels.EmptyCell;
-        EndedText = Labels.EndedAgo(_clock.GetUtcNow() - ended.EndedAt);
+        _endedAt = ended.EndedAt;
         var command = Command(ended.Resume, ended.Cwd);
         ResumeCommand = command.Length > 0 && ended.Cwd is { Length: > 0 } cwd ? "cd " + Quote(cwd) + " && " + command : command;
         ResumeText = command.Length > 0 ? command : Labels.NoResumeCommand;
-        Name = TitleText + ", " + EndedText + ", " + ResumeText;
+        Age();
         OnChanged(nameof(CanCopy));
         OnChanged(nameof(CopyName));
+    }
+
+    /// <summary>Re-words the ended age from the clock now (the shell's one-second beat calls it).</summary>
+    internal void Age()
+    {
+        EndedText = Labels.EndedAgo(_clock.GetUtcNow() - _endedAt);
+        Name = TitleText + ", " + EndedText + ", " + ResumeText;
     }
 
     /// <summary>Copies the resume command: "Copied" for 1.5 s.</summary>

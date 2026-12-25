@@ -5,6 +5,9 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 /// <summary>One PR on the Reviews list (review page spec §6.1, mockup list-main): title, ref, author, age, CI, required checks and the doc column. A refresh updates the row in place, so focus stays on it.</summary>
 internal sealed class ReviewRowViewModel : ObservableObject
 {
+    private DateTimeOffset _openedAt;
+    private int _commentCount;
+
     internal ReviewRowViewModel(ReviewRowView row, string? login, DateTimeOffset now)
     {
         Ref = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{row.Repo}#{row.Number}");
@@ -140,6 +143,7 @@ internal sealed class ReviewRowViewModel : ObservableObject
     /// <param name="now">The clock.</param>
     internal void Update(ReviewRowView row, string? login, DateTimeOffset now)
     {
+        (_openedAt, _commentCount) = (row.OpenedAt, row.CommentCount ?? 0);
         Title = row.Title;
         HeadSha = row.HeadSha;
         Author = login is not null && string.Equals(row.Author, login, StringComparison.Ordinal) ? Labels.ReviewsYou : row.Author;
@@ -158,10 +162,26 @@ internal sealed class ReviewRowViewModel : ObservableObject
         IsDraft = row.Draft;
         ShowReview(row);
         DetailTip = Labels.ReviewsDetailTip(Required, Doc);
-        AutomationName = string.Join(
-            ", ",
-            new[] { Title, Ref, WaitingChip, LabelsName(), $"by {Author}", Age, $"CI {Ci}", HasDecision ? DecisionText : null, HasComments ? Labels.ReviewsCommentsName(row.CommentCount ?? 0) : null, $"required checks {Required}", Doc, IsUpdated ? Labels.ReviewsUpdatedName : null }.Where(p => p is not null));
+        AutomationName = SpokenName();
     }
+
+    /// <summary>Re-words the PR's age from <paramref name="now"/> (the shell's one-second beat calls it).</summary>
+    /// <param name="now">The clock now.</param>
+    internal void Tick(DateTimeOffset now)
+    {
+        var age = Labels.ReviewsAge(now - _openedAt);
+        if (string.Equals(Age, age, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        Age = age;
+        AutomationName = SpokenName();
+    }
+
+    private string SpokenName() => string.Join(
+        ", ",
+        new[] { Title, Ref, WaitingChip, LabelsName(), $"by {Author}", Age, $"CI {Ci}", HasDecision ? DecisionText : null, HasComments ? Labels.ReviewsCommentsName(_commentCount) : null, $"required checks {Required}", Doc, IsUpdated ? Labels.ReviewsUpdatedName : null }.Where(p => p is not null));
 
     private string? LabelsName() => HasLabels ? Labels.ReviewsLabelsName(LabelNames) : null;
 

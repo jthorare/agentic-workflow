@@ -141,6 +141,13 @@ internal sealed partial class ShellViewModel
         Reviews.ConnectRequested += (_, e) => Navigate(e.Link);
         Reviews.ConnectionsRequested += (_, _) => GoTo(PageId.Connections);
         FollowReviews();
+        Health.OnTick(() =>
+        {
+            if (IsReviews)
+            {
+                Reviews.Age();
+            }
+        });
         PropertyChanged += (_, e) =>
         {
             if (string.Equals(e.PropertyName, nameof(IsReviews), StringComparison.Ordinal))

@@ -159,6 +159,30 @@ internal sealed partial class LinearIssueSheetViewModel
         CommentText = string.Empty;
     }
 
+    /// <summary>Re-words every comment's age from the clock now (the shell's one-second beat calls it).</summary>
+    internal void Age()
+    {
+        if (!IsShown || _comments.Count == 0)
+        {
+            return;
+        }
+
+        var now = _clock.GetUtcNow();
+        var changed = Comments.Count != _comments.Count;
+        for (var i = 0; !changed && i < _comments.Count; i++)
+        {
+            changed = !string.Equals(Comments[i].When, Labels.AgoWords(now - _comments[i].CreatedAt), StringComparison.Ordinal);
+        }
+
+        if (!changed)
+        {
+            return;
+        }
+
+        Comments = [.. _comments.Select(c => Comment(c, now))];
+        Threads.Age();
+    }
+
     // The newest comment goes first; one already held under the same id (a re-read brought it meanwhile) is replaced.
     private void Add(LinearComment comment) =>
         _comments = [comment, .. _comments.Where(c => !string.Equals(c.Id, comment.Id, StringComparison.Ordinal))];

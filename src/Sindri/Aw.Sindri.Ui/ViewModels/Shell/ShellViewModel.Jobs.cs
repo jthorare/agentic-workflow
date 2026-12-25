@@ -29,7 +29,6 @@ internal sealed partial class ShellViewModel
         JobSheet = new JobSheetViewModel(_api);
         JobSheet.Wire(Health.Catalog, _clock);
         Health.Follow(Jobs.Refresh);
-        Health.Follow((url, token) => IsJobSheet && IsSheetOpen ? JobSheet.Refresh(url, token) : Task.CompletedTask);
         Health.OnTick(TickJobs);
         PropertyChanged += (_, e) =>
         {

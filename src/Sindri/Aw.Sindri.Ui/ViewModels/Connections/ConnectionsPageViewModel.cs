@@ -124,12 +124,17 @@ internal sealed class ConnectionsPageViewModel : ObservableObject, IDisposable
         return IsActive ? Read(url, cancellationToken) : Task.CompletedTask;
     }
 
-    /// <summary>Re-words every connection row's age from the clock now (the shell's one-second beat calls it).</summary>
+    /// <summary>Re-words every connection row and service tile's age from the clock now (the shell's one-second beat calls it).</summary>
     internal void Age()
     {
         foreach (var row in _rows.Values)
         {
             row.Age();
+        }
+
+        foreach (var tile in Tiles)
+        {
+            tile.Age();
         }
     }
 
