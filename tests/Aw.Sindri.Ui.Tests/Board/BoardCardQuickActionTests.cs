@@ -392,6 +392,7 @@ public sealed class BoardCardQuickActionTests
         var storedReview = hub.Columns[4].Cards.Single(static c => string.Equals(c.Id, "crd_rev", StringComparison.Ordinal));
         Assert.Equal(("Advance → Done", "Done"), (storedReview.PrimaryQuickActionLabel, storedReview.PrimaryQuickAction?.TargetColumn));
         await storedReview.RunPrimaryQuickActionAsync(Token);
+        await storedReview.ConfirmAdvanceAsync(Token);   // its PR is open, so it asks (#6340)
         Assert.Contains("move-card crd_rev|Done", _server.BoardCallLog, StringComparer.Ordinal);
         Assert.Equal("Done", storedReview.Column);
     }
@@ -427,6 +428,7 @@ public sealed class BoardCardQuickActionTests
         var prOnlyReview = hub.Columns[4].Cards.Single(static c => c.IsPrOnly);
         Assert.Equal(("Advance → Done", "Done"), (prOnlyReview.PrimaryQuickActionLabel, prOnlyReview.PrimaryQuickAction?.TargetColumn));
         await prOnlyReview.RunPrimaryQuickActionAsync(Token);
+        await prOnlyReview.ConfirmAdvanceAsync(Token);
 
         Assert.Contains("add-card brd_qa|In Review|Ready radar PR|acme/app#27482", _server.BoardCallLog, StringComparer.Ordinal);
         Assert.Contains("move-card crd_new_2|Done", _server.BoardCallLog, StringComparer.Ordinal);

@@ -22,6 +22,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
         nameof(StopReasonText), nameof(StopNextStep), nameof(HasStopReason), nameof(HasCardStopReason), nameof(StopDetail), nameof(HasStopDetail),
         nameof(WaitingQuestion), nameof(HasWaitingQuestion), nameof(HasLiveChatSession), nameof(HasAutoMoveNote),
         nameof(BranchText), nameof(HasBranch), nameof(PullRequestsHeadText), nameof(DetailAgentStatus),
+        nameof(HasServedStatus), nameof(StatusWord), nameof(CardLine), nameof(IsLineQuiet), nameof(IsToneActive), nameof(ShowsRunChip), nameof(ShowsStatusText),
     ];
 
     private readonly BoardCardPorts _ports;
@@ -141,7 +142,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     public string PrCiLabel => _pr is null ? string.Empty : Labels.BoardCi(_pr.Ci);
 
     /// <summary>True when the CI word draws in green: never for a failing one, which a done card draws without a color.</summary>
-    public bool IsPrCiOk => !IsFailed && !string.Equals(_pr?.Ci, "fail", StringComparison.Ordinal);
+    public bool IsPrCiOk => !IsPrBroken && !string.Equals(_pr?.Ci, "fail", StringComparison.Ordinal);
 
     /// <summary>The PR's radar bucket, or null when it isn't left behind.</summary>
     public BoardBucket? Bucket { get; private set => Set(ref field, value); }
@@ -154,21 +155,6 @@ internal sealed partial class BoardCardViewModel : ObservableObject
 
     /// <summary>The 4-stage Clawban lifecycle rail: Todo · Agent · PR · Merged.</summary>
     public IReadOnlyList<BoardLifecycleStage> Stages { get; private set => Set(ref field, value); } = [];
-
-    /// <summary>True when the PR is broken (failing check or conflict) or the latest workflow run failed (the red border). Never for a done card, where nothing is left to fix, or while a run waits on the owner.</summary>
-    public bool IsFailed => !IsDoneColumn && !IsRunWaiting && ((_pr is not null && (string.Equals(_pr.Ci, "fail", StringComparison.Ordinal) || _pr.Conflict == true)) || IsRunFailed);
-
-    /// <summary>True when the PR waits on a reviewer or on the author after a review, a live session is asking, or a workflow run waits on the owner (the amber border). A done card waits only on a live session that asks.</summary>
-    public bool IsWaiting => !IsFailed && (
-        (IsSessionOnly && string.Equals(SessionState, "asking", StringComparison.OrdinalIgnoreCase))
-        || IsSessionAsking
-        || (!IsDoneColumn && (IsRunWaiting
-            || (_pr is not null && (string.Equals(_pr.Review, "waiting", StringComparison.Ordinal) || string.Equals(_pr.Review, "changes_requested", StringComparison.Ordinal))))));
-
-    /// <summary>True when a session or workflow run works on it and nothing is in its way (the blue border).</summary>
-    public bool IsActive => !IsFailed && !IsWaiting && (
-        IsSessionOnly ? string.Equals(SessionState, "running", StringComparison.OrdinalIgnoreCase)
-        : (IsAtWork || IsStarting));
 
     // a linked session alone says nothing: its agent may be idle or gone
     private bool IsAtWork => _working > 0 || IsRunRunning;
@@ -185,6 +171,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
             }
 
             Set(ref field, value);
+            Name = BuildName();
             RaiseComputed();
         }
     }
@@ -222,20 +209,26 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>True when the card has a live status line to draw.</summary>
     public bool HasStatusLine => StatusLine.Length > 0;
 
+    /// <summary>True when the card draws the screen's own status text: it has no served line.</summary>
+    public bool ShowsStatusText => !HasServedStatus && HasStatusLine;
+
+    // a finished card has no tone of its own: only the served status gives it one
+    private bool TonesStatus => _status is not null || (!IsDoneColumn && !IsPrMerged);
+
     /// <summary>True when the status line draws in blue (agent working).</summary>
-    public bool IsStatusActive => IsActive && !IsDoneColumn;
+    public bool IsStatusActive => IsActive && TonesStatus;
 
     /// <summary>True when the status line draws in amber (waiting for you).</summary>
-    public bool IsStatusWaiting => IsWaiting && !IsDoneColumn;
+    public bool IsStatusWaiting => IsWaiting && TonesStatus;
 
     /// <summary>True when the status line draws in red (failing CI / conflicts).</summary>
-    public bool IsStatusFailed => IsFailed && !IsDoneColumn;
+    public bool IsStatusFailed => IsFailed && TonesStatus;
 
     /// <summary>True when the status line draws in green (PR open and healthy).</summary>
-    public bool IsStatusOk => !IsStatusActive && !IsStatusWaiting && !IsStatusFailed && !IsDoneColumn && HasPr;
+    public bool IsStatusOk => ToneIs("ok") ?? (!IsStatusActive && !IsStatusWaiting && !IsStatusFailed && !IsDoneColumn && !IsPrMerged && HasPr);
 
-    /// <summary>True when the status line draws in violet/muted (Done / Merged).</summary>
-    public bool IsStatusDone => IsDoneColumn && HasPr;
+    /// <summary>True when the status line draws in violet (the PR merged and the server sent no status of its own).</summary>
+    public bool IsStatusDone => _status is null && IsPrMerged;
 
     /// <summary>The card's accessible name: its tags, title, PR and states in one sentence.</summary>
     public string Name { get; private set => Set(ref field, value); } = string.Empty;
@@ -289,11 +282,13 @@ internal sealed partial class BoardCardViewModel : ObservableObject
 
     /// <summary>Detail panel agent status pill word.</summary>
     public string DetailAgentStatus =>
-        IsFailed ? "Failed"
+        _status is not null ? StatusWord
+        : IsFailed ? "Failed"
         : IsWaiting ? "Waiting"
         : IsSessionOnly ? (IsActive ? "Running" : "Idle")
         : IsActive ? "Working"
-        : IsDoneColumn ? "Merged"
+        : IsPrMerged ? "Merged"
+        : IsDoneColumn ? "Done"
         : HasPr ? "PR open"
         : "Idle";
 }

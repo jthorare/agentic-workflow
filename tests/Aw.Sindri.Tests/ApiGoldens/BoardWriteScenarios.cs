@@ -21,8 +21,8 @@ internal static class BoardWriteScenarios
     private const string ReplyId = "11111111-1111-4111-8111-111111111111";
 
     private static readonly BoardId _board = BoardId.From("brd-golden");
-    private static readonly BoardCardId _card = BoardCardId.From("crd-golden");
-    private static readonly LaunchId _launch = LaunchId.From("LCH-" + new string('0', 31) + "7");
+    internal static readonly BoardCardId _card = BoardCardId.From("crd-golden");
+    internal static readonly LaunchId _launch = LaunchId.From("LCH-" + new string('0', 31) + "7");
 
     public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [(Reply, "delivered"), (Reply, "queued"), (Release, "released"), (Read, "waiting")];
 
@@ -74,7 +74,7 @@ internal static class BoardWriteScenarios
     }
 
     // a card linked to a running agent, and the body that replies to it as a page that just read it would
-    private static async Task<string> Replying(GoldenHost host, (string Name, string Value)[] human, CancellationToken ct)
+    internal static async Task<string> Replying(GoldenHost host, (string Name, string Value)[] human, CancellationToken ct)
     {
         var item = await ItemScenarios.Create(host, "Answer from the card", "demo");
         await ViewScenarios.Append(host, EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, DefaultBoard.Columns[0], "Answer me", IssueKey: null, PrimaryPr: null), "board.card.added:" + _card.Value, ct);
@@ -89,7 +89,7 @@ internal static class BoardWriteScenarios
         return string.Create(CultureInfo.InvariantCulture, $$"""{"replyId":"{{ReplyId}}","text":"go on","expectedVersion":{{version}},"expectedTarget":"{{target}}"}""");
     }
 
-    private sealed class OpenTerminal(CardReplySend sends) : ICardReplyTerminal
+    internal sealed class OpenTerminal(CardReplySend sends) : ICardReplyTerminal
     {
         public ValueTask<bool> Ready(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(true);
 

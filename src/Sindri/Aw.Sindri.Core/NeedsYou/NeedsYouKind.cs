@@ -46,4 +46,8 @@ public enum NeedsYouKind
     /// <summary>A live workflow run that ended failed and the owner has not opened yet; it clears when the run is seen.</summary>
     [JsonStringEnumMemberName("run-failed")]
     RunFailed,
+
+    /// <summary>A lost agent that reports again and waits for a person to bring it back (issue 6385).</summary>
+    [JsonStringEnumMemberName("agent-back")]
+    AgentBack,
 }

@@ -1,4 +1,5 @@
 using Aw.Sindri.Ui.Platform;
+using Aw.Sindri.Ui.ViewModels.Setup;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -13,7 +14,7 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 /// <param name="clock">The clock for the wait.</param>
 /// <param name="log">The app's log; none when null.</param>
 /// <param name="clipboard">Where Copy puts the command that ends a stuck Sindri; no Copy button when null.</param>
-internal sealed partial class SindriStartViewModel(ISindriStarter? starter, TimeProvider clock, ILogger? log = null, IClipboard? clipboard = null) : ObservableObject
+internal sealed partial class SindriStartViewModel(ISindriStarter? starter, TimeProvider clock, ILogger? log = null, IClipboard? clipboard = null) : ObservableObject, ISetupStarter
 {
     /// <summary>How long the app waits for Sindri to answer after a start.</summary>
     internal static readonly TimeSpan Wait = TimeSpan.FromSeconds(30);

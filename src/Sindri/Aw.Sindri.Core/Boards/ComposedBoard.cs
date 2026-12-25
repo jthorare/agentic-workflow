@@ -19,6 +19,18 @@ public sealed record ComposedBoard(BoardRow Board, IReadOnlyList<BoardCardView> 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<BoardCardRow>? Removed { get; init; }
 
+    /// <summary>The board's repo ("owner/name") while GitHub is connected and Sindri doesn't read its pull requests: the board offers to read them (POST /sindri/reviews/repos). Left out otherwise.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ReadPulls { get; init; }
+
+    /// <summary>The cards cleanup took off this board once their work was finished, newest first, each reopenable; left out when empty. A read sends the first ones only.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<BoardCardRow>? Finished { get; init; }
+
+    /// <summary>How many finished cards the board has; left out when none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int FinishedCount { get; init; }
+
     /// <summary>Live agent sessions working on this board's repo that are not linked to any stored card or open PR (never stored; not draggable); left out when empty.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<BoardSessionOnlyCard>? SessionOnly { get; init; }
@@ -26,4 +38,8 @@ public sealed record ComposedBoard(BoardRow Board, IReadOnlyList<BoardCardView> 
     /// <summary>The board's merge permission (seam B); null, and left out, until W11 stores it.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public BoardMergeRule? Merge { get; init; }
+
+    /// <summary>The shared board it was set up from (seam C); null, and left out, until W3 stores it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BoardSetup? Setup { get; init; }
 }
