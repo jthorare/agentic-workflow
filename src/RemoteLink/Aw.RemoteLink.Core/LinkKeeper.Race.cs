@@ -13,7 +13,7 @@ internal sealed partial class LinkKeeper
     {
         var round = box.Round;
         _dialRound = round;
-        using var asking = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var asking = CancellationTokenSource.CreateLinkedTokenSource(stop);
         var asked = Probe(live, asking.Token).AsTask();
         var racers = new Racers(asked, dropped);
         try
@@ -33,13 +33,48 @@ internal sealed partial class LinkKeeper
         }
         finally
         {
-            await asking.CancelAsync().ConfigureAwait(false);
-            await ((Task)asked).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            _ = GiveUp(asked, asking);
             if (racers.Dial is { } dial)
             {
                 await dial.Close().ConfigureAwait(false);
             }
         }
+    }
+
+    // The timer's look at the link, which a return or a changed network gives up: what it was asked over may never answer, so the race asks again.
+    // Null: it was given up.
+    private async ValueTask<ProbeResult?> ProbeUnlessMoved(LiveLink live, int round, CancellationToken stop)
+    {
+        var again = Volatile.Read(ref _kick).Task;
+        var asking = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var asked = Probe(live, asking.Token).AsTask();
+        try
+        {
+            if (await MovedBefore(round, stop, asked).ConfigureAwait(false))
+            {
+                return null;
+            }
+
+            // why: the wait above took the kick of a "check now" that came meanwhile, so that check is asked for again
+            if (again.IsCompleted)
+            {
+                Wake();
+            }
+
+            return await asked.ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = GiveUp(asked, asking);
+        }
+    }
+
+    // Cancels a check and doesn't wait for it: one that ignores that must hold up nothing. Whatever it ends with is dropped.
+    private static async Task GiveUp(Task check, CancellationTokenSource asking)
+    {
+        await asking.CancelAsync().ConfigureAwait(false);
+        await check.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        asking.Dispose();
     }
 
     // Goes on until the old link has said something or a new one is up. The patience is waited for once; a later round dials without it.
