@@ -60,8 +60,6 @@ public static class WorktreeNames
     }
 
     /// <summary>Whether the part of <paramref name="reference"/> before its first '~', '^' or '@{' is a per-worktree name; nothing before '@{' is HEAD's own reflog.</summary>
-    private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
-
     private static bool IsPerWorktree(string reference)
     {
         var suffix = reference.AsSpan().IndexOfAny('~', '^');
@@ -130,4 +128,6 @@ public static class WorktreeNames
         ArgumentNullException.ThrowIfNull(idOrPath);
         return !idOrPath.StartsWith("wt_", StringComparison.Ordinal) || idOrPath.Any(static c => !char.IsAsciiLetterOrDigit(c) && c != '_');
     }
+
+    private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 }
