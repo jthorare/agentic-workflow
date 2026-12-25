@@ -62,6 +62,21 @@ public sealed class SindriApiClientNeedsYouTests
         Assert.Null(read.Value.Rows[1].PrimaryAction);
     }
 
+    // #2953: the client sends the last answer's tag; a 304 gives the list it already has.
+    [Fact]
+    public async Task NeedsYou_unchanged_answers_the_same_list_and_a_change_a_new_one()
+    {
+        var (client, server, _) = Reach();
+
+        var first = (await client.NeedsYou(_api, Token)).Value;
+        var again = (await client.NeedsYou(_api, Token)).Value;
+        server.NeedsYouView = RouteAnswer.Api("needs-you", "after-decide");
+        var changed = (await client.NeedsYou(_api, Token)).Value;
+
+        Assert.Same(first, again);
+        Assert.NotSame(first, changed);
+    }
+
     [Fact]
     public async Task NeedsYou_reads_a_setup_row_with_a_setup_subject()
     {

@@ -11,6 +11,7 @@ internal sealed partial class FakeSindriApi
     private readonly List<(bool? Pending, string? Item)> _decisionQueries = [];
     private readonly List<(string? State, string? Item)> _requestQueries = [];
     private int _needsYouCalls;
+    private NeedsYouList? _served;
 
     /// <summary>GET /sindri/needs-you's answer.</summary>
     public RouteAnswer NeedsYouView { get; set; } = RouteAnswer.Api("needs-you", "fixture");
@@ -38,6 +39,9 @@ internal sealed partial class FakeSindriApi
 
     /// <summary>Held open until set: the needs-you read waits for it.</summary>
     public TaskCompletionSource? NeedsYouGate { get; set; }
+
+    /// <summary>True when nothing changed: the read answers the last list again, as the client does on a 304 (#2953).</summary>
+    public bool NeedsYouUnchanged { get; set; }
 
     /// <summary>How many needs-you reads were made.</summary>
     public int NeedsYouCalls => Volatile.Read(ref _needsYouCalls);
@@ -85,10 +89,17 @@ internal sealed partial class FakeSindriApi
     /// <param name="sequence">The sequence the request carried, or null for a direct call.</param>
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <returns>The answer.</returns>
-    internal Task<Result<NeedsYouList>> NeedsYou(Uri api, long? sequence, CancellationToken cancellationToken)
+    internal async Task<Result<NeedsYouList>> NeedsYou(Uri api, long? sequence, CancellationToken cancellationToken)
     {
         _ = Interlocked.Increment(ref _needsYouCalls);
-        return View<NeedsYouList>(api, "/sindri/needs-you", NeedsYouView, sequence, NeedsYouGate, cancellationToken);
+        if (NeedsYouUnchanged && _served is { } same)
+        {
+            return same;
+        }
+
+        var read = await View<NeedsYouList>(api, "/sindri/needs-you", NeedsYouView, sequence, NeedsYouGate, cancellationToken).ConfigureAwait(false);
+        _served = read.IsSuccess ? read.Value : _served;
+        return read;
     }
 
     public Task<Result<DecisionList>> Decisions(Uri api, bool? pending, string? item, CancellationToken cancellationToken) =>
