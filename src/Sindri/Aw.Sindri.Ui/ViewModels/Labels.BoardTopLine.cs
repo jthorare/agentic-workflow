@@ -26,6 +26,9 @@ internal static partial class Labels
     /// <summary>The name of the menu button.</summary>
     public const string BoardTopMenuName = "More board actions";
 
+    /// <summary>The menu's way to the filter box, which a narrow line leaves off (issue 6689).</summary>
+    public const string BoardTopMenuFilter = "Filter cards";
+
     /// <summary>After the title: the question.</summary>
     internal static string BoardTopAsks(string question) => " asks: " + question;
 
