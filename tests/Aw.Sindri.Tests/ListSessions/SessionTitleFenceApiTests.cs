@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Tests.ApiGoldens;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,5 +39,9 @@ public sealed class SessionTitleFenceApiTests
         public SessionSnapshot? Current { get; } = new(
             [new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From("s-1")), 1, 1, SessionState.Idle, StateSource.Record, KnownInstants.Epoch) { Title = SessionTitle }],
             [], [], KnownInstants.Epoch);
+
+        public void Publish(SessionSnapshot snapshot)
+        {
+        }
     }
 }
