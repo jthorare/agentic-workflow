@@ -208,10 +208,10 @@ public sealed partial class BoardLinearProjectSyncTests
         Assert.Equal("session:launch:" + Launch, addedEvent.Envelope.Actor);
     }
 
-    private static (CreateBoardService Create, BoardLinearProjectSync Sync, BoardCards Cards) Wiring(BoardCardsHarness h, FakeContextEngine engine)
+    private static (CreateBoardService Create, BoardLinearProjectSync Sync, BoardCards Cards) Wiring(BoardCardsHarness h, FakeContextEngine engine, ICardAutomationGate? gate = null)
     {
         var cards = h.Cards();
-        var sync = new BoardLinearProjectSync(h.Boards.Views.Views, h.Boards.Slice.Profiles, engine, cards, h.Gate(), h.Boards.Slice.Callers);
+        var sync = new BoardLinearProjectSync(h.Boards.Views.Views, h.Boards.Slice.Profiles, engine, cards, gate ?? h.Gate(), h.Boards.Slice.Callers);
         var repos = new BoardRepos(h.Boards.Slice.Profiles, h.Boards.Tree, h.Boards.Slice.Clock, h.Boards.Seen);
         var writer = new BoardWriter(h.Boards.Slice.Store, h.Boards.Slice.Held, h.Boards.Slice.Events);
         var create = new CreateBoardService(h.Boards.Views.Views, repos, writer, new PassThroughScrubber(), h.Boards.Slice.Callers, h.Boards.Slice.Ids, sync);

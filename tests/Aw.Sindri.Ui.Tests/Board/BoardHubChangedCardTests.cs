@@ -97,11 +97,12 @@ public sealed class BoardHubChangedCardTests
     {
         var hub = await Shown();
 
-        _server.SeedBoards(BoardSamples.Board([BoardSamples.Card("crd_1", "Backlog", "My plan", issue: "ENG-1"), BoardSamples.Card("crd_2", "Done", "Build checkout", issue: "ENG-1")], [], 0, BoardSamples.Github));
+        _server.SeedBoards(BoardSamples.Board([BoardSamples.Card("crd_1", "Backlog", "My plan", issue: "ENG-1", ofIssue: true), BoardSamples.Card("crd_2", "Done", "Build checkout", issue: "ENG-1", ofIssue: true), BoardSamples.Card("crd_3", "Done", "Review it", issue: "ENG-1")], [], 0, BoardSamples.Github));
         await hub.Refresh(_url, Token);
 
         Assert.Equal("Same issue as \"Build checkout\" in Done", Card(hub, "crd_1").TwinNote);
         Assert.Equal("Same issue as \"My plan\" in Backlog", Card(hub, "crd_2").TwinNote);
+        Assert.Empty(Card(hub, "crd_3").TwinNote);
     }
 
     [Fact]

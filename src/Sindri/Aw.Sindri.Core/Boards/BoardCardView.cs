@@ -10,6 +10,10 @@ namespace Aw.Sindri.Core.Boards;
 /// <param name="Sessions">The sessions linked to the card or its PR.</param>
 public sealed record BoardCardView(BoardCardRow Card, BoardPrStatus? Pr, IReadOnlyList<string> Worktrees, IReadOnlyList<string> Sessions)
 {
+    /// <summary>Whether the card stands for the issue it shows, and is not merely about it; left out when not (issue 5983).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OfIssue { get; init; }
+
     /// <summary>The Home rows of the open decisions that wait on the owner for this card (issue 5251), joined at read time from the same view Home reads, so an answer takes one off both; left out when there is none.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<HomeRowId>? Decisions { get; init; }
