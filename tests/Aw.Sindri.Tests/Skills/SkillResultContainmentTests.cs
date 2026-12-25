@@ -2,7 +2,6 @@ using System.Text;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Skills;
 using Aw.Sindri.Infrastructure.Workflows;
 using Aw.Sindri.Testing;
@@ -133,10 +132,8 @@ public sealed class SkillResultContainmentTests : IDisposable
     }
 
     [Fact]
-    public void Without_folders_any_file_that_exists_completes()
-    {
+    public void Without_folders_any_file_that_exists_completes() =>
         Assert.Equal(SkillResultKind.Complete, Decide(Made("elsewhere/review.json"), folders: null).Kind);
-    }
 
     [Fact]
     public void The_watch_bounds_its_result_only_when_it_holds_folders()
