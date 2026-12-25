@@ -19,7 +19,7 @@ internal sealed partial class TmuxSessionHost
         ArgumentNullException.ThrowIfNull(host);
         try
         {
-            var from = Clock.GetTimestamp();
+            var from = _clock.GetTimestamp();
             var tree = await Processes(host.Name, Target(host), cancellationToken).ConfigureAwait(false);
             var refused = false;
             try
@@ -44,7 +44,7 @@ internal sealed partial class TmuxSessionHost
 
     private async Task End(SessionProcessTree tree, string name, long from)
     {
-        var left = _stopBudget - Clock.GetElapsedTime(from);
+        var left = _stopBudget - _clock.GetElapsedTime(from);
         if (!await tree.End(left > _leastEnd ? left : _leastEnd).ConfigureAwait(false))
         {
             Warn($"processes of {name} may still run after it was ended");
@@ -66,7 +66,7 @@ internal sealed partial class TmuxSessionHost
             {
                 // why (#3434): a server that is exiting (its last session just ended) answers "server exited unexpectedly" or "no current target";
                 // asked once more it says "no server running". Only that second answer decides, so an unknown text is never taken as "gone".
-                await Task.Delay(_stopRetryPause, Clock, cancellationToken).ConfigureAwait(false);
+                await Task.Delay(_stopRetryPause, _clock, cancellationToken).ConfigureAwait(false);
                 killed = await Run(["kill-session", "-t", Target(host)], cancellationToken, _callBudget).ConfigureAwait(false);
             }
 
