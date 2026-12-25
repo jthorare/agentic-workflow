@@ -215,6 +215,8 @@ internal sealed partial class ProjectsPage : UserControl
 
     private void OnConnect(object? sender, RoutedEventArgs e) => (DataContext as ProjectsPageViewModel)?.RequestConnect();
 
+    private void OnRetry(object? sender, RoutedEventArgs e) => _ = (DataContext as ProjectsPageViewModel)?.Retry(CancellationToken.None);
+
     // After the list is read again and the sheet has closed, or a key moved the selection: the row's frame, the Add button, or a fold's button. The empty block's
     // Add button stands in when the header's is not usable, and the page title when neither is.
     private void OnFocusRequested(object? sender, ProjectFocusEventArgs e) =>

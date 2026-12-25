@@ -237,12 +237,12 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
     private void Fail(Error error)
     {
         IsLoading = false;   // the last good answer stays under the line
-        Error = Labels.ProjectsFailed(error);
+        (Error, ErrorDetail) = (Labels.ProjectsFailed(error), $"{error.Code}: {error.Message}");
     }
 
     private void Show(ProjectList list)
     {
-        (IsLoading, Error) = (false, string.Empty);
+        (IsLoading, Error, ErrorDetail) = (false, string.Empty, null);
         // Sindri's own failing row is said once, on the line above the rows (ProjectsPageViewModel.Rows.cs FactsMissingText), so the freshness line leaves it out.
         var sources = list with { Freshness = [.. list.Freshness.Where(f => !string.Equals(f.Source, "sindri", StringComparison.Ordinal))] };
         FreshnessFailing = sources.Freshness.Any(f => string.Equals(f.State, "failing", StringComparison.Ordinal));
