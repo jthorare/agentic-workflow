@@ -11,6 +11,9 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="seen">The origins this process read already.</param>
 internal sealed class BoardRepos(IApprovedProfile approvals, IRepoScanTree tree, TimeProvider clock, DefaultBoardsSeen seen)
 {
+    /// <summary>What this process knows of the boards and repos; one object for all.</summary>
+    internal DefaultBoardsSeen Seen { get; } = seen;
+
     /// <summary>Reads the profile's repos.</summary>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>Each repo with its 'owner/name', null for a checkout with no usable origin; none without a profile; or the profile's error.</returns>
@@ -38,13 +41,13 @@ internal sealed class BoardRepos(IApprovedProfile approvals, IRepoScanTree tree,
     public async ValueTask<string?> Of(string checkout, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
-        if (seen.Knows(checkout, now, out var repo))
+        if (Seen.Knows(checkout, now, out var repo))
         {
             return repo;
         }
 
         repo = RepoScanRules.Origin(await tree.Origin(checkout, cancellationToken).ConfigureAwait(false))?.Slug;
-        seen.Learn(checkout, repo, now);
+        Seen.Learn(checkout, repo, now);
         return repo;
     }
 }

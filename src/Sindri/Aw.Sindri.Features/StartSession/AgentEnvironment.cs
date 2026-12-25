@@ -46,14 +46,15 @@ internal static class AgentEnvironment
     /// </summary>
     internal static IReadOnlyList<string> Argv(AgentEntry agent, string? prompt, string folder)
     {
-        IReadOnlyList<string> argv = string.IsNullOrEmpty(prompt) ? [agent.Bin] : WithPrompt(agent, prompt);
+        var argv = WithPrompt(agent, prompt);
         return BypassFlags.AfterBin(IsAntigravity(agent) ? Trusting(argv, folder) : argv, agent);
     }
 
     private static bool IsAntigravity(AgentEntry agent) => agent.Id.Value == "antigravity";
 
-    private static IReadOnlyList<string> WithPrompt(AgentEntry agent, string prompt) =>
-        IsAntigravity(agent) ? [agent.Bin, "--prompt-interactive", prompt] : [agent.Bin, "--", prompt];
+    private static IReadOnlyList<string> WithPrompt(AgentEntry agent, string? prompt) =>
+        string.IsNullOrEmpty(prompt) ? [agent.Bin]
+        : IsAntigravity(agent) ? [agent.Bin, "--prompt-interactive", prompt] : [agent.Bin, "--", prompt];
 
     // why: before the prompt flag, where agy stops reading flags
     private static IReadOnlyList<string> Trusting(IReadOnlyList<string> argv, string folder) =>

@@ -22,6 +22,10 @@ internal sealed class CountingSindriStarter : ISindriStarter
 
     public string? LastError() => null;
 
+    public DateTimeOffset? StartedAt(int pid) => null;
+
+    public bool IsRunning(int pid, DateTimeOffset? startedAt) => false;
+
     public Result<SindriStartOutcome> Start()
     {
         Starts++;

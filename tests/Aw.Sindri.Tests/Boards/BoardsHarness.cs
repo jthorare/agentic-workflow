@@ -72,7 +72,7 @@ internal sealed class BoardsHarness
         new DefaultBoards(Repos(), Writer(), Views.Progress, Seen), Views.Progress,
         new FixedCallerContextAccessor(A.Caller().Human().Build()));
 
-    internal CreateBoardService Create(ITextScrubber? scrubber = null) => new(Views.Views, Repos(), Writer(), scrubber ?? new PassThroughScrubber(), Slice.Callers, Slice.Ids, Seen);
+    internal CreateBoardService Create(ITextScrubber? scrubber = null) => new(Views.Views, Repos(), Writer(), scrubber ?? new PassThroughScrubber(), Slice.Callers, Slice.Ids);
 
     private BoardRepos Repos() => new(Slice.Profiles, Tree, Slice.Clock, Seen);
 

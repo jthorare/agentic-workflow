@@ -18,12 +18,11 @@ namespace Aw.Sindri.Features.Boards;
 /// It records 'board.created' with the default columns under a new 'brd_' id. Its catalog row reads the views, and the name check also counts the boards recorded a moment ago (<see cref="DefaultBoardsSeen"/>).
 /// </summary>
 /// <param name="views">The boards.</param>
-/// <param name="repos">The live profile's repos.</param>
+/// <param name="repos">The live profile's repos, and the recorded boards the views don't hold yet.</param>
 /// <param name="writer">Records the board.</param>
 /// <param name="scrubber">Redacts the name.</param>
 /// <param name="callers">The caller: the command id.</param>
 /// <param name="ids">The id source for the board.</param>
-/// <param name="seen">The recorded boards the views don't hold yet.</param>
 /// <param name="linearSync">Best-effort initial Linear project sync when a project key is supplied; optional for unit tests.</param>
 internal sealed class CreateBoardService(
     IViewReader views,
@@ -32,7 +31,6 @@ internal sealed class CreateBoardService(
     ITextScrubber scrubber,
     ICallerContextAccessor callers,
     IIdGenerator ids,
-    DefaultBoardsSeen seen,
     BoardLinearProjectSync? linearSync = null)
     : IService<CreateBoardRequest, CreateBoardResponse>
 {
@@ -57,7 +55,7 @@ internal sealed class CreateBoardService(
         }
 
         // why: a list, a show or a second create may come before the projector folds this one
-        seen.Wait(recorded.Value.Board);
+        repos.Seen.Wait(recorded.Value.Board);
         var seq = await InitialSyncSequence(recorded.Value.Board, recorded.Value.Sequence, cancellationToken).ConfigureAwait(false);
         return new CreateBoardResponse(new CommandAccepted(caller.CommandId, seq), recorded.Value.Board);
     }
@@ -128,7 +126,7 @@ internal sealed class CreateBoardService(
             return boards.Error;
         }
 
-        return boards.Value.Concat(seen.Waiting(boards.Value)).Any(b => !b.Archived && DefaultBoard.Reads(b, repo) && string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase))
+        return boards.Value.Concat(repos.Seen.Waiting(boards.Value)).Any(b => !b.Archived && DefaultBoard.Reads(b, repo) && string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase))
             ? SindriErrors.BoardNameTaken.With($"A board named '{name}' already exists for {repo ?? "every repo"} (sindri board list shows them). Pick another name.")
             : Unit.Value;
     }
