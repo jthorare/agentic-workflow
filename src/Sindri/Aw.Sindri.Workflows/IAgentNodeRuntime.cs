@@ -48,12 +48,16 @@ internal interface IAgentNodeRuntime
     /// <returns>The tool it asks to use and when; null when the session is not asking for an approval or its state is unknown.</returns>
     public Task<NodeSessionAsk?> WatchAsking(AgentNodeAskWatch watch, Action heartbeat, CancellationToken cancellationToken);
 
+    /// <summary>How long jobs in a step's worktree waited for a build slot (#6323).</summary>
+    /// <param name="ask">The worktree and the span.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The time.</returns>
+    public Task<TimeSpan> SlotWaited(AgentSlotWait ask, CancellationToken cancellationToken);
+
     /// <summary>Starts a 'run_skill' node run's session (#4915): reads the node and its skill block, fills the inputs, places and launches it; a test run without agents gets the stand-in. Idempotent per launch id.</summary>
     /// <param name="node">The node run.</param>
     /// <param name="cancellationToken">Cancels the launch.</param>
     /// <returns>The outcome and what the result watch needs.</returns>
-    public Task<TimeSpan> SlotWaited(AgentSlotWait ask, CancellationToken cancellationToken);
-
     public Task<SkillNodeLaunched> LaunchSkill(AgentNodeRef node, CancellationToken cancellationToken);
 
     /// <summary>Waits for a 'run_skill' session's finished result, a block-author bug or the session's end, reading the result file at each settled turn end (#4915).</summary>

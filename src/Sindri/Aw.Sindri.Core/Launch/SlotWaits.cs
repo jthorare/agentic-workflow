@@ -23,10 +23,10 @@ public static class SlotWaits
             .OrderBy(static w => w.Since);
         var total = TimeSpan.Zero;
         var counted = since;
-        foreach (var span in spans)
+        foreach (var (start, end, _) in spans)
         {
-            var from = span.Since > counted ? span.Since : counted;
-            var until = span.Until < now ? span.Until : now;
+            var from = start > counted ? start : counted;
+            var until = end < now ? end : now;
             if (until > from)
             {
                 total += until - from;

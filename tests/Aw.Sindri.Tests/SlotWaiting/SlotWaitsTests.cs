@@ -13,7 +13,7 @@ public sealed class SlotWaitsTests
     private static TimeSpan Waited(string[] finished, params (DateTimeOffset, string)[] waiting) =>
         SlotWaits.Waited(finished, waiting, "/r/wt", _start, _start.AddSeconds(1000));
 
-    private static string Line(int since, int until, string folder) => FormattableString.Invariant($"{1_000_000 + since} {1_000_000 + until} {folder}");
+    private static string Line(int since, int until, string folder) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{1_000_000 + since} {1_000_000 + until} {folder}");
 
     [Fact]
     public void Waits_of_the_worktree_and_of_folders_under_it_are_summed_and_overlaps_count_once() =>

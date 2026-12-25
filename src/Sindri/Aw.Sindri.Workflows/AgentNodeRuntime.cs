@@ -13,13 +13,9 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="asking">Reads whether the session waits on a permission prompt.</param>
 /// <param name="files">The per-launch marker files (the takeover marker) and the denial counters; a node that ends with no report names what the sandbox refused (#3565).</param>
 /// <param name="skills">Launches and watches a 'run_skill' node's session (#4915).</param>
-internal sealed class AgentNodeRuntime(AgentNodeLaunching launching, AgentSessionWatch watching, AgentNodeRecovering recovering, AgentNodeClosing closing, AgentNodeAsking asking, AgentNodeFiles files, SkillNodeRuntime skills, ISlotWaits? waits = null) : IAgentNodeRuntime
+internal sealed class AgentNodeRuntime(AgentNodeLaunching launching, AgentSessionWatch watching, AgentNodeRecovering recovering, AgentNodeClosing closing, AgentNodeAsking asking, AgentNodeFiles files, SkillNodeRuntime skills) : IAgentNodeRuntime
 {
-    public Task<TimeSpan> SlotWaited(AgentSlotWait ask, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(ask);
-        return Task.FromResult(waits?.Waited(ask.Worktree, ask.Since, ask.Now) ?? TimeSpan.Zero);
-    }
+    public Task<TimeSpan> SlotWaited(AgentSlotWait ask, CancellationToken cancellationToken) => Task.FromResult(asking.SlotWaited(ask));
 
     public Task<SkillNodeLaunched> LaunchSkill(AgentNodeRef node, CancellationToken cancellationToken) => skills.Launching.Launch(node, cancellationToken);
 
