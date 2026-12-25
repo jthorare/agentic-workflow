@@ -13,13 +13,19 @@ internal static partial class RunResult
 {
     private const int LineMax = 160;
 
-    /// <summary>The newest pull request link in an agent step's answer, or null.</summary>
+    /// <summary>
+    /// The pull request the run made, or null. An agent's answer may cite others, so a link is taken only when it follows "pull request:" (the newest one), or when the
+    /// answers name no other.
+    /// </summary>
     /// <param name="answers">The agent steps' outputs, newest first.</param>
     /// <returns>The link and its number.</returns>
-    internal static (Uri Url, string Number)? PullRequest(IReadOnlyList<JsonElement> answers) =>
-        answers.SelectMany(Texts).Select(static t => PrAddress().Match(t)).FirstOrDefault(static m => m.Success) is { } found
-            ? (new Uri(found.Value), found.Groups["number"].Value)
-            : null;
+    internal static (Uri Url, string Number)? PullRequest(IReadOnlyList<JsonElement> answers)
+    {
+        var named = answers.SelectMany(Texts).SelectMany(static t => PrAddress().Matches(t)).ToList();
+        var own = named.FirstOrDefault(static m => m.Groups["label"].Success)
+            ?? (named.Select(static m => m.Groups["url"].Value).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1 ? named[0] : null);
+        return own is null ? null : (new Uri(own.Groups["url"].Value), own.Groups["number"].Value);
+    }
 
     /// <summary>The first line of the newest answer's summary or headline, without its Markdown; empty when no agent step answered one.</summary>
     /// <param name="answers">The agent steps' outputs, newest first.</param>
@@ -90,6 +96,6 @@ internal static partial class RunResult
             ? answer.EnumerateObject().Where(static p => p.Value.ValueKind == JsonValueKind.String).Select(static p => p.Value.GetString() ?? string.Empty)
             : [];
 
-    [GeneratedRegex(@"https://github\.com/[\w.-]+/[\w.-]+/pull/(?<number>\d+)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"(?<label>pull request:\s*)?(?<url>https://github\.com/[\w.-]+/[\w.-]+/pull/(?<number>\d+))", RegexOptions.ExplicitCapture | RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
     private static partial Regex PrAddress();
 }
