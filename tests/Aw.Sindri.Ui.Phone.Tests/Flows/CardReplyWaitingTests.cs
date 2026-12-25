@@ -62,9 +62,12 @@ public sealed class CardReplyWaitingTests : IDisposable
     {
         Queues();
         await Type("go on");
-        Says(Waits(id: null));
+        var held = _sindri.Hold(Reply);
 
-        await _talk.Send.Run();
+        var sending = _talk.Send.Run();
+        Says(Waits(IdOf(0)));
+        held.SetResult();
+        await sending;
 
         Assert.Empty(_talk.Draft);
         Assert.Null(_talk.Note);
@@ -279,10 +282,10 @@ public sealed class CardReplyWaitingTests : IDisposable
     {
         Queues();
         await Type("go on");
-        Says(Waits(id: null));
         var held = _sindri.Hold(Reply);
 
         var sending = _talk.Send.Run();
+        Says(Waits(IdOf(0)));
         _talk.Draft = "and tell me";
         held.SetResult();
         await sending;
