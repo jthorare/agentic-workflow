@@ -7,6 +7,8 @@ name: Test a branch
 run-name: "Test ${{ github.ref_name }} ${{ inputs.projects }}"
 
 on:
+  push:
+    branches: [linux/test-branch]
   workflow_dispatch:
     inputs:
       projects:
@@ -49,7 +51,7 @@ jobs:
       - id: plan
         name: Choose and split the test projects
         env:
-          PROJECTS: ${{ inputs.projects }}
+          PROJECTS: ${{ inputs.projects || 'all' }}
           FILTER: ${{ inputs.filter }}
           BASE_REF: origin/${{ github.event.repository.default_branch }}
         run: |
