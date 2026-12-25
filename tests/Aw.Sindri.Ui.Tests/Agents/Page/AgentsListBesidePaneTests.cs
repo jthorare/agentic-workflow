@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -65,9 +66,9 @@ public sealed class AgentsListBesidePaneTests
 
                 Assert.True(page.IsTerminalOpen);
                 Assert.Equal(3, live.Count);
-                Assert.All(live, width => Assert.True(width >= LiveNameAtLeast, $"a live row's name has {width} px"));
+                Assert.All(live, width => Assert.True(width >= LiveNameAtLeast, string.Create(CultureInfo.InvariantCulture, $"a live row's name has {width} px")));
                 _ = Assert.Single(ended);
-                Assert.All(ended, width => Assert.True(width >= EndedNameAtLeast, $"an ended row's name has {width} px"));
+                Assert.All(ended, width => Assert.True(width >= EndedNameAtLeast, string.Create(CultureInfo.InvariantCulture, $"an ended row's name has {width} px")));
             }
             finally
             {
