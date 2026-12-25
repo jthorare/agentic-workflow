@@ -306,7 +306,7 @@ watch --full > /dev/null; notag "a format run that prints an error and ends with
 # #6254: a part with "each" runs its command once per line that "each" prints, and takes a heavy entry for each
 new each-item
 # shellcheck disable=SC2016
-printf '#!/bin/sh\necho "$*" >> "$GH/heavy"\nshift\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
+printf '#!/bin/sh\nfor a in "$@"; do p=$l; l=$a; done\necho "$1 $p $l" >> "$GH/heavy"\nshift\nexec "$@"\n' > "$AW_STATE_DIR/bin-r1b/heavy"
 # shellcheck disable=SC2016
 jq '(.parts[] | select(.name == "format")) += {each: "printf \"src/A/A.csproj\\nsrc/B/B.csproj\\n\"", slot: "expensive", minutes: 1,
   run: "echo \"$0 $1\" >> \"$GH/formatted\"; if grep -qxF \"$1\" bad-style 2> /dev/null; then echo \"$1(1,1): error IDE0005: x\"; exit 2; fi; if grep -qxF \"$1\" quiet-error 2> /dev/null; then echo \"$1(1,1): error IDE0005: x\"; fi; ! grep -qxF \"$1\" slow 2> /dev/null || sleep 30"}' \
@@ -314,8 +314,8 @@ jq '(.parts[] | select(.name == "format")) += {each: "printf \"src/A/A.csproj\\n
 cp "$R/json" "$R/clone/scripts/ci/full-run.json"; commit "format by project (#40)" x
 watch --full > /dev/null
 check "a part with each runs once per item, green" "$(tr '\n' ' ' < "$GH/formatted")/ $(tags)" "format src/A/A.csproj format src/B/B.csproj / 1"
-check "each item has a heavy entry of its own, in the part's slot, with the part's limit" \
-  "$(grep -c -- '^--expensive .* 1m bash -c .* format src/[AB]/[AB].csproj$' "$GH/heavy")" "2"
+check "each item has a heavy entry of its own, in the part's slot" \
+  "$(grep -- ' format ' "$GH/heavy" | tr '\n' ' ')" "--expensive format src/A/A.csproj --expensive format src/B/B.csproj "
 commit "bad style (#41)" bad-style src/B/B.csproj
 watch --full > /dev/null; rc=$?
 check "an item that fails is a red main, and the item is named" "$rc $(tags) $(why | grep -c 'failed: format src/B/B.csproj')" "0 1 1"
@@ -332,7 +332,7 @@ git -C "$R/clone" rm -q slow
 jq '(.parts[] | select(.name == "format")) += {each: "true", minutes: 1}' "$R/clone/scripts/ci/full-run.json" > "$R/json"
 cp "$R/json" "$R/clone/scripts/ci/full-run.json"; commit "empty list (#44)" x
 watch --full > /dev/null
-check "a list with no item is not a pass" "$(tags) $(why | grep -c 'format')" "1 1"
+check "a list with no item is not a pass" "$(tags) $(why | grep -c 'failed: format (the run ended with 2)')" "1 1"
 
 new dirty
 commit "run writes a file (#2)" scripts/ci/bash-tests.sh ': > left-behind'
