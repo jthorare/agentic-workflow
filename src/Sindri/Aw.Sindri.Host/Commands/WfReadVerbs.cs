@@ -1,3 +1,6 @@
+using System.Text;
+using System.Text.Json;
+using Aw.Context.Core.Trust;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Features.GetWorkflow;
@@ -6,6 +9,7 @@ using Aw.Sindri.Features.ListWorkflowBlocks;
 using Aw.Sindri.Features.ListWorkflowRuns;
 using Aw.Sindri.Features.ListWorkflows;
 using Aw.Sindri.Features.SearchWorkflowDocs;
+using Aw.Sindri.Host.Mcp;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -15,7 +19,8 @@ namespace Aw.Sindri.Host.Commands;
 /// </summary>
 /// <param name="client">The API client.</param>
 /// <param name="output">Where the verbs write.</param>
-internal sealed class WfReadVerbs(ControlPlaneClient client, Output output)
+/// <param name="stdoutIsTerminal">Whether a person reads standard output; a run's raw text is fenced when not. Null asks the console.</param>
+internal sealed class WfReadVerbs(ControlPlaneClient client, Output output, Func<bool>? stdoutIsTerminal = null)
 {
     internal const string ListUsage = "usage: sindri wf list [--json]";
     internal const string ShowUsage = "usage: sindri wf show <slug> [--revision <n|latest>] [--json]";
@@ -24,6 +29,7 @@ internal sealed class WfReadVerbs(ControlPlaneClient client, Output output)
     internal const string DocsUsage = "usage: sindri wf docs [<question words>] [--page <slug>] [--json]";
     internal const string RunShowUsage = "usage: sindri wf run-show <run> [--json]";
 
+    private static readonly FencePlan _rawOnly = new("sindri:workflow-run", [new("nodes[].raw")]);
     private static readonly string[] _runsFlags = ["--status", "--since", "--until", "--before"];
 
     internal async Task<int> List(string[] args, CancellationToken ct)
@@ -77,6 +83,13 @@ internal sealed class WfReadVerbs(ControlPlaneClient client, Output output)
         }
 
         var answer = await client.Get<GetWorkflowRunResponse>("/sindri/workflow-runs/" + Uri.EscapeDataString(run.Value), ct).ConfigureAwait(false);
+        // why: a run's raw is an agent's own text, its terminal's last lines included, so whoever reads it through a pipe gets it fenced, as 'workflow_run_get' does (#6168)
+        var fence = !(stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected);
+        if (fence && answer.IsSuccess && answer.Value.Value.Nodes.Any(static node => node.Raw is not null))
+        {
+            answer = Fenced(answer.Value);
+        }
+
         return await Print(answer, args, WfReadText.Run, ct).ConfigureAwait(false);
     }
 
@@ -127,6 +140,14 @@ internal sealed class WfReadVerbs(ControlPlaneClient client, Output output)
         var query = UrlQuery.Of([("question", words.Count == 0 ? null : string.Join(' ', words)), ("page", page)]);
         var answer = await client.Get<SearchWorkflowDocsResponse>("/sindri/workflows/docs" + query, ct).ConfigureAwait(false);
         return await Print(answer, args, WfReadText.Docs, ct).ConfigureAwait(false);
+    }
+
+    private static ApiAnswer<GetWorkflowRunResponse> Fenced(ApiAnswer<GetWorkflowRunResponse> answer)
+    {
+        using var document = JsonDocument.Parse(answer.Body);
+        var body = McpFencing.Apply(document.RootElement, _rawOnly);
+        var nodes = answer.Value.Nodes.Select(static node => node.Raw is { } raw ? node with { Raw = UntrustedFence.Wrap(_rawOnly.Source, author: null, raw) } : node);
+        return new ApiAnswer<GetWorkflowRunResponse>(answer.Value with { Nodes = [.. nodes] }, Encoding.UTF8.GetBytes(body.GetRawText()));
     }
 
     private async Task<int> Print<T>(Result<ApiAnswer<T>> answer, string[] args, Func<T, string> text, CancellationToken ct)
