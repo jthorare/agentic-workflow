@@ -7,14 +7,12 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
-/// The card a write about an issue lands on (issue 5983). A card made by hand from an issue key and the same issue from Linear have different sources, so different ids: after
-/// the id comes the card that already stands for the Linear issue, then the board's card with the issue's key. The card keeps its own id. Only a Linear issue and the source
-/// 'issue:&lt;KEY&gt;' (the add box, 'session bind') are about the key; any other local key is its own piece of work.
+/// The card a write about an issue lands on (issue 5983). A card made by hand from an issue key and the same issue from Linear have different sources, so different ids. A card
+/// stands for an issue when it came from Linear or from the source 'issue:&lt;KEY&gt;' (the add box, 'session bind'). A card that only shows the key, such as a review of it,
+/// is its own piece of work. The card keeps its own id.
 /// </summary>
 internal static class BoardCardStanding
 {
-    private const string IssuePrefix = "issue:";
-
     /// <summary>The id of the card that stands for <paramref name="source"/> on <paramref name="board"/>; the id derived from the source when the board has none yet.</summary>
     internal static async ValueTask<Result<BoardCardId>> Of(IViewReader views, BoardId board, BoardCardSource source, string? issueKey, CancellationToken cancellationToken)
     {
@@ -35,33 +33,26 @@ internal static class BoardCardStanding
         return found.IsError ? found.Error : found.Value ?? derived;
     }
 
+    /// <summary>Whether the card stands for the issue it shows, as far as its own source tells.</summary>
+    internal static bool OfIssue(BoardCardRow card) =>
+        card.Source is { } source && IsAboutAnIssue(source, card.IssueKey?.Trim());
+
     private static bool IsAboutAnIssue(BoardCardSource source, string? key) =>
-        source.Kind == BoardCardSource.Linear || (key is not null && source.Same(BoardCardIds.Local(IssuePrefix + key.ToUpperInvariant())));
+        source.Kind == BoardCardSource.Linear || (key is not null && source.Same(BoardCardIds.OfIssueKey(key)));
 
     // the card another source made for the issue, or null
     private static async ValueTask<Result<BoardCardId?>> Other(IViewReader views, BoardId board, BoardCardSource source, string? key, CancellationToken cancellationToken)
     {
-        var linear = source.Kind == BoardCardSource.Linear;
+        if (source.Kind != BoardCardSource.Linear)
+        {
+            return key is null ? Results.Success<BoardCardId?>(value: null) : await OfLinear(views, board, key, cancellationToken).ConfigureAwait(false);
+        }
 
         // why: the Linear id wins once it is known: an issue that moved teams has another key and the same id
-        if (linear)
-        {
-            var named = await Named(views, board, source, cancellationToken).ConfigureAwait(false);
-            if (named.IsError || named.Value is not null)
-            {
-                return named;
-            }
-        }
-
-        if (key is null)
-        {
-            return Results.Success<BoardCardId?>(value: null);
-        }
-
-        var rows = await views.Where<BoardCardRow>(ViewNames.BoardCards, ViewColumn.Board, board.Value, cancellationToken).ConfigureAwait(false);
-        return rows.IsError
-            ? rows.Error
-            : await Oldest(views, rows.Value.Where(c => string.Equals(c.IssueKey?.Trim(), key, StringComparison.OrdinalIgnoreCase)), linear, cancellationToken).ConfigureAwait(false);
+        var named = await Named(views, board, source, cancellationToken).ConfigureAwait(false);
+        return named.IsError || named.Value is not null || key is null
+            ? named
+            : await FromTheKey(views, board, key, cancellationToken).ConfigureAwait(false);
     }
 
     // the board's card a sync recorded this Linear issue on
@@ -71,12 +62,32 @@ internal static class BoardCardStanding
         return lines.IsError ? lines.Error : Results.Success(lines.Value.FirstOrDefault(l => l.Board == board && l.IsHold())?.Card);
     }
 
-    // a card on the board before a removed one, before an archived one; of those the card that was added first
-    private static async ValueTask<Result<BoardCardId?>> Oldest(IViewReader views, IEnumerable<BoardCardRow> cards, bool linear, CancellationToken cancellationToken)
+    // the card made from the key, unless a sync recorded another Linear issue on it; one row by id, so a sync reads no board per issue
+    private static async ValueTask<Result<BoardCardId?>> FromTheKey(IViewReader views, BoardId board, string key, CancellationToken cancellationToken)
     {
+        var id = BoardCardIds.For(board, BoardCardIds.OfIssueKey(key));
+        var card = await views.Get<BoardCardRow>(ViewNames.BoardCards, id.Value, cancellationToken).ConfigureAwait(false);
+        if (card.IsError || card.Value is null)
+        {
+            return card.IsError ? card.Error : Results.Success<BoardCardId?>(value: null);
+        }
+
+        var lines = await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, id.Value, cancellationToken).ConfigureAwait(false);
+        return lines.IsError ? lines.Error : Results.Success(Recorded(lines.Value) ? (BoardCardId?)null : id);
+    }
+
+    // the key's card among those a sync made or recorded an issue on: on the board before removed before archived, then the one added first
+    private static async ValueTask<Result<BoardCardId?>> OfLinear(IViewReader views, BoardId board, string key, CancellationToken cancellationToken)
+    {
+        var rows = await views.Where<BoardCardRow>(ViewNames.BoardCards, ViewColumn.Board, board.Value, cancellationToken).ConfigureAwait(false);
+        if (rows.IsError)
+        {
+            return rows.Error;
+        }
+
         BoardCardRow? best = null;
         var bestOrder = (Rank: int.MaxValue, Added: long.MaxValue);
-        foreach (var card in cards)
+        foreach (var card in rows.Value.Where(c => string.Equals(c.IssueKey?.Trim(), key, StringComparison.OrdinalIgnoreCase)))
         {
             var lines = await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, cancellationToken).ConfigureAwait(false);
             if (lines.IsError)
@@ -84,8 +95,8 @@ internal static class BoardCardStanding
                 return lines.Error;
             }
 
-            var order = (Rank: Rank(card), Added: lines.Value.Count == 0 ? 0 : lines.Value.Min(static l => l.Sequence));
-            if (!(linear && IsAnotherIssues(card, lines.Value)) && order.CompareTo(bestOrder) < 0)
+            var order = (Rank: PastedIssue.Rank(card), Added: lines.Value.Count == 0 ? 0 : lines.Value.Min(static l => l.Sequence));
+            if ((card.Source?.Kind == BoardCardSource.Linear || Recorded(lines.Value)) && order.CompareTo(bestOrder) < 0)
             {
                 (best, bestOrder) = (card, order);
             }
@@ -94,10 +105,6 @@ internal static class BoardCardStanding
         return Results.Success(best?.Id);
     }
 
-    private static int Rank(BoardCardRow card) => card.Removed ? 1 : card.Archived ? 2 : 0;
-
-    // why: a card of another Linear issue is that issue's card, whatever key it shows
-    private static bool IsAnotherIssues(BoardCardRow card, IReadOnlyList<BoardCardHistoryRow> lines) =>
-        card.Source?.Kind == BoardCardSource.Linear
-        || lines.Any(static l => l.IsHold() && l.Target?.StartsWith(BoardCardTarget.SourceWord + ":", StringComparison.Ordinal) == true);
+    private static bool Recorded(IReadOnlyList<BoardCardHistoryRow> lines) =>
+        lines.Any(static l => l.IsHold() && l.Target?.StartsWith(BoardCardTarget.SourceWord + ":", StringComparison.Ordinal) == true);
 }

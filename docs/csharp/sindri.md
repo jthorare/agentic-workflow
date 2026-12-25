@@ -904,7 +904,7 @@ MCP exposes full human/agent parity through these `board_*` tools: `board_list`,
 
 ### One card per issue
 
-A card made by hand from an issue key (the add box, `sindri session bind --issue`) exists before Sindri knows the issue's Linear id. A project sync uses that card when the board has one with the issue's key, and records the Linear id on it, so a later change of the key doesn't make a second card. The card keeps its id, notes and links, and takes the issue's title. Its old title stays in the history. It keeps its column until the issue is finished, then it moves to Done. When two cards on a board already have the same key, nothing is joined: the sync uses the one it used before, and each card names the other.
+A card made by hand from an issue key (the add box, `sindri session bind --issue`) exists before Sindri knows the issue's Linear id. A project sync uses that card and records the Linear id on it, so a later change of the key doesn't make a second card. The card keeps its id, notes and links, and takes the issue's title. Its old title stays in the history. It keeps its column until the issue is finished, then it moves to Done. A hands-off or archived card gets the id and no other change. A card that only shows the key, such as a review of the issue, is its own work: the issue gets its own card. When two cards on a board both stand for one issue, nothing is joined, and each card names the other.
 
 ### Adding an issue from the add box
 
