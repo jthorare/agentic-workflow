@@ -30,6 +30,7 @@ golden_transcript() {
   local S="$1" G; G="$(mktemp -d)"
   (
     export HOME="$G/home" AW_STATE_DIR="$G/state" AW_WARP_LAUNCH_DIR="$G/warp" CALLS="$G/calls"
+    export SHELL=/bin/bash   # the golden names bash, whatever the box's login shell is
     unset TMUX AW_LAUNCHER_CONFIG
     for v in $(compgen -e | grep '^AW_META_'); do unset "$v"; done
     export AW_META_NO_OOM_CHECK=1   # a runner whose systemd policy is stop would add a stderr line (oom-policy.test.sh covers it)
@@ -932,10 +933,12 @@ tmux kill-session -t t1-api 2> /dev/null; rm -f "$WORK/fakesh.log"
 GOT="$(login_lane PATH="$WORK/callerbin:$ORIG_PATH" SHELL="$WORK/fakesh")"
 check "SHELL is the user's shell inside the lane" "${GOT#*|}" "$WORK/fakesh"
 check "the lane runs through \$SHELL -lc '<meta-lane.sh> t1 api'" "$(head -1 "$WORK/fakesh.log" 2> /dev/null)" "-lc $DIR/meta-lane.sh t1 api"
-# no SHELL, or one that is not executable: /bin/bash
+# no SHELL: bash itself fills it with the account's login shell (zsh on a Mac), and /bin/bash is used only when that is empty
 tmux kill-session -t t1-api 2> /dev/null
 GOT="$(login_lane -u SHELL PATH="$WORK/callerbin:$ORIG_PATH")"
-check "an unset SHELL falls back to /bin/bash" "${GOT#*|}" "/bin/bash"
+login_sh="$(env -u SHELL bash -c 'echo "$SHELL"')"; [ -x "$login_sh" ] || login_sh=/bin/bash
+check "an unset SHELL is the account's login shell" "${GOT#*|}" "$login_sh"
+# one that is not executable: /bin/bash
 tmux kill-session -t t1-api 2> /dev/null
 GOT="$(login_lane PATH="$WORK/callerbin:$ORIG_PATH" SHELL="$WORK/nonexistent-shell")"
 check "a SHELL that is not executable falls back to /bin/bash" "${GOT#*|}" "/bin/bash"
