@@ -73,9 +73,14 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
             return read.IsError ? read.Error : Unit.Value;
         }
 
-        // why: the order is the order of the replies, so nothing behind a message that was given up overtakes it
-        // why: one given up for a gone agent is not this agent's, so it holds nothing back
-        foreach (var wake in open.Value)
+        return await Oldest(detail, open.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: the order is the order of the replies, so nothing behind a message that was given up overtakes it
+    // why: one given up for a gone agent is not this agent's, so it holds nothing back
+    private async ValueTask<Result<Unit>> Oldest(BoardCardDetail detail, IReadOnlyList<CardWake> waiting, CancellationToken cancellationToken)
+    {
+        foreach (var wake in waiting)
         {
             var ready = await Ready(detail, wake, cancellationToken).ConfigureAwait(false);
             if (ready.IsError)
@@ -85,7 +90,7 @@ internal sealed class CardWakeDelivery(CardWakePorts ports, CardReplyTargets tar
 
             if (ready.Value is { } at)
             {
-                return wake.Tries >= CardWake.MaxTries ? Unit.Value : await Send(card, wake.Request, at, cancellationToken).ConfigureAwait(false);
+                return wake.Tries >= CardWake.MaxTries ? Unit.Value : await Send(detail.Card.Id, wake.Request, at, cancellationToken).ConfigureAwait(false);
             }
         }
 
