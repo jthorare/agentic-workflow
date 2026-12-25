@@ -17,7 +17,7 @@ public sealed class NeedsYouGroupingTests
     {
         var list = AwJson.Deserialize<NeedsYouList>(Encoding.UTF8.GetBytes(GoldenFiles.Api("needs-you", scenario)), SindriApiClient.Json).Value;
         var catalog = AwJson.Deserialize<CommandList>(Encoding.UTF8.GetBytes(GoldenFiles.Api("commands", "catalog")), SindriApiClient.Json).Value;
-        return NeedsYouMapper.Map(list, catalog, decisions: null, _counts).Rows;
+        return NeedsYouMapper.Map(list, catalog, _counts).Rows;
     }
 
     private static (NeedsYouGroupKind Kind, string Heading, int Count)[] Shape(IEnumerable<NeedsYouEntry> rows) =>

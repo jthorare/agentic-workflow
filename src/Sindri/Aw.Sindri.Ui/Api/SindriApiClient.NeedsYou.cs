@@ -6,9 +6,33 @@ namespace Aw.Sindri.Ui.Api;
 /// <summary>The P4 routes (<see cref="SindriApiClient"/>, continued): what needs the human, the decisions, the requests, Decide and FileRequest.</summary>
 internal sealed partial class SindriApiClient
 {
+    // The last needs-you list and the tag Sindri served with it (#2789): sent back as If-None-Match, so an unchanged list costs a 304.
+    private Held? _needsYou;
+
+    private sealed record Held(Uri Api, string Tag, NeedsYouList List);
+
     /// <inheritdoc />
     public Task<Result<NeedsYouList>> NeedsYou(Uri api, CancellationToken cancellationToken) =>
         Get<NeedsYouList>(api, NeedsYouRoutes.NeedsYou, cancellationToken, view: true);
+
+    /// <inheritdoc />
+    public async Task<Result<NeedsYouList>> NeedsYouIfChanged(Uri api, CancellationToken cancellationToken)
+    {
+        var held = _needsYou is { } last && last.Api == api ? last : null;
+        var tagged = new Tagged(held?.Tag);
+        var read = await Call<NeedsYouList>(api, HttpMethod.Get, NeedsYouRoutes.NeedsYou, cancellationToken, new CallOptions(View: true, Tagged: tagged)).ConfigureAwait(false);
+        if (tagged.Unchanged && held is not null)
+        {
+            return held.List;
+        }
+
+        if (read.IsSuccess)
+        {
+            _needsYou = tagged.Served is { } tag ? new Held(api, tag, read.Value) : null;
+        }
+
+        return read;
+    }
 
     /// <inheritdoc />
     public Task<Result<DecisionList>> Decisions(Uri api, bool? pending, string? item, CancellationToken cancellationToken) =>

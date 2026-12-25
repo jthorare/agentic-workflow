@@ -11,6 +11,7 @@ internal sealed partial class FakeSindriApi
     private readonly List<(bool? Pending, string? Item)> _decisionQueries = [];
     private readonly List<(string? State, string? Item)> _requestQueries = [];
     private int _needsYouCalls;
+    private NeedsYouList? _served;
 
     /// <summary>GET /sindri/needs-you's answer.</summary>
     public RouteAnswer NeedsYouView { get; set; } = RouteAnswer.Api("needs-you", "fixture");
@@ -38,6 +39,9 @@ internal sealed partial class FakeSindriApi
 
     /// <summary>Held open until set: the needs-you read waits for it.</summary>
     public TaskCompletionSource? NeedsYouGate { get; set; }
+
+    /// <summary>True when nothing changed: the read answers the last list again, as the client does on a 304 (#2953).</summary>
+    public bool NeedsYouUnchanged { get; set; }
 
     /// <summary>How many needs-you reads were made.</summary>
     public int NeedsYouCalls => Volatile.Read(ref _needsYouCalls);
@@ -89,6 +93,19 @@ internal sealed partial class FakeSindriApi
     {
         _ = Interlocked.Increment(ref _needsYouCalls);
         return View<NeedsYouList>(api, "/sindri/needs-you", NeedsYouView, sequence, NeedsYouGate, cancellationToken);
+    }
+
+    public async Task<Result<NeedsYouList>> NeedsYouIfChanged(Uri api, CancellationToken cancellationToken)
+    {
+        if (NeedsYouUnchanged && _served is { } same)
+        {
+            _ = Interlocked.Increment(ref _needsYouCalls);
+            return same;
+        }
+
+        var read = await NeedsYou(api, cancellationToken).ConfigureAwait(false);
+        _served = read.IsSuccess ? read.Value : _served;
+        return read;
     }
 
     public Task<Result<DecisionList>> Decisions(Uri api, bool? pending, string? item, CancellationToken cancellationToken) =>
