@@ -49,7 +49,7 @@ internal sealed partial class WorkflowsPageViewModel
 
             await ReadRuns(url, slug, Runs.Title, cancellationToken).ConfigureAwait(true);
             await AfterStart(started.Value, reopenRunPage, cancellationToken).ConfigureAwait(true);
-            return string.Equals(started.Value.Status, "started", StringComparison.Ordinal);
+            return !string.Equals(started.Value.Status, "skipped", StringComparison.Ordinal);   // queued counts too: a second press would queue a second run
         }
         finally
         {

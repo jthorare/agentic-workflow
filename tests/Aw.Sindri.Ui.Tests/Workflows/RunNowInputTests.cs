@@ -116,6 +116,20 @@ public sealed class RunNowInputTests : IDisposable
         Assert.Equal("""{"title":"kept"}""", page.RunInput?.Json);
     }
 
+    [Theory]
+    [InlineData("queued", false)]
+    [InlineData("skipped", true)]
+    public async Task A_queued_start_closes_the_form_and_a_skipped_one_keeps_it(string status, bool open)
+    {
+        _f.Server.StartWorkflowRunAnswer = new RouteAnswer(HttpStatusCode.OK, "{\"run\":\"wfr_1\",\"status\":\"" + status + "\",\"reason\":null}");
+        var page = await OnRuns(["title"], whole: false);
+        await page.RunNow(Token);
+
+        await page.StartWithInput(Token);
+
+        Assert.Equal(open, page.HasRunInput);
+    }
+
     [Fact]
     public async Task Run_now_while_the_form_is_open_keeps_what_was_typed()
     {
