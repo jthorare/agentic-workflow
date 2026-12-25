@@ -15,6 +15,7 @@ namespace Aw.Sindri.Tests.Ids;
 [JsonSerializable(typeof(JobIdHolder))]
 [JsonSerializable(typeof(JobKeyHolder))]
 [JsonSerializable(typeof(JobKindHolder))]
+[JsonSerializable(typeof(MergeRequestIdHolder))]
 [JsonSerializable(typeof(ItemIdHolder))]
 [JsonSerializable(typeof(ProjectIdHolder))]
 [JsonSerializable(typeof(ItemRefHolder))]

@@ -290,5 +290,13 @@ internal sealed class WorktreeRig : IDisposable
         public ValueTask<string> StatusSummary(string path, CancellationToken cancellationToken) => inner.StatusSummary(path, cancellationToken);
 
         public ValueTask<string?> HeadCommit(string path, CancellationToken cancellationToken) => inner.HeadCommit(path, cancellationToken);
+
+        public bool IsLeftover(string path) => inner.IsLeftover(path);
+
+        public bool HasGit(string path) => inner.HasGit(path);
+
+        public string? HalfMade(string path) => inner.HalfMade(path);
+
+        public ValueTask<string?> CurrentBranch(string path, CancellationToken cancellationToken) => inner.CurrentBranch(path, cancellationToken);
     }
 }
