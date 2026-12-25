@@ -52,6 +52,9 @@ internal sealed class WorktreeRig : IDisposable
     /// <summary>The checkout path the profile names for 'demo' when a test sets one (a link to <see cref="Repo"/>); the repo's own path otherwise.</summary>
     internal string? RepoPath { get; set; }
 
+    /// <summary>Profile repos beside 'demo' and 'other' that a test adds.</summary>
+    internal List<RepoEntry> MoreRepos { get; } = [];
+
     /// <summary>The repo's worktree root.</summary>
     internal string Root { get; }
 
@@ -198,7 +201,7 @@ internal sealed class WorktreeRig : IDisposable
     }
 
     private WorktreeAccess Access(CallerContext caller) => new(new FixedCallerContextAccessor(caller), new Approved(new LoadedProfile(
-        new SindriProfile(1, "thor", Repos: [new RepoEntry("demo", RepoPath ?? Repo.Path), new RepoEntry("other", Other.Path)]), ProfileHash.From(new string('a', 64)), "/home/profile.yaml")));
+        new SindriProfile(1, "thor", Repos: [new RepoEntry("demo", RepoPath ?? Repo.Path), new RepoEntry("other", Other.Path), .. MoreRepos]), ProfileHash.From(new string('a', 64)), "/home/profile.yaml")));
 
     private sealed class SetSizes(Dictionary<string, long> sizes) : IWorktreeSizes
     {

@@ -21,7 +21,7 @@ internal static partial class LauncherServiceCollectionExtensions
         }
     };
 
-    private static Func<string, CancellationToken, ValueTask<SandboxMode>> SandboxModeFor(IServiceProvider sp) => async (repoPath, ct) =>
+    internal static Func<string, CancellationToken, ValueTask<SandboxMode>> SandboxModeFor(IServiceProvider sp) => async (repoPath, ct) =>
     {
         var latest = await sp.GetRequiredService<IApprovedProfile>().Latest(ct).ConfigureAwait(false);
         if (latest.IsError || latest.Value?.Profile is not { } profile)

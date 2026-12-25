@@ -30,6 +30,9 @@ internal static class PhoneLabels
     internal const string LockUnavailable = "This phone has no passcode, so Sindri can't lock. Set a passcode in the phone's Settings first.";
     internal const string LockUnchanged = "The check didn't pass, so nothing changed.";
     internal const string NotConnected = "Not connected.";
+
+    /// <summary>The banner when the phone itself has no network.</summary>
+    internal const string NoNetwork = "No network on this phone";
     internal const string LostConnection = "Lost the connection.";
 
     /// <summary>What to run on a computer without Sindri (README.md, "Setup").</summary>

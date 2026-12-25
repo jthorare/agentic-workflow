@@ -13,7 +13,7 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 /// 'git worktree list --porcelain': the path is already a worktree of that branch with HEAD at the base. Each git call but
 /// the 'worktree add' and the 'worktree remove' themselves is bounded to 30 s. A 'worktree remove' has no time bound and ends only with the token it is given (issue 5497).
 /// </summary>
-internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
+internal sealed partial class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
 {
     private const string HeadsPrefix = "refs/heads/";
 
@@ -47,8 +47,8 @@ internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
         }
 
         string[] add = plan.BranchExists
-            ? ["worktree", "add", request.Path, request.Branch]
-            : ["worktree", "add", "-b", request.Branch, request.Path, request.BaseCommit];
+            ? ["worktree", "add", "--quiet", request.Path, request.Branch]
+            : ["worktree", "add", "--quiet", "-b", request.Branch, request.Path, request.BaseCommit];   // why --quiet: a git that goes on after Sindri stopped has no reader, and writing its last line would fail it
         var made = await GitProcess.Run(request.RepoRoot, add, cancellationToken, budget: Timeout.InfiniteTimeSpan).ConfigureAwait(false);   // why: a checkout of a large repo takes long, and one killed half-made leaves a locked worktree; it ends with the caller's cancellation (as the launch's own add did)
         if (made.Exit == 0)
         {
@@ -124,7 +124,7 @@ internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
         }
 
         // why: git deletes '.git' first and the files after; killed part-way it leaves a folder git no longer knows, that nothing can check and that keeps its quota place (issue 5497). So no time bound, and the removes of sindri give it no token at all (WorktreeRemovals.UntilStop): a stop leaves git running to its end. The -c is there because git's own clean check obeys the config, which can hide untracked files and let it delete them.
-        var removed = await GitProcess.Run(repository, ["-c", "status.showUntrackedFiles=all", "worktree", "remove", path], cancellationToken, budget: Timeout.InfiniteTimeSpan).ConfigureAwait(false);
+        var removed = await GitProcess.RunKeepingSystemConfig(repository, ["-c", "status.showUntrackedFiles=all", "worktree", "remove", path], cancellationToken, Timeout.InfiniteTimeSpan).ConfigureAwait(false);
         if (removed.Exit != 0)
         {
             return removed.Error.Contains("modified or untracked", StringComparison.Ordinal)
@@ -203,19 +203,19 @@ internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
         return new Planned(conflict is null ? null : Results.Failure<WorktreeCheckout>(conflict), branchExists);
     }
 
-    /// <summary>The main checkout a worktree belongs to, or why it can't be removed: not a worktree, unreadable, or dirty.</summary>
+    /// <summary>The main checkout a worktree belongs to, or why it can't be removed: not a worktree, unreadable, half-way through something (<see cref="WorktreeUnfinished"/>), or dirty.</summary>
     private static async Task<(string Repository, Error? Problem)> Inspect(string path, CancellationToken cancellationToken)
     {
-        var common = await GitProcess.Run(path, ["rev-parse", "--path-format=absolute", "--git-common-dir"], cancellationToken).ConfigureAwait(false);
+        var common = await GitProcess.RunKeepingSystemConfig(path, ["rev-parse", "--path-format=absolute", "--git-common-dir"], cancellationToken).ConfigureAwait(false);
         var changes = common.Exit == 0 && common.Output.Length > 0
-            ? await GitProcess.Run(path, ["--no-optional-locks", "status", "--porcelain", "--untracked-files=all"], cancellationToken).ConfigureAwait(false)
+            ? await GitProcess.RunKeepingSystemConfig(path, ["--no-optional-locks", "status", "--porcelain", "--untracked-files=all"], cancellationToken).ConfigureAwait(false)
             : null;
         if (changes is not { Exit: 0 })
         {
             return (string.Empty, SindriErrors.WorktreeGitFailed.With($"{path} is not a git worktree, or its status can't be read: {Reason(changes ?? common)}"));
         }
 
-        return (Path.GetDirectoryName(common.Output.TrimEnd('/')) ?? "/", changes.Output.Length > 0 ? Dirty(path) : null);
+        return (Path.GetDirectoryName(common.Output.TrimEnd('/')) ?? "/", await WorktreeUnfinished.Judge(path, changes.Output.Length > 0 ? Dirty(path) : null, cancellationToken).ConfigureAwait(false));
     }
 
     private static Error Dirty(string path) => SindriErrors.WorktreeDirty.With($"{path} has uncommitted or untracked files; it was left as it is");
@@ -232,6 +232,11 @@ internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
         if (!Directory.Exists(found.Path))
         {
             return SindriErrors.WorktreeGitFailed.With($"{request.Path} is listed as a worktree but its directory is gone and can't be pruned (is it locked?)");
+        }
+
+        if (HalfMadeWorktree.Why(found.Path) is { } halfMade)
+        {
+            return SindriErrors.WorktreeGitFailed.With(halfMade);
         }
 
         return found.Branch == HeadsPrefix + request.Branch && found.Head == request.BaseCommit
@@ -263,38 +268,4 @@ internal sealed class GitWorktrees(IAgentTrust? trust = null) : IWorktrees
     private static string Reason(GitRun run) => run.Error.Trim().Length > 0 ? run.Error.Trim() : "exit " + run.Exit.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private static string Normal(string path) => (RealPath.Of(path) ?? path).TrimEnd('/');
-
-    /// <summary>The entries of 'git worktree list --porcelain': blocks of 'worktree', 'HEAD' and 'branch' (or 'detached') lines separated by blank lines.</summary>
-    private static List<Listed> Parse(string porcelain)
-    {
-        var entries = new List<Listed>();
-        foreach (var block in porcelain.Split("\n\n", StringSplitOptions.RemoveEmptyEntries))
-        {
-            string? path = null, head = null, branch = null;
-            foreach (var line in block.Split('\n'))
-            {
-                if (line.StartsWith("worktree ", StringComparison.Ordinal))
-                {
-                    path = line["worktree ".Length..];
-                }
-                else if (line.StartsWith("HEAD ", StringComparison.Ordinal))
-                {
-                    head = line["HEAD ".Length..];
-                }
-                else if (line.StartsWith("branch ", StringComparison.Ordinal))
-                {
-                    branch = line["branch ".Length..];
-                }
-            }
-
-            if (path is not null)
-            {
-                entries.Add(new Listed(path, head ?? string.Empty, branch));
-            }
-        }
-
-        return entries;
-    }
-
-    private sealed record Listed(string Path, string Head, string? Branch);
 }
