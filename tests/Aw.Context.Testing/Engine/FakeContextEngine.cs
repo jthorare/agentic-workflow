@@ -201,6 +201,14 @@ public sealed class FakeContextEngine : IContextEngine
     public static FakeContextEngine WithLookups(Func<string, ContextScope, Result<LinearTeamLookups?>> lookups) => new(probes: null) { Lookups = lookups };
 
     /// <inheritdoc cref="IssueList"/>
+    public ValueTask<Result<UserRef?>> LinearViewer(CancellationToken cancellationToken) =>
+        ValueTask.FromResult<Result<UserRef?>>(Down());
+
+    /// <inheritdoc cref="IssueList"/>
+    public ValueTask<Result<IReadOnlyDictionary<ExternalId, string>>> ProjectTitles(IReadOnlyList<ExternalId> projects, ContextScope scope, CancellationToken cancellationToken) =>
+        ValueTask.FromResult<Result<IReadOnlyDictionary<ExternalId, string>>>(Down());
+
+    /// <inheritdoc cref="IssueList"/>
     public ValueTask<Result<string?>> WorkspaceUrlKey(ContextScope scope, CancellationToken cancellationToken) =>
         ValueTask.FromResult(LinearWorkspace is { } ws ? Results.Success<string?>(ws) : Down());
 
