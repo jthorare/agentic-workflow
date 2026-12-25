@@ -325,6 +325,9 @@ public sealed class BoardCardDetailPanelTests
         Assert.Contains(connector.Sent, static m => m.Contains("\"size\"", StringComparison.Ordinal) && m.Contains("64", StringComparison.Ordinal));
         Assert.Contains(connector.Sent, static m => m.Contains("Enter", StringComparison.Ordinal));
 
+        hub.DetailTerminal.Press(ViewModels.Agents.TerminalCardButton.Jump);
+        Assert.Contains("focus-session " + sessionRef, _server.BoardCallLog);
+
         hub.ShowDetailPropertiesTab();
         Assert.Equal((false, true), (hub.ShowDetailChat, hub.ShowDetailProperties));
         hub.ShowDetailChatTab();
