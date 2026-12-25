@@ -82,13 +82,25 @@ internal sealed partial class FakeSindriApi
     /// <summary>When set, ReadWorktrees answers this error.</summary>
     public Error? ReadWorktreesError { get; set; }
 
-    public Task<Result<WorktreeList>> ReadWorktrees(Uri api, string repo, CancellationToken cancellationToken)
+    /// <summary>When set, ReadWorktrees waits for it before it answers.</summary>
+    public TaskCompletionSource? ReadWorktreesGate { get; set; }
+
+    public async Task<Result<WorktreeList>> ReadWorktrees(Uri api, string repo, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
             _worktreeCalls.Add("read " + repo);
+        }
+
+        if (ReadWorktreesGate is { } gate)
+        {
+            await gate.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        lock (_gate)
+        {
             Result<WorktreeList> answer = ReadWorktreesError is { } failed ? failed : new WorktreeList([.. FreshWorktrees ?? _worktrees], WorktreeCap);
-            return Task.FromResult(answer);
+            return answer;
         }
     }
 

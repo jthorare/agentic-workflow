@@ -65,6 +65,24 @@ public sealed class WorktreesCachedTests
     }
 
     [Fact]
+    public async Task A_list_read_that_ends_during_the_fresh_read_leaves_the_question_on_that_trees_row()
+    {
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "first"), Wt.Tracked("wt_b", "second"));
+        var page = await Shown();
+        _server.ReadWorktreesGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pressed = page.Rows[1];
+        var asking = pressed.Ask(Token);
+
+        await page.Refresh(_url, Token);   // the page's own read ends first and makes new rows
+        Assert.NotSame(pressed, page.Rows[1]);
+        _server.ReadWorktreesGate.SetResult();
+        await asking;
+
+        Assert.Equal((false, true, "wt_b"), (page.Rows[0].IsConfirming, page.Rows[1].IsConfirming, page.Rows[1].View.WorktreeId));
+        Assert.Same(page.Rows[1], page.FocusTarget);
+    }
+
+    [Fact]
     public async Task Remove_asks_nothing_when_the_fresh_read_fails()
     {
         _server.SeedWorktrees(Wt.Tracked("wt_a", "old"));

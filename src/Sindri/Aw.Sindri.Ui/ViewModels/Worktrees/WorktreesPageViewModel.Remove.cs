@@ -44,11 +44,12 @@ internal sealed partial class WorktreesPageViewModel
             return;
         }
 
-        var at = Rows.IndexOf(row);
+        // why by id: a list read that ended meanwhile made new rows, and the question still belongs on this tree's row, where the person looks
+        var at = Rows.Select(static (r, i) => (r, i)).Where(p => string.Equals(p.r.View.WorktreeId, row.View.WorktreeId, StringComparison.Ordinal)).Select(static p => (int?)p.i).FirstOrDefault() ?? -1;
         var now = read.Value.Worktrees.FirstOrDefault(w => string.Equals(w.WorktreeId, row.View.WorktreeId, StringComparison.Ordinal));
         if (at < 0 || now is null)
         {
-            await Refresh(url, cancellationToken).ConfigureAwait(true);   // the rows changed under the press, or the tree is gone
+            await Refresh(url, cancellationToken).ConfigureAwait(true);   // the tree is gone
             return;
         }
 
