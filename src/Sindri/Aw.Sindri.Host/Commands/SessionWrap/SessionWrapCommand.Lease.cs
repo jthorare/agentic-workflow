@@ -76,6 +76,7 @@ internal sealed partial class SessionWrapCommand
     /// <summary>Ends an agent nobody watches. The end is written down first: the control plane can't be told, and reads it from the launch folder.</summary>
     private async Task EndUnsupervised(LaunchId launch, Action end)
     {
+        _unsupervised = true;
         try
         {
             await Say(string.Create(CultureInfo.InvariantCulture, $"no Sindri answered for {LaunchRules.Lease.TotalMinutes:0} minutes: the agent is ended")).ConfigureAwait(false);
