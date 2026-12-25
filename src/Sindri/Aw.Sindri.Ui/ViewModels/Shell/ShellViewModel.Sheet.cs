@@ -135,6 +135,11 @@ internal sealed partial class ShellViewModel
             ConnectionSheet.Close();   // a sign-in's browser wait stops; reopening reads the connection again
         }
 
+        if (IsProjectSheet)
+        {
+            ProjectSheet.ClearPendingAction();
+        }
+
         _ = NeedsYou.CloseSheet();
         Changed(nameof(IsSheetOpen), nameof(IsSheetShown), nameof(IsEdgeTabShown));
     }

@@ -38,13 +38,13 @@ internal sealed partial class ShellViewModel
     /// <summary>True on Projects.</summary>
     public bool IsProjects => CurrentPage == PageId.Projects;
 
-    // The Projects page's own keys (1 to 4, O, B, J / K, Enter; issue 3717) belong to the page and never to the sheet.
+    // The Projects page's own keys (1 to 4, O, B, J / K, Enter and the row keys) belong to the page and never to the sheet.
     private bool ProjectsKeyPressed(string key, bool inSheet) => !inSheet && IsProjects && Projects.Press(key);
 
     [MemberNotNull(nameof(Projects), nameof(ProjectSheet), nameof(ProjectAdd))]
     private void InitProjects(ILauncher launcher)
     {
-        Projects = new ProjectsPageViewModel(_api, _clock);
+        Projects = new ProjectsPageViewModel(_api, _clock, launcher);
         ProjectSheet = new ProjectSheetViewModel(_api, launcher, _clock);
         ProjectAdd = new ProjectAddViewModel(_api, Health.ApiUrl);
         Health.Follow(Projects.Refresh);
@@ -62,11 +62,22 @@ internal sealed partial class ShellViewModel
                 OpenerProject = Uri.UnescapeDataString(e.Link.Subject ?? string.Empty);   // Esc comes back to this card, after the sheet's own opening cleared it
             }
         };
+        Projects.EditNotesRequested += (_, e) => OpenProjectForAction(e.Link, remove: false);
+        Projects.RemoveRequested += (_, e) => OpenProjectForAction(e.Link, remove: true);
+        Projects.AnnouncementRequested += (_, e) => _line.Say(e.Value);
+        Projects.RowDone += OnProjectRowDone;
         ProjectSheet.Done += OnProjectDone;
         ProjectSheet.BoardCreated += OnProjectBoardCreated;
         Projects.Laid += OnProjectsLaid;
         WireProjectAdd();
         ProjectSheet.PropertyChanged += OnProjectSheetChanged;
+    }
+
+    private void OpenProjectForAction(DeepLink link, bool remove)
+    {
+        OpenSheet(link);
+        OpenerProject = Uri.UnescapeDataString(link.Subject ?? string.Empty);
+        if (remove) { ProjectSheet.RequestRemoveOnShow(); } else { ProjectSheet.RequestEditNotesOnShow(); }
     }
 
     private void OnProjectsLaid(object? sender, EventArgs e)
@@ -126,6 +137,7 @@ internal sealed partial class ShellViewModel
             return;
         }
 
+        ProjectSheet.ClearPendingAction();
         ProjectSheet.Show(subject);
         ProjectSheet.EditNotesWith(Projects.CardOf(Uri.UnescapeDataString(subject)));   // the rows have no notes area: the sheet edits the notes through the project's row
         if (Health.ApiUrl() is { } url)
@@ -137,10 +149,20 @@ internal sealed partial class ShellViewModel
     // A write took the card off the page (or back): the sheet closes without an edge tab, since its card is gone, and the page reads again and moves focus.
     private void OnProjectDone(object? sender, ProjectDoneEventArgs e)
     {
+        CloseProjectSheetWithoutTab();
+        _ = Projects.Settled(e, CancellationToken.None);
+    }
+
+    private void OnProjectRowDone(object? sender, ProjectDoneEventArgs e)
+    {
+        if (IsProjectSheet && string.Equals(ProjectSheet.Id, e.Id, StringComparison.Ordinal)) { CloseProjectSheetWithoutTab(); }
+    }
+
+    private void CloseProjectSheetWithoutTab()
+    {
         CloseSheet();
         SheetLink = null;
         Changed(nameof(SheetLink), nameof(SheetSubject), nameof(HasEdgeTab), nameof(IsEdgeTabShown), nameof(IsProjectSheet), nameof(IsProjectAddSheet), nameof(SheetTitleIsMono), nameof(SheetTitle), nameof(SheetName), nameof(EdgeTabName), nameof(EdgeTabText));
-        _ = Projects.Settled(e, CancellationToken.None);
     }
 
     // Creating a project-backed board closes the sheet and navigates straight to Work -> Board on the new board.

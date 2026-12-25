@@ -13,6 +13,8 @@ internal sealed class ProjectsFixture
 
     internal FakeSindriApi Server { get; } = new();
 
+    internal FakeLauncher Launcher { get; } = new();
+
     internal FakeTimeProvider Clock { get; } = new(DateTimeOffset.Parse("2026-01-01T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture));
 
     internal static JsonNode Golden(string scenario) => JsonNode.Parse(GoldenFiles.Api("projects", scenario))!; // why: the golden is a JSON document
@@ -24,7 +26,7 @@ internal sealed class ProjectsFixture
     /// <summary>A page on the Projects (All) view. The goldens serve blockedOnYou, so a page whose view the owner never picked opens on Needs me with no rows; <paramref name="defaultView"/> keeps the page bare for the tests about that default.</summary>
     internal ProjectsPageViewModel Page(bool defaultView = false)
     {
-        var page = new ProjectsPageViewModel(Server, Clock);
+        var page = new ProjectsPageViewModel(Server, Clock, Launcher);
         if (!defaultView)
         {
             page.SetView(ProjectView.All);

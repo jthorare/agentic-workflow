@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -62,6 +63,7 @@ internal sealed partial class ProjectsPage : UserControl
             old.FocusRequested -= OnFocusRequested;
             old.MenuRequested -= OnMenuRequested;
             old.SearchRequested -= OnSearchRequested;
+            old.RowAction.PropertyChanged -= OnRowActionChanged;
         }
 
         _watched = DataContext as ProjectsPageViewModel;
@@ -70,6 +72,7 @@ internal sealed partial class ProjectsPage : UserControl
             now.FocusRequested += OnFocusRequested;
             now.MenuRequested += OnMenuRequested;
             now.SearchRequested += OnSearchRequested;
+            now.RowAction.PropertyChanged += OnRowActionChanged;
         }
     }
 
@@ -185,6 +188,36 @@ internal sealed partial class ProjectsPage : UserControl
     private void OnAdd(object? sender, RoutedEventArgs e) => (DataContext as ProjectsPageViewModel)?.RequestAdd();
 
     private void OnConnect(object? sender, RoutedEventArgs e) => (DataContext as ProjectsPageViewModel)?.RequestConnect();
+
+    private void OnRowActionChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.Equals(e.PropertyName, nameof(ProjectRowActionViewModel.IsOpen), StringComparison.Ordinal) && _watched?.RowAction.IsOpen == true)
+        {
+            Dispatcher.UIThread.Post(() => _ = ProjectRowAction.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
+        }
+    }
+
+    private void OnRowActionKey(object? sender, KeyEventArgs e)
+    {
+        if ((e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.None && DataContext is ProjectsPageViewModel { RowAction: { IsOpen: true } action })
+        {
+            var key = e.Key == Key.Enter ? "Enter" : e.Key == Key.Space ? "Space" : e.Key.ToString();
+            e.Handled = action.HandleKey(key);
+        }
+    }
+
+    private void OnRowStatePick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: ProjectPickerOption option } && DataContext is ProjectsPageViewModel page)
+        {
+            page.RowAction.Pick(option.Choice);
+            _ = page.RowAction.Confirm(CancellationToken.None);
+        }
+    }
+
+    private void OnRowActionConfirm(object? sender, RoutedEventArgs e) => _ = (DataContext as ProjectsPageViewModel)?.RowAction.Confirm(CancellationToken.None);
+
+    private void OnRowActionCancel(object? sender, RoutedEventArgs e) => (DataContext as ProjectsPageViewModel)?.RowAction.Close();
 
     // After the list is read again and the sheet has closed, or a key moved the selection: the row's frame, the Add button, or a fold's button. The empty block's
     // Add button stands in when the header's is not usable, and the page title when neither is.

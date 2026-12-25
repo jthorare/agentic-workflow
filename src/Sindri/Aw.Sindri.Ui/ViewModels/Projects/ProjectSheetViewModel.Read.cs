@@ -67,6 +67,7 @@ internal sealed partial class ProjectSheetViewModel
         DrawActions(card, one.Hidden);
         (ProblemText, Note) = (string.Empty, string.Empty);
         Phase = FramePhase.Shown;
+        ApplyPendingAction();
     }
 
     private static string? Plain(string? text) => text is not null && UntrustedText.Block(text).Trim() is { Length: > 0 } plain ? plain : null;
@@ -84,16 +85,14 @@ internal sealed partial class ProjectSheetViewModel
     // What the origin allows: a led card hides and takes typed sources and notes (#4509), an attached or hand-made one edits, sets its state and is removed, a hidden one only comes back.
     private void DrawActions(ProjectCardView card, bool hidden)
     {
-        var attached = string.Equals(card.Origin, "attached", StringComparison.Ordinal);
-        var handMade = string.Equals(card.Origin, "handMade", StringComparison.Ordinal);
-        var owned = !hidden && (attached || handMade);
+        var owned = ProjectCapabilities.IsOwned(card.Origin, hidden);
         CanEdit = CanSetState = CanRemove = owned;
-        CanEditName = owned && handMade;
-        CanClearState = owned && attached && card.StateSetByOwner;
-        CanHide = EditsInLinear = !hidden && string.Equals(card.Origin, "led", StringComparison.Ordinal);
-        CanEditSources = owned || EditsInLinear;
-        CanCreateBoard = !hidden && !handMade;
-        CanUnhide = hidden;
+        CanEditName = ProjectCapabilities.CanEditName(card.Origin, hidden);
+        CanClearState = owned && string.Equals(card.Origin, "attached", StringComparison.Ordinal) && card.StateSetByOwner;
+        CanHide = EditsInLinear = ProjectCapabilities.CanHide(card.Origin, hidden);
+        CanEditSources = ProjectCapabilities.CanEditNotes(card.Origin, hidden);
+        CanCreateBoard = !hidden && !string.Equals(card.Origin, "handMade", StringComparison.Ordinal);
+        CanUnhide = ProjectCapabilities.CanUnhide(hidden);
     }
 
     private ProjectLinkItem Link(ProjectLinkView link) => new(
@@ -114,7 +113,7 @@ internal sealed partial class ProjectSheetViewModel
         repo.Split('/') is [{ Length: > 0 } owner, { Length: > 0 } name] && owner.Concat(name).All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-');
 
     // Clickable only over https; a link labelled Linear or GitHub only on exactly that host.
-    private static bool MayOpen(string label, string url)
+    internal static bool MayOpen(string label, string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) || uri.UserInfo.Length > 0)
         {
@@ -128,6 +127,9 @@ internal sealed partial class ProjectSheetViewModel
             _ => true,
         };
     }
+
+    internal static Uri? FirstOpenable(IEnumerable<ProjectLinkView> links) =>
+        links.Where(static l => MayOpen(l.Label, l.Url)).Select(static l => Uri.TryCreate(l.Url, UriKind.Absolute, out var u) ? u : null).FirstOrDefault(static u => u is not null);
 
     private void Failed(Error error)
     {
@@ -146,6 +148,7 @@ internal sealed partial class ProjectSheetViewModel
 
         var unreadable = string.Equals(error.Code, SindriUiErrors.BadAnswer.Code, StringComparison.Ordinal);
         var unknown = !unreadable && error.Kind is ErrorKind.NotFound or ErrorKind.Invalid;
+        _pendingAction = 0;
         ProblemText = unknown ? Labels.ProjectUnknown : unreadable ? Labels.ProjectsUnreadable : Labels.InstanceRefused(error);
         Phase = unknown ? FramePhase.NotFound : unreadable ? FramePhase.Unreadable : FramePhase.Refused;
     }
@@ -153,6 +156,7 @@ internal sealed partial class ProjectSheetViewModel
     private void Clear()
     {
         _one = null;
+        _pendingAction = 0;
         (Heading, StateText, ProblemText, Note, SaveError, RemoveQuestion, Announcement) = (string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
         (OriginChip, HealthWord, LeadText, TargetText, IssuesText, PrsText, ActivityText, FinishedText, Description, Notes) = (null, null, null, null, null, null, null, null, null, null);
         (Links, Repos, Sources, SelectedState) = ([], [], [], null);

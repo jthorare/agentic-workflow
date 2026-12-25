@@ -198,7 +198,7 @@ internal sealed partial class ProjectSheetViewModel
         var hide = new ProjectHide(one.Project.Id, Hidden: false, one.Project.Version);
         if (await Send((url, ct) => Api.HideProject(url, hide, ct), cancellationToken).ConfigureAwait(true))
         {
-            Finish(ProjectDone.Unhidden, Labels.ProjectUnhidden(Heading), IsFinished(one.Project.State));
+            Finish(ProjectDone.Unhidden, Labels.ProjectUnhidden(Heading), ProjectCapabilities.IsFinished(one.Project.State));
         }
     }
 
@@ -262,9 +262,6 @@ internal sealed partial class ProjectSheetViewModel
         Announcement = said;
         Done?.Invoke(this, new ProjectDoneEventArgs(kind, Id, said, wentToFinished));
     }
-
-    private static bool IsFinished(string? state) =>
-        string.Equals(state, "done", StringComparison.Ordinal) || string.Equals(state, "canceled", StringComparison.Ordinal);
 
     private const string Conflict = "SND-PROJECT-409";
 }

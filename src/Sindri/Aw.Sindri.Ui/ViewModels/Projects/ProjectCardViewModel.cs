@@ -113,7 +113,7 @@ internal sealed partial class ProjectCardViewModel : ObservableObject
             : kept == (served with { OpenPrs = kept.OpenPrs }) && kept.OpenPrs.SequenceEqual(served.OpenPrs);
 
     // A finished project (done or canceled) has no health: the word and the dot mean nothing once it is over.
-    private bool IsFinished => string.Equals(Card.State, "done", StringComparison.Ordinal) || string.Equals(Card.State, "canceled", StringComparison.Ordinal) || string.Equals(Card.State, "cancelled", StringComparison.Ordinal);
+    private bool IsFinished => ProjectCapabilities.IsFinished(Card.State);
 
     private void Derive()
     {

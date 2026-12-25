@@ -1,3 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
+using Aw.Sindri.Ui.Platform;
+
 namespace Aw.Sindri.Ui.ViewModels.Projects;
 
 /// <summary>
@@ -9,9 +12,28 @@ internal sealed partial class ProjectsPageViewModel
 {
     /// <summary>A key asked for the Sort or the Group menu: the view opens it.</summary>
     internal event EventHandler<ProjectMenuRequestedEventArgs>? MenuRequested;
+    internal event EventHandler<ProjectOpenRequestedEventArgs>? EditNotesRequested;
+    internal event EventHandler<ProjectOpenRequestedEventArgs>? RemoveRequested;
+    internal event EventHandler<ValueEventArgs<string>>? AnnouncementRequested;
+    internal event EventHandler<ProjectDoneEventArgs>? RowDone;
+
+    public ProjectRowActionViewModel RowAction { get; private set; }
+    public LinkLaunch LinkLaunch { get; private set; }
+    internal ProjectCardViewModel? SelectedCard => SelectedId is null ? null : InReadingOrder().FirstOrDefault(c => string.Equals(c.Id, SelectedId, StringComparison.Ordinal));
+    internal IReadOnlyList<ProjectCardViewModel> NonHiddenProjects() => _list is null ? [] : [.. _list.Projects.Concat(_list.Finished).Select(c => CardOf(c.Id)).OfType<ProjectCardViewModel>().DistinctBy(static c => c.Id, StringComparer.Ordinal)];
+    internal bool IsHiddenCard(string id) => _list?.Hidden.Any(c => string.Equals(c.Id, id, StringComparison.Ordinal)) == true;
+
+    internal void EnsureLoaded() { if (_list is null && CatchUp.IsCompleted && _url is { } url) { CatchUp = CatchUpRead(url, CancellationToken.None); } }
+
+    internal bool EscapeAction()
+    {
+        if (!RowAction.IsOpen) { return false; }
+        RowAction.Close();
+        return true;
+    }
 
     /// <summary>One single key on the page.</summary>
-    /// <param name="key">"1" to "4", "O", "B", "/", "J", "K" or "Enter".</param>
+    /// <param name="key">"1" to "4", "O", "B", "/", "J", "K", "Enter", "S", "H", "E", "Shift+O", "Delete" or "Back".</param>
     /// <returns>True when the key was used.</returns>
     internal bool Press(string key) => key switch
     {
@@ -25,8 +47,82 @@ internal sealed partial class ProjectsPageViewModel
         "J" => Move(1),
         "K" => Move(-1),
         "Enter" => Opened(),
-        _ => false,
+        _ => PressRowAction(key),
     };
+
+    [MemberNotNull(nameof(RowAction), nameof(LinkLaunch))]
+    private void InitRowActions(ILauncher? launcher)
+    {
+        LinkLaunch = new LinkLaunch(launcher ?? NullLauncher.Instance);
+        RowAction = new ProjectRowActionViewModel(_api, () => _url, OnRowStateSaved, OnRowHideDone);
+        RowAction.Closed += (_, e) => FocusRequested?.Invoke(this, FocusIfVisible(e.Value));
+        RowAction.SelectionAnnounced += (_, e) => Say(e.Value);
+    }
+
+    private bool PressRowAction(string key) => SelectedCard is { } card && (
+        string.Equals(key, "S", StringComparison.Ordinal) ? OpenStatePicker(card)
+        : string.Equals(key, "H", StringComparison.Ordinal) ? OpenHideConfirm(card)
+        : string.Equals(key, "E", StringComparison.Ordinal) ? RequestSheetAction(card, EditNotesRequested, editNotes: true)
+        : string.Equals(key, "Shift+O", StringComparison.Ordinal) ? OpenLink(card)
+        : IsRemoveKey(key) && RequestSheetAction(card, RemoveRequested, editNotes: false));
+
+    private static bool IsRemoveKey(string key) => string.Equals(key, "Delete", StringComparison.Ordinal) || string.Equals(key, "Back", StringComparison.Ordinal);
+
+    internal bool OpenStatePicker(ProjectCardViewModel card)
+    {
+        if (RowAction.IsSaving) { return false; }
+        RowAction.OpenState(card.Card, IsHiddenCard(card.Id));
+        Say(RowAction.IsLinearOwnedState ? RowAction.Message : RowAction.Heading);
+        return true;
+    }
+
+    internal bool OpenHideConfirm(ProjectCardViewModel card)
+    {
+        if (!RowAction.OpenHideConfirm(card.Card, IsHiddenCard(card.Id))) { return false; }
+        Say(RowAction.Heading);
+        return true;
+    }
+
+    private bool RequestSheetAction(ProjectCardViewModel card, EventHandler<ProjectOpenRequestedEventArgs>? asked, bool editNotes)
+    {
+        var hidden = IsHiddenCard(card.Id);
+        var allowed = editNotes ? ProjectCapabilities.CanEditNotes(card.Card.Origin, hidden) : ProjectCapabilities.IsOwned(card.Card.Origin, hidden);
+        if (!allowed) { return false; }
+        asked?.Invoke(this, new ProjectOpenRequestedEventArgs(card.Link));
+        return true;
+    }
+
+    internal bool OpenLink(ProjectCardViewModel card)
+    {
+        if (ProjectSheetViewModel.FirstOpenable(card.Card.Links) is null) { return false; }
+        _ = OpenLinkAsync(card, CancellationToken.None);
+        return true;
+    }
+
+    internal async Task<bool> OpenLinkAsync(ProjectCardViewModel card, CancellationToken cancellationToken)
+    {
+        if (ProjectSheetViewModel.FirstOpenable(card.Card.Links) is not { } uri) { return false; }
+        var opened = await LinkLaunch.Open(uri, cancellationToken).ConfigureAwait(true);
+        if (opened) { Say(Labels.ProjectOpenedLink(card.Name)); }
+        return opened;
+    }
+
+    private void Say(string text) => AnnouncementRequested?.Invoke(this, new ValueEventArgs<string>(text));
+
+    private async Task OnRowStateSaved(string id, string said, CancellationToken cancellationToken)
+    {
+        var candidates = Neighbours(id);
+        if (_url is { } url) { await Read(url, cancellationToken).ConfigureAwait(true); }
+        Say(said);
+        FocusRequested?.Invoke(this, FocusAfterStateSave(id, candidates));
+    }
+
+    private async Task OnRowHideDone(ProjectDoneEventArgs done, CancellationToken cancellationToken)
+    {
+        Say(done.Said);
+        RowDone?.Invoke(this, done);
+        await Settled(done, cancellationToken).ConfigureAwait(true);
+    }
 
     private bool Viewed(ProjectView view)
     {
@@ -60,7 +156,7 @@ internal sealed partial class ProjectsPageViewModel
     // Enter opens the selected row's sheet, the way a click does.
     private bool Opened()
     {
-        if (InReadingOrder().FirstOrDefault(c => string.Equals(c.Id, SelectedId, StringComparison.Ordinal)) is not { } card)
+        if (SelectedCard is not { } card)
         {
             return false;
         }

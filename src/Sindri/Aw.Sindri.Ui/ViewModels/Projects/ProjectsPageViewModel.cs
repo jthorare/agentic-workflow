@@ -3,6 +3,7 @@ using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Projects;
 using Aw.Sindri.Ui.Navigation;
+using Aw.Sindri.Ui.Platform;
 
 namespace Aw.Sindri.Ui.ViewModels.Projects;
 
@@ -21,9 +22,10 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
     private CancellationTokenSource? _shown;
     private Uri? _url;
 
-    internal ProjectsPageViewModel(ISindriApi api, TimeProvider clock)
+    internal ProjectsPageViewModel(ISindriApi api, TimeProvider clock, ILauncher? launcher = null)
     {
         (_api, _clock) = (api, clock);
+        InitRowActions(launcher);
         Triage = new ProjectsTriageViewModel(api, clock);
         Triage.CountChanged += (_, _) =>
         {
@@ -180,6 +182,7 @@ internal sealed partial class ProjectsPageViewModel : ObservableObject, IDisposa
         else if (!shown)
         {
             _reads++;   // a read already on its way is not wanted
+            RowAction.CancelSilent();
             Dispose();
         }
     }

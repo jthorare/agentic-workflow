@@ -38,7 +38,10 @@ internal sealed partial class ProjectSheetViewModel : ITypedSheet
     {
         if (!EditsInLinear)
         {
-            NotesCard?.BeginEdit();
+            if (NotesCard is { IsEditing: false })
+            {
+                NotesCard.BeginEdit();
+            }
         }
         else if (!IsEditing)
         {

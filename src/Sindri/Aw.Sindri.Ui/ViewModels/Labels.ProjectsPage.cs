@@ -129,4 +129,11 @@ internal static partial class Labels
 
     /// <summary>"repos: web-app, api": each repo by its name, without the GitHub owner.</summary>
     internal static string ProjectRepos(IEnumerable<string> repos) => "repos: " + string.Join(", ", repos.Select(r => r[(r.LastIndexOf('/') + 1)..]));
+
+    internal const string ProjectStateOwnedByLinear = "Linear owns this project's state.";
+    internal const string ProjectStateHidden = "Unhide this project first to change its state.";
+    internal static string ProjectStatePickerHeading(string name) => "State for " + name;
+    internal static string ProjectHideQuestion(string name) => $"Hide {name}?";
+    internal static string ProjectUnhideQuestion(string name) => $"Unhide {name}?";
+    internal static string ProjectOpenedLink(string name) => "Opened link for " + name;
 }
