@@ -5,7 +5,6 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Infrastructure.Launch;
-using Aw.Sindri.Infrastructure.Workflows;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Microsoft.Extensions.Time.Testing;

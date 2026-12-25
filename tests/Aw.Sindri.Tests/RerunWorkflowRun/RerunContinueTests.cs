@@ -125,8 +125,8 @@ public sealed class RerunContinueTests
         Assert.True((await Continue(_guard)).IsSuccess);
 
         var saved = JsonNode.Parse(Assert.Single(_starter.Requests).Trigger)!["continue"]!["sessions"]!.AsArray().Select(s => s!.ToString()).ToList();
-        Assert.Contains(NodeRunAddress.Of(_source, N("b")).Launch().Value, saved);
-        Assert.Contains(NodeRunAddress.Of(_source, N("b")).PivotLaunch().Value, saved);
+        Assert.Contains(NodeRunAddress.Of(_source, N("b")).Launch().Value, saved, StringComparer.Ordinal);
+        Assert.Contains(NodeRunAddress.Of(_source, N("b")).PivotLaunch().Value, saved, StringComparer.Ordinal);
     }
 
     // why: an earlier continuation had a terminal of its own on the same worktree
