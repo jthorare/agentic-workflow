@@ -237,13 +237,28 @@
                       AutomationProperties.Name="{Binding Queue.ShowAllRunning}" Margin="16,8">
                 <TextBlock Classes="caption" Text="{Binding Queue.ShowAllRunning}" />
               </Button>
-              <ItemsControl VerticalAlignment="Top" x:Name="RunningRows" ItemsSource="{Binding Queue.RunningRows}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="queue:ItemRowViewModel">
-                    <rows:CompactItemRow />
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
+              <StackPanel VerticalAlignment="Top">
+                <ItemsControl x:Name="RunningRows" ItemsSource="{Binding Queue.RunningRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="queue:ItemRowViewModel">
+                      <rows:CompactItemRow />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <!-- A workflow run under way is no queue item, so it has its own row (#6180). -->
+                <ItemsControl x:Name="RunningRuns" ItemsSource="{Binding Queue.RunRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="queue:HomeRunViewModel">
+                      <Button Classes="copy" Click="OnOpenRun" HorizontalAlignment="Stretch" Margin="16,8" AutomationProperties.Name="{Binding AccessibleName}">
+                        <StackPanel AutomationProperties.AccessibilityView="Raw">
+                          <TextBlock Classes="body-strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Classes="caption subtle" Text="{Binding Meta}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
             </DockPanel>
           </Border>
           <Border x:Name="QueuedPanel" Grid.Row="2" Classes="panel" ClipToBounds="True" AutomationProperties.Name="{Binding Text.QueuedPanel}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
