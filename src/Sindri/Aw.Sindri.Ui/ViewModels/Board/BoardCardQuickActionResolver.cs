@@ -209,7 +209,11 @@ internal static class BoardCardQuickActionResolver
     private static BoardCardQuickAction RunAction(string label, string slug) =>
         new(BoardCardQuickActionKind.RunWorkflow, label, $"Run {slug}", WorkflowSlug: slug);
 
-    private static BoardCardQuickAction MoveAction(string label, string targetColumn) =>
+    /// <summary>A move of the card to a column.</summary>
+    /// <param name="label">The words on the button.</param>
+    /// <param name="targetColumn">The column.</param>
+    /// <returns>The action.</returns>
+    internal static BoardCardQuickAction MoveAction(string label, string targetColumn) =>
         new(BoardCardQuickActionKind.MoveToColumn, label, $"Move to {targetColumn}", TargetColumn: targetColumn);
 
     private static string ActiveEnterWorkflow(string column, IReadOnlyList<BoardBindingRowView> bindings)

@@ -21,11 +21,17 @@ internal sealed partial class ContextPageViewModel
     /// <summary>Whether the quiet loading row or the failure row shows over the stage.</summary>
     public bool ShowWholeStatus => ShowMap && !HasStack && !NoMap && !IsBuilding && (Whole.IsLoading || Whole.IsFailed);
 
-    /// <summary>The note by the search box when nothing on the map matches.</summary>
-    public string SearchNote => Whole.NoMatches || Concepts.NoMatches ? Labels.ContextSearchNoMatches : string.Empty;
+    /// <summary>The note by the search box: a search runs, or nothing on the map matches.</summary>
+    public string SearchNote => _searching ? Labels.ContextSearching : Whole.NoMatches || Concepts.NoMatches ? Labels.ContextSearchNoMatches : string.Empty;
 
     /// <summary>Whether the note shows.</summary>
-    public bool HasSearchNote => Whole.NoMatches || Concepts.NoMatches;
+    public bool HasSearchNote => _searching || Whole.NoMatches || Concepts.NoMatches;
+
+    private void ChangedSearchNote()
+    {
+        OnChanged(nameof(SearchNote));
+        OnChanged(nameof(HasSearchNote));
+    }
 
     /// <summary>The clear button's words.</summary>
     public string SearchClearText { get; } = Labels.ContextSearchClear;
@@ -187,7 +193,6 @@ internal sealed partial class ContextPageViewModel
         OnChanged(nameof(ShowRulesOlder));
         OnChanged(nameof(ShowRulesRefresh));
         OnChanged(nameof(ShowStructure));
-        OnChanged(nameof(SearchNote));
-        OnChanged(nameof(HasSearchNote));
+        ChangedSearchNote();
     }
 }

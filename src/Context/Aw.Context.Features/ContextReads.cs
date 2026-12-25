@@ -73,6 +73,11 @@ internal sealed class ContextReads(
     public ValueTask<Result<LinearTeamLookups?>> IssueLookups(string team, ContextScope scope, CancellationToken cancellationToken) =>
         issues.Lookups(team, scope, cancellationToken);
 
+    public ValueTask<Result<UserRef?>> LinearViewer(CancellationToken cancellationToken) => issues.Viewer(cancellationToken);
+
+    public ValueTask<Result<IReadOnlyDictionary<ExternalId, string>>> ProjectTitles(IReadOnlyList<ExternalId> projects, ContextScope scope, CancellationToken cancellationToken) =>
+        issues.ProjectTitles(projects, scope, cancellationToken);
+
     public ValueTask<Result<string?>> WorkspaceUrlKey(ContextScope scope, CancellationToken cancellationToken) =>
         issues.WorkspaceUrlKey(scope, cancellationToken);
 

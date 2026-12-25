@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
@@ -9,6 +11,7 @@ using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Infrastructure;
+using Aw.Sindri.Infrastructure.Boards;
 using Aw.Sindri.Infrastructure.Ledger;
 using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Testing;
@@ -245,6 +248,25 @@ public sealed class CardReplyServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_reply_sent_again_while_it_waits_is_queued_once_and_another_text_is_refused()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var fingerprint = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Line)));
+        _ = await w.Wakes.Add(new NewCardWake(_card, First, fingerprint, Line, "phone"), Token);
+
+        var again = await w.Reply(First, Line, ["queued"]);
+        var older = await w.Reply(First, Line);
+        var other = await w.Reply(First, "something else", ["queued"]);
+
+        Assert.Equal("queued", again.Value.Outcome);
+        Assert.NotNull(again.Value.Note);
+        Assert.Equal("queued", older.Value.Outcome);
+        Assert.Equal("SND-WAKE-005", other.Error.Code);
+        Assert.Empty(w.Terminal.Sent);
+    }
+
+    [Fact]
     public async Task A_session_link_written_with_a_colon_reaches_the_agent()
     {
         var w = await World.Start(_home.Path);
@@ -266,7 +288,7 @@ public sealed class CardReplyServiceTests : IDisposable
         Assert.Contains("write in its terminal", resolved.Error.Message, StringComparison.Ordinal);
     }
 
-    private sealed record World(SliceHarness Slice, SqliteLedger Ledger, Terminal Terminal, CardReplyTargets Targets, ReplyToCardService Replies, ReleaseCardReplyService Releases)
+    private sealed record World(SliceHarness Slice, SqliteLedger Ledger, Terminal Terminal, CardReplyTargets Targets, ReplyToCardService Replies, ReleaseCardReplyService Releases, SqliteCardWakes Wakes)
     {
         public static async Task<World> Start(string home)
         {
@@ -288,15 +310,16 @@ public sealed class CardReplyServiceTests : IDisposable
 
             // why: a card whose agent runs in a terminal never asks the workflow, so these two ports are never called
             var targets = new CardReplyTargets(views, null!, reader, slice.Events, terminal);
-            var replies = new ReplyToCardService(new OneCard(), targets, new CardReplySender(null!, terminal), records, slice.Callers);
-            return new World(slice, ledger, terminal, targets, replies, new ReleaseCardReplyService(records, slice.Callers));
+            var wakes = new SqliteCardWakes(database);
+            var replies = new ReplyToCardService(new OneCard(), targets, new CardReplySender(null!, terminal), records, slice.Callers, wakes);
+            return new World(slice, ledger, terminal, targets, replies, new ReleaseCardReplyService(records, wakes, slice.Callers), wakes);
         }
 
-        public async Task<Result<ReplyToCardResponse>> Reply(string id)
+        public async Task<Result<ReplyToCardResponse>> Reply(string id, string text = Line, IReadOnlyList<string>? accepts = null)
         {
             var detail = (await new OneCard().Get(_card, Token)).Value!;   // why: the stub always has the card
             var resolved = await Targets.Resolve(detail, automatic: false, Token);
-            return await Replies.Handle(new ReplyToCardRequest(_card.Value, id, Line, ExpectedVersion: 1, resolved.Value.Token), Token);
+            return await Replies.Handle(new ReplyToCardRequest(_card.Value, id, text, ExpectedVersion: 1, resolved.Value.Token, accepts), Token);
         }
 
         public async Task<Result<ReplyToCardResponse>> Release(string id) => await Releases.Handle(new ReleaseCardReplyRequest(_card.Value, id), Token);

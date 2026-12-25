@@ -18,7 +18,7 @@ internal static partial class Labels
     internal const string SetupBrowseTitle = "Choose the top folder of a git checkout";
 
     /// <summary>The line over the repo form.</summary>
-    internal const string SetupRepoBody = "Choose the top folder of a git checkout. Adding it changes your settings, so you approve them next.";
+    internal const string SetupRepoBody = "Choose the top folder of a git checkout. Adding it saves your settings.";
 
     /// <summary>The note under the repo form.</summary>
     internal const string SetupRepoNote = "Linked worktrees resolve to their main checkout. If the folder is already added, or is inside Sindri's own folder, Sindri says so here and changes nothing.";
@@ -39,7 +39,7 @@ internal static partial class Labels
     internal const string SetupErr002 = "That repository is already added, or another repository has its name.";
 
     /// <summary>SND-SETUP-004 in words.</summary>
-    internal const string SetupErr004 = "Add the repository and approve your settings first.";
+    internal const string SetupErr004 = "Add the repository first.";
 
     /// <summary>The agents list: connected.</summary>
     internal const string SetupAgentConnected = "Connected";

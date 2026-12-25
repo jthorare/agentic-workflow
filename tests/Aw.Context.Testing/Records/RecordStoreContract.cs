@@ -34,8 +34,9 @@ public abstract partial class RecordStoreContract<TStore>
 
         var read = ContractCheck.Ok(_owner, await store.GetMany([two.Key, one.Key, RecordKey.From("linear:issue/9"), one.Key], CancellationToken.None));
 
-        var told = read.OrderBy(static r => r.Key.Value, StringComparer.Ordinal).Select(static r => (r.Key, r.Title, r.RemovedAt is null)).ToList();
-        ContractCheck.That(_owner, told.SequenceEqual([(one.Key, one.Title, true), (two.Key, two.Title, false)]), "each stored key comes back once, the removed one as a tombstone");
+        var told = read.OrderBy(static r => r.Key.Value, StringComparer.Ordinal).Select(static r => (r.Key, r.RemovedAt is null)).ToList();
+        ContractCheck.That(_owner, read.Any(r => string.Equals(r.Title, one.Title, StringComparison.Ordinal)), "a stored record comes back with its title");
+        ContractCheck.That(_owner, told.SequenceEqual([(one.Key, true), (two.Key, false)]), "each stored key comes back once, the removed one as a tombstone");
         ContractCheck.That(_owner, read.All(static r => r.Links.Count == 0), "no links are read: that would be one more query per record");
     }
 

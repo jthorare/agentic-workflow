@@ -29,7 +29,7 @@ internal sealed class ContextLinearSideFacts(IApprovedProfile approvals, ICaller
         return scope.IsError ? scope.Error : await LookupsUnder(team, scope.Value, cancellationToken).ConfigureAwait(false);
     }
 
-    // why: a write checks the caller first, then reads the pickers as the owner (the pickers' read is owner-only in Context, which is why a session's own scope can't be used here)
+    // why: a write checks the caller first, then reads the pickers under the scope the write runs under, which is the owner's
     public async ValueTask<Result<LinearLookupsResponse?>> LookupsForWrite(string team, CancellationToken cancellationToken)
     {
         var scope = await writeScope(cancellationToken).ConfigureAwait(false);

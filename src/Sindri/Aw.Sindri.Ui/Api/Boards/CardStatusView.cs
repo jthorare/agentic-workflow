@@ -4,7 +4,7 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="Word">What the chip says.</param>
 /// <param name="Tone">The colour: 'quiet', 'active', 'waiting', 'failed' or 'ok'.</param>
 /// <param name="Line">The one small line.</param>
-/// <param name="Since">When this state began; the screen counts the minutes from it. Null when nothing says so, and the server leaves it out.</param>
+/// <param name="Since">When this state began; the screen counts the minutes from it. Null when nothing says so.</param>
 /// <param name="NeedsYou">True only when a person must act.</param>
 /// <param name="Stage">The stage, or null.</param>
 /// <param name="Step">The step inside the stage, or null.</param>
