@@ -45,7 +45,10 @@ internal sealed partial class QueuePage : UserControl
 
     private void OnQueueChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (string.Equals(e.PropertyName, nameof(ViewModels.Queue.QueueViewModel.ShowsRepoColumn), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(ViewModels.Queue.QueueViewModel.ShowsActionColumn), StringComparison.Ordinal))
+        if (string.Equals(e.PropertyName, nameof(ViewModels.Queue.QueueViewModel.ShowsRepoColumn), StringComparison.Ordinal)
+            || string.Equals(e.PropertyName, nameof(ViewModels.Queue.QueueViewModel.ShowsActionColumn), StringComparison.Ordinal)
+            || string.Equals(e.PropertyName, nameof(ViewModels.Queue.QueueViewModel.IsClosedOpen), StringComparison.Ordinal)
+            || string.Equals(e.PropertyName, nameof(ViewModels.Queue.QueueViewModel.ClosedCount), StringComparison.Ordinal))
         {
             Replan();
         }
@@ -59,7 +62,8 @@ internal sealed partial class QueuePage : UserControl
     {
         if (_queue is not null && this.FindControl<Border>("QueuePanel") is { Bounds.Width: > 0 } panel)
         {
-            PageLayout.SetPlan(this, new PageLayout.ColumnPlan(panel.Bounds.Width - PanelBorder - RowPadding, _queue.ShowsRepoColumn, _queue.ShowsActionColumn));
+            var hasClosed = _queue.IsClosedOpen && _queue.ClosedRows.Count > 0;
+            PageLayout.SetPlan(this, new PageLayout.ColumnPlan(panel.Bounds.Width - PanelBorder - RowPadding, _queue.ShowsRepoColumn, _queue.ShowsActionColumn, hasClosed));
         }
     }
 

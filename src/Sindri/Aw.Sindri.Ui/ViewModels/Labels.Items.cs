@@ -56,15 +56,12 @@ internal static partial class Labels
     /// <summary>What an empty cell reads (the same dash a blocked stage shows).</summary>
     internal const string EmptyCell = "—";
 
-    /// <summary>The stage of an item that has no step yet.</summary>
-    internal const string NotStarted = "Not started";
-
-    /// <summary>An item's step in plain words (F3 spec work §4): the line's five stages; any other step shows as served.</summary>
+    /// <summary>An item's step in plain words (F3 spec work §4): the line's five stages, blank until a step starts; any other step shows as served.</summary>
     /// <param name="step">The served step, or null.</param>
     /// <returns>The plain name and whether it is the served word.</returns>
     internal static (string Name, bool Raw) StageName(string? step) => step switch
     {
-        null or "" => (NotStarted, false),
+        null or "" => (string.Empty, false),
         "scoping" => ("Scoping", false),
         "design" => ("Design", false),
         "plan" => ("Plan", false),
@@ -196,6 +193,11 @@ internal static partial class Labels
         < 86400 => string.Create(CultureInfo.InvariantCulture, $"{(int)age.TotalHours}h {age.Minutes}m"),
         _ => string.Create(CultureInfo.InvariantCulture, $"{(int)age.TotalDays}d"),
     };
+
+    /// <summary>How long ago a closed item ended ("closed 1s ago", #2737).</summary>
+    /// <param name="age">How long since closing.</param>
+    /// <returns>The words.</returns>
+    internal static string ClosedAgo(TimeSpan age) => "closed " + Age(age) + " ago";
 
     /// <summary>The Details row for the item's version.</summary>
     internal const string SheetVersion = "Version";

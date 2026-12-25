@@ -102,6 +102,28 @@ public sealed class BoardCardReplyStatusTests
         Assert.Equal("second, in full", hub.ReplyDraft);
     }
 
+    // The answer of a card whose agent ended and can't come back (issue 6694): nothing can be sent, and what waits is still there to take back.
+    [Fact]
+    public async Task A_waiting_reply_shows_and_is_taken_back_when_no_agent_runs()
+    {
+        const string note = "Waiting, no agent runs. You can take the message back.";
+        const string reason = "No agent of this card is running.";
+        var hub = await Answered("delivered", "stage-a@1:1");
+        _server.CardReplies = _server.CardReplies with
+        {
+            Reply = new CardReplyStateView("unavailable", Reason: reason, Waiting: [new CardReplyWaitingView("id-1", note, "first", "owner")]),
+        };
+        await hub.LoadReplies(Token);
+
+        var row = Assert.Single(hub.WaitingReplies);
+        Assert.Equal(("You: first", note, true, false), (row.Line, row.Note, hub.HasWaitingReplies, hub.CanSendReply));
+
+        await hub.TakeBackReply(row, Token);
+
+        Assert.Equal(["id-1"], _server.TakenBack);
+        Assert.Equal("That message was taken back.", hub.ReplyStatusText);
+    }
+
     private async Task<BoardHubViewModel> Answered(string outcome, string run)
     {
         _server.ReplyOutcome = outcome;
