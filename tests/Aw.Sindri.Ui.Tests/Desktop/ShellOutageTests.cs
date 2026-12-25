@@ -95,22 +95,22 @@ public sealed class ShellOutageTests : IDisposable
     }
 
     [Theory]
-    [InlineData(PageId.Reviews)]
-    [InlineData(PageId.Home)]
-    public async Task An_open_pull_request_is_read_after_a_restart_only_while_Reviews_is_shown(PageId during)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_open_pull_request_is_read_after_a_restart_only_while_Reviews_is_shown(bool onReviews)
     {
         await Up();
         Assert.True(DeepLink.TryParse("reviews/acme/api/2071", out var link));
         _shell.Navigate(link);
         await Eventually(() => _server.ReviewPageReads.Count == 1);
-        _shell.GoTo(during);
+        _shell.GoTo(onReviews ? PageId.Reviews : PageId.Home);
 
         await Down();
         var rounds = _shell.Health.ViewReads;
         _server.ComeUp();
         _records.Write(A.Record());
         await Advancing(() => _shell.State == ShellState.Normal && _shell.Health.ViewReads > rounds);
-        Assert.Equal(during == PageId.Reviews ? 2 : 1, _server.ReviewPageReads.Count);
+        Assert.Equal(onReviews ? 2 : 1, _server.ReviewPageReads.Count);
 
         _shell.GoTo(PageId.Reviews);
         await Eventually(() => _server.ReviewPageReads.Count == 2);
