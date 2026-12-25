@@ -2259,7 +2259,7 @@
         },
         "continue": {
           "type": "boolean",
-          "description": "Finish an interrupted or lost agent step on its saved worktree and branch instead of starting it over. Refused (SND-GRAPH-136) while its session may still run"
+          "description": "Finish an interrupted, lost or idle agent step on its saved worktree and branch instead of starting it over. Refused (SND-GRAPH-136) while its session may still run"
         }
       },
       "required": [
