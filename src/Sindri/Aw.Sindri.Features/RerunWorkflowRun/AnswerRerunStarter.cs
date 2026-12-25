@@ -139,7 +139,7 @@ internal sealed class AnswerRerunStarter(ICommandGate gate, IWorkflowRunStore ru
     // one Needs-you line for the run and the question; its ledger key also stops another try
     private async ValueTask<Result<bool>> Note(DueRerun due, string title, string body, CancellationToken cancellationToken)
     {
-        var posted = await notify.Post(due.Source.Id, due.Question, $"The answer was '{due.Answer}', {title}", body, cancellationToken).ConfigureAwait(false);
+        var posted = await notify.Post(new NotifySource(due.Source.Id, due.Question, Item: null), $"The answer was '{due.Answer}', {title}", body, cancellationToken).ConfigureAwait(false);
         return posted.IsError ? posted.Error : false;
     }
 }
