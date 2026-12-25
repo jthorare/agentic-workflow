@@ -49,10 +49,13 @@ public sealed class ReconnectTests
         // why: the dial waits out the gap after the last one; the pause in front of it is 8 s, so 2 s end neither
         await f.Clock.Step(LinkRules.DialGap);
         var (opens, at) = (f.Transport.Opens, f.Clock.GetUtcNow());
+        var told = f.Rig.Observer.States.Count;
 
         await f.Link.DialNow().WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, LinkFixture.Ct);
 
         Assert.Equal((opens + 1, at), (f.Transport.Opens, f.Clock.GetUtcNow()));
+        // why: a person's ask changes nothing about the computer, so what the last try met still holds
+        Assert.All(f.Rig.Observer.States.Skip(told), static s => Assert.Equal(LinkFailure.Unreachable, s.LastTry));
         _ = await f.Link.Disconnect();
     }
 

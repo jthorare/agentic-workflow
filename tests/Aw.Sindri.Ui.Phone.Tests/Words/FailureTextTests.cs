@@ -98,6 +98,7 @@ public sealed class FailureTextTests
     [InlineData("connect to address fe80::1c2b:3aff:fe4d:5e6f: refused")]
     [InlineData("could not connect to [::1]:7411")]
     [InlineData("box-2:22 closed the connection")]
+    [InlineData("nothing answered on port 22")]
     public void A_line_that_names_an_address_is_not_shown(string line)
     {
         Assert.Equal("It met an error that this phone can't explain. Try again.", Assert.Single(Card(LinkFailure.Other, line).Lines));
@@ -113,6 +114,8 @@ public sealed class FailureTextTests
     [InlineData("the computer's Sindri gave an answer this app doesn't take")]
     [InlineData("the computer named no install id or no usable remote port (update Sindri on the computer)")]
     [InlineData("no answer in 20 seconds, at 12:30 or at 12:30:45")]
+    [InlineData("the command gave exit code:1")]
+    [InlineData("the computer said std::bad_alloc")]
     public void The_link_s_own_line_is_shown_as_it_is(string line) => Assert.Equal(line, Assert.Single(Card(LinkFailure.Other, line).Lines));
 
     [Fact]
@@ -131,6 +134,15 @@ public sealed class FailureTextTests
     [MemberData(nameof(Every))]
     public void No_failure_claims_that_nothing_was_sent(LinkFailure failure) =>
         Assert.DoesNotContain(Card(failure).Lines, static l => l.Contains("nothing was sent", StringComparison.OrdinalIgnoreCase));
+
+    // why: a short name is also a piece of ordinary words
+    [Theory]
+    [InlineData("pairing gave no credential", false)]
+    [InlineData("the air-gapped step failed", false)]
+    [InlineData("no route to AIR", true)]
+    [InlineData("air: connection closed", true)]
+    public void A_short_host_counts_only_as_a_whole_word(string line, bool names) =>
+        Assert.Equal(names, FailureText.NamesAddress(line, "air"));
 
     private static FailureCard Card(LinkFailure failure, string? detail = null) => FailureText.For(failure, PhoneRig.Studio, detail, asksForLocalNetwork: false);
 }

@@ -310,6 +310,35 @@ public sealed class PhoneTerminalTests
         window.Close();
     });
 
+    // why: the computer is still being asked; a socket that breaks meanwhile says nothing about the session
+    [Fact]
+    public Task A_drop_while_the_computer_is_asked_again_does_not_stop_the_asking() => OnUi(async () =>
+    {
+        var clock = new FakeTimeProvider();
+        _ = _terminals.Add(closeCode: 4017);
+        _terminals.AddNothing();
+        var broken = _terminals.Add();
+        var link = _terminals.Add();
+        broken.Break();
+        using var terminal = Open(clock);
+        var window = Show(terminal, 381, 678);
+        var dials = 1;
+
+        foreach (var pause in (int[])[1, 2, 4])
+        {
+            await Until(() => _terminals.Opened.Count == dials);
+            Assert.False(terminal.Streaming.IsCompleted);
+            Assert.Contains(NoAnswer, Words(terminal), StringComparer.Ordinal);
+            clock.Advance(TimeSpan.FromSeconds(pause));
+            dials++;
+        }
+
+        link.Say(FakeTerminals.Frame);
+        await Until(() => !Words(terminal).Contains(NoAnswer, StringComparer.Ordinal));
+        Assert.Equal(4, _terminals.Opened.Count);
+        window.Close();
+    });
+
     // why: the page and the app leaving the screen both close the terminal this way
     [Fact]
     public Task A_terminal_that_leaves_the_screen_asks_no_more() => OnUi(async () =>

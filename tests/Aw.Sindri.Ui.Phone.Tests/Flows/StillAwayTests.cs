@@ -118,6 +118,21 @@ public sealed class StillAwayTests
         Assert.Equal("Reconnecting to studio-mac: no answer yet", home.Banner);
     });
 
+    // why: the link drops the reason at a change of network; the banner must not hold on to it
+    [Fact]
+    public void A_reason_the_link_dropped_goes_from_the_banner_at_once() => Frame(network: true, async (home, clock) =>
+    {
+        home.Follow(LinkState.Reconnecting(3, detail: null, LinkFailure.ConnectionRefused));
+        clock.Advance(TimeSpan.FromSeconds(20));
+        await Task.Yield();
+        await Task.Yield();
+        Assert.Equal("Reconnecting to studio-mac: refused the connection", home.Banner);
+
+        home.Follow(LinkState.Reconnecting(1));
+
+        Assert.Equal("Reconnecting to studio-mac: no answer yet", home.Banner);
+    });
+
     [Theory]
     [InlineData(true, LinkFailure.ConnectionRefused, "Reconnecting to studio-mac: refused the connection")]
     [InlineData(true, null, "Reconnecting to studio-mac: no answer yet")]
