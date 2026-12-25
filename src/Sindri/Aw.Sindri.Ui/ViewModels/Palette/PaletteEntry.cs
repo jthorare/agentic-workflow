@@ -1,5 +1,7 @@
 using System.ComponentModel;
+using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Navigation;
+using Aw.Sindri.Ui.ViewModels.Agents;
 using Aw.Sindri.Ui.ViewModels.Board;
 using Aw.Sindri.Ui.ViewModels.Controls;
 
@@ -99,6 +101,15 @@ internal sealed class PaletteEntry : ObservableObject
 
     /// <summary>A card entry's card, or null.</summary>
     internal BoardCardViewModel? Card { get; private init; }
+
+    /// <summary>Where an agent's entry goes, or null.</summary>
+    internal DeepLink? Link { get; private init; }
+
+    /// <summary>A live session's entry: its name, with its state where a page shows its key.</summary>
+    /// <param name="row">The session.</param>
+    /// <returns>The entry.</returns>
+    internal static PaletteEntry ForAgent(SessionRowView row) =>
+        new("agent:" + row.Ref, SessionPresentation.Title(row), SessionChips.Word(row.State), enabled: true, control: null, page: null) { Link = new DeepLink(DeepLinkKind.Session, row.Ref) };
 
     /// <summary>A board card's entry, under its issue's number, else its pull request's.</summary>
     /// <param name="card">The card.</param>
