@@ -40,8 +40,14 @@ internal sealed class AgentNodeRecovering(IWorkflowRunStore runs, IWorkflowStore
         }
 
         var folder = Path.Combine(recover.Root, AgentRecovery.OutputFolder);
+        var reported = names.Value.Contains(AgentRecovery.ReportedMarker, StringComparer.Ordinal);
+        if (reported && recover.Finished && AgentRecovery.NeedsNoOutput(declared, names.Value))
+        {
+            return (await Checked(recover.Root, declared, [], folder, cancellationToken).ConfigureAwait(false)) with { Reported = true };
+        }
+
         var decision = AgentRecovery.DecideNode(declared, names.Value, folder);
-        return decision.Reason is { } reason ? new AgentNodeRecovered(Outputs: null, reason, await Present(recover.Root, declared, names.Value, cancellationToken).ConfigureAwait(false)) : await Checked(recover.Root, declared, decision.Names, folder, cancellationToken).ConfigureAwait(false);
+        return decision.Reason is { } reason ? new AgentNodeRecovered(Outputs: null, reason, await Present(recover.Root, declared, names.Value, cancellationToken).ConfigureAwait(false)) : (await Checked(recover.Root, declared, decision.Names, folder, cancellationToken).ConfigureAwait(false)) with { Reported = reported };
     }
 
     // Reads each file and checks the report as 'workflow complete' does; a file that can't be read parks the node.

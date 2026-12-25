@@ -147,6 +147,11 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
 
     public void MarkReminded(LaunchId launch, DateTimeOffset at) => Touch(LaunchFiles.RemindedName(launch), at);
 
+    // why: the marker of a report with outputs lists them; those outputs are the proof then, and the Step ends without a question
+    public bool ReportKept(LaunchId launch) =>
+        options.SindriHome is { } home
+        && new FileInfo(Path.Combine(StepEnvironment.RunDirectoryAtNode(launch, home), StepFactWriter.OutputFolder, StepEnvironment.ReportedMarker)) is { Exists: true, Length: 0 };
+
     private void Touch(string name, DateTimeOffset at)
     {
         var path = Path.Combine(options.LaunchesDirectory, name);

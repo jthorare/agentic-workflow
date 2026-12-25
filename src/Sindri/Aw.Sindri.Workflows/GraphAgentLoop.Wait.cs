@@ -142,7 +142,10 @@ internal sealed partial class GraphAgentLoop
         // why: a timer keeps the step, also after a usage limit: the switch waits until the step has run again. A switch asked by hand happens at once; the timers are the node's, so the next session gets them.
         if (watch.IsCompletedSuccessfully && HasTimers(wait) && await watch.ConfigureAwait(true) is var state && state.EndedAs != AgentSessionEnd.SwitchRequested && Unrecoverable(state) is null)
         {
-            return new AgentNodeEnding(Outputs: null, Failure: null) { Park = true };
+            // why: a report kept while Sindri was stopped is the agent's own word that the step is done, as a live one is; files alone may be there before a wait (issue 6716)
+            return Workflow.Patched("agent-kept-report-1") && await Recover(state, session.Reference, session.Launched, wait.Launch).ConfigureAwait(true) is { Reported: true, Outputs: { } kept }
+                ? new AgentNodeEnding(kept, Failure: null)
+                : new AgentNodeEnding(Outputs: null, Failure: null) { Park = true };
         }
 
         var ended = await Ended(watch, session.Reference, session.Launched, wait.Launch).ConfigureAwait(true);
@@ -192,7 +195,7 @@ internal sealed partial class GraphAgentLoop
             return new AgentNodeEnding(Outputs: null, failure, state.Refused ? FailureOutputOf(state.Detail, files: null) : null) { Terminal = state.Terminal };
         }
 
-        var recovered = await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.RecoverAsync(new AgentNodeRecover(reference, launched.Worktree ?? string.Empty, launched.RunDirectory, launch)), _agentRead).ConfigureAwait(true);
+        var recovered = await Recover(state, reference, launched, launch).ConfigureAwait(true);
         if (recovered.Outputs is not null)
         {
             return new AgentNodeEnding(recovered.Outputs, Failure: null);
@@ -200,4 +203,8 @@ internal sealed partial class GraphAgentLoop
 
         return new AgentNodeEnding(Outputs: null, NoReport(state, recovered), FailureOutputOf(refusedReport: null, recovered.Files), Continuable: state.EndedAs is AgentSessionEnd.UsageLimit or AgentSessionEnd.SwitchRequested) { Terminal = state.Terminal };
     }
+
+    // Reads what the ended session left in its output folder. A report without outputs counts only after the session's own exit with code 0.
+    private static Task<AgentNodeRecovered> Recover(AgentSessionState state, AgentNodeRef reference, AgentLaunched launched, string launch) =>
+        Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.RecoverAsync(new AgentNodeRecover(reference, launched.Worktree ?? string.Empty, launched.RunDirectory, launch, state is { EndedAs: AgentSessionEnd.Exit, ExitCode: 0 })), _agentRead);
 }

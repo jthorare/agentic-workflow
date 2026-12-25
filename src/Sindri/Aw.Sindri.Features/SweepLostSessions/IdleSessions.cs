@@ -22,7 +22,16 @@ internal sealed class IdleSessions(LaunchLiveness liveness, LaunchSessionEvents 
 {
     private const string Reprompt = "Your last response failed with an error. Redo the work for this Step and report it with `sindri workflow complete`.";
 
+    private const string ReportAgain = "Sindri was stopped when you reported this Step, and it can't take that report without outputs on its own. Sindri runs again: if the work is done, report it again with `sindri workflow complete`.";
+
     private const string Reminder = "Your turn ended while background work still runs. If you are waiting for it, do nothing. If the work for this Step is done, report it with `sindri workflow complete`.";
+
+    private static string Text(IdleInputs inputs) => inputs switch
+    {
+        { BackgroundRunning: true } => Reminder,
+        { ReportKept: true, TurnFailed: null } => ReportAgain,
+        _ => Reprompt,
+    };
 
     public async ValueTask<int> Sweep(CancellationToken cancellationToken)
     {
@@ -41,7 +50,7 @@ internal sealed class IdleSessions(LaunchLiveness liveness, LaunchSessionEvents 
 
             if (action == IdleAction.Nudge)
             {
-                _ = await nudges.Send(launch, inputs.BackgroundRunning ? Reminder : Reprompt, cancellationToken).ConfigureAwait(false);   // a host that can't type still counts as nudged: the session then ends StalledAfter later
+                _ = await nudges.Send(launch, Text(inputs), cancellationToken).ConfigureAwait(false);   // a host that can't type still counts as nudged: the session then ends StalledAfter later
                 reads.Nudged(launch, now, inputs.BackgroundRunning);
             }
             else if ((await session.End(launch, SessionEndReason.Idle, exitCode: null, cancellationToken).ConfigureAwait(false)).IsSuccess)

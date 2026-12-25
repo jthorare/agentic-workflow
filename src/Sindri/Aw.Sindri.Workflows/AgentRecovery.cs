@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Workflow.Blocks;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Core.Workflow.Ids;
@@ -15,8 +16,8 @@ internal static class AgentRecovery
     /// <summary>The folder in the run directory the agent writes its outputs to (the launcher makes it; the agent brief names the same folder).</summary>
     public const string OutputFolder = ".sindri-out";
 
-    /// <summary>The file 'workflow complete' leaves in the folder for a report it did not send because Sindri was stopped: the names of the outputs it kept, one per line, so it is empty for a report without outputs. No output can have this name.</summary>
-    public const string ReportedMarker = ".reported";
+    /// <summary>The file that says the agent reported while Sindri was stopped, see <see cref="StepEnvironment.ReportedMarker"/>.</summary>
+    public const string ReportedMarker = StepEnvironment.ReportedMarker;
 
     private const string FactPrefix = "fact:";
 
@@ -79,6 +80,13 @@ internal static class AgentRecovery
             ? AgentNodeRecovery.Complete(present)
             : AgentNodeRecovery.Park($"{reason} (missing the declared output{(missing.Count == 1 ? string.Empty : "s")} {string.Join(", ", missing)}; fix: read the outputs there and report with 'sindri workflow complete')");
     }
+
+    /// <summary>Whether the node may end with no output at all: it must report none, and the folder holds none of the ones it may report.</summary>
+    /// <param name="declared">The node's declared outputs, by name with their types ('?' marks an optional one).</param>
+    /// <param name="files">The names of the files in the output folder.</param>
+    /// <returns>True when a report without outputs is a whole report.</returns>
+    public static bool NeedsNoOutput(IReadOnlyDictionary<string, string> declared, IReadOnlyCollection<string> files) =>
+        declared.All(d => d.Value.EndsWith('?') && !files.Contains(d.Key, StringComparer.Ordinal));
 
     /// <summary>The file an agent writes a fact to: the fact's name without its 'fact:' prefix.</summary>
     /// <param name="fact">The fact.</param>

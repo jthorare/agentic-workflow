@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Workflow.Engine;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
@@ -14,11 +15,13 @@ namespace Aw.Sindri.Host.Commands;
 /// 1 MiB) and sends its content, never its path, to the API's complete route, where the command chain classes the caller
 /// (an agent's run is reported only by the session launched for it, SND-AUTH-002). It prints the new status header and what happened ('-> checks', or
 /// 'already applied (-> checks)' for a repeated nonce); '--json' prints the response with the nonce it used. Without
-/// '--nonce' the instance's nonce route issues one first. A launched session (AW_SINDRI_LAUNCH_SECRET set) waits out a control plane that is down for up to AW_SINDRI_COMPLETE_WAIT seconds (default 15 min), see <see cref="ConnectRetry"/>. Exit 0 applied, 1 not running, 2 invalid, refused (SND-WF-005, -008, -009 …) or error.
+/// '--nonce' the instance's nonce route issues one first. A launched session (AW_SINDRI_LAUNCH_SECRET set) waits out a control plane that is down for up to AW_SINDRI_COMPLETE_WAIT seconds (default 15 min), see <see cref="ConnectRetry"/>; when a person stopped Sindri it keeps the report for the next start, see <see cref="KeptReport"/>. Exit 0 applied or kept, 1 not running, 2 invalid, refused (SND-WF-005, -008, -009 …) or error.
 /// </summary>
 internal static class CompleteCommand
 {
     private const string SecretVariable = "AW_SINDRI_LAUNCH_SECRET";
+
+    private const string Kept = "  kept: Sindri is stopped, and it stays stopped. It reads your report at its next start, so end your work now and report again only if Sindri asks.\n";
 
     private const string Usage =
         "usage: sindri workflow complete <address> --run <token> --outcome <o> [--output <fact>=<file>]... [--nonce <n>] [--json]";
@@ -29,6 +32,20 @@ internal static class CompleteCommand
         if (request is null)
         {
             return await output.Error(problem ?? SindriErrors.InvalidInput.With(Usage)).ConfigureAwait(false);
+        }
+
+        if (desk.Environment?.Invoke(SecretVariable) is { Length: > 0 })
+        {
+            var kept = await KeptReport.Keep(request, desk.Environment, services.GetRequiredService<IEndpointFile>(), ct).ConfigureAwait(false);
+            if (kept is { IsError: false, Value: true })
+            {
+                return json ? await output.Raw("""{"kept":true}"""u8.ToArray(), 0).ConfigureAwait(false) : await output.Text(Kept, 0).ConfigureAwait(false);
+            }
+
+            if (kept.IsError)
+            {
+                await output.Notice($"Sindri is stopped and your report could not be kept ({kept.Error.Message}), so this command starts Sindri to send it.").ConfigureAwait(false);
+            }
         }
 
         var done = await Attempt(desk, request, services.GetRequiredService<TimeProvider>(), output, ct).ConfigureAwait(false);

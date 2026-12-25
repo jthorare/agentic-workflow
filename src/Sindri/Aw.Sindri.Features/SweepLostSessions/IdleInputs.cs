@@ -8,4 +8,5 @@ namespace Aw.Sindri.Features.SweepLostSessions;
 /// <param name="ToolRunning">Whether a tool call is in flight (the PreToolUse hook's marker, removed by PostToolUse).</param>
 /// <param name="Nudged">When the sweep sent the one re-prompt; null when it has not.</param>
 /// <param name="BackgroundRunning">Whether the last turn left background work of the session's own running (the Stop hook's marker).</param>
-public sealed record IdleInputs(DateTimeOffset Now, DateTimeOffset? TurnEnded, DateTimeOffset? TurnFailed, DateTimeOffset? SnapshotIdleSince, bool ToolRunning, DateTimeOffset? Nudged, bool BackgroundRunning = false);
+/// <param name="ReportKept">Whether the agent reported without outputs while Sindri was stopped, so nothing it left proves the Step done.</param>
+public sealed record IdleInputs(DateTimeOffset Now, DateTimeOffset? TurnEnded, DateTimeOffset? TurnFailed, DateTimeOffset? SnapshotIdleSince, bool ToolRunning, DateTimeOffset? Nudged, bool BackgroundRunning = false, bool ReportKept = false);

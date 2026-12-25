@@ -5759,6 +5759,7 @@ Aw.Sindri.Core.Jobs.IJobCancellation.CancelRecorded(Aw.Sindri.Core.Ids.JobId job
 Aw.Sindri.Core.Launch.Argv.ArgvInputs.PolicyFilePath.get -> string?
 Aw.Sindri.Core.Launch.Argv.ArgvInputs.PolicyFilePath.init -> void
 Aw.Sindri.Core.Launch.Argv.StepForms
+const Aw.Sindri.Core.Launch.StepEnvironment.ReportedMarker = ".reported" -> string!
 const Aw.Sindri.Core.Launch.StepEnvironment.RunDirectory = "AW_SINDRI_RUN_DIR" -> string!
 static Aw.Sindri.Core.Launch.StepEnvironment.For(Aw.Sindri.Core.Launch.LaunchRequest! request, string? sindriHome) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 static Aw.Sindri.Core.Launch.StepEnvironment.RunDirectoryOf(Aw.Sindri.Core.Launch.LaunchRequest! request, string? sindriHome) -> string?

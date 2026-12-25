@@ -11,6 +11,12 @@ public static class StepEnvironment
     public const string RunDirectory = "AW_SINDRI_RUN_DIR";
 
     /// <summary>
+    /// The file 'workflow complete' leaves in the run directory's output folder for a report it did not send because Sindri was stopped (issue 6716): the names of the outputs it kept, one per
+    /// line, so it is empty for a report without outputs. No output can have this name.
+    /// </summary>
+    public const string ReportedMarker = ".reported";
+
+    /// <summary>
     /// The Step's run directory (sandbox spec SB17): $AW_SINDRI_HOME/workflow/runs/&lt;instance&gt;/&lt;state&gt;/&lt;launch&gt;/, one per launch so a relaunch starts empty.
     /// Without a Sindri home (a test launcher) it is the policy's writable path, else the request's worktree. Null for a human open, which has no Step.
     /// </summary>
