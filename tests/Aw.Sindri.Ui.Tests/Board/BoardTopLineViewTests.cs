@@ -87,6 +87,53 @@ public sealed class BoardTopLineViewTests
     }, width, BoardTopLineSamples.Three);
 
     [Fact]
+    public Task With_a_card_open_the_button_the_count_and_the_menu_stay_on_the_line() => OnBoard((window, hub) =>
+    {
+        hub.SelectCard(hub.Columns.SelectMany(static column => column.Cards).First());
+        Settle(window);
+        var strip = Named<Border>(window, "BoardStrip");
+
+        Assert.All(new[] { "BoardUrgentButton", "BoardMoreButton", "BoardMenuButton" }, name => AssertInside(Named<Control>(window, name), strip));
+        return Task.CompletedTask;
+    }, width: 1000, BoardTopLineSamples.Three);
+
+    [Theory]
+    [InlineData(1000)]
+    [InlineData(1280)]
+    [InlineData(1728)]
+    public Task A_quiet_board_without_github_says_so_on_one_row(double width) => OnBoard((window, _) =>
+    {
+        var resources = Application.Current!.Resources;
+        TextScale.Apply(resources, 1.3);
+        try
+        {
+            Settle(window);
+            var strip = Named<Border>(window, "BoardStrip");
+            var nothing = Named<TextBlock>(window, "BoardNothingWaits");
+
+            Assert.True(nothing.IsEffectivelyVisible);
+            Assert.All(new Control[] { nothing, Named<Button>(window, "BoardConnect"), Named<Button>(window, "BoardMenuButton") }, part => AssertInside(part, strip));
+            Assert.True(
+                Named<Button>(window, "BoardConnect").TranslatePoint(new Point(Named<Button>(window, "BoardConnect").Bounds.Width, 0), strip)!.Value.X
+                    <= Named<Border>(window, "BoardFacts").TranslatePoint(default, strip)!.Value.X + 0.5,
+                "the call to connect stops before the counts");
+        }
+        finally
+        {
+            TextScale.Apply(resources, 1.0);
+        }
+
+        return Task.CompletedTask;
+    }, width, BoardSamples.Board([BoardTopLineSamples.Quiet("crd_d", "Old notes")], [], leftBehind: 0, github: null));
+
+    private static void AssertInside(Control part, Border strip)
+    {
+        var left = part.TranslatePoint(default, strip)!.Value.X;
+
+        Assert.True(part.IsEffectivelyVisible && part.Bounds.Width > 0 && left >= 0 && left + part.Bounds.Width <= strip.Bounds.Width + 0.5, $"{part.Name} is on the line");
+    }
+
+    [Fact]
     public Task A_new_first_card_leaves_the_focus_on_the_button_and_the_held_press_on_the_old_card() => OnBoard(async (window, hub) =>
     {
         var button = Named<Button>(window, "BoardUrgentButton");

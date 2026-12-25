@@ -43,6 +43,48 @@ public sealed class BoardTopLineTests
     }
 
     [Fact]
+    public async Task A_live_session_that_asks_stands_before_an_older_wait_and_is_answered()
+    {
+        var hub = await Shown(BoardTopLineSamples.Board(
+            BoardTopLineSamples.Waiting("crd_a", "Export totals", 60),
+            BoardTopLineSamples.SessionAsks("crd_b", "Round fees", 5)));
+
+        Assert.Equal(("crd_b", "Answer"), (hub.FirstWaiting?.Id, hub.UrgentButtonText));
+    }
+
+    [Fact]
+    public async Task Of_two_failed_cards_the_newest_failure_is_named()
+    {
+        var hub = await Shown(BoardTopLineSamples.Board(
+            BoardTopLineSamples.Failed("crd_a", "Export totals", 60),
+            BoardTopLineSamples.Failed("crd_b", "Round fees", 5)));
+
+        Assert.Equal("crd_b", hub.FirstWaiting?.Id);
+    }
+
+    [Fact]
+    public async Task A_failing_check_is_the_reason_even_when_the_served_line_is_quiet()
+    {
+        var card = BoardTopLineSamples.Quiet("crd_a", "Bump the SDK") with { Pr = BoardSamples.Pr(40, ci: "fail") };
+
+        var hub = await Shown(BoardTopLineSamples.Board(card));
+
+        Assert.Equal(" · CI failing · #40", hub.UrgentReason);
+    }
+
+    [Fact]
+    public async Task Turning_auto_move_on_redraws_what_stands_behind_the_counts()
+    {
+        var hub = await Shown(BoardTopLineSamples.Three);
+        List<string?> changed = [];
+        hub.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        await hub.SetAutoMoveAsync(enabled: true, Token);
+
+        Assert.Contains(nameof(BoardHubViewModel.FactsDetail), changed);
+    }
+
+    [Fact]
     public async Task With_no_waiting_card_nobody_is_named_and_the_facts_stay()
     {
         var hub = await Shown(BoardTopLineSamples.Board(BoardTopLineSamples.Quiet("crd_d", "Old notes")));
