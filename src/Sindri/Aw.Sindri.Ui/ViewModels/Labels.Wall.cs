@@ -15,6 +15,12 @@ internal static partial class Labels
     internal const string WallElsewhereText = "A repo board with no Linear project shows the sessions in its repo. Other boards show the sessions linked to an open card. "
         + "Pick another board, or ask the agent to run sindri session bind with the issue or PR of a card on this one.";
 
+    /// <summary>The body of a pane whose session runs outside tmux and Rex.</summary>
+    /// <param name="host">Where the session runs, as served.</param>
+    /// <returns>The sentence.</returns>
+    internal static string WallNoOutput(string host) =>
+        host + ": Sindri can't show this session's output. It shows sessions that run in tmux or Rex, so start the agent in one of those to watch it here.";
+
     /// <summary>The heading when sessions run and the picked board holds none of them.</summary>
     /// <param name="running">The live sessions, at least one.</param>
     /// <returns>The heading.</returns>

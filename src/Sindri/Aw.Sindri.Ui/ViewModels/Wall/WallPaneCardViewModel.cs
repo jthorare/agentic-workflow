@@ -21,6 +21,7 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
     private TerminalSession? _socket;
     private CancellationTokenSource? _socketEnds;
     private (int Cols, int Rows)? _fit;
+    private string _hostLabel = string.Empty;
     private TerminalAttention _attention = TerminalAttention.Hidden;
     private Uri? _apiUrl;
 
@@ -107,8 +108,8 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
     /// <summary>Short provider badge ("Claude", "Antigravity", "Codex", "Cursor").</summary>
     public string ProviderBadge { get; private set => Set(ref field, value); } = string.Empty;
 
-    /// <summary>Terminal source badge ("Rex" or "tmux").</summary>
-    public string SourceBadge { get; private set => Set(ref field, value); } = "tmux";
+    /// <summary>Terminal source badge: "Rex", "tmux", or for a session outside both the host it runs in.</summary>
+    public string SourceBadge { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>Session state ("running", "asking", "idle", "unknown").</summary>
     public string SessionState { get; private set => Set(ref field, value); } = "running";
@@ -225,7 +226,8 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
         RexBlock = row.Host.RexBlock;
         var hasRex = !string.IsNullOrWhiteSpace(RexBlock);
         CanStream = IsTmuxBacked || hasRex;
-        SourceBadge = hasRex && !IsTmuxBacked ? "Rex" : IsTmuxBacked && hasRex ? "Rex · tmux" : "tmux";
+        _hostLabel = WallSanitizer.Clean(row.Host.Label);
+        SourceBadge = !CanStream ? _hostLabel : !IsTmuxBacked ? "Rex" : hasRex ? "Rex · tmux" : "tmux";
         ProviderBadge = FormatProvider(row.Provider, row.ProviderLabel);
         Title = ComputeTitle(row);
         Changed(nameof(Repo), nameof(HasRepo), nameof(RepoBadge), nameof(IsWaiting), nameof(CanOpenInRex), nameof(StateLabel), nameof(AccessibleGroupName));

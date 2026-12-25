@@ -119,7 +119,7 @@ internal sealed partial class WallPaneCardViewModel
             Name = Title,
             Kind = TerminalKind.Listed,
             CanAttach = CanStream,
-            CantAttachReason = CanStream ? string.Empty : "No tmux pane or Rex block attached.",
+            CantAttachReason = CanStream ? string.Empty : Labels.WallNoOutput(_hostLabel),
             RexBlock = RexBlock ?? string.Empty,
         };
         Terminal.Open(target, TerminalOpenIntent.Look);

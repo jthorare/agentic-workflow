@@ -15,6 +15,10 @@ The Wall shows the sessions of the picked board. A repo board with no Linear pro
 
 With no session running, the Wall says to start one. With sessions running and none on the board, it says how many run and how to get one here: pick another board, or have the agent run `sindri session bind` with the card's issue or PR.
 
+## A session outside tmux and Rex
+
+It gets a pane with no live output. The pane says where the session runs and that Sindri shows output for sessions in tmux or Rex.
+
 ## Keyboard Chords (Collision-Free)
 
 | Action | macOS | Linux / Windows | Notes |
