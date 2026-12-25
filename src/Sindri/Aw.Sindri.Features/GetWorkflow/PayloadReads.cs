@@ -20,17 +20,23 @@ internal sealed record PayloadReads(IReadOnlyList<string> Names, bool Whole)
             .Where(static name => name.Length > 0)
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal);
-        return new PayloadReads([.. names], references.Exists(static r => r is "trigger" or Payload));
+        return new PayloadReads([.. names], references.Exists(static r => string.Equals(r, "trigger", StringComparison.Ordinal) || string.Equals(r, Payload, StringComparison.Ordinal)));
     }
 
     // why: the same text the graph validator reads references from: a code body is a program, and a condition names its references without braces
     private static IEnumerable<string> References(GraphNode node) =>
-        node.Config.SelectMany(field => (node.Type, field.Key) switch
+        node.Config.SelectMany(field =>
         {
-            ("code", "code") => [],
-            ("condition", "when") => Strings(field.Value).SelectMany(Condition),
-            _ => Strings(field.Value).SelectMany(Template.References),
+            if (Is(node, "code") && string.Equals(field.Key, "code", StringComparison.Ordinal))
+            {
+                return [];
+            }
+
+            var condition = Is(node, "condition") && string.Equals(field.Key, "when", StringComparison.Ordinal);
+            return Strings(field.Value).SelectMany(condition ? Condition : Template.References);
         });
+
+    private static bool Is(GraphNode node, string type) => string.Equals(node.Type, type, StringComparison.Ordinal);
 
     private static IReadOnlyList<string> Condition(string text) =>
         ConditionExpression.TryParse(text, out var expression, out _) ? expression!.References : [];   // why: TryParse sets the expression when it returns true
