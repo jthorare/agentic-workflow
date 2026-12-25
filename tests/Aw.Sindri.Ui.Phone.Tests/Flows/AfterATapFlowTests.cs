@@ -1,4 +1,5 @@
 using Aw.RemoteLink.Core;
+using Aw.RemoteLink.Testing;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -137,17 +138,7 @@ public sealed class AfterATapFlowTests
         using var reading = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
         var cancel = TestContext.Current.CancellationToken;
-        _rig.Secrets.Reading = () =>
-        {
-            // why: only the link's own read is held, and never the UI thread's
-            if (SynchronizationContext.Current is not null || _rig.LinkPhaseOf(0) != LinkPhase.Reconnecting)
-            {
-                return;
-            }
-
-            reading.Set();
-            _ = release.Wait(TimeSpan.FromSeconds(10), cancel);
-        };
+        HoldTheNextRead(reading, release);
 
         // why: nothing is awaited from here to the lock's close, so what the link says meanwhile waits in the UI thread's line
         _rig.Transport.Drop();
@@ -160,14 +151,9 @@ public sealed class AfterATapFlowTests
 
         _rig.App.Session.Suspend();
         var closed = _rig.App.Session.StopAll();
-        var (told, arrived) = (_rig.App.Session.Listener, false);
-        _rig.App.Session.Listener = id =>
-        {
-            arrived = true;
-            told?.Invoke(id);
-        };
+        var arrived = WatchForAWord();
         await Task.Yield();   // the late word arrives now, while the link still reads reconnecting
-        Assert.True(arrived, "the late word from the link didn't arrive after the close began");
+        Assert.True(arrived(), "the late word from the link didn't arrive after the close began");
         _rig.Secrets.Reading = null;
         release.Set();
         await Soon(closed, "the close of the links at the lock");
@@ -236,6 +222,34 @@ public sealed class AfterATapFlowTests
 
         // why: the link decides in the call whether a dial follows, so there is nothing to wait for
         Assert.Equal((false, opens), (_rig.App.Session.LinkOf(PhoneRig.Studio.Id)!.IsDialPending, _rig.Transport.Opens));
+    }
+
+    // Holds the link's own read while it tries again, and never the UI thread's.
+    private void HoldTheNextRead(ManualResetEventSlim reading, ManualResetEventSlim release)
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        _rig.Secrets.Reading = () =>
+        {
+            if (SynchronizationContext.Current is not null || _rig.LinkPhaseOf(0) != LinkPhase.Reconnecting)
+            {
+                return;
+            }
+
+            reading.Set();
+            _ = release.Wait(TimeSpan.FromSeconds(10), cancel);
+        };
+    }
+
+    // Tells afterwards whether the session passed a word of the link on since this call.
+    private Func<bool> WatchForAWord()
+    {
+        var (told, arrived) = (_rig.App.Session.Listener, false);
+        _rig.App.Session.Listener = id =>
+        {
+            arrived = true;
+            told?.Invoke(id);
+        };
+        return () => arrived;
     }
 
     // From the first computer's tabs or from the list, with its dial not through yet.
