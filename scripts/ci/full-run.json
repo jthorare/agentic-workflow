@@ -1,5 +1,5 @@
 {
-  "about": "What scripts/main-watch.sh --full runs, in order. seconds: measured on the linux computer at a90b88a0cd, null where not measured yet. needs_linux: some of the part's checks run on Linux only. A test project that is missing here still runs; scripts/tests/main-watch-full.test.sh fails until it is listed.",
+  "about": "What scripts/main-watch.sh --full runs, in order. each: the part's run command runs once per line that this command prints, as $1, every time in a heavy entry of its own; minutes is then the limit of one. seconds: measured on the linux computer at a90b88a0cd, null where not measured yet. needs_linux: some of the part's checks run on Linux only. A test project that is missing here still runs; scripts/tests/main-watch-full.test.sh fails until it is listed.",
   "parts": [
     {"name": "binaries", "run": "bash scripts/binaries-lock.sh fetch temporal && bash scripts/binaries-lock.sh fetch temporal-test-server", "seconds": null, "needs_linux": false},
     {"name": "packages", "run": "bash scripts/dotnet-verify-packages.sh", "seconds": 14, "needs_linux": false},
@@ -46,7 +46,7 @@
     {"name": "bash-suites", "minutes": 90, "run": "bash scripts/ci/tmp-leak-check.sh -- bash scripts/ci/bash-tests.sh", "seconds": 1474, "note": "measured at a90b88a0cd; ci-runner-parity.test.sh is 538 s of it", "needs_linux": false},
     {"name": "hook-contract-judge", "run": "bash src/Judge/aot-smoke/run.sh && AW_JUDGE_CS_BIN=artifacts/aot-judge-smoke/bin/judge bash config/lib/tests/judge-cs-hook-surface.test.sh", "slot": "expensive", "seconds": 102, "needs_linux": false},
     {"name": "hook-contract-sindri", "run": "bash config/lib/tests/sindri-cs-hook-surface.test.sh", "slot": "expensive", "seconds": 293, "needs_linux": false},
-    {"name": "format", "minutes": 90, "run": "dotnet format AgenticWorkflow.slnx --verify-no-changes -v q", "slot": "expensive", "seconds": 775, "needs_linux": false},
+    {"name": "format", "minutes": 20, "each": "sed -nE 's/.*<Project Path=\"([^\"]+)\".*/\\1/p' AgenticWorkflow.slnx", "run": "dotnet format \"$1\" --no-restore --verify-no-changes -v q", "seconds": null, "note": "one project per heavy entry, 20 minutes each, in a light slot (#6254); the whole solution in one go took 775 s at a90b88a0cd and held the slot for big builds", "needs_linux": false},
     {"name": "gate-checks", "run": "bash scripts/sync-rules.sh --check && bash scripts/check-env-example.sh && node scripts/check-deps.mjs && node scripts/check-rules.mjs && node scripts/check-tool-examples.mjs && ./setup.sh --providers claude,codex,cursor --dry-run && ./setup.sh --providers claude,codex,cursor --dry-run --with-all", "seconds": null, "needs_linux": false},
     {"name": "phone-stand-in", "run": "dotnet build tests/ui-checks/phone-host --configuration Release", "slot": "expensive", "seconds": null, "needs_linux": false},
     {"name": "lane-cap", "run": "d=$(mktemp -d) && cp \"$AW_FULL_RESULTS\"/tests.*/ctrf/*.ctrf \"$d\"/ && dotnet run --project tests/Aw.LaneCap.Testing --configuration Release -- \"$d\"; rc=$?; find \"$d\" -delete; exit $rc", "seconds": null, "needs_linux": false},
