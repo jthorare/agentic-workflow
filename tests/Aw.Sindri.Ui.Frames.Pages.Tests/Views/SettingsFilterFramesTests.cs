@@ -17,8 +17,10 @@ using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Reviews;
 using Aw.Sindri.Ui.ViewModels.Sandbox;
 using Aw.Sindri.Ui.ViewModels.Settings;
+using Aw.Sindri.Ui.ViewModels.Setup;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views;
+using Aw.Sindri.Ui.Views.Setup;
 using Aw.Sindri.Ui.Views.Shell;
 
 namespace Aw.Sindri.Ui.Frames.Pages.Tests.Views;
@@ -74,6 +76,66 @@ public sealed class SettingsFilterFramesTests : FrameHost
         Assert.Equal(0, page.Offset.Y);
         Assert.True(titleTop >= barBottom - 0.5, string.Create(CultureInfo.InvariantCulture, $"the title starts at {titleTop}, under the top bar that ends at {barBottom}"));
     });
+
+    // Every way in but Ctrl+, (the palette, the rail) goes through the page change (#6705).
+    [Theory]
+    [InlineData("first-run")]
+    [InlineData("all-done")]
+    public Task Settings_opened_by_a_page_change_starts_at_its_top(string setup) => OnUi(async () =>
+    {
+        var (window, shell, page) = await OnHomeWithSetup(setup);
+
+        shell.GoTo(PageId.Settings);
+        await Until(window, () => FilterBoxHasFocus(window), "opening Settings never put focus in the filter box");
+        Settle(window);
+
+        Assert.True(page.Extent.Height > page.Viewport.Height, "the page fits the window, so it could not scroll and this test proves nothing");
+        Assert.Equal(0, page.Offset.Y);
+    });
+
+    [Fact]
+    public Task Continue_on_Home_still_opens_Settings_with_its_step_in_view() => OnUi(async () =>
+    {
+        var (window, shell, page) = await OnHomeWithSetup("first-run");
+        ((SettingsView)window.SettingsSlot.Content!).Margin = new Thickness(0, 900, 0, 0);   // pushes the checklist below the window, so only a scroll shows the step
+
+        shell.Setup.Continue();
+        await Until(window, () => FilterBoxHasFocus(window), "opening Settings never put focus in the filter box");
+        Settle(window);
+
+        var step = window.GetVisualDescendants().OfType<SetupStepRow>().First(static r => r.DataContext is SetupStepViewModel { IsOpen: true });
+        var top = step.TranslatePoint(default, page)!.Value.Y;
+        Assert.True(page.Offset.Y > 0 && top >= -0.5 && top < page.Viewport.Height, string.Create(CultureInfo.InvariantCulture, $"the step starts at {top} in a page {page.Viewport.Height} high, scrolled by {page.Offset.Y}"));
+    });
+
+    // The page is in the window's tree only after its first layout, so the box may not be there yet.
+    private static bool FilterBoxHasFocus(ShellWindow window) =>
+        window.GetVisualDescendants().OfType<TextBox>().Any(static t => t.IsFocused && string.Equals(t.Name, "SettingsFilterBox", StringComparison.Ordinal));
+
+    // Setup is finished, so the checklist sits below "This app": G U names it and still goes there.
+    [Fact]
+    public Task G_U_still_opens_Settings_at_the_checklist() => OnUi(async () =>
+    {
+        var (window, shell, page) = await OnHomeWithSetup("all-done");
+
+        _ = shell.PressKey("G");
+        _ = shell.PressKey("U");
+        await Until(window, () => FilterBoxHasFocus(window), "opening Settings never put focus in the filter box");
+        Settle(window);
+
+        var top = Named<Control>(window, "SetupChecklist").TranslatePoint(default, page)!.Value.Y;
+        Assert.True(page.Offset.Y > 0 && top >= -0.5 && top < page.Viewport.Height, string.Create(CultureInfo.InvariantCulture, $"the checklist starts at {top} in a page {page.Viewport.Height} high, scrolled by {page.Offset.Y}"));
+    });
+
+    private async Task<(ShellWindow Window, ShellViewModel Shell, ScrollViewer Page)> OnHomeWithSetup(string scenario)
+    {
+        Server.SetupAnswer = SetupFixture.Answer(scenario);
+        var (window, shell) = await Connected(static s => s.Setup.Steps.Count > 0);
+        var settings = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), new FakeMotionPreference(), static _ => { }, shell.Setup);
+        window.SettingsSlot.Content = new SettingsView { DataContext = settings };
+        Settle(window);
+        return (window, shell, window.SettingsSlot.FindAncestorOfType<ScrollViewer>()!);
+    }
 
     [Fact]
     public Task Command_comma_with_Settings_already_open_puts_focus_back_in_the_filter_box() => OnUi(async () =>
