@@ -130,7 +130,7 @@ public sealed class RunNowInputTests : IDisposable
         await page.StartWithInput(Token);
 
         Assert.Equal(open, page.HasRunInput);
-        Assert.Equal(open ? Labels.WfRunSkipped(null) : Labels.WfRunQueued(null), page.Runs.NoticeText);
+        Assert.Equal(open ? Labels.WfRunSkipped(reason: null) : Labels.WfRunQueued(reason: null), page.Runs.NoticeText);
     }
 
     [Fact]
