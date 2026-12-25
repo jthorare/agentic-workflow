@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
@@ -24,8 +25,10 @@ internal sealed partial class SessionWrapCommand(IWrapCalls calls, IChildLaunche
     private static readonly TimeSpan _idPoll = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan _hangupGrace = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan _exitRetry = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan _awayRetry = TimeSpan.FromSeconds(5);
     private const int ExitAttempts = 3;
     private SessionId? _found;
+    private bool _unsupervised;   // the lease ran out and ended the agent: no Sindri was there for 30 minutes, so the exit report doesn't wait for one
     private Func<string, string?>? _resolved;
 
     internal async Task<int> Run(string[] args, CancellationToken cancellationToken)
@@ -230,14 +233,47 @@ internal sealed partial class SessionWrapCommand(IWrapCalls calls, IChildLaunche
 
     private async Task Exit(LaunchId launch, LaunchSecret proof, WrapExit ended, CancellationToken cancellationToken)
     {
-        for (var attempt = 1; attempt <= ExitAttempts; attempt++)
+        if (await Report(launch, proof, ended, cancellationToken).ConfigureAwait(false) || _unsupervised || extras?.Confined is true || await ServeAnswers(cancellationToken).ConfigureAwait(false))
         {
-            if ((await calls.Exit(launch, proof, ended, cancellationToken).ConfigureAwait(false)).IsSuccess || attempt == ExitAttempts)
+            return;   // reported, or a Sindri that answers refused it three times: the 120 s silence timer ends the session
+        }
+
+        // why (issue 6675): the agent finished while Sindri was stopped. The wrap stays, and with it the tmux session, so the next start finds the launch and gets the agent's own exit
+        // instead of calling it lost. No Sindri for the length of the lease: the wrap ends as before.
+        await Say(string.Create(CultureInfo.InvariantCulture, $"the agent ended with code {ended.ExitCode} and no Sindri answers: waiting up to {LaunchRules.Lease.TotalMinutes:0} minutes to report it to the next start")).ConfigureAwait(false);
+        await WriteEnd(launch, LaunchEndFile.Exited).ConfigureAwait(false);   // before the wait: the next Sindri types no card message into a session whose agent is gone
+        var from = clock.GetTimestamp();
+        while (clock.GetElapsedTime(from) < LaunchRules.Lease)
+        {
+            await Task.Delay(_awayRetry, clock, cancellationToken).ConfigureAwait(false);
+            if (extras?.Hangup is { IsCompleted: true })
             {
-                return;   // after the last try the 120 s silence timer ends the session
+                return;   // the session was ended from outside (its terminal closed, or a stop of all agents): nobody waits for this report
             }
 
-            await Task.Delay(_exitRetry, clock, cancellationToken).ConfigureAwait(false);
+            if (await ServeAnswers(cancellationToken).ConfigureAwait(false))
+            {
+                _ = await Report(launch, proof, ended, cancellationToken).ConfigureAwait(false);
+                return;
+            }
         }
+    }
+
+    private async Task<bool> Report(LaunchId launch, LaunchSecret proof, WrapExit ended, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; attempt <= ExitAttempts; attempt++)
+        {
+            if ((await calls.Exit(launch, proof, ended, cancellationToken).ConfigureAwait(false)).IsSuccess)
+            {
+                return true;
+            }
+
+            if (attempt < ExitAttempts)
+            {
+                await Task.Delay(_exitRetry, clock, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        return false;
     }
 }
