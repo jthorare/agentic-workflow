@@ -37,7 +37,7 @@ internal sealed partial class RunsViewModel
 
     private RunRowViewModel Placeholder(string runId)
     {
-        var row = new RunRowViewModel(new WorkflowRunRowView(runId, StartingRevision(runId) ?? Shown?.Revision ?? 0, "starting", "manual", _clock.GetUtcNow(), EndedAt: null, Error: null), _clock);
+        var row = new RunRowViewModel(new WorkflowRunRowView(runId, StartingRevision(runId) ?? Shown?.Revision ?? 0, "starting", "manual", _clock.GetUtcNow(), EndedAt: null, Error: null), _clock, Title);
         if (_didNotStart.Contains(runId))
         {
             row.MarkDidNotStart();

@@ -152,10 +152,10 @@ internal static partial class Labels
     /// <returns>The words.</returns>
     internal static string ShowAllInQueue(int count) => string.Create(CultureInfo.InvariantCulture, $"Show all {count} in Queue");
 
-    /// <summary>The announcement when the focused row clears on a refresh (§3.3): "ITM-… cleared".</summary>
-    /// <param name="id">The row's id.</param>
+    /// <summary>The announcement when the focused row clears on a refresh (§3.3, #3360): "&lt;title&gt; cleared".</summary>
+    /// <param name="title">The row's title (or its id when it has none).</param>
     /// <returns>The words.</returns>
-    internal static string Cleared(string id) => id + " cleared";
+    internal static string Cleared(string title) => title + " cleared";
 
     /// <summary>The decision sheet's title when the request has neither a title nor a question.</summary>
     internal const string DecisionHeadingFallback = "Decision";
@@ -165,9 +165,9 @@ internal static partial class Labels
 
     /// <summary>The two together, when "N new" and "cleared" come in one refresh: one sentence, spoken once.</summary>
     /// <param name="newRows">The pill's words.</param>
-    /// <param name="id">The cleared row's id.</param>
+    /// <param name="title">The cleared row's title (or its id when it has none).</param>
     /// <returns>The words.</returns>
-    internal static string NewAndCleared(string newRows, string id) => $"{newRows}, {Cleared(id)}";
+    internal static string NewAndCleared(string newRows, string title) => $"{newRows}, {Cleared(title)}";
 
     /// <summary>The pill over a panel while new rows are held (§8): "N new".</summary>
     /// <param name="count">How many rows are held.</param>

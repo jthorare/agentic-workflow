@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Aw.Sindri.Ui.ViewModels.Workflows;
 
@@ -50,6 +51,18 @@ internal sealed partial class WorkflowsPage
         if (sender is Control { DataContext: NodeRunViewModel node })
         {
             await node.EditStep(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    // Enter or Space on a focused run row opens that run, matching clicking its time button (#3360).
+    private async void OnRunRowKey(object? sender, KeyEventArgs e)
+    {
+        if (ReferenceEquals(e.Source, sender) && e.Key is Key.Enter or Key.Space && e.KeyModifiers == KeyModifiers.None && DataContext is WorkflowsPageViewModel page && sender is Control { DataContext: RunRowViewModel row })
+        {
+            e.Handled = true;
+            var open = page.OpenRun(row.Id, CancellationToken.None);
+            FocusLater(WorkflowsBack);
+            await open.ConfigureAwait(true);
         }
     }
 #pragma warning restore MA0155

@@ -104,7 +104,7 @@
               </Grid>
               <Border Classes="hairline" />
               <!-- The row under the card left the list: the card keeps its text and its controls go quiet until the user moves (J, K or a click). -->
-              <TextBlock x:Name="NeedsYouClearedLine" Classes="caption attention" Text="{Binding ClearedText}" IsVisible="{Binding IsCleared}" Margin="20,8"
+              <TextBlock x:Name="NeedsYouClearedLine" Classes="caption attention" Text="{Binding ClearedText}" TextWrapping="Wrap" IsVisible="{Binding IsCleared}" Margin="20,8"
                          AutomationProperties.LiveSetting="Polite" />
               <Border x:Name="NeedsYouWhy" Classes="card-section tinted">
                 <StackPanel Spacing="4">
