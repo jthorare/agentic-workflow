@@ -1,7 +1,5 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Launch;
-using Aw.Sindri.Core.Launch.Argv;
-using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
@@ -52,7 +50,7 @@ public sealed class LauncherStopEveryTests : IDisposable
         await host.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, Token);
 
         var stopping = launcher.StopEvery([], Token).AsTask();
-        await Task.Delay(TimeSpan.FromMilliseconds(200), Token);
+        await Task.Delay(TimeSpan.FromMilliseconds(200), TimeProvider.System, Token);
         var early = stopping.IsCompleted;
         host.Release.SetResult();   // the host's start finishes now
         _ = await launching.WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, Token);
