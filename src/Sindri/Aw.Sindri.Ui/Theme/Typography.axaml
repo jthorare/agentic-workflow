@@ -40,7 +40,7 @@
     <Setter Property="FontWeight" Value="{DynamicResource Type.Body.Weight}" />
     <Setter Property="LetterSpacing" Value="-0.13" />
   </Style>
-  <Style Selector="TextBlock.body-strong">
+  <Style Selector="TextBlock.body-strong, SelectableTextBlock.body-strong">
     <Setter Property="FontFamily" Value="{DynamicResource Font.Text}" />
     <Setter Property="FontSize" Value="{DynamicResource Type.BodyStrong.Size}" />
     <Setter Property="LineHeight" Value="{DynamicResource Type.BodyStrong.LineHeight}" />

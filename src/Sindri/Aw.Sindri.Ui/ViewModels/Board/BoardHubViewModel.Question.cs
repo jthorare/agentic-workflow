@@ -33,6 +33,11 @@ internal sealed partial class BoardHubViewModel
             if (!read.IsError)
             {
                 Offer(card, run, read.Value);
+                if (ReferenceEquals(card, SelectedCard))
+                {
+                    FollowDecision();   // a decision the card's buttons now answer gives way to the next one
+                }
+
                 return;
             }
 
