@@ -20,6 +20,15 @@ internal static class SindriApiReads
         return status.IsError && IsViewsBehind(status.Error) ? await api.Status(url, cancellationToken).ConfigureAwait(false) : status;
     }
 
+    /// <summary>
+    /// True when nothing answered the call: SND-UI-001 (not running) or SND-UI-002 (nothing at the endpoint, or not in time). The one gate for the words
+    /// "Sindri isn't answering" (#5259): a refusal that carries one of Sindri's own codes comes from a Sindri that answers.
+    /// </summary>
+    /// <param name="error">The error.</param>
+    /// <returns>True when Sindri did not answer.</returns>
+    internal static bool IsNotAnswering(Error error) =>
+        string.Equals(error.Code, SindriUiErrors.NotRunning.Code, StringComparison.Ordinal) || string.Equals(error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal);
+
     /// <summary>True for SND-API-011: the views have not reached the sequence the read asked for.</summary>
     /// <param name="error">The error.</param>
     /// <returns>True when the views are behind.</returns>

@@ -76,7 +76,7 @@ public sealed class GetWorkflowRunProgressTests
     private async Task<GetWorkflowRunResponse> Read()
     {
         _control.Wait(_agent);
-        var service = new GetWorkflowRunService(_runs, _workflows, _files, _control, clock: _clock);
+        var service = new GetWorkflowRunService(_runs, _workflows, _files, _control, sources: new RunReadSources(_clock));
         return (await service.Handle(new GetWorkflowRunRequest(_run), Token)).Value;
     }
 
