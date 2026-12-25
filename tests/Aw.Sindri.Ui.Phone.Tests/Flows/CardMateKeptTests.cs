@@ -98,6 +98,21 @@ public sealed class CardMateKeptTests : IDisposable
         Assert.Equal((3, _sindri.Sent[0], _sindri.Sent[0]), (_sindri.Sent.Count, _sindri.Sent[1], _sindri.Sent[2]));
     }
 
+    [Theory]
+    [InlineData("uncertain")]
+    [InlineData("dreamt")]
+    public async Task After_an_answer_that_proves_nothing_a_refusal_that_does_not_say_never_claims_that_nothing_was_sent(string outcome)
+    {
+        _sindri.On(SeatJson.Wake, SeatJson.Woke(outcome));
+        await Type();
+        _sindri.On(SeatJson.Wake, SeatJson.Refusal("SND-API-010"), HttpStatusCode.ServiceUnavailable);
+
+        await Send();
+
+        Assert.Equal((Typed, "Sindri refused this try, because Sindri is catching up. Try again in a moment. An earlier try may have arrived, so your text is still here. Sending it again never delivers it twice."), (_talk.Draft, _talk.Note));
+        Assert.Equal(_sindri.Sent[0], _sindri.Sent[1]);
+    }
+
     // why: Sindri looks a known id up first, so "not held" after a lost answer proves that the first try never arrived
     [Fact]
     public async Task After_a_lost_answer_a_refusal_that_says_not_held_frees_the_id()

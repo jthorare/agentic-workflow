@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text.Json;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
@@ -66,6 +68,36 @@ public sealed class CardMateAimTests : IDisposable
         Assert.Equal((_sindri.Sent[0], string.Empty), (_sindri.Sent[1], _talk.Draft));
     }
 
+    // why: Sindri looks a known id up before it compares the target, so "stale_target" on the same request proves that the first try never arrived
+    [Fact]
+    public async Task A_lost_reply_whose_agent_is_gone_is_settled_and_then_asks_before_it_goes_to_the_cards_agent()
+    {
+        await LoseReply();
+        _sindri.On(SeatJson.Reply, SeatJson.Refusal("SND-INPUT-001", "stale_target: where this reply goes has changed; nothing was sent (fix: read the card again)"), HttpStatusCode.BadRequest);
+        _sindri.On(SeatJson.Wake, SeatJson.Woke("started"));
+
+        await Send();
+        Assert.Equal((Typed, "Nothing was sent, because another agent or question took over on this card. Check your text and send it again."), (_talk.Draft, _talk.Note));
+        await Send();
+        Assert.Equal((Typed, CardLabels.TapAgain), (_talk.Draft, _talk.Note));
+        await Send();
+
+        Assert.Equal((string[])[SeatJson.Reply, SeatJson.Reply, SeatJson.Wake], Posts(), StringComparer.Ordinal);
+        Assert.DoesNotContain(ReplyId(), _sindri.Sent[2], StringComparison.Ordinal);
+        Assert.Empty(_talk.Draft);
+    }
+
+    [Fact]
+    public async Task A_reply_sent_again_that_Sindri_cannot_vouch_for_says_so()
+    {
+        await LoseReply();
+        _sindri.On(SeatJson.Reply, """{"replyId":"x","outcome":"uncertain"}""");
+
+        await Send();
+
+        Assert.Equal((Typed, CardLabels.Uncertain), (_talk.Draft, _talk.Note));
+    }
+
     [Fact]
     public async Task A_text_typed_for_a_live_agent_does_not_go_to_the_cards_agent_with_one_tap()
     {
@@ -128,6 +160,22 @@ public sealed class CardMateAimTests : IDisposable
         await Type();
 
         Assert.Equal((string.Empty, words), (_talk.Draft, _talk.Note));
+    }
+
+    // A reply to live agent t1 whose answer got lost; by the next read t1 is gone and the seat says wake.
+    private async Task LoseReply()
+    {
+        _sindri.On(SeatJson.Detail, SeatJson.Card(SeatJson.Terminal, SeatJson.Seat("reply", "working", "step")));
+        await Type();
+        Assert.Equal(CardLabels.NoAnswer, _talk.Note);
+        _sindri.On(SeatJson.Detail, SeatJson.Card(SeatJson.NoAgent, SeatJson.Seat(generation: 5)));
+        await _talk.Read();
+    }
+
+    private string ReplyId()
+    {
+        using var body = JsonDocument.Parse(_sindri.Sent[0]);
+        return body.RootElement.GetProperty("replyId").GetString()!;   // why: a missing id fails the assertion it is read for
     }
 
     private string[] Posts() => [.. _sindri.Calls.Where(static c => c.StartsWith("POST", StringComparison.Ordinal))];
