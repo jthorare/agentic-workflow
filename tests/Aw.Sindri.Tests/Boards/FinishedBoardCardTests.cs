@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.Boards;
 
@@ -33,9 +34,13 @@ public sealed class FinishedBoardCardTests
     {
         var h = await BoardCardsHarness.Start();
         using var human = h.Boards.Human();
+        // why: the events the writer records, without its wait per card; that wait folds the whole ledger again, too slow for 201 cards
         for (var i = 0; i < 201; i++)
         {
-            _ = await Finish(h, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"card {i}"));
+            var id = BoardCardId.From(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"crd_{i}"));
+            var added = new BoardCardAdded(id, BoardCardsHarness.Work, "Backlog", "card", IssueKey: null, PrimaryPr: null);
+            await h.Record(EventTypes.BoardCardAdded, added, "added:" + id.Value);
+            await h.Record(EventTypes.BoardCardMoved, new BoardCardMoved(id, "Done", Version: 2) { Archived = true }, "moved:" + id.Value);
         }
 
         var first = await Read(h, finished: null);
