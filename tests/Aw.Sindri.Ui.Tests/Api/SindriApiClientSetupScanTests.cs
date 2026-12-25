@@ -79,7 +79,7 @@ public sealed class SindriApiClientSetupScanTests
         var lines = await Collect(client.ScanRepos(_api, root: null, depth: null, Token));
 
         Assert.Equal(2, lines.Count);
-        Assert.True(lines[1].Value.End?.KnownFailed == true);
+        Assert.True(lines[1].Value.End?.KnownFailed);
     }
 
     [Fact]
