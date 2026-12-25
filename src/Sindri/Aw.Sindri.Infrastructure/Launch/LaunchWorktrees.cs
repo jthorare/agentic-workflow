@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Infrastructure.Workflow;
@@ -27,6 +28,9 @@ internal sealed class LaunchWorktrees(IWorktrees git, IWorktrees clove, Func<Can
 
     public async ValueTask<string> Strategy(CancellationToken cancellationToken) =>
         WorktreeSettings.UsesClove(await settings(cancellationToken).ConfigureAwait(false)) ? WorktreeSettings.Clove : WorktreeSettings.GitWorktree;
+
+    public async ValueTask<TimeSpan> KeepAfterRun(CancellationToken cancellationToken) =>
+        RecipeDuration.TryFrom((await settings(cancellationToken).ConfigureAwait(false))?.KeepAfterRun ?? string.Empty, out var wait) ? wait.Span : WorktreeSettings.DefaultKeepAfterRun;
 
     public async ValueTask<Result<WorktreeCheckout>> Ensure(WorktreeRequest request, CancellationToken cancellationToken) =>
         await (await Pick(cancellationToken).ConfigureAwait(false)).Create(request, cancellationToken).ConfigureAwait(false);
