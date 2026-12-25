@@ -63,6 +63,31 @@ public sealed class BoardRenameTests
         Assert.Equal(SindriErrors.InvalidInput.Code, renamed.Error.Code);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_triage_board_keeps_its_name_because_triage_finds_it_by_it()
+    {
+        var h = await BoardCardsHarness.Start();
+        Assert.True((await Rename(h, BoardCardsHarness.Work, "Triage")).IsSuccess);
+
+        var renamed = await Rename(h, BoardCardsHarness.Work, "Inbox");
+        var cased = await Rename(h, BoardCardsHarness.Work, "TRIAGE");
+
+        Assert.Equal(SindriErrors.InvalidInput.Code, renamed.Error.Code);
+        Assert.Contains("Triage", renamed.Error.Message, StringComparison.Ordinal);
+        Assert.Equal("TRIAGE", cased.Value.Board.Name);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Renames_without_the_columns_are_refused_and_the_name_is_not_changed()
+    {
+        var h = await BoardCardsHarness.Start();
+
+        var renamed = await Write(h, new SetBoardLayoutRequest(BoardCardsHarness.Work.Value, Renames: new Dictionary<string, string>(StringComparer.Ordinal) { ["In Progress"] = "Building" }, Name: "Platform"));
+
+        Assert.Equal(SindriErrors.InvalidInput.Code, renamed.Error.Code);
+        Assert.Equal("Work", (await Read(h, BoardCardsHarness.Work)).Name);
+    }
+
     [Fact(Timeout = 60_000), Trait("Lane", "integration")]
     public async Task Mcp_board_layout_update_renames_a_board_and_its_columns()
     {
@@ -81,14 +106,16 @@ public sealed class BoardRenameTests
         Assert.Contains(written.GetProperty("columns").EnumerateArray(), static c => c.GetString()!.Contains("Building", StringComparison.Ordinal));
     }
 
-    private static async Task<Result<BoardSettingsResponse>> Rename(BoardCardsHarness h, BoardId board, string name)
+    private static Task<Result<BoardSettingsResponse>> Rename(BoardCardsHarness h, BoardId board, string name) => Write(h, new SetBoardLayoutRequest(board.Value, Name: name));
+
+    private static async Task<Result<BoardSettingsResponse>> Write(BoardCardsHarness h, SetBoardLayoutRequest request)
     {
         var bindings = new BoardBindings(h.Boards.Views.Views, h.Boards.Slice.Store, h.Boards.Slice.Held, h.Boards.Slice.Events, h.Progress(), workflows: null!, h.Boards.Slice.Clock);
         Result<BoardSettingsResponse> renamed;
         using (h.Boards.Human())
         {
             var layout = new SetBoardLayoutService(bindings, new PassThroughScrubber(), h.Boards.Slice.Callers, h.Boards.Slice.Clock);
-            renamed = await layout.Handle(new SetBoardLayoutRequest(board.Value, Name: name), Token);
+            renamed = await layout.Handle(request, Token);
         }
 
         await h.Boards.CatchUp();

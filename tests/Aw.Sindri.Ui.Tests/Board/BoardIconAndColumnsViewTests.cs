@@ -119,6 +119,34 @@ public sealed class BoardIconAndColumnsViewTests
     }, BoardSamples.Typical);
 
     [Fact]
+    public Task Saving_columns_keeps_a_board_name_typed_and_not_saved() => OnBoard(async (window, hub) =>
+    {
+        await hub.OpenSettingsAsync(Token);
+        hub.DraftName = "Platform";
+        hub.EditableColumns.Single(static c => string.Equals(c.Name, "In Progress", StringComparison.Ordinal)).Name = "Building";
+
+        await hub.SaveColumnsAsync(Token);
+        Settle(window);
+
+        Assert.Equal(("Platform", "Engineering"), (hub.DraftName, hub.BoardName));
+    }, BoardSamples.Typical);
+
+    [Fact]
+    public Task A_refused_rename_says_why_under_the_name() => OnBoard(async (window, hub) =>
+    {
+        await hub.OpenSettingsAsync(Token);
+        _server.BoardWriteError = new Error("SND-CLI-003", ErrorKind.Invalid, "Linear triage finds this board by its name, so it stays Triage");
+        hub.DraftName = "Inbox";
+
+        await hub.SaveNameAsync(Token);
+        Settle(window);
+
+        var said = window.GetVisualDescendants().OfType<TextBlock>().Single(static t => string.Equals(t.Name, "SettingsNameErrorText", StringComparison.Ordinal));
+        Assert.Contains("so it stays Triage", said.Text, StringComparison.Ordinal);
+        Assert.True(said.IsEffectivelyVisible);
+    }, BoardSamples.Typical);
+
+    [Fact]
     public Task Editing_columns_in_settings_persists_renames_and_keeps_workflow_badge() => OnBoard(async (window, hub) =>
     {
         await hub.OpenSettingsAsync(Token);

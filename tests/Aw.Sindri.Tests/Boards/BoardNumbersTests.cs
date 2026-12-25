@@ -97,6 +97,27 @@ public sealed class BoardNumbersTests
     }
 
     [Fact]
+    public async Task A_renamed_column_keeps_its_finished_and_moved_back_cards_counted()
+    {
+        var w = await Week.Start();
+        await w.Add(1);
+        await w.Move(1, Done);
+        await w.Merged(1);
+        await w.Add(2);
+        await w.Move(2, "In Review");
+        using (w.Human())
+        {
+            await w.Move(2, "To Do");
+        }
+
+        await w.Rename((Done, "Shipped"), ("In Review", "QA"));
+
+        var numbers = (await w.Read()).Numbers;
+
+        Assert.Equal((1, 1), (numbers.Finished, numbers.Rescues.MovedBack));
+    }
+
+    [Fact]
     public async Task What_the_control_plane_does_itself_is_no_rescue()
     {
         var w = await Week.Start();
@@ -435,6 +456,14 @@ public sealed class BoardNumbersTests
         }
 
         public Task Move(int card, string column) => Record(EventTypes.BoardCardMoved, new BoardCardMoved(Card(card), column, 3));
+
+        public async Task Rename(params (string From, string To)[] changes)
+        {
+            var renames = changes.ToDictionary(static c => c.From, static c => c.To, StringComparer.Ordinal);
+            string[] columns = [.. DefaultBoard.Columns.Select(c => renames.GetValueOrDefault(c, c))];
+            await Record(EventTypes.BoardLayoutUpdated, new BoardLayoutUpdated(BoardCardsHarness.Work, Columns: columns, Renames: renames));
+            await _h.Boards.CatchUp();
+        }
 
         public Task Archive(int card, string column) => Record(EventTypes.BoardCardMoved, new BoardCardMoved(Card(card), column, 4) { Archived = true });
 
