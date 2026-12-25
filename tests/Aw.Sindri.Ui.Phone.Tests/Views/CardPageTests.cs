@@ -157,22 +157,7 @@ public sealed class CardPageTests : IDisposable
 
             await ReleaseWith(talk, typedNow: "Something else");
 
-            foreach (var label in (string[])["Copy it", "Dismiss"])
-            {
-                var button = Button(window, label);
-                Assert.True(button.Bounds.Height >= 44);
-                var at = button.TranslatePoint(default, window)!.Value;
-                Assert.InRange(at.X, 0, width - button.Bounds.Width);
-            }
-
-            Assert.Contains(Typed, Shown<TextBlock>(window).Select(static t => t.Text), StringComparer.Ordinal);
-            Button(window, "Copy it").RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
-            Dispatcher.UIThread.RunJobs();
-            var copied = Button(window, "Copied");
-            Tap(Button(window, "Dismiss"));
-            Dispatcher.UIThread.RunJobs();
-            Assert.False(copied.IsEffectivelyVisible);
-            Assert.DoesNotContain(Typed, Shown<TextBlock>(window).Select(static t => t.Text), StringComparer.Ordinal);
+            CopiesAndDismisses(window, width, Typed);
             window.Close();
         }
         finally
@@ -180,6 +165,25 @@ public sealed class CardPageTests : IDisposable
             PhoneTextScale.Apply(resources, 1);
         }
     });
+
+    private static void CopiesAndDismisses(Window window, double width, string typed)
+    {
+        foreach (var label in (string[])["Copy it", "Dismiss"])
+        {
+            var button = Button(window, label);
+            Assert.True(button.Bounds.Height >= 44);
+            var at = button.TranslatePoint(default, window)!.Value;
+            Assert.InRange(at.X, 0, width - button.Bounds.Width);
+        }
+
+        Assert.Contains(typed, Shown<TextBlock>(window).Select(static t => t.Text), StringComparer.Ordinal);
+        Button(window, "Copy it").RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        var copied = Button(window, "Copied");
+        Tap(Button(window, "Dismiss"));
+        Assert.False(copied.IsEffectivelyVisible);
+        Assert.DoesNotContain(typed, Shown<TextBlock>(window).Select(static t => t.Text), StringComparer.Ordinal);
+    }
 
     // The waiting reply turns uncertain, and a person releases it while another text stands in the box.
     private async Task ReleaseWith(CardTalk talk, string typedNow)
