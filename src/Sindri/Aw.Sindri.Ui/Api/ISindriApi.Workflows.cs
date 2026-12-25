@@ -95,9 +95,10 @@ internal partial interface ISindriApi
     /// <param name="api">The base URL.</param>
     /// <param name="slug">The workflow.</param>
     /// <param name="revision">The saved revision to run.</param>
+    /// <param name="payloadJson">The payload as one JSON object, or null for none.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>What the trigger became, SND-GRAPH-105 for a workflow that is off, SND-GRAPH-008 for an unknown revision, SND-GRAPH-002 for one that fails the activation checks, or SND-UI-002/003.</returns>
-    public Task<Result<WorkflowRunStarted>> StartWorkflowRevisionRun(Uri api, string slug, int revision, CancellationToken cancellationToken);
+    public Task<Result<WorkflowRunStarted>> StartWorkflowRevisionRun(Uri api, string slug, int revision, string? payloadJson, CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/workflow-runs/{run}/cancel: asks a run in flight to stop. Sent once.</summary>
     /// <param name="api">The base URL.</param>
