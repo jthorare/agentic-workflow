@@ -535,7 +535,8 @@ public sealed class QueueFramesTests : IDisposable
         var (window, shell) = await Connected(s => !s.Queue.IsLoading);
         shell.GoTo(PageId.Work);
         Settle(window);
-        Assert.Equal((true, "SND-API-011"), (Visible(window, "QueueProblem"), Named<TextBlock>(window, "QueueProblemCode").Text));
+        Assert.Equal((true, true), (Visible(window, "QueueProblem"), Visible(window, "QueueProblemRetry")));
+        Assert.DoesNotContain("SND-API-011", Named<TextBlock>(window, "QueueProblemText").Text, StringComparison.Ordinal);
         Assert.False(Visible(window, "QueueSkeleton"));
 
         _server.QueueView = RouteAnswer.SpecShaped("queue", "fixture");

@@ -208,4 +208,9 @@ internal static partial class Labels
     /// <param name="age">The age as the rows show it ("2h 56m").</param>
     /// <returns>"Running for 2h 56m".</returns>
     internal static string StatusFor(string state, string age) => state + " for " + age;
+
+    /// <summary>The Queue page when its first read failed: plain words with no raw code.</summary>
+    /// <param name="detail">The served failure message.</param>
+    /// <returns>The sentence.</returns>
+    internal static string QueueFailed(string detail) => string.IsNullOrWhiteSpace(detail) ? "Couldn't load the queue." : "Couldn't load the queue. " + Capitalised(detail);
 }
