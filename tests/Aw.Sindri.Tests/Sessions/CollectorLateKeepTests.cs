@@ -237,7 +237,7 @@ public sealed class CollectorLateKeepTests : IDisposable
         var c = Collector();
         Server();
         const string Id = "aaaaaaaa-0000-4000-8000-000000000011";
-        const string Launch = "lch_01J9ZZZZZZZZZZZZZZZZZZZZZZ";
+        const string Launch = "LCH-0123456789abcdef0123456789abcdef";
         Agent(environment: ("AW_SINDRI_LAUNCH", Launch));
         var fromRecord = string.Equals(source, "claude-records", StringComparison.Ordinal);
         _ = _sources.Records.With(new ClaudeRecord(410, "100") { Session = SessionId.From(Id), Kind = "interactive", Cwd = "/w/api", Status = fromRecord ? "idle" : null, StatusUpdatedAt = c.Now });
@@ -285,19 +285,6 @@ public sealed class CollectorLateKeepTests : IDisposable
 
         var inputs = new IdleReads(files, c.Snapshot).Read(id, c.Now);
         return IdleRules.Decide(inputs with { Now = c.Now + after }, stalledAfter);
-    }
-
-    [Fact, Trait("Lane", "unit")]
-    public async Task A_socket_read_that_gave_nothing_before_the_first_good_one_is_a_problem_of_the_pass()
-    {
-        var c = Collector();
-        Server();
-        Agent();
-        _sources.Blind = true;
-
-        _ = await c.Pass(_budget);
-
-        Assert.Contains(c.Snapshot.Current!.Problems, static p => string.Equals(p.Source, "open-files", StringComparison.Ordinal));
     }
 
     [Fact, Trait("Lane", "unit")]

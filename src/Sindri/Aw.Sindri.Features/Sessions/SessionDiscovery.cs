@@ -96,8 +96,17 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
         var detected = candidates.Select(c => c with { Host = SessionHosts.Detect(sources, byPid, c) }).ToList();   // read now: Settle counts what this pass read
         var ownLaunches = OwnLaunches();
         pass.Settle();
+        detected = [.. detected.Select(c => WithoutOldState(c, pass.Recalled("claude-records"), pass.Recalled("fleet-states")))];
         return new Discovered([.. detected.Where(c => SessionScopeRules.Lists(settings.Scope, c.Host, c.Environment, settings.OwnTmuxDirectory, ownLaunches))], problems, Good: true) { Unknown = unknown };
     }
+
+    // why: a state that was not read again is not a read one (the idle sweep nudges and ends a session on it). The session's facts stay; its state is what it
+    // would be without the source: the other source's, or the transcript estimate.
+    private static Candidate WithoutOldState(Candidate candidate, bool oldRecords, bool oldHooks) => candidate with
+    {
+        Record = oldRecords && candidate.Record is { } record ? record with { Status = null } : candidate.Record,
+        Hook = oldHooks ? null : candidate.Hook,
+    };
 
     /// <summary>This home's launch records, read once per pass and only under scope 'own'.</summary>
     private IReadOnlySet<LaunchId> OwnLaunches() => settings.Scope == SessionScope.All ? new HashSet<LaunchId>() : hosts.OwnLaunches();

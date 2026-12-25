@@ -18,6 +18,7 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, Dictionary<
     private readonly HashSet<string> _failed = new(StringComparer.Ordinal);
     private readonly HashSet<string> _late = new(StringComparer.Ordinal);
     private readonly HashSet<string> _answered = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _recalled = new(StringComparer.Ordinal);
 
     /// <summary>What the sources answered in earlier passes.</summary>
     internal LastAnswers Answers { get; init; } = new();
@@ -109,8 +110,12 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, Dictionary<
         }
 
         Note(name, outcome == SourceOutcome.Done ? SourceOutcome.Failed : outcome);   // an answer that is an error is a failed read, not a late one
+        _ = _recalled.Add(name);
         return Answers.Find<IReadOnlyList<T>>(name, pid: null) ?? [];
     }
+
+    /// <summary>Whether this pass's <see cref="List"/> of the source is not this pass's answer: late or failed, so what it holds was read earlier.</summary>
+    internal bool Recalled(string name) => _recalled.Contains(name);
 
     /// <summary>A read for one process. <paramref name="allowance"/> names a part of the pass budget of its own, so that the same source's other reads can't use it up.</summary>
     internal T Value<T>(string name, int pid, Func<CancellationToken, T> read, T fallback, string? allowance = null)

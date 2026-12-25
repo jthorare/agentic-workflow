@@ -41,7 +41,7 @@ public sealed class TmuxServerSwapTests : IDisposable
 
         Assert.Equal(SindriErrors.AgentPaneGone.Code, other.Match(static _ => string.Empty, static error => error.Code));
         Assert.True(same.IsSuccess);
-        await same.Value!.DisposeAsync();
+        await same.Value.DisposeAsync();
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed class TmuxServerSwapTests : IDisposable
     {
         _first = StartServer();
         var opened = await Source(_first).Open(Ref, size: null, Token);
-        await using var pane = opened.Value!;
+        await using var pane = opened.Value;
 
         File.Delete(_tmux.Run("display-message", "-p", "#{socket_path}")!.Trim());
         _ = StartServer();
@@ -74,7 +74,7 @@ public sealed class TmuxServerSwapTests : IDisposable
     {
         _first = StartServer();
         using var source = Source(_first, clients: 32);
-        await using var pane = (await source.Open(Ref, size: null, Token)).Value!;
+        await using var pane = (await source.Open(Ref, size: null, Token)).Value;
         Assert.True(await TmuxTerminalPaneSource.ControlReady(pane));
 
         Swap();
@@ -89,7 +89,7 @@ public sealed class TmuxServerSwapTests : IDisposable
     {
         _first = StartServer();
         using var source = Source(_first, clients: 32);
-        await using var pane = (await source.Open(Ref, size: null, Token)).Value!;
+        await using var pane = (await source.Open(Ref, size: null, Token)).Value;
         Assert.True(await TmuxTerminalPaneSource.ControlReady(pane));
 
         Swap();
@@ -118,7 +118,7 @@ public sealed class TmuxServerSwapTests : IDisposable
         _first = StartServer();
         var time = new FakeTimeProvider();
         using var source = Source(_first, clients: 32, time);
-        await using var pane = (await source.Open(Ref, size: null, Token)).Value!;
+        await using var pane = (await source.Open(Ref, size: null, Token)).Value;
         Assert.True(await TmuxTerminalPaneSource.ControlReady(pane));
         var client = int.Parse(_tmux.Run("list-clients", "-F", "#{client_pid}")!.Trim(), CultureInfo.InvariantCulture);
 
