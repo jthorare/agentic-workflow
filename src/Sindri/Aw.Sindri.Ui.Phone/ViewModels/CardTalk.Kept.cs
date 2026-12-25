@@ -8,6 +8,9 @@ internal sealed partial class CardTalk
     /// <summary>Gets the released texts while the box holds another one, or null.</summary>
     public string? Kept => _kept.Count == 0 ? null : string.Join("\n\n", _kept);
 
+    /// <summary>Gets the heading over them.</summary>
+    public string KeptHead { get; private set => Set(ref field, value); } = CardLabels.Earlier;
+
     /// <summary>Gets the words of the button that copies them.</summary>
     public string CopyLabel { get; private set => Set(ref field, value); } = CardLabels.Copy;
 

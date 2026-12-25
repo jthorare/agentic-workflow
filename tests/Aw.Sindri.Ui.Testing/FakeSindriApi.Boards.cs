@@ -369,6 +369,14 @@ internal sealed partial class FakeSindriApi
     public Task<Result<CardReplyResult>> ReleaseCardReply(Uri api, string card, CardReplyReleaseBody body, CancellationToken cancellationToken) =>
         Task.FromResult<Result<CardReplyResult>>(new CardReplyResult(body.ReplyId, "released"));
 
+    internal List<string> TakenBack { get; } = [];
+
+    public Task<Result<CardWakeCancelResult>> CancelCardWake(Uri api, CardWakeCancelBody body, CancellationToken cancellationToken)
+    {
+        TakenBack.Add(body.RequestId);
+        return Task.FromResult<Result<CardWakeCancelResult>>(new CardWakeCancelResult(body.RequestId, "cancelled"));
+    }
+
     public Task<Result<BoardCardChangedResult>> MoveBoardCard(Uri api, string card, string column, long? version, CancellationToken cancellationToken)
     {
         var call = $"move-card {card}|{column}";

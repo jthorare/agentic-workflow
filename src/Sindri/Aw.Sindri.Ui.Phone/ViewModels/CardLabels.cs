@@ -50,6 +50,26 @@ internal static class CardLabels
 
     internal const string TapAgain = "Not sent yet. Another agent works on this card now. Tap Send again to send your text to it.";
 
+    internal const string TookBack = "Taken back. It was not sent.";
+
+    internal const string OnItsWay = "Not taken back, because it is already on its way to the agent.";
+
+    internal const string TakeBackNoAnswer = "The computer didn't answer, so this phone doesn't know yet whether it was taken back.";
+
+    internal const string StillWaits = "Not taken back. It still waits.";
+
+    internal const string CanWait = "No agent is running. Your message waits until the agent takes it.";
+
+    internal const string FromComputer = "From the computer";
+
+    internal const string Earlier = "Your earlier reply";
+
+    internal const string EarlierShortened = "Your earlier reply, shortened";
+
+    internal const string Foreign = "A reply you took back";
+
+    internal const string ForeignShortened = "A reply you took back, shortened";
+
     /// <summary>Where a reply goes, or why none can be sent.</summary>
     /// <param name="state">What Sindri says, or null before the first read.</param>
     /// <param name="typed">Whether the box shows.</param>

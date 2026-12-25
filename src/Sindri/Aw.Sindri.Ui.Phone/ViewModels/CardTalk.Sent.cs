@@ -176,7 +176,7 @@ internal sealed partial class CardTalk
     }
 
     private CardWaitingLine Line(CardReplyWaitingView waiting) =>
-        new(waiting.ReplyId, CardLabels.Waits(BoardText.Clean(waiting.Note)), _queued.TryGetValue(waiting.ReplyId, out var text) ? FirstLine(text) : null);
+        new(waiting.ReplyId, CardLabels.Waits(BoardText.Clean(waiting.Note)), _queued.TryGetValue(waiting.ReplyId, out var text) ? FirstLine(text) : null, From: null, new PhoneCommand(static () => { }));
 
     private static string FirstLine(string text) => BoardText.Clean(text.Trim().Split('\n')[0]);
 
