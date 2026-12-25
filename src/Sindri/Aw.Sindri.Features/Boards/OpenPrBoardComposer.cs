@@ -28,16 +28,7 @@ internal sealed class OpenPrBoardComposer(
     /// <param name="board">The board.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>The board, null when no board has that id, or the error of a read.</returns>
-    public async ValueTask<Result<ComposedBoard?>> Compose(BoardId board, CancellationToken cancellationToken)
-    {
-        var row = await views.Get<BoardRow>(ViewNames.Boards, board.Value, cancellationToken).ConfigureAwait(false);
-        if (row.IsError || row.Value is not { Archived: false })
-        {
-            return row.IsError ? row.Error : Results.Success<ComposedBoard?>(value: null);
-        }
-
-        return await Compose(row.Value, cancellationToken).ConfigureAwait(false);
-    }
+    public ValueTask<Result<ComposedBoard?>> Compose(BoardId board, CancellationToken cancellationToken) => Stored(board, only: null, cancellationToken);
 
     /// <summary>Composes a board from its row: the one the views hold, or a default board recorded a moment ago that they don't hold yet.</summary>
     /// <param name="board">The board's row.</param>
@@ -54,7 +45,10 @@ internal sealed class OpenPrBoardComposer(
     /// <param name="card">The card.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>The board with that card alone (none when the board doesn't show it), null when no board has that id, or the error of a read.</returns>
-    public async ValueTask<Result<ComposedBoard?>> Compose(BoardId board, BoardCardId card, CancellationToken cancellationToken)
+    public ValueTask<Result<ComposedBoard?>> Compose(BoardId board, BoardCardId card, CancellationToken cancellationToken) => Stored(board, card, cancellationToken);
+
+    // the board the views hold under that id: null when there is none or it is archived
+    private async ValueTask<Result<ComposedBoard?>> Stored(BoardId board, BoardCardId? only, CancellationToken cancellationToken)
     {
         var row = await views.Get<BoardRow>(ViewNames.Boards, board.Value, cancellationToken).ConfigureAwait(false);
         if (row.IsError || row.Value is not { Archived: false })
@@ -62,7 +56,7 @@ internal sealed class OpenPrBoardComposer(
             return row.IsError ? row.Error : Results.Success<ComposedBoard?>(value: null);
         }
 
-        return await Compose(row.Value, card, cancellationToken).ConfigureAwait(false);
+        return await Compose(row.Value, only, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<ComposedBoard?>> Compose(BoardRow board, BoardCardId? only, CancellationToken cancellationToken)

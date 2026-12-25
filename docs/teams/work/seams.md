@@ -36,7 +36,7 @@ The server takes the first row that fits:
 | 4 | `recovery.state` is `reconnecting` or `continuing` | `Running` | active |
 | 5 | the seat is `working` or `starting`, by a step | `Running` | active |
 | 6 | the seat is `working` or `starting`, by the card's Mate | `Mate` | active |
-| 7 | a run waits on something outside, such as checks | `Waiting` | quiet |
+| 7 | a run waits on something outside, such as checks, or is queued behind another run | `Waiting` | quiet |
 | 8 | the card is in the last column and shipped | `Shipped` | ok |
 | 9 | the card is in the last column | `Merged` when its pull request merged, else `Done` | quiet |
 | 10 | the last run failed, or `recovery.state` is `failed` | `Stopped` | failed |

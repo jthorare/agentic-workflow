@@ -41,8 +41,8 @@ public static class CardStatusRules
 
     private static BoardCardRunSummary? Live(BoardCardRunSummary? run) => run is not null && RunWords.IsActive(run.Status) ? run : null;
 
-    // queued or running, at a step that does something
-    private static bool Works([NotNullWhen(true)] BoardCardRunSummary? live) => live is { Parked: false } && !Is(live, WorkflowRunStatus.Waiting);
+    // running, at a step that does something; a queued run has not started
+    private static bool Works([NotNullWhen(true)] BoardCardRunSummary? live) => live is { Parked: false } && Is(live, WorkflowRunStatus.Running);
 
     private static DateTimeOffset? Began(BoardCardRunSummary live) =>
         live.CurrentStepStartedAt ?? (live.StartedAt == default ? null : live.StartedAt);
@@ -57,7 +57,7 @@ public static class CardStatusRules
 
     private static CardStatus Waiting(BoardCardRunSummary live)
     {
-        var at = At(CardStatusWord.Waiting, CardStatusTone.Quiet, "Waiting", live, Began(live));
+        var at = At(CardStatusWord.Waiting, CardStatusTone.Quiet, "Waiting", live, Is(live, WorkflowRunStatus.Queued) ? null : Began(live));
         return at.Stage is { } stage ? at with { Line = Line($"Waiting · {stage}") } : at;
     }
 
@@ -85,7 +85,7 @@ public static class CardStatusRules
     // why: the step says more on the card than the question, which the panel shows in full; with no step, the question is the line
     private static CardStatus NeedsYou(CardFacts facts, BoardCardRunSummary? live)
     {
-        var since = Asks(live) ? Began(live) : facts.AskingSince;
+        var since = facts.AskingSince ?? (Asks(live) ? Began(live) : null);
         var at = At(CardStatusWord.NeedsYou, CardStatusTone.Waiting, "Needs you", live, since) with { NeedsYou = true };
         if (StepOf(at) is { } of)
         {
