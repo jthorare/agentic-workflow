@@ -44,6 +44,7 @@ public sealed class BoardReadCostTests
         var read = await reading.Read(_board, h.Boards.Slice.Callers.Current!, Token);   // why: the human scope above sets the caller
 
         Assert.True(read.IsSuccess, read.IsError ? read.Error.ToString() : null);
+        Assert.NotNull(read.Value);
         Assert.Equal(Finished, read.Value.Cards.Count(static c => c.Status?.Word == CardStatusWord.Merged));
         Assert.Equal((1, Finished), (pulls.Reads, pulls.Asked.Count));
     }
