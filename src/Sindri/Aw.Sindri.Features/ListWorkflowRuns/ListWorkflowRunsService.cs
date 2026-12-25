@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Failures;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.RunReads;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.ListWorkflowRuns;
@@ -53,17 +54,33 @@ internal sealed class ListWorkflowRunsService(IWorkflowStore workflows, IWorkflo
         }
 
         var rows = found.Value.Take(limit).ToList();
-        var titles = await Titles(record.Id, rows, cancellationToken).ConfigureAwait(false);
+        var page = await Page(record.Id, rows, cancellationToken).ConfigureAwait(false);
+        if (page.IsError)
+        {
+            return page.Error;
+        }
+
+        var more = found.Value.Count > limit;
+        return new ListWorkflowRunsResponse(record.Slug, page.Value, more, Next: more ? page.Value[^1].Id : null);
+    }
+
+    private async ValueTask<Result<List<WorkflowRunSummary>>> Page(WorkflowId workflow, List<WorkflowRun> rows, CancellationToken cancellationToken)
+    {
+        var titles = await Titles(workflow, rows, cancellationToken).ConfigureAwait(false);
         var waiting = await QuestionAsks.Waiting(asks, runs, rows, cancellationToken).ConfigureAwait(false);
         if (waiting.IsError)
         {
             return waiting.Error;
         }
 
+        var undone = await UndoneRuns.Of(workflows, runs, [], rows, cancellationToken).ConfigureAwait(false);
+        if (undone.IsError)
+        {
+            return undone.Error;
+        }
+
         var subjects = await Subjects(rows, cancellationToken).ConfigureAwait(false);
-        List<WorkflowRunSummary> page = [.. rows.Select(r => new WorkflowRunSummary(r.Id, r.Revision, RunWords.Of(waiting.Value.Contains(r.Id) ? WorkflowRunStatus.Waiting : r.Status), RunWords.TriggerWord(r.Trigger), r.StartedAt, r.EndedAt, r.Error, Sentence(r, titles)) { Seconds = RunWords.Seconds(r.StartedAt, r.EndedAt), Result = RunWords.Result(r), Subject = subjects[r.Id] })];
-        var more = found.Value.Count > limit;
-        return new ListWorkflowRunsResponse(record.Slug, page, more, Next: more ? page[^1].Id : null);
+        return rows.Select(r => new WorkflowRunSummary(r.Id, r.Revision, RunWords.Of(waiting.Value.Contains(r.Id) ? WorkflowRunStatus.Waiting : r.Status), RunWords.TriggerWord(r.Trigger), r.StartedAt, r.EndedAt, r.Error, Sentence(r, titles)) { Seconds = RunWords.Seconds(r.StartedAt, r.EndedAt), Result = RunWords.Result(r), Outcome = undone.Value.GetValueOrDefault(r.Id), Subject = subjects[r.Id] }).ToList();
     }
 
     // The card each run of the page is about (issue 6443).

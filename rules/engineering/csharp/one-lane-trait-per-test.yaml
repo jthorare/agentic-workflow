@@ -13,7 +13,7 @@ checks:
     status: active
     note: "reads each test's lane from the CTRF report, so a test with no lane is caught only in an unfiltered run"
 gap: partial
-gapNote: "LANE-TEST-002 reads lanes from the CTRF report: several or unknown Lane traits fail in any run, a test with none only in the unfiltered run CI makes. The planned assembly scan (csharp-testing.md) closes the rest."
+gapNote: "LANE-TEST-002 reads lanes from the CTRF report: several or unknown Lane traits fail in any run, a test with none only in the unfiltered run CI makes. scripts/ci/check-test-lanes.sh names a test with none from the built test programs, before CI's test step. Nothing checks it on a branch run or before a push."
 source:
   type: import
   ref: ".agents/rules/csharp-testing.md"
