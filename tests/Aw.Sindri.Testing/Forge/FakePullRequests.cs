@@ -78,6 +78,9 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     /// <summary>Gets or sets the login <see cref="Self"/> answers.</summary>
     public string SelfLogin { get; set; } = "sindri";
 
+    /// <summary>Runs before <see cref="SubmitReview"/> answers, so a test can hold one send while a second one starts.</summary>
+    public Func<CancellationToken, Task>? BeforeSubmitReview { get; set; }
+
     /// <summary>Gets or sets a task <see cref="Self"/> awaits first (a test makes the forge hang with it).</summary>
     public Func<CancellationToken, Task>? BeforeSelf { get; set; }
 
@@ -498,11 +501,16 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     }
 
     /// <inheritdoc />
-    public ValueTask<Result<PullReviewOutcome>> SubmitReview(PullReview review, CancellationToken cancellationToken)
+    public async ValueTask<Result<PullReviewOutcome>> SubmitReview(PullReview review, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(review);
         Calls.Add("SubmitReview");
-        return Done(Locate(review.Link).Map(p =>
+        if (BeforeSubmitReview is { } wait)
+        {
+            await wait(cancellationToken).ConfigureAwait(false);
+        }
+
+        return await Done(Locate(review.Link).Map(p =>
         {
             if (p.Reviews.ContainsKey(review.Marker))
             {
@@ -523,7 +531,7 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
             var key = string.Create(CultureInfo.InvariantCulture, $"review-{p.Reviews.Count}");
             p.Threads.Add(new PullThread(key, PullCommentKind.Review, "sindri", "MEMBER", IsBot: false, Resolved: false, Outdated: false, Path: null, review.Body, [review.Marker], new DateTimeOffset(2026, 10, 1, 9, 0, 0, TimeSpan.Zero).AddMinutes(p.Threads.Count), Line: null, EditedAt: null, $"{p.Link}#{key}"));
             return PullReviewOutcome.Posted;
-        }));
+        })).ConfigureAwait(false);
     }
 
     // why: the same sets the forge's check summary uses (GitHubForge.Summarise); Sindri's testing project can't reference the forge package, so they are repeated here.

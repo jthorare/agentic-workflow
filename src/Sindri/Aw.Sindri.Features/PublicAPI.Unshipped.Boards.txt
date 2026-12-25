@@ -111,3 +111,57 @@ Aw.Sindri.Features.Boards.MergeCardRequest.Deconstruct(out string! Head, out Aw.
 Aw.Sindri.Features.Boards.MergeCardRequest.MergeCardRequest(string! Head, Aw.Sindri.Core.Ids.MergeRequestId RequestId, string? Card = null, string? Pull = null, Aw.Sindri.Core.Boards.MergeGesture How = Aw.Sindri.Core.Boards.MergeGesture.Press) -> void
 Aw.Sindri.Features.Boards.MergeCardRequest.How.get -> Aw.Sindri.Core.Boards.MergeGesture
 Aw.Sindri.Features.Boards.MergeCardRequest.How.init -> void
+Aw.Sindri.Features.SendReview.SendReviewComment
+Aw.Sindri.Features.SendReview.SendReviewComment.<Clone>$() -> Aw.Sindri.Features.SendReview.SendReviewComment!
+Aw.Sindri.Features.SendReview.SendReviewComment.Deconstruct(out string! Path, out int Line, out string! Body) -> void
+Aw.Sindri.Features.SendReview.SendReviewComment.Equals(Aw.Sindri.Features.SendReview.SendReviewComment? other) -> bool
+Aw.Sindri.Features.SendReview.SendReviewComment.SendReviewComment(string! Path, int Line, string! Body) -> void
+Aw.Sindri.Features.SendReview.SendReviewComment.Path.get -> string!
+Aw.Sindri.Features.SendReview.SendReviewComment.Path.init -> void
+Aw.Sindri.Features.SendReview.SendReviewComment.Line.get -> int
+Aw.Sindri.Features.SendReview.SendReviewComment.Line.init -> void
+Aw.Sindri.Features.SendReview.SendReviewComment.Body.get -> string!
+Aw.Sindri.Features.SendReview.SendReviewComment.Body.init -> void
+override Aw.Sindri.Features.SendReview.SendReviewComment.Equals(object? obj) -> bool
+override Aw.Sindri.Features.SendReview.SendReviewComment.GetHashCode() -> int
+override Aw.Sindri.Features.SendReview.SendReviewComment.ToString() -> string!
+static Aw.Sindri.Features.SendReview.SendReviewComment.operator !=(Aw.Sindri.Features.SendReview.SendReviewComment? left, Aw.Sindri.Features.SendReview.SendReviewComment? right) -> bool
+static Aw.Sindri.Features.SendReview.SendReviewComment.operator ==(Aw.Sindri.Features.SendReview.SendReviewComment? left, Aw.Sindri.Features.SendReview.SendReviewComment? right) -> bool
+Aw.Sindri.Features.SendReview.SendReviewRequest
+Aw.Sindri.Features.SendReview.SendReviewRequest.<Clone>$() -> Aw.Sindri.Features.SendReview.SendReviewRequest!
+Aw.Sindri.Features.SendReview.SendReviewRequest.Deconstruct(out string! Owner, out string! Repo, out int Number, out string! Verdict, out string! Head, out string! Send, out string? Body, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.SendReview.SendReviewComment!>? Comments) -> void
+Aw.Sindri.Features.SendReview.SendReviewRequest.Equals(Aw.Sindri.Features.SendReview.SendReviewRequest? other) -> bool
+Aw.Sindri.Features.SendReview.SendReviewRequest.SendReviewRequest(string! Owner, string! Repo, int Number, string! Verdict, string! Head, string! Send, string? Body, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.SendReview.SendReviewComment!>? Comments) -> void
+Aw.Sindri.Features.SendReview.SendReviewRequest.Owner.get -> string!
+Aw.Sindri.Features.SendReview.SendReviewRequest.Owner.init -> void
+Aw.Sindri.Features.SendReview.SendReviewRequest.Repo.get -> string!
+Aw.Sindri.Features.SendReview.SendReviewRequest.Repo.init -> void
+Aw.Sindri.Features.SendReview.SendReviewRequest.Number.get -> int
+Aw.Sindri.Features.SendReview.SendReviewRequest.Number.init -> void
+Aw.Sindri.Features.SendReview.SendReviewRequest.Verdict.get -> string!
+Aw.Sindri.Features.SendReview.SendReviewRequest.Verdict.init -> void
+Aw.Sindri.Features.SendReview.SendReviewRequest.Head.get -> string!
+Aw.Sindri.Features.SendReview.SendReviewRequest.Head.init -> void
+Aw.Sindri.Features.SendReview.SendReviewRequest.Send.get -> string!
+Aw.Sindri.Features.SendReview.SendReviewRequest.Send.init -> void
+Aw.Sindri.Features.SendReview.SendReviewRequest.Body.get -> string?
+Aw.Sindri.Features.SendReview.SendReviewRequest.Body.init -> void
+Aw.Sindri.Features.SendReview.SendReviewRequest.Comments.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.SendReview.SendReviewComment!>?
+Aw.Sindri.Features.SendReview.SendReviewRequest.Comments.init -> void
+override Aw.Sindri.Features.SendReview.SendReviewRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.SendReview.SendReviewRequest.GetHashCode() -> int
+override Aw.Sindri.Features.SendReview.SendReviewRequest.ToString() -> string!
+static Aw.Sindri.Features.SendReview.SendReviewRequest.operator !=(Aw.Sindri.Features.SendReview.SendReviewRequest? left, Aw.Sindri.Features.SendReview.SendReviewRequest? right) -> bool
+static Aw.Sindri.Features.SendReview.SendReviewRequest.operator ==(Aw.Sindri.Features.SendReview.SendReviewRequest? left, Aw.Sindri.Features.SendReview.SendReviewRequest? right) -> bool
+Aw.Sindri.Features.SendReview.SendReviewResponse
+Aw.Sindri.Features.SendReview.SendReviewResponse.<Clone>$() -> Aw.Sindri.Features.SendReview.SendReviewResponse!
+Aw.Sindri.Features.SendReview.SendReviewResponse.Deconstruct(out string! Outcome) -> void
+Aw.Sindri.Features.SendReview.SendReviewResponse.Equals(Aw.Sindri.Features.SendReview.SendReviewResponse? other) -> bool
+Aw.Sindri.Features.SendReview.SendReviewResponse.SendReviewResponse(string! Outcome) -> void
+Aw.Sindri.Features.SendReview.SendReviewResponse.Outcome.get -> string!
+Aw.Sindri.Features.SendReview.SendReviewResponse.Outcome.init -> void
+override Aw.Sindri.Features.SendReview.SendReviewResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.SendReview.SendReviewResponse.GetHashCode() -> int
+override Aw.Sindri.Features.SendReview.SendReviewResponse.ToString() -> string!
+static Aw.Sindri.Features.SendReview.SendReviewResponse.operator !=(Aw.Sindri.Features.SendReview.SendReviewResponse? left, Aw.Sindri.Features.SendReview.SendReviewResponse? right) -> bool
+static Aw.Sindri.Features.SendReview.SendReviewResponse.operator ==(Aw.Sindri.Features.SendReview.SendReviewResponse? left, Aw.Sindri.Features.SendReview.SendReviewResponse? right) -> bool
