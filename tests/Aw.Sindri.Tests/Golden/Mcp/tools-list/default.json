@@ -2563,7 +2563,7 @@
   },
   {
     "name": "worktree_release",
-    "description": "Remove a worktree this session made, by its worktreeId (never a path), without --force. SND-WT-004 when it has uncommitted, untracked or unpushed work; SND-WT-007 while a process works in it; SND-AUTH-002 for another session's.",
+    "description": "Remove a worktree this session made, by its worktreeId (never a path), without --force. SND-WT-004 when it has uncommitted, untracked or unpushed work; SND-WT-007 while a process works in it, or, with a clean status, while a rebase, merge or other git operation is under way; SND-AUTH-002 for another session's.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
