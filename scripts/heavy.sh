@@ -190,7 +190,7 @@ mkdir -p "$LOCKS/heavy-session" "$LOCKS/heavy-wait" "$(dirname "$LOCK")"
 # leaves one; the dead-holder reclaim below does not touch these). Written atomically on the first pass without a slot,
 # rewritten when the wait moves from the session lock to the box-wide or light one, removed once a slot is taken, on the lock
 # timeout and in both traps. A job that gets its slots at once writes none. A write failure never delays the job.
-WAITFILE="$LOCKS/heavy-wait/$$"; WAIT_SINCE=""; MY_START=""
+WAITFILE="$LOCKS/heavy-wait/$$"; WAIT_SINCE=""; WAIT_EPOCH=""; MY_START=""
 # pid_start <pid>: set START to the process start token of <pid>, empty when it can't be read. Linux: field 22 of
 # /proc/<pid>/stat (clock ticks since boot), read with builtins after the last ")" because the command name may hold spaces or
 # brackets. Without /proc (macOS): `ps -o lstart=`, its words joined by _. A pid that a new process took has another token.
@@ -210,10 +210,20 @@ pid_start() {
 }
 json_str() { local s="$1"; s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; s="${s//$'\n'/\\n}"; s="${s//$'\r'/\\r}"; s="${s//$'\t'/\\t}"; printf '"%s"' "$s"; }
 rm_wait() { rm -f "$WAITFILE" 2>/dev/null; return 0; }
+# A wait that ended goes to <locks>/heavy-waited.log as "<since> <until> <cwd>" (epoch seconds): Sindri gives a step's time
+# limit that time back (#6323). Lines older than two days, and lines that are not that, are dropped on each write.
+note_waited() {
+  [ -n "$WAIT_EPOCH" ] || return 0
+  local now log="$LOCKS/heavy-waited.log"
+  now="$(date +%s)"
+  { { awk -v cut="$((now - 172800))" '$1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ && $2 + 0 >= cut + 0' "$log" 2>/dev/null; printf '%s %s %s\n' "$WAIT_EPOCH" "$now" "$PWD"; } > "$log.tmp.$$" && mv -f "$log.tmp.$$" "$log"; } 2>/dev/null || true
+  WAIT_EPOCH=""
+}
 # write_wait <label> <argv...>
 write_wait() {
   local label="$1" a first=1 argv="" meta="" own; shift
   [ -n "$WAIT_SINCE" ] || WAIT_SINCE="$(date -u +%FT%TZ)"
+  [ -n "$WAIT_EPOCH" ] || WAIT_EPOCH="$(date +%s)"
   [ -n "$MY_START" ] || { pid_start "$$"; MY_START="$START"; }
   [ "$PRIORITY" = meta ] && meta=',"meta":1'
   case $label in session) own=$SESSION_SLOTS ;; light) own=$LIGHT_GIVEN ;; *) own=$GIVEN_SLOTS ;; esac
@@ -535,11 +545,12 @@ acquire() {
     else
       rtold=0
     fi
-    [ "$waited" -ge "$TIMEOUT" ] && { status_say "heavy: $label lock timeout ($base)"; rm_wait; exit 75; }
+    [ "$waited" -ge "$TIMEOUT" ] && { status_say "heavy: $label lock timeout ($base)"; note_waited; rm_wait; exit 75; }
     # A pass that skipped a free reserved slot was blocked only by the reservation, and a light pass held back for a box-wide
     # waiter only by that hold: neither counts. Any other pass does.
     sleep 1; [ "$free_wait" = 1 ] || waited=$((waited + 1))
   done
+  note_waited
   rm_wait
   echo "$$ $(date -u +%FT%TZ) session=$session $*" > "$got/owner" 2>/dev/null || true
   HELD+=("$got")

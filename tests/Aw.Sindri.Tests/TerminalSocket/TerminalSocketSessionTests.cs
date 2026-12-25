@@ -63,6 +63,24 @@ public sealed class TerminalSocketSessionTests
         Assert.Equal(startedBySindri, ready.RootElement.GetProperty("startedBySindri").GetBoolean());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task First_message_says_whether_a_size_message_changes_the_size(bool resizable)
+    {
+        var (session, source, _) = Build();
+        source.Resizable = resizable;
+        var channel = new FakeTerminalChannel(Hello());
+
+        var run = session.Run(new SessionRef(AgentId.From("claude-code"), SessionId.From("live")), channel, Cancel).AsTask();
+        await channel.WaitForSent(1, Cancel);
+        channel.End();
+        await run;
+
+        using var ready = JsonDocument.Parse(channel.Sent[0]);
+        Assert.Equal(resizable, ready.RootElement.GetProperty("resizable").GetBoolean());
+    }
+
     [Fact]
     public async Task A_bad_token_closes_1008_with_SND_AUTH_002()
     {
@@ -91,16 +109,40 @@ public sealed class TerminalSocketSessionTests
     [Theory]
     [InlineData("SND-AGENT-015", 4015)]
     [InlineData("SND-AGENT-016", 4016)]
-    public async Task A_pane_that_cannot_open_closes_4015_or_4016(string code, int closeCode)
+    [InlineData("SND-AGENT-020", 4017)]
+    public async Task A_pane_that_cannot_open_closes_4015_4016_or_4017(string code, int closeCode)
     {
         var source = FakeTerminalPaneSource.FromFixture();
-        source.OpenFails = (code == "SND-AGENT-015" ? SindriErrors.AgentNoPane : SindriErrors.AgentPaneGone).With("fake");
+        source.OpenFails = SindriErrors.All.Single(e => string.Equals(e.Code, code, StringComparison.Ordinal)).With("fake");
         var (session, _, _) = Build(source);
         var channel = new FakeTerminalChannel(Hello());
 
         await session.Run(new SessionRef(AgentId.From("claude-code"), SessionId.From("warp")), channel, Cancel);
 
-        Assert.Equal((closeCode, code), channel.Closed);
+        Assert.Equal((closeCode, closeCode == 4017 ? code + ": fake" : code), channel.Closed);
+    }
+
+    [Theory]
+    [InlineData("a")]
+    [InlineData("\u00e9")]         // 2 bytes each
+    [InlineData("\u20ac")]         // 3 bytes each
+    [InlineData("\ud83d\ude00")]   // 4 bytes each, two chars: the cut must not split them
+    public async Task A_long_4017_detail_is_cut_to_the_123_bytes_a_close_reason_holds(string unit)
+    {
+        var detail = string.Concat(Enumerable.Repeat(unit, 200));
+        var source = FakeTerminalPaneSource.FromFixture();
+        source.OpenFails = SindriErrors.AgentPaneUnknown.With(detail);
+        var (session, _, _) = Build(source);
+        var channel = new FakeTerminalChannel(Hello());
+
+        await session.Run(new SessionRef(AgentId.From("claude-code"), SessionId.From("warp")), channel, Cancel);
+
+        var reason = Assert.NotNull(channel.Closed).Reason;
+        const string Head = "SND-AGENT-020: ";
+        Assert.StartsWith(Head, reason, StringComparison.Ordinal);
+        Assert.StartsWith(reason[Head.Length..], detail, StringComparison.Ordinal);
+        Assert.InRange(System.Text.Encoding.UTF8.GetByteCount(reason), 123 - System.Text.Encoding.UTF8.GetByteCount(unit) + 1, 123);
+        Assert.Equal(0, (reason.Length - Head.Length) % unit.Length);   // whole characters only
     }
 
     [Fact]
@@ -133,7 +175,7 @@ public sealed class TerminalSocketSessionTests
         using var ready = JsonDocument.Parse(channel.Sent[0]);
         Assert.True(ready.RootElement.GetProperty("readOnly").GetBoolean());
         Assert.Empty(source.Sent);   // the key and the paste were refused by the pane
-        Assert.DoesNotContain("readOnly", TerminalSocketText.Ready(source.Host, startedBySindri: false), StringComparison.Ordinal);
+        Assert.DoesNotContain("readOnly", TerminalSocketText.Ready(source.Host, startedBySindri: false, resizable: false), StringComparison.Ordinal);
     }
 
     [Fact]

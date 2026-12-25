@@ -53,6 +53,22 @@ public sealed partial class CodeIndexFacade(IService<BuildCodeIndexRequest, Buil
     }
 
     /// <inheritdoc />
+    public async ValueTask<Result<Unit>> SweepFiles(CodeIndexScope scope, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        foreach (var repo in scope.Repos)
+        {
+            var swept = await store.Sweep(repo.Name, cancellationToken).ConfigureAwait(false);
+            if (swept.IsError)
+            {
+                return swept.Error;
+            }
+        }
+
+        return Unit.Value;
+    }
+
+    /// <inheritdoc />
     public async ValueTask<Result<StatusAnswer>> Status(CodeIndexScope scope, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scope);

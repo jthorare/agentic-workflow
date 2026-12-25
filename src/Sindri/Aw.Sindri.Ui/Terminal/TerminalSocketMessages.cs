@@ -165,7 +165,7 @@ internal static class TerminalSocketMessages
             var root = doc.RootElement;
             return (root.TryGetProperty("t", out var t) ? t.GetString() : null) switch
             {
-                "ready" => unknown with { Kind = TerminalServerKind.Ready, ReadOnly = Flag(root, "readOnly") is true, StartedBySindri = Flag(root, "startedBySindri") },
+                "ready" => unknown with { Kind = TerminalServerKind.Ready, ReadOnly = Flag(root, "readOnly") is true, StartedBySindri = Flag(root, "startedBySindri"), Resizable = Flag(root, "resizable") },
                 "ping" => unknown with { Kind = TerminalServerKind.Ping },
                 "frame" => Frame(root),
                 _ => unknown,

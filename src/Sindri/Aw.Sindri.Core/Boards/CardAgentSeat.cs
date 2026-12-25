@@ -1,0 +1,47 @@
+using System.Text.Json;
+
+namespace Aw.Sindri.Core.Boards;
+
+/// <summary>
+/// The one place on a card where an agent may work, as read (issue 6030; docs/teams/linux/seams.md section 2). GET /sindri/boards/cards/{card}/agent answers it,
+/// and GET /sindri/board-cards/{card} holds it in 'agent'.
+/// </summary>
+/// <param name="Generation">0 when the card never had an agent; grows with each new session.</param>
+/// <param name="Occupant">'step', 'mate' or 'none'.</param>
+/// <param name="State">'none', 'starting', 'working', 'asking', 'idle', 'reconnecting', 'continuing', 'paused' or 'ended'.</param>
+/// <param name="Route">Where typed text goes now: 'reply', 'wake' or 'none'.</param>
+/// <param name="Resumable">Whether the old conversation can go on.</param>
+/// <param name="Queued">How many messages wait.</param>
+/// <param name="Waiting">The messages that wait, oldest first.</param>
+/// <param name="Refusal">Why nothing takes text, when <paramref name="Route"/> is 'none'.</param>
+/// <param name="Provider">'claude-code', 'codex', 'cursor', 'antigravity' or null.</param>
+/// <param name="Model">The model; null when nobody sits there or it is not known.</param>
+/// <param name="Effort">How hard the model thinks; null when nobody sits there or the model has no such choice.</param>
+/// <param name="Launch">The launch in the seat.</param>
+/// <param name="Run">The run, for a step.</param>
+/// <param name="Node">The node, for a step.</param>
+/// <param name="Terminal">The path of the live terminal route.</param>
+/// <param name="LastTerminal">The last output of an ended session.</param>
+/// <param name="Question">The open question.</param>
+/// <param name="OwnerPrompt">The owner's last own prompt in this session.</param>
+/// <param name="Recovery">The object of seam 4.</param>
+public sealed record CardAgentSeat(
+    long Generation,
+    string Occupant,
+    string State,
+    string Route,
+    bool Resumable,
+    int Queued,
+    IReadOnlyList<CardWaitingMessage> Waiting,
+    CardSeatRefusal? Refusal = null,
+    string? Provider = null,
+    string? Model = null,
+    string? Effort = null,
+    string? Launch = null,
+    string? Run = null,
+    string? Node = null,
+    string? Terminal = null,
+    string? LastTerminal = null,
+    CardSeatQuestion? Question = null,
+    CardOwnerPrompt? OwnerPrompt = null,
+    JsonElement? Recovery = null);

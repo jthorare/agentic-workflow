@@ -11,6 +11,9 @@ internal sealed class FakeOneOffWorktrees : IOneOffWorktrees
 
     public string? Status { get; set; }
 
+    /// <summary>What the refusal of a changed tree says on further lines; empty for none.</summary>
+    public string RefusalMore { get; set; } = string.Empty;
+
     /// <summary>Runs where git would delete the tree, with the token git would run under.</summary>
     public Func<CancellationToken, Task>? BeforeRemove { get; set; }
 
@@ -38,7 +41,7 @@ internal sealed class FakeOneOffWorktrees : IOneOffWorktrees
     {
         if (Status is not null)
         {
-            return Core.SindriErrors.WorktreeDirty.With("uncommitted changes");
+            return Core.SindriErrors.WorktreeDirty.With("uncommitted changes" + RefusalMore);
         }
 
         if (BeforeRemove is { } before)
