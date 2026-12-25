@@ -91,6 +91,14 @@ public static partial class ProfileDiff
             yield return ("launch.keepOnStop", keep ? "true" : "false");
         }
 
+        foreach (var entry in LaunchRepoKeys(launch))
+        {
+            yield return entry;
+        }
+    }
+
+    private static IEnumerable<(string Key, string Value)> LaunchRepoKeys(LaunchSettings? launch)
+    {
         foreach (var (repo, settings) in launch?.Repos ?? new Dictionary<string, LaunchRepoSettings>(StringComparer.Ordinal))
         {
             if (settings.Default is { } repoTarget)
@@ -98,7 +106,6 @@ public static partial class ProfileDiff
                 yield return ($"launch.repos.{repo}.default", repoTarget.Value);
             }
         }
-
     }
 
     private static IEnumerable<(string Key, string Value)> AgentKeys(AgentSettings? agents)
