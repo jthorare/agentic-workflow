@@ -66,7 +66,7 @@ public sealed class ShellSpokenTests
 
         shell.ShowNeedsYou(Feed(NeedsYouRows.Failure()));
 
-        Assert.Equal([Labels.Cleared("ITM-01JC8")], spoken);
+        Assert.Equal([Labels.Cleared("Retry storm in outbox dispatcher")], spoken);
     }, Token);
 
     [Fact]
@@ -79,7 +79,7 @@ public sealed class ShellSpokenTests
 
         shell.ShowNeedsYou(Feed(NeedsYouRows.Failure(), NeedsYouRows.Decision("decision:DEC-1"), NeedsYouRows.Decision("decision:DEC-2")));
 
-        Assert.Equal(["ITM-01JC8 cleared, 3 now need you"], spoken);
+        Assert.Equal(["Retry storm in outbox dispatcher cleared, 3 now need you"], spoken);
     }, Token);
 
     [Fact]
