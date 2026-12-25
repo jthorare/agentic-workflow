@@ -109,6 +109,45 @@ public sealed class ListWorkflowsRowTests
     }
 
     [Fact]
+    public async Task A_last_run_whose_revision_cannot_be_read_fails_the_list()
+    {
+        var id = await Create(1, "w", "manual", cron: null);
+        _ = (await _workflows.Save(id, 1, Spec("w", "manual", cron: null), "owner", Token)).Value;
+        _ = await Insert(id, "w", 1, WorkflowRunStatus.Succeeded, _now.AddMinutes(-3));
+        var service = new ListWorkflowsService(new RevisionCountingWorkflowStore(_workflows) { Broken = 1 }, _runs, _clock);
+
+        var listed = await service.Handle(new ListWorkflowsRequest(), Token);
+
+        Assert.True(listed.IsError);
+    }
+
+    [Fact]
+    public async Task A_last_run_whose_revision_no_longer_exists_is_listed_as_before()
+    {
+        var id = await Create(1, "w", "manual", cron: null);
+        _ = (await _workflows.Save(id, 1, Spec("w", "manual", cron: null), "owner", Token)).Value;
+        _ = await Insert(id, "w", 1, WorkflowRunStatus.Succeeded, _now.AddMinutes(-3));
+        var service = new ListWorkflowsService(new RevisionCountingWorkflowStore(_workflows) { Gone = 1 }, _runs, _clock);
+
+        var row = Assert.Single((await service.Handle(new ListWorkflowsRequest(), Token)).Value.Workflows);
+
+        Assert.Equal("succeeded", row.LastRun?.Status);
+        Assert.Null(row.LastRun?.Outcome);
+    }
+
+    [Fact]
+    public async Task The_last_runs_revision_is_not_read_again_when_the_row_already_has_it()
+    {
+        var id = await Create(1, "w", "manual", cron: null);
+        _ = await Insert(id, "w", 1, WorkflowRunStatus.Succeeded, _now.AddMinutes(-3));
+        var store = new RevisionCountingWorkflowStore(_workflows);
+
+        _ = (await new ListWorkflowsService(store, _runs, _clock).Handle(new ListWorkflowsRequest(), Token)).Value;
+
+        Assert.Equal(1, store.RevisionReads);
+    }
+
+    [Fact]
     public async Task The_strip_holds_the_newest_ten_runs_newest_first()
     {
         var id = await Create(1, "w", "manual", cron: null);

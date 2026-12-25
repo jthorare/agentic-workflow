@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Features.ListWorkflowRuns;
 using Aw.Sindri.Testing.Workflow;
+using Aw.Sindri.Tests.ListWorkflows;
 using Aw.Sindri.Tests.Views;
 using Microsoft.Extensions.Time.Testing;
 
@@ -84,6 +85,31 @@ public sealed class ListWorkflowRunsServiceTests
         var result = await _service.Handle(new ListWorkflowRunsRequest(_slug), Token);
 
         Assert.Equal(told, result.Value.Runs.Single().Outcome);
+    }
+
+    [Fact]
+    public async Task A_succeeded_run_whose_revision_cannot_be_read_fails_the_list()
+    {
+        await Create();
+        _ = await Insert(1, WorkflowRunStatus.Succeeded, "manual", error: null);
+        var service = new ListWorkflowRunsService(new RevisionCountingWorkflowStore(_workflows) { Broken = 1 }, _runs);
+
+        var result = await service.Handle(new ListWorkflowRunsRequest(_slug), Token);
+
+        Assert.True(result.IsError);
+    }
+
+    [Fact]
+    public async Task A_succeeded_run_whose_revision_no_longer_exists_is_listed_as_before()
+    {
+        await Create();
+        _ = await Insert(1, WorkflowRunStatus.Succeeded, "manual", error: null);
+        var service = new ListWorkflowRunsService(new RevisionCountingWorkflowStore(_workflows) { Gone = 1 }, _runs);
+
+        var row = Assert.Single((await service.Handle(new ListWorkflowRunsRequest(_slug), Token)).Value.Runs);
+
+        Assert.Equal("succeeded", row.Status);
+        Assert.Null(row.Outcome);
     }
 
     [Fact]

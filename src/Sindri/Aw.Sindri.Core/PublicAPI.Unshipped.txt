@@ -32057,6 +32057,8 @@ Aw.Sindri.Core.Launch.Argv.BypassFlags
 static Aw.Sindri.Core.Launch.Argv.BypassFlags.AfterBin(System.Collections.Generic.IReadOnlyList<string!>! argv, Aw.Sindri.Core.Launch.AgentEntry! entry) -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Boards.BoardCardRunSummary.BeforeDone.get -> bool
 Aw.Sindri.Core.Boards.BoardCardRunSummary.BeforeDone.init -> void
+Aw.Sindri.Core.Boards.BoardCardRunSummary.MovedSince.get -> bool
+Aw.Sindri.Core.Boards.BoardCardRunSummary.MovedSince.init -> void
 Aw.Sindri.Core.Boards.BoardCardLockWait
 Aw.Sindri.Core.Boards.BoardCardLockWait.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardLockWait!
 Aw.Sindri.Core.Boards.BoardCardLockWait.BoardCardLockWait(string! Lock, System.DateTimeOffset Since) -> void

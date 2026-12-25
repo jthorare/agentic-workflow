@@ -50,7 +50,7 @@ internal static class CardRuns
         var withAgent = await ReadWithAgent(progress, views, cancellationToken).ConfigureAwait(false);
         var env = new AttachContext(launchesByRun, lookup, launchFiles, progress?.Liveness, progress?.Now, runs.Value, withAgent);
         var cards = board.Cards.Select(c => latestByCard.TryGetValue(c.Card.Id.Value, out var run) ? AttachRun(c, run, env) : c).ToList();
-        var placed = await MarkBeforeDone(cards, views, cancellationToken).ConfigureAwait(false);
+        var placed = await CardRunPlaces.Mark(cards, views, cancellationToken).ConfigureAwait(false);
         if (placed.IsError)
         {
             return placed.Error;
@@ -69,30 +69,6 @@ internal static class CardRuns
             ? await kept.WithAgent(views, cancellationToken).ConfigureAwait(false)
             : await CardRunIndex.FreshWithAgent(views, cancellationToken).ConfigureAwait(false);
         return read.IsError ? [] : read.Value;
-    }
-
-    // says of each failed run on a done card whether it is old news or a failure of what Done started
-    private static async ValueTask<Result<List<BoardCardView>>> MarkBeforeDone(List<BoardCardView> cards, IViewReader views, CancellationToken cancellationToken)
-    {
-        var marked = new List<BoardCardView>(cards.Count);
-        foreach (var card in cards)
-        {
-            if (!BoardDoneColumn.Is(card.Card.Column) || card.LatestRun is not { } run || !string.Equals(run.Status, RunWords.Of(WorkflowRunStatus.Failed), StringComparison.Ordinal))
-            {
-                marked.Add(card);
-                continue;
-            }
-
-            var done = await BoardDoneColumn.Since(card.Card, views, cancellationToken).ConfigureAwait(false);
-            if (done.IsError)
-            {
-                return done.Error;
-            }
-
-            marked.Add(card with { LatestRun = run with { BeforeDone = run.StartedAt < done.Value } });
-        }
-
-        return marked;
     }
 
     private sealed record AttachContext(

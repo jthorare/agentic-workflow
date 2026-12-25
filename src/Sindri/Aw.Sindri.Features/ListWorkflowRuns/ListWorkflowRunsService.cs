@@ -69,7 +69,7 @@ internal sealed class ListWorkflowRunsService(IWorkflowStore workflows, IWorkflo
             return waiting.Error;
         }
 
-        var undone = await UndoneRuns.Of(workflows, runs, rows, cancellationToken).ConfigureAwait(false);
+        var undone = await UndoneRuns.Of(workflows, runs, [], rows, cancellationToken).ConfigureAwait(false);
         if (undone.IsError)
         {
             return undone.Error;
