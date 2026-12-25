@@ -115,6 +115,10 @@ internal sealed class RecordingEngine(IContextEngine inner, List<(ContextCaller 
 
     public ValueTask<Result<IReadOnlyList<LinearCommentRow>>> IssueComments(RecordKey key, ContextScope scope, CancellationToken cancellationToken) => inner.IssueComments(key, scope, cancellationToken);
 
+    public ValueTask<Result<UserRef?>> LinearViewer(CancellationToken cancellationToken) => inner.LinearViewer(cancellationToken);
+
+    public ValueTask<Result<IReadOnlyDictionary<ExternalId, string>>> ProjectTitles(IReadOnlyList<ExternalId> projects, ContextScope scope, CancellationToken cancellationToken) => inner.ProjectTitles(projects, scope, cancellationToken);
+
     public ValueTask<Result<string?>> WorkspaceUrlKey(ContextScope scope, CancellationToken cancellationToken) => inner.WorkspaceUrlKey(scope, cancellationToken);
 
     public ValueTask<Result<LinearTeamLookups?>> IssueLookups(string team, ContextScope scope, CancellationToken cancellationToken) => inner.IssueLookups(team, scope, cancellationToken);
@@ -130,6 +134,8 @@ internal sealed class RecordingEngine(IContextEngine inner, List<(ContextCaller 
     public ValueTask<Result<DecisionReport>> Decide(ContextScope scope, CancellationToken cancellationToken) => inner.Decide(scope, cancellationToken);
 
     public ValueTask<Result<IReadOnlyList<SourceProgress>>> Progress(ContextScope scope, CancellationToken cancellationToken) => inner.Progress(scope, cancellationToken);
+
+    public ValueTask<Result<SourceProgress?>> LinearProgress(ContextScope scope, CancellationToken cancellationToken) => inner.LinearProgress(scope, cancellationToken);
 
     public ValueTask<Result<ConceptStatus>> ConceptStatus(ContextScope scope, CancellationToken cancellationToken) => inner.ConceptStatus(scope, cancellationToken);
 

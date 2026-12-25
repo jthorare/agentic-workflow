@@ -82,7 +82,7 @@ internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore
                 Reason: "Reply may not have been submitted. Check the agent's terminal, then release before sending again.");
         }
 
-        var target = await targets.Resolve(detail, cancellationToken).ConfigureAwait(false);
+        var target = await targets.Resolve(detail, automatic: false, cancellationToken).ConfigureAwait(false);
         var last = target.IsError ? null : await LastMessage(target.Value, cancellationToken).ConfigureAwait(false);
         return target.IsError
             ? new CardReplyState("unavailable", Reason: target.Error.Message)

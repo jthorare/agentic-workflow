@@ -12,7 +12,7 @@ namespace Aw.Sindri.Infrastructure.Boards;
 
 internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
 {
-    private const int Since = 36;   // migrations card_wake and card_wake_at; an older file has no queue
+    private const int Since = 37;   // migrations card_wake_delivery and card_wake_at; an older file lacks the columns read here
     private const int MaxMessages = 32;
     private const int MaxBytes = 1_048_576;
     private const string Columns = "SELECT card_id,request_id,request_hash,payload,state,tries,actor,launch,source,at FROM card_wake ";
@@ -39,14 +39,20 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
         }, cancellationToken);
     }
 
-    public ValueTask<Result<CardWake?>> Take(BoardCardId card, bool ownerOnly, CancellationToken cancellationToken) =>
+    public ValueTask<Result<CardWake?>> Take(BoardCardId card, bool ownerOnly, CancellationToken cancellationToken) => Take(card, ownerOnly, launch: null, cancellationToken);
+
+    public ValueTask<Result<CardWake?>> Next(BoardCardId card, string launch, CancellationToken cancellationToken) => Take(card, ownerOnly: false, launch, cancellationToken);
+
+    // why: a person's message goes only to the launch it was written for, so one for a launch that is gone is passed over and holds nothing back
+    private ValueTask<Result<CardWake?>> Take(BoardCardId card, bool ownerOnly, string? launch, CancellationToken cancellationToken) =>
         RecipeSessions.Write(database, async ValueTask<Result<CardWake?>> (session, ct) =>
         {
             var next = await RecipeSessions.First(session, new SqlStatement(
                 Columns + "WHERE card_id=$card AND state='waiting' " +
                 "AND ($owner=0 OR source IN ('owner','phone')) " +
+                "AND ($launch IS NULL OR launch IS NULL OR launch=$launch OR source NOT IN ('owner','phone')) " +
                 "AND NOT EXISTS (SELECT 1 FROM card_wake WHERE card_id=$card AND state IN ('dispatched','uncertain')) ORDER BY seq LIMIT 1",
-                c => c.Bind("$card", card.Value).Bind("$owner", ownerOnly ? 1L : 0L)), Mapper.Instance, ct).ConfigureAwait(false);
+                c => c.Bind("$card", card.Value).Bind("$owner", ownerOnly ? 1L : 0L).Bind("$launch", launch)), Mapper.Instance, ct).ConfigureAwait(false);
             if (next.IsError || next.Value is null)
             {
                 return next;
@@ -168,11 +174,11 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
         }
 
         var kept = await RecipeSessions.Execute(session, new SqlStatement(
-            "INSERT INTO card_wake(card_id,request_id,event_key,request_hash,payload,source,actor,at) VALUES ($card,$request,$key,$hash,$payload,$source,$actor,strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
+            "INSERT INTO card_wake(card_id,request_id,event_key,request_hash,payload,source,actor,launch,at) VALUES ($card,$request,$key,$hash,$payload,$source,$actor,$launch,strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
             c => c.Bind("$card", wake.Card.Value).Bind("$request", wake.Request).Bind("$key", wake.EventKey).Bind("$hash", wake.Hash).Bind("$payload", wake.Payload)
-                .Bind("$source", wake.Source).Bind("$actor", wake.Actor)), ct)
+                .Bind("$source", wake.Source).Bind("$actor", wake.Actor).Bind("$launch", wake.Launch)), ct)
             .ConfigureAwait(false);
-        return kept.IsError ? kept.Error : new CardWakeAdded(new CardWake(wake.Card, wake.Request, wake.Hash, wake.Payload, CardWakeState.Waiting) { Actor = wake.Actor, Source = wake.Source }, Known: false);
+        return kept.IsError ? kept.Error : new CardWakeAdded(new CardWake(wake.Card, wake.Request, wake.Hash, wake.Payload, CardWakeState.Waiting) { Actor = wake.Actor, Source = wake.Source, Launch = wake.Launch }, Known: false);
     }
 
     private static async ValueTask<Result<Unit>> Room(ISqliteSession session, NewCardWake wake, CancellationToken ct)

@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
@@ -10,7 +11,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// What is said between a person and the agent of one card. The typed text stays until Sindri took it. One text keeps one reply id until Sindri said what became
 /// of it, so a send whose answer got lost can be tapped again and the agent never gets it twice. The app never sends again by itself.
 /// </summary>
-internal sealed class CardTalk : ObservableObject
+internal sealed partial class CardTalk : ObservableObject
 {
     // About eight lines on the closed phone.
     private const int Short = 320;
@@ -20,9 +21,14 @@ internal sealed class CardTalk : ObservableObject
     private readonly TimeProvider _clock;
     private CardReplyDetailView? _read;
     private readonly CardReplyTry _try = new();
-    private string? _typedFor;
-    private string? _seen;
+    private readonly ReplyAim _aim = new();
+    private readonly ObservableCollection<CardWaitingLine> _waiting = [];
+    // why: in memory only, so a released reply can be given back. It is never written or logged.
+    private readonly Dictionary<string, string> _queued = new(StringComparer.Ordinal);
+    private readonly List<(CardReplyWaitingView Entry, DateTimeOffset Until)> _answered = [];
+    private IReadOnlyList<CardReplyWaitingView> _held = [];
     private string? _askedRelease;
+    private string? _unsure;
     private string _said = string.Empty;
     private int _generation;
     private bool _whole;
@@ -39,6 +45,7 @@ internal sealed class CardTalk : ObservableObject
         AskRelease = new PhoneCommand(() => Ask(Place.Pending));
         KeepWaiting = new PhoneCommand(() => Ask(reply: null));
         Release = new PhoneCommand(Free);
+        Dismiss = new PhoneCommand(Drop);
         ShowAll = new PhoneCommand(() =>
         {
             _whole = true;
@@ -53,7 +60,8 @@ internal sealed class CardTalk : ObservableObject
         set
         {
             Set(ref field, value ?? string.Empty);
-            _typedFor = Draft.Length == 0 ? null : _typedFor ?? _seen;
+            _aim.Types(Draft.Length > 0);
+            DropStaleAsk();
             // The last reply arrived: its line goes once the next one is typed. Anything that went wrong stays.
             Note = Draft.Length > 0 && (Is(Note, CardLabels.Delivered) || Is(Note, CardLabels.Sent)) ? null : Note;
             OnChanged(nameof(CanSend));
@@ -77,6 +85,9 @@ internal sealed class CardTalk : ObservableObject
 
     /// <summary>Gets what became of the last send or release, or null.</summary>
     public string? Note { get; private set => Set(ref field, value); }
+
+    /// <summary>Gets the sentence of each reply that Sindri holds for the agent.</summary>
+    public IReadOnlyList<CardWaitingLine> Waiting => _waiting;
 
     /// <summary>Gets a value indicating whether the box shows. It never goes while it holds text.</summary>
     public bool ShowsBox { get; private set => Set(ref field, value); }
@@ -102,7 +113,7 @@ internal sealed class CardTalk : ObservableObject
     public bool AsksRelease { get; private set => Set(ref field, value); }
 
     /// <summary>Gets a value indicating whether nothing of all this shows, so its frame would be empty.</summary>
-    internal bool IsBlank => LastMessage is null && Note is null && Status.Length == 0 && !ShowsBox && !CanRelease;
+    internal bool IsBlank => LastMessage is null && Note is null && Waiting.Count == 0 && Kept is null && Status.Length == 0 && !ShowsBox && !CanRelease;
 
     /// <summary>Gets the question of the card's run, or null.</summary>
     public string? Question { get; private set => Set(ref field, value); }
@@ -124,7 +135,7 @@ internal sealed class CardTalk : ObservableObject
 
     private CardReplyPlace Place => new(_read?.Reply);
 
-    private bool IsForAnother => _typedFor is { } meant && Place.Destination is { } now && !Is(meant, now);
+    private bool IsForAnother => _aim.IsForAnother(Place.Destination);
 
     /// <summary>Reads the replies and where the next one goes. A failed read keeps what shows.</summary>
     /// <returns>The task.</returns>
@@ -140,6 +151,7 @@ internal sealed class CardTalk : ObservableObject
         if (read.IsError)
         {
             Status = CardLabels.NotRead(BoardText.Clean(read.Error.Message));
+            Draw();
             return;
         }
 
@@ -149,10 +161,19 @@ internal sealed class CardTalk : ObservableObject
             Arrived(arrived, CardLabels.Delivered);
         }
 
-        _seen = Place.Destination ?? _seen;
-        _typedFor = Draft.Length == 0 ? null : _typedFor ?? _seen;
+        Hold(read.Value);
+        if (_try.Waits(_held, Draft) is { } waits)
+        {
+            Arrived(waits, note: null);
+        }
+
+        _aim.Shows(Place.Destination, Draft.Length > 0);
+        DropStaleAsk();
         Show();
     }
+
+    // why: the ask for a second tap ends with what it says, when that agent is gone or the box was emptied
+    private void DropStaleAsk() => Note = !_aim.AsksAgain && Is(Note, CardLabels.TapAgain) ? null : Note;
 
     private static bool Is(string? word, string expected) => string.Equals(word, expected, StringComparison.Ordinal);
 
@@ -206,7 +227,8 @@ internal sealed class CardTalk : ObservableObject
         if (IsForAnother)
         {
             // why: the text was typed for the agent before this one, so one tap only takes the new one
-            (_typedFor, Note) = (target, CardLabels.TapAgain);
+            _aim.Accept(target);
+            Note = CardLabels.TapAgain;
             Status = CardLabels.Status(Place.State, ShowsBox, IsForAnother);
             return;
         }
@@ -216,7 +238,7 @@ internal sealed class CardTalk : ObservableObject
         (Note, IsSending) = (null, true);
         try
         {
-            var sent = await _api.ReplyToCard(_address(), _card, new CardReplyBody(id, text, card.Version, target), CancellationToken.None).ConfigureAwait(true);
+            var sent = await _api.ReplyToCard(_address(), _card, new CardReplyBody(id, text, card.Version, target, CardReplyTry.Accepts), CancellationToken.None).ConfigureAwait(true);
             if (_try.Holds(id))
             {
                 Settle(sent, id, text);
@@ -234,58 +256,9 @@ internal sealed class CardTalk : ObservableObject
         }
     }
 
-    // A read may have found the reply while its answer was on the way. Then this isn't asked.
-    private void Settle(Result<CardReplyResult> sent, string id, string text)
-    {
-        if (sent.IsError && IsLost(sent.Error))
-        {
-            Note = CardLabels.NoAnswer;
-        }
-        else if (sent.IsError)
-        {
-            var why = BoardText.Clean(sent.Error.Message);
-            _try.Refused(CardLabels.IsRuled(why));
-            Note = CardLabels.NotSent(why);
-        }
-        else if (Is(sent.Value.Outcome, "delivered") || Is(sent.Value.Outcome, "sent"))
-        {
-            _try.Settle(id);
-            Arrived(text, Is(sent.Value.Outcome, "sent") ? CardLabels.Sent : CardLabels.Delivered);
-        }
-    }
-
-    // What was typed since is another reply, and stays.
-    private void Arrived(string text, string note)
-    {
-        Note = note;
-        Draft = Is(Draft, text) ? string.Empty : Draft;
-    }
-
     /// <summary>Whether a call ended without Sindri's own answer, so nobody knows what became of it.</summary>
     internal static bool IsLost(Error error) => error.Code.StartsWith("SND-UI-", StringComparison.Ordinal);
 
     private void Ask(string? reply) => (_askedRelease, AsksRelease) = (reply, reply is not null);
 
-    private async Task Free()
-    {
-        if (_askedRelease is not { } reply)
-        {
-            return;
-        }
-
-        var freed = await _api.ReleaseCardReply(_address(), _card, new CardReplyReleaseBody(reply), CancellationToken.None).ConfigureAwait(true);
-        Ask(reply: null);
-        if (freed.IsError)
-        {
-            Note = IsLost(freed.Error) ? CardLabels.ReleaseNoAnswer : CardLabels.NotReleased(BoardText.Clean(freed.Error.Message));
-        }
-        else
-        {
-            // Sindri takes a released text only under a new id.
-            _try.Settle(reply);
-            Note = CardLabels.Released;
-        }
-
-        await Read().ConfigureAwait(true);
-    }
 }

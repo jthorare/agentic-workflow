@@ -45,7 +45,7 @@ internal sealed class ListSessionsService(ISessionSnapshot snapshot, IAgentCatal
             return scope.Error;
         }
 
-        var matching = visible.Where(s => Matches(request, s) && (scope.Value is not { } onBoard || BoardSessionScope.Matches(s, onBoard.Board, onBoard.Linked))).ToList();
+        var matching = visible.Where(s => Matches(request, s) && (scope.Value is not { } onBoard || BoardSessionScope.Matches(s, onBoard.Board, onBoard.Linked, onBoard.Clones))).ToList();
         var endedVisible = current.RecentlyEnded;
         var steps = await launchFacts.Steps(matching.Concat(endedVisible.Select(static e => e.Session)).Select(static s => s.LaunchId).OfType<LaunchId>(), cancellationToken).ConfigureAwait(false);
         var sandboxed = await launchFacts.Sandboxes(matching.Concat(endedVisible.Select(static e => e.Session)).Select(static s => s.LaunchId).OfType<LaunchId>(), cancellationToken).ConfigureAwait(false);
@@ -66,7 +66,10 @@ internal sealed class ListSessionsService(ISessionSnapshot snapshot, IAgentCatal
             s.LaunchId is { } sandboxLaunch ? sandboxed.GetValueOrDefault(sandboxLaunch) : null);
 
     private EndedSessionRow Ended(EndedSession e, IReadOnlyDictionary<string, string> paths, IReadOnlyDictionary<LaunchId, LaunchStep> steps, IReadOnlyDictionary<LaunchId, SessionSandbox> sandboxed) =>
-        new(Row(e.Session, paths, steps, sandboxed), e.EndedAt, SessionRows.Resume(e.Session, catalog.Resolve(e.Session.Ref.Provider)));
+        new(Row(e.Session, paths, steps, sandboxed), e.EndedAt, SessionRows.Resume(e.Session, catalog.Resolve(e.Session.Ref.Provider))) { Cwd = FolderFor(e.Session) };
+
+    // The folder is a path on this computer, often below the home folder: a paired device gets none (it can't paste the command there anyway).
+    private string? FolderFor(ObservedSession session) => callers.Current is { Class: CallerClass.RemoteHuman } ? null : session.Cwd;
 
     private async ValueTask<IReadOnlyDictionary<string, string>> RepoPaths(CancellationToken cancellationToken)
     {

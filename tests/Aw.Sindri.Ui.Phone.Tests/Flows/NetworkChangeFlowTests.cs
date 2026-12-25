@@ -24,7 +24,7 @@ public sealed class NetworkChangeFlowTests
         await _rig.Until(() => _rig.LinkPhaseOf(0) == LinkPhase.Connected, clock: true);
 
         Assert.Equal(2, _rig.Transport.Opens);
-        Assert.True(old.Cancelled);
+        await _rig.Until(() => old.Cancelled);
     });
 
     [Fact]
@@ -55,7 +55,7 @@ public sealed class NetworkChangeFlowTests
         await _rig.App.Return();
         _rig.Machine.Reachable = false;
         await _rig.On<LockViewModel>().Unlock.Run();
-        await _rig.Until(() => _rig.LinkPhaseOf(0) == LinkPhase.Failed);
+        await _rig.Until(() => _rig.LinkPhaseOf(0) == LinkPhase.Reconnecting);
 
         _rig.Machine.Reachable = true;
         _rig.System.ChangeNetwork();

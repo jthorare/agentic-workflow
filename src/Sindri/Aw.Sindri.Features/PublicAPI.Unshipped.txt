@@ -7144,6 +7144,8 @@ Aw.Sindri.Features.Boards.CardReplyWaiting
 Aw.Sindri.Features.Boards.CardReplyWaiting.CardReplyWaiting(Aw.Sindri.Core.Ids.BoardReplyId ReplyId, string! Note, string! Text, string! From) -> void
 Aw.Sindri.Features.Boards.CardReplyWaiting.<Clone>$() -> Aw.Sindri.Features.Boards.CardReplyWaiting!
 Aw.Sindri.Features.Boards.CardReplyWaiting.Deconstruct(out Aw.Sindri.Core.Ids.BoardReplyId ReplyId, out string! Note, out string! Text, out string! From) -> void
+Aw.Sindri.Features.Boards.CardReplyWaiting.CardReplyWaiting(Aw.Sindri.Core.Ids.BoardReplyId ReplyId, string! Note) -> void
+Aw.Sindri.Features.Boards.CardReplyWaiting.Deconstruct(out Aw.Sindri.Core.Ids.BoardReplyId ReplyId, out string! Note) -> void
 Aw.Sindri.Features.Boards.CardReplyWaiting.Equals(Aw.Sindri.Features.Boards.CardReplyWaiting? other) -> bool
 Aw.Sindri.Features.Boards.CardReplyWaiting.Note.get -> string!
 Aw.Sindri.Features.Boards.CardReplyWaiting.Note.init -> void

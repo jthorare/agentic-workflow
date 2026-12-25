@@ -10,7 +10,6 @@ namespace Aw.Sindri.Tests.Worktrees;
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class RunDiffSystemConfigTests
 {
-    private const string Variable = "GIT_CONFIG_SYSTEM";
     private const string Clean = "sed s/local/saved/";
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -24,18 +23,8 @@ public sealed class RunDiffSystemConfigTests
         using var repo = await TempGitRepo.Create();
         var head = await Commit(repo);
         File.SetLastWriteTimeUtc(Path.Combine(repo.Path, "a.txt"), new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
-        var system = Path.Combine(repo.Path, "..", "system.gitconfig");
-        await File.WriteAllTextAsync(system, $"[filter \"test\"]\n\tclean = {Clean}\n", Token);
-        var before = Environment.GetEnvironmentVariable(Variable);
-        Environment.SetEnvironmentVariable(Variable, system);
-        try
-        {
-            await AssertNoChange(read, repo.Path, head);
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable(Variable, before);
-        }
+
+        await SystemGitConfig.Under(Path.Combine(repo.Path, ".."), $"[filter \"test\"]\n\tclean = {Clean}\n", () => AssertNoChange(read, repo.Path, head));
     }
 
     // a.txt reads "local" on disk and is stored as "saved", as a system-wide filter would keep it

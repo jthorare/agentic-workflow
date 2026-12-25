@@ -25,6 +25,7 @@ public sealed partial class ComputerLink : IAsyncDisposable
     private bool _redialing;
     private Redial _wanted;
     private int _closes;
+    private bool _wasUp;   // a link was up, with no pair, install or trust call since: a failed dial after a return goes on as a reconnect
     private PendingCall _pending;
 
     /// <summary>Makes the link of one computer. It does nothing until <see cref="Connect"/>.</summary>
@@ -136,7 +137,7 @@ public sealed partial class ComputerLink : IAsyncDisposable
     // Where a call that broke off leaves the link. The person sees why and can try again; nothing above this catches it.
     private static LinkState Ended(Exception failure, bool cancelled) => failure switch
     {
-        CryptographicException => LinkState.Failed(LinkFailure.Other, LinkKeeper.KeyRefused(failure)),
+        CryptographicException => LinkState.Failed(LinkFailure.Other, LinkKeeper.KeyRefused(failure)) with { KeyUnusable = true },
         // Only the person or Disconnect cancels the call's token. Any other cancellation is a port's own timeout, and the person must see it.
         _ when cancelled => LinkState.Idle,
         _ => LinkState.Failed(LinkFailure.Other, $"a step of the connect gave up: {failure.Message}"),
@@ -195,13 +196,20 @@ public sealed partial class ComputerLink : IAsyncDisposable
 
     private void StartKeeper(LiveLink live)
     {
-        var keeper = new LinkKeeper(Computer, _ports, _environment, _box, _dialer);
+        _wasUp = true;
+        Keep(NewKeeper(), live, lost: null);
+    }
+
+    private LinkKeeper NewKeeper() => new(Computer, _ports, _environment, _box, _dialer);
+
+    private void Keep(LinkKeeper keeper, LiveLink? live, WatchEnd? lost)
+    {
         lock (_lock)
         {
             _keeperStop = new CancellationTokenSource();
             var token = _keeperStop.Token;
             _keeper = keeper;
-            _keeperTask = Task.Run(() => BackgroundWork.Observe(() => keeper.Run(live, token), _box, "the link keeper", token), CancellationToken.None);
+            _keeperTask = Task.Run(() => BackgroundWork.Observe(() => keeper.Run(live, lost, token), _box, "the link keeper", token), CancellationToken.None);
         }
     }
 
