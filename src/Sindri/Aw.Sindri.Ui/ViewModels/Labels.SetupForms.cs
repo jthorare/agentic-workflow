@@ -103,4 +103,28 @@ internal static partial class Labels
 
     /// <summary>The accessible name of an agent's line.</summary>
     internal static string SetupAgentName(string agent, string word) => agent + ", " + word.ToLowerInvariant();
+
+    internal const string SetupScanStop = "Stop scan";
+    internal const string SetupScanRetry = "Retry";
+    internal const string SetupScanAgain = "Scan for repos";
+    internal const string SetupRepoStillAdding = "Sindri is still adding this folder. Check again in a moment.";
+    internal const string SetupScanOtherFolder = "Look in another folder…";
+    internal const string SetupScanFolderTitle = "Choose a folder under your home to scan";
+    internal const string SetupScanKnown = "known";
+    internal const string SetupScanAdded = "added";
+    internal const string SetupScanNoRemote = "no remote";
+    internal const string SetupScanKnownFailed = "Couldn't read your GitHub repos, so none came pre-ticked.";
+    internal const string SetupScanBadRoot = "That folder is outside your home folder, missing, or can't be read.";
+    internal const string SetupScanFailed = "Couldn't scan for repositories just now. Try again or type a folder below.";
+    internal static string SetupScanWorktrees(int count) => string.Create(CultureInfo.InvariantCulture, $"worktrees: {count}");
+    internal static string SetupScanning(string root, int found) => found == 0 ? $"Scanning {root} · 3 levels…" : string.Create(CultureInfo.InvariantCulture, $"Scanning {root} · 3 levels · {found} {(found == 1 ? "repo" : "repos")} so far");
+    internal static string SetupScanDone(string root, int folders, int repos) => string.Create(CultureInfo.InvariantCulture, $"{repos} {(repos == 1 ? "repo" : "repos")} under {root}, 3 levels deep ({folders} {(folders == 1 ? "folder" : "folders")})");
+    internal static string SetupScanNone(string root) => $"No git repos under {root}, 3 levels deep.";
+    internal static string SetupScanStopped(int found) => string.Create(CultureInfo.InvariantCulture, $"Scan stopped · {found} {(found == 1 ? "repo" : "repos")} found");
+    internal static string SetupScanSelection(int ticked, int available) => string.Create(CultureInfo.InvariantCulture, $"{ticked} of {available} ticked · worktrees fold into their main checkout");
+    internal static string SetupAddCount(int count) => string.Create(CultureInfo.InvariantCulture, $"Add {count} {(count == 1 ? "repo" : "repos")}");
+    internal static string SetupReposAdding(int count) => string.Create(CultureInfo.InvariantCulture, $"Adding {count} repositories.");
+    internal static string SetupReposAddingPartial(int added, int failed) => string.Create(CultureInfo.InvariantCulture, $"Adding {added} {(added == 1 ? "repository" : "repositories")}; {failed} couldn't be added.");
+    internal static string SetupReposUnfinished(int added, int failed, string pending, IReadOnlyList<string> notTried) => string.Create(CultureInfo.InvariantCulture, $"Added {added}. {(failed > 0 ? $"{failed} couldn't be added. " : string.Empty)}No result yet for {pending}.{(notTried.Count > 0 ? $" Not tried: {string.Join(", ", notTried)}." : string.Empty)}");
+    internal static string? SetupScanRefusal(string code) => code switch { "SND-SETUP-008" => SetupScanBadRoot, "SND-AUTH-002" => SetupAuthRefused, _ => null };
 }
