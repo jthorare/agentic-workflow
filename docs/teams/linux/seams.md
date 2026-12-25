@@ -252,6 +252,14 @@ These rules hold for every change of the Mate's routes:
 New later, additive: `POST /sindri/mate/stop` (L5). A stopped Mate stays stopped.
 The first message of every terminal stream gets `startedBySindri` (boolean), in the first commit of L16. `mac` needs it for #6008. A client that does not find the field treats it as unknown. It says who started the session, nothing else: `true` does not mean that the size can change. A Rex block never changes its size.
 
+The same message has `resizable` (boolean). It comes from the same decision as the resize itself, so the two cannot drift apart. The phone reads it for "Fit to phone":
+
+| `resizable` | When | The phone |
+|---|---|---|
+| `true` | a `size` message resizes the window: a tmux session on Sindri's own server | "Fit to phone" works |
+| `false` | a `size` message would not change the session: a tmux server that Sindri did not create, a Rex block, or a session you may only watch | the button is off, with the line "This terminal keeps the size it has on your computer." |
+| missing | an older Sindri | the button stays as before |
+
 ## 8. Shared files
 
 The same table is in all three packets. This is the original.
