@@ -16,6 +16,9 @@ internal sealed partial class OpsEditor
     /// <summary>True while the form is for a step that does not exist yet.</summary>
     internal bool HasPendingStep => _pending is not null;
 
+    /// <summary>True when the step being filled in takes the old trigger's place.</summary>
+    internal bool ReplacesTrigger => _pending?.Replaces is not null;
+
     /// <summary>True when every required field of the form has text.</summary>
     internal bool RequiredFilled => Fields.All(f => !f.IsRequired || !string.IsNullOrWhiteSpace(f.Text));
 

@@ -33,6 +33,7 @@ public sealed class GraphEditReplaceTriggerTests
         Assert.True(page.GraphEdit.HasReplaceTrigger);
 
         await page.GraphEdit.AddStep(page.GraphEdit.Groups[0].Blocks[1], Token);
+        Assert.Equal("This step has no settings. Save replaces the old trigger with it.", page.NoFieldsText);
         await page.Save(Token);
 
         var sent = Assert.Single(_f.Server.AppliedWorkflowOps);

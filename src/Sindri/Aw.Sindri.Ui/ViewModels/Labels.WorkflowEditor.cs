@@ -65,6 +65,9 @@ internal static partial class Labels
     /// <summary>The line shown in place of the form when a new step has no settings.</summary>
     internal const string WfEditorNewStepNoFields = "This step has no settings. Save adds it.";
 
+    /// <summary>The same line for a trigger that takes the old one's place.</summary>
+    internal const string WfEditorReplaceStepNoFields = "This step has no settings. Save replaces the old trigger with it.";
+
     /// <summary>The kind word in the editor heading of a trigger step.</summary>
     internal const string WfEditorTriggerKind = "trigger";
 
