@@ -6,6 +6,15 @@ internal sealed partial class BoardCardViewModel
     private CardOpenQuestion? _question;
     private CardOpenQuestion? _answered;
 
+    /// <summary>The whole question the buttons answer: the card's own line is cut short.</summary>
+    public string AnswerQuestionText { get; private set; } = string.Empty;
+
+    /// <summary>What was seen that led to the question, or empty.</summary>
+    public string AnswerObservedText { get; private set; } = string.Empty;
+
+    /// <summary>True when something seen is shown over the buttons.</summary>
+    public bool HasAnswerObserved => AnswerObservedText.Length > 0;
+
     /// <summary>One button per choice of the open question.</summary>
     public IReadOnlyList<CardReplyChoice> AnswerChoices { get; private set; } = [];
 
@@ -35,15 +44,23 @@ internal sealed partial class BoardCardViewModel
     /// <summary>The drawing of the card its question was last read for.</summary>
     internal string? QuestionReadFor { get; set; }
 
-    /// <summary>Takes the question the run serves, or none. Another question drops the note and the refusal.</summary>
+    /// <summary>Takes the question the run serves, or none. Another step's question drops the note and the refusal; the same step asking again keeps them.</summary>
     /// <param name="question">The open question.</param>
     /// <param name="choices">Its choices.</param>
-    internal void ShowQuestion(CardOpenQuestion? question, IReadOnlyList<CardReplyChoice> choices)
+    /// <param name="text">The question as served.</param>
+    /// <param name="observed">What was seen, as served.</param>
+    internal void ShowQuestion(CardOpenQuestion? question, IReadOnlyList<CardReplyChoice> choices, string? text, string? observed)
     {
         if (question != _question)
         {
-            (_question, AnswerNote, AnswerErrorText) = (question, string.Empty, string.Empty);
+            if (question is null || _question is null || question with { Ask = _question.Ask } != _question)
+            {
+                (AnswerNote, AnswerErrorText) = (string.Empty, string.Empty);
+            }
+
+            _question = question;
             AnswerChoices = choices;   // why: kept while the question is the same, so its buttons keep the focus
+            (AnswerQuestionText, AnswerObservedText) = (BoardStopReason.Redact(text), BoardStopReason.Redact(observed));
         }
 
         RaiseQuestion();
@@ -54,6 +71,10 @@ internal sealed partial class BoardCardViewModel
     {
         OnChanged(nameof(AnswerChoices));
         OnChanged(nameof(HasAnswerChoices));
+        OnChanged(nameof(HasCardStopReason));
+        OnChanged(nameof(AnswerQuestionText));
+        OnChanged(nameof(AnswerObservedText));
+        OnChanged(nameof(HasAnswerObserved));
         OnChanged(nameof(AnswerErrorText));
         OnChanged(nameof(HasAnswerError));
         OnChanged(nameof(CanAnswer));
@@ -78,6 +99,7 @@ internal sealed partial class BoardCardViewModel
         if (refused is null)
         {
             _answered = question;   // the card may still show the waiting run for a moment
+            AnswerNote = string.Empty;
         }
         else if (question == _question)
         {
@@ -85,5 +107,6 @@ internal sealed partial class BoardCardViewModel
         }
 
         RaiseQuestion();
+        _ports.QuestionAnswered?.Invoke(this);
     }
 }

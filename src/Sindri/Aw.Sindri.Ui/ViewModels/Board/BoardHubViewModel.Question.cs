@@ -23,29 +23,54 @@ internal sealed partial class BoardHubViewModel
     {
         var (run, drawn) = (card.LatestRunId, card.DrawnAs);
         card.QuestionReadFor = drawn;
-        var read = await _api.WorkflowRun(url, run, CancellationToken.None).ConfigureAwait(true);
-        if (!string.Equals(card.DrawnAs, drawn, StringComparison.Ordinal))
+        while (true)
         {
-            return;   // drawn anew since, and read again for that
-        }
+            var read = await _api.WorkflowRun(url, run, CancellationToken.None).ConfigureAwait(true);
+            if (!string.Equals(card.DrawnAs, drawn, StringComparison.Ordinal))
+            {
+                return;   // drawn anew since, and read again for that
+            }
 
-        if (read.IsError)
-        {
-            card.QuestionReadFor = null;   // the next read of the board asks again
-            return;
-        }
+            if (!read.IsError)
+            {
+                Offer(card, run, read.Value);
+                return;
+            }
 
-        // two open questions can't share one row of buttons, so those are answered on the run's page
-        List<NodeRunView> asking = [.. read.Value.Nodes.Where(static n => n.Question is { Choices.Count: > 0 }).Take(2)];
-        if (asking is [{ Question: { Choices: { } choices } question } node])
+            // why: a run that waits on a person may cause no further event, so no board read would ask again
+            await Task.Delay(SessionReadEvery, _clock, CancellationToken.None).ConfigureAwait(true);
+            if (!string.Equals(card.DrawnAs, drawn, StringComparison.Ordinal) || !_cards.ContainsValue(card))
+            {
+                return;
+            }
+        }
+    }
+
+    // why: the card's line names the first step that asks, so buttons are offered only when that is the one step asking
+    private static void Offer(BoardCardViewModel card, string run, WorkflowRunView read)
+    {
+        List<NodeRunView> asking = [.. read.Nodes.Where(static n => n.Question is not null).Take(2)];
+        if (asking is [{ Question: { Choices: { Count: > 0 } choices } question } node])
         {
             card.ShowQuestion(
                 new CardOpenQuestion(run, node.Node, node.ItemIndex, question.Ask),
-                [.. choices.Select(c => new CardReplyChoice(c, BoardText.Clean(c), string.Equals(c, question.Recommended, StringComparison.Ordinal), CanChoose: true))]);
+                CardReplyChoice.Of(choices, question.Recommended, canChoose: true),
+                question.Question,
+                question.Observed);
         }
         else
         {
-            card.ShowQuestion(question: null, []);
+            card.ShowQuestion(question: null, [], text: null, observed: null);
+        }
+    }
+
+    // after an answer, taken or refused: the next question can look the same on the board, and a refused one may have been asked again
+    private void ReadQuestionAgain(BoardCardViewModel card)
+    {
+        card.QuestionReadFor = null;
+        if (_url is { } url)
+        {
+            LoadQuestions(url);
         }
     }
 
@@ -56,7 +81,7 @@ internal sealed partial class BoardHubViewModel
             return new Error("SND-UI-002", ErrorKind.Unavailable, "Sindri is not connected");
         }
 
-        var body = new AnswerStepBody(Choice: choice, Item: question.Item > 0 ? question.Item : null, Ask: question.Ask, Note: note);
+        var body = new AnswerStepBody(Choice: choice, Item: AnswerStepBody.LoopItem(question.Item), Ask: question.Ask, Note: note);
         var sent = await _api.AnswerStep(url, question.Run, question.Node, body, cancellationToken).ConfigureAwait(true);
         if (sent.IsError)
         {
