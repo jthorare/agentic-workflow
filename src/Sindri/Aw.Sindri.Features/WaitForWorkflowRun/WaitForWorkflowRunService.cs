@@ -58,7 +58,7 @@ internal sealed class WaitForWorkflowRunService(IService<GetWorkflowRunRequest, 
             }
 
             var waited = clock.GetElapsedTime(started);
-            var answer = WaitForWorkflowRunResponse.Of(read.Value, called.Value, request.After ?? 0, (int)waited.TotalSeconds);
+            var answer = WaitForWorkflowRunResponse.Of(read.Value, called.Value, request.After ?? 0, head.Value, (int)waited.TotalSeconds);
             if (!answer.TimedOut || waited >= limit)
             {
                 return answer;

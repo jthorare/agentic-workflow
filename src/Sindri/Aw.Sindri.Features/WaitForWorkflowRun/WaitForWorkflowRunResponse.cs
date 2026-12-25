@@ -54,18 +54,20 @@ internal sealed record WaitForWorkflowRunResponse(
     /// <param name="read">The run read.</param>
     /// <param name="called">The open runs it called, directly or through others.</param>
     /// <param name="after">The highest question version the caller saw, 0 for none.</param>
+    /// <param name="upTo">The ledger's last sequence before the first of these reads.</param>
     /// <param name="waitedSeconds">How long the call waited.</param>
     /// <returns>The end, the new questions, or a timed-out answer.</returns>
-    internal static WaitForWorkflowRunResponse Of(GetWorkflowRunResponse read, IReadOnlyList<GetWorkflowRunResponse> called, long after, int waitedSeconds)
+    internal static WaitForWorkflowRunResponse Of(GetWorkflowRunResponse read, IReadOnlyList<GetWorkflowRunResponse> called, long after, long upTo, int waitedSeconds)
     {
         if (read.Status == RunText.Of(WorkflowRunStatus.Succeeded) || read.Status == RunText.Of(WorkflowRunStatus.Failed) || read.Status == RunText.Of(WorkflowRunStatus.Cancelled))
         {
             return new(read.Id, read.Status, [], read.Outputs, read.Error, TimedOut: false, Ended, waitedSeconds);
         }
 
+        // why: the runs are read one after another, so a newer question may show in one and not yet in an earlier one; the caller's next 'after' would pass that one by
         WaitedQuestion[] asked = [.. called.Prepend(read)
             .SelectMany(static r => r.Nodes, static (r, n) => (Run: r.Id, Node: n))
-            .Where(x => x.Node.Question is { } q && q.Ask > after)
+            .Where(x => x.Node.Question is { } q && q.Ask > after && q.Ask <= upTo)
             .Select(static x => new WaitedQuestion(x.Run, x.Node.Node, x.Node.ItemIndex > 0 ? x.Node.ItemIndex : null, x.Node.Question!.Ask, x.Node.Question.Question, x.Node.Question.Choices, x.Node.Question.Observed, x.Node.Question.Recommended, x.Node.Question.FreeText))];
         return new(read.Id, read.Status, asked, Outputs: null, Error: null, asked.Length == 0, asked.Length == 0 ? Timeout : Question, waitedSeconds);
     }
