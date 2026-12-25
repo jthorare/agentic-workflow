@@ -111,10 +111,23 @@ public sealed class SandboxProfileTests : IDisposable
     }
 
     [Theory, Trait("Lane", "integration")]
-    [InlineData("limits: { sessions: 0 }", "sandbox.limits.sessions")]
+    [InlineData(0)]
+    [InlineData(3)]
+    [InlineData(100)]
+    [InlineData(1000)]
+    public async Task An_old_profile_with_any_number_of_sessions_loads_and_the_key_is_named_as_retired(int sessions)
+    {
+        _files.Write(Base + string.Create(System.Globalization.CultureInfo.InvariantCulture, $"sandbox:\n  limits: {{ sessions: {sessions} }}\n"));
+
+        var result = await _files.Source.Load(Token);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : null);
+        Assert.Equal("sandbox.limits.sessions does nothing: Sindri no longer counts agents, and a new start waits only for memory or disk (fix: remove the key)", RetiredProfileKeys.For(result.Value.Profile));
+    }
+
+    [Theory, Trait("Lane", "integration")]
     [InlineData("limits: { tasks: 0 }", "sandbox.limits.tasks")]
     [InlineData("limits: { tasks: 5000000 }", "sandbox.limits.tasks")]
-    [InlineData("limits: { sessions: 1000 }", "sandbox.limits.sessions")]
     [InlineData("network: { groups: { model: [ a..b.test ] } }", "sandbox.network.groups.model")]
     [InlineData("limits: { memory: lots }", "sandbox.limits.memory")]
     [InlineData("limits: { cpu: 150% }", "sandbox.limits.cpu")]
