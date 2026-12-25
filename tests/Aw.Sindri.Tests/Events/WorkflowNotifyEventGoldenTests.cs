@@ -27,6 +27,6 @@ public sealed class WorkflowNotifyEventGoldenTests
 
         Assert.False(entry.Public);
         Assert.Null(entry.PublicPayload);
-        Assert.Equal("workflow.notify:<run id>:<node id>", entry.KeyShape);
+        Assert.Equal("workflow.notify:<run id>:<node id>[:<item>]", entry.KeyShape);
     }
 }
