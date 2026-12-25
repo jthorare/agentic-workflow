@@ -170,21 +170,30 @@ internal sealed class SindriStartViewModel(ISindriStarter? starter, TimeProvider
             if (stopped.IsError)
             {
                 RestartProblem = Labels.RestartRefused(stopped.Error);
+                return;
             }
-            else if (await Gone(starter, stopped.Value.Pid).ConfigureAwait(true))
-            {
-                starter.Release();
-                Start();
-            }
-            else
-            {
-                RestartProblem = Labels.StillStopping(stopped.Value.Pid);
-            }
+
+            await StartAfter(starter, stopped.Value.Pid).ConfigureAwait(true);
         }
         finally
         {
             IsRestarting = false;
         }
+    }
+
+    // The old serve stops answering before its process ends, so the Not running card shows meanwhile: it says so and has no button.
+    private async Task StartAfter(ISindriStarter running, int pid)
+    {
+        Show(StartStage.Starting, Labels.RestartingSindri, string.Empty, string.Empty);
+        if (await Gone(running, pid).ConfigureAwait(true))
+        {
+            running.Release();
+            Start();
+            return;
+        }
+
+        RestartProblem = Labels.StillStopping(pid);
+        Show(StartStage.DidntStart, RestartProblem, string.Empty, Labels.Retry);
     }
 
     // The old serve holds its lease until its process ends: a start before that is refused. True once it ended, false after Wait.
@@ -210,6 +219,12 @@ internal sealed class SindriStartViewModel(ISindriStarter? starter, TimeProvider
     /// <summary>Sindri answered or the page left: back to the plain page.</summary>
     public void Reset()
     {
+        if (IsRestarting)
+        {
+            return;   // the serve that was told to stop may still answer
+        }
+
+        RestartProblem = string.Empty;
         _attempt++;
         starter?.Release();
         if (Stage != StartStage.Idle)
