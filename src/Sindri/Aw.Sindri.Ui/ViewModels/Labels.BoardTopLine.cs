@@ -32,6 +32,9 @@ internal static partial class Labels
     /// <summary>"2 more".</summary>
     internal static string BoardTopMore(int count) => string.Create(CultureInfo.InvariantCulture, $"{count} more");
 
+    /// <summary>"+2".</summary>
+    internal static string BoardTopMoreShort(int count) => string.Create(CultureInfo.InvariantCulture, $"+{count}");
+
     /// <summary>"2 running · 9 open".</summary>
     internal static string BoardTopFacts(int running, int open) => string.Create(CultureInfo.InvariantCulture, $"{running} running · {open} open");
 }

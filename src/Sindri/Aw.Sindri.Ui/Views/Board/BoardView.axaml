@@ -100,7 +100,7 @@
 
         <Border x:Name="BoardStrip" Grid.Column="1" Classes="panel board-strip" IsVisible="{Binding HasBoard}"
                 AutomationProperties.Name="{Binding BoardName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
-          <!-- One row at every width: a narrow line drops the facts and the name, then the filter, then trims the title and last the reason (FitTopLine) -->
+          <!-- One row at every width: a narrow line drops the facts and the name, then the filter, then Settings and the words of "n more", then trims the title and last the reason (FitTopLine) -->
           <Grid x:Name="BoardLine" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
             <TextBlock x:Name="BoardName" Classes="body-strong" Text="{Binding BoardName}" MaxWidth="200" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
 
@@ -124,8 +124,13 @@
               </Border>
               <Button x:Name="BoardUrgentButton" Grid.Column="2" Classes="main" Margin="0" Content="{Binding UrgentButtonText}" Click="OnUrgent"
                       AutomationProperties.Name="{Binding UrgentButtonText}" AutomationProperties.HelpText="{Binding UrgentName}" />
-              <Button x:Name="BoardMoreButton" Grid.Column="3" Classes="accent-link" Content="{Binding MoreText}" Click="OnMore" IsVisible="{Binding HasMore}" Padding="0"
-                      VerticalAlignment="Center" AutomationProperties.Name="{Binding MoreText}" />
+              <Button x:Name="BoardMoreButton" Grid.Column="3" Classes="accent-link" Click="OnMore" IsVisible="{Binding HasMore}" Padding="0"
+                      VerticalAlignment="Center" AutomationProperties.Name="{Binding MoreText}">
+                <Panel>
+                  <TextBlock x:Name="BoardMoreLong" Text="{Binding MoreText}" />
+                  <TextBlock x:Name="BoardMoreShort" Text="{Binding MoreShortText}" IsVisible="False" />
+                </Panel>
+              </Button>
             </Grid>
 
             <Border x:Name="BoardFacts" Grid.Column="2" VerticalAlignment="Center" ToolTip.Tip="{Binding FactsDetail}"

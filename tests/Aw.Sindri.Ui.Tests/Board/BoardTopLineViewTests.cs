@@ -25,7 +25,7 @@ public sealed partial class BoardTopLineViewTests
     private static readonly Uri _url = new("http://127.0.0.1:7410/");
     private static readonly string[] _topLineParts = ["BoardName", "BoardUrgentText", "BoardUrgentButton", "BoardMoreButton", "BoardFacts", "BoardFilterBox", "BoardSettingsButton", "BoardMenuButton"];
 
-    private static readonly string[] _narrowParts = ["BoardUrgentButton", "BoardMoreButton", "BoardSettingsButton", "BoardMenuButton"];
+    private static readonly string[] _narrowParts = ["BoardUrgentButton", "BoardMoreButton", "BoardMenuButton"];
 
     private readonly FakeSindriApi _server = new();
 

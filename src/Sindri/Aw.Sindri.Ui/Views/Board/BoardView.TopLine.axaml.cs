@@ -13,6 +13,7 @@ namespace Aw.Sindri.Ui.Views.Board;
 internal sealed partial class BoardView
 {
     private const double TightStrip = 500;
+    private const int Everything = 3;
 
     private static readonly string?[] _lineWords =
     [
@@ -62,27 +63,33 @@ internal sealed partial class BoardView
             return;
         }
 
-        Drop(facts: false, filter: false);
-        var compact = !Fits(room);
-        Drop(compact, filter: false);
-        if (compact && !Fits(room))
+        var given = 0;
+        Drop(given);
+        while (given < Everything && !Fits(room))
         {
-            Drop(facts: true, filter: true);
+            Drop(++given);
         }
 
         BoardLine.InvalidateMeasure();
     }
 
-    private void Drop(bool facts, bool filter)
+    // 1: the counts and the name the picker says; 2: the filter; 3: Settings (the menu has Workflows), "n more" as "+n" and the wide gaps
+    private void Drop(int given)
     {
         var tight = BoardStrip.Bounds.Width < TightStrip;
+        var facts = given >= 1;
+        var bare = given >= Everything;
         BoardFacts.IsVisible = !facts;
         BoardName.IsVisible = !tight && !(facts && Hub?.ShowsCompactPicker == true);
         BoardName.MaxWidth = facts ? 120 : 200;
         BoardFilterBox.Classes.Set("compact", facts);
 
         // why: a typed filter, and one being typed in, stays in sight
-        BoardFilterBox.IsVisible = !(filter || tight) || !string.IsNullOrEmpty(BoardFilterBox.Text) || BoardFilterBox.IsKeyboardFocusWithin;
+        BoardFilterBox.IsVisible = !(given >= 2 || tight) || !string.IsNullOrEmpty(BoardFilterBox.Text) || BoardFilterBox.IsKeyboardFocusWithin;
+        BoardSettingsButton.IsVisible = !bare;
+        BoardMoreLong.IsVisible = !bare;
+        BoardMoreShort.IsVisible = bare;
+        BoardLine.ColumnSpacing = bare ? 4 : 12;
     }
 
     private bool Fits(double room)
@@ -111,15 +118,27 @@ internal sealed partial class BoardView
         }
     }
 
+    // why: the person asked to answer this card, so what hides it goes
+    private static void Reveal(BoardHubViewModel board, BoardColumnViewModel column, BoardCardViewModel card)
+    {
+        if (!column.Cards.Any(card.IsShownAs))
+        {
+            board.FilterQuery = string.Empty;
+            board.SetRadar(on: false);
+        }
+
+        column.IsCollapsed = false;
+    }
+
     // why: a card that shows its question's choices is answered there, and the panel would push it off the screen
     private bool AnswerOnCard(BoardCardViewModel card)
     {
-        if (!card.HasAnswerChoices || Hub?.Columns.FirstOrDefault(c => c.Cards.Any(card.IsShownAs)) is not { } column)
+        if (!card.HasAnswerChoices || Hub is not { } board || board.Columns.FirstOrDefault(c => c.All.Contains(card)) is not { } column)
         {
             return false;
         }
 
-        column.IsCollapsed = false;
+        Reveal(board, column, card);
         if (!FocusCard(card) || TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not Border face)
         {
             return false;

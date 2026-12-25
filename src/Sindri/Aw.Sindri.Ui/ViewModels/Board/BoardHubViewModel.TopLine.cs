@@ -41,6 +41,9 @@ internal sealed partial class BoardHubViewModel
     /// <summary>"2 more", or empty.</summary>
     public string MoreText => HasMore ? Labels.BoardTopMore(_waiting.Length - 1) : string.Empty;
 
+    /// <summary>"+2", or empty: what a line without room says for "2 more".</summary>
+    public string MoreShortText => HasMore ? Labels.BoardTopMoreShort(_waiting.Length - 1) : string.Empty;
+
     /// <summary>"2 running · 9 open".</summary>
     public string FactsText => Labels.BoardTopFacts(RunningCount, OpenCount);
 
@@ -84,7 +87,7 @@ internal sealed partial class BoardHubViewModel
             .ThenBy(static c => c.Id, StringComparer.Ordinal)];
         Changed(
             nameof(FirstWaiting), nameof(HasWaiting), nameof(NobodyWaits), nameof(UrgentTitle), nameof(UrgentFailedTitle), nameof(UrgentReason), nameof(UrgentName),
-            nameof(IsUrgentFailed), nameof(UrgentButtonText), nameof(HasMore), nameof(MoreText), nameof(FactsText), nameof(FactsDetail), nameof(ShowsConnectOnLine));
+            nameof(IsUrgentFailed), nameof(UrgentButtonText), nameof(HasMore), nameof(MoreText), nameof(MoreShortText), nameof(FactsText), nameof(FactsDetail), nameof(ShowsConnectOnLine));
     }
 
     private static int Rank(BoardCardViewModel card) =>
