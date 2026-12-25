@@ -40,8 +40,10 @@ public sealed class ServeDowntimeTests
     {
         var events = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal)
         {
-            ["process.started:1"] = At(-60), ["process.stopped:1"] = At(-50),
-            ["process.started:2"] = At(-10), ["process.stopped:2"] = At(10),
+            ["process.started:1"] = At(-60),
+            ["process.stopped:1"] = At(-50),
+            ["process.started:2"] = At(-10),
+            ["process.stopped:2"] = At(10),
             ["process.started:4"] = At(12),   // epoch 3 took the lease and never started
         };
         var asked = new List<string>();
@@ -54,7 +56,7 @@ public sealed class ServeDowntimeTests
 
         (DateTimeOffset At, bool Up)[] expected = [(At(12), true), (At(10), false), (At(-10), true)];
         Assert.Equal(expected, marks);
-        Assert.DoesNotContain("process.started:1", asked);
+        Assert.DoesNotContain("process.started:1", asked, StringComparer.Ordinal);
         Assert.Equal(TimeSpan.FromMinutes(2), ServeDowntime.Sum(marks, At(0), At(30)));
     }
 }
