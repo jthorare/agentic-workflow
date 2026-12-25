@@ -89,15 +89,21 @@ internal sealed partial class FakeSindriApi
     /// <param name="sequence">The sequence the request carried, or null for a direct call.</param>
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <returns>The answer.</returns>
-    internal async Task<Result<NeedsYouList>> NeedsYou(Uri api, long? sequence, CancellationToken cancellationToken)
+    internal Task<Result<NeedsYouList>> NeedsYou(Uri api, long? sequence, CancellationToken cancellationToken)
     {
         _ = Interlocked.Increment(ref _needsYouCalls);
+        return View<NeedsYouList>(api, "/sindri/needs-you", NeedsYouView, sequence, NeedsYouGate, cancellationToken);
+    }
+
+    public async Task<Result<NeedsYouList>> NeedsYouIfChanged(Uri api, CancellationToken cancellationToken)
+    {
         if (NeedsYouUnchanged && _served is { } same)
         {
+            _ = Interlocked.Increment(ref _needsYouCalls);
             return same;
         }
 
-        var read = await View<NeedsYouList>(api, "/sindri/needs-you", NeedsYouView, sequence, NeedsYouGate, cancellationToken).ConfigureAwait(false);
+        var read = await NeedsYou(api, cancellationToken).ConfigureAwait(false);
         _served = read.IsSuccess ? read.Value : _served;
         return read;
     }

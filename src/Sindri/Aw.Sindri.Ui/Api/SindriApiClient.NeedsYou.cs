@@ -12,7 +12,11 @@ internal sealed partial class SindriApiClient
     private sealed record Held(Uri Api, string Tag, NeedsYouList List);
 
     /// <inheritdoc />
-    public async Task<Result<NeedsYouList>> NeedsYou(Uri api, CancellationToken cancellationToken)
+    public Task<Result<NeedsYouList>> NeedsYou(Uri api, CancellationToken cancellationToken) =>
+        Get<NeedsYouList>(api, NeedsYouRoutes.NeedsYou, cancellationToken, view: true);
+
+    /// <inheritdoc />
+    public async Task<Result<NeedsYouList>> NeedsYouIfChanged(Uri api, CancellationToken cancellationToken)
     {
         var held = _needsYou is { } last && last.Api == api ? last : null;
         var tagged = new Tagged(held?.Tag);

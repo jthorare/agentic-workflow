@@ -18,7 +18,7 @@ internal sealed partial class ShellViewModel
     // A failed FIRST read says so (a failed line and Retry) instead of leaving the skeleton up.
     private async Task ReadNeedsYou(Uri url, CancellationToken cancellationToken)
     {
-        var list = await _api.NeedsYou(url, cancellationToken).ConfigureAwait(true);
+        var list = await _api.NeedsYouIfChanged(url, cancellationToken).ConfigureAwait(true);
         if (list.IsError)
         {
             NeedsYou.ReadFailed(Labels.NeedsYouReadFailed);
@@ -30,6 +30,7 @@ internal sealed partial class ShellViewModel
         {
             NeedsYou.Age();   // unchanged (a 304): the rows stay, only how long they have waited moves on
             Notices.Update(_needsYou?.Notices ?? []);
+            FollowDecision();   // an open decision's "filed ... ago" moves on too
             return;
         }
 
