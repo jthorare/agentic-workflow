@@ -8,7 +8,10 @@ internal sealed partial class BoardHubViewModel
 
     private CardDecisionViewModel NewDecision()
     {
-        var decision = new CardDecisionViewModel(_api, _clock, ScheduleFollowUpRefresh);
+        var decision = new CardDecisionViewModel(_api, _clock, ScheduleFollowUpRefresh)
+        {
+            OnCardFace = run => SelectedCard?.AsksOnFace(run) == true,
+        };
         decision.Redrawn += (_, _) => ReplyChanged();   // the reply box gives way to the decision's own buttons
         return decision;
     }

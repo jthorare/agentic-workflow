@@ -23,8 +23,11 @@ internal sealed class CardDecisionViewModel(ISindriApi api, TimeProvider clock, 
     /// <summary>Raised after anything shown changed.</summary>
     internal event EventHandler? Redrawn;
 
-    /// <summary>True when there is a decision to show.</summary>
-    public bool HasAsk => _ask is not null;
+    /// <summary>Says whether the card already answers a run's question with its own buttons.</summary>
+    internal Func<string?, bool>? OnCardFace { get; init; }
+
+    /// <summary>True when there is a decision to show; a run's question the card's face answers isn't offered a second time.</summary>
+    public bool HasAsk => _ask is not null && OnCardFace?.Invoke(_ask.Target.Run) != true;
 
     /// <summary>True while there is a decision, or something to say about the last press: a settled one keeps what it did on screen.</summary>
     public bool IsShown => HasAsk || HasDone || HasError;
@@ -216,7 +219,8 @@ internal sealed class CardDecisionViewModel(ISindriApi api, TimeProvider clock, 
         " · ",
         new[] { target.CardTitle, target.Branch, target.Source + " " + target.Ref }.Where(static p => !string.IsNullOrWhiteSpace(p)).Select(static p => BoardText.Clean(p!)));
 
-    private void Redraw()
+    /// <summary>Says again what is shown, also after the card's own question was read.</summary>
+    internal void Redraw()
     {
         foreach (var name in new[]
         {
