@@ -97,7 +97,7 @@ internal sealed partial class TmuxControlHub(TmuxHostOptions options, TimeProvid
     {
         foreach (var (key, viewed) in _viewed)
         {
-            if (viewed is { Leases.Count: 0, Attachment: { Client.Closed: false } attachment })
+            if (viewed is { Leases.Count: 0, Attachment: { Client: { Closed: false, Stalled: false } } attachment })
             {
                 viewed.Unwatched?.Dispose();
                 _ = _viewed.Remove(key);

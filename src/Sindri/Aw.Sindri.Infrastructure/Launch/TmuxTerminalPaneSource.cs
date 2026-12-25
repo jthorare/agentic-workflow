@@ -103,6 +103,7 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
             while (!cancellationToken.IsCancellationRequested)
             {
                 await Pace(cancellationToken).ConfigureAwait(false);
+                StopIfDropped();
                 var facts = await Facts(cancellationToken).ConfigureAwait(false);
                 if (facts is null)
                 {
