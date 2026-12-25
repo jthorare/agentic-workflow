@@ -17,19 +17,17 @@ public sealed class LaunchRevivalTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private LaunchRevival Revival() => new(_s.Files, _s.Liveness, new LaunchViews(_s.Views.Views), _s.Views.Slice.Held, _s.Views.Slice.Store, _s.Views.Slice.Events, _s.Views.Slice.Clock);
-
     [Fact]
     public async Task A_lost_step_stays_ended_so_it_never_has_a_second_agent()
     {
         await Lost(run: "ticket-triage@1:1", node: "build");
 
-        await Revival().Refused(A.FirstLaunchId, _secret, Token);
-        var revived = await Revival().Revive(A.FirstLaunchId, Token);
+        await _s.Revival().Refused(A.FirstLaunchId, _secret, Token);
+        var revived = await _s.Revival().Revive(A.FirstLaunchId, Token);
 
         Assert.True(revived.IsError);
-        Assert.DoesNotContain(EventTypes.LaunchReturned, Types);
-        Assert.DoesNotContain(EventTypes.LaunchRevived, Types);
+        Assert.DoesNotContain(EventTypes.LaunchReturned, Types, StringComparer.Ordinal);
+        Assert.DoesNotContain(EventTypes.LaunchRevived, Types, StringComparer.Ordinal);
         Assert.True(_s.Files.Verify(A.FirstLaunchId, _secret).IsError);
     }
 
@@ -49,11 +47,11 @@ public sealed class LaunchRevivalTests
     {
         await Lost();
 
-        await Revival().Refused(A.FirstLaunchId, _secret, Token);
-        await Revival().Refused(A.FirstLaunchId, _secret, Token);
+        await _s.Revival().Refused(A.FirstLaunchId, _secret, Token);
+        await _s.Revival().Refused(A.FirstLaunchId, _secret, Token);
 
         Expect.Equal(1, Types.Count(static t => string.Equals(t, EventTypes.LaunchReturned, StringComparison.Ordinal)));
-        Assert.DoesNotContain(EventTypes.LaunchRevived, Types);
+        Assert.DoesNotContain(EventTypes.LaunchRevived, Types, StringComparer.Ordinal);
         Assert.True(_s.Files.Verify(A.FirstLaunchId, _secret).IsError);
     }
 
@@ -61,9 +59,9 @@ public sealed class LaunchRevivalTests
     public async Task A_person_brings_it_back_and_a_second_loss_is_recorded_again()
     {
         await Lost();
-        await Revival().Refused(A.FirstLaunchId, _secret, Token);
+        await _s.Revival().Refused(A.FirstLaunchId, _secret, Token);
 
-        var revived = await Revival().Revive(A.FirstLaunchId, Token);
+        var revived = await _s.Revival().Revive(A.FirstLaunchId, Token);
 
         Assert.True(revived.IsSuccess, revived.IsError ? revived.Error.Message : null);
         Assert.True(_s.Files.Verify(A.FirstLaunchId, _secret).IsSuccess);
@@ -76,11 +74,11 @@ public sealed class LaunchRevivalTests
     public async Task A_launch_that_stopped_beating_again_cannot_be_brought_back()
     {
         await Lost();
-        await Revival().Refused(A.FirstLaunchId, _secret, Token);
+        await _s.Revival().Refused(A.FirstLaunchId, _secret, Token);
         _s.Views.Slice.Clock.Advance(LaunchRules.LostAfter);
 
-        await Revival().SweepSilent(_s.Views.Views, Token);
-        var revived = await Revival().Revive(A.FirstLaunchId, Token);
+        await _s.Revival().SweepSilent(_s.Views.Views, Token);
+        var revived = await _s.Revival().Revive(A.FirstLaunchId, Token);
 
         Assert.True(revived.IsError);
         Expect.Equal(2, Types.Count(static t => string.Equals(t, EventTypes.LaunchReturned, StringComparison.Ordinal)));
@@ -92,22 +90,22 @@ public sealed class LaunchRevivalTests
         await Lost();
         _s.Views.Slice.Clock.Advance(LaunchRules.Lease);
 
-        await Revival().Refused(A.FirstLaunchId, _secret, Token);
-        var revived = await Revival().Revive(A.FirstLaunchId, Token);
+        await _s.Revival().Refused(A.FirstLaunchId, _secret, Token);
+        var revived = await _s.Revival().Revive(A.FirstLaunchId, Token);
 
         Assert.True(revived.IsError);
-        Assert.DoesNotContain(EventTypes.LaunchReturned, Types);
+        Assert.DoesNotContain(EventTypes.LaunchReturned, Types, StringComparer.Ordinal);
     }
 
     [Fact]
     public async Task A_later_launch_of_the_item_keeps_the_lost_one_ended_and_is_named()
     {
         await Lost();
-        await Revival().Refused(A.FirstLaunchId, _secret, Token);
+        await _s.Revival().Refused(A.FirstLaunchId, _secret, Token);
         var later = LaunchId.From("LCH-00000000000000000000000000000002");
         await _s.Views.Request(later, AgentId.From("claude-code"));
 
-        var revived = await Revival().Revive(A.FirstLaunchId, Token);
+        var revived = await _s.Revival().Revive(A.FirstLaunchId, Token);
 
         Assert.True(revived.IsError);
         Assert.Contains(later.Value, revived.Error.Message, StringComparison.Ordinal);
