@@ -107,7 +107,7 @@ internal sealed class BoardWallCollector(IViewReader views, ISessionSnapshot sna
         return map;
     }
 
-    private string RepoCwd(string? repoName, IReadOnlySet<string>? clones, Dictionary<string, string> repos)
+    private string RepoCwd(string? repoName, IReadOnlySet<string>? clones, IReadOnlyDictionary<string, string> repos)
     {
         if (repoName is not null)
         {

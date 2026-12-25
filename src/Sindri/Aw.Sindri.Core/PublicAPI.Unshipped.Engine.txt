@@ -186,3 +186,7 @@ Aw.Sindri.Core.Connections.GitHubHosts
 static Aw.Sindri.Core.Connections.GitHubHosts.IsGitHubCom(string? host) -> bool
 Aw.Sindri.Core.Worktrees.WorktreeAccess.Repos(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<(string! Name, string! Root)>!>
 Aw.Sindri.Core.Worktrees.IWorktreeInspector.HalfMade(string! path) -> string?
+Aw.Sindri.Core.Boards.BoardRepoClones
+static Aw.Sindri.Core.Boards.BoardRepoClones.Of(string? boardRepo, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>! repos, Aw.Sindri.Core.Forge.IRepoOrigins? origins) -> System.Collections.Generic.IReadOnlySet<string!>?
+static Aw.Sindri.Core.Boards.BoardRepoClones.Paths(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>! repos) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+static Aw.Sindri.Core.Boards.BoardRepoClones.Repos(Aw.Sindri.Core.Profile.IApprovedProfile? approvals, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Profile.RepoEntry!>!>
