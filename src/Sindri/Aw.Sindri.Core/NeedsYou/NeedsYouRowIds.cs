@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
@@ -22,11 +23,12 @@ public static class NeedsYouRowIds
     /// <returns>The row id.</returns>
     public static NeedsYouRowId Takeover(InstanceAddress address) => NeedsYouRowId.From("takeover:" + WorkflowInstanceId.Of(address).Value);
 
-    /// <summary>The row id of a graph 'notify' node's note: one row per run and node.</summary>
+    /// <summary>The row id of a graph 'notify' node's note: one row per run and node, and per item for a node in a 'for_each' body.</summary>
     /// <param name="run">The run.</param>
     /// <param name="node">The notify node.</param>
+    /// <param name="item">The item's position inside the loop (counted from 1), or null for a node outside a loop; the id of such a node has no item part.</param>
     /// <returns>The id.</returns>
-    public static NeedsYouRowId WorkflowNotify(WorkflowRunId run, NodeId node) => NeedsYouRowId.From($"workflow-notify:{run.Value}:{node.Value}");
+    public static NeedsYouRowId WorkflowNotify(WorkflowRunId run, NodeId node, int? item = null) => NeedsYouRowId.From(item is null ? $"workflow-notify:{run.Value}:{node.Value}" : string.Create(CultureInfo.InvariantCulture, $"workflow-notify:{run.Value}:{node.Value}:{item}"));
 
     /// <summary>The row id of an agent node's waiting line (issue 6245): apart from a 'notify' node's note, so clearing it never takes one of those.</summary>
     /// <param name="run">The run.</param>

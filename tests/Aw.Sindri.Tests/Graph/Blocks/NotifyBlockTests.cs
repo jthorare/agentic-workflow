@@ -17,8 +17,19 @@ public sealed class NotifyBlockTests
         var result = await new NotifyBlock(port).Execute(context, TestContext.Current.CancellationToken);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal([("wf@1:1", "tell", "Drifted", (string?)"3 files drifted")], port.Posted);
+        Assert.Equal([("wf@1:1", "tell", (int?)null, "Drifted", (string?)"3 files drifted")], port.Posted);
         Assert.Equal(["out"], result.Value.Taken);
+    }
+
+    [Fact]
+    public async Task A_notify_inside_a_loop_tells_the_port_its_item()
+    {
+        var port = new BlockFakes.RecordingNotifyPort();
+        var context = BlockFakes.Context(new JsonObject { ["title"] = "Drifted" }) with { Item = 2 };
+
+        _ = await new NotifyBlock(port).Execute(context, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, Assert.Single(port.Posted).Item);
     }
 
     [Fact]
