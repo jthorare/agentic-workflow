@@ -56,10 +56,10 @@ public sealed class BannerLayoutTests : IDisposable
                 return true;
             }, Token);
 
-    private async Task<ShellWindow> Show(double width, Func<ShellViewModel, bool> ready)
+    private async Task<ShellWindow> Show(double width, Func<ShellViewModel, bool> ready, ISindriStarter? starter = null)
     {
         await new Preferences(_preferences).Update(_ => UiPreferences.Defaults with { Window = new WindowBounds(0, 0, width, 600) });
-        var shell = new ShellViewModel(_records, _server, _clock, new Preferences(_preferences), new FakeClipboard());
+        var shell = new ShellViewModel(_records, _server, _clock, new Preferences(_preferences), new FakeClipboard(), window: WindowPorts.None with { Starter = starter });
         await shell.Restore(Token);
         var window = new ShellWindow { DataContext = shell };
         _windows.Add(window);
@@ -106,12 +106,12 @@ public sealed class BannerLayoutTests : IDisposable
     [Theory]
     [InlineData(1280)]
     [InlineData(1000)]
-    public Task Unreadable_wraps_a_long_reason_and_keeps_sindri_doctor_in_the_window(double width) => OnUi(async () =>
+    public Task Unreadable_wraps_a_long_reason_and_keeps_its_button_in_the_window(double width) => OnUi(async () =>
     {
         _records.Write(A.Record());
         _server.UnreadableStatus = true;
         _server.UnreadableReason = LongReason;
-        var window = await Show(width, s => s.State == ShellState.Unreadable);
+        var window = await Show(width, s => s.State == ShellState.Unreadable, new FakeSindriStarter());
 
         var banner = Named<Border>(window, "UnreadableBanner");
         var reason = Named<TextBlock>(window, "UnreadableText");
@@ -119,11 +119,7 @@ public sealed class BannerLayoutTests : IDisposable
         Inside(window, banner.GetVisualDescendants().OfType<StateIcon>().First(), "the icon");
         Inside(window, Named<TextBlock>(window, "UnreadableHeading"), "the heading");
         Inside(window, reason, "the reason");
-        Inside(window, Named<TextBlock>(window, "UnreadableCheckIt"), "Check it:");
-        var fix = Named<TextBlock>(window, "DoctorFixText");
-        Inside(window, fix.FindAncestorOfType<Border>()!, "the sindri doctor box"); // why: the command sits in its box
-        Inside(window, fix, "sindri doctor");
-        Assert.False(fix.TextLayout.TextLines.Any(l => l.HasCollapsed), "sindri doctor is trimmed");
+        Inside(window, Named<Button>(window, "UnreadableRestart"), "Restart Sindri");
         Frame(window, string.Create(CultureInfo.InvariantCulture, $"unreadable-long-{width:0}"));
     });
 }

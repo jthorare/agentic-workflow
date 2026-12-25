@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
@@ -68,7 +69,7 @@ internal sealed record LauncherParts(IAgentCatalog Catalog, Func<bool, ISessionH
     public IWorkspacePrepare? Prepare { get; init; }
 
     /// <summary>Why a workflow's start waits for memory, or null to start (L31); a test host holds nothing.</summary>
-    public Func<Core.Launch.LaunchId, CancellationToken, ValueTask<Aw.Kernel.Error?>> MemoryWait { get; init; } = static (_, _) => ValueTask.FromResult<Aw.Kernel.Error?>(null);
+    public Func<LaunchId, CancellationToken, ValueTask<Error?>> MemoryWait { get; init; } = static (_, _) => ValueTask.FromResult<Error?>(null);
 
     /// <summary>The worktrees a launch works in, through the profile's 'worktrees.strategy' (git when nothing registers them).</summary>
     public Core.Worktrees.ILaunchWorktrees Worktrees { get; init; } = LaunchWorktrees.Git();

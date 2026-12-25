@@ -153,7 +153,7 @@ Line spec Appendix D and LN-WF9. Every key is optional and applies on save. A pr
 
 | Key | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `workflow` | object (`judge`) | no | none | A repo's override of the box `workflow:` settings. Only `workflow.judge.providers` and `workflow.judge.parallel` are read: the repo's value wins over the box's for items in that repo (see `judge` above) |
+| `workflow` | object (`judge`, `agentRules`) | no | none | A repo's override of the box `workflow:` settings, read from `workflow.judge.providers`, `workflow.judge.parallel` and `workflow.agentRules`. The repo's judge value wins over the box's for items in that repo (see `judge` above). `workflow.agentRules` is text of at most 4000 characters: your rules for agent steps in this repo, such as a shared build lock or which projects to build. It ends the first message of every `run_agent` session in the repo, so a task no longer has to repeat them. A `run_skill` session gets none: its first message is the skill's one command line, and text after it would become the skill's arguments. Put rules a skill needs in the repo's instruction file. It adds to the step's brief and allows no push or other write. Rules that belong to everybody who works in the repo go into the repo's instruction file instead |
 
 ### `workflow.forge`
 
@@ -490,6 +490,7 @@ error. The earlier `sandbox.agentHome` key is retired.
 | `staleHours` | whole number | no | `24` | Under `boards.prSync`: hours without activity before an open PR counts as stale (`stale_idle`). A value of 0 or less reads as 24. |
 | `babysitter` | `{ allowedReviewers }` | no | none | Guardrails for the PR babysitter workflow templates (`pr-babysitter-*`). |
 | `allowedReviewers` | list of strings | no | none | Under `boards.babysitter` (`boards.babysitter.allowedReviewers`): GitHub logins whose PR review comments may trigger automated `address-review` runs. Comments from any login outside this list are ignored (fail closed). |
+| `trustedIssueAuthors` | list of strings | no | none | GitHub logins, besides the repo's writers, whose issue text a workflow may read (`board_card` with `issueText`). A GitHub App is named `name[bot]`. Case is ignored. An edited text also needs its last editor to be a writer or in this list. |
 | `triage` | `{ enabled, connection, assigneeId, bugLabelId, allowedStateIds, allowedStateTypes, workflowSlug, defaultRepo, teamRepos, boardId }` | no | none | On-call Linear triage and assignee auto-start settings (`boards.triage`). |
 | `enabled` | `true` or `false` | no | `false` | Under `boards.triage`: whether incoming on-call Linear bug assignments auto-start the configured workflow (`bug-to-pr` by default). Disabling preserves existing cards, decisions and history. |
 | `connection` | string | no | none | Under `boards.triage`: Linear connection name to poll (for example `linear:work`). |

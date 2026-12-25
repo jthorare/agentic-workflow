@@ -25,10 +25,11 @@ internal static class MacTools
     /// <param name="argv">The tool and its arguments.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <param name="exit1WithOutputIsUsable">True for a tool (lsof) that exits 1 when it could not read some of what it lists: exit 1 with output is then an answer.</param>
-    /// <returns>The output, or AW-META-010 (also when the output reached the cap: the start would be missing).</returns>
-    internal static async ValueTask<Result<string>> Output(ICommandRunner runner, IReadOnlyList<string> argv, CancellationToken cancellationToken, bool exit1WithOutputIsUsable = false)
+    /// <param name="keepLine">When set, only the output lines it accepts are kept, and the cap counts those.</param>
+    /// <returns>The output, or AW-META-010 (also when the output reached the cap or was cut off: a part would be missing).</returns>
+    internal static async ValueTask<Result<string>> Output(ICommandRunner runner, IReadOnlyList<string> argv, CancellationToken cancellationToken, bool exit1WithOutputIsUsable = false, Func<string, bool>? keepLine = null)
     {
-        var ran = await runner.Run(new CommandRequest(argv, _timeout) { TailCharacters = OutputCharacterCap }, cancellationToken).ConfigureAwait(false);
+        var ran = await runner.Run(new CommandRequest(argv, _timeout) { TailCharacters = OutputCharacterCap, KeepStdoutLine = keepLine }, cancellationToken).ConfigureAwait(false);
         var tool = string.Join(' ', argv);
         if (ran.IsError)
         {
@@ -40,13 +41,30 @@ internal static class MacTools
             return MetaErrors.HostUnreadable.With($"unavailable on macOS: {Path.GetFileName(argv[0])} output over the cap");
         }
 
-        var usableExit = ran.Value.ExitCode == 0 || (exit1WithOutputIsUsable && ran.Value.ExitCode == 1 && ran.Value.Stdout.Length > 0);
-        if (ran.Value.TimedOut || !usableExit)
+        if (Refusal(tool, ran.Value, exit1WithOutputIsUsable) is { } refused)
         {
-            return MetaErrors.HostUnreadable.With($"unavailable on macOS: {tool} {(ran.Value.TimedOut ? "timed out" : string.Create(CultureInfo.InvariantCulture, $"exited {ran.Value.ExitCode}"))}: {Clip(ran.Value.Stderr.Trim())}");
+            return MetaErrors.HostUnreadable.With("unavailable on macOS: " + refused);
         }
 
         return ran.Value.Stdout;
+    }
+
+    // Why a finished tool's output is no answer, or null when it is one.
+    private static string? Refusal(string tool, CommandResult ran, bool exit1WithOutputIsUsable)
+    {
+        if (ran.TimedOut)
+        {
+            return $"{tool} timed out: {Clip(ran.Stderr.Trim())}";
+        }
+
+        if (ran.StdoutCut)
+        {
+            return $"the output of {tool} was cut off";
+        }
+
+        // exit 1 is an answer only without a message: lsof -w says nothing about what it could not read, so a message is a failure
+        var usableExit = ran.ExitCode == 0 || (exit1WithOutputIsUsable && ran.ExitCode == 1 && ran.Stdout.Length > 0 && ran.Stderr.Length == 0);
+        return usableExit ? null : string.Create(CultureInfo.InvariantCulture, $"{tool} exited {ran.ExitCode}: {Clip(ran.Stderr.Trim())}");
     }
 
     /// <summary>Cuts a tool's stderr to <see cref="StderrCharacterCap"/> characters, marking the cut.</summary>

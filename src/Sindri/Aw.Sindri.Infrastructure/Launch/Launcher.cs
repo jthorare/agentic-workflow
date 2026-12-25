@@ -68,8 +68,8 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
     private async ValueTask<LaunchResult> Start(LaunchRequest request, CancellationToken cancellationToken)
     {
         var sandboxEnabled = await SandboxEnabled(request, cancellationToken).ConfigureAwait(false);
-        request = InWorktree(request, sandboxEnabled);
-        if (Refusal(request) is { } refused)
+        request = InWorktree(request);
+        if ((Refusal(request) ?? ResumeRefusal(request, sandboxEnabled)) is { } refused)
         {
             return Fail(refused);
         }
@@ -116,9 +116,28 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
         }
     }
 
-    // why: a sandboxed session the owner opens never writes in the main checkout (sandbox spec 3.9).
-    private static LaunchRequest InWorktree(LaunchRequest request, bool sandboxEnabled) =>
-        request.Attended && sandboxEnabled && request.Worktree is null ? request with { Worktree = AttendedOpen.Worktree(request.RepoPath, request.Launch) } : request;
+    // why: a session the owner opens never writes in the main checkout (sandbox spec 3.9), with the sandbox off too (#6343). Only a new open gets a worktree: a resume names the folder its
+    // conversation began in (#6425). A launcher with no sandbox registered is a test host.
+    private LaunchRequest InWorktree(LaunchRequest request) =>
+        request is { Attended: true, Worktree: null, Mode: LaunchMode.Open } && parts.Sandbox is not null
+            ? request with { Worktree = AttendedOpen.Worktree(request.RepoPath, request.Launch) }
+            : request;
+
+    // why: a resume never starts in another folder than its conversation's: the agent would not find it, and would start silently somewhere else
+    private static Error? ResumeRefusal(LaunchRequest request, bool sandboxEnabled)
+    {
+        if (request is not { Attended: true, Mode: LaunchMode.Resume })
+        {
+            return null;
+        }
+
+        if (request.Worktree is { } folder)
+        {
+            return Directory.Exists(folder) ? null : SindriErrors.LaunchNoSession.With($"the folder where this conversation began is gone: {folder} (fix: open the item again for a new session)");
+        }
+
+        return sandboxEnabled ? SindriErrors.LaunchNoSession.With("this conversation began in the main checkout, where a sandboxed session never works (fix: open the item again for a new session)") : null;
+    }
 
     // why: only a workflow's start waits (L31): a person at the keyboard is never refused
     private async ValueTask<FailedLaunch?> Held(LaunchRequest request, CancellationToken cancellationToken) =>
@@ -147,7 +166,7 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
             return null;   // the host didn't answer in time: the start that follows has its own bound
         }
 
-        return new StartedLaunch(session, ViewerOutcome.Skipped, host.AttachArgv(session), entry.Source, entry.ArgvHash ?? string.Empty) { RunDirectory = RunDirectoryOf(request) };
+        return new StartedLaunch(session, ViewerOutcome.Skipped, host.AttachArgv(session), entry.Source, entry.ArgvHash ?? string.Empty) { RunDirectory = RunDirectoryOf(request), Folder = FolderOf(request) };
     }
 
     private Error? Refusal(LaunchRequest request)
@@ -225,7 +244,7 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
             throw;
         }
 
-        return new StartedLaunch(started.Value, viewer, host.AttachArgv(started.Value), source.Source, source.Item2) { ChosenSession = prepared.Session, Sandbox = prepared.Sandbox, RunDirectory = RunDirectoryOf(request), PrHead = prepared.PrHead };
+        return new StartedLaunch(started.Value, viewer, host.AttachArgv(started.Value), source.Source, source.Item2) { ChosenSession = prepared.Session, Sandbox = prepared.Sandbox, RunDirectory = RunDirectoryOf(request), PrHead = prepared.PrHead, Folder = FolderOf(request) };
     }
 
     private async ValueTask<LaunchResult> RunOnViewer(LaunchRequest request, ISessionHost host, (string Name, string WorkDir, List<string> Argv) session, ((CatalogSource Source, string Hash) Entry, string? Chosen, SandboxSummary? Sandbox) started, CancellationToken cancellationToken)
@@ -236,7 +255,7 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
             : await Background(cancellationToken).ConfigureAwait(false);
         if (outcome.Kind != ViewerOutcomeKind.Failed)
         {
-            return new StartedLaunch(none, outcome, session.Argv, started.Entry.Source, started.Entry.Hash) { ChosenSession = started.Chosen, Sandbox = started.Sandbox, RunDirectory = RunDirectoryOf(request) };
+            return new StartedLaunch(none, outcome, session.Argv, started.Entry.Source, started.Entry.Hash) { ChosenSession = started.Chosen, Sandbox = started.Sandbox, RunDirectory = RunDirectoryOf(request), Folder = FolderOf(request) };
         }
 
         _ = await host.Stop(none, CancellationToken.None).ConfigureAwait(false);   // a viewer that started a thread before failing
@@ -260,4 +279,7 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
 
     // The run directory the Step got (AW_SINDRI_RUN_DIR): the same pure rule Prepare used, so a relaunch that stays on a live session names it too.
     private string? RunDirectoryOf(LaunchRequest request) => request.Attended ? null : StepEnvironment.RunDirectoryOf(request, parts.Options.SindriHome);
+
+    // The folder a person's session works in: what Prepare uses as its working directory.
+    private static string? FolderOf(LaunchRequest request) => request.Attended ? request.Worktree ?? request.RepoPath : null;
 }
