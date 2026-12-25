@@ -20,8 +20,7 @@ internal sealed class CardTalk : ObservableObject
     private readonly TimeProvider _clock;
     private CardReplyDetailView? _read;
     private readonly CardReplyTry _try = new();
-    private string? _typedFor;
-    private string? _seen;
+    private readonly ReplyAim _aim = new();
     private string? _askedRelease;
     private string _said = string.Empty;
     private int _generation;
@@ -53,7 +52,7 @@ internal sealed class CardTalk : ObservableObject
         set
         {
             Set(ref field, value ?? string.Empty);
-            _typedFor = Draft.Length == 0 ? null : _typedFor ?? _seen;
+            _aim.Types(Draft.Length > 0);
             // The last reply arrived: its line goes once the next one is typed. Anything that went wrong stays.
             Note = Draft.Length > 0 && (Is(Note, CardLabels.Delivered) || Is(Note, CardLabels.Sent)) ? null : Note;
             OnChanged(nameof(CanSend));
@@ -124,7 +123,7 @@ internal sealed class CardTalk : ObservableObject
 
     private CardReplyPlace Place => new(_read?.Reply);
 
-    private bool IsForAnother => _typedFor is { } meant && Place.Destination is { } now && !Is(meant, now);
+    private bool IsForAnother => _aim.IsForAnother(Place.Destination);
 
     /// <summary>Reads the replies and where the next one goes. A failed read keeps what shows.</summary>
     /// <returns>The task.</returns>
@@ -149,8 +148,7 @@ internal sealed class CardTalk : ObservableObject
             Arrived(arrived, CardLabels.Delivered);
         }
 
-        _seen = Place.Destination ?? _seen;
-        _typedFor = Draft.Length == 0 ? null : _typedFor ?? _seen;
+        _aim.Shows(Place.Destination, Draft.Length > 0);
         Show();
     }
 
@@ -206,7 +204,8 @@ internal sealed class CardTalk : ObservableObject
         if (IsForAnother)
         {
             // why: the text was typed for the agent before this one, so one tap only takes the new one
-            (_typedFor, Note) = (target, CardLabels.TapAgain);
+            _aim.Accept(target);
+            Note = CardLabels.TapAgain;
             Status = CardLabels.Status(Place.State, ShowsBox, IsForAnother);
             return;
         }
