@@ -271,6 +271,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         PrText = pr.Body;
         FixTarget = new ReviewFixTarget(pr.Repo, pr.Number, pr.Head.Sha, pr.Head.Sha7, pr.Head.Branch, pr.Author, pr.PostsFixThreads, DocIdOf(page));
         ShowPanels(page);
+        ShowRerun(page);
         ShowGuide(page.Guide);
         BindSide(pr);
         Diff.Show(page.Diff, viewed);

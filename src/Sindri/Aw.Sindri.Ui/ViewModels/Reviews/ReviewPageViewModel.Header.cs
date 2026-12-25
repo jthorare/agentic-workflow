@@ -47,6 +47,7 @@ internal sealed partial class ReviewPageViewModel
         (IssueKeys, IsDraft, IsYours) = ([], false, false);
         (OfflineText, MovingText) = (null, null);
         (ApproveEnabled, RequestChangesEnabled) = (false, false);
+        (CanRerun, RerunText) = (false, string.Empty);
         FixTarget = null;
     }
 }

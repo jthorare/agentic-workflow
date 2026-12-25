@@ -1,11 +1,50 @@
+using Aw.Sindri.Ui.Api.Reviews;
+
 namespace Aw.Sindri.Ui.ViewModels.Reviews;
 
-/// <summary>Running checks again (stub).</summary>
+/// <summary>"Run failed checks again" (<see cref="ReviewPageViewModel"/>, continued; issue 3099).</summary>
 internal sealed partial class ReviewPageViewModel
 {
-    public bool CanRerun { get; }
+    private bool _rerunning;
 
-    public string RerunText { get; } = string.Empty;
+    /// <summary>True when a GitHub Actions run of the head failed.</summary>
+    public bool CanRerun { get; private set => Set(ref field, value); }
 
-    internal Task RerunChecks(CancellationToken cancellationToken) => Task.FromResult(CanRerun);
+    /// <summary>How the last press ended; empty before one.</summary>
+    public string RerunText { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>Runs the failed checks of the head on the screen again. A press while one is on its way does nothing.</summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>When the answer is shown.</returns>
+    internal async Task RerunChecks(CancellationToken cancellationToken)
+    {
+        if (_url is not { } url || State != ReviewPageState.Ready || !CanRerun || _rerunning)
+        {
+            return;
+        }
+
+        var (repo, number, draft) = (_repo, _number, Draft);
+        _rerunning = true;
+        try
+        {
+            var answer = await _api.RerunReviewChecks(url, repo, number, new ReviewRerunSend(_head), cancellationToken).ConfigureAwait(true);
+            if (!ReferenceEquals(draft, Draft))
+            {
+                return;   // another PR is shown now
+            }
+
+            RerunText = answer.IsError ? Labels.InstanceRefused(answer.Error) : Labels.ReviewRerun(answer.Value.Outcome);
+            if (answer.IsSuccess && !string.Equals(answer.Value.Outcome, "nothing", StringComparison.Ordinal))
+            {
+                await Read(cancellationToken).ConfigureAwait(true);
+            }
+        }
+        finally
+        {
+            _rerunning = false;
+        }
+    }
+
+    private void ShowRerun(ReviewPage page) =>
+        CanRerun = page.Panels.SelectMany(static p => p.Data.Runs ?? []).Any(static r => string.Equals(r.App, "github-actions", StringComparison.Ordinal) && RunGlyph(r) == StateGlyph.Down);
 }

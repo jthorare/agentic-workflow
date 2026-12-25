@@ -14,9 +14,32 @@ namespace Aw.Sindri.Features.RerunReviewChecks;
 /// <param name="gate">Keeps two presses at one run.</param>
 internal sealed class RerunReviewChecksService(ICallerContextAccessor callers, IReviewRepos repos, IReviewFacts facts, IPullRequests pulls, RerunGate gate) : IService<RerunReviewChecksRequest, RerunReviewChecksResponse>
 {
-    public ValueTask<Result<RerunReviewChecksResponse>> Handle(RerunReviewChecksRequest request, CancellationToken cancellationToken)
+    public async ValueTask<Result<RerunReviewChecksResponse>> Handle(RerunReviewChecksRequest request, CancellationToken cancellationToken)
     {
-        _ = (callers, repos, facts, pulls, gate);
-        throw new NotSupportedException();
+        ArgumentNullException.ThrowIfNull(request);
+        if (OwnerCaller.RefusalUnlessOwner(callers, "running checks again") is { } refusal)
+        {
+            return refusal;
+        }
+
+        var link = await ReviewPullLink.Find(repos, facts, $"{request.Owner}/{request.Repo}", request.Number, cancellationToken).ConfigureAwait(false);
+        if (link.IsError)
+        {
+            return link.Error;
+        }
+
+        var pull = await pulls.Get(link.Value, cancellationToken).ConfigureAwait(false);
+        if (pull.IsError)
+        {
+            return pull.Error;
+        }
+
+        if (!string.Equals(pull.Value.HeadSha, request.Head, StringComparison.OrdinalIgnoreCase))
+        {
+            return new RerunReviewChecksResponse("moved");
+        }
+
+        var ran = await gate.Once(link.Value + " " + request.Head, () => pulls.RerunChecks(link.Value, request.Head, cancellationToken), cancellationToken).ConfigureAwait(false);
+        return ran.IsError ? ran.Error : new RerunReviewChecksResponse(ran.Value > 0 ? "rerun" : "nothing");
     }
 }
