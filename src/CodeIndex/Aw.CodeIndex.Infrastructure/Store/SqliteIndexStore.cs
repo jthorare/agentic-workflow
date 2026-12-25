@@ -20,6 +20,9 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
     /// <summary>For tests: runs when the file of a new build is there and before the live index is copied into it.</summary>
     internal Func<ValueTask> BuildFileCreated { get; set; } = static () => ValueTask.CompletedTask;
 
+    /// <summary>For tests: runs with the path of a new build file when the live index has just been copied into it.</summary>
+    internal Action<string> BuildFileCopied { get; set; } = static _ => { };
+
     /// <summary>For tests: runs before a build checks the whole live file.</summary>
     internal Action Checking { get; set; } = static () => { };
 
@@ -215,6 +218,8 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
                 {
                     await source.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
                 }
+
+                BuildFileCopied(path);
             }
         }
     }
