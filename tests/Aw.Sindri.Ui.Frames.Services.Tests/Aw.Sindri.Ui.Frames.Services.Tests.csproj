@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The System page's Services card and the cards that share its rows. -->
   <Import Project="../Aw.Sindri.Ui.Frames.props" />
+  <!-- One test class at a time (LANE-TEST-001): every test here runs on the one headless UI thread, so classes side by side
+       only queue on it, and each test's measured time then holds the others' turns. -->
+  <ItemGroup>
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <ItemGroup>
     <Compile Include="../Aw.Sindri.Ui.Frames.SystemPage.Tests/Views/ScreenshotPixels.cs" Link="Shared/ScreenshotPixels.cs" />
     <Compile Include="../Aw.Sindri.Ui.Frames.SystemPage.Tests/Views/SystemPageFrames.cs" Link="Shared/SystemPageFrames.cs" />

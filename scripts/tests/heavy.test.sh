@@ -32,6 +32,8 @@ lacks() {
 needle_first="$(printf 'AW_HEAVY_NEEDLE: on line one\n'; head -c 100000 /dev/zero | tr '\0' x | fold -w 80)"
 for _i in 1 2 3 4 5; do has "has finds a needle on the first line of a 100 KB text ($_i)" "$needle_first" "AW_HEAVY_NEEDLE: on line one"; done
 WORK="$(mktemp -d)"
+# heavy killed with KILL can't remove its reason file, and several cases below do that: keep every one under $WORK.
+mkdir "$WORK/tmp"; export TMPDIR="$WORK/tmp"
 bgpids=()
 cleanup() { for p in ${bgpids[@]+"${bgpids[@]}"}; do kill "$p" 2> /dev/null; done; find "$WORK" -delete 2> /dev/null; }   # by recorded pid only
 trap cleanup EXIT
