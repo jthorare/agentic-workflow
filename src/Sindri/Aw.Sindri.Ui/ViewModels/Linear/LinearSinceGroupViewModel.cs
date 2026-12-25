@@ -33,6 +33,9 @@ internal sealed class LinearSinceGroupViewModel(string heading) : ObservableObje
     /// <summary>"Show all", or "Show fewer" once expanded.</summary>
     public string ToggleText => IsExpanded ? Labels.LinearShowFewer : Labels.LinearShowAll;
 
+    /// <summary>Show all or Show fewer was pressed, and <see cref="ShownRows"/> holds the result.</summary>
+    internal event EventHandler? Toggled;
+
     /// <summary>Takes the rows of a new read, keeping the group's open state.</summary>
     /// <param name="rows">The group's rows, newest change first.</param>
     internal void Update(IReadOnlyList<LinearSinceRowViewModel> rows)
@@ -50,6 +53,7 @@ internal sealed class LinearSinceGroupViewModel(string heading) : ObservableObje
         IsExpanded = !IsExpanded;
         OnChanged(nameof(IsExpanded));
         Fit();
+        Toggled?.Invoke(this, EventArgs.Empty);
     }
 
     private void Fit()

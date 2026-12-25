@@ -38,6 +38,13 @@ public interface ILinearIssueStore
     /// <returns>The counts.</returns>
     public ValueTask<Result<LinearIssueCounts>> Count(LinearIssueFilter filter, RecordAudience audience, CancellationToken cancellationToken);
 
+    /// <summary>Reads the issues with a parent that are named or are a child of a named one.</summary>
+    /// <param name="identifiers">Issue identifiers.</param>
+    /// <param name="audience">What the caller may see, asked of the issue and of its parent.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The sub-issues, by identifier.</returns>
+    public ValueTask<Result<IReadOnlyList<LinearSubtask>>> Subtasks(IReadOnlyList<string> identifiers, RecordAudience audience, CancellationToken cancellationToken);
+
     /// <summary>Reads an issue's stored comments, newest first.</summary>
     /// <param name="key">The record key.</param>
     /// <param name="audience">What the caller may see.</param>

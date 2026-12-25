@@ -54,6 +54,7 @@ internal sealed partial class ShellViewModel
     internal void ShowNeedsYou(NeedsYouFeed feed)
     {
         _needsYou = feed;
+        _shownFrom = null;
         _collecting = true;
         _heldClear = null;
         try

@@ -26,6 +26,18 @@ internal static class CardLabels
 
     internal const string ReleaseNoAnswer = "The computer didn't answer, so this phone can't tell whether the reply was released.";
 
+    internal const string TakenId = "Nothing was sent, because another text already waits under this reply. Tap Send again to send yours as a new one.";
+
+    internal const string Held = "Your reply waits for the agent.";
+
+    internal const string TakenBack = "Taken back. Tap Send again.";
+
+    internal const string Unknown = "Sindri answered something this app doesn't know, so your text is still here. Look at the agent's terminal before you send it again.";
+
+    internal const string Copy = "Copy it";
+
+    internal const string Copied = "Copied";
+
     internal const string LinkFailed = "This phone couldn't open the page.";
 
     internal const string Gone = "This card left the column. Pick another from the list.";
@@ -34,9 +46,34 @@ internal static class CardLabels
 
     internal const string BackToLeftBehind = "Back to PRs left behind";
 
-    internal const string AnotherAgent = "Another agent works on this card now. Check your text before you send it.";
+    internal const string AnotherAgent = ReplyAim.AnotherAgent;
 
     internal const string TapAgain = "Not sent yet. Another agent works on this card now. Tap Send again to send your text to it.";
+
+    internal const string TookBack = "Taken back. It was not sent.";
+
+    internal const string OnItsWay = "Not taken back, because it is already on its way to the agent.";
+
+    internal const string TakeBackNoAnswer = "The computer didn't answer, so this phone doesn't know yet whether it was taken back.";
+
+    internal const string StillWaits = "Not taken back. It still waits.";
+
+    internal const string CanWait = "No agent is running. Your message waits until the agent takes it.";
+
+    internal const string TapAgainUnseen = "You wrote this before the card showed its agent. Press Send again to send it to this agent.";
+
+    internal const string NotKnown = "Sindri doesn't say whether this message arrived. Look at the terminal before you send it again.";
+
+    internal const string FromComputer = "From the computer";
+
+    internal const string Earlier = "Your earlier reply";
+
+    internal const string Foreign = "A reply you took back";
+
+    /// <summary>Why a waiting reply wasn't taken back.</summary>
+    /// <param name="why">What Sindri says.</param>
+    /// <returns>A sentence.</returns>
+    internal static string NotTakenBack(string why) => $"Not taken back. {why}";
 
     /// <summary>Where a reply goes, or why none can be sent.</summary>
     /// <param name="state">What Sindri says, or null before the first read.</param>
@@ -50,8 +87,14 @@ internal static class CardLabels
         { Availability: "ready" } => another ? AnotherAgent : ToTerminal,
         { Availability: "busy" } => Busy,
         { Availability: "uncertain" } => Uncertain,
+        { CanWait: true } => CanWait,
         _ => BoardText.Clean(state.Reason ?? "This card has no agent to reply to."),
     };
+
+    /// <summary>The sentence of a waiting reply.</summary>
+    /// <param name="note">Sindri's words, cleaned.</param>
+    /// <returns>Them, or our own when it sent none.</returns>
+    internal static string Waits(string note) => note.Length == 0 ? Held : note;
 
     /// <summary>Whether a refusal says that Sindri never takes this reply id again. Only its words tell (ReplyToCardService.Replay).</summary>
     /// <param name="why">Sindri's words.</param>

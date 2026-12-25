@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
@@ -10,7 +11,8 @@ using Aw.Sindri.Core.Ledger;
 namespace Aw.Sindri.Features.SweepLostSessions;
 
 /// <summary>
-/// The ledger side of the waiting line (issue 6245): a 'workflow.notify' event under the key 'workflow.notify:&lt;run&gt;:&lt;node&gt;:waiting:&lt;since&gt;', so one wait gets one line,
+/// The ledger side of the waiting line (issue 6245): a 'workflow.notify' event under the key 'workflow.notify:&lt;run&gt;:&lt;node&gt;:waiting:&lt;since&gt;' ('...:item:&lt;n&gt;' after it
+/// for a loop item), so one wait gets one line,
 /// and the 'workflow.notes.cleared' that takes it back.
 /// </summary>
 /// <param name="launches">The 'launches' view: the run and node a launch belongs to.</param>
@@ -27,9 +29,10 @@ internal sealed class WaitingLines(ILaunchViews launches, IWorkflowRunStore runs
     /// <summary>Writes the launch's line.</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="since">When its wait began, in the computer's time zone.</param>
+    /// <param name="foreground">True when it waits for one tool call that has not returned; false when its turn ended on background work.</param>
     /// <param name="cancellationToken">Cancels the operation.</param>
     /// <returns>The line's ledger sequence, the same one when this wait had its line already; null when nothing is to be written now.</returns>
-    public async ValueTask<long?> Post(LaunchId launch, DateTimeOffset since, CancellationToken cancellationToken)
+    public async ValueTask<long?> Post(LaunchId launch, DateTimeOffset since, bool foreground, CancellationToken cancellationToken)
     {
         if (held.Current is not { } grant || await NodeOf(launch, cancellationToken).ConfigureAwait(false) is not { } at
             || !await Unattended(launch, at.Run, cancellationToken).ConfigureAwait(false))
@@ -37,11 +40,13 @@ internal sealed class WaitingLines(ILaunchViews launches, IWorkflowRunStore runs
             return null;
         }
 
-        var (run, node) = at;
+        var (run, node, item) = at;
         var workflow = NodeRunAddress.Of(run, node).Workflow.Value;
-        var title = string.Create(CultureInfo.InvariantCulture, $"Step {node.Value} of {workflow} has waited since {since:HH:mm} for its own background command");
-        var payload = new WorkflowNotifyPayload(run, node, title, Body: null, By) { Waiting = true };
-        var appended = await ledger.Append(events.Entry(EventTypes.WorkflowNotify, payload, Key(run, node, since)), grant, cancellationToken).ConfigureAwait(false);
+        var step = item > 0 ? string.Create(CultureInfo.InvariantCulture, $"{node.Value} (item {item})") : node.Value;
+        var what = foreground ? "one command or tool call to return" : "its own background command";
+        var title = string.Create(CultureInfo.InvariantCulture, $"Step {step} of {workflow} has waited since {since:HH:mm} for {what}");
+        var payload = new WorkflowNotifyPayload(run, node, title, Body: null, By) { Waiting = true, Item = item };
+        var appended = await ledger.Append(events.Entry(EventTypes.WorkflowNotify, payload, Key(at, since)), grant, cancellationToken).ConfigureAwait(false);
         if (appended.IsError)
         {
             return null;   // the next sweep tries again
@@ -63,7 +68,7 @@ internal sealed class WaitingLines(ILaunchViews launches, IWorkflowRunStore runs
             return true;
         }
 
-        var line = await ledger.ByKey(Key(at.Run, at.Node, since), cancellationToken).ConfigureAwait(false);
+        var line = await ledger.ByKey(Key(at, since), cancellationToken).ConfigureAwait(false);
         return line.IsError || line.Value?.Sequence == sequence;
     }
 
@@ -86,18 +91,29 @@ internal sealed class WaitingLines(ILaunchViews launches, IWorkflowRunStore runs
     }
 
     // why: the wait's start is in the key, so a restart between the line and the launch's note finds the same line again, and a later wait does not
-    private static string Key(WorkflowRunId run, NodeId node, DateTimeOffset since) =>
-        string.Create(CultureInfo.InvariantCulture, $"{EventTypes.WorkflowNotify}:{run.Value}:{node.Value}:waiting:{since.ToUnixTimeMilliseconds()}");
+    private static string Key((WorkflowRunId Run, NodeId Node, int Item) at, DateTimeOffset since)
+    {
+        var item = at.Item > 0 ? string.Create(CultureInfo.InvariantCulture, $":item:{at.Item}") : string.Empty;
+        return string.Create(CultureInfo.InvariantCulture, $"{EventTypes.WorkflowNotify}:{at.Run.Value}:{at.Node.Value}:waiting:{since.ToUnixTimeMilliseconds()}{item}");
+    }
 
-    // The run and node of a graph launch; null for any other launch and for one the view can't read now.
-    private async ValueTask<(WorkflowRunId Run, NodeId Node)?> NodeOf(LaunchId launch, CancellationToken cancellationToken)
+    // The run, node and loop item of a graph launch; null for any other launch and for one the view can't read now.
+    private async ValueTask<(WorkflowRunId Run, NodeId Node, int Item)?> NodeOf(LaunchId launch, CancellationToken cancellationToken)
     {
         var row = await launches.Get(launch, cancellationToken).ConfigureAwait(false);
-        return row.IsSuccess && row.Value?.Step is { Run: { } run, Node: { } node }
+        return row.IsSuccess && row.Value?.Step is { Run: { } run, Node: { } node } step
             && WorkflowRunId.TryParse(run, provider: null, out var runId) && NodeId.TryParse(node, provider: null, out var nodeId)
-                ? (runId, nodeId)
+                ? (runId, nodeId, step.LoopItem > 0 ? step.LoopItem : ItemOf(runId, nodeId, launch))
                 : null;
     }
+
+    // why: a launch recorded before it named its item: a node run's launch id is made from run, node and item, so the item is the one whose id this is
+    private static int ItemOf(WorkflowRunId run, NodeId node, LaunchId launch) =>
+        Enumerable.Range(0, ForEachLimits.MaxItemsCeiling + 1).FirstOrDefault(i =>
+        {
+            var address = NodeRunAddress.Of(run, node, i);
+            return address.Launch() == launch || address.PivotLaunch() == launch;
+        });
 
     // Whether the line still has something to say: its run goes on, and nobody else is already looking or due to wake the session.
     private async ValueTask<bool> Unattended(LaunchId launch, WorkflowRunId run, CancellationToken cancellationToken)

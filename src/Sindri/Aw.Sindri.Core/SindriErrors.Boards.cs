@@ -43,5 +43,8 @@ public static partial class SindriErrors
     /// <summary>SND-BOARD-012: the route or the part of the boards behind it is a contract and not built yet; nothing was done.</summary>
     public static readonly ErrorDefinition BoardsNotBuilt = new("SND-BOARD-012", ErrorKind.Unavailable, "That part of the boards is not built yet");
 
-    private static ErrorDefinition[] EveryBoards() => [BoardsNotBuilt, .. EveryMerge(), BoardNameTaken, RexWallPartialSync, CardNotFound, CardConflict, CardLinkConflict, CardHandsOff, BabysitterReviewerNotAllowed, BoardBindingLoop, BoardBindingStale, BoardBindingNotFound, BoardDefinitionInvalid];
+    /// <summary>SND-BOARD-013: the earlier reply with this id was refused or released, so this text goes only under a new reply id.</summary>
+    public static readonly ErrorDefinition ReplyNeedsNewId = new("SND-BOARD-013", ErrorKind.Invalid, "Send the reply again with a new id");
+
+    private static ErrorDefinition[] EveryBoards() => [BoardsNotBuilt, .. EveryMerge(), BoardNameTaken, RexWallPartialSync, CardNotFound, CardConflict, CardLinkConflict, CardHandsOff, BabysitterReviewerNotAllowed, BoardBindingLoop, BoardBindingStale, BoardBindingNotFound, ReplyNeedsNewId, BoardDefinitionInvalid];
 }
