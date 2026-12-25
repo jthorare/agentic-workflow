@@ -88,19 +88,59 @@ public sealed class LinearSessionEditRouteTests
         Assert.DoesNotContain(writes.Calls, static c => c.Method == "Change");
     }
 
+    // nobody edited the issue, but the copy a session read has no link address: the first send must not delete it, the second replaces it knowingly
     [Theory(Timeout = 30_000), Trait("Lane", "integration")]
     [InlineData("--title", "New title")]
     [InlineData("--description", "New words")]
-    public async Task A_sessions_linear_edit_of_text_the_ingest_clean_changed_reaches_linear_when_nobody_edited_the_issue(string flag, string value)
+    public async Task A_sessions_linear_edit_of_text_with_a_link_shows_linears_text_and_sends_the_second_time(string flag, string value)
     {
         var writes = Writes(LinkedTitle, LinkedDescription);
         await using var host = await Start(writes, TestContext.Current.CancellationToken, LinkedDescription, LinkedTitle);
 
-        var answer = await EditAsSession(host, flag, value, TestContext.Current.CancellationToken);
+        var (code, stdout, stderr) = await EditAsSession(host, flag, value, TestContext.Current.CancellationToken);
 
-        Assert.Equal((0, "edited ENG-12\n", string.Empty), answer);
+        Assert.Equal((1, string.Empty), (code, stdout));
+        Assert.StartsWith("SND-LINEAR-409 ENG-12: Linear's " + flag[2..] + " holds more than the text you edited", stderr, StringComparison.Ordinal);
+        Assert.Contains(Fenced(flag == "--title" ? LinkedTitle : LinkedDescription), stderr, StringComparison.Ordinal);
+        Assert.DoesNotContain(writes.Calls, static c => c.Method == "Change");
+
+        var again = await EditAsSession(host, flag, value, TestContext.Current.CancellationToken, "--over", Over(stderr));
+
+        Assert.Equal((0, "edited ENG-12\n", string.Empty), again);
         var change = Assert.Single(writes.Calls, static c => c.Method == "Change").Change!;   // why: the fake records the fields of every Change
         Assert.Equal(value, flag == "--title" ? change.Title.Value : change.Description.Value);
+    }
+
+    // the copy differs from Linear only in line endings or in a title's runs of spaces, so sending deletes nothing
+    [Theory(Timeout = 30_000), Trait("Lane", "integration")]
+    [InlineData("--title", "Retry  the\tworker ", "Cap it.")]
+    [InlineData("--description", "Retry the worker", "Cap it at 5 tries.\r\n\r\nThen stop.")]
+    public async Task A_sessions_linear_edit_of_text_that_differs_only_in_spelling_reaches_linear(string flag, string title, string description)
+    {
+        var writes = Writes(title, description);
+        await using var host = await Start(writes, TestContext.Current.CancellationToken, description, title);
+
+        var answer = await EditAsSession(host, flag, "New words", TestContext.Current.CancellationToken);
+
+        Assert.Equal((0, "edited ENG-12\n", string.Empty), answer);
+        Assert.Single(writes.Calls, static c => c.Method == "Change");
+    }
+
+    // a code shown for another text of Linear replaces nothing
+    [Fact(Timeout = 30_000), Trait("Lane", "integration")]
+    public async Task A_sessions_linear_edit_over_a_text_linear_has_changed_again_is_a_conflict_and_nothing_is_sent()
+    {
+        var shown = Writes(Title, LinkedDescription);
+        await using var first = await Start(shown, TestContext.Current.CancellationToken, LinkedDescription);
+        var (_, _, stderr) = await EditAsSession(first, "--description", "New words", TestContext.Current.CancellationToken);
+        var writes = Writes(Title, RetargetedDescription, _updated.AddMinutes(5));
+        await using var host = await Start(writes, TestContext.Current.CancellationToken, LinkedDescription);
+
+        var (code, _, again) = await EditAsSession(host, "--description", "New words", TestContext.Current.CancellationToken, "--over", Over(stderr));
+
+        Assert.Equal(1, code);
+        Assert.StartsWith("SND-LINEAR-409 ENG-12 changed in Linear", again, StringComparison.Ordinal);
+        Assert.DoesNotContain(writes.Calls, static c => c.Method == "Change");
     }
 
     // the changed address is one the cleaned copy doesn't hold, so only Linear's time of the edit can tell
@@ -128,6 +168,8 @@ public sealed class LinearSessionEditRouteTests
 
         Assert.Equal(1, code);
         Assert.StartsWith("SND-LINEAR-409", stderr, StringComparison.Ordinal);
+        Assert.Contains("edit it in Linear", stderr, StringComparison.Ordinal);
+        Assert.DoesNotContain("Words the store withheld.", stderr, StringComparison.Ordinal);
         Assert.DoesNotContain(writes.Calls, static c => c.Method == "Change");
     }
 
@@ -179,15 +221,18 @@ public sealed class LinearSessionEditRouteTests
 
     private static string Text(JsonElement owner, string member) => owner.GetProperty(member).GetString()!;   // why: every member read here is a string in the route's 409
 
+    // the code the refusal tells the caller to give with --over
+    private static string Over(string stderr) => stderr.Split("--over ", StringSplitOptions.None)[1][..12];
+
     // The real verb and the real client over loopback, with the headers of a CLI that can't read the human token: a session in the repo 'demo'.
-    private static async Task<(int Code, string Out, string Error)> EditAsSession(GoldenHost host, string flag, string value, CancellationToken token)
+    private static async Task<(int Code, string Out, string Error)> EditAsSession(GoldenHost host, string flag, string value, CancellationToken token, params string[] more)
     {
         using var stdout = new StringWriter();
         using var stderr = new StringWriter();
         var probe = FakeControlPlaneProbe.For(new ControlEndpoint(new Uri(host.App.Urls.First()), 42, 3), new Ping(42, 3));
         using var client = new ControlPlaneClient(probe, SliceHarness.Json,
             CallerHeaders.For(new AgentSession(Terminal: false, Prover: false), tokens: null, static _ => ValueTask.FromResult<RepoName?>(RepoName.From("demo"))));
-        var code = await new LinearVerbs(client, new Output(stdout, stderr, SliceHarness.Json)).Run(["edit", "ENG-12", flag, value], token);
+        var code = await new LinearVerbs(client, new Output(stdout, stderr, SliceHarness.Json)).Run(["edit", "ENG-12", flag, value, .. more], token);
         return (code, stdout.ToString().ReplaceLineEndings("\n"), stderr.ToString().ReplaceLineEndings("\n"));
     }
 
