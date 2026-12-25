@@ -199,7 +199,7 @@ public sealed class BoardCardStatusTests
 
         _clock.Advance(TimeSpan.FromMinutes(1));
         hub.TickRunProgress();
-        Assert.Single(raised, static n => string.Equals(n, nameof(BoardCardViewModel.CardLine), StringComparison.Ordinal));
+        _ = Assert.Single(raised, static n => string.Equals(n, nameof(BoardCardViewModel.CardLine), StringComparison.Ordinal));
     }
 
     [Fact]
