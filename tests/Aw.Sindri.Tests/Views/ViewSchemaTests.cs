@@ -7,5 +7,5 @@ public sealed class ViewSchemaTests
 {
     [Fact, Trait("Lane", "unit")]
     public void Version_is_58() =>
-        Assert.Equal(58, ViewSchema.Version);   // the launch row carries the folder the session opened in, so resume starts there (#6425)
+        Assert.Equal(58, ViewSchema.Version);   // the launch row carries the folder the session opened in, so resume starts there (#6425); the launch row's step carries its for_each item (#6368); the needs-you row's highRisk field (issue 5561); it carries a workflow question's choices, whether it takes text and which question it shows (#5869)
 }

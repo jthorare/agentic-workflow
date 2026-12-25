@@ -1448,6 +1448,8 @@ Aw.Sindri.Core.Launch.LaunchStep.Run.get -> string?
 Aw.Sindri.Core.Launch.LaunchStep.Run.init -> void
 Aw.Sindri.Core.Launch.LaunchStep.Node.get -> string?
 Aw.Sindri.Core.Launch.LaunchStep.Node.init -> void
+Aw.Sindri.Core.Launch.LaunchStep.LoopItem.get -> int
+Aw.Sindri.Core.Launch.LaunchStep.LoopItem.init -> void
 Aw.Sindri.Core.Launch.LaunchStep.State.get -> string?
 Aw.Sindri.Core.Launch.LaunchStep.State.init -> void
 Aw.Sindri.Core.Launches.LaunchRow.Step.get -> Aw.Sindri.Core.Launch.LaunchStep!
@@ -10531,6 +10533,11 @@ override Aw.Sindri.Core.Forge.PullView.GetHashCode() -> int
 override Aw.Sindri.Core.Forge.PullView.ToString() -> string!
 static Aw.Sindri.Core.Forge.PullView.operator !=(Aw.Sindri.Core.Forge.PullView? left, Aw.Sindri.Core.Forge.PullView? right) -> bool
 static Aw.Sindri.Core.Forge.PullView.operator ==(Aw.Sindri.Core.Forge.PullView? left, Aw.Sindri.Core.Forge.PullView? right) -> bool
+Aw.Sindri.Core.Forge.GitHubPlaces
+static Aw.Sindri.Core.Forge.GitHubPlaces.ClonesOf(string! gitHubRepo, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! paths, Aw.Sindri.Core.Forge.IRepoOrigins! origins) -> System.Collections.Generic.IReadOnlySet<string!>!
+static Aw.Sindri.Core.Forge.GitHubPlaces.Match(System.Collections.Generic.IEnumerable<string!>! listed, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Forge.PullRepo?>! repos) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Aw.Sindri.Core.Forge.IRepoOrigins
+Aw.Sindri.Core.Forge.IRepoOrigins.Of(string! path) -> Aw.Sindri.Core.Forge.PullRepo?
 Aw.Sindri.Core.Forge.PullRepo
 Aw.Sindri.Core.Forge.PullRepo.<Clone>$() -> Aw.Sindri.Core.Forge.PullRepo!
 Aw.Sindri.Core.Forge.PullRepo.Host.get -> string!
@@ -22110,6 +22117,8 @@ Aw.Sindri.Core.Events.LaunchStarted.Run.get -> string?
 Aw.Sindri.Core.Events.LaunchStarted.Run.init -> void
 Aw.Sindri.Core.Events.LaunchStarted.Node.get -> string?
 Aw.Sindri.Core.Events.LaunchStarted.Node.init -> void
+Aw.Sindri.Core.Events.LaunchStarted.LoopItem.get -> int
+Aw.Sindri.Core.Events.LaunchStarted.LoopItem.init -> void
 Aw.Sindri.Core.Events.LaunchStartedPublic.Run.get -> string?
 Aw.Sindri.Core.Events.LaunchStartedPublic.Run.init -> void
 Aw.Sindri.Core.Events.LaunchStartedPublic.Node.get -> string?
@@ -27420,7 +27429,7 @@ Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Execute(Aw.Sindri.Core.Graph.Blocks.B
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Group.get -> Aw.Sindri.Core.Graph.Blocks.BlockGroup
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.IsTrigger.get -> bool
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.OutputsFor(System.Text.Json.Nodes.JsonObject! config) -> Aw.Sindri.Core.Graph.Blocks.BlockOutputs!
-Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.BoardCardBlock(Aw.Sindri.Core.Views.IViewReader! views, Aw.Sindri.Core.Ledger.ILedgerReader! ledger, Aw.Sindri.Core.Views.IProjectorStatus! progress, Aw.Sindri.Core.Boards.IOpenPrIndex? pulls = null) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.BoardCardBlock(Aw.Sindri.Core.Views.IViewReader! views, Aw.Sindri.Core.Ledger.ILedgerReader! ledger, Aw.Sindri.Core.Views.IProjectorStatus! progress, Aw.Sindri.Core.Boards.IOpenPrIndex? pulls = null, Aw.Sindri.Core.Boards.IGitHubIssueBodyReader? issues = null, Aw.Sindri.Core.Graph.Blocks.IGraphModelPort? model = null) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Title.get -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardCardBlock.Type.get -> string!
 Aw.Sindri.Core.Boards.BoardCardConflict
@@ -31608,8 +31617,8 @@ static Aw.Sindri.Core.Sessions.RexWallMove.operator ==(Aw.Sindri.Core.Sessions.R
 Aw.Sindri.Core.Boards.BoardSessionScope
 static Aw.Sindri.Core.Boards.BoardSessionScope.IsDefaultRepoBoard(Aw.Sindri.Core.Boards.BoardRow! board) -> bool
 static Aw.Sindri.Core.Boards.BoardSessionScope.LinkedSessions(Aw.Sindri.Core.Boards.BoardRow! board, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardCardRow!>! cards, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.SessionLinkRow!>! links) -> System.Collections.Generic.IReadOnlySet<string!>!
-static Aw.Sindri.Core.Boards.BoardSessionScope.Matches(Aw.Sindri.Core.Sessions.ObservedSession! session, Aw.Sindri.Core.Boards.BoardRow! board, System.Collections.Generic.IReadOnlySet<string!>! linked) -> bool
-static Aw.Sindri.Core.Boards.BoardSessionScope.MatchesRepo(string? repoName, string! boardRepo) -> bool
+static Aw.Sindri.Core.Boards.BoardSessionScope.Matches(Aw.Sindri.Core.Sessions.ObservedSession! session, Aw.Sindri.Core.Boards.BoardRow! board, System.Collections.Generic.IReadOnlySet<string!>! linked, System.Collections.Generic.IReadOnlySet<string!>? clones = null) -> bool
+static Aw.Sindri.Core.Boards.BoardSessionScope.MatchesRepo(string? repoName, string! boardRepo, System.Collections.Generic.IReadOnlySet<string!>? clones = null) -> bool
 Aw.Sindri.Core.Sessions.IRexWallRestore
 Aw.Sindri.Core.Sessions.IRexWallRestore.Restore(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.RexWallMove!>! moves, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Sessions.RexWallRestoreOutcome!>!>
 Aw.Sindri.Core.Sessions.RexWallRestoreFailure
