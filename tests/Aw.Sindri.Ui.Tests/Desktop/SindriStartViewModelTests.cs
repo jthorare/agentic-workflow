@@ -256,6 +256,64 @@ public sealed class SindriStartViewModelTests : IDisposable
     }
 
     [Fact]
+    public void An_exit_with_code_0_keeps_waiting_and_fails_only_at_30_s()
+    {
+        var clock = new FakeTimeProvider();
+        var starter = new FakeStarter();
+        var model = new SindriStartViewModel(starter, clock);
+        model.Begin();
+
+        starter.Exit(code: 0);
+        var early = model.Stage;
+        clock.Advance(TimeSpan.FromSeconds(30));
+
+        Assert.Equal((StartStage.Starting, StartStage.DidntStart, "Retry"), (early, model.Stage, model.Primary));
+    }
+
+    [Fact]
+    public void Already_starting_ends_after_another_30_s_with_the_reason_and_Retry()
+    {
+        var clock = new FakeTimeProvider();
+        var model = new SindriStartViewModel(new FakeStarter { Error = "SND-LEASE-001 serve is already running" }, clock);
+        model.Begin();
+        clock.Advance(TimeSpan.FromSeconds(30));
+
+        clock.Advance(TimeSpan.FromSeconds(29));
+        var before = model.Stage;
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Equal((StartStage.AlreadyStarting, StartStage.DidntStart, "Retry"), (before, model.Stage, model.Primary));
+        Assert.Equal("Sindri is already starting on this machine, but it didn't answer in 30 s.", model.Message);
+    }
+
+    [Fact]
+    public void The_line_says_Still_starting_from_15_s_and_counts_from_0_again_after_Retry()
+    {
+        var clock = new FakeTimeProvider();
+        var model = new SindriStartViewModel(new FakeStarter(), clock);
+        model.Begin();
+
+        Seconds(clock, 14);
+        var at14 = model.Details;
+        Seconds(clock, 1);
+        var at15 = model.Details;
+        Seconds(clock, 15);
+        model.Start();
+        var retried = model.Details;
+        Seconds(clock, 3);
+
+        Assert.Equal(("Waiting for Sindri · 14 s", "Still starting · 15 s", "Waiting for Sindri · 0 s", "Waiting for Sindri · 3 s"), (at14, at15, retried, model.Details));
+    }
+
+    private static void Seconds(FakeTimeProvider clock, int seconds)
+    {
+        for (var i = 0; i < seconds; i++)
+        {
+            clock.Advance(TimeSpan.FromSeconds(1));
+        }
+    }
+
+    [Fact]
     public async Task A_restart_waits_for_the_old_process_to_end_before_it_starts_the_new_one()
     {
         var clock = new FakeTimeProvider();

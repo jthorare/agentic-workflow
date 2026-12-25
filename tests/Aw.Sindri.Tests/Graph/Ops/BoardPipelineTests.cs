@@ -3,6 +3,7 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Expressions;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Interpolation;
@@ -397,6 +398,26 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         second["primaryPrState"] = after;
 
         Assert.True(Read(Execute(Plan, "verify", key => key == "fresh.snapshot" ? second : first)).GetValue<bool>());
+    }
+
+    // The note sent with 'build' reaches both agents as fenced data; an answer without one leaves an empty fence (#6555)
+    [Theory]
+    [InlineData(null, "")]
+    [InlineData("Also test an empty list.", "Also test an empty list.")]
+    public void The_note_on_the_approval_reaches_the_build_and_the_review_prompt(string? note, string fenced)
+    {
+        var nodes = GraphTemplates.Find(Plan)!.Spec.Nodes;
+        var decision = AskOwnerBlock.Resolve(nodes.Single(static n => n.Id.Value == "decision").Config, "build", "human:cli", note).Outputs;
+
+        Assert.All(["build", "review"], id =>
+        {
+            var prompt = FencedPrompt.Render(
+                nodes.Single(n => n.Id.Value == id).Config["prompt"]!.GetValue<string>(),
+                reference => reference.StartsWith("decision.", StringComparison.Ordinal) ? decision[reference["decision.".Length..]] : JsonValue.Create("other"),
+                static (source, text) => $"<{source}>{text}</{source}>");
+
+            Assert.Contains($"<workflow:node:decision>{fenced}</workflow:node:decision>", prompt, StringComparison.Ordinal);
+        });
     }
 
     // A card with no draft PR yet: the plan run builds only for one of these.

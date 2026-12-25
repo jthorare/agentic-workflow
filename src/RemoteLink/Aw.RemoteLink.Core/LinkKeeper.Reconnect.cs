@@ -5,13 +5,13 @@ namespace Aw.RemoteLink.Core;
 /// <summary>The new link after a drop: the growing wait between tries, and what a locked phone and a refused key do to them.</summary>
 internal sealed partial class LinkKeeper
 {
-    // What a dial answers when a locked phone gave it no key: no try was made.
+    // What a dial answers when a locked phone gave it no key, or the app is off the screen: no try was made.
     private static readonly DialOutcome _noKeyWhileLocked = DialOutcome.Stop(LinkFailure.Other, "locked");
 
     private async ValueTask<LiveLink?> Reconnect(WatchEnd end, CancellationToken stop)
     {
         var (why, dial, atOnce) = (end.Detail, end.Dial, end.Returned);
-        (_fresh, _lastTry) = (false, null);
+        (_fresh, _lastTry) = (false, end.LastTry);
         TryBegins();
         while (true)
         {
@@ -140,6 +140,13 @@ internal sealed partial class LinkKeeper
         {
             var stored = await ports.Secrets.Load(computer.Id, stop).ConfigureAwait(false);
             var signer = await ports.Keys.KeyFor(computer.Id, stop).ConfigureAwait(false);
+
+            // why: the app can leave during the wait or the reads before this, a person's "try now" included, and off the screen nothing dials
+            if (box.Suspended)
+            {
+                return _noKeyWhileLocked;
+            }
+
             var blamed = _refused > 0;
             _refused = 0;
 

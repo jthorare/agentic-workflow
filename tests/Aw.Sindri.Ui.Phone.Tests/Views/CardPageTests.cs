@@ -1,6 +1,9 @@
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -8,6 +11,7 @@ using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 using Microsoft.Extensions.Time.Testing;
@@ -125,6 +129,111 @@ public sealed class CardPageTests : IDisposable
         Assert.DoesNotContain(_sindri.Calls, static c => c.StartsWith("POST", StringComparison.Ordinal));
         window.Close();
     });
+
+    [Theory]
+    [InlineData(Closed, 1)]
+    [InlineData(Closed, 1.5)]
+    [InlineData(Open, 1)]
+    [InlineData(Open, 1.5)]
+    public Task A_released_text_stands_below_the_box_with_a_button_to_copy_it(double width, double text) => OnUi(async () =>
+    {
+        const string Typed = "Run every test of the order export again and tell me which of them are still slow today";
+        // why: the session's app is PhoneApp, set by TestAppBuilder
+        var resources = Application.Current!.Resources;
+        PhoneTextScale.Apply(resources, text);
+        try
+        {
+            var window = await Show(width);
+            Tap(Rows(window)[0]);
+            await _tab.Reading;
+            Dispatcher.UIThread.RunJobs();
+            _sindri.On("POST /sindri/boards/cards/card_1/reply", """{"replyId":"x","outcome":"queued","note":"Your message is waiting and goes in when the agent takes it."}""");
+            var talk = Assert.IsType<PhoneBoardCard>(Assert.Single(Shown<CardView>(window)).DataContext).Talk!;
+            talk.Draft = Typed;
+            await talk.Send.Run();
+            Dispatcher.UIThread.RunJobs();
+            var row = Assert.Single(Shown<TextBlock>(window), static t => string.Equals(t.Text, Typed[..80].TrimEnd() + "…", StringComparison.Ordinal));
+            Assert.Equal(TextWrapping.Wrap, row.TextWrapping);
+
+            await ReleaseWith(talk, typedNow: "Something else");
+
+            CopiesAndDismisses(window, width, Typed);
+            window.Close();
+        }
+        finally
+        {
+            PhoneTextScale.Apply(resources, 1);
+        }
+    });
+
+    [Theory]
+    [InlineData(Closed, 1)]
+    [InlineData(Closed, 1.5)]
+    [InlineData(Open, 1)]
+    [InlineData(Open, 1.5)]
+    public Task A_waiting_reply_has_a_button_that_takes_it_back(double width, double text) => OnUi(async () =>
+    {
+        // why: the session's app is PhoneApp, set by TestAppBuilder
+        var resources = Application.Current!.Resources;
+        PhoneTextScale.Apply(resources, text);
+        try
+        {
+            _sindri.On("GET /sindri/board-cards/card_1", """{"card":{"version":1},"replies":[],"reply":{"availability":"unavailable","waiting":[{"replyId":"a","note":"Waiting.","text":"Rebase on main first","from":"owner"}]}}""");
+            _sindri.On("POST /sindri/agents/wake/cancel", """{"requestId":"a","outcome":"cancelled"}""");
+            var window = await Show(width);
+            Tap(Rows(window)[0]);
+            await _tab.Reading;
+            Dispatcher.UIThread.RunJobs();
+            var button = Button(window, "Take back");
+            var at = button.TranslatePoint(default, window)!.Value;
+            Assert.True(button.Bounds.Height >= 44);
+            Assert.InRange(at.X + button.Bounds.Width, 0, width);
+            _ = Assert.Single(Shown<TextBlock>(window), static t => string.Equals(t.Text, CardLabels.FromComputer, StringComparison.Ordinal));
+
+            Tap(button);
+
+            Assert.Contains("POST /sindri/agents/wake/cancel", _sindri.Calls, StringComparer.Ordinal);
+            _ = Assert.Single(Shown<TextBlock>(window), static t => string.Equals(t.Text, CardLabels.TookBack, StringComparison.Ordinal));
+            _ = Button(window, "Copy it");
+            window.Close();
+        }
+        finally
+        {
+            PhoneTextScale.Apply(resources, 1);
+        }
+    });
+
+    private static void CopiesAndDismisses(Window window, double width, string typed)
+    {
+        foreach (var label in (string[])["Copy it", "Dismiss"])
+        {
+            var button = Button(window, label);
+            Assert.True(button.Bounds.Height >= 44);
+            var at = button.TranslatePoint(default, window)!.Value;
+            Assert.InRange(at.X, 0, width - button.Bounds.Width);
+        }
+
+        Assert.Contains(typed, Shown<TextBlock>(window).Select(static t => t.Text), StringComparer.Ordinal);
+        Button(window, "Copy it").RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        var copied = Button(window, "Copied");
+        Tap(Button(window, "Dismiss"));
+        Assert.False(copied.IsEffectivelyVisible);
+        Assert.DoesNotContain(typed, Shown<TextBlock>(window).Select(static t => t.Text), StringComparer.Ordinal);
+    }
+
+    // The waiting reply turns uncertain, and a person releases it while another text stands in the box.
+    private async Task ReleaseWith(CardTalk talk, string typedNow)
+    {
+        using var sent = JsonDocument.Parse(_sindri.Sent[0]);
+        _sindri.On("GET /sindri/board-cards/card_1", $$$"""{"card":{"version":1},"replies":[],"reply":{"availability":"uncertain","pendingReplyId":"{{{sent.RootElement.GetProperty("replyId").GetString()}}}"}}""");
+        _sindri.On("POST /sindri/boards/cards/card_1/reply/release", """{"replyId":"x","outcome":"released"}""");
+        talk.Draft = typedNow;
+        await talk.Read();
+        await talk.AskRelease.Run();
+        await talk.Release.Run();
+        Dispatcher.UIThread.RunJobs();
+    }
 
     private static List<T> Shown<T>(Window window)
         where T : Control => [.. window.GetVisualDescendants().OfType<T>().Where(static c => c.IsEffectivelyVisible)];

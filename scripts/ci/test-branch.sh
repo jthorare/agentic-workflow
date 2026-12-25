@@ -7,7 +7,8 @@
 #
 # Run it from the repo root. PROJECTS (plan): names or tests/ folders, space separated; `all`; empty = what the change
 # against BASE_REF (default origin/main) can reach (scripts/ci/affected-tests.sh). FILTER: test class names, space
-# separated, `*` allowed. Lane=heavy never runs. Exit: 0 ok, 1 a project did not pass, 2 a refused input or usage.
+# separated, a `*` only as the first or the last character of a name (xUnit refuses any other place, and says so only
+# after the build: #6594). Lane=heavy never runs. Exit: 0 ok, 1 a project did not pass, 2 a refused input or usage.
 set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=affected-tests.sh
@@ -19,11 +20,19 @@ MAX_SHARDS=6
 # test seconds one runner takes before a second one pays for its own build
 SHARD_SECONDS=240
 
-refuse() { echo "test-branch: $*" >&2; exit 2; }
+refuse() { # on GitHub also as an error line, which the run's page shows without the log. Never on stdout: plan's goes to GITHUB_OUTPUT
+  [ -z "${GITHUB_ACTIONS:-}" ] || echo "::error::test-branch: $*" >&2
+  echo "test-branch: $*" >&2
+  exit 2
+}
 
-check_filter() {
-  local re='^[A-Za-z0-9_.+* -]*$'
+check_filter() { # the whole text first, so that a refused word is safe to print
+  local re='^[A-Za-z0-9_.+* -]*$' word='^(\*|\*?[A-Za-z0-9_.+]+\*?)$' words w
   [[ ${FILTER:-} =~ $re ]] || refuse "the filter takes class names, '*' and spaces only"
+  read -r -d '' -a words <<< "${FILTER:-}"
+  for w in "${words[@]}"; do
+    [[ $w =~ $word ]] || refuse "the filter word '$w' is refused: a '*' goes only at the start or the end of a class name, as in *CliTests, Aw.Sindri.* or *Cli*"
+  done
 }
 
 test_projects() { # every real test project, one tests/ folder a line
@@ -97,6 +106,7 @@ run_projects() { # results dir, folders: every build first, so one red build sti
       --results-directory "$out/$name" --report-xunit-ctrf --filter-not-trait Lane=heavy "${filter[@]}" \
       --ignore-exit-code 8 || rc=$?
     echo "tests ended with $rc" > "$out/$name/status"
+    [ "$rc" != 5 ] || echo "test-branch: $name: the test runner refused its arguments (exit 5). With a filter, that is a wrong filter."
     [ "$rc" = 0 ] || failed=1
     echo "::endgroup::"
   done
@@ -104,9 +114,22 @@ run_projects() { # results dir, folders: every build first, so one red build sti
 }
 
 # A project passed when its tests ended with 0 and, without a filter, at least one ran. With a filter, one project may
-# match nothing, the whole run may not.
+# match nothing, the whole run may not. The exit codes are those of Microsoft.Testing.Platform: 2 a test failed, 5 it
+# refused its arguments.
+verdict() { # status file's text, passed, failed: the row's last cell
+  local ended=${1#tests ended with }
+  if [ "$ended" = "$1" ]; then echo "$1"
+  elif [ "$3" -gt 0 ]; then echo "$3 test$([ "$3" = 1 ] || echo s) failed"
+  elif [ "$ended" = 5 ] && [ -n "${FILTER:-}" ]; then echo "wrong filter: the test runner refused it (exit 5)"
+  elif [ "$ended" = 5 ]; then echo "the test runner refused its arguments (exit 5)"
+  elif [ "$ended" != 0 ]; then echo "$1"
+  elif [ $(($2 + $3)) -gt 0 ]; then echo passed
+  elif [ -n "${FILTER:-}" ]; then echo "no test matched the filter"
+  else echo "ran no test"; fi
+}
+
 report() { # results dir, folders
-  local out=$1 dir name status counts passed skipped failed ran=0 bad=0 table names=""
+  local out=$1 dir name status counts passed skipped failed ran=0 bad=0 table names="" why=""
   shift
   table="| Project | Passed | Skipped | Failed | Result |"$'\n'"|---|---|---|---|---|"
   for dir in "$@"; do
@@ -117,15 +140,20 @@ report() { # results dir, folders
     read -r passed skipped failed <<< "${counts:-0 0 0}"
     ran=$((ran + passed + failed))
     names+=$(cat "$out/$name"/*.ctrf 2> /dev/null | jq -r --arg p "$name" '.results.tests[] | select(.status == "failed") | "\($p): \(.name)"')$'\n'
-    if [ "$status" = "tests ended with 0" ] && { [ -n "${FILTER:-}" ] || [ $((passed + failed)) -gt 0 ]; }; then status=passed
-    else
-      [ "$status" != "tests ended with 0" ] || status="ran no test"
-      bad=1
-    fi
+    status=$(verdict "$status" "$passed" "$failed")
+    case $status in
+      passed | "no test matched the filter") ;;
+      *refused*) bad=1; why+="Wrong filter: the test runner refused its arguments (exit 5). A '*' goes only at the start or the end of a class name."$'\n' ;;
+      *" test failed" | *" tests failed") bad=1; why+="A test failed."$'\n' ;;
+      *) bad=1 ;;
+    esac
     table+=$'\n'"| $name | $passed | $skipped | $failed | $status |"
   done
   if [ $# = 0 ]; then table="No test project is touched by this change: nothing was built or tested."
-  elif [ "$ran" = 0 ]; then table+=$'\n\n'"No test ran at all."; bad=1; fi
+  elif [ "$ran" = 0 ] && [ "$bad" = 0 ] && [ -n "${FILTER:-}" ]; then
+    why="No test matched the filter. A class name is the full name with its namespace: write *LedgerTests, not LedgerTests."; bad=1
+  elif [ "$ran" = 0 ] && [ -z "$why" ]; then why="No test ran at all."; bad=1; fi
+  [ -z "$why" ] || table+=$'\n\n'$(sort -u <<< "$why")
   names=$(grep . <<< "$names")
   [ -z "$names" ] || table+=$'\n\n'"Failed tests:"$'\n\n```\n'"$names"$'\n```'
   echo "$table"
