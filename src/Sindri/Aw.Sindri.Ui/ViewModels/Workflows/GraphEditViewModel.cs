@@ -13,7 +13,7 @@ internal sealed partial class GraphEditViewModel : ObservableObject
     private static readonly string[] _watchedNames =
     [
         nameof(CanEdit), nameof(CanAdd), nameof(CanRemove), nameof(CanConnect), nameof(Groups), nameof(Targets), nameof(ReloadPromptText), nameof(HasReloadPrompt), nameof(FailureText), nameof(HasFailure),
-        nameof(IsAdding), nameof(IsConnecting), nameof(IsPickingExit), nameof(Exits), nameof(IsConfirmingRemove), nameof(ConfirmText), nameof(SheetOpen), nameof(SheetOpenText),
+        nameof(IsAdding), nameof(IsConnecting), nameof(IsPickingExit), nameof(Exits), nameof(HasReplaceTrigger), nameof(IsConfirmingRemove), nameof(ConfirmText), nameof(SheetOpen), nameof(SheetOpenText),
     ];
 
     private readonly RunsViewModel _runs;
@@ -116,6 +116,12 @@ internal sealed partial class GraphEditViewModel : ObservableObject
 
         var after = _runs.Graph?.SelectedId;
         SetMode(Mode.None);
+        if (block.IsTrigger && TriggerId() is { } trigger)
+        {
+            OpenNewStep?.Invoke(block, trigger, null, null);   // why: a workflow has one trigger, so this one takes its place and keeps its edges (#3075)
+            return;
+        }
+
         await ByExit(exit => Open(block, after, exit), cancellationToken).ConfigureAwait(true);
     }
 

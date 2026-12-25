@@ -20,6 +20,7 @@ internal sealed class QueueGroupViewModel : ObservableObject
             OnChanged(nameof(Header));
             OnChanged(nameof(IsVisible));
             OnChanged(nameof(ShowsEmpty));
+            OnChanged(nameof(HasExpandedRows));
         };
     }
 
@@ -53,6 +54,9 @@ internal sealed class QueueGroupViewModel : ObservableObject
     /// <summary>True when a filtered, empty group shows its own sentence.</summary>
     public bool ShowsEmpty => IsVisible && Rows.Count == 0;
 
+    /// <summary>True when the section is open and has rows to draw.</summary>
+    public bool HasExpandedRows => IsExpanded && Rows.Count > 0;
+
     /// <summary>True when the section is open (collapsible, §4.5); rows show only then.</summary>
     public bool IsExpanded
     {
@@ -61,6 +65,7 @@ internal sealed class QueueGroupViewModel : ObservableObject
         {
             Set(ref field, value);
             OnChanged(nameof(FoldGlyph));
+            OnChanged(nameof(HasExpandedRows));
         }
     }
 

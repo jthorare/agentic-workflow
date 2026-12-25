@@ -712,3 +712,4 @@ Aw.Sindri.Core.Instructions.StandingTexts.Appended(string! message) -> string!
 Aw.Sindri.Core.Instructions.StandingTexts.Board.get -> string!
 Aw.Sindri.Core.Instructions.StandingTexts.StandingTexts(string! all, string! board) -> void
 static Aw.Sindri.Core.Instructions.StandingTexts.None.get -> Aw.Sindri.Core.Instructions.StandingTexts!
+static readonly Aw.Sindri.Core.SindriErrors.ForgeSsoRequired -> Aw.Kernel.ErrorDefinition!
