@@ -7,7 +7,7 @@ namespace Aw.Sindri.Core.Profile;
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record RepoWorkflowSettings([property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JudgeSettings? Judge = null)
 {
-    /// <summary>Gets the owner's rules for agent steps in this repo, such as how to build and test here: they end the first message of every 'run_agent' and 'run_skill' session (issue 6324).</summary>
+    /// <summary>Gets the owner's rules for agent steps in this repo, such as how to build and test here: they end the first message of every 'run_agent' session; a 'run_skill' session gets none, because its message is the skill's own command line (issue 6324).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? AgentRules { get; init; }
 }
