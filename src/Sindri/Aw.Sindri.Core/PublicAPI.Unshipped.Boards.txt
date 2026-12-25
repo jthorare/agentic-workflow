@@ -508,6 +508,9 @@ Aw.Sindri.Core.Events.HomeRowChanged.Since.init -> void
 Aw.Sindri.Core.Home.HomeRaise.Restarted.get -> bool
 Aw.Sindri.Core.Home.HomeRaise.Restarted.init -> void
 static Aw.Sindri.Core.Worktrees.TrackedWorktreeRemoval.MoreLines(string! refusal) -> string!
+Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore.NodeRunsOf(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Ids.WorkflowRunId>! ids, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Runs.NodeRun!>!>!>
+Aw.Sindri.Core.RunReads.UndoneRuns
+static Aw.Sindri.Core.RunReads.UndoneRuns.Of(Aw.Sindri.Core.Graph.IWorkflowStore! workflows, Aw.Sindri.Core.Graph.Runs.IWorkflowRunStore! runs, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.WorkflowRevision!>! read, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Graph.Runs.WorkflowRun!>! listed, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.Dictionary<Aw.Sindri.Core.Graph.Ids.WorkflowRunId, string!>!>!>
 Aw.Sindri.Core.Boards.BoardSubtask
 Aw.Sindri.Core.Boards.BoardSubtask.<Clone>$() -> Aw.Sindri.Core.Boards.BoardSubtask!
 Aw.Sindri.Core.Boards.BoardSubtask.IssueKey.get -> string!
