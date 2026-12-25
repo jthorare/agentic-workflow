@@ -86,12 +86,12 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
         Write("UPDATE card_wake SET recorded=1 WHERE request_id=$request AND state=$value", request, "delivered", cancellationToken);
 
     public ValueTask<Result<IReadOnlyList<BoardCardId>>> WaitingCards(CancellationToken cancellationToken) =>
-        RecipeSessions.Read<IReadOnlyList<BoardCardId>>(database, Since, [], (session, ct) => RecipeSessions.List(session, new SqlStatement(
+        RecipeSessions.Read(database, Since, [], (session, ct) => RecipeSessions.List(session, new SqlStatement(
             "SELECT DISTINCT card_id FROM card_wake WHERE state='waiting' AND card_id NOT IN (SELECT card_id FROM card_wake WHERE state IN ('dispatched','uncertain'))",
             static _ => { }), CardMapper.Instance, ct), cancellationToken);
 
     public ValueTask<Result<IReadOnlyList<CardWake>>> Unrecorded(CancellationToken cancellationToken) =>
-        RecipeSessions.Read<IReadOnlyList<CardWake>>(database, Since, [], (session, ct) => RecipeSessions.List(session, new SqlStatement(
+        RecipeSessions.Read(database, Since, [], (session, ct) => RecipeSessions.List(session, new SqlStatement(
             Columns + "WHERE state='delivered' AND recorded=0 ORDER BY seq", static _ => { }), Mapper.Instance, ct), cancellationToken);
 
     private ValueTask<Result<Unit>> Write(string sql, string request, string value, CancellationToken cancellationToken) =>

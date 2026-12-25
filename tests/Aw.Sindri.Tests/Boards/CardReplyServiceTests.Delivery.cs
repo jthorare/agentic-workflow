@@ -1,9 +1,9 @@
 using System.Security.Cryptography;
 using System.Text;
-using Aw.Sindri.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Features.WakeCardAgent;
+using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
 
