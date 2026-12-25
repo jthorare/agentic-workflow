@@ -12987,3 +12987,25 @@ override Aw.Context.Core.Linear.LinearProjectWriteConflict.ToString() -> string!
 override sealed Aw.Context.Core.Linear.LinearProjectWriteConflict.Equals(Aw.Context.Core.Linear.LinearProjectWriteOutcome? other) -> bool
 static Aw.Context.Core.Linear.LinearProjectWriteConflict.operator !=(Aw.Context.Core.Linear.LinearProjectWriteConflict? left, Aw.Context.Core.Linear.LinearProjectWriteConflict? right) -> bool
 static Aw.Context.Core.Linear.LinearProjectWriteConflict.operator ==(Aw.Context.Core.Linear.LinearProjectWriteConflict? left, Aw.Context.Core.Linear.LinearProjectWriteConflict? right) -> bool
+Aw.Context.Core.Linear.LinearSubtask
+Aw.Context.Core.Linear.LinearSubtask.<Clone>$() -> Aw.Context.Core.Linear.LinearSubtask!
+Aw.Context.Core.Linear.LinearSubtask.Parent.get -> string!
+Aw.Context.Core.Linear.LinearSubtask.Parent.init -> void
+Aw.Context.Core.Linear.LinearSubtask.Identifier.get -> string!
+Aw.Context.Core.Linear.LinearSubtask.Identifier.init -> void
+Aw.Context.Core.Linear.LinearSubtask.Title.get -> string!
+Aw.Context.Core.Linear.LinearSubtask.Title.init -> void
+Aw.Context.Core.Linear.LinearSubtask.StateType.get -> string?
+Aw.Context.Core.Linear.LinearSubtask.StateType.init -> void
+Aw.Context.Core.Linear.LinearSubtask.StateRaw.get -> string?
+Aw.Context.Core.Linear.LinearSubtask.StateRaw.init -> void
+Aw.Context.Core.Linear.LinearSubtask.Deconstruct(out string! Parent, out string! Identifier, out string! Title, out string? StateType, out string? StateRaw) -> void
+Aw.Context.Core.Linear.LinearSubtask.Equals(Aw.Context.Core.Linear.LinearSubtask? other) -> bool
+Aw.Context.Core.Linear.LinearSubtask.LinearSubtask(string! Parent, string! Identifier, string! Title, string? StateType, string? StateRaw) -> void
+override Aw.Context.Core.Linear.LinearSubtask.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearSubtask.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearSubtask.ToString() -> string!
+static Aw.Context.Core.Linear.LinearSubtask.operator !=(Aw.Context.Core.Linear.LinearSubtask? left, Aw.Context.Core.Linear.LinearSubtask? right) -> bool
+static Aw.Context.Core.Linear.LinearSubtask.operator ==(Aw.Context.Core.Linear.LinearSubtask? left, Aw.Context.Core.Linear.LinearSubtask? right) -> bool
+Aw.Context.Core.Facade.IContextIssues.IssueSubtasks(System.Collections.Generic.IReadOnlyList<string!>! identifiers, Aw.Context.Core.Engine.ContextScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearSubtask!>!>!>
+Aw.Context.Core.Records.ILinearIssueStore.Subtasks(System.Collections.Generic.IReadOnlyList<string!>! identifiers, Aw.Context.Core.Records.RecordAudience! audience, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearSubtask!>!>!>
