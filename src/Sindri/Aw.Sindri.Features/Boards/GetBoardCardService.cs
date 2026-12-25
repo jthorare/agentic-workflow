@@ -52,11 +52,17 @@ internal sealed class GetBoardCardService(IBoardCards cards, IProjectorStatus st
                 Reply = reply.Value.State,
             };
     }
-    // why: the status is an extra; a board that can't be read must not take the card and its reply box away
-    private async ValueTask<CardStatus> Status(BoardCardRow card, CallerContext caller, CancellationToken cancellationToken)
+
+    // why: the status is an extra; a board that can't be read must not take the card and its reply box away, and says no status rather than a wrong one
+    private async ValueTask<CardStatus?> Status(BoardCardRow card, CallerContext caller, CancellationToken cancellationToken)
     {
         var board = await boards.Read(card.Board, card.Id, caller, cancellationToken).ConfigureAwait(false);
-        var composed = board.IsError ? null : board.Value;
+        if (board.IsError)
+        {
+            return null;
+        }
+
+        var composed = board.Value;
         return composed?.Cards.FirstOrDefault(c => c.Card.Id == card.Id)?.Status ?? CardStatuses.Of(card, composed?.Board.Columns ?? []);
     }
 }
