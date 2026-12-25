@@ -19,6 +19,7 @@ public sealed class CodeIndexMainMoveServiceTests
     private static readonly TimeSpan _minute = TimeSpan.FromMinutes(1);
     private readonly CodeIndexJobsRig _rig = new();
     private readonly Starter _start;
+    private readonly MainMoveSightings _sightings = new();
     private Core.Lease.LeaseGrant? _grant;
 
     public CodeIndexMainMoveServiceTests()
@@ -28,7 +29,8 @@ public sealed class CodeIndexMainMoveServiceTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private async Task<Result<ScheduledResult>> Run()
+    // A run that a person or a session asked for never waits for a quiet main, so the tests of what is due use it. The pacing tests pass manual: false.
+    private async Task<Result<ScheduledResult>> Run(bool manual = true)
     {
         if (_grant is null)
         {
@@ -36,9 +38,9 @@ public sealed class CodeIndexMainMoveServiceTests
             _grant = await _rig.Harness.HoldLease();
         }
 
-        var service = new CodeIndexMainMoveService(_rig.Scopes, _rig.Index, _rig.Heads, _rig.Jobs, _start, _rig.Harness.Clock, new SilentLogger());
+        var service = new CodeIndexMainMoveService(_rig.Scopes, _rig.Index, _rig.Heads, _rig.Jobs, _start, _sightings, _rig.Harness.Clock, new SilentLogger());
         using var caller = _rig.Harness.Callers.EnterService("code-index-main-move");
-        return await service.Run(new ScheduledRun(_grant, _rig.Harness.Clock.GetUtcNow()), Ct);
+        return await service.Run(new ScheduledRun(_grant, _rig.Harness.Clock.GetUtcNow()) { Manual = manual }, Ct);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -52,6 +54,71 @@ public sealed class CodeIndexMainMoveServiceTests
         Assert.False(result.Value.Idle);
         Assert.Equal([new BuildCodeIndexRequest("demo", CodeIndexJobsRig.New.Value)], _start.Requests);
         Assert.Equal(["service:code-index-main-move"], _start.Actors);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_moved_head_is_built_once_main_has_been_quiet_for_five_minutes_gh6417()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old);
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: true);
+
+        _ = await Run(manual: false);
+        _rig.Harness.Clock.Advance(TimeSpan.FromMinutes(4));
+        _ = await Run(manual: false);
+        var early = _start.Requests.Count;
+        _rig.Harness.Clock.Advance(_minute);
+        _ = await Run(manual: false);
+
+        Assert.Equal(0, early);
+        Assert.Equal([new BuildCodeIndexRequest("demo", CodeIndexJobsRig.New.Value)], _start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_main_that_never_gets_quiet_is_built_an_hour_after_the_index_fell_behind_gh6417()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old);
+
+        for (var minute = 0; minute < 60; minute += 2)
+        {
+            _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CommitSha.From(new string(minute % 4 == 0 ? 'a' : 'b', 40)), onDefaultBranch: true);
+            _ = await Run(manual: false);
+            _rig.Harness.Clock.Advance(TimeSpan.FromMinutes(2));
+        }
+
+        var within = _start.Requests.Count;
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: true);
+        _ = await Run(manual: false);
+
+        Assert.Equal(0, within);
+        Assert.Equal([new BuildCodeIndexRequest("demo", CodeIndexJobsRig.New.Value)], _start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_quiet_main_still_waits_thirty_minutes_after_the_last_build_gh6417()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old);
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: true);
+        _rig.Job("demo", JobState.Succeeded, TimeSpan.FromMinutes(10), outcome: "published");
+
+        _ = await Run(manual: false);
+        _rig.Harness.Clock.Advance(TimeSpan.FromMinutes(5));
+        _ = await Run(manual: false);
+        var early = _start.Requests.Count;
+        _rig.Harness.Clock.Advance(TimeSpan.FromMinutes(15));
+        _ = await Run(manual: false);
+
+        Assert.Equal(0, early);
+        Assert.Equal([new BuildCodeIndexRequest("demo", CodeIndexJobsRig.New.Value)], _start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_first_build_does_not_wait_gh6417()
+    {
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: true);
+
+        _ = await Run(manual: false);
+
+        Assert.Equal([new BuildCodeIndexRequest("demo", CodeIndexJobsRig.New.Value)], _start.Requests);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -407,7 +474,7 @@ public sealed class CodeIndexMainMoveServiceTests
     [Fact, Trait("Lane", "unit")]
     public async Task Without_an_approved_profile_the_run_is_quiet()
     {
-        var service = new CodeIndexMainMoveService(_rig.Scopes, _rig.Index, _rig.Heads, _rig.Jobs, _start, _rig.Harness.Clock, new SilentLogger());
+        var service = new CodeIndexMainMoveService(_rig.Scopes, _rig.Index, _rig.Heads, _rig.Jobs, _start, _sightings, _rig.Harness.Clock, new SilentLogger());
         _grant ??= await _rig.Harness.HoldLease();
 
         var result = await service.Run(new ScheduledRun(_grant, CodeIndexJobsRig.Now), Ct);

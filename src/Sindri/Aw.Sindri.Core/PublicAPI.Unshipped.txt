@@ -1938,6 +1938,8 @@ Aw.Sindri.Core.Scheduling.ScheduledRun.Deconstruct(out Aw.Sindri.Core.Lease.Leas
 Aw.Sindri.Core.Scheduling.ScheduledRun.Equals(Aw.Sindri.Core.Scheduling.ScheduledRun? other) -> bool
 Aw.Sindri.Core.Scheduling.ScheduledRun.Grant.get -> Aw.Sindri.Core.Lease.LeaseGrant!
 Aw.Sindri.Core.Scheduling.ScheduledRun.Grant.init -> void
+Aw.Sindri.Core.Scheduling.ScheduledRun.Manual.get -> bool
+Aw.Sindri.Core.Scheduling.ScheduledRun.Manual.init -> void
 Aw.Sindri.Core.Scheduling.ScheduledRun.ScheduledRun(Aw.Sindri.Core.Lease.LeaseGrant! Grant, System.DateTimeOffset Slot) -> void
 Aw.Sindri.Core.Scheduling.ScheduledRun.Slot.get -> System.DateTimeOffset
 Aw.Sindri.Core.Scheduling.ScheduledRun.Slot.init -> void
