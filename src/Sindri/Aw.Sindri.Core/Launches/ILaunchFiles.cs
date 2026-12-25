@@ -151,6 +151,23 @@ public interface ILaunchFiles
     /// <param name="launch">The launch.</param>
     public void Forget(LaunchId launch);
 
+    /// <summary>Keeps a lost launch's secret hash aside, where <see cref="Verify"/> no longer accepts it (issue 6385). Call it before <see cref="Forget"/>.</summary>
+    /// <param name="launch">The launch.</param>
+    public void Retire(LaunchId launch)
+    {
+    }
+
+    /// <summary>Whether the secret is the one of a retired launch.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="secret">The secret the call carried.</param>
+    /// <returns>True when it matches the hash that <see cref="Retire"/> kept.</returns>
+    public bool VerifyRetired(LaunchId launch, LaunchSecret secret) => false;
+
+    /// <summary>Puts a retired launch's hash back, so <see cref="Verify"/> accepts its secret again.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>False when nothing was retired.</returns>
+    public bool Restore(LaunchId launch) => false;
+
     /// <summary>The launches that have a capture rule or a reported-id file on disk.</summary>
     /// <returns>Their ids, each once.</returns>
     public IReadOnlyList<LaunchId> Launches();
