@@ -46,22 +46,18 @@ internal static class LaunchWorktree
 
     private static async ValueTask<Error?> Make(ILaunchWorktrees worktrees, LaunchRequest request, string worktree, string? prStartRef, CancellationToken cancellationToken)
     {
-        string? why = null;
+        // why: an open's sandbox writes refs under its own namespace only, so its worktree starts on a branch there (sandbox spec §3.9); a Step's comes from the engine on its run branch.
+        // No Discard here: a create that is cut off clears up by itself, and the tree it keeps must stay.
+        if (request.Node is not null || request.Attended)
+        {
+            var branch = (request.Continues ?? request.Node) is { } n ? n.WorkBranch : AttendedOpen.Branch(request.Launch);
+            var made = await Branched(worktrees, request, (branch, worktree, prStartRef), cancellationToken).ConfigureAwait(false);
+            return made is null ? null : NotCreated(worktree, ": " + made.Message);
+        }
+
         try
         {
-            // why: an open's sandbox writes refs under its own namespace only, so its worktree starts on a branch there (sandbox spec §3.9); a Step's comes from the engine on its run branch
-            if (request.Node is { } node || request.Attended)
-            {
-                var branch = (request.Continues ?? request.Node) is { } n ? n.WorkBranch : AttendedOpen.Branch(request.Launch);
-                var made = await Branched(worktrees, request, (branch, worktree, prStartRef), cancellationToken).ConfigureAwait(false);
-                if (made is null)
-                {
-                    return null;
-                }
-
-                why = made.Message;
-            }
-            else if (await Detached(request, worktree, prStartRef, cancellationToken).ConfigureAwait(false))
+            if (await Detached(request, worktree, prStartRef, cancellationToken).ConfigureAwait(false))
             {
                 return null;
             }
@@ -73,8 +69,11 @@ internal static class LaunchWorktree
         }
 
         await Discard(request.RepoPath, worktree).ConfigureAwait(false);
-        return SindriErrors.LaunchRepoMissing.With($"the Step's worktree could not be created at {worktree}{(why is null ? string.Empty : ": " + why)}");
+        return NotCreated(worktree, string.Empty);
     }
+
+    private static Error NotCreated(string worktree, string why) =>
+        SindriErrors.LaunchRepoMissing.With($"the Step's worktree could not be created at {worktree}{why}");
 
     // why: a continued step is told its work is on the saved branch; a worktree someone switched since would have it commit and push somewhere else
     private static async ValueTask<Error?> OnBranch(string worktree, string branch, CancellationToken cancellationToken)
@@ -171,7 +170,7 @@ internal static class LaunchWorktree
         }
     }
 
-    // A failed or cancelled add may leave a registered, locked worktree; removing it lets the next launch start clean.
+    // A failed or cancelled detached add may leave a registered, locked worktree; removing it lets the next launch start clean.
     private static async ValueTask Discard(string repoPath, string worktree) =>
         _ = await ViewerProcess.Output("git", ["-C", repoPath, "worktree", "remove", "--force", "--force", worktree], _gitBudget, CancellationToken.None).ConfigureAwait(false);
 }
