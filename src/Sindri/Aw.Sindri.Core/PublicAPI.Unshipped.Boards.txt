@@ -193,6 +193,28 @@ const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Choice = "choice" -> st
 const Aw.Sindri.Core.Boards.Definitions.BoardSettingType.Logins = "logins" -> string!
 Aw.Sindri.Core.Reviews.ReviewPageStrip.At.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Reviews.ReviewPageStrip.At.init -> void
+Aw.Sindri.Core.Boards.CardMateAction
+Aw.Sindri.Core.Boards.CardMateAction.ReadCard = 0 -> Aw.Sindri.Core.Boards.CardMateAction
+Aw.Sindri.Core.Boards.CardMateAction.PushToOwnBranch = 1 -> Aw.Sindri.Core.Boards.CardMateAction
+Aw.Sindri.Core.Boards.CardMateAction.AnswerOwnThreads = 2 -> Aw.Sindri.Core.Boards.CardMateAction
+Aw.Sindri.Core.Boards.CardMateAction.RunStepAgain = 3 -> Aw.Sindri.Core.Boards.CardMateAction
+Aw.Sindri.Core.Boards.CardMateAction.MoveOwnCard = 4 -> Aw.Sindri.Core.Boards.CardMateAction
+Aw.Sindri.Core.Boards.CardMateAction.UpdatePullText = 5 -> Aw.Sindri.Core.Boards.CardMateAction
+Aw.Sindri.Core.Boards.CardMateAction.Merge = 6 -> Aw.Sindri.Core.Boards.CardMateAction
+Aw.Sindri.Core.Boards.CardMateAction.Deploy = 7 -> Aw.Sindri.Core.Boards.CardMateAction
+Aw.Sindri.Core.Boards.CardMateAction.DeleteOrClose = 8 -> Aw.Sindri.Core.Boards.CardMateAction
+Aw.Sindri.Core.Boards.CardMateAction.ExceedBudget = 9 -> Aw.Sindri.Core.Boards.CardMateAction
+Aw.Sindri.Core.Boards.CardMateAction.WriteToPeople = 10 -> Aw.Sindri.Core.Boards.CardMateAction
+Aw.Sindri.Core.Boards.CardMateAction.ChangeOwnRights = 11 -> Aw.Sindri.Core.Boards.CardMateAction
+Aw.Sindri.Core.Boards.CardMateAction.TouchOtherCard = 12 -> Aw.Sindri.Core.Boards.CardMateAction
+Aw.Sindri.Core.Boards.CardMateAction.AnswerWithoutOwnerWords = 13 -> Aw.Sindri.Core.Boards.CardMateAction
+Aw.Sindri.Core.Boards.CardMateAction.SwitchHandsOff = 14 -> Aw.Sindri.Core.Boards.CardMateAction
+Aw.Sindri.Core.Boards.CardMateVerdict
+Aw.Sindri.Core.Boards.CardMateVerdict.Alone = 0 -> Aw.Sindri.Core.Boards.CardMateVerdict
+Aw.Sindri.Core.Boards.CardMateVerdict.Asks = 1 -> Aw.Sindri.Core.Boards.CardMateVerdict
+Aw.Sindri.Core.Boards.CardMateVerdict.Never = 2 -> Aw.Sindri.Core.Boards.CardMateVerdict
+Aw.Sindri.Core.Boards.CardMateRights
+static Aw.Sindri.Core.Boards.CardMateRights.For(Aw.Sindri.Core.Boards.CardMateAction action) -> Aw.Sindri.Core.Boards.CardMateVerdict
 Aw.Sindri.Core.Commands.CommandRow.OwnerOnly.get -> bool
 Aw.Sindri.Core.Commands.CommandRow.OwnerOnly.init -> void
 Aw.Sindri.Core.Boards.AppliedWorkflow.Changed.get -> bool
