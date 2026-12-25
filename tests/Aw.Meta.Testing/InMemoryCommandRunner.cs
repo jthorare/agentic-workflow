@@ -131,12 +131,7 @@ public sealed class InMemoryCommandRunner : ICommandRunner
         // every piece but the last ended in a newline; the last is what followed the last newline, kept without one
         var lines = text.Split('\n');
         var kept = lines[..^1].Where(keep).Select(line => line + "\n").ToList();
-        if (lines[^1].Length > 0 && keep(lines[^1]))
-        {
-            kept.Add(lines[^1]);
-        }
-
-        return string.Concat(kept);
+        return string.Concat(kept) + lines[^1];
     }
 
     private static string Tail(string text, int characters) => text.Length > characters ? text[^characters..] : text;

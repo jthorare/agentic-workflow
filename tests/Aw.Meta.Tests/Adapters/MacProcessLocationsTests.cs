@@ -24,7 +24,7 @@ public sealed class MacProcessLocationsTests
     [Fact, Trait("Lane", "unit")]
     public async Task Every_process_lsof_lists_comes_back_with_its_command_and_paths()
     {
-        var locations = await Make(new InMemoryCommandRunner().When("lsof", Lsof)).Locations(_asked, TestContext.Current.CancellationToken);
+        var locations = await Make(new InMemoryCommandRunner().When("lsof", Lsof)).Locations(["/work/repo", "/work/repo/log"], TestContext.Current.CancellationToken);
 
         var scanner = Assert.Single(locations.Value, p => p.Pid == 300);
         Assert.Equal("aw-meta", scanner.Command);

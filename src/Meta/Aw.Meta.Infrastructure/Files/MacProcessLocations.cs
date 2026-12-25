@@ -11,16 +11,21 @@ internal sealed class MacProcessLocations(MacHostReader reader, int selfPid) : I
 {
     public async ValueTask<Result<IReadOnlyList<ProcessLocation>>> Locations(IReadOnlyList<string> directories, CancellationToken cancellationToken)
     {
-        var output = await reader.Lsof(cancellationToken).ConfigureAwait(false);
+        var output = await reader.Lsof(LsofOutput.Keeping(directories), cancellationToken).ConfigureAwait(false);
         if (output.IsError)
         {
             return output.Error;
         }
 
-        var found = LsofOutput.Parse(output.Value);
-        if (found.Count == 0)
+        if (!output.Value.EndsWith('\n'))
         {
-            return MetaErrors.HostUnreadable.With("unavailable on macOS: lsof listed no process");
+            return MetaErrors.HostUnreadable.With("unavailable on macOS: the lsof listing is empty or ends inside a line");
+        }
+
+        var found = LsofOutput.Parse(output.Value);
+        if (!found.Any(e => e.Location.Pid == selfPid))
+        {
+            return MetaErrors.HostUnreadable.With("unavailable on macOS: lsof did not list the scanning process, so the listing is not whole");
         }
 
         // lsof's R field is each process's parent: the scanner and the shells that ran it are never evidence that another command is running

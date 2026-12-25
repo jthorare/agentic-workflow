@@ -87,11 +87,16 @@ public sealed partial class WorktreeInspector(RepoCommands repo, IProcessLocatio
         var main = fetched.IsError ? Results.Failure<string>(fetched.Error) : await repo.Sha(directory, "origin/main").ConfigureAwait(false);
         var listed = main.IsError ? Results.Failure<string>(main.Error) : await repo.WorktreeList(directory).ConfigureAwait(false);
         var pulls = listed.IsError ? Results.Failure<IReadOnlyList<PrBranch>>(listed.Error) : await repo.Branches(directory).ConfigureAwait(false);
-        var scan = pulls.IsError ? Results.Failure<IReadOnlyList<ProcessLocation>>(pulls.Error) : await processes.Locations([], cancellationToken).ConfigureAwait(false);
+        var scan = pulls.IsError ? Results.Failure<IReadOnlyList<ProcessLocation>>(pulls.Error) : await processes.Locations(Places(PorcelainWorktrees.Parse(listed.Value)), cancellationToken).ConfigureAwait(false);
         return scan.IsError
             ? scan.Error
             : (PorcelainWorktrees.Parse(listed.Value), [.. pulls.Value], scan.Value);
     }
+
+    // What the scan is asked about: every listed worktree as git names it and with its links resolved, so both of a tree's places
+    // (Compose) are among them.
+    private List<string> Places(IReadOnlyList<WorktreeEntry> entries) =>
+        [.. entries.SelectMany(e => new[] { e.Path, files.Resolve(e.Path) }).Select(WorktreeRoots.Normalize).Distinct(StringComparer.Ordinal)];
 
     private async ValueTask<bool> InScope(Inspection inspection, WorktreeEntry entry, WorktreeScope scope)
     {

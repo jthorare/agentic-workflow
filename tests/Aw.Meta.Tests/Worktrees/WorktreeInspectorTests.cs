@@ -132,7 +132,7 @@ public sealed class WorktreeInspectorTests
 
         _ = await _world.Inspector.Inspect(Team(), WorktreeScope.All, fetch: true, onlyPath: null, CancellationToken.None);
 
-        Assert.Equal([Gate, "/private/work", "/work"], [.. _world.Locations.Asked.Order(StringComparer.Ordinal)]);
+        Assert.Equal(["/private/work", Gate, "/work"], [.. _world.Locations.Asked.Order(StringComparer.Ordinal)]);
     }
 
     [Fact, Trait("Lane", "unit")]

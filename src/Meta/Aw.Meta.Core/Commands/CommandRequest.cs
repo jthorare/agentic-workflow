@@ -45,7 +45,8 @@ public sealed record CommandRequest(IReadOnlyList<string> Argv, TimeSpan Timeout
 
     /// <summary>
     /// When set, only the standard output lines it accepts are kept, and <see cref="TailCharacters"/> counts what is kept. It is called once
-    /// per line, in order, without the newline; the log file still gets everything.
+    /// per line, in order, without the newline; the log file still gets everything. What follows the last newline is kept without asking, so output
+    /// that ended inside a line still shows it.
     /// </summary>
     public Func<string, bool>? KeepStdoutLine { get; init; }
 
