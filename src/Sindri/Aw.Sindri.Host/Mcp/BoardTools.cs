@@ -127,7 +127,7 @@ internal static partial class BoardTools
     private static Tool CardUpsertTool { get; } = new()
     {
         Name = CardUpsert,
-        Description = "Add a card to a Sindri board or update the existing card for the same work (idempotent by linearIssue or localKey). A title that is only an issue key ('AW-12') or issue link makes that issue's card, unless source is 'local'. Optionally link a primary PR in the same call.",
+        Description = "Add a card to a Sindri board or update the existing card for the same work (idempotent by linearIssue or localKey). A title that is only an issue key ('AW-12') or issue link makes that issue's card, unless source is 'local'; it takes no pr, localKey or issueKey, and a removed card stays removed. Optionally link a primary PR in the same call.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["board"] = BoardIdProp,

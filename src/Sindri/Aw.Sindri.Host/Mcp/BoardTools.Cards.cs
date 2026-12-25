@@ -223,6 +223,7 @@ internal static partial class BoardTools
         return McpResults.From(services, result, CardSummary, FencePlan.BoardCard);
     }
 
-    private static string CardSummary(BoardCardResponse r) =>
-        string.Create(CultureInfo.InvariantCulture, $"{(r.Changed ? "wrote" : "unchanged")} card {r.Card.Id.Value} ({r.Card.Column}, v{r.Card.Version})");
+    private static string CardSummary(BoardCardResponse r) => r is { Changed: false, Card.Removed: true }
+        ? $"card {r.Card.Id.Value} was removed from its board and stays removed (board_card_remove with restore true puts it back)"
+        : string.Create(CultureInfo.InvariantCulture, $"{(r.Changed ? "wrote" : "unchanged")} card {r.Card.Id.Value} ({r.Card.Column}, v{r.Card.Version})");
 }
