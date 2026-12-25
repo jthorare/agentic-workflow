@@ -33,8 +33,8 @@ public sealed class TmuxSessionStopProcessTests : IDisposable
     }
 
     [Theory]
-    [InlineData("/usr/share/dotnet/VBCSCompiler.dll")]
-    [InlineData("/nodeReuse:true")]
+    [InlineData("/usr/share/dotnet/VBCSCompiler.dll -pipename:made-up")]
+    [InlineData("/usr/share/dotnet/MSBuild.dll /nodemode:1 /nodeReuse:true")]
     public async Task Stop_leaves_a_shared_compiler_server_running(string argument)
     {
         var (host, session, pid) = await StartWith("snd-shared", "polite", argument);
