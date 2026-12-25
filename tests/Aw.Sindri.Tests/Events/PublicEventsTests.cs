@@ -10,6 +10,21 @@ public sealed class PublicEventsTests
 {
     private readonly SliceHarness _h = new();
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(false)]   // the event stream
+    [InlineData(true)]    // 'sindri ledger' as the owner
+    public void A_failed_sessions_terminal_lines_are_in_no_public_event(bool includeNonPublic)
+    {
+        var ended = new SessionEnded(Core.Launch.LaunchId.From("LCH-" + new string('a', 32)), SessionEndReason.Exit, ExitCode: 1) { Terminal = "boom" };
+        var entry = _h.Events.Entry(EventTypes.SessionEnded, ended, "session.ended:x", A.FirstItemId.Value);
+        var row = new LedgerEvent(Sequence: 1, Epoch: 1, entry.Envelope, entry.IdempotencyKey, entry.Item);
+
+        var shown = PublicEvents.For(row, SliceHarness.Json, new PassThroughScrubber(), includeNonPublic).Value!;
+
+        Assert.DoesNotContain("boom", shown.Payload.GetRawText(), StringComparison.Ordinal);
+        Assert.Equal(1, shown.Payload.GetProperty("exitCode").GetInt32());
+    }
+
     [Fact, Trait("Lane", "unit")]
     public void Command_handled_is_never_public()
     {

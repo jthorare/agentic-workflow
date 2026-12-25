@@ -9,6 +9,7 @@ using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Features.SessionExit;
 using Aw.Sindri.Features.SessionHeartbeat;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.Jobs;
 using Aw.Sindri.Tests.Ledger;
@@ -103,7 +104,7 @@ public sealed class LostSessionRegressionHeartbeatTests
         var ct = TestContext.Current.CancellationToken;
         var harness = new SessionHarness();
         await harness.Started();
-        var exit = new SessionExitService(harness.Events(), new RecordingUsageSampler(harness));
+        var exit = new SessionExitService(harness.Events(), new RecordingUsageSampler(harness), new NoTerminal(), new FakeGraphLaunchRuns(), TimeProvider.System);
         var beat = new SessionHeartbeatService(harness.Events(), harness.Revival());
         var turn = await harness.Liveness.Sessions.Turn(A.FirstLaunchId, ct);
         var ending = exit.Handle(A.SessionExitRequest().Build(), ct).AsTask();
